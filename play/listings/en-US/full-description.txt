@@ -1,0 +1,21 @@
+HomeWally turns your Android tablet into a shared family wall calendar and home hub – with no sign-in, no subscription, and no cloud server of our own. Your data stays locally on your device.
+
+EVERYTHING FOR THE FAMILY AT A GLANCE
+• Dashboard: Customizable widgets in multiple sizes for clock, weather, today's & tomorrow's events, timetable, to-dos, shopping list, photos, holiday countdown, pollen & UV, family status, app shortcuts, and a live battery monitor.
+• Shared Calendar: 1–6 days, week, month, year, and agenda views. Subscribe to ICS calendars (Google, Outlook, iCloud, and more) directly without sign-in, create local one-off or recurring family events, and track yearly birthdays plus public & school holidays.
+• Person Filter: Tap any family member to focus on their events, tasks, and school timetable.
+• School Timetable: Colour-coded subjects and bell times (Mon–Fri) highlighting the current period and holidays.
+• To-dos & Shopping List: Free pin board for family notes and a department-sorted shopping list with a high-contrast fullscreen view.
+• Weather & Warnings: Multiple locations, hourly & daily forecasts, pollen, UV index, and official weather warnings.
+• Photo Frame & Screensaver: Local photo album slideshow with clock faces (including a word clock) and today's agenda.
+• Sounds & Event Reminders: Soft, locally synthesized chimes with quiet hours and gentle top reminder banners (with optional spoken announcements).
+• Games Corner (optional): Family mini-games with configurable daily play-time limits and opening hours.
+
+BUILT FOR A WALL TABLET
+• Works as an optional Android home-screen launcher with an Apps drawer and dashboard app tiles.
+• Screen & Power Saving: Auto-sleep (display off or black dim) after a timeout or room silence, plus overnight quiet-hours sleep.
+• Optional Voice Control: Use your own Google Gemini API key plus completely offline on-device "Hey Wally" wake-word detection – even over the photo frame.
+• 7 visual styles (including HomeWally & Glass themes) in light and dark mode, plus full local JSON backup export/import.
+
+PRIVACY FIRST
+No accounts, no ads, no tracking. All family data and photos stay on your device.

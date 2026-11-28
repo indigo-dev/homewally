@@ -5,7 +5,7 @@ process.env.TZ = 'Europe/Berlin';
 
 export default defineConfig({
   test: {
-    include: ['src/**/*.test.ts', 'worker/**/*.test.js'],
+    include: ['src/**/*.test.ts', 'worker/**/*.test.js', 'scripts/**/*.test.mjs'],
     setupFiles: ['src/test/setup.ts'],
     environment: 'node',
   },
