@@ -29,10 +29,12 @@ type Phase =
   | { s: 'result'; cmd: Command; applied: Applied; undone?: boolean; shown?: string }
   | { s: 'error'; message: string; canType?: boolean; settings?: boolean };
 
-/** how long a result stays open without being touched */
-const RESULT_MS = 15_000;
+/** how long a result stays open after speaking finishes without being touched */
+const RESULT_MS = 6_000;
 /** "zeig …" only switches the screen: the card is just a short confirmation */
-const SHOWN_MS = 4_000;
+const SHOWN_MS = 2_500;
+/** how long an error card stays open without being touched */
+const ERROR_MS = 6_000;
 
 const MicIcon = () => (
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -60,10 +62,13 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
   /** counts every new step; an older async step that finishes late sees it changed and gives up */
   const step = useRef(0);
   const [touched, setTouched] = useState(0);
+  const [speaking, setSpeaking] = useState(0);
 
   const speak = useCallback(
     (text: string) => {
-      if (voice.speak) void speakAloud(text);
+      if (!voice.speak || !text) return;
+      setSpeaking((n) => n + 1);
+      void speakAloud(text).finally(() => setSpeaking((n) => Math.max(0, n - 1)));
     },
     [voice.speak],
   );
@@ -74,16 +79,19 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
     rec.current = null;
     abort.current?.abort();
     stopSpeaking();
+    setSpeaking(0);
     setPhase({ s: 'idle' });
     setTyped('');
   }, []);
 
-  // results close by themselves after a while
+  // results and errors close by themselves after a short while (waiting for TTS to finish first)
   useEffect(() => {
-    if (phase.s !== 'result') return;
-    const t = setTimeout(close, isQuiet(phase.cmd) ? SHOWN_MS : RESULT_MS);
+    if (phase.s !== 'result' && phase.s !== 'error') return;
+    if (speaking > 0) return;
+    const ms = phase.s === 'error' ? ERROR_MS : isQuiet(phase.cmd) ? SHOWN_MS : RESULT_MS;
+    const t = setTimeout(close, ms);
     return () => clearTimeout(t);
-  }, [phase, touched, close]);
+  }, [phase, speaking, touched, close]);
 
   // Escape closes the card
   useEffect(() => {
