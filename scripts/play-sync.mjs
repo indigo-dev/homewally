@@ -140,16 +140,6 @@ async function main() {
   const editId = edit.id;
   console.log(`Opened Play Console edit ${editId}`);
 
-  await api(token, `${API_BASE}/${pkg}/edits/${editId}/details`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      defaultLanguage: details.defaultLanguage,
-      contactEmail: details.contactEmail,
-      contactWebsite: details.contactWebsite,
-    }),
-  });
-  console.log(`Updated app details (defaultLanguage=${details.defaultLanguage})`);
-
   const sharedGraphics = join(PLAY_DIR, 'graphics');
   for (const [lang, listing] of Object.entries(listings)) {
     await api(token, `${API_BASE}/${pkg}/edits/${editId}/listings/${lang}`, {
@@ -176,7 +166,26 @@ async function main() {
     await uploadImages(token, pkg, editId, lang, 'tenInchScreenshots', pickDir('tenInchScreenshots'));
   }
 
-  await api(token, `${API_BASE}/${pkg}/edits/${editId}:commit`, { method: 'POST', body: '{}' });
+  await api(token, `${API_BASE}/${pkg}/edits/${editId}/details`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      defaultLanguage: details.defaultLanguage,
+      contactEmail: details.contactEmail,
+      contactWebsite: details.contactWebsite,
+    }),
+  });
+  console.log(`Updated app details (defaultLanguage=${details.defaultLanguage})`);
+
+  try {
+    await api(token, `${API_BASE}/${pkg}/edits/${editId}:commit`, { method: 'POST', body: '{}' });
+  } catch (err) {
+    if (!String(err.message).includes('changesNotSentForReview')) throw err;
+    console.log('App is in draft / managed publishing – committing with changesNotSentForReview=true');
+    await api(token, `${API_BASE}/${pkg}/edits/${editId}:commit?changesNotSentForReview=true`, {
+      method: 'POST',
+      body: '{}',
+    });
+  }
   console.log(`Committed Play Console edit ${editId} successfully.`);
 }
 
