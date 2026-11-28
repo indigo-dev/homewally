@@ -106,6 +106,8 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
       removeItem: shop.removeItem,
       check: shop.check,
       restore: shop.restore,
+      clearShopping: shop.clearList,
+      restoreShopping: shop.restoreList,
       members,
       todos: todos.todos,
       upsertTodo: todos.upsert,

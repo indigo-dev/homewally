@@ -32,8 +32,9 @@ The app speaks German and English (Settings → Device, or the device language).
   greyed out.
 - **To-dos:** a free pin board with notes per person; move them around, pinch to resize, tick them off.
 - **Shopping:** a pantry of everyday items to tap onto the list, sorted by department; tick items off in the store or
-  right on the overview. The list automatically compacts in three density stages as it grows, and offers a high-contrast
-  multi-column **fullscreen** view for taking a quick phone photo.
+  right on the overview, or clear the entire list with one click (with confirmation, Undo and voice command). The list
+  automatically compacts in three density stages as it grows, and offers a high-contrast multi-column **fullscreen**
+  view for taking a quick phone photo.
 - **Weather:** several places as tabs (search or current location), the next hours (tap an hour for details), the coming
   days, official DWD warnings, pollen and UV index.
 - **Photos & screensaver:** an album on the device and a slideshow with clock faces (also a word clock) and today's
@@ -90,17 +91,37 @@ npm run format     # format the code with Prettier
 
 ## Proxy (Cloudflare Worker, one-time, free)
 
-Google and Microsoft don't allow a website to load subscription links directly in the browser (CORS). The small worker
-in `worker/worker.js` fetches the links and passes them on. It stores nothing and writes no logs. (The Android app
-fetches calendars directly and doesn't need the worker.)
+### Why is Cloudflare needed?
 
-- The app sends the secret calendar link in the body of a `POST` request – it is not part of the URL and therefore
-  doesn't show up in Cloudflare logs or analytics.
-- Only real iCal files up to 5 MB are passed on; IP addresses, `localhost` and local network names are blocked, also as
-  the target of a redirect from the calendar provider.
-- Cloudflare caches a calendar for 5 minutes; “Reload” in the app bypasses the cache and fetches it fresh.
+HomeWally has no backend server and no user accounts – everything runs directly on your device. When you run HomeWally
+as a **website or PWA in the browser** and subscribe to external `.ics` calendars (Google, Outlook.com, Microsoft 365,
+iCloud), browsers block direct requests to those calendar servers because of **CORS** (the providers do not send
+`Access-Control-Allow-Origin` headers on calendar subscription feeds).
 
-### Set up with wrangler (recommended)
+The tiny Cloudflare Worker in `worker/worker.js` solves this as your **own private, free CORS relay** (Cloudflare's
+free tier includes 100,000 requests/day – far more than a family calendar will ever use):
+
+- **When you don't need it:** The **Android app** loads `.ics` feeds natively without browser CORS and does not need
+  Cloudflare at all. You also don't need it if you only use the local family calendar and birthdays calendar.
+- **Why everyone deploys their own:** `ALLOWED_ORIGINS` restricts browser access to your own hosted URL (e.g. your own
+  GitHub Pages fork), and running your own worker ensures your secret calendar links never pass through anyone else's
+  proxy.
+- **Privacy & safety by design:**
+  - The app sends the secret calendar link in the body of a `POST` request – it is not part of the URL and therefore
+    doesn't show up in logs or analytics (`[observability] enabled = false` in `worker/wrangler.toml`).
+  - It stores nothing and writes no logs.
+  - Only real iCal files (`BEGIN:VCALENDAR`) up to 5 MB are passed on; IP addresses, `localhost` and local network names
+    are blocked, also as the target of a redirect from the calendar provider.
+  - Cloudflare caches a calendar for 5 minutes; “Reload” in the app bypasses the cache and fetches it fresh.
+
+### Set up with an AI agent (fastest)
+
+If you use an AI coding agent (Antigravity, Claude Code, Codex, Cursor, GitHub Copilot, …), use the ready-made setup
+prompt in **[`docs/prompts/cloudflare-worker.md`](docs/prompts/cloudflare-worker.md)** — or just ask your agent to
+follow that file. It guides the agent through configuring `ALLOWED_ORIGINS`, logging into Cloudflare, deploying the
+worker, setting a random `ACCESS_KEY` secret and verifying the deployment.
+
+### Set up manually with wrangler (recommended)
 
 ```bash
 npx wrangler@4 login
@@ -227,6 +248,7 @@ src/
   native/               bridge to the Android app (launcher, app management, battery, system bars, direct fetch, speech)
 public/                 icons, manifest, service worker, bundled symbols and weather icons
 worker/                 Cloudflare Worker (ICS proxy), wrangler.toml, tests
+docs/prompts/           ready-made AI agent setup prompts (e.g. Cloudflare Worker)
 android/                Android project (Capacitor, HomeWally)
 scripts/                fetch the symbol and weather icon sets
 ```

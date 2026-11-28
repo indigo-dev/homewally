@@ -21,6 +21,10 @@ export interface ApplyDeps {
   check: (itemId: string) => void;
   /** undo of check */
   restore: (entry: ListEntry) => void;
+  /** empty the whole shopping list */
+  clearShopping?: () => void;
+  /** undo of clearShopping */
+  restoreShopping?: (entries: ListEntry[]) => void;
   members: Member[];
   todos: Todo[];
   upsertTodo: (t: Todo) => void;
@@ -144,7 +148,7 @@ export function findLocalEvent(events: LocalEvent[], req: DeleteEventRequest, me
 }
 
 type Changes = Pick<Command, 'addShopping' | 'checkShopping' | 'addTodos' | 'checkTodos'> &
-  Partial<Pick<Command, 'addEvents' | 'deleteEvents' | 'addBirthdays' | 'deleteBirthdays'>>;
+  Partial<Pick<Command, 'clearShopping' | 'addEvents' | 'deleteEvents' | 'addBirthdays' | 'deleteBirthdays'>>;
 
 function findBirthday(list: Birthday[], req: DeleteBirthdayRequest): Birthday | undefined {
   const n = norm(req.name);
@@ -166,6 +170,24 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
   const lines: Line[] = [];
   const speech: string[] = [];
   const undos: (() => void)[] = [];
+
+  /* clear shopping list (runs before addShopping so "clear the list and add milk" works) */
+  if (cmd.clearShopping && deps.clearShopping) {
+    if (deps.list.length === 0) {
+      lines.push({ icon: '🛒', text: t('voice.shoppingAlreadyEmpty') });
+      speech.push(t('voice.shoppingAlreadyEmpty'));
+    } else {
+      const prevList = [...deps.list];
+      deps.clearShopping();
+      deps.list = [];
+      if (deps.restoreShopping) {
+        const restoreAll = deps.restoreShopping;
+        undos.push(() => restoreAll(prevList));
+      }
+      lines.push({ icon: '🧹', text: t('voice.shoppingClearedLine', { n: prevList.length }) });
+      speech.push(t('voice.shoppingClearedSpeech'));
+    }
+  }
 
   /* shopping list */
   const shopped: string[] = [];

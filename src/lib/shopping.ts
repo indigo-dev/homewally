@@ -354,13 +354,34 @@ function removeItem(item: ShopItem) {
   }));
 }
 
+/** removes every entry from the shopping list */
+export function clearList() {
+  let hadItems = false;
+  shopping.set((s) => {
+    if (s.list.length === 0) return s;
+    hadItems = true;
+    return { ...s, list: [] };
+  });
+  if (hadItems) playSound('shopPop');
+}
+
+/** undo of clearList: puts previously cleared entries back without duplicating newly added ones */
+export function restoreList(entries: ListEntry[]) {
+  if (entries.length === 0) return;
+  shopping.set((s) => {
+    const existing = new Set(s.list.map((e) => e.itemId));
+    const missing = entries.filter((e) => !existing.has(e.itemId));
+    return missing.length ? { ...s, list: [...s.list, ...missing] } : s;
+  });
+}
+
 function unhideAll() {
   shopping.set((s) => ({ ...s, hidden: [] }));
 }
 
 /** The shopping list and pantry (per device; other tabs stay in sync). */
 export function useShopping() {
-  return { ...usePersisted(shopping), add, setQty, check, restore, createItem, removeItem, unhideAll };
+  return { ...usePersisted(shopping), add, setQty, check, restore, clearList, restoreList, createItem, removeItem, unhideAll };
 }
 
 /** Case- and umlaut-insensitive compare for the search box. */

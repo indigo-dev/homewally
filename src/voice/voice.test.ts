@@ -404,6 +404,39 @@ describe('applyCommand', () => {
     added.undo!();
     expect(bdayState).toHaveLength(0);
   });
+
+  it('clears the shopping list via voice with undo, and handles already-empty list', () => {
+    const { deps, state } = fakeDeps([
+      { itemId: 'milk', qty: 2, addedAt: 1 },
+      { itemId: 'apples', qty: 3, addedAt: 2 },
+    ]);
+    const clearDeps = {
+      ...deps,
+      clearShopping: () => {
+        state.list = [];
+      },
+      restoreShopping: (entries: typeof state.list) => {
+        state.list = [...state.list, ...entries];
+      },
+    };
+
+    const cmd = parseCommand({ transcript: 'Leere die Einkaufsliste', clearShopping: true });
+    expect(cmd.clearShopping).toBe(true);
+    expect(isEmpty(cmd)).toBe(false);
+
+    const res = applyCommand(cmd, clearDeps);
+    expect(state.list).toHaveLength(0);
+    expect(res.speech.join(' ')).toContain('leer');
+    expect(res.undo).toBeDefined();
+
+    // clearing again when already empty
+    const emptyRes = applyCommand(cmd, { ...clearDeps, list: state.list });
+    expect(emptyRes.speech.join(' ')).toContain('schon leer');
+
+    // undo restores previous entries
+    res.undo!();
+    expect(state.list).toHaveLength(2);
+  });
 });
 
 describe('calendar requests', () => {

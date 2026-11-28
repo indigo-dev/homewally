@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalEvent, CalendarSource } from '../types';
-import { cachedEventsOf, merge } from './events';
+import { cachedEventsOf, merge, readOverlappingCache, writeCache } from './events';
 
 const cal = (id: string, name: string, memberIds: string[]): CalendarSource => ({
   id,
@@ -50,5 +50,29 @@ describe('cachedEventsOf', () => {
     const old: CalEvent = { ...ev('a', 'c1', 'Arbeit', ['papa']), calendarIds: undefined };
     expect(cachedEventsOf([old], cal('c1', 'Arbeit', ['papa']))).toHaveLength(1);
     expect(cachedEventsOf([old], cal('c1', 'Büro', ['papa']))).toHaveLength(0);
+  });
+
+  it('reuses overlapping cached week/month ranges for 1–6 day views', () => {
+    const c = cal('c1', 'Arbeit', ['papa']);
+    const weekStart = new Date('2026-05-04T00:00:00Z');
+    const weekEnd = new Date('2026-05-11T00:00:00Z');
+    // store week cache using the same key format as useEvents
+    const sig = c.id + ':' + c.memberIds.join(',');
+    let h = 0;
+    for (let i = 0; i < sig.length; i++) h = (Math.imul(31, h) + sig.charCodeAt(i)) | 0;
+    const weekKey = `${weekStart.getTime()}-${weekEnd.getTime()}-${(h >>> 0).toString(36)}`;
+    const day1 = ev('day1', 'c1', 'Arbeit', ['papa']);
+    const day3: CalEvent = {
+      ...ev('day3', 'c1', 'Arbeit', ['papa']),
+      start: new Date('2026-05-06T10:00:00Z'),
+      end: new Date('2026-05-06T11:00:00Z'),
+    };
+    writeCache(weekKey, [day1, day3]);
+
+    const oneDay = readOverlappingCache({ start: new Date('2026-05-04T00:00:00Z'), end: new Date('2026-05-05T00:00:00Z') }, [c]);
+    expect(oneDay?.map((e) => e.key)).toEqual(['day1']);
+
+    const threeDays = readOverlappingCache({ start: new Date('2026-05-04T00:00:00Z'), end: new Date('2026-05-07T00:00:00Z') }, [c]);
+    expect(threeDays?.map((e) => e.key)).toEqual(['day1', 'day3']);
   });
 });

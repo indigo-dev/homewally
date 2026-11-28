@@ -16,6 +16,7 @@
     position: relative;
   }
   .shop-list {
+    container: shop-list / inline-size;
     background: color-mix(in srgb, var(--accent) 5%, var(--surface));
   }
   .shop-pane-head {
@@ -275,16 +276,42 @@
     font-size: 0.68rem;
   }
 
-  /* fullscreen button + photo-ready fullscreen dialog */
-  .shop-fs-btn {
+  /* list header actions (clear + fullscreen) and photo-ready fullscreen dialog */
+  .shop-head-actions {
     margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .shop-clear-btn,
+  .shop-fs-btn {
     min-height: 36px;
-    padding: 0 12px;
+    padding: 0 11px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     font-size: 0.85rem;
     white-space: nowrap;
+  }
+  .shop-clear-btn {
+    color: var(--danger);
+  }
+  .shop-clear-btn:hover {
+    background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  }
+  /* when the left pane is narrow on smaller tablets, keep both header buttons crisp as icon buttons */
+  @container shop-list (max-width: 430px) {
+    .shop-clear-btn,
+    .shop-fs-btn {
+      width: 38px;
+      padding: 0;
+      justify-content: center;
+    }
+    .shop-clear-btn span,
+    .shop-fs-btn span {
+      display: none;
+    }
   }
   .shop-fs-backdrop {
     padding: 16px;
@@ -424,6 +451,20 @@
     place-items: center;
     opacity: 0;
     pointer-events: none;
+  }
+  .shop-tile.on-list.fresh {
+    animation: shop-tile-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes shop-tile-in {
+    from {
+      opacity: 0;
+      transform: scale(0.86);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shop-tile.on-list.fresh {
+      animation: none;
+    }
   }
   .shop-tile.leaving {
     animation: shop-leave 0.45s ease-in forwards;
@@ -656,8 +697,12 @@
       grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     }
     .shop-pane-head h2,
-    .shop-list .shop-pane-head {
+    .shop-list .shop-count,
+    .shop-list .shop-pane-head:not(:has(.shop-head-actions)) {
       display: none;
+    }
+    .shop-list .shop-pane-head {
+      padding: 8px 12px;
     }
   }
 
