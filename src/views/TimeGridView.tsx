@@ -294,15 +294,16 @@ export function TimeGridView({ date, now, events, onEvent, onOpen, marks, days, 
           <div className="tg-gutter small muted">{t('common.allDay')}</div>
           {dayList.map((d) => {
             const list = allDay.filter((e) => overlaps(e.start, e.end, d, addDays(d, 1)));
+            const shown = days === 1 ? list : list.slice(0, 3);
             return (
               <div key={d.toISOString()} className="tg-allday-cell">
-                {list.slice(0, 3).map((e) => {
+                {shown.map((e) => {
                   const ms = membersOf(e, memberById);
                   return <AllDayChip key={e.key} e={e} members={ms} onClick={() => onEvent(e)} />;
                 })}
-                {list.length > 3 && (
+                {list.length > shown.length && (
                   <button className="more" onClick={() => onOpen('day', d)}>
-                    +{list.length - 3} weitere
+                    {t('calendar.moreEvents', { n: list.length - shown.length })}
                   </button>
                 )}
               </div>

@@ -715,6 +715,14 @@ export const de = {
     picture: 'Bild',
     where: 'Wo im Laden?',
     onList: 'Auf die Liste',
+    clearList: 'Leeren',
+    clearTitle: 'Einkaufsliste leeren?',
+    clearConfirm: {
+      one: '1 Artikel wird von der Einkaufsliste entfernt.',
+      other: 'Alle {n} Artikel werden von der Einkaufsliste entfernt.',
+    },
+    clearConfirmBtn: 'Liste leeren',
+    cleared: 'Einkaufsliste geleert',
   },
   frame: {
     fits: {
@@ -825,6 +833,9 @@ export const de = {
     notOnList: '{name} steht nicht auf der Einkaufsliste',
     checkedItem: '{name} abgehakt',
     boughtSpeech: { one: '{items} ist abgehakt.', other: '{items} sind abgehakt.' },
+    shoppingClearedLine: { one: 'Einkaufsliste geleert (1 Artikel)', other: 'Einkaufsliste geleert ({n} Artikel)' },
+    shoppingClearedSpeech: 'Die Einkaufsliste ist jetzt leer.',
+    shoppingAlreadyEmpty: 'Die Einkaufsliste ist schon leer.',
     todoNotFound: 'Kein offenes To-do „{text}“ gefunden',
     todoChecked: '„{text}“ erledigt',
     todoDone: '„{text}“ ist erledigt.',

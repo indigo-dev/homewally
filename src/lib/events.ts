@@ -13,15 +13,19 @@ export type CalStatus = { state: 'ok' } | { state: 'error'; message: string };
 
 const CACHE_PREFIX = 'fc.events.';
 const CACHE_INDEX = 'fc.events.index';
-const CACHE_MAX = 8;
+const CACHE_MAX = 12;
 /** ICS files are kept in memory this long when only the visible range changes */
 const TEXT_TTL_MS = 5 * 60_000;
 
 type Serialized = Omit<CalEvent, 'start' | 'end'> & { start: string; end: string };
 
-function cacheKey(range: DateRange, calendars: CalendarSource[]): string {
+function sigHash(calendars: CalendarSource[]): string {
   const sig = calendars.map((c) => c.id + ':' + c.memberIds.join(',')).join('|');
-  return `${range.start.getTime()}-${range.end.getTime()}-${hash(sig)}`;
+  return hash(sig);
+}
+
+function cacheKey(range: DateRange, calendars: CalendarSource[]): string {
+  return `${range.start.getTime()}-${range.end.getTime()}-${sigHash(calendars)}`;
 }
 
 function hash(s: string): string {
@@ -36,8 +40,32 @@ function readCache(key: string): CalEvent[] | null {
   return (raw as Serialized[]).map((e) => ({ ...e, start: new Date(e.start), end: new Date(e.end) }));
 }
 
+/**
+ * Falls back to overlapping cached ranges (e.g. Week / Month / Agenda) when the exact range has no cache entry yet.
+ * Keeps views like 1–6 days populated while loading, offline, or when a proxy request fails.
+ */
+export function readOverlappingCache(range: DateRange, calendars: CalendarSource[]): CalEvent[] | null {
+  const suffix = `-${sigHash(calendars)}`;
+  const startMs = range.start.getTime();
+  const endMs = range.end.getTime();
+  const lists: CalEvent[][] = [];
+  for (const k of arrayOf(storage.read(CACHE_INDEX), isString)) {
+    if (!k.endsWith(suffix)) continue;
+    const m = /^(-?\d+)-(-?\d+)$/.exec(k.slice(0, -suffix.length));
+    if (!m) continue;
+    const cStart = Number(m[1]);
+    const cEnd = Number(m[2]);
+    if (!Number.isFinite(cStart) || !Number.isFinite(cEnd)) continue;
+    if (cStart >= endMs || cEnd <= startMs) continue;
+    const items = readCache(k);
+    if (!items) continue;
+    lists.push(items.filter((e) => e.start.getTime() < endMs && e.end.getTime() > startMs));
+  }
+  return lists.length > 0 ? merge(lists) : null;
+}
+
 /** keeps the last CACHE_MAX ranges; caching is best effort (a full storage just skips it) */
-function writeCache(key: string, events: CalEvent[]): void {
+export function writeCache(key: string, events: CalEvent[]): void {
   const next = [key, ...arrayOf(storage.read(CACHE_INDEX), isString).filter((k) => k !== key)];
   for (const old of next.slice(CACHE_MAX)) storage.remove(CACHE_PREFIX + old);
   storage.write(CACHE_INDEX, next.slice(0, CACHE_MAX));
@@ -253,10 +281,14 @@ export function useEvents(
     const force = refreshNonce !== lastNonce.current;
     lastNonce.current = refreshNonce;
     const demo = demoEvents(members, range);
-    const cached = readCache(key);
-    // show cached events at once while the calendars load
+    const cached = readCache(key) ?? readOverlappingCache(range, active);
+    // show cached events (or overlapping in-memory events) at once while the calendars load
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState((s) => ({ ...s, events: merge([demo, cached ?? []]), loading: active.length > 0 }));
+    setState((s) => ({
+      ...s,
+      events: merge([demo, cached ?? s.events.filter((e) => !e.key.startsWith('demo-') && e.start < range.end && e.end > range.start)]),
+      loading: active.length > 0,
+    }));
 
     if (active.length === 0) {
       setState({ events: merge([demo]), loading: false, status: {}, lastUpdated: new Date() });
@@ -280,7 +312,7 @@ export function useEvents(
       );
       if (id !== runId.current) return;
       const real = merge(results);
-      if (Object.values(status).every((s) => s.state === 'ok')) writeCache(key, real);
+      if (Object.values(status).some((s) => s.state === 'ok')) writeCache(key, real);
       setState({ events: merge([demo, real]), loading: false, status, lastUpdated: new Date() });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

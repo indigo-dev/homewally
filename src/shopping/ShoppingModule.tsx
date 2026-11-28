@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { softly, vtItem } from '../lib/transition';
 import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
 import { useTapOrLongPress } from '../lib/hooks';
 import { Sym } from '../components/Sym';
 import { Modal } from '../components/Modal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import type { Paint } from '../lib/colors';
 import { useStore } from '../store';
 import { arrayOf, persisted, usePersisted } from '../lib/persisted';
@@ -73,6 +73,8 @@ function ItemSym({ item }: { item: ShopItem }) {
 }
 const tileStyle = (item: ShopItem, paint: Paint): CSSProperties => ({ ['--cat' as string]: paint(catColor.get(item.cat)) ?? '#8a8f98' });
 
+type UndoAction = { kind: 'one'; entry: ListEntry; name: string } | { kind: 'clear'; entries: ListEntry[] };
+
 export function ShoppingModule() {
   const shop = useShopping();
   const { paint } = useStore();
@@ -82,10 +84,13 @@ export function ShoppingModule() {
   /** pantry filter; empty = all departments */
   const cats = usePersisted(catsStore);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
-  const [undo, setUndo] = useState<{ entry: ListEntry; name: string } | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const [undo, setUndo] = useState<UndoAction | null>(null);
   const [creating, setCreating] = useState<{ name: string; cat: CategoryId } | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const undoTimer = useRef<number | undefined>(undefined);
+  const freshTimers = useRef<Map<string, number>>(new Map());
 
   const items = useMemo(() => {
     const hidden = new Set(shop.hidden);
@@ -136,27 +141,59 @@ export function ShoppingModule() {
   }, [items, shop.bought, q, editMode, catOk]);
   const exact = q && items.some((i) => norm(i.name) === q);
 
-  useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+  useEffect(() => {
+    const timers = freshTimers.current;
+    return () => {
+      window.clearTimeout(undoTimer.current);
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
+
+  const markFresh = (itemId: string) => {
+    const prev = freshTimers.current.get(itemId);
+    if (prev) window.clearTimeout(prev);
+    setFresh((s) => new Set(s).add(itemId));
+    freshTimers.current.set(
+      itemId,
+      window.setTimeout(() => {
+        freshTimers.current.delete(itemId);
+        setFresh((s) => {
+          if (!s.has(itemId)) return s;
+          const n = new Set(s);
+          n.delete(itemId);
+          return n;
+        });
+      }, 320),
+    );
+  };
+
+  const showUndo = (next: UndoAction) => {
+    window.clearTimeout(undoTimer.current);
+    setUndo(next);
+    undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
+  };
 
   const checkOff = (entry: ListEntry, item: ShopItem) => {
     if (leaving.has(entry.itemId)) return;
     setLeaving((s) => new Set(s).add(entry.itemId));
     window.setTimeout(() => {
-      softly(
-        () => {
-          shop.check(entry.itemId);
-          setLeaving((s) => {
-            const n = new Set(s);
-            n.delete(entry.itemId);
-            return n;
-          });
-        },
-        { items: true },
-      );
-      window.clearTimeout(undoTimer.current);
-      setUndo({ entry, name: item.name });
-      undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
+      shop.check(entry.itemId);
+      setLeaving((s) => {
+        const n = new Set(s);
+        n.delete(entry.itemId);
+        return n;
+      });
+      showUndo({ kind: 'one', entry, name: item.name });
     }, CHECK_MS);
+  };
+
+  const clearAll = () => {
+    const prev = [...shop.list];
+    shop.clearList();
+    setConfirmClear(false);
+    setFullscreen(false);
+    if (prev.length > 0) showUndo({ kind: 'clear', entries: prev });
   };
 
   const tapPantry = (item: ShopItem) => {
@@ -164,7 +201,9 @@ export function ShoppingModule() {
       if (confirm(t(item.custom ? 'shopping.confirmDelete' : 'shopping.confirmHide', { name: item.name }))) shop.removeItem(item);
       return;
     }
-    softly(() => shop.add(item.id), { items: true });
+    const isNew = !qtyById.has(item.id);
+    shop.add(item.id);
+    if (isNew) markFresh(item.id);
   };
 
   return (
@@ -189,27 +228,50 @@ export function ShoppingModule() {
             <h2>{t('shopping.title')}</h2>
             {listCount > 0 && <span className="shop-count">{listCount}</span>}
             {listCount > 0 && (
-              <button
-                className="btn shop-fs-btn"
-                onClick={() => setFullscreen(true)}
-                aria-label={t('shopping.fullscreen')}
-                title={t('shopping.fullscreen')}
-              >
-                <svg
-                  viewBox="0 0 20 20"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
+              <div className="shop-head-actions">
+                <button
+                  className="btn shop-clear-btn"
+                  onClick={() => setConfirmClear(true)}
+                  aria-label={t('shopping.clearList')}
+                  title={t('shopping.clearList')}
                 >
-                  <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" />
-                </svg>
-                <span>{t('shopping.fullscreen')}</span>
-              </button>
+                  <svg
+                    viewBox="0 0 20 20"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M3.5 5.5h13M8 3.5h4M6 5.5l.7 10.5a1.3 1.3 0 0 0 1.3 1.2h4a1.3 1.3 0 0 0 1.3-1.2L14 5.5M8.5 9v5M11.5 9v5" />
+                  </svg>
+                  <span>{t('shopping.clearList')}</span>
+                </button>
+                <button
+                  className="btn shop-fs-btn"
+                  onClick={() => setFullscreen(true)}
+                  aria-label={t('shopping.fullscreen')}
+                  title={t('shopping.fullscreen')}
+                >
+                  <svg
+                    viewBox="0 0 20 20"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" />
+                  </svg>
+                  <span>{t('shopping.fullscreen')}</span>
+                </button>
+              </div>
             )}
           </div>
           <div className="shop-scroll">
@@ -226,11 +288,7 @@ export function ShoppingModule() {
               <>
                 <div className="shop-group-head shop-list-hint">{t('shopping.tapToCheck')}</div>
                 {listGroups.map(({ cat, rows }) => (
-                  <div
-                    key={cat.id}
-                    className="shop-group shop-list-group vt-item"
-                    style={{ ['--cat' as string]: paint(cat.color), ...vtItem(`shop-group-${cat.id}`) }}
-                  >
+                  <div key={cat.id} className="shop-group shop-list-group" style={{ ['--cat' as string]: paint(cat.color) }}>
                     <div className="shop-group-head">
                       <Sym emoji={cat.icon} className="shop-head-sym" /> {cat.label}
                       <span className="shop-group-n">{rows.length}</span>
@@ -239,8 +297,8 @@ export function ShoppingModule() {
                       {rows.map(({ entry, item }) => (
                         <button
                           key={item.id}
-                          className={`shop-tile on-list vt-item ${leaving.has(item.id) ? 'leaving' : ''}`}
-                          style={{ ...tileStyle(item, paint), ...vtItem(`shop-${item.id}`) }}
+                          className={`shop-tile on-list ${leaving.has(item.id) ? 'leaving' : ''} ${fresh.has(item.id) ? 'fresh' : ''}`}
+                          style={tileStyle(item, paint)}
                           onClick={() => checkOff(entry, item)}
                           aria-label={
                             entry.qty > 1
@@ -265,12 +323,19 @@ export function ShoppingModule() {
           {undo && (
             <div className="shop-toast" role="status">
               <span>
-                <strong>{undo.name}</strong> {t('shopping.checked')}
+                {undo.kind === 'one' ? (
+                  <>
+                    <strong>{undo.name}</strong> {t('shopping.checked')}
+                  </>
+                ) : (
+                  t('shopping.cleared')
+                )}
               </span>
               <button
                 className="btn"
                 onClick={() => {
-                  shop.restore(undo.entry);
+                  if (undo.kind === 'one') shop.restore(undo.entry);
+                  else shop.restoreList(undo.entries);
                   window.clearTimeout(undoTimer.current);
                   setUndo(null);
                 }}
@@ -343,7 +408,7 @@ export function ShoppingModule() {
                       qty={qtyById.get(item.id) ?? 0}
                       editMode={false}
                       onTap={tapPantry}
-                      onLess={(id, qty) => softly(() => shop.setQty(id, qty), { items: true })}
+                      onLess={(id, qty) => shop.setQty(id, qty)}
                     />
                   ))}
                 </div>
@@ -370,7 +435,7 @@ export function ShoppingModule() {
                       qty={qtyById.get(item.id) ?? 0}
                       editMode={editMode}
                       onTap={tapPantry}
-                      onLess={(id, qty) => softly(() => shop.setQty(id, qty), { items: true })}
+                      onLess={(id, qty) => shop.setQty(id, qty)}
                     />
                   ))}
                   {!q && (
@@ -406,11 +471,23 @@ export function ShoppingModule() {
           onSave={(name, emoji, cat) => {
             const existing = items.find((i) => norm(i.name) === norm(name));
             const item = existing ?? shop.createItem(name, emoji, cat);
+            const isNew = !qtyById.has(item.id);
             shop.add(item.id);
+            if (isNew) markFresh(item.id);
             setCreating(null);
             setQuery('');
           }}
         />
+      )}
+      {confirmClear && (
+        <ConfirmDialog
+          title={t('shopping.clearTitle')}
+          confirmLabel={t('shopping.clearConfirmBtn')}
+          onConfirm={clearAll}
+          onClose={() => setConfirmClear(false)}
+        >
+          <p>{t('shopping.clearConfirm', { n: listCount })}</p>
+        </ConfirmDialog>
       )}
       {fullscreen && listCount > 0 && <FullscreenList groups={listGroups} count={listCount} onClose={() => setFullscreen(false)} />}
     </>

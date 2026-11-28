@@ -126,6 +126,8 @@ export interface Command {
   addShopping: ShopRequest[];
   /** item names that were bought */
   checkShopping: string[];
+  /** empty the whole shopping list */
+  clearShopping: boolean;
   addTodos: TodoRequest[];
   checkTodos: CheckTodoRequest[];
   addEvents: AddEventRequest[];
@@ -182,6 +184,7 @@ export const COMMAND_SCHEMA = {
       },
     },
     checkShopping: { type: 'ARRAY', items: { type: 'STRING' } },
+    clearShopping: { type: 'BOOLEAN' },
     addTodos: {
       type: 'ARRAY',
       items: {
@@ -313,6 +316,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  (auch bei Singular/Plural oder Umgangssprache, z. B. "ne Milch" → "Milch", "Apfel" → "Äpfel").',
     '  qty ist die Anzahl (ohne Angabe 1). Nur für neue Artikel category setzen.',
     '- checkShopping: gekaufte Dinge abhaken ("Milch ist gekauft", "hab die Eier") – Namen wie im Vorrat.',
+    '- clearShopping: true, wenn die gesamte Einkaufsliste geleert werden soll ("leere die Einkaufsliste", "lösch alles von der Einkaufsliste").',
     '- addTodos: neue Aufgaben und Erinnerungen ("erinnere Jan …", "auf die To-do-Liste"). text kurz und als Aufgabe formuliert.',
     '  due nur bei genanntem Tag.',
     '- checkTodos: erledigte Aufgaben ("Müll rausbringen ist erledigt") – text möglichst genau wie bei den offenen To-dos.',
@@ -371,6 +375,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  (also for singular/plural or casual speech, e.g. "a milk" → "Milk", "an apple" → "Apples").',
     '  qty is the number (1 if none is said). Set category only for new items.',
     '- checkShopping: things that were bought ("got the milk", "eggs are bought") – names as in the pantry.',
+    '- clearShopping: true when the entire shopping list should be emptied ("clear the shopping list", "empty the shopping list").',
     '- addTodos: new tasks and reminders ("remind Jan …", "put … on the to-do list"). text short and phrased as a task.',
     '  due only if a day is mentioned.',
     '- checkTodos: tasks that are done ("taking out the rubbish is done") – text as close as possible to the open to-dos.',
@@ -494,6 +499,7 @@ export function parseCommand(raw: unknown): Command {
     transcript: str(r.transcript),
     addShopping,
     checkShopping: strs(r.checkShopping),
+    clearShopping: r.clearShopping === true,
     addTodos,
     checkTodos,
     addEvents,
@@ -514,6 +520,7 @@ export function parseCommand(raw: unknown): Command {
 export const isEmpty = (c: Command) =>
   !c.addShopping.length &&
   !c.checkShopping.length &&
+  !c.clearShopping &&
   !c.addTodos.length &&
   !c.checkTodos.length &&
   !c.addEvents.length &&

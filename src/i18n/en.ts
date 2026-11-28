@@ -713,6 +713,14 @@ export const en: Messages = {
     picture: 'Picture',
     where: 'Where in the shop?',
     onList: 'Put on the list',
+    clearList: 'Clear',
+    clearTitle: 'Clear shopping list?',
+    clearConfirm: {
+      one: '1 item will be removed from the shopping list.',
+      other: 'All {n} items will be removed from the shopping list.',
+    },
+    clearConfirmBtn: 'Clear list',
+    cleared: 'Shopping list cleared',
   },
   frame: {
     fits: {
@@ -823,6 +831,9 @@ export const en: Messages = {
     notOnList: '{name} is not on the shopping list',
     checkedItem: '{name} ticked off',
     boughtSpeech: { one: '{items} is ticked off.', other: '{items} are ticked off.' },
+    shoppingClearedLine: { one: 'Shopping list cleared (1 item)', other: 'Shopping list cleared ({n} items)' },
+    shoppingClearedSpeech: 'The shopping list is now empty.',
+    shoppingAlreadyEmpty: 'The shopping list is already empty.',
     todoNotFound: 'No open to-do “{text}” found',
     todoChecked: '“{text}” done',
     todoDone: '“{text}” is done.',
