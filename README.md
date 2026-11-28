@@ -199,6 +199,8 @@ voice answers and optional event reminders aloud.
 - The workflow `.github/workflows/android.yml` builds a signed AAB on every push to `main` and uploads it to Google Play
   (internal testing), so the tablets update themselves. Required repository secrets are listed at the top of the
   workflow file.
+- Store listing metadata, graphics and privacy policy live in `play/` and `public/privacy.html` and can be synced to
+  Google Play via `.github/workflows/play-store.yml` (`node scripts/play-sync.mjs`).
 
 ## Set up a tablet or computer
 

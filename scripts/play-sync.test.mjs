@@ -1,0 +1,41 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = resolve(process.cwd());
+
+describe('Play Store metadata & privacy policy', () => {
+  it('keeps DE and EN store listing texts within Google Play character limits', () => {
+    for (const lang of ['de-DE', 'en-US']) {
+      const dir = resolve(ROOT, 'play/listings', lang);
+      const title = readFileSync(resolve(dir, 'title.txt'), 'utf8').trim();
+      const shortDesc = readFileSync(resolve(dir, 'short-description.txt'), 'utf8').trim();
+      const fullDesc = readFileSync(resolve(dir, 'full-description.txt'), 'utf8').trim();
+
+      expect(title.length).toBeGreaterThan(0);
+      expect(title.length).toBeLessThanOrEqual(30);
+      expect(shortDesc.length).toBeGreaterThan(10);
+      expect(shortDesc.length).toBeLessThanOrEqual(80);
+      expect(fullDesc.length).toBeGreaterThan(100);
+      expect(fullDesc.length).toBeLessThanOrEqual(4000);
+    }
+  });
+
+  it('has valid Play Store contact details and required store graphics', () => {
+    const details = JSON.parse(readFileSync(resolve(ROOT, 'play/details.json'), 'utf8'));
+    expect(details.packageName).toBe('io.github.indigodev.homewally');
+    expect(details.contactEmail).toContain('@');
+    expect(details.contactWebsite).toMatch(/^https:\/\//);
+
+    expect(existsSync(resolve(ROOT, 'play/graphics/icon.png'))).toBe(true);
+    expect(existsSync(resolve(ROOT, 'play/graphics/featureGraphic.png'))).toBe(true);
+  });
+
+  it('ships a bilingual privacy policy page in public/privacy.html', () => {
+    const html = readFileSync(resolve(ROOT, 'public/privacy.html'), 'utf8');
+    expect(html).toContain('id="de"');
+    expect(html).toContain('id="en"');
+    expect(html).toContain('io.github.indigodev.homewally');
+    expect(html).toContain('FOREGROUND_SERVICE_MICROPHONE');
+  });
+});

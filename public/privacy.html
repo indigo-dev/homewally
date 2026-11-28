@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HomeWally – Datenschutzerklärung / Privacy Policy</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <style>
+      :root {
+        --bg: #f6f7fb;
+        --surface: #ffffff;
+        --text: #16182c;
+        --muted: #5b607a;
+        --line: rgba(22, 24, 44, 0.12);
+        --accent: #fb923c;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f0d2c;
+          --surface: #18163a;
+          --text: #f3f4ff;
+          --muted: #a6abd1;
+          --line: rgba(255, 255, 255, 0.12);
+          --accent: #fb923c;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+        padding: 32px 16px 64px;
+      }
+      main {
+        max-width: 780px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 32px clamp(20px, 4vw, 44px);
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 24px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .brand img {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+      }
+      .brand h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      .lang-nav {
+        display: flex;
+        gap: 8px;
+      }
+      .lang-nav a {
+        color: var(--text);
+        text-decoration: none;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+      h2 {
+        margin-top: 28px;
+        font-size: 1.25rem;
+      }
+      h3 {
+        margin-top: 20px;
+        font-size: 1.02rem;
+      }
+      p,
+      li {
+        color: var(--text);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid var(--line);
+        margin: 40px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <img src="./icon-192.png" alt="HomeWally" />
+          <div>
+            <h1>HomeWally</h1>
+            <div class="muted">Datenschutzerklärung &amp; Privacy Policy</div>
+          </div>
+        </div>
+        <nav class="lang-nav" aria-label="Language">
+          <a href="#de">Deutsch</a>
+          <a href="#en">English</a>
+          <a href="./">Zur App</a>
+        </nav>
+      </header>
+
+      <section id="de">
+        <h2>Datenschutzerklärung (Deutsch)</h2>
+        <p class="muted">
+          Stand: November 2026 · Gilt für die Android-App <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>) und die
+          Web-App.
+        </p>
+
+        <h3>1. Grundsatz: Alles bleibt auf deinem Gerät</h3>
+        <p>
+          HomeWally benötigt kein Benutzerkonto, betreibt keinen eigenen Server und verwendet weder Werbung noch Tracking- oder
+          Analyse-SDKs. Alle von dir eingegebenen Daten – Familienmitglieder, Kalender-Links, lokale Termine, Geburtstage, Stundenpläne,
+          To-dos, Einkaufsliste, Wetter-Orte, Einstellungen, Spielstände und lokale Fotos – werden ausschließlich lokal auf deinem Gerät
+          gespeichert (<code>localStorage</code> und <code>IndexedDB</code>).
+        </p>
+
+        <h3>2. Optionale Verbindungen zu externen Diensten</h3>
+        <p>Nur für Funktionen, die du aktiv nutzt, verbindet sich die App direkt von deinem Gerät mit den jeweiligen Anbietern:</p>
+        <ul>
+          <li>
+            <strong>Kalender-Abonnements (ICS):</strong> Wenn du eigene Kalender-Links (z. B. Google, Outlook, iCloud) hinterlegst, lädt die
+            Android-App diese direkt vom jeweiligen Anbieter. In der Web-App erfolgt der Abruf optional über deinen selbst eingerichteten
+            Proxy (z. B. Cloudflare Worker).
+          </li>
+          <li>
+            <strong>Wetter &amp; Unwetterwarnungen:</strong> Für gewählte Orte werden Vorhersagen, Pollen- und UV-Daten bei
+            <a href="https://open-meteo.com" rel="noopener noreferrer">Open-Meteo</a> sowie amtliche DWD-Warnungen bei
+            <a href="https://brightsky.dev" rel="noopener noreferrer">Bright Sky</a> abgerufen.
+          </li>
+          <li>
+            <strong>Feiertage &amp; Schulferien:</strong> Abruf über die
+            <a href="https://www.openholidaysapi.org" rel="noopener noreferrer">OpenHolidays API</a> anhand des gewählten Bundeslands.
+          </li>
+          <li>
+            <strong>Sprachsteuerung (optional, standardmäßig aus):</strong> Erst wenn du einen eigenen
+            <strong>Google-Gemini-API-Key</strong> hinterlegst und einen Sprachbefehl startest, wird die kurze Sprachaufnahme zusammen mit
+            notwendigem Kontext (Familiennamen, Wetter-Orte, Vorratsliste, offene To-dos und ggf. lokale Termine/Geburtstage) direkt an die
+            Google Gemini API gesendet, um deinen Befehl auszuführen. Der API-Key wird niemals in Sicherungsdateien exportiert.
+          </li>
+          <li>
+            <strong>Demodaten (optional):</strong> Wenn du die Demo-Familie lädst, werden Beispielbilder von
+            <code>picsum.photos</code> geladen.
+          </li>
+        </ul>
+
+        <h3>3. Android-Berechtigungen</h3>
+        <ul>
+          <li>
+            <strong>Mikrofon (<code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code>):</strong> Optional für Sprachbefehle,
+            das komplett offline laufende Aktivierungswort „Hey Wally“ (lokale Erkennung per <code>sherpa-onnx</code>) sowie die optionale
+            Stille-Erkennung zum automatischen Bildschirm-Abschalten. Die lokale Erkennung verarbeitet Audio ausschließlich im
+            Arbeitsspeicher des Geräts – es wird nichts gespeichert oder übertragen.
+          </li>
+          <li>
+            <strong>Standort (<code>ACCESS_COARSE_LOCATION</code> / <code>ACCESS_FINE_LOCATION</code>):</strong>
+            Optional und nur auf ausdrückliches Tippen auf „Meinen Standort verwenden“ im Wetter-Bereich, um den nächstgelegenen Ort über
+            Open-Meteo zu ermitteln. Der Standort wird nicht dauerhaft getrackt.
+          </li>
+          <li>
+            <strong>Installierte Apps &amp; Deinstallation (<code>REQUEST_DELETE_PACKAGES</code>):</strong> Ausschließlich lokal auf dem
+            Gerät, damit HomeWally optional als Android-Startbildschirm (Launcher) genutzt werden kann. Es werden keine App-Listen
+            übertragen.
+          </li>
+        </ul>
+
+        <h3>4. Sicherung (Export/Import) &amp; Löschung</h3>
+        <p>
+          Über <em>Einstellungen → Sicherung</em> kannst du deine lokalen Daten als JSON-Datei exportieren, importieren oder das Gerät
+          vollständig zurücksetzen. Durch das Zurücksetzen oder Deinstallieren der App werden sämtliche lokalen Daten sofort gelöscht.
+        </p>
+
+        <h3>5. Kontakt</h3>
+        <p>
+          Verantwortlicher Entwickler: <strong>indigo-dev</strong><br />
+          E-Mail: <a href="mailto:dj.lenz@gmail.com">dj.lenz@gmail.com</a><br />
+          Projektseite: <a href="https://github.com/indigo-dev/homewally" rel="noopener noreferrer">github.com/indigo-dev/homewally</a>
+        </p>
+      </section>
+
+      <hr />
+
+      <section id="en" lang="en">
+        <h2>Privacy Policy (English)</h2>
+        <p class="muted">
+          Last updated: November 2026 · Applies to the Android app <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>)
+          and the web app.
+        </p>
+
+        <h3>1. Local-First by Design</h3>
+        <p>
+          HomeWally requires no user account, operates no developer backend server, and contains no ads, analytics, or tracking SDKs. All
+          data you enter – family members, calendar links, local events, birthdays, timetables, to-dos, shopping list, weather places,
+          settings, game scores, and local photos – is stored exclusively on your device (<code>localStorage</code> and
+          <code>IndexedDB</code>).
+        </p>
+
+        <h3>2. Optional Third-Party Connections</h3>
+        <p>Only when you actively use the corresponding feature does the app connect directly from your device to:</p>
+        <ul>
+          <li>
+            <strong>Calendar Subscriptions (ICS):</strong> The Android app fetches your configured calendar links (e.g. Google, Outlook,
+            iCloud) directly from your calendar provider. The web app optionally uses your own private CORS proxy (e.g. Cloudflare Worker).
+          </li>
+          <li>
+            <strong>Weather &amp; Warnings:</strong> Forecasts, pollen, and UV data are fetched from
+            <a href="https://open-meteo.com" rel="noopener noreferrer">Open-Meteo</a>; official German DWD warnings from
+            <a href="https://brightsky.dev" rel="noopener noreferrer">Bright Sky</a>.
+          </li>
+          <li>
+            <strong>Public &amp; School Holidays:</strong> Fetched from
+            <a href="https://www.openholidaysapi.org" rel="noopener noreferrer">OpenHolidays API</a> for your selected region.
+          </li>
+          <li>
+            <strong>Voice Control (optional, off by default):</strong> Only if you enter your own <strong>Google Gemini API key</strong> and
+            trigger a voice command is your short audio recording sent directly to the Google Gemini API together with the context needed to
+            fulfill the command (family member names, weather places, pantry list, open to-dos, and optional local events/birthdays). Your
+            API key is never included in backup exports.
+          </li>
+          <li>
+            <strong>Demo Data (optional):</strong> Loading the optional demo family fetches sample photos from <code>picsum.photos</code>.
+          </li>
+        </ul>
+
+        <h3>3. Android Permissions</h3>
+        <ul>
+          <li>
+            <strong>Microphone (<code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code>):</strong> Optional, used for voice
+            commands, completely offline on-device “Hey Wally” wake-word detection (<code>sherpa-onnx</code>), and optional room-silence
+            auto-sleep. On-device audio processing happens strictly in memory and is never stored or uploaded.
+          </li>
+          <li>
+            <strong>Location (<code>ACCESS_COARSE_LOCATION</code> / <code>ACCESS_FINE_LOCATION</code>):</strong> Optional, requested only
+            when you explicitly tap “Use my location” in Weather to look up local forecasts via Open-Meteo. Location is never tracked in the
+            background.
+          </li>
+          <li>
+            <strong>Installed Apps &amp; Uninstall (<code>REQUEST_DELETE_PACKAGES</code>):</strong> Used strictly locally on-device so
+            HomeWally can operate as an Android home-screen launcher. No list of installed apps ever leaves your device.
+          </li>
+        </ul>
+
+        <h3>4. Backup &amp; Data Deletion</h3>
+        <p>
+          In <em>Settings → Backup</em> you can export your local data as a JSON file, import a backup, or reset the app completely.
+          Resetting or uninstalling HomeWally immediately deletes all locally stored data.
+        </p>
+
+        <h3>5. Contact</h3>
+        <p>
+          Developer: <strong>indigo-dev</strong><br />
+          Email: <a href="mailto:dj.lenz@gmail.com">dj.lenz@gmail.com</a><br />
+          Project page: <a href="https://github.com/indigo-dev/homewally" rel="noopener noreferrer">github.com/indigo-dev/homewally</a>
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

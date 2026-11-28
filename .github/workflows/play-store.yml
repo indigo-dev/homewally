@@ -1,0 +1,24 @@
+name: Play Store Listing Sync
+
+# Updates Google Play Store texts, contact details, and graphics from `play/` using the same
+# PLAY_SERVICE_ACCOUNT_JSON secret already used by `.github/workflows/android.yml`.
+# Trigger manually from GitHub → Actions → "Play Store Listing Sync" → "Run workflow".
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Sync Play Store metadata & graphics
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play-sync.mjs

@@ -1,0 +1,21 @@
+HomeWally verwandelt dein Android-Tablet in den gemeinsamen Familien-Kalender und Wand-Hub – ganz ohne Benutzerkonto, Abo oder eigenen Server. Alle Daten bleiben lokal auf deinem Gerät.
+
+ALLES FÜR DIE FAMILIE AUF EINEN BLICK
+• Übersicht (Dashboard): Anpassbare Widgets in mehreren Größen für Uhrzeit, Wetter, heutige & morgige Termine, Stundenplan, To-dos, Einkaufsliste, Fotos, Ferien-Countdown, Pollen/UV, Familien-Status, App-Verknüpfungen und Live-Akkustand.
+• Gemeinsamer Kalender: 1–6 Tage, Woche, Monat, Jahr und Agenda. Abonniere bestehende ICS-Kalender (Google, Outlook, iCloud u. a.) direkt ohne Login, lege lokale Familientermine (einmalig oder wiederkehrend) an und verwalte Geburtstage inkl. Altersanzeige sowie Feiertage & Schulferien.
+• Personen-Filter: Ein Tipp auf ein Familienmitglied zeigt nur dessen Termine, Aufgaben und Stundenplan.
+• Stundenplan: Farbige Fächer und Klingelzeiten für Schulkinder (Mo–Fr) mit aktueller Stunde und Ferien-Erkennung.
+• To-dos & Einkaufsliste: Freie Pinnwand für Familien-Aufgaben und nach Abteilungen sortierte Einkaufsliste mit praktischer Vollbild-Ansicht zum Abfotografieren.
+• Wetter & Warnungen: Mehrere Orte, Stunden- und Tagesvorschau, Pollen, UV-Index und amtliche DWD-Wetterwarnungen.
+• Fotorahmen & Bildschirmschoner: Lokales Fotoalbum mit Diashow, analogen/digitalen Zifferblättern (auch Wortuhr) und Tagesterminen.
+• Töne & Termin-Erinnerungen: Sanfte, lokal erzeugte Klänge mit Ruhezeit und dezenten Erinnerungsbannern (optional mit Sprachansage).
+• Spielecke (optional): Kleine Familienspiele mit einstellbarem Tageslimit und Öffnungszeiten.
+
+GEMACHT FÜRS WAND-TABLET
+• Optional als Android-Startbildschirm (Launcher) nutzbar – inklusive Apps-Übersicht.
+• Bildschirm-Energiesparen: Automatisches Abschalten oder Schwarz-Dimmen nach Inaktivität oder Stille im Raum sowie Nacht-Ruhezeit.
+• Optionale Sprachsteuerung: Mit deinem eigenen Google-Gemini-API-Key und komplett lokalem Offline-Aktivierungswort „Hey Wally“ – auch über dem Fotorahmen.
+• 7 Designs (inkl. HomeWally-Design & Glas-Stile) im Hell- und Dunkelmodus sowie vollständiger JSON-Export/Import.
+
+DATENSCHUTZ
+Keine Registrierung, keine Werbung, kein Tracking. Alle persönlichen Daten und Fotos bleiben direkt auf deinem Gerät.
