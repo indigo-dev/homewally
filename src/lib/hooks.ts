@@ -85,7 +85,7 @@ const LONG_PRESS_MS = 450;
  * Tap vs. long press on one button (filter chips): returns the handlers to spread onto it.
  * A finger that moves (scrolling the chip bar) cancels the long press; the click after a long press is swallowed.
  */
-export function useTapOrLongPress(onTap: () => void, onLongPress: () => void) {
+export function useTapOrLongPress(onTap: () => void, onLongPress: () => void, delayMs = LONG_PRESS_MS) {
   const timer = useRef<number | undefined>(undefined);
   const start = useRef<{ x: number; y: number } | null>(null);
   const fired = useRef(false);
@@ -104,7 +104,7 @@ export function useTapOrLongPress(onTap: () => void, onLongPress: () => void) {
         fired.current = true;
         timer.current = undefined;
         onLongPress();
-      }, LONG_PRESS_MS);
+      }, delayMs);
     },
     onPointerMove: (e: { clientX: number; clientY: number }) => {
       const s = start.current;

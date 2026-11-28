@@ -112,9 +112,20 @@ Die strengen Layout-Regeln des Dashboards (Höhe/Länge, Raster-Stabilität, sau
 
 ---
 
-## 8. Allgemeine Projekt-Standards
+## 8. Tests & Dokumentation (`README.md`)
+
+- **Automatisierte Tests (Pflicht):**
+  - Jede neue Funktion, Geschäftslogik, Store-Persistenz, Hilfsfunktion und Native-Bridge muss durch gezielte automatisierte Tests (Vitest) abgedeckt sein – inklusive Randfällen, ungültigen Eingaben, Fehlerpfaden und Abwärtskompatibilität.
+  - Bei Bugfixes möglichst einen Regressionstest ergänzen, der den ursprünglichen Fehler ohne Fix nachstellt.
+  - Bei UI- und Plattform-Features mindestens die zustandssteuernde Logik (Pure Helpers, Wrapper, Fallbacks) mit Tests absichern.
+  - Vor jeder Fertigmeldung / jedem Commit muss `npm run check` (`typecheck`, `lint`, `format:check`, `test`) sowie `npm run build` fehlerfrei durchlaufen (in Windows PowerShell via `npm.cmd`).
+- **Dokumentation (`README.md`) mit Augenmaß:**
+  - Wichtige, benutzerrelevante neue Features, geänderte Workflows oder neue Build-/Setup-Schritte prägnant in `README.md` dokumentieren.
+  - Nicht jedes kleine interne Detail aufführen – die `README.md` soll übersichtlich, aktuell und gut lesbar bleiben.
+
+---
+
+## 9. Allgemeine Projekt-Standards
 
 - **Audio-Feedback:** Bei passenden Nutzeraktionen (z. B. Abhaken, Anlegen, Löschen) konsistent `src/lib/sounds.ts` anbinden (respektiert Stummschaltung und Ruhezeit).
 - **Mitglieder-Löschung & Datenintegrität:** Wenn neue Daten auf Familienmitglieder referenzieren, beim Entfernen eines Mitglieds (`src/store.tsx`) verwaiste Referenzen sauber bereinigen.
-- **Verifikation vor Abschluss:** Vor jeder Fertigmeldung / jedem Commit muss `npm run check` (`typecheck`, `lint`, `format:check`, `test`) sowie `npm run build` fehlerfrei durchlaufen (in Windows PowerShell via `npm.cmd`).
-- **Dokumentation:** Bei neuen sichtbaren Features `README.md` aktuell halten.

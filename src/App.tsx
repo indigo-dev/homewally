@@ -17,7 +17,11 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { VoiceButton } from './voice/VoiceButton';
 import { EventReminders } from './components/EventReminders';
 import { useBatteryMonitor } from './lib/battery';
+import { isQuietTime, useSoundSettings } from './lib/sounds';
+import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
+import { updateVoiceSettings, useVoiceSettings } from './voice/settings';
 import { isNative, onAndroidBack, setSystemBars } from './native/launcher';
+import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
 import { t, useLanguage } from './i18n';
 
 /** the open module, per device */
@@ -75,8 +79,116 @@ export function App() {
   // selected photos that still exist, in album order
   const frameIds = (photos ?? []).filter((p) => frameCfg.selected.includes(p.id)).map((p) => p.id);
 
-  useWakeLock(settings.keepAwake);
+  // Android wake-word ("Hey Wally") & screen power saving
+  const voice = useVoiceSettings();
+  const sounds = useSoundSettings();
+  const power = usePowerSettings();
+  const [clockHour, setClockHour] = useState(() => new Date().getHours());
+  useEffect(() => onMinute(() => setClockHour(new Date().getHours())), []);
+  const quietNow = isQuietTime(sounds, new Date(2000, 0, 1, clockHour));
+  const [asleep, setAsleep] = useState(false);
+  const effectiveAsleep = power.sleepEnabled && asleep;
+  const [wakeError, setWakeError] = useState<'permission' | 'failed' | null>(null);
+  const voiceActiveRef = useRef(false);
+
+  const wakeUp = useCallback(() => {
+    lastInteraction.current = Date.now();
+    setAsleep(false);
+    setScreenDim(false);
+  }, [setAsleep]);
+
+  const effectiveKeepAwake = shouldKeepScreenAwake({
+    keepAwake: settings.keepAwake,
+    power,
+    quietNow,
+    asleep: effectiveAsleep,
+    isNative,
+  });
+
+  useWakeLock(effectiveKeepAwake);
   useBatteryMonitor();
+
+  // coordinate native foreground microphone service for "Hey Wally" and/or silence-based auto-sleep
+  const wakeCfg = computeWakeServiceConfig({
+    isNative,
+    hasApiKey: Boolean(voice.apiKey),
+    wakeWord: voice.wakeWord,
+    keepAwake: settings.keepAwake,
+    power,
+    quietNow,
+  });
+  const wakeCfgKey = wakeCfg
+    ? `${wakeCfg.wakeWord}|${wakeCfg.soundMonitor}|${wakeCfg.soundThreshold}|${wakeCfg.keepCpuAwake}|${wakeCfg.wakeOnSound}`
+    : 'off';
+
+  useEffect(() => {
+    if (!isNative) return;
+    if (!wakeCfg) {
+      void stopWakeWord();
+      return;
+    }
+    let cancelled = false;
+    void startWakeWord(wakeCfg).then((res) => {
+      if (cancelled || res.ok) return;
+      if (res.code === 'PERMISSION_DENIED') {
+        if (wakeCfg.wakeWord) updateVoiceSettings({ wakeWord: false });
+        setWakeError('permission');
+      } else if (res.code === 'START_FAILED') {
+        setWakeError('failed');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // wakeCfgKey captures all primitive fields of wakeCfg
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wakeCfgKey]);
+
+  useEffect(() => () => void stopWakeWord(), []);
+
+  // reset sleep when waking the tablet physically (power button / double-tap)
+  useEffect(() => {
+    if (!isNative) return;
+    const onVis = () => {
+      if (document.visibilityState === 'visible') wakeUp();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [wakeUp]);
+
+  // room sound keeps the tablet awake in "silence" trigger mode (and wakes it if wakeOnSound is enabled)
+  useEffect(() => {
+    if (!isNative || !power.sleepEnabled || power.trigger !== 'silence') return;
+    return onSoundActivity(() => {
+      lastInteraction.current = Date.now();
+      if (power.wakeOnSound) {
+        setAsleep(false);
+        setScreenDim(false);
+      }
+    });
+  }, [power.sleepEnabled, power.trigger, power.wakeOnSound]);
+
+  // auto-sleep check every 15s (Android only, never while Settings or an active voice command is open)
+  useEffect(() => {
+    if (!isNative || !power.sleepEnabled || settingsOpen || effectiveAsleep) return;
+    const id = window.setInterval(() => {
+      if (voiceActiveRef.current) {
+        lastInteraction.current = Date.now();
+        return;
+      }
+      if (Date.now() - lastInteraction.current >= power.sleepMinutes * 60_000) {
+        setAsleep(true);
+      }
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [power.sleepEnabled, power.sleepMinutes, settingsOpen, effectiveAsleep]);
+
+  const dimStandby = isNative && effectiveAsleep && power.method === 'dim' && !(quietNow && power.sleepInQuietHours);
+  useEffect(() => {
+    if (!isNative) return;
+    setScreenDim(dimStandby);
+    return () => setScreenDim(false);
+  }, [dimStandby]);
   // the games corner or the school area was switched off while open: back to the overview
   const games = useGamesSettings();
   useEffect(() => {
@@ -133,7 +245,10 @@ export function App() {
 
   // after inactivity go back to the dashboard (wall display mode)
   useEffect(() => {
-    const mark = () => (lastInteraction.current = Date.now());
+    const mark = () => {
+      lastInteraction.current = Date.now();
+      setAsleep(false);
+    };
     window.addEventListener('pointerdown', mark, { passive: true });
     window.addEventListener('keydown', mark);
     return () => {
@@ -166,10 +281,14 @@ export function App() {
     [frameCfg.screensaverMin, settingsOpen, frame, canFrame],
   );
 
-  // Android back button (the launcher itself never closes): photo frame, then settings, then the overview
+  // Android back button (the launcher itself never closes): standby, photo frame, then settings, then the overview
   useEffect(
     () =>
       onAndroidBack(() => {
+        if (asleep) {
+          wakeUp();
+          return;
+        }
         lastInteraction.current = Date.now();
         if (frame) setFrame(null);
         else if (settingsOpen) {
@@ -178,7 +297,7 @@ export function App() {
         } else if (dashEditing) setDashEditing(false);
         else goModule('dashboard');
       }),
-    [frame, settingsOpen, dashEditing, goModule],
+    [asleep, wakeUp, frame, settingsOpen, dashEditing, goModule],
   );
 
   const openSettings = (tab?: SettingsTab) => {
@@ -278,8 +397,43 @@ export function App() {
         </ErrorBoundary>
       </div>
       <ErrorBoundary label={t('titles.voice')} fallback={null} retrySec={0}>
-        <VoiceButton onOpenModule={goModule} onSettings={() => openSettings('voice')} />
+        <VoiceButton
+          onOpenModule={(id) => {
+            setFrame(null);
+            goModule(id);
+          }}
+          onSettings={() => {
+            setFrame(null);
+            openSettings('voice');
+          }}
+          onWakeActivity={() => {
+            wakeUp();
+            wakeScreen();
+          }}
+          onActiveChange={(active) => {
+            voiceActiveRef.current = active;
+            if (active) lastInteraction.current = Date.now();
+          }}
+          wakeQuiet={quietNow}
+          wakeError={wakeError}
+          onDismissWakeError={() => setWakeError(null)}
+        />
       </ErrorBoundary>
+      {dimStandby && (
+        <button
+          type="button"
+          className="power-standby"
+          aria-label={t('settings.device.powerStandbyLabel')}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+          }}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            wakeUp();
+          }}
+        />
+      )}
       {frame && canFrame && (
         <ErrorBoundary label={t('titles.frame')} fallback={null} retrySec={0} onError={() => setFrame(null)}>
           <Suspense fallback={null}>

@@ -10,6 +10,8 @@ export interface VoiceSettings {
   model: string;
   /** read answers aloud */
   speak: boolean;
+  /** Android-only: offline "Hey Wally" wake-word listener (off by default) */
+  wakeWord: boolean;
 }
 
 /** Google's recommendation for new projects (Nov 2026): fast, cheap, audio input, structured output. */
@@ -24,6 +26,7 @@ const voiceStore = persisted<VoiceSettings>('fc.voice', (raw) => {
     apiKey: typeof v.apiKey === 'string' ? v.apiKey.trim() : '',
     model: typeof v.model === 'string' && v.model.trim() && !RETIRED.test(v.model.trim()) ? v.model.trim() : DEFAULT_MODEL,
     speak: typeof v.speak === 'boolean' ? v.speak : true,
+    wakeWord: typeof v.wakeWord === 'boolean' ? v.wakeWord : false,
   };
 });
 
