@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Group, Row, Switch } from './controls';
 import { DEFAULT_MODEL, updateVoiceSettings, useVoiceSettings } from '../voice/settings';
 import { listModels, VoiceError, type ModelInfo } from '../voice/gemini';
+import { isNative } from '../native/launcher';
 import { t } from '../i18n';
 
 type Test = { busy: true } | { busy: false; ok: boolean; text: string };
@@ -95,6 +96,15 @@ export function VoiceTab() {
           <Row label={t('settings.voice.speak')} hint={t('settings.voice.speakHint')}>
             <Switch checked={voice.speak} onChange={(speak) => updateVoiceSettings({ speak })} label={t('settings.voice.speak')} />
           </Row>
+          {isNative && (
+            <Row label={t('settings.voice.wakeWord')} hint={t('settings.voice.wakeWordHint')}>
+              <Switch
+                checked={voice.wakeWord}
+                onChange={(wakeWord) => updateVoiceSettings({ wakeWord })}
+                label={t('settings.voice.wakeWord')}
+              />
+            </Row>
+          )}
         </div>
       </Group>
 

@@ -46,12 +46,17 @@ The app speaks German and English (Settings → Device, or the device language).
   reminder banner – even over the screensaver – with optional chime and spoken announcement.
 - **Voice control (optional):** a microphone button; the spoken request goes to Google Gemini with your own API key
   (Settings → Voice control). It adds/checks to-dos and shopping items, creates/deletes local events and birthdays
-  (with Undo), answers questions about events, weather, shopping, to-dos and timetables, and opens any area.
+  (with Undo), answers questions about events, weather, shopping, to-dos and timetables, and opens any area. In the
+  Android app, an optional 100% offline **“Hey Wally”** wake word (via `sherpa-onnx`, off by default) can be toggled
+  anytime by pressing and holding the microphone button (or in Settings → Voice control) – it also works over the photo
+  frame and automatically pauses during quiet hours.
 - **Apps (Android app only):** lists and starts installed apps, so the tablet can use HomeWally as its home screen.
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
-- **Wall mode:** the screen stays on, the app returns to the overview after inactivity, refreshes itself and works
-  offline from its cache.
+- **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
+  and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
+  can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
+  quiet hours at night, and wake back up via “Hey Wally”, tap or room sound.
 
 ## Design
 
@@ -74,8 +79,8 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Reset the app:** Settings → Backup puts the app back into its first-start state on this device.
 - **Full backup (export/import):** Settings → Backup exports all device data as JSON (people, calendars, local events,
   birthdays, timetables, settings, to-dos, shopping list, weather places, dashboard layout, photo frame settings, games
-  & records, sound/reminder settings and module order) to back it up or move it to another device. Local photos and the
-  Gemini API key stay on the device.
+  & records, sound/reminder settings, power saving settings and module order) to back it up or move it to another
+  device. Local photos and the Gemini API key stay on the device.
 
 ## Run locally
 
@@ -187,7 +192,8 @@ voice answers and optional event reminders aloud.
 
 - Native project: `android/`; configuration: `capacitor.config.ts` (package name `io.github.indigodev.homewally` –
   fixed in the Play Store, never change it).
-- Build locally: `npm run android:sync` (build + `cap sync`), then open `android/` in Android Studio.
+- Build locally: `npm run android:sync` (downloads the offline `sherpa-onnx` wake-word library & model via
+  `npm run wakeword:fetch`, builds the web bundle and runs `cap sync`), then open `android/` in Android Studio.
 - App icon: adaptive icon (background, foreground and a monochrome layer for themed icons) as vector drawables in
   `android/app/src/main/res/drawable/`; the web icons are in `public/`.
 - The workflow `.github/workflows/android.yml` builds a signed AAB on every push to `main` and uploads it to Google Play
@@ -239,13 +245,14 @@ src/
   lib/birthdays.ts      local unassigned birthdays calendar (yearly all-day events)
   lib/backup.ts         full JSON export and import across all areas
   lib/sounds.ts         synthesized Web Audio sounds, quiet hours and reminder settings
+  lib/power.ts          Android screen auto-sleep & room silence power-saving settings
   lib/battery.ts        Android battery monitor and 24-hour curve geometry
   lib/holidays.ts       public/school holidays (OpenHolidays API)
   lib/colors.ts         palettes per style and the colour painter
   lib/demoData.ts       demo family for every area, remove demo data, reset
   lib/config.ts         defaults, validation, avatar images
   i18n/                 German (source) and English texts
-  native/               bridge to the Android app (launcher, app management, battery, system bars, direct fetch, speech)
+  native/               bridge to the Android app (launcher, app management, battery, system bars, direct fetch, speech, wake word)
 public/                 icons, manifest, service worker, bundled symbols and weather icons
 worker/                 Cloudflare Worker (ICS proxy), wrangler.toml, tests
 docs/prompts/           ready-made AI agent setup prompts (e.g. Cloudflare Worker)

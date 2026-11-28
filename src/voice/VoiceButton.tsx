@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { BUILTIN, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
@@ -17,6 +17,9 @@ import { DEFAULT_MODEL, updateVoiceSettings, useVoiceSettings } from './settings
 import './voice.css';
 import { t } from '../i18n';
 import { speak as speakAloud, stopSpeaking } from '../native/speech';
+import { isNative, openAndroidSettings } from '../native/launcher';
+import { onWakeWord, setWakeWordPaused } from '../native/wakeword';
+import { useTapOrLongPress } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 
 type Phase =
@@ -27,7 +30,7 @@ type Phase =
   /** a request about people named nobody: "Für wen?" – by voice or by tapping a name */
   | { s: 'who'; cmd: Command; inputs: VoiceInput[]; listening: boolean }
   | { s: 'result'; cmd: Command; applied: Applied; undone?: boolean; shown?: string }
-  | { s: 'error'; message: string; canType?: boolean; settings?: boolean };
+  | { s: 'error'; message: string; canType?: boolean; settings?: boolean; appSettings?: boolean };
 
 /** how long a result stays open after speaking finishes without being touched */
 const RESULT_MS = 6_000;
@@ -35,6 +38,8 @@ const RESULT_MS = 6_000;
 const SHOWN_MS = 2_500;
 /** how long an error card stays open without being touched */
 const ERROR_MS = 6_000;
+/** how long the "Hey Wally on/off" confirmation pill stays visible above the FAB */
+const WAKE_TOAST_MS = 2_500;
 
 const MicIcon = () => (
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -43,10 +48,47 @@ const MicIcon = () => (
   </svg>
 );
 
+/** Always-on sound-wave glyph shown when "Hey Wally" hands-free listening is active. */
+const WakeWaveIcon = () => (
+  <svg
+    className="voice-wave-svg"
+    viewBox="0 0 24 24"
+    width="26"
+    height="26"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    aria-hidden
+  >
+    <line className="vw-b1" x1="4" y1="10" x2="4" y2="14" />
+    <line className="vw-b2" x1="8" y1="7" x2="8" y2="17" />
+    <line className="vw-b3" x1="12" y1="4.5" x2="12" y2="19.5" />
+    <line className="vw-b4" x1="16" y1="7" x2="16" y2="17" />
+    <line className="vw-b5" x1="20" y1="10" x2="20" y2="14" />
+  </svg>
+);
+
 const fromYmd = (s: string) => new Date(`${s}T00:00`);
 
 /** Always reachable microphone button plus the card that shows what was understood and done. */
-export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: ModuleId) => void; onSettings: () => void }) {
+export function VoiceButton({
+  onOpenModule,
+  onSettings,
+  onWakeActivity,
+  onActiveChange,
+  wakeQuiet = false,
+  wakeError = null,
+  onDismissWakeError,
+}: {
+  onOpenModule: (id: ModuleId) => void;
+  onSettings: () => void;
+  onWakeActivity?: () => void;
+  onActiveChange?: (active: boolean) => void;
+  wakeQuiet?: boolean;
+  wakeError?: 'permission' | 'failed' | null;
+  onDismissWakeError?: () => void;
+}) {
   const voice = useVoiceSettings();
   const { members, settings, selectMembers } = useStore();
   const shop = useShopping();
@@ -63,15 +105,16 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
   const step = useRef(0);
   const [touched, setTouched] = useState(0);
   const [speaking, setSpeaking] = useState(0);
+  const [wakeToast, setWakeToast] = useState<string | null>(null);
+  const wakeToastTimer = useRef<number | undefined>(undefined);
 
-  const speak = useCallback(
-    (text: string) => {
-      if (!voice.speak || !text) return;
-      setSpeaking((n) => n + 1);
-      void speakAloud(text).finally(() => setSpeaking((n) => Math.max(0, n - 1)));
-    },
-    [voice.speak],
-  );
+  const showWakeToast = useCallback((msg: string) => {
+    window.clearTimeout(wakeToastTimer.current);
+    setWakeToast(msg);
+    wakeToastTimer.current = window.setTimeout(() => setWakeToast(null), WAKE_TOAST_MS);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(wakeToastTimer.current), []);
 
   const close = useCallback(() => {
     step.current++;
@@ -82,24 +125,60 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
     setSpeaking(0);
     setPhase({ s: 'idle' });
     setTyped('');
-  }, []);
+    onDismissWakeError?.();
+  }, [onDismissWakeError]);
+
+  const effectivePhase = useMemo<Phase>(
+    () =>
+      phase.s === 'idle' && wakeError
+        ? {
+            s: 'error',
+            message: wakeError === 'permission' ? t('voice.wakePermDenied') : t('voice.wakeStartFailed'),
+            canType: Boolean(voice.apiKey),
+            appSettings: wakeError === 'permission' && isNative,
+          }
+        : phase,
+    [phase, wakeError, voice.apiKey],
+  );
+
+  // report active voice session to App so auto-sleep never fires mid-command
+  useEffect(() => {
+    onActiveChange?.(effectivePhase.s !== 'idle' || speaking > 0);
+  }, [effectivePhase.s, speaking, onActiveChange]);
+
+  // pause native wake-word audio capture while WebView records a command or TTS is speaking
+  const micBusy = effectivePhase.s === 'listening' || (effectivePhase.s === 'who' && effectivePhase.listening) || speaking > 0;
+  useEffect(() => {
+    if (!isNative) return;
+    setWakeWordPaused(micBusy);
+  }, [micBusy]);
+  useEffect(() => () => setWakeWordPaused(false), []);
 
   // results and errors close by themselves after a short while (waiting for TTS to finish first)
   useEffect(() => {
-    if (phase.s !== 'result' && phase.s !== 'error') return;
+    if (effectivePhase.s !== 'result' && effectivePhase.s !== 'error') return;
     if (speaking > 0) return;
-    const ms = phase.s === 'error' ? ERROR_MS : isQuiet(phase.cmd) ? SHOWN_MS : RESULT_MS;
+    const ms = effectivePhase.s === 'error' ? ERROR_MS : isQuiet(effectivePhase.cmd) ? SHOWN_MS : RESULT_MS;
     const t = setTimeout(close, ms);
     return () => clearTimeout(t);
-  }, [phase, speaking, touched, close]);
+  }, [effectivePhase, speaking, touched, close]);
 
   // Escape closes the card
   useEffect(() => {
-    if (phase.s === 'idle') return;
+    if (effectivePhase.s === 'idle') return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase.s, close]);
+  }, [effectivePhase.s, close]);
+
+  const speak = useCallback(
+    (text: string) => {
+      if (!voice.speak || !text) return;
+      setSpeaking((n) => n + 1);
+      void speakAloud(text).finally(() => setSpeaking((n) => Math.max(0, n - 1)));
+    },
+    [voice.speak],
+  );
 
   const moduleLabel = (id: ModuleId) => MODULES.find((m) => m.id === id)?.label ?? id;
 
@@ -275,13 +354,66 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
     else void listen();
   };
 
-  if (!voice.apiKey) return null;
+  const toggleWakeWord = () => {
+    if (!isNative) return;
+    const next = !voice.wakeWord;
+    updateVoiceSettings({ wakeWord: next });
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(15);
+      } catch {
+        // vibration optional
+      }
+    }
+    playSound(next ? 'voiceStart' : 'shopPop');
+    showWakeToast(next ? (wakeQuiet ? t('voice.wakeOnQuietToast') : t('voice.wakeOnToast')) : t('voice.wakeOffToast'));
+  };
 
-  const fabListening = phase.s === 'listening' || (phase.s === 'who' && phase.listening);
+  // keep latest refs so native wakeword subscription never drops events during re-renders
+  const wakeRef = useRef({ phase: effectivePhase, listen, onWakeActivity });
+  useEffect(() => {
+    wakeRef.current = { phase: effectivePhase, listen, onWakeActivity };
+  });
+
+  useEffect(() => {
+    if (!isNative || !voice.apiKey) return;
+    let settleTimer: number | undefined;
+    const unsub = onWakeWord(() => {
+      const cur = wakeRef.current;
+      cur.onWakeActivity?.();
+      if (cur.phase.s === 'listening' || cur.phase.s === 'thinking') return;
+      // brief settle so Android AudioFlinger finishes releasing the native AudioRecord before getUserMedia opens it
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        void wakeRef.current.listen();
+      }, 70);
+    });
+    return () => {
+      window.clearTimeout(settleTimer);
+      unsub();
+    };
+  }, [voice.apiKey]);
+
+  const fabPress = useTapOrLongPress(onFab, toggleWakeWord, 550);
+
+  if (!voice.apiKey && effectivePhase.s === 'idle') return null;
+
+  const fabListening = effectivePhase.s === 'listening' || (effectivePhase.s === 'who' && effectivePhase.listening);
+  const fabWakeOn = isNative && voice.wakeWord && !wakeQuiet;
+  const fabWakeQuiet = isNative && voice.wakeWord && wakeQuiet;
+  const fabLabel = fabListening
+    ? t('voice.stop')
+    : fabWakeOn
+      ? t('voice.wakeActiveLabel')
+      : fabWakeQuiet
+        ? t('voice.wakeQuietLabel')
+        : isNative
+          ? t('voice.wakeHoldHint')
+          : t('voice.command');
 
   return (
     <>
-      {phase.s !== 'idle' && (
+      {effectivePhase.s !== 'idle' && (
         <div
           className="voice-card"
           role="dialog"
@@ -293,7 +425,7 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
             ×
           </button>
 
-          {phase.s === 'listening' && (
+          {effectivePhase.s === 'listening' && (
             <div className="voice-status">
               <strong>{t('voice.listening')}</strong>
               <span className="muted">{t('voice.example')}</span>
@@ -311,7 +443,7 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
             </div>
           )}
 
-          {phase.s === 'thinking' && (
+          {effectivePhase.s === 'thinking' && (
             <div className="voice-status">
               <span className="voice-dots" aria-hidden>
                 <i />
@@ -322,7 +454,7 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
             </div>
           )}
 
-          {phase.s === 'typing' && (
+          {effectivePhase.s === 'typing' && (
             <form
               className="voice-type"
               onSubmit={(e) => {
@@ -344,43 +476,52 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
             </form>
           )}
 
-          {phase.s === 'who' && (
+          {effectivePhase.s === 'who' && (
             <div className="voice-status">
-              {phase.cmd.transcript && <p className="voice-transcript">„{phase.cmd.transcript}“</p>}
+              {effectivePhase.cmd.transcript && <p className="voice-transcript">„{effectivePhase.cmd.transcript}“</p>}
               <strong>{t('voice.whoQuestion')}</strong>
               <div className="voice-who">
                 {members.map((m) => (
-                  <button key={m.id} className="btn" style={{ borderColor: m.color }} onClick={() => pick(phase.cmd, [m.name])}>
+                  <button key={m.id} className="btn" style={{ borderColor: m.color }} onClick={() => pick(effectivePhase.cmd, [m.name])}>
                     {m.name}
                   </button>
                 ))}
-                <button className="btn" onClick={() => pick(phase.cmd, [EVERYONE])}>
+                <button className="btn" onClick={() => pick(effectivePhase.cmd, [EVERYONE])}>
                   {t('voice.everyone')}
                 </button>
               </div>
-              {phase.listening && <span className="muted">{t('voice.whoListening')}</span>}
+              {effectivePhase.listening && <span className="muted">{t('voice.whoListening')}</span>}
             </div>
           )}
 
-          {phase.s === 'error' && (
+          {effectivePhase.s === 'error' && (
             <div className="voice-status">
-              <strong>{phase.message}</strong>
+              <strong>{effectivePhase.message}</strong>
               <div className="voice-actions">
-                <button className="btn primary" onClick={() => void listen()}>
-                  {t('voice.again')}
-                </button>
-                {phase.canType && (
+                {voice.apiKey && (
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      onDismissWakeError?.();
+                      void listen();
+                    }}
+                  >
+                    {t('voice.again')}
+                  </button>
+                )}
+                {effectivePhase.canType && (
                   <button
                     className="btn"
                     onClick={() => {
                       step.current++;
+                      onDismissWakeError?.();
                       setPhase({ s: 'typing' });
                     }}
                   >
                     {t('voice.type')}
                   </button>
                 )}
-                {phase.settings && (
+                {effectivePhase.settings && (
                   <button
                     className="btn"
                     onClick={() => {
@@ -391,57 +532,68 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
                     {t('common.settings')}
                   </button>
                 )}
+                {effectivePhase.appSettings && isNative && (
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      close();
+                      void openAndroidSettings('app');
+                    }}
+                  >
+                    {t('voice.openAppSettings')}
+                  </button>
+                )}
               </div>
             </div>
           )}
 
-          {phase.s === 'result' && (
+          {effectivePhase.s === 'result' && (
             <div className="voice-result">
-              {phase.cmd.transcript && <p className="voice-transcript">„{phase.cmd.transcript}“</p>}
-              {phase.applied.lines.map((l, i) => (
-                <div key={i} className={`voice-line ${phase.undone ? 'undone' : ''}`}>
+              {effectivePhase.cmd.transcript && <p className="voice-transcript">„{effectivePhase.cmd.transcript}“</p>}
+              {effectivePhase.applied.lines.map((l, i) => (
+                <div key={i} className={`voice-line ${effectivePhase.undone ? 'undone' : ''}`}>
                   <span className="voice-line-icon" aria-hidden>
                     {l.icon}
                   </span>
                   <span>{l.text}</span>
                 </div>
               ))}
-              {phase.cmd.askShopping && <ShoppingAnswer speak={speak} />}
-              {phase.cmd.askTodos.map((q, i) => (
+              {effectivePhase.cmd.askShopping && <ShoppingAnswer speak={speak} />}
+              {effectivePhase.cmd.askTodos.map((q, i) => (
                 <TodosAnswer key={`t${i}`} req={q} speak={speak} />
               ))}
-              {phase.cmd.askTimetable.map((q, i) => (
+              {effectivePhase.cmd.askTimetable.map((q, i) => (
                 <TimetableAnswer key={`s${i}`} req={q} speak={speak} />
               ))}
-              {phase.cmd.askWeather.map((w, i) => (
+              {effectivePhase.cmd.askWeather.map((w, i) => (
                 <WeatherAnswer key={`w${i}`} req={w} speak={speak} />
               ))}
-              {phase.cmd.askEvents.map((ev, i) => (
+              {effectivePhase.cmd.askEvents.map((ev, i) => (
                 <EventsAnswer key={`e${i}`} req={ev} speak={speak} />
               ))}
-              {phase.cmd.show && phase.shown && (
+              {effectivePhase.cmd.show && effectivePhase.shown && (
                 <div className="voice-line">
                   <span className="voice-line-icon" aria-hidden>
-                    {MODULES.find((m) => m.id === phase.cmd.show!.module)?.icon}
+                    {MODULES.find((m) => m.id === effectivePhase.cmd.show!.module)?.icon}
                   </span>
-                  <span>{phase.shown}</span>
+                  <span>{effectivePhase.shown}</span>
                 </div>
               )}
-              {phase.cmd.reply && <p className="voice-reply">{phase.cmd.reply}</p>}
-              {isEmpty(phase.cmd) && <p className="voice-reply">{t('voice.notUnderstood')}</p>}
+              {effectivePhase.cmd.reply && <p className="voice-reply">{effectivePhase.cmd.reply}</p>}
+              {isEmpty(effectivePhase.cmd) && <p className="voice-reply">{t('voice.notUnderstood')}</p>}
               <div className="voice-actions">
-                {phase.applied.undo && !phase.undone && (
+                {effectivePhase.applied.undo && !effectivePhase.undone && (
                   <button
                     className="btn"
                     onClick={() => {
-                      phase.applied.undo!();
-                      setPhase({ ...phase, undone: true });
+                      effectivePhase.applied.undo!();
+                      setPhase({ ...effectivePhase, undone: true });
                     }}
                   >
                     {t('dashboard.undo')}
                   </button>
                 )}
-                {phase.undone && <span className="muted">{t('voice.undone')}</span>}
+                {effectivePhase.undone && <span className="muted">{t('voice.undone')}</span>}
                 <button className="btn primary" onClick={() => void listen()}>
                   {t('voice.more')}
                 </button>
@@ -451,15 +603,23 @@ export function VoiceButton({ onOpenModule, onSettings }: { onOpenModule: (id: M
         </div>
       )}
 
-      <button
-        className={`voice-fab ${fabListening ? 'listening' : ''} ${phase.s === 'thinking' ? 'thinking' : ''}`}
-        style={{ ['--lvl' as string]: level }}
-        onClick={onFab}
-        aria-label={fabListening ? t('voice.stop') : t('voice.command')}
-        title={t('voice.command')}
-      >
-        <MicIcon />
-      </button>
+      {wakeToast && effectivePhase.s === 'idle' && (
+        <div className="voice-wake-toast" role="status" aria-live="polite">
+          {wakeToast}
+        </div>
+      )}
+
+      {voice.apiKey && (
+        <button
+          className={`voice-fab ${fabListening ? 'listening' : ''} ${effectivePhase.s === 'thinking' ? 'thinking' : ''} ${fabWakeOn ? 'wake-on' : ''} ${fabWakeQuiet ? 'wake-quiet' : ''}`}
+          style={{ ['--lvl' as string]: level }}
+          {...(isNative ? fabPress : { onClick: onFab })}
+          aria-label={fabLabel}
+          title={fabLabel}
+        >
+          {fabWakeOn && !fabListening ? <WakeWaveIcon /> : <MicIcon />}
+        </button>
+      )}
     </>
   );
 }

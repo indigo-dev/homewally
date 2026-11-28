@@ -18,7 +18,8 @@
     "worker:deploy": "npx wrangler@4 deploy --config worker/wrangler.toml",
     "symbols": "node scripts/fetch-symbols.mjs",
     "weather-icons": "node scripts/fetch-weather-icons.mjs",
-    "android:sync": "npm run build && cap sync android"
+    "wakeword:fetch": "node scripts/fetch-wakeword.mjs",
+    "android:sync": "npm run wakeword:fetch && npm run build && cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

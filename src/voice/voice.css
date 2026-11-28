@@ -31,6 +31,7 @@
   }
   /* loudness ring while listening */
   .voice-fab.listening {
+    z-index: 1021;
     background: var(--danger);
     box-shadow:
       0 0 0 calc(6px + var(--lvl, 0) * 18px) color-mix(in srgb, var(--danger) 28%, transparent),
@@ -38,15 +39,94 @@
     transition: box-shadow 0.08s linear;
   }
   .voice-fab.thinking {
+    z-index: 1021;
     opacity: 0.7;
     cursor: progress;
+  }
+  /* always-on "Hey Wally" hands-free state (Android) */
+  .voice-fab.wake-on {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--accent) 24%, transparent),
+      0 6px 20px color-mix(in srgb, var(--accent) 42%, transparent),
+      0 2px 6px rgba(0, 0, 0, 0.18);
+    animation: voice-wake-pulse 2.6s ease-in-out infinite;
+  }
+  .voice-fab.wake-quiet {
+    box-shadow:
+      0 0 0 3px var(--line-strong),
+      0 4px 12px rgba(0, 0, 0, 0.16);
+  }
+  @keyframes voice-wake-pulse {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent),
+        0 6px 20px color-mix(in srgb, var(--accent) 38%, transparent),
+        0 2px 6px rgba(0, 0, 0, 0.18);
+    }
+    50% {
+      box-shadow:
+        0 0 0 11px color-mix(in srgb, var(--accent) 12%, transparent),
+        0 6px 24px color-mix(in srgb, var(--accent) 48%, transparent),
+        0 2px 6px rgba(0, 0, 0, 0.18);
+    }
+  }
+  .voice-wave-svg line {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: voice-wave-bar 1.8s ease-in-out infinite;
+  }
+  .voice-wave-svg .vw-b1 {
+    animation-delay: 0s;
+  }
+  .voice-wave-svg .vw-b2 {
+    animation-delay: 0.22s;
+  }
+  .voice-wave-svg .vw-b3 {
+    animation-delay: 0.44s;
+  }
+  .voice-wave-svg .vw-b4 {
+    animation-delay: 0.22s;
+  }
+  .voice-wave-svg .vw-b5 {
+    animation-delay: 0s;
+  }
+  @keyframes voice-wave-bar {
+    0%,
+    100% {
+      transform: scaleY(0.75);
+      opacity: 0.82;
+    }
+    50% {
+      transform: scaleY(1.12);
+      opacity: 1;
+    }
+  }
+
+  .voice-wake-toast {
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: calc(var(--fab-bottom) + var(--fab) + 12px);
+    z-index: 1020;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--sheet, var(--surface));
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    color: var(--text);
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+    font-size: 0.9rem;
+    font-weight: 600;
+    pointer-events: none;
+    animation: voice-in 0.18s ease-out;
   }
 
   .voice-card {
     position: fixed;
     right: max(20px, env(safe-area-inset-right));
     bottom: calc(var(--fab-bottom) + var(--fab) + 16px);
-    z-index: 41;
+    z-index: 1020;
     width: min(420px, calc(100vw - 32px));
     max-height: calc(100dvh - 140px);
     overflow: auto;
@@ -241,6 +321,9 @@
 
   @media (prefers-reduced-motion: reduce) {
     .voice-card,
+    .voice-wake-toast,
+    .voice-fab.wake-on,
+    .voice-wave-svg line,
     .voice-dots i {
       animation: none;
     }

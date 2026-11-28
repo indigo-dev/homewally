@@ -6,7 +6,7 @@ import { DEFAULT_PERIODS } from './school';
 async function loadModules() {
   vi.resetModules();
   vi.stubGlobal('localStorage', fakeStorage());
-  const [backup, todosMod, localMod, bdayMod, shoppingMod, weatherMod, dashMod, frameMod, gamesMod, soundsMod, navMod, voiceMod] =
+  const [backup, todosMod, localMod, bdayMod, shoppingMod, weatherMod, dashMod, frameMod, gamesMod, soundsMod, powerMod, navMod, voiceMod] =
     await Promise.all([
       import('./backup'),
       import('./todos'),
@@ -18,10 +18,25 @@ async function loadModules() {
       import('./frame'),
       import('../games/store'),
       import('./sounds'),
+      import('./power'),
       import('../components/ModuleNav'),
       import('../voice/settings'),
     ]);
-  return { backup, todosMod, localMod, bdayMod, shoppingMod, weatherMod, dashMod, frameMod, gamesMod, soundsMod, navMod, voiceMod };
+  return {
+    backup,
+    todosMod,
+    localMod,
+    bdayMod,
+    shoppingMod,
+    weatherMod,
+    dashMod,
+    frameMod,
+    gamesMod,
+    soundsMod,
+    powerMod,
+    navMod,
+    voiceMod,
+  };
 }
 
 describe('full backup export & import', () => {
@@ -86,14 +101,15 @@ describe('full backup export & import', () => {
     m.gamesMod.gamesSettingsStore.set({ enabled: true, dailyMinutes: 30, from: 14, to: 19 });
     m.gamesMod.gamesRecordsStore.set({ 'mines:easy': { m1: 42 } });
     m.soundsMod.updateSoundSettings({ volume: 0.75, reminderMinutes: 10, reminderSpeak: true, quietFrom: 22 });
+    m.powerMod.updatePowerSettings({ sleepEnabled: true, sleepMinutes: 8, trigger: 'silence', method: 'dim', wakeOnSound: true });
     m.navMod.moduleOrderStore.set(['todos', 'shopping', 'calendar', 'timetable', 'weather', 'frame', 'games', 'apps']);
-    m.voiceMod.updateVoiceSettings({ apiKey: 'SECRET-KEY-123', model: 'gemini-3.5-flash', speak: false });
+    m.voiceMod.updateVoiceSettings({ apiKey: 'SECRET-KEY-123', model: 'gemini-3.5-flash', speak: false, wakeWord: true });
 
     const raw = JSON.parse(JSON.stringify(m.backup.buildBackup(cfg)));
 
     // API key must never appear in the exported JSON
     expect(JSON.stringify(raw)).not.toContain('SECRET-KEY-123');
-    expect(raw.data.voice).toEqual({ model: 'gemini-3.5-flash', speak: false });
+    expect(raw.data.voice).toEqual({ model: 'gemini-3.5-flash', speak: false, wakeWord: true });
 
     // Import onto a fresh device that already has its own local Gemini API key
     const target = await loadModules();
@@ -123,11 +139,19 @@ describe('full backup export & import', () => {
     expect(target.gamesMod.gamesSettingsStore.get()).toEqual({ enabled: true, dailyMinutes: 30, from: 14, to: 19 });
     expect(target.gamesMod.gamesRecordsStore.get()).toEqual({ 'mines:easy': { m1: 42 } });
     expect(target.soundsMod.soundSettings.get()).toMatchObject({ volume: 0.75, reminderMinutes: 10, reminderSpeak: true, quietFrom: 22 });
+    expect(target.powerMod.powerSettings.get()).toMatchObject({
+      sleepEnabled: true,
+      sleepMinutes: 8,
+      trigger: 'silence',
+      method: 'dim',
+      wakeOnSound: true,
+    });
     expect(target.navMod.moduleOrderStore.get().slice(0, 2)).toEqual(['todos', 'shopping']);
     expect(target.voiceMod.getVoiceSettings()).toEqual({
       apiKey: 'LOCAL-DEVICE-KEY',
       model: 'gemini-3.5-flash',
       speak: false,
+      wakeWord: true,
     });
   });
 
@@ -144,5 +168,29 @@ describe('full backup export & import', () => {
 
     expect(applied.members[0].name).toBe('Max');
     expect(m.todosMod.todos.get()[0].id).toBe('existing');
+  });
+
+  it('stays backward-compatible with older data backups that predate power and voice.wakeWord', async () => {
+    const m = await loadModules();
+    m.voiceMod.updateVoiceSettings({ apiKey: 'KEEP-KEY', wakeWord: true });
+    m.powerMod.updatePowerSettings({ sleepEnabled: true, sleepMinutes: 10 });
+
+    const older = {
+      ...defaultConfig(),
+      data: {
+        voice: { model: 'gemini-3.5-flash', speak: false },
+      },
+    };
+    const parsed = m.backup.parseBackup(older);
+    m.backup.applyBackup(parsed, () => {});
+
+    // missing fields must not crash or wipe existing device defaults/settings
+    expect(m.voiceMod.getVoiceSettings()).toEqual({
+      apiKey: 'KEEP-KEY',
+      model: 'gemini-3.5-flash',
+      speak: false,
+      wakeWord: true,
+    });
+    expect(m.powerMod.powerSettings.get()).toMatchObject({ sleepEnabled: true, sleepMinutes: 10 });
   });
 });

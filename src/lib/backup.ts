@@ -6,6 +6,7 @@ import { localEvents } from './localEvents';
 import { birthdays } from './birthdays';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
+import { powerSettings } from './power';
 import { weatherSettings } from './weather';
 import { dashboardLayout } from './dashboard';
 import { frameSettings } from './frame';
@@ -27,11 +28,13 @@ export interface BackupData {
     records?: unknown;
   };
   sounds?: unknown;
+  power?: unknown;
   moduleOrder?: unknown;
-  /** model and read-aloud preference only; the Gemini API key is never exported */
+  /** model, read-aloud and wake-word preference only; the Gemini API key is never exported */
   voice?: {
     model?: unknown;
     speak?: unknown;
+    wakeWord?: unknown;
   };
 }
 
@@ -58,10 +61,12 @@ export function buildBackup(cfg: AppConfig) {
         records: gamesRecordsStore.get(),
       },
       sounds: soundSettings.get(),
+      power: powerSettings.get(),
       moduleOrder: moduleOrderStore.get(),
       voice: {
         model: voice.model,
         speak: voice.speak,
+        wakeWord: voice.wakeWord,
       },
     },
     exportedAt: new Date().toISOString(),
@@ -106,10 +111,12 @@ export function parseBackup(raw: unknown): BackupPayload {
   }
   if ('moduleOrder' in d) data.moduleOrder = d.moduleOrder;
   if ('sounds' in d) data.sounds = d.sounds;
+  if ('power' in d) data.power = d.power;
   if (isRecord(d.voice)) {
     data.voice = {
       ...('model' in d.voice ? { model: d.voice.model } : {}),
       ...('speak' in d.voice ? { speak: d.voice.speak } : {}),
+      ...('wakeWord' in d.voice ? { wakeWord: d.voice.wakeWord } : {}),
     };
   }
   return { config, data };
@@ -144,10 +151,12 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   }
   if ('moduleOrder' in d) moduleOrderStore.restore(d.moduleOrder);
   if ('sounds' in d) soundSettings.restore(d.sounds);
+  if ('power' in d) powerSettings.restore(d.power);
   if (d.voice) {
-    const patch: { model?: string; speak?: boolean } = {};
+    const patch: { model?: string; speak?: boolean; wakeWord?: boolean } = {};
     if (typeof d.voice.model === 'string' && d.voice.model.trim()) patch.model = d.voice.model.trim();
     if (typeof d.voice.speak === 'boolean') patch.speak = d.voice.speak;
+    if (typeof d.voice.wakeWord === 'boolean') patch.wakeWord = d.voice.wakeWord;
     if (Object.keys(patch).length > 0) updateVoiceSettings(patch);
   }
 }
