@@ -1,18 +1,10 @@
-▁HE Y ▁W ALLY @Hey_Wally
-▁HE Y ▁W AL LY @Hey_Wally
-▁HE Y ▁W OL LY @Hey_Wally
-▁HE Y ▁W OL LI @Hey_Wally
-▁HE Y ▁W AL LI @Hey_Wally
-▁HE Y ▁WA L LY @Hey_Wally
-▁HE Y ▁WA L LI @Hey_Wally
-▁HE Y ▁WA LL Y @Hey_Wally
-▁HE Y ▁WA LI @Hey_Wally
-▁HE Y ▁W O LL Y @Hey_Wally
-▁HE Y ▁W O LI @Hey_Wally
-▁HE Y ▁VA L LY @Hey_Wally
-▁HE Y ▁VA L LI @Hey_Wally
-▁HE Y ▁VA LL Y @Hey_Wally
-▁HA Y ▁W ALLY @Hey_Wally
-▁HA Y ▁W AL LY @Hey_Wally
-▁HA Y ▁W OL LY @Hey_Wally
-▁HA Y ▁WA L LY @Hey_Wally
+▁OKAY ▁W ALLY @OK_Wally
+▁OKAY ▁W AL LY @OK_Wally
+▁OKAY ▁W OL LY @OK_Wally
+▁OKAY ▁WA L LY @OK_Wally
+▁OKAY ▁WA L LI @OK_Wally
+▁OKAY ▁WA LL Y @OK_Wally
+▁OKAY ▁VA L LY @OK_Wally
+▁OKAY ▁VA L LI @OK_Wally
+▁O K ▁W ALLY @OK_Wally
+▁O K ▁W OL LY @OK_Wally

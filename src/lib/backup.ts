@@ -12,7 +12,7 @@ import { dashboardLayout } from './dashboard';
 import { frameSettings } from './frame';
 import { gamesRecordsStore, gamesSettingsStore } from '../games/store';
 import { moduleOrderStore } from '../components/ModuleNav';
-import { getVoiceSettings, updateVoiceSettings } from '../voice/settings';
+import { getVoiceSettings, isVoiceProvider, updateVoiceSettings, type VoiceProviderId } from '../voice/settings';
 import { t } from '../i18n';
 
 export interface BackupData {
@@ -30,9 +30,11 @@ export interface BackupData {
   sounds?: unknown;
   power?: unknown;
   moduleOrder?: unknown;
-  /** model, read-aloud, TTS voice and wake-word preference only; the Gemini API key is never exported */
+  /** provider, model, read-aloud, TTS voice and wake-word preference only; API keys are never exported */
   voice?: {
+    provider?: unknown;
     model?: unknown;
+    openaiModel?: unknown;
     speak?: unknown;
     ttsVoice?: unknown;
     wakeWord?: unknown;
@@ -65,7 +67,9 @@ export function buildBackup(cfg: AppConfig) {
       power: powerSettings.get(),
       moduleOrder: moduleOrderStore.get(),
       voice: {
+        provider: voice.provider,
         model: voice.model,
+        openaiModel: voice.openaiModel,
         speak: voice.speak,
         ttsVoice: voice.ttsVoice,
         wakeWord: voice.wakeWord,
@@ -116,7 +120,9 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('power' in d) data.power = d.power;
   if (isRecord(d.voice)) {
     data.voice = {
+      ...('provider' in d.voice ? { provider: d.voice.provider } : {}),
       ...('model' in d.voice ? { model: d.voice.model } : {}),
+      ...('openaiModel' in d.voice ? { openaiModel: d.voice.openaiModel } : {}),
       ...('speak' in d.voice ? { speak: d.voice.speak } : {}),
       ...('ttsVoice' in d.voice ? { ttsVoice: d.voice.ttsVoice } : {}),
       ...('wakeWord' in d.voice ? { wakeWord: d.voice.wakeWord } : {}),
@@ -156,8 +162,17 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('sounds' in d) soundSettings.restore(d.sounds);
   if ('power' in d) powerSettings.restore(d.power);
   if (d.voice) {
-    const patch: { model?: string; speak?: boolean; ttsVoice?: string; wakeWord?: boolean } = {};
+    const patch: {
+      provider?: VoiceProviderId;
+      model?: string;
+      openaiModel?: string;
+      speak?: boolean;
+      ttsVoice?: string;
+      wakeWord?: boolean;
+    } = {};
+    if (isVoiceProvider(d.voice.provider)) patch.provider = d.voice.provider;
     if (typeof d.voice.model === 'string' && d.voice.model.trim()) patch.model = d.voice.model.trim();
+    if (typeof d.voice.openaiModel === 'string' && d.voice.openaiModel.trim()) patch.openaiModel = d.voice.openaiModel.trim();
     if (typeof d.voice.speak === 'boolean') patch.speak = d.voice.speak;
     if (typeof d.voice.ttsVoice === 'string') patch.ttsVoice = d.voice.ttsVoice.trim();
     if (typeof d.voice.wakeWord === 'boolean') patch.wakeWord = d.voice.wakeWord;

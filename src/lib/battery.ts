@@ -46,10 +46,10 @@ export function appendBatterySample(
 
 export type BatteryTone = 'good' | 'warn' | 'low';
 
-/** Colour coding for the battery level: ≥ 50 % green, 20–49 % amber, < 20 % red. */
+/** Colour coding for the battery level: ≥ 30 % green, 10–29 % amber, < 10 % red. */
 export function batteryTone(level: number): BatteryTone {
-  if (level < 20) return 'low';
-  if (level < 50) return 'warn';
+  if (level < 10) return 'low';
+  if (level < 30) return 'warn';
   return 'good';
 }
 

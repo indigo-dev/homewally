@@ -9,7 +9,7 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 > - **Zeigen / Steuern** (*„Zeig …“*, *„Öffne …“*, *„Geh zu …“*, *„Starte …“*, *„Wach auf“*): Schaltet die Anzeige still um, ohne vorzulesen.
 > - **Kombinieren:** Mehrere Anliegen lassen sich in einem Satz verbinden (z. B. *„Pack Milch auf die Einkaufsliste und wie wird das Wetter morgen?“*).
 > - **Rückfragen:** Fehlt bei Aufgaben, Terminen oder Stundenplan eine Person, fragt HomeWally *„Für wen?“* (Antwort per Stimme oder Tippen).
-> - **„Hey Wally“ (nur Android-App):** Optionales 100 % lokales Aktivierungswort – funktioniert auch über dem Bildschirmschoner und pausiert automatisch während der Ruhezeit. Umschaltbar in den Einstellungen oder durch langes Drücken auf den Mikrofon-Knopf.
+> - **„OK Wally“ (nur Android-App):** Optionales 100 % lokales Aktivierungswort – funktioniert auch über dem Bildschirmschoner und pausiert automatisch während der Ruhezeit. Umschaltbar in den Einstellungen oder durch langes Drücken auf den Mikrofon-Knopf.
 
 ---
 

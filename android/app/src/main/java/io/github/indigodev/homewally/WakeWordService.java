@@ -12,6 +12,8 @@ import android.content.pm.ServiceInfo;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
+import android.media.audiofx.AutomaticGainControl;
+import android.media.audiofx.NoiseSuppressor;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -29,7 +31,7 @@ import com.k2fsa.sherpa.onnx.OnlineModelConfig;
 import com.k2fsa.sherpa.onnx.OnlineStream;
 
 /**
- * Foreground microphone service for offline "Hey Wally" wake-word detection (sherpa-onnx) and optional
+ * Foreground microphone service for offline "OK Wally" wake-word detection (sherpa-onnx) and optional
  * room sound/silence monitoring. Everything stays 100% on-device; audio is never stored or uploaded.
  */
 public class WakeWordService extends Service {
@@ -85,6 +87,8 @@ public class WakeWordService extends Service {
     private Thread worker;
     private KeywordSpotter spotter;
     private PowerManager.WakeLock cpuLock;
+    private AutomaticGainControl agc;
+    private NoiseSuppressor noiseSuppressor;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -139,7 +143,7 @@ public class WakeWordService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm != null) {
             NotificationChannel ch = new NotificationChannel(
                     CHANNEL_ID,
-                    "Hey Wally",
+                    "OK Wally",
                     NotificationManager.IMPORTANCE_MIN
             );
             ch.setShowBadge(false);
@@ -157,8 +161,8 @@ public class WakeWordService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String title = wakeWordEnabled ? "Hey Wally" : "HomeWally";
-        String body = wakeWordEnabled ? "Listening for \"Hey Wally\"" : "Room sound monitor active";
+        String title = wakeWordEnabled ? "OK Wally" : "HomeWally";
+        String body = wakeWordEnabled ? "Listening for \"OK Wally\"" : "Room sound monitor active";
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
                 .setContentTitle(title)
@@ -218,10 +222,10 @@ public class WakeWordService extends Service {
             KeywordSpotterConfig cfg = new KeywordSpotterConfig(
                     feat,
                     model,
-                    4,
+                    12,
                     "kws/keywords.txt",
-                    2.0f,
-                    0.14f,
+                    2.5f,
+                    0.12f,
                     1
             );
             spotter = new KeywordSpotter(getAssets(), cfg);
@@ -355,7 +359,10 @@ public class WakeWordService extends Service {
                         AudioFormat.ENCODING_PCM_16BIT,
                         bufSize
                 );
-                if (rec.getState() == AudioRecord.STATE_INITIALIZED) return rec;
+                if (rec.getState() == AudioRecord.STATE_INITIALIZED) {
+                    attachAudioEffects(rec.getAudioSessionId());
+                    return rec;
+                }
                 rec.release();
             } catch (Exception ignored) {
             }
@@ -363,7 +370,43 @@ public class WakeWordService extends Service {
         return null;
     }
 
-    private static void releaseRecorder(AudioRecord rec) {
+    private void attachAudioEffects(int sessionId) {
+        releaseAudioEffects();
+        try {
+            if (AutomaticGainControl.isAvailable()) {
+                agc = AutomaticGainControl.create(sessionId);
+                if (agc != null) agc.setEnabled(true);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (NoiseSuppressor.isAvailable()) {
+                noiseSuppressor = NoiseSuppressor.create(sessionId);
+                if (noiseSuppressor != null) noiseSuppressor.setEnabled(true);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void releaseAudioEffects() {
+        if (agc != null) {
+            try {
+                agc.release();
+            } catch (Throwable ignored) {
+            }
+            agc = null;
+        }
+        if (noiseSuppressor != null) {
+            try {
+                noiseSuppressor.release();
+            } catch (Throwable ignored) {
+            }
+            noiseSuppressor = null;
+        }
+    }
+
+    private void releaseRecorder(AudioRecord rec) {
+        releaseAudioEffects();
         try {
             if (rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) rec.stop();
         } catch (Exception ignored) {

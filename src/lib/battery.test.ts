@@ -4,10 +4,10 @@ import { appendBatterySample, batteryTone, buildBatteryChart, HISTORY_WINDOW_MS,
 describe('battery helpers', () => {
   it('maps battery level to good / warn / low tones', () => {
     expect(batteryTone(100)).toBe('good');
-    expect(batteryTone(50)).toBe('good');
-    expect(batteryTone(49)).toBe('warn');
-    expect(batteryTone(20)).toBe('warn');
-    expect(batteryTone(19)).toBe('low');
+    expect(batteryTone(30)).toBe('good');
+    expect(batteryTone(29)).toBe('warn');
+    expect(batteryTone(10)).toBe('warn');
+    expect(batteryTone(9)).toBe('low');
     expect(batteryTone(0)).toBe('low');
   });
 
