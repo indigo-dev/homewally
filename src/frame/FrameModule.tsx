@@ -148,80 +148,97 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
       </section>
 
       <aside className="view fr-side">
-        <button className="btn primary fr-start" disabled={count === 0 && !clockOnly} onClick={() => onStart()}>
-          {clockOnly ? t('frame.showClock') : count === 1 ? t('frame.showPhoto') : t('frame.startShow')}
-        </button>
-        {count === 0 && <p className="fr-start-hint">{clockOnly ? t('frame.clockOnlyHint') : t('frame.selectHint')}</p>}
-
-        <div className="fr-field">
-          <span>{t('frame.interval')}</span>
-          <div className="fr-chips">
-            {INTERVALS.map((i) => (
-              <button
-                key={i.sec}
-                className={cfg.intervalSec === i.sec ? 'on' : ''}
-                onClick={() => patchFrameSettings({ intervalSec: i.sec })}
-              >
-                {i.label}
-              </button>
-            ))}
-          </div>
+        <div className="fr-side-head">
+          <button className="btn primary fr-start" disabled={count === 0 && !clockOnly} onClick={() => onStart()}>
+            {clockOnly ? t('frame.showClock') : count === 1 ? t('frame.showPhoto') : t('frame.startShow')}
+          </button>
+          {count === 0 && <p className="fr-start-hint">{clockOnly ? t('frame.clockOnlyHint') : t('frame.selectHint')}</p>}
         </div>
 
-        <div className="fr-field">
-          <span>{t('frame.order')}</span>
-          <div className="segmented small">
-            <button className={cfg.order === 'seq' ? 'active' : ''} onClick={() => patchFrameSettings({ order: 'seq' })}>
-              {t('frame.seq')}
-            </button>
-            <button className={cfg.order === 'shuffle' ? 'active' : ''} onClick={() => patchFrameSettings({ order: 'shuffle' })}>
-              {t('frame.shuffle')}
-            </button>
-          </div>
-        </div>
+        <div className="fr-side-scroll">
+          <div className="fr-section">
+            <div className="fr-section-head">{t('frame.sectionSlideshow')}</div>
+            <div className="fr-field">
+              <span>{t('frame.interval')}</span>
+              <div className="fr-chips">
+                {INTERVALS.map((i) => (
+                  <button
+                    key={i.sec}
+                    className={cfg.intervalSec === i.sec ? 'on' : ''}
+                    onClick={() => patchFrameSettings({ intervalSec: i.sec })}
+                  >
+                    {i.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        <div className="fr-field">
-          <span>{t('frame.fit')}</span>
-          <div className="fr-fits" role="radiogroup" aria-label={t('frame.fit')}>
-            {FITS.map((f) => (
-              <button
-                key={f}
-                role="radio"
-                aria-checked={cfg.fit === f}
-                className={`fr-fit ${cfg.fit === f ? 'on' : ''}`}
-                onClick={() => patchFrameSettings({ fit: f })}
-              >
-                {/* miniature screen with a portrait photo, drawn the way this option shows it */}
-                <span className={`fr-fit-thumb fit-${f}`} aria-hidden>
-                  <i />
-                </span>
-                <span>{t(`frame.fits.${f}`)}</span>
-              </button>
-            ))}
-          </div>
-          <label className="fr-toggle">
-            {t('frame.zoom')}
-            <input
-              type="checkbox"
-              checked={cfg.motion}
-              disabled={cfg.fit === 'mat'}
-              onChange={(e) => patchFrameSettings({ motion: e.target.checked })}
-            />
-          </label>
-        </div>
+            <div className="fr-field">
+              <span>{t('frame.order')}</span>
+              <div className="segmented small">
+                <button className={cfg.order === 'seq' ? 'active' : ''} onClick={() => patchFrameSettings({ order: 'seq' })}>
+                  {t('frame.seq')}
+                </button>
+                <button className={cfg.order === 'shuffle' ? 'active' : ''} onClick={() => patchFrameSettings({ order: 'shuffle' })}>
+                  {t('frame.shuffle')}
+                </button>
+              </div>
+            </div>
 
-        <ClockSettings />
-
-        <div className="fr-field">
-          <span>{t('frame.screensaver')}</span>
-          <div className="fr-chips">
-            {SCREENSAVER.map((m) => (
-              <button key={m} className={cfg.screensaverMin === m ? 'on' : ''} onClick={() => patchFrameSettings({ screensaverMin: m })}>
-                {m === 0 ? t('frame.off') : t('frame.minutes', { n: m })}
-              </button>
-            ))}
+            <div className="fr-field">
+              <span>{t('frame.fit')}</span>
+              <div className="fr-fits" role="radiogroup" aria-label={t('frame.fit')}>
+                {FITS.map((f) => (
+                  <button
+                    key={f}
+                    role="radio"
+                    aria-checked={cfg.fit === f}
+                    className={`fr-fit ${cfg.fit === f ? 'on' : ''}`}
+                    onClick={() => patchFrameSettings({ fit: f })}
+                  >
+                    {/* miniature screen with a portrait photo, drawn the way this option shows it */}
+                    <span className={`fr-fit-thumb fit-${f}`} aria-hidden>
+                      <i />
+                    </span>
+                    <span>{t(`frame.fits.${f}`)}</span>
+                  </button>
+                ))}
+              </div>
+              <label className="fr-toggle">
+                {t('frame.zoom')}
+                <input
+                  type="checkbox"
+                  checked={cfg.motion}
+                  disabled={cfg.fit === 'mat'}
+                  onChange={(e) => patchFrameSettings({ motion: e.target.checked })}
+                />
+              </label>
+            </div>
           </div>
-          <p className="fr-hint">{cfg.screensaverMin ? t('frame.screensaverOn', { n: cfg.screensaverMin }) : t('frame.screensaverOff')}</p>
+
+          <div className="fr-section">
+            <ClockSettings />
+          </div>
+
+          <div className="fr-section">
+            <div className="fr-field">
+              <span>{t('frame.screensaver')}</span>
+              <div className="fr-chips">
+                {SCREENSAVER.map((m) => (
+                  <button
+                    key={m}
+                    className={cfg.screensaverMin === m ? 'on' : ''}
+                    onClick={() => patchFrameSettings({ screensaverMin: m })}
+                  >
+                    {m === 0 ? t('frame.off') : t('frame.minutes', { n: m })}
+                  </button>
+                ))}
+              </div>
+              <p className="fr-hint">
+                {cfg.screensaverMin ? t('frame.screensaverOn', { n: cfg.screensaverMin }) : t('frame.screensaverOff')}
+              </p>
+            </div>
+          </div>
         </div>
       </aside>
     </div>

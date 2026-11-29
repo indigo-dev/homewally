@@ -158,6 +158,7 @@ export function VoiceTab() {
           <li>{t('settings.voice.example4')}</li>
           <li>{t('settings.voice.example5')}</li>
           <li>{t('settings.voice.example6')}</li>
+          <li>{t('settings.voice.example7')}</li>
         </ul>
       </Group>
     </div>

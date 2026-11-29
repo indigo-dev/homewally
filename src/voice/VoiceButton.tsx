@@ -75,6 +75,8 @@ const fromYmd = (s: string) => new Date(`${s}T00:00`);
 /** Always reachable microphone button plus the card that shows what was understood and done. */
 export function VoiceButton({
   onOpenModule,
+  onStartScreensaver,
+  onStopScreensaver,
   onSettings,
   onWakeActivity,
   onActiveChange,
@@ -83,6 +85,10 @@ export function VoiceButton({
   onDismissWakeError,
 }: {
   onOpenModule: (id: ModuleId) => void;
+  /** starts the photo frame screensaver; returns true if it opened or false if setup is needed */
+  onStartScreensaver?: () => boolean;
+  /** closes the photo frame screensaver and wakes the display */
+  onStopScreensaver?: () => void;
   onSettings: () => void;
   onWakeActivity?: () => void;
   onActiveChange?: (active: boolean) => void;
@@ -230,9 +236,22 @@ export function VoiceButton({
       if (date) shown += ` · ${fmt(fromYmd(date), { day: 'numeric', month: 'long', year: 'numeric' })}`;
     }
 
+    if (cmd.screensaver === 'start') {
+      const started = onStartScreensaver?.() ?? false;
+      if (started && isQuiet(cmd)) {
+        playSound('voiceOk');
+        close();
+        return;
+      }
+      shown = started ? t('voice.screensaverStarted') : t('voice.screensaverSetup');
+    } else if (cmd.screensaver === 'stop') {
+      onStopScreensaver?.();
+      shown = shown ?? t('voice.screensaverStopped');
+    }
+
     setPhase({ s: 'result', cmd, applied, shown });
-    if (applied.lines.length > 0) playSound('voiceOk');
-    // "zeig …" says nothing; questions speak in their answers
+    if (applied.lines.length > 0 || cmd.screensaver) playSound('voiceOk');
+    // "zeig …" and screensaver actions stay quiet; questions speak in their answers
     const said = [...applied.speech];
     if (cmd.reply) said.push(cmd.reply);
     else if (isEmpty(cmd)) said.push(t('voice.notUnderstood'));
@@ -575,10 +594,14 @@ export function VoiceButton({
               {effectivePhase.cmd.askEvents.map((ev, i) => (
                 <EventsAnswer key={`e${i}`} req={ev} speak={speak} />
               ))}
-              {effectivePhase.cmd.show && effectivePhase.shown && (
+              {effectivePhase.shown && (
                 <div className="voice-line">
                   <span className="voice-line-icon" aria-hidden>
-                    {MODULES.find((m) => m.id === effectivePhase.cmd.show!.module)?.icon}
+                    {effectivePhase.cmd.show
+                      ? MODULES.find((m) => m.id === effectivePhase.cmd.show!.module)?.icon
+                      : effectivePhase.cmd.screensaver === 'stop'
+                        ? '☀️'
+                        : '🖼️'}
                   </span>
                   <span>{effectivePhase.shown}</span>
                 </div>

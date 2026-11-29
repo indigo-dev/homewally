@@ -305,6 +305,22 @@ export function App() {
     setSettingsOpen(true);
   };
 
+  const startScreensaver = useCallback(() => {
+    if (canFrame) {
+      setSettingsOpen(false);
+      setFrame({ mode: 'screensaver' });
+      return true;
+    }
+    goModule('frame');
+    return false;
+  }, [canFrame, goModule]);
+
+  const stopScreensaver = useCallback(() => {
+    wakeUp();
+    wakeScreen();
+    setFrame(null);
+  }, [wakeUp]);
+
   return (
     <div className="shell" data-module={module}>
       <ModuleNav active={module} onSelect={goModule} />
@@ -337,7 +353,7 @@ export function App() {
                   openModule={goModule}
                   startFrame={(startId) => setFrame({ mode: 'manual', startId })}
                   // nothing to show yet (no photos, no clock face): open the photo frame to set it up
-                  startScreensaver={() => (canFrame ? setFrame({ mode: 'screensaver' }) : goModule('frame'))}
+                  startScreensaver={startScreensaver}
                   openSettings={openSettings}
                 />
               </>
@@ -346,7 +362,7 @@ export function App() {
               <CalendarModule
                 reloadKey={reloadKey}
                 settingsOpen={settingsOpen}
-                onSettings={() => openSettings()}
+                onSettings={() => openSettings('calendars')}
                 onWeather={() => goModule('weather')}
               />
             )}
@@ -402,6 +418,8 @@ export function App() {
             setFrame(null);
             goModule(id);
           }}
+          onStartScreensaver={startScreensaver}
+          onStopScreensaver={stopScreensaver}
           onSettings={() => {
             setFrame(null);
             openSettings('voice');
