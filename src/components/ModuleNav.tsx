@@ -62,7 +62,15 @@ interface Drag {
 }
 
 /** App switcher: side rail on tablets, bottom bar on phones. Long press (touch) or drag (mouse) reorders. */
-export function ModuleNav({ active, onSelect }: { active: ModuleId; onSelect: (id: ModuleId) => void }) {
+export function ModuleNav({
+  active,
+  onSelect,
+  onPreload,
+}: {
+  active: ModuleId;
+  onSelect: (id: ModuleId) => void;
+  onPreload?: (id: ModuleId) => void;
+}) {
   const order = usePersisted(orderStore);
   const games = useGamesSettings();
   const { settings } = useStore();
@@ -116,6 +124,7 @@ export function ModuleNav({ active, onSelect }: { active: ModuleId; onSelect: (i
   }, []);
 
   const onPointerDown = (id: ModuleId) => (e: RPointerEvent<HTMLButtonElement>) => {
+    onPreload?.(id);
     if (id === 'dashboard' || e.button !== 0) return;
     swallowClick.current = false;
     const r = e.currentTarget.getBoundingClientRect();

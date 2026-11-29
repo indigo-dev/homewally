@@ -1,33 +1,32 @@
+import { memo, useMemo } from 'react';
 import { useStore } from '../store';
-import { addDays, dayKey, fmtTime, isSameDay, isoWeek, overlaps, startOfMonth, startOfWeek, weekdayNames } from '../lib/dates';
+import { addDays, dayKey, fmtTime, isSameDay, isoWeek, startOfMonth, startOfWeek, weekdayNames } from '../lib/dates';
 import { useSize } from '../lib/hooks';
-import type { CalEvent } from '../types';
-import { markClass, membersOf, type ViewProps } from './common';
+import { bucketEventsByDay, markClass, membersOf, type ViewProps } from './common';
 import { AllDayChip } from './AllDayChip';
 import { LocalMark } from '../components/Icon';
-import { t } from '../i18n';
+import { t, useLanguage } from '../i18n';
 
 const CHIP_H = 22;
 
-export function MonthView({ date, now, events, onEvent, onOpen, marks }: ViewProps) {
+export const MonthView = memo(function MonthView({ date, now, events, onEvent, onOpen, marks }: ViewProps) {
   const { settings, memberById } = useStore();
-  const first = startOfWeek(startOfMonth(date), settings.weekStartsOn);
-  const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 1);
-  const weeks = Math.ceil((monthEnd.getTime() - first.getTime()) / (7 * 86400000));
+  useLanguage();
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const first = useMemo(
+    () => startOfWeek(startOfMonth(new Date(year, month, 1)), settings.weekStartsOn),
+    [year, month, settings.weekStartsOn],
+  );
+  const weeks = useMemo(() => {
+    const monthEnd = new Date(year, month + 1, 1);
+    return Math.ceil((monthEnd.getTime() - first.getTime()) / (7 * 86400000));
+  }, [year, month, first]);
   const [gridRef, size] = useSize<HTMLDivElement>();
   const cellH = size.height / weeks;
   const maxChips = Math.max(1, Math.floor((cellH - 34) / CHIP_H));
 
-  const byDay = new Map<string, CalEvent[]>();
-  for (let i = 0; i < weeks * 7; i++) {
-    const d = addDays(first, i);
-    byDay.set(
-      dayKey(d),
-      events
-        .filter((e) => overlaps(e.start, e.end, d, addDays(d, 1)))
-        .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.getTime() - b.start.getTime()),
-    );
-  }
+  const byDay = useMemo(() => bucketEventsByDay(events, first, weeks * 7), [events, first, weeks]);
 
   return (
     <div className="month">
@@ -98,4 +97,4 @@ export function MonthView({ date, now, events, onEvent, onOpen, marks }: ViewPro
       </div>
     </div>
   );
-}
+});

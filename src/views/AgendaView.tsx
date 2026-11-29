@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
 import { useStore } from '../store';
+import { useMinute } from '../lib/clock';
 import { addDays, AGENDA_DAYS, dayKey, fmt, fmtTime, isSameDay, startOfDay } from '../lib/dates';
 import type { CalEvent } from '../types';
 import { AvatarStack } from '../components/Avatar';
@@ -7,10 +8,11 @@ import { LocalMark } from '../components/Icon';
 import { membersOf, stripe, type ViewProps } from './common';
 import { t, useLanguage } from '../i18n';
 
-// Re-renders only when its inputs change (the clock ticks every 30 s).
+// Re-renders when its inputs change or once per minute while open so past events dim cleanly.
 export const AgendaView = memo(function AgendaView({ date, now, events, onEvent, onOpen, marks }: ViewProps) {
   const { memberById } = useStore();
   useLanguage(); // memo: re-render on a language change, too
+  const minuteNow = useMinute();
   const todayKey = dayKey(now);
 
   // One pass over the events, bucketed by day (instead of filtering all events for every day).
@@ -54,7 +56,7 @@ export const AgendaView = memo(function AgendaView({ date, now, events, onEvent,
               {list.length === 0 && <p className="muted">{t('calendar.noEvents')}</p>}
               {list.map((e) => {
                 const ms = membersOf(e, memberById);
-                const past = !e.allDay && e.end < now;
+                const past = !e.allDay && e.end < minuteNow;
                 return (
                   <button key={e.key} className={`agenda-item ${past ? 'past' : ''}`} onClick={() => onEvent(e)}>
                     <span className="agenda-time">

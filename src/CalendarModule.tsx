@@ -18,7 +18,7 @@ import { TimeGridView } from './views/TimeGridView';
 import { MonthView } from './views/MonthView';
 import { YearView } from './views/YearView';
 import { AgendaView } from './views/AgendaView';
-import { onMinute, useMinute, useToday } from './lib/clock';
+import { onMinute, useToday } from './lib/clock';
 import { onCalendarRequest } from './lib/calendarNav';
 import { fmtTime } from './lib/dates';
 import { t } from './i18n';
@@ -36,7 +36,8 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather,
   const { settings, updateSettings, members, calendars, selectedIds, memberById } = useStore();
   const { events: localList, upsert: upsertLocal, remove: removeLocal } = useLocalEvents();
   const { birthdays: bdayList, upsert: upsertBday, remove: removeBday } = useBirthdays();
-  const nDays = settings.multiDays;
+  const [liveDays, setLiveDays] = useState<number | null>(null);
+  const nDays = liveDays ?? settings.multiDays;
   const [view, setView] = useState<ViewMode>(settings.defaultView);
   const [date, setDate] = useState(() => startOfDay(new Date()));
   const [selected, setSelected] = useState<CalEvent | null>(null);
@@ -124,8 +125,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather,
     prevDay.current = today.getTime();
     setNonce((n) => n + 1);
   }, [today]);
-  // the views show the current time (now line, past events)
-  const now = useMinute();
+  // only re-render the calendar frame at midnight; the current-time line in TimeGridView ticks by itself
   const step = useCallback((dir: 1 | -1) => softly(() => setDate((d) => stepDate(view, d, dir, nDays)), { dir, axis: 'x' }), [view, nDays]);
   const swipe = useSwipe(step);
   const open = useCallback((v: ViewMode, d: Date) => {
@@ -145,33 +145,45 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather,
     [events, selectedIds, memberById],
   );
 
-  /** Pinch / stepper: 1 day = day view, 2–6 = N-days view, 7 = week view; `start` = first visible day. */
+  /** Pinch / stepper: 1 day = day view, 2–6 = N-days view, 7 = week view; `commit = false` previews without saving mid-gesture. */
   const setDayCount = useCallback(
-    (n: number, start?: Date) => {
+    (n: number, start?: Date, commit = true) => {
+      const clamped = clampDays(n);
       if (start) setDate(startOfDay(start));
-      if (n <= 1) setView('day');
-      else if (n >= 7) setView('week');
-      else {
+      if (n <= 1) {
+        setLiveDays(null);
+        setView('day');
+      } else if (n >= 7) {
+        setLiveDays(null);
+        setView('week');
+      } else {
         setView('days');
-        if (n !== nDays) updateSettings({ multiDays: clampDays(n) });
+        if (commit) {
+          setLiveDays(null);
+          if (clamped !== settings.multiDays) updateSettings({ multiDays: clamped });
+        } else {
+          setLiveDays(clamped);
+        }
       }
     },
-    [nDays, updateSettings],
+    [settings.multiDays, updateSettings],
   );
 
   // is today on screen? (month: the month itself, not the leading/trailing days of the grid)
-  const today0 = startOfDay(now);
   const showsToday =
     view === 'month'
-      ? date.getFullYear() === today0.getFullYear() && date.getMonth() === today0.getMonth()
+      ? date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth()
       : view === 'year'
-        ? date.getFullYear() === today0.getFullYear()
+        ? date.getFullYear() === today.getFullYear()
         : (() => {
             const r = rangeFor(view, date, settings.weekStartsOn, nDays);
-            return today0 >= r.start && today0 < r.end;
+            return today >= r.start && today < r.end;
           })();
 
-  const viewProps = { date, now, events: visible, onEvent: setSelected, onOpen: open, marks };
+  const viewProps = useMemo(
+    () => ({ date, now: today, events: visible, onEvent: setSelected, onOpen: open, marks }),
+    [date, today, visible, open, marks],
+  );
 
   return (
     <>

@@ -1,10 +1,12 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { useStore } from '../store';
 import { addDays, dayKey, fmt, isSameDay, startOfDay, startOfWeek, weekdayNames } from '../lib/dates';
 import { markClass, type ViewProps } from './common';
+import { useLanguage } from '../i18n';
 
-export function YearView({ date, now, events, onOpen, marks }: ViewProps) {
+export const YearView = memo(function YearView({ date, now, events, onOpen, marks }: ViewProps) {
   const { settings, memberById } = useStore();
+  useLanguage();
   const year = date.getFullYear();
 
   // dayKey -> ordered member ids with events that day
@@ -70,4 +72,4 @@ export function YearView({ date, now, events, onOpen, marks }: ViewProps) {
       })}
     </div>
   );
-}
+});

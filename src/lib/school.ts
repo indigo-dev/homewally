@@ -169,45 +169,6 @@ export function schoolHours(t: Timetable, day: number): Period | null {
   return start && end ? { start, end } : null;
 }
 
-export interface SchoolLessonBlock {
-  subject: Subject;
-  start: string;
-  end: string;
-  startMin: number;
-  endMin: number;
-  /** number of consecutive periods merged (1 = single, 2 = double lesson, …) */
-  periods: number;
-}
-
-/**
- * Returns the day's lesson blocks in chronological order.
- * Consecutive periods with the same subject and a short change break (<= 10 min) are merged
- * into one double-lesson block, while longer breaks (recess / lunch) remain visible gaps.
- */
-export function schoolDayBlocks(t: Timetable, day: number, subjects: Map<string, Subject>): SchoolLessonBlock[] {
-  const row = t.cells[day] ?? [];
-  const out: SchoolLessonBlock[] = [];
-  for (let p = 0; p < t.periods.length; p++) {
-    const id = row[p];
-    const per = t.periods[p];
-    if (!id || !per) continue;
-    const subject = subjects.get(id);
-    if (!subject) continue;
-    const startMin = minutes(per.start);
-    const endMin = minutes(per.end);
-    if (endMin <= startMin) continue;
-    const prev = out[out.length - 1];
-    if (prev && prev.subject.id === subject.id && startMin - prev.endMin <= 10) {
-      prev.end = per.end;
-      prev.endMin = endMin;
-      prev.periods++;
-    } else {
-      out.push({ subject, start: per.start, end: per.end, startMin, endMin, periods: 1 });
-    }
-  }
-  return out;
-}
-
 export function minutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   return (h || 0) * 60 + (m || 0);
