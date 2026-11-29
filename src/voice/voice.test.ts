@@ -3,6 +3,7 @@ import { buildPrompt, EVERYONE, isEmpty, isQuiet, parseCommand, type Command } f
 import {
   applyCommand,
   fillWho,
+  findInstalledApp,
   findItem,
   findMembers,
   findTodo,
@@ -123,6 +124,48 @@ describe('parseCommand', () => {
     expect(en).toContain('screensaver');
     expect(en).toContain('go to sleep');
     expect(en).toContain('wake up');
+  });
+
+  it('parses launchApp commands and includes installed apps in prompts when provided', () => {
+    const c = parseCommand({ transcript: 'Starte Netflix', launchApp: ' Netflix ' });
+    expect(c.launchApp).toBe('Netflix');
+    expect(isEmpty(c)).toBe(false);
+    expect(isQuiet(c)).toBe(true);
+    expect(parseCommand({ transcript: 'x', launchApp: '   ' }).launchApp).toBeUndefined();
+
+    const ctx = {
+      now: new Date(2026, 10, 29, 10, 0),
+      members: ['Jan'],
+      places: ['Berlin'],
+      pantry: [],
+      apps: ['Netflix', 'Spotify'],
+    };
+    expect(buildPrompt(ctx, 'de')).toContain('Installierte Apps auf diesem Gerät: Netflix, Spotify.');
+    expect(buildPrompt(ctx, 'en')).toContain('Installed apps on this device: Netflix, Spotify.');
+  });
+});
+
+describe('findInstalledApp', () => {
+  const apps = [
+    { label: 'Netflix', packageName: 'com.netflix.mediaclient', activity: 'a' },
+    { label: 'Disney+', packageName: 'com.disney.disneyplus', activity: 'b' },
+    { label: 'Prime Video', packageName: 'com.amazon.avod.thirdpartyclient', activity: 'c' },
+    { label: 'Google Chrome', packageName: 'com.android.chrome', activity: 'd' },
+    { label: 'Spotify', packageName: 'com.spotify.music', activity: 'e' },
+  ];
+
+  it('matches exact, spoken plus variants, prefixes, substrings and package segments', () => {
+    expect(findInstalledApp(apps, 'netflix')?.packageName).toBe('com.netflix.mediaclient');
+    expect(findInstalledApp(apps, 'Disney Plus')?.packageName).toBe('com.disney.disneyplus');
+    expect(findInstalledApp(apps, 'Prime')?.packageName).toBe('com.amazon.avod.thirdpartyclient');
+    expect(findInstalledApp(apps, 'Chrome')?.packageName).toBe('com.android.chrome');
+    expect(findInstalledApp(apps, 'spotify')?.packageName).toBe('com.spotify.music');
+  });
+
+  it('returns undefined when not installed or query is too short', () => {
+    expect(findInstalledApp(apps, 'TikTok')).toBeUndefined();
+    expect(findInstalledApp(apps, 'a')).toBeUndefined();
+    expect(findInstalledApp(apps, '   ')).toBeUndefined();
   });
 });
 

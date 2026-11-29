@@ -1,4 +1,13 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+
+const CLOSE_MS = 170;
+
+const ModalCloseCtx = createContext<(() => void) | null>(null);
+
+/** Returns a smooth animated close handler when called inside `<Modal>`, or falls back to `fallback`. */
+export function useModalClose(fallback: () => void): () => void {
+  return useContext(ModalCloseCtx) ?? fallback;
+}
 
 interface Props {
   onClose: () => void;
@@ -20,6 +29,20 @@ export function Modal({ onClose, layerClass = 'modal-backdrop', label, dismissib
   const ref = useRef<HTMLDialogElement>(null);
   // a tap closes only if it also started on the layer (not a text selection dragged out of the content)
   const downOnLayer = useRef(false);
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  const requestClose = useCallback(() => {
+    if (closeTimer.current !== undefined) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onClose();
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = window.setTimeout(onClose, CLOSE_MS);
+  }, [onClose]);
 
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -29,23 +52,25 @@ export function Modal({ onClose, layerClass = 'modal-backdrop', label, dismissib
   }, []);
 
   return (
-    <dialog
-      ref={ref}
-      className={`dialog-layer ${layerClass}`}
-      aria-label={label}
-      onCancel={(e) => {
-        // Escape: let React decide (the parent unmounts the dialog)
-        e.preventDefault();
-        onClose();
-      }}
-      onPointerDown={(e) => {
-        downOnLayer.current = e.target === e.currentTarget;
-      }}
-      onClick={(e) => {
-        if (dismissible && downOnLayer.current && e.target === e.currentTarget) onClose();
-      }}
-    >
-      {children}
-    </dialog>
+    <ModalCloseCtx.Provider value={requestClose}>
+      <dialog
+        ref={ref}
+        className={`dialog-layer ${layerClass} ${closing ? 'closing' : ''}`}
+        aria-label={label}
+        onCancel={(e) => {
+          // Escape: animate out, then let React unmount the dialog
+          e.preventDefault();
+          requestClose();
+        }}
+        onPointerDown={(e) => {
+          downOnLayer.current = e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          if (dismissible && downOnLayer.current && e.target === e.currentTarget) requestClose();
+        }}
+      >
+        {children}
+      </dialog>
+    </ModalCloseCtx.Provider>
   );
 }

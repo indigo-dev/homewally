@@ -46,10 +46,12 @@ The app speaks German and English (Settings → Device, or the device language).
   show a top reminder banner – even over the screensaver – with optional chime and spoken announcement.
 - **Voice control (optional):** a microphone button; the spoken request goes to Google Gemini with your own API key
   (Settings → Voice control). It adds/checks to-dos and shopping items, creates/deletes local events and birthdays
-  (with Undo), answers questions about events, weather, shopping, to-dos and timetables, opens any area, and starts or
-  wakes from the screensaver. In the Android app, an optional 100% offline **“Hey Wally”** wake word (via `sherpa-onnx`,
-  off by default) can be toggled anytime by pressing and holding the microphone button (or in Settings → Voice control)
-  – it also works over the photo frame and automatically pauses during quiet hours.
+  (with Undo), answers questions about events, weather, shopping, to-dos and timetables, opens any area, starts or wakes
+  from the screensaver, and launches installed Android apps (e.g. “Start Netflix”). See
+  [VOICE_COMMANDS.md](VOICE_COMMANDS.md) (or Settings → Voice control → All commands) for the complete command reference.
+  In the Android app, an optional 100% offline **“Hey Wally”** wake word (via `sherpa-onnx`, off by default) can be
+  toggled anytime by pressing and holding the microphone button (or in Settings → Voice control) – it also works over
+  the photo frame and automatically pauses during quiet hours.
 - **Apps (Android app only):** lists and starts installed apps, so the tablet can use HomeWally as its home screen.
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.

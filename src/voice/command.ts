@@ -144,6 +144,8 @@ export interface Command {
   show?: ShowRequest;
   /** start or stop/wake from the photo frame screensaver */
   screensaver?: ScreensaverAction;
+  /** name of an installed Android app to launch (e.g. "Netflix", "Spotify") */
+  launchApp?: string;
   /** short message when nothing else fits */
   reply?: string;
 }
@@ -164,6 +166,8 @@ export interface VoiceContext {
   birthdays?: string[];
   /** whether the birthdays calendar is enabled */
   birthdaysCalendarEnabled?: boolean;
+  /** labels of installed Android apps (native app only, empty in browser PWA) */
+  apps?: string[];
 }
 
 const CAT_IDS = CATEGORIES.map((c) => c.id);
@@ -280,6 +284,10 @@ export const COMMAND_SCHEMA = {
       enum: ['start', 'stop', 'none'],
       description: 'Start or stop/wake from the screensaver / photo frame slideshow ("none" otherwise)',
     },
+    launchApp: {
+      type: 'STRING',
+      description: 'Name of an installed Android app to launch (e.g. "Netflix", "Spotify"). Empty if none.',
+    },
     reply: { type: 'STRING' },
   },
   required: ['transcript'],
@@ -312,6 +320,7 @@ function germanPrompt(ctx: VoiceContext): string {
     `Offene To-dos: ${quoted(ctx.todos ?? [], 'keine')}.`,
     `Lokale Termine: ${quoted(ctx.localEvents ?? [], 'keine')}.`,
     `Geburtstage: ${quoted(ctx.birthdays ?? [], 'keine')}.`,
+    ...(ctx.apps?.length ? [`Installierte Apps auf diesem Gerät: ${list(ctx.apps, 'keine')}.`] : []),
     '',
     'Es gibt drei Arten von Bitten – halte sie streng auseinander:',
     '1. ÄNDERN (Einkaufsliste, To-dos, lokaler Familienkalender, Geburtstagskalender)',
@@ -355,6 +364,8 @@ function germanPrompt(ctx: VoiceContext): string {
     '- screensaver: "start" zum Starten des Bildschirmschoners/Fotorahmens ("starte den Bildschirmschoner", "Bildschirmschoner an", "mach den Fotorahmen an", "Diashow starten", "schlaf ein", "geh schlafen").',
     '  "stop" zum Aufwecken aus dem Bildschirmschoner oder Beenden des Fotorahmens ("wach auf", "aufwachen", "beende den Bildschirmschoner", "Bildschirmschoner aus", "Fotorahmen schließen").',
     '  Sonst "none". Zum Starten/Beenden des Bildschirmschoners NICHT show.module "frame" nutzen (das öffnet nur die Foto-Verwaltung).',
+    '- launchApp: Name einer Android-App, die gestartet werden soll ("starte Netflix", "öffne Spotify", "mach YouTube auf").',
+    '  Passt eine App aus den installierten Apps oben, nimm genau deren Schreibweise. Nicht für HomeWally-Bereiche (Kalender, Wetter, Fotos, Einkaufsliste, Stundenplan, To-dos, Spiele) nutzen – dafür gilt show.',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -375,6 +386,7 @@ function englishPrompt(ctx: VoiceContext): string {
     `Open to-dos: ${quoted(ctx.todos ?? [], 'none')}.`,
     `Local events: ${quoted(ctx.localEvents ?? [], 'none')}.`,
     `Birthdays: ${quoted(ctx.birthdays ?? [], 'none')}.`,
+    ...(ctx.apps?.length ? [`Installed apps on this device: ${list(ctx.apps, 'none')}.`] : []),
     '',
     'There are three kinds of request – keep them strictly apart:',
     '1. CHANGE (shopping list, to-dos, local family calendar, birthdays calendar)',
@@ -418,6 +430,8 @@ function englishPrompt(ctx: VoiceContext): string {
     '- screensaver: "start" to start the screensaver / photo frame slideshow ("start the screensaver", "turn on screensaver", "start the photo frame", "start slideshow", "go to sleep", "sleep").',
     '  "stop" to wake Wally from the screensaver or close the photo frame ("wake up", "stop the screensaver", "turn off screensaver", "exit photo frame").',
     '  Otherwise "none". Do NOT use show.module "frame" to start or stop the screensaver ("frame" only opens the photo album settings).',
+    '- launchApp: name of an Android app to launch ("open Netflix", "start Spotify", "launch YouTube").',
+    '  If an app from the installed apps list above matches, use its exact spelling. Do NOT use this for HomeWally sections (calendar, weather, photos, shopping, timetable, to-dos, games) – use show for those.',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',
@@ -536,6 +550,7 @@ export function parseCommand(raw: unknown): Command {
     askTimetable,
     show: parseShow(r.show),
     screensaver,
+    launchApp: str(r.launchApp) || undefined,
     reply: str(r.reply) || undefined,
   };
 }
@@ -558,7 +573,9 @@ export const isEmpty = (c: Command) =>
   !c.askTimetable.length &&
   !c.show &&
   !c.screensaver &&
+  !c.launchApp &&
   !c.reply;
 
-/** true if it only changes the screen or screensaver – nothing is said then */
-export const isQuiet = (c: Command) => (!!c.show || !!c.screensaver) && isEmpty({ ...c, show: undefined, screensaver: undefined });
+/** true if it only changes the screen, screensaver or launches an app – nothing is said then */
+export const isQuiet = (c: Command) =>
+  (!!c.show || !!c.screensaver || !!c.launchApp) && isEmpty({ ...c, show: undefined, screensaver: undefined, launchApp: undefined });

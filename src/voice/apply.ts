@@ -55,6 +55,40 @@ const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase(locale()) + s.sl
 /** 1–10 as a word for speaking ("drei Äpfel", "three apples") */
 export const numberWord = (n: number) => t('voice.numbers').split(',')[n - 1] ?? String(n);
 
+const normApp = (s: string) =>
+  norm(s)
+    .replace(/\+/g, ' plus ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+const normAppCompact = (s: string) => normApp(s).replace(/\s+/g, '');
+
+/**
+ * Matches a spoken app name ("Netflix", "Disney Plus", "Prime") against the installed Android apps.
+ * Tries exact label, compact label, prefix, substring, and finally package-name segments.
+ */
+export function findInstalledApp<T extends { label: string; packageName: string }>(apps: T[], query: string): T | undefined {
+  const q = normApp(query);
+  const qc = normAppCompact(query);
+  if (qc.length < 2) return undefined;
+  const exact = apps.find((a) => normApp(a.label) === q || normAppCompact(a.label) === qc);
+  if (exact) return exact;
+  const prefix = apps.find((a) => {
+    const l = normApp(a.label);
+    const lc = normAppCompact(a.label);
+    return l.startsWith(q) || q.startsWith(l) || lc.startsWith(qc);
+  });
+  if (prefix) return prefix;
+  const contains = apps.find((a) => normApp(a.label).includes(q) || normAppCompact(a.label).includes(qc));
+  if (contains) return contains;
+  return apps.find((a) =>
+    a.packageName
+      .toLowerCase()
+      .split('.')
+      .some((seg) => seg === qc || (qc.length >= 4 && seg.includes(qc))),
+  );
+}
+
 /** finds a pantry item by name: exact (ignoring case and umlauts), else the only one that starts with it */
 export function findItem(items: ShopItem[], name: string): ShopItem | undefined {
   const n = norm(name);

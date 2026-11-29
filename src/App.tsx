@@ -89,6 +89,7 @@ export function App() {
   const [asleep, setAsleep] = useState(false);
   const effectiveAsleep = power.sleepEnabled && asleep;
   const [wakeError, setWakeError] = useState<'permission' | 'failed' | null>(null);
+  const [voiceActive, setVoiceActive] = useState(false);
   const voiceActiveRef = useRef(false);
 
   const wakeUp = useCallback(() => {
@@ -105,7 +106,8 @@ export function App() {
     isNative,
   });
 
-  useWakeLock(effectiveKeepAwake);
+  // keep the screen bright while a voice session (listening, thinking, answering) is active
+  useWakeLock(effectiveKeepAwake || voiceActive);
   useBatteryMonitor();
 
   // coordinate native foreground microphone service for "Hey Wally" and/or silence-based auto-sleep
@@ -430,7 +432,8 @@ export function App() {
           }}
           onActiveChange={(active) => {
             voiceActiveRef.current = active;
-            if (active) lastInteraction.current = Date.now();
+            setVoiceActive(active);
+            lastInteraction.current = Date.now();
           }}
           wakeQuiet={quietNow}
           wakeError={wakeError}

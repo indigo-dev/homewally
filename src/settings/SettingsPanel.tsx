@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { SchoolTab } from './SchoolTab';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { Modal } from '../components/Modal';
+import { Modal, useModalClose } from '../components/Modal';
 import { FamilyTab } from './FamilyTab';
 import { CalendarsTab, type CalendarSection } from './CalendarsTab';
 import { DesignTab } from './DesignTab';
@@ -97,9 +97,7 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
               <h3>{info.label}</h3>
               <span className="muted">{info.note}</span>
             </div>
-            <button className="btn primary" onClick={onClose}>
-              {t('common.done')}
-            </button>
+            <SettingsDoneButton onClose={onClose} />
           </div>
           <div className="settings-body" key={tab}>
             <ErrorBoundary label={info.label} resetKey={tab} retrySec={0}>
@@ -123,5 +121,14 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
         </div>
       </div>
     </Modal>
+  );
+}
+
+function SettingsDoneButton({ onClose }: { onClose: () => void }) {
+  const smoothClose = useModalClose(onClose);
+  return (
+    <button className="btn primary" onClick={smoothClose}>
+      {t('common.done')}
+    </button>
   );
 }
