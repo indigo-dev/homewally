@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
-import { expandLocalEvents, parseYmd, toYmd, type LocalEvent } from './localEvents';
+import { expandLocalEvents, parseYmd, schoolFreeMap, schoolFreeReason, toYmd, type LocalEvent } from './localEvents';
 
 const ev = (over: Partial<LocalEvent>): LocalEvent => ({
   id: 'e1',
@@ -69,5 +69,34 @@ describe('localEvents store', () => {
 
     mod.pruneLocalEventsMember('m2');
     expect(mod.localEvents.get().map((x) => [x.id, x.memberIds])).toEqual([['shared', ['m1']]]);
+  });
+
+  it('tracks per-child school-free local days (single, multi-day and disabled calendar)', () => {
+    const items: LocalEvent[] = [
+      ev({
+        id: 'sf1',
+        title: 'Beweglicher Ferientag',
+        date: '2026-11-12',
+        endDate: '2026-11-13',
+        allDay: true,
+        schoolFree: true,
+        memberIds: ['k1', 'k2'],
+      }),
+      ev({ id: 'sf2', title: 'Lehrerausflug', date: '2026-11-16', allDay: true, schoolFree: true, memberIds: ['k1'] }),
+      // regular all-day event (schoolFree false/omitted) must NOT suspend school
+      ev({ id: 'reg', title: 'Klassenfoto', date: '2026-11-17', allDay: true, memberIds: ['k1'] }),
+    ];
+
+    expect(schoolFreeReason(items, 'k1', parseYmd('2026-11-12'))).toBe('Beweglicher Ferientag');
+    expect(schoolFreeReason(items, 'k2', parseYmd('2026-11-13'))).toBe('Beweglicher Ferientag');
+    expect(schoolFreeReason(items, 'k1', parseYmd('2026-11-16'))).toBe('Lehrerausflug');
+    expect(schoolFreeReason(items, 'k2', parseYmd('2026-11-16'))).toBeUndefined();
+    expect(schoolFreeReason(items, 'k1', parseYmd('2026-11-17'))).toBeUndefined();
+    // when local calendar is disabled, school-free days are ignored
+    expect(schoolFreeReason(items, 'k1', parseYmd('2026-11-16'), false)).toBeUndefined();
+
+    const map = schoolFreeMap(items, { start: parseYmd('2026-11-10'), end: parseYmd('2026-11-20') });
+    expect(map.get('2026-11-16')?.get('k1')).toBe('Lehrerausflug');
+    expect(map.get('2026-11-17')).toBeUndefined();
   });
 });

@@ -5,6 +5,7 @@ import { addDays, fmt, fmtTime, startOfDay } from '../lib/dates';
 import { describe, useWeather, useWeatherSettings } from '../lib/weather';
 import { BUILTIN, norm, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
+import { schoolFreeReason, useLocalEvents } from '../lib/localEvents';
 import { schoolHours, subjectMap } from '../lib/school';
 import { useGamesSettings, useRecords } from '../games/store';
 import { buildLeaderboard, formatRecordValue, spokenRecordValue } from '../games/leaderboard';
@@ -238,6 +239,7 @@ export function TodosAnswer({ req, speak }: { req: TodosQuestion; speak: (t: str
 /** "Was hat Jan morgen?" – the lessons of one school day per child */
 export function TimetableAnswer({ req, speak }: { req: TimetableQuestion; speak: (t: string) => void }) {
   const { members, school, paint, settings } = useStore();
+  const { events: localList } = useLocalEvents();
   const who = whoOf(members, req.members);
   const date = fromYmd(req.date);
   const day = (date.getDay() + 6) % 7; // 0 = Monday
@@ -247,6 +249,8 @@ export function TimetableAnswer({ req, speak }: { req: TimetableQuestion; speak:
   const rows = who.map((m) => {
     const tt = m.timetable;
     if (!tt) return { m, text: t('voice.noTimetable', { name: m.name }) };
+    const freeReason = schoolFreeReason(localList, m.id, date, settings.localCalendarEnabled);
+    if (freeReason) return { m, text: t('voice.schoolFreeDay', { name: m.name, when, reason: freeReason }) };
     const hours = day < 5 ? schoolHours(tt, day) : null;
     if (!hours) return { m, text: t('voice.noLessons', { name: m.name, when }) };
     const cells = (tt.cells[day] ?? []).filter((c): c is string => !!c);

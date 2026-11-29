@@ -1,5 +1,5 @@
 import type { CalEvent, DateRange } from '../types';
-import { addDays, startOfDay } from './dates';
+import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
 import { arrayOf, isRecord, isString, oneOf, persisted, usePersisted } from './persisted';
 import { t } from '../i18n';
@@ -28,6 +28,8 @@ export interface LocalEvent {
   repeat: Recurrence;
   /** family members this event belongs to */
   memberIds: string[];
+  /** when true on an all-day event, suspends school timetables for the selected children on those days */
+  schoolFree?: boolean;
   location?: string;
   notes?: string;
   /** epoch ms */
@@ -75,6 +77,7 @@ function parseLocalEvent(raw: unknown): LocalEvent | null {
     endTime,
     repeat: oneOf(raw.repeat, RECURRENCES, 'none'),
     memberIds: arrayOf(raw.memberIds, isString),
+    schoolFree: allDay && raw.schoolFree === true ? true : undefined,
     location: typeof raw.location === 'string' && raw.location.trim() ? raw.location.trim() : undefined,
     notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined,
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
@@ -181,6 +184,7 @@ export function expandLocalEvents(items: LocalEvent[], range: DateRange, validMe
       out.push({
         key: `local:${ev.id}|${start.getTime()}`,
         localId: ev.id,
+        ...(ev.allDay && ev.schoolFree ? { schoolFree: true } : {}),
         title: ev.title,
         start,
         end,
@@ -232,4 +236,39 @@ export function expandLocalEvents(items: LocalEvent[], range: DateRange, validMe
   }
 
   return out;
+}
+
+/**
+ * Builds a lookup `dayKey → memberId → title` of all school-free local events overlapping `range`.
+ * Returns an empty map when the local calendar is disabled.
+ */
+export function schoolFreeMap(items: LocalEvent[], range: DateRange, localEnabled = true): Map<string, Map<string, string>> {
+  const byDay = new Map<string, Map<string, string>>();
+  if (!localEnabled) return byDay;
+  const freeItems = items.filter((e) => e.allDay && e.schoolFree);
+  if (!freeItems.length) return byDay;
+  const expanded = expandLocalEvents(freeItems, range);
+  for (const ev of expanded) {
+    const start = startOfDay(ev.start < range.start ? range.start : ev.start);
+    const end = ev.end > range.end ? range.end : ev.end;
+    for (let d = start; d < end; d = addDays(d, 1)) {
+      const k = dayKey(d);
+      let byMember = byDay.get(k);
+      if (!byMember) {
+        byMember = new Map<string, string>();
+        byDay.set(k, byMember);
+      }
+      for (const id of ev.memberIds) {
+        if (!byMember.has(id)) byMember.set(id, ev.title);
+      }
+    }
+  }
+  return byDay;
+}
+
+/** Returns the title of a school-free local event for `memberId` on `date`, or undefined. */
+export function schoolFreeReason(items: LocalEvent[], memberId: string, date: Date, localEnabled = true): string | undefined {
+  const start = startOfDay(date);
+  const map = schoolFreeMap(items, { start, end: addDays(start, 1) }, localEnabled);
+  return map.get(dayKey(start))?.get(memberId);
 }

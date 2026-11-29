@@ -1,6 +1,6 @@
 import type { ViewMode } from '../types';
 import { useStore } from '../store';
-import { Group, Row } from './controls';
+import { Group, Row, Switch } from './controls';
 import { fmtHour } from '../lib/dates';
 import { t } from '../i18n';
 
@@ -42,6 +42,15 @@ export function ViewTab() {
               ))}
             </div>
           </Row>
+          {settings.schoolEnabled && (
+            <Row label={t('settings.view.showSchool')} hint={t('settings.view.showSchoolHint')}>
+              <Switch
+                checked={settings.showSchoolInCalendar}
+                onChange={(showSchoolInCalendar) => updateSettings({ showSchoolInCalendar })}
+                label={t('settings.view.showSchool')}
+              />
+            </Row>
+          )}
         </div>
       </Group>
       <Group title={t('settings.view.visibleTime')} note={t('settings.view.visibleTimeNote')}>

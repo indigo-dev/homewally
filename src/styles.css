@@ -612,6 +612,7 @@
   }
   .tg-event {
     position: absolute;
+    z-index: 2;
     display: flex;
     align-items: flex-start;
     gap: 6px;
@@ -622,6 +623,126 @@
     font-size: 0.85rem;
     line-height: 1.2;
     box-shadow: 0 0 0 1px var(--surface);
+  }
+  .tg-school-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .tg-school-band {
+    position: absolute;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--kid) 9%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--kid) 34%, transparent);
+    border-left: 3px solid color-mix(in srgb, var(--kid) 55%, transparent);
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease;
+  }
+  .tg-school-band.zoomed {
+    background: color-mix(in srgb, var(--kid) 6%, transparent);
+  }
+  .tg-school-tag {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    max-width: calc(100% - 8px);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--kid) 16%, var(--tint-base, var(--surface)));
+    border: 1px solid color-mix(in srgb, var(--kid) 34%, transparent);
+    color: var(--text);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.15;
+    pointer-events: auto;
+    z-index: 1;
+    transition:
+      background-color 0.16s ease,
+      transform 0.14s ease;
+  }
+  .tg-school-tag.above {
+    top: auto;
+    bottom: calc(100% + 2px);
+    left: 0;
+    max-width: 100%;
+  }
+  .tg-school-tag:hover {
+    background: color-mix(in srgb, var(--kid) 26%, var(--tint-base, var(--surface)));
+  }
+  .tg-school-tag:active {
+    transform: scale(0.96);
+  }
+  .tg-school-who {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tg-school-span {
+    color: var(--muted);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tg-school-lessons {
+    position: absolute;
+    inset: 0;
+    animation: tg-lessons-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes tg-lessons-in {
+    from {
+      opacity: 0;
+    }
+  }
+  .tg-school-lesson {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--sub) 18%, var(--tint-base, var(--surface)));
+    border-left: 3px solid color-mix(in srgb, var(--sub) 78%, transparent);
+    overflow: hidden;
+    min-width: 0;
+  }
+  .tg-school-lesson.tight {
+    padding: 0 4px;
+  }
+  .tg-school-sub {
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .days-1 .tg-school-sub {
+    font-size: 0.84rem;
+  }
+  .tg-school-ltime {
+    font-size: 0.68rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tg-school-lessons {
+      animation: none;
+    }
+    .tg-school-band,
+    .tg-school-tag {
+      transition: none;
+    }
   }
   .tg-event .ev-body {
     flex: 1;
@@ -1140,6 +1261,16 @@
     gap: 12px;
     min-height: 36px;
     font-weight: 600;
+  }
+  .event-editor-row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .event-editor-row-text small {
+    font-weight: 400;
+    line-height: 1.25;
   }
   .event-editor-grid {
     display: grid;

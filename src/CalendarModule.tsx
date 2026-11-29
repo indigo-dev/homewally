@@ -29,9 +29,10 @@ interface Props {
   settingsOpen: boolean;
   onSettings: () => void;
   onWeather: () => void;
+  onOpenTimetable?: (memberId: string) => void;
 }
 
-export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather }: Props) {
+export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather, onOpenTimetable }: Props) {
   const { settings, updateSettings, members, calendars, selectedIds, memberById } = useStore();
   const { events: localList, upsert: upsertLocal, remove: removeLocal } = useLocalEvents();
   const { birthdays: bdayList, upsert: upsertBday, remove: removeBday } = useBirthdays();
@@ -212,7 +213,12 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather 
       <main className="view" data-vt-section {...swipe}>
         {/* one slot for all time-grid views so a pinch gesture survives switching between them */}
         {(view === 'day' || view === 'days' || view === 'week') && (
-          <TimeGridView {...viewProps} days={view === 'day' ? 1 : view === 'week' ? 7 : nDays} onDayCount={setDayCount} />
+          <TimeGridView
+            {...viewProps}
+            days={view === 'day' ? 1 : view === 'week' ? 7 : nDays}
+            onDayCount={setDayCount}
+            onOpenTimetable={onOpenTimetable}
+          />
         )}
         {view === 'month' && <MonthView {...viewProps} />}
         {view === 'year' && <YearView {...viewProps} />}

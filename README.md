@@ -20,10 +20,15 @@ The app speaks German and English (Settings → Device, or the device language).
     expires. Calendars are separate from people and identical events across calendars are merged into one event with
     several colours.
   - **Local family calendar:** create, edit and delete events directly on the wall tablet (one-off or weekly, monthly
-    and yearly repeats) – ideal for kids without an external account. Stored only on this device (no cloud sync),
-    marked subtly with a small house icon, and toggleable or clearable under Settings → Calendars.
+    and yearly repeats) – ideal for kids without an external account. All-day events can also be marked as **school-free
+    days** per child (e.g. movable holidays or teacher outings), automatically suspending their timetable everywhere.
+    Stored only on this device (no cloud sync), marked subtly with a small house icon, and toggleable or clearable under
+    Settings → Calendars.
   - **Birthdays calendar:** a separate local, unassigned calendar for all-day yearly birthdays (optional birth year
     automatically calculates the age).
+  - **School hours & zoom:** on regular school days (outside holidays and school-free days), children's school hours
+    appear as subtle background bands in the day/multi-day/week grid; pinch-zooming in smoothly reveals the individual
+    lessons and subjects (toggleable under Settings → Calendars → View).
   - Public and school holidays for all German states are shown as markers.
 - **Person filter:** tap an avatar to show only that person (tap again or “All” = everyone); long-press adds or removes
   a person.

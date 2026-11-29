@@ -351,6 +351,7 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
       startTime: req.startTime,
       endTime: req.endTime,
       repeat: req.repeat,
+      schoolFree: req.allDay && req.schoolFree ? true : undefined,
       location: req.location,
     };
     deps.upsertLocalEvent(ev);
@@ -360,8 +361,13 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
     const dayStr = fmt(new Date(`${ev.date}T00:00`), { weekday: 'short', day: 'numeric', month: 'numeric' });
     const timeStr = ev.allDay ? '' : ` ${ev.startTime}`;
     const forWho = who.length && who.length < deps.members.length ? t('voice.forWhom', { names: joinAnd(who.map((m) => m.name)) }) : '';
-    lines.push({ icon: '📅', text: t('voice.eventAddedLine', { title: ev.title, when: `${dayStr}${timeStr}`, who: forWho }) });
-    speech.push(t('voice.eventAddedSpeech', { title: ev.title }));
+    lines.push({
+      icon: ev.schoolFree ? '🎒' : '📅',
+      text: ev.schoolFree
+        ? t('voice.schoolFreeAddedLine', { title: ev.title, when: dayStr, who: forWho })
+        : t('voice.eventAddedLine', { title: ev.title, when: `${dayStr}${timeStr}`, who: forWho }),
+    });
+    speech.push(ev.schoolFree ? t('voice.schoolFreeAddedSpeech', { title: ev.title }) : t('voice.eventAddedSpeech', { title: ev.title }));
   }
 
   /* local family calendar: delete events */

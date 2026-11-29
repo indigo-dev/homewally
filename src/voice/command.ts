@@ -54,6 +54,8 @@ export interface AddEventRequest {
   repeat: Recurrence;
   /** names as spoken, or EVERYONE; empty = nobody named → the app asks "für wen?" */
   members: string[];
+  /** true when an all-day event marks a school-free day (e.g. movable holiday, teacher outing) */
+  schoolFree?: boolean;
   location?: string;
 }
 
@@ -220,6 +222,7 @@ export const COMMAND_SCHEMA = {
           endTime: TIME,
           repeat: { type: 'STRING', enum: [...RECURRENCES] },
           members: NAMES,
+          schoolFree: { type: 'BOOLEAN' },
           location: { type: 'STRING' },
         },
         required: ['title', 'date'],
@@ -347,6 +350,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- checkTodos: erledigte Aufgaben ("Müll rausbringen ist erledigt") – text möglichst genau wie bei den offenen To-dos.',
     '- addEvents: neue Termine im lokalen Familienkalender ("trag Dienstag 15 Uhr Fußball für Jan ein", "jeden Montag Schwimmen").',
     '  allDay true ohne Uhrzeit (endDate bei mehrtägigen Terminen); mit Uhrzeit allDay false, startTime/endTime als HH:MM.',
+    '  schoolFree true bei schulfreien Tagen (z. B. "am Freitag hat Jan schulfrei wegen Lehrerausflug", "Montag ist beweglicher Ferientag für Jan und Lena") – dabei allDay true setzen.',
     '  repeat: none (Standard), weekly, monthly oder yearly.',
     '- deleteEvents: lokale Termine löschen ("lösch den Termin Fußball", "sag Zahnarzt am Freitag ab") – title wie bei den lokalen Terminen.',
     '- addBirthdays: Geburtstage in den eigenen Geburtstagskalender eintragen ("Oma Hilde hat am 14. Mai Geburtstag", "trag Pauls Geburtstag am 3.10.1988 ein").',
@@ -414,6 +418,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- checkTodos: tasks that are done ("taking out the rubbish is done") – text as close as possible to the open to-dos.',
     '- addEvents: new events in the local family calendar ("add football for Jan on Tuesday at 3pm", "swimming every Monday").',
     '  allDay true without a time (endDate for multi-day events); with a time allDay false, startTime/endTime as HH:MM.',
+    '  schoolFree true for school-free days (e.g. "Jan has no school on Friday because of a teacher outing", "Monday is a school-free day for Jan and Lena") – set allDay true.',
     '  repeat: none (default), weekly, monthly or yearly.',
     '- deleteEvents: remove local events ("delete the football event", "cancel dentist on Friday") – title close to the local events.',
     '- addBirthdays: add birthdays to the dedicated birthdays calendar ("Grandma\'s birthday is May 14", "add Paul\'s birthday on 3 October 1988").',
@@ -504,6 +509,7 @@ export function parseCommand(raw: unknown): Command {
         endTime: allDay ? undefined : endTime,
         repeat: RECURRENCES.includes(rep) ? rep : 'none',
         members: strs(e.members),
+        schoolFree: allDay && e.schoolFree === true ? true : undefined,
         location: str(e.location) || undefined,
       };
     })
