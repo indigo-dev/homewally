@@ -1,9 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildPrompt, EVERYONE, isEmpty, isQuiet, parseCommand, type Command } from './command';
-import { applyCommand, fillWho, findItem, findMembers, findTodo, joinAnd, missingWho, whoOf, type ApplyDeps } from './apply';
+import {
+  applyCommand,
+  fillWho,
+  findItem,
+  findMembers,
+  findTodo,
+  joinAnd,
+  missingWho,
+  resolveShowMembers,
+  whoOf,
+  type ApplyDeps,
+} from './apply';
 import { encodeWav } from './recorder';
 import { thinkingConfig, understand } from './gemini';
 import { onCalendarRequest, requestCalendar } from '../lib/calendarNav';
+import { onTimetableRequest, requestTimetable } from '../lib/timetableNav';
 import { BUILTIN, type ListEntry, type ShopItem } from '../lib/shopping';
 import type { Todo } from '../lib/todos';
 import type { Member } from '../types';
@@ -530,5 +542,49 @@ describe('understand', () => {
     vi.stubGlobal('fetch', async () => new Response('{}', { status: 404 }));
     await expect(understand({ kind: 'text', text: 'x' }, ctx, { apiKey: 'k', model: 'gemini-9' })).rejects.toThrow(/Modell/);
     vi.unstubAllGlobals();
+  });
+});
+
+describe('timetable voice targeting & show-member fallback', () => {
+  const family = [member('1', 'Papa'), member('2', 'Mama'), member('3', 'Jan'), member('4', 'Lena')];
+
+  it('resolves explicit show.members and falls back to transcript names when the model omits them', () => {
+    expect(
+      resolveShowMembers(family, cmd({ transcript: 'Zeig den Stundenplan von Jan', show: { module: 'timetable', members: ['Jan'] } })).map(
+        (m) => m.id,
+      ),
+    ).toEqual(['3']);
+
+    // regression: model returned show.members=[] even though the transcript explicitly named Jan
+    expect(
+      resolveShowMembers(family, cmd({ transcript: 'Zeig den Stundenplan von ... Jan', show: { module: 'timetable', members: [] } })).map(
+        (m) => m.id,
+      ),
+    ).toEqual(['3']);
+
+    // German genitive ("Jans Stundenplan")
+    expect(
+      resolveShowMembers(family, cmd({ transcript: 'Zeig mir Jans Stundenplan', show: { module: 'timetable', members: [] } })).map(
+        (m) => m.id,
+      ),
+    ).toEqual(['3']);
+
+    // no member mentioned -> empty (leaves current filter untouched)
+    expect(resolveShowMembers(family, cmd({ transcript: 'Zeig mir den Stundenplan', show: { module: 'timetable', members: [] } }))).toEqual(
+      [],
+    );
+
+    // punctuation-only noise must not match any member
+    expect(findMembers(family, ['...', ''])).toEqual([]);
+  });
+
+  it('queues timetable member selection before mount and delivers immediately while mounted', () => {
+    const seen: string[][] = [];
+    requestTimetable(['3']);
+    const off = onTimetableRequest((r) => seen.push(r.memberIds));
+    expect(seen).toEqual([['3']]);
+    requestTimetable(['4']);
+    expect(seen).toEqual([['3'], ['4']]);
+    off();
   });
 });

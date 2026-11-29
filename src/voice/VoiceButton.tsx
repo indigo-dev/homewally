@@ -6,12 +6,13 @@ import { useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
+import { requestTimetable } from '../lib/timetableNav';
 import { fmt } from '../lib/dates';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
 import { EVERYONE, isEmpty, isQuiet, type Command } from './command';
 import { understand, VoiceError, type VoiceInput } from './gemini';
 import { MicError, micSupported, startRecording, toModelAudio, type Recording } from './recorder';
-import { applyCommand, fillWho, joinAnd, missingWho, whoOf, type Applied } from './apply';
+import { applyCommand, fillWho, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
 import { EventsAnswer, ShoppingAnswer, TimetableAnswer, TodosAnswer, WeatherAnswer } from './answers';
 import { DEFAULT_MODEL, updateVoiceSettings, useVoiceSettings } from './settings';
 import './voice.css';
@@ -212,10 +213,13 @@ export function VoiceButton({
     let shown: string | undefined;
     if (cmd.show) {
       const { module, view, date } = cmd.show;
-      const who = whoOf(members, cmd.show.members);
-      // "Stundenplan von Jan": the person filter decides what the module shows
+      const who = resolveShowMembers(members, cmd);
+      // "Stundenplan von Jan": update person filter and explicitly target TimetableModule
       if (who.length) selectMembers(who.map((m) => m.id));
       if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
+      if (module === 'timetable' && who.length) {
+        requestTimetable(who.length === members.length ? [] : who.map((m) => m.id));
+      }
       onOpenModule(module);
       const label = moduleLabel(module);
       shown =

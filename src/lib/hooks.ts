@@ -103,6 +103,7 @@ export function useTapOrLongPress(onTap: () => void, onLongPress: () => void, de
       timer.current = window.setTimeout(() => {
         fired.current = true;
         timer.current = undefined;
+        window.getSelection?.()?.removeAllRanges();
         onLongPress();
       }, delayMs);
     },

@@ -10,6 +10,8 @@ export interface VoiceSettings {
   model: string;
   /** read answers aloud */
   speak: boolean;
+  /** preferred TTS voice name (empty = automatic best voice for the active language) */
+  ttsVoice: string;
   /** Android-only: offline "Hey Wally" wake-word listener (off by default) */
   wakeWord: boolean;
 }
@@ -26,6 +28,7 @@ const voiceStore = persisted<VoiceSettings>('fc.voice', (raw) => {
     apiKey: typeof v.apiKey === 'string' ? v.apiKey.trim() : '',
     model: typeof v.model === 'string' && v.model.trim() && !RETIRED.test(v.model.trim()) ? v.model.trim() : DEFAULT_MODEL,
     speak: typeof v.speak === 'boolean' ? v.speak : true,
+    ttsVoice: typeof v.ttsVoice === 'string' ? v.ttsVoice.trim() : '',
     wakeWord: typeof v.wakeWord === 'boolean' ? v.wakeWord : false,
   };
 });

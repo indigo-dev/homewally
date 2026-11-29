@@ -19,6 +19,17 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         applyWakeIntent(getIntent());
 
+        // Prevent Android's floating text-selection toolbar from popping up on long-press of app tiles,
+        // dashboard widgets, filter chips, or the voice button – while keeping copy/paste in text inputs.
+        WebView initialWebView = getBridge() != null ? getBridge().getWebView() : null;
+        if (initialWebView != null) {
+            initialWebView.setOnLongClickListener(v -> {
+                WebView.HitTestResult hit = initialWebView.getHitTestResult();
+                int type = hit != null ? hit.getType() : WebView.HitTestResult.UNKNOWN_TYPE;
+                return type != WebView.HitTestResult.EDIT_TEXT_TYPE;
+            });
+        }
+
         // A launcher must never close on "back": the web app decides (close a dialog, back to the overview).
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override

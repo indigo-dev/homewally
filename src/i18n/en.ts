@@ -1325,6 +1325,10 @@ export const en: Messages = {
       defaultModel: 'Default model',
       speak: 'Read answers aloud',
       speakHint: 'Results and answers are spoken',
+      ttsVoice: 'Voice',
+      ttsVoiceHint: 'Automatic picks the highest-quality voice on this device (more HD voices can be installed in Android speech settings)',
+      ttsVoiceAuto: 'Automatic (best voice)',
+      ttsTestSample: 'Hello! I am Wally, your family wall calendar.',
       wakeWord: 'Wake word “Hey Wally”',
       wakeWordHint:
         'Listens completely offline for “Hey Wally” – even over the photo frame, and pauses during quiet hours. Can also be toggled anytime by pressing and holding the microphone button.',

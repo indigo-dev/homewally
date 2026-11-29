@@ -262,7 +262,11 @@ export const COMMAND_SCHEMA = {
       type: 'OBJECT',
       properties: {
         module: { type: 'STRING', enum: [...MODULE_IDS, 'none'] },
-        members: NAMES,
+        members: {
+          ...NAMES,
+          description:
+            'Family member names to filter by when a specific person is named (e.g. timetable, calendar or to-dos of one person)',
+        },
         view: { type: 'STRING', enum: VIEW_IDS },
         date: DATE,
       },
@@ -333,7 +337,8 @@ function germanPrompt(ctx: VoiceContext): string {
     '- askShopping: true bei Fragen nach dem Inhalt der Einkaufsliste ("was steht auf der Einkaufsliste?", "was müssen wir kaufen?").',
     '- askTodos: Fragen nach offenen Aufgaben ("welche Aufgaben hat Lena?").',
     '- askTimetable: Fragen nach Schulstunden ("was hat Jan morgen?", "wann hat Lena heute Schluss?"). date ohne Angabe = heute.',
-    '- show: nur bei ZEIGEN, sonst module "none". module ist der Bereich, members der Personenfilter',
+    '- show: nur bei ZEIGEN, sonst module "none". module ist der Bereich, members der Personenfilter:',
+    '  Wird bei "zeig den Stundenplan / Kalender / die Aufgaben von <Name>" eine Person genannt, IMMER members füllen',
     '  ("zeig mir den Stundenplan von Jan" → module "timetable", members ["Jan"]).',
     '  Kalender: view day (Tag), days (mehrere Tage), week (Woche), month (Monat), year (Jahr), agenda (Liste);',
     '  date = ein Tag im gewünschten Zeitraum ("geh zum nächsten Monat" → view "month", date im nächsten Monat).',
@@ -392,7 +397,8 @@ function englishPrompt(ctx: VoiceContext): string {
     '- askShopping: true for questions about what is on the shopping list ("what\'s on the shopping list?", "what do we need?").',
     '- askTodos: questions about open tasks ("which tasks does Lena have?").',
     '- askTimetable: questions about school lessons ("what does Jan have tomorrow?", "when does Lena finish today?"). No date = today.',
-    '- show: only for SHOW, otherwise module "none". module is the section, members the person filter',
+    '- show: only for SHOW, otherwise module "none". module is the section, members the person filter:',
+    '  Whenever a person is named ("show <Name>\'s timetable / calendar / to-dos"), ALWAYS fill members',
     '  ("show me Jan\'s timetable" → module "timetable", members ["Jan"]).',
     '  Calendar: view day, days (several days), week, month, year, agenda (list);',
     '  date = a day inside the wanted period ("go to next month" → view "month", date in next month).',

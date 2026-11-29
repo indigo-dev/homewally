@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from 'react';
 import type { DayMarks, Member, Subject, Timetable } from '../types';
 import { useStore } from '../store';
+import { onTimetableRequest } from '../lib/timetableNav';
 import { addDays, dayKey, fmt, startOfDay, startOfWeek, fmtHHMM } from '../lib/dates';
 import { useHolidayMarks } from '../lib/holidays';
 import { minutes, newSubject, SCHOOL_DAYS, SCHOOL_TYPES, SUBJECT_COLORS, subjectMap, subjectsFor, schoolDayName } from '../lib/school';
@@ -48,6 +49,21 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   }
   const [editing, setEditing] = useState(false);
   const [brush, setBrush] = useState<string | null>(null);
+
+  // voice command ("zeig den Stundenplan von Jan"): always apply requested children even if filterKey didn't change
+  const kidIdsRef = useRef<Set<string>>(new Set(kids.map((k) => k.id)));
+  useEffect(() => {
+    kidIdsRef.current = new Set(kids.map((k) => k.id));
+  });
+  useEffect(
+    () =>
+      onTimetableRequest(({ memberIds }) => {
+        const valid = memberIds.filter((id) => kidIdsRef.current.has(id));
+        setChosen(valid);
+        setEditing(false);
+      }),
+    [],
+  );
 
   // same logic as the person filter elsewhere: tap = only this child (again = all), long press = add / remove
   const chooseOnly = (id: string) => setChosen((cur) => (cur.length === 1 && cur[0] === id ? [] : [id]));

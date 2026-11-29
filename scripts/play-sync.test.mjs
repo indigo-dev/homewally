@@ -57,5 +57,31 @@ describe('Play Store metadata & privacy policy', () => {
 
     const service = readFileSync(resolve(ROOT, 'android/app/src/main/java/io/github/indigodev/homewally/WakeWordService.java'), 'utf8');
     expect(service).not.toContain('START_STICKY');
+
+    const mainActivity = readFileSync(resolve(ROOT, 'android/app/src/main/java/io/github/indigodev/homewally/MainActivity.java'), 'utf8');
+    expect(mainActivity).toContain('setOnLongClickListener');
+    expect(mainActivity).toContain('EDIT_TEXT_TYPE');
+
+    const keywords = readFileSync(resolve(ROOT, 'android/app/src/main/assets/kws/keywords.txt'), 'utf8')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    expect(keywords.length).toBeGreaterThanOrEqual(10);
+    // When tokens.txt is present locally (after wakeword:fetch), every BPE token in keywords.txt must exist in tokens.txt
+    const tokensPath = resolve(ROOT, 'android/app/src/main/assets/kws/tokens.txt');
+    if (existsSync(tokensPath)) {
+      const vocab = new Set(
+        readFileSync(tokensPath, 'utf8')
+          .split(/\r?\n/)
+          .map((l) => l.split(' ')[0])
+          .filter(Boolean),
+      );
+      for (const line of keywords) {
+        const tokenPart = line.split('@')[0].trim();
+        for (const tok of tokenPart.split(/\s+/)) {
+          expect(vocab.has(tok)).toBe(true);
+        }
+      }
+    }
   });
 });

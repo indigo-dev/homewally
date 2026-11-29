@@ -220,9 +220,9 @@ public class WakeWordService extends Service {
                     model,
                     4,
                     "kws/keywords.txt",
-                    1.5f,
-                    0.25f,
-                    2
+                    2.0f,
+                    0.14f,
+                    1
             );
             spotter = new KeywordSpotter(getAssets(), cfg);
             return spotter;
@@ -307,6 +307,7 @@ public class WakeWordService extends Service {
                         kws.reset(stream);
                         if (now - lastWakeAt >= WAKE_COOLDOWN_MS) {
                             lastWakeAt = now;
+                            Log.i(TAG, "Wake word detected: " + kw);
                             Listener l = listener;
                             if (l != null) {
                                 // Immediately pause so the WebView can acquire the microphone for the spoken command.
@@ -343,7 +344,8 @@ public class WakeWordService extends Service {
                 AudioFormat.ENCODING_PCM_16BIT
         );
         int bufSize = Math.max(minBuf * 2, CHUNK_SAMPLES * 4);
-        int[] sources = {MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC};
+        // Prefer MIC over VOICE_RECOGNITION: wall tablets often attenuate far-field audio on VOICE_RECOGNITION.
+        int[] sources = {MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_RECOGNITION};
         for (int src : sources) {
             try {
                 AudioRecord rec = new AudioRecord(
