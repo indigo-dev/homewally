@@ -1,21 +1,20 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# ProGuard / R8 rules for HomeWally (Capacitor 8 + sherpa-onnx JNI)
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve readable stack traces for Play Console crash reports
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Capacitor core, bridge, WebView JS interfaces, and all HomeWally native plugins/services
+-keep class com.getcapacitor.** { *; }
+-keep class io.github.indigodev.homewally.** { *; }
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# sherpa-onnx offline wake-word engine (C++ JNI looks up Kotlin/Java classes and fields reflectively)
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keepclassmembers class * {
+    native <methods>;
+}
+
+# Optional Cordova compatibility stubs bundled by Capacitor
+-dontwarn org.apache.cordova.**

@@ -38,4 +38,15 @@ describe('Play Store metadata & privacy policy', () => {
     expect(html).toContain('io.github.indigodev.homewally');
     expect(html).toContain('FOREGROUND_SERVICE_MICROPHONE');
   });
+
+  it('enables R8 mapping and native debug symbols in Android release builds with JNI keep rules', () => {
+    const gradle = readFileSync(resolve(ROOT, 'android/app/build.gradle'), 'utf8');
+    expect(gradle).toContain('minifyEnabled true');
+    expect(gradle).toContain("debugSymbolLevel 'SYMBOL_TABLE'");
+
+    const proguard = readFileSync(resolve(ROOT, 'android/app/proguard-rules.pro'), 'utf8');
+    expect(proguard).toContain('io.github.indigodev.homewally.**');
+    expect(proguard).toContain('com.k2fsa.sherpa.onnx.**');
+    expect(proguard).toContain('com.getcapacitor.**');
+  });
 });
