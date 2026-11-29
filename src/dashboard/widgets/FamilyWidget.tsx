@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useStore } from '../../store';
 import { addDays, dayKey, startOfDay, fmtHHMM } from '../../lib/dates';
+import { schoolFreeReason, useLocalEvents } from '../../lib/localEvents';
 import { minutes, subjectMap } from '../../lib/school';
 import { Avatar } from '../../components/Avatar';
 import { Empty, Head, hhmm, lastEnd, useDash, type WidgetProps } from './shared';
@@ -11,6 +12,7 @@ export function FamilyWidget({ size }: WidgetProps) {
   const { events, todos, marks } = useDash();
   const now = useMinute();
   const { members, school, paint, settings } = useStore();
+  const { events: localList } = useLocalEvents();
   const subjects = subjectMap(school, paint);
   const tomorrow = addDays(startOfDay(now), 1);
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -28,7 +30,8 @@ export function FamilyWidget({ size }: WidgetProps) {
           const next = mine.find((e) => !e.allDay) ?? mine[0];
           const openTodos = todos.todos.filter((x) => !x.done && x.text.trim() && x.memberIds.includes(mem.id)).length;
           let schoolText: string | null = null;
-          if (settings.schoolEnabled && mem.timetable && !schoolFree) {
+          const kidSchoolFree = schoolFree || Boolean(schoolFreeReason(localList, mem.id, now, settings.localCalendarEnabled));
+          if (settings.schoolEnabled && mem.timetable && !kidSchoolFree) {
             const tt = mem.timetable;
             const idx = now.getDay() - 1;
             const end = lastEnd(tt, idx);

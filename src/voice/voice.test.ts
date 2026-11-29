@@ -440,6 +440,18 @@ describe('applyCommand', () => {
     // undo the creation
     added.undo!();
     expect(localState).toHaveLength(0);
+
+    // school-free local day via voice
+    const freeParsed = parseCommand({
+      transcript: 'Freitag hat Anna schulfrei wegen Lehrerausflug',
+      addEvents: [{ title: 'Lehrerausflug', date: '2026-12-04', allDay: true, schoolFree: true, members: ['Anna'] }],
+    });
+    expect(freeParsed.addEvents[0].schoolFree).toBe(true);
+    const freeApplied = applyCommand(freeParsed, localDeps);
+    expect(freeApplied.lines[0].icon).toBe('🎒');
+    expect(localState[0]).toMatchObject({ title: 'Lehrerausflug', schoolFree: true });
+    freeApplied.undo!();
+    expect(localState).toHaveLength(0);
   });
 
   it('asks "für wen?" when addEvents names nobody and warns when local calendar is disabled', () => {

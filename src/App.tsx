@@ -15,6 +15,7 @@ import { Dashboard } from './dashboard/Dashboard';
 import { GlyphIcon } from './components/Icon';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { VoiceButton } from './voice/VoiceButton';
+import { requestTimetable } from './lib/timetableNav';
 import { EventReminders } from './components/EventReminders';
 import { useBatteryMonitor } from './lib/battery';
 import { isQuietTime, useSoundSettings } from './lib/sounds';
@@ -366,6 +367,10 @@ export function App() {
                 settingsOpen={settingsOpen}
                 onSettings={() => openSettings('calendars')}
                 onWeather={() => goModule('weather')}
+                onOpenTimetable={(memberId) => {
+                  requestTimetable([memberId]);
+                  goModule('timetable');
+                }}
               />
             )}
             {module === 'weather' && (

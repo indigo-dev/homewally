@@ -30,11 +30,13 @@ export function EventEditor({
   onClose: () => void;
   onSwitchToBirthday?: () => void;
 }) {
-  const { members } = useStore();
+  const { members, settings } = useStore();
+  const schoolKids = members.filter((m) => m.timetable);
   const [title, setTitle] = useState(initial.title);
   const [date, setDate] = useState(initial.date);
   const [endDate, setEndDate] = useState(initial.endDate ?? initial.date);
   const [allDay, setAllDay] = useState(initial.allDay);
+  const [schoolFree, setSchoolFree] = useState(Boolean(initial.schoolFree));
   const [startTime, setStartTime] = useState(initial.startTime ?? '15:00');
   const [endTime, setEndTime] = useState(initial.endTime ?? plusOneHour(initial.startTime ?? '15:00'));
   const [repeat, setRepeat] = useState<Recurrence>(initial.repeat);
@@ -70,6 +72,14 @@ export function EventEditor({
     if (endDate < next) setEndDate(next);
   };
 
+  const toggleSchoolFree = (next: boolean) => {
+    setSchoolFree(next);
+    // Convenience: when creating a new school-free day with everyone selected, pre-select only the school kids
+    if (next && isNew && allSelected && schoolKids.length > 0 && schoolKids.length < members.length) {
+      setMemberIds(schoolKids.map((k) => k.id));
+    }
+  };
+
   const canSave = title.trim().length > 0 && !!date && memberIds.length > 0;
 
   const save = () => {
@@ -87,6 +97,7 @@ export function EventEditor({
       endTime: allDay ? undefined : endTime > startTime ? endTime : plusOneHour(startTime),
       repeat,
       memberIds,
+      schoolFree: allDay && schoolFree ? true : undefined,
       location: trimmedLoc || undefined,
       notes: trimmedNotes || undefined,
     });
@@ -159,6 +170,16 @@ export function EventEditor({
             <span>{t('common.allDay')}</span>
             <Switch checked={allDay} onChange={setAllDay} label={t('common.allDay')} />
           </div>
+
+          {allDay && settings.schoolEnabled && schoolKids.length > 0 && (
+            <div className="event-editor-row school-free">
+              <div className="event-editor-row-text">
+                <span>🎒 {t('calendar.local.schoolFreeLabel')}</span>
+                <small className="muted">{t('calendar.local.schoolFreeHint')}</small>
+              </div>
+              <Switch checked={schoolFree} onChange={toggleSchoolFree} label={t('calendar.local.schoolFreeLabel')} />
+            </div>
+          )}
 
           {allDay ? (
             <div className="event-editor-grid">

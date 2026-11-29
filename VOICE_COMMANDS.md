@@ -39,7 +39,7 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
 | Termine abfragen (Tag, Zeitraum, optional nach Person) | `askEvents` | „Was steht heute an?“, „Was steht diese Woche an?“, „Welche Termine hat Jan morgen?“ | “What’s on today?”, “What’s on this week?”, “What does Jan have tomorrow?” |
-| Lokalen Familientermin eintragen (ganztägig, mehrtägig, Uhrzeit, Wiederholung, Ort) | `addEvents` | „Trag Dienstag um 15 Uhr Fußball für Jan ein“, „Jeden Montag um 17 Uhr Schwimmen für Lena“, „Am Samstag ganztägig Ausflug für alle“ | “Add football for Jan on Tuesday at 3 pm”, “Swimming every Monday at 5 pm for Lena”, “All-day trip for everyone on Saturday” |
+| Lokalen Familientermin oder schulfreien Tag eintragen (ganztägig, mehrtägig, Uhrzeit, Wiederholung, Ort, schulfrei) | `addEvents` | „Trag Dienstag um 15 Uhr Fußball für Jan ein“, „Jeden Montag um 17 Uhr Schwimmen für Lena“, „Am Freitag hat Jan schulfrei wegen Lehrerausflug“ | “Add football for Jan on Tuesday at 3 pm”, “Swimming every Monday at 5 pm for Lena”, “Jan has no school on Friday because of a teacher outing” |
 | Lokalen Familientermin löschen (mit Undo) | `deleteEvents` | „Lösch den Termin Fußball am Dienstag“, „Sag Zahnarzt am Freitag ab“ | “Delete the football event on Tuesday”, “Cancel dentist on Friday” |
 
 *Hinweis: Abonnierte externe Kalender (Google, iCloud, Outlook) sind schreibgeschützt und können abgefragt, aber nicht per Sprache geändert oder gelöscht werden.*

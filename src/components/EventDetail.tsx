@@ -50,6 +50,7 @@ export function EventDetail({
         <div className="event-detail-bar" style={{ background: barColor }} />
         <h2>
           {isBday && <span aria-hidden>🎂 </span>}
+          {event.schoolFree && <span aria-hidden>🎒 </span>}
           {event.title}
         </h2>
         <p className="muted">
@@ -59,6 +60,7 @@ export function EventDetail({
             : localSource && localSource.repeat !== 'none'
               ? ` · ${t(`calendar.local.repeat.${localSource.repeat}`)}`
               : ''}
+          {event.schoolFree ? ` · ${t('calendar.local.schoolFreeBadge')}` : ''}
         </p>
         {event.location && <p>📍 {event.location}</p>}
         {members.length > 0 && (

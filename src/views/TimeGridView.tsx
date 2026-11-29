@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { persisted } from '../lib/persisted';
-import type { CalEvent } from '../types';
+import type { CalEvent, Member } from '../types';
 import { useStore } from '../store';
-import { addDays, dayKey, fmt, fmtClock, fmtTime, isSameDay, overlaps, startOfDay, startOfWeek } from '../lib/dates';
+import { addDays, dayKey, fmt, fmtClock, fmtHHMM, fmtTime, isSameDay, overlaps, startOfDay, startOfWeek } from '../lib/dates';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
+import { schoolDayBlocks, schoolHours, subjectMap, minutes as schoolMinutes, type SchoolLessonBlock } from '../lib/school';
+import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
 import { AvatarStack } from '../components/Avatar';
 import { LocalMark } from '../components/Icon';
 import { markClass, membersOf, stripe, tint, type ViewProps } from './common';
@@ -100,18 +102,49 @@ function layoutDay(events: CalEvent[], winStart: Date, winEnd: Date): Placed[] {
   return items;
 }
 
+/** Semantic zoom tier for background school bands: compact summary → subject labels → full lessons + times. */
+export type SchoolZoomTier = 'summary' | 'compact' | 'detail';
+
+export function schoolZoomTier(hourHeight: number, days: number): SchoolZoomTier {
+  const showLessonsAt = days >= 7 ? 110 : 88;
+  if (hourHeight < showLessonsAt) return 'summary';
+  return hourHeight >= 138 ? 'detail' : 'compact';
+}
+
+interface SchoolBand {
+  member: Member;
+  startMin: number;
+  endMin: number;
+  start: string;
+  end: string;
+  lessons: SchoolLessonBlock[];
+}
+
 interface Props extends ViewProps {
   /** number of day columns, 1–7; 7 = calendar week */
   days: number;
   /** pinch sideways: new number of days and the first day to show */
   onDayCount?: (n: number, start: Date) => void;
+  /** tap a school band header to open that child's timetable */
+  onOpenTimetable?: (memberId: string) => void;
 }
 
-export function TimeGridView({ date, now, events, onEvent, onOpen, marks, days, onDayCount }: Props) {
-  const { settings, memberById } = useStore();
+export function TimeGridView({ date, now, events, onEvent, onOpen, marks, days, onDayCount, onOpenTimetable }: Props) {
+  const { settings, members, selectedIds, memberById, school, paint } = useStore();
+  const { events: localList } = useLocalEvents();
   const wx = useHomeDays();
   const first = days === 7 ? startOfWeek(date, settings.weekStartsOn) : startOfDay(date);
-  const dayList = Array.from({ length: days }, (_, i) => addDays(first, i));
+  const dayList = useMemo(() => Array.from({ length: days }, (_, i) => addDays(first, i)), [first, days]);
+  const subjects = useMemo(() => subjectMap(school, paint), [school, paint]);
+  const freeByDay = useMemo(
+    () => schoolFreeMap(localList, { start: first, end: addDays(first, days) }, settings.localCalendarEnabled),
+    [localList, first, days, settings.localCalendarEnabled],
+  );
+  const schoolKids = useMemo(() => {
+    if (!settings.schoolEnabled || !settings.showSchoolInCalendar) return [];
+    const kids = members.filter((m) => m.timetable);
+    return selectedIds.size > 0 ? kids.filter((k) => selectedIds.has(k.id)) : kids;
+  }, [settings.schoolEnabled, settings.showSchoolInCalendar, members, selectedIds]);
   const h0 = settings.dayStartHour;
   const h1 = Math.max(settings.dayEndHour, h0 + 1);
   const hours = h1 - h0;
@@ -260,6 +293,9 @@ export function TimeGridView({ date, now, events, onEvent, onOpen, marks, days, 
   const allDay = events.filter((e) => e.allDay);
   const timed = events.filter((e) => !e.allDay);
   const hasAllDay = dayList.some((d) => allDay.some((e) => overlaps(e.start, e.end, d, addDays(d, 1))));
+  const schoolTier = schoolZoomTier(hourHeight, days);
+  const winStartMin = h0 * 60;
+  const winEndMin = h1 * 60;
 
   return (
     <div className={`timegrid days-${days}`} ref={rootRef}>
@@ -326,15 +362,118 @@ export function TimeGridView({ date, now, events, onEvent, onOpen, marks, days, 
             winStart.setHours(h0, 0, 0, 0);
             const winEnd = new Date(d);
             winEnd.setHours(h1, 0, 0, 0);
-            const dayEvents = timed.filter((e) => overlaps(e.start, e.end, startOfDay(d), addDays(startOfDay(d), 1)));
+            const dk = dayKey(d);
+            const mk = marks.get(dk);
+            const wd = d.getDay();
+            const isSchoolWeekday = wd >= 1 && wd <= 5 && !(mk && (mk.publicNames.length || mk.schoolNames.length));
+            const dayFree = freeByDay.get(dk);
+            const schoolBands: SchoolBand[] = isSchoolWeekday
+              ? schoolKids.flatMap((kid) => {
+                  if (dayFree?.has(kid.id)) return [];
+                  const span = schoolHours(kid.timetable!, wd - 1);
+                  if (!span) return [];
+                  const startMin = schoolMinutes(span.start);
+                  const endMin = schoolMinutes(span.end);
+                  if (endMin <= winStartMin || startMin >= winEndMin) return [];
+                  return [
+                    {
+                      member: kid,
+                      startMin,
+                      endMin,
+                      start: span.start,
+                      end: span.end,
+                      lessons: schoolTier === 'summary' ? [] : schoolDayBlocks(kid.timetable!, wd - 1, subjects),
+                    },
+                  ];
+                })
+              : [];
+            const bandKidIds = new Set(schoolBands.map((b) => b.member.id));
+            const dayEvents = timed.filter(
+              (e) =>
+                overlaps(e.start, e.end, startOfDay(d), addDays(startOfDay(d), 1)) &&
+                !(e.key.startsWith('demo-') && e.key.endsWith('-school') && e.memberIds.every((id) => bandKidIds.has(id))),
+            );
             const placed = layoutDay(dayEvents, winStart, winEnd);
             const isToday = isSameDay(d, now);
             const nowMin = (now.getTime() - winStart.getTime()) / 60000;
             return (
-              <div key={d.toISOString()} className={`tg-col ${isToday ? 'today' : ''} ${markClass(marks.get(dayKey(d)))}`}>
+              <div key={d.toISOString()} className={`tg-col ${isToday ? 'today' : ''} ${markClass(mk)}`}>
                 {lines.map((m) => (
                   <div key={m} className={`tg-line ${m % 60 ? 'sub' : ''}`} style={{ top: m * pxPerMin }} />
                 ))}
+                {schoolBands.length > 0 && (
+                  <div className={`tg-school-layer tier-${schoolTier}`}>
+                    {schoolBands.map((band, bi) => {
+                      const topMin = Math.max(winStartMin, band.startMin);
+                      const botMin = Math.min(winEndMin, band.endMin);
+                      const topPx = (topMin - winStartMin) * pxPerMin;
+                      const heightPx = Math.max(20, (botMin - topMin) * pxPerMin);
+                      const narrowCol = days >= 4 || (days >= 2 && schoolBands.length >= 2);
+                      const tagAbove = schoolTier !== 'summary' && topPx >= 22;
+                      const timeLabel = `${fmtHHMM(band.start)}–${fmtHHMM(band.end)}`;
+                      return (
+                        <div
+                          key={band.member.id}
+                          className={`tg-school-band ${schoolTier !== 'summary' ? 'zoomed' : ''}`}
+                          style={
+                            {
+                              '--kid': band.member.color,
+                              top: topPx,
+                              height: heightPx,
+                              left: `calc(${(bi / schoolBands.length) * 100}% + 2px)`,
+                              width: `calc(${100 / schoolBands.length}% - 4px)`,
+                            } as CSSProperties
+                          }
+                        >
+                          <button
+                            type="button"
+                            className={`tg-school-tag ${tagAbove ? 'above' : ''}`}
+                            onClick={() => onOpenTimetable?.(band.member.id)}
+                            title={`${band.member.name} · ${t('dashboard.school')} ${timeLabel}`}
+                          >
+                            <span aria-hidden>🎒</span>
+                            <span className="tg-school-who">{band.member.name}</span>
+                            {schoolTier === 'summary' && (
+                              <span className="tg-school-span">{days === 1 ? timeLabel : fmtHHMM(band.end)}</span>
+                            )}
+                          </button>
+                          {schoolTier !== 'summary' && (
+                            <div className="tg-school-lessons">
+                              {band.lessons.map((l, li) => {
+                                const lTop = Math.max(topMin, l.startMin);
+                                const lBot = Math.min(botMin, l.endMin);
+                                if (lBot <= lTop) return null;
+                                const lh = Math.max(14, (lBot - lTop) * pxPerMin - 2);
+                                const useShort = schoolTier === 'compact' && (narrowCol || lh < 22);
+                                return (
+                                  <div
+                                    key={`${l.subject.id}-${li}`}
+                                    className={`tg-school-lesson ${lh < 26 ? 'tight' : ''}`}
+                                    style={
+                                      {
+                                        '--sub': l.subject.color,
+                                        top: (lTop - topMin) * pxPerMin + 1,
+                                        height: lh,
+                                      } as CSSProperties
+                                    }
+                                    title={`${band.member.name}: ${l.subject.name} (${fmtHHMM(l.start)}–${fmtHHMM(l.end)})`}
+                                  >
+                                    <span className="tg-school-sub">{useShort ? l.subject.short : l.subject.name}</span>
+                                    {schoolTier === 'detail' && lh >= 34 && !narrowCol && (
+                                      <span className="tg-school-ltime">
+                                        {fmtHHMM(l.start)}–{fmtHHMM(l.end)}
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 {placed.map(({ e, top, bottom, col, cols }) => {
                   const ms = membersOf(e, memberById);
                   const height = Math.max(MIN_EVENT_PX, (bottom - top) * pxPerMin - 2);
