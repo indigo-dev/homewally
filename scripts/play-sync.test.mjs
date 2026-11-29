@@ -49,4 +49,13 @@ describe('Play Store metadata & privacy policy', () => {
     expect(proguard).toContain('com.k2fsa.sherpa.onnx.**');
     expect(proguard).toContain('com.getcapacitor.**');
   });
+
+  it('fetches the dynamic-shape KWS model (not the broken pre-processed -mobile variant) and avoids sticky crash loops', () => {
+    const fetchScript = readFileSync(resolve(ROOT, 'scripts/fetch-wakeword.mjs'), 'utf8');
+    expect(fetchScript).toContain("const MODEL_DIR = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01';");
+    expect(fetchScript).not.toContain('3.3M-2024-01-01-mobile');
+
+    const service = readFileSync(resolve(ROOT, 'android/app/src/main/java/io/github/indigodev/homewally/WakeWordService.java'), 'utf8');
+    expect(service).not.toContain('START_STICKY');
+  });
 });
