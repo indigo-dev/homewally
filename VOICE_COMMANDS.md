@@ -98,3 +98,11 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 | Installierte Android-App öffnen | `launchApp` | „Starte Netflix“, „Öffne Spotify“, „Mach YouTube auf“, „Starte Disney Plus“ | “Start Netflix”, “Open Spotify”, “Launch YouTube”, “Open Disney Plus” |
 
 *Hinweis: Nur in der Android-App verfügbar. Ist eine App nicht installiert, informiert HomeWally per Karte und Sprachausgabe.*
+
+---
+
+## 10. Spielecke & Familien-Highscores / Games & family highscores
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Familien-Highscores & Spitzenreiter abfragen | `askHighscores` | „Wer führt bei den Spielen?“, „Wie stehen die Highscores?“, „Wer hat den Rekord bei Juwelenreihe?“ | “Who leads in the games?”, “What are the family highscores?”, “Who holds the record in Gem row?” |

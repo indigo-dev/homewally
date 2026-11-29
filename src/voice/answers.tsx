@@ -6,6 +6,8 @@ import { describe, useWeather, useWeatherSettings } from '../lib/weather';
 import { BUILTIN, norm, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
 import { schoolHours, subjectMap } from '../lib/school';
+import { useGamesSettings, useRecords } from '../games/store';
+import { buildLeaderboard, formatRecordValue, spokenRecordValue } from '../games/leaderboard';
 import { EVERYONE, type EventsRequest, type TimetableQuestion, type TodosQuestion, type WeatherRequest } from './command';
 import { findMembers, joinAnd, numberWord, whoOf } from './apply';
 import { t } from '../i18n';
@@ -276,6 +278,66 @@ export function TimetableAnswer({ req, speak }: { req: TimetableQuestion; speak:
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** "Wer führt bei den Spielen?" – family leaderboard & top game records */
+export function HighscoresAnswer({ speak }: { speak: (t: string) => void }) {
+  const { members } = useStore();
+  const games = useGamesSettings();
+  const records = useRecords();
+  const lb = useMemo(() => buildLeaderboard(records, members), [records, members]);
+
+  const [text] = useState(() => {
+    if (!games.enabled) return t('voice.gamesOff');
+    if (!lb.boards.length) return t('voice.noHighscores');
+    const champ = lb.champions[0];
+    const lead =
+      lb.champions.length === 1
+        ? t('voice.highscoresLeader', { name: champ.name, n: champ.crowns })
+        : t('voice.highscoresTied', { names: joinAnd(lb.champions.map((c) => c.name)), n: champ.crowns });
+    const details = lb.boards.slice(0, 3).map((b) =>
+      t('voice.highscoresEntry', {
+        game: b.spec.shortLabel(),
+        names: joinAnd(b.leaders.map((l) => l.name)),
+        value: spokenRecordValue(b.spec.format, b.leader.value),
+      }),
+    );
+    return [lead, ...details].join(' ');
+  });
+  useSpeakOnce(text, speak);
+
+  const head = !games.enabled
+    ? t('voice.gamesOff')
+    : !lb.boards.length
+      ? t('voice.noHighscores')
+      : t('voice.highscoresHead', {
+          names: joinAnd(lb.champions.map((c) => c.name)),
+          n: lb.champions[0].crowns,
+        });
+
+  return (
+    <div className="voice-answer events">
+      <div className="voice-answer-head">
+        <span className="voice-line-icon" aria-hidden>
+          🏆
+        </span>
+        <span>{head}</span>
+      </div>
+      {games.enabled && lb.boards.length > 0 && (
+        <ul className="voice-events">
+          {lb.boards.map((b) => (
+            <li key={b.spec.key}>
+              <span className="voice-event-time">{b.spec.icon}</span>
+              <span className="voice-event-title">{b.spec.shortLabel()}</span>
+              <span className="voice-event-who">
+                {b.leaders.map((l) => l.name).join(' & ')} · {formatRecordValue(b.spec.format, b.leader.value)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useHolidayMarks } from '../lib/holidays';
 import { useSize } from '../lib/hooks';
 import { useTodos } from '../lib/todos';
 import { useShopping } from '../lib/shopping';
+import { useGamesSettings } from '../games/store';
 import {
   addWidget,
   addAppTile,
@@ -55,11 +56,12 @@ interface Props {
 
 export function Dashboard({ reloadKey, editing, onEditing, openModule, startFrame, startScreensaver, openSettings }: Props) {
   const { members, calendars, settings } = useStore();
+  const gamesSettings = useGamesSettings();
   const stored = useLayout();
-  // without the school area its widgets stay in the layout, just hidden (they come back when it is switched on)
+  // disabled areas keep their widgets in storage, just hidden (they come back when re-enabled)
   const layout = useMemo(
-    () => (settings.schoolEnabled ? stored : stored.filter((w) => w.type !== 'timetable')),
-    [stored, settings.schoolEnabled],
+    () => stored.filter((w) => (settings.schoolEnabled || w.type !== 'timetable') && (gamesSettings.enabled || w.type !== 'games')),
+    [stored, settings.schoolEnabled, gamesSettings.enabled],
   );
   const [stageRef, stageSize] = useSize<HTMLDivElement>();
   const [gridRef, size] = useSize<HTMLDivElement>();
@@ -486,7 +488,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                           removeWidget(w.id);
                         }}
                       >
-                        −
+                        <svg className="dw-remove-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                          <line x1="2.2" y1="6" x2="9.8" y2="6" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+                        </svg>
                       </button>
                       {widgetDef(w.type).sizes.length > 1 && (
                         <button
@@ -676,6 +680,7 @@ function Gallery({ onClose }: { onClose: () => void }) {
 
 function GalleryBody({ onPickApp, onClose }: { onPickApp: () => void; onClose: () => void }) {
   const { settings } = useStore();
+  const gamesSettings = useGamesSettings();
   const smoothClose = useModalClose(onClose);
   return (
     <div className="dash-gallery">
@@ -686,34 +691,36 @@ function GalleryBody({ onPickApp, onClose }: { onPickApp: () => void; onClose: (
         </button>
       </div>
       <div className="dash-gallery-list">
-        {WIDGETS.filter((d) => d.type !== 'timetable' || settings.schoolEnabled).map((d) => (
-          <div key={d.type} className="dash-gallery-item">
-            <span className="dash-gallery-icon">{d.icon}</span>
-            <div className="dash-gallery-text">
-              <strong>{d.title}</strong>
-              <span className="muted">{d.description}</span>
+        {WIDGETS.filter((d) => (d.type !== 'timetable' || settings.schoolEnabled) && (d.type !== 'games' || gamesSettings.enabled)).map(
+          (d) => (
+            <div key={d.type} className="dash-gallery-item">
+              <span className="dash-gallery-icon">{d.icon}</span>
+              <div className="dash-gallery-text">
+                <strong>{d.title}</strong>
+                <span className="muted">{d.description}</span>
+              </div>
+              <div className="dash-gallery-sizes">
+                {d.sizes.map((s) => (
+                  <button
+                    key={s}
+                    className="dash-size-btn"
+                    title={SIZES[s].label}
+                    onClick={() => {
+                      if (d.type === 'app') return onPickApp();
+                      addWidget(d.type, s);
+                      smoothClose();
+                    }}
+                  >
+                    <SizeGlyph size={s} />
+                    <span>
+                      {SIZES[s].w}×{SIZES[s].h}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="dash-gallery-sizes">
-              {d.sizes.map((s) => (
-                <button
-                  key={s}
-                  className="dash-size-btn"
-                  title={SIZES[s].label}
-                  onClick={() => {
-                    if (d.type === 'app') return onPickApp();
-                    addWidget(d.type, s);
-                    smoothClose();
-                  }}
-                >
-                  <SizeGlyph size={s} />
-                  <span>
-                    {SIZES[s].w}×{SIZES[s].h}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
+          ),
+        )}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { AppConfig, CalendarSource, Member, SchoolConfig, Settings } from './types';
 import { configStore } from './lib/config';
 import { pruneLocalEventsMember } from './lib/localEvents';
+import { pruneGamesRecordsMember } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
 import { arrayOf, isString, persisted, usePersisted } from './lib/persisted';
 import { resolveLanguage, setLanguage, t } from './i18n';
@@ -49,6 +50,7 @@ const actions = {
       calendars: c.calendars.map((cal) => ({ ...cal, memberIds: cal.memberIds.filter((x) => x !== id) })),
     }));
     pruneLocalEventsMember(id);
+    pruneGamesRecordsMember(id);
   },
   moveMember(id: string, dir: -1 | 1) {
     update((c) => {

@@ -13,7 +13,7 @@ import { EVERYONE, isEmpty, isQuiet, type Command } from './command';
 import { understand, VoiceError, type VoiceInput } from './gemini';
 import { MicError, micSupported, startRecording, toModelAudio, type Recording } from './recorder';
 import { applyCommand, fillWho, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
-import { EventsAnswer, ShoppingAnswer, TimetableAnswer, TodosAnswer, WeatherAnswer } from './answers';
+import { EventsAnswer, HighscoresAnswer, ShoppingAnswer, TimetableAnswer, TodosAnswer, WeatherAnswer } from './answers';
 import { DEFAULT_MODEL, updateVoiceSettings, useVoiceSettings } from './settings';
 import './voice.css';
 import { t } from '../i18n';
@@ -641,6 +641,7 @@ export function VoiceButton({
               {effectivePhase.cmd.askEvents.map((ev, i) => (
                 <EventsAnswer key={`e${i}`} req={ev} speak={speak} />
               ))}
+              {effectivePhase.cmd.askHighscores && <HighscoresAnswer speak={speak} />}
               {effectivePhase.shown && (
                 <div className="voice-line">
                   <span className="voice-line-icon" aria-hidden>

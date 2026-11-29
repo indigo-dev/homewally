@@ -186,6 +186,13 @@ export const de = {
       holidays: { title: 'Ferien-Countdown', description: 'Tage bis zu den nächsten Ferien und Feiertagen' },
       app: { title: 'App', description: 'Kachel, die eine App startet, z. B. Netflix' },
       battery: { title: 'Akku', description: 'Akkustand, Ladestatus und 24-Stunden-Verlauf' },
+      games: { title: 'Familien-Highscores', description: 'Spitzenreiter und Rekorde aus der Spielecke' },
+    },
+    highscores: {
+      boardsCount: { one: '1 Rekord', other: '{n} Rekorde' },
+      crowns: { one: '1 Rekord', other: '{n} Rekorde' },
+      empty: 'Noch keine Rekorde gespielt',
+      play: 'Spielecke öffnen',
     },
     battery: {
       full: 'Voll geladen',
@@ -877,6 +884,24 @@ export const de = {
     },
     schoolOff: 'Der Schulbereich ist ausgeschaltet.',
     noSchoolKids: 'Es ist noch für niemanden ein Stundenplan eingerichtet.',
+    gamesOff: 'Die Spielecke ist in den Einstellungen ausgeschaltet.',
+    noHighscores: 'In der Spielecke gibt es noch keine Rekorde.',
+    seconds: { one: '1 Sekunde', other: '{n} Sekunden' },
+    minutes: { one: '1 Minute', other: '{n} Minuten' },
+    minSec: '{mins} {secs}',
+    highscoresLeader: {
+      one: 'Bei den Familien-Highscores führt {name} mit einem Rekord.',
+      other: 'Bei den Familien-Highscores führt {name} mit {n} Rekorden.',
+    },
+    highscoresTied: {
+      one: 'Bei den Familien-Highscores liegen {names} mit je einem Rekord gleichauf.',
+      other: 'Bei den Familien-Highscores liegen {names} mit je {n} Rekorden gleichauf.',
+    },
+    highscoresEntry: 'Bei {game} führt {names} mit {value}.',
+    highscoresHead: {
+      one: 'Spitzenreiter: {names} (1 Rekord)',
+      other: 'Spitzenreiter: {names} ({n} Rekorde)',
+    },
     whoQuestion: 'Für wen?',
     whoListening: 'Sag einen Namen – oder tippe ihn an.',
     needName: 'Dafür brauche ich einen Namen aus der Familie.',
@@ -1408,6 +1433,10 @@ export const de = {
           title: 'Bildschirmschoner',
           start: { label: 'Starten', example: '„Starte den Bildschirmschoner“ · „Schlaf ein“' },
           stop: { label: 'Aufwecken', example: '„Wach auf“ · „Beende den Bildschirmschoner“' },
+        },
+        highscores: {
+          title: 'Spielecke & Highscores',
+          ask: { label: 'Rekorde abfragen', example: '„Wer führt bei den Spielen?“ · „Wie stehen die Highscores?“' },
         },
         apps: {
           title: 'Apps starten',

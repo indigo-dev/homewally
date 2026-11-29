@@ -11,6 +11,7 @@ import { ShoppingWidget } from './ShoppingWidget';
 import { PhotosWidget } from './PhotosWidget';
 import { HolidaysWidget } from './HolidaysWidget';
 import { FamilyWidget } from './FamilyWidget';
+import { GamesWidget } from './GamesWidget';
 import { AppWidget } from './AppWidget';
 import { BatteryWidget } from './BatteryWidget';
 
@@ -28,6 +29,7 @@ export const WIDGET_COMPONENTS: Record<WidgetType, (p: WidgetProps) => ReactNode
   holidays: HolidaysWidget,
   pollen: PollenWidget,
   family: FamilyWidget,
+  games: GamesWidget,
   app: AppWidget,
   battery: BatteryWidget,
 };

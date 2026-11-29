@@ -5,6 +5,7 @@ import { listModels, VoiceError, type ModelInfo } from '../voice/gemini';
 import { isNative } from '../native/launcher';
 import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
 import { useStore } from '../store';
+import { useGamesSettings } from '../games/store';
 import { t, locale, type MessageKey } from '../i18n';
 
 type Test = { busy: true } | { busy: false; ok: boolean; text: string };
@@ -22,6 +23,7 @@ interface CommandGroupDef {
   items: readonly { id: string; labelKey: MessageKey; exampleKey: MessageKey }[];
   nativeOnly?: boolean;
   schoolOnly?: boolean;
+  gamesOnly?: boolean;
 }
 
 /** Complete user-facing catalogue of all voice commands (keep in sync with VOICE_COMMANDS.md and src/voice/command.ts). */
@@ -140,6 +142,19 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
         id: 'stop',
         labelKey: 'settings.voice.commands.screensaver.stop.label',
         exampleKey: 'settings.voice.commands.screensaver.stop.example',
+      },
+    ],
+  },
+  {
+    id: 'highscores',
+    icon: '🏆',
+    titleKey: 'settings.voice.commands.highscores.title',
+    gamesOnly: true,
+    items: [
+      {
+        id: 'ask',
+        labelKey: 'settings.voice.commands.highscores.ask.label',
+        exampleKey: 'settings.voice.commands.highscores.ask.example',
       },
     ],
   },
@@ -327,7 +342,10 @@ export function VoiceTab() {
 /** Complete, categorized reference of all supported voice commands for the user. */
 function VoiceCommandsOverview() {
   const { settings } = useStore();
-  const visible = VOICE_COMMAND_GROUPS.filter((g) => (!g.nativeOnly || isNative) && (!g.schoolOnly || settings.schoolEnabled));
+  const games = useGamesSettings();
+  const visible = VOICE_COMMAND_GROUPS.filter(
+    (g) => (!g.nativeOnly || isNative) && (!g.schoolOnly || settings.schoolEnabled) && (!g.gamesOnly || games.enabled),
+  );
   return (
     <div className="voice-cmd-wrap" key="commands">
       <p className="voice-cmd-tip">{t('settings.voice.examplesNote')}</p>

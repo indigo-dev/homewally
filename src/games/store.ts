@@ -84,7 +84,7 @@ export const usePlayer = () => usePersisted(playerStore);
 export const setPlayer = (id: string) => playerStore.set(id);
 
 /** best value per record key ('mines:easy', 'gems', …) and player */
-type Records = Record<string, Record<string, number>>;
+export type Records = Record<string, Record<string, number>>;
 export const gamesRecordsStore = persisted<Records>(
   'fc.games.records',
   (raw) => {
@@ -111,6 +111,25 @@ export function submitResult(key: string, player: string, value: number, lowerIs
   const better = best === undefined || (lowerIsBetter ? value < best : value > best);
   if (better) recordsStore.set((r) => ({ ...r, [key]: { ...r[key], [player]: value } }));
   return better;
+}
+
+/** Removes a deleted family member's scores from stored game records. */
+export function pruneGamesRecordsMember(memberId: string) {
+  recordsStore.set((r) => {
+    let changed = false;
+    const next: Records = {};
+    for (const [key, byPlayer] of Object.entries(r)) {
+      if (memberId in byPlayer) {
+        changed = true;
+        const rest = { ...byPlayer };
+        delete rest[memberId];
+        if (Object.keys(rest).length > 0) next[key] = rest;
+      } else {
+        next[key] = byPlayer;
+      }
+    }
+    return changed ? next : r;
+  });
 }
 
 /** "1:23" for seconds */
