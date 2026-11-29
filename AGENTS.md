@@ -56,6 +56,9 @@ Jedes neue benutzerrelevante Feature (Datenbereich, Kalenderart, Aktion, abfragb
   - `src/voice/apply.ts`: Ausführung, natürliche, kurze gesprochene Rückmeldung (`speech`) sowie nach Möglichkeit Undo-Aktion implementieren.
   - `src/voice/answers.tsx`: visuelle Antwortkarte passend darstellen.
   - `src/voice/voice.test.ts`: Tests für Parsing, Ausführung und Sprachausgabe ergänzen.
+- **Vollständige Dokumentation & Nutzer-Übersicht (Pflicht):**
+  - **Repository-Dokumentation (`VOICE_COMMANDS.md`):** Im Repository existiert eine vollständige Übersicht aller Sprachbefehle (`VOICE_COMMANDS.md`). Jede neue, geänderte oder entfernte Sprachfunktion muss dort unmittelbar nachgepflegt werden.
+  - **Übersicht in den Einstellungen (`src/settings/VoiceTab.tsx`):** Unter **Einstellungen → Sprachsteuerung → Alle Befehle** muss der Nutzer jederzeit eine vollständige, nach Kategorien gegliederte Übersicht aller verfügbaren Sprachbefehle (in allen App-Sprachen und plattformgerecht – Android-exklusive Befehle nur unter `isNative`) finden. Jede Erweiterung der Sprachsteuerung muss auch dort eingetragen werden.
 - **Lokalisierung:** Alle gesprochenen Texte über `src/i18n/de.ts` und `src/i18n/en.ts` formulieren – natürlich klingend (keine Roh-IDs, ISO-Strings oder Sonderzeichen vorlesen lassen).
 
 ---
@@ -112,7 +115,18 @@ Die strengen Layout-Regeln des Dashboards (Höhe/Länge, Raster-Stabilität, sau
 
 ---
 
-## 8. Tests & Dokumentation (`README.md`)
+## 8. Weiche Animationen & Übergänge
+
+HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtbaren Zustandswechsel und Übergänge müssen weich animiert sein (kein hartes Aufpoppen oder abruptes Wegspringen).
+
+- **Alle Übergänge abdecken:** Modulwechsel, Umschalten in und aus Bearbeitungsmodi, Ein- und Ausblenden von Toolbars/Bannern/Hinweiszeilen, Öffnen und Schließen von Dialogen, Modals, Sheets, Popovern und Menüs sowie Hinzufügen, Entfernen und Umsortieren von Elementen (z. B. Widgets, Kacheln, Zettel).
+- **Hin- und Rückweg animieren:** Nicht nur das Einblenden, sondern nach Möglichkeit auch das Ausblenden/Schließen sanft gestalten (z. B. `grid-template-rows: 0fr ↔ 1fr` + `opacity` für ein-/ausklappende Leisten, `Modal` mit `useModalClose()` für Dialoge, FLIP-Animationen für Rasteränderungen).
+- **Ruhige, tablet-taugliche Kurven:** Kurze, präzise Dauern (typisch `160–320 ms`, `cubic-bezier(0.2, 0.8, 0.2, 1)` beim Einblenden, `ease-in` beim Ausblenden) und bevorzugt GPU-freundliche Eigenschaften (`opacity`, `transform`, `translate`, `scale`), damit auch günstigere Wand-Tablets ruckelfrei bleiben.
+- **Barrierefreiheit (`prefers-reduced-motion: reduce`):** Jede Animation und Transition muss `prefers-reduced-motion: reduce` respektieren (sofortiger Übergang bzw. statische Alternative ohne Funktionsverlust).
+
+---
+
+## 9. Tests & Dokumentation (`README.md`)
 
 - **Automatisierte Tests (Pflicht):**
   - Jede neue Funktion, Geschäftslogik, Store-Persistenz, Hilfsfunktion und Native-Bridge muss durch gezielte automatisierte Tests (Vitest) abgedeckt sein – inklusive Randfällen, ungültigen Eingaben, Fehlerpfaden und Abwärtskompatibilität.
@@ -125,7 +139,7 @@ Die strengen Layout-Regeln des Dashboards (Höhe/Länge, Raster-Stabilität, sau
 
 ---
 
-## 9. Allgemeine Projekt-Standards
+## 10. Allgemeine Projekt-Standards
 
 - **Audio-Feedback:** Bei passenden Nutzeraktionen (z. B. Abhaken, Anlegen, Löschen) konsistent `src/lib/sounds.ts` anbinden (respektiert Stummschaltung und Ruhezeit).
 - **Mitglieder-Löschung & Datenintegrität:** Wenn neue Daten auf Familienmitglieder referenzieren, beim Entfernen eines Mitglieds (`src/store.tsx`) verwaiste Referenzen sauber bereinigen.

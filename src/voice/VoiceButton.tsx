@@ -12,13 +12,13 @@ import { MODULES, type ModuleId } from '../components/ModuleNav';
 import { EVERYONE, isEmpty, isQuiet, type Command } from './command';
 import { understand, VoiceError, type VoiceInput } from './gemini';
 import { MicError, micSupported, startRecording, toModelAudio, type Recording } from './recorder';
-import { applyCommand, fillWho, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
+import { applyCommand, fillWho, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
 import { EventsAnswer, ShoppingAnswer, TimetableAnswer, TodosAnswer, WeatherAnswer } from './answers';
 import { DEFAULT_MODEL, updateVoiceSettings, useVoiceSettings } from './settings';
 import './voice.css';
 import { t } from '../i18n';
 import { speak as speakAloud, stopSpeaking } from '../native/speech';
-import { isNative, openAndroidSettings } from '../native/launcher';
+import { getApps, isNative, launchApp, onAppsChanged, openAndroidSettings, type InstalledApp } from '../native/launcher';
 import { onWakeWord, setWakeWordPaused } from '../native/wakeword';
 import { useTapOrLongPress } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
@@ -114,6 +114,26 @@ export function VoiceButton({
   const [speaking, setSpeaking] = useState(0);
   const [wakeToast, setWakeToast] = useState<string | null>(null);
   const wakeToastTimer = useRef<number | undefined>(undefined);
+  const installedAppsRef = useRef<InstalledApp[]>([]);
+
+  // keep lightweight list of installed Android apps (without icons) ready for voice launching
+  useEffect(() => {
+    if (!isNative || !voice.apiKey) return;
+    let cancelled = false;
+    const load = () => {
+      void getApps(false)
+        .then((list) => {
+          if (!cancelled) installedAppsRef.current = list;
+        })
+        .catch(() => {});
+    };
+    load();
+    const unsub = onAppsChanged(load);
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [voice.apiKey]);
 
   const showWakeToast = useCallback((msg: string) => {
     window.clearTimeout(wakeToastTimer.current);
@@ -165,7 +185,8 @@ export function VoiceButton({
   useEffect(() => {
     if (effectivePhase.s !== 'result' && effectivePhase.s !== 'error') return;
     if (speaking > 0) return;
-    const ms = effectivePhase.s === 'error' ? ERROR_MS : isQuiet(effectivePhase.cmd) ? SHOWN_MS : RESULT_MS;
+    const quiet = effectivePhase.s === 'result' && isQuiet(effectivePhase.cmd) && !effectivePhase.applied.speech.length;
+    const ms = effectivePhase.s === 'error' ? ERROR_MS : quiet ? SHOWN_MS : RESULT_MS;
     const t = setTimeout(close, ms);
     return () => clearTimeout(t);
   }, [effectivePhase, speaking, touched, close]);
@@ -249,9 +270,34 @@ export function VoiceButton({
       shown = shown ?? t('voice.screensaverStopped');
     }
 
+    let launched = false;
+    if (cmd.launchApp) {
+      if (!isNative) {
+        const msg = t('voice.appWebOnly');
+        applied.lines.push({ icon: '📱', text: msg });
+        applied.speech.push(msg);
+      } else {
+        const match = findInstalledApp(installedAppsRef.current, cmd.launchApp);
+        if (match) {
+          launched = true;
+          onStopScreensaver?.();
+          shown = t('voice.appLaunched', { name: match.label });
+          void launchApp(match).catch(() => {
+            const msg = t('apps.startFailed', { name: match.label });
+            setPhase({ s: 'error', message: msg });
+            speak(msg);
+          });
+        } else {
+          const msg = t('voice.appNotFound', { name: cmd.launchApp });
+          applied.lines.push({ icon: '📱', text: msg });
+          applied.speech.push(msg);
+        }
+      }
+    }
+
     setPhase({ s: 'result', cmd, applied, shown });
-    if (applied.lines.length > 0 || cmd.screensaver) playSound('voiceOk');
-    // "zeig …" and screensaver actions stay quiet; questions speak in their answers
+    if (applied.lines.length > 0 || cmd.screensaver || launched) playSound('voiceOk');
+    // "zeig …", screensaver and app launch stay quiet; questions & errors speak
     const said = [...applied.speech];
     if (cmd.reply) said.push(cmd.reply);
     else if (isEmpty(cmd)) said.push(t('voice.notUnderstood'));
@@ -280,6 +326,7 @@ export function VoiceButton({
           localCalendarEnabled: settings.localCalendarEnabled,
           birthdays: settings.birthdaysCalendarEnabled ? bdays.birthdays.slice(0, 40).map((b) => `${b.name} (${b.day}.${b.month}.)`) : [],
           birthdaysCalendarEnabled: settings.birthdaysCalendarEnabled,
+          apps: isNative ? installedAppsRef.current.map((a) => a.label) : undefined,
         },
         { apiKey: voice.apiKey, model: voice.model, fallbackModel: DEFAULT_MODEL },
         ctrl.signal,
@@ -599,9 +646,11 @@ export function VoiceButton({
                   <span className="voice-line-icon" aria-hidden>
                     {effectivePhase.cmd.show
                       ? MODULES.find((m) => m.id === effectivePhase.cmd.show!.module)?.icon
-                      : effectivePhase.cmd.screensaver === 'stop'
-                        ? '☀️'
-                        : '🖼️'}
+                      : effectivePhase.cmd.launchApp
+                        ? '📱'
+                        : effectivePhase.cmd.screensaver === 'stop'
+                          ? '☀️'
+                          : '🖼️'}
                   </span>
                   <span>{effectivePhase.shown}</span>
                 </div>

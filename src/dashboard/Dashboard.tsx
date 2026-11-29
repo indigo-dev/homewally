@@ -22,7 +22,7 @@ import {
 } from '../lib/dashboard';
 import type { ModuleId } from '../components/ModuleNav';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { Modal } from '../components/Modal';
+import { Modal, useModalClose } from '../components/Modal';
 import type { SettingsTab } from '../settings/SettingsPanel';
 import { DashCtx, WIDGET_COMPONENTS, type DashData } from './widgets';
 import './dashboard.css';
@@ -384,14 +384,16 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       if (reduce || !el.animate) return;
       const old = prev.get(id);
       if (!old) {
-        if (prev.size > 0)
+        if (prev.size > 0) {
           el.animate(
             [
-              { opacity: 0, scale: '0.9' },
+              { opacity: 0, scale: '0.88' },
               { opacity: 1, scale: '1' },
             ],
-            { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' },
+            { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' },
           );
+          el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+        }
         return;
       }
       const dx = old.x + old.w / 2 - (box.x + box.w / 2);
@@ -423,7 +425,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   return (
     <DashCtx.Provider value={data}>
       <div ref={stageRef} className="dash-stage">
-        {editing && (
+        <div className={`dash-toolbar-wrap ${editing ? 'open' : ''}`} aria-hidden={!editing} inert={!editing}>
           <div className="dash-toolbar">
             <span className="dash-hint muted">{t('dashboard.hint')}</span>
             <span className="board-spacer" />
@@ -437,7 +439,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
               {t('common.done')}
             </button>
           </div>
-        )}
+        </div>
         <main
           ref={gridRef}
           className={`dash ${editing ? 'editing' : ''} ${drag ? 'dragging' : ''}`}
@@ -575,6 +577,7 @@ function SizeGlyph({ size }: { size: WidgetSize }) {
 }
 
 const MENU_W = 250;
+const MENU_CLOSE_MS = 140;
 
 /** pick one of the sizes the widget offers – shown next to the size button, outside the wiggling grid */
 function SizeMenu({
@@ -593,18 +596,37 @@ function SizeMenu({
   const below = anchor.bottom + 8 + height < window.innerHeight;
   const top = below ? anchor.bottom + 8 : Math.max(8, anchor.top - 8 - height);
   const left = Math.min(window.innerWidth - MENU_W - 8, Math.max(8, anchor.right - MENU_W));
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  const requestClose = (after?: () => void) => {
+    if (closeTimer.current !== undefined) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      after?.();
+      onClose();
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      after?.();
+      onClose();
+    }, MENU_CLOSE_MS);
+  };
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && requestClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose]);
 
   return (
     <>
-      <div className="size-menu-backdrop" onPointerDown={onClose} />
+      <div className="size-menu-backdrop" onPointerDown={() => requestClose()} />
       <div
-        className="size-menu"
+        className={`size-menu ${closing ? 'closing' : ''}`}
         role="menu"
         aria-label={t('dashboard.sizeOf', { title: def.title })}
         style={{ top, left, '--origin': below ? 'top right' : 'bottom right' } as CSSProperties}
@@ -616,7 +638,7 @@ function SizeMenu({
             role="menuitemradio"
             aria-checked={widget.size === s}
             className={`size-opt ${widget.size === s ? 'on' : ''}`}
-            onClick={() => onPick(s)}
+            onClick={() => requestClose(() => onPick(s))}
           >
             <span className="size-opt-glyph">
               <SizeGlyph size={s} />
@@ -633,7 +655,6 @@ function SizeMenu({
 }
 
 function Gallery({ onClose }: { onClose: () => void }) {
-  const { settings } = useStore();
   // app tiles: first choose the app
   const [picking, setPicking] = useState(false);
   if (picking)
@@ -648,44 +669,52 @@ function Gallery({ onClose }: { onClose: () => void }) {
     );
   return (
     <Modal onClose={onClose} layerClass="dash-gallery-backdrop" label={t('dashboard.gallery')}>
-      <div className="dash-gallery">
-        <div className="dash-gallery-head">
-          <h2>{t('dashboard.gallery')}</h2>
-          <button className="btn" onClick={onClose}>
-            {t('common.close')}
-          </button>
-        </div>
-        <div className="dash-gallery-list">
-          {WIDGETS.filter((d) => d.type !== 'timetable' || settings.schoolEnabled).map((d) => (
-            <div key={d.type} className="dash-gallery-item">
-              <span className="dash-gallery-icon">{d.icon}</span>
-              <div className="dash-gallery-text">
-                <strong>{d.title}</strong>
-                <span className="muted">{d.description}</span>
-              </div>
-              <div className="dash-gallery-sizes">
-                {d.sizes.map((s) => (
-                  <button
-                    key={s}
-                    className="dash-size-btn"
-                    title={SIZES[s].label}
-                    onClick={() => {
-                      if (d.type === 'app') return setPicking(true);
-                      addWidget(d.type, s);
-                      onClose();
-                    }}
-                  >
-                    <SizeGlyph size={s} />
-                    <span>
-                      {SIZES[s].w}×{SIZES[s].h}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      <GalleryBody onPickApp={() => setPicking(true)} onClose={onClose} />
     </Modal>
+  );
+}
+
+function GalleryBody({ onPickApp, onClose }: { onPickApp: () => void; onClose: () => void }) {
+  const { settings } = useStore();
+  const smoothClose = useModalClose(onClose);
+  return (
+    <div className="dash-gallery">
+      <div className="dash-gallery-head">
+        <h2>{t('dashboard.gallery')}</h2>
+        <button className="btn" onClick={smoothClose}>
+          {t('common.close')}
+        </button>
+      </div>
+      <div className="dash-gallery-list">
+        {WIDGETS.filter((d) => d.type !== 'timetable' || settings.schoolEnabled).map((d) => (
+          <div key={d.type} className="dash-gallery-item">
+            <span className="dash-gallery-icon">{d.icon}</span>
+            <div className="dash-gallery-text">
+              <strong>{d.title}</strong>
+              <span className="muted">{d.description}</span>
+            </div>
+            <div className="dash-gallery-sizes">
+              {d.sizes.map((s) => (
+                <button
+                  key={s}
+                  className="dash-size-btn"
+                  title={SIZES[s].label}
+                  onClick={() => {
+                    if (d.type === 'app') return onPickApp();
+                    addWidget(d.type, s);
+                    smoothClose();
+                  }}
+                >
+                  <SizeGlyph size={s} />
+                  <span>
+                    {SIZES[s].w}×{SIZES[s].h}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

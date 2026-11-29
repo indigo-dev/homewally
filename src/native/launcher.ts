@@ -46,9 +46,9 @@ interface AppLauncherPlugin {
 /** native part: android/app/src/main/java/io/github/indigodev/homewally/AppLauncherPlugin.java */
 const AppLauncher = registerPlugin<AppLauncherPlugin>('AppLauncher');
 
-export async function getApps(): Promise<InstalledApp[]> {
+export async function getApps(icons = true): Promise<InstalledApp[]> {
   if (!isNative) return [];
-  const { apps } = await AppLauncher.getApps({ icons: true });
+  const { apps } = await AppLauncher.getApps({ icons });
   return apps.sort((a, b) => a.label.localeCompare(b.label, locale(), { sensitivity: 'base' }));
 }
 

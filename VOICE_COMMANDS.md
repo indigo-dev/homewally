@@ -1,0 +1,100 @@
+# HomeWally – Sprachbefehle / Voice Commands
+
+Vollständige Übersicht aller unterstützten Sprachbefehle von HomeWally (Deutsch & Englisch).  
+Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Einstellungen → Sprachsteuerung → Alle Befehle** zur Verfügung.
+
+> **Grundprinzipien**
+> - **Ändern:** Legt Einträge an, hakt ab oder löscht – mit kurzer Rückmeldung und **Rückgängig**-Knopf auf der Antwortkarte.
+> - **Fragen** (*„Was …“*, *„Wie …“*, *„Welche …“*, *„Wann …“*): Antwort wird angezeigt und vorgelesen (sofern *Antworten vorlesen* aktiv ist), der aktuelle Bildschirm bleibt unverändert.
+> - **Zeigen / Steuern** (*„Zeig …“*, *„Öffne …“*, *„Geh zu …“*, *„Starte …“*, *„Wach auf“*): Schaltet die Anzeige still um, ohne vorzulesen.
+> - **Kombinieren:** Mehrere Anliegen lassen sich in einem Satz verbinden (z. B. *„Pack Milch auf die Einkaufsliste und wie wird das Wetter morgen?“*).
+> - **Rückfragen:** Fehlt bei Aufgaben, Terminen oder Stundenplan eine Person, fragt HomeWally *„Für wen?“* (Antwort per Stimme oder Tippen).
+> - **„Hey Wally“ (nur Android-App):** Optionales 100 % lokales Aktivierungswort – funktioniert auch über dem Bildschirmschoner und pausiert automatisch während der Ruhezeit. Umschaltbar in den Einstellungen oder durch langes Drücken auf den Mikrofon-Knopf.
+
+---
+
+## 1. Einkaufsliste / Shopping list
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Artikel hinzufügen (inkl. Menge & Vorrats-Zuordnung) | `addShopping` | „Pack drei Äpfel und eine Milch auf die Einkaufsliste“, „Wir brauchen Brot“ | “Put three apples and a milk on the shopping list”, “We need bread” |
+| Artikel abhaken (gekauft) | `checkShopping` | „Die Milch ist gekauft“, „Ich hab Eier und Butter“ | “Got the milk”, “Eggs and butter are bought” |
+| Gesamte Liste leeren (mit Undo) | `clearShopping` | „Leere die Einkaufsliste“, „Lösch alles von der Einkaufsliste“ | “Clear the shopping list”, “Empty the shopping list” |
+| Liste abfragen & vorlesen | `askShopping` | „Was steht auf der Einkaufsliste?“, „Was müssen wir kaufen?“ | “What’s on the shopping list?”, “What do we need to buy?” |
+
+---
+
+## 2. Aufgaben / To-dos
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Aufgabe / Erinnerung anlegen (optional mit Person & Datum) | `addTodos` | „Erinnere Anna morgen an die Turnsachen“, „To-do für alle: Keller aufräumen“ | “Remind Anna about her gym kit tomorrow”, “Task for everyone: tidy the cellar” |
+| Aufgabe als erledigt abhaken | `checkTodos` | „Müll rausbringen ist erledigt“, „Turnsachen einpacken abhaken“ | “Taking out the rubbish is done”, “Check off gym kit” |
+| Offene Aufgaben abfragen | `askTodos` | „Welche Aufgaben hat Lena?“, „Welche To-dos hat die ganze Familie?“ | “Which tasks does Lena have?”, “What to-dos does everyone have?” |
+
+---
+
+## 3. Kalender & Termine / Calendar & events
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Termine abfragen (Tag, Zeitraum, optional nach Person) | `askEvents` | „Was steht heute an?“, „Was steht diese Woche an?“, „Welche Termine hat Jan morgen?“ | “What’s on today?”, “What’s on this week?”, “What does Jan have tomorrow?” |
+| Lokalen Familientermin eintragen (ganztägig, mehrtägig, Uhrzeit, Wiederholung, Ort) | `addEvents` | „Trag Dienstag um 15 Uhr Fußball für Jan ein“, „Jeden Montag um 17 Uhr Schwimmen für Lena“, „Am Samstag ganztägig Ausflug für alle“ | “Add football for Jan on Tuesday at 3 pm”, “Swimming every Monday at 5 pm for Lena”, “All-day trip for everyone on Saturday” |
+| Lokalen Familientermin löschen (mit Undo) | `deleteEvents` | „Lösch den Termin Fußball am Dienstag“, „Sag Zahnarzt am Freitag ab“ | “Delete the football event on Tuesday”, “Cancel dentist on Friday” |
+
+*Hinweis: Abonnierte externe Kalender (Google, iCloud, Outlook) sind schreibgeschützt und können abgefragt, aber nicht per Sprache geändert oder gelöscht werden.*
+
+---
+
+## 4. Geburtstage / Birthdays
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Geburtstag eintragen (jährlich, optional mit Geburtsjahr) | `addBirthdays` | „Oma Hilde hat am 14. Mai Geburtstag“, „Trag Pauls Geburtstag am 3.10.1988 ein“ | “Grandma’s birthday is May 14”, “Add Paul’s birthday on 3 October 1988” |
+| Geburtstag löschen (mit Undo) | `deleteBirthdays` | „Lösch den Geburtstag von Paul“ | “Delete Paul’s birthday” |
+
+---
+
+## 5. Wetter / Weather
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Wetter abfragen (heute, morgen, bestimmter Tag, optional anderer Ort) | `askWeather` | „Wie wird das Wetter heute?“, „Wie wird das Wetter morgen?“, „Wie wird das Wetter am Sonntag in Garmisch?“ | “What’s the weather today?”, “What’s the weather tomorrow?”, “How’s the weather in Munich on Sunday?” |
+
+---
+
+## 6. Schule & Stundenplan / School & timetable
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Schulstunden & Schulende abfragen | `askTimetable` | „Was hat Jan morgen?“, „Wann hat Lena heute Schluss?“ | “What does Jan have tomorrow?”, “When does Lena finish today?” |
+| Stundenplan eines Kindes öffnen (gefiltert) | `show` (`timetable`) | „Zeig mir den Stundenplan von Jan“, „Öffne Lenas Stundenplan“ | “Show me Jan’s timetable”, “Open Lena’s timetable” |
+
+---
+
+## 7. Navigation & Ansichten / Navigation & views
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Bereich wechseln (Übersicht, Kalender, Stundenplan, To-dos, Einkauf, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne das Wetter“, „Geh in die Einkaufsliste“ | “Show the overview”, “Open weather”, “Go to the shopping list” |
+| Nach Personen filtern | `show` (`members`) | „Zeig die Aufgaben von Anna“, „Zeig den Kalender von Jan“, „Zeig wieder alle“ | “Show Anna’s tasks”, “Show Jan’s calendar”, “Show everyone again” |
+| Kalenderansicht & Zeitraum wechseln (`day`, `days`, `week`, `month`, `year`, `agenda`) | `show` (`view`, `date`) | „Geh in die Wochenansicht“, „Zeig mir den Dezember“, „Wechsle zur Tagesansicht“ | “Go to the week view”, “Show me December”, “Switch to the day view” |
+
+---
+
+## 8. Bildschirmschoner & Fotorahmen / Screensaver & photo frame
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Bildschirmschoner / Fotorahmen starten | `screensaver: "start"` | „Starte den Bildschirmschoner“, „Mach den Fotorahmen an“, „Diashow starten“, „Schlaf ein“, „Geh schlafen“ | “Start the screensaver”, “Turn on the photo frame”, “Start slideshow”, “Go to sleep” |
+| Aufwecken / Bildschirmschoner beenden | `screensaver: "stop"` | „Wach auf“, „Aufwachen“, „Beende den Bildschirmschoner“, „Bildschirmschoner aus“ | “Wake up”, “Stop the screensaver”, “Turn off screensaver”, “Exit photo frame” |
+
+---
+
+## 9. Installierte Apps starten (nur Android-App) / Launch installed apps (Android only)
+
+| Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
+| --- | --- | --- | --- |
+| Installierte Android-App öffnen | `launchApp` | „Starte Netflix“, „Öffne Spotify“, „Mach YouTube auf“, „Starte Disney Plus“ | “Start Netflix”, “Open Spotify”, “Launch YouTube”, “Open Disney Plus” |
+
+*Hinweis: Nur in der Android-App verfügbar. Ist eine App nicht installiert, informiert HomeWally per Karte und Sprachausgabe.*

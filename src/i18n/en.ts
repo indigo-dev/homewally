@@ -900,6 +900,9 @@ export const en: Messages = {
     screensaverStarted: 'Screensaver started',
     screensaverStopped: 'Screensaver stopped',
     screensaverSetup: 'Please choose photos or a clock in the photo frame first.',
+    appLaunched: 'Launching {name}',
+    appNotFound: 'The app “{name}” is not installed on this device.',
+    appWebOnly: 'Other apps can only be launched in the Android app.',
     undone: 'Undone',
     more: 'Keep talking',
     stop: 'Stop recording',
@@ -1324,6 +1327,8 @@ export const en: Messages = {
       andOthers: 'et al.',
     },
     voice: {
+      sectionSetup: 'Setup',
+      sectionCommands: 'All commands',
       apiKey: 'Gemini API key',
       connected: 'Connection works. The microphone button is now at the bottom right.',
       connectedSwitched: 'Connection works – model switched to “{model}”. The microphone button is now at the bottom right.',
@@ -1347,16 +1352,61 @@ export const en: Messages = {
       wakeWord: 'Wake word “Hey Wally”',
       wakeWordHint:
         'Listens completely offline for “Hey Wally” – even over the photo frame, and pauses during quiet hours. Can also be toggled anytime by pressing and holding the microphone button.',
-      examples: 'What you can say',
-      example1: '“Put three apples and a milk on the shopping list”',
-      example2: '“What’s on the shopping list?” · “Got the milk”',
-      example3: '“Remind Anna about her gym kit tomorrow” · “Which tasks does Anna have?”',
-      example4: '“What’s the weather tomorrow?” · “What’s on this week?”',
-      example5: '“Show me Jan’s timetable” · “What does Jan have tomorrow?”',
-      example6: '“Go to the week view” · “Show me December”',
-      example7: '“Start the screensaver” · “Go to sleep” · “Wake up”',
       examplesNote:
-        '“Show …” only switches the screen, “What …” and “Which …” are read aloud. For tasks and the timetable the app asks back if no name is said.',
+        '“Show …”, screensaver and app launch switch silently – questions (“What …”, “How …”, “Which …”) are read aloud. Multiple requests can be combined in one sentence, and changes can be reverted directly with Undo.',
+      commands: {
+        shopping: {
+          title: 'Shopping list',
+          add: { label: 'Add items', example: '“Put three apples and a milk on the shopping list”' },
+          check: { label: 'Check off', example: '“Got the milk” · “Eggs are bought”' },
+          clear: { label: 'Clear list', example: '“Clear the shopping list”' },
+          ask: { label: 'Ask', example: '“What’s on the shopping list?”' },
+        },
+        todos: {
+          title: 'To-dos',
+          add: { label: 'Add task', example: '“Remind Anna about her gym kit tomorrow”' },
+          check: { label: 'Complete', example: '“Taking out the rubbish is done”' },
+          ask: { label: 'Ask', example: '“Which tasks does Lena have?”' },
+        },
+        events: {
+          title: 'Calendar & events',
+          ask: { label: 'Ask', example: '“What’s on tomorrow?” · “What does Jan have this week?”' },
+          add: {
+            label: 'Add local event',
+            example: '“Add football for Jan on Tuesday at 3 pm” · “Swimming every Monday”',
+          },
+          delete: { label: 'Delete local', example: '“Delete the football event on Tuesday”' },
+        },
+        birthdays: {
+          title: 'Birthdays',
+          add: { label: 'Add', example: '“Grandma’s birthday is May 14” · “Add Paul’s birthday on 3 Oct 1988”' },
+          delete: { label: 'Delete', example: '“Delete Paul’s birthday”' },
+        },
+        weather: {
+          title: 'Weather',
+          ask: { label: 'Forecast', example: '“What’s the weather tomorrow?” · “How’s the weather in Munich on Sunday?”' },
+        },
+        timetable: {
+          title: 'School & timetable',
+          ask: { label: 'Ask lessons', example: '“What does Jan have tomorrow?” · “When does Lena finish today?”' },
+          show: { label: 'Open filtered', example: '“Show me Jan’s timetable”' },
+        },
+        navigation: {
+          title: 'Navigation & views',
+          module: { label: 'Open area', example: '“Open weather” · “Show the overview”' },
+          member: { label: 'Person filter', example: '“Show Anna’s tasks” · “Show everyone again”' },
+          calendar: { label: 'Calendar view', example: '“Go to the week view” · “Show me December”' },
+        },
+        screensaver: {
+          title: 'Screensaver',
+          start: { label: 'Start', example: '“Start the screensaver” · “Go to sleep”' },
+          stop: { label: 'Wake up', example: '“Wake up” · “Stop the screensaver”' },
+        },
+        apps: {
+          title: 'Launch apps',
+          launch: { label: 'Installed app', example: '“Start Netflix” · “Open Spotify” · “Launch YouTube”' },
+        },
+      },
     },
   },
   styles: {

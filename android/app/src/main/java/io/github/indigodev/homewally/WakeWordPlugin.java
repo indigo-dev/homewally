@@ -138,9 +138,13 @@ public class WakeWordPlugin extends Plugin {
     @SuppressWarnings("deprecation")
     public void wakeScreen(PluginCall call) {
         PowerManager pm = getContext().getSystemService(PowerManager.class);
-        if (pm != null && !pm.isInteractive()) {
+        if (pm != null) {
+            // Acquire unconditionally (even while pm.isInteractive() is still true): Android dims
+            // the screen ~10s before sleep, and ON_AFTER_RELEASE resets the system user-activity timer.
             PowerManager.WakeLock wl = pm.newWakeLock(
-                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                            | PowerManager.ACQUIRE_CAUSES_WAKEUP
+                            | PowerManager.ON_AFTER_RELEASE,
                     "HomeWally:ManualWake"
             );
             wl.acquire(3000);

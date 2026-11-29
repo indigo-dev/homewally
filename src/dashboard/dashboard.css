@@ -6,7 +6,32 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+  }
+  .dash-toolbar-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    margin-bottom: 0;
+    pointer-events: none;
+    transition:
+      grid-template-rows 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.2s ease,
+      margin-bottom 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .dash-toolbar-wrap.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-bottom: 10px;
+    pointer-events: auto;
+  }
+  .dash-toolbar-wrap > .dash-toolbar {
+    overflow: hidden;
+    min-height: 0;
+    transform: translateY(-6px);
+    transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .dash-toolbar-wrap.open > .dash-toolbar {
+    transform: translateY(0);
   }
   .dash {
     flex: 1;
@@ -59,6 +84,9 @@
     box-shadow: var(--shadow);
     -webkit-touch-callout: none;
     cursor: pointer;
+    transition:
+      box-shadow 0.22s ease,
+      border-color 0.22s ease;
   }
   .dw-inner {
     position: absolute;
@@ -121,6 +149,14 @@
     border: 2px dashed color-mix(in srgb, var(--text) 16%, transparent);
     background: color-mix(in srgb, var(--text) 3%, transparent);
     pointer-events: none;
+    animation: dash-hole-in 0.26s ease-out both;
+    transition: border-color 0.18s ease;
+  }
+  @keyframes dash-hole-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
   }
   .dash.dragging .dash-hole {
     border-color: color-mix(in srgb, var(--accent) 45%, transparent);
@@ -155,6 +191,17 @@
     place-items: center;
     font-weight: 700;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    animation: dw-ctl-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    transition: transform 0.14s ease;
+  }
+  .dw-edit-btn:active {
+    transform: scale(0.92);
+  }
+  @keyframes dw-ctl-in {
+    from {
+      opacity: 0;
+      transform: scale(0.75);
+    }
   }
   .dw-remove {
     top: -8px;
@@ -209,10 +256,20 @@
     flex-direction: column;
     gap: 2px;
     transform-origin: var(--origin, bottom right);
-    animation: size-menu-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: size-menu-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .size-menu.closing {
+    animation: size-menu-out 0.14s ease-in forwards;
+    pointer-events: none;
   }
   @keyframes size-menu-in {
     from {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+  }
+  @keyframes size-menu-out {
+    to {
       opacity: 0;
       transform: scale(0.92);
     }
@@ -1420,6 +1477,11 @@
     display: grid;
     place-items: center;
     padding: 20px;
+    animation: modal-fade-in 0.2s ease-out both;
+  }
+  .dash-gallery-backdrop.closing {
+    animation: modal-fade-out 0.17s ease-in forwards;
+    pointer-events: none;
   }
   .dash-gallery {
     width: min(720px, 100%);
@@ -1433,6 +1495,10 @@
     border-radius: calc(var(--radius) + 4px);
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
     overflow: hidden;
+    animation: modal-panel-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .dash-gallery-backdrop.closing .dash-gallery {
+    animation: modal-panel-out 0.17s ease-in forwards;
   }
   .dash-gallery-head {
     display: flex;
@@ -1485,6 +1551,29 @@
     border: 1px solid var(--line);
     font-size: 0.72rem;
     font-weight: 600;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      transform 0.12s ease;
+  }
+  .dash-size-btn:active {
+    transform: scale(0.95);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dash-toolbar-wrap,
+    .dash-toolbar-wrap > .dash-toolbar,
+    .dw,
+    .dash-hole,
+    .dw-edit-btn,
+    .size-menu,
+    .size-menu.closing,
+    .dash-gallery-backdrop,
+    .dash-gallery-backdrop.closing,
+    .dash-gallery,
+    .dash-gallery-backdrop.closing .dash-gallery {
+      animation: none;
+      transition: none;
+    }
   }
   .dash-size-btn .size-glyph {
     --cell: 8px;

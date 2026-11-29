@@ -18,13 +18,43 @@ export function useSize<T extends HTMLElement>() {
   return [ref, size] as const;
 }
 
-/** Keeps the screen on (Screen Wake Lock API, Safari ≥ 16.4). */
+/**
+ * Reference-counted controller for native FLAG_KEEP_SCREEN_ON so overlapping holders
+ * (e.g. App + PhotoFrame) never wipe out each other's wake lock on unmount.
+ */
+export function createWakeLockCounter(apply: (enabled: boolean) => void) {
+  let count = 0;
+  return {
+    acquire() {
+      count++;
+      if (count === 1) apply(true);
+    },
+    release() {
+      if (count === 0) return;
+      count--;
+      if (count === 0) apply(false);
+    },
+    /** Ensures the native window flag matches the current holder count (e.g. when a holder starts disabled). */
+    sync() {
+      apply(count > 0);
+    },
+    count: () => count,
+  };
+}
+
+const nativeWakeLock = createWakeLockCounter(setKeepAwake);
+
+/** Keeps the screen on (Screen Wake Lock API, Safari ≥ 16.4; ref-counted FLAG_KEEP_SCREEN_ON on Android). */
 export function useWakeLock(enabled: boolean) {
   useEffect(() => {
     // in the Android app the window flag keeps the screen on (reliable, also after app switches)
     if (isNative) {
-      setKeepAwake(enabled);
-      return () => setKeepAwake(false);
+      if (!enabled) {
+        nativeWakeLock.sync();
+        return;
+      }
+      nativeWakeLock.acquire();
+      return () => nativeWakeLock.release();
     }
     if (!enabled || !('wakeLock' in navigator)) return;
     let lock: WakeLockSentinel | null = null;

@@ -902,6 +902,9 @@ export const de = {
     screensaverStarted: 'Bildschirmschoner gestartet',
     screensaverStopped: 'Bildschirmschoner beendet',
     screensaverSetup: 'Bitte wähle zuerst Fotos oder eine Uhr im Fotorahmen aus.',
+    appLaunched: '{name} wird gestartet',
+    appNotFound: 'Die App „{name}“ ist auf diesem Gerät nicht installiert.',
+    appWebOnly: 'Andere Apps lassen sich nur in der Android-App starten.',
     undone: 'Rückgängig gemacht',
     more: 'Weiter sprechen',
     stop: 'Aufnahme beenden',
@@ -1330,6 +1333,8 @@ export const de = {
       andOthers: 'u. a.',
     },
     voice: {
+      sectionSetup: 'Einrichtung',
+      sectionCommands: 'Alle Befehle',
       apiKey: 'Gemini-API-Key',
       connected: 'Verbindung klappt. Der Mikrofon-Knopf ist jetzt unten rechts.',
       connectedSwitched: 'Verbindung klappt – Modell auf „{model}“ umgestellt. Der Mikrofon-Knopf ist jetzt unten rechts.',
@@ -1354,16 +1359,61 @@ export const de = {
       wakeWord: 'Aktivierungswort „Hey Wally“',
       wakeWordHint:
         'Hört komplett offline auf „Hey Wally“ – auch über dem Fotorahmen und pausiert in der Ruhezeit. Lässt sich jederzeit durch langes Drücken auf den Mikrofon-Knopf umschalten.',
-      examples: 'Was geht',
-      example1: '„Pack drei Äpfel und eine Milch auf die Einkaufsliste“',
-      example2: '„Was steht auf der Einkaufsliste?“ · „Die Milch ist gekauft“',
-      example3: '„Erinnere Anna morgen an die Turnsachen“ · „Welche Aufgaben hat Anna?“',
-      example4: '„Wie wird das Wetter morgen?“ · „Was steht diese Woche an?“',
-      example5: '„Zeig mir den Stundenplan von Jan“ · „Was hat Jan morgen?“',
-      example6: '„Geh in die Wochenansicht“ · „Zeig mir den Dezember“',
-      example7: '„Starte den Bildschirmschoner“ · „Schlaf ein“ · „Wach auf“',
       examplesNote:
-        '„Zeig …“ wechselt nur die Anzeige, „Was …“ und „Welche …“ werden vorgelesen. Bei Aufgaben und Stundenplan fragt die App nach, wenn kein Name fällt.',
+        '„Zeig …“, Bildschirmschoner und App-Starts schalten still um – Fragen („Was …“, „Wie …“, „Welche …“) werden vorgelesen. Mehrere Anliegen lassen sich in einem Satz kombinieren, und Änderungen können direkt über „Rückgängig“ widerrufen werden.',
+      commands: {
+        shopping: {
+          title: 'Einkaufsliste',
+          add: { label: 'Hinzufügen', example: '„Pack drei Äpfel und eine Milch auf die Einkaufsliste“' },
+          check: { label: 'Abhaken', example: '„Die Milch ist gekauft“ · „Ich hab die Eier“' },
+          clear: { label: 'Leeren', example: '„Leere die Einkaufsliste“' },
+          ask: { label: 'Abfragen', example: '„Was steht auf der Einkaufsliste?“' },
+        },
+        todos: {
+          title: 'To-dos',
+          add: { label: 'Anlegen', example: '„Erinnere Anna morgen an die Turnsachen“' },
+          check: { label: 'Erledigen', example: '„Müll rausbringen ist erledigt“' },
+          ask: { label: 'Abfragen', example: '„Welche Aufgaben hat Lena?“' },
+        },
+        events: {
+          title: 'Kalender & Termine',
+          ask: { label: 'Abfragen', example: '„Was steht morgen an?“ · „Was hat Jan diese Woche?“' },
+          add: {
+            label: 'Lokal eintragen',
+            example: '„Trag Dienstag um 15 Uhr Fußball für Jan ein“ · „Jeden Montag Schwimmen“',
+          },
+          delete: { label: 'Lokal löschen', example: '„Lösch den Termin Fußball am Dienstag“' },
+        },
+        birthdays: {
+          title: 'Geburtstage',
+          add: { label: 'Eintragen', example: '„Oma Hilde hat am 14. Mai Geburtstag“ · „Pauls Geburtstag am 3.10.1988“' },
+          delete: { label: 'Löschen', example: '„Lösch den Geburtstag von Paul“' },
+        },
+        weather: {
+          title: 'Wetter',
+          ask: { label: 'Vorhersage', example: '„Wie wird das Wetter morgen?“ · „Wie wird es am Sonntag in Garmisch?“' },
+        },
+        timetable: {
+          title: 'Schule & Stundenplan',
+          ask: { label: 'Stunden abfragen', example: '„Was hat Jan morgen?“ · „Wann hat Lena heute Schluss?“' },
+          show: { label: 'Gefiltert öffnen', example: '„Zeig mir den Stundenplan von Jan“' },
+        },
+        navigation: {
+          title: 'Navigation & Ansichten',
+          module: { label: 'Bereich öffnen', example: '„Öffne das Wetter“ · „Zeig die Übersicht“' },
+          member: { label: 'Personenfilter', example: '„Zeig die Aufgaben von Anna“ · „Zeig wieder alle“' },
+          calendar: { label: 'Kalenderansicht', example: '„Geh in die Wochenansicht“ · „Zeig mir den Dezember“' },
+        },
+        screensaver: {
+          title: 'Bildschirmschoner',
+          start: { label: 'Starten', example: '„Starte den Bildschirmschoner“ · „Schlaf ein“' },
+          stop: { label: 'Aufwecken', example: '„Wach auf“ · „Beende den Bildschirmschoner“' },
+        },
+        apps: {
+          title: 'Apps starten',
+          launch: { label: 'Installierte App', example: '„Starte Netflix“ · „Öffne Spotify“ · „Mach YouTube auf“' },
+        },
+      },
     },
   },
   styles: {
