@@ -89,7 +89,7 @@ export function BirthdayEditor({
             />
           </label>
 
-          <div className="event-editor-grid timed">
+          <div className="event-editor-grid bday-dates">
             <label className="event-field">
               <span>{t('calendar.birthdays.dayLabel')}</span>
               <select value={clampedDay} onChange={(e) => setDay(Number(e.target.value))}>
