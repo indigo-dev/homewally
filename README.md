@@ -26,9 +26,9 @@ The app speaks German and English (Settings → Device, or the device language).
     Settings → Calendars.
   - **Birthdays calendar:** a separate local, unassigned calendar for all-day yearly birthdays (optional birth year
     automatically calculates the age).
-  - **School hours & zoom:** on regular school days (outside holidays and school-free days), children's school hours
-    appear as subtle background bands in the day/multi-day/week grid; pinch-zooming in smoothly reveals the individual
-    lessons and subjects (toggleable under Settings → Calendars → View).
+  - **School hours:** on regular school days (outside holidays and school-free days), children's school hours appear
+    as subtle background bands in each child's colour in the day/multi-day/week grid (tap to jump to the timetable,
+    toggleable under Settings → Calendars → View).
   - Public and school holidays for all German states are shown as markers.
 - **Person filter:** tap an avatar to show only that person (tap again or “All” = everyone); long-press adds or removes
   a person.

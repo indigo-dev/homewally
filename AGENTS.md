@@ -143,3 +143,24 @@ HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtb
 
 - **Audio-Feedback:** Bei passenden Nutzeraktionen (z. B. Abhaken, Anlegen, Löschen) konsistent `src/lib/sounds.ts` anbinden (respektiert Stummschaltung und Ruhezeit).
 - **Mitglieder-Löschung & Datenintegrität:** Wenn neue Daten auf Familienmitglieder referenzieren, beim Entfernen eines Mitglieds (`src/store.tsx`) verwaiste Referenzen sauber bereinigen.
+
+---
+
+## 11. Performance & Ressourcen-Effizienz (Wand-Tablet-Standard)
+
+HomeWally läuft oft dauerhaft auf **günstigeren Android-Wand-Tablets** mit begrenzter CPU-/GPU-Leistung und im Browser-Kontext. Jede Änderung und jedes neue Feature muss aktiv auf flüssige Bildraten, kurze Start-/Wechselzeiten und sparsamen Ressourcenverbrauch ausgelegt sein:
+
+- **Re-Render-Umfang minimal halten:**
+  - Zeit-Abos so eng wie möglich kapseln (`useToday()` für Mitternachtswechsel; `useMinute()` nur in kleinen Blatt-Komponenten wie Uhrzeit oder Zeitlinie – **niemals** an der Wurzel ganzer Module oder Tabellen).
+  - Wiederkehrende Filter-, Gruppierungs-, Sortier- und Layout-Berechnungen über Listen, Tage oder Raster konsequent mit `useMemo` / `React.memo` absichern.
+  - Globale React-Contexts (`src/store.tsx`) schlank halten; hochfrequente oder lokale UI-Zustände (Scroll, Pinch, Hover, Drafts) nicht global verteilen.
+- **Gesten, Animationen & Scrollen ohne Ruckeln:**
+  - Kontinuierliche Eingaben (`touchmove`, `pointermove`, `wheel`, Scroll-Listener) mit `requestAnimationFrame` bündeln; innerhalb von Move-Handlern keine wiederholten synchronen Layout-Reads (`getBoundingClientRect()`, `offsetHeight`) auslösen.
+  - Teure Zustandsänderungen und Persistenz (`localStorage` / Store-Updates) erst am Gesten-Ende (`touchend` / `pointerup`) festschreiben, während der Geste nur leichtgewichtigen Vorschau-State aktualisieren.
+  - Scrollbare Hauptcontainer (z. B. `.tg-body`, `.agenda`) als eigene Compositing-Schicht isolieren (`overscroll-behavior: contain`, `transform: translateZ(0)`, gezieltes `contain: layout style`) und beim aktiven Scrollen/Pinch-Zoomen konkurrierende CSS-Transitions deaktivieren.
+- **Sparsame GPU- & DOM-Nutzung:**
+  - Auf teure Flächeneffekte wie großflächiges/verschachteltes `backdrop-filter: blur(...)`, `background-attachment: fixed` auf Scroll-Flächen sowie unnötige DOM-Explosionen (z. B. dutzende dynamisch montierte Detail-Kacheln bei jedem Render/Zoom) achten und kompakte Alternativen bevorzugen.
+- **Schnelle Modulwechsel, Caching & Boot:**
+  - Lazy-Module gestaffelt in Leerlaufphasen vorladen (`preloadWhenIdle` in `src/lib/lazy.ts`), niemals alle Chunks ungebremst gleichzeitig abfeuern.
+  - Gehashte Build-Assets (`/assets/*`) im Service Worker (`public/sw.js`) Cache-First ausliefern; View Transitions (`src/lib/transition.ts`) niemals über Polling-Schleifen einfrieren, wenn ein Chunk noch lädt – die Navigation muss auf dem ersten Frame reagieren.
+  - Beim App-Start keine großen Binärdaten (z. B. volle Foto-Blobs aus IndexedDB) vorab komplett einlesen und größere synchrone Parse-/Cache-Arbeit (`localStorage`, ICS) vom Render-Pfad entkoppeln.

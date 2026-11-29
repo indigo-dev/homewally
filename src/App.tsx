@@ -50,18 +50,29 @@ const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
 const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'SettingsPanel');
 const AppsModule = lazyNamed(() => import('./apps/AppsModule'), 'AppsModule');
 const GamesModule = lazyNamed(() => import('./games/GamesModule'), 'GamesModule');
+// Most-visited modules preload first so background loading settles smoothly without starving the first switch.
 const LAZY = [
   CalendarModule,
-  WeatherModule,
-  TimetableModule,
   TodoBoard,
   ShoppingModule,
+  WeatherModule,
+  TimetableModule,
   FrameModule,
   PhotoFrame,
-  SettingsPanel,
   GamesModule,
   ...(isNative ? [AppsModule] : []),
+  SettingsPanel,
 ];
+const MODULE_LOADER: Partial<Record<ModuleId, { preload: () => Promise<void>; isLoaded: () => boolean }>> = {
+  calendar: CalendarModule,
+  weather: WeatherModule,
+  timetable: TimetableModule,
+  todos: TodoBoard,
+  shopping: ShoppingModule,
+  frame: FrameModule,
+  games: GamesModule,
+  ...(isNative ? { apps: AppsModule } : {}),
+};
 
 export function App() {
   const { settings, members } = useStore();
@@ -202,16 +213,23 @@ export function App() {
   const goModule = useCallback(
     (id: ModuleId) => {
       if (id === module) return;
+      const loader = MODULE_LOADER[id];
+      const ready = loader ? loader.isLoaded() : true;
+      if (loader && !ready) loader.preload().catch(() => {});
       switchModule(
         () => {
           setModule(id);
           setDashEditing(false);
         },
         navIndex(id) >= navIndex(module) ? 1 : -1,
+        { ready },
       );
     },
     [module],
   );
+  const preloadModule = useCallback((id: ModuleId) => {
+    MODULE_LOADER[id]?.preload().catch(() => {});
+  }, []);
   useEffect(() => preloadWhenIdle(LAZY), []);
 
   // theme
@@ -326,7 +344,7 @@ export function App() {
 
   return (
     <div className="shell" data-module={module}>
-      <ModuleNav active={module} onSelect={goModule} />
+      <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} />
       <div className="app">
         <ErrorBoundary label={MODULES.find((m) => m.id === module)?.label ?? t('app.module')} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>

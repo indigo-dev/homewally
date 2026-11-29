@@ -19,6 +19,22 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Content-hashed Vite bundles (/assets/*) are immutable per build id -> serve cache-first.
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith(
+      caches.open(CACHE).then((cache) =>
+        cache.match(req).then(
+          (cached) =>
+            cached ||
+            fetch(req).then((res) => {
+              if (res.ok) cache.put(req, res.clone());
+              return res;
+            }),
+        ),
+      ),
+    );
+    return;
+  }
   event.respondWith(
     fetch(req)
       .then((res) => {

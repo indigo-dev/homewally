@@ -1079,7 +1079,7 @@ export const en: Messages = {
       monday: 'Monday',
       sunday: 'Sunday',
       showSchool: 'School hours in calendar',
-      showSchoolHint: 'Shows school hours subtly in the background; zooming in reveals the subjects',
+      showSchoolHint: 'Shows each child’s school hours as a subtle band in their colour',
       visibleTime: 'Visible hours',
       visibleTimeNote: 'The part of the day shown in the day and week grid.',
       dayStarts: 'Day starts at',

@@ -9,19 +9,6 @@ interface VT {
 type VTDocument = Document & { startViewTransition?: (cb: () => Promise<void> | void) => VT };
 let current: VT | null = null;
 
-/** waits (max. ~400 ms) until a lazily loaded module has replaced its loading placeholder */
-function moduleReady(): Promise<void> {
-  return new Promise((resolve) => {
-    const until = performance.now() + 400;
-    const check = () => {
-      if (!document.querySelector('.module-loading') || performance.now() > until) resolve();
-      // no requestAnimationFrame: rendering (and with it rAF) is paused while the transition waits
-      else window.setTimeout(check, 16);
-    };
-    check();
-  });
-}
-
 /**
  * What moves:
  * - 'module'  the whole area (switching between calendar, weather, …)
@@ -36,11 +23,9 @@ interface Options {
   dir?: 1 | -1;
   /** direction of 'slide': down the rail (y, default) or sideways (x, e.g. the next week) */
   axis?: 'x' | 'y';
-  /** async part of the update (a module that is still loading) */
-  wait?: () => Promise<void>;
 }
 
-function run(update: () => void, { scope, dir = 1, axis = 'y', wait }: Options): boolean {
+function run(update: () => void, { scope, dir = 1, axis = 'y' }: Options): boolean {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const doc = document as VTDocument;
   // hidden page (screen off, other tab): nobody sees it, and the browser would stall the transition.
@@ -53,9 +38,8 @@ function run(update: () => void, { scope, dir = 1, axis = 'y', wait }: Options):
   root.dataset.vtAxis = axis;
   if (scope === 'module') delete root.dataset.vtScope;
   else root.dataset.vtScope = scope;
-  const vt = doc.startViewTransition(async () => {
+  const vt = doc.startViewTransition(() => {
     flushSync(update);
-    await wait?.();
   });
   // a quick second tap skips the running transition – that is fine, not an error
   vt.ready.catch(() => {});
@@ -77,11 +61,16 @@ function run(update: () => void, { scope, dir = 1, axis = 'y', wait }: Options):
 }
 
 /**
- * Runs `update` (the module switch) with the chosen animation. Uses the View Transitions API
- * (old and new page cross over); older browsers get a short fade-in of the new page.
+ * Runs `update` (the module switch) with the chosen animation when the target module is ready.
+ * If the lazy chunk is still fetching, switches immediately without freezing the current view so
+ * the nav responds on the first frame.
  */
-export function switchModule(update: () => void, dir: 1 | -1) {
-  if (run(update, { scope: 'module', dir, wait: moduleReady })) return;
+export function switchModule(update: () => void, dir: 1 | -1, opts: { ready?: boolean } = {}) {
+  if (opts.ready === false) {
+    update();
+    return;
+  }
+  if (run(update, { scope: 'module', dir })) return;
   update();
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const app = document.querySelector<HTMLElement>('.shell > .app');

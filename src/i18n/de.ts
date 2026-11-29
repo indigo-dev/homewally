@@ -1081,7 +1081,7 @@ export const de = {
       monday: 'Montag',
       sunday: 'Sonntag',
       showSchool: 'Schulzeiten im Kalender',
-      showSchoolHint: 'Zeigt Schulzeiten dezent im Hintergrund; beim Reinzoomen erscheinen die Fächer',
+      showSchoolHint: 'Zeigt die Schulzeiten pro Kind als dezentes Band in der jeweiligen Personenfarbe',
       visibleTime: 'Sichtbare Tageszeit',
       visibleTimeNote: 'Im Tages- und Wochenraster sichtbarer Bereich.',
       dayStarts: 'Tag beginnt um',
