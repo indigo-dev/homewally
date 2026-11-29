@@ -100,7 +100,7 @@ public class WakeWordService extends Service {
         }
         if (ACTION_SET_PAUSED.equals(intent.getAction())) {
             paused = intent.getBooleanExtra(EXTRA_PAUSED, false);
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
 
         wakeWordEnabled = intent.getBooleanExtra(EXTRA_WAKE_WORD, false);
@@ -122,10 +122,16 @@ public class WakeWordService extends Service {
             return START_NOT_STICKY;
         }
 
-        promoteToForeground();
-        syncCpuWakeLock();
-        ensureWorker();
-        return START_STICKY;
+        try {
+            promoteToForeground();
+            syncCpuWakeLock();
+            ensureWorker();
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to start WakeWordService", t);
+            stopEverything();
+            stopSelf();
+        }
+        return START_NOT_STICKY;
     }
 
     private void promoteToForeground() {

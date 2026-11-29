@@ -5,7 +5,7 @@
 //   node scripts/fetch-wakeword.mjs           -> fetch what is missing
 //   node scripts/fetch-wakeword.mjs --force   -> re-download everything
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,7 +14,10 @@ const AAR_NAME = `sherpa-onnx-${SHERPA_VERSION}.aar`;
 const AAR_URL = `https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/${AAR_NAME}`;
 const AAR_DEST = join('android', 'app', 'libs', AAR_NAME);
 
-const MODEL_DIR = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01-mobile';
+// IMPORTANT: Use the standard (non-"-mobile") archive. The "-mobile" variant ran `onnx.quant.pre_process`,
+// which constant-folds dynamic shapes into static `ortshared_*` tensors and crashes ONNX Runtime in
+// `/downsample/Reshape_1` (`Input shape:{17,1,128}, requested shape:{8,2,1,128}`) under sherpa-onnx 2.x.
+const MODEL_DIR = 'sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01';
 const MODEL_URL = `https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/${MODEL_DIR}.tar.bz2`;
 const ASSETS_DIR = join('android', 'app', 'src', 'main', 'assets', 'kws');
 
@@ -40,9 +43,15 @@ async function ensureAar() {
 
 async function ensureModel() {
   const expected = ['encoder.onnx', 'decoder.onnx', 'joiner.onnx', 'tokens.txt'];
-  if (!force && expected.every((f) => existsSync(join(ASSETS_DIR, f)))) {
+  const encoderPath = join(ASSETS_DIR, 'encoder.onnx');
+  const hasBrokenPreprocessedEncoder =
+    existsSync(encoderPath) && readFileSync(encoderPath).toString('latin1').includes('onnx.quant.pre_process');
+  if (!force && !hasBrokenPreprocessedEncoder && expected.every((f) => existsSync(join(ASSETS_DIR, f)))) {
     console.log(`KWS model already present in ${ASSETS_DIR}`);
     return;
+  }
+  if (hasBrokenPreprocessedEncoder) {
+    console.log('Replacing legacy pre-processed mobile encoder.onnx with standard dynamic-shape model...');
   }
   mkdirSync(ASSETS_DIR, { recursive: true });
   const tmp = mkdtempSync(join(tmpdir(), 'homewally-kws-'));
