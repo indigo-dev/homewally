@@ -9,7 +9,19 @@ import { isNative } from '../native/launcher';
  */
 
 export type WidgetType =
-  'clock' | 'weather' | 'events' | 'timetable' | 'todos' | 'shopping' | 'photos' | 'holidays' | 'pollen' | 'family' | 'app' | 'battery';
+  | 'clock'
+  | 'weather'
+  | 'events'
+  | 'timetable'
+  | 'todos'
+  | 'shopping'
+  | 'photos'
+  | 'holidays'
+  | 'pollen'
+  | 'family'
+  | 'games'
+  | 'app'
+  | 'battery';
 
 /** Klein 1×1, Mittel 2×1, Hoch 1×2, Groß 2×2, Breit 3×2 */
 export type WidgetSize = 's' | 'm' | 't' | 'l' | 'xl';
@@ -37,7 +49,7 @@ export interface WidgetDef {
   description: string;
   sizes: WidgetSize[];
   /** module opened by tapping the widget */
-  module?: 'calendar' | 'timetable' | 'todos' | 'shopping' | 'weather' | 'frame';
+  module?: 'calendar' | 'timetable' | 'todos' | 'shopping' | 'weather' | 'frame' | 'games';
 }
 
 const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
@@ -51,6 +63,7 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'shopping', icon: '🛒', sizes: ['s', 'm', 't', 'l'], module: 'shopping' },
   { type: 'photos', icon: '🖼️', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'frame' },
   { type: 'holidays', icon: '🏖️', sizes: ['s', 'm'] },
+  { type: 'games', icon: '🏆', sizes: ['s', 'm', 't', 'l'], module: 'games' },
   // Android-only widgets: app shortcut tiles and live tablet battery monitor
   ...(isNative
     ? [

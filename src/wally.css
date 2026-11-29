@@ -676,7 +676,8 @@
     --hue: var(--rose);
   }
   [data-style='wally'] .dw.dw-timetable,
-  [data-style='wally'] .dw.dw-holidays {
+  [data-style='wally'] .dw.dw-holidays,
+  [data-style='wally'] .dw.dw-games {
     --hue: var(--amber);
   }
   [data-style='wally'] .dw.dw-todos,

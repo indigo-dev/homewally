@@ -143,6 +143,18 @@ describe('parseCommand', () => {
     expect(buildPrompt(ctx, 'de')).toContain('Installierte Apps auf diesem Gerät: Netflix, Spotify.');
     expect(buildPrompt(ctx, 'en')).toContain('Installed apps on this device: Netflix, Spotify.');
   });
+
+  it('parses askHighscores and documents it in both German and English prompts', () => {
+    const c = parseCommand({ transcript: 'Wer führt bei den Spielen?', askHighscores: true });
+    expect(c.askHighscores).toBe(true);
+    expect(isEmpty(c)).toBe(false);
+    expect(isQuiet(c)).toBe(false);
+    expect(parseCommand({ transcript: 'x', askHighscores: 'yes' }).askHighscores).toBe(false);
+
+    const ctx = { now: new Date(2026, 10, 29, 10, 0), members: ['Jan'], places: ['Berlin'], pantry: [] };
+    expect(buildPrompt(ctx, 'de')).toContain('askHighscores');
+    expect(buildPrompt(ctx, 'en')).toContain('askHighscores');
+  });
 });
 
 describe('findInstalledApp', () => {

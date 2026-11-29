@@ -141,6 +141,8 @@ export interface Command {
   askShopping: boolean;
   askTodos: TodosQuestion[];
   askTimetable: TimetableQuestion[];
+  /** ask for the family games highscores / leaderboard */
+  askHighscores: boolean;
   show?: ShowRequest;
   /** start or stop/wake from the photo frame screensaver */
   screensaver?: ScreensaverAction;
@@ -266,6 +268,7 @@ export const COMMAND_SCHEMA = {
       type: 'ARRAY',
       items: { type: 'OBJECT', properties: { date: DATE, members: NAMES }, required: ['date'] },
     },
+    askHighscores: { type: 'BOOLEAN' },
     show: {
       type: 'OBJECT',
       properties: {
@@ -355,6 +358,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- askShopping: true bei Fragen nach dem Inhalt der Einkaufsliste ("was steht auf der Einkaufsliste?", "was müssen wir kaufen?").',
     '- askTodos: Fragen nach offenen Aufgaben ("welche Aufgaben hat Lena?").',
     '- askTimetable: Fragen nach Schulstunden ("was hat Jan morgen?", "wann hat Lena heute Schluss?"). date ohne Angabe = heute.',
+    '- askHighscores: true bei Fragen nach den Familien-Highscores oder Rekorden in der Spielecke ("wer führt bei den Highscores?", "wer hat die meisten Rekorde?", "welche Rekorde gibt es?").',
     '- show: nur bei ZEIGEN, sonst module "none". module ist der Bereich, members der Personenfilter:',
     '  Wird bei "zeig den Stundenplan / Kalender / die Aufgaben von <Name>" eine Person genannt, IMMER members füllen',
     '  ("zeig mir den Stundenplan von Jan" → module "timetable", members ["Jan"]).',
@@ -421,6 +425,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- askShopping: true for questions about what is on the shopping list ("what\'s on the shopping list?", "what do we need?").',
     '- askTodos: questions about open tasks ("which tasks does Lena have?").',
     '- askTimetable: questions about school lessons ("what does Jan have tomorrow?", "when does Lena finish today?"). No date = today.',
+    '- askHighscores: true for questions about family game highscores or records ("who leads the highscores?", "who has the most records?", "what are the game highscores?").',
     '- show: only for SHOW, otherwise module "none". module is the section, members the person filter:',
     '  Whenever a person is named ("show <Name>\'s timetable / calendar / to-dos"), ALWAYS fill members',
     '  ("show me Jan\'s timetable" → module "timetable", members ["Jan"]).',
@@ -548,6 +553,7 @@ export function parseCommand(raw: unknown): Command {
     askShopping: r.askShopping === true,
     askTodos: objs(r.askTodos).map((q): TodosQuestion => ({ members: strs(q.members) })),
     askTimetable,
+    askHighscores: r.askHighscores === true,
     show: parseShow(r.show),
     screensaver,
     launchApp: str(r.launchApp) || undefined,
@@ -571,6 +577,7 @@ export const isEmpty = (c: Command) =>
   !c.askShopping &&
   !c.askTodos.length &&
   !c.askTimetable.length &&
+  !c.askHighscores &&
   !c.show &&
   !c.screensaver &&
   !c.launchApp &&

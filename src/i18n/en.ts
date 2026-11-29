@@ -185,6 +185,13 @@ export const en: Messages = {
       holidays: { title: 'Holiday countdown', description: 'Days until the next school and public holidays' },
       app: { title: 'App', description: 'Tile that starts an app, e.g. Netflix' },
       battery: { title: 'Battery', description: 'Battery level, charging status and 24-hour history' },
+      games: { title: 'Family highscores', description: 'Leaders and records from the games corner' },
+    },
+    highscores: {
+      boardsCount: { one: '1 record', other: '{n} records' },
+      crowns: { one: '1 record', other: '{n} records' },
+      empty: 'No records played yet',
+      play: 'Open games corner',
     },
     battery: {
       full: 'Fully charged',
@@ -875,6 +882,24 @@ export const en: Messages = {
     },
     schoolOff: 'The school section is switched off.',
     noSchoolKids: 'Nobody has a timetable yet.',
+    gamesOff: 'The games corner is switched off in Settings.',
+    noHighscores: 'There are no records in the games corner yet.',
+    seconds: { one: '1 second', other: '{n} seconds' },
+    minutes: { one: '1 minute', other: '{n} minutes' },
+    minSec: '{mins} {secs}',
+    highscoresLeader: {
+      one: '{name} leads the family highscores with one record.',
+      other: '{name} leads the family highscores with {n} records.',
+    },
+    highscoresTied: {
+      one: '{names} are tied at the top of the family highscores with one record each.',
+      other: '{names} are tied at the top of the family highscores with {n} records each.',
+    },
+    highscoresEntry: 'In {game}, {names} leads with {value}.',
+    highscoresHead: {
+      one: 'Leader: {names} (1 record)',
+      other: 'Leader: {names} ({n} records)',
+    },
     whoQuestion: 'For whom?',
     whoListening: 'Say a name – or tap it.',
     needName: 'I need a name from the family for that.',
@@ -1401,6 +1426,10 @@ export const en: Messages = {
           title: 'Screensaver',
           start: { label: 'Start', example: '“Start the screensaver” · “Go to sleep”' },
           stop: { label: 'Wake up', example: '“Wake up” · “Stop the screensaver”' },
+        },
+        highscores: {
+          title: 'Games & highscores',
+          ask: { label: 'Ask records', example: '“Who leads in the games?” · “What are the family highscores?”' },
         },
         apps: {
           title: 'Launch apps',

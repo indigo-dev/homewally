@@ -58,6 +58,7 @@ describe('demo family', () => {
       shopping: s.shopping.get().list.length > 0,
       photos: frame.addDemoPhotos.mock.calls[0]?.[0].length > 0,
       holidays: cfg.settings.holidays.region !== '',
+      games: true,
       // Android-only hardware/app widgets: nothing to fill with demo data
       app: true,
       battery: true,
