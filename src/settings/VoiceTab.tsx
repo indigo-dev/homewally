@@ -9,12 +9,6 @@ import { useGamesSettings } from '../games/store';
 import { t, locale, type MessageKey } from '../i18n';
 
 type Test = { busy: true } | { busy: false; ok: boolean; text: string };
-type VoiceSection = 'setup' | 'commands';
-
-const SECTIONS: { id: VoiceSection; label: () => string }[] = [
-  { id: 'setup', label: () => t('settings.voice.sectionSetup') },
-  { id: 'commands', label: () => t('settings.voice.sectionCommands') },
-];
 
 interface CommandGroupDef {
   id: string;
@@ -182,7 +176,7 @@ const inputStyle = { flex: 1, minHeight: 44, border: '1px solid var(--line-stron
 
 export function VoiceTab() {
   const voice = useVoiceSettings();
-  const [section, setSection] = useState<VoiceSection>('setup');
+  const [showCommands, setShowCommands] = useState(false);
   const [key, setKey] = useState(() => activeApiKey(voice));
   const [test, setTest] = useState<Test | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
@@ -247,26 +241,9 @@ export function VoiceTab() {
 
   return (
     <div className="form">
-      <div className="segmented design-sections" role="tablist" aria-label={t('settings.tabs.voice')}>
-        {SECTIONS.map((s) => (
-          <button
-            key={s.id}
-            role="tab"
-            aria-selected={section === s.id}
-            className={section === s.id ? 'active' : ''}
-            onClick={() => setSection(s.id)}
-          >
-            {s.label()}
-          </button>
-        ))}
-      </div>
-
-      {section === 'commands' ? (
-        <VoiceCommandsOverview />
-      ) : (
-        <div className="form" key="setup">
-          <div className="field">
-            <span>{t('settings.voice.provider')}</span>
+      <Group note={t('settings.voice.providerNote')}>
+        <div className="set-card">
+          <Row label={t('settings.voice.provider')}>
             <div className="segmented" role="radiogroup" aria-label={t('settings.voice.provider')}>
               {PROVIDERS.map((p) => (
                 <button
@@ -281,108 +258,131 @@ export function VoiceTab() {
                 </button>
               ))}
             </div>
-          </div>
-
-          <div className="field">
-            <span>{keyLabel}</span>
-            <div className="copy-row">
-              <input
-                style={inputStyle}
-                type="password"
-                value={key}
-                placeholder={provider === 'openai' ? 'sk-…' : 'AIza…'}
-                aria-label={keyLabel}
-                onChange={(e) => setKey(e.target.value)}
-                autoComplete="off"
-                autoCapitalize="off"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              <button className="btn primary" onClick={save} disabled={test?.busy}>
-                {test?.busy ? t('common.checking') : t('settings.calendars.saveTest')}
-              </button>
-            </div>
-            {test && !test.busy && <p className={test.ok ? 'success' : 'error'}>{test.text}</p>}
-            <p className="help">
-              {provider === 'openai' ? (
-                <>
-                  {t('settings.voice.openaiKeyHelp1')} <strong>OpenAI Platform</strong> {t('settings.voice.openaiKeyHelp2')}
-                </>
-              ) : (
-                <>
-                  {t('settings.voice.keyHelp1')} <strong>Google AI Studio</strong> {t('settings.voice.keyHelp2')}
-                </>
-              )}
-            </p>
-          </div>
-
-          <Group note={privacyNote}>
-            <div className="set-card">
-              <Row
-                label={t('settings.voice.model')}
-                hint={models.length ? t('settings.voice.modelsOfKey') : t('settings.voice.modelsAfterTest')}
-              >
-                <select value={currentModel} onChange={(e) => setSelectedModel(e.target.value)}>
-                  {!options.some((m) => m.id === currentModel) && <option value={currentModel}>{currentModel}</option>}
-                  {options.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </Row>
-              {currentModel !== defaultModel && (
-                <Row label={t('settings.voice.defaultModel')} hint={defaultModel}>
-                  <button className="btn" onClick={() => setSelectedModel(defaultModel)}>
-                    {t('common.reset')}
-                  </button>
-                </Row>
-              )}
-              <Row label={t('settings.voice.speak')} hint={t('settings.voice.speakHint')}>
-                <Switch checked={voice.speak} onChange={(speak) => updateVoiceSettings({ speak })} label={t('settings.voice.speak')} />
-              </Row>
-              {voice.speak && (
-                <Row label={t('settings.voice.ttsVoice')} hint={t('settings.voice.ttsVoiceHint')}>
-                  <select
-                    aria-label={t('settings.voice.ttsVoice')}
-                    value={voice.ttsVoice}
-                    onChange={(e) => updateVoiceSettings({ ttsVoice: e.target.value })}
-                  >
-                    <option value="">{t('settings.voice.ttsVoiceAuto')}</option>
-                    {voice.ttsVoice && !voices.some((v) => v.name === voice.ttsVoice) && (
-                      <option value={voice.ttsVoice}>{voice.ttsVoice}</option>
-                    )}
-                    {voices.map((v) => (
-                      <option key={v.name} value={v.name}>
-                        {v.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      stopSpeaking();
-                      void speak(t('settings.voice.ttsTestSample'), { voice: voice.ttsVoice });
-                    }}
-                  >
-                    {t('settings.device.soundsTest')}
-                  </button>
-                </Row>
-              )}
-              {isNative && (
-                <Row label={t('settings.voice.wakeWord')} hint={t('settings.voice.wakeWordHint')}>
-                  <Switch
-                    checked={voice.wakeWord}
-                    onChange={(wakeWord) => updateVoiceSettings({ wakeWord })}
-                    label={t('settings.voice.wakeWord')}
-                  />
-                </Row>
-              )}
-            </div>
-          </Group>
+          </Row>
         </div>
-      )}
+      </Group>
+
+      <div className="field">
+        <span>{keyLabel}</span>
+        <div className="copy-row">
+          <input
+            style={inputStyle}
+            type="password"
+            value={key}
+            placeholder={provider === 'openai' ? 'sk-…' : 'AIza…'}
+            aria-label={keyLabel}
+            onChange={(e) => setKey(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <button className="btn primary" onClick={save} disabled={test?.busy}>
+            {test?.busy ? t('common.checking') : t('settings.calendars.saveTest')}
+          </button>
+        </div>
+        {test && !test.busy && <p className={test.ok ? 'success' : 'error'}>{test.text}</p>}
+        <p className="help">
+          {provider === 'openai' ? (
+            <>
+              {t('settings.voice.openaiKeyHelp1')} <strong>OpenAI Platform</strong> {t('settings.voice.openaiKeyHelp2')}
+            </>
+          ) : (
+            <>
+              {t('settings.voice.keyHelp1')} <strong>Google AI Studio</strong> {t('settings.voice.keyHelp2')}
+            </>
+          )}
+        </p>
+      </div>
+
+      <Group note={privacyNote}>
+        <div className="set-card">
+          <Row
+            label={t('settings.voice.model')}
+            hint={models.length ? t('settings.voice.modelsOfKey') : t('settings.voice.modelsAfterTest')}
+          >
+            <select value={currentModel} onChange={(e) => setSelectedModel(e.target.value)}>
+              {!options.some((m) => m.id === currentModel) && <option value={currentModel}>{currentModel}</option>}
+              {options.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </Row>
+          {currentModel !== defaultModel && (
+            <Row label={t('settings.voice.defaultModel')} hint={defaultModel}>
+              <button className="btn" onClick={() => setSelectedModel(defaultModel)}>
+                {t('common.reset')}
+              </button>
+            </Row>
+          )}
+          <Row label={t('settings.voice.speak')} hint={t('settings.voice.speakHint')}>
+            <Switch checked={voice.speak} onChange={(speak) => updateVoiceSettings({ speak })} label={t('settings.voice.speak')} />
+          </Row>
+          {voice.speak && (
+            <Row label={t('settings.voice.ttsVoice')} hint={t('settings.voice.ttsVoiceHint')}>
+              <select
+                aria-label={t('settings.voice.ttsVoice')}
+                value={voice.ttsVoice}
+                onChange={(e) => updateVoiceSettings({ ttsVoice: e.target.value })}
+              >
+                <option value="">{t('settings.voice.ttsVoiceAuto')}</option>
+                {voice.ttsVoice && !voices.some((v) => v.name === voice.ttsVoice) && (
+                  <option value={voice.ttsVoice}>{voice.ttsVoice}</option>
+                )}
+                {voices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  stopSpeaking();
+                  void speak(t('settings.voice.ttsTestSample'), { voice: voice.ttsVoice });
+                }}
+              >
+                {t('settings.device.soundsTest')}
+              </button>
+            </Row>
+          )}
+          {isNative && (
+            <Row label={t('settings.voice.wakeWord')} hint={t('settings.voice.wakeWordHint')}>
+              <Switch
+                checked={voice.wakeWord}
+                onChange={(wakeWord) => updateVoiceSettings({ wakeWord })}
+                label={t('settings.voice.wakeWord')}
+              />
+            </Row>
+          )}
+        </div>
+      </Group>
+
+      <Group>
+        <div className="set-card">
+          <Row label={t('settings.voice.allCommands')} hint={t('settings.voice.allCommandsHint')}>
+            <button
+              type="button"
+              className={`btn voice-cmd-toggle ${showCommands ? 'open' : ''}`}
+              aria-expanded={showCommands}
+              onClick={() => setShowCommands((v) => !v)}
+            >
+              <span>{showCommands ? t('settings.voice.hideCommands') : t('settings.voice.showCommands')}</span>
+              <span className="voice-cmd-chev" aria-hidden>
+                ▾
+              </span>
+            </button>
+          </Row>
+        </div>
+        <div className={`voice-cmd-collapse ${showCommands ? 'open' : ''}`} aria-hidden={!showCommands}>
+          <div className="voice-cmd-inner">
+            <VoiceCommandsOverview />
+          </div>
+        </div>
+      </Group>
     </div>
   );
 }

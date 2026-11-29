@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { RECURRENCES, type LocalEvent, type Recurrence } from '../lib/localEvents';
+import { newBirthday, type Birthday } from '../lib/birthdays';
+import { fmt } from '../lib/dates';
 import { useStore } from '../store';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Switch } from '../settings/controls';
 import { t } from '../i18n';
+
+export type EditorKind = 'event' | 'birthday' | 'schoolFree';
+
+const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MAX_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 /** Adds 1 hour to an HH:MM string (clamped to 23:59). */
 function plusOneHour(hm: string): string {
@@ -17,26 +24,43 @@ function plusOneHour(hm: string): string {
 
 export function EventEditor({
   initial,
+  initialKind,
+  initialDate,
   isNew,
   onSave,
+  onSaveBirthday,
   onDelete,
   onClose,
-  onSwitchToBirthday,
 }: {
   initial: LocalEvent;
+  /** initial tab when creating a new entry; defaults to 'schoolFree' for existing school-free events */
+  initialKind?: EditorKind;
+  /** reference Date used to prefill the birthday day/month when switching to the birthday tab */
+  initialDate?: Date;
   isNew: boolean;
   onSave: (ev: LocalEvent) => void;
+  onSaveBirthday?: (b: Birthday) => void;
   onDelete?: () => void;
   onClose: () => void;
-  onSwitchToBirthday?: () => void;
 }) {
   const { members, settings } = useStore();
   const schoolKids = members.filter((m) => m.timetable);
+  const canEvent = settings.localCalendarEnabled && members.length > 0;
+  const canBirthday = Boolean(onSaveBirthday) && settings.birthdaysCalendarEnabled;
+  const canSchoolFree = canEvent && settings.schoolEnabled && schoolKids.length > 0;
+
+  const [kind, setKind] = useState<EditorKind>(() => {
+    if (initialKind) return initialKind;
+    if (!isNew && initial.schoolFree) return 'schoolFree';
+    if (canEvent) return 'event';
+    return 'birthday';
+  });
+
+  // --- local event / school-free state
   const [title, setTitle] = useState(initial.title);
   const [date, setDate] = useState(initial.date);
   const [endDate, setEndDate] = useState(initial.endDate ?? initial.date);
   const [allDay, setAllDay] = useState(initial.allDay);
-  const [schoolFree, setSchoolFree] = useState(Boolean(initial.schoolFree));
   const [startTime, setStartTime] = useState(initial.startTime ?? '15:00');
   const [endTime, setEndTime] = useState(initial.endTime ?? plusOneHour(initial.startTime ?? '15:00'));
   const [repeat, setRepeat] = useState<Recurrence>(initial.repeat);
@@ -44,11 +68,29 @@ export function EventEditor({
     const valid = initial.memberIds.filter((id) => members.some((m) => m.id === id));
     return valid.length ? valid : members.map((m) => m.id);
   });
+  const [schoolKidIds, setSchoolKidIds] = useState<string[]>(() => {
+    if (!isNew && initial.schoolFree) {
+      const valid = initial.memberIds.filter((id) => schoolKids.some((k) => k.id === id));
+      return valid.length ? valid : schoolKids.map((k) => k.id);
+    }
+    const valid = initial.memberIds.filter((id) => schoolKids.some((k) => k.id === id));
+    return valid.length ? valid : schoolKids.map((k) => k.id);
+  });
   const [location, setLocation] = useState(initial.location ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
+
+  // --- birthday state (shared in the same Modal so switching never flashes the backdrop)
+  const [bdayBase] = useState<Birthday>(() => newBirthday(initialDate ?? new Date(`${initial.date}T00:00`)));
+  const [bdayName, setBdayName] = useState('');
+  const [bdayMonth, setBdayMonth] = useState(bdayBase.month);
+  const [bdayDay, setBdayDay] = useState(bdayBase.day);
+  const [bdayYear, setBdayYear] = useState('');
+  const [bdayNotes, setBdayNotes] = useState('');
+
   const [askDelete, setAskDelete] = useState(false);
 
   const allSelected = members.length > 0 && memberIds.length === members.length;
+  const allKidsSelected = schoolKids.length > 0 && schoolKidIds.length === schoolKids.length;
 
   const toggleMember = (id: string) => {
     setMemberIds((cur) => {
@@ -62,6 +104,18 @@ export function EventEditor({
     else setMemberIds(members.map((m) => m.id));
   };
 
+  const toggleSchoolKid = (id: string) => {
+    setSchoolKidIds((cur) => {
+      if (cur.includes(id)) return cur.length > 1 ? cur.filter((x) => x !== id) : cur;
+      return [...cur, id];
+    });
+  };
+
+  const toggleAllKids = () => {
+    if (allKidsSelected && schoolKids.length > 0) setSchoolKidIds([schoolKids[0].id]);
+    else setSchoolKidIds(schoolKids.map((k) => k.id));
+  };
+
   const onStartChange = (next: string) => {
     setStartTime(next);
     if (endTime <= next) setEndTime(plusOneHour(next));
@@ -72,21 +126,57 @@ export function EventEditor({
     if (endDate < next) setEndDate(next);
   };
 
-  const toggleSchoolFree = (next: boolean) => {
-    setSchoolFree(next);
-    // Convenience: when creating a new school-free day with everyone selected, pre-select only the school kids
-    if (next && isNew && allSelected && schoolKids.length > 0 && schoolKids.length < members.length) {
-      setMemberIds(schoolKids.map((k) => k.id));
-    }
+  const maxBdayDay = MAX_DAYS[bdayMonth - 1] ?? 31;
+  const clampedBdayDay = Math.min(bdayDay, maxBdayDay);
+  const onBdayMonthChange = (nextMonth: number) => {
+    setBdayMonth(nextMonth);
+    const limit = MAX_DAYS[nextMonth - 1] ?? 31;
+    if (bdayDay > limit) setBdayDay(limit);
   };
+  const parsedBdayYear = bdayYear.trim() ? Number(bdayYear.trim()) : undefined;
+  const bdayYearValid =
+    parsedBdayYear === undefined || (Number.isInteger(parsedBdayYear) && parsedBdayYear >= 1900 && parsedBdayYear <= 2100);
 
-  const canSave = title.trim().length > 0 && !!date && memberIds.length > 0;
+  const canSave =
+    kind === 'birthday'
+      ? bdayName.trim().length > 0 && bdayYearValid
+      : kind === 'schoolFree'
+        ? title.trim().length > 0 && !!date && schoolKidIds.length > 0
+        : title.trim().length > 0 && !!date && memberIds.length > 0;
 
   const save = () => {
     if (!canSave) return;
+    if (kind === 'birthday' && onSaveBirthday) {
+      onSaveBirthday({
+        ...bdayBase,
+        name: bdayName.trim(),
+        month: bdayMonth,
+        day: clampedBdayDay,
+        year: parsedBdayYear,
+        notes: bdayNotes.trim() || undefined,
+      });
+      return;
+    }
     const trimmedTitle = title.trim();
-    const trimmedLoc = location.trim();
     const trimmedNotes = notes.trim();
+    if (kind === 'schoolFree') {
+      onSave({
+        ...initial,
+        title: trimmedTitle,
+        date,
+        endDate: endDate > date ? endDate : undefined,
+        allDay: true,
+        startTime: undefined,
+        endTime: undefined,
+        repeat: 'none',
+        memberIds: schoolKidIds,
+        schoolFree: true,
+        location: undefined,
+        notes: trimmedNotes || undefined,
+      });
+      return;
+    }
+    const trimmedLoc = location.trim();
     onSave({
       ...initial,
       title: trimmedTitle,
@@ -97,91 +187,166 @@ export function EventEditor({
       endTime: allDay ? undefined : endTime > startTime ? endTime : plusOneHour(startTime),
       repeat,
       memberIds,
-      schoolFree: allDay && schoolFree ? true : undefined,
+      schoolFree: undefined,
       location: trimmedLoc || undefined,
       notes: trimmedNotes || undefined,
     });
   };
 
+  const heading =
+    kind === 'birthday'
+      ? t('calendar.birthdays.newTitle')
+      : kind === 'schoolFree'
+        ? isNew
+          ? t('calendar.local.newSchoolFreeTitle')
+          : t('calendar.local.editSchoolFreeTitle')
+        : isNew
+          ? t('calendar.local.newTitle')
+          : t('calendar.local.editTitle');
+
+  const tabs: { id: EditorKind; label: string }[] = [
+    ...(canEvent ? [{ id: 'event' as const, label: t('calendar.local.kindEvent') }] : []),
+    ...(canBirthday ? [{ id: 'birthday' as const, label: `🎂 ${t('calendar.birthdays.kindBirthday')}` }] : []),
+    ...(canSchoolFree ? [{ id: 'schoolFree' as const, label: `🎒 ${t('calendar.local.kindSchoolFree')}` }] : []),
+  ];
+
   return (
-    <Modal onClose={onClose} label={isNew ? t('calendar.local.newTitle') : t('calendar.local.editTitle')}>
+    <Modal onClose={onClose} label={heading}>
       <div className="modal event-editor">
         <div className="event-editor-head">
-          <h2>{isNew ? t('calendar.local.newTitle') : t('calendar.local.editTitle')}</h2>
+          <h2>{heading}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
             ✕
           </button>
         </div>
 
-        {isNew && onSwitchToBirthday && (
+        {isNew && tabs.length > 1 && (
           <div className="segmented event-kind-switch" role="tablist">
-            <button type="button" role="tab" aria-selected className="active">
-              {t('calendar.local.kindEvent')}
-            </button>
-            <button type="button" role="tab" aria-selected={false} onClick={onSwitchToBirthday}>
-              🎂 {t('calendar.birthdays.kindBirthday')}
-            </button>
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={kind === tab.id}
+                className={kind === tab.id ? 'active' : ''}
+                onClick={() => setKind(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         )}
 
-        <div className="event-editor-body">
-          <label className="event-field">
-            <span>{t('calendar.local.titleLabel')}</span>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={t('calendar.local.titlePlaceholder')}
-              autoFocus
-            />
-          </label>
+        {kind === 'birthday' && (
+          <div className="event-editor-body" key="birthday">
+            <label className="event-field">
+              <span>{t('calendar.birthdays.nameLabel')}</span>
+              <input
+                type="text"
+                value={bdayName}
+                onChange={(e) => setBdayName(e.target.value)}
+                placeholder={t('calendar.birthdays.namePlaceholder')}
+                autoFocus
+              />
+            </label>
 
-          <div className="event-field">
-            <span>{t('calendar.local.whoLabel')}</span>
-            <div className="event-editor-members">
-              {members.length > 1 && (
-                <button type="button" className={`chip all ${allSelected ? 'on' : ''}`} aria-pressed={allSelected} onClick={toggleAll}>
-                  {t('common.all')}
-                </button>
-              )}
-              {members.map((m) => {
-                const on = memberIds.includes(m.id);
-                return (
+            <div className="event-editor-grid bday-dates">
+              <label className="event-field">
+                <span>{t('calendar.birthdays.dayLabel')}</span>
+                <select value={clampedBdayDay} onChange={(e) => setBdayDay(Number(e.target.value))}>
+                  {Array.from({ length: maxBdayDay }, (_, i) => i + 1).map((d) => (
+                    <option key={d} value={d}>
+                      {d}.
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="event-field">
+                <span>{t('calendar.birthdays.monthLabel')}</span>
+                <select value={bdayMonth} onChange={(e) => onBdayMonthChange(Number(e.target.value))}>
+                  {MONTHS.map((m) => (
+                    <option key={m} value={m}>
+                      {fmt(new Date(2026, m - 1, 1), { month: 'long' })}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="event-field">
+                <span>{t('calendar.birthdays.yearLabel')}</span>
+                <input
+                  type="number"
+                  min={1900}
+                  max={2100}
+                  inputMode="numeric"
+                  value={bdayYear}
+                  onChange={(e) => setBdayYear(e.target.value)}
+                  placeholder={t('calendar.birthdays.yearPlaceholder')}
+                />
+              </label>
+            </div>
+
+            <label className="event-field">
+              <span>{t('calendar.local.notesLabel')}</span>
+              <textarea
+                rows={2}
+                value={bdayNotes}
+                onChange={(e) => setBdayNotes(e.target.value)}
+                placeholder={t('calendar.birthdays.notesPlaceholder')}
+              />
+            </label>
+
+            <p className="muted small event-editor-note">{t('calendar.birthdays.localOnlyNote')}</p>
+          </div>
+        )}
+
+        {kind === 'schoolFree' && (
+          <div className="event-editor-body" key="schoolFree">
+            <label className="event-field">
+              <span>{t('calendar.local.schoolFreeTitleLabel')}</span>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={t('calendar.local.schoolFreePlaceholder')}
+                autoFocus
+              />
+            </label>
+
+            <div className="event-field">
+              <span>{t('calendar.local.schoolFreeKidsLabel')}</span>
+              <div className="event-editor-members">
+                {schoolKids.length > 1 && (
                   <button
-                    key={m.id}
                     type="button"
-                    className={`chip ${on ? 'on' : 'off'}`}
-                    style={{
-                      borderColor: on ? m.color : undefined,
-                      background: on ? `color-mix(in srgb, ${m.color} 20%, var(--surface))` : undefined,
-                    }}
-                    aria-pressed={on}
-                    onClick={() => toggleMember(m.id)}
+                    className={`chip all ${allKidsSelected ? 'on' : ''}`}
+                    aria-pressed={allKidsSelected}
+                    onClick={toggleAllKids}
                   >
-                    <Avatar member={m} size={24} ring={false} />
-                    {m.name}
+                    {t('common.all')}
                   </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="event-editor-row">
-            <span>{t('common.allDay')}</span>
-            <Switch checked={allDay} onChange={setAllDay} label={t('common.allDay')} />
-          </div>
-
-          {allDay && settings.schoolEnabled && schoolKids.length > 0 && (
-            <div className="event-editor-row school-free">
-              <div className="event-editor-row-text">
-                <span>🎒 {t('calendar.local.schoolFreeLabel')}</span>
-                <small className="muted">{t('calendar.local.schoolFreeHint')}</small>
+                )}
+                {schoolKids.map((m) => {
+                  const on = schoolKidIds.includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`chip ${on ? 'on' : 'off'}`}
+                      style={{
+                        borderColor: on ? m.color : undefined,
+                        background: on ? `color-mix(in srgb, ${m.color} 20%, var(--surface))` : undefined,
+                      }}
+                      aria-pressed={on}
+                      onClick={() => toggleSchoolKid(m.id)}
+                    >
+                      <Avatar member={m} size={24} ring={false} />
+                      {m.name}
+                    </button>
+                  );
+                })}
               </div>
-              <Switch checked={schoolFree} onChange={toggleSchoolFree} label={t('calendar.local.schoolFreeLabel')} />
             </div>
-          )}
 
-          {allDay ? (
             <div className="event-editor-grid">
               <label className="event-field">
                 <span>{t('calendar.local.startDate')}</span>
@@ -192,63 +357,138 @@ export function EventEditor({
                 <input type="date" value={endDate} min={date} onChange={(e) => setEndDate(e.target.value)} />
               </label>
             </div>
-          ) : (
-            <div className="event-editor-grid timed">
-              <label className="event-field">
-                <span>{t('calendar.local.dateLabel')}</span>
-                <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} />
-              </label>
-              <label className="event-field">
-                <span>{t('calendar.local.fromTime')}</span>
-                <input type="time" value={startTime} onChange={(e) => onStartChange(e.target.value)} />
-              </label>
-              <label className="event-field">
-                <span>{t('calendar.local.toTime')}</span>
-                <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
-              </label>
-            </div>
-          )}
 
-          <div className="event-field">
-            <span>{t('calendar.local.repeatLabel')}</span>
-            <div className="segmented event-repeat" role="radiogroup" aria-label={t('calendar.local.repeatLabel')}>
-              {RECURRENCES.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  role="radio"
-                  aria-checked={repeat === r}
-                  className={repeat === r ? 'active' : ''}
-                  onClick={() => setRepeat(r)}
-                >
-                  {t(`calendar.local.repeat.${r}`)}
-                </button>
-              ))}
-            </div>
+            <label className="event-field">
+              <span>{t('calendar.local.notesLabel')}</span>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t('calendar.local.notesPlaceholder')}
+              />
+            </label>
+
+            <p className="muted small event-editor-note">{t('calendar.local.schoolFreeHint')}</p>
           </div>
+        )}
 
-          <label className="event-field">
-            <span>{t('calendar.local.locationLabel')}</span>
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder={t('calendar.local.locationPlaceholder')}
-            />
-          </label>
+        {kind === 'event' && (
+          <div className="event-editor-body" key="event">
+            <label className="event-field">
+              <span>{t('calendar.local.titleLabel')}</span>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder={t('calendar.local.titlePlaceholder')}
+                autoFocus
+              />
+            </label>
 
-          <label className="event-field">
-            <span>{t('calendar.local.notesLabel')}</span>
-            <textarea
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={t('calendar.local.notesPlaceholder')}
-            />
-          </label>
+            <div className="event-field">
+              <span>{t('calendar.local.whoLabel')}</span>
+              <div className="event-editor-members">
+                {members.length > 1 && (
+                  <button type="button" className={`chip all ${allSelected ? 'on' : ''}`} aria-pressed={allSelected} onClick={toggleAll}>
+                    {t('common.all')}
+                  </button>
+                )}
+                {members.map((m) => {
+                  const on = memberIds.includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`chip ${on ? 'on' : 'off'}`}
+                      style={{
+                        borderColor: on ? m.color : undefined,
+                        background: on ? `color-mix(in srgb, ${m.color} 20%, var(--surface))` : undefined,
+                      }}
+                      aria-pressed={on}
+                      onClick={() => toggleMember(m.id)}
+                    >
+                      <Avatar member={m} size={24} ring={false} />
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          <p className="muted small event-editor-note">{t('calendar.local.localOnlyNote')}</p>
-        </div>
+            <div className="event-editor-row">
+              <span>{t('common.allDay')}</span>
+              <Switch checked={allDay} onChange={setAllDay} label={t('common.allDay')} />
+            </div>
+
+            {allDay ? (
+              <div className="event-editor-grid">
+                <label className="event-field">
+                  <span>{t('calendar.local.startDate')}</span>
+                  <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} />
+                </label>
+                <label className="event-field">
+                  <span>{t('calendar.local.endDate')}</span>
+                  <input type="date" value={endDate} min={date} onChange={(e) => setEndDate(e.target.value)} />
+                </label>
+              </div>
+            ) : (
+              <div className="event-editor-grid timed">
+                <label className="event-field">
+                  <span>{t('calendar.local.dateLabel')}</span>
+                  <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} />
+                </label>
+                <label className="event-field">
+                  <span>{t('calendar.local.fromTime')}</span>
+                  <input type="time" value={startTime} onChange={(e) => onStartChange(e.target.value)} />
+                </label>
+                <label className="event-field">
+                  <span>{t('calendar.local.toTime')}</span>
+                  <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+                </label>
+              </div>
+            )}
+
+            <div className="event-field">
+              <span>{t('calendar.local.repeatLabel')}</span>
+              <div className="segmented event-repeat" role="radiogroup" aria-label={t('calendar.local.repeatLabel')}>
+                {RECURRENCES.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    role="radio"
+                    aria-checked={repeat === r}
+                    className={repeat === r ? 'active' : ''}
+                    onClick={() => setRepeat(r)}
+                  >
+                    {t(`calendar.local.repeat.${r}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="event-field">
+              <span>{t('calendar.local.locationLabel')}</span>
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder={t('calendar.local.locationPlaceholder')}
+              />
+            </label>
+
+            <label className="event-field">
+              <span>{t('calendar.local.notesLabel')}</span>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t('calendar.local.notesPlaceholder')}
+              />
+            </label>
+
+            <p className="muted small event-editor-note">{t('calendar.local.localOnlyNote')}</p>
+          </div>
+        )}
 
         <div className="modal-actions event-editor-actions">
           {!isNew && onDelete && (

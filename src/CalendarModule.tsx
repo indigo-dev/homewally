@@ -252,12 +252,22 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather,
       {editingLocal && (
         <EventEditor
           initial={editingLocal.ev}
+          initialDate={date}
           isNew={editingLocal.isNew}
           onSave={(ev) => {
             upsertLocal(ev);
             playSound('eventSaved');
             setEditingLocal(null);
           }}
+          onSaveBirthday={
+            editingLocal.isNew && settings.birthdaysCalendarEnabled
+              ? (b) => {
+                  upsertBday(b);
+                  playSound('eventSaved');
+                  setEditingLocal(null);
+                }
+              : undefined
+          }
           onDelete={
             editingLocal.isNew
               ? undefined
@@ -265,14 +275,6 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather,
                   removeLocal(editingLocal.ev.id);
                   setEditingLocal(null);
                 }
-          }
-          onSwitchToBirthday={
-            editingLocal.isNew && settings.birthdaysCalendarEnabled
-              ? () => {
-                  setEditingLocal(null);
-                  setEditingBday({ b: newBirthday(date), isNew: true });
-                }
-              : undefined
           }
           onClose={() => setEditingLocal(null)}
         />
@@ -293,15 +295,6 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather,
                   removeBday(editingBday.b.id);
                   setEditingBday(null);
                 }
-          }
-          onSwitchToEvent={
-            editingBday.isNew && settings.localCalendarEnabled && members.length > 0
-              ? () => {
-                  const who = selectedIds.size > 0 ? [...selectedIds] : members.map((m) => m.id);
-                  setEditingBday(null);
-                  setEditingLocal({ ev: newLocalEvent(who, toYmd(date)), isNew: true });
-                }
-              : undefined
           }
           onClose={() => setEditingBday(null)}
         />

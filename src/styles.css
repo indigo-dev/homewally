@@ -1223,6 +1223,12 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    animation: settings-in 0.16s ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .event-editor-body {
+      animation: none;
+    }
   }
   .event-field {
     display: flex;
@@ -1275,10 +1281,14 @@
   .event-editor-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
     gap: 10px;
   }
   .event-editor-grid.timed {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .event-editor-grid.bday-dates {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 1.25fr);
   }
   .event-repeat {
     width: 100%;
@@ -1404,11 +1414,40 @@
     font-size: 0.84rem;
   }
   /* complete voice command overview in Settings → Voice control */
+  .voice-cmd-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .voice-cmd-chev {
+    display: inline-block;
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .voice-cmd-toggle.open .voice-cmd-chev {
+    transform: rotate(180deg);
+  }
+  .voice-cmd-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 0.26s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.2s ease,
+      margin-top 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .voice-cmd-collapse.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-top: 12px;
+  }
+  .voice-cmd-collapse > .voice-cmd-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
   .voice-cmd-wrap {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    animation: settings-in 0.18s ease-out;
   }
   .voice-cmd-tip {
     margin: 0;
@@ -1469,8 +1508,9 @@
     color: var(--text);
   }
   @media (prefers-reduced-motion: reduce) {
-    .voice-cmd-wrap {
-      animation: none;
+    .voice-cmd-chev,
+    .voice-cmd-collapse {
+      transition: none;
     }
   }
   .confirm-dialog {
@@ -3118,6 +3158,10 @@
     align-self: flex-start;
     max-width: 100%;
     overflow-x: auto;
+  }
+  .field > .segmented {
+    align-self: flex-start;
+    max-width: 100%;
   }
   .design-sections > button {
     white-space: nowrap;
