@@ -103,13 +103,24 @@ describe('full backup export & import', () => {
     m.soundsMod.updateSoundSettings({ volume: 0.75, reminderMinutes: 10, reminderSpeak: true, quietFrom: 22 });
     m.powerMod.updatePowerSettings({ sleepEnabled: true, sleepMinutes: 8, trigger: 'silence', method: 'dim', wakeOnSound: true });
     m.navMod.moduleOrderStore.set(['todos', 'shopping', 'calendar', 'timetable', 'weather', 'frame', 'games', 'apps']);
-    m.voiceMod.updateVoiceSettings({ apiKey: 'SECRET-KEY-123', model: 'gemini-3.5-flash', speak: false, wakeWord: true });
+    m.voiceMod.updateVoiceSettings({
+      apiKey: 'SECRET-KEY-123',
+      model: 'gemini-3.5-flash',
+      speak: false,
+      ttsVoice: 'de-de-x-deb-local',
+      wakeWord: true,
+    });
 
     const raw = JSON.parse(JSON.stringify(m.backup.buildBackup(cfg)));
 
     // API key must never appear in the exported JSON
     expect(JSON.stringify(raw)).not.toContain('SECRET-KEY-123');
-    expect(raw.data.voice).toEqual({ model: 'gemini-3.5-flash', speak: false, wakeWord: true });
+    expect(raw.data.voice).toEqual({
+      model: 'gemini-3.5-flash',
+      speak: false,
+      ttsVoice: 'de-de-x-deb-local',
+      wakeWord: true,
+    });
 
     // Import onto a fresh device that already has its own local Gemini API key
     const target = await loadModules();
@@ -151,6 +162,7 @@ describe('full backup export & import', () => {
       apiKey: 'LOCAL-DEVICE-KEY',
       model: 'gemini-3.5-flash',
       speak: false,
+      ttsVoice: 'de-de-x-deb-local',
       wakeWord: true,
     });
   });
@@ -189,6 +201,7 @@ describe('full backup export & import', () => {
       apiKey: 'KEEP-KEY',
       model: 'gemini-3.5-flash',
       speak: false,
+      ttsVoice: '',
       wakeWord: true,
     });
     expect(m.powerMod.powerSettings.get()).toMatchObject({ sleepEnabled: true, sleepMinutes: 10 });

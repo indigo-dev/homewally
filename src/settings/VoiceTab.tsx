@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Group, Row, Switch } from './controls';
 import { DEFAULT_MODEL, updateVoiceSettings, useVoiceSettings } from '../voice/settings';
 import { listModels, VoiceError, type ModelInfo } from '../voice/gemini';
 import { isNative } from '../native/launcher';
-import { t } from '../i18n';
+import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
+import { t, locale } from '../i18n';
 
 type Test = { busy: true } | { busy: false; ok: boolean; text: string };
 
@@ -14,6 +15,18 @@ export function VoiceTab() {
   const [key, setKey] = useState(voice.apiKey);
   const [test, setTest] = useState<Test | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
+  const [voices, setVoices] = useState<SpeechVoice[]>([]);
+  const lang = locale();
+
+  useEffect(() => {
+    let cancelled = false;
+    void listVoices(lang).then((list) => {
+      if (!cancelled) setVoices(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lang]);
 
   const save = async () => {
     const apiKey = key.trim();
@@ -96,6 +109,35 @@ export function VoiceTab() {
           <Row label={t('settings.voice.speak')} hint={t('settings.voice.speakHint')}>
             <Switch checked={voice.speak} onChange={(speak) => updateVoiceSettings({ speak })} label={t('settings.voice.speak')} />
           </Row>
+          {voice.speak && (
+            <Row label={t('settings.voice.ttsVoice')} hint={t('settings.voice.ttsVoiceHint')}>
+              <select
+                aria-label={t('settings.voice.ttsVoice')}
+                value={voice.ttsVoice}
+                onChange={(e) => updateVoiceSettings({ ttsVoice: e.target.value })}
+              >
+                <option value="">{t('settings.voice.ttsVoiceAuto')}</option>
+                {voice.ttsVoice && !voices.some((v) => v.name === voice.ttsVoice) && (
+                  <option value={voice.ttsVoice}>{voice.ttsVoice}</option>
+                )}
+                {voices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  stopSpeaking();
+                  void speak(t('settings.voice.ttsTestSample'), { voice: voice.ttsVoice });
+                }}
+              >
+                {t('settings.device.soundsTest')}
+              </button>
+            </Row>
+          )}
           {isNative && (
             <Row label={t('settings.voice.wakeWord')} hint={t('settings.voice.wakeWordHint')}>
               <Switch

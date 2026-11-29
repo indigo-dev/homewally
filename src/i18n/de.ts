@@ -1331,6 +1331,11 @@ export const de = {
       defaultModel: 'Standardmodell',
       speak: 'Antworten vorlesen',
       speakHint: 'Ergebnis und Antworten werden gesprochen',
+      ttsVoice: 'Stimme',
+      ttsVoiceHint:
+        'Automatisch wählt die hochwertigste Stimme des Geräts (weitere HD-Stimmen lassen sich in den Android-Spracheinstellungen laden)',
+      ttsVoiceAuto: 'Automatisch (beste Stimme)',
+      ttsTestSample: 'Hallo! Ich bin Wally, dein Familienkalender.',
       wakeWord: 'Aktivierungswort „Hey Wally“',
       wakeWordHint:
         'Hört komplett offline auf „Hey Wally“ – auch über dem Fotorahmen und pausiert in der Ruhezeit. Lässt sich jederzeit durch langes Drücken auf den Mikrofon-Knopf umschalten.',

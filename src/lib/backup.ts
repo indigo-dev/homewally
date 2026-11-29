@@ -30,10 +30,11 @@ export interface BackupData {
   sounds?: unknown;
   power?: unknown;
   moduleOrder?: unknown;
-  /** model, read-aloud and wake-word preference only; the Gemini API key is never exported */
+  /** model, read-aloud, TTS voice and wake-word preference only; the Gemini API key is never exported */
   voice?: {
     model?: unknown;
     speak?: unknown;
+    ttsVoice?: unknown;
     wakeWord?: unknown;
   };
 }
@@ -66,6 +67,7 @@ export function buildBackup(cfg: AppConfig) {
       voice: {
         model: voice.model,
         speak: voice.speak,
+        ttsVoice: voice.ttsVoice,
         wakeWord: voice.wakeWord,
       },
     },
@@ -116,6 +118,7 @@ export function parseBackup(raw: unknown): BackupPayload {
     data.voice = {
       ...('model' in d.voice ? { model: d.voice.model } : {}),
       ...('speak' in d.voice ? { speak: d.voice.speak } : {}),
+      ...('ttsVoice' in d.voice ? { ttsVoice: d.voice.ttsVoice } : {}),
       ...('wakeWord' in d.voice ? { wakeWord: d.voice.wakeWord } : {}),
     };
   }
@@ -153,9 +156,10 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('sounds' in d) soundSettings.restore(d.sounds);
   if ('power' in d) powerSettings.restore(d.power);
   if (d.voice) {
-    const patch: { model?: string; speak?: boolean; wakeWord?: boolean } = {};
+    const patch: { model?: string; speak?: boolean; ttsVoice?: string; wakeWord?: boolean } = {};
     if (typeof d.voice.model === 'string' && d.voice.model.trim()) patch.model = d.voice.model.trim();
     if (typeof d.voice.speak === 'boolean') patch.speak = d.voice.speak;
+    if (typeof d.voice.ttsVoice === 'string') patch.ttsVoice = d.voice.ttsVoice.trim();
     if (typeof d.voice.wakeWord === 'boolean') patch.wakeWord = d.voice.wakeWord;
     if (Object.keys(patch).length > 0) updateVoiceSettings(patch);
   }

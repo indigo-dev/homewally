@@ -70,6 +70,7 @@ export function findMembers(members: Member[], names: string[]): Member[] {
   const out: Member[] = [];
   for (const name of names) {
     const n = norm(name);
+    if (!n) continue;
     const m = members.find((x) => norm(x.name) === n) ?? members.find((x) => norm(x.name).startsWith(n) || n.startsWith(norm(x.name)));
     if (m && !out.includes(m)) out.push(m);
   }
@@ -79,6 +80,29 @@ export function findMembers(members: Member[], names: string[]): Member[] {
 /** names as the model gave them → members; EVERYONE = the whole family */
 export function whoOf(members: Member[], names: string[]): Member[] {
   return names.includes(EVERYONE) ? members : findMembers(members, names);
+}
+
+/**
+ * Resolves the target family members for a `show` command. Uses `cmd.show.members` first, and if the
+ * model forgot to populate `show.members` for a person-filtered view (timetable, calendar, todos),
+ * falls back to matching whole-word family member names (incl. German genitive `-s`) in `transcript`.
+ */
+export function resolveShowMembers(members: Member[], cmd: Pick<Command, 'show' | 'transcript'>): Member[] {
+  if (!cmd.show) return [];
+  const explicit = whoOf(members, cmd.show.members);
+  if (explicit.length) return explicit;
+  if (cmd.show.module !== 'timetable' && cmd.show.module !== 'calendar' && cmd.show.module !== 'todos') return [];
+  const tokens = cmd.transcript
+    .split(/[^a-zA-Z0-9äöüÄÖÜß]+/)
+    .map((w) => norm(w))
+    .filter((w) => w.length >= 2);
+  if (!tokens.length) return [];
+  const tokenSet = new Set(tokens);
+  return members.filter((m) => {
+    const mn = norm(m.name);
+    if (mn.length < 2) return false;
+    return tokenSet.has(mn) || tokenSet.has(`${mn}s`);
+  });
 }
 
 const WHO_PARTS = ['addTodos', 'addEvents', 'askTodos', 'askTimetable'] as const;
