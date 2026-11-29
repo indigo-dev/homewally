@@ -1,5 +1,5 @@
 // Downloads the Android offline wake-word engine (sherpa-onnx AAR, 16 KB page-size compliant for Android 15/16)
-// and the small (~3.3M int8) English/bilingual keyword-spotting model for "Hey Wally".
+// and the small (~3.3M int8) English/bilingual keyword-spotting model for "OK Wally".
 // Run automatically by `npm run android:sync` and `.github/workflows/android.yml`.
 //
 //   node scripts/fetch-wakeword.mjs           -> fetch what is missing

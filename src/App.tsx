@@ -19,7 +19,7 @@ import { EventReminders } from './components/EventReminders';
 import { useBatteryMonitor } from './lib/battery';
 import { isQuietTime, useSoundSettings } from './lib/sounds';
 import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
-import { updateVoiceSettings, useVoiceSettings } from './voice/settings';
+import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
 import { isNative, onAndroidBack, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
 import { t, useLanguage } from './i18n';
@@ -110,10 +110,10 @@ export function App() {
   useWakeLock(effectiveKeepAwake || voiceActive);
   useBatteryMonitor();
 
-  // coordinate native foreground microphone service for "Hey Wally" and/or silence-based auto-sleep
+  // coordinate native foreground microphone service for "OK Wally" and/or silence-based auto-sleep
   const wakeCfg = computeWakeServiceConfig({
     isNative,
-    hasApiKey: Boolean(voice.apiKey),
+    hasApiKey: isVoiceConfigured(voice),
     wakeWord: voice.wakeWord,
     keepAwake: settings.keepAwake,
     power,

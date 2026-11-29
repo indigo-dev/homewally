@@ -10,11 +10,11 @@ import { requestTimetable } from '../lib/timetableNav';
 import { fmt } from '../lib/dates';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
 import { EVERYONE, isEmpty, isQuiet, type Command } from './command';
-import { understand, VoiceError, type VoiceInput } from './gemini';
+import { understand, VoiceError, type VoiceInput } from './provider';
 import { MicError, micSupported, startRecording, toModelAudio, type Recording } from './recorder';
 import { applyCommand, fillWho, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
 import { EventsAnswer, HighscoresAnswer, ShoppingAnswer, TimetableAnswer, TodosAnswer, WeatherAnswer } from './answers';
-import { DEFAULT_MODEL, updateVoiceSettings, useVoiceSettings } from './settings';
+import { activeApiKey, activeModel, defaultModelFor, updateVoiceSettings, useVoiceSettings } from './settings';
 import './voice.css';
 import { t } from '../i18n';
 import { speak as speakAloud, stopSpeaking } from '../native/speech';
@@ -97,6 +97,8 @@ export function VoiceButton({
   onDismissWakeError?: () => void;
 }) {
   const voice = useVoiceSettings();
+  const voiceKey = activeApiKey(voice);
+  const voiceModel = activeModel(voice);
   const { members, settings, selectMembers } = useStore();
   const shop = useShopping();
   const todos = useTodos();
@@ -118,7 +120,7 @@ export function VoiceButton({
 
   // keep lightweight list of installed Android apps (without icons) ready for voice launching
   useEffect(() => {
-    if (!isNative || !voice.apiKey) return;
+    if (!isNative || !voiceKey) return;
     let cancelled = false;
     const load = () => {
       void getApps(false)
@@ -133,7 +135,7 @@ export function VoiceButton({
       cancelled = true;
       unsub();
     };
-  }, [voice.apiKey]);
+  }, [voiceKey]);
 
   const showWakeToast = useCallback((msg: string) => {
     window.clearTimeout(wakeToastTimer.current);
@@ -161,11 +163,11 @@ export function VoiceButton({
         ? {
             s: 'error',
             message: wakeError === 'permission' ? t('voice.wakePermDenied') : t('voice.wakeStartFailed'),
-            canType: Boolean(voice.apiKey),
+            canType: Boolean(voiceKey),
             appSettings: wakeError === 'permission' && isNative,
           }
         : phase,
-    [phase, wakeError, voice.apiKey],
+    [phase, wakeError, voiceKey],
   );
 
   // report active voice session to App so auto-sleep never fires mid-command
@@ -328,11 +330,11 @@ export function VoiceButton({
           birthdaysCalendarEnabled: settings.birthdaysCalendarEnabled,
           apps: isNative ? installedAppsRef.current.map((a) => a.label) : undefined,
         },
-        { apiKey: voice.apiKey, model: voice.model, fallbackModel: DEFAULT_MODEL },
+        { provider: voice.provider, apiKey: voiceKey, model: voiceModel, fallbackModel: defaultModelFor(voice.provider) },
         ctrl.signal,
       );
       // the chosen model was gone and the default answered: keep using that
-      if (model !== voice.model) updateVoiceSettings({ model });
+      if (model !== voiceModel) updateVoiceSettings(voice.provider === 'openai' ? { openaiModel: model } : { model });
       if (ctrl.signal.aborted || step.current !== my) return;
       if (!cmd.transcript && isEmpty(cmd)) {
         setPhase({ s: 'error', message: t('voice.nothingUnderstood'), canType: true });
@@ -446,7 +448,7 @@ export function VoiceButton({
   });
 
   useEffect(() => {
-    if (!isNative || !voice.apiKey) return;
+    if (!isNative || !voiceKey) return;
     let settleTimer: number | undefined;
     const unsub = onWakeWord(() => {
       const cur = wakeRef.current;
@@ -462,11 +464,11 @@ export function VoiceButton({
       window.clearTimeout(settleTimer);
       unsub();
     };
-  }, [voice.apiKey]);
+  }, [voiceKey]);
 
   const fabPress = useTapOrLongPress(onFab, toggleWakeWord, 550);
 
-  if (!voice.apiKey && effectivePhase.s === 'idle') return null;
+  if (!voiceKey && effectivePhase.s === 'idle') return null;
 
   const fabListening = effectivePhase.s === 'listening' || (effectivePhase.s === 'who' && effectivePhase.listening);
   const fabWakeOn = isNative && voice.wakeWord && !wakeQuiet;
@@ -568,7 +570,7 @@ export function VoiceButton({
             <div className="voice-status">
               <strong>{effectivePhase.message}</strong>
               <div className="voice-actions">
-                {voice.apiKey && (
+                {voiceKey && (
                   <button
                     className="btn primary"
                     onClick={() => {
@@ -686,7 +688,7 @@ export function VoiceButton({
         </div>
       )}
 
-      {voice.apiKey && (
+      {voiceKey && (
         <button
           className={`voice-fab ${fabListening ? 'listening' : ''} ${effectivePhase.s === 'thinking' ? 'thinking' : ''} ${fabWakeOn ? 'wake-on' : ''} ${fabWakeQuiet ? 'wake-quiet' : ''}`}
           style={{ ['--lvl' as string]: level }}

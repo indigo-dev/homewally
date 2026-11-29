@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Group, Row, Switch } from './controls';
-import { DEFAULT_MODEL, updateVoiceSettings, useVoiceSettings } from '../voice/settings';
-import { listModels, VoiceError, type ModelInfo } from '../voice/gemini';
+import { activeApiKey, activeModel, defaultModelFor, updateVoiceSettings, useVoiceSettings, type VoiceProviderId } from '../voice/settings';
+import { listModels, VoiceError, type ModelInfo } from '../voice/provider';
 import { isNative } from '../native/launcher';
 import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
 import { useStore } from '../store';
@@ -173,16 +173,24 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
   },
 ];
 
+const PROVIDERS: { id: VoiceProviderId; labelKey: MessageKey }[] = [
+  { id: 'gemini', labelKey: 'settings.voice.providerGemini' },
+  { id: 'openai', labelKey: 'settings.voice.providerOpenai' },
+];
+
 const inputStyle = { flex: 1, minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px' };
 
 export function VoiceTab() {
   const voice = useVoiceSettings();
   const [section, setSection] = useState<VoiceSection>('setup');
-  const [key, setKey] = useState(voice.apiKey);
+  const [key, setKey] = useState(() => activeApiKey(voice));
   const [test, setTest] = useState<Test | null>(null);
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [voices, setVoices] = useState<SpeechVoice[]>([]);
   const lang = locale();
+  const provider = voice.provider;
+  const currentModel = activeModel(voice);
+  const defaultModel = defaultModelFor(provider);
 
   useEffect(() => {
     let cancelled = false;
@@ -194,34 +202,48 @@ export function VoiceTab() {
     };
   }, [lang]);
 
+  const switchProvider = (next: VoiceProviderId) => {
+    if (next === provider) return;
+    updateVoiceSettings({ provider: next });
+    setKey(next === 'openai' ? voice.openaiApiKey : voice.apiKey);
+    setTest(null);
+    setModels([]);
+  };
+
+  const setSelectedModel = (model: string) => {
+    updateVoiceSettings(provider === 'openai' ? { openaiModel: model } : { model });
+  };
+
   const save = async () => {
     const apiKey = key.trim();
     setKey(apiKey);
-    updateVoiceSettings({ apiKey });
+    updateVoiceSettings(provider === 'openai' ? { openaiApiKey: apiKey } : { apiKey });
     if (!apiKey) return setTest(null);
     setTest({ busy: true });
     try {
-      const list = await listModels(apiKey);
+      const list = await listModels(provider, apiKey);
       setModels(list);
-      const known = list.some((m) => m.id === voice.model);
+      const known = list.some((m) => m.id === currentModel);
       // the chosen model is gone, but the recommended one is there: switch silently
-      const switched = !known && list.some((m) => m.id === DEFAULT_MODEL);
-      if (switched) updateVoiceSettings({ model: DEFAULT_MODEL });
+      const switched = !known && list.some((m) => m.id === defaultModel);
+      if (switched) setSelectedModel(defaultModel);
       setTest({
         busy: false,
         ok: true,
         text: switched
-          ? t('settings.voice.connectedSwitched', { model: DEFAULT_MODEL })
+          ? t('settings.voice.connectedSwitched', { model: defaultModel })
           : known
             ? t('settings.voice.connected')
-            : t('settings.voice.unknownModel', { model: voice.model }),
+            : t('settings.voice.unknownModel', { model: currentModel }),
       });
     } catch (e) {
       setTest({ busy: false, ok: false, text: e instanceof VoiceError ? e.message : t('settings.voice.testFailed') });
     }
   };
 
-  const options = models.length ? models : [{ id: voice.model, label: voice.model }];
+  const options = models.length ? models : [{ id: currentModel, label: currentModel }];
+  const keyLabel = provider === 'openai' ? t('settings.voice.openaiApiKey') : t('settings.voice.apiKey');
+  const privacyNote = provider === 'openai' ? t('settings.voice.privacyOpenai') : t('settings.voice.privacy');
 
   return (
     <div className="form">
@@ -244,14 +266,32 @@ export function VoiceTab() {
       ) : (
         <div className="form" key="setup">
           <div className="field">
-            <span>{t('settings.voice.apiKey')}</span>
+            <span>{t('settings.voice.provider')}</span>
+            <div className="segmented" role="radiogroup" aria-label={t('settings.voice.provider')}>
+              {PROVIDERS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={provider === p.id}
+                  className={provider === p.id ? 'active' : ''}
+                  onClick={() => switchProvider(p.id)}
+                >
+                  {t(p.labelKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="field">
+            <span>{keyLabel}</span>
             <div className="copy-row">
               <input
                 style={inputStyle}
                 type="password"
                 value={key}
-                placeholder="AIza…"
-                aria-label={t('settings.voice.apiKey')}
+                placeholder={provider === 'openai' ? 'sk-…' : 'AIza…'}
+                aria-label={keyLabel}
                 onChange={(e) => setKey(e.target.value)}
                 autoComplete="off"
                 autoCapitalize="off"
@@ -264,18 +304,26 @@ export function VoiceTab() {
             </div>
             {test && !test.busy && <p className={test.ok ? 'success' : 'error'}>{test.text}</p>}
             <p className="help">
-              {t('settings.voice.keyHelp1')} <strong>Google AI Studio</strong> {t('settings.voice.keyHelp2')}
+              {provider === 'openai' ? (
+                <>
+                  {t('settings.voice.openaiKeyHelp1')} <strong>OpenAI Platform</strong> {t('settings.voice.openaiKeyHelp2')}
+                </>
+              ) : (
+                <>
+                  {t('settings.voice.keyHelp1')} <strong>Google AI Studio</strong> {t('settings.voice.keyHelp2')}
+                </>
+              )}
             </p>
           </div>
 
-          <Group note={t('settings.voice.privacy')}>
+          <Group note={privacyNote}>
             <div className="set-card">
               <Row
                 label={t('settings.voice.model')}
                 hint={models.length ? t('settings.voice.modelsOfKey') : t('settings.voice.modelsAfterTest')}
               >
-                <select value={voice.model} onChange={(e) => updateVoiceSettings({ model: e.target.value })}>
-                  {!options.some((m) => m.id === voice.model) && <option value={voice.model}>{voice.model}</option>}
+                <select value={currentModel} onChange={(e) => setSelectedModel(e.target.value)}>
+                  {!options.some((m) => m.id === currentModel) && <option value={currentModel}>{currentModel}</option>}
                   {options.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.label}
@@ -283,9 +331,9 @@ export function VoiceTab() {
                   ))}
                 </select>
               </Row>
-              {voice.model !== DEFAULT_MODEL && (
-                <Row label={t('settings.voice.defaultModel')} hint={DEFAULT_MODEL}>
-                  <button className="btn" onClick={() => updateVoiceSettings({ model: DEFAULT_MODEL })}>
+              {currentModel !== defaultModel && (
+                <Row label={t('settings.voice.defaultModel')} hint={defaultModel}>
+                  <button className="btn" onClick={() => setSelectedModel(defaultModel)}>
                     {t('common.reset')}
                   </button>
                 </Row>

@@ -104,8 +104,11 @@ describe('full backup export & import', () => {
     m.powerMod.updatePowerSettings({ sleepEnabled: true, sleepMinutes: 8, trigger: 'silence', method: 'dim', wakeOnSound: true });
     m.navMod.moduleOrderStore.set(['todos', 'shopping', 'calendar', 'timetable', 'weather', 'frame', 'games', 'apps']);
     m.voiceMod.updateVoiceSettings({
+      provider: 'openai',
       apiKey: 'SECRET-KEY-123',
+      openaiApiKey: 'sk-SECRET-OPENAI-999',
       model: 'gemini-3.5-flash',
+      openaiModel: 'gpt-4o-mini',
       speak: false,
       ttsVoice: 'de-de-x-deb-local',
       wakeWord: true,
@@ -113,18 +116,21 @@ describe('full backup export & import', () => {
 
     const raw = JSON.parse(JSON.stringify(m.backup.buildBackup(cfg)));
 
-    // API key must never appear in the exported JSON
+    // API keys must never appear in the exported JSON
     expect(JSON.stringify(raw)).not.toContain('SECRET-KEY-123');
+    expect(JSON.stringify(raw)).not.toContain('sk-SECRET-OPENAI-999');
     expect(raw.data.voice).toEqual({
+      provider: 'openai',
       model: 'gemini-3.5-flash',
+      openaiModel: 'gpt-4o-mini',
       speak: false,
       ttsVoice: 'de-de-x-deb-local',
       wakeWord: true,
     });
 
-    // Import onto a fresh device that already has its own local Gemini API key
+    // Import onto a fresh device that already has its own local API keys
     const target = await loadModules();
-    target.voiceMod.updateVoiceSettings({ apiKey: 'LOCAL-DEVICE-KEY' });
+    target.voiceMod.updateVoiceSettings({ apiKey: 'LOCAL-DEVICE-KEY', openaiApiKey: 'sk-LOCAL-OPENAI' });
 
     const parsed = target.backup.parseBackup(raw);
     let appliedConfig = defaultConfig();
@@ -159,8 +165,11 @@ describe('full backup export & import', () => {
     });
     expect(target.navMod.moduleOrderStore.get().slice(0, 2)).toEqual(['todos', 'shopping']);
     expect(target.voiceMod.getVoiceSettings()).toEqual({
+      provider: 'openai',
       apiKey: 'LOCAL-DEVICE-KEY',
+      openaiApiKey: 'sk-LOCAL-OPENAI',
       model: 'gemini-3.5-flash',
+      openaiModel: 'gpt-4o-mini',
       speak: false,
       ttsVoice: 'de-de-x-deb-local',
       wakeWord: true,
@@ -198,8 +207,11 @@ describe('full backup export & import', () => {
 
     // missing fields must not crash or wipe existing device defaults/settings
     expect(m.voiceMod.getVoiceSettings()).toEqual({
+      provider: 'gemini',
       apiKey: 'KEEP-KEY',
+      openaiApiKey: '',
       model: 'gemini-3.5-flash',
+      openaiModel: 'gpt-4.1-mini',
       speak: false,
       ttsVoice: '',
       wakeWord: true,

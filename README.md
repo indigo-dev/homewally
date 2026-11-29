@@ -44,21 +44,21 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Sounds & event reminders:** soft, locally synthesized Web Audio chimes for actions, games and reminders, with
   in-app volume control and quiet hours (Settings → Sounds & reminders). Upcoming timed events (subscribed and local)
   show a top reminder banner – even over the screensaver – with optional chime and spoken announcement.
-- **Voice control (optional):** a microphone button; the spoken request goes to Google Gemini with your own API key
-  (Settings → Voice control). It adds/checks to-dos and shopping items, creates/deletes local events and birthdays
-  (with Undo), answers questions about events, weather, shopping, to-dos and timetables, opens any area, starts or wakes
-  from the screensaver, and launches installed Android apps (e.g. “Start Netflix”). See
-  [VOICE_COMMANDS.md](VOICE_COMMANDS.md) (or Settings → Voice control → All commands) for the complete command reference.
-  In the Android app, an optional 100% offline **“Hey Wally”** wake word (via `sherpa-onnx`, off by default) can be
-  toggled anytime by pressing and holding the microphone button (or in Settings → Voice control) – it also works over
-  the photo frame and automatically pauses during quiet hours.
+- **Voice control (optional):** a microphone button; the spoken request goes to **Google Gemini** or **OpenAI** with
+  your own API key (Settings → Voice control). It adds/checks to-dos and shopping items, creates/deletes local events
+  and birthdays (with Undo), answers questions about events, weather, shopping, to-dos, timetables and family
+  highscores, opens any area, starts or wakes from the screensaver, and launches installed Android apps (e.g. “Start
+  Netflix”). See [VOICE_COMMANDS.md](VOICE_COMMANDS.md) (or Settings → Voice control → All commands) for the complete
+  command reference. In the Android app, an optional 100% offline **“OK Wally”** wake word (via `sherpa-onnx`, off by
+  default) can be toggled anytime by pressing and holding the microphone button (or in Settings → Voice control) – it
+  also works over the photo frame and automatically pauses during quiet hours.
 - **Apps (Android app only):** lists and starts installed apps, so the tablet can use HomeWally as its home screen.
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
   can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
-  quiet hours at night, and wake back up via “Hey Wally”, tap or room sound.
+  quiet hours at night, and wake back up via “OK Wally”, tap or room sound.
 
 ## Design
 
@@ -82,7 +82,7 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Full backup (export/import):** Settings → Backup exports all device data as JSON (people, calendars, local events,
   birthdays, timetables, settings, to-dos, shopping list, weather places, dashboard layout, photo frame settings, games
   & records, sound/reminder settings, power saving settings and module order) to back it up or move it to another
-  device. Local photos and the Gemini API key stay on the device.
+  device. Local photos and API keys stay on the device.
 
 ## Run locally
 
@@ -219,13 +219,13 @@ voice answers and optional event reminders aloud.
 - Everything (people, calendar links, local events, birthdays, settings, event cache, to-dos, shopping list, weather
   places, games, sounds, battery history) is stored only on the device, in `localStorage`; photos in IndexedDB. There is
   no server of ours.
-- The JSON backup contains the secret calendar links and proxy key – don't share it. The Gemini API key is never
+- The JSON backup contains the secret calendar links and proxy key – don't share it. Voice API keys are never
   exported.
 - Services the app talks to directly:
   - Public/school holidays: [OpenHolidays API](https://www.openholidaysapi.org), licence ODbL.
   - Weather, places, pollen and UV: [Open-Meteo](https://open-meteo.com); weather warnings of the DWD via
     [Bright Sky](https://brightsky.dev).
-  - Voice control (only when switched on with your own key): Google Gemini API.
+  - Voice control (only when switched on with your own key): Google Gemini API or OpenAI API.
   - Demo photos: picsum.photos (only when the demo family is loaded).
 
 ## Project structure
