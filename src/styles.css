@@ -1274,7 +1274,18 @@
   }
   .settings-nav h2 {
     font-size: 1.25rem;
-    padding: 4px 10px 14px;
+    padding: 4px 10px 10px;
+  }
+  .settings-nav-group {
+    margin: 12px 10px 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .settings-nav-group.first {
+    margin-top: 2px;
   }
   .settings-nav-item {
     display: flex;
@@ -1374,7 +1385,8 @@
       border-bottom: 1px solid var(--line);
       overflow-x: auto;
     }
-    .settings-nav h2 {
+    .settings-nav h2,
+    .settings-nav-group {
       display: none;
     }
     .settings-nav-item {

@@ -10,12 +10,23 @@ import { Avatar } from '../components/Avatar';
 import { BirthdayEditor } from '../components/BirthdayEditor';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Group, Row, Switch } from './controls';
+import { ViewTab } from './ViewTab';
+import { HolidaysTab } from './HolidaysTab';
 import { isNative } from '../native/launcher';
 import { t } from '../i18n';
 
+export type CalendarSection = 'sources' | 'view' | 'holidays';
+
+const SECTIONS: { id: CalendarSection; label: () => string }[] = [
+  { id: 'sources', label: () => t('settings.calendars.sectionSources') },
+  { id: 'view', label: () => t('settings.calendars.sectionView') },
+  { id: 'holidays', label: () => t('settings.calendars.sectionHolidays') },
+];
+
 type TestState = { busy: true } | { busy: false; ok: true; text: string } | { busy: false; ok: false; text: string };
 
-export function CalendarsTab() {
+export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: CalendarSection }) {
+  const [section, setSection] = useState<CalendarSection>(initialSection);
   const { calendars, settings, updateSettings } = useStore();
   const { events: locals, clear: clearLocals } = useLocalEvents();
   const { birthdays: bdays, upsert: upsertBday, clear: clearBdays } = useBirthdays();
@@ -39,137 +50,163 @@ export function CalendarsTab() {
 
   return (
     <div className="form">
-      <Group title={t('settings.calendars.localTitle')} note={t('settings.calendars.localNote')}>
-        <Row label={t('settings.calendars.localEnable')} hint={t('settings.calendars.localEnableHint')}>
-          <Switch
-            checked={settings.localCalendarEnabled}
-            onChange={(v) => updateSettings({ localCalendarEnabled: v })}
-            label={t('settings.calendars.localEnable')}
-          />
-        </Row>
-        <Row
-          label={t('settings.calendars.localStored')}
-          hint={locals.length > 0 ? t('settings.calendars.localCount', { n: locals.length }) : t('settings.calendars.localEmpty')}
-        >
-          <button className="btn danger" disabled={locals.length === 0} onClick={() => setAskClearLocal(true)}>
-            {t('settings.calendars.localClear')}
+      <div className="segmented design-sections" role="tablist" aria-label={t('settings.tabs.calendars')}>
+        {SECTIONS.map((s) => (
+          <button
+            key={s.id}
+            role="tab"
+            aria-selected={section === s.id}
+            className={section === s.id ? 'active' : ''}
+            onClick={() => setSection(s.id)}
+          >
+            {s.label()}
           </button>
-        </Row>
-      </Group>
-
-      {askClearLocal && (
-        <ConfirmDialog
-          title={t('settings.calendars.localClearTitle')}
-          confirmLabel={t('settings.calendars.localClearConfirm')}
-          onConfirm={() => {
-            clearLocals();
-            setAskClearLocal(false);
-          }}
-          onClose={() => setAskClearLocal(false)}
-        >
-          <p>{t('settings.calendars.localClearBody', { n: locals.length })}</p>
-        </ConfirmDialog>
-      )}
-
-      <Group title={t('settings.calendars.birthdaysTitle')} note={t('settings.calendars.birthdaysNote')}>
-        <Row label={t('settings.calendars.birthdaysEnable')} hint={t('settings.calendars.birthdaysEnableHint')}>
-          <Switch
-            checked={settings.birthdaysCalendarEnabled}
-            onChange={(v) => updateSettings({ birthdaysCalendarEnabled: v })}
-            label={t('settings.calendars.birthdaysEnable')}
-          />
-        </Row>
-        <Row
-          label={t('settings.calendars.birthdaysStored')}
-          hint={bdays.length > 0 ? t('settings.calendars.birthdaysCount', { n: bdays.length }) : t('settings.calendars.birthdaysEmpty')}
-        >
-          <div className="row-actions">
-            <button className="btn" onClick={() => setAddingBday(newBirthday())}>
-              {t('calendar.birthdays.addBtn')}
-            </button>
-            <button className="btn danger" disabled={bdays.length === 0} onClick={() => setAskClearBdays(true)}>
-              {t('settings.calendars.birthdaysClear')}
-            </button>
-          </div>
-        </Row>
-      </Group>
-
-      {askClearBdays && (
-        <ConfirmDialog
-          title={t('settings.calendars.birthdaysClearTitle')}
-          confirmLabel={t('settings.calendars.birthdaysClearConfirm')}
-          onConfirm={() => {
-            clearBdays();
-            setAskClearBdays(false);
-          }}
-          onClose={() => setAskClearBdays(false)}
-        >
-          <p>{t('settings.calendars.birthdaysClearBody', { n: bdays.length })}</p>
-        </ConfirmDialog>
-      )}
-
-      {addingBday && (
-        <BirthdayEditor
-          initial={addingBday}
-          isNew
-          onSave={(b) => {
-            upsertBday(b);
-            playSound('eventSaved');
-            setAddingBday(null);
-          }}
-          onClose={() => setAddingBday(null)}
-        />
-      )}
-
-      {isNative ? (
-        <p className="help">{t('settings.calendars.nativeNote')}</p>
-      ) : (
-        <div className="field">
-          <span>{t('settings.calendars.proxy')}</span>
-          <div className="copy-row">
-            <input
-              style={{ flex: 1, minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px' }}
-              value={proxy}
-              placeholder="https://homewally-ics-proxy.NAME.workers.dev"
-              onChange={(e) => setProxy(e.target.value)}
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-            />
-            <button className="btn primary" onClick={saveProxy} disabled={proxyTest?.busy}>
-              {t('settings.calendars.saveTest')}
-            </button>
-          </div>
-          <input
-            className="proxy-key"
-            style={{ minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px', marginTop: 8 }}
-            type="password"
-            value={proxyKey}
-            placeholder={t('settings.calendars.keyPlaceholder')}
-            aria-label={t('settings.calendars.keyLabel')}
-            onChange={(e) => setProxyKey(e.target.value)}
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-          />
-          {proxyTest && !proxyTest.busy && <p className={proxyTest.ok ? 'success' : 'error'}>{proxyTest.text}</p>}
-          {!settings.proxyUrl && <p className="help">{t('settings.calendars.noProxy')}</p>}
-        </div>
-      )}
-
-      <p className="help">{t('settings.calendars.assignHelp')}</p>
-
-      <div className="cal-account">
-        <div className="cal-account-head">
-          <strong>{t('settings.calendars.subscribed')}</strong>
-        </div>
-        {calendars.map((c) => (
-          <CalendarRow key={c.id} cal={c} />
         ))}
-        {calendars.length === 0 && <p className="muted cal-empty">{t('settings.calendars.empty')}</p>}
-        <AddCalendar />
       </div>
+
+      {section === 'view' && <ViewTab />}
+      {section === 'holidays' && <HolidaysTab />}
+      {section === 'sources' && (
+        <>
+          <Group title={t('settings.calendars.localTitle')} note={t('settings.calendars.localNote')}>
+            <div className="set-card">
+              <Row label={t('settings.calendars.localEnable')} hint={t('settings.calendars.localEnableHint')}>
+                <Switch
+                  checked={settings.localCalendarEnabled}
+                  onChange={(v) => updateSettings({ localCalendarEnabled: v })}
+                  label={t('settings.calendars.localEnable')}
+                />
+              </Row>
+              <Row
+                label={t('settings.calendars.localStored')}
+                hint={locals.length > 0 ? t('settings.calendars.localCount', { n: locals.length }) : t('settings.calendars.localEmpty')}
+              >
+                <button className="btn danger" disabled={locals.length === 0} onClick={() => setAskClearLocal(true)}>
+                  {t('settings.calendars.localClear')}
+                </button>
+              </Row>
+            </div>
+          </Group>
+
+          {askClearLocal && (
+            <ConfirmDialog
+              title={t('settings.calendars.localClearTitle')}
+              confirmLabel={t('settings.calendars.localClearConfirm')}
+              onConfirm={() => {
+                clearLocals();
+                setAskClearLocal(false);
+              }}
+              onClose={() => setAskClearLocal(false)}
+            >
+              <p>{t('settings.calendars.localClearBody', { n: locals.length })}</p>
+            </ConfirmDialog>
+          )}
+
+          <Group title={t('settings.calendars.birthdaysTitle')} note={t('settings.calendars.birthdaysNote')}>
+            <div className="set-card">
+              <Row label={t('settings.calendars.birthdaysEnable')} hint={t('settings.calendars.birthdaysEnableHint')}>
+                <Switch
+                  checked={settings.birthdaysCalendarEnabled}
+                  onChange={(v) => updateSettings({ birthdaysCalendarEnabled: v })}
+                  label={t('settings.calendars.birthdaysEnable')}
+                />
+              </Row>
+              <Row
+                label={t('settings.calendars.birthdaysStored')}
+                hint={
+                  bdays.length > 0 ? t('settings.calendars.birthdaysCount', { n: bdays.length }) : t('settings.calendars.birthdaysEmpty')
+                }
+              >
+                <div className="row-actions">
+                  <button className="btn" onClick={() => setAddingBday(newBirthday())}>
+                    {t('calendar.birthdays.addBtn')}
+                  </button>
+                  <button className="btn danger" disabled={bdays.length === 0} onClick={() => setAskClearBdays(true)}>
+                    {t('settings.calendars.birthdaysClear')}
+                  </button>
+                </div>
+              </Row>
+            </div>
+          </Group>
+
+          {askClearBdays && (
+            <ConfirmDialog
+              title={t('settings.calendars.birthdaysClearTitle')}
+              confirmLabel={t('settings.calendars.birthdaysClearConfirm')}
+              onConfirm={() => {
+                clearBdays();
+                setAskClearBdays(false);
+              }}
+              onClose={() => setAskClearBdays(false)}
+            >
+              <p>{t('settings.calendars.birthdaysClearBody', { n: bdays.length })}</p>
+            </ConfirmDialog>
+          )}
+
+          {addingBday && (
+            <BirthdayEditor
+              initial={addingBday}
+              isNew
+              onSave={(b) => {
+                upsertBday(b);
+                playSound('eventSaved');
+                setAddingBday(null);
+              }}
+              onClose={() => setAddingBday(null)}
+            />
+          )}
+
+          {isNative ? (
+            <p className="help">{t('settings.calendars.nativeNote')}</p>
+          ) : (
+            <div className="field">
+              <span>{t('settings.calendars.proxy')}</span>
+              <div className="copy-row">
+                <input
+                  style={{ flex: 1, minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px' }}
+                  value={proxy}
+                  placeholder="https://homewally-ics-proxy.NAME.workers.dev"
+                  onChange={(e) => setProxy(e.target.value)}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                <button className="btn primary" onClick={saveProxy} disabled={proxyTest?.busy}>
+                  {t('settings.calendars.saveTest')}
+                </button>
+              </div>
+              <input
+                className="proxy-key"
+                style={{ minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px', marginTop: 8 }}
+                type="password"
+                value={proxyKey}
+                placeholder={t('settings.calendars.keyPlaceholder')}
+                aria-label={t('settings.calendars.keyLabel')}
+                onChange={(e) => setProxyKey(e.target.value)}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              {proxyTest && !proxyTest.busy && <p className={proxyTest.ok ? 'success' : 'error'}>{proxyTest.text}</p>}
+              {!settings.proxyUrl && <p className="help">{t('settings.calendars.noProxy')}</p>}
+            </div>
+          )}
+
+          <p className="help">{t('settings.calendars.assignHelp')}</p>
+
+          <div className="cal-account">
+            <div className="cal-account-head">
+              <strong>{t('settings.calendars.subscribed')}</strong>
+            </div>
+            {calendars.map((c) => (
+              <CalendarRow key={c.id} cal={c} />
+            ))}
+            {calendars.length === 0 && <p className="muted cal-empty">{t('settings.calendars.empty')}</p>}
+            <AddCalendar />
+          </div>
+        </>
+      )}
     </div>
   );
 }

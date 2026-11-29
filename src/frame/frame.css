@@ -164,8 +164,8 @@
 
   .pf-credit {
     position: absolute;
-    right: max(3vmin, env(safe-area-inset-right));
-    bottom: max(2.5vmin, env(safe-area-inset-bottom));
+    right: calc(env(safe-area-inset-right) + 3vmin);
+    bottom: calc(env(safe-area-inset-bottom) + 2.5vmin);
     font-size: 0.75rem;
     color: rgba(255, 255, 255, 0.55);
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
@@ -425,16 +425,54 @@
     margin: 0 2px 12px;
   }
 
-  /* settings pane */
+  /* settings pane: pinned start action on top, independently scrollable settings below */
   .fr-side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+    gap: 0;
+  }
+  .fr-side-head {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .fr-side-scroll {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 16px;
-    gap: 18px;
+    padding: 14px 16px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .fr-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .fr-section-head {
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text);
+    opacity: 0.85;
   }
   .fr-start {
-    min-height: 64px;
-    font-size: 1.15rem;
+    width: 100%;
+    min-height: 58px;
+    font-size: 1.1rem;
     border-radius: 16px;
     display: flex;
     align-items: center;
@@ -443,8 +481,9 @@
     flex: none;
   }
   .fr-start-hint {
-    margin: -10px 0 0;
-    font-size: 0.85rem;
+    margin: 0;
+    font-size: 0.83rem;
+    line-height: 1.35;
     color: var(--muted);
     text-align: center;
   }
@@ -599,11 +638,13 @@
   .pf-clock {
     /* sizes the clock faces scale with */
     --dig: clamp(3rem, 11vmin, 8rem);
-    --ana: 26vmin;
+    --ana: 25vmin;
     --meta: clamp(1rem, 2.6vmin, 1.7rem);
     position: absolute;
-    left: max(4vmin, env(safe-area-inset-left));
-    bottom: max(4vmin, env(safe-area-inset-bottom));
+    /* .pf extends below the bottom edge by safe-area-inset-bottom (iPadOS workaround),
+       so always add safe-area-inset-bottom instead of taking max(). */
+    left: calc(env(safe-area-inset-left) + 4.5vmin);
+    bottom: calc(env(safe-area-inset-bottom) + 5vmin);
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -618,6 +659,12 @@
     flex-direction: row;
     align-items: center;
     gap: 3vmin;
+  }
+  /* circular analog dials have no text descender padding, so give them extra breathing room in the corner */
+  .pf-layout-corner .pf-clock.pf-analog {
+    --ana: 24vmin;
+    left: calc(env(safe-area-inset-left) + 5vmin);
+    bottom: calc(env(safe-area-inset-bottom) + 7.5vmin);
   }
   .pf-meta {
     display: flex;
@@ -679,7 +726,7 @@
   .pf-solo {
     background: radial-gradient(ellipse at 50% 35%, #1d2129 0%, #0b0d11 70%);
   }
-  .pf-layout-solo .pf-clock {
+  .pf-solo .pf-clock {
     transform: translate(var(--drift, 0, 0));
     transition: transform 3s ease;
     text-shadow: none;
@@ -690,7 +737,8 @@
     align-self: start;
     margin-top: 4vh;
   }
-  .pf-mat.pf-layout-corner .pf-clock {
+  .pf-mat.pf-layout-corner .pf-clock,
+  .pf-mat.pf-layout-corner .pf-clock.pf-analog {
     --dig: clamp(2rem, 6vmin, 4.5rem);
     --ana: 12vmin;
     --meta: clamp(0.85rem, 1.8vmin, 1.2rem);
@@ -698,7 +746,7 @@
     text-shadow: none;
     left: 50%;
     transform: translateX(-50%);
-    bottom: max(3vh, env(safe-area-inset-bottom));
+    bottom: calc(env(safe-area-inset-bottom) + 4vh);
     flex-direction: row;
     align-items: center;
     gap: 1.2em;

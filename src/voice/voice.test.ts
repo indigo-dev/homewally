@@ -90,11 +90,39 @@ describe('parseCommand', () => {
     });
   });
 
-  it('knows when a command only switches the screen', () => {
+  it('knows when a command only switches the screen or screensaver', () => {
     const show = { module: 'shopping' as const, members: [] };
     expect(isQuiet(cmd({ show }))).toBe(true);
     expect(isQuiet(cmd({ show, askShopping: true }))).toBe(false);
     expect(isQuiet(cmd({ askShopping: true }))).toBe(false);
+    expect(isQuiet(cmd({ screensaver: 'start' }))).toBe(true);
+    expect(isQuiet(cmd({ screensaver: 'stop' }))).toBe(true);
+    expect(isQuiet(cmd({ screensaver: 'start', askShopping: true }))).toBe(false);
+  });
+
+  it('parses screensaver start/stop commands and ignores invalid values', () => {
+    const start = parseCommand({ transcript: 'Starte den Bildschirmschoner', screensaver: 'start' });
+    expect(start.screensaver).toBe('start');
+    expect(isEmpty(start)).toBe(false);
+
+    const stop = parseCommand({ transcript: 'Wach auf', screensaver: 'stop' });
+    expect(stop.screensaver).toBe('stop');
+    expect(isEmpty(stop)).toBe(false);
+
+    expect(parseCommand({ transcript: 'x', screensaver: 'none' }).screensaver).toBeUndefined();
+    expect(parseCommand({ transcript: 'x', screensaver: 'pause' }).screensaver).toBeUndefined();
+  });
+
+  it('documents screensaver start and wake commands in both German and English prompts', () => {
+    const ctx = { now: new Date(2026, 10, 29, 10, 0), members: ['Jan'], places: ['Berlin'], pantry: [] };
+    const de = buildPrompt(ctx, 'de');
+    const en = buildPrompt(ctx, 'en');
+    expect(de).toContain('screensaver');
+    expect(de).toContain('schlaf ein');
+    expect(de).toContain('wach auf');
+    expect(en).toContain('screensaver');
+    expect(en).toContain('go to sleep');
+    expect(en).toContain('wake up');
   });
 });
 

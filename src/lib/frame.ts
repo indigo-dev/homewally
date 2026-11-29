@@ -91,6 +91,41 @@ export const CLOCK_LAYOUTS: { id: ClockLayout; label: string }[] = (['corner', '
 
 export const isAnalog = (f: ClockFace) => f.startsWith('a-');
 
+export interface FramePresentation {
+  /** true when showing the calm dark background without photos */
+  noPhotos: boolean;
+  /** effective clock placement; respected even when no photos are selected */
+  layout: ClockLayout;
+  /** effective clock face (falls back to 'd-light' when no photos are shown and clockFace is 'none') */
+  face: ClockFace;
+}
+
+/** Resolves background mode, clock placement and effective clock face from settings + selected photo count. */
+export function resolveFramePresentation(cfg: Pick<FrameSettings, 'clockFace' | 'clockLayout'>, photoCount: number): FramePresentation {
+  const noPhotos = cfg.clockLayout === 'solo' || photoCount === 0;
+  const layout: ClockLayout = cfg.clockLayout;
+  const face: ClockFace = cfg.clockFace === 'none' && noPhotos ? 'd-light' : cfg.clockFace;
+  return { noPhotos, layout, face };
+}
+
+/**
+ * Gentle per-minute burn-in protection drift (in vmin) when no photos are shown.
+ * In `corner` layout the clock only drifts inward (right/up) so it never moves closer to the screen edges.
+ */
+export function computeClockDrift(layout: ClockLayout, noPhotos: boolean, minutesOfDay: number): { x: number; y: number } | null {
+  if (!noPhotos) return null;
+  if (layout === 'corner') {
+    return {
+      x: Number((((minutesOfDay * 7) % 7) * 0.45).toFixed(2)),
+      y: Number((-((minutesOfDay * 5) % 6) * 0.45).toFixed(2)),
+    };
+  }
+  return {
+    x: ((minutesOfDay * 7) % 9) - 4,
+    y: ((minutesOfDay * 5) % 7) - 3,
+  };
+}
+
 const KEY = 'fc.frame';
 const DEFAULTS: FrameSettings = {
   selected: [],

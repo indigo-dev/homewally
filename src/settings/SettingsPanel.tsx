@@ -1,37 +1,63 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { SchoolTab } from './SchoolTab';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal } from '../components/Modal';
 import { FamilyTab } from './FamilyTab';
-import { CalendarsTab } from './CalendarsTab';
-import { HolidaysTab } from './HolidaysTab';
+import { CalendarsTab, type CalendarSection } from './CalendarsTab';
 import { DesignTab } from './DesignTab';
-import { ViewTab } from './ViewTab';
+import { SoundsTab } from './SoundsTab';
 import { DeviceTab } from './DeviceTab';
 import { VoiceTab } from './VoiceTab';
 import { BackupTab } from './BackupTab';
 import { t } from '../i18n';
 import { GlyphIcon, type IconName } from '../components/Icon';
 
-export type SettingsTab = 'family' | 'calendars' | 'holidays' | 'school' | 'design' | 'view' | 'device' | 'voice' | 'backup';
-type Tab = SettingsTab;
+type PanelTab = 'family' | 'calendars' | 'school' | 'design' | 'sounds' | 'voice' | 'device' | 'backup';
+/** Deep-link targets supported by `openSettings(...)`; `'holidays'` and `'view'` open the matching sub-tab under Calendars. */
+export type SettingsTab = PanelTab | 'holidays' | 'view';
 
-/** order: set up the family and its data first, then the look, the device and the backup.
- * `icon`: emoji of the classic style; the other styles draw the line icon of the same name (`calendars` → calendar). */
-const TABS: { id: Tab; icon: string }[] = [
-  { id: 'family', icon: '👨‍👩‍👧' },
-  { id: 'calendars', icon: '📅' },
-  { id: 'holidays', icon: '🏖️' },
-  { id: 'school', icon: '🎒' },
-  { id: 'design', icon: '🎨' },
-  { id: 'view', icon: '🗓️' },
-  { id: 'device', icon: '📱' },
-  { id: 'voice', icon: '🎙️' },
-  { id: 'backup', icon: '💾' },
+interface TabGroup {
+  id: 'content' | 'experience' | 'system';
+  tabs: { id: PanelTab; icon: string }[];
+}
+
+/** Three clear groups: family & content, look & sound/voice, device & data. */
+const GROUPS: TabGroup[] = [
+  {
+    id: 'content',
+    tabs: [
+      { id: 'family', icon: '👨‍👩‍👧' },
+      { id: 'calendars', icon: '📅' },
+      { id: 'school', icon: '🎒' },
+    ],
+  },
+  {
+    id: 'experience',
+    tabs: [
+      { id: 'design', icon: '🎨' },
+      { id: 'sounds', icon: '🔔' },
+      { id: 'voice', icon: '🎙️' },
+    ],
+  },
+  {
+    id: 'system',
+    tabs: [
+      { id: 'device', icon: '📱' },
+      { id: 'backup', icon: '💾' },
+    ],
+  },
 ];
 
-export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; initialTab?: Tab }) {
-  const [tab, setTab] = useState<Tab>(initialTab ?? 'family');
+function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab; calSection: CalendarSection } {
+  if (initialTab === 'holidays') return { tab: 'calendars', calSection: 'holidays' };
+  if (initialTab === 'view') return { tab: 'calendars', calSection: 'view' };
+  return { tab: initialTab ?? 'family', calSection: 'sources' };
+}
+
+export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; initialTab?: SettingsTab }) {
+  const initial = resolveInitial(initialTab);
+  const [tab, setTab] = useState<PanelTab>(initial.tab);
+  const [calSection, setCalSection] = useState<CalendarSection>(initial.calSection);
   const info = { label: t(`settings.tabs.${tab}`), note: t(`settings.notes.${tab}`) };
   // on phones the categories scroll sideways – keep the active one visible
   useEffect(() => {
@@ -42,19 +68,27 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
       <div className="modal settings">
         <nav className="settings-nav" aria-label={t('app.sections')}>
           <h2>{t('settings.title')}</h2>
-          {TABS.map((x) => (
-            <button
-              key={x.id}
-              className={`settings-nav-item ${tab === x.id ? 'active' : ''}`}
-              data-tab={x.id}
-              onClick={() => setTab(x.id)}
-              aria-current={tab === x.id}
-            >
-              <span className="settings-nav-icon" aria-hidden>
-                <GlyphIcon glyph={x.icon} name={(x.id === 'calendars' ? 'calendar' : x.id) as IconName} />
-              </span>
-              <span className="settings-nav-label">{t(`settings.tabs.${x.id}`)}</span>
-            </button>
+          {GROUPS.map((g, gi) => (
+            <Fragment key={g.id}>
+              <div className={`settings-nav-group ${gi === 0 ? 'first' : ''}`}>{t(`settings.groups.${g.id}`)}</div>
+              {g.tabs.map((x) => (
+                <button
+                  key={x.id}
+                  className={`settings-nav-item ${tab === x.id ? 'active' : ''}`}
+                  data-tab={x.id}
+                  onClick={() => {
+                    if (x.id === 'calendars' && tab !== 'calendars') setCalSection('sources');
+                    setTab(x.id);
+                  }}
+                  aria-current={tab === x.id}
+                >
+                  <span className="settings-nav-icon" aria-hidden>
+                    <GlyphIcon glyph={x.icon} name={(x.id === 'calendars' ? 'calendar' : x.id) as IconName} />
+                  </span>
+                  <span className="settings-nav-label">{t(`settings.tabs.${x.id}`)}</span>
+                </button>
+              ))}
+            </Fragment>
           ))}
         </nav>
         <div className="settings-main">
@@ -69,14 +103,20 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
           </div>
           <div className="settings-body" key={tab}>
             <ErrorBoundary label={info.label} resetKey={tab} retrySec={0}>
-              {tab === 'family' && <FamilyTab onGoCalendars={() => setTab('calendars')} />}
-              {tab === 'calendars' && <CalendarsTab />}
-              {tab === 'holidays' && <HolidaysTab />}
+              {tab === 'family' && (
+                <FamilyTab
+                  onGoCalendars={() => {
+                    setCalSection('sources');
+                    setTab('calendars');
+                  }}
+                />
+              )}
+              {tab === 'calendars' && <CalendarsTab initialSection={calSection} />}
               {tab === 'school' && <SchoolTab />}
               {tab === 'design' && <DesignTab />}
-              {tab === 'view' && <ViewTab />}
-              {tab === 'device' && <DeviceTab />}
+              {tab === 'sounds' && <SoundsTab />}
               {tab === 'voice' && <VoiceTab />}
+              {tab === 'device' && <DeviceTab />}
               {tab === 'backup' && <BackupTab />}
             </ErrorBoundary>
           </div>

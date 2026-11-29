@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useSize, useSwipe, useWakeLock } from '../lib/hooks';
 import { useMinute } from '../lib/clock';
-import { isAnalog, photoById, shuffle, useFrameSettings, type Photo } from '../lib/frame';
+import { computeClockDrift, isAnalog, photoById, resolveFramePresentation, shuffle, useFrameSettings, type Photo } from '../lib/frame';
 import { FrameWeather } from '../weather/WeatherChip';
 import { Clock, FrameEvents } from './Clocks';
 import './frame.css';
@@ -41,10 +41,9 @@ export function PhotoFrame({
   const [rootRef, size] = useSize<HTMLDivElement>();
   useWakeLock(true);
 
-  // without photos (or when chosen) the frame is a big clock only
-  const [solo] = useState(() => cfg.clockLayout === 'solo' || ids.length === 0);
-  const layout = solo ? 'solo' : cfg.clockLayout;
-  const face = cfg.clockFace === 'none' && solo ? 'd-light' : cfg.clockFace;
+  // without photos (or when 'solo' is chosen) the frame shows the clock on a calm dark background,
+  // still honouring the chosen clock placement ('corner' vs 'center' / 'solo')
+  const { noPhotos, layout, face } = resolveFramePresentation(cfg, ids.length);
 
   // fade out, then close
   const [closing, setClosing] = useState(false);
@@ -58,7 +57,7 @@ export function PhotoFrame({
 
   // the playlist is fixed when the frame opens (shuffle once, then go round)
   const playlist = useMemo(() => {
-    if (solo) return [];
+    if (noPhotos) return [];
     const list = cfg.order === 'shuffle' ? shuffle(ids) : [...ids];
     if (startId && list.includes(startId)) list.unshift(...list.splice(list.indexOf(startId), 1));
     return list;
@@ -169,14 +168,15 @@ export function PhotoFrame({
   const date = fmt(now, { weekday: 'long', day: 'numeric', month: 'long' });
   const cornerClock = face !== 'none' && layout === 'corner';
   const meta = cfg.date || cfg.weather || cfg.events;
-  // the solo clock wanders a little every minute, so nothing stands still on the screen for hours
+  // without photos the clock wanders a little every minute so nothing stands still on the screen for hours
   const m = now.getHours() * 60 + now.getMinutes();
-  const drift = solo ? ({ ['--drift' as string]: `${((m * 7) % 9) - 4}vmin, ${((m * 5) % 7) - 3}vmin` } as CSSProperties) : undefined;
+  const d = computeClockDrift(layout, noPhotos, m);
+  const drift = d ? ({ ['--drift' as string]: `${d.x}vmin, ${d.y}vmin` } as CSSProperties) : undefined;
 
   return (
     <div
       ref={rootRef}
-      className={`pf pf-${solo ? 'solo' : cfg.fit} pf-layout-${layout} pf-mode-${mode} ${cornerClock ? 'pf-with-clock' : ''} ${
+      className={`pf pf-${noPhotos ? 'solo' : cfg.fit} pf-layout-${layout} pf-mode-${mode} ${cornerClock ? 'pf-with-clock' : ''} ${
         controls ? 'pf-controls-on' : ''
       } ${closing ? 'pf-closing' : ''}`}
       onClick={onTap}
@@ -187,7 +187,7 @@ export function PhotoFrame({
       {slides.map((s) => (
         <SlideView key={s.key} slide={s} fit={cfg.fit} motion={cfg.motion} clock={cornerClock} durationSec={cfg.intervalSec} size={size} />
       ))}
-      {layout === 'center' && face !== 'none' && <div className="pf-scrim" />}
+      {!noPhotos && layout === 'center' && face !== 'none' && <div className="pf-scrim" />}
 
       {face !== 'none' && (
         <div className={`pf-clock ${isAnalog(face) ? 'pf-analog' : 'pf-digital'}`} style={drift} aria-hidden>

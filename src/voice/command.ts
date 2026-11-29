@@ -120,6 +120,8 @@ export interface ShowRequest {
   date?: string;
 }
 
+export type ScreensaverAction = 'start' | 'stop';
+
 export interface Command {
   /** what was understood, shown to the user */
   transcript: string;
@@ -140,6 +142,8 @@ export interface Command {
   askTodos: TodosQuestion[];
   askTimetable: TimetableQuestion[];
   show?: ShowRequest;
+  /** start or stop/wake from the photo frame screensaver */
+  screensaver?: ScreensaverAction;
   /** short message when nothing else fits */
   reply?: string;
 }
@@ -271,6 +275,11 @@ export const COMMAND_SCHEMA = {
         date: DATE,
       },
     },
+    screensaver: {
+      type: 'STRING',
+      enum: ['start', 'stop', 'none'],
+      description: 'Start or stop/wake from the screensaver / photo frame slideshow ("none" otherwise)',
+    },
     reply: { type: 'STRING' },
   },
   required: ['transcript'],
@@ -343,6 +352,9 @@ function germanPrompt(ctx: VoiceContext): string {
     '  Kalender: view day (Tag), days (mehrere Tage), week (Woche), month (Monat), year (Jahr), agenda (Liste);',
     '  date = ein Tag im gewünschten Zeitraum ("geh zum nächsten Monat" → view "month", date im nächsten Monat).',
     '  Ohne genannte Ansicht oder Datum view/date weglassen.',
+    '- screensaver: "start" zum Starten des Bildschirmschoners/Fotorahmens ("starte den Bildschirmschoner", "Bildschirmschoner an", "mach den Fotorahmen an", "Diashow starten", "schlaf ein", "geh schlafen").',
+    '  "stop" zum Aufwecken aus dem Bildschirmschoner oder Beenden des Fotorahmens ("wach auf", "aufwachen", "beende den Bildschirmschoner", "Bildschirmschoner aus", "Fotorahmen schließen").',
+    '  Sonst "none". Zum Starten/Beenden des Bildschirmschoners NICHT show.module "frame" nutzen (das öffnet nur die Foto-Verwaltung).',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -403,6 +415,9 @@ function englishPrompt(ctx: VoiceContext): string {
     '  Calendar: view day, days (several days), week, month, year, agenda (list);',
     '  date = a day inside the wanted period ("go to next month" → view "month", date in next month).',
     '  Leave out view/date if none is mentioned.',
+    '- screensaver: "start" to start the screensaver / photo frame slideshow ("start the screensaver", "turn on screensaver", "start the photo frame", "start slideshow", "go to sleep", "sleep").',
+    '  "stop" to wake Wally from the screensaver or close the photo frame ("wake up", "stop the screensaver", "turn off screensaver", "exit photo frame").',
+    '  Otherwise "none". Do NOT use show.module "frame" to start or stop the screensaver ("frame" only opens the photo album settings).',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',
@@ -501,6 +516,8 @@ export function parseCommand(raw: unknown): Command {
   const askTimetable = objs(r.askTimetable)
     .map((q): TimetableQuestion => ({ date: str(q.date), members: strs(q.members) }))
     .filter((q) => isYmd(q.date));
+  const ss = str(r.screensaver);
+  const screensaver: ScreensaverAction | undefined = ss === 'start' || ss === 'stop' ? ss : undefined;
   return {
     transcript: str(r.transcript),
     addShopping,
@@ -518,6 +535,7 @@ export function parseCommand(raw: unknown): Command {
     askTodos: objs(r.askTodos).map((q): TodosQuestion => ({ members: strs(q.members) })),
     askTimetable,
     show: parseShow(r.show),
+    screensaver,
     reply: str(r.reply) || undefined,
   };
 }
@@ -539,7 +557,8 @@ export const isEmpty = (c: Command) =>
   !c.askTodos.length &&
   !c.askTimetable.length &&
   !c.show &&
+  !c.screensaver &&
   !c.reply;
 
-/** true if it only changes the screen – nothing is said then */
-export const isQuiet = (c: Command) => !!c.show && isEmpty({ ...c, show: undefined });
+/** true if it only changes the screen or screensaver – nothing is said then */
+export const isQuiet = (c: Command) => (!!c.show || !!c.screensaver) && isEmpty({ ...c, show: undefined, screensaver: undefined });

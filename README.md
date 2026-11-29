@@ -42,14 +42,14 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Games corner (optional):** small family games (Minefield, Tile Pairs, Gems, Paddle) with player selection, records,
   optional daily time limit and opening hours (Settings → Device).
 - **Sounds & event reminders:** soft, locally synthesized Web Audio chimes for actions, games and reminders, with
-  in-app volume control and quiet hours (Settings → Device). Upcoming timed events (subscribed and local) show a top
-  reminder banner – even over the screensaver – with optional chime and spoken announcement.
+  in-app volume control and quiet hours (Settings → Sounds & reminders). Upcoming timed events (subscribed and local)
+  show a top reminder banner – even over the screensaver – with optional chime and spoken announcement.
 - **Voice control (optional):** a microphone button; the spoken request goes to Google Gemini with your own API key
   (Settings → Voice control). It adds/checks to-dos and shopping items, creates/deletes local events and birthdays
-  (with Undo), answers questions about events, weather, shopping, to-dos and timetables, and opens any area. In the
-  Android app, an optional 100% offline **“Hey Wally”** wake word (via `sherpa-onnx`, off by default) can be toggled
-  anytime by pressing and holding the microphone button (or in Settings → Voice control) – it also works over the photo
-  frame and automatically pauses during quiet hours.
+  (with Undo), answers questions about events, weather, shopping, to-dos and timetables, opens any area, and starts or
+  wakes from the screensaver. In the Android app, an optional 100% offline **“Hey Wally”** wake word (via `sherpa-onnx`,
+  off by default) can be toggled anytime by pressing and holding the microphone button (or in Settings → Voice control)
+  – it also works over the photo frame and automatically pauses during quiet hours.
 - **Apps (Android app only):** lists and starts installed apps, so the tablet can use HomeWally as its home screen.
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.

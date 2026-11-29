@@ -607,6 +607,7 @@
   [data-style='wally'] .settings-nav-item[data-tab='design'] {
     --hue: var(--violet);
   }
+  [data-style='wally'] .settings-nav-item[data-tab='sounds'],
   [data-style='wally'] .settings-nav-item[data-tab='view'] {
     --hue: var(--sky);
   }
