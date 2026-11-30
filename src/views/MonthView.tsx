@@ -1,32 +1,47 @@
 import { memo, useMemo } from 'react';
 import { useStore } from '../store';
-import { addDays, dayKey, fmtTime, isSameDay, isoWeek, startOfMonth, startOfWeek, weekdayNames } from '../lib/dates';
+import {
+  addDays,
+  dayKey,
+  dominantMonth,
+  fmt,
+  fmtTime,
+  isSameDay,
+  isoWeek,
+  MONTH_BUF_WEEKS,
+  MONTH_VISIBLE_WEEKS,
+  startOfWeek,
+  weekdayNames,
+} from '../lib/dates';
 import { useSize } from '../lib/hooks';
-import { bucketEventsByDay, markClass, membersOf, type ViewProps } from './common';
+import { bucketEventsByDay, markClass, membersOf, useSnapScroll, type ViewProps } from './common';
 import { AllDayChip } from './AllDayChip';
 import { LocalMark } from '../components/Icon';
 import { t, useLanguage } from '../i18n';
 
 const CHIP_H = 22;
+const TOTAL_WEEKS = MONTH_VISIBLE_WEEKS + MONTH_BUF_WEEKS * 2;
 
-export const MonthView = memo(function MonthView({ date, now, events, onEvent, onOpen, marks }: ViewProps) {
+export const MonthView = memo(function MonthView({ date, now, events, onEvent, onOpen, marks, onAnchorChange }: ViewProps) {
   const { settings, memberById } = useStore();
   useLanguage();
-  const year = date.getFullYear();
-  const month = date.getMonth();
-  const first = useMemo(
-    () => startOfWeek(startOfMonth(new Date(year, month, 1)), settings.weekStartsOn),
-    [year, month, settings.weekStartsOn],
-  );
-  const weeks = useMemo(() => {
-    const monthEnd = new Date(year, month + 1, 1);
-    return Math.ceil((monthEnd.getTime() - first.getTime()) / (7 * 86400000));
-  }, [year, month, first]);
+  const first = useMemo(() => startOfWeek(date, settings.weekStartsOn), [date, settings.weekStartsOn]);
+  const bufStart = useMemo(() => addDays(first, -MONTH_BUF_WEEKS * 7), [first]);
+  const dom = useMemo(() => dominantMonth(first, MONTH_VISIBLE_WEEKS), [first]);
   const [gridRef, size] = useSize<HTMLDivElement>();
-  const cellH = size.height / weeks;
-  const maxChips = Math.max(1, Math.floor((cellH - 34) / CHIP_H));
+  const rowH = size.height > 0 ? size.height / MONTH_VISIBLE_WEEKS : 96;
+  const maxChips = Math.max(1, Math.floor((rowH - 34) / CHIP_H));
 
-  const byDay = useMemo(() => bucketEventsByDay(events, first, weeks * 7), [events, first, weeks]);
+  useSnapScroll({
+    ref: gridRef,
+    axis: 'y',
+    before: MONTH_BUF_WEEKS,
+    stepPx: rowH,
+    anchorKey: first.getTime(),
+    onShift: (deltaWeeks) => onAnchorChange?.(addDays(first, deltaWeeks * 7)),
+  });
+
+  const byDay = useMemo(() => bucketEventsByDay(events, bufStart, TOTAL_WEEKS * 7), [events, bufStart]);
 
   return (
     <div className="month">
@@ -36,18 +51,19 @@ export const MonthView = memo(function MonthView({ date, now, events, onEvent, o
           <div key={n}>{n}</div>
         ))}
       </div>
-      <div className="month-grid" ref={gridRef} style={{ gridTemplateRows: `repeat(${weeks}, 1fr)` }}>
-        {Array.from({ length: weeks }, (_, w) => {
-          const weekStart = addDays(first, w * 7);
+      <div className="month-grid" ref={gridRef}>
+        {Array.from({ length: TOTAL_WEEKS }, (_, w) => {
+          const weekStart = addDays(bufStart, w * 7);
           return (
-            <div className="month-row" key={w}>
+            <div className="month-row" key={weekStart.toISOString()} style={{ height: rowH }}>
               <button className="month-wk" onClick={() => onOpen('week', weekStart)}>
                 {isoWeek(weekStart)}
               </button>
               {Array.from({ length: 7 }, (_, i) => {
                 const d = addDays(weekStart, i);
-                const list = byDay.get(dayKey(d)) ?? [];
-                const mk = marks.get(dayKey(d));
+                const dk = dayKey(d);
+                const list = byDay.get(dk) ?? [];
+                const mk = marks.get(dk);
                 // school holiday name only where it starts (or at the start of the week row)
                 const schoolLabel =
                   mk?.schoolNames.length && (i === 0 || !marks.get(dayKey(addDays(d, -1)))?.schoolNames.length)
@@ -56,12 +72,15 @@ export const MonthView = memo(function MonthView({ date, now, events, onEvent, o
                 const labels = (mk?.publicNames.length ? 1 : 0) + (schoolLabel ? 1 : 0);
                 const room = Math.max(1, maxChips - labels);
                 const shown = list.length > room ? list.slice(0, room - 1) : list;
-                const other = d.getMonth() !== date.getMonth();
+                const other = d.getFullYear() !== dom.year || d.getMonth() !== dom.month;
                 return (
-                  <div key={i} className={`month-cell ${other ? 'other' : ''} ${isSameDay(d, now) ? 'today' : ''} ${markClass(mk)}`}>
-                    <button className="month-dn" onClick={() => onOpen('day', d)}>
-                      {d.getDate()}
-                    </button>
+                  <div key={dk} className={`month-cell ${other ? 'other' : ''} ${isSameDay(d, now) ? 'today' : ''} ${markClass(mk)}`}>
+                    <div className="month-dayhead">
+                      <button className="month-dn" onClick={() => onOpen('day', d)}>
+                        {d.getDate()}
+                      </button>
+                      {d.getDate() === 1 && <span className="month-first">{fmt(d, { month: 'short' })}</span>}
+                    </div>
                     <div className="month-events">
                       {mk?.publicNames.length ? <div className="hol-label">{mk.publicNames.join(', ')}</div> : null}
                       {schoolLabel && <div className="hol-label school">{schoolLabel}</div>}

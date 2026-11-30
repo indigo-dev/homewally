@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalEvent } from '../types';
-import { bucketEventsByDay } from './common';
+import { bucketEventsByDay, snapDelta } from './common';
 
 function ev(key: string, start: Date, end: Date, allDay = false): CalEvent {
   return { key, calendarIds: ['c1'], memberIds: ['m1'], title: key, start, end, allDay };
@@ -29,5 +29,15 @@ describe('bucketEventsByDay', () => {
 
     const map = bucketEventsByDay([late, early, allDay], start, 1);
     expect(map.get('2026-11-02')?.map((e) => e.key)).toEqual(['allday', 'early', 'late']);
+  });
+});
+
+describe('snapDelta', () => {
+  it('computes snapped step delta relative to buffer center and guards invalid sizes', () => {
+    expect(snapDelta(500, 100, 5)).toBe(0);
+    expect(snapDelta(710, 100, 5)).toBe(2);
+    expect(snapDelta(290, 100, 5)).toBe(-2);
+    expect(snapDelta(500, 0, 5)).toBe(0);
+    expect(snapDelta(Number.NaN, 100, 5)).toBe(0);
   });
 });

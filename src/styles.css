@@ -122,6 +122,7 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    contain: layout style;
   }
   .statusline {
     position: fixed;
@@ -507,6 +508,33 @@
     height: 100%;
     --gutter: 56px;
   }
+  .tg-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: var(--gutter);
+    touch-action: pan-x pan-y;
+    transform: translateZ(0);
+    will-change: transform;
+  }
+  .timegrid.tg-pinching .tg-scroll {
+    scroll-snap-type: none;
+  }
+  .tg-canvas {
+    width: var(--canvas-w, 100%);
+    min-width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .tg-sticky-top {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background: var(--tint-base, var(--sheet, var(--surface)));
+  }
   .tg-head,
   .tg-allday {
     display: flex;
@@ -515,6 +543,13 @@
   .tg-gutter {
     width: var(--gutter);
     flex: none;
+    position: sticky;
+    left: 0;
+    z-index: 5;
+    background: var(--tint-base, var(--sheet, var(--surface)));
+  }
+  .tg-sticky-top .tg-gutter {
+    z-index: 7;
   }
   .tg-allday .tg-gutter {
     font-size: 0.7rem;
@@ -522,7 +557,9 @@
     text-align: right;
   }
   .tg-dayhead {
-    flex: 1;
+    flex: 0 0 var(--col-w, 120px);
+    width: var(--col-w, 120px);
+    min-width: 0;
     display: flex;
     align-items: baseline;
     justify-content: center;
@@ -552,7 +589,8 @@
     color: var(--today);
   }
   .tg-allday-cell {
-    flex: 1;
+    flex: 0 0 var(--col-w, 120px);
+    width: var(--col-w, 120px);
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -560,21 +598,13 @@
     padding: 4px;
     border-left: 1px solid var(--line);
   }
-  .tg-body {
-    flex: 1;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
-    touch-action: pan-x pan-y;
-    transform: translateZ(0);
-    will-change: transform;
-  }
-  .tg-inner {
+  .tg-hours-row {
     position: relative;
     display: flex;
   }
   .tg-hours {
-    position: relative;
+    position: sticky;
+    left: 0;
   }
   .tg-hour-label {
     position: absolute;
@@ -585,11 +615,13 @@
     font-variant-numeric: tabular-nums;
   }
   .tg-col {
-    flex: 1;
+    flex: 0 0 var(--col-w, 120px);
+    width: var(--col-w, 120px);
     position: relative;
     border-left: 1px solid var(--line);
     min-width: 0;
     contain: layout style;
+    scroll-snap-align: start;
   }
   .tg-col.today {
     background: color-mix(in srgb, var(--today) 4%, transparent);
@@ -763,12 +795,36 @@
   }
   .month-grid {
     flex: 1;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    touch-action: pan-y;
+    transform: translateZ(0);
+    will-change: transform;
   }
   .month-row {
+    flex: none;
     border-bottom: 1px solid var(--line);
     min-height: 0;
+    scroll-snap-align: start;
+  }
+  .month-dayhead {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .month-first {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--accent, var(--today));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .month-row:last-child {
     border-bottom: 0;
@@ -816,13 +872,25 @@
 
   /* ------------------------------------------------------------ year */
   .year {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: repeat(3, 1fr);
-    gap: 10px 22px;
-    padding: 14px 20px;
+    display: flex;
+    flex-direction: column;
+    padding: 0 20px;
     height: 100%;
-    overflow: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    touch-action: pan-y;
+    transform: translateZ(0);
+    will-change: transform;
+  }
+  .year-row {
+    flex: none;
+    display: grid;
+    gap: 22px;
+    padding: 8px 0;
+    min-height: 0;
+    scroll-snap-align: start;
   }
   .year-month {
     display: flex;
@@ -2241,10 +2309,6 @@
       min-width: 24px;
       padding: 0;
     }
-    .year {
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(4, 1fr);
-    }
     .family {
       grid-template-columns: 1fr;
     }
@@ -3071,16 +3135,20 @@
     animation-duration: 0.32s;
     overflow: hidden;
   }
-  ::view-transition-old(module),
-  ::view-transition-old(section) {
+  ::view-transition-old(module) {
     animation: vt-out 0.22s cubic-bezier(0.4, 0, 1, 1) both;
   }
-  ::view-transition-new(module),
-  ::view-transition-new(section) {
+  ::view-transition-new(module) {
     animation: vt-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) 0.04s both;
   }
+  ::view-transition-old(section) {
+    animation: vt-out 0.14s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  ::view-transition-new(section) {
+    animation: vt-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
   ::view-transition-group(section) {
-    animation-duration: 0.32s;
+    animation-duration: 0.2s;
     overflow: hidden;
   }
   /* items: the others glide to their new place (group), a leaving item fades away, a new one fades in */

@@ -1,13 +1,44 @@
 import { memo, useMemo } from 'react';
 import { useStore } from '../store';
-import { addDays, dayKey, fmt, isSameDay, startOfDay, startOfWeek, weekdayNames } from '../lib/dates';
-import { markClass, type ViewProps } from './common';
+import {
+  addDays,
+  addMonths,
+  dayKey,
+  fmt,
+  isSameDay,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+  weekdayNames,
+  YEAR_BUF_ROWS,
+} from '../lib/dates';
+import { useSize } from '../lib/hooks';
+import { markClass, useSnapScroll, type ViewProps } from './common';
 import { useLanguage } from '../i18n';
 
-export const YearView = memo(function YearView({ date, now, events, onOpen, marks }: ViewProps) {
+interface Props extends ViewProps {
+  yearCols?: number;
+}
+
+export const YearView = memo(function YearView({ date, now, events, onOpen, marks, onAnchorChange, yearCols = 4 }: Props) {
   const { settings, memberById } = useStore();
   useLanguage();
-  const year = date.getFullYear();
+  const cols = yearCols === 3 ? 3 : 4;
+  const visRows = cols === 4 ? 3 : 4;
+  const totalRows = YEAR_BUF_ROWS + visRows + YEAR_BUF_ROWS;
+  const anchorMonth = useMemo(() => startOfMonth(date), [date]);
+  const bufStart = useMemo(() => addMonths(anchorMonth, -YEAR_BUF_ROWS * cols), [anchorMonth, cols]);
+  const [yearRef, size] = useSize<HTMLDivElement>();
+  const rowH = size.height > 0 ? size.height / visRows : 180;
+
+  useSnapScroll({
+    ref: yearRef,
+    axis: 'y',
+    before: YEAR_BUF_ROWS,
+    stepPx: rowH,
+    anchorKey: `${anchorMonth.getTime()}|${cols}`,
+    onShift: (deltaRows) => onAnchorChange?.(addMonths(anchorMonth, deltaRows * cols)),
+  });
 
   // dayKey -> ordered member ids with events that day
   const busy = useMemo(() => {
@@ -28,45 +59,54 @@ export const YearView = memo(function YearView({ date, now, events, onOpen, mark
   const names = weekdayNames(settings.weekStartsOn, 'narrow');
 
   return (
-    <div className="year">
-      {Array.from({ length: 12 }, (_, m) => {
-        const first = new Date(year, m, 1);
-        const gridStart = startOfWeek(first, settings.weekStartsOn);
-        const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
-        const isCurrent = now.getFullYear() === year && now.getMonth() === m;
+    <div className="year" ref={yearRef}>
+      {Array.from({ length: totalRows }, (_, r) => {
+        const rowStart = addMonths(bufStart, r * cols);
         return (
-          <div key={m} className={`year-month ${isCurrent ? 'current' : ''}`}>
-            <button className="year-title" onClick={() => onOpen('month', first)}>
-              {fmt(first, { month: 'long' })}
-            </button>
-            <div className="year-grid">
-              {names.map((n, i) => (
-                <div key={'h' + i} className="year-wd">
-                  {n}
-                </div>
-              ))}
-              {days.map((d) => {
-                if (d.getMonth() !== m) return <div key={d.toISOString()} />;
-                const ids = busy.get(dayKey(d)) ?? [];
-                return (
-                  <button
-                    key={d.toISOString()}
-                    className={`year-day ${isSameDay(d, now) ? 'today' : ''} ${markClass(marks.get(dayKey(d)))}`}
-                    title={
-                      [...(marks.get(dayKey(d))?.publicNames ?? []), ...(marks.get(dayKey(d))?.schoolNames ?? [])].join(', ') || undefined
-                    }
-                    onClick={() => onOpen('day', d)}
-                  >
-                    <span>{d.getDate()}</span>
-                    <span className="year-dots">
-                      {ids.slice(0, 4).map((id) => (
-                        <span key={id} className="dot" style={{ background: memberById.get(id)?.color }} />
-                      ))}
-                    </span>
+          <div key={rowStart.toISOString()} className="year-row" style={{ height: rowH, gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+            {Array.from({ length: cols }, (_, c) => {
+              const first = addMonths(rowStart, c);
+              const year = first.getFullYear();
+              const m = first.getMonth();
+              const gridStart = startOfWeek(first, settings.weekStartsOn);
+              const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+              const isCurrent = now.getFullYear() === year && now.getMonth() === m;
+              return (
+                <div key={first.toISOString()} className={`year-month ${isCurrent ? 'current' : ''}`}>
+                  <button className="year-title" onClick={() => onOpen('month', first)}>
+                    {fmt(first, { month: 'long' })}
+                    {m === 0 ? ` ${year}` : ''}
                   </button>
-                );
-              })}
-            </div>
+                  <div className="year-grid">
+                    {names.map((n, i) => (
+                      <div key={'h' + i} className="year-wd">
+                        {n}
+                      </div>
+                    ))}
+                    {days.map((d) => {
+                      if (d.getMonth() !== m) return <div key={d.toISOString()} />;
+                      const dk = dayKey(d);
+                      const ids = busy.get(dk) ?? [];
+                      return (
+                        <button
+                          key={dk}
+                          className={`year-day ${isSameDay(d, now) ? 'today' : ''} ${markClass(marks.get(dk))}`}
+                          title={[...(marks.get(dk)?.publicNames ?? []), ...(marks.get(dk)?.schoolNames ?? [])].join(', ') || undefined}
+                          onClick={() => onOpen('day', d)}
+                        >
+                          <span>{d.getDate()}</span>
+                          <span className="year-dots">
+                            {ids.slice(0, 4).map((id) => (
+                              <span key={id} className="dot" style={{ background: memberById.get(id)?.color }} />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         );
       })}
