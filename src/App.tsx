@@ -384,7 +384,6 @@ export function App() {
                 reloadKey={reloadKey}
                 settingsOpen={settingsOpen}
                 onSettings={() => openSettings('calendars')}
-                onWeather={() => goModule('weather')}
                 onOpenTimetable={(memberId) => {
                   requestTimetable([memberId]);
                   goModule('timetable');

@@ -13,14 +13,24 @@ import {
   YEAR_BUF_ROWS,
 } from '../lib/dates';
 import { useSize } from '../lib/hooks';
-import { markClass, useSnapScroll, type ViewProps } from './common';
+import { markClass, useLongPressCreate, useSnapScroll, type ViewProps } from './common';
 import { useLanguage } from '../i18n';
 
 interface Props extends ViewProps {
   yearCols?: number;
 }
 
-export const YearView = memo(function YearView({ date, now, events, onOpen, marks, onAnchorChange, yearCols = 4 }: Props) {
+export const YearView = memo(function YearView({
+  date,
+  now,
+  events,
+  onOpen,
+  marks,
+  onAnchorChange,
+  onLiveDate,
+  onCreateEvent,
+  yearCols = 4,
+}: Props) {
   const { settings, memberById } = useStore();
   useLanguage();
   const cols = yearCols === 3 ? 3 : 4;
@@ -30,6 +40,7 @@ export const YearView = memo(function YearView({ date, now, events, onOpen, mark
   const bufStart = useMemo(() => addMonths(anchorMonth, -YEAR_BUF_ROWS * cols), [anchorMonth, cols]);
   const [yearRef, size] = useSize<HTMLDivElement>();
   const rowH = size.height > 0 ? size.height / visRows : 180;
+  const dayPress = useLongPressCreate(onCreateEvent);
 
   useSnapScroll({
     ref: yearRef,
@@ -38,6 +49,7 @@ export const YearView = memo(function YearView({ date, now, events, onOpen, mark
     stepPx: rowH,
     anchorKey: `${anchorMonth.getTime()}|${cols}`,
     onShift: (deltaRows) => onAnchorChange?.(addMonths(anchorMonth, deltaRows * cols)),
+    onLiveShift: (deltaRows) => onLiveDate?.(deltaRows === 0 ? null : addMonths(anchorMonth, deltaRows * cols)),
   });
 
   // dayKey -> ordered member ids with events that day
@@ -92,7 +104,15 @@ export const YearView = memo(function YearView({ date, now, events, onOpen, mark
                           key={dk}
                           className={`year-day ${isSameDay(d, now) ? 'today' : ''} ${markClass(marks.get(dk))}`}
                           title={[...(marks.get(dk)?.publicNames ?? []), ...(marks.get(dk)?.schoolNames ?? [])].join(', ') || undefined}
-                          onClick={() => onOpen('day', d)}
+                          onPointerDown={(e) => dayPress.onPointerDown(d, e)}
+                          onPointerMove={dayPress.onPointerMove}
+                          onPointerUp={dayPress.onPointerUp}
+                          onPointerCancel={dayPress.onPointerCancel}
+                          onPointerLeave={dayPress.onPointerLeave}
+                          onContextMenu={dayPress.onContextMenu}
+                          onClick={() => {
+                            if (!dayPress.shouldIgnoreClick()) onOpen('day', d);
+                          }}
                         >
                           <span>{d.getDate()}</span>
                           <span className="year-dots">

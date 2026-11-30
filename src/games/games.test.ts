@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, emptyField, isLost, isWon, layMines, neighbours, open } from './logic/mines';
 import { KINDS, LAYOUT, findPair, isFree, newDeal, reshuffle } from './logic/tiles';
-import { SIZE, collapse, findMatches, findMove, kindsOf, newBoard } from './logic/gems';
+import { SIZE, collapse, findMatchRuns, findMatches, findMove, kindsOf, newBoard } from './logic/gems';
 import { FIELD_H, FIELD_W, PADDLE_X, newDuel, step, winner, type Duel } from './logic/paddle';
+import { BRICK_FIELD_H, buildLevel, launchBall, newBrickGame, stepBricks } from './logic/bricks';
+import {
+  LEFT_X,
+  RIGHT_X,
+  aiAimRocket,
+  carveCrater,
+  createTerrain,
+  groundYAt,
+  newRocketMatch,
+  playerPos,
+  pullToVelocity,
+  rocketWinner,
+  stepRocket,
+} from './logic/rockets';
+import { POCKETS, newPoolMatch, poolRemaining, pullCueShot, stepPool } from './logic/pool';
+import { COURSES, gateRect, newGolfMatch, pullPuttShot, stepMinigolf } from './logic/minigolf';
 import { gate, parseGamesSettings, type GamesSettings } from './store';
 
 /** a small seeded random, so the tests are repeatable */
@@ -90,16 +106,21 @@ describe('gem row', () => {
     const m = findMatches(k);
     expect([0, 1, 2].every((i) => m.has(i))).toBe(true);
     expect([3, 4, 5, 6].every((y) => m.has(y * SIZE + 4))).toBe(true);
+    const runs = findMatchRuns(k);
+    expect(runs).toContainEqual({ axis: 'h', line: 0, from: 0, to: 2, kind: 5 });
+    expect(runs).toContainEqual({ axis: 'v', line: 4, from: 3, to: 6, kind: 4 });
   });
 
-  it('lets gems fall and fills the gaps from the top', () => {
+  it('lets gems fall and records drop distances for collapsing and fresh gems', () => {
     const board = newBoard(seeded(7));
     const bottom = SIZE * (SIZE - 1);
     const above = board[bottom - SIZE];
-    const { board: next, fresh } = collapse(board, new Set([bottom]), seeded(8));
+    const { board: next, fresh, drops } = collapse(board, new Set([bottom]), seeded(8));
     expect(next[bottom].id).toBe(above.id);
     expect(fresh.size).toBe(1);
     expect(fresh.has(next[0].id)).toBe(true);
+    expect(drops.get(above.id)).toBe(1);
+    expect(drops.get(next[0].id)).toBe(1);
   });
 });
 
@@ -112,6 +133,195 @@ describe('paddle duel', () => {
     for (let i = 0; i < 20; i++) d = step(d, 0.02).duel;
     expect(d.score).toEqual([1, 0]);
     expect(winner({ ...d, score: [7, 3] })).toBe('left');
+  });
+});
+
+describe('brick breaker', () => {
+  it('builds distinct patterns across levels and advances when all bricks break', () => {
+    const l1 = buildLevel(1, seeded(1));
+    const l2 = buildLevel(2, seeded(2));
+    expect(l1.length).toBeGreaterThan(30);
+    expect(l2.length).not.toBe(l1.length);
+
+    const g = {
+      ...newBrickGame(seeded(1)),
+      launched: true,
+      bricks: [{ id: 1, x: 70, y: 20, w: 20, h: 6, hp: 1, maxHp: 1, color: '#f43f5e' }],
+      balls: [{ x: 80, y: 27, vx: 0, vy: -80 }],
+    };
+    const res = stepBricks(g, 0.03, seeded(3));
+    expect(res.events.some((e) => e.type === 'levelClear')).toBe(true);
+    expect(res.game.level).toBe(2);
+    expect(res.game.bricks.length).toBeGreaterThan(10);
+  });
+
+  it('supports pierce fireball, floor shield, and multiball power-ups', () => {
+    const base = { ...newBrickGame(seeded(4)), launched: true };
+    // Pierce passes straight through a brick without reversing vy
+    const pierceRes = stepBricks(
+      {
+        ...base,
+        pierceTimer: 5,
+        bricks: [
+          { id: 1, x: 70, y: 20, w: 20, h: 6, hp: 2, maxHp: 2, color: '#f43f5e' },
+          { id: 2, x: 10, y: 10, w: 10, h: 5, hp: 1, maxHp: 1, color: '#0ea5e9' },
+        ],
+        balls: [{ x: 80, y: 27, vx: 0, vy: -80 }],
+      },
+      0.03,
+    );
+    expect(pierceRes.game.balls[0].vy).toBeLessThan(0);
+    expect(pierceRes.events.some((e) => e.type === 'brickBreak')).toBe(true);
+
+    // Shield bounces ball back up instead of losing a life
+    const shieldRes = stepBricks(
+      {
+        ...base,
+        shieldTimer: 5,
+        balls: [{ x: 80, y: BRICK_FIELD_H - 2, vx: 0, vy: 60 }],
+      },
+      0.03,
+    );
+    expect(shieldRes.game.lives).toBe(3);
+    expect(shieldRes.game.balls[0].vy).toBeLessThan(0);
+    expect(shieldRes.events.some((e) => e.type === 'shield')).toBe(true);
+
+    // Catching multiball spawns extra balls cleanly
+    const multiRes = stepBricks(
+      {
+        ...base,
+        balls: [launchBall(base.paddleX, 1, seeded(5))],
+        drops: [{ id: 1, kind: 'multi', x: base.paddleX, y: 90, vy: 80 }],
+      },
+      0.03,
+    );
+    expect(multiRes.game.balls.length).toBe(3);
+  });
+});
+
+describe('rocket duel', () => {
+  it('converts Angry-Birds slingshot drag into clamped arc velocities', () => {
+    expect(pullToVelocity(20, 70, 21, 70).valid).toBe(false);
+    const shot = pullToVelocity(20, 70, 5, 85);
+    expect(shot.valid).toBe(true);
+    expect(shot.vx).toBeGreaterThan(0);
+    expect(shot.vy).toBeLessThan(0);
+    expect(shot.angleDeg).toBe(45);
+    expect(pullToVelocity(20, 70, -100, 150).power).toBe(100);
+  });
+
+  it('carves craters on mountain impacts, scores hits on opponent, and resolves winner', () => {
+    const terrain = createTerrain(seeded(10));
+    expect(terrain).toHaveLength(160);
+    const before = terrain[80];
+    const cratered = carveCrater(terrain, 80, 6);
+    expect(cratered[80]).toBeLessThan(before);
+
+    const m = newRocketMatch(seeded(11));
+    const rightP = playerPos(m.terrain, 'right');
+    const hitMatch = {
+      ...m,
+      rocket: { x: rightP.x - 1, y: rightP.y - 1, vx: 20, vy: 20, owner: 'left' as const },
+    };
+    const res = stepRocket(hitMatch, 0.02, seeded(12));
+    expect(res.event).toMatchObject({ type: 'impact', hit: 'right' });
+    expect(res.match.hp[1]).toBe(2);
+    expect(res.match.turn).toBe('right');
+    expect(rocketWinner([3, 0])).toBe('left');
+    expect(rocketWinner([0, 2])).toBe('right');
+
+    const ai = aiAimRocket(res.match, seeded(13));
+    expect(ai.vx).toBeLessThan(0);
+    expect(ai.vy).toBeLessThan(0);
+    expect(groundYAt(m.terrain, LEFT_X)).toBeCloseTo(groundYAt(m.terrain, RIGHT_X), 0);
+  });
+});
+
+describe('pool billiards', () => {
+  it('racks cue + 10 object balls, converts slingshot drag, pots balls and handles cue scratches', () => {
+    const m = newPoolMatch();
+    expect(m.balls).toHaveLength(11);
+    expect(poolRemaining(m.balls)).toBe(10);
+    expect(pullCueShot(30, 50, 31, 50).valid).toBe(false);
+    const shot = pullCueShot(30, 50, 15, 50);
+    expect(shot.valid).toBe(true);
+    expect(shot.vx).toBeGreaterThan(0);
+
+    // Direct pot keeps player turn
+    const target = m.balls[1];
+    const pk = POCKETS[2];
+    const pottingMatch = {
+      ...m,
+      moving: true,
+      balls: m.balls.map((b) => (b.id === target.id ? { ...b, x: pk.x - 1, y: pk.y - 1, vx: 30, vy: 0 } : b)),
+    };
+    const potRes = stepPool(pottingMatch, 0.02);
+    expect(potRes.events.some((e) => e.type === 'pot')).toBe(true);
+    expect(potRes.match.scores[0]).toBe(1);
+    expect(potRes.match.turn).toBe('left');
+
+    // Scratching the cue ball logs foul, switches turn, and respawns cue ball when stopped
+    const scratchMatch = {
+      ...m,
+      moving: true,
+      balls: m.balls.map((b) => (b.id === 0 ? { ...b, x: POCKETS[0].x, y: POCKETS[0].y, vx: -5, vy: 0 } : b)),
+    };
+    const scratchRes = stepPool(scratchMatch, 0.02);
+    expect(scratchRes.events.some((e) => e.type === 'foul')).toBe(true);
+    expect(scratchRes.match.balls[0].potted).toBe(false);
+    expect(scratchRes.match.turn).toBe('right');
+  });
+});
+
+describe('mini golf', () => {
+  it('defines 6 courses, computes putts, sinks ball into cup, and applies water penalty', () => {
+    expect(COURSES).toHaveLength(6);
+    expect(pullPuttShot(24, 50, 24.5, 50).valid).toBe(false);
+    const putt = pullPuttShot(24, 50, 10, 50);
+    expect(putt.valid).toBe(true);
+    expect(putt.vx).toBeGreaterThan(0);
+
+    // Moving gate oscillates cleanly on course 5
+    const g5 = COURSES[4].gate!;
+    expect(gateRect(g5, 0).y).not.toBe(gateRect(g5, 0.7).y);
+
+    // Sinking ball on course 1 advances to course 2
+    const m = newGolfMatch();
+    const hole = COURSES[0].hole;
+    const sunkMatch = {
+      ...m,
+      moving: true,
+      balls: [{ ...m.balls[0], x: hole.x - 0.5, y: hole.y, vx: 15, vy: 0, holeStrokes: 2 }, m.balls[1]] as typeof m.balls,
+    };
+    const res = stepMinigolf(sunkMatch, 0.02, false);
+    expect(res.holeComplete).toBe(true);
+    expect(res.match.holeIndex).toBe(1);
+
+    // Water hazard on course 4 adds penalty stroke and restores ball to last safe spot
+    const waterPool = COURSES[3].water[0];
+    const mWater = {
+      ...newGolfMatch(),
+      holeIndex: 3,
+      totals: [1, 0] as [number, number],
+      moving: true,
+      balls: [
+        {
+          x: waterPool.x + 2,
+          y: waterPool.y + 2,
+          vx: 10,
+          vy: 0,
+          lastX: 20,
+          lastY: 50,
+          sunk: false,
+          holeStrokes: 1,
+        },
+        m.balls[1],
+      ] as typeof m.balls,
+    };
+    const waterRes = stepMinigolf(mWater, 0.02, false);
+    expect(waterRes.events.some((e) => e.type === 'water')).toBe(true);
+    expect(waterRes.match.totals[0]).toBe(2);
+    expect(waterRes.match.balls[0].x).toBe(20);
   });
 });
 

@@ -16,7 +16,6 @@ export type SymbolSet =
   | 'openmoji-line'
   | 'tabler'
   | 'phosphor'
-  | 'phosphor-duotone'
   | 'lucide';
 
 /** 'image' = coloured picture, 'mask' = one-colour shape tinted via CSS (department colour) */
@@ -43,7 +42,6 @@ const SETS: Omit<SymbolSetInfo, 'label' | 'note'>[] = [
   { id: 'openmoji-line', group: 'mono', mode: 'mask', ext: 'svg' },
   { id: 'tabler', group: 'line', mode: 'mask', ext: 'svg' },
   { id: 'phosphor', group: 'line', mode: 'mask', ext: 'svg' },
-  { id: 'phosphor-duotone', group: 'line', mode: 'mask', ext: 'svg' },
   { id: 'lucide', group: 'line', mode: 'mask', ext: 'svg' },
 ];
 

@@ -12,23 +12,57 @@ export interface Gem {
 let nextId = 1;
 const gem = (kind: number): Gem => ({ id: nextId++, kind });
 
+export interface MatchRun {
+  axis: 'h' | 'v';
+  /** row index for 'h', col index for 'v' */
+  line: number;
+  from: number;
+  to: number;
+  kind: number;
+}
+
+/** Returns contiguous 3+ horizontal and vertical match runs for visual effects. */
+export function findMatchRuns(kinds: number[], size = SIZE): MatchRun[] {
+  const runs: MatchRun[] = [];
+  for (let y = 0; y < size; y++) {
+    let x = 0;
+    while (x <= size - 3) {
+      const k = kinds[y * size + x];
+      if (k >= 0 && kinds[y * size + x + 1] === k && kinds[y * size + x + 2] === k) {
+        let to = x + 2;
+        while (to + 1 < size && kinds[y * size + to + 1] === k) to++;
+        runs.push({ axis: 'h', line: y, from: x, to, kind: k });
+        x = to + 1;
+      } else {
+        x++;
+      }
+    }
+  }
+  for (let x = 0; x < size; x++) {
+    let y = 0;
+    while (y <= size - 3) {
+      const k = kinds[y * size + x];
+      if (k >= 0 && kinds[(y + 1) * size + x] === k && kinds[(y + 2) * size + x] === k) {
+        let to = y + 2;
+        while (to + 1 < size && kinds[(to + 1) * size + x] === k) to++;
+        runs.push({ axis: 'v', line: x, from: y, to, kind: k });
+        y = to + 1;
+      } else {
+        y++;
+      }
+    }
+  }
+  return runs;
+}
+
 /** all cells that are part of a row or column of three or more */
 export function findMatches(kinds: number[], size = SIZE): Set<number> {
   const out = new Set<number>();
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const i = y * size + x;
-      const k = kinds[i];
-      if (k < 0) continue;
-      if (x <= size - 3 && kinds[i + 1] === k && kinds[i + 2] === k) {
-        let e = x;
-        while (e < size && kinds[y * size + e] === k) out.add(y * size + e++);
-      }
-      if (y <= size - 3 && kinds[i + size] === k && kinds[i + 2 * size] === k) {
-        let e = y;
-        while (e < size && kinds[e * size + x] === k) out.add(e++ * size + x);
-      }
+  for (const r of findMatchRuns(kinds, size)) {
+    for (let pos = r.from; pos <= r.to; pos++) {
+      out.add(r.axis === 'h' ? r.line * size + pos : pos * size + r.line);
     }
+  }
   return out;
 }
 
@@ -70,27 +104,39 @@ export function newBoard(rnd = Math.random, size = SIZE): Gem[] {
 
 /**
  * Removes the matched cells, lets the gems above fall down and fills the gaps from the top.
- * `fresh` = ids of the new gems (they fall in from above the board).
+ * `fresh` = ids of the new gems; `drops` = number of rows each falling gem travels down.
  */
-export function collapse(board: Gem[], removed: Set<number>, rnd = Math.random, size = SIZE): { board: Gem[]; fresh: Set<number> } {
+export function collapse(
+  board: Gem[],
+  removed: Set<number>,
+  rnd = Math.random,
+  size = SIZE,
+): { board: Gem[]; fresh: Set<number>; drops: Map<number, number> } {
   const out: (Gem | null)[] = [...board];
   const fresh = new Set<number>();
+  const drops = new Map<number, number>();
   for (let x = 0; x < size; x++) {
-    const column: Gem[] = [];
+    const column: { gem: Gem; oldY: number }[] = [];
     for (let y = size - 1; y >= 0; y--) {
       const i = y * size + x;
-      if (!removed.has(i)) column.push(board[i]);
+      if (!removed.has(i)) column.push({ gem: board[i], oldY: y });
     }
+    const missing = size - column.length;
     for (let y = size - 1, c = 0; y >= 0; y--, c++) {
-      let g = column[c];
-      if (!g) {
-        g = gem(Math.floor(rnd() * KINDS));
+      const survivor = column[c];
+      if (survivor) {
+        out[y * size + x] = survivor.gem;
+        const delta = y - survivor.oldY;
+        if (delta > 0) drops.set(survivor.gem.id, delta);
+      } else {
+        const g = gem(Math.floor(rnd() * KINDS));
         fresh.add(g.id);
+        out[y * size + x] = g;
+        if (missing > 0) drops.set(g.id, missing);
       }
-      out[y * size + x] = g;
     }
   }
-  return { board: out as Gem[], fresh };
+  return { board: out as Gem[], fresh, drops };
 }
 
 export const kindsOf = (board: Gem[]) => board.map((g) => g.kind);

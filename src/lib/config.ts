@@ -111,7 +111,7 @@ export const DEFAULT_SETTINGS: Settings = {
   birthdaysCalendarEnabled: true,
 };
 
-const STYLE_IDS: UiStyle[] = ['wally', 'classic', 'clear', 'flow', 'aurora', 'nodes', 'minimal'];
+const STYLE_IDS: UiStyle[] = ['wally', 'classic', 'clear', 'flow', 'aurora', 'minimal'];
 
 /** The styles with name and short description in the active language. */
 export const UI_STYLES: { id: UiStyle; label: string; note: string }[] = STYLE_IDS.map((id) => ({
@@ -233,6 +233,7 @@ export function parseConfig(raw: unknown): AppConfig {
   if (!STYLE_IDS.includes(settings.style)) settings.style = DEFAULT_SETTINGS.style;
   // backups from before the language setting: 'auto' (= device language)
   if (!isLanguageSetting(settings.language)) settings.language = DEFAULT_SETTINGS.language;
+  if ((s.symbols as unknown) === 'phosphor-duotone') settings.symbols = 'phosphor';
   if (!isSymbolSet(settings.symbols)) settings.symbols = DEFAULT_SETTINGS.symbols;
   if (!isWeatherIconSet(settings.weatherIcons)) settings.weatherIcons = DEFAULT_SETTINGS.weatherIcons;
 

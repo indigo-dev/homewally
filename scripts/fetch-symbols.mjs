@@ -63,7 +63,6 @@ export const SETS = [
   { id: 'openmoji-line', ext: 'svg', url: (e) => `${OPENMOJI}/black/svg/${emojiKey(e).toUpperCase()}.svg` },
   { id: 'tabler', ext: 'svg', url: (e) => line(0)(e) && `${TABLER}/${line(0)(e)}.svg` },
   { id: 'phosphor', ext: 'svg', url: (e) => line(1)(e) && `${PHOSPHOR}/regular/${line(1)(e)}.svg` },
-  { id: 'phosphor-duotone', ext: 'svg', url: (e) => line(1)(e) && `${PHOSPHOR}/duotone/${line(1)(e)}-duotone.svg` },
   { id: 'lucide', ext: 'svg', url: (e) => line(2)(e) && `${LUCIDE}/${line(2)(e)}.svg` },
 ];
 

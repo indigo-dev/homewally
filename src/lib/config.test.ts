@@ -27,6 +27,14 @@ describe('parseConfig', () => {
     const style = (s: string) => parseConfig({ ...base, settings: { style: s } }).settings.style;
     expect(style('aurora')).toBe('aurora');
     expect(style('sonoma')).toBe(DEFAULT_SETTINGS.style);
+    expect(style('nodes')).toBe(DEFAULT_SETTINGS.style);
+  });
+
+  it('migrates legacy phosphor-duotone symbol set to phosphor', () => {
+    const sym = (s: string) => parseConfig({ ...base, settings: { symbols: s } }).settings.symbols;
+    expect(sym('phosphor')).toBe('phosphor');
+    expect(sym('phosphor-duotone')).toBe('phosphor');
+    expect(sym('unknown-set')).toBe(DEFAULT_SETTINGS.symbols);
   });
 
   it('has the school area on unless it was switched off', () => {

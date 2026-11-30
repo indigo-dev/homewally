@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTapOrLongPress } from '../lib/hooks';
 import type { Member, ViewMode } from '../types';
 import { fmt, fmtTime } from '../lib/dates';
@@ -6,45 +6,39 @@ import { useMinute } from '../lib/clock';
 import { useStore } from '../store';
 import { Avatar } from './Avatar';
 import { GlyphIcon } from './Icon';
-import { WeatherChip } from '../weather/WeatherChip';
 import { t } from '../i18n';
 
 const VIEWS: ViewMode[] = ['days', 'week', 'month', 'year', 'agenda'];
 
 interface Props {
   title: string;
+  subscribeLiveTitle?: (fn: (text: string | null) => void) => () => void;
   view: ViewMode;
   loading: boolean;
   /** day count of the 'days' view */
   multiDays: number;
   onMultiDays: (n: number) => void;
   onView: (v: ViewMode) => void;
-  onStep: (dir: 1 | -1) => void;
   onToday: () => void;
   onRefresh: () => void;
   onSettings: () => void;
-  onWeather: () => void;
-  /** creates a new event in the local family calendar (omitted when disabled) */
-  onAddEvent?: () => void;
   /** person filter – shares the second row with the view switch, so the title gets the first row */
   filter?: ReactNode;
-  /** today is outside the visible range – then "Heute" is the one action that glows */
+  /** today is outside the visible range – when false, "Heute" appears selected like an active tab */
   away?: boolean;
 }
 
 export function Header({
   title,
+  subscribeLiveTitle,
   view,
   loading,
   multiDays,
   onMultiDays,
   onView,
-  onStep,
   onToday,
   onRefresh,
   onSettings,
-  onWeather,
-  onAddEvent,
   filter,
   away = false,
 }: Props) {
@@ -55,26 +49,14 @@ export function Header({
     <>
       <header className="topbar cal-topbar">
         <div className="topbar-left">
-          <Title text={title} />
+          <Title text={title} subscribeLive={subscribeLiveTitle} />
           <div className="nav">
-            <button className="icon-btn" onClick={() => onStep(-1)} aria-label={t('common.back')}>
-              <GlyphIcon glyph="‹" name="back" />
-            </button>
-            <button className={`btn ${away ? 'away' : ''}`} onClick={onToday}>
+            <button className={`btn ${away ? '' : 'today-active'}`} aria-pressed={!away} onClick={onToday}>
               {t('common.today')}
-            </button>
-            <button className="icon-btn" onClick={() => onStep(1)} aria-label={t('common.forward')}>
-              <GlyphIcon glyph="›" name="forward" />
             </button>
           </div>
         </div>
         <div className="topbar-right">
-          {onAddEvent && (
-            <button className="btn primary cal-add-btn" onClick={onAddEvent}>
-              {t('calendar.local.addBtn')}
-            </button>
-          )}
-          <WeatherChip onClick={onWeather} />
           <Clock />
           <button className={`icon-btn ${loading ? 'spin' : ''}`} onClick={onRefresh} aria-label={t('common.refresh')}>
             <GlyphIcon glyph="⟳" name="refresh" />
@@ -128,8 +110,15 @@ export function Header({
 }
 
 /** "November 2026" -> month bold, year as its own span (some styles set it lighter). */
-function Title({ text }: { text: string }) {
-  const m = /^(.*\S)\s+(\d{4})$/.exec(text);
+function Title({ text, subscribeLive }: { text: string; subscribeLive?: (fn: (t: string | null) => void) => () => void }) {
+  const [override, setOverride] = useState<{ forText: string; value: string } | null>(null);
+  useEffect(
+    () => (subscribeLive ? subscribeLive((value) => setOverride(value === null ? null : { forText: text, value })) : undefined),
+    [subscribeLive, text],
+  );
+
+  const shown = override && override.forText === text ? override.value : text;
+  const m = /^(.*\S)\s+(\d{4})$/.exec(shown);
   return (
     <h1 className="title">
       {m ? (
@@ -137,7 +126,7 @@ function Title({ text }: { text: string }) {
           {m[1]} <span className="title-year">{m[2]}</span>
         </>
       ) : (
-        text
+        shown
       )}
     </h1>
   );

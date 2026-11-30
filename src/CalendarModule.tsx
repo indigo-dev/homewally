@@ -27,11 +27,10 @@ interface Props {
   reloadKey: number;
   settingsOpen: boolean;
   onSettings: () => void;
-  onWeather: () => void;
   onOpenTimetable?: (memberId: string) => void;
 }
 
-export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather, onOpenTimetable }: Props) {
+export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTimetable }: Props) {
   const { settings, updateSettings, members, calendars, selectedIds, memberById } = useStore();
   const { events: localList, upsert: upsertLocal, remove: removeLocal } = useLocalEvents();
   const { birthdays: bdayList, upsert: upsertBday, remove: removeBday } = useBirthdays();
@@ -191,24 +190,68 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather,
   // is today currently visible on screen?
   const showsToday = today >= visibleRange.start && today < visibleRange.end;
 
-  const viewProps = useMemo(
-    () => ({ date, now: today, events: visible, onEvent: setSelected, onOpen: open, marks, onAnchorChange: setDate }),
-    [date, today, visible, open, marks],
+  const liveTitleSubs = useRef(new Set<(text: string | null) => void>());
+  const subscribeLiveTitle = useCallback((fn: (text: string | null) => void) => {
+    liveTitleSubs.current.add(fn);
+    return () => {
+      liveTitleSubs.current.delete(fn);
+    };
+  }, []);
+  const onLiveDate = useCallback(
+    (d: Date | null) => {
+      const next = d ? rollingTitle(view, d, settings.weekStartsOn, nDays) : null;
+      for (const fn of liveTitleSubs.current) fn(next);
+    },
+    [view, settings.weekStartsOn, nDays],
   );
 
-  const defaultEventDate = useMemo(() => {
-    if (showsToday) return today;
-    if (view === 'month') {
-      const dom = dominantMonth(date);
-      return new Date(dom.year, dom.month, 1);
-    }
-    return date;
-  }, [showsToday, today, view, date]);
+  const createEvent = useCallback(
+    (d: Date, startTime?: string, endTime?: string) => {
+      if (settings.localCalendarEnabled && members.length > 0) {
+        const who = selectedIds.size > 0 ? [...selectedIds] : members.map((m) => m.id);
+        const base = newLocalEvent(who, toYmd(d));
+        const ev: LocalEvent = startTime
+          ? { ...base, allDay: false, startTime, endTime: endTime && endTime > startTime ? endTime : startTime }
+          : base;
+        setEditingLocal({ ev, isNew: true });
+      } else if (settings.birthdaysCalendarEnabled) {
+        setEditingBday({ b: newBirthday(d), isNew: true });
+      }
+    },
+    [settings.localCalendarEnabled, settings.birthdaysCalendarEnabled, members, selectedIds],
+  );
+
+  const viewProps = useMemo(
+    () => ({
+      date,
+      now: today,
+      events: visible,
+      onEvent: setSelected,
+      onOpen: open,
+      marks,
+      onAnchorChange: setDate,
+      onLiveDate,
+      onCreateEvent: (settings.localCalendarEnabled && members.length > 0) || settings.birthdaysCalendarEnabled ? createEvent : undefined,
+    }),
+    [
+      date,
+      today,
+      visible,
+      open,
+      marks,
+      onLiveDate,
+      settings.localCalendarEnabled,
+      settings.birthdaysCalendarEnabled,
+      members.length,
+      createEvent,
+    ],
+  );
 
   return (
     <>
       <Header
         title={rollingTitle(view, date, settings.weekStartsOn, nDays)}
+        subscribeLiveTitle={subscribeLiveTitle}
         view={view}
         multiDays={nDays}
         onMultiDays={(n) => setDayCount(n)}
@@ -221,23 +264,9 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather,
             setDate(anchorForView(v, base, settings.weekStartsOn));
           });
         }}
-        onStep={step}
         onToday={() => setDate(anchorForView(view, new Date(), settings.weekStartsOn))}
         onRefresh={() => setNonce((n) => n + 1)}
         onSettings={onSettings}
-        onWeather={onWeather}
-        onAddEvent={
-          (settings.localCalendarEnabled && members.length > 0) || settings.birthdaysCalendarEnabled
-            ? () => {
-                if (settings.localCalendarEnabled && members.length > 0) {
-                  const who = selectedIds.size > 0 ? [...selectedIds] : members.map((m) => m.id);
-                  setEditingLocal({ ev: newLocalEvent(who, toYmd(defaultEventDate)), isNew: true });
-                } else {
-                  setEditingBday({ b: newBirthday(defaultEventDate), isNew: true });
-                }
-              }
-            : undefined
-        }
         filter={<MemberFilter issues={memberIssues} onIssue={setBanner} />}
         away={!showsToday}
       />
@@ -288,7 +317,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onWeather,
       {editingLocal && (
         <EventEditor
           initial={editingLocal.ev}
-          initialDate={date}
+          initialDate={editingLocal.ev.date ? new Date(`${editingLocal.ev.date}T00:00:00`) : date}
           isNew={editingLocal.isNew}
           onSave={(ev) => {
             upsertLocal(ev);

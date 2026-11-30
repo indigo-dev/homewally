@@ -98,7 +98,7 @@ export interface Settings {
   birthdaysCalendarEnabled: boolean;
 }
 
-export type UiStyle = 'wally' | 'classic' | 'clear' | 'flow' | 'aurora' | 'nodes' | 'minimal';
+export type UiStyle = 'wally' | 'classic' | 'clear' | 'flow' | 'aurora' | 'minimal';
 
 export interface AppConfig {
   schemaVersion: 3;

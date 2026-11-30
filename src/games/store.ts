@@ -7,8 +7,8 @@ import { dayKey } from '../lib/dates';
  * player, and who played last.
  */
 
-export type GameId = 'mines' | 'tiles' | 'gems' | 'paddle';
-export const GAME_IDS: GameId[] = ['mines', 'tiles', 'gems', 'paddle'];
+export type GameId = 'mines' | 'tiles' | 'gems' | 'paddle' | 'bricks' | 'rockets' | 'pool' | 'minigolf';
+export const GAME_IDS: GameId[] = ['mines', 'tiles', 'gems', 'paddle', 'bricks', 'rockets', 'pool', 'minigolf'];
 
 export interface GamesSettings {
   enabled: boolean;

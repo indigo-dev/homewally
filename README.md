@@ -39,14 +39,14 @@ The app speaks German and English (Settings → Device, or the device language).
 - **To-dos:** a free pin board with notes per person; move them around, pinch to resize, tick them off.
 - **Shopping:** a pantry of everyday items to tap onto the list, sorted by department; tick items off in the store or
   right on the overview, or clear the entire list with one click (with confirmation, Undo and voice command). The list
-  automatically compacts in three density stages as it grows, and offers a high-contrast multi-column **fullscreen**
+  dynamically picks the best tile density for the available vertical space, and offers a balanced multi-column **fullscreen**
   view for taking a quick phone photo.
 - **Weather:** several places as tabs (search or current location), the next hours (tap an hour for details), the coming
   days, official DWD warnings, pollen and UV index.
 - **Photos & screensaver:** an album on the device and a slideshow with clock faces (also a word clock) and today's
   events. After a set idle time – or with a tap on the clock – it runs as the screensaver.
-- **Games corner (optional):** small family games (Minefield, Tile Pairs, Gems, Paddle) with player selection, records,
-  optional daily time limit and opening hours (Settings → Device).
+- **Games corner (optional):** small family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
+  Billiards, Mini Golf) with player selection, records, optional daily time limit and opening hours (Settings → Device).
 - **Sounds & event reminders:** soft, locally synthesized Web Audio chimes for actions, games and reminders, with
   in-app volume control and quiet hours (Settings → Sounds & reminders). Upcoming timed events (subscribed and local)
   show a top reminder banner – even over the screensaver – with optional chime and spoken announcement.
@@ -70,7 +70,7 @@ The app speaks German and English (Settings → Device, or the device language).
 
 - **Styles** (Settings → Design → Style): **HomeWally** is the app's own design and the default – night indigo or
   daylight, the five-colour spectrum of the logo (every area has its colour), a warm roof gradient for actions and
-  Plus Jakarta Sans. The other styles (Classic, Glass · Clear, Glass · Flow, Glass · Aurora, Workflow · Nodes,
+  Plus Jakarta Sans. The other styles (Classic, Glass · Clear, Glass · Flow, Glass · Aurora,
   Minimal · Functional) are still available. Light/dark follows the device or is set by hand.
 - **Colours follow the style:** people, subjects and shopping departments keep the colour they were given, but each
   style draws them in its own palette (HomeWally: the logo spectrum, Minimal: muted tones, others: vivid).

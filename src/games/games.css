@@ -184,6 +184,40 @@
   .a-ball {
     fill: #fff;
   }
+  .a-hill {
+    fill: #1e3a3a;
+    stroke: #34d399;
+    stroke-width: 2;
+  }
+  .a-arc {
+    stroke: #fde047;
+    stroke-width: 1.8;
+    stroke-dasharray: 3 3;
+  }
+  .a-pool-rail {
+    fill: #5c3a21;
+  }
+  .a-pool-felt {
+    fill: #146c43;
+  }
+  .a-golf-rail {
+    fill: #784b2a;
+  }
+  .a-golf-turf {
+    fill: #15803d;
+  }
+  .a-golf-sand {
+    fill: #fde68a;
+  }
+  .a-golf-hole {
+    fill: #0f172a;
+  }
+  .a-golf-flag {
+    fill: #ef4444;
+    stroke: #f8fafc;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+  }
 
   /* locked (opening hours, time limit) */
   .games-locked {
@@ -236,6 +270,36 @@
     font-weight: 900;
     color: var(--accent);
     animation: game-pulse 0.4s ease;
+  }
+  .game-power {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  .game-power.p-pierce {
+    background: #f97316;
+  }
+  .game-power.p-shield {
+    background: #10b981;
+  }
+  .game-power.p-wide {
+    background: #a855f7;
+  }
+  .game-turn {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: #fff;
+  }
+  .game-turn.left {
+    background: #ea580c;
+  }
+  .game-turn.right {
+    background: #0284c7;
   }
   .game-hint {
     margin: 0;
@@ -393,38 +457,76 @@
     border-radius: 14%/11%;
     background: linear-gradient(180deg, #fffdf8, #f3efe6);
     border: 1px solid rgba(26, 24, 70, 0.18);
-    box-shadow:
-      3px 4px 0 #c9c1ad,
-      4px 6px 10px rgba(0, 0, 0, 0.25);
-    transition:
-      filter 0.15s ease,
-      transform 0.15s ease;
+    box-shadow: 2px 3px 0 #c9c1ad;
+    touch-action: manipulation;
+    transition: transform 0.1s ease;
   }
   .tile .sym {
     width: 62%;
     height: 62%;
   }
   .tile.blocked {
-    filter: brightness(0.82) saturate(0.75);
+    background: linear-gradient(180deg, #e5dfd2, #d4cdbd);
+    color: color-mix(in srgb, currentColor 70%, #8a8375);
+    box-shadow: 2px 3px 0 #b3ab98;
     cursor: default;
+  }
+  .tile.blocked .sym {
+    opacity: 0.62;
   }
   .tile.free:hover {
     transform: translateY(-2px);
   }
   .tile.on {
     background: linear-gradient(180deg, #ffe7c2, #ffd08a);
-    border-color: #fb923c;
-    transform: translateY(-3px);
+    border-color: #f97316;
+    box-shadow:
+      0 0 0 2px #f97316,
+      2px 4px 0 #d97706;
+    transform: translateY(-3px) scale(1.03);
+  }
+  .tile.mismatch {
+    animation: game-shake 0.24s ease-in-out;
+    border-color: #ef4444;
+  }
+  .tile-burst {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 16%;
+    border: 2.5px solid #fbbf24;
+    background: radial-gradient(circle, rgba(251, 191, 36, 0.45), rgba(251, 146, 60, 0.05) 70%);
+    animation: tile-burst 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   }
   .tile.hint {
     animation: tile-hint 0.9s ease-in-out 2;
+  }
+  @keyframes tile-burst {
+    0% {
+      opacity: 1;
+      transform: scale(0.9);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.38);
+    }
+  }
+  @keyframes game-shake {
+    25% {
+      transform: translateX(-4px);
+    }
+    50% {
+      transform: translateX(4px);
+    }
+    75% {
+      transform: translateX(-3px);
+    }
   }
   @keyframes tile-hint {
     50% {
       transform: translateY(-5px);
       box-shadow:
         0 0 0 3px #fb923c,
-        4px 6px 10px rgba(0, 0, 0, 0.25);
+        2px 3px 0 #c9c1ad;
     }
   }
 
@@ -438,6 +540,12 @@
     box-shadow: inset 0 0 0 1px var(--line);
     touch-action: none;
     overflow: hidden;
+    contain: layout paint;
+  }
+  .gems-board.combo-flash {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, #fbbf24 75%, transparent),
+      0 0 24px rgba(251, 191, 36, 0.3);
   }
   .gem {
     position: absolute;
@@ -451,46 +559,155 @@
     place-items: center;
     border-radius: 22%;
     transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%));
-    /* soft: a long, gently easing glide instead of a short jerk */
-    transition:
-      transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 0.3s ease;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .gem-svg {
     display: block;
     width: 80%;
     height: 80%;
-    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25));
     transition:
-      transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-      opacity 0.3s ease;
+      transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.22s ease;
   }
   .gem.on {
     background: color-mix(in srgb, var(--accent) 22%, transparent);
   }
   .gem.on .gem-svg {
-    transform: scale(1.12);
+    transform: scale(1.14);
   }
-  /* a match shrinks and fades instead of vanishing */
+  .gem.shake {
+    animation: gem-shake 0.24s ease-in-out;
+  }
+  /* a match flashes up briefly, then shrinks away */
   .gem.pop .gem-svg {
-    transform: scale(0.2) rotate(-25deg);
+    transform: scale(0.12) rotate(-25deg);
     opacity: 0;
     transition:
-      transform 0.32s cubic-bezier(0.55, 0, 0.75, 0.2),
-      opacity 0.28s ease-in;
+      transform 0.25s cubic-bezier(0.55, 0, 0.75, 0.2),
+      opacity 0.22s ease-in;
   }
-  /* new gems float down, the lower ones a little earlier */
-  .gem.fresh {
-    animation: gem-drop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-    animation-delay: calc((7 - var(--y)) * 18ms);
+  /* both existing collapsing gems and fresh gems fall smoothly from their real origin height */
+  .gem.falling {
+    transition: none;
+    animation: gem-fall var(--fall-dur, 280ms) cubic-bezier(0.22, 1.05, 0.36, 1) both;
   }
   .gem.hint .gem-svg {
     animation: gem-wiggle 0.6s ease-in-out 3;
   }
-  @keyframes gem-drop {
-    from {
-      transform: translate(calc(var(--x) * 100%), calc((var(--y) - 3) * 100%));
+  .gems-fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .gem-bolts {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .gem-bolt-glow {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.75;
+    animation: gem-bolt-flash 0.27s ease-out forwards;
+  }
+  .gem-bolt-core {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    animation: gem-bolt-flash 0.27s ease-out forwards;
+  }
+  .gem-burst {
+    position: absolute;
+    width: 12.5%;
+    height: 12.5%;
+    border-radius: 50%;
+    border: 2px solid var(--fx-col, #fff);
+    background: radial-gradient(
+      circle,
+      rgba(255, 255, 255, 0.8),
+      color-mix(in srgb, var(--fx-col, #fff) 45%, transparent) 60%,
+      transparent 72%
+    );
+    transform: translate(-50%, -50%) scale(0.35);
+    animation: gem-burst-pop 0.27s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+  .gem-pop-score {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(18, 22, 36, 0.86);
+    color: #fde047;
+    font-weight: 800;
+    font-size: clamp(0.85rem, 2.6cqh, 1.25rem);
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    animation: gem-score-rise 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+  @keyframes gem-fall {
+    0% {
+      transform: translate(calc(var(--x) * 100%), calc((var(--y) - var(--drop, 1)) * 100%));
+    }
+    88% {
+      transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100% + 2.5%));
+    }
+    100% {
+      transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%));
+    }
+  }
+  @keyframes gem-shake {
+    25% {
+      transform: translate(calc(var(--x) * 100% - 4%), calc(var(--y) * 100%));
+    }
+    50% {
+      transform: translate(calc(var(--x) * 100% + 4%), calc(var(--y) * 100%));
+    }
+    75% {
+      transform: translate(calc(var(--x) * 100% - 2%), calc(var(--y) * 100%));
+    }
+  }
+  @keyframes gem-bolt-flash {
+    0% {
       opacity: 0;
+      stroke-width: 1;
+    }
+    25% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes gem-burst-pop {
+    0% {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(0.35);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(1.35);
+    }
+  }
+  @keyframes gem-score-rise {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -35%) scale(0.8);
+    }
+    30% {
+      opacity: 1;
+      transform: translate(-50%, -60%) scale(1.08);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -105%) scale(0.95);
     }
   }
   @keyframes gem-wiggle {
@@ -499,6 +716,23 @@
     }
     75% {
       transform: rotate(12deg) scale(1.08);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tile,
+    .gem,
+    .gem-svg {
+      transition: none;
+    }
+    .tile.mismatch,
+    .tile-burst,
+    .gem.falling,
+    .gem.shake,
+    .gem-bolt-glow,
+    .gem-bolt-core,
+    .gem-burst,
+    .gem-pop-score {
+      animation: none;
     }
   }
 

@@ -12,6 +12,10 @@ export interface ViewProps {
   marks: Map<string, DayMarks>;
   /** called when continuous snap-scrolling settles at a new anchor date */
   onAnchorChange?: (date: Date) => void;
+  /** called while scrolling to preview the live scrolled anchor without committing yet */
+  onLiveDate?: (date: Date | null) => void;
+  /** creates a new local event (or birthday if local calendar is disabled) via long-press */
+  onCreateEvent?: (date: Date, startTime?: string, endTime?: string) => void;
 }
 
 export function markClass(m: DayMarks | undefined): string {
@@ -53,6 +57,7 @@ export function useSnapScroll({
   anchorKey,
   paused = false,
   onShift,
+  onLiveShift,
 }: {
   ref: RefObject<HTMLElement | null>;
   axis: 'x' | 'y';
@@ -61,20 +66,26 @@ export function useSnapScroll({
   anchorKey: string | number;
   paused?: boolean;
   onShift?: (delta: number) => void;
+  onLiveShift?: (delta: number) => void;
 }) {
   const onShiftRef = useRef(onShift);
+  const onLiveShiftRef = useRef(onLiveShift);
   const liveRef = useRef({ before, stepPx, paused });
   useLayoutEffect(() => {
     onShiftRef.current = onShift;
+    onLiveShiftRef.current = onLiveShift;
     liveRef.current = { before, stepPx, paused };
   });
 
   const touchingRef = useRef(false);
   const ignoreUntilRef = useRef(0);
   const idleTimerRef = useRef<number | undefined>(undefined);
+  const lastLiveDeltaRef = useRef(0);
+  const rafRef = useRef<number | undefined>(undefined);
 
   // Synchronously recenter the scroll container whenever the anchor commits or step width/height changes.
   useLayoutEffect(() => {
+    lastLiveDeltaRef.current = 0;
     const el = ref.current;
     if (!el || stepPx <= 0) return;
     const rest = before * stepPx;
@@ -90,8 +101,29 @@ export function useSnapScroll({
     const el = ref.current;
     if (!el) return;
 
+    const emitLive = () => {
+      rafRef.current = undefined;
+      const { before: b, stepPx: s, paused: p } = liveRef.current;
+      if (p || s <= 0 || performance.now() < ignoreUntilRef.current) return;
+      const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
+      const delta = snapDelta(pos, s, b);
+      if (delta !== lastLiveDeltaRef.current) {
+        lastLiveDeltaRef.current = delta;
+        onLiveShiftRef.current?.(delta);
+      }
+    };
+
+    const scheduleLive = () => {
+      if (!onLiveShiftRef.current || rafRef.current !== undefined) return;
+      rafRef.current = window.requestAnimationFrame(emitLive);
+    };
+
     const commit = () => {
       window.clearTimeout(idleTimerRef.current);
+      if (rafRef.current !== undefined) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = undefined;
+      }
       const { before: b, stepPx: s, paused: p } = liveRef.current;
       if (p || touchingRef.current || s <= 0 || performance.now() < ignoreUntilRef.current) return;
       const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
@@ -128,6 +160,7 @@ export function useSnapScroll({
     };
     const onScroll = () => {
       if (performance.now() < ignoreUntilRef.current) return;
+      scheduleLive();
       scheduleIdle();
     };
 
@@ -141,6 +174,7 @@ export function useSnapScroll({
     el.addEventListener('scrollend', commit, { passive: true });
     return () => {
       window.clearTimeout(idleTimerRef.current);
+      if (rafRef.current !== undefined) window.cancelAnimationFrame(rafRef.current);
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onUp);
@@ -151,6 +185,62 @@ export function useSnapScroll({
       el.removeEventListener('scrollend', commit);
     };
   }, [ref, axis]);
+}
+
+export const CREATE_LONG_PRESS_MS = 400;
+
+/**
+ * Shared long-press handler for day cells (Month / Year / Agenda / TimeGrid all-day headers).
+ * Cancels cleanly if the finger moves > 10px so scrolling stays effortless, and swallows the trailing click.
+ */
+export function useLongPressCreate(onCreate?: (date: Date) => void) {
+  const timerRef = useRef<number | undefined>(undefined);
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
+  const onCreateRef = useRef(onCreate);
+  useLayoutEffect(() => {
+    onCreateRef.current = onCreate;
+  });
+
+  const clear = () => {
+    window.clearTimeout(timerRef.current);
+    timerRef.current = undefined;
+    startRef.current = null;
+  };
+
+  useEffect(() => clear, []);
+
+  return {
+    onPointerDown: (d: Date, e: { clientX: number; clientY: number; button?: number; target: EventTarget | null }) => {
+      if (!onCreateRef.current) return;
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      if ((e.target as HTMLElement | null)?.closest('.chip-event, .more, .agenda-item')) return;
+      suppressClickRef.current = false;
+      startRef.current = { x: e.clientX, y: e.clientY };
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = undefined;
+        startRef.current = null;
+        suppressClickRef.current = true;
+        window.getSelection?.()?.removeAllRanges();
+        onCreateRef.current?.(d);
+      }, CREATE_LONG_PRESS_MS);
+    },
+    onPointerMove: (e: { clientX: number; clientY: number }) => {
+      const s = startRef.current;
+      if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) clear();
+    },
+    onPointerUp: clear,
+    onPointerCancel: clear,
+    onPointerLeave: clear,
+    onContextMenu: (e: { preventDefault: () => void }) => {
+      if (onCreateRef.current) e.preventDefault();
+    },
+    shouldIgnoreClick: () => {
+      if (!suppressClickRef.current) return false;
+      suppressClickRef.current = false;
+      return true;
+    },
+  };
 }
 
 /**

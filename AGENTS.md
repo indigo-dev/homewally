@@ -6,7 +6,7 @@ Diese Datei definiert verbindliche Qualitäts- und Architektur-Anforderungen fü
 
 ## 1. Alle Designs (Stile) sowie Hell- und Dunkelmodus
 
-HomeWally unterstützt **7 Stile** (`<html data-style="...">`: `wally`, `classic`, `clear`, `flow`, `aurora`, `nodes`, `minimal`) und **2 Farbmodi** (`<html data-mode="light|dark">`).
+HomeWally unterstützt **6 Stile** (`<html data-style="...">`: `wally`, `classic`, `clear`, `flow`, `aurora`, `minimal`) und **2 Farbmodi** (`<html data-mode="light|dark">`).
 
 - **Nur Design-Tokens verwenden:** Keine hartcodierten hellen/dunklen Hintergrund- oder Textfarben (`#fff`, `#000`, `rgba(0,0,0,...)`), außer gezielt mit geprüfter Kontrastwirkung in beiden Modi. Immer CSS-Custom-Properties nutzen: `--bg`, `--surface`, `--surface-2`, `--sheet`, `--tint-base`, `--line`, `--line-strong`, `--text`, `--muted`, `--accent`, `--accent-text`, `--today`, `--today-text`, `--ok`, `--danger`, `--radius`, `--shadow`.
 - **Glas-Themes (`aurora`, `clear`, `flow`) besonders beachten:**
@@ -142,6 +142,10 @@ HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtb
 ## 10. Allgemeine Projekt-Standards
 
 - **Audio-Feedback:** Bei passenden Nutzeraktionen (z. B. Abhaken, Anlegen, Löschen) konsistent `src/lib/sounds.ts` anbinden (respektiert Stummschaltung und Ruhezeit).
+- **Spiele-Feedback (Audio, Haptik & Visuell):** Jedes Spiel und jede Spiel-Erweiterung muss die drei Feedback-Säulen konsequent berücksichtigen:
+  - **Audio:** Passende Spielgeräusche über `playSound()` aus `src/lib/sounds.ts` (respektiert Stummschaltung, Spiele-Sound-Toggle und Ruhezeit).
+  - **Haptik:** Taktiles Feedback bei relevanten Interaktionen (Auswahl, Treffer, Match, Combo, Fehler/Punkt) über den zentralen Helper `haptic()` aus `src/lib/haptics.ts` (automatisch aktiv, sofern das Gerät Vibration unterstützt).
+  - **Visuell:** Klare, GPU-schonende Effekte und Animationen (z. B. Canvas-Partikel, Blitze, Pulse, Wackeln bei Fehlern) für direkte Rückmeldung – ohne teure `ViewTransition`-Snapshots oder CSS-`filter` auf dutzenden Spielsteinen gleichzeitig.
 - **Mitglieder-Löschung & Datenintegrität:** Wenn neue Daten auf Familienmitglieder referenzieren, beim Entfernen eines Mitglieds (`src/store.tsx`) verwaiste Referenzen sauber bereinigen.
 
 ---

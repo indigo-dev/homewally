@@ -328,6 +328,42 @@ export const de = {
       tabletWins: 'Das Tablet gewinnt.',
       wins: { zero: 'Noch kein Sieg', one: '{n} Sieg', other: '{n} Siege' },
     },
+    bricks: {
+      name: 'Steinebrecher',
+      note: 'Steine abräumen & Power-ups fangen',
+      level: 'Level {n}',
+      lives: '{n} Leben',
+      hint: 'Plattform unten verschieben · Power-ups: Feuerball, Multiball, Bodenschild & breite Plattform',
+      over: 'Keine Leben mehr',
+    },
+    rockets: {
+      name: 'Raketen-Duell',
+      note: 'Im Bogen über Berge treffen',
+      wind: 'Wind',
+      turnLeft: 'Links ist dran',
+      turnRight: 'Rechts ist dran',
+      turnTablet: 'Tablet zielt …',
+      hint: 'Direkt an der eigenen Figur nach hinten ziehen zum Zielen – beim Loslassen fliegt die Rakete',
+    },
+    pool: {
+      name: 'Billard',
+      note: 'Kugeln in möglichst wenigen Stößen versenken',
+      solo: 'Alleine',
+      strokes: 'Stöße: {n}',
+      strokesResult: { one: '{n} Zug', other: '{n} Züge' },
+      best: 'Rekord {n}',
+      left: 'noch {n}',
+      foul: 'Foul!',
+      draw: 'Unentschieden!',
+      hint: 'An der weißen Kugel nach hinten ziehen und loslassen · wer versenkt, bleibt dran',
+    },
+    minigolf: {
+      name: 'Minigolf',
+      note: '6 Bahnen mit Sand, Wasser & Schranke',
+      hole: 'Bahn {n}/{total}',
+      holeInOne: 'Hole-in-One!',
+      hint: 'Am Ball nach hinten ziehen und loslassen · Wasser kostet einen Strafschlag',
+    },
   },
   weather: {
     codes: {
@@ -1478,7 +1514,6 @@ export const de = {
     clear: { label: 'Glas · Klar', note: 'Schwebendes Glas, Kapseln' },
     flow: { label: 'Glas · Flow', note: 'Technisch, Punktraster' },
     aurora: { label: 'Glas · Aurora', note: 'Farbverläufe, Leuchten' },
-    nodes: { label: 'Workflow · Knoten', note: 'Knoten auf Punktraster' },
     minimal: { label: 'Minimal · Funktional', note: 'Reduziert, warme Grautöne' },
   },
   symbolGroups: {
@@ -1497,7 +1532,6 @@ export const de = {
     'openmoji-line': { label: 'OpenMoji Umriss', note: 'In der Farbe der Abteilung' },
     tabler: { label: 'Tabler', note: 'Gleichmäßige Linien' },
     phosphor: { label: 'Phosphor', note: 'Weiche Linien' },
-    'phosphor-duotone': { label: 'Phosphor Duoton', note: 'Linien mit Flächen' },
     lucide: { label: 'Lucide', note: 'Schlicht, viele Lebensmittel' },
   },
   weatherSets: {

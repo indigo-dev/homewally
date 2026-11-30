@@ -81,6 +81,8 @@ describe('formatRecordValue & spokenRecordValue', () => {
     expect(spokenRecordValue('time', 61)).toBe('1 Minute 1 Sekunde');
     expect(spokenRecordValue('points', 1500)).toBe('1500 Punkte');
     expect(spokenRecordValue('wins', 1)).toBe('1 Sieg');
+    expect(formatRecordValue('strokes', 14)).toBe('14 Züge');
+    expect(spokenRecordValue('strokes', 1)).toBe('1 Zug');
 
     setLanguage('en');
     expect(spokenRecordValue('time', 1)).toBe('1 second');
@@ -88,6 +90,7 @@ describe('formatRecordValue & spokenRecordValue', () => {
     expect(spokenRecordValue('time', 125)).toBe('2 minutes 5 seconds');
     expect(spokenRecordValue('points', 800)).toBe('800 points');
     expect(spokenRecordValue('wins', 2)).toBe('2 wins');
+    expect(formatRecordValue('strokes', 14)).toBe('14 shots');
   });
 });
 

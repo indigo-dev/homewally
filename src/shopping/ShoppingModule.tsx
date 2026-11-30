@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
-import { useTapOrLongPress } from '../lib/hooks';
+import { useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { pickListDensity, planFullscreenLayout } from './layout';
 import type { Paint } from '../lib/colors';
 import { useStore } from '../store';
 import { arrayOf, persisted, usePersisted } from '../lib/persisted';
@@ -91,6 +92,7 @@ export function ShoppingModule() {
   const [confirmClear, setConfirmClear] = useState(false);
   const undoTimer = useRef<number | undefined>(undefined);
   const freshTimers = useRef<Map<string, number>>(new Map());
+  const [listScrollRef, listSize] = useSize<HTMLDivElement>();
 
   const items = useMemo(() => {
     const hidden = new Set(shop.hidden);
@@ -108,7 +110,6 @@ export function ShoppingModule() {
       .sort((a, b) => order.get(a.item.cat)! - order.get(b.item.cat)! || a.entry.addedAt - b.entry.addedAt);
   }, [shop.list, itemById]);
   const listCount = listed.length;
-  const listDensity = listCount >= 15 ? 'compact' : listCount >= 7 ? 'medium' : 'normal';
   // the list by department, in the order of the store (CATEGORIES)
   const listGroups = useMemo(() => {
     const groups: { cat: (typeof CATEGORIES)[number]; rows: typeof listed }[] = [];
@@ -119,6 +120,15 @@ export function ShoppingModule() {
     }
     return groups;
   }, [listed]);
+  const listDensity = useMemo(
+    () =>
+      pickListDensity(
+        listGroups.map((g) => g.rows.length),
+        listSize.width,
+        listSize.height,
+      ),
+    [listGroups, listSize.width, listSize.height],
+  );
 
   const q = norm(query);
   // "Sonstiges" only gets a chip once it has items
@@ -274,7 +284,7 @@ export function ShoppingModule() {
               </div>
             )}
           </div>
-          <div className="shop-scroll">
+          <div className="shop-scroll" ref={listScrollRef}>
             {listCount === 0 ? (
               <div className="shop-empty">
                 <span className="shop-empty-icon">🛒</span>
@@ -394,7 +404,7 @@ export function ShoppingModule() {
               )}
             </div>
           )}
-          <div className="shop-scroll">
+          <div className="shop-scroll" ref={listScrollRef}>
             {frequent.length > 0 && (
               <div className="shop-group">
                 <div className="shop-group-head">
@@ -505,10 +515,14 @@ function FullscreenList({
   onClose: () => void;
 }) {
   const { paint } = useStore();
-  const density = count >= 28 ? 'xcompact' : count >= 16 ? 'compact' : 'normal';
+  const [bodyRef, bodySize] = useSize<HTMLDivElement>();
+  const plan = useMemo(
+    () => planFullscreenLayout(groups, (g) => g.rows.length, bodySize.width, bodySize.height),
+    [groups, bodySize.width, bodySize.height],
+  );
   return (
     <Modal onClose={onClose} layerClass="modal-backdrop shop-fs-backdrop" label={t('shopping.title')}>
-      <div className={`modal shop-fs density-${density}`}>
+      <div className={`modal shop-fs density-${plan.density}`}>
         <div className="shop-fs-head">
           <h2>{t('shopping.title')}</h2>
           <span className="shop-count">{count}</span>
@@ -517,27 +531,31 @@ function FullscreenList({
             {t('common.close')}
           </button>
         </div>
-        <div className="shop-fs-body">
-          <div className="shop-fs-cols">
-            {groups.map(({ cat, rows }) => (
-              <section key={cat.id} className="shop-fs-group" style={{ ['--cat' as string]: paint(cat.color) }}>
-                <header className="shop-fs-group-head">
-                  <Sym emoji={cat.icon} className="shop-head-sym" />
-                  <span>{cat.label}</span>
-                  <span className="shop-group-n">{rows.length}</span>
-                </header>
-                <ul className="shop-fs-items">
-                  {rows.map(({ entry, item }) => (
-                    <li key={item.id} className="shop-fs-item">
-                      <span className="shop-fs-sym">
-                        <Sym emoji={item.emoji} fallback={cat.icon} />
-                      </span>
-                      <span className="shop-fs-name">{item.name}</span>
-                      {entry.qty > 1 && <span className="shop-fs-qty">×{entry.qty}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </section>
+        <div className="shop-fs-body" ref={bodyRef}>
+          <div className="shop-fs-cols" style={{ gridTemplateColumns: `repeat(${Math.max(1, plan.cols.length)}, minmax(0, 1fr))` }}>
+            {plan.cols.map((col, ci) => (
+              <div key={ci} className="shop-fs-col">
+                {col.map(({ cat, rows }) => (
+                  <section key={cat.id} className="shop-fs-group" style={{ ['--cat' as string]: paint(cat.color) }}>
+                    <header className="shop-fs-group-head">
+                      <Sym emoji={cat.icon} className="shop-head-sym" />
+                      <span>{cat.label}</span>
+                      <span className="shop-group-n">{rows.length}</span>
+                    </header>
+                    <ul className="shop-fs-items">
+                      {rows.map(({ entry, item }) => (
+                        <li key={item.id} className="shop-fs-item">
+                          <span className="shop-fs-sym">
+                            <Sym emoji={item.emoji} fallback={cat.icon} />
+                          </span>
+                          <span className="shop-fs-name">{item.name}</span>
+                          {entry.qty > 1 && <span className="shop-fs-qty">×{entry.qty}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
             ))}
           </div>
         </div>

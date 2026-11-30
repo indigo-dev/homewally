@@ -106,7 +106,7 @@ describe('dates in English', () => {
 
   it('writes titles with the locale range format', () => {
     setLanguage('en', ['en-GB']);
-    expect(titleFor('week', d(2026, 11, 22), 1)).toMatch(/^Week 47 · 16\s?–\s?22 Nov 2026$/);
+    expect(titleFor('week', d(2026, 11, 22), 1)).toMatch(/^16\s?–\s?22 Nov 2026$/);
     expect(titleFor('month', d(2026, 11, 22), 1)).toBe('November 2026');
     expect(weekdayNames(1)[0]).toBe('Mon');
   });

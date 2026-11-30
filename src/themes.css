@@ -2,7 +2,7 @@
 @layer themes {
   /* =====================================================================================
    Styles (Einstellungen → Stil). Independent of light/dark:
-   - <html data-style="wally|classic|clear|flow|aurora|nodes|minimal (wally: src/wally.css)">
+   - <html data-style="wally|classic|clear|flow|aurora|minimal (wally: src/wally.css)">
    - <html data-mode="light|dark">  (resolved from the theme setting + system, set in App.tsx)
    "classic" is styles.css as is. Every other style redefines the tokens and adjusts the
    shared components. Each style defines ALL its tokens in the light block and again in the
@@ -94,7 +94,7 @@
     --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.3), 0 10px 34px rgba(40, 60, 110, 0.13);
     --glass-strong: rgba(255, 255, 255, 0.85);
     --glass-border: rgba(255, 255, 255, 0.75);
-    --sheet: rgba(255, 255, 255, 0.9);
+    --sheet: #f5f7fc;
     --chip-veil: rgba(255, 255, 255, 0.72);
     --holiday: #d1442b;
     --school-text: #0a64c2;
@@ -125,7 +125,7 @@
     --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 10px 34px rgba(0, 0, 0, 0.35);
     --glass-strong: rgba(255, 255, 255, 0.16);
     --glass-border: rgba(255, 255, 255, 0.14);
-    --sheet: rgba(30, 34, 48, 0.92);
+    --sheet: #1b1f2e;
     --chip-veil: rgba(28, 32, 46, 0.62);
     --holiday: #ff8a6a;
     --school-text: #7cc4ff;
@@ -140,8 +140,10 @@
   [data-style='clear'] .modal {
     border: 1px solid var(--glass-border);
     box-shadow: var(--shadow);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    backdrop-filter: blur(24px) saturate(180%);
+  }
+  [data-style='clear'] .view {
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    backdrop-filter: blur(12px) saturate(150%);
   }
   [data-style='clear'] .app {
     gap: 14px;
@@ -156,31 +158,18 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.35),
       0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent);
   }
+  [data-style='clear'] .nav .btn.today-active {
+    background: var(--glass-strong);
+    font-weight: 600;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.5),
+      0 2px 10px rgba(0, 0, 0, 0.1);
+  }
   [data-style='clear'] .btn.danger {
     color: var(--danger);
   }
   [data-style='clear'] .icon-btn {
     border-radius: 50%;
-  }
-  [data-style='clear'] .nav {
-    gap: 0;
-    padding: 3px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--glass-border);
-    box-shadow: var(--shadow);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    backdrop-filter: blur(24px) saturate(180%);
-  }
-  [data-style='clear'] .nav .btn,
-  [data-style='clear'] .nav .icon-btn {
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    min-height: 40px;
-    height: 40px;
   }
   [data-style='clear'] .nav .btn {
     padding: 0 14px;
@@ -243,8 +232,6 @@
   [data-style='clear'] .modal {
     background: var(--sheet);
     border-radius: 30px;
-    -webkit-backdrop-filter: blur(40px) saturate(180%);
-    backdrop-filter: blur(40px) saturate(180%);
   }
   [data-style='clear'] .modal-backdrop {
     background: rgba(10, 14, 30, 0.28);
@@ -325,7 +312,7 @@
     --radius: 12px;
     --shadow: none;
     --panel-border: rgba(20, 24, 40, 0.1);
-    --sheet: rgba(255, 255, 255, 0.94);
+    --sheet: #fafafc;
     --pop: 0 24px 60px rgba(20, 24, 40, 0.18);
     --mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', 'SF Mono', monospace;
     --holiday: #d9480f;
@@ -357,34 +344,38 @@
     --ok: #4cc38a;
     --shadow: none;
     --panel-border: rgba(255, 255, 255, 0.09);
-    --sheet: rgba(26, 28, 37, 0.94);
+    --sheet: #1d1f28;
     --pop: 0 24px 60px rgba(0, 0, 0, 0.55);
     --holiday: #ff9466;
     --school-text: #70b8ff;
     color-scheme: dark;
   }
-  [data-style='flow'] .view,
+  [data-style='flow'] .view {
+    border: 1px solid var(--panel-border);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
   [data-style='flow'] .btn,
   [data-style='flow'] .icon-btn,
   [data-style='flow'] .segmented,
   [data-style='flow'] .modal {
     border: 1px solid var(--panel-border);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
   }
   [data-style='flow'] .btn,
   [data-style='flow'] .icon-btn {
     border-radius: 8px;
     font-weight: 500;
   }
-  [data-style='flow'] .btn.primary,
-  [data-style='flow'] .nav .btn {
+  [data-style='flow'] .btn.primary {
     background: var(--accent);
     border-color: transparent;
     color: var(--accent-text);
   }
-  [data-style='flow'][data-mode='dark'] .nav .btn {
-    color: #fff;
+  [data-style='flow'] .nav .btn.today-active {
+    background: var(--surface-2);
+    border-color: var(--panel-border);
+    color: var(--text);
+    font-weight: 700;
   }
   [data-style='flow'] .btn.danger {
     color: var(--danger);
@@ -414,8 +405,6 @@
     border-radius: 8px;
     border-width: 1.5px;
     font-weight: 500;
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
   }
   [data-style='flow'] .chip.all.on {
     background: var(--accent);
@@ -561,7 +550,7 @@
     --panel-border: rgba(255, 255, 255, 0.85);
     --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 30px rgba(60, 50, 140, 0.1);
     --glow: rgba(109, 76, 255, 0.35);
-    --sheet: rgba(255, 255, 255, 0.92);
+    --sheet: #f6f6fd;
     --display: 'Sora Variable', 'Manrope Variable', system-ui, sans-serif;
     --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
     --holiday: #c2410c;
@@ -597,12 +586,17 @@
     --panel-border: rgba(255, 255, 255, 0.13);
     --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 30px rgba(0, 0, 0, 0.3);
     --glow: rgba(34, 211, 238, 0.45);
-    --sheet: rgba(20, 20, 44, 0.92);
+    --sheet: #15162c;
     --holiday: #fb923c;
     --school-text: #7dd3fc;
     color-scheme: dark;
   }
-  [data-style='aurora'] .view,
+  [data-style='aurora'] .view {
+    border: 1px solid var(--panel-border);
+    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+  }
   [data-style='aurora'] .btn,
   [data-style='aurora'] .icon-btn,
   [data-style='aurora'] .segmented,
@@ -610,8 +604,6 @@
   [data-style='aurora'] .modal {
     border: 1px solid var(--panel-border);
     box-shadow: var(--shadow);
-    -webkit-backdrop-filter: blur(24px) saturate(160%);
-    backdrop-filter: blur(24px) saturate(160%);
   }
   [data-style='aurora'] .app {
     gap: 12px;
@@ -620,12 +612,19 @@
   [data-style='aurora'] .icon-btn {
     border-radius: 14px;
   }
-  [data-style='aurora'] .btn.primary,
-  [data-style='aurora'] .nav .btn {
+  [data-style='aurora'] .btn.primary {
     background: linear-gradient(135deg, #7c5cff, #22b8d8);
     border-color: transparent;
     color: #fff;
     box-shadow: 0 6px 20px rgba(124, 92, 255, 0.35);
+  }
+  [data-style='aurora'] .nav .btn.today-active {
+    background: var(--sheet);
+    color: var(--text);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.15),
+      0 2px 10px rgba(0, 0, 0, 0.12);
+    font-weight: 700;
   }
   [data-style='aurora'] .btn.danger {
     color: var(--danger);
@@ -726,8 +725,6 @@
   [data-style='aurora'] .modal {
     background: var(--sheet);
     border-radius: 24px;
-    -webkit-backdrop-filter: blur(34px) saturate(170%);
-    backdrop-filter: blur(34px) saturate(170%);
     box-shadow:
       var(--shadow),
       0 24px 60px rgba(0, 0, 0, 0.3);
@@ -775,195 +772,6 @@
       backdrop-filter: blur(24px) saturate(160%);
     }
   }
-
-  /* =====================================================================================
-   WORKFLOW · KNOTEN  –  a workflow editor: dot canvas, solid white nodes with grey 2px edges,
-   connection ports, coral primary, Open Sans. Unlike Flow: no glass, no mono digits.
-   ===================================================================================== */
-  :root[data-style='nodes'] {
-    --bg: #f3f3f4;
-    --bg-image: radial-gradient(rgba(30, 40, 60, 0.2) 1px, transparent 1.3px);
-    --bg-size: 20px 20px;
-    --surface: #ffffff;
-    --surface-2: #f2f3f5;
-    --tint-base: #ffffff;
-    --line: #e4e6eb;
-    --line-strong: #c9ced8;
-    --text: #2a2d35;
-    --muted: #7d838f;
-    --accent: #ff6d5a;
-    --accent-text: #ffffff;
-    --today: #ff6d5a;
-    --today-text: #ffffff;
-    --danger: #f45959;
-    --ok: #29a568;
-    --radius: 8px;
-    --shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
-    --node-border: #d4d8e0;
-    --holiday: #e2552f;
-    --school-text: #2a7bd6;
-    --school: color-mix(in srgb, #2a7bd6 8%, transparent);
-    color-scheme: light;
-    font-family: 'Open Sans Variable', 'Segoe UI', system-ui, sans-serif;
-  }
-  :root[data-style='nodes'][data-mode='dark'] {
-    --bg: #1d1e20;
-    --bg-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1.3px);
-    --bg-size: 20px 20px;
-    --surface: #2a2b2f;
-    --surface-2: #33353a;
-    --tint-base: #2a2b2f;
-    --line: #3a3c42;
-    --line-strong: #4b4e55;
-    --text: #e6e7ea;
-    --muted: #9b9fa8;
-    --accent: #ff6d5a;
-    --accent-text: #ffffff;
-    --today: #ff6d5a;
-    --today-text: #ffffff;
-    --danger: #ff6b6b;
-    --ok: #3fbf7f;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --node-border: #46484e;
-    --holiday: #ff8f6b;
-    --school-text: #6fb1ff;
-    --school: color-mix(in srgb, #6fb1ff 9%, transparent);
-    color-scheme: dark;
-  }
-  [data-style='nodes'] .view,
-  [data-style='nodes'] .dw {
-    border: 2px solid var(--node-border);
-    box-shadow: var(--shadow);
-  }
-  /* connection ports left and right of every widget, like workflow nodes */
-  [data-style='nodes'] .dash:not(.editing) .dw::before,
-  [data-style='nodes'] .dash:not(.editing) .dw::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: 8px;
-    height: 8px;
-    margin-top: -6px;
-    border-radius: 50%;
-    background: var(--surface);
-    border: 2px solid var(--node-border);
-    z-index: 1;
-    pointer-events: none;
-  }
-  [data-style='nodes'] .dash:not(.editing) .dw::before {
-    left: -7px;
-  }
-  [data-style='nodes'] .dash:not(.editing) .dw::after {
-    right: -7px;
-  }
-  [data-style='nodes'] .btn,
-  [data-style='nodes'] .icon-btn {
-    border-radius: 6px;
-    border: 1px solid var(--line-strong);
-  }
-  [data-style='nodes'] .btn {
-    font-weight: 600;
-  }
-  [data-style='nodes'] .btn.primary,
-  [data-style='nodes'] .nav .btn {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-  [data-style='nodes'] .btn.danger {
-    color: var(--danger);
-  }
-  [data-style='nodes'] .title {
-    font-weight: 600;
-  }
-  [data-style='nodes'] .title-year {
-    font-weight: 400;
-    color: var(--muted);
-  }
-  [data-style='nodes'] .segmented {
-    border-radius: 6px;
-  }
-  [data-style='nodes'] .segmented > button,
-  [data-style='nodes'] .segmented > .seg-days {
-    border-radius: 4px;
-  }
-  [data-style='nodes'] .segmented > .active {
-    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
-  }
-  [data-style='nodes'] .chip {
-    border-radius: 6px;
-    border-width: 1.5px;
-  }
-  [data-style='nodes'] .chip.all.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-  [data-style='nodes'] .month-cell.today {
-    background: color-mix(in srgb, var(--accent) 5%, transparent);
-  }
-  [data-style='nodes'] .month-cell.other {
-    background: transparent;
-  }
-  [data-style='nodes'] .month-cell.other .month-dn {
-    opacity: 0.45;
-  }
-  [data-style='nodes'] .month-dn {
-    font-weight: 600;
-  }
-  [data-style='nodes'] .chip-event {
-    border-radius: 4px;
-  }
-  [data-style='nodes'] .tg-event {
-    border-radius: 6px;
-  }
-  [data-style='nodes'] .agenda-item {
-    background: var(--surface);
-    border: 1.5px solid var(--node-border);
-    border-radius: 8px;
-  }
-  [data-style='nodes'] .modal {
-    border: 1px solid var(--node-border);
-    border-radius: 8px;
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
-  }
-  [data-style='nodes'] .field input:not([type='checkbox']):not([type='color']),
-  [data-style='nodes'] .field select {
-    border-radius: 6px;
-  }
-  [data-style='nodes'] .field input:focus,
-  [data-style='nodes'] .field select:focus {
-    outline: none;
-    border-color: var(--accent);
-  }
-  [data-style='nodes'] .switch input:checked + .switch-track {
-    background: var(--accent);
-  }
-  [data-style='nodes'] .module-btn {
-    border-radius: 6px;
-  }
-  [data-style='nodes'] .module-btn.active {
-    background: var(--surface-2);
-    color: var(--text);
-    box-shadow: none;
-  }
-  [data-style='nodes'] .module-btn.active .module-svg {
-    color: var(--accent);
-  }
-  @media (min-width: 641px) {
-    [data-style='nodes'] .module-nav {
-      background: var(--surface);
-      border-right: 1px solid var(--line);
-      padding-right: 8px;
-    }
-    [data-style='nodes'] .module-btn {
-      width: 66px;
-      font-size: 0.7rem;
-    }
-  }
-  /* widget title = state name in the node header */
-  /* events and weekdays read like event names on transitions */
-  /* today = the active state: filled dot with a ring */
 
   /* =====================================================================================
    MINIMAL · FUNKTIONAL  –  warm grey plastic, round dark keys, one orange
@@ -1057,10 +865,15 @@
     background: var(--surface-2);
     font-weight: 500;
   }
-  [data-style='minimal'] .btn.primary,
-  [data-style='minimal'] .nav .btn {
+  [data-style='minimal'] .btn.primary {
     background: var(--accent);
     color: var(--accent-text);
+  }
+  [data-style='minimal'] .nav .btn.today-active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    font-weight: 700;
   }
   [data-style='minimal'] .btn.ghost {
     background: transparent;

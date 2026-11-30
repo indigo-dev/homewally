@@ -327,6 +327,42 @@ export const en: Messages = {
       tabletWins: 'The tablet wins.',
       wins: { zero: 'No win yet', one: '{n} win', other: '{n} wins' },
     },
+    bricks: {
+      name: 'Brick breaker',
+      note: 'Clear brick patterns & catch power-ups',
+      level: 'Level {n}',
+      lives: '{n} lives',
+      hint: 'Slide the bottom paddle · Power-ups: fireball, multiball, floor shield & wide paddle',
+      over: 'Out of lives',
+    },
+    rockets: {
+      name: 'Rocket duel',
+      note: 'Arc shots across the hills',
+      wind: 'Wind',
+      turnLeft: 'Left player’s turn',
+      turnRight: 'Right player’s turn',
+      turnTablet: 'Tablet aiming …',
+      hint: 'Pull back directly from your launcher to aim – release to fire',
+    },
+    pool: {
+      name: 'Billiards',
+      note: 'Pot all balls in as few shots as possible',
+      solo: 'Solo',
+      strokes: 'Shots: {n}',
+      strokesResult: { one: '{n} shot', other: '{n} shots' },
+      best: 'Best {n}',
+      left: '{n} left',
+      foul: 'Scratch!',
+      draw: 'Draw!',
+      hint: 'Pull back from the cue ball and release · potting a ball keeps your turn',
+    },
+    minigolf: {
+      name: 'Mini golf',
+      note: '6 holes with sand, water & moving gate',
+      hole: 'Hole {n}/{total}',
+      holeInOne: 'Hole-in-one!',
+      hint: 'Pull back from your ball and release · water adds one penalty stroke',
+    },
   },
   weather: {
     codes: {
@@ -1471,7 +1507,6 @@ export const en: Messages = {
     clear: { label: 'Glass · Clear', note: 'Floating glass, capsules' },
     flow: { label: 'Glass · Flow', note: 'Technical, dot grid' },
     aurora: { label: 'Glass · Aurora', note: 'Gradients, glow' },
-    nodes: { label: 'Workflow · Nodes', note: 'Nodes on a dot grid' },
     minimal: { label: 'Minimal · Functional', note: 'Reduced, warm greys' },
   },
   symbolGroups: {
@@ -1490,7 +1525,6 @@ export const en: Messages = {
     'openmoji-line': { label: 'OpenMoji Outline', note: 'In the department’s colour' },
     tabler: { label: 'Tabler', note: 'Even lines' },
     phosphor: { label: 'Phosphor', note: 'Soft lines' },
-    'phosphor-duotone': { label: 'Phosphor Duotone', note: 'Lines with fills' },
     lucide: { label: 'Lucide', note: 'Simple, lots of food' },
   },
   weatherSets: {

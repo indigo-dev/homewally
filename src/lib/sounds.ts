@@ -83,8 +83,12 @@ export type SoundName =
   | 'voiceStart'
   | 'voiceOk'
   | 'voiceError'
+  | 'gameSelect'
   | 'gameHit'
+  | 'gameWall'
   | 'gameMatch'
+  | 'gameCombo'
+  | 'gameError'
   | 'gameWin'
   | 'gameRecord'
   | 'gameLose'
@@ -99,8 +103,12 @@ const CATEGORY: Record<SoundName, Category> = {
   voiceStart: 'actions',
   voiceOk: 'actions',
   voiceError: 'actions',
+  gameSelect: 'games',
   gameHit: 'games',
+  gameWall: 'games',
   gameMatch: 'games',
+  gameCombo: 'games',
+  gameError: 'games',
   gameWin: 'games',
   gameRecord: 'games',
   gameLose: 'games',
@@ -142,10 +150,21 @@ const RECIPES: Record<SoundName, Note[]> = {
     { f: 311.13, at: 0, dur: 0.14, gain: 0.55, type: 'triangle' },
     { f: 261.63, at: 0.11, dur: 0.2, gain: 0.5, type: 'triangle' },
   ],
-  gameHit: [{ f: 740, at: 0, dur: 0.06, gain: 0.35, type: 'triangle' }],
+  gameSelect: [{ f: 523.25, at: 0, dur: 0.045, gain: 0.3, type: 'triangle' }],
+  gameHit: [{ f: 740, at: 0, dur: 0.06, gain: 0.4, type: 'triangle' }],
+  gameWall: [{ f: 420, at: 0, dur: 0.05, gain: 0.28, type: 'triangle' }],
   gameMatch: [
     { f: 659.25, at: 0, dur: 0.11, gain: 0.55 },
     { f: 987.77, at: 0.065, dur: 0.2, gain: 0.65 },
+  ],
+  gameCombo: [
+    { f: 783.99, at: 0, dur: 0.1, gain: 0.55 },
+    { f: 987.77, at: 0.055, dur: 0.12, gain: 0.62 },
+    { f: 1174.66, at: 0.11, dur: 0.22, gain: 0.7 },
+  ],
+  gameError: [
+    { f: 246.94, at: 0, dur: 0.08, gain: 0.38, type: 'triangle' },
+    { f: 207.65, at: 0.065, dur: 0.11, gain: 0.34, type: 'triangle' },
   ],
   gameWin: [
     { f: 523.25, at: 0, dur: 0.16, gain: 0.65 },
@@ -185,7 +204,7 @@ function getAudioContext(): AudioContext | null {
 }
 
 /** Plays a soft synthesized cue if allowed by the user's sound settings and quiet hours. */
-export function playSound(name: SoundName, opts?: { force?: boolean; now?: Date }): void {
+export function playSound(name: SoundName, opts?: { force?: boolean; now?: Date; pitch?: number }): void {
   const s = soundSettings.get();
   if (!opts?.force) {
     if (!s.enabled) return;
@@ -199,6 +218,7 @@ export function playSound(name: SoundName, opts?: { force?: boolean; now?: Date 
   const ctx = getAudioContext();
   if (!ctx) return;
 
+  const pitch = opts?.pitch && opts.pitch > 0 ? opts.pitch : 1;
   const render = () => {
     const base = ctx.currentTime + 0.01;
     // keep max amplitude gentle so it feels warm even on loud tablets
@@ -207,7 +227,7 @@ export function playSound(name: SoundName, opts?: { force?: boolean; now?: Date 
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = n.type ?? 'sine';
-      osc.frequency.setValueAtTime(n.f, base + n.at);
+      osc.frequency.setValueAtTime(n.f * pitch, base + n.at);
 
       const peak = master * (n.gain ?? 0.7);
       const t0 = base + n.at;
