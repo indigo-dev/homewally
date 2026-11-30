@@ -59,7 +59,7 @@ describe('views', () => {
   });
 
   it('titleFor writes German titles', () => {
-    expect(titleFor('week', d(2026, 11, 22), 1)).toBe('KW 47 · 16. – 22. Nov. 2026');
+    expect(titleFor('week', d(2026, 11, 22), 1)).toBe('16. – 22. Nov. 2026');
     expect(titleFor('days', d(2026, 11, 30), 1, 3)).toBe('30. Nov. – 2. Dez. 2026');
     expect(titleFor('month', d(2026, 11, 22), 1)).toBe('November 2026');
   });
@@ -70,8 +70,7 @@ describe('views', () => {
     const rWeek = rollingRange('week', rolledWeek);
     expect([dayKey(rWeek.start), dayKey(rWeek.end)]).toEqual(['2026-12-02', '2026-12-09']);
     expect(rollingTitle('week', rolledWeek, 1)).toBe('2. – 8. Dez. 2026');
-    // Aligned week keeps calendar week label
-    expect(rollingTitle('week', d(2026, 11, 16), 1)).toBe('KW 47 · 16. – 22. Nov. 2026');
+    expect(rollingTitle('week', d(2026, 11, 16), 1)).toBe('16. – 22. Nov. 2026');
 
     // Rolling month uses dominant month over 6 visible weeks
     const novAnchor = anchorForView('month', d(2026, 11, 22), 1);

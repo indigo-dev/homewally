@@ -14,7 +14,7 @@ import {
   weekdayNames,
 } from '../lib/dates';
 import { useSize } from '../lib/hooks';
-import { bucketEventsByDay, markClass, membersOf, useSnapScroll, type ViewProps } from './common';
+import { bucketEventsByDay, markClass, membersOf, useLongPressCreate, useSnapScroll, type ViewProps } from './common';
 import { AllDayChip } from './AllDayChip';
 import { LocalMark } from '../components/Icon';
 import { t, useLanguage } from '../i18n';
@@ -22,7 +22,17 @@ import { t, useLanguage } from '../i18n';
 const CHIP_H = 22;
 const TOTAL_WEEKS = MONTH_VISIBLE_WEEKS + MONTH_BUF_WEEKS * 2;
 
-export const MonthView = memo(function MonthView({ date, now, events, onEvent, onOpen, marks, onAnchorChange }: ViewProps) {
+export const MonthView = memo(function MonthView({
+  date,
+  now,
+  events,
+  onEvent,
+  onOpen,
+  marks,
+  onAnchorChange,
+  onLiveDate,
+  onCreateEvent,
+}: ViewProps) {
   const { settings, memberById } = useStore();
   useLanguage();
   const first = useMemo(() => startOfWeek(date, settings.weekStartsOn), [date, settings.weekStartsOn]);
@@ -31,6 +41,7 @@ export const MonthView = memo(function MonthView({ date, now, events, onEvent, o
   const [gridRef, size] = useSize<HTMLDivElement>();
   const rowH = size.height > 0 ? size.height / MONTH_VISIBLE_WEEKS : 96;
   const maxChips = Math.max(1, Math.floor((rowH - 34) / CHIP_H));
+  const dayPress = useLongPressCreate(onCreateEvent);
 
   useSnapScroll({
     ref: gridRef,
@@ -39,6 +50,7 @@ export const MonthView = memo(function MonthView({ date, now, events, onEvent, o
     stepPx: rowH,
     anchorKey: first.getTime(),
     onShift: (deltaWeeks) => onAnchorChange?.(addDays(first, deltaWeeks * 7)),
+    onLiveShift: (deltaWeeks) => onLiveDate?.(deltaWeeks === 0 ? null : addDays(first, deltaWeeks * 7)),
   });
 
   const byDay = useMemo(() => bucketEventsByDay(events, bufStart, TOTAL_WEEKS * 7), [events, bufStart]);
@@ -74,9 +86,23 @@ export const MonthView = memo(function MonthView({ date, now, events, onEvent, o
                 const shown = list.length > room ? list.slice(0, room - 1) : list;
                 const other = d.getFullYear() !== dom.year || d.getMonth() !== dom.month;
                 return (
-                  <div key={dk} className={`month-cell ${other ? 'other' : ''} ${isSameDay(d, now) ? 'today' : ''} ${markClass(mk)}`}>
+                  <div
+                    key={dk}
+                    className={`month-cell ${other ? 'other' : ''} ${isSameDay(d, now) ? 'today' : ''} ${markClass(mk)}`}
+                    onPointerDown={(e) => dayPress.onPointerDown(d, e)}
+                    onPointerMove={dayPress.onPointerMove}
+                    onPointerUp={dayPress.onPointerUp}
+                    onPointerCancel={dayPress.onPointerCancel}
+                    onPointerLeave={dayPress.onPointerLeave}
+                    onContextMenu={dayPress.onContextMenu}
+                  >
                     <div className="month-dayhead">
-                      <button className="month-dn" onClick={() => onOpen('day', d)}>
+                      <button
+                        className="month-dn"
+                        onClick={() => {
+                          if (!dayPress.shouldIgnoreClick()) onOpen('day', d);
+                        }}
+                      >
                         {d.getDate()}
                       </button>
                       {d.getDate() === 1 && <span className="month-first">{fmt(d, { month: 'short' })}</span>}

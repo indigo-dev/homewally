@@ -5,6 +5,8 @@ import { clockTime, submitResult, useRecords } from './store';
 import { Result } from './shared';
 import { nowMs } from './time';
 import { useSize } from '../lib/hooks';
+import { playSound } from '../lib/sounds';
+import { haptic } from '../lib/haptics';
 
 const HOLD_MS = 420;
 
@@ -46,13 +48,19 @@ export function Minefield({ player }: { player: string }) {
 
   const finish = (next: Field[]) => {
     if (isLost(next)) {
+      haptic('error');
       setFields(next.map((f) => (f.mine ? { ...f, open: true } : f)));
       setEnd({ won: false, seconds, record: false });
     } else if (isWon(next)) {
+      haptic('combo');
       const s = Math.max(1, Math.round((nowMs() - (started ?? nowMs())) / 1000));
       setFields(next.map((f) => (f.mine ? { ...f, flag: true } : f)));
       setEnd({ won: true, seconds: s, record: submitResult(key, player, s, true) });
-    } else setFields(next);
+    } else {
+      playSound('gameSelect');
+      haptic('tap');
+      setFields(next);
+    }
     setNow(nowMs());
   };
 
@@ -73,7 +81,8 @@ export function Minefield({ player }: { player: string }) {
 
   const toggleFlag = (i: number) => {
     if (end || fields[i].open || started === null) return;
-    navigator.vibrate?.(15);
+    playSound('gameWall');
+    haptic('hit');
     setFields((cur) => cur.map((f, j) => (j === i ? { ...f, flag: !f.flag } : f)));
   };
 

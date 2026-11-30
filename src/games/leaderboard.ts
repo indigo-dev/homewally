@@ -2,7 +2,7 @@ import type { Member } from '../types';
 import { clockTime, GUEST, type Records } from './store';
 import { locale, t } from '../i18n';
 
-export type RecordFormat = 'time' | 'points' | 'wins';
+export type RecordFormat = 'time' | 'points' | 'wins' | 'strokes';
 
 export interface BoardSpec {
   key: string;
@@ -30,6 +30,38 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     format: 'wins',
     label: () => t('games.paddle.name'),
     shortLabel: () => t('games.paddle.name'),
+  },
+  {
+    key: 'bricks',
+    icon: '🧱',
+    lowerIsBetter: false,
+    format: 'points',
+    label: () => t('games.bricks.name'),
+    shortLabel: () => t('games.bricks.name'),
+  },
+  {
+    key: 'rockets',
+    icon: '🚀',
+    lowerIsBetter: false,
+    format: 'wins',
+    label: () => t('games.rockets.name'),
+    shortLabel: () => t('games.rockets.name'),
+  },
+  {
+    key: 'pool',
+    icon: '🎱',
+    lowerIsBetter: true,
+    format: 'strokes',
+    label: () => t('games.pool.name'),
+    shortLabel: () => t('games.pool.name'),
+  },
+  {
+    key: 'minigolf',
+    icon: '⛳',
+    lowerIsBetter: true,
+    format: 'strokes',
+    label: () => t('games.minigolf.name'),
+    shortLabel: () => t('games.minigolf.name'),
   },
   {
     key: 'tiles',
@@ -100,6 +132,7 @@ export interface FamilyLeaderboard {
 export function formatRecordValue(format: RecordFormat, value: number): string {
   if (format === 'time') return clockTime(value);
   if (format === 'wins') return t('games.paddle.wins', { n: value });
+  if (format === 'strokes') return t('games.pool.strokesResult', { n: value });
   return value.toLocaleString(locale());
 }
 
@@ -113,6 +146,7 @@ export function spokenRecordValue(format: RecordFormat, value: number): string {
     return t('voice.minSec', { mins: t('voice.minutes', { n: mins }), secs: t('voice.seconds', { n: secs }) });
   }
   if (format === 'wins') return t('games.paddle.wins', { n: value });
+  if (format === 'strokes') return t('games.pool.strokesResult', { n: value });
   return t('games.gems.score', { n: value });
 }
 

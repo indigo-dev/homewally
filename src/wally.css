@@ -43,7 +43,7 @@
       radial-gradient(42% 58% at 4% 14%, rgba(139, 92, 246, 0.16), transparent 70%),
       radial-gradient(34% 44% at 100% 0%, rgba(251, 146, 60, 0.15), transparent 70%),
       radial-gradient(40% 50% at 72% 108%, rgba(14, 165, 233, 0.1), transparent 70%), linear-gradient(180deg, #f8f7ff, #efeefa);
-    --surface: rgba(255, 255, 255, 0.9);
+    --surface: #ffffff;
     --surface-2: rgba(26, 24, 70, 0.045);
     --tint-base: #ffffff;
     --line: rgba(26, 24, 70, 0.08);
@@ -62,13 +62,13 @@
     --card-light: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 60%);
     --shadow: 0 1px 2px rgba(26, 24, 70, 0.04), 0 14px 34px -16px rgba(26, 24, 70, 0.2);
     --shadow-float: 0 24px 60px -18px rgba(26, 24, 70, 0.35);
-    --glass: rgba(255, 255, 255, 0.72);
-    --glass-border: rgba(255, 255, 255, 0.95);
-    --sheet: rgba(255, 255, 255, 0.94);
+    --glass: #f4f3fc;
+    --glass-border: rgba(26, 24, 70, 0.08);
+    --sheet: #ffffff;
     --fill: rgba(26, 24, 70, 0.06);
     --fill-strong: rgba(26, 24, 70, 0.1);
     --seg-thumb: #ffffff;
-    --sidebar: rgba(244, 243, 252, 0.94);
+    --sidebar: #f4f3fc;
     --glow: rgba(251, 146, 60, 0.35);
     --display: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
     --holiday: #c2410c;
@@ -100,7 +100,7 @@
       radial-gradient(36% 46% at 100% 0%, rgba(124, 115, 255, 0.12), transparent 70%),
       radial-gradient(40% 50% at 80% 110%, rgba(244, 63, 94, 0.1), transparent 70%),
       linear-gradient(160deg, #24215c 0%, #17154a 42%, #0e0c2a 100%);
-    --surface: rgba(33, 30, 82, 0.86);
+    --surface: #211e52;
     --surface-2: rgba(255, 255, 255, 0.06);
     --tint-base: #201d51;
     --line: rgba(255, 255, 255, 0.08);
@@ -118,13 +118,13 @@
     --card-light: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 55%);
     --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 36px -18px rgba(4, 3, 20, 0.75);
     --shadow-float: 0 28px 70px -20px rgba(3, 2, 16, 0.85);
-    --glass: rgba(30, 27, 78, 0.6);
+    --glass: #16143a;
     --glass-border: rgba(255, 255, 255, 0.1);
-    --sheet: rgba(27, 24, 70, 0.95);
+    --sheet: #1b1846;
     --fill: rgba(255, 255, 255, 0.07);
     --fill-strong: rgba(255, 255, 255, 0.12);
     --seg-thumb: rgba(255, 255, 255, 0.14);
-    --sidebar: rgba(22, 20, 58, 0.94);
+    --sidebar: #16143a;
     --glow: rgba(251, 146, 60, 0.45);
     --holiday: #fdba74;
     --school-text: #7dd3fc;
@@ -250,14 +250,24 @@
   [data-style='wally'] .icon-btn:active {
     transform: scale(0.96);
   }
-  [data-style='wally'] .btn.primary,
-  [data-style='wally'] .nav .btn.away {
+  [data-style='wally'] .btn.primary {
     background: var(--grad-warm);
     border-color: transparent;
     color: var(--ink);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.35),
       0 8px 22px -8px var(--glow);
+  }
+  [data-style='wally'] .nav .btn.today-active {
+    background: var(--ink);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 4px 12px -4px rgba(26, 24, 70, 0.45);
+  }
+  [data-style='wally'][data-mode='dark'] .nav .btn.today-active {
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.5);
   }
   [data-style='wally'] .btn.ghost {
     background: transparent;
@@ -421,11 +431,9 @@
       padding: 14px 6px 12px;
       gap: 4px;
       border-radius: 28px;
-      background: var(--glass);
+      background: var(--sidebar);
       border: 1px solid var(--glass-border);
       box-shadow: var(--shadow);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
-      backdrop-filter: blur(22px) saturate(150%);
       overflow-y: auto;
       scrollbar-width: none;
     }
@@ -480,10 +488,8 @@
   }
   @media (max-width: 640px) {
     [data-style='wally'] .module-nav {
-      background: var(--glass);
+      background: var(--sidebar);
       border-top: 1px solid var(--glass-border);
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
-      backdrop-filter: blur(22px) saturate(150%);
     }
     [data-style='wally'] .module-btn.active {
       background: transparent;
@@ -563,13 +569,11 @@
 
   /* ------------------------------------------------------------ dialogs, settings, forms */
   [data-style='wally'] .modal-backdrop {
-    background: rgba(12, 10, 36, 0.42);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
+    background: rgba(12, 10, 36, 0.48);
   }
   [data-style='wally'] .modal {
     background: var(--sheet);
-    border: 1px solid var(--glass-border);
+    border: 1px solid var(--panel-border);
     border-radius: 28px;
     box-shadow: var(--shadow-float);
   }

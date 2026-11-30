@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CalEvent } from '../types';
 import { bucketEventsByDay, snapDelta } from './common';
+import { initialDraftRange, minutesToHm, updateDraftRange } from './TimeGridView';
+import { FIVE_MIN_STEPS, formatHm, minuteOptionsFor, splitHm } from '../components/EventEditor';
 
 function ev(key: string, start: Date, end: Date, allDay = false): CalEvent {
   return { key, calendarIds: ['c1'], memberIds: ['m1'], title: key, start, end, allDay };
@@ -39,5 +41,54 @@ describe('snapDelta', () => {
     expect(snapDelta(290, 100, 5)).toBe(-2);
     expect(snapDelta(500, 0, 5)).toBe(0);
     expect(snapDelta(Number.NaN, 100, 5)).toBe(0);
+  });
+});
+
+describe('time-grid long-press draft helpers', () => {
+  it('snaps initial 1-hour block to 15-min grid and clamps to window', () => {
+    expect(initialDraftRange(2, 134, 6 * 60, 22 * 60)).toEqual({
+      dayIndex: 2,
+      startMin: 8 * 60,
+      endMin: 9 * 60,
+    });
+    expect(initialDraftRange(0, -20, 6 * 60, 22 * 60)).toEqual({
+      dayIndex: 0,
+      startMin: 6 * 60,
+      endMin: 7 * 60,
+    });
+    expect(initialDraftRange(1, 15.8 * 60, 6 * 60, 22 * 60)).toEqual({
+      dayIndex: 1,
+      startMin: 21 * 60 + 30,
+      endMin: 22 * 60,
+    });
+  });
+
+  it('updates draft range in 15-min steps when dragging down or up with 30-min minimum', () => {
+    const anchor = 10 * 60;
+    expect(updateDraftRange(anchor, 1, 11 * 60 + 22, 6 * 60, 22 * 60)).toEqual({
+      dayIndex: 1,
+      startMin: 10 * 60,
+      endMin: 11 * 60 + 15,
+    });
+    expect(updateDraftRange(anchor, 1, 10 * 60 + 5, 6 * 60, 22 * 60)).toEqual({
+      dayIndex: 1,
+      startMin: 10 * 60,
+      endMin: 10 * 60 + 30,
+    });
+    expect(updateDraftRange(anchor, 1, 9 * 60 - 7, 6 * 60, 22 * 60)).toEqual({
+      dayIndex: 1,
+      startMin: 9 * 60,
+      endMin: 10 * 60,
+    });
+  });
+
+  it('formats minutes as HH:MM and preserves 5-minute steps in EventEditor helpers', () => {
+    expect(minutesToHm(14 * 60 + 15)).toBe('14:15');
+    expect(FIVE_MIN_STEPS).toHaveLength(12);
+    expect(FIVE_MIN_STEPS).toEqual(['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55']);
+    expect(splitHm('9:05')).toEqual({ hour: '09', minute: '05' });
+    expect(formatHm('14', '35')).toBe('14:35');
+    expect(minuteOptionsFor('15')).toEqual(FIVE_MIN_STEPS);
+    expect(minuteOptionsFor('17')).toContain('17');
   });
 });

@@ -10,7 +10,8 @@ import { schoolHours, minutes as schoolMinutes } from '../lib/school';
 import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
 import { AvatarStack } from '../components/Avatar';
 import { LocalMark } from '../components/Icon';
-import { markClass, membersOf, stripe, tint, useSnapScroll, type ViewProps } from './common';
+import { markClass, membersOf, stripe, tint, useLongPressCreate, useSnapScroll, type ViewProps } from './common';
+import { CREATE_LONG_PRESS_MS } from './common';
 import { AllDayChip } from './AllDayChip';
 import { deg, describe, useHomeDays, type Day } from '../lib/weather';
 import { WxIcon } from '../weather/WxIcon';
@@ -45,6 +46,49 @@ const zoomStore = persisted<number | null>(ZOOM_KEY, (raw) => (typeof raw === 'n
 const loadZoom = () => zoomStore.get();
 const saveZoom = (v: number) => zoomStore.set(Math.round(v));
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+export interface DraftRange {
+  dayIndex: number;
+  startMin: number;
+  endMin: number;
+}
+
+export const DRAFT_STEP_MIN = 15;
+export const DRAFT_DEFAULT_MIN = 60;
+export const DRAFT_MIN_SPAN = 30;
+
+/** Formats minutes since midnight (0..1435) as `HH:MM`. */
+export function minutesToHm(totalMin: number): string {
+  const clamped = clamp(Math.round(totalMin), 0, 23 * 60 + 55);
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/** Computes an initial 1-hour time block snapped to 15-minute increments for long-press creation. */
+export function initialDraftRange(dayIndex: number, offsetMinFromWinStart: number, winStartMin: number, winEndMin: number): DraftRange {
+  const maxEnd = Math.min(23 * 60 + 55, winEndMin);
+  const maxStart = Math.max(winStartMin, maxEnd - DRAFT_MIN_SPAN);
+  const startMin = clamp(winStartMin + Math.floor(offsetMinFromWinStart / DRAFT_STEP_MIN) * DRAFT_STEP_MIN, winStartMin, maxStart);
+  const endMin = Math.min(maxEnd, Math.max(startMin + DRAFT_MIN_SPAN, startMin + DRAFT_DEFAULT_MIN));
+  return { dayIndex, startMin, endMin };
+}
+
+/** Updates a long-press draft block vertically in 15-minute increments (supports dragging up or down). */
+export function updateDraftRange(
+  anchorStartMin: number,
+  dayIndex: number,
+  currentMin: number,
+  winStartMin: number,
+  winEndMin: number,
+): DraftRange {
+  const maxEnd = Math.min(23 * 60 + 55, winEndMin);
+  const snapped = clamp(Math.round(currentMin / DRAFT_STEP_MIN) * DRAFT_STEP_MIN, winStartMin, maxEnd);
+  if (snapped >= anchorStartMin) {
+    return { dayIndex, startMin: anchorStartMin, endMin: Math.min(maxEnd, Math.max(anchorStartMin + DRAFT_MIN_SPAN, snapped)) };
+  }
+  return { dayIndex, startMin: Math.max(winStartMin, Math.min(anchorStartMin - DRAFT_MIN_SPAN, snapped)), endMin: anchorStartMin };
+}
 
 /** Grid line step in minutes at a given hour height. */
 function lineStep(h: number): number {
@@ -142,11 +186,14 @@ export const TimeGridView = memo(function TimeGridView({
   onDayCount,
   onOpenTimetable,
   onAnchorChange,
+  onLiveDate,
+  onCreateEvent,
 }: Props) {
   const { settings, members, selectedIds, memberById } = useStore();
   useLanguage();
   const { events: localList } = useLocalEvents();
   const wx = useHomeDays();
+  const dayPress = useLongPressCreate(onCreateEvent);
   const first = useMemo(() => startOfDay(date), [date]);
   const bufStart = useMemo(() => addDays(first, -TIMEGRID_BUF_DAYS), [first]);
   const totalDays = days + TIMEGRID_BUF_DAYS * 2;
@@ -175,6 +222,7 @@ export const TimeGridView = memo(function TimeGridView({
   const minH = fit > 0 ? Math.min(fit, auto) : 20;
   const [zoom, setZoom] = useState<number | null>(loadZoom);
   const [pinching, setPinching] = useState(false);
+  const [draft, setDraft] = useState<DraftRange | null>(null);
   const hourHeight = zoom == null ? auto : clamp(zoom, minH, MAX_HOUR);
   const pxPerMin = hourHeight / 60;
   const colWidth = size.width > GUTTER_W ? (size.width - GUTTER_W) / days : 120;
@@ -187,8 +235,9 @@ export const TimeGridView = memo(function TimeGridView({
     before: TIMEGRID_BUF_DAYS,
     stepPx: colWidth,
     anchorKey: `${days}|${first.getTime()}`,
-    paused: pinching,
+    paused: pinching || draft !== null,
     onShift: (delta) => onAnchorChange?.(addDays(first, delta)),
+    onLiveShift: (delta) => onLiveDate?.(delta === 0 ? null : addDays(first, delta)),
   });
 
   // When the grid is taller than the screen, scroll to the current hour once.
@@ -212,6 +261,178 @@ export const TimeGridView = memo(function TimeGridView({
   useLayoutEffect(() => {
     live.current = { hourHeight, minH, days, first, onDayCount };
   });
+
+  const draftEnv = useRef({ pxPerMin, winStartMin: h0 * 60, winEndMin: h1 * 60, dayList, onCreateEvent });
+  useLayoutEffect(() => {
+    draftEnv.current = { pxPerMin, winStartMin: h0 * 60, winEndMin: h1 * 60, dayList, onCreateEvent };
+  });
+
+  // Long-press on empty column space to create a 1-hour event and drag vertically in 15-min steps.
+  // Non-passive `touchmove` is attached ONLY after activation so normal scrolling remains on the compositor thread.
+  useEffect(() => {
+    const body = scrollRef.current;
+    if (!body) return;
+
+    let timer: number | undefined;
+    let active: {
+      kind: 'touch' | 'mouse';
+      colTop: number;
+      x0: number;
+      y0: number;
+      anchorMin: number;
+      hasDragged: boolean;
+      range: DraftRange;
+    } | null = null;
+    let pendingStart: { kind: 'touch' | 'mouse'; col: HTMLElement; dayIndex: number; x0: number; y0: number } | null = null;
+    let moveListening = false;
+
+    const onActiveTouchMove = (e: TouchEvent) => {
+      if (!active || active.kind !== 'touch') return;
+      if (e.touches.length > 1) {
+        cleanup(false);
+        return;
+      }
+      e.preventDefault();
+      updateAt(e.touches[0].clientY);
+    };
+
+    const onActiveMouseMove = (e: MouseEvent) => {
+      if (!active || active.kind !== 'mouse') return;
+      updateAt(e.clientY);
+    };
+
+    const detachActiveMove = () => {
+      if (!moveListening) return;
+      moveListening = false;
+      window.removeEventListener('touchmove', onActiveTouchMove);
+      window.removeEventListener('mousemove', onActiveMouseMove);
+    };
+
+    const updateAt = (clientY: number) => {
+      if (!active) return;
+      if (!active.hasDragged && Math.abs(clientY - active.y0) <= 6) return;
+      active.hasDragged = true;
+      const env = draftEnv.current;
+      const currentMin = env.winStartMin + (clientY - active.colTop) / env.pxPerMin;
+      const next = updateDraftRange(active.anchorMin, active.range.dayIndex, currentMin, env.winStartMin, env.winEndMin);
+      if (next.startMin !== active.range.startMin || next.endMin !== active.range.endMin) {
+        active.range = next;
+        setDraft(next);
+      }
+    };
+
+    const cleanup = (commit: boolean) => {
+      window.clearTimeout(timer);
+      timer = undefined;
+      pendingStart = null;
+      detachActiveMove();
+      const finished = active;
+      active = null;
+      if (finished) {
+        setDraft(null);
+        const env = draftEnv.current;
+        const targetDay = env.dayList[finished.range.dayIndex];
+        if (commit && targetDay && env.onCreateEvent) {
+          env.onCreateEvent(targetDay, minutesToHm(finished.range.startMin), minutesToHm(finished.range.endMin));
+        }
+      }
+    };
+
+    const begin = (kind: 'touch' | 'mouse', target: EventTarget | null, x0: number, y0: number) => {
+      const env = draftEnv.current;
+      if (!env.onCreateEvent) return;
+      const el = target as HTMLElement | null;
+      if (!el || el.closest('.tg-event, .tg-school-tag, button')) return;
+      const col = el.closest<HTMLElement>('.tg-col[data-day-idx]');
+      if (!col) return;
+      const dayIndex = Number(col.dataset.dayIdx);
+      if (!Number.isInteger(dayIndex)) return;
+
+      cleanup(false);
+      pendingStart = { kind, col, dayIndex, x0, y0 };
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        const p = pendingStart;
+        pendingStart = null;
+        if (!p) return;
+        const cur = draftEnv.current;
+        const colTop = p.col.getBoundingClientRect().top;
+        const initial = initialDraftRange(p.dayIndex, (p.y0 - colTop) / cur.pxPerMin, cur.winStartMin, cur.winEndMin);
+        active = {
+          kind: p.kind,
+          colTop,
+          x0: p.x0,
+          y0: p.y0,
+          anchorMin: initial.startMin,
+          hasDragged: false,
+          range: initial,
+        };
+        window.getSelection?.()?.removeAllRanges();
+        setDraft(initial);
+        moveListening = true;
+        if (p.kind === 'touch') {
+          window.addEventListener('touchmove', onActiveTouchMove, { passive: false });
+        } else {
+          window.addEventListener('mousemove', onActiveMouseMove);
+        }
+      }, CREATE_LONG_PRESS_MS);
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        cleanup(false);
+        return;
+      }
+      begin('touch', e.target, e.touches[0].clientX, e.touches[0].clientY);
+    };
+
+    const onIdleTouchMove = (e: TouchEvent) => {
+      if (!pendingStart || pendingStart.kind !== 'touch') return;
+      if (e.touches.length !== 1) {
+        cleanup(false);
+        return;
+      }
+      const t0 = e.touches[0];
+      if (Math.hypot(t0.clientX - pendingStart.x0, t0.clientY - pendingStart.y0) > 8) cleanup(false);
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      begin('mouse', e.target, e.clientX, e.clientY);
+    };
+
+    const onIdleMouseMove = (e: MouseEvent) => {
+      if (!pendingStart || pendingStart.kind !== 'mouse') return;
+      if (Math.hypot(e.clientX - pendingStart.x0, e.clientY - pendingStart.y0) > 8) cleanup(false);
+    };
+
+    const onTouchEnd = () => cleanup(true);
+    const onTouchCancel = () => cleanup(false);
+    const onMouseUp = () => cleanup(true);
+    const onContextMenu = (e: MouseEvent) => {
+      if ((e.target as HTMLElement | null)?.closest('.tg-col[data-day-idx]')) e.preventDefault();
+    };
+
+    body.addEventListener('touchstart', onTouchStart, { passive: true });
+    body.addEventListener('touchmove', onIdleTouchMove, { passive: true });
+    body.addEventListener('touchend', onTouchEnd);
+    body.addEventListener('touchcancel', onTouchCancel);
+    body.addEventListener('mousedown', onMouseDown);
+    body.addEventListener('mousemove', onIdleMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    body.addEventListener('contextmenu', onContextMenu);
+    return () => {
+      cleanup(false);
+      body.removeEventListener('touchstart', onTouchStart);
+      body.removeEventListener('touchmove', onIdleTouchMove);
+      body.removeEventListener('touchend', onTouchEnd);
+      body.removeEventListener('touchcancel', onTouchCancel);
+      body.removeEventListener('mousedown', onMouseDown);
+      body.removeEventListener('mousemove', onIdleMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      body.removeEventListener('contextmenu', onContextMenu);
+    };
+  }, [scrollRef]);
 
   // Pinch up/down = finer or coarser hour grid, pinch sideways = number of days (1 … 7).
   // `touchmove` is attached with `{ passive: false }` ONLY while 2 fingers are down so normal 1-finger
@@ -467,7 +688,15 @@ export const TimeGridView = memo(function TimeGridView({
                   <button
                     key={iso}
                     className={`tg-dayhead ${isToday ? 'today' : ''} ${markClass(mk)}`}
-                    onClick={() => days > 1 && onOpen('day', d)}
+                    onPointerDown={(e) => dayPress.onPointerDown(d, e)}
+                    onPointerMove={dayPress.onPointerMove}
+                    onPointerUp={dayPress.onPointerUp}
+                    onPointerCancel={dayPress.onPointerCancel}
+                    onPointerLeave={dayPress.onPointerLeave}
+                    onContextMenu={dayPress.onContextMenu}
+                    onClick={() => {
+                      if (!dayPress.shouldIgnoreClick() && days > 1) onOpen('day', d);
+                    }}
                   >
                     <span className="tg-wd">{fmt(d, { weekday: days === 1 ? 'long' : 'short' })}</span>
                     <span className="tg-dn">{d.getDate()}</span>
@@ -490,7 +719,16 @@ export const TimeGridView = memo(function TimeGridView({
                   const list = allDayByDay.get(dk) ?? [];
                   const shown = days === 1 ? list : list.slice(0, 3);
                   return (
-                    <div key={iso} className="tg-allday-cell">
+                    <div
+                      key={iso}
+                      className="tg-allday-cell"
+                      onPointerDown={(e) => dayPress.onPointerDown(d, e)}
+                      onPointerMove={dayPress.onPointerMove}
+                      onPointerUp={dayPress.onPointerUp}
+                      onPointerCancel={dayPress.onPointerCancel}
+                      onPointerLeave={dayPress.onPointerLeave}
+                      onContextMenu={dayPress.onContextMenu}
+                    >
                       {shown.map((e) => {
                         const ms = membersOf(e, memberById);
                         return <AllDayChip key={e.key} e={e} members={ms} onClick={() => onEvent(e)} />;
@@ -515,11 +753,25 @@ export const TimeGridView = memo(function TimeGridView({
                 </div>
               ))}
             </div>
-            {dayColumns.map(({ iso, mk, winStartMs, isToday, schoolBands, placed }) => (
-              <div key={iso} className={`tg-col ${isToday ? 'today' : ''} ${markClass(mk)}`}>
+            {dayColumns.map(({ iso, mk, winStartMs, isToday, schoolBands, placed }, dayIdx) => (
+              <div key={iso} data-day-idx={dayIdx} className={`tg-col ${isToday ? 'today' : ''} ${markClass(mk)}`}>
                 {lines.map((m) => (
                   <div key={m} className={`tg-line ${m % 60 ? 'sub' : ''}`} style={{ top: m * pxPerMin }} />
                 ))}
+                {draft && draft.dayIndex === dayIdx && (
+                  <div
+                    className="tg-draft-event"
+                    style={{
+                      top: (draft.startMin - winStartMin) * pxPerMin + 1,
+                      height: Math.max(MIN_EVENT_PX, (draft.endMin - draft.startMin) * pxPerMin - 2),
+                    }}
+                  >
+                    <span>{t('calendar.local.newTitle')}</span>
+                    <small>
+                      {fmtHHMM(minutesToHm(draft.startMin))} – {fmtHHMM(minutesToHm(draft.endMin))}
+                    </small>
+                  </div>
+                )}
                 {schoolBands.length > 0 && (
                   <div className="tg-school-layer">
                     {schoolBands.map((band, bi) => {

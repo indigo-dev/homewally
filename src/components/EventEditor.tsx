@@ -13,13 +13,62 @@ export type EditorKind = 'event' | 'birthday' | 'schoolFree';
 
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const MAX_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+export const FIVE_MIN_STEPS = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'));
 
-/** Adds 1 hour to an HH:MM string (clamped to 23:59). */
+/** Splits an HH:MM string into zero-padded 24h hour and minute strings. */
+export function splitHm(hm: string): { hour: string; minute: string } {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hm.trim());
+  const h = m ? Math.min(23, Math.max(0, Number(m[1]))) : 9;
+  const min = m ? Math.min(59, Math.max(0, Number(m[2]))) : 0;
+  return { hour: String(h).padStart(2, '0'), minute: String(min).padStart(2, '0') };
+}
+
+/** Joins zero-padded hour and minute strings as HH:MM. */
+export function formatHm(hour: string, minute: string): string {
+  return `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`;
+}
+
+/** Builds minute options in 5-minute increments, preserving any non-aligned existing minute value. */
+export function minuteOptionsFor(minute: string): string[] {
+  return FIVE_MIN_STEPS.includes(minute) ? FIVE_MIN_STEPS : [...FIVE_MIN_STEPS, minute].sort();
+}
+
+/** Adds 1 hour to an HH:MM string (clamped to 23:55 so it stays on 5-minute steps). */
 function plusOneHour(hm: string): string {
   const [h, m] = hm.split(':').map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return '10:00';
-  const total = Math.min(23 * 60 + 59, h * 60 + m + 60);
+  const total = Math.min(23 * 60 + 55, h * 60 + m + 60);
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function TimeSelect({ label, value, onChange }: { label: string; value: string; onChange: (next: string) => void }) {
+  const { hour, minute } = splitHm(value);
+  const minutes = minuteOptionsFor(minute);
+  return (
+    <div className="event-field">
+      <span>{label}</span>
+      <div className="event-time-select">
+        <select aria-label={`${label} (HH)`} value={hour} onChange={(e) => onChange(formatHm(e.target.value, minute))}>
+          {HOURS_24.map((h) => (
+            <option key={h} value={h}>
+              {h}
+            </option>
+          ))}
+        </select>
+        <span className="event-time-sep" aria-hidden>
+          :
+        </span>
+        <select aria-label={`${label} (MM)`} value={minute} onChange={(e) => onChange(formatHm(hour, e.target.value))}>
+          {minutes.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
 }
 
 export function EventEditor({
@@ -437,14 +486,8 @@ export function EventEditor({
                   <span>{t('calendar.local.dateLabel')}</span>
                   <input type="date" value={date} onChange={(e) => onDateChange(e.target.value)} />
                 </label>
-                <label className="event-field">
-                  <span>{t('calendar.local.fromTime')}</span>
-                  <input type="time" value={startTime} onChange={(e) => onStartChange(e.target.value)} />
-                </label>
-                <label className="event-field">
-                  <span>{t('calendar.local.toTime')}</span>
-                  <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
-                </label>
+                <TimeSelect label={t('calendar.local.fromTime')} value={startTime} onChange={onStartChange} />
+                <TimeSelect label={t('calendar.local.toTime')} value={endTime} onChange={setEndTime} />
               </div>
             )}
 

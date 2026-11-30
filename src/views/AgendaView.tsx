@@ -5,15 +5,16 @@ import { addDays, AGENDA_DAYS, dayKey, fmt, fmtTime, isSameDay, startOfDay } fro
 import type { CalEvent } from '../types';
 import { AvatarStack } from '../components/Avatar';
 import { LocalMark } from '../components/Icon';
-import { membersOf, stripe, type ViewProps } from './common';
+import { membersOf, stripe, useLongPressCreate, type ViewProps } from './common';
 import { t, useLanguage } from '../i18n';
 
 // Re-renders when its inputs change or once per minute while open so past events dim cleanly.
-export const AgendaView = memo(function AgendaView({ date, now, events, onEvent, onOpen, marks }: ViewProps) {
+export const AgendaView = memo(function AgendaView({ date, now, events, onEvent, onOpen, marks, onCreateEvent }: ViewProps) {
   const { memberById } = useStore();
   useLanguage(); // memo: re-render on a language change, too
   const minuteNow = useMinute();
   const todayKey = dayKey(now);
+  const dayPress = useLongPressCreate(onCreateEvent);
 
   // One pass over the events, bucketed by day (instead of filtering all events for every day).
   const groups = useMemo(() => {
@@ -43,8 +44,22 @@ export const AgendaView = memo(function AgendaView({ date, now, events, onEvent,
         const mk = marks.get(dayKey(d));
         const label = [...(mk?.publicNames ?? []), ...(mk?.schoolNames ?? [])].join(' · ');
         return (
-          <section key={d.toISOString()} className={`agenda-day ${today ? 'today' : ''}`}>
-            <button className="agenda-date" onClick={() => onOpen('day', d)}>
+          <section
+            key={d.toISOString()}
+            className={`agenda-day ${today ? 'today' : ''}`}
+            onPointerDown={(e) => dayPress.onPointerDown(d, e)}
+            onPointerMove={dayPress.onPointerMove}
+            onPointerUp={dayPress.onPointerUp}
+            onPointerCancel={dayPress.onPointerCancel}
+            onPointerLeave={dayPress.onPointerLeave}
+            onContextMenu={dayPress.onContextMenu}
+          >
+            <button
+              className="agenda-date"
+              onClick={() => {
+                if (!dayPress.shouldIgnoreClick()) onOpen('day', d);
+              }}
+            >
               <span className="agenda-dn">{d.getDate()}</span>
               <span className="agenda-wd">
                 {today ? t('common.today') : tomorrow ? t('common.tomorrow') : fmt(d, { weekday: 'long' })}

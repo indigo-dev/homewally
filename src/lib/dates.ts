@@ -175,7 +175,7 @@ export function titleFor(view: ViewMode, date: Date, weekStartsOn: 0 | 1, nDays 
       return spanTitle(date, addDays(date, nDays - 1));
     case 'week': {
       const s = startOfWeek(date, weekStartsOn);
-      return t('calendar.weekTitle', { week: isoWeek(s), span: spanTitle(s, addDays(s, 6)) });
+      return spanTitle(s, addDays(s, 6));
     }
     case 'month':
       return fmt(date, { month: 'long', year: 'numeric' });
@@ -312,9 +312,6 @@ export function rollingTitle(view: ViewMode, anchor: Date, weekStartsOn: 0 | 1, 
       return titleFor(view, anchor, weekStartsOn, nDays);
     case 'week': {
       const s = startOfDay(anchor);
-      if (isSameDay(s, startOfWeek(s, weekStartsOn))) {
-        return t('calendar.weekTitle', { week: isoWeek(s), span: spanTitle(s, addDays(s, 6)) });
-      }
       return spanTitle(s, addDays(s, 6));
     }
     case 'month': {

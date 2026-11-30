@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CalEvent } from '../types';
 import { DEFAULT_SOUND_SETTINGS, isQuietTime, parseSoundSettings } from './sounds';
+import { haptic } from './haptics';
 import { dueReminders } from '../components/EventReminders';
 
 describe('soundSettings & quiet hours', () => {
@@ -51,5 +52,21 @@ describe('dueReminders', () => {
 
     const due = dueReminders(events, now, 15, new Set(['seen']));
     expect(due.map((e) => e.key)).toEqual(['now', 'soon']);
+  });
+});
+
+describe('haptic helper', () => {
+  it('calls navigator.vibrate safely and returns false when unsupported', () => {
+    const orig = navigator.vibrate;
+    const spy = vi.fn(() => true);
+    Object.defineProperty(navigator, 'vibrate', { value: spy, configurable: true });
+    try {
+      expect(haptic('hit')).toBe(true);
+      expect(spy).toHaveBeenCalledWith(18);
+      Object.defineProperty(navigator, 'vibrate', { value: undefined, configurable: true });
+      expect(haptic('tap')).toBe(false);
+    } finally {
+      Object.defineProperty(navigator, 'vibrate', { value: orig, configurable: true });
+    }
   });
 });

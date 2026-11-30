@@ -7,6 +7,10 @@ import { Minefield } from './Minefield';
 import { TilePairs } from './TilePairs';
 import { Gems } from './Gems';
 import { Paddle } from './Paddle';
+import { BrickBreaker } from './BrickBreaker';
+import { RocketDuel } from './RocketDuel';
+import { Pool } from './Pool';
+import { Minigolf } from './Minigolf';
 import { PlayerPicker } from './shared';
 import { GUEST, addPlaySeconds, clockTime, gate, useGamesSettings, usePlayedToday, usePlayer, useRecords, type GameId } from './store';
 import './games.css';
@@ -28,6 +32,10 @@ const GAMES: {
   },
   { id: 'gems', Comp: Gems, record: (r, p) => (r.gems?.[p] !== undefined ? t('games.bestScore', { n: r.gems[p] }) : null) },
   { id: 'paddle', Comp: Paddle, record: (r, p) => (r.paddle?.[p] ? t('games.paddle.wins', { n: r.paddle[p] }) : null) },
+  { id: 'bricks', Comp: BrickBreaker, record: (r, p) => (r.bricks?.[p] !== undefined ? t('games.bestScore', { n: r.bricks[p] }) : null) },
+  { id: 'rockets', Comp: RocketDuel, record: (r, p) => (r.rockets?.[p] ? t('games.paddle.wins', { n: r.rockets[p] }) : null) },
+  { id: 'pool', Comp: Pool, record: (r, p) => (r.pool?.[p] !== undefined ? t('games.pool.best', { n: r.pool[p] }) : null) },
+  { id: 'minigolf', Comp: Minigolf, record: (r, p) => (r.minigolf?.[p] !== undefined ? t('games.pool.best', { n: r.minigolf[p] }) : null) },
 ];
 
 /** The games corner: pick a game, who plays, play – within the limits set for this device. */
@@ -157,13 +165,68 @@ function GameArt({ id }: { id: GameId }) {
         ))}
       </svg>
     );
+  if (id === 'paddle')
+    return (
+      <svg viewBox="0 0 120 80">
+        <rect x="2" y="2" width="116" height="76" rx="8" className="a-field" />
+        <line x1="60" y1="8" x2="60" y2="72" className="a-net" />
+        <rect x="10" y="22" width="4" height="22" rx="2" className="a-left" />
+        <rect x="106" y="38" width="4" height="22" rx="2" className="a-right" />
+        <circle cx="74" cy="34" r="3.5" className="a-ball" />
+      </svg>
+    );
+  if (id === 'bricks')
+    return (
+      <svg viewBox="0 0 120 80">
+        <rect x="2" y="2" width="116" height="76" rx="8" className="a-field" />
+        {Array.from({ length: 15 }, (_, i) => {
+          const c = i % 5;
+          const r = Math.floor(i / 5);
+          if (r === 2 && c === 2) return null;
+          return <rect key={i} x={10 + c * 20.5} y={10 + r * 9} width="18" height="6.5" rx="2" className={`a-dot d${(r + c) % 5}`} />;
+        })}
+        <rect x="44" y="65" width="32" height="4.5" rx="2.2" className="a-right" />
+        <circle cx="64" cy="48" r="3.2" className="a-left" />
+      </svg>
+    );
+  if (id === 'rockets')
+    return (
+      <svg viewBox="0 0 120 80">
+        <rect x="2" y="2" width="116" height="76" rx="8" className="a-field" />
+        <path d="M2,78 L2,60 Q32,58 60,36 Q88,58 118,60 L118,78 Z" className="a-hill" />
+        <circle cx="16" cy="55" r="4.5" className="a-left" />
+        <circle cx="104" cy="55" r="4.5" className="a-right" />
+        <path d="M18,52 Q60,4 102,52" fill="none" className="a-arc" />
+        <circle cx="60" cy="24" r="2.8" className="a-ball" />
+      </svg>
+    );
+  if (id === 'pool')
+    return (
+      <svg viewBox="0 0 120 80">
+        <rect x="2" y="2" width="116" height="76" rx="8" className="a-pool-rail" />
+        <rect x="8" y="8" width="104" height="64" rx="4" className="a-pool-felt" />
+        <circle cx="32" cy="40" r="4.8" className="a-ball" />
+        {[
+          [72, 40, 'd1'],
+          [81, 34, 'd0'],
+          [81, 46, 'd3'],
+          [90, 28, 'd2'],
+          [90, 40, 'd4'],
+          [90, 52, 'd1'],
+        ].map(([cx, cy, cls], i) => (
+          <circle key={i} cx={Number(cx)} cy={Number(cy)} r="4.6" className={`a-dot ${cls}`} />
+        ))}
+      </svg>
+    );
   return (
     <svg viewBox="0 0 120 80">
-      <rect x="2" y="2" width="116" height="76" rx="8" className="a-field" />
-      <line x1="60" y1="8" x2="60" y2="72" className="a-net" />
-      <rect x="10" y="22" width="4" height="22" rx="2" className="a-left" />
-      <rect x="106" y="38" width="4" height="22" rx="2" className="a-right" />
-      <circle cx="74" cy="34" r="3.5" className="a-ball" />
+      <rect x="2" y="2" width="116" height="76" rx="8" className="a-golf-rail" />
+      <rect x="8" y="8" width="104" height="64" rx="4" className="a-golf-turf" />
+      <rect x="55" y="10" width="9" height="36" rx="3" className="a-golf-rail" />
+      <ellipse cx="42" cy="56" rx="14" ry="8" className="a-golf-sand" />
+      <circle cx="24" cy="42" r="4" className="a-ball" />
+      <circle cx="96" cy="36" r="5" className="a-golf-hole" />
+      <path d="M96,36 L96,15 L108,20 L96,25" className="a-golf-flag" />
     </svg>
   );
 }

@@ -16,9 +16,27 @@ import {
   type Duel,
 } from './logic/paddle';
 import { submitResult, useRecords } from './store';
+import { playSound } from '../lib/sounds';
+import { haptic } from '../lib/haptics';
 import { Result } from './shared';
 
 type Mode = 'duo' | 'solo';
+
+interface Burst {
+  x: number;
+  y: number;
+  color: string;
+  age: number;
+  dur: number;
+  sparks: { vx: number; vy: number }[];
+}
+
+interface PaddleFx {
+  leftGlow: number;
+  rightGlow: number;
+  bursts: Burst[];
+  trail: { x: number; y: number }[];
+}
 
 /** Paddle duel: two players (one side of the tablet each, multi-touch) or against the tablet. */
 export function Paddle({ player }: { player: string }) {
@@ -30,6 +48,7 @@ export function Paddle({ player }: { player: string }) {
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const duel = useRef<Duel>(newDuel());
+  const fx = useRef<PaddleFx>({ leftGlow: 0, rightGlow: 0, bursts: [], trail: [] });
   const wins = useRecords().paddle?.[player] ?? 0;
 
   /** field → screen: uniform scale, centred */
@@ -74,21 +93,66 @@ export function Paddle({ player }: { player: string }) {
     ctx.textBaseline = 'middle';
     ctx.fillText(String(d.score[0]), FIELD_W / 4, FIELD_H / 2);
     ctx.fillText(String(d.score[1]), (FIELD_W * 3) / 4, FIELD_H / 2);
-    // paddles
-    const paddle = (x: number, y: number, color: string) => {
-      ctx.fillStyle = color;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 6;
+    // ball trail
+    const trail = fx.current.trail;
+    const ballColor = css.getPropertyValue('--ball').trim() || '#fff';
+    for (let i = 0; i < trail.length; i++) {
+      const frac = (i + 1) / (trail.length + 1);
+      ctx.globalAlpha = frac * 0.25;
+      ctx.fillStyle = ballColor;
       ctx.beginPath();
-      ctx.roundRect(x - PADDLE_W / 2, y - PADDLE_H / 2, PADDLE_W, PADDLE_H, PADDLE_W / 2);
+      ctx.arc(trail[i].x, trail[i].y, BALL_R * (0.45 + frac * 0.45), 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // impact bursts (paddle & wall hits)
+    for (const b of fx.current.bursts) {
+      const p = b.age / b.dur;
+      const alpha = Math.max(0, 1 - p);
+      ctx.strokeStyle = b.color;
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.lineWidth = Math.max(0.35, 1.1 * (1 - p));
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, BALL_R + p * 8.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = b.color;
+      for (const sp of b.sparks) {
+        ctx.beginPath();
+        ctx.arc(b.x + sp.vx * p, b.y + sp.vy * p, Math.max(0.3, 0.85 * (1 - p)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    // paddles
+    const paddle = (x: number, y: number, color: string, glow: number) => {
+      ctx.fillStyle = color;
+      ctx.shadowColor = glow > 0 ? '#ffffff' : color;
+      ctx.shadowBlur = 6 + glow * 10;
+      const extra = glow * 1.1;
+      ctx.beginPath();
+      ctx.roundRect(
+        x - PADDLE_W / 2 - extra / 2,
+        y - PADDLE_H / 2 - extra * 0.6,
+        PADDLE_W + extra,
+        PADDLE_H + extra * 1.2,
+        (PADDLE_W + extra) / 2,
+      );
+      ctx.fill();
+      if (glow > 0.05) {
+        ctx.globalAlpha = glow * 0.65;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(x - PADDLE_W / 4, y - PADDLE_H / 2 + 1, PADDLE_W / 2, PADDLE_H - 2, PADDLE_W / 4);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
       ctx.shadowBlur = 0;
     };
-    paddle(PADDLE_X, d.left, '#fb923c');
-    paddle(FIELD_W - PADDLE_X, d.right, '#0ea5e9');
+    paddle(PADDLE_X, d.left, '#fb923c', fx.current.leftGlow);
+    paddle(FIELD_W - PADDLE_X, d.right, '#0ea5e9', fx.current.rightGlow);
     // ball
-    ctx.fillStyle = css.getPropertyValue('--ball').trim() || '#fff';
-    ctx.shadowColor = ctx.fillStyle;
+    ctx.fillStyle = ballColor;
+    ctx.shadowColor = ballColor;
     ctx.shadowBlur = 5;
     ctx.beginPath();
     ctx.arc(d.ball.x, d.ball.y, BALL_R, 0, Math.PI * 2);
@@ -102,8 +166,18 @@ export function Paddle({ player }: { player: string }) {
       draw();
       return;
     }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0;
     let last = performance.now();
+    const spawnBurst = (x: number, y: number, color: string, dirX: number) => {
+      if (reduced) return;
+      const sparks = Array.from({ length: 6 }, (_, idx) => {
+        const spread = ((idx - 2.5) / 2.5) * 0.95;
+        const speed = 7 + (idx % 2) * 4;
+        return { vx: Math.cos(spread) * dirX * speed, vy: Math.sin(spread) * speed };
+      });
+      fx.current.bursts.push({ x, y, color, age: 0, dur: 0.28, sparks });
+    };
     const tick = (time: number) => {
       const dt = Math.min(0.05, (time - last) / 1000);
       last = time;
@@ -112,9 +186,38 @@ export function Paddle({ player }: { player: string }) {
         if (mode === 'solo') d = { ...d, right: aiMove(d, dt) };
         const r = step(d, dt);
         duel.current = r.duel;
-        if (r.event === 'hit') navigator.vibrate?.(8);
+        const curFx = fx.current;
+        curFx.leftGlow = Math.max(0, curFx.leftGlow - dt * 4.5);
+        curFx.rightGlow = Math.max(0, curFx.rightGlow - dt * 4.5);
+        for (const b of curFx.bursts) b.age += dt;
+        curFx.bursts = curFx.bursts.filter((b) => b.age < b.dur);
+        if (!reduced && r.duel.wait === 0) {
+          curFx.trail.push({ x: r.duel.ball.x, y: r.duel.ball.y });
+          if (curFx.trail.length > 6) curFx.trail.shift();
+        } else {
+          curFx.trail.length = 0;
+        }
+        if (r.event === 'hit') {
+          const hitLeft = r.duel.ball.vx > 0;
+          if (hitLeft) curFx.leftGlow = 1;
+          else curFx.rightGlow = 1;
+          spawnBurst(r.duel.ball.x, r.duel.ball.y, hitLeft ? '#fb923c' : '#0ea5e9', hitLeft ? 1 : -1);
+          playSound('gameHit', { pitch: hitLeft ? 1 : 0.94 });
+          haptic('hit');
+        } else if (r.event === 'wall') {
+          spawnBurst(r.duel.ball.x, r.duel.ball.y, 'rgba(255,255,255,0.7)', 0);
+          playSound('gameWall');
+          haptic('tap');
+        } else if (r.event === 'pointLeft' || r.event === 'pointRight') {
+          curFx.trail.length = 0;
+          if (!winner(r.duel)) {
+            playSound('gameMatch');
+            haptic('score');
+          }
+        }
         const w = winner(r.duel);
         if (w) {
+          haptic('combo');
           setWon(w);
           setFinal(r.duel.score);
           setPhase('over');

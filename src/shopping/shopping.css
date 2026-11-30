@@ -276,6 +276,44 @@
     font-size: 0.68rem;
   }
 
+  .shop-list[data-density='xcompact'] .shop-list-group + .shop-list-group {
+    margin-top: 6px;
+  }
+  .shop-list[data-density='xcompact'] .shop-group-head {
+    margin: 2px 2px 3px;
+    font-size: 0.7rem;
+  }
+  .shop-list[data-density='xcompact'] .shop-grid.big {
+    grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+    gap: 5px;
+  }
+  .shop-list[data-density='xcompact'] .shop-tile.on-list {
+    min-height: 56px;
+    padding: 4px 3px;
+    border-radius: 9px;
+    gap: 2px;
+  }
+  .shop-list[data-density='xcompact'] .shop-tile.on-list .shop-emoji {
+    font-size: 1.25rem;
+  }
+  .shop-list[data-density='xcompact'] .shop-tile.on-list .shop-name {
+    font-size: 0.66rem;
+  }
+  .shop-list[data-density='xcompact'] .shop-tile.on-list .shop-name.long {
+    font-size: 0.61rem;
+  }
+  .shop-list[data-density='xcompact'] .shop-tile.on-list .shop-name.xlong {
+    font-size: 0.56rem;
+  }
+  .shop-list[data-density='xcompact'] .shop-qty {
+    top: 2px;
+    right: 2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    font-size: 0.64rem;
+  }
+
   /* list header actions (clear + fullscreen) and photo-ready fullscreen dialog */
   .shop-head-actions {
     margin-left: auto;
@@ -342,39 +380,38 @@
     padding: 18px 20px 22px;
   }
   .shop-fs-cols {
-    column-count: 3;
-    column-gap: 18px;
+    display: grid;
+    gap: 16px;
+    align-items: start;
+  }
+  .shop-fs.density-compact .shop-fs-cols {
+    gap: 14px;
   }
   .shop-fs.density-xcompact .shop-fs-cols {
-    column-count: 4;
-    column-gap: 14px;
+    gap: 12px;
   }
-  @media (max-width: 960px) {
-    .shop-fs-cols,
-    .shop-fs.density-xcompact .shop-fs-cols {
-      column-count: 2;
-    }
+  .shop-fs-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
   }
-  @media (max-width: 560px) {
-    .shop-fs-cols,
-    .shop-fs.density-xcompact .shop-fs-cols {
-      column-count: 1;
-    }
+  .shop-fs.density-compact .shop-fs-col {
+    gap: 11px;
+  }
+  .shop-fs.density-xcompact .shop-fs-col {
+    gap: 9px;
   }
   .shop-fs-group {
-    break-inside: avoid;
-    margin-bottom: 16px;
     padding: 12px 14px;
     border-radius: 16px;
     border: 1px solid color-mix(in srgb, var(--cat, var(--line)) 40%, var(--line));
     background: color-mix(in srgb, var(--cat, var(--surface)) 7%, var(--surface));
   }
   .shop-fs.density-compact .shop-fs-group {
-    margin-bottom: 12px;
     padding: 10px 12px;
   }
   .shop-fs.density-xcompact .shop-fs-group {
-    margin-bottom: 10px;
     padding: 8px 10px;
   }
   .shop-fs-group-head {
