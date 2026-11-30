@@ -488,10 +488,11 @@ function expand(ev: RawEvent, from: Date, to: Date, overridden: Set<string>, out
     return ev.exdates.has(k) || overridden.has(k) || ev.exdates.has('D' + dateKeyOf(naive));
   };
   const fromMs = from.getTime();
+  const toMs = to.getTime();
   const spanMs = ev.allDay ? ev.durationDays * DAY : ev.durationMs;
   const emit = (naive: Naive) => {
     // naive and real time differ by less than a day: cheap pre-filter before the time zone math
-    if (naive + spanMs + 2 * DAY < fromMs) return;
+    if (naive + spanMs + 2 * DAY < fromMs || naive - 2 * DAY >= toMs) return;
     if (isExcluded(naive)) return;
     const inst = instance(ev, naive);
     if (overlaps(inst, from, to)) out.push(inst);
@@ -570,24 +571,49 @@ function periodStart(rule: Rule, start: Naive, k: number): number {
   return start + k * rule.interval * factor * DAY;
 }
 
-/** Parses an ICS file and returns all event instances overlapping [from, to). */
-export function parseIcs(text: string, from: Date, to: Date): IcsEvent[] {
+interface CompiledIcs {
+  events: RawEvent[];
+  overrides: Map<string, Set<string>>;
+}
+
+const COMPILED_CACHE_MAX = 16;
+const compiledCache = new Map<string, CompiledIcs>();
+
+function compileIcs(text: string): CompiledIcs {
+  const hit = compiledCache.get(text);
+  if (hit) {
+    compiledCache.delete(text);
+    compiledCache.set(text, hit);
+    return hit;
+  }
   const root = parseTree(text);
   const cal = root.children.find((c) => c.type === 'VCALENDAR') ?? root;
-  const raw = cal.children
+  const events = cal.children
     .filter((c) => c.type === 'VEVENT')
     .map(readEvent)
     .filter((e): e is RawEvent => !!e);
 
   // moved / cancelled single occurrences of a series
   const overrides = new Map<string, Set<string>>();
-  for (const e of raw) {
+  for (const e of events) {
     if (!e.recurrenceId) continue;
     const set = overrides.get(e.uid) ?? new Set<string>();
     set.add(occKey(e.recurrenceId));
     set.add('D' + dateKeyOf(e.recurrenceId.naive));
     overrides.set(e.uid, set);
   }
+  const compiled = { events, overrides };
+  compiledCache.set(text, compiled);
+  if (compiledCache.size > COMPILED_CACHE_MAX) {
+    const oldest = compiledCache.keys().next().value;
+    if (oldest !== undefined) compiledCache.delete(oldest);
+  }
+  return compiled;
+}
+
+/** Parses an ICS file (cached in memory across range queries) and returns all instances overlapping [from, to). */
+export function parseIcs(text: string, from: Date, to: Date): IcsEvent[] {
+  const { events: raw, overrides } = compileIcs(text);
 
   const out: IcsEvent[] = [];
   for (const e of raw) {

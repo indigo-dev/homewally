@@ -188,3 +188,151 @@ export function titleFor(view: ViewMode, date: Date, weekStartsOn: 0 | 1, nDays 
     }
   }
 }
+
+export const TIMEGRID_BUF_DAYS = 7;
+export const MONTH_VISIBLE_WEEKS = 6;
+export const MONTH_BUF_WEEKS = 4;
+export const YEAR_BUF_ROWS = 2;
+
+/** Normalizes any date to a sensible starting anchor when switching into `view`. */
+export function anchorForView(view: ViewMode, date: Date, weekStartsOn: 0 | 1): Date {
+  switch (view) {
+    case 'day':
+    case 'days':
+    case 'agenda':
+      return startOfDay(date);
+    case 'week':
+      return startOfWeek(date, weekStartsOn);
+    case 'month':
+      return startOfWeek(startOfMonth(date), weekStartsOn);
+    case 'year':
+      return startOfYear(date);
+  }
+}
+
+/** Dominant calendar month (year, 0-based month) across `weeks` weeks starting at `firstWeek`. */
+export function dominantMonth(
+  firstWeek: Date,
+  weeks = MONTH_VISIBLE_WEEKS,
+): {
+  year: number;
+  month: number;
+  months: { year: number; month: number; count: number }[];
+} {
+  const counts = new Map<string, { year: number; month: number; count: number }>();
+  const total = weeks * 7;
+  for (let i = 0; i < total; i++) {
+    const d = addDays(firstWeek, i);
+    const y = d.getFullYear();
+    const m = d.getMonth();
+    const k = `${y}-${m}`;
+    const entry = counts.get(k);
+    if (entry) entry.count++;
+    else counts.set(k, { year: y, month: m, count: 1 });
+  }
+  const ranked = [...counts.values()].sort((a, b) => b.count - a.count || a.year - b.year || a.month - b.month);
+  return { year: ranked[0].year, month: ranked[0].month, months: ranked };
+}
+
+/** Visible range `[start, end)` for a continuous-scroll rolling calendar anchor. */
+export function rollingRange(view: ViewMode, anchor: Date, nDays = 3): DateRange {
+  switch (view) {
+    case 'day': {
+      const s = startOfDay(anchor);
+      return { start: s, end: addDays(s, 1) };
+    }
+    case 'days': {
+      const s = startOfDay(anchor);
+      return { start: s, end: addDays(s, nDays) };
+    }
+    case 'week': {
+      const s = startOfDay(anchor);
+      return { start: s, end: addDays(s, 7) };
+    }
+    case 'month': {
+      const s = startOfDay(anchor);
+      return { start: s, end: addDays(s, MONTH_VISIBLE_WEEKS * 7) };
+    }
+    case 'year': {
+      const s = startOfMonth(anchor);
+      return { start: s, end: addMonths(s, 12) };
+    }
+    case 'agenda': {
+      const s = startOfDay(anchor);
+      return { start: s, end: addDays(s, AGENDA_DAYS) };
+    }
+  }
+}
+
+/** Event/holiday fetch range including the offscreen continuous-scroll buffer. */
+export function rollingFetchRange(view: ViewMode, anchor: Date, nDays = 3, yearCols = 4): DateRange {
+  const r = rollingRange(view, anchor, nDays);
+  switch (view) {
+    case 'day':
+    case 'days':
+    case 'week':
+      return { start: addDays(r.start, -TIMEGRID_BUF_DAYS), end: addDays(r.end, TIMEGRID_BUF_DAYS) };
+    case 'month':
+      return { start: addDays(r.start, -MONTH_BUF_WEEKS * 7), end: addDays(r.end, MONTH_BUF_WEEKS * 7) };
+    case 'year': {
+      const padMonths = YEAR_BUF_ROWS * yearCols;
+      return { start: addMonths(r.start, -padMonths), end: addMonths(r.end, padMonths) };
+    }
+    case 'agenda':
+      return r;
+  }
+}
+
+/** Steps a rolling anchor forward/backward when clicking the header arrow buttons. */
+export function stepAnchor(view: ViewMode, anchor: Date, dir: 1 | -1, weekStartsOn: 0 | 1, nDays = 3): Date {
+  switch (view) {
+    case 'day':
+      return addDays(anchor, dir);
+    case 'days':
+      return addDays(anchor, nDays * dir);
+    case 'week':
+      return addDays(anchor, 7 * dir);
+    case 'month': {
+      const dom = dominantMonth(anchor);
+      return startOfWeek(new Date(dom.year, dom.month + dir, 1), weekStartsOn);
+    }
+    case 'year':
+      return startOfYear(new Date(anchor.getFullYear() + dir, 0, 1));
+    case 'agenda':
+      return addDays(anchor, AGENDA_DAYS * dir);
+  }
+}
+
+/** Localized header title for the rolling calendar anchor. */
+export function rollingTitle(view: ViewMode, anchor: Date, weekStartsOn: 0 | 1, nDays = 3): string {
+  switch (view) {
+    case 'day':
+    case 'days':
+    case 'agenda':
+      return titleFor(view, anchor, weekStartsOn, nDays);
+    case 'week': {
+      const s = startOfDay(anchor);
+      if (isSameDay(s, startOfWeek(s, weekStartsOn))) {
+        return t('calendar.weekTitle', { week: isoWeek(s), span: spanTitle(s, addDays(s, 6)) });
+      }
+      return spanTitle(s, addDays(s, 6));
+    }
+    case 'month': {
+      const dom = dominantMonth(anchor);
+      const top2 = dom.months.filter((m) => m.count >= 18);
+      if (top2.length >= 2) {
+        const a = new Date(top2[0].year, top2[0].month, 1);
+        const b = new Date(top2[1].year, top2[1].month, 1);
+        const [from, to] = a < b ? [a, b] : [b, a];
+        return dateFormat({ month: 'short', year: 'numeric' }).formatRange(from, to);
+      }
+      return fmt(new Date(dom.year, dom.month, 1), { month: 'long', year: 'numeric' });
+    }
+    case 'year': {
+      const s = startOfMonth(anchor);
+      if (s.getMonth() === 0) return String(s.getFullYear());
+      const e = addMonths(s, 11);
+      return dateFormat({ month: 'short', year: 'numeric' }).formatRange(s, e);
+    }
+  }
+}

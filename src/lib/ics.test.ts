@@ -180,3 +180,19 @@ describe('icsCalendarName', () => {
     expect(icsCalendarName('BEGIN:VCALENDAR\r\nEND:VCALENDAR')).toBeUndefined();
   });
 });
+
+describe('cached compilation across ranges', () => {
+  it('serves multiple non-overlapping date ranges accurately from the same ICS payload', () => {
+    const text = ics(
+      ['UID:e1', 'DTSTART:20260504T100000Z', 'DTEND:20260504T110000Z', 'SUMMARY:Mai'],
+      ['UID:e2', 'DTSTART:20260710T100000Z', 'DTEND:20260710T110000Z', 'SUMMARY:Juli'],
+      ['UID:r1', 'DTSTART:20260501T080000Z', 'RRULE:FREQ=MONTHLY;COUNT=4', 'SUMMARY:Monatlich'],
+    );
+    const may = parseIcs(text, ...range('2026-05-01', '2026-06-01'));
+    expect(may.map((e) => e.title)).toEqual(['Mai', 'Monatlich']);
+    const july = parseIcs(text, ...range('2026-07-01', '2026-08-01'));
+    expect(july.map((e) => e.title)).toEqual(['Juli', 'Monatlich']);
+    const sept = parseIcs(text, ...range('2026-09-01', '2026-10-01'));
+    expect(sept).toHaveLength(0);
+  });
+});

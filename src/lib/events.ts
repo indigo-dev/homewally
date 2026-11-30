@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CalEvent, CalendarSource, DateRange, Member } from '../types';
+import { addDays } from './dates';
 import { parseIcs, icsCalendarName } from './ics';
 import { demoEvents } from './demo';
 import { configStore } from './config';
@@ -252,6 +253,21 @@ export interface EventsState {
   lastUpdated?: Date;
 }
 
+const SLAB_PAD_BEFORE_DAYS = 35;
+const SLAB_PAD_AFTER_DAYS = 65;
+
+interface SlabEntry {
+  sig: string;
+  nonce: number;
+  startMs: number;
+  endMs: number;
+  events: CalEvent[];
+  status: Record<string, CalStatus>;
+  lastUpdated: Date;
+  at: number;
+}
+const slabCache = new Map<string, SlabEntry>();
+
 export function useEvents(
   range: DateRange,
   members: Member[],
@@ -266,7 +282,6 @@ export function useEvents(
   const localEnabled = cfgSettings.localCalendarEnabled;
   const bdaysEnabled = cfgSettings.birthdaysCalendarEnabled;
   const runId = useRef(0);
-  const lastNonce = useRef(refreshNonce);
   const active = calendars.filter((c) => c.enabled && c.url && c.memberIds.length > 0);
   const key = cacheKey(range, active);
   const sig = JSON.stringify([
@@ -276,31 +291,60 @@ export function useEvents(
     members.map((m) => [m.id, m.demo]),
   ]);
 
+  const startMs = range.start.getTime();
+  const endMs = range.end.getTime();
+  const memSlab = slabCache.get(sig);
+  const slabHit = memSlab && memSlab.nonce === refreshNonce && memSlab.startMs <= startMs && memSlab.endMs >= endMs ? memSlab : null;
+
   useEffect(() => {
     const id = ++runId.current;
-    const force = refreshNonce !== lastNonce.current;
-    lastNonce.current = refreshNonce;
+    const prev = slabCache.get(sig);
+    const force = prev !== undefined && prev.nonce !== refreshNonce;
+    if (force) slabCache.delete(sig);
+    const cachedSlab = slabCache.get(sig);
+    if (cachedSlab && cachedSlab.startMs <= startMs && cachedSlab.endMs >= endMs && Date.now() - cachedSlab.at < TEXT_TTL_MS) {
+      return;
+    }
+
     const demo = demoEvents(members, range);
+    if (active.length === 0) {
+      const empty = merge([demo]);
+      slabCache.set(sig, {
+        sig,
+        nonce: refreshNonce,
+        startMs: addDays(range.start, -SLAB_PAD_BEFORE_DAYS).getTime(),
+        endMs: addDays(range.end, SLAB_PAD_AFTER_DAYS).getTime(),
+        events: empty,
+        status: {},
+        lastUpdated: new Date(),
+        at: Date.now(),
+      });
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setState({ events: empty, loading: false, status: {}, lastUpdated: new Date() });
+      return;
+    }
+
     const cached = readCache(key) ?? readOverlappingCache(range, active);
     // show cached events (or overlapping in-memory events) at once while the calendars load
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setState((s) => ({
       ...s,
       events: merge([demo, cached ?? s.events.filter((e) => !e.key.startsWith('demo-') && e.start < range.end && e.end > range.start)]),
-      loading: active.length > 0,
+      loading: true,
     }));
 
-    if (active.length === 0) {
-      setState({ events: merge([demo]), loading: false, status: {}, lastUpdated: new Date() });
-      return;
-    }
+    const spanDays = Math.round((endMs - startMs) / 86_400_000);
+    const fetchRange: DateRange =
+      spanDays <= 100
+        ? { start: addDays(range.start, -SLAB_PAD_BEFORE_DAYS), end: addDays(range.end, SLAB_PAD_AFTER_DAYS) }
+        : { start: addDays(range.start, -14), end: addDays(range.end, 14) };
+    let writeTimer: number | undefined;
 
     (async () => {
       const status: Record<string, CalStatus> = {};
       const results = await Promise.all(
         active.map(async (cal) => {
           try {
-            const evs = await fetchCalendar(proxy, cal, range, force);
+            const evs = await fetchCalendar(proxy, cal, fetchRange, force);
             status[cal.id] = { state: 'ok' };
             return evs;
           } catch (e) {
@@ -312,11 +356,40 @@ export function useEvents(
       );
       if (id !== runId.current) return;
       const real = merge(results);
-      if (Object.values(status).some((s) => s.state === 'ok')) writeCache(key, real);
-      setState({ events: merge([demo, real]), loading: false, status, lastUpdated: new Date() });
+      const updatedAt = new Date();
+      slabCache.set(sig, {
+        sig,
+        nonce: refreshNonce,
+        startMs: fetchRange.start.getTime(),
+        endMs: fetchRange.end.getTime(),
+        events: real,
+        status,
+        lastUpdated: updatedAt,
+        at: Date.now(),
+      });
+      const visibleReal = real.filter((e) => e.start.getTime() < endMs && e.end.getTime() > startMs);
+      if (Object.values(status).some((s) => s.state === 'ok')) {
+        writeTimer = window.setTimeout(() => writeCache(key, visibleReal), 60);
+      }
+      setState({ events: merge([demo, visibleReal]), loading: false, status, lastUpdated: updatedAt });
     })();
+    return () => {
+      if (writeTimer !== undefined) window.clearTimeout(writeTimer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, sig, refreshNonce]);
+
+  const baseState = useMemo(() => {
+    if (!slabHit) return state;
+    const demo = demoEvents(members, range);
+    const slice = slabHit.events.filter((e) => e.start.getTime() < endMs && e.end.getTime() > startMs);
+    return {
+      events: demo.length ? merge([demo, slice]) : slice,
+      loading: false,
+      status: slabHit.status,
+      lastUpdated: slabHit.lastUpdated,
+    };
+  }, [slabHit, state, members, range, startMs, endMs]);
 
   const events = useMemo(() => {
     const extras: CalEvent[][] = [];
@@ -329,8 +402,8 @@ export function useEvents(
       const expanded = expandBirthdays(bdays, range);
       if (expanded.length) extras.push(expanded);
     }
-    return extras.length ? merge([state.events, ...extras]) : state.events;
-  }, [state.events, localEnabled, local, bdaysEnabled, bdays, members, range]);
+    return extras.length ? merge([baseState.events, ...extras]) : baseState.events;
+  }, [baseState.events, localEnabled, local, bdaysEnabled, bdays, members, range]);
 
-  return { ...state, events };
+  return { ...baseState, events };
 }

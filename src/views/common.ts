@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { addDays, dayKey, startOfDay } from '../lib/dates';
 import type { CalEvent, DayMarks, Member, ViewMode } from '../types';
 
@@ -9,6 +10,8 @@ export interface ViewProps {
   onOpen: (view: ViewMode, date: Date) => void;
   /** public / school holidays per dayKey */
   marks: Map<string, DayMarks>;
+  /** called when continuous snap-scrolling settles at a new anchor date */
+  onAnchorChange?: (date: Date) => void;
 }
 
 export function markClass(m: DayMarks | undefined): string {
@@ -29,6 +32,125 @@ export function stripe(members: Member[]): string {
   if (members.length <= 1) return members[0]?.color ?? '#888';
   const step = 100 / members.length;
   return `linear-gradient(180deg, ${members.map((m, i) => `${m.color} ${i * step}% ${(i + 1) * step}%`).join(', ')})`;
+}
+
+/** Pure helper: calculates how many snapped units (`delta`) a scroll offset shifted relative to `before * stepPx`. */
+export function snapDelta(scrollPos: number, stepPx: number, before: number): number {
+  if (stepPx <= 0 || !Number.isFinite(scrollPos)) return 0;
+  return Math.round(scrollPos / stepPx) - before;
+}
+
+/**
+ * Keeps a continuously scrollable buffer container (`scroll-snap-type`) centered at `before * stepPx`
+ * and notifies `onShift(delta)` once scrolling / momentum settles onto a snapped unit.
+ * Uses only passive listeners so compositor scrolling stays off the main thread.
+ */
+export function useSnapScroll({
+  ref,
+  axis,
+  before,
+  stepPx,
+  anchorKey,
+  paused = false,
+  onShift,
+}: {
+  ref: RefObject<HTMLElement | null>;
+  axis: 'x' | 'y';
+  before: number;
+  stepPx: number;
+  anchorKey: string | number;
+  paused?: boolean;
+  onShift?: (delta: number) => void;
+}) {
+  const onShiftRef = useRef(onShift);
+  const liveRef = useRef({ before, stepPx, paused });
+  useLayoutEffect(() => {
+    onShiftRef.current = onShift;
+    liveRef.current = { before, stepPx, paused };
+  });
+
+  const touchingRef = useRef(false);
+  const ignoreUntilRef = useRef(0);
+  const idleTimerRef = useRef<number | undefined>(undefined);
+
+  // Synchronously recenter the scroll container whenever the anchor commits or step width/height changes.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || stepPx <= 0) return;
+    const rest = before * stepPx;
+    const prop = axis === 'x' ? 'scrollLeft' : 'scrollTop';
+    if (Math.abs(el[prop] - rest) > 0.5) {
+      window.clearTimeout(idleTimerRef.current);
+      ignoreUntilRef.current = performance.now() + 90;
+      el[prop] = rest;
+    }
+  }, [ref, axis, before, stepPx, anchorKey]);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const commit = () => {
+      window.clearTimeout(idleTimerRef.current);
+      const { before: b, stepPx: s, paused: p } = liveRef.current;
+      if (p || touchingRef.current || s <= 0 || performance.now() < ignoreUntilRef.current) return;
+      const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
+      const delta = snapDelta(pos, s, b);
+      if (delta !== 0) onShiftRef.current?.(delta);
+    };
+
+    const scheduleIdle = () => {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = window.setTimeout(commit, 150);
+    };
+
+    const onDown = () => {
+      touchingRef.current = true;
+      ignoreUntilRef.current = 0;
+      window.clearTimeout(idleTimerRef.current);
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        touchingRef.current = true;
+        ignoreUntilRef.current = 0;
+        window.clearTimeout(idleTimerRef.current);
+      }
+    };
+    const onUp = () => {
+      touchingRef.current = false;
+      scheduleIdle();
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) {
+        touchingRef.current = false;
+        scheduleIdle();
+      }
+    };
+    const onScroll = () => {
+      if (performance.now() < ignoreUntilRef.current) return;
+      scheduleIdle();
+    };
+
+    el.addEventListener('pointerdown', onDown, { passive: true });
+    el.addEventListener('pointerup', onUp, { passive: true });
+    el.addEventListener('pointercancel', onUp, { passive: true });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    el.addEventListener('scroll', onScroll, { passive: true });
+    el.addEventListener('scrollend', commit, { passive: true });
+    return () => {
+      window.clearTimeout(idleTimerRef.current);
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+      el.removeEventListener('scroll', onScroll);
+      el.removeEventListener('scrollend', commit);
+    };
+  }, [ref, axis]);
 }
 
 /**

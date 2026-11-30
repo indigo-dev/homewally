@@ -40,9 +40,19 @@
   }
   :root:not([data-style='classic']) body {
     background-color: var(--bg);
+  }
+  /* Fixed background sits on its own composited layer instead of `background-attachment: fixed`,
+     preventing per-frame scroll repaints on budget tablet WebViews. */
+  :root:not([data-style='classic']) body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--bg);
     background-image: var(--bg-image, none);
     background-size: var(--bg-size, cover);
-    background-attachment: fixed;
+    transform: translateZ(0);
   }
   /* today markers sit on --today, whose contrast colour differs per style */
   :root:not([data-style='classic']) .month-cell.today .month-dn,

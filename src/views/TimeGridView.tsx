@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { persisted } from '../lib/persisted';
 import type { CalEvent, Member } from '../types';
 import { useStore } from '../store';
-import { addDays, dayKey, fmt, fmtClock, fmtHHMM, fmtTime, isSameDay, overlaps, startOfDay, startOfWeek } from '../lib/dates';
+import { addDays, dayKey, fmt, fmtClock, fmtHHMM, fmtTime, isSameDay, overlaps, startOfDay, TIMEGRID_BUF_DAYS } from '../lib/dates';
 import { t, useLanguage } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { useSize } from '../lib/hooks';
@@ -10,7 +10,7 @@ import { schoolHours, minutes as schoolMinutes } from '../lib/school';
 import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
 import { AvatarStack } from '../components/Avatar';
 import { LocalMark } from '../components/Icon';
-import { markClass, membersOf, stripe, tint, type ViewProps } from './common';
+import { markClass, membersOf, stripe, tint, useSnapScroll, type ViewProps } from './common';
 import { AllDayChip } from './AllDayChip';
 import { deg, describe, useHomeDays, type Day } from '../lib/weather';
 import { WxIcon } from '../weather/WxIcon';
@@ -39,6 +39,7 @@ const MIN_DURATION = 25;
 const ZOOM_KEY = 'fc.hourHeight';
 const MAX_HOUR = 280;
 const MIN_EVENT_PX = 16;
+const GUTTER_W = 56;
 
 const zoomStore = persisted<number | null>(ZOOM_KEY, (raw) => (typeof raw === 'number' && raw > 0 ? raw : null));
 const loadZoom = () => zoomStore.get();
@@ -140,19 +141,19 @@ export const TimeGridView = memo(function TimeGridView({
   days,
   onDayCount,
   onOpenTimetable,
+  onAnchorChange,
 }: Props) {
   const { settings, members, selectedIds, memberById } = useStore();
   useLanguage();
   const { events: localList } = useLocalEvents();
   const wx = useHomeDays();
-  const first = useMemo(
-    () => (days === 7 ? startOfWeek(date, settings.weekStartsOn) : startOfDay(date)),
-    [days, date, settings.weekStartsOn],
-  );
-  const dayList = useMemo(() => Array.from({ length: days }, (_, i) => addDays(first, i)), [first, days]);
+  const first = useMemo(() => startOfDay(date), [date]);
+  const bufStart = useMemo(() => addDays(first, -TIMEGRID_BUF_DAYS), [first]);
+  const totalDays = days + TIMEGRID_BUF_DAYS * 2;
+  const dayList = useMemo(() => Array.from({ length: totalDays }, (_, i) => addDays(bufStart, i)), [bufStart, totalDays]);
   const freeByDay = useMemo(
-    () => schoolFreeMap(localList, { start: first, end: addDays(first, days) }, settings.localCalendarEnabled),
-    [localList, first, days, settings.localCalendarEnabled],
+    () => schoolFreeMap(localList, { start: bufStart, end: addDays(bufStart, totalDays) }, settings.localCalendarEnabled),
+    [localList, bufStart, totalDays, settings.localCalendarEnabled],
   );
   const schoolKids = useMemo(() => {
     if (!settings.schoolEnabled || !settings.showSchoolInCalendar) return [];
@@ -163,18 +164,32 @@ export const TimeGridView = memo(function TimeGridView({
   const h1 = Math.max(settings.dayEndHour, h0 + 1);
   const hours = h1 - h0;
 
-  const [bodyRef, size] = useSize<HTMLDivElement>();
-  const fit = size.height > 0 ? size.height / hours : 0;
+  const [scrollRef, size] = useSize<HTMLDivElement>();
+  const [stickyRef, stickySize] = useSize<HTMLDivElement>();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const stickyH = stickySize.height > 0 ? stickySize.height : 52;
+  const bodyH = Math.max(0, size.height - stickyH);
+  const fit = bodyH > 0 ? bodyH / hours : 0;
   const auto = Math.max(40, Math.floor(fit) || 52);
   // zooming out stops when the whole day fits on screen
   const minH = fit > 0 ? Math.min(fit, auto) : 20;
   const [zoom, setZoom] = useState<number | null>(loadZoom);
+  const [pinching, setPinching] = useState(false);
   const hourHeight = zoom == null ? auto : clamp(zoom, minH, MAX_HOUR);
   const pxPerMin = hourHeight / 60;
-  const scrollRef = bodyRef;
-  const rootRef = useRef<HTMLDivElement>(null);
+  const colWidth = size.width > GUTTER_W ? (size.width - GUTTER_W) / days : 120;
   const didScroll = useRef(false);
   const pendingScroll = useRef<number | null>(null);
+
+  useSnapScroll({
+    ref: scrollRef,
+    axis: 'x',
+    before: TIMEGRID_BUF_DAYS,
+    stepPx: colWidth,
+    anchorKey: `${days}|${first.getTime()}`,
+    paused: pinching,
+    onShift: (delta) => onAnchorChange?.(addDays(first, delta)),
+  });
 
   // When the grid is taller than the screen, scroll to the current hour once.
   useEffect(() => {
@@ -199,13 +214,15 @@ export const TimeGridView = memo(function TimeGridView({
   });
 
   // Pinch up/down = finer or coarser hour grid, pinch sideways = number of days (1 … 7).
-  // Ctrl + wheel (trackpad pinch on desktop) zooms the hour grid.
+  // `touchmove` is attached with `{ passive: false }` ONLY while 2 fingers are down so normal 1-finger
+  // scrolling stays 100% on the compositor thread.
   useEffect(() => {
     const root = rootRef.current;
     const body = scrollRef.current;
     if (!root || !body) return;
     let g: Pinch | null = null;
     let zoomRaf = 0;
+    let moveAttached = false;
     let pendingZoom: { h: number; minute: number; clientY: number; bodyTop: number } | null = null;
     let wheelSaveTimer: number | undefined;
 
@@ -224,17 +241,34 @@ export const TimeGridView = memo(function TimeGridView({
       zoomTo(p.h, p.minute, p.clientY, p.bodyTop);
     };
 
+    const attachMove = () => {
+      if (moveAttached) return;
+      moveAttached = true;
+      root.addEventListener('touchmove', onMove, { passive: false });
+    };
+    const detachMove = () => {
+      if (!moveAttached) return;
+      moveAttached = false;
+      root.removeEventListener('touchmove', onMove);
+    };
+
     const onStart = (e: TouchEvent) => {
       if (e.touches.length !== 2) {
         g = null;
+        detachMove();
         return;
       }
+      attachMove();
+      setPinching(true);
+      root.classList.add('tg-pinching');
       const [a, b] = [e.touches[0], e.touches[1]];
       const L = live.current;
       const rect = body.getBoundingClientRect();
+      const stickyTopH = stickyRef.current?.offsetHeight ?? 0;
+      const bodyTop = rect.top + stickyTopH;
       const midX = (a.clientX + b.clientX) / 2;
       const midY = (a.clientY + b.clientY) / 2;
-      const left = body.querySelector('.tg-col')?.getBoundingClientRect().left ?? rect.left;
+      const left = rect.left + GUTTER_W;
       const frac = clamp((midX - left) / Math.max(1, rect.right - left), 0, 0.999);
       g = {
         x0: Math.abs(a.clientX - b.clientX),
@@ -242,8 +276,8 @@ export const TimeGridView = memo(function TimeGridView({
         h0: L.hourHeight,
         n0: L.days,
         axis: null,
-        minute0: (body.scrollTop + midY - rect.top) / L.hourHeight,
-        bodyTop: rect.top,
+        minute0: (body.scrollTop + midY - bodyTop) / L.hourHeight,
+        bodyTop,
         frac,
         focalDay: addDays(L.first, Math.floor(frac * L.days)),
         lastN: L.days,
@@ -261,7 +295,6 @@ export const TimeGridView = memo(function TimeGridView({
         const cy = Math.abs(dy - g.y0);
         if (Math.max(cx, cy) < 14) return;
         g.axis = cy >= cx ? 'y' : 'x';
-        if (g.axis === 'y') root.classList.add('tg-pinching');
       }
       if (g.axis === 'y') {
         pendingZoom = {
@@ -284,8 +317,11 @@ export const TimeGridView = memo(function TimeGridView({
     };
 
     const onEnd = (e: TouchEvent) => {
-      if (!g || e.touches.length >= 2) return;
+      if (e.touches.length >= 2) return;
+      detachMove();
       root.classList.remove('tg-pinching');
+      setPinching(false);
+      if (!g) return;
       if (zoomRaf) {
         window.cancelAnimationFrame(zoomRaf);
         zoomRaf = 0;
@@ -306,7 +342,7 @@ export const TimeGridView = memo(function TimeGridView({
       if (!e.ctrlKey) return;
       e.preventDefault();
       const h = live.current.hourHeight;
-      const bodyTop = body.getBoundingClientRect().top;
+      const bodyTop = body.getBoundingClientRect().top + (stickyRef.current?.offsetHeight ?? 0);
       const minute = (body.scrollTop + e.clientY - bodyTop) / h;
       // trackpad pinch sends small deltas, a mouse wheel notch ~100 → cap per event
       const next = zoomTo(h * Math.exp(-clamp(e.deltaY, -40, 40) * 0.008), minute, e.clientY, bodyTop);
@@ -318,23 +354,22 @@ export const TimeGridView = memo(function TimeGridView({
     const stop = (e: Event) => e.preventDefault();
 
     root.addEventListener('touchstart', onStart, { passive: true });
-    root.addEventListener('touchmove', onMove, { passive: false });
     root.addEventListener('touchend', onEnd);
     root.addEventListener('touchcancel', onEnd);
     root.addEventListener('wheel', onWheel, { passive: false });
     root.addEventListener('gesturestart', stop);
     return () => {
+      detachMove();
       root.classList.remove('tg-pinching');
       if (zoomRaf) window.cancelAnimationFrame(zoomRaf);
       window.clearTimeout(wheelSaveTimer);
       root.removeEventListener('touchstart', onStart);
-      root.removeEventListener('touchmove', onMove);
       root.removeEventListener('touchend', onEnd);
       root.removeEventListener('touchcancel', onEnd);
       root.removeEventListener('wheel', onWheel);
       root.removeEventListener('gesturestart', stop);
     };
-  }, [scrollRef]);
+  }, [scrollRef, stickyRef]);
 
   const { lines, labels } = useMemo(() => {
     const lStep = lineStep(hourHeight);
@@ -417,142 +452,150 @@ export const TimeGridView = memo(function TimeGridView({
 
   return (
     <div className={`timegrid days-${days}`} ref={rootRef}>
-      <div className="tg-head">
-        <div className="tg-gutter" />
-        {dayColumns.map(({ d, iso, dk, mk, isToday }) => {
-          const label = [...(mk?.publicNames ?? []), ...(mk?.schoolNames ?? [])].join(' · ');
-          return (
-            <button
-              key={iso}
-              className={`tg-dayhead ${isToday ? 'today' : ''} ${markClass(mk)}`}
-              onClick={() => days > 1 && onOpen('day', d)}
-            >
-              <span className="tg-wd">{fmt(d, { weekday: days === 1 ? 'long' : 'short' })}</span>
-              <span className="tg-dn">{d.getDate()}</span>
-              <DayWeather day={wx.get(dk)} />
-
-              {label && (
-                <span className="tg-hol" title={label}>
-                  {label}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {hasAllDay && (
-        <div className="tg-allday">
-          <div className="tg-gutter small muted">{t('common.allDay')}</div>
-          {dayColumns.map(({ d, iso, dk }) => {
-            const list = allDayByDay.get(dk) ?? [];
-            const shown = days === 1 ? list : list.slice(0, 3);
-            return (
-              <div key={iso} className="tg-allday-cell">
-                {shown.map((e) => {
-                  const ms = membersOf(e, memberById);
-                  return <AllDayChip key={e.key} e={e} members={ms} onClick={() => onEvent(e)} />;
-                })}
-                {list.length > shown.length && (
-                  <button className="more" onClick={() => onOpen('day', d)}>
-                    {t('calendar.moreEvents', { n: list.length - shown.length })}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="tg-body" ref={bodyRef}>
-        <div className="tg-inner" style={{ height: hours * hourHeight }}>
-          <div className="tg-gutter tg-hours">
-            {labels.map((m) => (
-              <div key={m} className={`tg-hour-label ${m % 60 ? 'sub' : ''}`} style={{ top: m * pxPerMin }}>
-                {hm(m)}
-              </div>
-            ))}
-          </div>
-          {dayColumns.map(({ iso, mk, winStartMs, isToday, schoolBands, placed }) => (
-            <div key={iso} className={`tg-col ${isToday ? 'today' : ''} ${markClass(mk)}`}>
-              {lines.map((m) => (
-                <div key={m} className={`tg-line ${m % 60 ? 'sub' : ''}`} style={{ top: m * pxPerMin }} />
-              ))}
-              {schoolBands.length > 0 && (
-                <div className="tg-school-layer">
-                  {schoolBands.map((band, bi) => {
-                    const topMin = Math.max(winStartMin, band.startMin);
-                    const botMin = Math.min(winEndMin, band.endMin);
-                    const topPx = (topMin - winStartMin) * pxPerMin;
-                    const heightPx = Math.max(20, (botMin - topMin) * pxPerMin);
-                    const timeLabel = `${fmtHHMM(band.start)}–${fmtHHMM(band.end)}`;
-                    return (
-                      <div
-                        key={band.member.id}
-                        className="tg-school-band"
-                        style={
-                          {
-                            '--kid': band.member.color,
-                            top: topPx,
-                            height: heightPx,
-                            left: `calc(${(bi / schoolBands.length) * 100}% + 2px)`,
-                            width: `calc(${100 / schoolBands.length}% - 4px)`,
-                          } as CSSProperties
-                        }
-                      >
-                        <button
-                          type="button"
-                          className="tg-school-tag"
-                          onClick={() => onOpenTimetable?.(band.member.id)}
-                          title={`${band.member.name} · ${t('dashboard.school')} ${timeLabel}`}
-                        >
-                          <span aria-hidden>🎒</span>
-                          <span className="tg-school-who">{band.member.name}</span>
-                          <span className="tg-school-span">{days === 1 ? timeLabel : fmtHHMM(band.end)}</span>
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              {placed.map(({ e, top, bottom, col, cols }) => {
-                const ms = membersOf(e, memberById);
-                const height = Math.max(MIN_EVENT_PX, (bottom - top) * pxPerMin - 2);
-                const compact = height < 40;
+      <div
+        className="tg-scroll"
+        ref={scrollRef}
+        style={{ '--col-w': `${colWidth}px`, '--canvas-w': `${GUTTER_W + totalDays * colWidth}px` } as CSSProperties}
+      >
+        <div className="tg-canvas">
+          <div className="tg-sticky-top" ref={stickyRef}>
+            <div className="tg-head">
+              <div className="tg-gutter" />
+              {dayColumns.map(({ d, iso, dk, mk, isToday }) => {
+                const label = [...(mk?.publicNames ?? []), ...(mk?.schoolNames ?? [])].join(' · ');
                 return (
                   <button
-                    key={e.key}
-                    className={`tg-event ${compact ? 'compact' : ''}`}
-                    style={{
-                      top: top * pxPerMin + 1,
-                      height,
-                      left: `calc(${(col / cols) * 100}% + 2px)`,
-                      width: `calc(${100 / cols}% - 4px)`,
-                      background: tint(ms[0]?.color ?? '#888'),
-                    }}
-                    onClick={() => onEvent(e)}
+                    key={iso}
+                    className={`tg-dayhead ${isToday ? 'today' : ''} ${markClass(mk)}`}
+                    onClick={() => days > 1 && onOpen('day', d)}
                   >
-                    <span className="ev-stripe" style={{ background: stripe(ms) }} />
-                    <span className="ev-body">
-                      <span className="ev-title">
-                        {e.localId && <LocalMark title={t('calendar.local.badge')} />}
-                        {e.title}
+                    <span className="tg-wd">{fmt(d, { weekday: days === 1 ? 'long' : 'short' })}</span>
+                    <span className="tg-dn">{d.getDate()}</span>
+                    <DayWeather day={wx.get(dk)} />
+
+                    {label && (
+                      <span className="tg-hol" title={label}>
+                        {label}
                       </span>
-                      {!compact && (
-                        <span className="ev-time">
-                          {fmtTime(e.start)} – {fmtTime(e.end)}
-                          {e.location ? ` · ${e.location}` : ''}
-                        </span>
-                      )}
-                    </span>
-                    {!compact && days === 1 && <AvatarStack members={ms} size={24} />}
-                    {!compact && days > 1 && ms.length > 1 && <AvatarStack members={ms} size={18} />}
+                    )}
                   </button>
                 );
               })}
-              {isToday && <NowLine winStartMs={winStartMs} hours={hours} pxPerMin={pxPerMin} />}
             </div>
-          ))}
+
+            {hasAllDay && (
+              <div className="tg-allday">
+                <div className="tg-gutter small muted">{t('common.allDay')}</div>
+                {dayColumns.map(({ d, iso, dk }) => {
+                  const list = allDayByDay.get(dk) ?? [];
+                  const shown = days === 1 ? list : list.slice(0, 3);
+                  return (
+                    <div key={iso} className="tg-allday-cell">
+                      {shown.map((e) => {
+                        const ms = membersOf(e, memberById);
+                        return <AllDayChip key={e.key} e={e} members={ms} onClick={() => onEvent(e)} />;
+                      })}
+                      {list.length > shown.length && (
+                        <button className="more" onClick={() => onOpen('day', d)}>
+                          {t('calendar.moreEvents', { n: list.length - shown.length })}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="tg-hours-row" style={{ height: hours * hourHeight }}>
+            <div className="tg-gutter tg-hours">
+              {labels.map((m) => (
+                <div key={m} className={`tg-hour-label ${m % 60 ? 'sub' : ''}`} style={{ top: m * pxPerMin }}>
+                  {hm(m)}
+                </div>
+              ))}
+            </div>
+            {dayColumns.map(({ iso, mk, winStartMs, isToday, schoolBands, placed }) => (
+              <div key={iso} className={`tg-col ${isToday ? 'today' : ''} ${markClass(mk)}`}>
+                {lines.map((m) => (
+                  <div key={m} className={`tg-line ${m % 60 ? 'sub' : ''}`} style={{ top: m * pxPerMin }} />
+                ))}
+                {schoolBands.length > 0 && (
+                  <div className="tg-school-layer">
+                    {schoolBands.map((band, bi) => {
+                      const topMin = Math.max(winStartMin, band.startMin);
+                      const botMin = Math.min(winEndMin, band.endMin);
+                      const topPx = (topMin - winStartMin) * pxPerMin;
+                      const heightPx = Math.max(20, (botMin - topMin) * pxPerMin);
+                      const timeLabel = `${fmtHHMM(band.start)}–${fmtHHMM(band.end)}`;
+                      return (
+                        <div
+                          key={band.member.id}
+                          className="tg-school-band"
+                          style={
+                            {
+                              '--kid': band.member.color,
+                              top: topPx,
+                              height: heightPx,
+                              left: `calc(${(bi / schoolBands.length) * 100}% + 2px)`,
+                              width: `calc(${100 / schoolBands.length}% - 4px)`,
+                            } as CSSProperties
+                          }
+                        >
+                          <button
+                            type="button"
+                            className="tg-school-tag"
+                            onClick={() => onOpenTimetable?.(band.member.id)}
+                            title={`${band.member.name} · ${t('dashboard.school')} ${timeLabel}`}
+                          >
+                            <span aria-hidden>🎒</span>
+                            <span className="tg-school-who">{band.member.name}</span>
+                            <span className="tg-school-span">{days === 1 ? timeLabel : fmtHHMM(band.end)}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {placed.map(({ e, top, bottom, col, cols }) => {
+                  const ms = membersOf(e, memberById);
+                  const height = Math.max(MIN_EVENT_PX, (bottom - top) * pxPerMin - 2);
+                  const compact = height < 40;
+                  return (
+                    <button
+                      key={e.key}
+                      className={`tg-event ${compact ? 'compact' : ''}`}
+                      style={{
+                        top: top * pxPerMin + 1,
+                        height,
+                        left: `calc(${(col / cols) * 100}% + 2px)`,
+                        width: `calc(${100 / cols}% - 4px)`,
+                        background: tint(ms[0]?.color ?? '#888'),
+                      }}
+                      onClick={() => onEvent(e)}
+                    >
+                      <span className="ev-stripe" style={{ background: stripe(ms) }} />
+                      <span className="ev-body">
+                        <span className="ev-title">
+                          {e.localId && <LocalMark title={t('calendar.local.badge')} />}
+                          {e.title}
+                        </span>
+                        {!compact && (
+                          <span className="ev-time">
+                            {fmtTime(e.start)} – {fmtTime(e.end)}
+                            {e.location ? ` · ${e.location}` : ''}
+                          </span>
+                        )}
+                      </span>
+                      {!compact && days === 1 && <AvatarStack members={ms} size={24} />}
+                      {!compact && days > 1 && ms.length > 1 && <AvatarStack members={ms} size={18} />}
+                    </button>
+                  );
+                })}
+                {isToday && <NowLine winStartMs={winStartMs} hours={hours} pxPerMin={pxPerMin} />}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

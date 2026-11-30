@@ -1,5 +1,4 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { softly } from '../lib/transition';
 import { useTapOrLongPress } from '../lib/hooks';
 import type { Member, ViewMode } from '../types';
 import { fmt, fmtTime } from '../lib/dates';
@@ -245,7 +244,7 @@ export function MemberFilter({ issues, onIssue }: { issues: Record<string, strin
   return (
     <nav ref={ref} className="filterbar" aria-label={t('calendar.memberFilter')}>
       {' '}
-      <button className={`chip all ${all ? 'on' : ''}`} aria-pressed={all} onClick={() => softly(showAll)}>
+      <button className={`chip all ${all ? 'on' : ''}`} aria-pressed={all} onClick={showAll}>
         {t('common.all')}
       </button>
       {members.map((m) => {
@@ -257,8 +256,8 @@ export function MemberFilter({ issues, onIssue }: { issues: Record<string, strin
               member={m}
               active={active}
               dimmed={!all && !active}
-              onTap={() => softly(() => selectOnly(m.id))}
-              onLongPress={() => softly(() => toggleSelected(m.id))}
+              onTap={() => selectOnly(m.id)}
+              onLongPress={() => toggleSelected(m.id)}
             />
             {issue && (
               <button className="warn-badge error" title={issue} onClick={() => onIssue(t('calendar.notLoaded', { name: m.name, issue }))}>
