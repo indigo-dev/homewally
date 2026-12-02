@@ -20,7 +20,7 @@ import {
   type MinigolfLength,
 } from './logic/minigolf';
 import { MINIGOLF_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type MinigolfTheme } from './store';
-import { Result } from './shared';
+import { GameStart, Result, type ResultStat } from './shared';
 
 type Mode = 'solo' | 'duo';
 
@@ -40,6 +40,7 @@ interface MinigolfVisual {
   gate: string;
   gateStroke: string;
   flag: string;
+  material: MinigolfTheme;
 }
 
 const MINIGOLF_VISUALS: Record<MinigolfTheme, MinigolfVisual> = {
@@ -51,6 +52,7 @@ const MINIGOLF_VISUALS: Record<MinigolfTheme, MinigolfVisual> = {
     gate: '#f97316',
     gateStroke: '#fed7aa',
     flag: '#fb7185',
+    material: 'modern',
   },
   club: {
     frame: ['#14532d', '#052e16'],
@@ -60,6 +62,7 @@ const MINIGOLF_VISUALS: Record<MinigolfTheme, MinigolfVisual> = {
     gate: '#ef4444',
     gateStroke: '#fecaca',
     flag: '#ef4444',
+    material: 'club',
   },
   dune: {
     frame: ['#44403c', '#292524'],
@@ -69,23 +72,34 @@ const MINIGOLF_VISUALS: Record<MinigolfTheme, MinigolfVisual> = {
     gate: '#f59e0b',
     gateStroke: '#fef08a',
     flag: '#f97316',
+    material: 'dune',
   },
   night: {
-    frame: ['#0f172a', '#020617'],
-    turf: ['#312e81', '#1e1b4b', '#17153b'],
-    bumper: '#0891b2',
+    frame: ['#0b1224', '#020617'],
+    turf: ['#0f172a', '#0a1026', '#050816'],
+    bumper: '#06b6d4',
     bumperStroke: '#67e8f9',
     gate: '#ec4899',
     gateStroke: '#fbcfe8',
     flag: '#22d3ee',
+    material: 'night',
   },
 };
 
 /** Modern Mini Golf course (3 / 6 / 9 holes) with slingshot putting, sand traps, water hazards, and moving gates. */
 export function Minigolf({ player }: { player: string }) {
+  const [started, setStarted] = useState(false);
   const [mode, setMode] = useState<Mode>('solo');
   const [courseLength, setCourseLength] = useState<MinigolfLength>(3);
-  const [over, setOver] = useState<{ won: boolean; title: string; text: string; record: boolean } | null>(null);
+  const [over, setOver] = useState<{
+    won: boolean;
+    title: string;
+    text: string;
+    record: boolean;
+    stats?: ResultStat[];
+    nextLabel?: string;
+    onNext?: () => void;
+  } | null>(null);
   const [hud, setHud] = useState(() => ({
     hole: 1,
     par: COURSES[0].par,
@@ -180,16 +194,43 @@ export function Minigolf({ player }: { player: string }) {
     ctx.roundRect(MG_RAIL, MG_RAIL, MG_W - MG_RAIL * 2, MG_H - MG_RAIL * 2, 4);
     ctx.fill();
 
-    // Subtle modern dot matrix on turf instead of oldschool stripes
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    for (let gx = MG_RAIL + 8; gx < MG_W - MG_RAIL; gx += 12) {
-      for (let gy = MG_RAIL + 8; gy < MG_H - MG_RAIL; gy += 12) {
+    // Subtle surface texture: cyber grid for neon night, mown strips for club, dot matrix otherwise
+    if (th.material === 'night') {
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.1)';
+      ctx.lineWidth = 0.35;
+      for (let gx = MG_RAIL + 10; gx < MG_W - MG_RAIL; gx += 10) {
         ctx.beginPath();
-        ctx.arc(gx, gy, 0.45, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(gx, MG_RAIL);
+        ctx.lineTo(gx, MG_H - MG_RAIL);
+        ctx.stroke();
+      }
+      for (let gy = MG_RAIL + 10; gy < MG_H - MG_RAIL; gy += 10) {
+        ctx.beginPath();
+        ctx.moveTo(MG_RAIL, gy);
+        ctx.lineTo(MG_W - MG_RAIL, gy);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.32)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(MG_RAIL, MG_RAIL, MG_W - MG_RAIL * 2, MG_H - MG_RAIL * 2, 4);
+      ctx.stroke();
+    } else if (th.material === 'club') {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      for (let sx = MG_RAIL; sx < MG_W - MG_RAIL; sx += 16) {
+        ctx.fillRect(sx, MG_RAIL, Math.min(8, MG_W - MG_RAIL - sx), MG_H - MG_RAIL * 2);
+      }
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      for (let gx = MG_RAIL + 8; gx < MG_W - MG_RAIL; gx += 12) {
+        for (let gy = MG_RAIL + 8; gy < MG_H - MG_RAIL; gy += 12) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.strokeStyle = th.material === 'night' ? 'rgba(103, 232, 249, 0.7)' : 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 0.55;
     ctx.beginPath();
     ctx.roundRect(MG_RAIL, MG_RAIL, MG_W - MG_RAIL * 2, MG_H - MG_RAIL * 2, 4);
@@ -249,35 +290,41 @@ export function Minigolf({ player }: { player: string }) {
       ctx.setLineDash([]);
     }
 
-    // Architectural bumpers (+ moving gate)
+    // Architectural bumpers (+ moving gate) — translucent glowing glass in night mode
     const gateR = course.gate ? gateRect(course.gate, m.time) : null;
-    for (const bl of course.walls) {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    const isNight = th.material === 'night';
+    const drawBlock = (rx: number, ry: number, rw: number, rh: number, fill: string, stroke: string) => {
+      if (isNight) {
+        ctx.globalAlpha = 0.25;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, rw, rh, 2);
+        ctx.stroke();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath();
+        ctx.roundRect(rx + 0.7, ry + 0.9, rw, rh, 2);
+        ctx.fill();
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, rw, rh, 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = isNight ? 0.65 : 0.5;
       ctx.beginPath();
-      ctx.roundRect(bl.x + 0.7, bl.y + 0.9, bl.w, bl.h, 2);
-      ctx.fill();
-
-      ctx.fillStyle = th.bumper;
-      ctx.beginPath();
-      ctx.roundRect(bl.x, bl.y, bl.w, bl.h, 2);
-      ctx.fill();
-      ctx.strokeStyle = th.bumperStroke;
-      ctx.lineWidth = 0.5;
+      ctx.roundRect(rx, ry, rw, rh, 2);
       ctx.stroke();
+    };
+    for (const bl of course.walls) {
+      drawBlock(bl.x, bl.y, bl.w, bl.h, th.bumper, th.bumperStroke);
     }
     if (gateR) {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.beginPath();
-      ctx.roundRect(gateR.x + 0.7, gateR.y + 0.9, gateR.w, gateR.h, 2);
-      ctx.fill();
-
-      ctx.fillStyle = th.gate;
-      ctx.beginPath();
-      ctx.roundRect(gateR.x, gateR.y, gateR.w, gateR.h, 2);
-      ctx.fill();
-      ctx.strokeStyle = th.gateStroke;
-      ctx.lineWidth = 0.55;
-      ctx.stroke();
+      drawBlock(gateR.x, gateR.y, gateR.w, gateR.h, th.gate, th.gateStroke);
     }
 
     // Sleek modern tee pad
@@ -478,10 +525,10 @@ export function Minigolf({ player }: { player: string }) {
             if (!reduced) fx.rings.push({ x: ev.x, y: ev.y, color: '#fde047', age: 0, dur: 0.42 });
             if (ev.strokes === 1) {
               fx.banner = { text: t('games.minigolf.holeInOne'), age: 0 };
-              playSound('gameCombo');
+              if (!res.holeComplete) playSound('gameCombo');
               haptic('combo');
             } else {
-              playSound('gameMatch');
+              if (!res.holeComplete) playSound('gameMatch');
               haptic('match');
             }
           }
@@ -490,24 +537,78 @@ export function Minigolf({ player }: { player: string }) {
 
         if (res.matchComplete) {
           haptic('combo');
+          const totalPar = COURSES.slice(0, courseLength).reduce((sum, c) => sum + c.par, 0);
           if (mode === 'solo') {
             const total = res.match.totals[0];
             const rec = submitResult(recordKey, player, total, true);
+            const nextBest = rec ? total : best;
             setOver({
               won: true,
               title: t('games.won'),
-              text: t('games.pool.strokesResult', { n: total }),
+              text: t('games.minigolf.courseDone', { n: courseLength }),
               record: rec,
+              stats: [
+                { label: t('games.stats.strokes'), value: String(total), highlight: true },
+                { label: t('games.stats.par'), value: String(totalPar) },
+                { label: t('games.stats.hole'), value: String(courseLength) },
+                ...(nextBest !== undefined ? [{ label: t('games.stats.best'), value: String(nextBest) }] : []),
+              ],
             });
           } else {
             const [s0, s1] = res.match.totals;
             setOver({
               won: true,
               title: s0 === s1 ? t('games.pool.draw') : s0 < s1 ? t('games.paddle.leftWins') : t('games.paddle.rightWins'),
-              text: `${s0} : ${s1}`,
+              text: t('games.minigolf.courseDone', { n: courseLength }),
               record: false,
+              stats: [
+                { label: t('games.stats.result'), value: `${s0} : ${s1}`, highlight: true },
+                { label: t('games.stats.par'), value: String(totalPar) },
+                { label: t('games.stats.hole'), value: String(courseLength) },
+              ],
             });
           }
+        } else if (res.holeComplete && res.holeSummary) {
+          const { hole, par, strokes } = res.holeSummary;
+          const s0 = strokes[0];
+          const s1 = strokes[1];
+          const holeCallout =
+            mode === 'solo'
+              ? s0 === 1
+                ? t('games.minigolf.holeInOne')
+                : s0 <= par - 2
+                  ? t('games.minigolf.eagle', { strokes: s0, par })
+                  : s0 === par - 1
+                    ? t('games.minigolf.birdie', { strokes: s0, par })
+                    : s0 === par
+                      ? t('games.minigolf.onPar', { strokes: s0 })
+                      : t('games.minigolf.overPar', { strokes: s0, par })
+              : `${s0} : ${s1} (Par ${par})`;
+          haptic('combo');
+          setOver({
+            won: true,
+            title: t('games.minigolf.holeCleared', { n: hole }),
+            text: holeCallout,
+            record: false,
+            stats:
+              mode === 'solo'
+                ? [
+                    { label: t('games.stats.strokes'), value: String(s0), highlight: true },
+                    { label: t('games.stats.par'), value: String(par) },
+                    { label: t('games.stats.total'), value: String(res.match.totals[0]) },
+                  ]
+                : [
+                    { label: t('games.stats.strokes'), value: `${s0} : ${s1}`, highlight: true },
+                    { label: t('games.stats.par'), value: String(par) },
+                    { label: t('games.stats.total'), value: `${res.match.totals[0]} : ${res.match.totals[1]}` },
+                  ],
+            nextLabel: t('games.minigolf.nextHole', { n: hole + 1, total: courseLength }),
+            onNext: () => {
+              playSound('gameSelect');
+              haptic('tap');
+              setOver(null);
+            },
+          });
         }
       }
       draw();
@@ -518,7 +619,7 @@ export function Minigolf({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() reads refs directly so active putts never stutter
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, courseLength, themes.minigolf, over, size.width, size.height, player]);
+  }, [started, mode, courseLength, themes.minigolf, over, size.width, size.height, player]);
 
   const toField = (clientX: number, clientY: number, rect: DOMRect) => {
     const { s, ox, oy } = geometry();
@@ -527,7 +628,7 @@ export function Minigolf({ player }: { player: string }) {
 
   const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
     const m = matchRef.current;
-    if (over || m.moving) return;
+    if (!started || over || m.moving) return;
     const b = m.balls[m.turn];
     const p = toField(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
     if (Math.hypot(p.x - b.x, p.y - b.y) > 28) return;
@@ -570,13 +671,14 @@ export function Minigolf({ player }: { player: string }) {
     haptic('hit');
   };
 
-  const restart = (nextMode = mode, nextLen = courseLength) => {
+  const restart = (nextMode = mode, nextLen = courseLength, keepStarted = true) => {
     dragRef.current = null;
     fxRef.current = { rings: [], trail: [], banner: null };
     matchRef.current = newGolfMatch();
     setMode(nextMode);
     setCourseLength(nextLen);
     setOver(null);
+    setStarted(keepStarted);
     syncHud(matchRef.current);
     playSound('gameSelect');
     haptic('tap');
@@ -593,22 +695,9 @@ export function Minigolf({ player }: { player: string }) {
               role="tab"
               aria-selected={mode === m}
               className={mode === m ? 'active' : ''}
-              onClick={() => restart(m, courseLength)}
+              onClick={() => restart(m, courseLength, started)}
             >
               {m === 'solo' ? t('games.pool.solo') : t('games.paddle.duo')}
-            </button>
-          ))}
-        </div>
-        <div className="segmented small" role="tablist" aria-label={t('games.minigolf.holes')}>
-          {MG_COURSE_LENGTHS.map((len) => (
-            <button
-              key={len}
-              role="tab"
-              aria-selected={courseLength === len}
-              className={courseLength === len ? 'active' : ''}
-              onClick={() => restart(mode, len)}
-            >
-              {t('games.minigolf.holesCount', { n: len })}
             </button>
           ))}
         </div>
@@ -627,21 +716,12 @@ export function Minigolf({ player }: { player: string }) {
             </span>
           </>
         )}
-        <select
-          className="game-theme-select"
-          aria-label={t('games.theme')}
-          value={themes.minigolf}
-          onChange={(e) => updateGamesThemes({ minigolf: e.target.value as MinigolfTheme })}
-        >
-          {MINIGOLF_THEMES.map((id) => (
-            <option key={id} value={id}>
-              {t(`games.minigolf.themes.${id}`)}
-            </option>
-          ))}
-        </select>
         <span className="game-spacer" />
         {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
-        <button className="btn" onClick={() => restart(mode, courseLength)}>
+        <button className="btn" onClick={() => restart(mode, courseLength, false)} aria-label={t('games.theme')}>
+          ⚙
+        </button>
+        <button className="btn" onClick={() => restart(mode, courseLength, true)}>
           {t('games.newGame')}
         </button>
       </div>
@@ -659,8 +739,76 @@ export function Minigolf({ player }: { player: string }) {
           style={{ width: size.width, height: size.height }}
           aria-label={t('games.minigolf.name')}
         />
-        {over && (
-          <Result won={over.won} title={over.title} text={over.text} record={over.record} onAgain={() => restart(mode, courseLength)} />
+        {!started && (
+          <GameStart
+            gameId="minigolf"
+            player={player}
+            recordKey={mode === 'solo' ? recordKey : undefined}
+            hint={t('games.minigolf.hint')}
+            onStart={() => setStarted(true)}
+            settings={
+              <>
+                <div className="game-start-row">
+                  <span>{t('games.start.mode')}</span>
+                  <div className="segmented small" role="tablist">
+                    {(['solo', 'duo'] as const).map((m) => (
+                      <button
+                        key={m}
+                        role="tab"
+                        aria-selected={mode === m}
+                        className={mode === m ? 'active' : ''}
+                        onClick={() => restart(m, courseLength, false)}
+                      >
+                        {m === 'solo' ? t('games.pool.solo') : t('games.paddle.duo')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="game-start-row">
+                  <span>{t('games.minigolf.holes')}</span>
+                  <div className="segmented small" role="tablist" aria-label={t('games.minigolf.holes')}>
+                    {MG_COURSE_LENGTHS.map((len) => (
+                      <button
+                        key={len}
+                        role="tab"
+                        aria-selected={courseLength === len}
+                        className={courseLength === len ? 'active' : ''}
+                        onClick={() => restart(mode, len, false)}
+                      >
+                        {t('games.minigolf.holesCount', { n: len })}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="game-start-row">
+                  <span>{t('games.theme')}</span>
+                  <select
+                    className="game-theme-select"
+                    value={themes.minigolf}
+                    onChange={(e) => updateGamesThemes({ minigolf: e.target.value as MinigolfTheme })}
+                  >
+                    {MINIGOLF_THEMES.map((id) => (
+                      <option key={id} value={id}>
+                        {t(`games.minigolf.themes.${id}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            }
+          />
+        )}
+        {over && started && (
+          <Result
+            won={over.won}
+            title={over.title}
+            text={over.text}
+            stats={over.stats}
+            record={over.record}
+            nextLabel={over.nextLabel}
+            onNext={over.onNext}
+            onAgain={() => restart(mode, courseLength, true)}
+          />
         )}
       </div>
       <p className="game-hint">{t('games.minigolf.hint')}</p>

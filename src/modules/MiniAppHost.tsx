@@ -115,7 +115,7 @@ export function MiniAppHost({
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
     win.postMessage({ __hw: channelId, kind: 'theme', theme: readCoreThemeSnapshot(lang) }, '*');
-  }, [loadState, channelId, settings.style, settings.theme, settings.robotAccent, lang]);
+  }, [loadState, channelId, settings.style, settings.theme, settings.robotAccent, settings.conceptAccent, lang]);
 
   useEffect(() => {
     if (loadState !== 'ready' || settingsNonce <= 0) return;

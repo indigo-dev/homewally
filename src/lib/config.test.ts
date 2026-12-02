@@ -31,11 +31,14 @@ describe('parseConfig', () => {
     expect(style('nodes')).toBe(DEFAULT_SETTINGS.style);
   });
 
-  it('normalizes robotAccent and falls back to default lime when missing or invalid', () => {
+  it('normalizes robotAccent and conceptAccent and falls back to defaults when missing or invalid', () => {
     expect(parseConfig(base).settings.robotAccent).toBe(DEFAULT_SETTINGS.robotAccent);
+    expect(parseConfig(base).settings.conceptAccent).toBe(DEFAULT_SETTINGS.conceptAccent);
     expect(parseConfig({ ...base, settings: { robotAccent: '#0FF' } }).settings.robotAccent).toBe('#00ffff');
     expect(parseConfig({ ...base, settings: { robotAccent: '#22D3EE' } }).settings.robotAccent).toBe('#22d3ee');
+    expect(parseConfig({ ...base, settings: { conceptAccent: '#F5C400' } }).settings.conceptAccent).toBe('#f5c400');
     expect(parseConfig({ ...base, settings: { robotAccent: 'invalid' } }).settings.robotAccent).toBe(DEFAULT_SETTINGS.robotAccent);
+    expect(parseConfig({ ...base, settings: { conceptAccent: 'invalid' } }).settings.conceptAccent).toBe(DEFAULT_SETTINGS.conceptAccent);
   });
 
   it('migrates legacy phosphor-duotone symbol set to phosphor', () => {

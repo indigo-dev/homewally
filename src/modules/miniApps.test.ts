@@ -143,5 +143,9 @@ describe('Mini-App stores, order, and registry helpers', () => {
     const after = navMod.moduleOrderStore.get().slice(0, 3);
     expect(after[0]).toBe(before[1]);
     expect(after[1]).toBe(before[0]);
+
+    // Drag-and-drop index helper moves an item across multiple slots cleanly
+    navMod.moveModuleToIndex(after[0], 2, after);
+    expect(navMod.moduleOrderStore.get().slice(0, 3)).toEqual([after[1], after[2], after[0]]);
   });
 });

@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, emptyField, isLost, isWon, layMines, neighbours, open } from './logic/mines';
 import { KINDS, LAYOUT, TILE_LEVELS, findPair, isFree, newDeal, reshuffle, shouldIgnoreTileClick } from './logic/tiles';
-import { SIZE, collapse, findMatchRuns, findMatches, findMove, gemLevelTarget, kindsOf, newBoard } from './logic/gems';
+import {
+  SIZE,
+  collapse,
+  findMatchRuns,
+  findMatches,
+  findMove,
+  gemLevelTarget,
+  kindsOf,
+  newBoard,
+  resolveGemStep,
+  type Gem,
+} from './logic/gems';
 import { FIELD_H, FIELD_W, PADDLE_X, newDuel, step, winner, type Duel } from './logic/paddle';
 import { BRICK_FIELD_H, BRICK_FIELD_W, buildLevel, dragBrickPaddle, launchBall, newBrickGame, stepBricks } from './logic/bricks';
 import {
@@ -10,6 +21,7 @@ import {
   aiAimRocket,
   carveCrater,
   createTerrain,
+  fireRocket,
   groundYAt,
   newRocketMatch,
   playerPos,
@@ -138,6 +150,51 @@ describe('gem row', () => {
     expect(gemLevelTarget(1)).toBe(250);
     expect(gemLevelTarget(2)).toBeGreaterThan(gemLevelTarget(1));
   });
+
+  it('spawns and triggers 4-match line blasts, L/T lasers, and adjacent or swapped multicolor orbs', () => {
+    const mkBoard = (): Gem[] => Array.from({ length: SIZE * SIZE }, (_, idx) => ({ id: idx + 1, kind: (idx % 5) + 1 }));
+
+    // Horizontal 4-match -> spawns 'row' special and preserves it via collapse
+    const b4 = mkBoard();
+    for (let x = 1; x <= 4; x++) b4[SIZE * 2 + x] = { id: 200 + x, kind: 0 };
+    const runs4 = findMatchRuns(kindsOf(b4));
+    const res4 = resolveGemStep(b4, runs4, { pivots: [SIZE * 2 + 2] });
+    expect(res4.spawned.get(SIZE * 2 + 2)?.special).toBe('row');
+    const col4 = collapse(b4, res4.removed, seeded(1), SIZE, res4.spawned);
+    expect(col4.board[SIZE * 2 + 2].special).toBe('row');
+
+    // L/T intersection -> spawns 'laser' special
+    const bLaser = mkBoard();
+    for (let x = 2; x <= 4; x++) bLaser[SIZE * 3 + x] = { id: 300 + x, kind: 0 };
+    for (let y = 1; y <= 3; y++) bLaser[SIZE * y + 3] = { id: 400 + y, kind: 0 };
+    const resLaser = resolveGemStep(bLaser, findMatchRuns(kindsOf(bLaser)));
+    expect(resLaser.spawned.get(SIZE * 3 + 3)?.special).toBe('laser');
+
+    // 5-match -> spawns 'orb'; direct swap blasts all matching gems; adjacent match auto-detonates orb
+    const b5 = mkBoard();
+    for (let x = 0; x < 5; x++) b5[SIZE + x] = { id: 500 + x, kind: 0 };
+    const res5 = resolveGemStep(b5, findMatchRuns(kindsOf(b5)), { pivots: [SIZE + 2] });
+    expect(res5.spawned.get(SIZE + 2)?.special).toBe('orb');
+
+    const bOrb = mkBoard();
+    bOrb[0] = { id: 900, kind: 0, special: 'orb' };
+    bOrb[10] = { id: 901, kind: 4 };
+    const directOrbRes = resolveGemStep(bOrb, [], { directOrb: { orbIdx: 0, targetKind: 4, pairIdx: 1 }, rnd: seeded(2) });
+    expect(directOrbRes.hadSpecial).toBe(true);
+    expect(directOrbRes.removed.has(0)).toBe(true);
+    expect(directOrbRes.removed.has(10)).toBe(true);
+    expect(directOrbRes.rays.some((r) => r.type === 'orb')).toBe(true);
+
+    const bAdj = mkBoard();
+    bAdj[SIZE * 4 + 0] = { id: 910, kind: 0 };
+    bAdj[SIZE * 4 + 1] = { id: 911, kind: 0 };
+    bAdj[SIZE * 4 + 2] = { id: 912, kind: 0 };
+    bAdj[SIZE * 3 + 1] = { id: 913, kind: 2, special: 'orb' };
+    const adjOrbRes = resolveGemStep(bAdj, findMatchRuns(kindsOf(bAdj)), { rnd: seeded(3) });
+    expect(adjOrbRes.hadSpecial).toBe(true);
+    expect(adjOrbRes.removed.has(SIZE * 3 + 1)).toBe(true);
+    expect(adjOrbRes.rays.some((r) => r.type === 'orb')).toBe(true);
+  });
 });
 
 describe('paddle duel', () => {
@@ -264,6 +321,19 @@ describe('rocket duel', () => {
     expect(ai.vx).toBeLessThan(0);
     expect(ai.vy).toBeLessThan(0);
     expect(groundYAt(m.terrain, LEFT_X)).toBeCloseTo(groundYAt(m.terrain, RIGHT_X), 0);
+
+    // Ammo types: cluster splits near apex into 5 bomblets; heavy deals 2 HP & carves wide crater
+    const firedCluster = fireRocket(stage1Match, 20, 50, 30, 8, 'cluster');
+    expect(firedCluster.ammo?.[0].cluster).toBe(1);
+    const splitStep = stepRocket(firedCluster, 0.02, seeded(14));
+    expect(splitStep.event?.type).toBe('split');
+    expect(splitStep.match.bomblets).toHaveLength(5);
+
+    const firedHeavy = fireRocket(stage1Match, rightP.x - 1, rightP.y - 1, 10, 10, 'heavy');
+    expect(firedHeavy.ammo?.[0].heavy).toBe(1);
+    const heavyHit = stepRocket(firedHeavy, 0.02, seeded(15));
+    expect(heavyHit.event).toMatchObject({ type: 'impact', hit: 'right', ammo: 'heavy' });
+    expect(heavyHit.match.hp[1]).toBe(0);
   });
 });
 
@@ -368,6 +438,26 @@ describe('mini golf', () => {
     expect(waterRes.events.some((e) => e.type === 'water')).toBe(true);
     expect(waterRes.match.totals[0]).toBe(2);
     expect(waterRes.match.balls[0].x).toBe(20);
+
+    // 100% power putts should be noticeably faster than older baseline while soft putts remain gentler per distance
+    const soft = pullPuttShot(50, 50, 44, 50);
+    const full = pullPuttShot(50, 50, 10, 50);
+    expect(soft.valid && full.valid).toBe(true);
+    expect(full.power).toBe(100);
+    expect(Math.hypot(full.vx, full.vy)).toBeGreaterThan(165);
+    expect(Math.hypot(full.vx, full.vy) / 30).toBeGreaterThan(Math.hypot(soft.vx, soft.vy) / 6);
+
+    // Hole summary is populated when sinking a hole
+    const c1Hole = COURSES[0].hole;
+    const mCup = {
+      ...m,
+      moving: true,
+      balls: [{ x: c1Hole.x, y: c1Hole.y, vx: 5, vy: 0, lastX: 24, lastY: 50, sunk: false, holeStrokes: 2 }, m.balls[1]] as typeof m.balls,
+    };
+    const cupRes = stepMinigolf(mCup, 0.02, false, 3);
+    expect(cupRes.holeComplete).toBe(true);
+    expect(cupRes.matchComplete).toBe(false);
+    expect(cupRes.holeSummary).toEqual({ hole: 1, par: COURSES[0].par, strokes: [2, 0] });
   });
 });
 
@@ -394,7 +484,7 @@ describe('games settings', () => {
         paddle: 'ice',
         bricks: 'neon',
         rockets: 'cyber',
-        pool: 'slate',
+        pool: 'neon',
         minigolf: 'night',
       }),
     ).toEqual({
@@ -404,9 +494,10 @@ describe('games settings', () => {
       paddle: 'ice',
       bricks: 'neon',
       rockets: 'cyber',
-      pool: 'slate',
+      pool: 'neon',
       minigolf: 'night',
     });
+    expect(parseGamesThemes({ pool: 'burgundy' }).pool).toBe('emerald');
   });
 });
 

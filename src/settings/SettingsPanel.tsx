@@ -1,16 +1,30 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal, useModalClose } from '../components/Modal';
-import { FamilyTab } from './FamilyTab';
-import { CalendarsTab, type CalendarSection } from './CalendarsTab';
-import { DesignTab } from './DesignTab';
-import { SoundsTab } from './SoundsTab';
-import { DeviceTab } from './DeviceTab';
-import { VoiceTab } from './VoiceTab';
-import { BackupTab } from './BackupTab';
-import { MiniAppsTab } from './MiniAppsTab';
+import type { CalendarSection } from './CalendarsTab';
+import { lazyNamed, preloadWhenIdle } from '../lib/lazy';
 import { t } from '../i18n';
 import { GlyphIcon, type IconName } from '../components/Icon';
+
+const FamilyTab = lazyNamed(() => import('./FamilyTab'), 'FamilyTab');
+const CalendarsTab = lazyNamed(() => import('./CalendarsTab'), 'CalendarsTab');
+const MiniAppsTab = lazyNamed(() => import('./MiniAppsTab'), 'MiniAppsTab');
+const DesignTab = lazyNamed(() => import('./DesignTab'), 'DesignTab');
+const SoundsTab = lazyNamed(() => import('./SoundsTab'), 'SoundsTab');
+const VoiceTab = lazyNamed(() => import('./VoiceTab'), 'VoiceTab');
+const DeviceTab = lazyNamed(() => import('./DeviceTab'), 'DeviceTab');
+const BackupTab = lazyNamed(() => import('./BackupTab'), 'BackupTab');
+
+const TAB_LOADERS: Record<PanelTab, { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
+  family: FamilyTab,
+  calendars: CalendarsTab,
+  miniApps: MiniAppsTab,
+  design: DesignTab,
+  sounds: SoundsTab,
+  voice: VoiceTab,
+  device: DeviceTab,
+  backup: BackupTab,
+};
 
 type PanelTab = 'family' | 'calendars' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup';
 /** Deep-link targets supported by `openSettings(...)`; `'holidays'` and `'view'` open the matching sub-tab under Calendars. */
@@ -59,10 +73,22 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
   const [tab, setTab] = useState<PanelTab>(initial.tab);
   const [calSection, setCalSection] = useState<CalendarSection>(initial.calSection);
   const info = { label: t(`settings.tabs.${tab}`), note: t(`settings.notes.${tab}`) };
-  // on phones the categories scroll sideways – keep the active one visible
+
+  // Preload remaining settings tabs smoothly during idle frames so switching tabs never stalls
   useEffect(() => {
-    document.querySelector('.settings-nav-item.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const rest = (Object.keys(TAB_LOADERS) as PanelTab[]).filter((k) => k !== initial.tab).map((k) => TAB_LOADERS[k]);
+    return preloadWhenIdle(rest, 80, 50);
+  }, [initial.tab]);
+
+  // On narrow horizontal navbars, keep active tab scrolled into view without forcing layout during entrance
+  useEffect(() => {
+    if (window.innerWidth > 760) return;
+    const raf = requestAnimationFrame(() => {
+      document.querySelector('.settings-nav-item.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    return () => cancelAnimationFrame(raf);
   }, [tab]);
+
   return (
     <Modal onClose={onClose} label={t('settings.title')} dismissible={false}>
       <div className="modal settings">
@@ -76,6 +102,8 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
                   key={x.id}
                   className={`settings-nav-item ${tab === x.id ? 'active' : ''}`}
                   data-tab={x.id}
+                  onPointerEnter={() => void TAB_LOADERS[x.id].preload()}
+                  onPointerDown={() => void TAB_LOADERS[x.id].preload()}
                   onClick={() => {
                     if (x.id === 'calendars' && tab !== 'calendars') setCalSection('sources');
                     setTab(x.id);
@@ -99,23 +127,25 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
             </div>
             <SettingsDoneButton onClose={onClose} />
           </div>
-          <div className="settings-body" key={tab}>
+          <div className="settings-body">
             <ErrorBoundary label={info.label} resetKey={tab} retrySec={0}>
-              {tab === 'family' && (
-                <FamilyTab
-                  onGoCalendars={() => {
-                    setCalSection('sources');
-                    setTab('calendars');
-                  }}
-                />
-              )}
-              {tab === 'calendars' && <CalendarsTab initialSection={calSection} />}
-              {tab === 'miniApps' && <MiniAppsTab />}
-              {tab === 'design' && <DesignTab />}
-              {tab === 'sounds' && <SoundsTab />}
-              {tab === 'voice' && <VoiceTab />}
-              {tab === 'device' && <DeviceTab />}
-              {tab === 'backup' && <BackupTab />}
+              <Suspense fallback={null}>
+                {tab === 'family' && (
+                  <FamilyTab
+                    onGoCalendars={() => {
+                      setCalSection('sources');
+                      setTab('calendars');
+                    }}
+                  />
+                )}
+                {tab === 'calendars' && <CalendarsTab initialSection={calSection} />}
+                {tab === 'miniApps' && <MiniAppsTab />}
+                {tab === 'design' && <DesignTab />}
+                {tab === 'sounds' && <SoundsTab />}
+                {tab === 'voice' && <VoiceTab />}
+                {tab === 'device' && <DeviceTab />}
+                {tab === 'backup' && <BackupTab />}
+              </Suspense>
             </ErrorBoundary>
           </div>
         </div>

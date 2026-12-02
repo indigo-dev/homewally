@@ -175,17 +175,30 @@ export function painter(scheme: ColorScheme): Paint {
   return p;
 }
 
-/** Default lime accent for the Robot UI style (clean contrast on pure white & obsidian black). */
-export const DEFAULT_ROBOT_ACCENT = '#a3e635';
+/** Default yellower-lime accent for the Robot UI style (clean contrast on pure white & obsidian black). */
+export const DEFAULT_ROBOT_ACCENT = '#c2f000';
 
-/** Curated robotics accent presets (default lime first). */
+/** Curated robotics accent presets (default lime first, rich yellow always included). */
 export const ROBOT_ACCENTS = [
-  '#a3e635', // Lime
+  '#c2f000', // Lime (yellower)
+  '#f5c400', // Rich Yellow
   '#22d3ee', // Cyan
   '#3b82f6', // Electric Blue
   '#10b981', // Bio Emerald
-  '#f59e0b', // Telemetry Amber
   '#ec4899', // Laser Magenta
+] as const;
+
+/** Default coral-red accent for the Concept UI style. */
+export const DEFAULT_CONCEPT_ACCENT = '#ef5a43';
+
+/** Curated architectural Concept accent presets (default coral red first, rich yellow always included). */
+export const CONCEPT_ACCENTS = [
+  '#ef5a43', // Architectural Coral Red
+  '#f5c400', // Rich Yellow
+  '#2563eb', // Blueprint Blue
+  '#0d9488', // Studio Teal
+  '#8b5cf6', // Graphite Violet
+  '#c2f000', // Lime
 ] as const;
 
 /** Normalizes 3- or 6-digit hex colour input to lowercase `#rrggbb`, returning null when invalid. */

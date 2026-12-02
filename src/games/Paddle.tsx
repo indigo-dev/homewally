@@ -18,7 +18,7 @@ import {
 import { PADDLE_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type PaddleTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
-import { Result } from './shared';
+import { GameStart, Result } from './shared';
 
 type Mode = 'duo' | 'solo';
 type Diff = 'easy' | 'medium' | 'hard';
@@ -32,17 +32,19 @@ interface PaddleVisual {
   left: string;
   right: string;
   wallBurst: string;
+  material: 'neon' | 'court' | 'ice' | 'retro';
 }
 
 const PADDLE_VISUALS: Record<PaddleTheme, PaddleVisual> = {
   midnight: {
-    field: '#1e1b4b',
-    line: 'rgba(255,255,255,.15)',
-    score: 'rgba(255,255,255,.12)',
-    ball: '#fff',
+    field: '#090d1f',
+    line: 'rgba(56,189,248,.24)',
+    score: 'rgba(148,163,184,.12)',
+    ball: '#f8fafc',
     left: '#fb923c',
-    right: '#0ea5e9',
-    wallBurst: 'rgba(255,255,255,0.7)',
+    right: '#22d3ee',
+    wallBurst: 'rgba(34,211,238,0.75)',
+    material: 'neon',
   },
   court: {
     field: '#065f46',
@@ -52,6 +54,7 @@ const PADDLE_VISUALS: Record<PaddleTheme, PaddleVisual> = {
     left: '#f97316',
     right: '#38bdf8',
     wallBurst: 'rgba(236,253,245,0.7)',
+    material: 'court',
   },
   ice: {
     field: '#dbeafe',
@@ -61,15 +64,17 @@ const PADDLE_VISUALS: Record<PaddleTheme, PaddleVisual> = {
     left: '#ef4444',
     right: '#2563eb',
     wallBurst: 'rgba(59,130,246,0.55)',
+    material: 'ice',
   },
   retro: {
-    field: '#09090b',
-    line: 'rgba(34,197,94,.4)',
+    field: '#07090c',
+    line: 'rgba(34,197,94,.42)',
     score: 'rgba(34,197,94,.16)',
     ball: '#facc15',
     left: '#22c55e',
     right: '#ec4899',
-    wallBurst: 'rgba(34,197,94,0.65)',
+    wallBurst: 'rgba(34,197,94,0.7)',
+    material: 'retro',
   },
 };
 
@@ -144,11 +149,87 @@ export function Paddle({ player }: { player: string }) {
     ctx.clearRect(0, 0, size.width, size.height);
     ctx.translate(ox, oy);
     ctx.scale(s, s);
-    // field
+    // field with theme-specific material surface
     ctx.fillStyle = th.field;
     ctx.beginPath();
     ctx.roundRect(0, 0, FIELD_W, FIELD_H, 5);
     ctx.fill();
+
+    if (th.material === 'neon') {
+      // Cyber grid + outer neon border halo
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.lineWidth = 0.35;
+      for (let gx = 10; gx < FIELD_W; gx += 10) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 2);
+        ctx.lineTo(gx, FIELD_H - 2);
+        ctx.stroke();
+      }
+      for (let gy = 10; gy < FIELD_H; gy += 10) {
+        ctx.beginPath();
+        ctx.moveTo(2, gy);
+        ctx.lineTo(FIELD_W - 2, gy);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(0.6, 0.6, FIELD_W - 1.2, FIELD_H - 1.2, 5);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.5)';
+      ctx.lineWidth = 0.45;
+      ctx.stroke();
+    } else if (th.material === 'ice') {
+      // Frosted specular ice sheen + hockey blue/red zones & center faceoff circle
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(0, 0, FIELD_W, FIELD_H, 5);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+      for (let sx = -10; sx < FIELD_W + 30; sx += 26) {
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx + 10, 0);
+        ctx.lineTo(sx - 18, FIELD_H);
+        ctx.lineTo(sx - 28, FIELD_H);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.28)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(FIELD_W * 0.32, 1);
+      ctx.lineTo(FIELD_W * 0.32, FIELD_H - 1);
+      ctx.moveTo(FIELD_W * 0.68, 1);
+      ctx.lineTo(FIELD_W * 0.68, FIELD_H - 1);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(FIELD_W / 2, FIELD_H / 2, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (th.material === 'retro') {
+      // Dark phosphor CRT scanlines & frame
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.045)';
+      for (let sy = 3; sy < FIELD_H - 2; sy += 3) {
+        ctx.fillRect(2, sy, FIELD_W - 4, 1);
+      }
+      ctx.strokeStyle = 'rgba(34, 197, 94, 0.35)';
+      ctx.lineWidth = 0.65;
+      ctx.beginPath();
+      ctx.roundRect(1, 1, FIELD_W - 2, FIELD_H - 2, 4);
+      ctx.stroke();
+    } else if (th.material === 'court') {
+      // Tennis court sidelines & service box markings
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.lineWidth = 0.55;
+      ctx.strokeRect(4, 6, FIELD_W - 8, FIELD_H - 12);
+      ctx.strokeRect(22, 6, FIELD_W - 44, FIELD_H - 12);
+      ctx.beginPath();
+      ctx.moveTo(22, FIELD_H / 2);
+      ctx.lineTo(FIELD_W - 22, FIELD_H / 2);
+      ctx.stroke();
+    }
+
     ctx.strokeStyle = th.line;
     ctx.lineWidth = 0.6;
     ctx.setLineDash([2.5, 2.5]);
@@ -194,35 +275,40 @@ export function Paddle({ player }: { player: string }) {
       }
     }
     ctx.globalAlpha = 1;
-    // paddles (cheap layered alpha halo instead of shadowBlur so hits never spike frame time)
+    // paddles (translucent glowing glass for neon/retro, solid + frosted sheen for ice/court)
+    const isGlowMat = th.material === 'neon' || th.material === 'retro';
     const paddle = (x: number, y: number, color: string, glow: number) => {
       const extra = glow * 1.1;
-      if (glow > 0.05) {
-        ctx.globalAlpha = glow * 0.34;
+      const rx = x - PADDLE_W / 2 - extra / 2;
+      const ry = y - PADDLE_H / 2 - extra * 0.6;
+      const rw = PADDLE_W + extra;
+      const rh = PADDLE_H + extra * 1.2;
+      if (isGlowMat || glow > 0.05) {
+        ctx.globalAlpha = isGlowMat ? 0.24 + glow * 0.25 : glow * 0.34;
         ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.roundRect(
-          x - PADDLE_W / 2 - 1.5 - extra / 2,
-          y - PADDLE_H / 2 - 1.5 - extra * 0.6,
-          PADDLE_W + 3 + extra,
-          PADDLE_H + 3 + extra * 1.2,
-          (PADDLE_W + 3 + extra) / 2,
-        );
+        ctx.roundRect(rx - 1.5, ry - 1.5, rw + 3, rh + 3, (rw + 3) / 2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.roundRect(
-        x - PADDLE_W / 2 - extra / 2,
-        y - PADDLE_H / 2 - extra * 0.6,
-        PADDLE_W + extra,
-        PADDLE_H + extra * 1.2,
-        (PADDLE_W + extra) / 2,
-      );
-      ctx.fill();
-      if (glow > 0.05) {
-        ctx.globalAlpha = glow * 0.65;
+      if (isGlowMat) {
+        ctx.globalAlpha = 0.32;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, rw, rh, rw / 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 0.75;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, rw, rh, rw / 2);
+        ctx.fill();
+      }
+      if (glow > 0.05 || isGlowMat) {
+        ctx.globalAlpha = glow > 0.05 ? glow * 0.65 : 0.45;
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.roundRect(x - PADDLE_W / 4, y - PADDLE_H / 2 + 1, PADDLE_W / 2, PADDLE_H - 2, PADDLE_W / 4);
@@ -379,28 +465,16 @@ export function Paddle({ player }: { player: string }) {
             ))}
           </div>
         )}
-        <select
-          className="game-theme-select"
-          aria-label={t('games.theme')}
-          value={themes.paddle}
-          onChange={(e) => updateGamesThemes({ paddle: e.target.value as PaddleTheme })}
-        >
-          {PADDLE_THEMES.map((id) => (
-            <option key={id} value={id}>
-              {t(`games.paddle.themes.${id}`)}
-            </option>
-          ))}
-        </select>
         <span className="game-spacer" />
         {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
+        <button className="btn" onClick={() => setPhase('ready')} aria-label={t('games.theme')}>
+          ⚙
+        </button>
+        <button className="btn" onClick={() => start()}>
+          {t('games.newGame')}
+        </button>
       </div>
-      <div
-        className="game-stage paddle-stage"
-        ref={wrapRef}
-        onPointerDown={onPointer}
-        onPointerMove={onPointer}
-        onClick={() => phase === 'ready' && start()}
-      >
+      <div className="game-stage paddle-stage" ref={wrapRef} onPointerDown={onPointer} onPointerMove={onPointer}>
         <canvas
           ref={canvas}
           className="paddle-canvas"
@@ -408,17 +482,94 @@ export function Paddle({ player }: { player: string }) {
           aria-label={t('games.paddle.name')}
         />
         {phase === 'ready' && (
-          <div className="paddle-start">
-            <span>{t('games.paddle.tap')}</span>
-            <small>{mode === 'duo' ? t('games.paddle.hint') : t('games.paddle.hintSolo')}</small>
-          </div>
+          <GameStart
+            gameId="paddle"
+            player={player}
+            recordKey={mode === 'solo' ? 'paddle' : undefined}
+            hint={mode === 'duo' ? t('games.paddle.hint') : t('games.paddle.hintSolo')}
+            onStart={() => start()}
+            settings={
+              <>
+                <div className="game-start-row">
+                  <span>{t('games.start.mode')}</span>
+                  <div className="segmented small" role="tablist">
+                    {(['duo', 'solo'] as const).map((m) => (
+                      <button
+                        key={m}
+                        role="tab"
+                        aria-selected={mode === m}
+                        className={mode === m ? 'active' : ''}
+                        onClick={() => (setMode(m), (duel.current = newDuel()))}
+                      >
+                        {t(`games.paddle.${m}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {mode === 'solo' && (
+                  <div className="game-start-row">
+                    <span>{t('games.difficulty')}</span>
+                    <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
+                      {(['easy', 'medium', 'hard'] as const).map((d) => (
+                        <button
+                          key={d}
+                          role="tab"
+                          aria-selected={diff === d}
+                          className={diff === d ? 'active' : ''}
+                          onClick={() => (setDiff(d), (duel.current = newDuel()))}
+                        >
+                          {t(`games.mines.${d}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <label className="game-start-row">
+                  <span>{t('games.theme')}</span>
+                  <select
+                    className="game-theme-select"
+                    value={themes.paddle}
+                    onChange={(e) => updateGamesThemes({ paddle: e.target.value as PaddleTheme })}
+                  >
+                    {PADDLE_THEMES.map((id) => (
+                      <option key={id} value={id}>
+                        {t(`games.paddle.themes.${id}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            }
+          />
         )}
         {phase === 'over' && (
           <Result
             won={mode === 'duo' || won === 'left'}
             title={text}
             text={`${final[0]} : ${final[1]}`}
+            stats={[
+              { label: t('games.stats.result'), value: `${final[0]} : ${final[1]}`, highlight: true },
+              {
+                label: t('games.stats.difficulty'),
+                value: mode === 'duo' ? t('games.paddle.duo') : t(`games.mines.${diff}`),
+              },
+              ...(mode === 'solo' ? [{ label: t('games.stats.wins'), value: String(wins) }] : []),
+            ]}
             record={record}
+            nextLabel={
+              mode === 'solo' && won === 'left' && diff !== 'hard'
+                ? `${t('games.nextStage')}: ${t(`games.mines.${diff === 'easy' ? 'medium' : 'hard'}`)}`
+                : undefined
+            }
+            onNext={
+              mode === 'solo' && won === 'left' && diff !== 'hard'
+                ? () => {
+                    const nextDiff: Diff = diff === 'easy' ? 'medium' : 'hard';
+                    setDiff(nextDiff);
+                    start('solo');
+                  }
+                : undefined
+            }
             onAgain={() => start()}
           />
         )}

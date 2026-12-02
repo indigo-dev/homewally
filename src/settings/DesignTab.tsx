@@ -2,15 +2,21 @@ import type { CSSProperties } from 'react';
 import type { Settings } from '../types';
 import { t } from '../i18n';
 import { useStore } from '../store';
-import { DEFAULT_ROBOT_ACCENT, ROBOT_ACCENTS } from '../lib/colors';
+import { CONCEPT_ACCENTS, DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, ROBOT_ACCENTS } from '../lib/colors';
 import { UI_STYLES } from '../lib/config';
 import { Group } from './controls';
 
 /** Core app design settings: light/dark appearance, overall UI style and style-specific accent colour. */
 export function DesignTab() {
   const { settings, updateSettings } = useStore();
-  const accent = settings.robotAccent.toLowerCase();
-  const isPreset = ROBOT_ACCENTS.some((c) => c === accent);
+  const accentStyle = settings.style === 'flow' ? 'flow' : settings.style === 'robot' ? 'robot' : null;
+  const presets = accentStyle === 'flow' ? CONCEPT_ACCENTS : ROBOT_ACCENTS;
+  const fallbackAccent = accentStyle === 'flow' ? DEFAULT_CONCEPT_ACCENT : DEFAULT_ROBOT_ACCENT;
+  const activeAccent = (accentStyle === 'flow' ? settings.conceptAccent : settings.robotAccent).toLowerCase();
+  const isPreset = presets.some((c) => c === activeAccent);
+  const setStyleAccent = (color: string) => updateSettings(accentStyle === 'flow' ? { conceptAccent: color } : { robotAccent: color });
+  const defaultLabel = accentStyle === 'flow' ? t('settings.design.accentDefaultRed') : t('settings.design.accentDefaultLime');
+  const accentNote = accentStyle === 'flow' ? t('settings.design.accentNoteConcept') : t('settings.design.accentNoteRobot');
 
   return (
     <div className="form design-tab">
@@ -53,7 +59,13 @@ export function DesignTab() {
             >
               <span
                 className={`style-thumb st-${s.id}`}
-                style={s.id === 'robot' ? ({ '--robot-preview-accent': accent } as CSSProperties) : undefined}
+                style={
+                  s.id === 'robot'
+                    ? ({ '--robot-preview-accent': settings.robotAccent.toLowerCase() } as CSSProperties)
+                    : s.id === 'flow'
+                      ? ({ '--flow-preview-accent': settings.conceptAccent.toLowerCase() } as CSSProperties)
+                      : undefined
+                }
                 aria-hidden
               >
                 <i className="st-bar" />
@@ -68,35 +80,35 @@ export function DesignTab() {
         </div>
       </Group>
 
-      {settings.style === 'robot' && (
-        <Group title={t('settings.design.accent')} note={t('settings.design.accentNote')}>
+      {accentStyle && (
+        <Group title={t('settings.design.accent')} note={accentNote}>
           <div className="design-accent-row">
             <div className="swatches" role="radiogroup" aria-label={t('settings.design.accent')}>
-              {ROBOT_ACCENTS.map((c, i) => (
+              {presets.map((c, i) => (
                 <button
                   key={c}
                   type="button"
                   role="radio"
-                  aria-checked={accent === c}
-                  className={`swatch ${accent === c ? 'on' : ''}`}
+                  aria-checked={activeAccent === c}
+                  className={`swatch ${activeAccent === c ? 'on' : ''}`}
                   style={{ background: c }}
-                  onClick={() => updateSettings({ robotAccent: c })}
-                  aria-label={i === 0 ? t('settings.design.accentDefault') : t('settings.design.accentN', { n: i + 1 })}
-                  title={i === 0 ? t('settings.design.accentDefault') : undefined}
+                  onClick={() => setStyleAccent(c)}
+                  aria-label={i === 0 ? defaultLabel : t('settings.design.accentN', { n: i + 1 })}
+                  title={i === 0 ? defaultLabel : undefined}
                 />
               ))}
               <label
                 className={`swatch custom ${isPreset ? '' : 'on'}`}
-                style={{ background: isPreset ? undefined : accent }}
+                style={{ background: isPreset ? undefined : activeAccent }}
                 title={t('common.ownColor')}
                 aria-label={t('common.ownColor')}
               >
-                <input type="color" value={accent} onChange={(e) => updateSettings({ robotAccent: e.target.value })} />+
+                <input type="color" value={activeAccent} onChange={(e) => setStyleAccent(e.target.value)} />+
               </label>
             </div>
-            {accent !== DEFAULT_ROBOT_ACCENT && (
-              <button type="button" className="btn ghost" onClick={() => updateSettings({ robotAccent: DEFAULT_ROBOT_ACCENT })}>
-                {t('settings.design.accentDefault')}
+            {activeAccent !== fallbackAccent && (
+              <button type="button" className="btn ghost" onClick={() => setStyleAccent(fallbackAccent)}>
+                {defaultLabel}
               </button>
             )}
           </div>

@@ -69,6 +69,21 @@ export function moveModuleInOrder(id: ModuleId, dir: -1 | 1, candidates: readonl
   orderStore.set(next);
 }
 
+/** Moves a sortable module to a target index among visible candidates in a single atomic store update. */
+export function moveModuleToIndex(id: ModuleId, targetIndex: number, candidates: readonly ModuleId[]): void {
+  const current = orderStore.get();
+  const full = [...new Set([...current, ...candidates])];
+  const visible = full.filter((x) => candidates.includes(x));
+  const from = visible.indexOf(id);
+  const clampedTo = Math.max(0, Math.min(visible.length - 1, targetIndex));
+  if (from < 0 || from === clampedTo) return;
+  const reorderedVisible = [...visible];
+  const [moved] = reorderedVisible.splice(from, 1);
+  reorderedVisible.splice(clampedTo, 0, moved);
+  let vi = 0;
+  orderStore.set(full.map((entry) => (candidates.includes(entry) ? reorderedVisible[vi++] : entry)));
+}
+
 /** position of a module in the navigation as the user sorted it */
 export const navIndex = (id: ModuleId) => {
   if (id === 'dashboard') return 0;

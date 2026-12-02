@@ -88,6 +88,8 @@ export interface Settings {
   style: UiStyle;
   /** configurable accent colour for the Robot style (#rrggbb) */
   robotAccent: string;
+  /** configurable accent colour for the Concept style (#rrggbb) */
+  conceptAccent: string;
   /** how emoji symbols are drawn (shopping list, ...) */
   symbols: SymbolSet;
   /** how weather conditions are drawn */

@@ -6,7 +6,7 @@ import { TILE_LEVELS, findPair, isFree, newDeal, reshuffle, shouldIgnoreTileClic
 import { TILE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes, useRecords, type TileTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
-import { Result } from './shared';
+import { GameStart, Result } from './shared';
 import { nowMs } from './time';
 
 /** the 18 pictures (from the bundled symbol sets, so they follow the chosen symbol style) */
@@ -21,6 +21,7 @@ interface TileBurst {
 
 /** Tile pairs: take away two equal free tiles. Record = best time per board size. */
 export function TilePairs({ player }: { player: string }) {
+  const [startedGame, setStartedGame] = useState(false);
   const [level, setLevel] = useState<TileLevel>(TILE_LEVELS[0]);
   const [tiles, setTiles] = useState<Map<number, number>>(() => newDeal(Math.random, TILE_LEVELS[0].layout, TILE_LEVELS[0].kinds));
   const [history, setHistory] = useState<[number, number, number][]>([]);
@@ -41,10 +42,10 @@ export function TilePairs({ player }: { player: string }) {
   const best = records[level.recordKey]?.[player];
 
   useEffect(() => {
-    if (end) return;
+    if (!startedGame || end) return;
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, [end]);
+  }, [startedGame, end]);
 
   useEffect(() => {
     const timers = burstTimers.current;
@@ -64,7 +65,7 @@ export function TilePairs({ player }: { player: string }) {
     mismatchTimer.current = window.setTimeout(() => setMismatch(new Set()), 240);
   };
 
-  const restart = (nextLevel = level) => {
+  const restart = (nextLevel = level, keepStarted = true) => {
     setLevel(nextLevel);
     setTiles(newDeal(Math.random, nextLevel.layout, nextLevel.kinds));
     setHistory([]);
@@ -76,10 +77,11 @@ export function TilePairs({ player }: { player: string }) {
     setStarted(ts);
     setNow(ts);
     setEnd(null);
+    setStartedGame(keepStarted);
   };
 
   const tap = (i: number) => {
-    if (end) return;
+    if (!startedGame || end) return;
     if (!free.has(i)) {
       playSound('gameError');
       haptic('error');
@@ -154,16 +156,16 @@ export function TilePairs({ player }: { player: string }) {
               role="tab"
               aria-selected={l.id === level.id}
               className={l.id === level.id ? 'active' : ''}
-              onClick={() => restart(l)}
+              onClick={() => restart(l, startedGame)}
             >
               {t(`games.mines.${l.id}`)}
             </button>
           ))}
         </div>
-        <button className="btn" onClick={() => setHint(findPair(tiles, level.layout))} disabled={!!end}>
+        <button className="btn" onClick={() => setHint(findPair(tiles, level.layout))} disabled={!startedGame || !!end}>
           💡 {t('games.tiles.hint')}
         </button>
-        <button className="btn" onClick={undo} disabled={!history.length || !!end}>
+        <button className="btn" onClick={undo} disabled={!startedGame || !history.length || !!end}>
           ↶ {t('games.tiles.undo')}
         </button>
         <button
@@ -174,26 +176,22 @@ export function TilePairs({ player }: { player: string }) {
             setTiles((cur) => reshuffle(cur, Math.random, level.layout));
             setSelected(null);
           }}
-          disabled={!!end}
+          disabled={!startedGame || !!end}
         >
           🔀 {t('games.tiles.shuffle')}
         </button>
-        <select
-          className="game-theme-select"
-          aria-label={t('games.theme')}
-          value={themes.tiles}
-          onChange={(e) => updateGamesThemes({ tiles: e.target.value as TileTheme })}
-        >
-          {TILE_THEMES.map((id) => (
-            <option key={id} value={id}>
-              {t(`games.tiles.themes.${id}`)}
-            </option>
-          ))}
-        </select>
         <span className="game-spacer" />
         <span className="game-stat">{t('games.tiles.left', { n: tiles.size })}</span>
-        <span className="game-stat">⏱ {clockTime(Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000))}</span>
+        <span className="game-stat">
+          ⏱ {clockTime(startedGame ? Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000) : 0)}
+        </span>
         {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
+        <button className="btn" onClick={() => restart(level, false)} aria-label={t('games.theme')}>
+          ⚙
+        </button>
+        <button className="btn" onClick={() => restart(level, true)}>
+          {t('games.newGame')}
+        </button>
       </div>
       <div className="game-stage" ref={stageRef}>
         <div className="tiles-board" style={{ width: level.cols * u + depth * 3, height: level.rows * TALL * u + depth * 3 }}>
@@ -267,13 +265,77 @@ export function TilePairs({ player }: { player: string }) {
             </button>
           </div>
         )}
-        {end && (
+        {!startedGame && (
+          <GameStart
+            gameId="tiles"
+            player={player}
+            recordKey={level.recordKey}
+            hint={t('games.tiles.rule')}
+            onStart={() => {
+              const ts = nowMs();
+              setStarted(ts);
+              setNow(ts);
+              setStartedGame(true);
+            }}
+            settings={
+              <>
+                <div className="game-start-row">
+                  <span>{t('games.difficulty')}</span>
+                  <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
+                    {TILE_LEVELS.map((l) => (
+                      <button
+                        key={l.id}
+                        role="tab"
+                        aria-selected={l.id === level.id}
+                        className={l.id === level.id ? 'active' : ''}
+                        onClick={() => restart(l, false)}
+                      >
+                        {t(`games.mines.${l.id}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="game-start-row">
+                  <span>{t('games.theme')}</span>
+                  <select
+                    className="game-theme-select"
+                    value={themes.tiles}
+                    onChange={(e) => updateGamesThemes({ tiles: e.target.value as TileTheme })}
+                  >
+                    {TILE_THEMES.map((id) => (
+                      <option key={id} value={id}>
+                        {t(`games.tiles.themes.${id}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            }
+          />
+        )}
+        {end && startedGame && (
           <Result
             won
             title={t('games.won')}
             text={t('games.tiles.time', { time: clockTime(end.seconds) })}
+            stats={[
+              { label: t('games.stats.time'), value: clockTime(end.seconds), highlight: true },
+              { label: t('games.stats.difficulty'), value: t(`games.mines.${level.id}`) },
+              { label: t('games.stats.tiles'), value: String(level.layout.length) },
+              ...(best !== undefined ? [{ label: t('games.stats.best'), value: clockTime(best) }] : []),
+            ]}
             record={end.record}
-            onAgain={() => restart(level)}
+            nextLabel={(() => {
+              const idx = TILE_LEVELS.findIndex((l) => l.id === level.id);
+              const next = idx >= 0 && idx < TILE_LEVELS.length - 1 ? TILE_LEVELS[idx + 1] : null;
+              return next ? `${t('games.nextStage')}: ${t(`games.mines.${next.id}`)}` : undefined;
+            })()}
+            onNext={(() => {
+              const idx = TILE_LEVELS.findIndex((l) => l.id === level.id);
+              const next = idx >= 0 && idx < TILE_LEVELS.length - 1 ? TILE_LEVELS[idx + 1] : null;
+              return next ? () => restart(next, true) : undefined;
+            })()}
+            onAgain={() => restart(level, true)}
           />
         )}
       </div>

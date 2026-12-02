@@ -7,7 +7,7 @@ export const MG_BALL_R = 2.4;
 export const MG_HOLE_R = 3.7;
 export const MG_MAX_PULL = 30;
 export const MG_MIN_PULL = 3;
-export const MG_PUTT_SPEED = 4.4;
+export const MG_PUTT_SPEED = 4.6;
 export const MG_STOP_SPEED = 1.5;
 
 export interface Rect {
@@ -227,8 +227,11 @@ export function pullPuttShot(
   const dist = Math.hypot(dx, dy);
   if (dist < MG_MIN_PULL) return { vx: 0, vy: 0, power: 0, valid: false };
   const clamped = Math.min(MG_MAX_PULL, dist);
-  const scale = (clamped / dist) * MG_PUTT_SPEED;
-  return { vx: dx * scale, vy: dy * scale, power: Math.round((clamped / MG_MAX_PULL) * 100), valid: true };
+  const ratio = clamped / MG_MAX_PULL;
+  // Slightly progressive curve keeps gentle tap-ins controlled while giving 100% putts crisp extra pace
+  const speed = MG_PUTT_SPEED * (0.88 + 0.42 * ratio);
+  const scale = (clamped / dist) * speed;
+  return { vx: dx * scale, vy: dy * scale, power: Math.round(ratio * 100), valid: true };
 }
 
 function bounceRect(b: GolfBallState, r: Rect): boolean {
@@ -256,13 +259,19 @@ function bounceRect(b: GolfBallState, r: Rect): boolean {
   return true;
 }
 
+export interface HoleSummary {
+  hole: number;
+  par: number;
+  strokes: [number, number];
+}
+
 /** Steps active mini golf ball and course elements by `dt` seconds. */
 export function stepMinigolf(
   m: GolfMatch,
   dt: number,
   duo: boolean,
   courseCount = COURSES.length,
-): { match: GolfMatch; events: GolfEvent[]; holeComplete: boolean; matchComplete: boolean } {
+): { match: GolfMatch; events: GolfEvent[]; holeComplete: boolean; matchComplete: boolean; holeSummary?: HoleSummary } {
   const course = COURSES[m.holeIndex];
   const nextTime = m.time + dt;
   const events: GolfEvent[] = [];
@@ -276,7 +285,7 @@ export function stepMinigolf(
   const active = balls[m.turn];
   const allWalls = course.gate ? [...course.walls, gateRect(course.gate, nextTime)] : course.walls;
 
-  const substeps = 3;
+  const substeps = 4;
   const subDt = dt / substeps;
 
   for (let s = 0; s < substeps; s++) {
@@ -326,7 +335,7 @@ export function stepMinigolf(
     const dHole = Math.hypot(active.x - course.hole.x, active.y - course.hole.y);
     const speed = Math.hypot(active.vx, active.vy);
     if (dHole <= MG_HOLE_R) {
-      if (speed <= 68) {
+      if (speed <= 76) {
         active.x = course.hole.x;
         active.y = course.hole.y;
         active.vx = 0;
@@ -363,6 +372,11 @@ export function stepMinigolf(
 
   const holeComplete = duo ? balls[0].sunk && balls[1].sunk : balls[0].sunk;
   if (holeComplete) {
+    const holeSummary: HoleSummary = {
+      hole: m.holeIndex + 1,
+      par: course.par,
+      strokes: [balls[0].holeStrokes, balls[1].holeStrokes],
+    };
     const totalCourses = Math.min(COURSES.length, Math.max(1, courseCount));
     const isLast = m.holeIndex >= totalCourses - 1;
     if (isLast) {
@@ -371,6 +385,7 @@ export function stepMinigolf(
         events,
         holeComplete: true,
         matchComplete: true,
+        holeSummary,
       };
     }
     const nextIdx = m.holeIndex + 1;
@@ -386,6 +401,7 @@ export function stepMinigolf(
       events,
       holeComplete: true,
       matchComplete: false,
+      holeSummary,
     };
   }
 

@@ -11,14 +11,17 @@ import {
   gemLevelTarget,
   kindsOf,
   newBoard,
+  resolveGemStep,
   swapped,
   type Gem,
+  type GemRayFx,
+  type GemSpecial,
   type MatchRun,
 } from './logic/gems';
 import { GEM_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type GemTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
-import { Result } from './shared';
+import { GameStart, Result } from './shared';
 
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
@@ -117,15 +120,69 @@ function boltPath(r: MatchRun, size = SIZE): string {
   return pts.join(' ');
 }
 
-function GemShape({ kind, theme }: { kind: number; theme: GemTheme }) {
+function GemShape({ kind, theme, special }: { kind: number; theme: GemTheme; special?: GemSpecial }) {
   const color = THEME_PALETTES[theme][kind];
   const shapes = theme === 'fruits' ? FRUIT_SHAPES : theme === 'space' ? SPACE_SHAPES : theme === 'pastel' ? PASTEL_SHAPES : JEWEL_SHAPES;
+
+  if (special === 'orb') {
+    return (
+      <svg viewBox="0 0 40 40" className="gem-svg is-orb" style={{ color }} aria-hidden>
+        <defs>
+          <linearGradient id="orb-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#f43f5e" />
+            <stop offset="33%" stopColor="#facc15" />
+            <stop offset="66%" stopColor="#22d3ee" />
+            <stop offset="100%" stopColor="#a855f7" />
+          </linearGradient>
+        </defs>
+        <circle cx="20" cy="20" r="15" fill="url(#orb-grad)" />
+        <circle cx="20" cy="20" r="12" fill="none" stroke="rgba(255,255,255,0.65)" strokeWidth="1.5" strokeDasharray="3 2" />
+        <path d="M20 8 L22.8 17.2 L32 20 L22.8 22.8 L20 32 L17.2 22.8 L8 20 L17.2 17.2 Z" fill="rgba(255,255,255,0.9)" />
+      </svg>
+    );
+  }
+
   return (
-    <svg viewBox="0 0 40 40" className="gem-svg" style={{ color }} aria-hidden>
-      <g fill={color}>{shapes[kind]}</g>
+    <svg viewBox="0 0 40 40" className={`gem-svg ${special ? `sp-${special}` : ''}`} style={{ color }} aria-hidden>
+      {theme === 'space' && (
+        <g fill="none" stroke={color} strokeOpacity="0.32" strokeWidth="4.2">
+          {shapes[kind]}
+        </g>
+      )}
+      <g fill={color} fillOpacity={theme === 'space' ? 0.3 : 1}>
+        {shapes[kind]}
+      </g>
       {theme === 'jewels' && <g fill="rgba(255,255,255,0.28)">{JEWEL_HIGHLIGHTS[kind]}</g>}
+      {theme === 'space' && (
+        <g fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="1.5">
+          {shapes[kind]}
+        </g>
+      )}
       {theme === 'fruits' && kind !== 1 && <path d="M20 9c1-4 4-6 7-5-1 3-3 5-7 5Z" fill="#16a34a" />}
       {theme !== 'jewels' && <ellipse cx="15" cy="14" rx="4.2" ry="2.2" transform="rotate(-25 15 14)" fill="rgba(255,255,255,0.26)" />}
+      {special === 'row' && (
+        <g stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" fill="none">
+          <line x1="7" y1="20" x2="33" y2="20" />
+          <polyline points="11,15 6,20 11,25" />
+          <polyline points="29,15 34,20 29,25" />
+        </g>
+      )}
+      {special === 'col' && (
+        <g stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" fill="none">
+          <line x1="20" y1="7" x2="20" y2="33" />
+          <polyline points="15,11 20,6 25,11" />
+          <polyline points="15,29 20,34 25,29" />
+        </g>
+      )}
+      {special === 'laser' && (
+        <g stroke="#ffffff" strokeWidth="2" strokeLinecap="round">
+          <line x1="20" y1="7" x2="20" y2="33" />
+          <line x1="7" y1="20" x2="33" y2="20" />
+          <line x1="11" y1="11" x2="29" y2="29" />
+          <line x1="29" y1="11" x2="11" y2="29" />
+          <circle cx="20" cy="20" r="4" fill="#fef08a" stroke="none" />
+        </g>
+      )}
     </svg>
   );
 }
@@ -133,6 +190,7 @@ function GemShape({ kind, theme }: { kind: number; theme: GemTheme }) {
 interface ClearFx {
   id: number;
   runs: MatchRun[];
+  rays: GemRayFx[];
   cells: { idx: number; kind: number }[];
   points: number;
   chain: number;
@@ -140,8 +198,9 @@ interface ClearFx {
   cy: number;
 }
 
-/** Gem row: swap neighbours, three in a row vanish. Progressive levels with fast Level 1 highscore! */
+/** Gem row: swap neighbours, match 3+ or trigger 4/5/L/T power-up gems (line blast, wild laser, multicolor orb). */
 export function Gems({ player }: { player: string }) {
+  const [started, setStarted] = useState(false);
   const [board, setBoard] = useState<Gem[]>(() => newBoard());
   const [selected, setSelected] = useState<number | null>(null);
   const [popping, setPopping] = useState<Set<number>>(new Set());
@@ -153,9 +212,16 @@ export function Gems({ player }: { player: string }) {
   const [score, setScore] = useState(0);
   const [moves, setMoves] = useState(GEM_MOVES_PER_LEVEL);
   const [combo, setCombo] = useState(0);
-  const [levelBanner, setLevelBanner] = useState<string | null>(null);
   const [hint, setHint] = useState<[number, number] | null>(null);
-  const [end, setEnd] = useState<{ record: boolean } | null>(null);
+  const [stageClear, setStageClear] = useState<{
+    clearedLevel: number;
+    nextLevel: number;
+    score: number;
+    target: number;
+    bonus: number;
+    record: boolean;
+  } | null>(null);
+  const [end, setEnd] = useState<{ record: boolean; score: number; target: number; level: number } | null>(null);
   const busy = useRef(false);
   const alive = useRef(true);
   const swipe = useRef<{ i: number; x: number; y: number; done: boolean } | null>(null);
@@ -174,25 +240,33 @@ export function Gems({ player }: { player: string }) {
 
   // after a quiet while: show a possible move
   useEffect(() => {
-    if (end) return;
-    const id = window.setTimeout(() => setHint(findMove(kindsOf(board))), 9000);
+    if (!started || end || stageClear) return;
+    const id = window.setTimeout(() => setHint(findMove(kindsOf(board), SIZE, board)), 9000);
     return () => window.clearTimeout(id);
-  }, [board, end]);
+  }, [board, started, end, stageClear]);
 
-  const resolve = async (b: Gem[], movesLeft: number, total: number, curLevel: number) => {
+  const resolve = async (
+    b: Gem[],
+    movesLeft: number,
+    total: number,
+    curLevel: number,
+    swapOpts?: { pivots?: number[]; directOrb?: { orbIdx: number; targetKind: number; pairIdx?: number } },
+  ) => {
     let current = b;
     let chain = 1;
+    let firstPass = true;
     for (;;) {
       const kinds = kindsOf(current);
       const runs = findMatchRuns(kinds);
-      if (!runs.length) break;
-      const m = new Set<number>();
-      for (const r of runs) {
-        for (let pos = r.from; pos <= r.to; pos++) {
-          m.add(r.axis === 'h' ? r.line * SIZE + pos : pos * SIZE + r.line);
-        }
-      }
-      const pts = m.size * 10 * chain;
+      const orbDirect = firstPass ? swapOpts?.directOrb : undefined;
+      const pivots = firstPass ? swapOpts?.pivots : undefined;
+      firstPass = false;
+      if (!runs.length && !orbDirect) break;
+
+      const resolved = resolveGemStep(current, runs, { pivots, directOrb: orbDirect });
+      const m = resolved.removed;
+      const bonusSpecialPts = resolved.rays.length * 40;
+      const pts = m.size * 10 * chain + bonusSpecialPts;
       let sumX = 0;
       let sumY = 0;
       const cells: { idx: number; kind: number }[] = [];
@@ -201,31 +275,33 @@ export function Gems({ player }: { player: string }) {
         sumY += Math.floor(idx / SIZE) + 0.5;
         cells.push({ idx, kind: kinds[idx] });
       }
+      const denom = Math.max(1, m.size);
       setCombo(chain);
       setDrops(new Map());
       setPopping(m);
       setFx({
         id: fxSeq.current++,
         runs,
+        rays: resolved.rays,
         cells,
         points: pts,
         chain,
-        cx: (sumX / m.size / SIZE) * 100,
-        cy: (sumY / m.size / SIZE) * 100,
+        cx: (sumX / denom / SIZE) * 100,
+        cy: (sumY / denom / SIZE) * 100,
       });
       const pitch = Math.min(1.42, 1 + (chain - 1) * 0.09);
-      if (chain > 1 || m.size >= 4) {
+      if (chain > 1 || m.size >= 4 || resolved.hadSpecial) {
         playSound('gameCombo', { pitch });
         haptic('combo');
       } else {
         playSound('gameMatch', { pitch });
         haptic('match');
       }
-      await sleep(270);
+      await sleep(resolved.hadSpecial ? 320 : 270);
       if (!alive.current) return;
       total += pts;
       setScore(total);
-      const next = collapse(current, m);
+      const next = collapse(current, m, Math.random, SIZE, resolved.spawned);
       current = next.board;
       setPopping(new Set());
       setFx(null);
@@ -239,7 +315,7 @@ export function Gems({ player }: { player: string }) {
     }
     setCombo(0);
     // no move left on the board: a new board, points and moves stay
-    if (!findMove(kindsOf(current))) {
+    if (!findMove(kindsOf(current), SIZE, current)) {
       current = newBoard();
       setDrops(new Map(current.map((g) => [g.id, 3])));
       setBoard(current);
@@ -251,48 +327,52 @@ export function Gems({ player }: { player: string }) {
       const bonus = movesLeft * 25;
       const nextTotal = total + bonus;
       const nextLevel = curLevel + 1;
-      submitResult('gems', player, nextTotal, false);
+      const rec = submitResult('gems', player, nextTotal, false);
       setScore(nextTotal);
       setLevel(nextLevel);
       setMoves(GEM_MOVES_PER_LEVEL);
-      setLevelBanner(t('games.bricks.level', { n: nextLevel }));
-      playSound('gameWin');
       haptic('combo');
-      window.setTimeout(() => alive.current && setLevelBanner(null), 1300);
+      setStageClear({ clearedLevel: curLevel, nextLevel, score: nextTotal, target, bonus, record: rec });
     } else if (movesLeft <= 0) {
-      haptic('score');
-      setEnd({ record: submitResult('gems', player, total, false) });
+      haptic('error');
+      setEnd({ record: submitResult('gems', player, total, false), score: total, target, level: curLevel });
     }
     busy.current = false;
   };
 
   const trySwap = async (a: number, b: number) => {
-    if (busy.current || end || !adjacent(a, b, SIZE)) return;
+    if (busy.current || !started || end || stageClear || !adjacent(a, b, SIZE)) return;
     busy.current = true;
     setSelected(null);
     setHint(null);
     setDrops(new Map());
     const sw = swapped(board, a, b);
     setBoard(sw);
-    await sleep(260);
+    await sleep(240);
     if (!alive.current) return;
-    if (!findMatches(kindsOf(sw)).size) {
+    const orbSwap =
+      sw[a]?.special === 'orb'
+        ? { orbIdx: a, targetKind: sw[b].kind, pairIdx: b }
+        : sw[b]?.special === 'orb'
+          ? { orbIdx: b, targetKind: sw[a].kind, pairIdx: a }
+          : undefined;
+    if (!orbSwap && !findMatches(kindsOf(sw)).size) {
       playSound('gameError');
       haptic('error');
       setShake(new Set([a, b]));
       setBoard(board);
-      await sleep(260);
+      await sleep(240);
       if (alive.current) setShake(new Set());
       busy.current = false;
       return;
     }
     const left = moves - 1;
     setMoves(left);
-    await resolve(sw, left, score, level);
+    await resolve(sw, left, score, level, { pivots: [a, b], directOrb: orbSwap });
   };
 
   const tap = (i: number) => {
-    if (busy.current || end) return;
+    if (busy.current || !started || end || stageClear) return;
     if (selected === null) {
       playSound('gameSelect');
       haptic('tap');
@@ -344,18 +424,28 @@ export function Gems({ player }: { player: string }) {
     if (target >= 0) void trySwap(s.i, target);
   };
 
-  const restart = () => {
+  const resetState = () => {
     setBoard(newBoard());
     setLevel(1);
     setScore(0);
     setMoves(GEM_MOVES_PER_LEVEL);
-    setLevelBanner(null);
+    setStageClear(null);
     setEnd(null);
     setSelected(null);
     setDrops(new Map());
     setPopping(new Set());
     setShake(new Set());
     setFx(null);
+  };
+
+  const restart = () => {
+    resetState();
+    setStarted(true);
+  };
+
+  const openSetup = () => {
+    resetState();
+    setStarted(false);
   };
 
   const target = gemLevelTarget(level);
@@ -383,6 +473,9 @@ export function Gems({ player }: { player: string }) {
         </select>
         <span className="game-spacer" />
         {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
+        <button className="btn" onClick={openSetup}>
+          ⚙
+        </button>
         <button className="btn" onClick={restart}>
           {t('games.newGame')}
         </button>
@@ -408,7 +501,7 @@ export function Gems({ player }: { player: string }) {
                 key={g.id}
                 className={`gem ${selected === i ? 'on' : ''} ${popping.has(i) ? 'pop' : ''} ${drop > 0 ? 'falling' : ''} ${
                   shake.has(i) ? 'shake' : ''
-                } ${hint?.includes(i) ? 'hint' : ''}`}
+                } ${hint?.includes(i) ? 'hint' : ''} ${g.special ? `is-special special-${g.special}` : ''}`}
                 style={style}
                 onPointerDown={onDown(i)}
                 onClick={() => {
@@ -420,7 +513,7 @@ export function Gems({ player }: { player: string }) {
                 }}
                 aria-label={`${(i % SIZE) + 1}/${Math.floor(i / SIZE) + 1}`}
               >
-                <GemShape kind={g.kind} theme={themes.gems} />
+                <GemShape kind={g.kind} theme={themes.gems} special={g.special} />
               </button>
             );
           })}
@@ -449,6 +542,42 @@ export function Gems({ player }: { player: string }) {
                     </g>
                   );
                 })}
+                {fx.rays.map((ray, rIdx) => {
+                  const cell = 100 / SIZE;
+                  const fx0 = ((ray.fromIdx % SIZE) + 0.5) * cell;
+                  const fy0 = (Math.floor(ray.fromIdx / SIZE) + 0.5) * cell;
+                  if (ray.type === 'line-h') {
+                    return (
+                      <g key={`ray-${rIdx}`} style={{ color: palette[ray.colorKind] }}>
+                        <line x1="2" y1={fy0} x2="98" y2={fy0} className="gem-bolt-glow gem-sweep" />
+                        <line x1="2" y1={fy0} x2="98" y2={fy0} className="gem-bolt-core" />
+                      </g>
+                    );
+                  }
+                  if (ray.type === 'line-v') {
+                    return (
+                      <g key={`ray-${rIdx}`} style={{ color: palette[ray.colorKind] }}>
+                        <line x1={fx0} y1="2" x2={fx0} y2="98" className="gem-bolt-glow gem-sweep" />
+                        <line x1={fx0} y1="2" x2={fx0} y2="98" className="gem-bolt-core" />
+                      </g>
+                    );
+                  }
+                  return (
+                    <g key={`ray-${rIdx}`} style={{ color: ray.type === 'orb' ? '#facc15' : '#38bdf8' }}>
+                      {ray.toIndices.map((ti) => {
+                        const tx = ((ti % SIZE) + 0.5) * cell;
+                        const ty = (Math.floor(ti / SIZE) + 0.5) * cell;
+                        const d = `M${fx0.toFixed(1)},${fy0.toFixed(1)} L${tx.toFixed(1)},${ty.toFixed(1)}`;
+                        return (
+                          <g key={ti}>
+                            <path className="gem-bolt-glow" d={d} />
+                            <path className="gem-bolt-core" d={d} />
+                          </g>
+                        );
+                      })}
+                    </g>
+                  );
+                })}
               </svg>
               <div className="gem-pop-score" style={{ left: `${fx.cx}%`, top: `${fx.cy}%` }}>
                 +{fx.points}
@@ -456,14 +585,71 @@ export function Gems({ player }: { player: string }) {
               </div>
             </div>
           )}
-          {levelBanner && (
-            <div className="game-banner" aria-live="polite">
-              <span>✨ {levelBanner}</span>
-            </div>
-          )}
         </div>
+        {!started && (
+          <GameStart
+            gameId="gems"
+            player={player}
+            recordKey="gems"
+            hint={t('games.gems.hint')}
+            onStart={() => setStarted(true)}
+            settings={
+              <label className="game-start-row">
+                <span>{t('games.theme')}</span>
+                <select
+                  className="game-theme-select"
+                  value={themes.gems}
+                  onChange={(e) => updateGamesThemes({ gems: e.target.value as GemTheme })}
+                >
+                  {GEM_THEMES.map((id) => (
+                    <option key={id} value={id}>
+                      {t(`games.gems.themes.${id}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            }
+          />
+        )}
+        {stageClear && !end && started && (
+          <Result
+            won
+            title={t('games.levelCleared', { n: stageClear.clearedLevel })}
+            text={
+              stageClear.bonus > 0
+                ? t('games.gems.bonusMoves', { n: stageClear.bonus })
+                : t('games.gems.targetHit', { n: stageClear.target })
+            }
+            stats={[
+              { label: t('games.stats.score'), value: String(stageClear.score), highlight: true },
+              { label: t('games.stats.target'), value: String(stageClear.target) },
+              ...(stageClear.bonus > 0 ? [{ label: t('games.stats.bonus'), value: `+${stageClear.bonus}` }] : []),
+              ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
+            ]}
+            record={stageClear.record}
+            nextLabel={t('games.nextLevelN', { n: stageClear.nextLevel })}
+            onNext={() => {
+              playSound('gameSelect');
+              haptic('tap');
+              setStageClear(null);
+            }}
+            onAgain={restart}
+          />
+        )}
         {end && (
-          <Result won title={t('games.gems.over')} text={t('games.gems.score', { n: score })} record={end.record} onAgain={restart} />
+          <Result
+            won={false}
+            title={t('games.gems.over')}
+            text={t('games.gems.missedTarget', { target: end.target })}
+            stats={[
+              { label: t('games.stats.level'), value: String(end.level) },
+              { label: t('games.stats.score'), value: String(end.score), highlight: true },
+              { label: t('games.stats.target'), value: String(end.target) },
+              ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
+            ]}
+            record={end.record}
+            onAgain={restart}
+          />
         )}
       </div>
       <p className="game-hint">{t('games.gems.hint')}</p>
