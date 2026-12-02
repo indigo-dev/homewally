@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ComponentType } from 'react';
 import type { WidgetType } from '../../lib/dashboard';
 import type { WidgetProps } from './shared';
 import { ClockWidget } from './ClockWidget';
@@ -18,20 +18,20 @@ import { MiniAppWidget } from './MiniAppWidget';
 
 export { DashCtx, type DashData } from './shared';
 
-/** widget type -> component */
-export const WIDGET_COMPONENTS: Record<WidgetType, (p: WidgetProps) => ReactNode> = {
-  clock: ClockWidget,
-  weather: WeatherWidget,
-  events: EventsWidget,
-  timetable: TimetableWidget,
-  todos: TodosWidget,
-  shopping: ShoppingWidget,
-  photos: PhotosWidget,
-  holidays: HolidaysWidget,
-  pollen: PollenWidget,
-  family: FamilyWidget,
-  games: GamesWidget,
-  app: AppWidget,
-  battery: BatteryWidget,
-  miniapp: MiniAppWidget,
+/** widget type -> memoized component (prevents unrelated dashboard state from re-rendering all widgets) */
+export const WIDGET_COMPONENTS: Record<WidgetType, ComponentType<WidgetProps>> = {
+  clock: memo(ClockWidget),
+  weather: memo(WeatherWidget),
+  events: memo(EventsWidget),
+  timetable: memo(TimetableWidget),
+  todos: memo(TodosWidget),
+  shopping: memo(ShoppingWidget),
+  photos: memo(PhotosWidget),
+  holidays: memo(HolidaysWidget),
+  pollen: memo(PollenWidget),
+  family: memo(FamilyWidget),
+  games: memo(GamesWidget),
+  app: memo(AppWidget),
+  battery: memo(BatteryWidget),
+  miniapp: memo(MiniAppWidget),
 };

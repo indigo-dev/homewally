@@ -14,7 +14,7 @@ import { pickLocalized } from '../modules/manifest';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
 import { fmt } from '../lib/dates';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
-import { EVERYONE, isEmpty, isQuiet, type Command } from './command';
+import { EVERYONE, isEmpty, isQuiet, resolveGameFromText, type Command } from './command';
 import { understand, VoiceError, type VoiceInput } from './provider';
 import { MicError, micSupported, startRecording, toModelAudio, type Recording } from './recorder';
 import { applyCommand, fillWho, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
@@ -273,13 +273,14 @@ export function VoiceButton({
         if (module === 'timetable' && who.length) {
           requestTimetable(who.length === members.length ? [] : who.map((m) => m.id));
         }
+        const resolvedGame = module === 'games' ? (game ?? resolveGameFromText(cmd.transcript)) : undefined;
         if (module === 'games') {
           if (who.length === 1) setPlayer(who[0].id);
-          requestGame(game ?? null);
+          requestGame(resolvedGame ?? null);
         }
         onOpenModule(module);
         const label = moduleLabel(module);
-        const gameLabel = module === 'games' && game ? t(`games.${game}.name`) : undefined;
+        const gameLabel = module === 'games' && resolvedGame ? t(`games.${resolvedGame}.name`) : undefined;
         shown = gameLabel
           ? t('voice.opened', { module: gameLabel })
           : who.length && who.length < members.length
@@ -325,26 +326,40 @@ export function VoiceButton({
 
     let launched = false;
     if (cmd.launchApp) {
-      if (!isNative) {
+      const nativeMatch = isNative ? findInstalledApp(installedAppsRef.current, cmd.launchApp) : undefined;
+      const fallbackGame = !nativeMatch ? resolveGameFromText(cmd.launchApp) : undefined;
+      if (fallbackGame) {
+        if (!games.enabled || !isAnyModuleEnabled('games', settings.schoolEnabled, games.enabled, miniApps)) {
+          const msg = t('voice.gamesOff');
+          applied.lines.push({ icon: '🎲', text: msg });
+          applied.speech.push(msg);
+        } else {
+          const who = resolveShowMembers(members, {
+            transcript: cmd.transcript,
+            show: { module: 'games', members: [], game: fallbackGame },
+          });
+          if (who.length === 1) setPlayer(who[0].id);
+          requestGame(fallbackGame);
+          onOpenModule('games');
+          shown = t('voice.opened', { module: t(`games.${fallbackGame}.name`) });
+        }
+      } else if (!isNative) {
         const msg = t('voice.appWebOnly');
         applied.lines.push({ icon: '📱', text: msg });
         applied.speech.push(msg);
+      } else if (nativeMatch) {
+        launched = true;
+        onStopScreensaver?.();
+        shown = t('voice.appLaunched', { name: nativeMatch.label });
+        void launchApp(nativeMatch).catch(() => {
+          const msg = t('apps.startFailed', { name: nativeMatch.label });
+          setPhase({ s: 'error', message: msg });
+          speak(msg);
+        });
       } else {
-        const match = findInstalledApp(installedAppsRef.current, cmd.launchApp);
-        if (match) {
-          launched = true;
-          onStopScreensaver?.();
-          shown = t('voice.appLaunched', { name: match.label });
-          void launchApp(match).catch(() => {
-            const msg = t('apps.startFailed', { name: match.label });
-            setPhase({ s: 'error', message: msg });
-            speak(msg);
-          });
-        } else {
-          const msg = t('voice.appNotFound', { name: cmd.launchApp });
-          applied.lines.push({ icon: '📱', text: msg });
-          applied.speech.push(msg);
-        }
+        const msg = t('voice.appNotFound', { name: cmd.launchApp });
+        applied.lines.push({ icon: '📱', text: msg });
+        applied.speech.push(msg);
       }
     }
 

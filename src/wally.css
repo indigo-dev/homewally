@@ -161,6 +161,8 @@
   [data-style='wally'] .settings-nav h2,
   [data-style='wally'] .event-detail h2,
   [data-style='wally'] .tt-wd,
+  [data-style='wally'] .tt-name,
+  [data-style='wally'] .tt-wm,
   [data-style='wally'] .dw-cd-num,
   [data-style='wally'] .dw-sky-temp,
   [data-style='wally'] .dw-sky-text,
@@ -919,6 +921,18 @@
   }
   [data-style='wally'] .wx-now {
     border-radius: 26px;
+  }
+  [data-style='wally'] .tt-cell {
+    border-radius: 16px;
+  }
+  [data-style='wally'] .tt-day.today .tt-wd {
+    background: var(--grad-warm);
+    color: var(--ink);
+    box-shadow: 0 4px 14px var(--glow);
+  }
+  [data-style='wally'] .tt-pnum {
+    border-radius: 9px;
+    font-family: var(--display);
   }
 }
 

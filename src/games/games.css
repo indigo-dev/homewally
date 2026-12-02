@@ -146,11 +146,18 @@
     fill: #f43f5e;
   }
   .a-tile {
-    fill: var(--surface);
+    fill: color-mix(in srgb, var(--sheet, var(--surface)) 92%, var(--text));
     stroke: var(--line-strong);
+    stroke-width: 1;
+  }
+  .a-tile.z1 {
+    fill: color-mix(in srgb, var(--sheet, var(--surface)) 96%, var(--text));
+  }
+  .a-tile.z2 {
+    fill: var(--sheet, var(--surface));
   }
   .a-tile-side {
-    fill: color-mix(in srgb, var(--text) 18%, transparent);
+    fill: color-mix(in srgb, var(--text) 28%, var(--sheet, var(--surface)));
   }
   .a-dot.d0 {
     fill: #f43f5e;

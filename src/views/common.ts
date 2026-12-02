@@ -44,10 +44,17 @@ export function snapDelta(scrollPos: number, stepPx: number, before: number): nu
   return Math.round(scrollPos / stepPx) - before;
 }
 
+/** Pure helper: computes the rebased scroll position after shifting the anchor by `delta` steps, preserving residual motion. */
+export function rebasedScrollPos(currentPos: number, delta: number, stepPx: number, before: number): number {
+  const rest = before * stepPx;
+  if (stepPx <= 0 || !Number.isFinite(currentPos) || delta === 0) return rest;
+  return Math.max(0, currentPos - delta * stepPx);
+}
+
 /**
- * Keeps a continuously scrollable buffer container (`scroll-snap-type`) centered at `before * stepPx`
- * and notifies `onShift(delta)` once scrolling / momentum settles onto a snapped unit.
- * Uses only passive listeners so compositor scrolling stays off the main thread.
+ * Keeps a continuously scrollable buffer container (`scroll-snap-type`) centered around `before * stepPx`
+ * and notifies `onShift(delta)` once scrolling settles or nears the buffer edge.
+ * Rebases relatively (`scrollPos - delta * stepPx`) so consecutive fast scrolls never get snapped back or locked.
  */
 export function useSnapScroll({
   ref,
@@ -77,23 +84,28 @@ export function useSnapScroll({
     liveRef.current = { before, stepPx, paused };
   });
 
-  const touchingRef = useRef(false);
-  const ignoreUntilRef = useRef(0);
+  const touchCountRef = useRef(0);
+  const mouseDownRef = useRef(false);
+  const pendingShiftRef = useRef(0);
+  const rebasedPosRef = useRef<number | null>(null);
   const idleTimerRef = useRef<number | undefined>(undefined);
   const lastLiveDeltaRef = useRef(0);
   const rafRef = useRef<number | undefined>(undefined);
 
-  // Synchronously recenter the scroll container whenever the anchor commits or step width/height changes.
+  // Synchronously rebase the scroll container whenever the anchor commits or step width/height changes.
+  // Relative rebase preserves any ongoing scroll offset from a rapid second gesture instead of snapping back.
   useLayoutEffect(() => {
     lastLiveDeltaRef.current = 0;
     const el = ref.current;
+    const shift = pendingShiftRef.current;
+    pendingShiftRef.current = 0;
     if (!el || stepPx <= 0) return;
-    const rest = before * stepPx;
     const prop = axis === 'x' ? 'scrollLeft' : 'scrollTop';
-    if (Math.abs(el[prop] - rest) > 0.5) {
+    const target = shift !== 0 ? rebasedScrollPos(el[prop], shift, stepPx, before) : before * stepPx;
+    if (Math.abs(el[prop] - target) > 0.5) {
       window.clearTimeout(idleTimerRef.current);
-      ignoreUntilRef.current = performance.now() + 90;
-      el[prop] = rest;
+      rebasedPosRef.current = target;
+      el[prop] = target;
     }
   }, [ref, axis, before, stepPx, anchorKey]);
 
@@ -101,22 +113,7 @@ export function useSnapScroll({
     const el = ref.current;
     if (!el) return;
 
-    const emitLive = () => {
-      rafRef.current = undefined;
-      const { before: b, stepPx: s, paused: p } = liveRef.current;
-      if (p || s <= 0 || performance.now() < ignoreUntilRef.current) return;
-      const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
-      const delta = snapDelta(pos, s, b);
-      if (delta !== lastLiveDeltaRef.current) {
-        lastLiveDeltaRef.current = delta;
-        onLiveShiftRef.current?.(delta);
-      }
-    };
-
-    const scheduleLive = () => {
-      if (!onLiveShiftRef.current || rafRef.current !== undefined) return;
-      rafRef.current = window.requestAnimationFrame(emitLive);
-    };
+    const isInteracting = () => touchCountRef.current > 0 || mouseDownRef.current;
 
     const commit = () => {
       window.clearTimeout(idleTimerRef.current);
@@ -125,48 +122,77 @@ export function useSnapScroll({
         rafRef.current = undefined;
       }
       const { before: b, stepPx: s, paused: p } = liveRef.current;
-      if (p || touchingRef.current || s <= 0 || performance.now() < ignoreUntilRef.current) return;
+      if (p || isInteracting() || s <= 0 || pendingShiftRef.current !== 0) return;
       const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
       const delta = snapDelta(pos, s, b);
-      if (delta !== 0) onShiftRef.current?.(delta);
+      if (delta !== 0) {
+        pendingShiftRef.current = delta;
+        onShiftRef.current?.(delta);
+      }
+    };
+
+    const emitLive = () => {
+      rafRef.current = undefined;
+      const { before: b, stepPx: s, paused: p } = liveRef.current;
+      if (p || s <= 0) return;
+      const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
+      const delta = snapDelta(pos, s, b);
+      if (delta !== lastLiveDeltaRef.current) {
+        lastLiveDeltaRef.current = delta;
+        onLiveShiftRef.current?.(delta);
+      }
+      // If a rapid momentum fling nears the buffer boundary, rebase proactively instead of hitting a dead-end wall
+      if (!isInteracting() && pendingShiftRef.current === 0 && Math.abs(delta) >= Math.max(1, b - 1)) {
+        commit();
+      }
+    };
+
+    const scheduleLive = () => {
+      if (rafRef.current !== undefined) return;
+      rafRef.current = window.requestAnimationFrame(emitLive);
     };
 
     const scheduleIdle = () => {
       window.clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = window.setTimeout(commit, 150);
+      idleTimerRef.current = window.setTimeout(commit, 120);
     };
 
-    const onDown = () => {
-      touchingRef.current = true;
-      ignoreUntilRef.current = 0;
+    // Track touch and mouse separately: browsers fire `pointercancel` on touch when native scrolling begins,
+    // which must NEVER falsely mark the finger as lifted while it is still on screen.
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      mouseDownRef.current = true;
+      rebasedPosRef.current = null;
       window.clearTimeout(idleTimerRef.current);
     };
-    const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length > 0) {
-        touchingRef.current = true;
-        ignoreUntilRef.current = 0;
-        window.clearTimeout(idleTimerRef.current);
-      }
-    };
-    const onUp = () => {
-      touchingRef.current = false;
+    const onPointerUp = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      mouseDownRef.current = false;
       scheduleIdle();
     };
+    const onTouchStart = (e: TouchEvent) => {
+      touchCountRef.current = e.touches.length;
+      rebasedPosRef.current = null;
+      window.clearTimeout(idleTimerRef.current);
+    };
     const onTouchEnd = (e: TouchEvent) => {
-      if (e.touches.length === 0) {
-        touchingRef.current = false;
-        scheduleIdle();
-      }
+      touchCountRef.current = e.touches.length;
+      if (touchCountRef.current === 0) scheduleIdle();
     };
     const onScroll = () => {
-      if (performance.now() < ignoreUntilRef.current) return;
+      const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
+      if (rebasedPosRef.current !== null) {
+        const expected = rebasedPosRef.current;
+        rebasedPosRef.current = null;
+        if (Math.abs(pos - expected) < 1.5) return;
+      }
       scheduleLive();
       scheduleIdle();
     };
 
-    el.addEventListener('pointerdown', onDown, { passive: true });
-    el.addEventListener('pointerup', onUp, { passive: true });
-    el.addEventListener('pointercancel', onUp, { passive: true });
+    el.addEventListener('pointerdown', onPointerDown, { passive: true });
+    el.addEventListener('pointerup', onPointerUp, { passive: true });
+    el.addEventListener('pointercancel', onPointerUp, { passive: true });
     el.addEventListener('touchstart', onTouchStart, { passive: true });
     el.addEventListener('touchend', onTouchEnd, { passive: true });
     el.addEventListener('touchcancel', onTouchEnd, { passive: true });
@@ -175,9 +201,9 @@ export function useSnapScroll({
     return () => {
       window.clearTimeout(idleTimerRef.current);
       if (rafRef.current !== undefined) window.cancelAnimationFrame(rafRef.current);
-      el.removeEventListener('pointerdown', onDown);
-      el.removeEventListener('pointerup', onUp);
-      el.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('pointercancel', onPointerUp);
       el.removeEventListener('touchstart', onTouchStart);
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);

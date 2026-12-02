@@ -6,6 +6,7 @@ import { addDays, dayKey, fmt, startOfDay, startOfWeek, fmtHHMM } from '../lib/d
 import { useHolidayMarks } from '../lib/holidays';
 import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
 import { minutes, newSubject, SCHOOL_DAYS, SCHOOL_TYPES, SUBJECT_COLORS, subjectMap, subjectsFor, schoolDayName } from '../lib/school';
+import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { MemberChip } from '../components/Header';
 import { useMinute } from '../lib/clock';
@@ -237,6 +238,7 @@ function TimetableGrid({
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const current = (d: number, p: number) =>
     days[d].today && !days[d].off && nowMin >= minutes(periods[p].start) && nowMin < minutes(periods[p].end);
+  const todayIdx = days.findIndex((d) => d.today && !d.off);
 
   // --- painting: tap or drag across cells
   const stroke = useRef<{ value: string | null; last: string } | null>(null);
@@ -280,19 +282,37 @@ function TimetableGrid({
       if (!editing && id) while (q + 1 < count && cells[d][q + 1] === id && !breakBefore[q + 1]) q++;
       const s = id ? subjects.get(id) : undefined;
       const isNow = !editing && Array.from({ length: q - p + 1 }, (_, i) => current(d, p + i)).some(Boolean);
+      const startM = minutes(periods[p].start);
+      const endM = minutes(periods[q].end);
+      const isPast = !editing && day.today && !day.off && !isNow && nowMin >= endM;
+      const nowProgress = isNow && endM > startM ? Math.min(1, Math.max(0.04, (nowMin - startM) / (endM - startM))) : 0;
+      const span = q - p + 1;
       items.push(
         <div
           key={`${d}-${p}`}
-          className={`tt-cell ${s ? 'filled' : 'free'} ${day.today ? 'today' : ''} ${day.off && !editing ? 'off' : ''} ${isNow ? 'now' : ''}`}
-          style={{ gridColumn: d + 2, gridRow: `${rowOf[p]} / ${rowOf[q] + 1}`, ...(s ? ({ '--c': s.color } as CSSProperties) : {}) }}
+          className={`tt-cell ${s ? 'filled' : 'free'} ${span > 1 ? 'double' : ''} ${day.today ? 'today' : ''} ${day.off && !editing ? 'off' : ''} ${isNow ? 'now' : ''} ${isPast ? 'past' : ''}`}
+          style={{
+            gridColumn: d + 2,
+            gridRow: `${rowOf[p]} / ${rowOf[q] + 1}`,
+            ...(s ? ({ '--c': s.color, '--c-ink': contrastInk(s.color) } as CSSProperties) : {}),
+          }}
           data-cell={`${d}:${p}`}
           data-member={member.id}
         >
           {s ? (
             <>
+              <span className="tt-wm" aria-hidden>
+                {s.short}
+              </span>
+              <span className="tt-cell-top">
+                <span className="tt-dot" aria-hidden />
+                {span > 1 && <span className="tt-double">×{span}</span>}
+              </span>
               <span className="tt-name">{s.name}</span>
               <span className="tt-short">{s.short}</span>
-              {q > p && <span className="tt-double">{t('timetable.double')}</span>}
+              {isNow && (
+                <span className="tt-progress" aria-hidden style={{ '--p': `${Math.round(nowProgress * 100)}%` } as CSSProperties} />
+              )}
             </>
           ) : id ? (
             <span className="tt-short">?</span>
@@ -303,7 +323,7 @@ function TimetableGrid({
     }
   });
 
-  const template = ['auto', ...rows.map((r) => (r.kind === 'break' ? '14px' : 'minmax(40px, 1fr)'))].join(' ');
+  const template = ['auto', ...rows.map((r) => (r.kind === 'break' ? '22px' : 'minmax(44px, 1fr)'))].join(' ');
 
   return (
     <section className={`tt-sheet ${editing ? 'editing' : ''}`}>
@@ -314,6 +334,9 @@ function TimetableGrid({
         </h2>
       )}
       <div className="tt-grid" style={{ gridTemplateRows: template }} {...handlers}>
+        {todayIdx >= 0 && !editing && (
+          <div className="tt-today-col" aria-hidden style={{ gridColumn: todayIdx + 2, gridRow: `1 / ${rows.length + 2}` }} />
+        )}
         <div className="tt-corner" style={{ gridRow: 1, gridColumn: 1 }} />
         {days.map((day, d) => (
           <div key={d} className={`tt-day ${day.today ? 'today' : ''} ${day.off ? 'off' : ''}`} style={{ gridRow: 1, gridColumn: d + 2 }}>
@@ -329,11 +352,11 @@ function TimetableGrid({
         {rows.map((r, i) =>
           r.kind === 'break' ? (
             <div key={`b${i}`} className="tt-break" style={{ gridRow: i + 2, gridColumn: '1 / -1' }}>
-              <span>{r.label}</span>
+              <span className="tt-break-pill">{r.label}</span>
             </div>
           ) : (
             <div key={`t${i}`} className="tt-time" style={{ gridRow: i + 2, gridColumn: 1 }}>
-              <strong>{r.p + 1}.</strong>
+              <span className="tt-pnum">{r.p + 1}</span>
               <small>{fmtHHMM(periods[r.p].start)}</small>
               <small className="tt-time-end">{fmtHHMM(periods[r.p].end)}</small>
             </div>

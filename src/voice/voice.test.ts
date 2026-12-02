@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildPrompt, COMMAND_SCHEMA, EVERYONE, isEmpty, isQuiet, parseCommand, type Command } from './command';
+import { buildPrompt, COMMAND_SCHEMA, EVERYONE, isEmpty, isQuiet, parseCommand, resolveGameFromText, type Command } from './command';
 import {
   applyCommand,
   fillWho,
@@ -894,5 +894,20 @@ describe('harmonized voice providers & OpenAI adapter', () => {
       show: { module: 'games', members: [], game: 'rockets' },
     });
     expect(resolved.map((m) => m.id)).toEqual(['m1']);
+  });
+
+  it('resolves built-in games from localized names, aliases and spoken transcripts', () => {
+    expect(resolveGameFromText('Starte Minigolf')).toBe('minigolf');
+    expect(resolveGameFromText('Starte das Spiel Minigolf')).toBe('minigolf');
+    expect(resolveGameFromText('Öffne Billard')).toBe('pool');
+    expect(resolveGameFromText('Starte Mahjong')).toBe('tiles');
+    expect(resolveGameFromText('Ich will Minesweeper spielen')).toBe('mines');
+    expect(resolveGameFromText('Starte Steinbrecher')).toBe('bricks');
+    expect(resolveGameFromText('Spiele Raketenduell')).toBe('rockets');
+    expect(resolveGameFromText('Zeig die Spielecke')).toBeUndefined();
+
+    // Also normalizes capitalized/localized game names in parseShow
+    const parsed = parseCommand({ transcript: 'Starte Minigolf', show: { module: 'games', game: 'Minigolf' } });
+    expect(parsed.show?.game).toBe('minigolf');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalEvent } from '../types';
-import { bucketEventsByDay, snapDelta } from './common';
+import { bucketEventsByDay, rebasedScrollPos, snapDelta } from './common';
 import { initialDraftRange, minutesToHm, updateDraftRange } from './TimeGridView';
 import { FIVE_MIN_STEPS, formatHm, minuteOptionsFor, splitHm } from '../components/EventEditor';
 
@@ -41,6 +41,13 @@ describe('snapDelta', () => {
     expect(snapDelta(290, 100, 5)).toBe(-2);
     expect(snapDelta(500, 0, 5)).toBe(0);
     expect(snapDelta(Number.NaN, 100, 5)).toBe(0);
+  });
+
+  it('rebases scroll position relatively to preserve ongoing scroll motion', () => {
+    expect(rebasedScrollPos(640, 1, 100, 5)).toBe(540);
+    expect(rebasedScrollPos(360, -1, 100, 5)).toBe(460);
+    expect(rebasedScrollPos(500, 0, 100, 5)).toBe(500);
+    expect(rebasedScrollPos(80, 2, 100, 5)).toBe(0);
   });
 });
 

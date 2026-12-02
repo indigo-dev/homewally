@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mini-App</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="card hero">
+        <div class="hero-top">
+          <h1 id="title"></h1>
+          <button id="settings-btn" class="btn" type="button"></button>
+        </div>
+        <p id="subtitle" class="muted"></p>
+        <div class="counter-row">
+          <strong id="count" class="metric">0</strong>
+          <div class="actions">
+            <button id="dec-btn" class="btn" type="button">−</button>
+            <button id="inc-btn" class="btn primary" type="button">+</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="settings-sheet" class="sheet-backdrop" hidden>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="hero-top">
+          <h2 id="settings-title"></h2>
+          <button id="settings-close" class="btn primary" type="button"></button>
+        </div>
+        <p id="settings-note" class="muted"></p>
+        <button id="reset-btn" class="btn danger" type="button"></button>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
