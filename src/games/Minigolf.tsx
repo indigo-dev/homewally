@@ -806,7 +806,6 @@ export function Minigolf({ player }: { player: string }) {
           />
         )}
       </div>
-      <p className="game-hint">{t('games.minigolf.hint')}</p>
     </div>
   );
 }

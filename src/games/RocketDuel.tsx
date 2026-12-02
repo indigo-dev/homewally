@@ -786,7 +786,6 @@ export function RocketDuel({ player }: { player: string }) {
           />
         )}
       </div>
-      <p className="game-hint">{t('games.rockets.hint')}</p>
     </div>
   );
 }

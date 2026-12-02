@@ -569,7 +569,6 @@ export function Pool({ player }: { player: string }) {
           />
         )}
       </div>
-      <p className="game-hint">{t('games.pool.hint')}</p>
     </div>
   );
 }

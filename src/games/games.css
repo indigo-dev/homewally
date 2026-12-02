@@ -541,12 +541,6 @@
   .game-turn.right {
     background: #0284c7;
   }
-  .game-hint {
-    margin: 0;
-    font-size: 0.75rem;
-    color: var(--muted);
-    text-align: center;
-  }
   .game-stage {
     position: relative;
     flex: 1;
