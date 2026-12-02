@@ -156,15 +156,18 @@ describe('full backup export & import', () => {
       wakeWord: true,
     });
 
-    // Import onto a fresh device that already has its own local API keys
+    // Import onto a fresh device that already has its own local API keys and a stale mini-app state
     const target = await loadModules();
     target.voiceMod.updateVoiceSettings({ apiKey: 'LOCAL-DEVICE-KEY', openaiApiKey: 'sk-LOCAL-OPENAI' });
+    target.miniAppsMod.writeMiniAppStateKey('orphan-app', 'stale', true);
 
     const parsed = target.backup.parseBackup(raw);
     let appliedConfig = defaultConfig();
     target.backup.applyBackup(parsed, (c) => {
       appliedConfig = c;
     });
+
+    expect(target.miniAppsMod.readMiniAppState('orphan-app')).toEqual({});
 
     expect(appliedConfig.settings.style).toBe('aurora');
     expect(appliedConfig.members[0].timetable?.cells[0][0]).toBe('de');

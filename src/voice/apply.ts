@@ -125,7 +125,9 @@ export function resolveShowMembers(members: Member[], cmd: Pick<Command, 'show' 
   if (!cmd.show) return [];
   const explicit = whoOf(members, cmd.show.members);
   if (explicit.length) return explicit;
-  if (cmd.show.module !== 'timetable' && cmd.show.module !== 'calendar' && cmd.show.module !== 'todos') return [];
+  if (cmd.show.module !== 'timetable' && cmd.show.module !== 'calendar' && cmd.show.module !== 'todos' && cmd.show.module !== 'games') {
+    return [];
+  }
   const tokens = cmd.transcript
     .split(/[^a-zA-Z0-9äöüÄÖÜß]+/)
     .map((w) => norm(w))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickListDensity, planFullscreenLayout } from './layout';
+import { pickListDensity, planFullscreenLayout, stepPantrySize } from './layout';
 
 describe('shopping dynamic density layout', () => {
   it('stays normal when empty or dimensions are not measured yet', () => {
@@ -33,5 +33,14 @@ describe('shopping dynamic density layout', () => {
     // All groups are preserved across columns
     const flatCount = pLarge.cols.reduce((sum, col) => sum + col.length, 0);
     expect(flatCount).toBe(10);
+  });
+
+  it('steps pantry tile size cleanly across the three tiers without out-of-bounds overflow', () => {
+    expect(stepPantrySize('normal', -1)).toBe('compact');
+    expect(stepPantrySize('compact', -1)).toBe('dense');
+    expect(stepPantrySize('dense', -1)).toBe('dense');
+    expect(stepPantrySize('dense', 1)).toBe('compact');
+    expect(stepPantrySize('compact', 1)).toBe('normal');
+    expect(stepPantrySize('normal', 1)).toBe('normal');
   });
 });

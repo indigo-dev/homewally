@@ -211,7 +211,7 @@
     padding: 0;
     border-radius: 50%;
     background: var(--text);
-    color: var(--surface);
+    color: var(--bg);
     transition:
       transform 0.14s ease,
       background-color 0.16s ease,
@@ -236,15 +236,15 @@
     gap: 7px;
     border-radius: 17px;
     background: var(--text);
-    color: var(--surface);
+    color: var(--bg);
     font-size: 0.8rem;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
   .dw-resize .size-glyph {
     --cell: 6px;
-    --on: var(--surface);
-    --off: color-mix(in srgb, var(--surface) 28%, transparent);
+    --on: var(--bg);
+    --off: color-mix(in srgb, var(--bg) 32%, transparent);
   }
 
   /* ---------------- size menu */
@@ -460,7 +460,7 @@
     padding: 7px 12px;
     border-radius: 18px;
     background: var(--text);
-    color: var(--surface);
+    color: var(--bg);
     font-size: 0.8rem;
     font-weight: 700;
     white-space: nowrap;

@@ -427,7 +427,8 @@
   }
   [data-style='flow'] .title,
   [data-style='flow'] .year-title,
-  [data-style='flow'] .settings-head h2,
+  [data-style='flow'] .settings-title h3,
+  [data-style='flow'] .module-settings-head h2,
   [data-style='flow'] .settings-nav h2,
   [data-style='flow'] .event-detail h2,
   [data-style='flow'] .tt-wd,
@@ -475,6 +476,23 @@
   }
   [data-style='flow'] .clock-time,
   [data-style='flow'] .clock-date,
+  [data-style='flow'] .dw-clock-time,
+  [data-style='flow'] .dw-cd-num,
+  [data-style='flow'] .dw-cd-when,
+  [data-style='flow'] .dw-sky-temp,
+  [data-style='flow'] .dw-hr-v,
+  [data-style='flow'] .dw-d-min,
+  [data-style='flow'] .dw-d-max,
+  [data-style='flow'] .dw-bat-pct,
+  [data-style='flow'] .wx-now-temp,
+  [data-style='flow'] .wx-big,
+  [data-style='flow'] .wx-tl-temp,
+  [data-style='flow'] .wx-tl-time,
+  [data-style='flow'] .wx-wd-max,
+  [data-style='flow'] .wx-wd-min,
+  [data-style='flow'] .wx-stats dd,
+  [data-style='flow'] .wx-sun-times,
+  [data-style='flow'] .wx-pill-now,
   [data-style='flow'] .month-wk,
   [data-style='flow'] .month-dn,
   [data-style='flow'] .month-head > div,
@@ -713,9 +731,19 @@
   [data-style='aurora'] .tg-dn,
   [data-style='aurora'] .agenda-dn,
   [data-style='aurora'] .year-title,
-  [data-style='aurora'] .settings-head h2,
+  [data-style='aurora'] .settings-title h3,
+  [data-style='aurora'] .module-settings-head h2,
   [data-style='aurora'] .event-detail h2,
   [data-style='aurora'] .tt-wd,
+  [data-style='aurora'] .dw-clock-time,
+  [data-style='aurora'] .dw-clock-day,
+  [data-style='aurora'] .dw-cd-num,
+  [data-style='aurora'] .dw-sky-temp,
+  [data-style='aurora'] .dw-sky-text,
+  [data-style='aurora'] .dw-bat-pct,
+  [data-style='aurora'] .wx-now-temp,
+  [data-style='aurora'] .wx-now-text,
+  [data-style='aurora'] .wx-wd-name,
   [data-style='aurora'] .shop-pane-head h2 {
     font-family: var(--display);
   }
@@ -724,8 +752,21 @@
   [data-style='aurora'] .tg-hour-label,
   [data-style='aurora'] .tg-event .ev-time,
   [data-style='aurora'] .agenda-time,
+  [data-style='aurora'] .dw-cd-when,
+  [data-style='aurora'] .dw-hr-v,
+  [data-style='aurora'] .dw-d-min,
+  [data-style='aurora'] .dw-d-max,
+  [data-style='aurora'] .wx-big,
+  [data-style='aurora'] .wx-tl-temp,
+  [data-style='aurora'] .wx-tl-time,
+  [data-style='aurora'] .wx-wd-max,
+  [data-style='aurora'] .wx-wd-min,
+  [data-style='aurora'] .wx-stats dd,
+  [data-style='aurora'] .wx-sun-times,
+  [data-style='aurora'] .wx-pill-now,
   [data-style='aurora'] .tt-time small {
     font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
   }
   [data-style='aurora'] .chip-event .t {
     font-size: 0.74rem;
@@ -925,7 +966,12 @@
     color: var(--muted);
     font-weight: 400;
   }
-  [data-style='minimal'] .clock-time {
+  [data-style='minimal'] .clock-time,
+  [data-style='minimal'] .dw-clock-time,
+  [data-style='minimal'] .dw-cd-num,
+  [data-style='minimal'] .dw-sky-temp,
+  [data-style='minimal'] .dw-bat-pct,
+  [data-style='minimal'] .wx-now-temp {
     font-family: 'IBM Plex Mono', ui-monospace, monospace;
     font-weight: 400;
     letter-spacing: -0.02em;
@@ -934,8 +980,20 @@
   [data-style='minimal'] .tg-hour-label,
   [data-style='minimal'] .chip-event .t,
   [data-style='minimal'] .agenda-time,
+  [data-style='minimal'] .dw-hr-v,
+  [data-style='minimal'] .dw-d-min,
+  [data-style='minimal'] .dw-d-max,
+  [data-style='minimal'] .wx-big,
+  [data-style='minimal'] .wx-tl-temp,
+  [data-style='minimal'] .wx-tl-time,
+  [data-style='minimal'] .wx-wd-max,
+  [data-style='minimal'] .wx-wd-min,
+  [data-style='minimal'] .wx-stats dd,
+  [data-style='minimal'] .wx-sun-times,
+  [data-style='minimal'] .wx-pill-now,
   [data-style='minimal'] .tt-time small {
     font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
   }
   /* round dark keys (ET 66) */
   [data-style='minimal'] .icon-btn {
@@ -1175,10 +1233,15 @@
   [data-style='robot'] .tg-dn,
   [data-style='robot'] .agenda-dn,
   [data-style='robot'] .year-title,
-  [data-style='robot'] .settings-head h2,
+  [data-style='robot'] .settings-title h3,
+  [data-style='robot'] .module-settings-head h2,
   [data-style='robot'] .settings-nav h2,
   [data-style='robot'] .event-detail h2,
   [data-style='robot'] .tt-wd,
+  [data-style='robot'] .dw-clock-day,
+  [data-style='robot'] .dw-sky-text,
+  [data-style='robot'] .wx-now-text,
+  [data-style='robot'] .wx-wd-name,
   [data-style='robot'] .shop-pane-head h2 {
     font-family: var(--display);
     letter-spacing: -0.025em;
@@ -1190,10 +1253,34 @@
   [data-style='robot'] .tg-event .ev-time,
   [data-style='robot'] .agenda-time,
   [data-style='robot'] .dw-clock-time,
+  [data-style='robot'] .dw-cd-num,
+  [data-style='robot'] .dw-cd-when,
+  [data-style='robot'] .dw-sky-temp,
+  [data-style='robot'] .dw-hr-v,
+  [data-style='robot'] .dw-d-min,
+  [data-style='robot'] .dw-d-max,
+  [data-style='robot'] .dw-bat-pct,
+  [data-style='robot'] .wx-now-temp,
+  [data-style='robot'] .wx-big,
+  [data-style='robot'] .wx-tl-temp,
+  [data-style='robot'] .wx-tl-time,
+  [data-style='robot'] .wx-wd-max,
+  [data-style='robot'] .wx-wd-min,
+  [data-style='robot'] .wx-stats dd,
+  [data-style='robot'] .wx-sun-times,
+  [data-style='robot'] .wx-pill-now,
   [data-style='robot'] .dw-event-time,
   [data-style='robot'] .tt-time small {
     font-family: var(--mono);
     font-variant-numeric: tabular-nums;
+  }
+  [data-style='robot'] .settings-brand strong {
+    color: var(--text);
+  }
+  [data-style='robot'] .settings-nav-item.active,
+  [data-style='robot'] .settings-nav-item.active .ui-icon {
+    background: var(--accent);
+    color: var(--accent-text);
   }
   [data-style='robot'] .title {
     font-weight: 700;

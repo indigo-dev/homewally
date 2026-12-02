@@ -10,7 +10,8 @@ import { requestTimetable } from '../lib/timetableNav';
 import { requestGame } from '../lib/gamesNav';
 import { setPlayer, useGamesSettings } from '../games/store';
 import { useMiniApps } from '../modules/miniAppsStore';
-import { isAnyModuleEnabled } from '../modules/registry';
+import { pickLocalized } from '../modules/manifest';
+import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
 import { fmt } from '../lib/dates';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
 import { EVERYONE, isEmpty, isQuiet, type Command } from './command';
@@ -20,7 +21,7 @@ import { applyCommand, fillWho, findInstalledApp, joinAnd, missingWho, resolveSh
 import { EventsAnswer, HighscoresAnswer, ShoppingAnswer, TimetableAnswer, TodosAnswer, WeatherAnswer } from './answers';
 import { activeApiKey, activeModel, defaultModelFor, updateVoiceSettings, useVoiceSettings } from './settings';
 import './voice.css';
-import { t } from '../i18n';
+import { t, useLanguage } from '../i18n';
 import { speak as speakAloud, stopSpeaking } from '../native/speech';
 import { getApps, isNative, launchApp, onAppsChanged, openAndroidSettings, type InstalledApp } from '../native/launcher';
 import { onWakeWord, setWakeWordPaused } from '../native/wakeword';
@@ -216,7 +217,15 @@ export function VoiceButton({
     [voice.speak],
   );
 
-  const moduleLabel = (id: ModuleId) => MODULES.find((m) => m.id === id)?.label ?? id;
+  const lang = useLanguage();
+  const moduleLabel = (id: ModuleId) => {
+    if (isMiniAppModuleId(id)) {
+      const extId = miniAppIdOf(id);
+      const ext = miniApps.installed.find((m) => m.manifest.id === extId);
+      if (ext) return pickLocalized(ext.manifest.name, ext.manifest.id, lang);
+    }
+    return MODULES.find((m) => m.id === id)?.label ?? id;
+  };
 
   /** carries out a complete command: changes, screen, answers */
   const finish = (cmd: Command) => {
@@ -258,15 +267,15 @@ export function VoiceButton({
         applied.speech.push(msg);
       } else {
         const who = resolveShowMembers(members, cmd);
-        // "Stundenplan von Jan": update person filter and explicitly target TimetableModule
-        if (who.length) selectMembers(who.map((m) => m.id));
+        // "Stundenplan von Jan": update person filter and explicitly target TimetableModule (never overwrite global filter for games)
+        if (module !== 'games' && who.length) selectMembers(who.map((m) => m.id));
         if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
         if (module === 'timetable' && who.length) {
           requestTimetable(who.length === members.length ? [] : who.map((m) => m.id));
         }
         if (module === 'games') {
           if (who.length === 1) setPlayer(who[0].id);
-          if (game) requestGame(game);
+          requestGame(game ?? null);
         }
         onOpenModule(module);
         const label = moduleLabel(module);
@@ -278,6 +287,26 @@ export function VoiceButton({
             : t('voice.opened', { module: label });
         if (view) shown += ` · ${t(`calendar.views.${view}`)}`;
         if (date) shown += ` · ${fmt(fromYmd(date), { day: 'numeric', month: 'long', year: 'numeric' })}`;
+      }
+    }
+
+    if (cmd.openMiniApp) {
+      const q = cmd.openMiniApp.trim().toLowerCase();
+      const found = miniApps.installed.find((m) => {
+        const name = pickLocalized(m.manifest.name, m.manifest.id, lang).trim().toLowerCase();
+        return name === q || m.manifest.id.toLowerCase() === q || name.includes(q);
+      });
+      if (found) {
+        const name = pickLocalized(found.manifest.name, found.manifest.id, lang);
+        const modId = toMiniAppModuleId(found.manifest.id);
+        if (!found.enabled) {
+          const msg = t('voice.moduleOff', { module: name });
+          applied.lines.push({ icon: found.manifest.icon || '🧩', text: msg });
+          applied.speech.push(msg);
+        } else {
+          onOpenModule(modId);
+          shown = t('voice.opened', { module: name });
+        }
       }
     }
 
@@ -351,6 +380,7 @@ export function VoiceButton({
           birthdays: settings.birthdaysCalendarEnabled ? bdays.birthdays.slice(0, 40).map((b) => `${b.name} (${b.day}.${b.month}.)`) : [],
           birthdaysCalendarEnabled: settings.birthdaysCalendarEnabled,
           apps: isNative ? installedAppsRef.current.map((a) => a.label) : undefined,
+          miniApps: miniApps.installed.filter((m) => m.enabled).map((m) => pickLocalized(m.manifest.name, m.manifest.id, lang)),
         },
         { provider: voice.provider, apiKey: voiceKey, model: voiceModel, fallbackModel: defaultModelFor(voice.provider) },
         ctrl.signal,

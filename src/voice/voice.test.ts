@@ -192,12 +192,13 @@ describe('parseCommand', () => {
       expect(en).toContain(id);
     }
 
-    const got: string[] = [];
+    const got: (string | null)[] = [];
     requestGame('minigolf');
     const off = onGameRequest((id) => got.push(id));
     requestGame('pool');
+    requestGame(null);
     off();
-    expect(got).toEqual(['minigolf', 'pool']);
+    expect(got).toEqual(['minigolf', 'pool', null]);
   });
 });
 
@@ -870,5 +871,28 @@ describe('harmonized voice providers & OpenAI adapter', () => {
     expect(activeModel(open)).toBe('gpt-4.1-mini');
     expect(defaultModelFor('openai')).toBe('gpt-4.1-mini');
     expect(isVoiceConfigured({ ...open, openaiApiKey: '' })).toBe(false);
+  });
+
+  it('parses openMiniApp quietly and resolves game player from transcript fallback', () => {
+    const c = parseCommand({ transcript: 'Öffne Müllkalender', openMiniApp: 'Müllkalender' });
+    expect(c.openMiniApp).toBe('Müllkalender');
+    expect(isEmpty(c)).toBe(false);
+    expect(isQuiet(c)).toBe(true);
+
+    const prompt = buildPrompt({
+      now: new Date(2026, 10, 22, 9, 5),
+      members: ['Max'],
+      places: [],
+      pantry: [],
+      miniApps: ['Müllkalender'],
+    });
+    expect(prompt).toContain('Müllkalender');
+
+    const ms = [member('m1', 'Max'), member('m2', 'Lena')];
+    const resolved = resolveShowMembers(ms, {
+      transcript: 'Starte Raketen-Duell für Max',
+      show: { module: 'games', members: [], game: 'rockets' },
+    });
+    expect(resolved.map((m) => m.id)).toEqual(['m1']);
   });
 });

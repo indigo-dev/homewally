@@ -17,7 +17,14 @@ import {
   type PowerUpKind,
 } from './logic/bricks';
 import { BRICK_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type BrickTheme } from './store';
-import { GameStart, Result } from './shared';
+import { GameStart, GameThemePicker, Result } from './shared';
+
+const BRICK_THEME_SWATCHES: Record<BrickTheme, [string, string]> = {
+  arcade: ['#0f172a', '#f97316'],
+  neon: ['#050814', '#22d3ee'],
+  pastel: ['#fdf2f8', '#a78bfa'],
+  sunset: ['#451a03', '#fb7185'],
+};
 
 interface Spark {
   x: number;
@@ -119,11 +126,10 @@ export function BrickBreaker({ player }: { player: string }) {
   } | null>(null);
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fxRef = useRef<{ sparks: Spark[]; rings: Ring[]; paddleGlow: number; banner: { text: string; age: number } | null }>({
+  const fxRef = useRef<{ sparks: Spark[]; rings: Ring[]; paddleGlow: number }>({
     sparks: [],
     rings: [],
     paddleGlow: 0,
-    banner: null,
   });
   const dragRef = useRef<{ pointerId: number; lastClientX: number; moved: boolean } | null>(null);
   const themes = useGamesThemes();
@@ -421,29 +427,12 @@ export function BrickBreaker({ player }: { player: string }) {
         ctx.fill();
       }
     }
-
-    // Level clear banner on canvas
-    if (fx.banner) {
-      const alpha = Math.min(1, 1.4 - fx.banner.age);
-      if (alpha > 0) {
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = 'rgba(15,23,42,0.76)';
-        ctx.beginPath();
-        ctx.roundRect(BRICK_FIELD_W / 2 - 28, BRICK_FIELD_H / 2 - 9, 56, 16, 4);
-        ctx.fill();
-        ctx.fillStyle = '#fde047';
-        ctx.font = `800 6px ${th.font}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(fx.banner.text, BRICK_FIELD_W / 2, BRICK_FIELD_H / 2 - 1);
-        ctx.globalAlpha = 1;
-      }
-    }
   };
 
   // Main 60fps simulation loop
   useEffect(() => {
     if (!started || hud.over || stageClear) {
+      dragRef.current = null;
       draw();
       return;
     }
@@ -474,10 +463,6 @@ export function BrickBreaker({ player }: { player: string }) {
         fx.sparks = fx.sparks.filter((s) => s.age < s.dur);
         for (const r of fx.rings) r.age += dt;
         fx.rings = fx.rings.filter((r) => r.age < r.dur);
-        if (fx.banner) {
-          fx.banner.age += dt;
-          if (fx.banner.age > 1.4) fx.banner = null;
-        }
 
         const res = stepBricks(gameRef.current, dt);
         gameRef.current = res.game;
@@ -485,39 +470,62 @@ export function BrickBreaker({ player }: { player: string }) {
         let gameOver = false;
         let record = false;
         let cleared: { level: number; nextLevel: number; score: number; lives: number; record: boolean } | null = null;
+        const roundEnding = res.events.some((e) => e.type === 'levelClear' || e.type === 'gameOver');
+        const played = new Set<string>();
         for (const ev of res.events) {
           if (ev.type === 'paddle') {
             fx.paddleGlow = 1;
             if (!reduced && ev.x !== undefined && ev.y !== undefined)
               fx.rings.push({ x: ev.x, y: ev.y, color: '#38bdf8', age: 0, dur: 0.25 });
-            playSound('gameHit');
-            haptic('hit');
+            if (!played.has('paddle')) {
+              played.add('paddle');
+              playSound('gameHit');
+              haptic('hit');
+            }
           } else if (ev.type === 'wall') {
-            playSound('gameWall');
-            haptic('tap');
+            if (!played.has('wall')) {
+              played.add('wall');
+              playSound('gameWall');
+              haptic('tap');
+            }
           } else if (ev.type === 'shield') {
             if (!reduced && ev.x !== undefined && ev.y !== undefined)
               fx.rings.push({ x: ev.x, y: ev.y, color: '#10b981', age: 0, dur: 0.28 });
-            playSound('gameWall', { pitch: 1.25 });
-            haptic('hit');
+            if (!played.has('shield')) {
+              played.add('shield');
+              playSound('gameWall', { pitch: 1.25 });
+              haptic('hit');
+            }
           } else if (ev.type === 'brickHit') {
-            playSound('gameSelect');
-            haptic('tap');
+            if (!played.has('brickHit')) {
+              played.add('brickHit');
+              playSound('gameSelect');
+              haptic('tap');
+            }
           } else if (ev.type === 'brickBreak') {
             if (ev.x !== undefined && ev.y !== undefined) {
               addSparks(ev.x, ev.y, brickColorFor(ev.color ?? '#fff', themeRef.current.bricks));
             }
-            playSound('gameMatch');
-            haptic('tap');
+            if (!roundEnding && !played.has('brickBreak')) {
+              played.add('brickBreak');
+              playSound('gameMatch');
+              haptic('tap');
+            }
           } else if (ev.type === 'powerup') {
             if (!reduced && ev.x !== undefined && ev.y !== undefined && ev.kind) {
               fx.rings.push({ x: ev.x, y: ev.y, color: POWERUP_META[ev.kind].color, age: 0, dur: 0.35 });
             }
-            playSound('gameCombo');
-            haptic('match');
+            if (!played.has('powerup')) {
+              played.add('powerup');
+              playSound('gamePowerup');
+              haptic('match');
+            }
           } else if (ev.type === 'lifeLost') {
-            playSound('gameError');
-            haptic('error');
+            if (!roundEnding && !played.has('lifeLost')) {
+              played.add('lifeLost');
+              playSound('gameError');
+              haptic('error');
+            }
           } else if (ev.type === 'levelClear') {
             record = res.game.score > 0 && submitResult('bricks', player, res.game.score, false);
             haptic('combo');
@@ -564,7 +572,7 @@ export function BrickBreaker({ player }: { player: string }) {
 
   const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (hud.over || !drag || drag.pointerId !== e.pointerId) return;
+    if (!started || hud.over || stageClear || !drag || drag.pointerId !== e.pointerId) return;
     const { s } = geometry();
     if (s <= 0) return;
     const dxPx = e.clientX - drag.lastClientX;
@@ -583,7 +591,7 @@ export function BrickBreaker({ player }: { player: string }) {
 
   const restart = (keepStarted = true) => {
     dragRef.current = null;
-    fxRef.current = { sparks: [], rings: [], paddleGlow: 0, banner: null };
+    fxRef.current = { sparks: [], rings: [], paddleGlow: 0 };
     gameRef.current = newBrickGame();
     setStageClear(null);
     setStarted(keepStarted);
@@ -607,10 +615,7 @@ export function BrickBreaker({ player }: { player: string }) {
         <span className="game-spacer" />
         {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
         <button className="btn" onClick={() => restart(false)}>
-          ⚙
-        </button>
-        <button className="btn" onClick={() => restart(true)}>
-          {t('games.newGame')}
+          ⚙ {t('games.start.menu')}
         </button>
       </div>
       <div
@@ -635,20 +640,14 @@ export function BrickBreaker({ player }: { player: string }) {
             hint={t('games.bricks.hint')}
             onStart={() => setStarted(true)}
             settings={
-              <label className="game-start-row">
+              <div className="game-start-row stacked">
                 <span>{t('games.theme')}</span>
-                <select
-                  className="game-theme-select"
+                <GameThemePicker
                   value={themes.bricks}
-                  onChange={(e) => updateGamesThemes({ bricks: e.target.value as BrickTheme })}
-                >
-                  {BRICK_THEMES.map((id) => (
-                    <option key={id} value={id}>
-                      {t(`games.bricks.themes.${id}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onChange={(bricks) => updateGamesThemes({ bricks })}
+                  options={BRICK_THEMES.map((id) => ({ id, label: t(`games.bricks.themes.${id}`), colors: BRICK_THEME_SWATCHES[id] }))}
+                />
+              </div>
             }
           />
         )}
@@ -658,7 +657,7 @@ export function BrickBreaker({ player }: { player: string }) {
             <small>{t('games.bricks.hint')}</small>
           </div>
         )}
-        {stageClear && !hud.over && (
+        {stageClear && !hud.over && started && (
           <Result
             won
             title={t('games.levelCleared', { n: stageClear.level })}
@@ -676,10 +675,10 @@ export function BrickBreaker({ player }: { player: string }) {
               haptic('tap');
               setStageClear(null);
             }}
-            onAgain={restart}
+            onAgain={() => restart(false)}
           />
         )}
-        {hud.over && (
+        {hud.over && started && (
           <Result
             won={false}
             title={t('games.bricks.over')}
@@ -690,7 +689,7 @@ export function BrickBreaker({ player }: { player: string }) {
               ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
             ]}
             record={hud.record}
-            onAgain={restart}
+            onAgain={() => restart(false)}
           />
         )}
       </div>

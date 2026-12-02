@@ -6,8 +6,15 @@ import { TILE_LEVELS, findPair, isFree, newDeal, reshuffle, shouldIgnoreTileClic
 import { TILE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes, useRecords, type TileTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
-import { GameStart, Result } from './shared';
+import { GameStart, GameThemePicker, Result } from './shared';
 import { nowMs } from './time';
+
+const TILE_THEME_SWATCHES: Record<TileTheme, [string, string]> = {
+  classic: ['#fffdf8', '#c9c1ad'],
+  night: ['#0f172a', '#38bdf8'],
+  nature: ['#dcfce7', '#22c55e'],
+  ocean: ['#dbeafe', '#3b82f6'],
+};
 
 /** the 18 pictures (from the bundled symbol sets, so they follow the chosen symbol style) */
 const PICTURES = ['🍎', '🍐', '🍋', '🍇', '🍓', '🍊', '🥕', '🌽', '🍄', '🥦', '🥑', '🍉', '🍍', '🥝', '🫐', '🐱', '🐶', '🐻'];
@@ -36,7 +43,7 @@ export function TilePairs({ player }: { player: string }) {
   const suppressClickUntil = useRef(0);
   const burstSeq = useRef(1);
   const mismatchTimer = useRef<number | undefined>(undefined);
-  const burstTimers = useRef<number[]>([]);
+  const burstTimers = useRef<Set<number>>(new Set());
   const records = useRecords();
   const themes = useGamesThemes();
   const best = records[level.recordKey]?.[player];
@@ -65,7 +72,16 @@ export function TilePairs({ player }: { player: string }) {
     mismatchTimer.current = window.setTimeout(() => setMismatch(new Set()), 240);
   };
 
+  const clearTimers = () => {
+    window.clearTimeout(mismatchTimer.current);
+    for (const id of burstTimers.current) window.clearTimeout(id);
+    burstTimers.current.clear();
+  };
+
   const restart = (nextLevel = level, keepStarted = true) => {
+    clearTimers();
+    playSound('gameSelect');
+    haptic('tap');
     setLevel(nextLevel);
     setTiles(newDeal(Math.random, nextLevel.layout, nextLevel.kinds));
     setHistory([]);
@@ -116,9 +132,10 @@ export function TilePairs({ player }: { player: string }) {
     const id = burstSeq.current++;
     setBursts((cur) => [...cur, { id, positions: [a, i] }]);
     const timer = window.setTimeout(() => {
+      burstTimers.current.delete(timer);
       setBursts((cur) => cur.filter((b) => b.id !== id));
     }, 280);
-    burstTimers.current.push(timer);
+    burstTimers.current.add(timer);
     setTiles(next);
     setHistory((h) => [...h, [a, i, kind]]);
     setSelected(null);
@@ -145,24 +162,21 @@ export function TilePairs({ player }: { player: string }) {
   // the board as large as the stage allows
   const u = Math.max(8, Math.min(size.width / (level.cols + 1), size.height / (level.rows * TALL + 1.2)));
   const depth = u * 0.16;
+  const levelIdx = TILE_LEVELS.findIndex((l) => l.id === level.id);
+  const nextLevel = levelIdx >= 0 && levelIdx < TILE_LEVELS.length - 1 ? TILE_LEVELS[levelIdx + 1] : null;
 
   return (
     <div className="game tiles" data-board-theme={themes.tiles}>
       <div className="game-bar">
-        <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
-          {TILE_LEVELS.map((l) => (
-            <button
-              key={l.id}
-              role="tab"
-              aria-selected={l.id === level.id}
-              className={l.id === level.id ? 'active' : ''}
-              onClick={() => restart(l, startedGame)}
-            >
-              {t(`games.mines.${l.id}`)}
-            </button>
-          ))}
-        </div>
-        <button className="btn" onClick={() => setHint(findPair(tiles, level.layout))} disabled={!startedGame || !!end}>
+        <button
+          className="btn"
+          onClick={() => {
+            playSound('gameSelect');
+            haptic('tap');
+            setHint(findPair(tiles, level.layout));
+          }}
+          disabled={!startedGame || !!end}
+        >
           💡 {t('games.tiles.hint')}
         </button>
         <button className="btn" onClick={undo} disabled={!startedGame || !history.length || !!end}>
@@ -186,11 +200,8 @@ export function TilePairs({ player }: { player: string }) {
           ⏱ {clockTime(startedGame ? Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000) : 0)}
         </span>
         {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
-        <button className="btn" onClick={() => restart(level, false)} aria-label={t('games.theme')}>
-          ⚙
-        </button>
-        <button className="btn" onClick={() => restart(level, true)}>
-          {t('games.newGame')}
+        <button className="btn" onClick={() => restart(level, false)}>
+          ⚙ {t('games.start.menu')}
         </button>
       </div>
       <div className="game-stage" ref={stageRef}>
@@ -295,20 +306,14 @@ export function TilePairs({ player }: { player: string }) {
                     ))}
                   </div>
                 </div>
-                <label className="game-start-row">
+                <div className="game-start-row stacked">
                   <span>{t('games.theme')}</span>
-                  <select
-                    className="game-theme-select"
+                  <GameThemePicker
                     value={themes.tiles}
-                    onChange={(e) => updateGamesThemes({ tiles: e.target.value as TileTheme })}
-                  >
-                    {TILE_THEMES.map((id) => (
-                      <option key={id} value={id}>
-                        {t(`games.tiles.themes.${id}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(tiles) => updateGamesThemes({ tiles })}
+                    options={TILE_THEMES.map((id) => ({ id, label: t(`games.tiles.themes.${id}`), colors: TILE_THEME_SWATCHES[id] }))}
+                  />
+                </div>
               </>
             }
           />
@@ -325,17 +330,9 @@ export function TilePairs({ player }: { player: string }) {
               ...(best !== undefined ? [{ label: t('games.stats.best'), value: clockTime(best) }] : []),
             ]}
             record={end.record}
-            nextLabel={(() => {
-              const idx = TILE_LEVELS.findIndex((l) => l.id === level.id);
-              const next = idx >= 0 && idx < TILE_LEVELS.length - 1 ? TILE_LEVELS[idx + 1] : null;
-              return next ? `${t('games.nextStage')}: ${t(`games.mines.${next.id}`)}` : undefined;
-            })()}
-            onNext={(() => {
-              const idx = TILE_LEVELS.findIndex((l) => l.id === level.id);
-              const next = idx >= 0 && idx < TILE_LEVELS.length - 1 ? TILE_LEVELS[idx + 1] : null;
-              return next ? () => restart(next, true) : undefined;
-            })()}
-            onAgain={() => restart(level, true)}
+            nextLabel={nextLevel ? `${t('games.nextStage')}: ${t(`games.mines.${nextLevel.id}`)}` : undefined}
+            onNext={nextLevel ? () => restart(nextLevel, true) : undefined}
+            onAgain={() => restart(level, false)}
           />
         )}
       </div>

@@ -156,10 +156,18 @@
   [data-style='wally'] .tg-dn,
   [data-style='wally'] .agenda-dn,
   [data-style='wally'] .year-title,
-  [data-style='wally'] .settings-head h2,
+  [data-style='wally'] .settings-title h3,
+  [data-style='wally'] .module-settings-head h2,
   [data-style='wally'] .settings-nav h2,
   [data-style='wally'] .event-detail h2,
   [data-style='wally'] .tt-wd,
+  [data-style='wally'] .dw-cd-num,
+  [data-style='wally'] .dw-sky-temp,
+  [data-style='wally'] .dw-sky-text,
+  [data-style='wally'] .dw-bat-pct,
+  [data-style='wally'] .wx-tl-temp,
+  [data-style='wally'] .wx-wd-min,
+  [data-style='wally'] .wx-stats dd,
   [data-style='wally'] .shop-pane-head h2 {
     font-family: var(--display);
   }
@@ -605,18 +613,19 @@
   [data-style='wally'] .settings-nav-item[data-tab='calendars'] {
     --hue: var(--rose);
   }
-  [data-style='wally'] .settings-nav-item[data-tab='holidays'],
-  [data-style='wally'] .settings-nav-item[data-tab='school'] {
+  [data-style='wally'] .settings-nav-item[data-tab='miniApps'],
+  [data-style='wally'] .settings-nav-item[data-tab^='miniapp:'] {
     --hue: var(--amber);
   }
   [data-style='wally'] .settings-nav-item[data-tab='design'] {
     --hue: var(--violet);
   }
   [data-style='wally'] .settings-nav-item[data-tab='sounds'],
-  [data-style='wally'] .settings-nav-item[data-tab='view'] {
+  [data-style='wally'] .settings-nav-item[data-tab='device'] {
     --hue: var(--sky);
   }
-  [data-style='wally'] .settings-nav-item[data-tab='voice'] {
+  [data-style='wally'] .settings-nav-item[data-tab='voice'],
+  [data-style='wally'] .settings-nav-item[data-tab='backup'] {
     --hue: var(--emerald);
   }
   [data-style='wally'] .settings-nav-icon {
@@ -635,7 +644,8 @@
   [data-style='wally'] .settings-nav-item.active .settings-nav-icon .ui-icon {
     color: color-mix(in srgb, var(--hue) 85%, var(--text));
   }
-  [data-style='wally'] .settings-head h2,
+  [data-style='wally'] .settings-title h3,
+  [data-style='wally'] .module-settings-head h2,
   [data-style='wally'] .event-detail h2 {
     font-weight: 800;
     letter-spacing: -0.02em;

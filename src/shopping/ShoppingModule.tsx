@@ -2,15 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
 import { useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
-import { GlyphIcon } from '../components/Icon';
-import { Modal, useModalClose } from '../components/Modal';
+import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import type { SymbolSet } from '../lib/symbols';
-import { SymbolPicker } from './SymbolPicker';
-import { pickListDensity, planFullscreenLayout } from './layout';
+import { pickListDensity, planFullscreenLayout, PANTRY_SIZES, stepPantrySize, type PantrySize } from './layout';
 import type { Paint } from '../lib/colors';
 import { useStore } from '../store';
-import { arrayOf, persisted, usePersisted } from '../lib/persisted';
+import { arrayOf, oneOf, persisted, usePersisted } from '../lib/persisted';
 import './shopping.css';
 import { t, locale } from '../i18n';
 
@@ -22,10 +19,15 @@ const UNDO_MS = 5000;
 const FREQUENT_MAX = 12;
 
 const CATS_KEY = 'fc.shopping.cats';
+const PANTRY_SIZE_KEY = 'fc.shopping.pantrySize';
 
 /** department filter of the pantry, per device */
 const catsStore = persisted<CategoryId[]>(CATS_KEY, (raw) => arrayOf(raw, (id): id is CategoryId => CATEGORIES.some((c) => c.id === id)));
 const setCats = catsStore.set;
+
+/** pantry tile density (normal + two smaller tiers), persisted per device */
+const pantrySizeStore = persisted<PantrySize>(PANTRY_SIZE_KEY, (raw) => oneOf(raw, PANTRY_SIZES, 'normal'));
+const setPantrySize = pantrySizeStore.set;
 
 /** Tap = only this department, long press = add/remove it (same as the person chips). */
 function CategoryChip({
@@ -81,13 +83,13 @@ type UndoAction = { kind: 'one'; entry: ListEntry; name: string } | { kind: 'cle
 
 export function ShoppingModule() {
   const shop = useShopping();
-  const { paint, settings, updateSettings } = useStore();
+  const { paint } = useStore();
   const [pane, setPane] = useState<Pane>('list');
   const [query, setQuery] = useState('');
   const [editMode, setEditMode] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   /** pantry filter; empty = all departments */
   const cats = usePersisted(catsStore);
+  const pantrySize = usePersisted(pantrySizeStore);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [undo, setUndo] = useState<UndoAction | null>(null);
@@ -97,6 +99,93 @@ export function ShoppingModule() {
   const undoTimer = useRef<number | undefined>(undefined);
   const freshTimers = useRef<Map<string, number>>(new Map());
   const [listScrollRef, listSize] = useSize<HTMLDivElement>();
+  const pantryScrollRef = useRef<HTMLDivElement>(null);
+
+  // Two-finger pinch-to-zoom (touch) & Ctrl+Wheel (trackpad) on the pantry grid
+  useEffect(() => {
+    const el = pantryScrollRef.current;
+    if (!el) return;
+    let startDist = 0;
+    let stepFired = false;
+    let pinchActive = false;
+    let suppressClickUntil = 0;
+    let wheelAccum = 0;
+    let rafId = 0;
+    let pendingDist = 0;
+
+    const distOf = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        startDist = distOf(e.touches);
+        stepFired = false;
+        pinchActive = true;
+      }
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || startDist <= 0) return;
+      e.preventDefault();
+      if (stepFired) return;
+      pendingDist = distOf(e.touches);
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (stepFired || startDist <= 0) return;
+        const ratio = pendingDist / startDist;
+        if (ratio <= 0.8) {
+          stepFired = true;
+          setPantrySize((cur) => stepPantrySize(cur, -1));
+        } else if (ratio >= 1.25) {
+          stepFired = true;
+          setPantrySize((cur) => stepPantrySize(cur, 1));
+        }
+      });
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        startDist = 0;
+      }
+      if (e.touches.length === 0) {
+        if (pinchActive) suppressClickUntil = performance.now() + 350;
+        pinchActive = false;
+        stepFired = false;
+      }
+    };
+    const onClickCapture = (e: MouseEvent) => {
+      if (performance.now() < suppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      wheelAccum += e.deltaY;
+      if (wheelAccum >= 60) {
+        wheelAccum = 0;
+        setPantrySize((cur) => stepPantrySize(cur, -1));
+      } else if (wheelAccum <= -60) {
+        wheelAccum = 0;
+        setPantrySize((cur) => stepPantrySize(cur, 1));
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    el.addEventListener('click', onClickCapture, { capture: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+      el.removeEventListener('click', onClickCapture, { capture: true });
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, []);
 
   const items = useMemo(() => {
     const hidden = new Set(shop.hidden);
@@ -288,14 +377,6 @@ export function ShoppingModule() {
                   </button>
                 </>
               )}
-              <button
-                className="icon-btn shop-settings-btn"
-                onClick={() => setSettingsOpen(true)}
-                aria-label={t('shopping.settings')}
-                title={t('shopping.settings')}
-              >
-                <GlyphIcon glyph="⚙" name="gear" />
-              </button>
             </div>
           </div>
           <div className="shop-scroll" ref={listScrollRef}>
@@ -371,7 +452,7 @@ export function ShoppingModule() {
         </section>
 
         {/* ---------------------------------------------------- pantry */}
-        <section className={`view shop-pantry ${editMode ? 'editing' : ''}`} aria-label={t('shopping.pantry')}>
+        <section className={`view shop-pantry ${editMode ? 'editing' : ''}`} data-size={pantrySize} aria-label={t('shopping.pantry')}>
           <div className="shop-pane-head">
             <h2>{t('shopping.pantry')}</h2>
             <div className="shop-search">
@@ -388,6 +469,28 @@ export function ShoppingModule() {
                   ×
                 </button>
               )}
+            </div>
+            <div className="shop-zoom" role="group" aria-label={t('shopping.pantrySize')}>
+              <button
+                type="button"
+                className="btn shop-zoom-btn"
+                onClick={() => setPantrySize((cur) => stepPantrySize(cur, -1))}
+                disabled={pantrySize === 'dense'}
+                aria-label={t('shopping.zoomOut')}
+                title={t('shopping.zoomOut')}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                className="btn shop-zoom-btn"
+                onClick={() => setPantrySize((cur) => stepPantrySize(cur, 1))}
+                disabled={pantrySize === 'normal'}
+                aria-label={t('shopping.zoomIn')}
+                title={t('shopping.zoomIn')}
+              >
+                +
+              </button>
             </div>
             <button className={`btn ${editMode ? 'primary' : ''}`} onClick={() => setEditMode((v) => !v)}>
               {editMode ? t('common.done') : t('common.edit')}
@@ -418,7 +521,7 @@ export function ShoppingModule() {
               )}
             </div>
           )}
-          <div className="shop-scroll" ref={listScrollRef}>
+          <div className="shop-scroll" ref={pantryScrollRef}>
             {frequent.length > 0 && (
               <div className="shop-group">
                 <div className="shop-group-head">
@@ -514,13 +617,6 @@ export function ShoppingModule() {
         </ConfirmDialog>
       )}
       {fullscreen && listCount > 0 && <FullscreenList groups={listGroups} count={listCount} onClose={() => setFullscreen(false)} />}
-      {settingsOpen && (
-        <ShoppingSettingsModal
-          symbols={settings.symbols}
-          onChange={(symbols) => updateSettings({ symbols })}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
     </>
   );
 }
@@ -702,49 +798,5 @@ function ItemEditor({
         </div>
       </div>
     </Modal>
-  );
-}
-
-function ShoppingSettingsModal({
-  symbols,
-  onChange,
-  onClose,
-}: {
-  symbols: SymbolSet;
-  onChange: (v: SymbolSet) => void;
-  onClose: () => void;
-}) {
-  return (
-    <Modal onClose={onClose} label={t('shopping.settings')}>
-      <ShoppingSettingsBody symbols={symbols} onChange={onChange} onClose={onClose} />
-    </Modal>
-  );
-}
-
-function ShoppingSettingsBody({
-  symbols,
-  onChange,
-  onClose,
-}: {
-  symbols: SymbolSet;
-  onChange: (v: SymbolSet) => void;
-  onClose: () => void;
-}) {
-  const smoothClose = useModalClose(onClose);
-  return (
-    <div className="modal module-settings-modal">
-      <div className="module-settings-head">
-        <h2>{t('shopping.settings')}</h2>
-        <button className="btn primary" onClick={smoothClose}>
-          {t('common.done')}
-        </button>
-      </div>
-      <div className="form module-settings-body">
-        <div className="field">
-          <span>{t('settings.design.shoppingTitle')}</span>
-          <SymbolPicker value={symbols} onChange={onChange} />
-        </div>
-      </div>
-    </div>
   );
 }

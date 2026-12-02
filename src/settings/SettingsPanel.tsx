@@ -1,10 +1,22 @@
-import { Fragment, Suspense, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal, useModalClose } from '../components/Modal';
 import type { CalendarSection } from './CalendarsTab';
 import { lazyNamed, preloadWhenIdle } from '../lib/lazy';
-import { t } from '../i18n';
+import { t, useLanguage } from '../i18n';
 import { GlyphIcon, type IconName } from '../components/Icon';
+import { useGamesSettings } from '../games/store';
+import { pickLocalized } from '../modules/manifest';
+import { useMiniApps } from '../modules/miniAppsStore';
+import {
+  BUILTIN_MINI_APP_DEFS,
+  isAnyModuleEnabled,
+  isMiniAppSettingsTab,
+  miniAppSettingsPluginOf,
+  type BuiltInMiniAppSettingsId,
+  type MiniAppSettingsTabId,
+} from '../modules/registry';
+import { useStore } from '../store';
 
 const FamilyTab = lazyNamed(() => import('./FamilyTab'), 'FamilyTab');
 const CalendarsTab = lazyNamed(() => import('./CalendarsTab'), 'CalendarsTab');
@@ -14,8 +26,14 @@ const SoundsTab = lazyNamed(() => import('./SoundsTab'), 'SoundsTab');
 const VoiceTab = lazyNamed(() => import('./VoiceTab'), 'VoiceTab');
 const DeviceTab = lazyNamed(() => import('./DeviceTab'), 'DeviceTab');
 const BackupTab = lazyNamed(() => import('./BackupTab'), 'BackupTab');
+const MiniAppSettingsTab = lazyNamed(() => import('./MiniAppSettingsTab'), 'MiniAppSettingsTab');
 
-const TAB_LOADERS: Record<PanelTab, { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
+type CorePanelTab = 'family' | 'calendars' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup';
+type PanelTab = CorePanelTab | MiniAppSettingsTabId;
+/** Deep-link targets supported by `openSettings(...)`; `'holidays'` and `'view'` open the matching sub-tab under Calendars. */
+export type SettingsTab = PanelTab | 'holidays' | 'view';
+
+const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
   family: FamilyTab,
   calendars: CalendarsTab,
   miniApps: MiniAppsTab,
@@ -26,16 +44,21 @@ const TAB_LOADERS: Record<PanelTab, { preload: () => Promise<void>; isLoaded?: (
   backup: BackupTab,
 };
 
-type PanelTab = 'family' | 'calendars' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup';
-/** Deep-link targets supported by `openSettings(...)`; `'holidays'` and `'view'` open the matching sub-tab under Calendars. */
-export type SettingsTab = PanelTab | 'holidays' | 'view';
+const BUILTIN_ICON_MAP: Record<BuiltInMiniAppSettingsId, IconName> = {
+  timetable: 'timetable',
+  shopping: 'shopping',
+  weather: 'weather',
+  frame: 'frame',
+  games: 'games',
+  apps: 'apps',
+};
 
 interface TabGroup {
   id: 'content' | 'experience' | 'system';
-  tabs: { id: PanelTab; icon: string }[];
+  tabs: { id: CorePanelTab; icon: string }[];
 }
 
-/** Three clear groups: family & content, look & sound/voice, device & data. */
+/** Three core groups (family & content, look & sound/voice, device & data); a 4th dynamic group lists Mini-App settings plugins. */
 const GROUPS: TabGroup[] = [
   {
     id: 'content',
@@ -68,15 +91,58 @@ function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab; calSection: 
   return { tab: initialTab ?? 'family', calSection: 'sources' };
 }
 
-export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; initialTab?: SettingsTab }) {
+export function SettingsPanel({
+  onClose,
+  initialTab,
+  onOpenExtSettings,
+}: {
+  onClose: () => void;
+  initialTab?: SettingsTab;
+  onOpenExtSettings?: (extId: string) => void;
+}) {
   const initial = resolveInitial(initialTab);
   const [tab, setTab] = useState<PanelTab>(initial.tab);
   const [calSection, setCalSection] = useState<CalendarSection>(initial.calSection);
-  const info = { label: t(`settings.tabs.${tab}`), note: t(`settings.notes.${tab}`) };
+  const { settings } = useStore();
+  const games = useGamesSettings();
+  const miniApps = useMiniApps();
+  const lang = useLanguage();
+
+  const miniAppPlugins = useMemo(() => {
+    const builtIn = BUILTIN_MINI_APP_DEFS.filter(
+      (m) => m.hasSettingsPlugin && isAnyModuleEnabled(m.id, settings.schoolEnabled, games.enabled, miniApps),
+    ).map((m) => ({
+      id: `miniapp:${m.id as BuiltInMiniAppSettingsId}` as MiniAppSettingsTabId,
+      icon: m.icon,
+      iconName: BUILTIN_ICON_MAP[m.id as BuiltInMiniAppSettingsId],
+      label: t(`nav.${m.id}`),
+      note: t(`settings.miniAppNotes.${m.id as BuiltInMiniAppSettingsId}`),
+    }));
+    const external = miniApps.installed
+      .filter((m) => m.enabled && m.manifest.hasSettings)
+      .map((m) => ({
+        id: `miniapp:ext:${m.manifest.id}` as MiniAppSettingsTabId,
+        icon: m.manifest.icon,
+        iconName: 'miniApps' as IconName,
+        label: pickLocalized(m.manifest.name, m.manifest.id, lang),
+        note: pickLocalized(m.manifest.description, t('miniApps.appSettings'), lang),
+      }));
+    return [...builtIn, ...external];
+  }, [settings.schoolEnabled, games.enabled, miniApps, lang]);
+
+  const activePlugin = isMiniAppSettingsTab(tab) ? miniAppPlugins.find((p) => p.id === tab) : undefined;
+  const effectiveTab: PanelTab = isMiniAppSettingsTab(tab) && !activePlugin ? 'miniApps' : tab;
+
+  const info = activePlugin
+    ? { label: activePlugin.label, note: activePlugin.note }
+    : { label: t(`settings.tabs.${effectiveTab as CorePanelTab}`), note: t(`settings.notes.${effectiveTab as CorePanelTab}`) };
 
   // Preload remaining settings tabs smoothly during idle frames so switching tabs never stalls
   useEffect(() => {
-    const rest = (Object.keys(TAB_LOADERS) as PanelTab[]).filter((k) => k !== initial.tab).map((k) => TAB_LOADERS[k]);
+    const rest = [
+      ...(Object.keys(TAB_LOADERS) as CorePanelTab[]).filter((k) => k !== initial.tab).map((k) => TAB_LOADERS[k]),
+      ...(isMiniAppSettingsTab(initial.tab) ? [] : [MiniAppSettingsTab]),
+    ];
     return preloadWhenIdle(rest, 80, 50);
   }, [initial.tab]);
 
@@ -100,15 +166,15 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
               {g.tabs.map((x) => (
                 <button
                   key={x.id}
-                  className={`settings-nav-item ${tab === x.id ? 'active' : ''}`}
+                  className={`settings-nav-item ${effectiveTab === x.id ? 'active' : ''}`}
                   data-tab={x.id}
                   onPointerEnter={() => void TAB_LOADERS[x.id].preload()}
                   onPointerDown={() => void TAB_LOADERS[x.id].preload()}
                   onClick={() => {
-                    if (x.id === 'calendars' && tab !== 'calendars') setCalSection('sources');
+                    if (x.id === 'calendars' && effectiveTab !== 'calendars') setCalSection('sources');
                     setTab(x.id);
                   }}
-                  aria-current={tab === x.id}
+                  aria-current={effectiveTab === x.id}
                 >
                   <span className="settings-nav-icon" aria-hidden>
                     <GlyphIcon glyph={x.icon} name={(x.id === 'calendars' ? 'calendar' : x.id) as IconName} />
@@ -118,6 +184,27 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
               ))}
             </Fragment>
           ))}
+          {miniAppPlugins.length > 0 && (
+            <>
+              <div className="settings-nav-group">{t('settings.groups.miniApps')}</div>
+              {miniAppPlugins.map((p) => (
+                <button
+                  key={p.id}
+                  className={`settings-nav-item ${tab === p.id ? 'active' : ''}`}
+                  data-tab={p.id}
+                  onPointerEnter={() => void MiniAppSettingsTab.preload()}
+                  onPointerDown={() => void MiniAppSettingsTab.preload()}
+                  onClick={() => setTab(p.id)}
+                  aria-current={tab === p.id}
+                >
+                  <span className="settings-nav-icon" aria-hidden>
+                    <GlyphIcon glyph={p.icon} name={p.iconName} />
+                  </span>
+                  <span className="settings-nav-label">{p.label}</span>
+                </button>
+              ))}
+            </>
+          )}
           <div className="settings-brand">
             <strong>{t('app.title')}</strong>
             <span>{t('app.tagline')}</span>
@@ -133,9 +220,9 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
             <SettingsDoneButton onClose={onClose} />
           </div>
           <div className="settings-body">
-            <ErrorBoundary label={info.label} resetKey={tab} retrySec={0}>
+            <ErrorBoundary label={info.label} resetKey={effectiveTab} retrySec={0}>
               <Suspense fallback={null}>
-                {tab === 'family' && (
+                {effectiveTab === 'family' && (
                   <FamilyTab
                     onGoCalendars={() => {
                       setCalSection('sources');
@@ -143,13 +230,16 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
                     }}
                   />
                 )}
-                {tab === 'calendars' && <CalendarsTab initialSection={calSection} />}
-                {tab === 'miniApps' && <MiniAppsTab />}
-                {tab === 'design' && <DesignTab />}
-                {tab === 'sounds' && <SoundsTab />}
-                {tab === 'voice' && <VoiceTab />}
-                {tab === 'device' && <DeviceTab />}
-                {tab === 'backup' && <BackupTab />}
+                {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
+                {effectiveTab === 'miniApps' && <MiniAppsTab />}
+                {effectiveTab === 'design' && <DesignTab />}
+                {effectiveTab === 'sounds' && <SoundsTab />}
+                {effectiveTab === 'voice' && <VoiceTab />}
+                {effectiveTab === 'device' && <DeviceTab />}
+                {effectiveTab === 'backup' && <BackupTab />}
+                {activePlugin && isMiniAppSettingsTab(effectiveTab) && (
+                  <MiniAppSettingsTab pluginId={miniAppSettingsPluginOf(effectiveTab)} onOpenExtSettings={onOpenExtSettings} />
+                )}
               </Suspense>
             </ErrorBoundary>
           </div>

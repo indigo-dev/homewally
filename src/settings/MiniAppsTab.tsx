@@ -34,6 +34,7 @@ interface DragState {
   targetIdx: number;
   mids: number[];
   rowHeight: number;
+  lastY: number;
 }
 
 /** Settings -> Mini-Apps: enable/disable & reorder modules via drag-and-drop, and install/remove `.wma` Mini-Apps. */
@@ -94,6 +95,7 @@ export function MiniAppsTab() {
       id,
       pointerId: e.pointerId,
       startY: e.clientY,
+      lastY: e.clientY,
       fromIdx: idx,
       targetIdx: idx,
       mids,
@@ -107,13 +109,13 @@ export function MiniAppsTab() {
   const onDragMove = (e: RPointerEvent<HTMLButtonElement>) => {
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
-    const clientY = e.clientY;
+    d.lastY = e.clientY;
     if (rafRef.current !== null) return;
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null;
       const cur = dragRef.current;
       if (!cur) return;
-      const dy = clientY - cur.startY;
+      const dy = cur.lastY - cur.startY;
       const rowEl = rowRefs.current.get(cur.id);
       if (rowEl) rowEl.style.transform = `translate3d(0, ${dy}px, 0) scale(1.015)`;
 
@@ -134,7 +136,7 @@ export function MiniAppsTab() {
     });
   };
 
-  const onDragEnd = (e: RPointerEvent<HTMLButtonElement>) => {
+  const finishDrag = (e: RPointerEvent<HTMLButtonElement>, commit: boolean) => {
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
     if (rafRef.current !== null) {
@@ -144,11 +146,14 @@ export function MiniAppsTab() {
     dragRef.current = null;
     clearDragTransforms();
     setDragPreview(null);
-    if (d.targetIdx !== d.fromIdx) {
+    if (commit && d.targetIdx !== d.fromIdx) {
       playSound('shopPop');
       moveModuleToIndex(d.id, d.targetIdx, allSortableIds);
     }
   };
+
+  const onDragEnd = (e: RPointerEvent<HTMLButtonElement>) => finishDrag(e, true);
+  const onDragCancel = (e: RPointerEvent<HTMLButtonElement>) => finishDrag(e, false);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
@@ -254,7 +259,8 @@ export function MiniAppsTab() {
                     onPointerDown={onDragStart(id, idx)}
                     onPointerMove={onDragMove}
                     onPointerUp={onDragEnd}
-                    onPointerCancel={onDragEnd}
+                    onPointerCancel={onDragCancel}
+                    onLostPointerCapture={onDragCancel}
                     onKeyDown={(e) => {
                       if (e.key === 'ArrowUp' && idx > 0) {
                         e.preventDefault();

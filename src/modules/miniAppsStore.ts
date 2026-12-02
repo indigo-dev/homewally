@@ -168,11 +168,32 @@ export function exportAllMiniAppStates(): Record<string, Record<string, unknown>
 
 export function restoreAllMiniAppStates(raw: unknown): void {
   if (!isRecord(raw)) return;
+  const incomingIds = new Set<string>();
   for (const [id, data] of Object.entries(raw)) {
     if (!VALID_ID.test(id) || !isRecord(data)) continue;
     const json = JSON.stringify(data);
-    if (json.length <= MAX_STATE_JSON_CHARS) storage.write(stateKey(id), data);
+    if (json.length <= MAX_STATE_JSON_CHARS) {
+      storage.write(stateKey(id), data);
+      incomingIds.add(id);
+    }
   }
+  // Remove orphaned mini-app states from before the backup restore
+  for (const k of storage.keys()) {
+    if (!k.startsWith('fc.miniapp.')) continue;
+    const id = k.slice('fc.miniapp.'.length);
+    if (!incomingIds.has(id)) storage.remove(k);
+  }
+  // Prune stale widget snapshots for mini-apps not installed in this config
+  const installedIds = new Set(miniAppsStore.get().installed.map((m) => m.manifest.id));
+  miniAppWidgetStore.set((cur) => {
+    let changed = false;
+    const next: Record<string, WidgetSnapshot> = {};
+    for (const [id, snap] of Object.entries(cur)) {
+      if (installedIds.has(id)) next[id] = snap;
+      else changed = true;
+    }
+    return changed ? next : cur;
+  });
 }
 
 /* ---------------- IndexedDB storage for `.wma` file bundles */
@@ -199,13 +220,17 @@ export async function installMiniAppPackage(
   grantedPermissions: MiniAppPermission[],
 ): Promise<void> {
   const db = await openDb();
-  const payload = await serializeFiles(files);
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(payload, manifest.id);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+  try {
+    const payload = await serializeFiles(files);
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(payload, manifest.id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
 
   miniAppsStore.set((cur) => {
     const entry: InstalledMiniApp = {
@@ -224,12 +249,17 @@ export async function installMiniAppPackage(
 
 export async function loadMiniAppFiles(id: string): Promise<Map<string, Uint8Array> | null> {
   const db = await openDb();
-  const raw = await new Promise<unknown>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const req = tx.objectStore(STORE_NAME).get(id);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  let raw: unknown;
+  try {
+    raw = await new Promise<unknown>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  } finally {
+    db.close();
+  }
   if (!Array.isArray(raw)) return null;
   const map = new Map<string, Uint8Array>();
   for (const item of raw) {
@@ -261,12 +291,16 @@ export async function uninstallMiniApp(id: string): Promise<void> {
   storage.remove(stateKey(id));
   try {
     const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(id);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
   } catch {
     // IndexedDB may be unavailable in Node unit tests
   }

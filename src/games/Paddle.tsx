@@ -18,7 +18,14 @@ import {
 import { PADDLE_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type PaddleTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
-import { GameStart, Result } from './shared';
+import { GameStart, GameThemePicker, Result } from './shared';
+
+const PADDLE_THEME_SWATCHES: Record<PaddleTheme, [string, string]> = {
+  midnight: ['#090d1f', '#22d3ee'],
+  court: ['#065f46', '#bef264'],
+  ice: ['#dbeafe', '#ef4444'],
+  retro: ['#07090c', '#22c55e'],
+};
 
 type Mode = 'duo' | 'solo';
 type Diff = 'easy' | 'medium' | 'hard';
@@ -106,6 +113,7 @@ export function Paddle({ player }: { player: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const duel = useRef<Duel>(newDuel());
   const fx = useRef<PaddleFx>({ leftGlow: 0, rightGlow: 0, bursts: [], trail: [] });
+  const stageRectRef = useRef<DOMRect | null>(null);
   const themes = useGamesThemes();
   const themeRef = useRef<PaddleVisual & { font: string }>({
     ...PADDLE_VISUALS[themes.paddle],
@@ -138,9 +146,11 @@ export function Paddle({ player }: { player: string }) {
     const ctx = c?.getContext('2d');
     if (!c || !ctx) return;
     const dpr = window.devicePixelRatio || 1;
-    if (c.width !== Math.round(size.width * dpr)) {
-      c.width = Math.round(size.width * dpr);
-      c.height = Math.round(size.height * dpr);
+    const cw = Math.round(size.width * dpr);
+    const ch = Math.round(size.height * dpr);
+    if (c.width !== cw || c.height !== ch) {
+      c.width = cw;
+      c.height = ch;
     }
     const th = themeRef.current;
     const { s, ox, oy } = geometry();
@@ -406,18 +416,33 @@ export function Paddle({ player }: { player: string }) {
 
   // fingers: the left half moves the left paddle, the right half the right one (solo: everything moves left)
   const onPointer = (e: RPointerEvent<HTMLDivElement>) => {
-    if (e.type === 'pointerdown' && phase !== 'play') return;
-    const r = e.currentTarget.getBoundingClientRect();
+    if (phase !== 'play') return;
+    if (e.type === 'pointerdown' || !stageRectRef.current) {
+      stageRectRef.current = e.currentTarget.getBoundingClientRect();
+    }
+    const r = stageRectRef.current;
     const { s, oy } = geometry();
     const y = clampPaddle((e.clientY - r.top - oy) / s);
     const right = mode === 'duo' && e.clientX - r.left > r.width / 2;
     duel.current = right ? { ...duel.current, right: y } : { ...duel.current, left: y };
-    if (phase !== 'play') draw();
+  };
+
+  const resetToSetup = () => {
+    playSound('gameSelect');
+    haptic('tap');
+    duel.current = newDuel();
+    fx.current = { leftGlow: 0, rightGlow: 0, bursts: [], trail: [] };
+    stageRectRef.current = null;
+    setWon(null);
+    setRecord(false);
+    setPhase('ready');
   };
 
   const start = (m = mode) => {
     setMode(m);
     duel.current = newDuel();
+    fx.current = { leftGlow: 0, rightGlow: 0, bursts: [], trail: [] };
+    stageRectRef.current = null;
     setWon(null);
     setRecord(false);
     setPhase('play');
@@ -437,41 +462,10 @@ export function Paddle({ player }: { player: string }) {
   return (
     <div className="game paddle" data-board-theme={themes.paddle}>
       <div className="game-bar">
-        <div className="segmented small" role="tablist">
-          {(['duo', 'solo'] as const).map((m) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={mode === m}
-              className={mode === m ? 'active' : ''}
-              onClick={() => (setMode(m), setPhase('ready'))}
-            >
-              {t(`games.paddle.${m}`)}
-            </button>
-          ))}
-        </div>
-        {mode === 'solo' && (
-          <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
-            {(['easy', 'medium', 'hard'] as const).map((d) => (
-              <button
-                key={d}
-                role="tab"
-                aria-selected={diff === d}
-                className={diff === d ? 'active' : ''}
-                onClick={() => (setDiff(d), (duel.current = newDuel()), setPhase('ready'))}
-              >
-                {t(`games.mines.${d}`)}
-              </button>
-            ))}
-          </div>
-        )}
-        <span className="game-spacer" />
         {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
-        <button className="btn" onClick={() => setPhase('ready')} aria-label={t('games.theme')}>
-          ⚙
-        </button>
-        <button className="btn" onClick={() => start()}>
-          {t('games.newGame')}
+        <span className="game-spacer" />
+        <button className="btn" onClick={resetToSetup}>
+          ⚙ {t('games.start.menu')}
         </button>
       </div>
       <div className="game-stage paddle-stage" ref={wrapRef} onPointerDown={onPointer} onPointerMove={onPointer}>
@@ -524,20 +518,14 @@ export function Paddle({ player }: { player: string }) {
                     </div>
                   </div>
                 )}
-                <label className="game-start-row">
+                <div className="game-start-row stacked">
                   <span>{t('games.theme')}</span>
-                  <select
-                    className="game-theme-select"
+                  <GameThemePicker
                     value={themes.paddle}
-                    onChange={(e) => updateGamesThemes({ paddle: e.target.value as PaddleTheme })}
-                  >
-                    {PADDLE_THEMES.map((id) => (
-                      <option key={id} value={id}>
-                        {t(`games.paddle.themes.${id}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(paddle) => updateGamesThemes({ paddle })}
+                    options={PADDLE_THEMES.map((id) => ({ id, label: t(`games.paddle.themes.${id}`), colors: PADDLE_THEME_SWATCHES[id] }))}
+                  />
+                </div>
               </>
             }
           />
@@ -570,7 +558,7 @@ export function Paddle({ player }: { player: string }) {
                   }
                 : undefined
             }
-            onAgain={() => start()}
+            onAgain={resetToSetup}
           />
         )}
       </div>

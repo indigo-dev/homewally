@@ -1,5 +1,15 @@
 export type ListDensity = 'normal' | 'medium' | 'compact' | 'xcompact';
 export type FullscreenDensity = 'normal' | 'compact' | 'xcompact';
+export type PantrySize = 'normal' | 'compact' | 'dense';
+export const PANTRY_SIZES: readonly PantrySize[] = ['normal', 'compact', 'dense'];
+
+/** Steps pantry tile size: `dir = -1` shrinks tiles (more fit), `dir = +1` enlarges tiles. */
+export function stepPantrySize(cur: PantrySize, dir: -1 | 1): PantrySize {
+  const idx = PANTRY_SIZES.indexOf(cur);
+  // index 0 is largest ('normal'), index 2 is smallest ('dense')
+  const next = Math.max(0, Math.min(PANTRY_SIZES.length - 1, idx - dir));
+  return PANTRY_SIZES[next];
+}
 
 interface ListTierSpec {
   density: ListDensity;

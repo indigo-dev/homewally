@@ -6,6 +6,9 @@ import { isNative } from '../native/launcher';
 import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
 import { useStore } from '../store';
 import { useGamesSettings } from '../games/store';
+import { useMiniApps } from '../modules/miniAppsStore';
+import { isAnyModuleEnabled } from '../modules/registry';
+import type { BuiltInModuleId } from '../components/ModuleNav';
 import { t, locale, type MessageKey } from '../i18n';
 
 type Test = { busy: true } | { busy: false; ok: boolean; text: string };
@@ -15,6 +18,7 @@ interface CommandGroupDef {
   icon: string;
   titleKey: MessageKey;
   items: readonly { id: string; labelKey: MessageKey; exampleKey: MessageKey }[];
+  module?: BuiltInModuleId;
   nativeOnly?: boolean;
   schoolOnly?: boolean;
   gamesOnly?: boolean;
@@ -25,6 +29,7 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
   {
     id: 'shopping',
     icon: '🛒',
+    module: 'shopping',
     titleKey: 'settings.voice.commands.shopping.title',
     items: [
       { id: 'add', labelKey: 'settings.voice.commands.shopping.add.label', exampleKey: 'settings.voice.commands.shopping.add.example' },
@@ -44,6 +49,7 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
   {
     id: 'todos',
     icon: '✅',
+    module: 'todos',
     titleKey: 'settings.voice.commands.todos.title',
     items: [
       { id: 'add', labelKey: 'settings.voice.commands.todos.add.label', exampleKey: 'settings.voice.commands.todos.add.example' },
@@ -81,6 +87,7 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
   {
     id: 'weather',
     icon: '☀️',
+    module: 'weather',
     titleKey: 'settings.voice.commands.weather.title',
     items: [
       { id: 'ask', labelKey: 'settings.voice.commands.weather.ask.label', exampleKey: 'settings.voice.commands.weather.ask.example' },
@@ -89,6 +96,7 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
   {
     id: 'timetable',
     icon: '🎒',
+    module: 'timetable',
     titleKey: 'settings.voice.commands.timetable.title',
     schoolOnly: true,
     items: [
@@ -396,8 +404,13 @@ export function VoiceTab() {
 function VoiceCommandsOverview() {
   const { settings } = useStore();
   const games = useGamesSettings();
+  const miniApps = useMiniApps();
   const visible = VOICE_COMMAND_GROUPS.filter(
-    (g) => (!g.nativeOnly || isNative) && (!g.schoolOnly || settings.schoolEnabled) && (!g.gamesOnly || games.enabled),
+    (g) =>
+      (!g.nativeOnly || isNative) &&
+      (!g.schoolOnly || settings.schoolEnabled) &&
+      (!g.gamesOnly || games.enabled) &&
+      (!g.module || isAnyModuleEnabled(g.module, settings.schoolEnabled, games.enabled, miniApps)),
   );
   return (
     <div className="voice-cmd-wrap" key="commands">

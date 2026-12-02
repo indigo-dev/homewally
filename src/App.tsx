@@ -28,7 +28,7 @@ import { DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHex
 import { t, useLanguage } from './i18n';
 import { pickLocalized } from './modules/manifest';
 import { useMiniApps } from './modules/miniAppsStore';
-import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf } from './modules/registry';
+import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, settingsTabForModule, toMiniAppModuleId } from './modules/registry';
 
 /** the open module, per device */
 const MINIAPP_MODULE_RE = /^miniapp:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
@@ -91,7 +91,7 @@ export function App() {
   const module = usePersisted(moduleStore);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(members.length === 0);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>();
-  const [extSettingsNonce, setExtSettingsNonce] = useState(0);
+  const [extSettingsTarget, setExtSettingsTarget] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [dashEditing, setDashEditing] = useState(false);
   const [mountedAt] = useState(Date.now);
@@ -246,7 +246,8 @@ export function App() {
     const loader = isMiniAppModuleId(id) ? MiniAppHost : MODULE_LOADER[id];
     loader?.preload().catch(() => {});
   }, []);
-  useEffect(() => startBootDismiss(), []);
+  const [bootActive, setBootActive] = useState(() => typeof document !== 'undefined' && Boolean(document.getElementById('hw-boot')));
+  useEffect(() => startBootDismiss({ onDismiss: () => setBootActive(false) }), []);
   useEffect(() => preloadWhenIdle(LAZY), []);
 
   // theme
@@ -287,6 +288,11 @@ export function App() {
     const apply = () => {
       const dark = settings.theme === 'dark' || (settings.theme === 'auto' && mq.matches);
       root.setAttribute('data-mode', dark ? 'dark' : 'light');
+      // Keep light status-bar icons & dark theme-color while the dark #hw-boot splash is still covering the screen
+      if (bootActive) {
+        setSystemBars(true, settings.hideStatusBar);
+        return;
+      }
       setSystemBars(dark, settings.hideStatusBar);
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
@@ -309,7 +315,7 @@ export function App() {
       cancelAnimationFrame(raf);
       mq.removeEventListener('change', apply);
     };
-  }, [settings.style, settings.theme, settings.hideStatusBar]);
+  }, [settings.style, settings.theme, settings.hideStatusBar, bootActive]);
 
   // after inactivity go back to the dashboard (wall display mode)
   useEffect(() => {
@@ -353,6 +359,10 @@ export function App() {
   useEffect(
     () =>
       onAndroidBack(() => {
+        if (bootActive) {
+          document.getElementById('hw-boot')?.click();
+          return;
+        }
         if (asleep) {
           wakeUp();
           return;
@@ -365,7 +375,7 @@ export function App() {
         } else if (dashEditing) setDashEditing(false);
         else goModule('dashboard');
       }),
-    [asleep, wakeUp, frame, settingsOpen, dashEditing, goModule],
+    [bootActive, asleep, wakeUp, frame, settingsOpen, dashEditing, goModule],
   );
 
   const openSettings = (tab?: SettingsTab) => {
@@ -444,13 +454,13 @@ export function App() {
             )}
             {module === 'weather' && (
               <>
-                <ModuleHeader title={t('titles.weather')} onSettings={() => openSettings()} />
+                <ModuleHeader title={t('titles.weather')} onSettings={() => openSettings(settingsTabForModule('weather', miniApps))} />
                 <WeatherModule />
               </>
             )}
             {module === 'timetable' && (
               <>
-                <ModuleHeader title={t('titles.timetable')} onSettings={() => openSettings()} />
+                <ModuleHeader title={t('titles.timetable')} onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />
                 <TimetableModule onSettings={() => openSettings('family')} />
               </>
             )}
@@ -463,47 +473,41 @@ export function App() {
             )}
             {module === 'frame' && (
               <>
-                <ModuleHeader title={t('titles.frame')} onSettings={() => openSettings()} />
+                <ModuleHeader title={t('titles.frame')} onSettings={() => openSettings(settingsTabForModule('frame', miniApps))} />
                 <FrameModule onStart={(startId) => setFrame({ mode: 'manual', startId })} />
               </>
             )}
             {module === 'shopping' && (
               <>
-                <ModuleHeader title={t('titles.shopping')} onSettings={() => openSettings()} />
+                <ModuleHeader title={t('titles.shopping')} onSettings={() => openSettings(settingsTabForModule('shopping', miniApps))} />
                 <ShoppingModule />
               </>
             )}
             {module === 'apps' && isNative && (
               <>
-                <ModuleHeader title={t('titles.apps')} onSettings={() => openSettings()} />
+                <ModuleHeader title={t('titles.apps')} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
                 <AppsModule />
               </>
             )}
             {module === 'games' && (
               <>
-                <ModuleHeader title={t('titles.games')} onSettings={() => openSettings()} />
-                <GamesModule />
+                <ModuleHeader title={t('titles.games')} onSettings={() => openSettings(settingsTabForModule('games', miniApps))} />
+                <GamesModule onOpenSettings={() => openSettings(settingsTabForModule('games', miniApps))} />
               </>
             )}
             {activeExtApp && (
               <>
                 <ModuleHeader
                   title={pickLocalized(activeExtApp.manifest.name, activeExtApp.manifest.id, lang)}
-                  onSettings={() => openSettings('miniApps')}
-                  actions={
-                    activeExtApp.manifest.hasSettings && (
-                      <button
-                        className="icon-btn"
-                        onClick={() => setExtSettingsNonce((n) => n + 1)}
-                        aria-label={t('miniApps.appSettings')}
-                        title={t('miniApps.appSettings')}
-                      >
-                        <GlyphIcon glyph="⚙" name="gear" />
-                      </button>
-                    )
-                  }
+                  onSettings={() => openSettings(settingsTabForModule(toMiniAppModuleId(activeExtApp.manifest.id), miniApps))}
                 />
-                <MiniAppHost app={activeExtApp} settingsNonce={extSettingsNonce} onOpenSettings={() => openSettings('miniApps')} />
+                <MiniAppHost
+                  key={activeExtApp.manifest.id}
+                  app={activeExtApp}
+                  openSettingsPending={extSettingsTarget === activeExtApp.manifest.id}
+                  onSettingsConsumed={() => setExtSettingsTarget(null)}
+                  onOpenSettings={() => openSettings('miniApps')}
+                />
               </>
             )}
           </Suspense>
@@ -569,6 +573,11 @@ export function App() {
         <Suspense fallback={null}>
           <SettingsPanel
             initialTab={settingsTab}
+            onOpenExtSettings={(extId) => {
+              setSettingsOpen(false);
+              goModule(toMiniAppModuleId(extId));
+              setExtSettingsTarget(extId);
+            }}
             onClose={() => {
               setSettingsOpen(false);
               setReloadKey((n) => n + 1);

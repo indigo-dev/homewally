@@ -68,8 +68,8 @@ export function GameStart({
           type="button"
           className="btn primary game-start-btn"
           onClick={() => {
-            playSound('gameSelect', { pitch: 1.1 });
-            haptic('tap');
+            playSound('gameStart');
+            haptic('hit');
             onStart();
           }}
         >
@@ -81,13 +81,59 @@ export function GameStart({
   );
 }
 
+export interface ThemeOption<T extends string> {
+  id: T;
+  label: string;
+  colors: [string, string];
+}
+
+/** Tactile visual theme swatch picker for game Start screens (replaces plain native dropdowns). */
+export function GameThemePicker<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly ThemeOption<T>[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="game-theme-grid" role="radiogroup" aria-label={t('games.theme')}>
+      {options.map((opt) => {
+        const active = opt.id === value;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            className={`game-theme-pill ${active ? 'active' : ''}`}
+            onClick={() => {
+              playSound('gameSelect', { pitch: 1.08 });
+              haptic('tap');
+              onChange(opt.id);
+            }}
+          >
+            <span
+              className="game-theme-swatch"
+              aria-hidden
+              style={{ background: `linear-gradient(135deg, ${opt.colors[0]} 48%, ${opt.colors[1]} 52%)` }}
+            />
+            <span>{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export interface ResultStat {
   label: string;
   value: string;
   highlight?: boolean;
 }
 
-/** End of a round: won or not, structured round stats, a new record, reward audio, play again / next stage. */
+/** End of a round: won or not, structured round stats, a new record, reward audio, back to start / next stage. */
 export function Result({
   won,
   title,
@@ -96,6 +142,7 @@ export function Result({
   icon,
   record,
   onAgain,
+  againLabel,
   nextLabel,
   onNext,
 }: {
@@ -106,6 +153,7 @@ export function Result({
   icon?: string;
   record?: boolean;
   onAgain: () => void;
+  againLabel?: string;
   nextLabel?: string;
   onNext?: () => void;
 }) {
@@ -141,7 +189,7 @@ export function Result({
             </button>
           )}
           <button className={`btn ${nextLabel && onNext ? '' : 'primary'}`} onClick={onAgain}>
-            {t('games.again')}
+            {againLabel ?? t('games.start.backToStart')}
           </button>
         </div>
       </div>

@@ -19,7 +19,14 @@ import {
   type PoolRackSize,
 } from './logic/pool';
 import { POOL_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type PoolTheme } from './store';
-import { GameStart, Result, type ResultStat } from './shared';
+import { GameStart, GameThemePicker, Result, type ResultStat } from './shared';
+
+const POOL_THEME_SWATCHES: Record<PoolTheme, [string, string]> = {
+  emerald: ['#146c43', '#5c3a21'],
+  tournament: ['#1d4ed8', '#334155'],
+  neon: ['#050814', '#22d3ee'],
+  slate: ['#0f766e', '#1e293b'],
+};
 
 type Mode = 'solo' | 'duo';
 
@@ -61,7 +68,7 @@ export function Pool({ player }: { player: string }) {
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const matchRef = useRef<PoolMatch>(newPoolMatch(6));
-  const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const dragRef = useRef<{ pointerId: number; x: number; y: number; rect: DOMRect } | null>(null);
   const ringsRef = useRef<Ring[]>([]);
   const themes = useGamesThemes();
   const themeRef = useRef<PoolVisual & { font: string; neon?: boolean }>({
@@ -318,33 +325,47 @@ export function Pool({ player }: { player: string }) {
         if (matchRef.current.moving) {
           const res = stepPool(matchRef.current, dt);
           matchRef.current = res.match;
+          const remaining = poolRemaining(res.match.balls);
+          const rackCleared = remaining === 0 && !res.match.moving;
           let foul = false;
+          const played = new Set<string>();
           for (const ev of res.events) {
             if (ev.type === 'ballHit') {
               if (!reduced && ev.x !== undefined && ev.y !== undefined) {
                 ringsRef.current.push({ x: ev.x, y: ev.y, color: '#fff', age: 0, dur: 0.18 });
               }
-              playSound('gameSelect', { pitch: 1.25 });
-              haptic('tap');
+              if (!played.has('ballHit')) {
+                played.add('ballHit');
+                playSound('gameSelect', { pitch: 1.25 });
+                haptic('tap');
+              }
             } else if (ev.type === 'rail') {
-              playSound('gameWall');
-              haptic('tap');
+              if (!played.has('rail')) {
+                played.add('rail');
+                playSound('gameWall');
+                haptic('tap');
+              }
             } else if (ev.type === 'pot') {
               if (!reduced && ev.x !== undefined && ev.y !== undefined) {
                 ringsRef.current.push({ x: ev.x, y: ev.y, color: ev.color ?? '#fde047', age: 0, dur: 0.35 });
               }
-              playSound('gameMatch');
-              haptic('match');
+              if (!rackCleared && !played.has('pot')) {
+                played.add('pot');
+                playSound('gameMatch');
+                haptic('match');
+              }
             } else if (ev.type === 'foul') {
               foul = true;
-              playSound('gameError');
-              haptic('error');
+              if (!played.has('foul')) {
+                played.add('foul');
+                playSound('gameError');
+                haptic('error');
+              }
             }
           }
           syncHud(res.match, foul);
 
-          const remaining = poolRemaining(res.match.balls);
-          if (remaining === 0 && !res.match.moving) {
+          if (rackCleared) {
             if (mode === 'solo') {
               const rec = submitResult(recordKey, player, res.match.strokes, true);
               const nextBest = rec ? res.match.strokes : best;
@@ -397,10 +418,11 @@ export function Pool({ player }: { player: string }) {
     const m = matchRef.current;
     if (!started || over || m.moving) return;
     const cue = m.balls[0];
-    const p = toField(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+    const rect = e.currentTarget.getBoundingClientRect();
+    const p = toField(e.clientX, e.clientY, rect);
     if (Math.hypot(p.x - cue.x, p.y - cue.y) > 28) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { pointerId: e.pointerId, x: p.x, y: p.y };
+    dragRef.current = { pointerId: e.pointerId, x: p.x, y: p.y, rect };
     playSound('gameSelect');
     haptic('tap');
   };
@@ -408,7 +430,7 @@ export function Pool({ player }: { player: string }) {
   const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    const p = toField(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+    const p = toField(e.clientX, e.clientY, drag.rect);
     drag.x = p.x;
     drag.y = p.y;
   };
@@ -445,19 +467,6 @@ export function Pool({ player }: { player: string }) {
   return (
     <div className="game pool">
       <div className="game-bar">
-        <div className="segmented small" role="tablist">
-          {(['solo', 'duo'] as const).map((m) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={mode === m}
-              className={mode === m ? 'active' : ''}
-              onClick={() => restart(m, rackSize, started)}
-            >
-              {m === 'solo' ? t('games.pool.solo') : t('games.paddle.duo')}
-            </button>
-          ))}
-        </div>
         {mode === 'solo' ? (
           <>
             <span className="game-stat">{t('games.pool.strokes', { n: hud.strokes })}</span>
@@ -476,11 +485,8 @@ export function Pool({ player }: { player: string }) {
         {hud.foul && <span className="game-stat warn">{t('games.pool.foul')}</span>}
         <span className="game-spacer" />
         {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
-        <button className="btn" onClick={() => restart(mode, rackSize, false)} aria-label={t('games.theme')}>
-          ⚙
-        </button>
-        <button className="btn" onClick={() => restart(mode, rackSize, true)}>
-          {t('games.newGame')}
+        <button className="btn" onClick={() => restart(mode, rackSize, false)}>
+          ⚙ {t('games.start.menu')}
         </button>
       </div>
       <div
@@ -538,20 +544,14 @@ export function Pool({ player }: { player: string }) {
                     ))}
                   </div>
                 </div>
-                <label className="game-start-row">
+                <div className="game-start-row stacked">
                   <span>{t('games.theme')}</span>
-                  <select
-                    className="game-theme-select"
+                  <GameThemePicker
                     value={themes.pool}
-                    onChange={(e) => updateGamesThemes({ pool: e.target.value as PoolTheme })}
-                  >
-                    {POOL_THEMES.map((id) => (
-                      <option key={id} value={id}>
-                        {t(`games.pool.themes.${id}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(pool) => updateGamesThemes({ pool })}
+                    options={POOL_THEMES.map((id) => ({ id, label: t(`games.pool.themes.${id}`), colors: POOL_THEME_SWATCHES[id] }))}
+                  />
+                </div>
               </>
             }
           />
@@ -565,7 +565,7 @@ export function Pool({ player }: { player: string }) {
             record={over.record}
             nextLabel={mode === 'solo' && rackSize === 6 ? t('games.pool.nextRack10') : undefined}
             onNext={mode === 'solo' && rackSize === 6 ? () => restart('solo', 10, true) : undefined}
-            onAgain={() => restart(mode, rackSize, true)}
+            onAgain={() => restart(mode, rackSize, false)}
           />
         )}
       </div>

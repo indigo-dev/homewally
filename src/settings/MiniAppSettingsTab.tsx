@@ -1,0 +1,232 @@
+import { useEffect, useState } from 'react';
+import { t, useLanguage } from '../i18n';
+import { updateGamesSettings, useGamesSettings } from '../games/store';
+import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
+import { pickLocalized } from '../modules/manifest';
+import { useMiniApps } from '../modules/miniAppsStore';
+import type { MiniAppSettingsPluginId } from '../modules/registry';
+import { isDefaultLauncher, isNative, openAndroidSettings } from '../native/launcher';
+import { SymbolPicker } from '../shopping/SymbolPicker';
+import { useStore } from '../store';
+import { TimetableSettingsContent } from '../timetable/TimetableSettingsModal';
+import { PlacesSheet } from '../weather/Places';
+import { WeatherIconPicker } from '../weather/WeatherIconPicker';
+import { Group, Row, Stepper, Switch } from './controls';
+
+const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
+
+/** Settings plugin host for built-in and installed `.wma` Mini-Apps rendered inside the main Settings modal. */
+export function MiniAppSettingsTab({
+  pluginId,
+  onOpenExtSettings,
+}: {
+  pluginId: MiniAppSettingsPluginId;
+  onOpenExtSettings?: (extId: string) => void;
+}) {
+  if (pluginId === 'timetable') return <TimetableSettingsContent />;
+  if (pluginId === 'shopping') return <ShoppingSettingsPlugin />;
+  if (pluginId === 'weather') return <WeatherSettingsPlugin />;
+  if (pluginId === 'frame') return <FrameSettingsPlugin />;
+  if (pluginId === 'games') return <GamesSettingsPlugin />;
+  if (pluginId === 'apps') return <AppsSettingsPlugin />;
+  if (pluginId.startsWith('ext:')) return <ExternalMiniAppSettingsPlugin extId={pluginId.slice(4)} onOpenExtSettings={onOpenExtSettings} />;
+  return null;
+}
+
+function ShoppingSettingsPlugin() {
+  const { settings, updateSettings } = useStore();
+  return (
+    <div className="form">
+      <div className="field">
+        <span>{t('settings.design.shoppingTitle')}</span>
+        <SymbolPicker value={settings.symbols} onChange={(symbols) => updateSettings({ symbols })} />
+      </div>
+    </div>
+  );
+}
+
+function WeatherSettingsPlugin() {
+  const { settings, updateSettings } = useStore();
+  const [placesOpen, setPlacesOpen] = useState(false);
+  return (
+    <div className="form">
+      <div className="field">
+        <span>{t('settings.design.weatherIcons')}</span>
+        <p className="hint muted">{t('settings.design.weatherNote')}</p>
+        <WeatherIconPicker value={settings.weatherIcons} onChange={(weatherIcons) => updateSettings({ weatherIcons })} />
+      </div>
+      <Group title={t('weather.places')}>
+        <div className="set-card">
+          <Row label={t('weather.managePlaces')}>
+            <button type="button" className="btn" onClick={() => setPlacesOpen(true)}>
+              {t('weather.managePlaces')}
+            </button>
+          </Row>
+        </div>
+      </Group>
+      {placesOpen && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
+    </div>
+  );
+}
+
+function FrameSettingsPlugin() {
+  const cfg = useFrameSettings();
+  return (
+    <div className="form">
+      <Group title={t('frame.screensaver')}>
+        <div className="set-card">
+          <Row
+            label={t('frame.screensaver')}
+            hint={cfg.screensaverMin ? t('frame.screensaverOn', { n: cfg.screensaverMin }) : t('frame.screensaverOff')}
+          >
+            <div className="segmented small">
+              {SCREENSAVER.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={cfg.screensaverMin === m ? 'active' : ''}
+                  onClick={() => patchFrameSettings({ screensaverMin: m })}
+                >
+                  {m === 0 ? t('frame.off') : t('frame.minutes', { n: m })}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('frame.interval')}>
+            <div className="segmented small">
+              {INTERVALS.map((item) => (
+                <button
+                  key={item.sec}
+                  type="button"
+                  className={cfg.intervalSec === item.sec ? 'active' : ''}
+                  onClick={() => patchFrameSettings({ intervalSec: item.sec })}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('frame.fit')}>
+            <div className="segmented small">
+              {FITS.map((f) => (
+                <button key={f} type="button" className={cfg.fit === f ? 'active' : ''} onClick={() => patchFrameSettings({ fit: f })}>
+                  {t(`frame.fits.${f}`)}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('frame.zoom')}>
+            <Switch
+              checked={cfg.motion && cfg.fit !== 'mat'}
+              disabled={cfg.fit === 'mat'}
+              onChange={(motion) => patchFrameSettings({ motion })}
+              label={t('frame.zoom')}
+            />
+          </Row>
+          <Row label={t('frame.clock')}>
+            <select
+              aria-label={t('frame.clock')}
+              value={cfg.clockFace}
+              onChange={(e) => patchFrameSettings({ clockFace: e.target.value as typeof cfg.clockFace })}
+            >
+              <option value="none">{t('frame.noClock')}</option>
+              {CLOCK_FACES.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function GamesSettingsPlugin() {
+  const g = useGamesSettings();
+  return (
+    <div className="form">
+      <Group title={t('settings.device.gamesTitle')} note={t('settings.device.gamesNote')}>
+        <div className="set-card">
+          <Row label={t('settings.device.gamesMinutes')} hint={t('settings.device.gamesMinutesHint')}>
+            <Stepper
+              value={g.dailyMinutes}
+              min={0}
+              max={240}
+              unit={t('common.minutesShort')}
+              onChange={(dailyMinutes) => updateGamesSettings({ dailyMinutes })}
+            />
+          </Row>
+          <Row label={t('settings.device.gamesFrom')}>
+            <Stepper
+              value={g.from}
+              min={0}
+              max={23}
+              unit={t('settings.device.oClock')}
+              onChange={(from) => updateGamesSettings({ from })}
+            />
+          </Row>
+          <Row label={t('settings.device.gamesTo')} hint={t('settings.device.gamesHoursHint')}>
+            <Stepper value={g.to} min={1} max={24} unit={t('settings.device.oClock')} onChange={(to) => updateGamesSettings({ to })} />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function AppsSettingsPlugin() {
+  const [isHome, setIsHome] = useState(true);
+  useEffect(() => {
+    if (!isNative) return;
+    isDefaultLauncher()
+      .then(setIsHome)
+      .catch(() => {});
+  }, []);
+
+  if (!isNative) return null;
+
+  return (
+    <div className="form">
+      <Group title={t('titles.apps')}>
+        <div className="set-card">
+          {isNative && !isHome && (
+            <Row label={t('apps.setHome')} hint={t('apps.notHome')}>
+              <button type="button" className="btn primary" onClick={() => openAndroidSettings('home')}>
+                {t('apps.setHome')}
+              </button>
+            </Row>
+          )}
+          <Row label={t('apps.systemSettings')}>
+            <button type="button" className="btn" onClick={() => openAndroidSettings()}>
+              {t('apps.systemSettings')}
+            </button>
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function ExternalMiniAppSettingsPlugin({ extId, onOpenExtSettings }: { extId: string; onOpenExtSettings?: (extId: string) => void }) {
+  const miniApps = useMiniApps();
+  const lang = useLanguage();
+  const app = miniApps.installed.find((m) => m.manifest.id === extId);
+  if (!app) return null;
+  const name = pickLocalized(app.manifest.name, app.manifest.id, lang);
+  const desc = pickLocalized(app.manifest.description, '', lang);
+  return (
+    <div className="form">
+      <Group title={`${app.manifest.icon} ${name}`} note={desc || undefined}>
+        <div className="set-card">
+          <Row label={t('miniApps.appSettings')} hint={`v${app.manifest.version}`}>
+            <button type="button" className="btn primary" onClick={() => onOpenExtSettings?.(extId)}>
+              {t('miniApps.appSettings')}
+            </button>
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}

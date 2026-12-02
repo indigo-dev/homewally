@@ -90,7 +90,7 @@
   .wx-pill.on {
     background: var(--text);
     border-color: var(--text);
-    color: var(--surface);
+    color: var(--bg);
   }
   .wx-pill-now {
     display: inline-flex;

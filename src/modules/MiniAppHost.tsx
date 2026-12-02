@@ -52,11 +52,13 @@ function CalendarBridgeReader({ eventsRef }: { eventsRef: MutableRefObject<CalEv
  */
 export function MiniAppHost({
   app,
-  settingsNonce = 0,
+  openSettingsPending = false,
+  onSettingsConsumed,
   onOpenSettings,
 }: {
   app: InstalledMiniApp;
-  settingsNonce?: number;
+  openSettingsPending?: boolean;
+  onSettingsConsumed?: () => void;
   onOpenSettings: () => void;
 }) {
   const { settings, members } = useStore();
@@ -71,6 +73,7 @@ export function MiniAppHost({
   const [channelId] = useState(() => `hw-${app.manifest.id}-${Math.random().toString(36).slice(2, 10)}`);
   const [files, setFiles] = useState<Map<string, Uint8Array> | null>(null);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'missing'>('loading');
+  const [loadedSrcDoc, setLoadedSrcDoc] = useState<string | null>(null);
 
   useEffect(() => {
     membersRef.current = members;
@@ -110,18 +113,23 @@ export function MiniAppHost({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadState, files, app.manifest, channelId]);
 
+  const iframeLoaded = Boolean(srcDoc) && loadedSrcDoc === srcDoc;
+
   useEffect(() => {
-    if (loadState !== 'ready') return;
+    if (loadState !== 'ready' || !iframeLoaded) return;
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
     win.postMessage({ __hw: channelId, kind: 'theme', theme: readCoreThemeSnapshot(lang) }, '*');
-  }, [loadState, channelId, settings.style, settings.theme, settings.robotAccent, settings.conceptAccent, lang]);
+  }, [loadState, iframeLoaded, channelId, settings.style, settings.theme, settings.robotAccent, settings.conceptAccent, lang]);
 
   useEffect(() => {
-    if (loadState !== 'ready' || settingsNonce <= 0) return;
+    if (loadState !== 'ready' || !iframeLoaded || !openSettingsPending) return;
     const win = iframeRef.current?.contentWindow;
-    if (win) win.postMessage({ __hw: channelId, kind: 'openSettings' }, '*');
-  }, [loadState, channelId, settingsNonce]);
+    if (win) {
+      win.postMessage({ __hw: channelId, kind: 'openSettings' }, '*');
+      onSettingsConsumed?.();
+    }
+  }, [loadState, iframeLoaded, channelId, openSettingsPending, onSettingsConsumed]);
 
   // RPC message dispatcher enforcing granted permissions
   useEffect(() => {
@@ -262,7 +270,14 @@ export function MiniAppHost({
     <div className="miniapp-stage">
       {app.grantedPermissions.includes('calendar:read') && <CalendarBridgeReader eventsRef={eventsRef} />}
       {loadState === 'ready' && (
-        <iframe ref={iframeRef} className="miniapp-frame" title={title} sandbox="allow-scripts allow-forms" srcDoc={srcDoc} />
+        <iframe
+          ref={iframeRef}
+          className="miniapp-frame"
+          title={title}
+          sandbox="allow-scripts allow-forms"
+          srcDoc={srcDoc}
+          onLoad={() => setLoadedSrcDoc(srcDoc)}
+        />
       )}
     </div>
   );
