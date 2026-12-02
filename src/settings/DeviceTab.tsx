@@ -1,5 +1,4 @@
 import { useStore } from '../store';
-import { updateGamesSettings, useGamesSettings } from '../games/store';
 import {
   SLEEP_METHODS,
   SLEEP_TRIGGERS,
@@ -80,10 +79,18 @@ export function DeviceTab() {
               label={t('settings.device.keepAwake')}
             />
           </Row>
+          {isNative && (
+            <Row label={t('settings.device.hideStatusBar')} hint={t('settings.device.hideStatusBarHint')}>
+              <Switch
+                checked={settings.hideStatusBar}
+                onChange={(hideStatusBar) => updateSettings({ hideStatusBar })}
+                label={t('settings.device.hideStatusBar')}
+              />
+            </Row>
+          )}
         </div>
       </Group>
       {isNative && <PowerSavingGroup />}
-      <GamesGroup />
     </div>
   );
 }
@@ -198,45 +205,6 @@ function PowerSavingGroup() {
             label={t('settings.device.powerQuietSleep')}
           />
         </Row>
-      </div>
-    </Group>
-  );
-}
-
-/** The games corner on this device: on/off, play time per day, opening hours. */
-function GamesGroup() {
-  const g = useGamesSettings();
-  return (
-    <Group title={t('settings.device.gamesTitle')} note={g.enabled ? t('settings.device.gamesNote') : undefined}>
-      <div className="set-card">
-        <Row label={t('settings.device.games')} hint={t('settings.device.gamesHint')}>
-          <Switch checked={g.enabled} onChange={(enabled) => updateGamesSettings({ enabled })} label={t('settings.device.games')} />
-        </Row>
-        {g.enabled && (
-          <>
-            <Row label={t('settings.device.gamesMinutes')} hint={t('settings.device.gamesMinutesHint')}>
-              <Stepper
-                value={g.dailyMinutes}
-                min={0}
-                max={240}
-                unit={t('common.minutesShort')}
-                onChange={(dailyMinutes) => updateGamesSettings({ dailyMinutes })}
-              />
-            </Row>
-            <Row label={t('settings.device.gamesFrom')}>
-              <Stepper
-                value={g.from}
-                min={0}
-                max={23}
-                unit={t('settings.device.oClock')}
-                onChange={(from) => updateGamesSettings({ from })}
-              />
-            </Row>
-            <Row label={t('settings.device.gamesTo')} hint={t('settings.device.gamesHoursHint')}>
-              <Stepper value={g.to} min={1} max={24} unit={t('settings.device.oClock')} onChange={(to) => updateGamesSettings({ to })} />
-            </Row>
-          </>
-        )}
       </div>
     </Group>
   );

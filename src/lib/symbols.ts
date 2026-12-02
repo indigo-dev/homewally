@@ -25,7 +25,7 @@ export interface SymbolSetInfo {
   id: SymbolSet;
   /** name and note in the active language */
   label: string;
-  group: 'color' | 'mono' | 'line';
+  group: 'color' | 'mono';
   mode: Mode;
   ext?: 'svg' | 'png';
   note?: string;
@@ -40,9 +40,9 @@ const SETS: Omit<SymbolSetInfo, 'label' | 'note'>[] = [
   { id: 'openmoji', group: 'color', mode: 'image', ext: 'svg' },
   { id: 'fluent-mono', group: 'mono', mode: 'mask', ext: 'svg' },
   { id: 'openmoji-line', group: 'mono', mode: 'mask', ext: 'svg' },
-  { id: 'tabler', group: 'line', mode: 'mask', ext: 'svg' },
-  { id: 'phosphor', group: 'line', mode: 'mask', ext: 'svg' },
-  { id: 'lucide', group: 'line', mode: 'mask', ext: 'svg' },
+  { id: 'tabler', group: 'mono', mode: 'mask', ext: 'svg' },
+  { id: 'phosphor', group: 'mono', mode: 'mask', ext: 'svg' },
+  { id: 'lucide', group: 'mono', mode: 'mask', ext: 'svg' },
 ];
 
 export const SYMBOL_SETS: SymbolSetInfo[] = SETS.map((s) => ({

@@ -146,6 +146,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     gamesOnly: true,
     items: [
       {
+        id: 'start',
+        labelKey: 'settings.voice.commands.highscores.start.label',
+        exampleKey: 'settings.voice.commands.highscores.start.example',
+      },
+      {
         id: 'ask',
         labelKey: 'settings.voice.commands.highscores.ask.label',
         exampleKey: 'settings.voice.commands.highscores.ask.example',

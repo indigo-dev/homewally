@@ -26,6 +26,31 @@ export const LAYOUT: Slot[] = [
 /** 18 pictures × 4 tiles */
 export const KINDS = 18;
 
+export type TileLevelId = 'easy' | 'medium' | 'hard';
+
+export interface TileLevel {
+  id: TileLevelId;
+  cols: number;
+  rows: number;
+  kinds: number;
+  recordKey: string;
+  layout: Slot[];
+}
+
+const EASY_LAYOUT: Slot[] = [...layer(0, range(0, 6), range(0, 3)), ...layer(1, range(3, 3), range(1, 2))];
+
+const MEDIUM_LAYOUT: Slot[] = [
+  ...layer(0, range(0, 8), range(0, 4)),
+  ...layer(1, range(4, 4), range(1, 3)),
+  ...layer(2, range(6, 2), range(2, 2)),
+];
+
+export const TILE_LEVELS: readonly TileLevel[] = [
+  { id: 'easy', cols: 12, rows: 6, kinds: 6, recordKey: 'tiles:easy', layout: EASY_LAYOUT },
+  { id: 'medium', cols: 16, rows: 8, kinds: 12, recordKey: 'tiles:medium', layout: MEDIUM_LAYOUT },
+  { id: 'hard', cols: 20, rows: 8, kinds: KINDS, recordKey: 'tiles', layout: LAYOUT },
+];
+
 const overlaps = (a: Slot, b: Slot) => Math.abs(a.x - b.x) < 2 && Math.abs(a.y - b.y) < 2;
 
 /** Is the tile at `i` free, given the places that are still taken? */
@@ -73,22 +98,32 @@ export function deal(places: number[], pairs: number[], rnd = Math.random, layou
   return null;
 }
 
-/** a new game: every place gets a picture */
-export function newDeal(rnd = Math.random): Map<number, number> {
-  const pairs = Array.from({ length: KINDS * 2 }, (_, i) => i % KINDS);
+/** a new game: every place in the chosen layout gets a picture */
+export function newDeal(rnd = Math.random, layout = LAYOUT, kinds = KINDS): Map<number, number> {
+  const pairCount = layout.length / 2;
+  const pairs = Array.from({ length: pairCount }, (_, i) => i % kinds);
   return deal(
-    LAYOUT.map((_, i) => i),
+    layout.map((_, i) => i),
     pairs,
     rnd,
+    layout,
   )!;
 }
 
 /** mixes the remaining tiles anew (always solvable again) */
-export function reshuffle(tiles: Map<number, number>, rnd = Math.random): Map<number, number> {
+export function reshuffle(tiles: Map<number, number>, rnd = Math.random, layout = LAYOUT): Map<number, number> {
   const count = new Map<number, number>();
   for (const k of tiles.values()) count.set(k, (count.get(k) ?? 0) + 1);
   const pairs = [...count].flatMap(([k, n]) => Array.from({ length: n / 2 }, () => k));
-  return deal([...tiles.keys()], pairs, rnd) ?? tiles;
+  return deal([...tiles.keys()], pairs, rnd, layout) ?? tiles;
+}
+
+/**
+ * Prevents synthetic pointer clicks from landing on an underlying tile after `onPointerDown`
+ * already handled (and possibly removed) the top tile. Keyboard clicks (`detail === 0`) pass through.
+ */
+export function shouldIgnoreTileClick(detail: number, now: number, suppressUntil: number): boolean {
+  return detail !== 0 || now < suppressUntil;
 }
 
 /** a pair of free equal tiles, if there is one */

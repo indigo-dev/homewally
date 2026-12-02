@@ -1,29 +1,35 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { t } from '../i18n';
 import {
+  GEM_MOVES_PER_LEVEL,
   SIZE,
   adjacent,
   collapse,
   findMatchRuns,
   findMatches,
   findMove,
+  gemLevelTarget,
   kindsOf,
   newBoard,
   swapped,
   type Gem,
   type MatchRun,
 } from './logic/gems';
-import { submitResult, useRecords } from './store';
+import { GEM_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type GemTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { Result } from './shared';
 
-const MOVES = 25;
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
-/* own gem shapes in the spectrum colours – colour AND shape differ, so they can be told apart without colour */
-const COLORS = ['#f43f5e', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6', '#ec4899'];
-const SHAPES = [
+const THEME_PALETTES: Record<GemTheme, readonly string[]> = {
+  jewels: ['#f43f5e', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6', '#ec4899'],
+  fruits: ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#a855f7', '#fb923c'],
+  space: ['#fb7185', '#fde047', '#34d399', '#38bdf8', '#a78bfa', '#f472b6'],
+  pastel: ['#fda4af', '#fcd34d', '#6ee7b7', '#93c5fd', '#c4b5fd', '#f9a8d4'],
+};
+
+const JEWEL_SHAPES: ReactNode[] = [
   <circle key="0" cx="20" cy="20" r="14" />,
   <path key="1" d="M20 4 L35 20 L20 36 L5 20 Z" />,
   <path key="2" d="M20 5 L36 33 L4 33 Z" />,
@@ -31,13 +37,53 @@ const SHAPES = [
   <path key="4" d="M20 3l4.9 10.6 11.6 1.3-8.6 7.9 2.4 11.4L20 28.4 9.7 34.2l2.4-11.4-8.6-7.9 11.6-1.3z" />,
   <path key="5" d="M20 4 L34 12 L34 28 L20 36 L6 28 L6 12 Z" />,
 ];
-const HIGHLIGHTS = [
+const JEWEL_HIGHLIGHTS: ReactNode[] = [
   <ellipse key="0" cx="15" cy="13" rx="6" ry="3.5" transform="rotate(-25 15 13)" />,
   <path key="1" d="M20 6 L29 15 L20 18 L11 15 Z" />,
   <path key="2" d="M20 9 L26 20 L14 20 Z" />,
   <rect key="3" x="9" y="9" width="22" height="9" rx="4" />,
   <path key="4" d="M20 6 L23.4 13.5 L30.5 14.5 L20 18 L11.5 14.5 L16.6 13.5 Z" />,
   <path key="5" d="M20 6 L31 12.5 L26 17 L14 17 L9 12.5 Z" />,
+];
+
+const FRUIT_SHAPES: ReactNode[] = [
+  // Apple
+  <path key="0" d="M20 11c-5-2-12 2-12 10 0 8 5 14 10 14 1.5 0 2-.8 2-.8s.5.8 2 .8c5 0 10-6 10-14 0-8-7-12-12-10Z" />,
+  // Lemon
+  <ellipse key="1" cx="20" cy="20" rx="14" ry="10.5" transform="rotate(-25 20 20)" />,
+  // Pear / Leaf
+  <path key="2" d="M20 6c5 0 7 6 9 11 2 5 2 16-9 16s-11-11-9-16c2-5 4-11 9-11Z" />,
+  // Berry cluster
+  <g key="3">
+    <circle cx="15" cy="18" r="7.5" />
+    <circle cx="25" cy="18" r="7.5" />
+    <circle cx="20" cy="26" r="7.5" />
+  </g>,
+  // Plum / Heart
+  <path key="4" d="M20 33C11 27 6 21 6 14.5A7.5 7.5 0 0 1 20 11a7.5 7.5 0 0 1 14 3.5C34 21 29 27 20 33Z" />,
+  // Citrus slice
+  <circle key="5" cx="20" cy="20" r="14" />,
+];
+
+const SPACE_SHAPES: ReactNode[] = [
+  <circle key="0" cx="20" cy="20" r="13" />,
+  <path key="1" d="M25 6a14 14 0 1 0 9 23A11 11 0 0 1 25 6Z" />,
+  <path key="2" d="M20 4l4 11 12 5-12 5-4 11-4-11-12-5 12-5z" />,
+  <g key="3">
+    <circle cx="20" cy="20" r="9.5" />
+    <ellipse cx="20" cy="20" rx="16.5" ry="5" fill="none" stroke="currentColor" strokeWidth="2.8" transform="rotate(-22 20 20)" />
+  </g>,
+  <path key="4" d="M20 4l3.5 9.5L33 15l-9.5 3.5L20 28l-3.5-9.5L7 15l9.5-1.5z" />,
+  <path key="5" d="M20 5l11 15-11 15L9 20z" />,
+];
+
+const PASTEL_SHAPES: ReactNode[] = [
+  <rect key="0" x="7" y="7" width="26" height="26" rx="13" />,
+  <path key="1" d="M20 6c7.5 0 14 6.5 14 14s-6.5 14-14 14S6 27.5 6 20 12.5 6 20 6Z" />,
+  <path key="2" d="M20 5 L34 20 L20 35 L6 20 Z" />,
+  <rect key="3" x="7" y="7" width="26" height="26" rx="8" />,
+  <path key="4" d="M20 5c4 0 6 4 10 4s5 5 5 11-5 15-15 15S5 26 5 20s1-11 5-11 6-4 10-4Z" />,
+  <path key="5" d="M13 6h14l7 7v14l-7 7H13l-7-7V13z" />,
 ];
 
 function boltPath(r: MatchRun, size = SIZE): string {
@@ -71,11 +117,15 @@ function boltPath(r: MatchRun, size = SIZE): string {
   return pts.join(' ');
 }
 
-function GemShape({ kind }: { kind: number }) {
+function GemShape({ kind, theme }: { kind: number; theme: GemTheme }) {
+  const color = THEME_PALETTES[theme][kind];
+  const shapes = theme === 'fruits' ? FRUIT_SHAPES : theme === 'space' ? SPACE_SHAPES : theme === 'pastel' ? PASTEL_SHAPES : JEWEL_SHAPES;
   return (
-    <svg viewBox="0 0 40 40" className="gem-svg" aria-hidden>
-      <g fill={COLORS[kind]}>{SHAPES[kind]}</g>
-      <g fill="rgba(255,255,255,0.28)">{HIGHLIGHTS[kind]}</g>
+    <svg viewBox="0 0 40 40" className="gem-svg" style={{ color }} aria-hidden>
+      <g fill={color}>{shapes[kind]}</g>
+      {theme === 'jewels' && <g fill="rgba(255,255,255,0.28)">{JEWEL_HIGHLIGHTS[kind]}</g>}
+      {theme === 'fruits' && kind !== 1 && <path d="M20 9c1-4 4-6 7-5-1 3-3 5-7 5Z" fill="#16a34a" />}
+      {theme !== 'jewels' && <ellipse cx="15" cy="14" rx="4.2" ry="2.2" transform="rotate(-25 15 14)" fill="rgba(255,255,255,0.26)" />}
     </svg>
   );
 }
@@ -90,7 +140,7 @@ interface ClearFx {
   cy: number;
 }
 
-/** Gem row: swap neighbours, three in a row vanish. 25 moves, record = points. */
+/** Gem row: swap neighbours, three in a row vanish. Progressive levels with fast Level 1 highscore! */
 export function Gems({ player }: { player: string }) {
   const [board, setBoard] = useState<Gem[]>(() => newBoard());
   const [selected, setSelected] = useState<number | null>(null);
@@ -99,9 +149,11 @@ export function Gems({ player }: { player: string }) {
   const [shake, setShake] = useState<Set<number>>(new Set());
   const [fx, setFx] = useState<ClearFx | null>(null);
   const fxSeq = useRef(1);
+  const [level, setLevel] = useState(1);
   const [score, setScore] = useState(0);
-  const [moves, setMoves] = useState(MOVES);
+  const [moves, setMoves] = useState(GEM_MOVES_PER_LEVEL);
   const [combo, setCombo] = useState(0);
+  const [levelBanner, setLevelBanner] = useState<string | null>(null);
   const [hint, setHint] = useState<[number, number] | null>(null);
   const [end, setEnd] = useState<{ record: boolean } | null>(null);
   const busy = useRef(false);
@@ -109,6 +161,8 @@ export function Gems({ player }: { player: string }) {
   const swipe = useRef<{ i: number; x: number; y: number; done: boolean } | null>(null);
   /** a swipe already swapped – the click that follows it must not select */
   const swiped = useRef(false);
+  const themes = useGamesThemes();
+  const palette = THEME_PALETTES[themes.gems];
   const best = useRecords().gems?.[player];
 
   useEffect(() => {
@@ -125,7 +179,7 @@ export function Gems({ player }: { player: string }) {
     return () => window.clearTimeout(id);
   }, [board, end]);
 
-  const resolve = async (b: Gem[], movesLeft: number, total: number) => {
+  const resolve = async (b: Gem[], movesLeft: number, total: number, curLevel: number) => {
     let current = b;
     let chain = 1;
     for (;;) {
@@ -192,7 +246,20 @@ export function Gems({ player }: { player: string }) {
       await sleep(320);
       if (alive.current) setDrops(new Map());
     }
-    if (movesLeft <= 0) {
+    const target = gemLevelTarget(curLevel);
+    if (total >= target) {
+      const bonus = movesLeft * 25;
+      const nextTotal = total + bonus;
+      const nextLevel = curLevel + 1;
+      submitResult('gems', player, nextTotal, false);
+      setScore(nextTotal);
+      setLevel(nextLevel);
+      setMoves(GEM_MOVES_PER_LEVEL);
+      setLevelBanner(t('games.bricks.level', { n: nextLevel }));
+      playSound('gameWin');
+      haptic('combo');
+      window.setTimeout(() => alive.current && setLevelBanner(null), 1300);
+    } else if (movesLeft <= 0) {
       haptic('score');
       setEnd({ record: submitResult('gems', player, total, false) });
     }
@@ -221,7 +288,7 @@ export function Gems({ player }: { player: string }) {
     }
     const left = moves - 1;
     setMoves(left);
-    await resolve(sw, left, score);
+    await resolve(sw, left, score, level);
   };
 
   const tap = (i: number) => {
@@ -279,8 +346,10 @@ export function Gems({ player }: { player: string }) {
 
   const restart = () => {
     setBoard(newBoard());
+    setLevel(1);
     setScore(0);
-    setMoves(MOVES);
+    setMoves(GEM_MOVES_PER_LEVEL);
+    setLevelBanner(null);
     setEnd(null);
     setSelected(null);
     setDrops(new Map());
@@ -289,12 +358,29 @@ export function Gems({ player }: { player: string }) {
     setFx(null);
   };
 
+  const target = gemLevelTarget(level);
+
   return (
-    <div className="game gems">
+    <div className="game gems" data-board-theme={themes.gems}>
       <div className="game-bar">
         <span className="game-stat big">{t('games.gems.score', { n: score })}</span>
-        <span className={`game-stat ${moves <= 5 ? 'warn' : ''}`}>{t('games.gems.moves', { n: moves })}</span>
+        <span className="game-stat muted">
+          {t('games.bricks.level', { n: level })} · {t('games.gems.target', { n: target })}
+        </span>
+        <span className={`game-stat ${moves <= 4 ? 'warn' : ''}`}>{t('games.gems.moves', { n: moves })}</span>
         {combo > 1 && <span className="game-combo">×{combo}</span>}
+        <select
+          className="game-theme-select"
+          aria-label={t('games.theme')}
+          value={themes.gems}
+          onChange={(e) => updateGamesThemes({ gems: e.target.value as GemTheme })}
+        >
+          {GEM_THEMES.map((id) => (
+            <option key={id} value={id}>
+              {t(`games.gems.themes.${id}`)}
+            </option>
+          ))}
+        </select>
         <span className="game-spacer" />
         {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
         <button className="btn" onClick={restart}>
@@ -334,7 +420,7 @@ export function Gems({ player }: { player: string }) {
                 }}
                 aria-label={`${(i % SIZE) + 1}/${Math.floor(i / SIZE) + 1}`}
               >
-                <GemShape kind={g.kind} />
+                <GemShape kind={g.kind} theme={themes.gems} />
               </button>
             );
           })}
@@ -348,7 +434,7 @@ export function Gems({ player }: { player: string }) {
                     {
                       left: `${((idx % SIZE) + 0.5) * (100 / SIZE)}%`,
                       top: `${(Math.floor(idx / SIZE) + 0.5) * (100 / SIZE)}%`,
-                      '--fx-col': COLORS[kind],
+                      '--fx-col': palette[kind],
                     } as CSSProperties
                   }
                 />
@@ -357,7 +443,7 @@ export function Gems({ player }: { player: string }) {
                 {fx.runs.map((r, idx) => {
                   const d = boltPath(r);
                   return (
-                    <g key={idx} style={{ color: COLORS[r.kind] }}>
+                    <g key={idx} style={{ color: palette[r.kind] }}>
                       <path className="gem-bolt-glow" d={d} />
                       <path className="gem-bolt-core" d={d} />
                     </g>
@@ -368,6 +454,11 @@ export function Gems({ player }: { player: string }) {
                 +{fx.points}
                 {fx.chain > 1 ? ` ×${fx.chain}` : ''}
               </div>
+            </div>
+          )}
+          {levelBanner && (
+            <div className="game-banner" aria-live="polite">
+              <span>✨ {levelBanner}</span>
             </div>
           )}
         </div>

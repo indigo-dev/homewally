@@ -69,17 +69,21 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 
 let nextDropId = 1;
 
-/** Builds one of 6 distinct level brick layouts (cycling with slightly higher durability on later loops). */
+/**
+ * Builds progressive brick patterns: Level 1–3 start briskly with fewer bricks so players
+ * clear levels and earn highscores quickly, before ramping into full 10×6 formations.
+ */
 export function buildLevel(level: number, rnd = Math.random): Brick[] {
-  const cols = 10;
-  const rows = 6;
-  const marginX = 8;
+  const cols = level === 1 ? 7 : level === 2 ? 8 : level === 3 ? 9 : 10;
+  const rows = level === 1 ? 3 : level === 2 ? 4 : level === 3 ? 5 : 6;
+  const marginX = level === 1 ? 18 : level === 2 ? 14 : level === 3 ? 10 : 8;
   const topY = 9;
   const gap = 1.6;
   const bw = (BRICK_FIELD_W - marginX * 2 - gap * (cols - 1)) / cols;
-  const bh = 4.6;
+  const bh = level <= 2 ? 5.2 : 4.6;
   const pattern = (level - 1) % 6;
   const loopBoost = Math.floor((level - 1) / 6);
+  const powerRate = level <= 2 ? 0.3 : 0.22;
   const bricks: Brick[] = [];
   let id = 1;
 
@@ -88,30 +92,38 @@ export function buildLevel(level: number, rnd = Math.random): Brick[] {
       let include = true;
       let hp: number;
 
-      if (pattern === 0) {
-        // Rainbow wall
+      if (level === 1) {
+        // Starter chevron: 17 single-hit bricks, fast and rewarding
+        include = !(r === 2 && (c === 0 || c === cols - 1 || c === 3));
+        hp = 1;
+      } else if (level === 2) {
+        // Diamond wave: ~24 bricks with a few 2-HP center bricks
+        const dist = Math.abs(c - (cols - 1) / 2) + Math.abs(r - (rows - 1) / 2);
+        include = dist <= 3.6;
+        hp = r === 0 && c >= 2 && c <= cols - 3 ? 2 : 1;
+      } else if (level === 3) {
+        // Fortress gate: ~31 bricks
+        const gate = r >= 3 && c >= 3 && c <= 5;
+        include = !gate;
+        hp = r === 0 ? 2 : 1;
+      } else if (pattern === 0) {
         hp = r === 0 && loopBoost > 0 ? 2 : 1;
       } else if (pattern === 1) {
-        // Pyramid
         const inset = rows - 1 - r;
         include = c >= Math.floor(inset / 2) && c <= cols - 1 - Math.floor(inset / 2);
         hp = r <= 1 ? 2 : 1;
       } else if (pattern === 2) {
-        // Fortress arch
         const gate = r >= 4 && c >= 3 && c <= 6;
         include = !gate && (r !== 1 || c % 2 === 0 || c === 0 || c === cols - 1);
         hp = r === 0 || c === 0 || c === cols - 1 ? 2 : 1;
       } else if (pattern === 3) {
-        // Checkerboard mosaic
         include = (r + c) % 2 === 0 || r === 0;
         hp = r === 0 ? 2 : 1;
       } else if (pattern === 4) {
-        // Twin waves / diamond core
         const dist = Math.abs(c - 4.5) + Math.abs(r - 2.5);
         include = dist <= 4.5;
         hp = dist <= 1.5 ? 2 : 1;
       } else {
-        // Citadel
         include = !(r === 3 && (c === 2 || c === 7));
         hp = r === 0 || r === 5 ? 2 : 1;
       }
@@ -119,8 +131,7 @@ export function buildLevel(level: number, rnd = Math.random): Brick[] {
       if (!include) continue;
       if (loopBoost > 0 && r < loopBoost && hp < 2) hp = 2;
 
-      // ~22% of bricks carry a power-up
-      const hasPower = rnd() < 0.22;
+      const hasPower = rnd() < powerRate;
       const powerUp = hasPower ? POWERUP_KINDS[Math.floor(rnd() * POWERUP_KINDS.length)] : undefined;
 
       bricks.push({
@@ -175,6 +186,11 @@ export function newBrickGame(rnd = Math.random): BrickGame {
 export function clampBrickPaddle(x: number, paddleW: number): number {
   const half = paddleW / 2 + 1;
   return clamp(x, half, BRICK_FIELD_W - half);
+}
+
+/** Shifts the paddle horizontally by a relative delta without teleporting on distant taps. */
+export function dragBrickPaddle(paddleX: number, deltaX: number, paddleW: number): number {
+  return clampBrickPaddle(paddleX + deltaX, paddleW);
 }
 
 /** Advances the Brick Breaker simulation by `dt` seconds and returns all discrete events for audio/haptics/FX. */

@@ -15,12 +15,63 @@ import {
   winner,
   type Duel,
 } from './logic/paddle';
-import { submitResult, useRecords } from './store';
+import { PADDLE_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type PaddleTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { Result } from './shared';
 
 type Mode = 'duo' | 'solo';
+type Diff = 'easy' | 'medium' | 'hard';
+const AI_SKILL: Record<Diff, number> = { easy: 0.45, medium: 0.72, hard: 0.96 };
+
+interface PaddleVisual {
+  field: string;
+  line: string;
+  score: string;
+  ball: string;
+  left: string;
+  right: string;
+  wallBurst: string;
+}
+
+const PADDLE_VISUALS: Record<PaddleTheme, PaddleVisual> = {
+  midnight: {
+    field: '#1e1b4b',
+    line: 'rgba(255,255,255,.15)',
+    score: 'rgba(255,255,255,.12)',
+    ball: '#fff',
+    left: '#fb923c',
+    right: '#0ea5e9',
+    wallBurst: 'rgba(255,255,255,0.7)',
+  },
+  court: {
+    field: '#065f46',
+    line: 'rgba(255,255,255,.32)',
+    score: 'rgba(255,255,255,.16)',
+    ball: '#bef264',
+    left: '#f97316',
+    right: '#38bdf8',
+    wallBurst: 'rgba(236,253,245,0.7)',
+  },
+  ice: {
+    field: '#dbeafe',
+    line: 'rgba(239,68,68,.38)',
+    score: 'rgba(15,23,42,.12)',
+    ball: '#0f172a',
+    left: '#ef4444',
+    right: '#2563eb',
+    wallBurst: 'rgba(59,130,246,0.55)',
+  },
+  retro: {
+    field: '#09090b',
+    line: 'rgba(34,197,94,.4)',
+    score: 'rgba(34,197,94,.16)',
+    ball: '#facc15',
+    left: '#22c55e',
+    right: '#ec4899',
+    wallBurst: 'rgba(34,197,94,0.65)',
+  },
+};
 
 interface Burst {
   x: number;
@@ -41,6 +92,7 @@ interface PaddleFx {
 /** Paddle duel: two players (one side of the tablet each, multi-touch) or against the tablet. */
 export function Paddle({ player }: { player: string }) {
   const [mode, setMode] = useState<Mode>('duo');
+  const [diff, setDiff] = useState<Diff>('easy');
   const [phase, setPhase] = useState<'ready' | 'play' | 'over'>('ready');
   const [won, setWon] = useState<'left' | 'right' | null>(null);
   const [record, setRecord] = useState(false);
@@ -49,7 +101,26 @@ export function Paddle({ player }: { player: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const duel = useRef<Duel>(newDuel());
   const fx = useRef<PaddleFx>({ leftGlow: 0, rightGlow: 0, bursts: [], trail: [] });
+  const themes = useGamesThemes();
+  const themeRef = useRef<PaddleVisual & { font: string }>({
+    ...PADDLE_VISUALS[themes.paddle],
+    font: 'system-ui, sans-serif',
+  });
   const wins = useRecords().paddle?.[player] ?? 0;
+
+  useEffect(() => {
+    const c = canvas.current;
+    const css = c ? getComputedStyle(c) : null;
+    const pal = PADDLE_VISUALS[themes.paddle];
+    themeRef.current = {
+      ...pal,
+      field: themes.paddle === 'midnight' ? css?.getPropertyValue('--field').trim() || pal.field : pal.field,
+      line: themes.paddle === 'midnight' ? css?.getPropertyValue('--field-line').trim() || pal.line : pal.line,
+      score: themes.paddle === 'midnight' ? css?.getPropertyValue('--field-score').trim() || pal.score : pal.score,
+      ball: themes.paddle === 'midnight' ? css?.getPropertyValue('--ball').trim() || pal.ball : pal.ball,
+      font: css?.fontFamily || 'system-ui, sans-serif',
+    };
+  }, [themes.paddle, size.width, size.height, phase, mode]);
 
   /** field → screen: uniform scale, centred */
   const geometry = () => {
@@ -66,7 +137,7 @@ export function Paddle({ player }: { player: string }) {
       c.width = Math.round(size.width * dpr);
       c.height = Math.round(size.height * dpr);
     }
-    const css = getComputedStyle(c);
+    const th = themeRef.current;
     const { s, ox, oy } = geometry();
     const d = duel.current;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -74,11 +145,11 @@ export function Paddle({ player }: { player: string }) {
     ctx.translate(ox, oy);
     ctx.scale(s, s);
     // field
-    ctx.fillStyle = css.getPropertyValue('--field').trim() || '#1e1b4b';
+    ctx.fillStyle = th.field;
     ctx.beginPath();
     ctx.roundRect(0, 0, FIELD_W, FIELD_H, 5);
     ctx.fill();
-    ctx.strokeStyle = css.getPropertyValue('--field-line').trim() || 'rgba(255,255,255,.15)';
+    ctx.strokeStyle = th.line;
     ctx.lineWidth = 0.6;
     ctx.setLineDash([2.5, 2.5]);
     ctx.beginPath();
@@ -87,15 +158,15 @@ export function Paddle({ player }: { player: string }) {
     ctx.stroke();
     ctx.setLineDash([]);
     // score, large and faint in the background
-    ctx.fillStyle = css.getPropertyValue('--field-score').trim() || 'rgba(255,255,255,.12)';
-    ctx.font = `800 26px ${css.fontFamily}`;
+    ctx.fillStyle = th.score;
+    ctx.font = `800 26px ${th.font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(d.score[0]), FIELD_W / 4, FIELD_H / 2);
     ctx.fillText(String(d.score[1]), (FIELD_W * 3) / 4, FIELD_H / 2);
     // ball trail
     const trail = fx.current.trail;
-    const ballColor = css.getPropertyValue('--ball').trim() || '#fff';
+    const ballColor = th.ball;
     for (let i = 0; i < trail.length; i++) {
       const frac = (i + 1) / (trail.length + 1);
       ctx.globalAlpha = frac * 0.25;
@@ -123,12 +194,24 @@ export function Paddle({ player }: { player: string }) {
       }
     }
     ctx.globalAlpha = 1;
-    // paddles
+    // paddles (cheap layered alpha halo instead of shadowBlur so hits never spike frame time)
     const paddle = (x: number, y: number, color: string, glow: number) => {
-      ctx.fillStyle = color;
-      ctx.shadowColor = glow > 0 ? '#ffffff' : color;
-      ctx.shadowBlur = 6 + glow * 10;
       const extra = glow * 1.1;
+      if (glow > 0.05) {
+        ctx.globalAlpha = glow * 0.34;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(
+          x - PADDLE_W / 2 - 1.5 - extra / 2,
+          y - PADDLE_H / 2 - 1.5 - extra * 0.6,
+          PADDLE_W + 3 + extra,
+          PADDLE_H + 3 + extra * 1.2,
+          (PADDLE_W + 3 + extra) / 2,
+        );
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = color;
       ctx.beginPath();
       ctx.roundRect(
         x - PADDLE_W / 2 - extra / 2,
@@ -146,18 +229,20 @@ export function Paddle({ player }: { player: string }) {
         ctx.fill();
         ctx.globalAlpha = 1;
       }
-      ctx.shadowBlur = 0;
     };
-    paddle(PADDLE_X, d.left, '#fb923c', fx.current.leftGlow);
-    paddle(FIELD_W - PADDLE_X, d.right, '#0ea5e9', fx.current.rightGlow);
-    // ball
+    paddle(PADDLE_X, d.left, th.left, fx.current.leftGlow);
+    paddle(FIELD_W - PADDLE_X, d.right, th.right, fx.current.rightGlow);
+    // ball (subtle translucent outer halo, no expensive shadowBlur)
+    ctx.globalAlpha = 0.22;
     ctx.fillStyle = ballColor;
-    ctx.shadowColor = ballColor;
-    ctx.shadowBlur = 5;
+    ctx.beginPath();
+    ctx.arc(d.ball.x, d.ball.y, BALL_R * 1.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = ballColor;
     ctx.beginPath();
     ctx.arc(d.ball.x, d.ball.y, BALL_R, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowBlur = 0;
   };
 
   // the game loop – only while playing and visible
@@ -179,11 +264,11 @@ export function Paddle({ player }: { player: string }) {
       fx.current.bursts.push({ x, y, color, age: 0, dur: 0.28, sparks });
     };
     const tick = (time: number) => {
-      const dt = Math.min(0.05, (time - last) / 1000);
+      const dt = Math.min(0.033, Math.max(0, (time - last) / 1000));
       last = time;
       if (document.visibilityState === 'visible') {
         let d = duel.current;
-        if (mode === 'solo') d = { ...d, right: aiMove(d, dt) };
+        if (mode === 'solo') d = { ...d, right: aiMove(d, dt, AI_SKILL[diff]) };
         const r = step(d, dt);
         duel.current = r.duel;
         const curFx = fx.current;
@@ -201,11 +286,11 @@ export function Paddle({ player }: { player: string }) {
           const hitLeft = r.duel.ball.vx > 0;
           if (hitLeft) curFx.leftGlow = 1;
           else curFx.rightGlow = 1;
-          spawnBurst(r.duel.ball.x, r.duel.ball.y, hitLeft ? '#fb923c' : '#0ea5e9', hitLeft ? 1 : -1);
+          spawnBurst(r.duel.ball.x, r.duel.ball.y, hitLeft ? themeRef.current.left : themeRef.current.right, hitLeft ? 1 : -1);
           playSound('gameHit', { pitch: hitLeft ? 1 : 0.94 });
           haptic('hit');
         } else if (r.event === 'wall') {
-          spawnBurst(r.duel.ball.x, r.duel.ball.y, 'rgba(255,255,255,0.7)', 0);
+          spawnBurst(r.duel.ball.x, r.duel.ball.y, themeRef.current.wallBurst, 0);
           playSound('gameWall');
           haptic('tap');
         } else if (r.event === 'pointLeft' || r.event === 'pointRight') {
@@ -231,7 +316,7 @@ export function Paddle({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() reads the latest refs; restarting the loop on every render is not wanted
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, mode, size.width, size.height]);
+  }, [phase, mode, diff, themes.paddle, size.width, size.height]);
 
   // fingers: the left half moves the left paddle, the right half the right one (solo: everything moves left)
   const onPointer = (e: RPointerEvent<HTMLDivElement>) => {
@@ -264,7 +349,7 @@ export function Paddle({ player }: { player: string }) {
           : t('games.paddle.tabletWins');
 
   return (
-    <div className="game paddle">
+    <div className="game paddle" data-board-theme={themes.paddle}>
       <div className="game-bar">
         <div className="segmented small" role="tablist">
           {(['duo', 'solo'] as const).map((m) => (
@@ -279,6 +364,33 @@ export function Paddle({ player }: { player: string }) {
             </button>
           ))}
         </div>
+        {mode === 'solo' && (
+          <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
+            {(['easy', 'medium', 'hard'] as const).map((d) => (
+              <button
+                key={d}
+                role="tab"
+                aria-selected={diff === d}
+                className={diff === d ? 'active' : ''}
+                onClick={() => (setDiff(d), (duel.current = newDuel()), setPhase('ready'))}
+              >
+                {t(`games.mines.${d}`)}
+              </button>
+            ))}
+          </div>
+        )}
+        <select
+          className="game-theme-select"
+          aria-label={t('games.theme')}
+          value={themes.paddle}
+          onChange={(e) => updateGamesThemes({ paddle: e.target.value as PaddleTheme })}
+        >
+          {PADDLE_THEMES.map((id) => (
+            <option key={id} value={id}>
+              {t(`games.paddle.themes.${id}`)}
+            </option>
+          ))}
+        </select>
         <span className="game-spacer" />
         {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
       </div>

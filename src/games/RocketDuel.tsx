@@ -14,15 +14,50 @@ import {
   newRocketMatch,
   playerPos,
   pullToVelocity,
+  rocketStageSpec,
   rocketWinner,
   stepRocket,
   type RocketMatch,
   type Turn,
 } from './logic/rockets';
-import { submitResult, useRecords } from './store';
+import { ROCKET_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type RocketTheme } from './store';
 import { Result } from './shared';
 
 type Mode = 'duo' | 'solo';
+
+const BATTLEGROUND_THEMES: Record<
+  RocketTheme,
+  {
+    sky: [string, string, string];
+    earth: [string, string];
+    ridge: string;
+    stars: boolean;
+    sun?: { x: number; y: number; r: number; color: string };
+    grid?: boolean;
+  }
+> = {
+  night: { sky: ['#0f172a', '#1e293b', '#334155'], earth: ['#334155', '#0f172a'], ridge: '#34d399', stars: true },
+  desert: {
+    sky: ['#7c2d12', '#ea580c', '#fed7aa'],
+    earth: ['#b45309', '#451a03'],
+    ridge: '#fbbf24',
+    stars: false,
+    sun: { x: 122, y: 22, r: 10, color: 'rgba(254, 240, 138, 0.85)' },
+  },
+  arctic: {
+    sky: ['#0c4a6e', '#0284c7', '#bae6fd'],
+    earth: ['#cbd5e1', '#475569'],
+    ridge: '#f8fafc',
+    stars: true,
+  },
+  cyber: {
+    sky: ['#090d16', '#1e1b4b', '#3b0764'],
+    earth: ['#1e1b4b', '#090d16'],
+    ridge: '#e879f9',
+    stars: false,
+    grid: true,
+  },
+};
 
 interface Explosion {
   x: number;
@@ -50,6 +85,7 @@ const STARS = Array.from({ length: 24 }, (_, i) => ({
 /** Artillery rocket duel with Angry-Birds-style slingshot aim directly from the active character. */
 export function RocketDuel({ player }: { player: string }) {
   const [mode, setMode] = useState<Mode>('duo');
+  const [stage, setStage] = useState(1);
   const [over, setOver] = useState<{ winner: Turn; record: boolean } | null>(null);
   const [hud, setHud] = useState(() => ({ hp: [START_HP, START_HP] as [number, number], turn: 'left' as Turn, wind: 0 }));
   const [wrapRef, size] = useSize<HTMLDivElement>();
@@ -63,7 +99,13 @@ export function RocketDuel({ player }: { player: string }) {
     shake: 0,
   });
   const aiTimerRef = useRef<number | undefined>(undefined);
+  const themes = useGamesThemes();
+  const themeRef = useRef<RocketTheme>(themes.rockets);
   const wins = useRecords().rockets?.[player] ?? 0;
+
+  useEffect(() => {
+    themeRef.current = themes.rockets;
+  }, [themes.rockets]);
 
   const syncHud = (m: RocketMatch) => {
     setHud((prev) =>
@@ -108,30 +150,57 @@ export function RocketDuel({ player }: { player: string }) {
     ctx.translate(ox + shakeX * s, oy + shakeY * s);
     ctx.scale(s, s);
 
-    // Sky gradient
+    // Sky gradient (themed battleground)
+    const bgTheme = BATTLEGROUND_THEMES[themeRef.current];
     const sky = ctx.createLinearGradient(0, 0, 0, ROCKET_H);
-    sky.addColorStop(0, '#0f172a');
-    sky.addColorStop(0.65, '#1e293b');
-    sky.addColorStop(1, '#334155');
+    sky.addColorStop(0, bgTheme.sky[0]);
+    sky.addColorStop(0.65, bgTheme.sky[1]);
+    sky.addColorStop(1, bgTheme.sky[2]);
     ctx.fillStyle = sky;
     ctx.beginPath();
     ctx.roundRect(0, 0, ROCKET_W, ROCKET_H, 5);
     ctx.fill();
 
-    // Subtle stars
-    ctx.fillStyle = '#ffffff';
-    for (const st of STARS) {
-      ctx.globalAlpha = st.a;
+    if (bgTheme.grid) {
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.lineWidth = 0.35;
+      for (let gx = 16; gx < ROCKET_W; gx += 16) {
+        ctx.beginPath();
+        ctx.moveTo(gx, 0);
+        ctx.lineTo(gx, ROCKET_H);
+        ctx.stroke();
+      }
+      for (let gy = 16; gy < ROCKET_H; gy += 16) {
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        ctx.lineTo(ROCKET_W, gy);
+        ctx.stroke();
+      }
+    }
+
+    if (bgTheme.sun) {
+      ctx.fillStyle = bgTheme.sun.color;
       ctx.beginPath();
-      ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+      ctx.arc(bgTheme.sun.x, bgTheme.sun.y, bgTheme.sun.r, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
+
+    // Subtle stars / snow
+    if (bgTheme.stars) {
+      ctx.fillStyle = '#ffffff';
+      for (const st of STARS) {
+        ctx.globalAlpha = st.a;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
 
     // Terrain body
     const earth = ctx.createLinearGradient(0, 40, 0, ROCKET_H);
-    earth.addColorStop(0, '#334155');
-    earth.addColorStop(1, '#0f172a');
+    earth.addColorStop(0, bgTheme.earth[0]);
+    earth.addColorStop(1, bgTheme.earth[1]);
     ctx.fillStyle = earth;
     ctx.beginPath();
     ctx.moveTo(0, ROCKET_H);
@@ -142,8 +211,8 @@ export function RocketDuel({ player }: { player: string }) {
     ctx.fill();
 
     // Top ridge accent
-    ctx.strokeStyle = '#34d399';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = bgTheme.ridge;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let x = 0; x < ROCKET_W; x++) {
       const gy = groundYAt(m.terrain, x);
@@ -255,10 +324,14 @@ export function RocketDuel({ player }: { player: string }) {
       ctx.arc(pos.x + (side === 'left' ? 1.2 : -1.2), pos.y, 1.15, 0, Math.PI * 2);
       ctx.fill();
 
-      // Tiny hearts directly above unit
+      // Tiny hearts directly above unit (centered dynamically around unit HP)
       ctx.fillStyle = '#f43f5e';
+      const totalHearts = Math.max(
+        hp,
+        mode === 'solo' ? (side === 'left' ? rocketStageSpec(stage).playerHp : rocketStageSpec(stage).enemyHp) : START_HP,
+      );
       for (let h = 0; h < hp; h++) {
-        const hx = pos.x + (h - (START_HP - 1) / 2) * 3.1;
+        const hx = pos.x + (h - (totalHearts - 1) / 2) * 3.1;
         const hy = pos.y - 6.2;
         ctx.beginPath();
         ctx.arc(hx, hy, 1.05, 0, Math.PI * 2);
@@ -368,7 +441,8 @@ export function RocketDuel({ player }: { player: string }) {
             puffAccum = 0;
             fx.puffs.push({ x: cur.rocket.x, y: cur.rocket.y, age: 0, r: 0.7 });
           }
-          const res = stepRocket(cur, dt);
+          const maxWind = mode === 'solo' ? rocketStageSpec(stage).maxWind : 11;
+          const res = stepRocket(cur, dt, Math.random, maxWind);
           matchRef.current = res.match;
           if (res.event) {
             if (res.event.type === 'impact') {
@@ -414,7 +488,7 @@ export function RocketDuel({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() uses refs directly so the loop never tears down mid-flight
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, size.width, size.height, player, wins, over]);
+  }, [mode, stage, size.width, size.height, player, wins, over, themes.rockets]);
 
   // Solo AI turn trigger
   useEffect(() => {
@@ -424,13 +498,13 @@ export function RocketDuel({ player }: { player: string }) {
       const m = matchRef.current;
       if (m.turn !== 'right' || m.rocket) return;
       const from = playerPos(m.terrain, 'right');
-      const { vx, vy } = aiAimRocket(m);
+      const { vx, vy } = aiAimRocket(m, Math.random, rocketStageSpec(stage).aiSpread);
       matchRef.current = { ...m, rocket: { x: from.x, y: from.y, vx, vy, owner: 'right' } };
       playSound('gameHit', { pitch: 0.85 });
       haptic('tap');
     }, 650);
     return () => window.clearTimeout(aiTimerRef.current);
-  }, [mode, hud.turn, over, hud.hp]);
+  }, [mode, stage, hud.turn, over, hud.hp]);
 
   const toField = (clientX: number, clientY: number, rect: DOMRect) => {
     const { s, ox, oy } = geometry();
@@ -475,12 +549,13 @@ export function RocketDuel({ player }: { player: string }) {
     haptic('hit');
   };
 
-  const restart = (nextMode = mode) => {
+  const restart = (nextMode = mode, nextStage = nextMode === 'solo' ? (nextMode !== mode ? 1 : stage) : 1) => {
     window.clearTimeout(aiTimerRef.current);
     dragRef.current = null;
     fxRef.current = { puffs: [], explosions: [], shake: 0 };
-    matchRef.current = newRocketMatch();
+    matchRef.current = nextMode === 'solo' ? newRocketMatch(Math.random, nextStage) : newRocketMatch();
     setMode(nextMode);
+    setStage(nextStage);
     setOver(null);
     syncHud(matchRef.current);
     playSound('gameSelect');
@@ -512,6 +587,7 @@ export function RocketDuel({ player }: { player: string }) {
             </button>
           ))}
         </div>
+        {mode === 'solo' && <span className="game-stat big">{t('games.bricks.level', { n: stage })}</span>}
         <span className="game-stat">
           {t('games.rockets.wind')}: {windDir} {windStr}
         </span>
@@ -522,9 +598,21 @@ export function RocketDuel({ player }: { player: string }) {
               ? t('games.rockets.turnTablet')
               : t('games.rockets.turnRight')}
         </span>
+        <select
+          className="game-theme-select"
+          aria-label={t('games.theme')}
+          value={themes.rockets}
+          onChange={(e) => updateGamesThemes({ rockets: e.target.value as RocketTheme })}
+        >
+          {ROCKET_THEMES.map((id) => (
+            <option key={id} value={id}>
+              {t(`games.rockets.themes.${id}`)}
+            </option>
+          ))}
+        </select>
         <span className="game-spacer" />
         {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
-        <button className="btn" onClick={() => restart(mode)}>
+        <button className="btn" onClick={() => restart(mode, mode === 'solo' ? 1 : 1)}>
           {t('games.newGame')}
         </button>
       </div>
@@ -548,7 +636,9 @@ export function RocketDuel({ player }: { player: string }) {
             title={resultTitle}
             text={`${'❤️'.repeat(Math.max(0, hud.hp[0])) || '💥'} : ${'❤️'.repeat(Math.max(0, hud.hp[1])) || '💥'}`}
             record={over.record}
-            onAgain={() => restart(mode)}
+            nextLabel={mode === 'solo' && over.winner === 'left' ? t('games.rockets.nextLevel') : undefined}
+            onNext={mode === 'solo' && over.winner === 'left' ? () => restart('solo', stage + 1) : undefined}
+            onAgain={() => restart(mode, mode === 'solo' && over.winner === 'left' ? 1 : stage)}
           />
         )}
       </div>

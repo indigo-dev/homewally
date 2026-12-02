@@ -19,6 +19,8 @@ import { listModels, toStandardJsonSchema, understand as understandAny, VoiceErr
 import { activeApiKey, activeModel, defaultModelFor, isVoiceConfigured } from './settings';
 import { onCalendarRequest, requestCalendar } from '../lib/calendarNav';
 import { onTimetableRequest, requestTimetable } from '../lib/timetableNav';
+import { onGameRequest, requestGame } from '../lib/gamesNav';
+import { GAME_IDS } from '../games/store';
 import { BUILTIN, type ListEntry, type ShopItem } from '../lib/shopping';
 import type { Todo } from '../lib/todos';
 import type { Member } from '../types';
@@ -156,6 +158,46 @@ describe('parseCommand', () => {
     const ctx = { now: new Date(2026, 10, 29, 10, 0), members: ['Jan'], places: ['Berlin'], pantry: [] };
     expect(buildPrompt(ctx, 'de')).toContain('askHighscores');
     expect(buildPrompt(ctx, 'en')).toContain('askHighscores');
+  });
+
+  it('parses show.game for every built-in game and lists all GAME_IDS in DE and EN prompts', () => {
+    for (const id of GAME_IDS) {
+      const direct = parseCommand({ transcript: `Starte ${id}`, show: { module: 'games', game: id } });
+      expect(direct.show).toEqual({ module: 'games', members: [], view: undefined, date: undefined, game: id });
+      expect(isQuiet(direct)).toBe(true);
+
+      const implicit = parseCommand({ transcript: `Starte ${id}`, show: { module: 'none', game: id } });
+      expect(implicit.show).toEqual({ module: 'games', members: [], view: undefined, date: undefined, game: id });
+    }
+    expect(parseCommand({ show: { module: 'games', game: 'chess' } }).show).toEqual({
+      module: 'games',
+      members: [],
+      view: undefined,
+      date: undefined,
+      game: undefined,
+    });
+    expect(parseCommand({ show: { module: 'calendar', game: 'minigolf' } }).show).toEqual({
+      module: 'calendar',
+      members: [],
+      view: undefined,
+      date: undefined,
+      game: undefined,
+    });
+
+    const ctx = { now: new Date(2026, 10, 29, 10, 0), members: ['Jan'], places: ['Berlin'], pantry: [] };
+    const de = buildPrompt(ctx, 'de');
+    const en = buildPrompt(ctx, 'en');
+    for (const id of GAME_IDS) {
+      expect(de).toContain(id);
+      expect(en).toContain(id);
+    }
+
+    const got: string[] = [];
+    requestGame('minigolf');
+    const off = onGameRequest((id) => got.push(id));
+    requestGame('pool');
+    off();
+    expect(got).toEqual(['minigolf', 'pool']);
   });
 });
 

@@ -36,6 +36,9 @@ export interface GolfCourse {
   gate?: MovingGate;
 }
 
+export const MG_COURSE_LENGTHS = [3, 6, 9] as const;
+export type MinigolfLength = (typeof MG_COURSE_LENGTHS)[number];
+
 export const COURSES: readonly GolfCourse[] = [
   // 1: Straight starter with a center blocker
   {
@@ -110,6 +113,55 @@ export const COURSES: readonly GolfCourse[] = [
     ],
     sand: [{ x: 60, y: 18, w: 26, h: 22 }],
     water: [{ x: 108, y: 58, w: 42, h: 32 }],
+  },
+  // 7: Twin Ricochet Pillars
+  {
+    par: 3,
+    tee: { x: 22, y: 50 },
+    hole: { x: 136, y: 50 },
+    walls: [
+      { x: 56, y: 20, w: 7, h: 26 },
+      { x: 56, y: 54, w: 7, h: 26 },
+      { x: 98, y: 32, w: 7, h: 36 },
+    ],
+    sand: [
+      { x: 112, y: 14, w: 26, h: 16 },
+      { x: 112, y: 70, w: 26, h: 16 },
+    ],
+    water: [{ x: 72, y: 40, w: 16, h: 20 }],
+  },
+  // 8: Narrow Canal & Moving Gate
+  {
+    par: 4,
+    tee: { x: 20, y: 24 },
+    hole: { x: 138, y: 76 },
+    walls: [
+      { x: 44, y: 46, w: 42, h: 7 },
+      { x: 100, y: 6, w: 6, h: 30 },
+    ],
+    sand: [{ x: 22, y: 64, w: 30, h: 22 }],
+    water: [
+      { x: 58, y: 6, w: 30, h: 26 },
+      { x: 106, y: 6, w: 44, h: 26 },
+    ],
+    gate: { cx: 103, cy: 64, spanY: 16, w: 5.5, h: 20, speed: 2.8 },
+  },
+  // 9: Grand Championship Loop
+  {
+    par: 4,
+    tee: { x: 22, y: 78 },
+    hole: { x: 136, y: 78 },
+    walls: [
+      { x: 74, y: 46, w: 12, h: 48 },
+      { x: 44, y: 6, w: 6, h: 42 },
+      { x: 110, y: 6, w: 6, h: 42 },
+    ],
+    sand: [
+      { x: 64, y: 14, w: 32, h: 18 },
+      { x: 20, y: 24, w: 16, h: 26 },
+    ],
+    water: [{ x: 122, y: 24, w: 26, h: 30 }],
+    gate: { cx: 80, cy: 38, spanY: 8, w: 18, h: 5, speed: 2.5 },
   },
 ];
 
@@ -209,6 +261,7 @@ export function stepMinigolf(
   m: GolfMatch,
   dt: number,
   duo: boolean,
+  courseCount = COURSES.length,
 ): { match: GolfMatch; events: GolfEvent[]; holeComplete: boolean; matchComplete: boolean } {
   const course = COURSES[m.holeIndex];
   const nextTime = m.time + dt;
@@ -310,7 +363,8 @@ export function stepMinigolf(
 
   const holeComplete = duo ? balls[0].sunk && balls[1].sunk : balls[0].sunk;
   if (holeComplete) {
-    const isLast = m.holeIndex >= COURSES.length - 1;
+    const totalCourses = Math.min(COURSES.length, Math.max(1, courseCount));
+    const isLast = m.holeIndex >= totalCourses - 1;
     if (isLast) {
       return {
         match: { ...m, balls, totals, time: nextTime, moving: false },

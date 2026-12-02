@@ -1,12 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { colorScheme, painter, PALETTE, paletteColors, stylePalette } from './colors';
+import { colorScheme, contrastInk, DEFAULT_ROBOT_ACCENT, normalizeHexColor, painter, PALETTE, paletteColors, stylePalette } from './colors';
 
 describe('stylePalette', () => {
   it('gives every style its own colours', () => {
     expect(stylePalette('wally')).toBe('wally');
     expect(stylePalette('minimal')).toBe('muted');
     expect(stylePalette('classic')).toBe('vivid');
+    expect(stylePalette('robot')).toBe('vivid');
     for (const p of ['vivid', 'muted', 'wally'] as const) expect(paletteColors(p)).toHaveLength(PALETTE.length);
+  });
+});
+
+describe('robot accent helpers', () => {
+  it('normalizes 3- and 6-digit hex colours and rejects invalid ones', () => {
+    expect(normalizeHexColor('#a3e635')).toBe('#a3e635');
+    expect(normalizeHexColor(' #0F8 ')).toBe('#00ff88');
+    expect(normalizeHexColor('lime')).toBeNull();
+    expect(normalizeHexColor(123)).toBeNull();
+  });
+
+  it('picks high-contrast ink for bright lime vs. deep blue accents', () => {
+    expect(contrastInk(DEFAULT_ROBOT_ACCENT)).toBe('#091100');
+    expect(contrastInk('#22d3ee')).toBe('#091100');
+    expect(contrastInk('#2563eb')).toBe('#ffffff');
+    expect(contrastInk('#000000')).toBe('#ffffff');
   });
 });
 

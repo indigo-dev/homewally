@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "study-timer",
+  "version": "1.0.0",
+  "name": {
+    "de": "Lernzeit",
+    "en": "Study Timer"
+  },
+  "description": {
+    "de": "Fokus-Timer & Lerntagebuch für Schule und Studium",
+    "en": "Focus timer & session log for school and study"
+  },
+  "icon": "⏱️",
+  "author": "HomeWally",
+  "entry": "app.html",
+  "permissions": ["storage", "family:read"],
+  "widget": {
+    "title": {
+      "de": "Lernzeit",
+      "en": "Study Timer"
+    },
+    "sizes": ["s", "m", "l"]
+  }
+}

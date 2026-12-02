@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { t } from '../i18n';
 import { LEVELS, emptyField, isLost, isWon, layMines, open, type Field, type Level } from './logic/mines';
-import { clockTime, submitResult, useRecords } from './store';
+import { MINE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes, useRecords, type MineTheme } from './store';
 import { Result } from './shared';
 import { nowMs } from './time';
 import { useSize } from '../lib/hooks';
@@ -20,6 +20,7 @@ export function Minefield({ player }: { player: string }) {
   const [end, setEnd] = useState<{ won: boolean; seconds: number; record: boolean } | null>(null);
   const hold = useRef<{ timer: number; fired: boolean } | null>(null);
   const records = useRecords();
+  const themes = useGamesThemes();
   const [stageRef, stage] = useSize<HTMLDivElement>();
   /** size of the running game (fixed at the first tap, so turning the device never breaks a game) */
   const [gameDims, setGameDims] = useState({ w: LEVELS[0].w, h: LEVELS[0].h });
@@ -89,7 +90,7 @@ export function Minefield({ player }: { player: string }) {
   const flags = fields.filter((f) => f.flag).length;
 
   return (
-    <div className="game mines">
+    <div className="game mines" data-board-theme={themes.mines}>
       <div className="game-bar">
         <div className="segmented small" role="tablist">
           {LEVELS.map((l) => (
@@ -107,6 +108,18 @@ export function Minefield({ player }: { player: string }) {
         <button className={`chip game-flag ${flagMode ? 'on' : ''}`} aria-pressed={flagMode} onClick={() => setFlagMode((m) => !m)}>
           ⚑ {t('games.mines.flag')}
         </button>
+        <select
+          className="game-theme-select"
+          aria-label={t('games.theme')}
+          value={themes.mines}
+          onChange={(e) => updateGamesThemes({ mines: e.target.value as MineTheme })}
+        >
+          {MINE_THEMES.map((id) => (
+            <option key={id} value={id}>
+              {t(`games.mines.themes.${id}`)}
+            </option>
+          ))}
+        </select>
         <span className="game-spacer" />
         <span className="game-stat">💣 {level.mines - flags}</span>
         <span className="game-stat">⏱ {clockTime(seconds)}</span>

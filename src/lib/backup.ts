@@ -10,8 +10,9 @@ import { powerSettings } from './power';
 import { weatherSettings } from './weather';
 import { dashboardLayout } from './dashboard';
 import { frameSettings } from './frame';
-import { gamesRecordsStore, gamesSettingsStore } from '../games/store';
+import { gamesRecordsStore, gamesSettingsStore, gamesThemesStore } from '../games/store';
 import { moduleOrderStore } from '../components/ModuleNav';
+import { exportAllMiniAppStates, miniAppsStore, restoreAllMiniAppStates } from '../modules/miniAppsStore';
 import { getVoiceSettings, isVoiceProvider, updateVoiceSettings, type VoiceProviderId } from '../voice/settings';
 import { t } from '../i18n';
 
@@ -26,10 +27,13 @@ export interface BackupData {
   games?: {
     settings?: unknown;
     records?: unknown;
+    themes?: unknown;
   };
   sounds?: unknown;
   power?: unknown;
   moduleOrder?: unknown;
+  miniApps?: unknown;
+  miniAppStates?: unknown;
   /** provider, model, read-aloud, TTS voice and wake-word preference only; API keys are never exported */
   voice?: {
     provider?: unknown;
@@ -62,10 +66,13 @@ export function buildBackup(cfg: AppConfig) {
       games: {
         settings: gamesSettingsStore.get(),
         records: gamesRecordsStore.get(),
+        themes: gamesThemesStore.get(),
       },
       sounds: soundSettings.get(),
       power: powerSettings.get(),
       moduleOrder: moduleOrderStore.get(),
+      miniApps: miniAppsStore.get(),
+      miniAppStates: exportAllMiniAppStates(),
       voice: {
         provider: voice.provider,
         model: voice.model,
@@ -113,9 +120,12 @@ export function parseBackup(raw: unknown): BackupPayload {
     data.games = {
       ...('settings' in d.games ? { settings: d.games.settings } : {}),
       ...('records' in d.games ? { records: d.games.records } : {}),
+      ...('themes' in d.games ? { themes: d.games.themes } : {}),
     };
   }
   if ('moduleOrder' in d) data.moduleOrder = d.moduleOrder;
+  if ('miniApps' in d) data.miniApps = d.miniApps;
+  if ('miniAppStates' in d) data.miniAppStates = d.miniAppStates;
   if ('sounds' in d) data.sounds = d.sounds;
   if ('power' in d) data.power = d.power;
   if (isRecord(d.voice)) {
@@ -157,8 +167,11 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if (d.games) {
     if ('settings' in d.games) gamesSettingsStore.restore(d.games.settings);
     if ('records' in d.games) gamesRecordsStore.restore(d.games.records);
+    if ('themes' in d.games) gamesThemesStore.restore(d.games.themes);
   }
   if ('moduleOrder' in d) moduleOrderStore.restore(d.moduleOrder);
+  if ('miniApps' in d) miniAppsStore.restore(d.miniApps);
+  if ('miniAppStates' in d) restoreAllMiniAppStates(d.miniAppStates);
   if ('sounds' in d) soundSettings.restore(d.sounds);
   if ('power' in d) powerSettings.restore(d.power);
   if (d.voice) {

@@ -7,7 +7,9 @@ import { useHolidayMarks } from '../lib/holidays';
 import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
 import { minutes, newSubject, SCHOOL_DAYS, SCHOOL_TYPES, SUBJECT_COLORS, subjectMap, subjectsFor, schoolDayName } from '../lib/school';
 import { Avatar } from '../components/Avatar';
+import { GlyphIcon } from '../components/Icon';
 import { MemberChip } from '../components/Header';
+import { TimetableSettingsModal } from './TimetableSettingsModal';
 import { useMinute } from '../lib/clock';
 import { t } from '../i18n';
 
@@ -50,6 +52,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   }
   const [editing, setEditing] = useState(false);
   const [brush, setBrush] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // voice command ("zeig den Stundenplan von Jan"): always apply requested children even if filterKey didn't change
   const kidIdsRef = useRef<Set<string>>(new Set(kids.map((k) => k.id)));
@@ -153,6 +156,14 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
               {t('timetable.edit')}
             </button>
           ))}
+        <button
+          className="icon-btn"
+          onClick={() => setSettingsOpen(true)}
+          aria-label={t('timetable.settings')}
+          title={t('timetable.settings')}
+        >
+          <GlyphIcon glyph="⚙" name="gear" />
+        </button>
       </div>{' '}
       <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} data-vt-section>
         <div className="tt-sheets">
@@ -184,6 +195,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           }}
         />
       )}
+      {settingsOpen && <TimetableSettingsModal onClose={() => setSettingsOpen(false)} />}
     </>
   );
 }

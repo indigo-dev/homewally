@@ -1731,10 +1731,14 @@
     position: absolute;
     inset: 0;
     margin: auto;
-    width: 18px;
-    height: 18px;
+    width: 19px;
+    height: 19px;
     fill: #ffffff;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+    stroke: rgba(15, 23, 42, 0.72);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
   }
   .dw-bat-readout {
     display: flex;
@@ -2056,5 +2060,73 @@
     .dw-hs.m .dw-hs-mini-boards .dw-hs-row:nth-child(n + 3) {
       display: none;
     }
+  }
+
+  /* ---------------- External Mini-App Widget */
+  .dw-miniapp {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    cursor: pointer;
+  }
+  .dw-miniapp-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .dw-miniapp-metric {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .dw-miniapp-metric strong {
+    font-size: clamp(1.3rem, 5cqh, 2.2rem);
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+  .dw-miniapp-label {
+    font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dw-miniapp-items {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .dw-miniapp-items li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.8rem;
+    padding: 4px 8px;
+    border-radius: 9px;
+    background: var(--surface-2);
+  }
+  .dw-miniapp-items li.done .dw-miniapp-item-text {
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+  .dw-miniapp-item-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dw-miniapp-item-meta {
+    flex: none;
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
   }
 }

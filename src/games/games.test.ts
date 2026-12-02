@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS, emptyField, isLost, isWon, layMines, neighbours, open } from './logic/mines';
-import { KINDS, LAYOUT, findPair, isFree, newDeal, reshuffle } from './logic/tiles';
-import { SIZE, collapse, findMatchRuns, findMatches, findMove, kindsOf, newBoard } from './logic/gems';
+import { KINDS, LAYOUT, TILE_LEVELS, findPair, isFree, newDeal, reshuffle, shouldIgnoreTileClick } from './logic/tiles';
+import { SIZE, collapse, findMatchRuns, findMatches, findMove, gemLevelTarget, kindsOf, newBoard } from './logic/gems';
 import { FIELD_H, FIELD_W, PADDLE_X, newDuel, step, winner, type Duel } from './logic/paddle';
-import { BRICK_FIELD_H, buildLevel, launchBall, newBrickGame, stepBricks } from './logic/bricks';
+import { BRICK_FIELD_H, BRICK_FIELD_W, buildLevel, dragBrickPaddle, launchBall, newBrickGame, stepBricks } from './logic/bricks';
 import {
   LEFT_X,
   RIGHT_X,
@@ -14,12 +14,13 @@ import {
   newRocketMatch,
   playerPos,
   pullToVelocity,
+  rocketStageSpec,
   rocketWinner,
   stepRocket,
 } from './logic/rockets';
 import { POCKETS, newPoolMatch, poolRemaining, pullCueShot, stepPool } from './logic/pool';
 import { COURSES, gateRect, newGolfMatch, pullPuttShot, stepMinigolf } from './logic/minigolf';
-import { gate, parseGamesSettings, type GamesSettings } from './store';
+import { gate, parseGamesSettings, parseGamesThemes, type GamesSettings } from './store';
 
 /** a small seeded random, so the tests are repeatable */
 function seeded(seed: number) {
@@ -88,6 +89,19 @@ describe('tile pairs', () => {
       }
     }
   });
+
+  it('supports brisk easy/medium boards and suppresses fall-through clicks after pointerDown', () => {
+    expect(TILE_LEVELS.map((l) => l.layout.length)).toEqual([24, 48, 72]);
+    for (const lvl of TILE_LEVELS) {
+      const deal = newDeal(seeded(3), lvl.layout, lvl.kinds);
+      expect(deal.size).toBe(lvl.layout.length);
+      expect(findPair(deal, lvl.layout)).not.toBeNull();
+    }
+    // Synthetic click after pointerDown (within 500ms or detail > 0) must be ignored so underlying tiles are not selected
+    expect(shouldIgnoreTileClick(1, 1000, 1500)).toBe(true);
+    expect(shouldIgnoreTileClick(0, 1100, 1500)).toBe(true);
+    expect(shouldIgnoreTileClick(0, 1600, 1500)).toBe(false);
+  });
 });
 
 describe('gem row', () => {
@@ -121,6 +135,8 @@ describe('gem row', () => {
     expect(fresh.has(next[0].id)).toBe(true);
     expect(drops.get(above.id)).toBe(1);
     expect(drops.get(next[0].id)).toBe(1);
+    expect(gemLevelTarget(1)).toBe(250);
+    expect(gemLevelTarget(2)).toBeGreaterThan(gemLevelTarget(1));
   });
 });
 
@@ -137,11 +153,17 @@ describe('paddle duel', () => {
 });
 
 describe('brick breaker', () => {
-  it('builds distinct patterns across levels and advances when all bricks break', () => {
+  it('builds brisk progressive patterns across levels and advances when all bricks break', () => {
     const l1 = buildLevel(1, seeded(1));
     const l2 = buildLevel(2, seeded(2));
-    expect(l1.length).toBeGreaterThan(30);
+    const l3 = buildLevel(3, seeded(3));
+    expect(l1.length).toBeGreaterThanOrEqual(14);
+    expect(l1.length).toBeLessThan(l3.length);
     expect(l2.length).not.toBe(l1.length);
+
+    expect(dragBrickPaddle(80, 10, 26)).toBe(90);
+    expect(dragBrickPaddle(80, 200, 26)).toBeLessThanOrEqual(BRICK_FIELD_W);
+    expect(dragBrickPaddle(80, -200, 26)).toBeGreaterThan(0);
 
     const g = {
       ...newBrickGame(seeded(1)),
@@ -214,10 +236,18 @@ describe('rocket duel', () => {
     const terrain = createTerrain(seeded(10));
     expect(terrain).toHaveLength(160);
     const before = terrain[80];
-    const cratered = carveCrater(terrain, 80, 6);
-    expect(cratered[80]).toBeLessThan(before);
+    const cratered = carveCrater(terrain, 80);
+    expect(before - cratered[80]).toBeGreaterThan(8);
 
-    const m = newRocketMatch(seeded(11));
+    const s1 = rocketStageSpec(1);
+    const s3 = rocketStageSpec(3);
+    expect(s1.enemyHp).toBe(2);
+    expect(s3.enemyHp).toBeGreaterThan(s1.enemyHp);
+    const stage1Match = newRocketMatch(seeded(11), 1);
+    expect(stage1Match.hp).toEqual([3, 2]);
+    expect(newRocketMatch(seeded(11), 3).hp).toEqual([3, 3]);
+
+    const m = stage1Match;
     const rightP = playerPos(m.terrain, 'right');
     const hitMatch = {
       ...m,
@@ -225,7 +255,7 @@ describe('rocket duel', () => {
     };
     const res = stepRocket(hitMatch, 0.02, seeded(12));
     expect(res.event).toMatchObject({ type: 'impact', hit: 'right' });
-    expect(res.match.hp[1]).toBe(2);
+    expect(res.match.hp[1]).toBe(1);
     expect(res.match.turn).toBe('right');
     expect(rocketWinner([3, 0])).toBe('left');
     expect(rocketWinner([0, 2])).toBe('right');
@@ -238,7 +268,8 @@ describe('rocket duel', () => {
 });
 
 describe('pool billiards', () => {
-  it('racks cue + 10 object balls, converts slingshot drag, pots balls and handles cue scratches', () => {
+  it('racks 6 or 10 object balls, converts slingshot drag, pots balls and handles cue scratches', () => {
+    expect(poolRemaining(newPoolMatch(6).balls)).toBe(6);
     const m = newPoolMatch();
     expect(m.balls).toHaveLength(11);
     expect(poolRemaining(m.balls)).toBe(10);
@@ -274,12 +305,27 @@ describe('pool billiards', () => {
 });
 
 describe('mini golf', () => {
-  it('defines 6 courses, computes putts, sinks ball into cup, and applies water penalty', () => {
-    expect(COURSES).toHaveLength(6);
+  it('defines 9 progressive courses, computes putts, sinks ball into cup, and applies water penalty', () => {
+    expect(COURSES).toHaveLength(9);
     expect(pullPuttShot(24, 50, 24.5, 50).valid).toBe(false);
     const putt = pullPuttShot(24, 50, 10, 50);
     expect(putt.valid).toBe(true);
     expect(putt.vx).toBeGreaterThan(0);
+
+    // 3-hole sprint finishes cleanly after hole 3
+    const hole3 = COURSES[2].hole;
+    const sprintEnd = stepMinigolf(
+      {
+        ...newGolfMatch(),
+        holeIndex: 2,
+        moving: true,
+        balls: [{ ...newGolfMatch().balls[0], x: hole3.x, y: hole3.y, vx: 10, vy: 0, holeStrokes: 2 }, newGolfMatch().balls[1]],
+      },
+      0.02,
+      false,
+      3,
+    );
+    expect(sprintEnd.matchComplete).toBe(true);
 
     // Moving gate oscillates cleanly on course 5
     const g5 = COURSES[4].gate!;
@@ -330,6 +376,37 @@ describe('games settings', () => {
     expect(parseGamesSettings(undefined)).toEqual({ enabled: true, dailyMinutes: 0, from: 0, to: 24 });
     expect(parseGamesSettings({ dailyMinutes: 30 }).enabled).toBe(true);
     expect(parseGamesSettings({ enabled: false }).enabled).toBe(false);
+    expect(parseGamesThemes(undefined)).toEqual({
+      mines: 'classic',
+      tiles: 'classic',
+      gems: 'jewels',
+      paddle: 'midnight',
+      bricks: 'arcade',
+      rockets: 'night',
+      pool: 'emerald',
+      minigolf: 'modern',
+    });
+    expect(
+      parseGamesThemes({
+        mines: 'volcano',
+        tiles: 'ocean',
+        gems: 'nope',
+        paddle: 'ice',
+        bricks: 'neon',
+        rockets: 'cyber',
+        pool: 'slate',
+        minigolf: 'night',
+      }),
+    ).toEqual({
+      mines: 'volcano',
+      tiles: 'ocean',
+      gems: 'jewels',
+      paddle: 'ice',
+      bricks: 'neon',
+      rockets: 'cyber',
+      pool: 'slate',
+      minigolf: 'night',
+    });
   });
 });
 

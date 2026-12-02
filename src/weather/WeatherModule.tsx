@@ -6,19 +6,25 @@ import { WxIcon } from './WxIcon';
 import './weather.css';
 import { Forecast } from './Forecast';
 import { AddPlace, PlacesSheet } from './Places';
+import { WeatherIconPicker } from './WeatherIconPicker';
+import { GlyphIcon } from '../components/Icon';
+import { Modal, useModalClose } from '../components/Modal';
+import { useStore } from '../store';
 import { useMinute } from '../lib/clock';
 import { t } from '../i18n';
 import { fmtTime } from '../lib/dates';
 
 const clock = (ms: number) => fmtTime(new Date(ms));
 
-/** Weather of the chosen place. Places are tabs on top; managing them opens a sheet. */
+/** Weather of the chosen place. Places are tabs on top; local settings cover weather symbols & places. */
 export function WeatherModule() {
   const now = useMinute();
+  const { settings, updateSettings } = useStore();
   const { places, activeId } = useWeatherSettings();
   const place = places.find((p) => p.id === activeId) ?? places[0];
   const { data, loading, error } = useWeather(place);
   const [sheet, setSheet] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   if (!place) {
     return (
@@ -63,6 +69,14 @@ export function WeatherModule() {
           >
             ⟳
           </button>
+          <button
+            className="icon-btn"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={t('weather.settings')}
+            title={t('weather.settings')}
+          >
+            <GlyphIcon glyph="⚙" name="gear" />
+          </button>
         </div>
       </div>{' '}
       <div className="wx-scroll" data-vt-section>
@@ -84,6 +98,71 @@ export function WeatherModule() {
         </p>
       </div>
       {sheet && <PlacesSheet onClose={() => setSheet(false)} />}
+      {settingsOpen && (
+        <WeatherSettingsModal
+          onOpenPlaces={() => {
+            setSettingsOpen(false);
+            setSheet(true);
+          }}
+          onClose={() => setSettingsOpen(false)}
+          icons={settings.weatherIcons}
+          onIcons={(weatherIcons) => updateSettings({ weatherIcons })}
+        />
+      )}
+    </div>
+  );
+}
+
+function WeatherSettingsModal({
+  icons,
+  onIcons,
+  onOpenPlaces,
+  onClose,
+}: {
+  icons: ReturnType<typeof useStore>['settings']['weatherIcons'];
+  onIcons: (v: ReturnType<typeof useStore>['settings']['weatherIcons']) => void;
+  onOpenPlaces: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal onClose={onClose} label={t('weather.settings')}>
+      <WeatherSettingsBody icons={icons} onIcons={onIcons} onOpenPlaces={onOpenPlaces} onClose={onClose} />
+    </Modal>
+  );
+}
+
+function WeatherSettingsBody({
+  icons,
+  onIcons,
+  onOpenPlaces,
+  onClose,
+}: {
+  icons: ReturnType<typeof useStore>['settings']['weatherIcons'];
+  onIcons: (v: ReturnType<typeof useStore>['settings']['weatherIcons']) => void;
+  onOpenPlaces: () => void;
+  onClose: () => void;
+}) {
+  const smoothClose = useModalClose(onClose);
+  return (
+    <div className="modal module-settings-modal">
+      <div className="module-settings-head">
+        <h2>{t('weather.settings')}</h2>
+        <button className="btn primary" onClick={smoothClose}>
+          {t('common.done')}
+        </button>
+      </div>
+      <div className="form module-settings-body">
+        <div className="field">
+          <span>{t('settings.design.weatherIcons')}</span>
+          <p className="hint muted">{t('settings.design.weatherNote')}</p>
+          <WeatherIconPicker value={icons} onChange={onIcons} />
+        </div>
+        <div className="module-settings-foot">
+          <button className="btn" onClick={onOpenPlaces}>
+            {t('weather.managePlaces')}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

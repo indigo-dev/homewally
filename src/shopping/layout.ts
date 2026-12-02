@@ -12,10 +12,10 @@ interface ListTierSpec {
 }
 
 const LIST_TIERS: readonly ListTierSpec[] = [
-  { density: 'normal', minTileW: 124, tileH: 118, gap: 10, headH: 28, groupGap: 12, hintH: 28 },
-  { density: 'medium', minTileW: 92, tileH: 86, gap: 8, headH: 24, groupGap: 10, hintH: 24 },
-  { density: 'compact', minTileW: 76, tileH: 68, gap: 6, headH: 21, groupGap: 8, hintH: 22 },
-  { density: 'xcompact', minTileW: 62, tileH: 56, gap: 5, headH: 19, groupGap: 6, hintH: 20 },
+  { density: 'normal', minTileW: 124, tileH: 118, gap: 10, headH: 24, groupGap: 10, hintH: 22 },
+  { density: 'medium', minTileW: 92, tileH: 86, gap: 8, headH: 22, groupGap: 8, hintH: 20 },
+  { density: 'compact', minTileW: 76, tileH: 68, gap: 6, headH: 20, groupGap: 7, hintH: 18 },
+  { density: 'xcompact', minTileW: 62, tileH: 56, gap: 5, headH: 18, groupGap: 6, hintH: 16 },
 ];
 
 /** Estimates pixel height of the grouped tile list for a given container width and density tier. */
@@ -38,7 +38,7 @@ export function estimateListHeight(groupSizes: readonly number[], containerW: nu
  */
 export function pickListDensity(groupSizes: readonly number[], width: number, height: number): ListDensity {
   if (groupSizes.length === 0 || width <= 0 || height <= 0) return 'normal';
-  const availH = Math.max(120, height - 32);
+  const availH = Math.max(120, height - 4);
   for (const tier of LIST_TIERS) {
     if (estimateListHeight(groupSizes, width, tier) <= availH) return tier.density;
   }

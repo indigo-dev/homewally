@@ -134,6 +134,14 @@ const PATHS = {
       <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" />
     </>
   ),
+  miniApps: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.8" />
+      <path d="M17 14v6M14 17h6" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

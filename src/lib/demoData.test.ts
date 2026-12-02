@@ -59,9 +59,10 @@ describe('demo family', () => {
       photos: frame.addDemoPhotos.mock.calls[0]?.[0].length > 0,
       holidays: cfg.settings.holidays.region !== '',
       games: true,
-      // Android-only hardware/app widgets: nothing to fill with demo data
+      // Android-only hardware/app widgets and external mini-app widgets: nothing to fill with demo data
       app: true,
       battery: true,
+      miniapp: true,
     };
     expect(Object.entries(filled).filter(([, ok]) => !ok)).toEqual([]);
 

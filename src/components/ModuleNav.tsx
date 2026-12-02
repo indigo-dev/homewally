@@ -4,15 +4,19 @@ import { useStore } from '../store';
 import { Icon } from './Icon';
 import { arrayOf, persisted, usePersisted } from '../lib/persisted';
 import { isNative } from '../native/launcher';
-import { t } from '../i18n';
+import { t, useLanguage } from '../i18n';
+import { pickLocalized } from '../modules/manifest';
+import { useMiniApps } from '../modules/miniAppsStore';
+import { isAnyModuleEnabled, isMiniAppModuleId, toMiniAppModuleId } from '../modules/registry';
 
-export type ModuleId = 'dashboard' | 'calendar' | 'timetable' | 'todos' | 'shopping' | 'weather' | 'frame' | 'games' | 'apps';
+export type BuiltInModuleId = 'dashboard' | 'calendar' | 'timetable' | 'todos' | 'shopping' | 'weather' | 'frame' | 'games' | 'apps';
+export type ModuleId = BuiltInModuleId | `miniapp:${string}`;
 
 /**
- * The dashboard always comes first; the others can be reordered by drag & drop.
- * "Apps" (start other Android apps) only exists in the Android app.
+ * The dashboard always comes first; the others (plus installed `.wma` Mini-Apps) can be reordered by drag & drop
+ * or in Settings -> Mini-Apps. "Apps" (start other Android apps) only exists in the Android app.
  */
-const MODULE_ICONS: [ModuleId, string][] = [
+const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['dashboard', '🏠'],
   ['calendar', '📅'],
   ['timetable', '🎒'],
@@ -21,10 +25,10 @@ const MODULE_ICONS: [ModuleId, string][] = [
   ['weather', '⛅'],
   ['frame', '🖼️'],
   ['games', '🎲'],
-  ...(isNative ? [['apps', '📱'] as [ModuleId, string]] : []),
+  ...(isNative ? [['apps', '📱'] as [BuiltInModuleId, string]] : []),
 ];
 
-export const MODULES: { id: ModuleId; label: string; icon: string }[] = MODULE_ICONS.map(([id, icon]) => ({
+export const MODULES: { id: BuiltInModuleId; label: string; icon: string }[] = MODULE_ICONS.map(([id, icon]) => ({
   id,
   icon,
   get label() {
@@ -33,19 +37,44 @@ export const MODULES: { id: ModuleId; label: string; icon: string }[] = MODULE_I
 }));
 
 const ORDER_KEY = 'fc.moduleOrder';
-const SORTABLE = MODULES.filter((m) => m.id !== 'dashboard').map((m) => m.id);
+const SORTABLE: BuiltInModuleId[] = MODULES.filter((m) => m.id !== 'dashboard').map((m) => m.id);
+const MINIAPP_ORDER_RE = /^miniapp:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const HOLD_MS = 380;
 
+const isValidOrderEntry = (id: unknown): id is ModuleId =>
+  typeof id === 'string' && (SORTABLE.includes(id as BuiltInModuleId) || MINIAPP_ORDER_RE.test(id));
+
 export const moduleOrderStore = persisted<ModuleId[]>(ORDER_KEY, (raw) => {
-  const known = arrayOf(raw, (id): id is ModuleId => SORTABLE.includes(id as ModuleId));
+  const known = arrayOf(raw, isValidOrderEntry);
   // modules added later go to the end
   return [...new Set([...known, ...SORTABLE])];
 });
 const orderStore = moduleOrderStore;
-const setOrder = (order: ModuleId[]) => orderStore.set(order);
+export const setModuleOrder = (order: ModuleId[]) => orderStore.set(order);
+
+/** Moves a sortable module up/left (-1) or down/right (+1) among visible modules in the order store. */
+export function moveModuleInOrder(id: ModuleId, dir: -1 | 1, candidates: readonly ModuleId[]): void {
+  const current = orderStore.get();
+  const full = [...new Set([...current, ...candidates])];
+  const visible = full.filter((x) => candidates.includes(x));
+  const vi = visible.indexOf(id);
+  const vj = vi + dir;
+  if (vi < 0 || vj < 0 || vj >= visible.length) return;
+  const targetId = visible[vj];
+  const a = full.indexOf(id);
+  const b = full.indexOf(targetId);
+  if (a < 0 || b < 0) return;
+  const next = [...full];
+  [next[a], next[b]] = [next[b], next[a]];
+  orderStore.set(next);
+}
 
 /** position of a module in the navigation as the user sorted it */
-export const navIndex = (id: ModuleId) => (id === 'dashboard' ? 0 : orderStore.get().indexOf(id) + 1);
+export const navIndex = (id: ModuleId) => {
+  if (id === 'dashboard') return 0;
+  const idx = orderStore.get().indexOf(id);
+  return idx >= 0 ? idx + 1 : orderStore.get().length + 1;
+};
 
 interface Drag {
   id: ModuleId;
@@ -74,6 +103,8 @@ export function ModuleNav({
   const order = usePersisted(orderStore);
   const games = useGamesSettings();
   const { settings } = useStore();
+  const miniApps = useMiniApps();
+  const lang = useLanguage();
   const [dragging, setDragging] = useState<ModuleId | null>(null);
   const drag = useRef<Drag | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -168,12 +199,23 @@ export function ModuleNav({
     }
     const next = [...others];
     next.splice(idx, 0, d.id);
-    if (next.join() !== order.join()) setOrder(next);
+    if (next.join() !== order.join()) setModuleOrder(next);
   };
 
-  // the games corner only appears when it is switched on for this device, the timetable only with the school area
-  const list = [MODULES[0], ...order.map((id) => MODULES.find((m) => m.id === id)!)].filter(
-    (m) => (m.id !== 'games' || games.enabled) && (m.id !== 'timetable' || settings.schoolEnabled),
+  // Core (`dashboard` + `calendar`) plus active Mini-Apps (built-in & installed `.wma`) in user order
+  const extItems = miniApps.installed.map((app) => ({
+    id: toMiniAppModuleId(app.manifest.id),
+    icon: app.manifest.icon,
+    label: pickLocalized(app.manifest.name, app.manifest.id, lang),
+    external: true as const,
+  }));
+  const allById = new Map<ModuleId, { id: ModuleId; icon: string; label: string; external?: boolean }>([
+    ...MODULES.map((m) => [m.id, m] as const),
+    ...extItems.map((m) => [m.id, m] as const),
+  ]);
+  const orderedIds: ModuleId[] = [...new Set([...order, ...extItems.map((m) => m.id)])];
+  const list = [MODULES[0], ...orderedIds.map((id) => allById.get(id)).filter((m): m is NonNullable<typeof m> => Boolean(m))].filter((m) =>
+    isAnyModuleEnabled(m.id, settings.schoolEnabled, games.enabled, miniApps),
   );
 
   return (
@@ -205,10 +247,18 @@ export function ModuleNav({
             onSelect(m.id);
           }}
         >
-          <span className="module-icon ui-glyph" aria-hidden>
-            {m.icon}
-          </span>
-          <Icon name={m.id} className="module-svg" />
+          {isMiniAppModuleId(m.id) ? (
+            <span className="module-ext-icon" aria-hidden>
+              {m.icon}
+            </span>
+          ) : (
+            <>
+              <span className="module-icon ui-glyph" aria-hidden>
+                {m.icon}
+              </span>
+              <Icon name={m.id} className="module-svg" />
+            </>
+          )}
           <span className="module-label">{m.label}</span>
         </button>
       ))}

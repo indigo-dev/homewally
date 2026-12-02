@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
 import { useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
-import { Modal } from '../components/Modal';
+import { GlyphIcon } from '../components/Icon';
+import { Modal, useModalClose } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import type { SymbolSet } from '../lib/symbols';
+import { SymbolPicker } from './SymbolPicker';
 import { pickListDensity, planFullscreenLayout } from './layout';
 import type { Paint } from '../lib/colors';
 import { useStore } from '../store';
@@ -78,10 +81,11 @@ type UndoAction = { kind: 'one'; entry: ListEntry; name: string } | { kind: 'cle
 
 export function ShoppingModule() {
   const shop = useShopping();
-  const { paint } = useStore();
+  const { paint, settings, updateSettings } = useStore();
   const [pane, setPane] = useState<Pane>('list');
   const [query, setQuery] = useState('');
   const [editMode, setEditMode] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   /** pantry filter; empty = all departments */
   const cats = usePersisted(catsStore);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
@@ -237,52 +241,62 @@ export function ShoppingModule() {
           <div className="shop-pane-head">
             <h2>{t('shopping.title')}</h2>
             {listCount > 0 && <span className="shop-count">{listCount}</span>}
-            {listCount > 0 && (
-              <div className="shop-head-actions">
-                <button
-                  className="btn shop-clear-btn"
-                  onClick={() => setConfirmClear(true)}
-                  aria-label={t('shopping.clearList')}
-                  title={t('shopping.clearList')}
-                >
-                  <svg
-                    viewBox="0 0 20 20"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
+            <div className="shop-head-actions">
+              {listCount > 0 && (
+                <>
+                  <button
+                    className="btn shop-clear-btn"
+                    onClick={() => setConfirmClear(true)}
+                    aria-label={t('shopping.clearList')}
+                    title={t('shopping.clearList')}
                   >
-                    <path d="M3.5 5.5h13M8 3.5h4M6 5.5l.7 10.5a1.3 1.3 0 0 0 1.3 1.2h4a1.3 1.3 0 0 0 1.3-1.2L14 5.5M8.5 9v5M11.5 9v5" />
-                  </svg>
-                  <span>{t('shopping.clearList')}</span>
-                </button>
-                <button
-                  className="btn shop-fs-btn"
-                  onClick={() => setFullscreen(true)}
-                  aria-label={t('shopping.fullscreen')}
-                  title={t('shopping.fullscreen')}
-                >
-                  <svg
-                    viewBox="0 0 20 20"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
+                    <svg
+                      viewBox="0 0 20 20"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M3.5 5.5h13M8 3.5h4M6 5.5l.7 10.5a1.3 1.3 0 0 0 1.3 1.2h4a1.3 1.3 0 0 0 1.3-1.2L14 5.5M8.5 9v5M11.5 9v5" />
+                    </svg>
+                    <span>{t('shopping.clearList')}</span>
+                  </button>
+                  <button
+                    className="btn shop-fs-btn"
+                    onClick={() => setFullscreen(true)}
+                    aria-label={t('shopping.fullscreen')}
+                    title={t('shopping.fullscreen')}
                   >
-                    <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" />
-                  </svg>
-                  <span>{t('shopping.fullscreen')}</span>
-                </button>
-              </div>
-            )}
+                    <svg
+                      viewBox="0 0 20 20"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" />
+                    </svg>
+                    <span>{t('shopping.fullscreen')}</span>
+                  </button>
+                </>
+              )}
+              <button
+                className="icon-btn shop-settings-btn"
+                onClick={() => setSettingsOpen(true)}
+                aria-label={t('shopping.settings')}
+                title={t('shopping.settings')}
+              >
+                <GlyphIcon glyph="⚙" name="gear" />
+              </button>
+            </div>
           </div>
           <div className="shop-scroll" ref={listScrollRef}>
             {listCount === 0 ? (
@@ -500,6 +514,13 @@ export function ShoppingModule() {
         </ConfirmDialog>
       )}
       {fullscreen && listCount > 0 && <FullscreenList groups={listGroups} count={listCount} onClose={() => setFullscreen(false)} />}
+      {settingsOpen && (
+        <ShoppingSettingsModal
+          symbols={settings.symbols}
+          onChange={(symbols) => updateSettings({ symbols })}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
     </>
   );
 }
@@ -681,5 +702,49 @@ function ItemEditor({
         </div>
       </div>
     </Modal>
+  );
+}
+
+function ShoppingSettingsModal({
+  symbols,
+  onChange,
+  onClose,
+}: {
+  symbols: SymbolSet;
+  onChange: (v: SymbolSet) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal onClose={onClose} label={t('shopping.settings')}>
+      <ShoppingSettingsBody symbols={symbols} onChange={onChange} onClose={onClose} />
+    </Modal>
+  );
+}
+
+function ShoppingSettingsBody({
+  symbols,
+  onChange,
+  onClose,
+}: {
+  symbols: SymbolSet;
+  onChange: (v: SymbolSet) => void;
+  onClose: () => void;
+}) {
+  const smoothClose = useModalClose(onClose);
+  return (
+    <div className="modal module-settings-modal">
+      <div className="module-settings-head">
+        <h2>{t('shopping.settings')}</h2>
+        <button className="btn primary" onClick={smoothClose}>
+          {t('common.done')}
+        </button>
+      </div>
+      <div className="form module-settings-body">
+        <div className="field">
+          <span>{t('settings.design.shoppingTitle')}</span>
+          <SymbolPicker value={symbols} onChange={onChange} />
+        </div>
+      </div>
+    </div>
   );
 }

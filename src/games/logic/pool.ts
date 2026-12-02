@@ -69,14 +69,17 @@ const BALL_COLORS = [
 
 export const CUE_SPOT = { x: POOL_W * 0.27, y: POOL_H / 2 };
 
-export function newPoolMatch(): PoolMatch {
+export type PoolRackSize = 6 | 10;
+
+export function newPoolMatch(rackSize: PoolRackSize = 10): PoolMatch {
   const balls: PoolBall[] = [{ id: 0, x: CUE_SPOT.x, y: CUE_SPOT.y, vx: 0, vy: 0, color: BALL_COLORS[0], potted: false }];
   const apexX = POOL_W * 0.68;
   const apexY = POOL_H / 2;
   const dx = BALL_R * 1.82;
   const dy = BALL_R * 1.08;
+  const rows = rackSize === 6 ? 3 : 4;
   let id = 1;
-  for (let row = 0; row < 4; row++) {
+  for (let row = 0; row < rows; row++) {
     for (let col = 0; col <= row; col++) {
       balls.push({
         id,

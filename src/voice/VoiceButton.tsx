@@ -7,6 +7,10 @@ import { useBirthdays } from '../lib/birthdays';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
 import { requestTimetable } from '../lib/timetableNav';
+import { requestGame } from '../lib/gamesNav';
+import { setPlayer, useGamesSettings } from '../games/store';
+import { useMiniApps } from '../modules/miniAppsStore';
+import { isAnyModuleEnabled } from '../modules/registry';
 import { fmt } from '../lib/dates';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
 import { EVERYONE, isEmpty, isQuiet, type Command } from './command';
@@ -104,6 +108,8 @@ export function VoiceButton({
   const todos = useTodos();
   const localCal = useLocalEvents();
   const bdays = useBirthdays();
+  const games = useGamesSettings();
+  const miniApps = useMiniApps();
   const { places } = useWeatherSettings();
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
   const [level, setLevel] = useState(0);
@@ -241,22 +247,38 @@ export function VoiceButton({
 
     let shown: string | undefined;
     if (cmd.show) {
-      const { module, view, date } = cmd.show;
-      const who = resolveShowMembers(members, cmd);
-      // "Stundenplan von Jan": update person filter and explicitly target TimetableModule
-      if (who.length) selectMembers(who.map((m) => m.id));
-      if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
-      if (module === 'timetable' && who.length) {
-        requestTimetable(who.length === members.length ? [] : who.map((m) => m.id));
+      const { module, view, date, game } = cmd.show;
+      if (module === 'games' && !games.enabled) {
+        const msg = t('voice.gamesOff');
+        applied.lines.push({ icon: '🎲', text: msg });
+        applied.speech.push(msg);
+      } else if (!isAnyModuleEnabled(module, settings.schoolEnabled, games.enabled, miniApps)) {
+        const msg = t('voice.moduleOff', { module: moduleLabel(module) });
+        applied.lines.push({ icon: MODULES.find((m) => m.id === module)?.icon ?? '🧩', text: msg });
+        applied.speech.push(msg);
+      } else {
+        const who = resolveShowMembers(members, cmd);
+        // "Stundenplan von Jan": update person filter and explicitly target TimetableModule
+        if (who.length) selectMembers(who.map((m) => m.id));
+        if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
+        if (module === 'timetable' && who.length) {
+          requestTimetable(who.length === members.length ? [] : who.map((m) => m.id));
+        }
+        if (module === 'games') {
+          if (who.length === 1) setPlayer(who[0].id);
+          if (game) requestGame(game);
+        }
+        onOpenModule(module);
+        const label = moduleLabel(module);
+        const gameLabel = module === 'games' && game ? t(`games.${game}.name`) : undefined;
+        shown = gameLabel
+          ? t('voice.opened', { module: gameLabel })
+          : who.length && who.length < members.length
+            ? t('voice.openedFor', { module: label, names: joinAnd(who.map((m) => m.name)) })
+            : t('voice.opened', { module: label });
+        if (view) shown += ` · ${t(`calendar.views.${view}`)}`;
+        if (date) shown += ` · ${fmt(fromYmd(date), { day: 'numeric', month: 'long', year: 'numeric' })}`;
       }
-      onOpenModule(module);
-      const label = moduleLabel(module);
-      shown =
-        who.length && who.length < members.length
-          ? t('voice.openedFor', { module: label, names: joinAnd(who.map((m) => m.name)) })
-          : t('voice.opened', { module: label });
-      if (view) shown += ` · ${t(`calendar.views.${view}`)}`;
-      if (date) shown += ` · ${fmt(fromYmd(date), { day: 'numeric', month: 'long', year: 'numeric' })}`;
     }
 
     if (cmd.screensaver === 'start') {

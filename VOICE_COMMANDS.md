@@ -105,4 +105,5 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
+| Spiel direkt starten (Minenfeld, Steinpaare, Juwelenreihe, Paddel-Duell, Steinebrecher, Raketen-Duell, Billard, Minigolf) | `show` (`games`, `game`) | „Starte Minigolf“, „Öffne Billard“, „Ich will Steinebrecher spielen“, „Starte Raketen-Duell für Max“ | “Start Mini golf”, “Open Billiards”, “Play Brick breaker”, “Launch Rocket duel for Max” |
 | Familien-Highscores & Spitzenreiter abfragen | `askHighscores` | „Wer führt bei den Spielen?“, „Wie stehen die Highscores?“, „Wer hat den Rekord bei Juwelenreihe?“ | “Who leads in the games?”, “What are the family highscores?”, “Who holds the record in Gem row?” |

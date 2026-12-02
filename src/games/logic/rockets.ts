@@ -9,7 +9,26 @@ export const HIT_RADIUS = 6.2;
 export const MAX_PULL = 32;
 export const MIN_PULL = 4;
 export const LAUNCH_SCALE = 3.25;
-export const START_HP = 3;
+export const START_HP = 2;
+
+export interface RocketStageSpec {
+  stage: number;
+  playerHp: number;
+  enemyHp: number;
+  peakMin: number;
+  peakSpan: number;
+  maxWind: number;
+  aiSpread: number;
+}
+
+/** Progressive solo stages: Stage 1 is a quick 2-hit opener, higher stages add hills, wind and tougher enemies. */
+export function rocketStageSpec(stage = 1): RocketStageSpec {
+  const s = Math.max(1, Math.round(stage));
+  if (s === 1) return { stage: 1, playerHp: 3, enemyHp: 2, peakMin: 22, peakSpan: 10, maxWind: 6, aiSpread: 11 };
+  if (s === 2) return { stage: 2, playerHp: 3, enemyHp: 3, peakMin: 32, peakSpan: 12, maxWind: 9, aiSpread: 8 };
+  if (s === 3) return { stage: 3, playerHp: 3, enemyHp: 3, peakMin: 38, peakSpan: 14, maxWind: 12, aiSpread: 5.5 };
+  return { stage: s, playerHp: 3, enemyHp: 4, peakMin: 42, peakSpan: 16, maxWind: 15, aiSpread: 3.5 };
+}
 
 export type Turn = 'left' | 'right';
 
@@ -38,10 +57,10 @@ export function groundYAt(terrain: readonly number[], x: number): number {
 }
 
 /** Generates a smooth playable hill profile with level platforms for left and right players. */
-export function createTerrain(rnd = Math.random): number[] {
+export function createTerrain(rnd = Math.random, peakMin = 30, peakSpan = 18): number[] {
   const phase = rnd() * Math.PI * 2;
   const peakX = 62 + rnd() * 36;
-  const peakH = 34 + rnd() * 18;
+  const peakH = peakMin + rnd() * peakSpan;
   const width = 20 + rnd() * 12;
   const terrain: number[] = [];
 
@@ -61,11 +80,21 @@ export function createTerrain(rnd = Math.random): number[] {
   return terrain;
 }
 
-export function randomWind(rnd = Math.random): number {
-  return Math.round((rnd() * 2 - 1) * 11 * 10) / 10;
+export function randomWind(rnd = Math.random, maxWind = 11): number {
+  return Math.round((rnd() * 2 - 1) * maxWind * 10) / 10;
 }
 
-export function newRocketMatch(rnd = Math.random): RocketMatch {
+export function newRocketMatch(rnd = Math.random, stage?: number): RocketMatch {
+  if (stage !== undefined) {
+    const spec = rocketStageSpec(stage);
+    return {
+      terrain: createTerrain(rnd, spec.peakMin, spec.peakSpan),
+      hp: [spec.playerHp, spec.enemyHp],
+      turn: 'left',
+      wind: randomWind(rnd, spec.maxWind),
+      rocket: null,
+    };
+  }
   return {
     terrain: createTerrain(rnd),
     hp: [START_HP, START_HP],
@@ -101,15 +130,15 @@ export function pullToVelocity(
   return { vx, vy, power, angleDeg, valid: true };
 }
 
-/** Carves a circular crater into the landscape without destroying the bottom floor completely. */
-export function carveCrater(terrain: number[], cx: number, radius = 6.5): number[] {
+/** Carves a large circular crater into the landscape so mountain shots noticeably reshape the terrain. */
+export function carveCrater(terrain: number[], cx: number, radius = 12.5): number[] {
   const next = [...terrain];
   const minX = Math.max(0, Math.floor(cx - radius));
   const maxX = Math.min(ROCKET_W - 1, Math.ceil(cx + radius));
   for (let x = minX; x <= maxX; x++) {
     const dx = x - cx;
-    const depth = Math.sqrt(Math.max(0, radius * radius - dx * dx)) * 0.72;
-    next[x] = Math.max(8, next[x] - depth);
+    const depth = Math.sqrt(Math.max(0, radius * radius - dx * dx)) * 0.96;
+    next[x] = Math.max(6, next[x] - depth);
   }
   return next;
 }
@@ -117,7 +146,7 @@ export function carveCrater(terrain: number[], cx: number, radius = 6.5): number
 export type RocketEvent = { type: 'impact'; x: number; y: number; hit: Turn | null } | { type: 'out' } | null;
 
 /** Steps the flying projectile by `dt` seconds and resolves terrain or player impacts. */
-export function stepRocket(match: RocketMatch, dt: number, rnd = Math.random): { match: RocketMatch; event: RocketEvent } {
+export function stepRocket(match: RocketMatch, dt: number, rnd = Math.random, maxWind = 11): { match: RocketMatch; event: RocketEvent } {
   const r = match.rocket;
   if (!r) return { match, event: null };
 
@@ -130,7 +159,7 @@ export function stepRocket(match: RocketMatch, dt: number, rnd = Math.random): {
   if (x < -10 || x > ROCKET_W + 10 || y > ROCKET_H + 10) {
     const nextTurn: Turn = r.owner === 'left' ? 'right' : 'left';
     return {
-      match: { ...match, rocket: null, turn: nextTurn, wind: randomWind(rnd) },
+      match: { ...match, rocket: null, turn: nextTurn, wind: randomWind(rnd, maxWind) },
       event: { type: 'out' },
     };
   }
@@ -147,10 +176,10 @@ export function stepRocket(match: RocketMatch, dt: number, rnd = Math.random): {
     const nextTurn: Turn = r.owner === 'left' ? 'right' : 'left';
     return {
       match: {
-        terrain: carveCrater(match.terrain, x, 5),
+        terrain: carveCrater(match.terrain, x, 9),
         hp: nextHp,
         turn: nextTurn,
-        wind: randomWind(rnd),
+        wind: randomWind(rnd, maxWind),
         rocket: null,
       },
       event: { type: 'impact', x, y, hit: victim },
@@ -166,10 +195,10 @@ export function stepRocket(match: RocketMatch, dt: number, rnd = Math.random): {
     const nextTurn: Turn = r.owner === 'left' ? 'right' : 'left';
     return {
       match: {
-        terrain: carveCrater(match.terrain, x, 6.5),
+        terrain: carveCrater(match.terrain, x, 12.5),
         hp: nextHp,
         turn: nextTurn,
-        wind: randomWind(rnd),
+        wind: randomWind(rnd, maxWind),
         rocket: null,
       },
       event: { type: 'impact', x, y, hit: splashVictim },
@@ -183,7 +212,7 @@ export function stepRocket(match: RocketMatch, dt: number, rnd = Math.random): {
 }
 
 /** Computes a plausible AI shot from the right side toward the left player (accounting for hills & wind). */
-export function aiAimRocket(match: RocketMatch, rnd = Math.random): { vx: number; vy: number } {
+export function aiAimRocket(match: RocketMatch, rnd = Math.random, spread = 9): { vx: number; vy: number } {
   const from = playerPos(match.terrain, 'right');
   const to = playerPos(match.terrain, 'left');
   // Choose flight duration based on highest hill obstacle so rocket clears mountains cleanly
@@ -194,8 +223,8 @@ export function aiAimRocket(match: RocketMatch, rnd = Math.random): { vx: number
   const peakClearance = Math.max(18, from.y - maxGroundY + 18);
   const T = clamp(1.75 + peakClearance * 0.018 + (rnd() - 0.5) * 0.16, 1.6, 2.75);
   // Target slightly noisy around player center so the tablet isn't unfairly robotic
-  const aimX = to.x + (rnd() - 0.5) * 9;
-  const aimY = to.y + (rnd() - 0.5) * 4;
+  const aimX = to.x + (rnd() - 0.5) * spread;
+  const aimY = to.y + (rnd() - 0.5) * Math.min(4, spread * 0.45);
   const vx = (aimX - from.x - 0.5 * match.wind * T * T) / T;
   const vy = (aimY - from.y - 0.5 * GRAVITY * T * T) / T;
   return { vx, vy };
