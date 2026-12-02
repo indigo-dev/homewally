@@ -336,7 +336,6 @@ export function TilePairs({ player }: { player: string }) {
           />
         )}
       </div>
-      <p className="game-hint">{t('games.tiles.rule')}</p>
     </div>
   );
 }

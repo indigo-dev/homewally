@@ -237,7 +237,6 @@ export function Minefield({ player }: { player: string }) {
           />
         )}
       </div>
-      <p className="game-hint">{t('games.mines.hint')}</p>
     </div>
   );
 }

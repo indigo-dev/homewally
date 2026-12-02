@@ -665,7 +665,6 @@ export function Gems({ player }: { player: string }) {
           />
         )}
       </div>
-      <p className="game-hint">{t('games.gems.hint')}</p>
     </div>
   );
 }
