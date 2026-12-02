@@ -9,7 +9,8 @@ import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled, isMiniAppModuleId, toMiniAppModuleId } from '../modules/registry';
 
-export type BuiltInModuleId = 'dashboard' | 'calendar' | 'timetable' | 'todos' | 'shopping' | 'weather' | 'frame' | 'games' | 'apps';
+export type BuiltInModuleId =
+  'dashboard' | 'calendar' | 'timetable' | 'todos' | 'shopping' | 'birthdays' | 'weather' | 'frame' | 'games' | 'apps';
 export type ModuleId = BuiltInModuleId | `miniapp:${string}`;
 
 /**
@@ -22,6 +23,7 @@ const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['timetable', '🎒'],
   ['todos', '📌'],
   ['shopping', '🛒'],
+  ['birthdays', '🎂'],
   ['weather', '⛅'],
   ['frame', '🖼️'],
   ['games', '🎲'],

@@ -35,6 +35,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'timetable', icon: '🎒', core: false, widgets: ['timetable'], hasSettingsPlugin: true },
   { id: 'todos', icon: '📌', core: false, widgets: ['todos'] },
   { id: 'shopping', icon: '🛒', core: false, widgets: ['shopping'], hasSettingsPlugin: true },
+  { id: 'birthdays', icon: '🎂', core: false, widgets: ['birthdays', 'birthdayPerson'] },
   {
     id: 'weather',
     icon: '⛅',
@@ -76,6 +77,8 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
   timetable: 'timetable',
   todos: 'todos',
   shopping: 'shopping',
+  birthdays: 'birthdays',
+  birthdayPerson: 'birthdays',
   weather: 'weather',
   wxWind: 'weather',
   wxPrecip: 'weather',

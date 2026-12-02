@@ -2257,6 +2257,154 @@
     }
   }
 
+  /* ---------------- Geburtstage Widgets & Person Picker */
+  .dw-bday {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+  .dw-bday.t,
+  .dw-bday.l {
+    flex-direction: column;
+  }
+  .dw-bday.s .dw-cd-main,
+  .dw-bday.m .dw-cd-main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 10px 12px;
+    gap: 2px;
+  }
+  .dw-bday.s .dw-cd-main {
+    flex: 1;
+  }
+  .dw-bday.m .dw-cd-main {
+    flex: 0 0 42%;
+    border-right: 1px solid var(--line);
+  }
+  .dw-bday.m .dw-cd-side {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 12px;
+  }
+  .dw-bday.today .dw-cd-num {
+    color: var(--bday, #ec4899);
+  }
+  .dw-bday-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dw-bday-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    min-width: 0;
+  }
+  .dw-bday-row.today {
+    background: color-mix(in srgb, var(--bday, #ec4899) 14%, var(--surface-2));
+  }
+  .dw-bday-row-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .dw-bday-row-name {
+    font-size: 0.84rem;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dw-bday-row-sub {
+    font-size: 0.72rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dw-bday-badge {
+    flex: none;
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .dw-bday-badge.soon {
+    color: var(--bday, #ec4899);
+    border-color: color-mix(in srgb, var(--bday, #ec4899) 35%, var(--line));
+  }
+  .dw-bday-badge.today {
+    background: var(--bday, #ec4899);
+    border-color: var(--bday, #ec4899);
+    color: #fff;
+  }
+  .dw-bday-person-date {
+    font-size: 0.84rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .dw-bday-person-party {
+    font-size: 0.74rem;
+    color: var(--accent);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .bday-picker {
+    width: min(440px, calc(100vw - 24px));
+    max-height: min(82vh, 580px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: var(--sheet, var(--surface));
+  }
+  .bday-picker-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .bday-picker-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    text-align: left;
+  }
+  .bday-picker-row:hover {
+    border-color: var(--accent);
+  }
+  .bday-picker-name {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .bday-picker-days {
+    flex: none;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--muted);
+  }
+
   /* ---------------- External Mini-App Widget */
   .dw-miniapp {
     display: flex;

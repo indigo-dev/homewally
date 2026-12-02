@@ -9,6 +9,7 @@ import { useShopping } from '../lib/shopping';
 import { useGamesSettings } from '../games/store';
 import {
   addAppTile,
+  addBirthdayPersonWidget,
   setPositions,
   removeWidget,
   resetLayout,
@@ -19,6 +20,8 @@ import {
   type WidgetInstance,
   type WidgetSize,
 } from '../lib/dashboard';
+import { sortBirthdaysUpcoming, useBirthdays } from '../lib/birthdays';
+import { fmt } from '../lib/dates';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import type { ModuleId } from '../components/ModuleNav';
@@ -712,21 +715,74 @@ function SizeMenu({
 }
 
 function Gallery({ onClose }: { onClose: () => void }) {
-  // app tiles: first choose the app
-  const [picking, setPicking] = useState(false);
-  if (picking)
+  // app tiles & person-pinned birthday countdowns: pick target first
+  const [pickingApp, setPickingApp] = useState(false);
+  const [pickingBdaySize, setPickingBdaySize] = useState<WidgetSize | null>(null);
+  if (pickingApp)
     return (
       <AppPicker
-        onClose={() => setPicking(false)}
+        onClose={() => setPickingApp(false)}
         onPick={(app) => {
           addAppTile(app);
           onClose();
         }}
       />
     );
+  if (pickingBdaySize)
+    return (
+      <BirthdayPersonPicker
+        onClose={() => setPickingBdaySize(null)}
+        onPick={(birthdayId) => {
+          addBirthdayPersonWidget(birthdayId, pickingBdaySize);
+          onClose();
+        }}
+      />
+    );
   return (
     <Modal onClose={onClose} layerClass="dash-gallery-backdrop" label={t('dashboard.gallery')}>
-      <WidgetGalleryBody onPickApp={() => setPicking(true)} onClose={onClose} />
+      <WidgetGalleryBody
+        onPickApp={() => setPickingApp(true)}
+        onPickBirthdayPerson={(size) => setPickingBdaySize(size)}
+        onClose={onClose}
+      />
+    </Modal>
+  );
+}
+
+function BirthdayPersonPicker({ onPick, onClose }: { onPick: (birthdayId: string) => void; onClose: () => void }) {
+  const { birthdays } = useBirthdays();
+  const today = useToday();
+  const sorted = useMemo(() => sortBirthdaysUpcoming(birthdays, today), [birthdays, today]);
+  return (
+    <Modal onClose={onClose} label={t('birthdays.pickPersonTitle')}>
+      <div className="modal bday-picker">
+        <div className="event-editor-head">
+          <h2>🎯 {t('birthdays.pickPersonTitle')}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+            ✕
+          </button>
+        </div>
+        {sorted.length === 0 ? (
+          <p className="muted">{t('birthdays.pickPersonEmpty')}</p>
+        ) : (
+          <div className="bday-picker-list">
+            {sorted.map((u) => (
+              <button key={u.birthday.id} type="button" className="bday-picker-row" onClick={() => onPick(u.birthday.id)}>
+                <span className="bday-picker-name">
+                  <strong>{u.birthday.name}</strong>
+                  <small className="muted">
+                    {fmt(u.date, { day: 'numeric', month: 'long' })}
+                    {u.age !== undefined ? ` · ${t('birthdays.turnsAge', { age: u.age })}` : ''}
+                  </small>
+                </span>
+                <span className="bday-picker-days">
+                  {u.isToday ? t('birthdays.today') : t('birthdays.inDaysShort', { n: u.daysUntil })}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

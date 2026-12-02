@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { Birthday } from '../lib/birthdays';
-import { fmt } from '../lib/dates';
+import { BIRTHDAY_GROUPS, nextBirthdayInfo, type Birthday, type BirthdayGroup } from '../lib/birthdays';
+import { dayKey, fmt } from '../lib/dates';
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
 import { t } from '../i18n';
@@ -28,7 +28,18 @@ export function BirthdayEditor({
   const [month, setMonth] = useState(initial.month);
   const [day, setDay] = useState(initial.day);
   const [year, setYear] = useState(initial.year ? String(initial.year) : '');
+  const [group, setGroup] = useState<BirthdayGroup>(initial.group ?? 'family');
   const [notes, setNotes] = useState(initial.notes ?? '');
+
+  const defaultCelDate = dayKey(nextBirthdayInfo({ ...initial, month, day }).date);
+  const [hasCelebration, setHasCelebration] = useState(Boolean(initial.celebration));
+  const [celDate, setCelDate] = useState(initial.celebration?.date ?? defaultCelDate);
+  const [celStart, setCelStart] = useState(initial.celebration?.startTime ?? '15:00');
+  const [celEnd, setCelEnd] = useState(initial.celebration?.endTime ?? '');
+  const [celLocation, setCelLocation] = useState(initial.celebration?.location ?? '');
+  const [celNote, setCelNote] = useState(initial.celebration?.note ?? '');
+  const [celInCalendar, setCelInCalendar] = useState(initial.celebration?.showInCalendar ?? true);
+
   const [askDelete, setAskDelete] = useState(false);
 
   const maxDay = MAX_DAYS[month - 1] ?? 31;
@@ -42,7 +53,8 @@ export function BirthdayEditor({
 
   const parsedYear = year.trim() ? Number(year.trim()) : undefined;
   const yearValid = parsedYear === undefined || (Number.isInteger(parsedYear) && parsedYear >= 1900 && parsedYear <= 2100);
-  const canSave = name.trim().length > 0 && yearValid;
+  const celValid = !hasCelebration || /^\d{4}-\d{2}-\d{2}$/.test(celDate);
+  const canSave = name.trim().length > 0 && yearValid && celValid;
 
   const save = () => {
     if (!canSave) return;
@@ -52,13 +64,24 @@ export function BirthdayEditor({
       month,
       day: clampedDay,
       year: parsedYear,
+      group,
       notes: notes.trim() || undefined,
+      celebration: hasCelebration
+        ? {
+            date: celDate,
+            startTime: celStart.trim() || undefined,
+            endTime: celStart.trim() && celEnd.trim() && celEnd.trim() > celStart.trim() ? celEnd.trim() : undefined,
+            location: celLocation.trim() || undefined,
+            note: celNote.trim() || undefined,
+            showInCalendar: celInCalendar,
+          }
+        : undefined,
     });
   };
 
   return (
     <Modal onClose={onClose} label={isNew ? t('calendar.birthdays.newTitle') : t('calendar.birthdays.editTitle')}>
-      <div className="modal event-editor">
+      <div className="modal event-editor bday-editor">
         <div className="event-editor-head">
           <h2>{isNew ? t('calendar.birthdays.newTitle') : t('calendar.birthdays.editTitle')}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
@@ -124,26 +147,92 @@ export function BirthdayEditor({
             </label>
           </div>
 
+          <div className="event-field">
+            <span>{t('birthdays.groupLabel')}</span>
+            <div className="bday-group-pills">
+              {BIRTHDAY_GROUPS.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  className={`chip ${group === g ? 'on' : ''}`}
+                  aria-pressed={group === g}
+                  onClick={() => setGroup(g)}
+                >
+                  {t(`birthdays.groups.${g}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <label className="event-field">
             <span>{t('calendar.local.notesLabel')}</span>
-            <textarea
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={t('calendar.birthdays.notesPlaceholder')}
-            />
+            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('birthdays.notesPlaceholder')} />
           </label>
 
-          <p className="muted small event-editor-note">{t('calendar.birthdays.localOnlyNote')}</p>
+          <div className="bday-cel-box">
+            <label className="bday-cel-toggle">
+              <input
+                type="checkbox"
+                checked={hasCelebration}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  setHasCelebration(on);
+                  if (on && !celDate) setCelDate(dayKey(nextBirthdayInfo({ ...initial, month, day: clampedDay }).date));
+                }}
+              />
+              <span>🎉 {t('birthdays.celebrationToggle')}</span>
+            </label>
+
+            {hasCelebration && (
+              <div className="bday-cel-fields">
+                <div className="event-editor-grid bday-cel-times">
+                  <label className="event-field">
+                    <span>{t('birthdays.celebrationDate')}</span>
+                    <input type="date" value={celDate} onChange={(e) => setCelDate(e.target.value)} />
+                  </label>
+                  <label className="event-field">
+                    <span>{t('birthdays.celebrationStart')}</span>
+                    <input type="time" value={celStart} onChange={(e) => setCelStart(e.target.value)} />
+                  </label>
+                  <label className="event-field">
+                    <span>{t('birthdays.celebrationEnd')}</span>
+                    <input type="time" value={celEnd} onChange={(e) => setCelEnd(e.target.value)} />
+                  </label>
+                </div>
+                <label className="event-field">
+                  <span>{t('birthdays.celebrationLocation')}</span>
+                  <input
+                    type="text"
+                    value={celLocation}
+                    onChange={(e) => setCelLocation(e.target.value)}
+                    placeholder={t('birthdays.celebrationLocationPlaceholder')}
+                  />
+                </label>
+                <label className="event-field">
+                  <span>{t('birthdays.celebrationNote')}</span>
+                  <input
+                    type="text"
+                    value={celNote}
+                    onChange={(e) => setCelNote(e.target.value)}
+                    placeholder={t('birthdays.celebrationNotePlaceholder')}
+                  />
+                </label>
+                <label className="bday-cel-cal">
+                  <input type="checkbox" checked={celInCalendar} onChange={(e) => setCelInCalendar(e.target.checked)} />
+                  <span>{t('birthdays.celebrationShowInCalendar')}</span>
+                </label>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="modal-actions event-editor-actions">
+        <div className="event-editor-foot">
           {!isNew && onDelete && (
             <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>
               {t('common.delete')}
             </button>
           )}
-          <span className="board-spacer" />
+          <div style={{ flex: 1 }} />
           <button type="button" className="btn" onClick={onClose}>
             {t('common.cancel')}
           </button>
@@ -163,7 +252,7 @@ export function BirthdayEditor({
           }}
           onClose={() => setAskDelete(false)}
         >
-          <p>{t('calendar.birthdays.deleteOneConfirm', { name: initial.name })}</p>
+          <p>{t('calendar.birthdays.deleteOneConfirm', { name: name || initial.name })}</p>
         </ConfirmDialog>
       )}
     </Modal>

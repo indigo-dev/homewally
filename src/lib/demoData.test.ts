@@ -63,6 +63,8 @@ describe('demo family', () => {
       timetable: cfg.members.filter((m) => m.timetable).length === 2,
       todos: s.todos.get().filter((t) => !t.done).length > 0,
       shopping: s.shopping.get().list.length > 0,
+      birthdays: true,
+      birthdayPerson: true,
       photos: frame.addDemoPhotos.mock.calls[0]?.[0].length > 0,
       holidays: cfg.settings.holidays.region !== '',
       games: true,

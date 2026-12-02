@@ -111,7 +111,6 @@ export const DEFAULT_SETTINGS: Settings = {
   schoolEnabled: true,
   showSchoolInCalendar: true,
   localCalendarEnabled: true,
-  birthdaysCalendarEnabled: true,
 };
 
 const STYLE_IDS: UiStyle[] = ['wally', 'classic', 'clear', 'flow', 'aurora', 'minimal', 'robot'];

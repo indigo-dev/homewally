@@ -5,7 +5,6 @@ import { useStore } from './store';
 import { anchorForView, dominantMonth, fmtTime, rollingFetchRange, rollingRange, rollingTitle, startOfDay, stepAnchor } from './lib/dates';
 import { proxyOf, useEvents } from './lib/events';
 import { newLocalEvent, toYmd, useLocalEvents, type LocalEvent } from './lib/localEvents';
-import { newBirthday, useBirthdays, type Birthday } from './lib/birthdays';
 import { playSound } from './lib/sounds';
 import { useHolidayMarks } from './lib/holidays';
 import { clampDays } from './lib/config';
@@ -13,7 +12,6 @@ import { useSwipe } from './lib/hooks';
 import { Header, MemberFilter } from './components/Header';
 import { EventDetail } from './components/EventDetail';
 import { EventEditor } from './components/EventEditor';
-import { BirthdayEditor } from './components/BirthdayEditor';
 import { TimeGridView } from './views/TimeGridView';
 import { MonthView } from './views/MonthView';
 import { YearView } from './views/YearView';
@@ -28,12 +26,12 @@ interface Props {
   settingsOpen: boolean;
   onSettings: () => void;
   onOpenTimetable?: (memberId: string) => void;
+  onOpenModule?: (moduleId: string) => void;
 }
 
-export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTimetable }: Props) {
+export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTimetable, onOpenModule }: Props) {
   const { settings, updateSettings, members, calendars, selectedIds, memberById } = useStore();
   const { events: localList, upsert: upsertLocal, remove: removeLocal } = useLocalEvents();
-  const { birthdays: bdayList, upsert: upsertBday, remove: removeBday } = useBirthdays();
   const [liveDays, setLiveDays] = useState<number | null>(null);
   const nDays = liveDays ?? settings.multiDays;
   const [view, setView] = useState<ViewMode>(settings.defaultView);
@@ -51,7 +49,6 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   }, []);
   const [selected, setSelected] = useState<CalEvent | null>(null);
   const [editingLocal, setEditingLocal] = useState<{ ev: LocalEvent; isNew: boolean } | null>(null);
-  const [editingBday, setEditingBday] = useState<{ b: Birthday; isNew: boolean } | null>(null);
   const [nonce, setNonce] = useState(0);
   const [banner, setBanner] = useState<string | undefined>();
   const [mountedAt] = useState(Date.now);
@@ -158,7 +155,9 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       events
         .map((e) => ({ ...e, memberIds: e.memberIds.filter((id) => memberById.has(id)) }))
         .filter(
-          (e) => Boolean(e.birthdayId) || (selectedIds.size > 0 ? e.memberIds.some((id) => selectedIds.has(id)) : e.memberIds.length > 0),
+          (e) =>
+            Boolean(e.sourceModuleId || e.birthdayId) ||
+            (selectedIds.size > 0 ? e.memberIds.some((id) => selectedIds.has(id)) : e.memberIds.length > 0),
         ),
     [events, selectedIds, memberById],
   );
@@ -214,11 +213,9 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
           ? { ...base, allDay: false, startTime, endTime: endTime && endTime > startTime ? endTime : startTime }
           : base;
         setEditingLocal({ ev, isNew: true });
-      } else if (settings.birthdaysCalendarEnabled) {
-        setEditingBday({ b: newBirthday(d), isNew: true });
       }
     },
-    [settings.localCalendarEnabled, settings.birthdaysCalendarEnabled, members, selectedIds],
+    [settings.localCalendarEnabled, members, selectedIds],
   );
 
   const viewProps = useMemo(
@@ -231,20 +228,9 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       marks,
       onAnchorChange: setDate,
       onLiveDate,
-      onCreateEvent: (settings.localCalendarEnabled && members.length > 0) || settings.birthdaysCalendarEnabled ? createEvent : undefined,
+      onCreateEvent: settings.localCalendarEnabled && members.length > 0 ? createEvent : undefined,
     }),
-    [
-      date,
-      today,
-      visible,
-      open,
-      marks,
-      onLiveDate,
-      settings.localCalendarEnabled,
-      settings.birthdaysCalendarEnabled,
-      members.length,
-      createEvent,
-    ],
+    [date, today, visible, open, marks, onLiveDate, settings.localCalendarEnabled, members.length, createEvent],
   );
 
   return (
@@ -303,15 +289,14 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
             removeLocal(id);
             setSelected(null);
           }}
-          onEditBirthday={(id) => {
-            const found = bdayList.find((x) => x.id === id);
-            setSelected(null);
-            if (found) setEditingBday({ b: found, isNew: false });
-          }}
-          onDeleteBirthday={(id) => {
-            removeBday(id);
-            setSelected(null);
-          }}
+          onOpenModule={
+            onOpenModule
+              ? (modId) => {
+                  setSelected(null);
+                  onOpenModule(modId);
+                }
+              : undefined
+          }
         />
       )}
       {editingLocal && (
@@ -324,15 +309,6 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
             playSound('eventSaved');
             setEditingLocal(null);
           }}
-          onSaveBirthday={
-            editingLocal.isNew && settings.birthdaysCalendarEnabled
-              ? (b) => {
-                  upsertBday(b);
-                  playSound('eventSaved');
-                  setEditingLocal(null);
-                }
-              : undefined
-          }
           onDelete={
             editingLocal.isNew
               ? undefined
@@ -342,26 +318,6 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
                 }
           }
           onClose={() => setEditingLocal(null)}
-        />
-      )}
-      {editingBday && (
-        <BirthdayEditor
-          initial={editingBday.b}
-          isNew={editingBday.isNew}
-          onSave={(b) => {
-            upsertBday(b);
-            playSound('eventSaved');
-            setEditingBday(null);
-          }}
-          onDelete={
-            editingBday.isNew
-              ? undefined
-              : () => {
-                  removeBday(editingBday.b.id);
-                  setEditingBday(null);
-                }
-          }
-          onClose={() => setEditingBday(null)}
         />
       )}
     </>

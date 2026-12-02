@@ -1,5 +1,6 @@
 import { addDays, dayKey, startOfDay } from '../lib/dates';
 import type { Holiday } from '../lib/holidays';
+import type { Birthday } from '../lib/birthdays';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
@@ -263,6 +264,55 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     },
   ];
 
+  const b1 = addDays(today, 5);
+  const b2 = addDays(today, 18);
+  const b3 = addDays(today, 42);
+  const b4 = addDays(today, 75);
+  const birthdays: Birthday[] = [
+    {
+      id: 'p-b1',
+      name: 'Mia',
+      month: b1.getMonth() + 1,
+      day: b1.getDate(),
+      year: today.getFullYear() - 8,
+      group: 'family',
+      celebration: {
+        date: dayKey(addDays(b1, 2)),
+        startTime: '15:00',
+        endTime: '18:00',
+        location: isDe ? 'Garten' : 'Garden',
+        showInCalendar: true,
+      },
+      createdAt: 1,
+    },
+    {
+      id: 'p-b2',
+      name: isDe ? 'Oma Helga' : 'Grandma Helen',
+      month: b2.getMonth() + 1,
+      day: b2.getDate(),
+      year: today.getFullYear() - 70,
+      group: 'family',
+      createdAt: 2,
+    },
+    {
+      id: 'p-b3',
+      name: 'Lukas',
+      month: b3.getMonth() + 1,
+      day: b3.getDate(),
+      year: today.getFullYear() - 11,
+      group: 'friends',
+      createdAt: 3,
+    },
+    {
+      id: 'p-b4',
+      name: 'Anna',
+      month: b4.getMonth() + 1,
+      day: b4.getDate(),
+      group: 'friends',
+      createdAt: 4,
+    },
+  ];
+
   return {
     events,
     todos,
@@ -275,6 +325,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       now,
       weather: buildPreviewWeather(now, lang),
       holidays,
+      birthdays,
     },
   };
 }

@@ -65,7 +65,14 @@ function cardsForBuiltIn(types: readonly WidgetType[]): GalleryCardItem[] {
               size,
               app: { packageName: 'preview.app', activity: 'Main', label: 'App' },
             }
-          : undefined;
+          : type === 'birthdayPerson'
+            ? {
+                id: `preview-bp-${size}`,
+                type: 'birthdayPerson',
+                size,
+                birthdayId: 'p-b1',
+              }
+            : undefined;
       items.push({
         key: `${type}:${size}`,
         type,
@@ -169,7 +176,15 @@ export function buildGallerySections(opts: {
   return sections;
 }
 
-export function WidgetGalleryBody({ onPickApp, onClose }: { onPickApp: () => void; onClose: () => void }) {
+export function WidgetGalleryBody({
+  onPickApp,
+  onPickBirthdayPerson,
+  onClose,
+}: {
+  onPickApp: () => void;
+  onPickBirthdayPerson: (size: WidgetSize) => void;
+  onClose: () => void;
+}) {
   const { settings, members } = useStore();
   const gamesSettings = useGamesSettings();
   const miniApps = useMiniApps();
@@ -256,6 +271,10 @@ export function WidgetGalleryBody({ onPickApp, onClose }: { onPickApp: () => voi
     playSound('shopPop');
     if (item.type === 'app') {
       onPickApp();
+      return;
+    }
+    if (item.type === 'birthdayPerson') {
+      onPickBirthdayPerson(item.size);
       return;
     }
     if (item.type === 'miniapp' && item.miniAppId) {

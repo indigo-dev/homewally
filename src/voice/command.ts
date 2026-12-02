@@ -404,7 +404,7 @@ function germanPrompt(ctx: VoiceContext): string {
 function englishPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('en-GB', { weekday: 'long' });
   return [
-    'You are the voice control of a family app (calendar, shopping list, to-dos, weather, timetable, photos, games).',
+    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, weather, timetable, photos, games).',
     'You get a short voice recording (or text), usually in English, and fill in the answer structure from it.',
     'Write all texts you produce (to-do texts, new item names, reply) in English.',
     '',
