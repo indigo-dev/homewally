@@ -1256,6 +1256,7 @@ export const de = {
       device: 'Gerät',
       voice: 'Sprachsteuerung',
       backup: 'Sicherung',
+      about: 'Über HomeWally',
     },
     notes: {
       family: 'Personen, Farben und Avatare',
@@ -1269,6 +1270,43 @@ export const de = {
       device: 'Sprache, Wandbetrieb und Energie',
       voice: 'Gemini oder OpenAI, Modell, Stimme, „OK Wally“',
       backup: 'Export, Import, Demodaten, Zurücksetzen',
+      about: 'Vision, Entwickler, offene Plattform & Mitmachen',
+    },
+    about: {
+      platformAndroid: 'Android-App',
+      platformWeb: 'Web · PWA',
+      openSource: 'Open Source',
+      pillars: {
+        privacyTitle: '100 % lokal & privat',
+        privacyBody: 'Deine Termine, Fotos und Daten bleiben auf deinem Gerät – ohne Abo, ohne Cloud-Zwang und ohne Tracking.',
+        platformTitle: 'Offene Plattform',
+        platformBody: 'Jeder Bereich ist modular. Mit eigenen .wma-Mini-Apps wächst HomeWally genau mit deinen Bedürfnissen.',
+        openTitle: 'Offene Software',
+        openBody: 'Quelloffen, transparent und für alle gemacht, die Lust haben, etwas Gutes gemeinsam weiterzuentwickeln.',
+      },
+      visionTitle: 'Die Vision',
+      visionBody1:
+        'HomeWally soll ein ruhiger, schöner und verlässlicher Mittelpunkt für den Alltag sein – an der Wand in der Küche, im Flur oder einfach im Browser. Alles Wichtige auf einen Blick, ohne Reizüberflutung, ohne Werbung und ohne verschlossene Ökosysteme.',
+      visionBody2:
+        'Statt einer starren All-in-One-App folgt HomeWally dem Plattform-Gedanken: Du schaltest nur ein, was du wirklich brauchst, gestaltest dein Dashboard frei und kannst jederzeit neue Mini-Apps hinzufügen.',
+      developerTitle: 'Über den Entwickler',
+      developerBody1:
+        'HomeWally entsteht von indigo-dev als echtes Hobby-Projekt – aus Freude an gut gestalteter, nützlicher Software für den eigenen Alltag. Hinter dem Projekt steckt kein Konzern, sondern echte Leidenschaft für Handwerk, Klarheit und Details.',
+      developerBody2:
+        'Ich glaube fest an offene Software, Offenheit und Erweiterbarkeit. Gerade der Plattform-Gedanke begeistert mich: Wenn Software offen bleibt, können daraus Ideen entstehen, an die man allein nie gedacht hätte. Deshalb bist du herzlich eingeladen, teilzuhaben – ob mit Feedback, neuen Ideen, Übersetzungen, Code oder einer eigenen Mini-App!',
+      developerSignoff: '— indigo-dev · Danke, dass du HomeWally nutzt!',
+      contributeTitle: 'Mitmachen & Weiterentdecken',
+      contributeNote: 'Jede Idee, jeder Fehlerbericht und jede eigene Mini-App macht HomeWally für alle ein Stück besser.',
+      links: {
+        repoTitle: 'Quellcode auf GitHub',
+        repoHint: 'Repository ansehen, mitlesen oder selbst beitragen',
+        issuesTitle: 'Ideen & Fehler melden (Issues)',
+        issuesHint: 'Wünsche, Vorschläge und Bugs direkt auf GitHub teilen',
+        miniAppsTitle: 'Eigene Mini-App bauen',
+        miniAppsHint: 'Anleitung & Einblicke zur erweiterbaren .wma-Plattform',
+        privacyTitle: 'Datenschutzhinweis',
+        privacyHint: 'Transparent erklärt, wie HomeWally mit Daten umgeht',
+      },
     },
     view: {
       startView: 'Startansicht',

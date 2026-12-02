@@ -630,6 +630,9 @@
   [data-style='wally'] .settings-nav-item[data-tab='backup'] {
     --hue: var(--emerald);
   }
+  [data-style='wally'] .settings-nav-item[data-tab='about'] {
+    --hue: var(--indigo);
+  }
   [data-style='wally'] .settings-nav-icon {
     border-radius: 10px;
     background: color-mix(in srgb, var(--hue) 16%, transparent);

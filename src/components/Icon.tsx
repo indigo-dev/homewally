@@ -142,6 +142,12 @@ const PATHS = {
       <path d="M17 14v6M14 17h6" />
     </>
   ),
+  about: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

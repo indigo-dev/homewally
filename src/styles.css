@@ -1710,11 +1710,17 @@
   }
   .settings-brand {
     margin-top: auto;
-    padding: 14px 10px 2px;
+    padding: 14px 10px 4px;
     border-top: 1px solid var(--line);
     display: flex;
     flex-direction: column;
     gap: 3px;
+    text-align: left;
+    border-radius: 10px;
+    transition: background 0.16s ease;
+  }
+  .settings-brand:hover {
+    background: var(--surface-2);
   }
   .settings-brand strong {
     font-size: 0.76rem;
@@ -3811,5 +3817,188 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+  }
+
+  /* Settings -> About HomeWally */
+  .about-tab {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .about-hero {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 18px 20px;
+    border-radius: calc(var(--radius) + 2px);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--surface-2)), var(--surface-2));
+    border: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .about-logo {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+  }
+  .about-hero-text {
+    flex: 1;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .about-hero-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .about-hero-title h4 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+  .about-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .about-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .about-badge.accent {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+    color: var(--accent);
+  }
+  .about-tagline {
+    margin: 2px 0 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .about-slogan {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+  .about-pillars {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px;
+  }
+  .about-pillar {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 13px 14px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .about-pillar-icon {
+    flex: none;
+    font-size: 1.35rem;
+    line-height: 1.1;
+  }
+  .about-pillar strong {
+    display: block;
+    font-size: 0.86rem;
+    margin-bottom: 3px;
+  }
+  .about-pillar p {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .about-prose {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+  }
+  .about-prose p {
+    margin: 0;
+  }
+  .about-signoff {
+    font-weight: 700;
+    color: var(--accent);
+    padding-top: 2px;
+  }
+  .about-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .about-link-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    text-decoration: none;
+    min-height: 56px;
+    transition:
+      transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 0.15s ease,
+      background 0.15s ease;
+  }
+  .about-link-card:hover {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
+    transform: translateY(-1px);
+  }
+  .about-link-card:active {
+    transform: scale(0.985);
+  }
+  .about-link-icon {
+    flex: none;
+    font-size: 1.35rem;
+    line-height: 1;
+  }
+  .about-link-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .about-link-body strong {
+    font-size: 0.86rem;
+    line-height: 1.25;
+  }
+  .about-link-body small {
+    font-size: 0.74rem;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+  .about-link-arrow {
+    flex: none;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .settings-brand,
+    .about-link-card {
+      transition: none;
+    }
   }
 }
