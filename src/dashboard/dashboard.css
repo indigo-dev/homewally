@@ -2405,6 +2405,95 @@
     color: var(--muted);
   }
 
+  /* ---------------- Medikamente Widget */
+  .dw-meds {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+  .dw-meds.t,
+  .dw-meds.l {
+    flex-direction: column;
+  }
+  .dw-meds.m .dw-meds-sum {
+    flex: 0 0 38%;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 10px;
+    gap: 2px;
+  }
+  .dw-meds.m .dw-meds-side {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .dw-meds-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dw-med-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text);
+    text-align: left;
+    min-width: 0;
+  }
+  .dw-med-row.taken {
+    background: color-mix(in srgb, var(--ok) 12%, var(--surface-2));
+  }
+  .dw-med-dot {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid var(--line-strong);
+    display: grid;
+    place-items: center;
+    font-size: 0.7rem;
+    font-weight: 800;
+  }
+  .dw-med-dot.on {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #fff;
+  }
+  .dw-med-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+  .dw-med-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dw-med-time {
+    flex: none;
+    font-size: 0.7rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* ---------------- External Mini-App Widget */
   .dw-miniapp {
     display: flex;

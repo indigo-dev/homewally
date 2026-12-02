@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
 import { BUILTIN, CATEGORIES, type ListEntry, type ShopItem } from '../../lib/shopping';
+import { useShoppingCatalogExtras } from '../../modules/shoppingProviders';
 import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { t } from '../../i18n';
 import { Sym } from '../../components/Sym';
@@ -15,12 +16,14 @@ export function ShoppingWidget({ size }: WidgetProps) {
   const { paint } = useStore();
   const [setUndo, undoNode] = useUndo();
   const [leaving, setLeaving] = useState<string[]>([]);
+  const extraItems = useShoppingCatalogExtras();
   const items = useMemo(() => {
     const m = new Map<string, ShopItem>();
     for (const i of BUILTIN) m.set(i.id, i);
     for (const i of shopping.custom) m.set(i.id, i);
+    for (const i of extraItems) m.set(i.id, i);
     return m;
-  }, [shopping.custom]);
+  }, [shopping.custom, extraItems]);
   const list = shopping.list
     .map((e) => ({ e, item: items.get(e.itemId) }))
     .filter((x): x is { e: ListEntry; item: ShopItem } => !!x.item)

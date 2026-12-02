@@ -6,6 +6,7 @@ import type { SettingsTab } from '../../settings/SettingsPanel';
 import type { Place, WeatherData } from '../../lib/weather';
 import type { Holiday } from '../../lib/holidays';
 import type { Birthday } from '../../lib/birthdays';
+import type { MedLog, Medication } from '../../lib/meds';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
 import { useShopping } from '../../lib/shopping';
@@ -19,6 +20,7 @@ export interface DashPreview {
   weather: { place: Place; data: WeatherData };
   holidays: Holiday[];
   birthdays: Birthday[];
+  meds: { medications: Medication[]; logs: MedLog[] };
 }
 
 export interface DashData {

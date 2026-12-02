@@ -26,6 +26,7 @@ export type WidgetType =
   | 'shopping'
   | 'birthdays'
   | 'birthdayPerson'
+  | 'meds'
   | 'photos'
   | 'holidays'
   | 'family'
@@ -81,6 +82,7 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'shopping', icon: '🛒', sizes: ['s', 'm', 't', 'l'], module: 'shopping' },
   { type: 'birthdays', icon: '🎂', sizes: ['s', 'm', 't', 'l'], module: 'birthdays' },
   { type: 'birthdayPerson', icon: '🎯', sizes: ['s', 'm'], module: 'birthdays' },
+  { type: 'meds', icon: '💊', sizes: ['s', 'm', 't', 'l'], module: 'meds' },
   { type: 'photos', icon: '🖼️', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'frame' },
   { type: 'holidays', icon: '🏖️', sizes: ['s', 'm'] },
   { type: 'games', icon: '🏆', sizes: ['s', 'm', 't', 'l'], module: 'games' },

@@ -1,6 +1,7 @@
 import { uid } from './id';
 import { arrayOf, isRecord, isString, persisted, usePersisted } from './persisted';
 import { playSound } from './sounds';
+import { registerShoppingSink } from '../modules/shoppingProviders';
 import { t, type Messages } from '../i18n';
 
 const KEY = 'fc.shopping';
@@ -394,3 +395,17 @@ export function norm(s: string): string {
     .replace(/ß/g, 'ss')
     .replace(/[^a-z0-9]/g, '');
 }
+
+registerShoppingSink({
+  moduleId: 'shopping',
+  addItem: (itemId, qty = 1) => {
+    const existing = shopping.get().list.find((e) => e.itemId === itemId);
+    if (existing) {
+      setQty(itemId, existing.qty + Math.max(1, qty));
+    } else {
+      add(itemId);
+      if (qty > 1) setQty(itemId, qty);
+    }
+  },
+  isOnList: (itemId) => shopping.get().list.some((e) => e.itemId === itemId),
+});

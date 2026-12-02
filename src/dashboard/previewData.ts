@@ -1,6 +1,7 @@
 import { addDays, dayKey, startOfDay } from '../lib/dates';
 import type { Holiday } from '../lib/holidays';
 import type { Birthday } from '../lib/birthdays';
+import type { MedLog, Medication } from '../lib/meds';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
@@ -313,6 +314,46 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     },
   ];
 
+  const previewMeds: { medications: Medication[]; logs: MedLog[] } = {
+    medications: [
+      {
+        id: 'p-m1',
+        name: 'Vitamin D3',
+        dosage: isDe ? '1 Kapsel' : '1 capsule',
+        active: true,
+        schedule: { kind: 'daily', slots: ['morning'] },
+        stock: { remaining: 24, perDose: 1, lowThreshold: 7 },
+        createdAt: 1,
+      },
+      {
+        id: 'p-m2',
+        name: 'Magnesium',
+        dosage: '300 mg',
+        active: true,
+        schedule: { kind: 'daily', slots: ['evening'] },
+        stock: { remaining: 5, perDose: 1, lowThreshold: 7 },
+        createdAt: 2,
+      },
+      {
+        id: 'p-m3',
+        name: 'Omega-3',
+        dosage: isDe ? '1 Kapsel' : '1 capsule',
+        active: true,
+        schedule: { kind: 'daily', slots: ['noon'] },
+        createdAt: 3,
+      },
+    ],
+    logs: [
+      {
+        id: 'p-ml1',
+        medId: 'p-m1',
+        date: todayStr,
+        slot: 'morning',
+        takenAt: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 8, 12).getTime(),
+      },
+    ],
+  };
+
   return {
     events,
     todos,
@@ -326,6 +367,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       weather: buildPreviewWeather(now, lang),
       holidays,
       birthdays,
+      meds: previewMeds,
     },
   };
 }
