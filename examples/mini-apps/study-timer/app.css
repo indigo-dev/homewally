@@ -1,0 +1,158 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+.st-wrap {
+  height: 100%;
+  padding: 18px;
+  display: grid;
+  grid-template-columns: minmax(280px, 1.1fr) minmax(260px, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .st-wrap {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}
+
+.st-card {
+  background: var(--surface-2, rgba(128, 128, 128, 0.08));
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));
+  border-radius: var(--radius, 18px);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.st-timer-card {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.st-presets,
+.st-who {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.st-chip {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, rgba(128, 128, 128, 0.28));
+  background: var(--surface, transparent);
+  color: var(--text, inherit);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.st-chip.on {
+  background: var(--accent, #2563eb);
+  border-color: var(--accent, #2563eb);
+  color: var(--accent-text, #fff);
+}
+
+.st-clock {
+  font-size: clamp(3rem, 10vw, 5.2rem);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.st-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.st-input {
+  flex: 1 1 160px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong, rgba(128, 128, 128, 0.28));
+  background: var(--surface, transparent);
+  color: var(--text, inherit);
+  font: inherit;
+}
+
+.st-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong, rgba(128, 128, 128, 0.28));
+  background: var(--surface, transparent);
+  color: var(--text, inherit);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.st-btn.primary {
+  background: var(--accent, #2563eb);
+  border-color: var(--accent, #2563eb);
+  color: var(--accent-text, #fff);
+}
+
+.st-log-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.st-log-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.st-total {
+  font-weight: 800;
+  color: var(--accent, #2563eb);
+}
+
+.st-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface, transparent);
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.2));
+}
+
+.st-meta {
+  color: var(--muted, #64748b);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}

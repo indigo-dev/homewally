@@ -1,6 +1,7 @@
 import { CATEGORIES, type CategoryId } from '../lib/shopping';
 import { RECURRENCES, type Recurrence } from '../lib/localEvents';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
+import { GAME_IDS, type GameId } from '../games/store';
 import { isRecord } from '../lib/persisted';
 import { getLanguage, type Language } from '../i18n';
 import type { ViewMode } from '../types';
@@ -120,6 +121,8 @@ export interface ShowRequest {
   view?: ViewMode;
   /** calendar only: a day inside the period to show, YYYY-MM-DD */
   date?: string;
+  /** games only: specific game to start directly */
+  game?: GameId;
 }
 
 export type ScreensaverAction = 'start' | 'stop';
@@ -283,6 +286,11 @@ export const COMMAND_SCHEMA = {
         },
         view: { type: 'STRING', enum: VIEW_IDS },
         date: DATE,
+        game: {
+          type: 'STRING',
+          enum: [...GAME_IDS, 'none'],
+          description: 'Games only: specific built-in game to launch directly ("none" to show the game list)',
+        },
       },
     },
     screensaver: {
@@ -369,11 +377,14 @@ function germanPrompt(ctx: VoiceContext): string {
     '  Kalender: view day (Tag), days (mehrere Tage), week (Woche), month (Monat), year (Jahr), agenda (Liste);',
     '  date = ein Tag im gewünschten Zeitraum ("geh zum nächsten Monat" → view "month", date im nächsten Monat).',
     '  Ohne genannte Ansicht oder Datum view/date weglassen.',
+    '  Spiele: um ein bestimmtes eingebautes Spiel direkt zu starten ("starte Minigolf", "öffne Billard", "ich will Steinebrecher spielen"),',
+    '  module "games" und game setzen: mines (Minenfeld), tiles (Steinpaare), gems (Juwelenreihe), paddle (Paddel-Duell),',
+    '  bricks (Steinebrecher), rockets (Raketen-Duell), pool (Billard), minigolf (Minigolf). Ohne Spielwunsch game "none".',
     '- screensaver: "start" zum Starten des Bildschirmschoners/Fotorahmens ("starte den Bildschirmschoner", "Bildschirmschoner an", "mach den Fotorahmen an", "Diashow starten", "schlaf ein", "geh schlafen").',
     '  "stop" zum Aufwecken aus dem Bildschirmschoner oder Beenden des Fotorahmens ("wach auf", "aufwachen", "beende den Bildschirmschoner", "Bildschirmschoner aus", "Fotorahmen schließen").',
     '  Sonst "none". Zum Starten/Beenden des Bildschirmschoners NICHT show.module "frame" nutzen (das öffnet nur die Foto-Verwaltung).',
     '- launchApp: Name einer Android-App, die gestartet werden soll ("starte Netflix", "öffne Spotify", "mach YouTube auf").',
-    '  Passt eine App aus den installierten Apps oben, nimm genau deren Schreibweise. Nicht für HomeWally-Bereiche (Kalender, Wetter, Fotos, Einkaufsliste, Stundenplan, To-dos, Spiele) nutzen – dafür gilt show.',
+    '  Passt eine App aus den installierten Apps oben, nimm genau deren Schreibweise. Nicht für HomeWally-Bereiche oder eingebaute Spiele (Minenfeld, Steinpaare, Juwelenreihe, Paddel-Duell, Steinebrecher, Raketen-Duell, Billard, Minigolf) nutzen – dafür gilt show.',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -437,11 +448,14 @@ function englishPrompt(ctx: VoiceContext): string {
     '  Calendar: view day, days (several days), week, month, year, agenda (list);',
     '  date = a day inside the wanted period ("go to next month" → view "month", date in next month).',
     '  Leave out view/date if none is mentioned.',
+    '  Games: to launch a specific built-in game directly ("start Mini golf", "open Billiards", "play Brick breaker"),',
+    '  set module "games" and game: mines (Minefield), tiles (Tile pairs), gems (Gem row), paddle (Paddle duel),',
+    '  bricks (Brick breaker), rockets (Rocket duel), pool (Billiards), minigolf (Mini golf). Otherwise "none".',
     '- screensaver: "start" to start the screensaver / photo frame slideshow ("start the screensaver", "turn on screensaver", "start the photo frame", "start slideshow", "go to sleep", "sleep").',
     '  "stop" to wake Wally from the screensaver or close the photo frame ("wake up", "stop the screensaver", "turn off screensaver", "exit photo frame").',
     '  Otherwise "none". Do NOT use show.module "frame" to start or stop the screensaver ("frame" only opens the photo album settings).',
     '- launchApp: name of an Android app to launch ("open Netflix", "start Spotify", "launch YouTube").',
-    '  If an app from the installed apps list above matches, use its exact spelling. Do NOT use this for HomeWally sections (calendar, weather, photos, shopping, timetable, to-dos, games) – use show for those.',
+    '  If an app from the installed apps list above matches, use its exact spelling. Do NOT use this for HomeWally sections or built-in games (Minefield, Tile pairs, Gem row, Paddle duel, Brick breaker, Rocket duel, Billiards, Mini golf) – use show for those.',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',
@@ -464,8 +478,11 @@ const hmOr = (v: unknown) => (isHm(str(v)) ? str(v) : undefined);
 
 function parseShow(raw: unknown): ShowRequest | undefined {
   if (!isRecord(raw)) return undefined;
-  const module = str(raw.module) as ModuleId;
-  if (!MODULE_IDS.includes(module)) return undefined;
+  const gameRaw = str(raw.game) as GameId;
+  const validGame = GAME_IDS.includes(gameRaw) ? gameRaw : undefined;
+  const moduleRaw = str(raw.module);
+  const module = MODULE_IDS.find((id) => id === moduleRaw) ?? (validGame ? 'games' : undefined);
+  if (!module) return undefined;
   const view = str(raw.view) as ViewMode;
   const calendar = module === 'calendar';
   return {
@@ -473,6 +490,7 @@ function parseShow(raw: unknown): ShowRequest | undefined {
     members: strs(raw.members),
     view: calendar && VIEW_IDS.includes(view) ? view : undefined,
     date: calendar ? ymdOr(raw.date) : undefined,
+    game: module === 'games' ? validGame : undefined,
   };
 }
 

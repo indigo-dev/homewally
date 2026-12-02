@@ -1,0 +1,283 @@
+import { isRecord, persisted, storage, usePersisted } from '../lib/persisted';
+import { parseManifest, type MiniAppManifest, type MiniAppPermission } from './manifest';
+import type { WidgetSnapshot } from './sdk';
+
+export type ToggleableBuiltInId = 'todos' | 'shopping' | 'weather' | 'frame' | 'apps';
+export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = ['todos', 'shopping', 'weather', 'frame', 'apps'];
+
+export interface InstalledMiniApp {
+  manifest: MiniAppManifest;
+  enabled: boolean;
+  installedAt: number;
+  grantedPermissions: MiniAppPermission[];
+}
+
+export interface MiniAppsState {
+  /** Per-built-in-mini-app enable flags (`timetable` & `games` continue using `settings.schoolEnabled` & `fc.games.enabled`). */
+  builtInEnabled: Partial<Record<ToggleableBuiltInId, boolean>>;
+  installed: InstalledMiniApp[];
+}
+
+const VALID_ID = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+const DB_NAME = 'homewally-miniapps';
+const STORE_NAME = 'packages';
+const MAX_STATE_JSON_CHARS = 512 * 1024;
+
+function parseInstalled(raw: unknown): InstalledMiniApp | null {
+  if (!isRecord(raw) || !isRecord(raw.manifest)) return null;
+  let manifest: MiniAppManifest;
+  try {
+    manifest = parseManifest(raw.manifest);
+  } catch {
+    return null;
+  }
+  const permsRaw = Array.isArray(raw.grantedPermissions) ? raw.grantedPermissions : manifest.permissions;
+  const granted = manifest.permissions.filter((p) => permsRaw.includes(p));
+  if (!granted.includes('storage')) granted.unshift('storage');
+  return {
+    manifest,
+    enabled: raw.enabled !== false,
+    installedAt: typeof raw.installedAt === 'number' && Number.isFinite(raw.installedAt) ? raw.installedAt : 0,
+    grantedPermissions: granted,
+  };
+}
+
+export function parseMiniAppsState(raw: unknown): MiniAppsState {
+  const r = isRecord(raw) ? raw : {};
+  const builtInEnabled: Partial<Record<ToggleableBuiltInId, boolean>> = {};
+  if (isRecord(r.builtInEnabled)) {
+    for (const id of TOGGLEABLE_BUILTIN_IDS) {
+      if (typeof r.builtInEnabled[id] === 'boolean') builtInEnabled[id] = r.builtInEnabled[id] as boolean;
+    }
+  }
+  const installed: InstalledMiniApp[] = [];
+  const seen = new Set<string>();
+  if (Array.isArray(r.installed)) {
+    for (const item of r.installed) {
+      const parsed = parseInstalled(item);
+      if (parsed && !seen.has(parsed.manifest.id)) {
+        seen.add(parsed.manifest.id);
+        installed.push(parsed);
+      }
+    }
+  }
+  return { builtInEnabled, installed };
+}
+
+export const miniAppsStore = persisted<MiniAppsState>('fc.miniapps', parseMiniAppsState);
+export const useMiniApps = () => usePersisted(miniAppsStore);
+
+export function setBuiltInMiniAppEnabled(id: ToggleableBuiltInId, enabled: boolean) {
+  miniAppsStore.set((cur) => ({
+    ...cur,
+    builtInEnabled: { ...cur.builtInEnabled, [id]: enabled },
+  }));
+}
+
+export function isBuiltInMiniAppEnabled(id: string, state: MiniAppsState, schoolEnabled: boolean, gamesEnabled: boolean): boolean {
+  if (id === 'dashboard' || id === 'calendar') return true;
+  if (id === 'timetable') return schoolEnabled;
+  if (id === 'games') return gamesEnabled;
+  if ((TOGGLEABLE_BUILTIN_IDS as readonly string[]).includes(id)) {
+    return state.builtInEnabled[id as ToggleableBuiltInId] !== false;
+  }
+  return true;
+}
+
+/* ---------------- per-mini-app widget snapshots */
+
+function parseWidgetSnapshot(raw: unknown): WidgetSnapshot | null {
+  if (!isRecord(raw)) return null;
+  const out: WidgetSnapshot = {};
+  if (typeof raw.metric === 'string') out.metric = raw.metric.slice(0, 24);
+  if (typeof raw.unit === 'string') out.unit = raw.unit.slice(0, 16);
+  if (typeof raw.label === 'string') out.label = raw.label.slice(0, 64);
+  if (typeof raw.badge === 'string') out.badge = raw.badge.slice(0, 24);
+  if (typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)) out.updatedAt = raw.updatedAt;
+  if (Array.isArray(raw.items)) {
+    out.items = raw.items
+      .filter((x): x is Record<string, unknown> => isRecord(x) && typeof x.text === 'string' && x.text.trim().length > 0)
+      .slice(0, 8)
+      .map((x) => ({
+        text: String(x.text).slice(0, 80),
+        ...(typeof x.done === 'boolean' ? { done: x.done } : {}),
+        ...(typeof x.meta === 'string' ? { meta: x.meta.slice(0, 24) } : {}),
+      }));
+  }
+  return out;
+}
+
+export const miniAppWidgetStore = persisted<Record<string, WidgetSnapshot>>('fc.miniapps.widgets', (raw) => {
+  if (!isRecord(raw)) return {};
+  const out: Record<string, WidgetSnapshot> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!VALID_ID.test(k)) continue;
+    const snap = parseWidgetSnapshot(v);
+    if (snap) out[k] = snap;
+  }
+  return out;
+});
+export const useMiniAppWidgets = () => usePersisted(miniAppWidgetStore);
+
+export function updateMiniAppWidget(id: string, raw: unknown) {
+  const snap = parseWidgetSnapshot(raw);
+  if (!snap) return;
+  snap.updatedAt = Date.now();
+  miniAppWidgetStore.set((cur) => ({ ...cur, [id]: snap }));
+}
+
+/* ---------------- isolated per-mini-app storage (`fc.miniapp.<id>`) */
+
+const stateKey = (id: string) => `fc.miniapp.${id}`;
+
+export function readMiniAppState(id: string): Record<string, unknown> {
+  if (!VALID_ID.test(id)) return {};
+  const parsed = storage.read(stateKey(id));
+  return isRecord(parsed) ? parsed : {};
+}
+
+export function writeMiniAppStateKey(id: string, key: string, value: unknown): void {
+  if (!VALID_ID.test(id)) throw new Error('Invalid mini-app id.');
+  const cur = readMiniAppState(id);
+  const next = { ...cur, [key]: value };
+  const serialized = JSON.stringify(next);
+  if (serialized.length > MAX_STATE_JSON_CHARS) {
+    throw new Error('Mini-app storage limit exceeded.');
+  }
+  storage.write(stateKey(id), next);
+}
+
+export function removeMiniAppStateKey(id: string, key: string): void {
+  if (!VALID_ID.test(id)) return;
+  const cur = readMiniAppState(id);
+  if (!(key in cur)) return;
+  const next = { ...cur };
+  delete next[key];
+  storage.write(stateKey(id), next);
+}
+
+export function exportAllMiniAppStates(): Record<string, Record<string, unknown>> {
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const k of storage.keys()) {
+    if (!k.startsWith('fc.miniapp.')) continue;
+    const id = k.slice('fc.miniapp.'.length);
+    if (VALID_ID.test(id)) out[id] = readMiniAppState(id);
+  }
+  return out;
+}
+
+export function restoreAllMiniAppStates(raw: unknown): void {
+  if (!isRecord(raw)) return;
+  for (const [id, data] of Object.entries(raw)) {
+    if (!VALID_ID.test(id) || !isRecord(data)) continue;
+    const json = JSON.stringify(data);
+    if (json.length <= MAX_STATE_JSON_CHARS) storage.write(stateKey(id), data);
+  }
+}
+
+/* ---------------- IndexedDB storage for `.wma` file bundles */
+
+function openDb(): Promise<IDBDatabase> {
+  if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function serializeFiles(files: Map<string, Uint8Array>): Promise<[string, Uint8Array][]> {
+  return [...files.entries()];
+}
+
+export async function installMiniAppPackage(
+  manifest: MiniAppManifest,
+  files: Map<string, Uint8Array>,
+  grantedPermissions: MiniAppPermission[],
+): Promise<void> {
+  const db = await openDb();
+  const payload = await serializeFiles(files);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put(payload, manifest.id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+
+  miniAppsStore.set((cur) => {
+    const entry: InstalledMiniApp = {
+      manifest,
+      enabled: true,
+      installedAt: Date.now(),
+      grantedPermissions: [...new Set(['storage' as MiniAppPermission, ...grantedPermissions])],
+    };
+    const exists = cur.installed.some((x) => x.manifest.id === manifest.id);
+    return {
+      ...cur,
+      installed: exists ? cur.installed.map((x) => (x.manifest.id === manifest.id ? entry : x)) : [...cur.installed, entry],
+    };
+  });
+}
+
+export async function loadMiniAppFiles(id: string): Promise<Map<string, Uint8Array> | null> {
+  const db = await openDb();
+  const raw = await new Promise<unknown>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readonly');
+    const req = tx.objectStore(STORE_NAME).get(id);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  if (!Array.isArray(raw)) return null;
+  const map = new Map<string, Uint8Array>();
+  for (const item of raw) {
+    if (Array.isArray(item) && typeof item[0] === 'string' && item[1] instanceof Uint8Array) {
+      map.set(item[0], item[1]);
+    }
+  }
+  return map;
+}
+
+export function setInstalledMiniAppEnabled(id: string, enabled: boolean) {
+  miniAppsStore.set((cur) => ({
+    ...cur,
+    installed: cur.installed.map((m) => (m.manifest.id === id ? { ...m, enabled } : m)),
+  }));
+}
+
+export async function uninstallMiniApp(id: string): Promise<void> {
+  miniAppsStore.set((cur) => ({
+    ...cur,
+    installed: cur.installed.filter((m) => m.manifest.id !== id),
+  }));
+  miniAppWidgetStore.set((cur) => {
+    if (!(id in cur)) return cur;
+    const next = { ...cur };
+    delete next[id];
+    return next;
+  });
+  storage.remove(stateKey(id));
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // IndexedDB may be unavailable in Node unit tests
+  }
+}
+
+export async function deleteMiniAppsDatabase(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  await new Promise<void>((resolve) => {
+    const req = indexedDB.deleteDatabase(DB_NAME);
+    req.onsuccess = () => resolve();
+    req.onerror = () => resolve();
+    req.onblocked = () => resolve();
+  });
+}

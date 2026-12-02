@@ -174,3 +174,39 @@ export function painter(scheme: ColorScheme): Paint {
   }
   return p;
 }
+
+/** Default lime accent for the Robot UI style (clean contrast on pure white & obsidian black). */
+export const DEFAULT_ROBOT_ACCENT = '#a3e635';
+
+/** Curated robotics accent presets (default lime first). */
+export const ROBOT_ACCENTS = [
+  '#a3e635', // Lime
+  '#22d3ee', // Cyan
+  '#3b82f6', // Electric Blue
+  '#10b981', // Bio Emerald
+  '#f59e0b', // Telemetry Amber
+  '#ec4899', // Laser Magenta
+] as const;
+
+/** Normalizes 3- or 6-digit hex colour input to lowercase `#rrggbb`, returning null when invalid. */
+export function normalizeHexColor(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  const full = /^#([0-9a-f]{6})$/i.exec(trimmed);
+  if (full) return `#${full[1].toLowerCase()}`;
+  const short = /^#([0-9a-f]{3})$/i.exec(trimmed);
+  if (!short) return null;
+  const [r, g, b] = short[1].toLowerCase();
+  return `#${r}${r}${g}${g}${b}${b}`;
+}
+
+/** Picks crisp dark ink or pure white for text drawn on a solid hex fill (WCAG relative luminance). */
+export function contrastInk(hex: string): '#091100' | '#ffffff' {
+  const norm = normalizeHexColor(hex) ?? DEFAULT_ROBOT_ACCENT;
+  const lin = [1, 3, 5].map((i) => {
+    const c = parseInt(norm.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  return lum > 0.38 ? '#091100' : '#ffffff';
+}

@@ -7,10 +7,12 @@ describe('shopping dynamic density layout', () => {
     expect(pickListDensity([2, 2, 2], 0, 0)).toBe('normal');
   });
 
-  it('scales down dynamically when many categories exceed vertical height', () => {
+  it('scales down dynamically only when categories come very close to the bottom edge', () => {
     // 2 small categories easily fit at normal size
     expect(pickListDensity([2, 2], 460, 620)).toBe('normal');
-    // 7 categories with 1 item each exceed ~588px at normal size, so density steps down
+    // 3 categories (1 row each = 468px) in a 480px viewport still stay normal instead of shrinking early
+    expect(pickListDensity([2, 2, 2], 460, 480)).toBe('normal');
+    // 7 categories with 1 item each exceed the viewport at normal size, so density steps down
     const sevenSmallGroups = [1, 1, 1, 1, 1, 1, 1];
     expect(pickListDensity(sevenSmallGroups, 460, 560)).not.toBe('normal');
     // 10 packed categories with multiple items step down to compact/xcompact

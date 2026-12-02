@@ -35,12 +35,14 @@ export interface WidgetProps {
 /** Stops the tap from reaching the widget (which would open the module). */
 export const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
-export function Head({ icon, title, meta }: { icon: string; title: string; meta?: ReactNode }) {
+export function Head({ icon, title, meta }: { icon?: string; title: string; meta?: ReactNode }) {
   return (
     <div className="dw-head">
-      <span className="dw-head-icon" aria-hidden>
-        {icon}
-      </span>
+      {icon && (
+        <span className="dw-head-icon" aria-hidden>
+          {icon}
+        </span>
+      )}
       <span className="dw-head-title">{title}</span>
       {meta != null && <span className="dw-head-meta">{meta}</span>}
     </div>

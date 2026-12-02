@@ -37,7 +37,7 @@ interface AppLauncherPlugin {
   uninstall(opts: { packageName: string }): Promise<void>;
   isDefaultLauncher(): Promise<{ value: boolean }>;
   setKeepAwake(opts: { enabled: boolean }): Promise<void>;
-  setSystemBars(opts: { dark: boolean }): Promise<void>;
+  setSystemBars(opts: { dark: boolean; hideStatusBar?: boolean }): Promise<void>;
   getBattery(): Promise<BatteryStatus>;
   addListener(event: 'appsChanged', fn: () => void): Promise<PluginListenerHandle>;
   addListener(event: 'batteryChanged', fn: (status: BatteryStatus) => void): Promise<PluginListenerHandle>;
@@ -84,8 +84,8 @@ export function setKeepAwake(enabled: boolean) {
   if (isNative) AppLauncher.setKeepAwake({ enabled }).catch(() => {});
 }
 
-export function setSystemBars(dark: boolean) {
-  if (isNative) AppLauncher.setSystemBars({ dark }).catch(() => {});
+export function setSystemBars(dark: boolean, hideStatusBar = false) {
+  if (isNative) AppLauncher.setSystemBars({ dark, hideStatusBar }).catch(() => {});
 }
 
 /** Called when apps are installed or removed; returns the unsubscribe function. */

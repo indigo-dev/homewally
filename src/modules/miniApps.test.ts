@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeStorage } from '../test/fakeStorage';
+import { isAllowedMiniAppUrl, parseManifest, pickLocalized, sanitizeArchivePath } from './manifest';
+import { buildSrcDocHtml, parseWmaPackage } from './package';
+import { createZip, readZip } from './zip';
+
+const encoder = new TextEncoder();
+
+describe('HomeWally Mini-Apps manifest & constraints', () => {
+  it('validates valid manifests and strips unsafe hosts or invalid permissions', () => {
+    const manifest = parseManifest({
+      schemaVersion: 1,
+      id: 'smart-home',
+      version: '1.2.0',
+      name: { de: 'Zuhause', en: 'Smart Home' },
+      icon: '🏡',
+      entry: './app.html',
+      hasSettings: true,
+      permissions: ['family:read', 'network', 'root:hack'],
+      allowedHosts: ['*', 'https://homeassistant.local:8123/api', '*.myhome.internal'],
+      widget: { title: 'Temperatur', sizes: ['s', 'm', 'xl'] },
+    });
+
+    expect(manifest.id).toBe('smart-home');
+    expect(manifest.entry).toBe('app.html');
+    expect(manifest.hasSettings).toBe(true);
+    expect(manifest.permissions).toEqual(['storage', 'family:read', 'network']);
+    expect(manifest.allowedHosts).toEqual(['homeassistant.local:8123', '*.myhome.internal']);
+    // xl is excluded for third-party mini-app widgets to protect dashboard density
+    expect(manifest.widget?.sizes).toEqual(['s', 'm']);
+    expect(pickLocalized(manifest.name, '', 'de')).toBe('Zuhause');
+    expect(pickLocalized(manifest.name, '', 'en')).toBe('Smart Home');
+  });
+
+  it('rejects malformed ids, traversal paths, and unlisted network targets', () => {
+    expect(() => parseManifest({ schemaVersion: 1, id: 'Bad Id!', name: 'X' })).toThrow();
+    expect(() => parseManifest({ schemaVersion: 1, id: 'good-id', name: 'X', entry: '../evil.html' })).toThrow();
+    expect(sanitizeArchivePath('../secret')).toBeNull();
+    expect(sanitizeArchivePath('/abs/path')).toBeNull();
+    expect(sanitizeArchivePath('assets/pic.png')).toBe('assets/pic.png');
+
+    expect(isAllowedMiniAppUrl('http://homeassistant.local:8123/api/states', ['homeassistant.local:8123'])).toBe(true);
+    expect(isAllowedMiniAppUrl('https://sub.myhome.internal/v1', ['*.myhome.internal'])).toBe(true);
+    expect(isAllowedMiniAppUrl('https://evil.example.org/steal', ['homeassistant.local:8123'])).toBe(false);
+    expect(isAllowedMiniAppUrl('javascript:alert(1)', ['*'])).toBe(false);
+  });
+});
+
+describe('HomeWally .wma ZIP archive & sandboxed HTML builder', () => {
+  it('packs, reads, validates, and builds a CSP-protected srcdoc bundle', async () => {
+    const zipBytes = createZip([
+      {
+        name: 'manifest.json',
+        data: encoder.encode(
+          JSON.stringify({
+            schemaVersion: 1,
+            id: 'study-timer',
+            version: '1.0.0',
+            name: { de: 'Lernzeit', en: 'Study Timer' },
+            icon: '⏱️',
+            entry: 'app.html',
+            permissions: ['family:read'],
+            widget: { sizes: ['s', 'm'] },
+          }),
+        ),
+      },
+      {
+        name: 'app.html',
+        data: encoder.encode(
+          '<!doctype html><html><head><link rel="stylesheet" href="app.css"></head><body><img src="assets/dot.svg"><script src="app.js"></script></body></html>',
+        ),
+      },
+      { name: 'app.css', data: encoder.encode('body { color: var(--text); }') },
+      { name: 'app.js', data: encoder.encode('window.HomeWally.widget.update({ metric: "25", unit: "min" });') },
+      { name: 'assets/dot.svg', data: encoder.encode('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"></svg>') },
+    ]);
+
+    const unzipped = await readZip(zipBytes);
+    expect(unzipped.size).toBe(5);
+
+    const pkg = await parseWmaPackage(zipBytes);
+    expect(pkg.manifest.id).toBe('study-timer');
+
+    const html = buildSrcDocHtml(pkg.manifest, pkg.files, 'ch-test', {
+      style: 'wally',
+      mode: 'dark',
+      language: 'de',
+      fontFamily: 'Plus Jakarta Sans',
+      tokens: { '--text': '#f8fafc', '--accent': '#f97316' },
+    });
+
+    expect(html).toContain("connect-src 'none'");
+    expect(html).toContain('data-mode="dark"');
+    expect(html).toContain('window.HomeWally');
+    expect(html).toContain('body { color: var(--text); }');
+    expect(html).toContain('data:image/svg+xml;base64,');
+    expect(html).toContain('HomeWally.widget.update');
+  });
+
+  it('rejects archives missing manifest.json or entry HTML', async () => {
+    const noManifest = createZip([{ name: 'app.html', data: encoder.encode('<h1>Hi</h1>') }]);
+    await expect(parseWmaPackage(noManifest)).rejects.toThrow(/manifest\.json/i);
+
+    const noEntry = createZip([
+      {
+        name: 'manifest.json',
+        data: encoder.encode(JSON.stringify({ schemaVersion: 1, id: 'demo-app', name: 'Demo', entry: 'missing.html' })),
+      },
+    ]);
+    await expect(parseWmaPackage(noEntry)).rejects.toThrow(/missing\.html/i);
+  });
+});
+
+describe('Mini-App stores, order, and registry helpers', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', fakeStorage());
+    vi.resetModules();
+  });
+
+  it('tracks built-in toggles, external widget snapshots, and module ordering safely', async () => {
+    const [storeMod, regMod, navMod] = await Promise.all([
+      import('./miniAppsStore'),
+      import('./registry'),
+      import('../components/ModuleNav'),
+    ]);
+
+    expect(regMod.isAnyModuleEnabled('weather', true, true, storeMod.miniAppsStore.get())).toBe(true);
+    storeMod.setBuiltInMiniAppEnabled('weather', false);
+    expect(regMod.isAnyModuleEnabled('weather', true, true, storeMod.miniAppsStore.get())).toBe(false);
+    // Core modules stay always enabled
+    expect(regMod.isAnyModuleEnabled('dashboard', false, false, storeMod.miniAppsStore.get())).toBe(true);
+    expect(regMod.isAnyModuleEnabled('calendar', false, false, storeMod.miniAppsStore.get())).toBe(true);
+
+    // State & widget snapshot persistence with fc. prefix
+    storeMod.writeMiniAppStateKey('study-timer', 'sessions', 3);
+    expect(storeMod.readMiniAppState('study-timer')).toEqual({ sessions: 3 });
+    storeMod.updateMiniAppWidget('study-timer', { metric: '25', unit: 'min', items: [{ text: 'Mathe', meta: '25m' }] });
+    expect(storeMod.miniAppWidgetStore.get()['study-timer']).toMatchObject({ metric: '25', unit: 'min' });
+
+    // Reordering helper swaps adjacent sortable entries cleanly
+    const before = navMod.moduleOrderStore.get().slice(0, 3);
+    navMod.moveModuleInOrder(before[1], -1, before);
+    const after = navMod.moduleOrderStore.get().slice(0, 3);
+    expect(after[0]).toBe(before[1]);
+    expect(after[1]).toBe(before[0]);
+  });
+});

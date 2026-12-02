@@ -23,17 +23,24 @@ import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } fro
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
 import { isNative, onAndroidBack, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
+import { DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
 import { t, useLanguage } from './i18n';
+import { pickLocalized } from './modules/manifest';
+import { useMiniApps } from './modules/miniAppsStore';
+import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf } from './modules/registry';
 
 /** the open module, per device */
+const MINIAPP_MODULE_RE = /^miniapp:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const moduleStore = persisted<ModuleId>(
   'fc.module',
-  (raw) =>
-    oneOf(
+  (raw) => {
+    if (typeof raw === 'string' && MINIAPP_MODULE_RE.test(raw)) return raw as ModuleId;
+    return oneOf(
       raw,
       MODULES.map((m) => m.id),
       'dashboard',
-    ),
+    );
+  },
   { syncTabs: false },
 );
 const setModule = (id: ModuleId) => moduleStore.set(id);
@@ -50,6 +57,7 @@ const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
 const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'SettingsPanel');
 const AppsModule = lazyNamed(() => import('./apps/AppsModule'), 'AppsModule');
 const GamesModule = lazyNamed(() => import('./games/GamesModule'), 'GamesModule');
+const MiniAppHost = lazyNamed(() => import('./modules/MiniAppHost'), 'MiniAppHost');
 // Most-visited modules preload first so background loading settles smoothly without starving the first switch.
 const LAZY = [
   CalendarModule,
@@ -61,9 +69,10 @@ const LAZY = [
   PhotoFrame,
   GamesModule,
   ...(isNative ? [AppsModule] : []),
+  MiniAppHost,
   SettingsPanel,
 ];
-const MODULE_LOADER: Partial<Record<ModuleId, { preload: () => Promise<void>; isLoaded: () => boolean }>> = {
+const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLoaded: () => boolean }>> = {
   calendar: CalendarModule,
   weather: WeatherModule,
   timetable: TimetableModule,
@@ -81,6 +90,7 @@ export function App() {
   const module = usePersisted(moduleStore);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(members.length === 0);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>();
+  const [extSettingsNonce, setExtSettingsNonce] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [dashEditing, setDashEditing] = useState(false);
   const [mountedAt] = useState(Date.now);
@@ -203,17 +213,21 @@ export function App() {
     setScreenDim(dimStandby);
     return () => setScreenDim(false);
   }, [dimStandby]);
-  // the games corner or the school area was switched off while open: back to the overview
+  // a Mini-App was switched off or uninstalled while open: back to the overview
   const games = useGamesSettings();
+  const miniApps = useMiniApps();
+  const lang = useLanguage();
   useEffect(() => {
-    if ((module === 'games' && !games.enabled) || (module === 'timetable' && !settings.schoolEnabled)) setModule('dashboard');
-  }, [module, games.enabled, settings.schoolEnabled]);
+    if (!isAnyModuleEnabled(module, settings.schoolEnabled, games.enabled, miniApps)) {
+      setModule('dashboard');
+    }
+  }, [module, games.enabled, settings.schoolEnabled, miniApps]);
 
   /** switches the area with the cross-fade (rail, widgets, voice, links) */
   const goModule = useCallback(
     (id: ModuleId) => {
       if (id === module) return;
-      const loader = MODULE_LOADER[id];
+      const loader = isMiniAppModuleId(id) ? MiniAppHost : MODULE_LOADER[id];
       const ready = loader ? loader.isLoaded() : true;
       if (loader && !ready) loader.preload().catch(() => {});
       switchModule(
@@ -228,7 +242,8 @@ export function App() {
     [module],
   );
   const preloadModule = useCallback((id: ModuleId) => {
-    MODULE_LOADER[id]?.preload().catch(() => {});
+    const loader = isMiniAppModuleId(id) ? MiniAppHost : MODULE_LOADER[id];
+    loader?.preload().catch(() => {});
   }, []);
   useEffect(() => preloadWhenIdle(LAZY), []);
 
@@ -243,11 +258,24 @@ export function App() {
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-style', settings.style);
+    if (settings.style === 'robot') {
+      const accent = normalizeHexColor(settings.robotAccent) ?? DEFAULT_ROBOT_ACCENT;
+      const ink = contrastInk(accent);
+      root.style.setProperty('--accent', accent);
+      root.style.setProperty('--accent-text', ink);
+      root.style.setProperty('--today', accent);
+      root.style.setProperty('--today-text', ink);
+    } else {
+      root.style.removeProperty('--accent');
+      root.style.removeProperty('--accent-text');
+      root.style.removeProperty('--today');
+      root.style.removeProperty('--today-text');
+    }
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
       const dark = settings.theme === 'dark' || (settings.theme === 'auto' && mq.matches);
       root.setAttribute('data-mode', dark ? 'dark' : 'light');
-      setSystemBars(dark);
+      setSystemBars(dark, settings.hideStatusBar);
       const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
       if (bg) {
         // replace all theme-color metas (incl. media-scoped ones from index.html) so Android PWAs
@@ -262,7 +290,7 @@ export function App() {
     apply();
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
-  }, [settings.style, settings.theme]);
+  }, [settings.style, settings.theme, settings.robotAccent, settings.hideStatusBar]);
 
   // after inactivity go back to the dashboard (wall display mode)
   useEffect(() => {
@@ -342,11 +370,16 @@ export function App() {
     setFrame(null);
   }, [wakeUp]);
 
+  const activeExtApp = isMiniAppModuleId(module) ? miniApps.installed.find((m) => m.manifest.id === miniAppIdOf(module)) : undefined;
+  const errorLabel = activeExtApp
+    ? pickLocalized(activeExtApp.manifest.name, activeExtApp.manifest.id, lang)
+    : (MODULES.find((m) => m.id === module)?.label ?? t('app.module'));
+
   return (
     <div className="shell" data-module={module}>
       <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} />
       <div className="app">
-        <ErrorBoundary label={MODULES.find((m) => m.id === module)?.label ?? t('app.module')} resetKey={module}>
+        <ErrorBoundary label={errorLabel} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>
             {module === 'dashboard' && (
               <>
@@ -398,7 +431,7 @@ export function App() {
             )}
             {module === 'timetable' && (
               <>
-                <ModuleHeader title={t('titles.timetable')} onSettings={() => openSettings('school')} />
+                <ModuleHeader title={t('titles.timetable')} onSettings={() => openSettings()} />
                 <TimetableModule onSettings={() => openSettings('family')} />
               </>
             )}
@@ -429,8 +462,29 @@ export function App() {
             )}
             {module === 'games' && (
               <>
-                <ModuleHeader title={t('titles.games')} onSettings={() => openSettings('device')} />
+                <ModuleHeader title={t('titles.games')} onSettings={() => openSettings()} />
                 <GamesModule />
+              </>
+            )}
+            {activeExtApp && (
+              <>
+                <ModuleHeader
+                  title={pickLocalized(activeExtApp.manifest.name, activeExtApp.manifest.id, lang)}
+                  onSettings={() => openSettings('miniApps')}
+                  actions={
+                    activeExtApp.manifest.hasSettings && (
+                      <button
+                        className="icon-btn"
+                        onClick={() => setExtSettingsNonce((n) => n + 1)}
+                        aria-label={t('miniApps.appSettings')}
+                        title={t('miniApps.appSettings')}
+                      >
+                        <GlyphIcon glyph="⚙" name="gear" />
+                      </button>
+                    )
+                  }
+                />
+                <MiniAppHost app={activeExtApp} settingsNonce={extSettingsNonce} onOpenSettings={() => openSettings('miniApps')} />
               </>
             )}
           </Suspense>

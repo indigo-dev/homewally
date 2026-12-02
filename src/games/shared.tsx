@@ -12,12 +12,16 @@ export function Result({
   text,
   record,
   onAgain,
+  nextLabel,
+  onNext,
 }: {
   won: boolean;
   title: string;
   text: string;
   record?: boolean;
   onAgain: () => void;
+  nextLabel?: string;
+  onNext?: () => void;
 }) {
   useEffect(() => {
     playSound(won ? (record ? 'gameRecord' : 'gameWin') : 'gameLose');
@@ -32,9 +36,16 @@ export function Result({
         <h3>{title}</h3>
         <p>{text}</p>
         {record && <p className="game-record">★ {t('games.newBest')}</p>}
-        <button className="btn primary" onClick={onAgain}>
-          {t('games.again')}
-        </button>
+        <div className="game-result-actions">
+          {nextLabel && onNext && (
+            <button className="btn primary" onClick={onNext}>
+              {nextLabel}
+            </button>
+          )}
+          <button className={`btn ${nextLabel && onNext ? '' : 'primary'}`} onClick={onAgain}>
+            {t('games.again')}
+          </button>
+        </div>
       </div>
     </div>
   );

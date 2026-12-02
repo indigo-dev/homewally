@@ -42,7 +42,7 @@ Jedes neue Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchg�
 
 ## 3. Sprachsteuerung & Sprachausgabe
 
-Jedes neue benutzerrelevante Feature (Datenbereich, Kalenderart, Aktion, abfragbare Information oder Erinnerung) muss auf Sprachsteuerung und Sprachausgabe geprüft und bei Bedarf integriert werden.
+Jedes neue benutzerrelevante Feature (Datenbereich, Kalenderart, Aktion, abfragbare Information, Erinnerung, **neues Modul, neue Unteransicht oder jedes neue Spiel**) muss auf Sprachsteuerung und Sprachausgabe geprüft und integriert werden.
 
 - **Sprachausgabe (TTS) ausschließlich über `src/native/speech.ts`:**
   - Immer `speak()` / `stopSpeaking()` aus `src/native/speech.ts` nutzen – **niemals** `window.speechSynthesis` direkt aufrufen.
@@ -51,11 +51,11 @@ Jedes neue benutzerrelevante Feature (Datenbereich, Kalenderart, Aktion, abfragb
   - Bei Sprachantworten die Nutzer-Einstellung `voice.speak` („Antworten vorlesen“) beachten.
   - Bei automatischen Ansagen/Erinnerungen `soundSettings` (inkl. Ruhezeit / Quiet Hours in `src/lib/sounds.ts`) respektieren.
 - **Sprachbefehle (`src/voice/`) konsistent pflegen:**
-  - `src/voice/command.ts`: neue Intent-/Command-Typen, JSON-Schema und Prompt-Beispiele ergänzen.
+  - `src/voice/command.ts`: neue Intent-/Command-Typen, JSON-Schema und Prompt-Beispiele ergänzen. **Neue Spiele und Ansichten** müssen in `ShowRequest` / `GAME_IDS` sowie in den deutschen und englischen Prompt-Listen (`germanPrompt` / `englishPrompt`) hinterlegt sein, damit jedes Spiel und jeder Bereich direkt per Sprache gestartet werden kann.
   - `src/voice/gemini.ts`: ggf. relevanten Kontext für Gemini mitgeben (keine unnötigen oder sensiblen Daten).
-  - `src/voice/apply.ts`: Ausführung, natürliche, kurze gesprochene Rückmeldung (`speech`) sowie nach Möglichkeit Undo-Aktion implementieren.
+  - `src/voice/apply.ts` / `src/voice/VoiceButton.tsx`: Ausführung, Weiterleitung (z. B. `requestGame()`), natürliche, kurze gesprochene Rückmeldung (`speech`) sowie nach Möglichkeit Undo-Aktion implementieren.
   - `src/voice/answers.tsx`: visuelle Antwortkarte passend darstellen.
-  - `src/voice/voice.test.ts`: Tests für Parsing, Ausführung und Sprachausgabe ergänzen.
+  - `src/voice/voice.test.ts`: Tests für Parsing (inkl. aller `GAME_IDS` / Prompt-Abdeckung), Ausführung und Sprachausgabe ergänzen.
 - **Vollständige Dokumentation & Nutzer-Übersicht (Pflicht):**
   - **Repository-Dokumentation (`VOICE_COMMANDS.md`):** Im Repository existiert eine vollständige Übersicht aller Sprachbefehle (`VOICE_COMMANDS.md`). Jede neue, geänderte oder entfernte Sprachfunktion muss dort unmittelbar nachgepflegt werden.
   - **Übersicht in den Einstellungen (`src/settings/VoiceTab.tsx`):** Unter **Einstellungen → Sprachsteuerung → Alle Befehle** muss der Nutzer jederzeit eine vollständige, nach Kategorien gegliederte Übersicht aller verfügbaren Sprachbefehle (in allen App-Sprachen und plattformgerecht – Android-exklusive Befehle nur unter `isNative`) finden. Jede Erweiterung der Sprachsteuerung muss auch dort eingetragen werden.

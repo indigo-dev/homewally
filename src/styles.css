@@ -2050,16 +2050,17 @@
   }
   .st-flow {
     background:
-      radial-gradient(rgba(0, 0, 0, 0.14) 1px, transparent 1px) 0 0 / 8px 8px,
-      #f4f2ee;
+      linear-gradient(to right, rgba(20, 24, 36, 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20, 24, 36, 0.08) 1px, transparent 1px), #f3f4f6;
+    background-size: 12px 12px;
   }
   .st-flow i {
-    border-radius: 3px;
-    background: #fff;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 0 1px rgba(20, 24, 36, 0.16);
   }
   .st-flow .st-b {
-    background: #ff6d5a;
+    background: #ef5a43;
     box-shadow: none;
   }
   .st-aurora {
@@ -2101,6 +2102,27 @@
     border-radius: 50%;
     background: #3f3d39;
     box-shadow: none;
+  }
+  .st-robot {
+    background: linear-gradient(180deg, #ffffff 0%, #eaedf3 100%);
+  }
+  .st-robot i {
+    border-radius: 5px;
+    background: #ffffff;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 1px 3px rgba(15, 23, 42, 0.08),
+      0 0 0 1px #dce2ec;
+  }
+  .st-robot .st-b {
+    background: var(--robot-preview-accent, #a3e635);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 2px 8px color-mix(in srgb, var(--robot-preview-accent, #a3e635) 45%, transparent);
+  }
+  .st-robot .st-c {
+    background: #0d1016;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   }
   .mode-thumb {
     display: flex;
@@ -2578,7 +2600,17 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    padding: max(10px, env(safe-area-inset-top)) 0 max(20px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  @media (min-width: 641px) {
+    .module-nav {
+      max-height: 100%;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .module-btn {
+      flex: none;
+    }
   }
   .module-btn {
     width: 72px;
@@ -2597,6 +2629,12 @@
     line-height: 1;
     filter: grayscale(0.7);
     opacity: 0.75;
+  }
+  .module-ext-icon {
+    font-size: 1.4rem;
+    line-height: 1;
+    display: grid;
+    place-items: center;
   }
   .module-btn.active {
     background: var(--surface);
@@ -3240,7 +3278,59 @@
       box-shadow 0.25s;
   }
 
-  /* Einstellungen → Design: sub-sections as tabs */
+  /* Einstellungen → Design: sub-sections as tabs + compact flat cards */
+  .design-tab .pick-grid {
+    gap: 9px;
+  }
+  .design-tab .pick-card {
+    padding: 7px 9px 9px;
+    gap: 2px;
+  }
+  .design-tab .pick-label {
+    margin-top: 4px;
+    font-size: 0.92rem;
+  }
+  .design-tab .pick-note {
+    font-size: 0.74rem;
+    line-height: 1.25;
+  }
+  .design-tab .mode-thumb {
+    height: 34px;
+  }
+  .design-tab .style-thumb {
+    height: 62px;
+  }
+  .design-tab .style-thumb .st-bar {
+    top: 6px;
+    height: 10px;
+  }
+  .design-tab .style-thumb .st-a {
+    top: 21px;
+    bottom: 6px;
+  }
+  .design-tab .style-thumb .st-b {
+    top: 21px;
+    height: 14px;
+  }
+  .design-tab .style-thumb .st-c {
+    bottom: 6px;
+    height: 18px;
+  }
+  .design-tab .st-minimal .st-b,
+  .design-tab .st-minimal .st-c {
+    width: 16px;
+    height: 16px;
+  }
+  .design-tab .st-minimal .st-c {
+    right: 30px;
+  }
+  .design-accent-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
   .design-sections {
     align-self: flex-start;
     max-width: 100%;
@@ -3252,5 +3342,194 @@
   }
   .design-sections > button {
     white-space: nowrap;
+  }
+
+  /* HomeWally Mini-Apps (sandboxed runtime & settings) */
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .miniapp-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .miniapp-frame {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    border: 0;
+    background: transparent;
+  }
+  .miniapp-missing {
+    flex: 1;
+    display: grid;
+    place-items: center;
+  }
+  .miniapp-missing-card {
+    max-width: 360px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+  .miniapp-missing-icon {
+    font-size: 2.5rem;
+  }
+  .miniapps-core-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .miniapps-core-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.9rem;
+  }
+  .miniapp-row-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1 1 200px;
+  }
+  .miniapp-row-icon {
+    font-size: 1.45rem;
+    line-height: 1;
+    flex: none;
+  }
+  .miniapp-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+  }
+  .miniapp-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+  }
+  .miniapp-icon-btn.danger-text {
+    color: var(--danger);
+  }
+  .miniapps-install-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .miniapps-error {
+    margin: 4px 0 0;
+    color: var(--danger);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .miniapp-install-modal {
+    width: min(460px, calc(100vw - 32px));
+    padding: 22px;
+    border-radius: var(--radius);
+    background: var(--sheet, var(--surface));
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .miniapp-install-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .miniapp-install-head h3 {
+    margin: 0;
+  }
+  .miniapp-install-icon {
+    font-size: 2.2rem;
+    line-height: 1;
+  }
+  .miniapp-install-desc {
+    margin: 0;
+    font-size: 0.92rem;
+  }
+  .miniapp-install-warn {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    font-size: 0.85rem;
+  }
+  .miniapp-perms-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.86rem;
+  }
+  .miniapp-perms-box ul {
+    margin: 2px 0 4px;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  /* Local Mini-App settings modal (Shopping, Weather, Timetable, Games) */
+  .module-settings-modal {
+    width: min(640px, calc(100vw - 28px));
+    max-height: min(86vh, 720px);
+    padding: 0;
+    border-radius: var(--radius);
+    background: var(--sheet, var(--surface));
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .module-settings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .module-settings-head h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .module-settings-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 18px 20px 24px;
+  }
+  .module-settings-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
   }
 }

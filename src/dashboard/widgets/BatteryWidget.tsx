@@ -93,7 +93,7 @@ export function BatteryWidget({ size }: WidgetProps) {
   return (
     <div className={`dw-battery ${size} tone-${tone} ${status.charging ? 'charging' : ''}`}>
       <Head
-        icon="🔋"
+        icon={size === 's' ? '🔋' : undefined}
         title={t('dashboard.widgets.battery.title')}
         meta={size !== 's' && status.tempC !== undefined ? `${Math.round(status.tempC)} °C` : undefined}
       />
@@ -102,7 +102,7 @@ export function BatteryWidget({ size }: WidgetProps) {
           <BatteryGraphic level={status.level} charging={status.charging} />
           <div className="dw-bat-readout">
             <span className="dw-bat-pct">{status.level} %</span>
-            <span className="dw-bat-state">{stateText}</span>
+            {size !== 's' && <span className="dw-bat-state">{stateText}</span>}
           </div>
         </div>
         {hasGraph && <BatteryGraph samples={history} nowMs={now.getTime()} tall={size === 't'} />}

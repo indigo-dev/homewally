@@ -6,22 +6,37 @@ import { DEFAULT_PERIODS } from './school';
 async function loadModules() {
   vi.resetModules();
   vi.stubGlobal('localStorage', fakeStorage());
-  const [backup, todosMod, localMod, bdayMod, shoppingMod, weatherMod, dashMod, frameMod, gamesMod, soundsMod, powerMod, navMod, voiceMod] =
-    await Promise.all([
-      import('./backup'),
-      import('./todos'),
-      import('./localEvents'),
-      import('./birthdays'),
-      import('./shopping'),
-      import('./weather'),
-      import('./dashboard'),
-      import('./frame'),
-      import('../games/store'),
-      import('./sounds'),
-      import('./power'),
-      import('../components/ModuleNav'),
-      import('../voice/settings'),
-    ]);
+  const [
+    backup,
+    todosMod,
+    localMod,
+    bdayMod,
+    shoppingMod,
+    weatherMod,
+    dashMod,
+    frameMod,
+    gamesMod,
+    soundsMod,
+    powerMod,
+    navMod,
+    voiceMod,
+    miniAppsMod,
+  ] = await Promise.all([
+    import('./backup'),
+    import('./todos'),
+    import('./localEvents'),
+    import('./birthdays'),
+    import('./shopping'),
+    import('./weather'),
+    import('./dashboard'),
+    import('./frame'),
+    import('../games/store'),
+    import('./sounds'),
+    import('./power'),
+    import('../components/ModuleNav'),
+    import('../voice/settings'),
+    import('../modules/miniAppsStore'),
+  ]);
   return {
     backup,
     todosMod,
@@ -36,6 +51,7 @@ async function loadModules() {
     powerMod,
     navMod,
     voiceMod,
+    miniAppsMod,
   };
 }
 
@@ -100,9 +116,21 @@ describe('full backup export & import', () => {
     m.frameMod.frameSettings.set({ ...m.frameMod.frameSettings.get(), intervalSec: 300, clockFace: 'a-minimal', motion: false });
     m.gamesMod.gamesSettingsStore.set({ enabled: true, dailyMinutes: 30, from: 14, to: 19 });
     m.gamesMod.gamesRecordsStore.set({ 'mines:easy': { m1: 42 } });
+    m.gamesMod.gamesThemesStore.set({
+      mines: 'ocean',
+      tiles: 'ocean',
+      gems: 'space',
+      paddle: 'retro',
+      bricks: 'neon',
+      rockets: 'desert',
+      pool: 'slate',
+      minigolf: 'night',
+    });
     m.soundsMod.updateSoundSettings({ volume: 0.75, reminderMinutes: 10, reminderSpeak: true, quietFrom: 22 });
     m.powerMod.updatePowerSettings({ sleepEnabled: true, sleepMinutes: 8, trigger: 'silence', method: 'dim', wakeOnSound: true });
     m.navMod.moduleOrderStore.set(['todos', 'shopping', 'calendar', 'timetable', 'weather', 'frame', 'games', 'apps']);
+    m.miniAppsMod.setBuiltInMiniAppEnabled('weather', false);
+    m.miniAppsMod.writeMiniAppStateKey('study-timer', 'minutesToday', 45);
     m.voiceMod.updateVoiceSettings({
       provider: 'openai',
       apiKey: 'SECRET-KEY-123',
@@ -155,6 +183,16 @@ describe('full backup export & import', () => {
     expect(target.frameMod.frameSettings.get().clockFace).toBe('a-minimal');
     expect(target.gamesMod.gamesSettingsStore.get()).toEqual({ enabled: true, dailyMinutes: 30, from: 14, to: 19 });
     expect(target.gamesMod.gamesRecordsStore.get()).toEqual({ 'mines:easy': { m1: 42 } });
+    expect(target.gamesMod.gamesThemesStore.get()).toEqual({
+      mines: 'ocean',
+      tiles: 'ocean',
+      gems: 'space',
+      paddle: 'retro',
+      bricks: 'neon',
+      rockets: 'desert',
+      pool: 'slate',
+      minigolf: 'night',
+    });
     expect(target.soundsMod.soundSettings.get()).toMatchObject({ volume: 0.75, reminderMinutes: 10, reminderSpeak: true, quietFrom: 22 });
     expect(target.powerMod.powerSettings.get()).toMatchObject({
       sleepEnabled: true,
@@ -164,6 +202,8 @@ describe('full backup export & import', () => {
       wakeOnSound: true,
     });
     expect(target.navMod.moduleOrderStore.get().slice(0, 2)).toEqual(['todos', 'shopping']);
+    expect(target.miniAppsMod.miniAppsStore.get().builtInEnabled.weather).toBe(false);
+    expect(target.miniAppsMod.readMiniAppState('study-timer')).toEqual({ minutesToday: 45 });
     expect(target.voiceMod.getVoiceSettings()).toEqual({
       provider: 'openai',
       apiKey: 'LOCAL-DEVICE-KEY',
@@ -199,6 +239,7 @@ describe('full backup export & import', () => {
     const older = {
       ...defaultConfig(),
       data: {
+        games: { themes: { tiles: 'night' } },
         voice: { model: 'gemini-3.5-flash', speak: false },
       },
     };
@@ -206,6 +247,16 @@ describe('full backup export & import', () => {
     m.backup.applyBackup(parsed, () => {});
 
     // missing fields must not crash or wipe existing device defaults/settings
+    expect(m.gamesMod.gamesThemesStore.get()).toEqual({
+      mines: 'classic',
+      tiles: 'night',
+      gems: 'jewels',
+      paddle: 'midnight',
+      bricks: 'arcade',
+      rockets: 'night',
+      pool: 'emerald',
+      minigolf: 'modern',
+    });
     expect(m.voiceMod.getVoiceSettings()).toEqual({
       provider: 'gemini',
       apiKey: 'KEEP-KEY',

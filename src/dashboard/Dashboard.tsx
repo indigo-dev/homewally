@@ -10,6 +10,7 @@ import { useGamesSettings } from '../games/store';
 import {
   addWidget,
   addAppTile,
+  addMiniAppWidget,
   setPositions,
   removeWidget,
   resetLayout,
@@ -21,6 +22,9 @@ import {
   type WidgetInstance,
   type WidgetSize,
 } from '../lib/dashboard';
+import { pickLocalized } from '../modules/manifest';
+import { useMiniApps } from '../modules/miniAppsStore';
+import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import type { ModuleId } from '../components/ModuleNav';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal, useModalClose } from '../components/Modal';
@@ -28,7 +32,7 @@ import type { SettingsTab } from '../settings/SettingsPanel';
 import { DashCtx, WIDGET_COMPONENTS, type DashData } from './widgets';
 import './dashboard.css';
 import { useToday } from '../lib/clock';
-import { t } from '../i18n';
+import { t, useLanguage } from '../i18n';
 import { launchApp } from '../native/launcher';
 import { AppPicker } from '../apps/AppPicker';
 import { GAP, gridGeometry } from './geometry';
@@ -57,11 +61,21 @@ interface Props {
 export function Dashboard({ reloadKey, editing, onEditing, openModule, startFrame, startScreensaver, openSettings }: Props) {
   const { members, calendars, settings } = useStore();
   const gamesSettings = useGamesSettings();
+  const miniApps = useMiniApps();
   const stored = useLayout();
-  // disabled areas keep their widgets in storage, just hidden (they come back when re-enabled)
+  // disabled Mini-Apps keep their widgets in storage, just hidden (they come back when re-enabled)
   const layout = useMemo(
-    () => stored.filter((w) => (settings.schoolEnabled || w.type !== 'timetable') && (gamesSettings.enabled || w.type !== 'games')),
-    [stored, settings.schoolEnabled, gamesSettings.enabled],
+    () =>
+      stored.filter((w) => {
+        if (w.type === 'miniapp') {
+          return Boolean(
+            w.miniAppId && isAnyModuleEnabled(toMiniAppModuleId(w.miniAppId), settings.schoolEnabled, gamesSettings.enabled, miniApps),
+          );
+        }
+        const owner = WIDGET_OWNER_MODULE[w.type];
+        return !owner || isAnyModuleEnabled(owner, settings.schoolEnabled, gamesSettings.enabled, miniApps);
+      }),
+    [stored, settings.schoolEnabled, gamesSettings.enabled, miniApps],
   );
   const [stageRef, stageSize] = useSize<HTMLDivElement>();
   const [gridRef, size] = useSize<HTMLDivElement>();
@@ -595,8 +609,12 @@ function SizeMenu({
   onPick: (s: WidgetSize) => void;
   onClose: () => void;
 }) {
+  const miniApps = useMiniApps();
   const def = widgetDef(widget.type);
-  const height = 44 + def.sizes.length * 54;
+  const extSpec =
+    widget.type === 'miniapp' ? miniApps.installed.find((m) => m.manifest.id === widget.miniAppId)?.manifest.widget : undefined;
+  const sizes = extSpec?.sizes.length ? extSpec.sizes : def.sizes;
+  const height = 44 + sizes.length * 54;
   const below = anchor.bottom + 8 + height < window.innerHeight;
   const top = below ? anchor.bottom + 8 : Math.max(8, anchor.top - 8 - height);
   const left = Math.min(window.innerWidth - MENU_W - 8, Math.max(8, anchor.right - MENU_W));
@@ -636,7 +654,7 @@ function SizeMenu({
         style={{ top, left, '--origin': below ? 'top right' : 'bottom right' } as CSSProperties}
       >
         <div className="size-menu-title">{t('dashboard.sizeTitle', { title: def.title })}</div>
-        {def.sizes.map((s) => (
+        {sizes.map((s) => (
           <button
             key={s}
             role="menuitemradio"
@@ -681,7 +699,15 @@ function Gallery({ onClose }: { onClose: () => void }) {
 function GalleryBody({ onPickApp, onClose }: { onPickApp: () => void; onClose: () => void }) {
   const { settings } = useStore();
   const gamesSettings = useGamesSettings();
+  const miniApps = useMiniApps();
+  const lang = useLanguage();
   const smoothClose = useModalClose(onClose);
+  const builtIn = WIDGETS.filter((d) => {
+    if (d.type === 'miniapp') return false;
+    const owner = WIDGET_OWNER_MODULE[d.type];
+    return !owner || isAnyModuleEnabled(owner, settings.schoolEnabled, gamesSettings.enabled, miniApps);
+  });
+  const extWidgets = miniApps.installed.filter((m) => m.enabled && m.manifest.widget && m.manifest.widget.sizes.length > 0);
   return (
     <div className="dash-gallery">
       <div className="dash-gallery-head">
@@ -691,23 +717,52 @@ function GalleryBody({ onPickApp, onClose }: { onPickApp: () => void; onClose: (
         </button>
       </div>
       <div className="dash-gallery-list">
-        {WIDGETS.filter((d) => (d.type !== 'timetable' || settings.schoolEnabled) && (d.type !== 'games' || gamesSettings.enabled)).map(
-          (d) => (
-            <div key={d.type} className="dash-gallery-item">
-              <span className="dash-gallery-icon">{d.icon}</span>
+        {builtIn.map((d) => (
+          <div key={d.type} className="dash-gallery-item">
+            <span className="dash-gallery-icon">{d.icon}</span>
+            <div className="dash-gallery-text">
+              <strong>{d.title}</strong>
+              <span className="muted">{d.description}</span>
+            </div>
+            <div className="dash-gallery-sizes">
+              {d.sizes.map((s) => (
+                <button
+                  key={s}
+                  className="dash-size-btn"
+                  title={SIZES[s].label}
+                  onClick={() => {
+                    if (d.type === 'app') return onPickApp();
+                    addWidget(d.type, s);
+                    smoothClose();
+                  }}
+                >
+                  <SizeGlyph size={s} />
+                  <span>
+                    {SIZES[s].w}×{SIZES[s].h}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {extWidgets.map((app) => {
+          const wTitle = pickLocalized(app.manifest.widget?.title, pickLocalized(app.manifest.name, app.manifest.id, lang), lang);
+          const wDesc = pickLocalized(app.manifest.description, t('dashboard.widgets.miniapp.description'), lang);
+          return (
+            <div key={`miniapp-${app.manifest.id}`} className="dash-gallery-item">
+              <span className="dash-gallery-icon">{app.manifest.icon}</span>
               <div className="dash-gallery-text">
-                <strong>{d.title}</strong>
-                <span className="muted">{d.description}</span>
+                <strong>{wTitle}</strong>
+                <span className="muted">{wDesc}</span>
               </div>
               <div className="dash-gallery-sizes">
-                {d.sizes.map((s) => (
+                {app.manifest.widget!.sizes.map((s) => (
                   <button
                     key={s}
                     className="dash-size-btn"
                     title={SIZES[s].label}
                     onClick={() => {
-                      if (d.type === 'app') return onPickApp();
-                      addWidget(d.type, s);
+                      addMiniAppWidget(app.manifest.id, s);
                       smoothClose();
                     }}
                   >
@@ -719,8 +774,8 @@ function GalleryBody({ onPickApp, onClose }: { onPickApp: () => void; onClose: (
                 ))}
               </div>
             </div>
-          ),
-        )}
+          );
+        })}
       </div>
     </div>
   );

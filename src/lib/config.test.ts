@@ -26,8 +26,16 @@ describe('parseConfig', () => {
   it('keeps known styles and falls back to the default for unknown ones', () => {
     const style = (s: string) => parseConfig({ ...base, settings: { style: s } }).settings.style;
     expect(style('aurora')).toBe('aurora');
+    expect(style('robot')).toBe('robot');
     expect(style('sonoma')).toBe(DEFAULT_SETTINGS.style);
     expect(style('nodes')).toBe(DEFAULT_SETTINGS.style);
+  });
+
+  it('normalizes robotAccent and falls back to default lime when missing or invalid', () => {
+    expect(parseConfig(base).settings.robotAccent).toBe(DEFAULT_SETTINGS.robotAccent);
+    expect(parseConfig({ ...base, settings: { robotAccent: '#0FF' } }).settings.robotAccent).toBe('#00ffff');
+    expect(parseConfig({ ...base, settings: { robotAccent: '#22D3EE' } }).settings.robotAccent).toBe('#22d3ee');
+    expect(parseConfig({ ...base, settings: { robotAccent: 'invalid' } }).settings.robotAccent).toBe(DEFAULT_SETTINGS.robotAccent);
   });
 
   it('migrates legacy phosphor-duotone symbol set to phosphor', () => {
@@ -47,6 +55,12 @@ describe('parseConfig', () => {
     expect(parseConfig(base).settings.language).toBe('auto');
     expect(parseConfig({ ...base, settings: { language: 'en' } }).settings.language).toBe('en');
     expect(parseConfig({ ...base, settings: { language: 'es' } }).settings.language).toBe('auto');
+  });
+
+  it('defaults hideStatusBar to false and keeps a boolean override', () => {
+    expect(parseConfig(base).settings.hideStatusBar).toBe(false);
+    expect(parseConfig({ ...base, settings: { hideStatusBar: true } }).settings.hideStatusBar).toBe(true);
+    expect(parseConfig({ ...base, settings: { hideStatusBar: 'yes' } }).settings.hideStatusBar).toBe(false);
   });
 
   it('drops calendar assignments to people that do not exist', () => {

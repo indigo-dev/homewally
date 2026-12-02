@@ -14,6 +14,7 @@ import { FamilyWidget } from './FamilyWidget';
 import { GamesWidget } from './GamesWidget';
 import { AppWidget } from './AppWidget';
 import { BatteryWidget } from './BatteryWidget';
+import { MiniAppWidget } from './MiniAppWidget';
 
 export { DashCtx, type DashData } from './shared';
 
@@ -32,4 +33,5 @@ export const WIDGET_COMPONENTS: Record<WidgetType, (p: WidgetProps) => ReactNode
   games: GamesWidget,
   app: AppWidget,
   battery: BatteryWidget,
+  miniapp: MiniAppWidget,
 };

@@ -38,6 +38,58 @@ const settingsStore = gamesSettingsStore;
 export const useGamesSettings = () => usePersisted(settingsStore);
 export const updateGamesSettings = (patch: Partial<GamesSettings>) => settingsStore.set((s) => ({ ...s, ...patch }));
 
+/* ---------------- per-game visual themes */
+
+export type MineTheme = 'classic' | 'meadow' | 'ocean' | 'volcano';
+export type TileTheme = 'classic' | 'night' | 'nature' | 'ocean';
+export type GemTheme = 'jewels' | 'fruits' | 'space' | 'pastel';
+export type PaddleTheme = 'midnight' | 'court' | 'ice' | 'retro';
+export type BrickTheme = 'arcade' | 'neon' | 'pastel' | 'sunset';
+export type RocketTheme = 'night' | 'desert' | 'arctic' | 'cyber';
+export type PoolTheme = 'emerald' | 'tournament' | 'burgundy' | 'slate';
+export type MinigolfTheme = 'modern' | 'club' | 'dune' | 'night';
+
+export const MINE_THEMES: readonly MineTheme[] = ['classic', 'meadow', 'ocean', 'volcano'];
+export const TILE_THEMES: readonly TileTheme[] = ['classic', 'night', 'nature', 'ocean'];
+export const GEM_THEMES: readonly GemTheme[] = ['jewels', 'fruits', 'space', 'pastel'];
+export const PADDLE_THEMES: readonly PaddleTheme[] = ['midnight', 'court', 'ice', 'retro'];
+export const BRICK_THEMES: readonly BrickTheme[] = ['arcade', 'neon', 'pastel', 'sunset'];
+export const ROCKET_THEMES: readonly RocketTheme[] = ['night', 'desert', 'arctic', 'cyber'];
+export const POOL_THEMES: readonly PoolTheme[] = ['emerald', 'tournament', 'burgundy', 'slate'];
+export const MINIGOLF_THEMES: readonly MinigolfTheme[] = ['modern', 'club', 'dune', 'night'];
+
+export interface GamesThemes {
+  mines: MineTheme;
+  tiles: TileTheme;
+  gems: GemTheme;
+  paddle: PaddleTheme;
+  bricks: BrickTheme;
+  rockets: RocketTheme;
+  pool: PoolTheme;
+  minigolf: MinigolfTheme;
+}
+
+const pickTheme = <T extends string>(v: unknown, list: readonly T[], fallback: T): T =>
+  typeof v === 'string' && list.includes(v as T) ? (v as T) : fallback;
+
+export function parseGamesThemes(raw: unknown): GamesThemes {
+  const v = isRecord(raw) ? raw : {};
+  return {
+    mines: pickTheme(v.mines, MINE_THEMES, 'classic'),
+    tiles: pickTheme(v.tiles, TILE_THEMES, 'classic'),
+    gems: pickTheme(v.gems, GEM_THEMES, 'jewels'),
+    paddle: pickTheme(v.paddle, PADDLE_THEMES, 'midnight'),
+    bricks: pickTheme(v.bricks, BRICK_THEMES, 'arcade'),
+    rockets: pickTheme(v.rockets, ROCKET_THEMES, 'night'),
+    pool: pickTheme(v.pool, POOL_THEMES, 'emerald'),
+    minigolf: pickTheme(v.minigolf, MINIGOLF_THEMES, 'modern'),
+  };
+}
+
+export const gamesThemesStore = persisted<GamesThemes>('fc.games.themes', parseGamesThemes, { syncTabs: false });
+export const useGamesThemes = () => usePersisted(gamesThemesStore);
+export const updateGamesThemes = (patch: Partial<GamesThemes>) => gamesThemesStore.set((t) => ({ ...t, ...patch }));
+
 /* ---------------- play time today */
 
 const usageStore = persisted<{ date: string; seconds: number }>(

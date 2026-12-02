@@ -8,6 +8,7 @@ import { demoId, isDemoId } from './id';
 import { addDays, dayKey, startOfDay } from './dates';
 import { isRecord, persisted, storage, usePersisted } from './persisted';
 import { t, type Messages } from '../i18n';
+import { deleteMiniAppsDatabase } from '../modules/miniAppsStore';
 
 /*
  * The demo family fills every module: people with timetables (config), sample events (generated in
@@ -211,5 +212,5 @@ const isAppKey = (k: string) =>
  */
 export async function resetApp(): Promise<void> {
   storage.keys().filter(isAppKey).forEach(storage.remove);
-  await deletePhotoDatabase().catch(() => {});
+  await Promise.all([deletePhotoDatabase().catch(() => {}), deleteMiniAppsDatabase().catch(() => {})]);
 }

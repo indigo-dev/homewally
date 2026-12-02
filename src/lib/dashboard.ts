@@ -2,6 +2,7 @@ import { uid } from './id';
 import { arrayOf, isRecord, persisted, usePersisted } from './persisted';
 import { t } from '../i18n';
 import { isNative } from '../native/launcher';
+import type { ModuleId } from '../components/ModuleNav';
 
 /**
  * Dashboard layout: an ordered list of widgets, each with a size step. The grid packs them densely
@@ -21,7 +22,8 @@ export type WidgetType =
   | 'family'
   | 'games'
   | 'app'
-  | 'battery';
+  | 'battery'
+  | 'miniapp';
 
 /** Klein 1×1, Mittel 2×1, Hoch 1×2, Groß 2×2, Breit 3×2 */
 export type WidgetSize = 's' | 'm' | 't' | 'l' | 'xl';
@@ -49,7 +51,7 @@ export interface WidgetDef {
   description: string;
   sizes: WidgetSize[];
   /** module opened by tapping the widget */
-  module?: 'calendar' | 'timetable' | 'todos' | 'shopping' | 'weather' | 'frame' | 'games';
+  module?: ModuleId;
 }
 
 const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
@@ -71,6 +73,7 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
         { type: 'app' as const, icon: '📱', sizes: ['s' as const] },
       ]
     : []),
+  { type: 'miniapp', icon: '🧩', sizes: ['s', 'm', 't', 'l'] },
 ];
 
 /** the widgets with title and description in the active language */
@@ -99,6 +102,8 @@ export interface WidgetInstance {
   size: WidgetSize;
   /** only for type 'app' */
   app?: AppLink;
+  /** only for type 'miniapp' */
+  miniAppId?: string;
   /** cell placed by hand, per column count ('6', '4', '2'); without one the widget fills the first free place */
   pos?: Record<string, { x: number; y: number }>;
 }
@@ -141,7 +146,8 @@ const isWidget = (w: unknown): w is WidgetInstance =>
   typeof w.id === 'string' &&
   WIDGETS.some((d) => d.type === w.type) &&
   widgetDef(w.type as WidgetType).sizes.includes(w.size as WidgetSize) &&
-  (w.type !== 'app' || isAppLink(w.app));
+  (w.type !== 'app' || isAppLink(w.app)) &&
+  (w.type !== 'miniapp' || (typeof w.miniAppId === 'string' && w.miniAppId.length > 0));
 
 /** nothing stored yet = the default layout */
 export const dashboardLayout = persisted<WidgetInstance[]>(KEY, (raw) =>
@@ -161,6 +167,11 @@ export function addWidget(type: WidgetType, size: WidgetSize) {
 export function addAppTile(app: AppLink) {
   const { packageName, activity, label } = app;
   layout.set((l) => [...l, { id: uid(), type: 'app', size: 's', app: { packageName, activity, label } }]);
+}
+
+/** adds a dashboard widget for an installed `.wma` Mini-App */
+export function addMiniAppWidget(miniAppId: string, size: WidgetSize) {
+  layout.set((l) => [...l, { id: uid(), type: 'miniapp', size, miniAppId }]);
 }
 
 export function removeWidget(id: string) {

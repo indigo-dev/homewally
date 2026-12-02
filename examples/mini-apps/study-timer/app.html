@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Lernzeit</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <main class="st-wrap">
+      <section class="st-card st-timer-card">
+        <div class="st-presets" id="presets"></div>
+        <div class="st-clock" id="clock">25:00</div>
+        <div class="st-who" id="members"></div>
+        <div class="st-row">
+          <input id="subject" class="st-input" type="text" maxlength="40" />
+          <button id="toggle" class="st-btn primary" type="button"></button>
+          <button id="reset" class="st-btn" type="button"></button>
+        </div>
+      </section>
+
+      <section class="st-card st-log-card">
+        <div class="st-log-head">
+          <h2 id="log-title"></h2>
+          <span class="st-total" id="total"></span>
+        </div>
+        <ul class="st-list" id="list"></ul>
+      </section>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -2,6 +2,16 @@
 
 export const SIZE = 8;
 export const KINDS = 6;
+export const GEM_MOVES_PER_LEVEL = 12;
+
+/** Cumulative target score needed to advance past `level` (snappy Level 1 for fast highscores). */
+export function gemLevelTarget(level: number): number {
+  let target = 0;
+  for (let i = 1; i <= level; i++) {
+    target += 250 + (i - 1) * 140;
+  }
+  return target;
+}
 
 /** a gem: picture and a stable id (so it can glide when gems fall) */
 export interface Gem {

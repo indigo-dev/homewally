@@ -24,6 +24,7 @@ import android.view.WindowManager;
 
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.JSArray;
@@ -50,6 +51,8 @@ public class AppLauncherPlugin extends Plugin {
     private BroadcastReceiver batteryReceiver;
     private int lastBatteryLevel = -1;
     private Boolean lastBatteryCharging = null;
+    private boolean lastDark = false;
+    private boolean lastHideStatusBar = false;
 
     @Override
     public void load() {
@@ -297,19 +300,41 @@ public class AppLauncherPlugin extends Plugin {
         return ret;
     }
 
-    /** Matches Android's status & navigation bar icon contrast to the app's light/dark mode. */
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        if (lastHideStatusBar && getActivity() != null) {
+            getActivity().runOnUiThread(() -> applySystemBars(lastDark, true));
+        }
+    }
+
+    /** Matches Android's status & navigation bar icon contrast and optional status bar visibility. */
     @PluginMethod
     public void setSystemBars(PluginCall call) {
         boolean dark = call.getBoolean("dark", false);
+        boolean hideStatusBar = call.getBoolean("hideStatusBar", false);
+        lastDark = dark;
+        lastHideStatusBar = hideStatusBar;
         getActivity().runOnUiThread(() -> {
-            Window window = getActivity().getWindow();
-            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-            if (controller != null) {
-                controller.setAppearanceLightStatusBars(!dark);
-                controller.setAppearanceLightNavigationBars(!dark);
-            }
+            applySystemBars(dark, hideStatusBar);
             call.resolve();
         });
+    }
+
+    private void applySystemBars(boolean dark, boolean hideStatusBar) {
+        if (getActivity() == null) return;
+        Window window = getActivity().getWindow();
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(!dark);
+            controller.setAppearanceLightNavigationBars(!dark);
+            controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (hideStatusBar) {
+                controller.hide(WindowInsetsCompat.Type.statusBars());
+            } else {
+                controller.show(WindowInsetsCompat.Type.statusBars());
+            }
+        }
     }
 
     /**

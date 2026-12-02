@@ -1,11 +1,12 @@
 import type { Member } from '../types';
-import { clockTime, GUEST, type Records } from './store';
+import { clockTime, GUEST, type GameId, type Records } from './store';
 import { locale, t } from '../i18n';
 
 export type RecordFormat = 'time' | 'points' | 'wins' | 'strokes';
 
 export interface BoardSpec {
   key: string;
+  gameId: GameId;
   icon: string;
   lowerIsBetter: boolean;
   format: RecordFormat;
@@ -17,6 +18,7 @@ export interface BoardSpec {
 export const GAME_BOARDS: readonly BoardSpec[] = [
   {
     key: 'gems',
+    gameId: 'gems',
     icon: '💎',
     lowerIsBetter: false,
     format: 'points',
@@ -25,6 +27,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
   },
   {
     key: 'paddle',
+    gameId: 'paddle',
     icon: '🏓',
     lowerIsBetter: false,
     format: 'wins',
@@ -33,6 +36,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
   },
   {
     key: 'bricks',
+    gameId: 'bricks',
     icon: '🧱',
     lowerIsBetter: false,
     format: 'points',
@@ -41,6 +45,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
   },
   {
     key: 'rockets',
+    gameId: 'rockets',
     icon: '🚀',
     lowerIsBetter: false,
     format: 'wins',
@@ -48,31 +53,80 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => t('games.rockets.name'),
   },
   {
-    key: 'pool',
+    key: 'pool:quick',
+    gameId: 'pool',
     icon: '🎱',
     lowerIsBetter: true,
     format: 'strokes',
-    label: () => t('games.pool.name'),
+    label: () => `${t('games.pool.name')} · ${t('games.pool.rack6')}`,
+    shortLabel: () => `${t('games.pool.name')} (${t('games.pool.rack6')})`,
+  },
+  {
+    key: 'pool',
+    gameId: 'pool',
+    icon: '🎱',
+    lowerIsBetter: true,
+    format: 'strokes',
+    label: () => `${t('games.pool.name')} · ${t('games.pool.rack10')}`,
     shortLabel: () => t('games.pool.name'),
   },
   {
-    key: 'minigolf',
+    key: 'minigolf:3',
+    gameId: 'minigolf',
     icon: '⛳',
     lowerIsBetter: true,
     format: 'strokes',
-    label: () => t('games.minigolf.name'),
-    shortLabel: () => t('games.minigolf.name'),
+    label: () => `${t('games.minigolf.name')} · ${t('games.minigolf.holesCount', { n: 3 })}`,
+    shortLabel: () => `${t('games.minigolf.name')} (3)`,
   },
   {
-    key: 'tiles',
+    key: 'minigolf',
+    gameId: 'minigolf',
+    icon: '⛳',
+    lowerIsBetter: true,
+    format: 'strokes',
+    label: () => `${t('games.minigolf.name')} · ${t('games.minigolf.holesCount', { n: 6 })}`,
+    shortLabel: () => `${t('games.minigolf.name')} (6)`,
+  },
+  {
+    key: 'minigolf:9',
+    gameId: 'minigolf',
+    icon: '⛳',
+    lowerIsBetter: true,
+    format: 'strokes',
+    label: () => `${t('games.minigolf.name')} · ${t('games.minigolf.holesCount', { n: 9 })}`,
+    shortLabel: () => `${t('games.minigolf.name')} (9)`,
+  },
+  {
+    key: 'tiles:easy',
+    gameId: 'tiles',
     icon: '🀄',
     lowerIsBetter: true,
     format: 'time',
-    label: () => t('games.tiles.name'),
+    label: () => `${t('games.tiles.name')} · ${t('games.mines.easy')}`,
+    shortLabel: () => `${t('games.tiles.name')} (${t('games.mines.easy')})`,
+  },
+  {
+    key: 'tiles:medium',
+    gameId: 'tiles',
+    icon: '🀄',
+    lowerIsBetter: true,
+    format: 'time',
+    label: () => `${t('games.tiles.name')} · ${t('games.mines.medium')}`,
+    shortLabel: () => `${t('games.tiles.name')} (${t('games.mines.medium')})`,
+  },
+  {
+    key: 'tiles',
+    gameId: 'tiles',
+    icon: '🀄',
+    lowerIsBetter: true,
+    format: 'time',
+    label: () => `${t('games.tiles.name')} · ${t('games.mines.hard')}`,
     shortLabel: () => t('games.tiles.name'),
   },
   {
     key: 'mines:easy',
+    gameId: 'mines',
     icon: '💣',
     lowerIsBetter: true,
     format: 'time',
@@ -81,6 +135,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
   },
   {
     key: 'mines:medium',
+    gameId: 'mines',
     icon: '💣',
     lowerIsBetter: true,
     format: 'time',
@@ -89,6 +144,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
   },
   {
     key: 'mines:hard',
+    gameId: 'mines',
     icon: '💣',
     lowerIsBetter: true,
     format: 'time',

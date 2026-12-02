@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useState } from 'react';
-import { SchoolTab } from './SchoolTab';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal, useModalClose } from '../components/Modal';
 import { FamilyTab } from './FamilyTab';
@@ -9,10 +8,11 @@ import { SoundsTab } from './SoundsTab';
 import { DeviceTab } from './DeviceTab';
 import { VoiceTab } from './VoiceTab';
 import { BackupTab } from './BackupTab';
+import { MiniAppsTab } from './MiniAppsTab';
 import { t } from '../i18n';
 import { GlyphIcon, type IconName } from '../components/Icon';
 
-type PanelTab = 'family' | 'calendars' | 'school' | 'design' | 'sounds' | 'voice' | 'device' | 'backup';
+type PanelTab = 'family' | 'calendars' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup';
 /** Deep-link targets supported by `openSettings(...)`; `'holidays'` and `'view'` open the matching sub-tab under Calendars. */
 export type SettingsTab = PanelTab | 'holidays' | 'view';
 
@@ -28,7 +28,7 @@ const GROUPS: TabGroup[] = [
     tabs: [
       { id: 'family', icon: '👨‍👩‍👧' },
       { id: 'calendars', icon: '📅' },
-      { id: 'school', icon: '🎒' },
+      { id: 'miniApps', icon: '🧩' },
     ],
   },
   {
@@ -110,7 +110,7 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
                 />
               )}
               {tab === 'calendars' && <CalendarsTab initialSection={calSection} />}
-              {tab === 'school' && <SchoolTab />}
+              {tab === 'miniApps' && <MiniAppsTab />}
               {tab === 'design' && <DesignTab />}
               {tab === 'sounds' && <SoundsTab />}
               {tab === 'voice' && <VoiceTab />}

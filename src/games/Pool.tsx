@@ -16,8 +16,9 @@ import {
   pullCueShot,
   stepPool,
   type PoolMatch,
+  type PoolRackSize,
 } from './logic/pool';
-import { submitResult, useRecords } from './store';
+import { POOL_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type PoolTheme } from './store';
 import { Result } from './shared';
 
 type Mode = 'solo' | 'duo';
@@ -30,23 +31,54 @@ interface Ring {
   dur: number;
 }
 
+interface PoolVisual {
+  rail: string;
+  felt: string;
+  cue: string;
+  pocket: string;
+}
+
+const POOL_VISUALS: Record<PoolTheme, PoolVisual> = {
+  emerald: { rail: '#5c3a21', felt: '#146c43', cue: '#e6c08a', pocket: '#090d16' },
+  tournament: { rail: '#3b2820', felt: '#1d4ed8', cue: '#fde68a', pocket: '#090d16' },
+  burgundy: { rail: '#451a03', felt: '#881337', cue: '#f5deb3', pocket: '#090d16' },
+  slate: { rail: '#1e293b', felt: '#0f766e', cue: '#cbd5e1', pocket: '#020617' },
+};
+
 /** Pocket billiards with direct slingshot cue pull on the cue ball (solo few-strokes challenge or duo turn-based). */
 export function Pool({ player }: { player: string }) {
   const [mode, setMode] = useState<Mode>('solo');
+  const [rackSize, setRackSize] = useState<PoolRackSize>(6);
   const [over, setOver] = useState<{ won: boolean; title: string; text: string; record: boolean } | null>(null);
   const [hud, setHud] = useState(() => ({
     strokes: 0,
     scores: [0, 0] as [number, number],
     turn: 'left' as 'left' | 'right',
-    leftBalls: 10,
+    leftBalls: 6,
     foul: false,
   }));
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const matchRef = useRef<PoolMatch>(newPoolMatch());
+  const matchRef = useRef<PoolMatch>(newPoolMatch(6));
   const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const ringsRef = useRef<Ring[]>([]);
-  const best = useRecords().pool?.[player];
+  const themes = useGamesThemes();
+  const themeRef = useRef<PoolVisual & { font: string }>({
+    ...POOL_VISUALS[themes.pool],
+    font: 'system-ui, sans-serif',
+  });
+  const records = useRecords();
+  const recordKey = rackSize === 6 ? 'pool:quick' : 'pool';
+  const best = records[recordKey]?.[player];
+
+  useEffect(() => {
+    const c = canvasRef.current;
+    const css = c ? getComputedStyle(c) : null;
+    themeRef.current = {
+      ...POOL_VISUALS[themes.pool],
+      font: css?.fontFamily || 'system-ui, sans-serif',
+    };
+  }, [themes.pool, size.width, size.height, over]);
 
   const syncHud = (m: PoolMatch, foul = false) => {
     const leftBalls = poolRemaining(m.balls);
@@ -79,7 +111,7 @@ export function Pool({ player }: { player: string }) {
       c.height = ch;
     }
 
-    const css = getComputedStyle(c);
+    const th = themeRef.current;
     const { s, ox, oy } = geometry();
     const m = matchRef.current;
     const drag = dragRef.current;
@@ -89,14 +121,14 @@ export function Pool({ player }: { player: string }) {
     ctx.translate(ox, oy);
     ctx.scale(s, s);
 
-    // Wood table rail
-    ctx.fillStyle = '#5c3a21';
+    // Table rail
+    ctx.fillStyle = th.rail;
     ctx.beginPath();
     ctx.roundRect(0, 0, POOL_W, POOL_H, 6);
     ctx.fill();
 
     // Inner felt surface
-    ctx.fillStyle = '#146c43';
+    ctx.fillStyle = th.felt;
     ctx.beginPath();
     ctx.roundRect(RAIL, RAIL, POOL_W - RAIL * 2, POOL_H - RAIL * 2, 3);
     ctx.fill();
@@ -110,7 +142,7 @@ export function Pool({ player }: { player: string }) {
     ctx.stroke();
 
     // Pockets
-    ctx.fillStyle = '#090d16';
+    ctx.fillStyle = th.pocket;
     for (const pk of POCKETS) {
       ctx.beginPath();
       ctx.arc(pk.x, pk.y, POCKET_R, 0, Math.PI * 2);
@@ -158,7 +190,7 @@ export function Pool({ player }: { player: string }) {
         ctx.arc(b.x, b.y, BALL_R * 0.45, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#0f172a';
-        ctx.font = `800 1.9px ${css.fontFamily}`;
+        ctx.font = `800 1.9px ${th.font}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(b.id), b.x, b.y + 0.12);
@@ -183,8 +215,8 @@ export function Pool({ player }: { player: string }) {
         const tailX = cue.x + Math.cos(pullAng) * (dist + 2);
         const tailY = cue.y + Math.sin(pullAng) * (dist + 2);
 
-        // Wooden cue stick drawn behind the cue ball along the pull line
-        ctx.strokeStyle = '#e6c08a';
+        // Cue stick drawn behind the cue ball along the pull line
+        ctx.strokeStyle = th.cue;
         ctx.lineWidth = 1.6;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -210,7 +242,7 @@ export function Pool({ player }: { player: string }) {
           ctx.roundRect(cue.x - 7, cue.y - 11, 14, 5, 2);
           ctx.fill();
           ctx.fillStyle = '#fde047';
-          ctx.font = `800 2.9px ${css.fontFamily}`;
+          ctx.font = `800 2.9px ${th.font}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(`${shot.power}%`, cue.x, cue.y - 8.5);
@@ -266,7 +298,7 @@ export function Pool({ player }: { player: string }) {
           const remaining = poolRemaining(res.match.balls);
           if (remaining === 0 && !res.match.moving) {
             if (mode === 'solo') {
-              const rec = submitResult('pool', player, res.match.strokes, true);
+              const rec = submitResult(recordKey, player, res.match.strokes, true);
               haptic('combo');
               setOver({
                 won: true,
@@ -295,7 +327,7 @@ export function Pool({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() uses refs directly so physics stays uninterrupted
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, over, size.width, size.height, player]);
+  }, [mode, rackSize, themes.pool, over, size.width, size.height, player]);
 
   const toField = (clientX: number, clientY: number, rect: DOMRect) => {
     const { s, ox, oy } = geometry();
@@ -337,11 +369,12 @@ export function Pool({ player }: { player: string }) {
     haptic('hit');
   };
 
-  const restart = (nextMode = mode) => {
+  const restart = (nextMode = mode, nextRack = rackSize) => {
     dragRef.current = null;
     ringsRef.current = [];
-    matchRef.current = newPoolMatch();
+    matchRef.current = newPoolMatch(nextRack);
     setMode(nextMode);
+    setRackSize(nextRack);
     setOver(null);
     syncHud(matchRef.current, false);
     playSound('gameSelect');
@@ -354,8 +387,27 @@ export function Pool({ player }: { player: string }) {
       <div className="game-bar">
         <div className="segmented small" role="tablist">
           {(['solo', 'duo'] as const).map((m) => (
-            <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'active' : ''} onClick={() => restart(m)}>
+            <button
+              key={m}
+              role="tab"
+              aria-selected={mode === m}
+              className={mode === m ? 'active' : ''}
+              onClick={() => restart(m, rackSize)}
+            >
               {m === 'solo' ? t('games.pool.solo') : t('games.paddle.duo')}
+            </button>
+          ))}
+        </div>
+        <div className="segmented small" role="tablist" aria-label={t('games.pool.rack')}>
+          {([6, 10] as const).map((sz) => (
+            <button
+              key={sz}
+              role="tab"
+              aria-selected={rackSize === sz}
+              className={rackSize === sz ? 'active' : ''}
+              onClick={() => restart(mode, sz)}
+            >
+              {t(`games.pool.rack${sz}`)}
             </button>
           ))}
         </div>
@@ -375,9 +427,21 @@ export function Pool({ player }: { player: string }) {
           </>
         )}
         {hud.foul && <span className="game-stat warn">{t('games.pool.foul')}</span>}
+        <select
+          className="game-theme-select"
+          aria-label={t('games.theme')}
+          value={themes.pool}
+          onChange={(e) => updateGamesThemes({ pool: e.target.value as PoolTheme })}
+        >
+          {POOL_THEMES.map((id) => (
+            <option key={id} value={id}>
+              {t(`games.pool.themes.${id}`)}
+            </option>
+          ))}
+        </select>
         <span className="game-spacer" />
         {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
-        <button className="btn" onClick={() => restart(mode)}>
+        <button className="btn" onClick={() => restart(mode, rackSize)}>
           {t('games.newGame')}
         </button>
       </div>
@@ -395,7 +459,7 @@ export function Pool({ player }: { player: string }) {
           style={{ width: size.width, height: size.height }}
           aria-label={t('games.pool.name')}
         />
-        {over && <Result won={over.won} title={over.title} text={over.text} record={over.record} onAgain={() => restart(mode)} />}
+        {over && <Result won={over.won} title={over.title} text={over.text} record={over.record} onAgain={() => restart(mode, rackSize)} />}
       </div>
       <p className="game-hint">{t('games.pool.hint')}</p>
     </div>

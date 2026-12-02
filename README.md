@@ -46,21 +46,27 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Photos & screensaver:** an album on the device and a slideshow with clock faces (also a word clock) and today's
   events. After a set idle time – or with a tap on the clock – it runs as the screensaver.
 - **Games corner (optional):** small family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
-  Billiards, Mini Golf) with player selection, records, optional daily time limit and opening hours (Settings → Device).
+  Billiards, Mini Golf) with player selection, progressive stages/difficulties, selectable game themes, a global & per-game
+  highscore board, and local daily time limit and opening hours (via its ⚙ settings).
 - **Sounds & event reminders:** soft, locally synthesized Web Audio chimes for actions, games and reminders, with
   in-app volume control and quiet hours (Settings → Sounds & reminders). Upcoming timed events (subscribed and local)
   show a top reminder banner – even over the screensaver – with optional chime and spoken announcement.
 - **Voice control (optional):** a microphone button; the spoken request goes to **Google Gemini** or **OpenAI** with
   your own API key (Settings → Voice control). It adds/checks to-dos and shopping items, creates/deletes local events
   and birthdays (with Undo), answers questions about events, weather, shopping, to-dos, timetables and family
-  highscores, opens any area, starts or wakes from the screensaver, and launches installed Android apps (e.g. “Start
-  Netflix”). See [VOICE_COMMANDS.md](VOICE_COMMANDS.md) (or Settings → Voice control → All commands) for the complete
-  command reference. In the Android app, an optional 100% offline **“OK Wally”** wake word (via `sherpa-onnx`, off by
-  default) can be toggled anytime by pressing and holding the microphone button (or in Settings → Voice control) – it
-  also works over the photo frame and automatically pauses during quiet hours.
+  highscores, opens any area or directly launches built-in games (e.g. “Start Mini Golf”), starts or wakes from the
+  screensaver, and launches installed Android apps (e.g. “Start Netflix”). See [VOICE_COMMANDS.md](VOICE_COMMANDS.md)
+  (or Settings → Voice control → All commands) for the complete command reference. In the Android app, an optional
+  100% offline **“OK Wally”** wake word (via `sherpa-onnx`, off by default) can be toggled anytime by pressing and
+  holding the microphone button (or in Settings → Voice control) – it also works over the photo frame and automatically
+  pauses during quiet hours.
 - **Apps (Android app only):** lists and starts installed apps, so the tablet can use HomeWally as its home screen.
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
+- **HomeWally Mini-Apps:** Overview and Calendar form the fixed core; all other areas can be switched on/off and
+  reordered under **Settings → Mini-Apps**, and custom offline **`.wma`** mini-apps (with sandboxed permissions and
+  dashboard widgets) can be installed right from a file. See [`docs/MINI_APPS.md`](docs/MINI_APPS.md) and the example in
+  [`examples/mini-apps/study-timer`](examples/mini-apps/study-timer).
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
   can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
@@ -68,14 +74,15 @@ The app speaks German and English (Settings → Device, or the device language).
 
 ## Design
 
-- **Styles** (Settings → Design → Style): **HomeWally** is the app's own design and the default – night indigo or
-  daylight, the five-colour spectrum of the logo (every area has its colour), a warm roof gradient for actions and
-  Plus Jakarta Sans. The other styles (Classic, Glass · Clear, Glass · Flow, Glass · Aurora,
-  Minimal · Functional) are still available. Light/dark follows the device or is set by hand.
+- **Styles & light/dark mode** (Settings → Design): **HomeWally** is the app's own design and the default – night
+  indigo or daylight, the five-colour spectrum of the logo (every area has its colour), a warm roof gradient for actions
+  and Plus Jakarta Sans. The other styles (Simple, Frosty, Concept, Aurora,
+  Retro, Robot with configurable accent) are still available. Light/dark follows the device or is set by hand.
 - **Colours follow the style:** people, subjects and shopping departments keep the colour they were given, but each
   style draws them in its own palette (HomeWally: the logo spectrum, Minimal: muted tones, others: vivid).
-- **Symbols:** shopping symbols (OpenMoji by default, other colour, one-colour and line sets) and weather icons
-  (Meteocons, Material, Fluent) are bundled with the app – nothing is loaded from icon services at runtime.
+- **Local Mini-App settings & symbols:** shopping symbols (OpenMoji by default, other colour and one-colour sets) and
+  weather icons (Meteocons, Material, Fluent) are bundled with the app and configured directly inside **Shopping** and
+  **Weather**; timetable bell times/subjects live in **Timetable**, and game limits live in **Games**.
 - **Transitions** between the areas: fade (default), glide, zoom or instant.
 - All fonts are bundled locally (no Google Fonts).
 
@@ -87,8 +94,8 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Reset the app:** Settings → Backup puts the app back into its first-start state on this device.
 - **Full backup (export/import):** Settings → Backup exports all device data as JSON (people, calendars, local events,
   birthdays, timetables, settings, to-dos, shopping list, weather places, dashboard layout, photo frame settings, games
-  & records, sound/reminder settings, power saving settings and module order) to back it up or move it to another
-  device. Local photos and API keys stay on the device.
+  & records, mini-app settings & data, sound/reminder settings, power saving settings and module order) to back it up or
+  move it to another device. Local photos, `.wma` packages and API keys stay on the device.
 
 ## Run locally
 
@@ -195,8 +202,8 @@ delay (Google sometimes several hours, Outlook usually faster).
 The Android app **HomeWally** wraps the same web code with [Capacitor](https://capacitorjs.com) and can be set as the
 tablet's home screen (launcher), including the “Apps” area (with long-press app management: add to overview, App Info,
 uninstall) and a live battery widget with 24-hour history. It loads calendar links directly without the worker, adapts
-the system status/navigation bar contrast to light/dark mode, supports native location access for weather and reads
-voice answers and optional event reminders aloud.
+the system status/navigation bar contrast to light/dark mode (with an option in Settings → Device to hide the status
+bar), supports native location access for weather and reads voice answers and optional event reminders aloud.
 
 - Native project: `android/`; configuration: `capacitor.config.ts` (package name `io.github.indigodev.homewally` –
   fixed in the Play Store, never change it).
@@ -223,8 +230,8 @@ voice answers and optional event reminders aloud.
 ## Configuration & privacy
 
 - Everything (people, calendar links, local events, birthdays, settings, event cache, to-dos, shopping list, weather
-  places, games, sounds, battery history) is stored only on the device, in `localStorage`; photos in IndexedDB. There is
-  no server of ours.
+  places, games, mini-app data, sounds, battery history) is stored only on the device, in `localStorage`; photos and
+  installed `.wma` mini-app packages in IndexedDB. There is no server of ours.
 - The JSON backup contains the secret calendar links and proxy key – don't share it. Voice API keys are never
   exported.
 - Services the app talks to directly:
@@ -246,9 +253,10 @@ src/
   styles.css            app shell and shared components
   dashboard/            overview with its widgets
   CalendarModule.tsx    calendar area; views/ = day/days/week, month, year, agenda
+  modules/              Core module registry, .wma ZIP/manifest parser & sandboxed Mini-App runtime/SDK
   timetable/ todos/ shopping/ weather/ frame/ games/ apps/ voice/
                         the other areas
-  settings/             settings dialog
+  settings/             core settings dialog (family, calendars, mini-apps, design, sounds, voice, device, backup)
   lib/ics.ts            iCal parser incl. recurring events and time zones
   lib/events.ts         load subscription links via the proxy (or directly in the app), merge with local & birthday events, cache
   lib/localEvents.ts    local family calendar (one-off and repeating events)
@@ -265,7 +273,9 @@ src/
   native/               bridge to the Android app (launcher, app management, battery, system bars, direct fetch, speech, wake word)
 public/                 icons, manifest, service worker, bundled symbols and weather icons
 worker/                 Cloudflare Worker (ICS proxy), wrangler.toml, tests
+docs/MINI_APPS.md      Mini-App developer guide, manifest/SDK spec and AI helper prompt
 docs/prompts/           ready-made AI agent setup prompts (e.g. Cloudflare Worker)
+examples/mini-apps/     example HomeWally Mini-Apps (e.g. study-timer)
 android/                Android project (Capacitor, HomeWally)
-scripts/                fetch the symbol and weather icon sets
+scripts/                fetch symbols/icons and pack .wma Mini-Apps (`pack-miniapp.mjs`)
 ```

@@ -81,9 +81,13 @@ export interface Settings {
   refreshMinutes: number;
   idleResetMinutes: number;
   keepAwake: boolean;
+  /** hide Android system status bar (top bar) in wall/kiosk mode */
+  hideStatusBar: boolean;
   theme: 'auto' | 'light' | 'dark';
   /** visual style, independent of light/dark */
   style: UiStyle;
+  /** configurable accent colour for the Robot style (#rrggbb) */
+  robotAccent: string;
   /** how emoji symbols are drawn (shopping list, ...) */
   symbols: SymbolSet;
   /** how weather conditions are drawn */
@@ -98,7 +102,7 @@ export interface Settings {
   birthdaysCalendarEnabled: boolean;
 }
 
-export type UiStyle = 'wally' | 'classic' | 'clear' | 'flow' | 'aurora' | 'minimal';
+export type UiStyle = 'wally' | 'classic' | 'clear' | 'flow' | 'aurora' | 'minimal' | 'robot';
 
 export interface AppConfig {
   schemaVersion: 3;

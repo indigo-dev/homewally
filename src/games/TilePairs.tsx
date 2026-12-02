@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
-import { LAYOUT, findPair, isFree, newDeal, reshuffle } from './logic/tiles';
-import { clockTime, submitResult, useRecords } from './store';
+import { TILE_LEVELS, findPair, isFree, newDeal, reshuffle, shouldIgnoreTileClick, type TileLevel } from './logic/tiles';
+import { TILE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes, useRecords, type TileTheme } from './store';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { Result } from './shared';
@@ -12,8 +12,6 @@ import { nowMs } from './time';
 /** the 18 pictures (from the bundled symbol sets, so they follow the chosen symbol style) */
 const PICTURES = ['🍎', '🍐', '🍋', '🍇', '🍓', '🍊', '🥕', '🌽', '🍄', '🥦', '🥑', '🍉', '🍍', '🥝', '🫐', '🐱', '🐶', '🐻'];
 
-const COLS = 20; // half-tile steps across (10 tiles)
-const ROWS = 8; // half-tile steps down (4 tiles)
 const TALL = 1.25; // a tile is 25 % taller than wide
 
 interface TileBurst {
@@ -21,24 +19,26 @@ interface TileBurst {
   positions: [number, number];
 }
 
-/** Tile pairs: take away two equal free tiles. Record = best time. */
+/** Tile pairs: take away two equal free tiles. Record = best time per board size. */
 export function TilePairs({ player }: { player: string }) {
-  const [tiles, setTiles] = useState<Map<number, number>>(() => newDeal());
+  const [level, setLevel] = useState<TileLevel>(TILE_LEVELS[0]);
+  const [tiles, setTiles] = useState<Map<number, number>>(() => newDeal(Math.random, TILE_LEVELS[0].layout, TILE_LEVELS[0].kinds));
   const [history, setHistory] = useState<[number, number, number][]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [mismatch, setMismatch] = useState<Set<number>>(new Set());
   const [bursts, setBursts] = useState<TileBurst[]>([]);
   const [hint, setHint] = useState<[number, number] | null>(null);
-  const [started] = useState(() => Date.now());
+  const [started, setStarted] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [end, setEnd] = useState<{ seconds: number; record: boolean } | null>(null);
   const [stageRef, size] = useSize<HTMLDivElement>();
-  const pointerHandled = useRef<number | null>(null);
+  const suppressClickUntil = useRef(0);
   const burstSeq = useRef(1);
   const mismatchTimer = useRef<number | undefined>(undefined);
   const burstTimers = useRef<number[]>([]);
   const records = useRecords();
-  const best = records.tiles?.[player];
+  const themes = useGamesThemes();
+  const best = records[level.recordKey]?.[player];
 
   useEffect(() => {
     if (end) return;
@@ -55,8 +55,8 @@ export function TilePairs({ player }: { player: string }) {
   }, []);
 
   const taken = useMemo(() => new Set(tiles.keys()), [tiles]);
-  const free = useMemo(() => new Set([...taken].filter((i) => isFree(i, taken))), [taken]);
-  const stuck = tiles.size > 0 && !findPair(tiles);
+  const free = useMemo(() => new Set([...taken].filter((i) => isFree(i, taken, level.layout))), [taken, level.layout]);
+  const stuck = tiles.size > 0 && !findPair(tiles, level.layout);
 
   const flashMismatch = (indices: number[]) => {
     window.clearTimeout(mismatchTimer.current);
@@ -64,13 +64,17 @@ export function TilePairs({ player }: { player: string }) {
     mismatchTimer.current = window.setTimeout(() => setMismatch(new Set()), 240);
   };
 
-  const restart = () => {
-    setTiles(newDeal());
+  const restart = (nextLevel = level) => {
+    setLevel(nextLevel);
+    setTiles(newDeal(Math.random, nextLevel.layout, nextLevel.kinds));
     setHistory([]);
     setSelected(null);
     setMismatch(new Set());
     setBursts([]);
     setHint(null);
+    const ts = nowMs();
+    setStarted(ts);
+    setNow(ts);
     setEnd(null);
   };
 
@@ -119,7 +123,7 @@ export function TilePairs({ player }: { player: string }) {
     if (next.size === 0) {
       haptic('combo');
       const s = Math.max(1, Math.round((nowMs() - started) / 1000));
-      setEnd({ seconds: s, record: submitResult('tiles', player, s, true) });
+      setEnd({ seconds: s, record: submitResult(level.recordKey, player, s, true) });
     } else {
       playSound('gameMatch');
       haptic('match');
@@ -137,13 +141,26 @@ export function TilePairs({ player }: { player: string }) {
   };
 
   // the board as large as the stage allows
-  const u = Math.max(8, Math.min(size.width / (COLS + 1), size.height / (ROWS * TALL + 1.2)));
+  const u = Math.max(8, Math.min(size.width / (level.cols + 1), size.height / (level.rows * TALL + 1.2)));
   const depth = u * 0.16;
 
   return (
-    <div className="game tiles">
+    <div className="game tiles" data-board-theme={themes.tiles}>
       <div className="game-bar">
-        <button className="btn" onClick={() => setHint(findPair(tiles))} disabled={!!end}>
+        <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
+          {TILE_LEVELS.map((l) => (
+            <button
+              key={l.id}
+              role="tab"
+              aria-selected={l.id === level.id}
+              className={l.id === level.id ? 'active' : ''}
+              onClick={() => restart(l)}
+            >
+              {t(`games.mines.${l.id}`)}
+            </button>
+          ))}
+        </div>
+        <button className="btn" onClick={() => setHint(findPair(tiles, level.layout))} disabled={!!end}>
           💡 {t('games.tiles.hint')}
         </button>
         <button className="btn" onClick={undo} disabled={!history.length || !!end}>
@@ -154,22 +171,34 @@ export function TilePairs({ player }: { player: string }) {
           onClick={() => {
             playSound('gameSelect');
             haptic('tap');
-            setTiles((cur) => reshuffle(cur));
+            setTiles((cur) => reshuffle(cur, Math.random, level.layout));
             setSelected(null);
           }}
           disabled={!!end}
         >
           🔀 {t('games.tiles.shuffle')}
         </button>
+        <select
+          className="game-theme-select"
+          aria-label={t('games.theme')}
+          value={themes.tiles}
+          onChange={(e) => updateGamesThemes({ tiles: e.target.value as TileTheme })}
+        >
+          {TILE_THEMES.map((id) => (
+            <option key={id} value={id}>
+              {t(`games.tiles.themes.${id}`)}
+            </option>
+          ))}
+        </select>
         <span className="game-spacer" />
         <span className="game-stat">{t('games.tiles.left', { n: tiles.size })}</span>
         <span className="game-stat">⏱ {clockTime(Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000))}</span>
         {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
       </div>
       <div className="game-stage" ref={stageRef}>
-        <div className="tiles-board" style={{ width: COLS * u + depth * 3, height: ROWS * TALL * u + depth * 3 }}>
+        <div className="tiles-board" style={{ width: level.cols * u + depth * 3, height: level.rows * TALL * u + depth * 3 }}>
           {[...tiles].map(([i, kind]) => {
-            const s = LAYOUT[i];
+            const s = level.layout[i];
             const isFreeTile = free.has(i);
             return (
               <button
@@ -187,14 +216,12 @@ export function TilePairs({ player }: { player: string }) {
                 }}
                 onPointerDown={(e) => {
                   if (e.button !== 0) return;
-                  pointerHandled.current = i;
+                  e.stopPropagation();
+                  suppressClickUntil.current = performance.now() + 500;
                   tap(i);
                 }}
-                onClick={() => {
-                  if (pointerHandled.current === i) {
-                    pointerHandled.current = null;
-                    return;
-                  }
+                onClick={(e) => {
+                  if (shouldIgnoreTileClick(e.detail, performance.now(), suppressClickUntil.current)) return;
                   tap(i);
                 }}
                 aria-label={PICTURES[kind]}
@@ -207,7 +234,7 @@ export function TilePairs({ player }: { player: string }) {
           })}
           {bursts.flatMap((b) =>
             b.positions.map((pos) => {
-              const s = LAYOUT[pos];
+              const s = level.layout[pos];
               return (
                 <span
                   key={`${b.id}-${pos}`}
@@ -233,7 +260,7 @@ export function TilePairs({ player }: { player: string }) {
               onClick={() => {
                 playSound('gameSelect');
                 haptic('tap');
-                setTiles((cur) => reshuffle(cur));
+                setTiles((cur) => reshuffle(cur, Math.random, level.layout));
               }}
             >
               🔀 {t('games.tiles.shuffle')}
@@ -246,7 +273,7 @@ export function TilePairs({ player }: { player: string }) {
             title={t('games.won')}
             text={t('games.tiles.time', { time: clockTime(end.seconds) })}
             record={end.record}
-            onAgain={restart}
+            onAgain={() => restart(level)}
           />
         )}
       </div>
