@@ -5,7 +5,8 @@ import { parseIcs, icsCalendarName } from './ics';
 import { demoEvents } from './demo';
 import { configStore } from './config';
 import { expandLocalEvents, localEvents } from './localEvents';
-import { birthdays, expandBirthdays } from './birthdays';
+import '../modules/registerCalendarProviders';
+import { useMiniAppCalendarEvents } from '../modules/calendarProviders';
 import { arrayOf, isString, storage, usePersisted } from './persisted';
 import { isNative, nativeGetText } from '../native/launcher';
 import { t } from '../i18n';
@@ -277,10 +278,9 @@ export function useEvents(
 ): EventsState {
   const [state, setState] = useState<EventsState>({ events: [], loading: false, status: {} });
   const local = usePersisted(localEvents);
-  const bdays = usePersisted(birthdays);
+  const miniAppEvents = useMiniAppCalendarEvents(range);
   const cfgSettings = usePersisted(configStore).settings;
   const localEnabled = cfgSettings.localCalendarEnabled;
-  const bdaysEnabled = cfgSettings.birthdaysCalendarEnabled;
   const runId = useRef(0);
   const active = calendars.filter((c) => c.enabled && c.url && c.memberIds.length > 0);
   const key = cacheKey(range, active);
@@ -398,12 +398,11 @@ export function useEvents(
       const expanded = expandLocalEvents(local, range, validIds);
       if (expanded.length) extras.push(expanded);
     }
-    if (bdaysEnabled && bdays.length > 0) {
-      const expanded = expandBirthdays(bdays, range);
-      if (expanded.length) extras.push(expanded);
+    if (miniAppEvents.length > 0) {
+      extras.push(miniAppEvents);
     }
     return extras.length ? merge([baseState.events, ...extras]) : baseState.events;
-  }, [baseState.events, localEnabled, local, bdaysEnabled, bdays, members, range]);
+  }, [baseState.events, localEnabled, local, miniAppEvents, members, range]);
 
   return { ...baseState, events };
 }

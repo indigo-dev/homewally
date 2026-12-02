@@ -24,6 +24,8 @@ export type WidgetType =
   | 'timetable'
   | 'todos'
   | 'shopping'
+  | 'birthdays'
+  | 'birthdayPerson'
   | 'photos'
   | 'holidays'
   | 'family'
@@ -77,6 +79,8 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'timetable', icon: '🎒', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'timetable' },
   { type: 'todos', icon: '📌', sizes: ['s', 'm', 't', 'l'], module: 'todos' },
   { type: 'shopping', icon: '🛒', sizes: ['s', 'm', 't', 'l'], module: 'shopping' },
+  { type: 'birthdays', icon: '🎂', sizes: ['s', 'm', 't', 'l'], module: 'birthdays' },
+  { type: 'birthdayPerson', icon: '🎯', sizes: ['s', 'm'], module: 'birthdays' },
   { type: 'photos', icon: '🖼️', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'frame' },
   { type: 'holidays', icon: '🏖️', sizes: ['s', 'm'] },
   { type: 'games', icon: '🏆', sizes: ['s', 'm', 't', 'l'], module: 'games' },
@@ -118,6 +122,8 @@ export interface WidgetInstance {
   app?: AppLink;
   /** only for type 'miniapp' */
   miniAppId?: string;
+  /** only for type 'birthdayPerson' */
+  birthdayId?: string;
   /** cell placed by hand, per column count ('6', '4', '2'); without one the widget fills the first free place */
   pos?: Record<string, { x: number; y: number }>;
 }
@@ -161,7 +167,8 @@ const isWidget = (w: unknown): w is WidgetInstance =>
   WIDGETS.some((d) => d.type === w.type) &&
   widgetDef(w.type as WidgetType).sizes.includes(w.size as WidgetSize) &&
   (w.type !== 'app' || isAppLink(w.app)) &&
-  (w.type !== 'miniapp' || (typeof w.miniAppId === 'string' && w.miniAppId.length > 0));
+  (w.type !== 'miniapp' || (typeof w.miniAppId === 'string' && w.miniAppId.length > 0)) &&
+  (w.type !== 'birthdayPerson' || (typeof w.birthdayId === 'string' && w.birthdayId.length > 0));
 
 /** nothing stored yet = the default layout */
 export const dashboardLayout = persisted<WidgetInstance[]>(KEY, (raw) =>
@@ -186,6 +193,11 @@ export function addAppTile(app: AppLink) {
 /** adds a dashboard widget for an installed `.wma` Mini-App */
 export function addMiniAppWidget(miniAppId: string, size: WidgetSize) {
   layout.set((l) => [...l, { id: uid(), type: 'miniapp', size, miniAppId }]);
+}
+
+/** adds a birthday countdown widget pinned to a specific person */
+export function addBirthdayPersonWidget(birthdayId: string, size: WidgetSize = 's') {
+  layout.set((l) => [...l, { id: uid(), type: 'birthdayPerson', size, birthdayId }]);
 }
 
 export function removeWidget(id: string) {

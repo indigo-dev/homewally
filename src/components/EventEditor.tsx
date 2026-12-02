@@ -95,7 +95,7 @@ export function EventEditor({
   const { members, settings } = useStore();
   const schoolKids = members.filter((m) => m.timetable);
   const canEvent = settings.localCalendarEnabled && members.length > 0;
-  const canBirthday = Boolean(onSaveBirthday) && settings.birthdaysCalendarEnabled;
+  const canBirthday = Boolean(onSaveBirthday);
   const canSchoolFree = canEvent && settings.schoolEnabled && schoolKids.length > 0;
 
   const [kind, setKind] = useState<EditorKind>(() => {

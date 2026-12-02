@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { CalEvent, Member } from '../types';
+import type { BuiltInModuleId } from './ModuleNav';
 import { useStore } from '../store';
 import { addDays, fmt, fmtTime, isSameDay } from '../lib/dates';
 import { useLocalEvents } from '../lib/localEvents';
@@ -26,15 +27,13 @@ export function EventDetail({
   onClose,
   onEdit,
   onDelete,
-  onEditBirthday,
-  onDeleteBirthday,
+  onOpenModule,
 }: {
   event: CalEvent;
   onClose: () => void;
   onEdit?: (localId: string) => void;
   onDelete?: (localId: string) => void;
-  onEditBirthday?: (birthdayId: string) => void;
-  onDeleteBirthday?: (birthdayId: string) => void;
+  onOpenModule?: (moduleId: string) => void;
 }) {
   const { memberById } = useStore();
   const { events: locals } = useLocalEvents();
@@ -43,7 +42,7 @@ export function EventDetail({
   const localSource = event.localId ? locals.find((x) => x.id === event.localId) : undefined;
   const isBday = Boolean(event.birthdayId);
   const barColor = isBday ? 'var(--bday, #ec4899)' : members[0]?.color;
-  const canDelete = (event.localId && onDelete) || (event.birthdayId && onDeleteBirthday);
+  const canDelete = Boolean(event.localId && onDelete);
   return (
     <Modal onClose={onClose} label={event.title}>
       <div className="modal event-detail">
@@ -55,7 +54,7 @@ export function EventDetail({
         </h2>
         <p className="muted">
           {describeWhen(event)}
-          {isBday
+          {isBday && event.allDay
             ? ` · ${t('calendar.local.repeat.yearly')}`
             : localSource && localSource.repeat !== 'none'
               ? ` · ${t(`calendar.local.repeat.${localSource.repeat}`)}`
@@ -86,9 +85,9 @@ export function EventDetail({
               {t('common.edit')}
             </button>
           )}
-          {event.birthdayId && onEditBirthday && (
-            <button className="btn" onClick={() => onEditBirthday(event.birthdayId!)}>
-              {t('common.edit')}
+          {event.sourceModuleId && onOpenModule && (
+            <button className="btn" onClick={() => onOpenModule(event.sourceModuleId!)}>
+              {t('calendar.openSourceModule', { name: t(`nav.${event.sourceModuleId as BuiltInModuleId}`) })}
             </button>
           )}
           <button className="btn primary" onClick={onClose}>
@@ -98,20 +97,15 @@ export function EventDetail({
       </div>
       {askDelete && canDelete && (
         <ConfirmDialog
-          title={isBday ? t('calendar.birthdays.deleteOneTitle') : t('calendar.local.deleteOneTitle')}
+          title={t('calendar.local.deleteOneTitle')}
           confirmLabel={t('common.delete')}
           onConfirm={() => {
             setAskDelete(false);
-            if (event.birthdayId && onDeleteBirthday) onDeleteBirthday(event.birthdayId);
-            else if (event.localId && onDelete) onDelete(event.localId);
+            if (event.localId && onDelete) onDelete(event.localId);
           }}
           onClose={() => setAskDelete(false)}
         >
-          <p>
-            {isBday
-              ? t('calendar.birthdays.deleteOneConfirm', { name: event.title })
-              : t('calendar.local.deleteOneConfirm', { title: event.title })}
-          </p>
+          <p>{t('calendar.local.deleteOneConfirm', { title: event.title })}</p>
         </ConfirmDialog>
       )}
     </Modal>

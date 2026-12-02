@@ -17,6 +17,7 @@ import { EventsWidget } from './EventsWidget';
 import { TimetableWidget } from './TimetableWidget';
 import { TodosWidget } from './TodosWidget';
 import { ShoppingWidget } from './ShoppingWidget';
+import { BirthdayPersonWidget, BirthdaysWidget } from './BirthdaysWidget';
 import { PhotosWidget } from './PhotosWidget';
 import { HolidaysWidget } from './HolidaysWidget';
 import { FamilyWidget } from './FamilyWidget';
@@ -43,6 +44,8 @@ export const WIDGET_COMPONENTS: Record<WidgetType, ComponentType<WidgetProps>> =
   timetable: memo(TimetableWidget),
   todos: memo(TodosWidget),
   shopping: memo(ShoppingWidget),
+  birthdays: memo(BirthdaysWidget),
+  birthdayPerson: memo(BirthdayPersonWidget),
   photos: memo(PhotosWidget),
   holidays: memo(HolidaysWidget),
   family: memo(FamilyWidget),

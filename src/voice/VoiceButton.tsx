@@ -248,7 +248,7 @@ export function VoiceButton({
       localEvents: localCal.events,
       upsertLocalEvent: localCal.upsert,
       removeLocalEvent: localCal.remove,
-      birthdaysCalendarEnabled: settings.birthdaysCalendarEnabled,
+      birthdaysCalendarEnabled: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps),
       birthdays: bdays.birthdays,
       upsertBirthday: bdays.upsert,
       removeBirthday: bdays.remove,
@@ -392,8 +392,10 @@ export function VoiceButton({
             .map((x) => x.text),
           localEvents: settings.localCalendarEnabled ? localCal.events.slice(0, 40).map((e) => `${e.title} (${e.date})`) : [],
           localCalendarEnabled: settings.localCalendarEnabled,
-          birthdays: settings.birthdaysCalendarEnabled ? bdays.birthdays.slice(0, 40).map((b) => `${b.name} (${b.day}.${b.month}.)`) : [],
-          birthdaysCalendarEnabled: settings.birthdaysCalendarEnabled,
+          birthdays: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps)
+            ? bdays.birthdays.slice(0, 40).map((b) => `${b.name} (${b.day}.${b.month}.)`)
+            : [],
+          birthdaysCalendarEnabled: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps),
           apps: isNative ? installedAppsRef.current.map((a) => a.label) : undefined,
           miniApps: miniApps.installed.filter((m) => m.enabled).map((m) => pickLocalized(m.manifest.name, m.manifest.id, lang)),
         },

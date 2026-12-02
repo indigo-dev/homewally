@@ -11,7 +11,7 @@ const EMPTY_MINI_APPS: MiniAppsState = {
 describe('buildGallerySections', () => {
   it('places Core sections first and follows the exact Mini-Apps order afterwards', () => {
     const sections = buildGallerySections({
-      order: ['weather', 'shopping', 'todos', 'games', 'frame', 'timetable'],
+      order: ['weather', 'shopping', 'birthdays', 'todos', 'games', 'frame', 'timetable'],
       schoolEnabled: true,
       gamesEnabled: true,
       miniApps: EMPTY_MINI_APPS,
@@ -24,6 +24,7 @@ describe('buildGallerySections', () => {
       'core-calendar',
       'mod-weather',
       'mod-shopping',
+      'mod-birthdays',
       'mod-todos',
       'mod-games',
       'mod-frame',
@@ -67,7 +68,7 @@ describe('buildGallerySections', () => {
   it('omits disabled Mini-Apps and includes installed external Mini-Apps with widgets in order', () => {
     const miniApps: MiniAppsState = {
       ...EMPTY_MINI_APPS,
-      builtInEnabled: { todos: false, frame: false },
+      builtInEnabled: { todos: false, frame: false, birthdays: false },
       installed: [
         {
           enabled: true,

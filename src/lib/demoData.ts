@@ -2,6 +2,7 @@ import type { Member } from '../types';
 import { configStore, demoMembers } from './config';
 import { todos, type Todo } from './todos';
 import { shopping, type ListEntry } from './shopping';
+import { birthdays, type Birthday } from './birthdays';
 import { removePlace, weatherSettings, type Place } from './weather';
 import { addDemoPhotos, deletePhotoDatabase, removeDemoPhotos, usePhotos } from './frame';
 import { demoId, isDemoId } from './id';
@@ -122,6 +123,55 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     weatherSettings.set({ places: [place], activeId: place.id });
   }
 
+  if (birthdays.get().filter((b) => isDemoId(b.id)).length === 0) {
+    const b1 = addDays(today, 5);
+    const b2 = addDays(today, 19);
+    const b3 = addDays(today, 48);
+    const isDe = t('common.today') === 'Heute';
+    const demoBdays: Birthday[] = [
+      {
+        id: demoId(),
+        name: members[2]?.name ?? 'Mia',
+        month: b1.getMonth() + 1,
+        day: b1.getDate(),
+        year: today.getFullYear() - 8,
+        group: 'family',
+        notes: isDe ? 'Lieblingskuchen: Schokokuchen' : 'Favourite cake: chocolate cake',
+        gifts: [{ id: demoId(), title: isDe ? 'Lego-Set' : 'Lego set', price: '35 €', status: 'idea' }],
+        celebration: {
+          date: dayKey(addDays(b1, 2)),
+          startTime: '15:00',
+          endTime: '18:00',
+          location: isDe ? 'Zuhause' : 'At home',
+          showInCalendar: true,
+        },
+        demo: true,
+        createdAt: Date.now(),
+      },
+      {
+        id: demoId(),
+        name: isDe ? 'Oma Helga' : 'Grandma Helen',
+        month: b2.getMonth() + 1,
+        day: b2.getDate(),
+        year: today.getFullYear() - 70,
+        group: 'family',
+        demo: true,
+        createdAt: Date.now() + 1,
+      },
+      {
+        id: demoId(),
+        name: isDe ? 'Lukas (Schule)' : 'Luke (School)',
+        month: b3.getMonth() + 1,
+        day: b3.getDate(),
+        year: today.getFullYear() - 10,
+        group: 'school',
+        demo: true,
+        createdAt: Date.now() + 2,
+      },
+    ];
+    birthdays.set((cur) => [...cur, ...demoBdays]);
+  }
+
   return { members, photos: addDemoPhotos(DEMO_MOTIFS).catch(() => 0) };
 }
 
@@ -181,6 +231,7 @@ export async function removeDemo(): Promise<void> {
   });
 
   todos.set((cur) => cur.filter((x) => !isDemoId(x.id)));
+  birthdays.set((cur) => cur.filter((x) => !isDemoId(x.id)));
 
   shopping.set((s) => {
     const bought = { ...s.bought };

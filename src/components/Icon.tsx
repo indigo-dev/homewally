@@ -45,6 +45,13 @@ const PATHS = {
       <circle cx="17" cy="19" r="1.4" />
     </>
   ),
+  birthdays: (
+    <>
+      <rect x="4" y="11" width="16" height="9" rx="2" />
+      <path d="M4 15.5c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5" />
+      <path d="M8 11V8M12 11V7M16 11V8" />
+    </>
+  ),
   weather: (
     <>
       <circle cx="9" cy="9" r="3.2" />

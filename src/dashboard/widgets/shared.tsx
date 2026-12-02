@@ -5,6 +5,7 @@ import type { ModuleId } from '../../components/ModuleNav';
 import type { SettingsTab } from '../../settings/SettingsPanel';
 import type { Place, WeatherData } from '../../lib/weather';
 import type { Holiday } from '../../lib/holidays';
+import type { Birthday } from '../../lib/birthdays';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
 import { useShopping } from '../../lib/shopping';
@@ -17,6 +18,7 @@ export interface DashPreview {
   now: Date;
   weather: { place: Place; data: WeatherData };
   holidays: Holiday[];
+  birthdays: Birthday[];
 }
 
 export interface DashData {

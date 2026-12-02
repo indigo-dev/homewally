@@ -2,8 +2,8 @@ import { isRecord, persisted, storage, usePersisted } from '../lib/persisted';
 import { parseManifest, type MiniAppManifest, type MiniAppPermission } from './manifest';
 import type { WidgetSnapshot } from './sdk';
 
-export type ToggleableBuiltInId = 'todos' | 'shopping' | 'weather' | 'frame' | 'apps';
-export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = ['todos', 'shopping', 'weather', 'frame', 'apps'];
+export type ToggleableBuiltInId = 'todos' | 'shopping' | 'birthdays' | 'weather' | 'frame' | 'apps';
+export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = ['todos', 'shopping', 'birthdays', 'weather', 'frame', 'apps'];
 
 export interface InstalledMiniApp {
   manifest: MiniAppManifest;

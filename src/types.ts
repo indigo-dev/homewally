@@ -100,8 +100,6 @@ export interface Settings {
   showSchoolInCalendar: boolean;
   /** local family calendar (stored only on this device, not synced) */
   localCalendarEnabled: boolean;
-  /** local birthdays calendar (all-day yearly events, unassigned, stored only on this device) */
-  birthdaysCalendarEnabled: boolean;
 }
 
 export type UiStyle = 'wally' | 'classic' | 'clear' | 'flow' | 'aurora' | 'minimal' | 'robot';
@@ -130,10 +128,12 @@ export interface CalEvent {
   localId?: string;
   /** local all-day event marking a school-free day (e.g. movable holiday, teacher outing) for its members */
   schoolFree?: boolean;
-  /** id of the Birthday when this event comes from the local birthdays calendar */
+  /** id of the Birthday when this event comes from the Birthdays Mini-App */
   birthdayId?: string;
   /** turning age in the occurrence's year, when the birth year is stored */
   birthdayAge?: number;
+  /** built-in Mini-App ID that provided this event via the standardized calendar provider */
+  sourceModuleId?: string;
   memberIds: string[];
 }
 

@@ -692,7 +692,9 @@
 
   /* ------------------------------------------------------------ dashboard */
   [data-style='wally'] .dw.dw-events,
-  [data-style='wally'] .dw.dw-family {
+  [data-style='wally'] .dw.dw-family,
+  [data-style='wally'] .dw.dw-birthdays,
+  [data-style='wally'] .dw.dw-birthdayPerson {
     --hue: var(--rose);
   }
   [data-style='wally'] .dw.dw-timetable,
