@@ -4,6 +4,7 @@ import { useStore } from '../../store';
 import { addDays, dayKey, fmt, startOfDay, fmtHHMM } from '../../lib/dates';
 import { schoolFreeMap, useLocalEvents } from '../../lib/localEvents';
 import { minutes, subjectMap } from '../../lib/school';
+import { packHintsForSubjects, useSchoolExtras } from '../../lib/schoolExtras';
 import { Avatar } from '../../components/Avatar';
 import { Empty, Head, lastEnd, useDash, type WidgetProps } from './shared';
 import { useMinute } from '../../lib/clock';
@@ -57,6 +58,7 @@ export function TimetableWidget({ size }: WidgetProps) {
   const now = useMinute();
   const { members, school, paint, settings } = useStore();
   const { events: localList } = useLocalEvents();
+  const { packHints } = useSchoolExtras();
   const kids = members.filter((m) => m.timetable);
   const subjects = subjectMap(school, paint);
   const todayMs = startOfDay(now).getTime();
@@ -95,6 +97,7 @@ export function TimetableWidget({ size }: WidgetProps) {
               .slice(0, Math.max(0, ...row.map((id, p) => (id ? p + 1 : 0))));
             const isCurrent = (p: number) =>
               day.isToday && !!tt.periods[p] && minutes(tt.periods[p].start) <= nowMin && nowMin < minutes(tt.periods[p].end);
+            const packs = packHintsForSubjects(row, packHints);
             return (
               <div key={k.id} className="dw-tt-kid">
                 <div className="dw-tt-who">
@@ -104,6 +107,7 @@ export function TimetableWidget({ size }: WidgetProps) {
                     {freeName ? `🏖️ ${freeName}` : end ? t('dashboard.until', { time: fmtHHMM(end) }) : t('dashboard.free')}
                   </span>
                 </div>
+                {size !== 's' && packs.length > 0 && <div className="dw-tt-pack">🎒 {packs.join(' · ')}</div>}
                 {size !== 's' &&
                   (size === 'l' || size === 'xl' ? (
                     <div className="dw-tt-list">

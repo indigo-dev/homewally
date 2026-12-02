@@ -22,7 +22,7 @@ import { isQuietTime, useSoundSettings } from './lib/sounds';
 import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
 import { startBootDismiss } from './lib/boot';
-import { isNative, onAndroidBack, setSystemBars } from './native/launcher';
+import { isNative, onAndroidBack, onAndroidHome, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
 import { DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
 import { t, useLanguage } from './i18n';
@@ -362,6 +362,22 @@ export function App() {
   );
 
   // Android back button (the launcher itself never closes): standby, photo frame, then settings, then the overview
+  useEffect(
+    () =>
+      onAndroidHome(() => {
+        if (asleep) wakeUp();
+        lastInteraction.current = Date.now();
+        if (frame) setFrame(null);
+        if (settingsOpen) {
+          setSettingsOpen(false);
+          setReloadKey((n) => n + 1);
+        }
+        if (dashEditing) setDashEditing(false);
+        goModule('dashboard');
+      }),
+    [asleep, wakeUp, frame, settingsOpen, dashEditing, goModule],
+  );
+
   useEffect(
     () =>
       onAndroidBack(() => {

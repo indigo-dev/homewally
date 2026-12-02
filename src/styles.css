@@ -4001,4 +4001,168 @@
       transition: none;
     }
   }
+
+  /* School Mini-App: Supplies, Exams & Pack Hints */
+  .sx-view {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateZ(0);
+    padding: 8px 4px 28px;
+  }
+  .sx-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 880px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .sx-card {
+    padding: 16px 18px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .sx-card h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+  .sx-card p {
+    margin: 0;
+  }
+  .sx-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sx-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .sx-form input,
+  .sx-form select {
+    flex: 1 1 150px;
+    min-height: 40px;
+    padding: 0 11px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.88rem;
+  }
+  .sx-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sx-sec-head {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.94rem;
+    font-weight: 800;
+  }
+  .sx-count {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .sx-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sx-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 13px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .sx-row.done {
+    opacity: 0.62;
+  }
+  .sx-row.done strong {
+    text-decoration: line-through;
+  }
+  .sx-check {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--line-strong);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 0.85rem;
+  }
+  .sx-check.on {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #fff;
+  }
+  .sx-row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sx-row-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .sx-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .sx-tag.accent {
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--accent);
+  }
+  .sx-pack-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 8px;
+  }
+  .sx-pack-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .sx-pack-row input {
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+  }
 }

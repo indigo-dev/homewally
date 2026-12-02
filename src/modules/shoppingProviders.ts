@@ -1,4 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import type { BuiltInModuleId } from '../components/ModuleNav';
+import { configStore } from '../lib/config';
+import { usePersisted } from '../lib/persisted';
 import { isBuiltInMiniAppEnabled, miniAppsStore, useMiniApps, type ToggleableBuiltInId } from './miniAppsStore';
 
 export type ShoppingCategoryId =
@@ -10,7 +13,7 @@ export interface ExternalShoppingItem {
   name: string;
   emoji: string;
   cat: ShoppingCategoryId;
-  sourceModuleId: ToggleableBuiltInId;
+  sourceModuleId: BuiltInModuleId;
 }
 
 /**
@@ -18,7 +21,7 @@ export interface ExternalShoppingItem {
  * dynamically contribute items to the Shopping pantry while they are active.
  */
 export interface ShoppingCatalogProvider {
-  moduleId: ToggleableBuiltInId;
+  moduleId: BuiltInModuleId;
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => unknown;
   getItems: () => ExternalShoppingItem[];
@@ -34,7 +37,7 @@ export interface ShoppingSink {
   isOnList: (itemId: string) => boolean;
 }
 
-const catalogProviders = new Map<ToggleableBuiltInId, ShoppingCatalogProvider>();
+const catalogProviders = new Map<BuiltInModuleId, ShoppingCatalogProvider>();
 const listeners = new Set<() => void>();
 let activeSink: ShoppingSink | null = null;
 
@@ -100,15 +103,16 @@ function getSnapshotTick(): number {
 /** Collects dynamic pantry items from all enabled Mini-App catalog providers. */
 export function useShoppingCatalogExtras(): ExternalShoppingItem[] {
   const miniApps = useMiniApps();
+  const schoolEnabled = usePersisted(configStore).settings.schoolEnabled;
   const version = useSyncExternalStore(subscribeAll, getSnapshotTick, getSnapshotTick);
 
   return useMemo(() => {
     void version;
     const out: ExternalShoppingItem[] = [];
     for (const p of catalogProviders.values()) {
-      if (!isBuiltInMiniAppEnabled(p.moduleId, miniApps, true, true)) continue;
+      if (!isBuiltInMiniAppEnabled(p.moduleId, miniApps, schoolEnabled, true)) continue;
       out.push(...p.getItems());
     }
     return out;
-  }, [miniApps, version]);
+  }, [miniApps, schoolEnabled, version]);
 }

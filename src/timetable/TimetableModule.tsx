@@ -10,6 +10,7 @@ import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { MemberChip } from '../components/Header';
 import { useMinute } from '../lib/clock';
+import { SchoolExamsAndPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
 import { t } from '../i18n';
 
 /** Breaks of at least this many minutes get their own row. */
@@ -49,6 +50,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     setSeenFilter(filterKey);
     setChosen(fromFilter());
   }
+  const [schoolTab, setSchoolTab] = useState<'timetable' | 'supplies' | 'exams'>('timetable');
   const [editing, setEditing] = useState(false);
   const [brush, setBrush] = useState<string | null>(null);
 
@@ -116,6 +118,41 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   return (
     <>
       <div className="board-toolbar">
+        <div className="segmented" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={schoolTab === 'timetable'}
+            className={schoolTab === 'timetable' ? 'active' : ''}
+            onClick={() => setSchoolTab('timetable')}
+          >
+            {t('schoolExtras.tabTimetable')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={schoolTab === 'supplies'}
+            className={schoolTab === 'supplies' ? 'active' : ''}
+            onClick={() => {
+              setEditing(false);
+              setSchoolTab('supplies');
+            }}
+          >
+            {t('schoolExtras.tabSupplies')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={schoolTab === 'exams'}
+            className={schoolTab === 'exams' ? 'active' : ''}
+            onClick={() => {
+              setEditing(false);
+              setSchoolTab('exams');
+            }}
+          >
+            {t('schoolExtras.tabExams')}
+          </button>
+        </div>
         {kids.length > 1 && (
           <nav className="filterbar" aria-label={t('timetable.kids')}>
             <button className={`chip all ${all ? 'on' : ''}`} aria-pressed={all} onClick={() => setChosen([])} disabled={editing}>
@@ -138,7 +175,8 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           </nav>
         )}
         <span className="board-spacer" />
-        {active &&
+        {schoolTab === 'timetable' &&
+          active &&
           (editing ? (
             <button className="btn primary" onClick={() => setEditing(false)}>
               {t('common.done')}
@@ -155,25 +193,35 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
             </button>
           ))}
       </div>{' '}
-      <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} data-vt-section>
-        <div className="tt-sheets">
-          {shown.map((k) => (
-            <TimetableGrid
-              key={k.id}
-              member={k}
-              timetable={k.timetable!}
-              subjects={subjects}
-              days={days.map((d) => ({ ...d, off: d.off ?? freeByDay.get(dayKey(d.date))?.get(k.id) }))}
-              now={now}
-              titled={shown.length > 1}
-              editing={editing && active?.id === k.id}
-              brush={brush}
-              onPaint={(d, p, v) => paint(k, d, p, v)}
-            />
-          ))}
-        </div>
-      </main>
-      {editing && active && (
+      {schoolTab === 'supplies' ? (
+        <main className="view sx-view" data-vt-section>
+          <SchoolSuppliesPanel kids={kids} selectedKidId={active?.id} />
+        </main>
+      ) : schoolTab === 'exams' ? (
+        <main className="view sx-view" data-vt-section>
+          <SchoolExamsAndPackPanel kids={kids} selectedKidId={active?.id} />
+        </main>
+      ) : (
+        <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} data-vt-section>
+          <div className="tt-sheets">
+            {shown.map((k) => (
+              <TimetableGrid
+                key={k.id}
+                member={k}
+                timetable={k.timetable!}
+                subjects={subjects}
+                days={days.map((d) => ({ ...d, off: d.off ?? freeByDay.get(dayKey(d.date))?.get(k.id) }))}
+                now={now}
+                titled={shown.length > 1}
+                editing={editing && active?.id === k.id}
+                brush={brush}
+                onPaint={(d, p, v) => paint(k, d, p, v)}
+              />
+            ))}
+          </div>
+        </main>
+      )}
+      {schoolTab === 'timetable' && editing && active && (
         <Palette
           subjects={subjectsFor(active.timetable!.schoolType, school, paintColor)}
           schoolLabel={SCHOOL_TYPES[active.timetable!.schoolType]}

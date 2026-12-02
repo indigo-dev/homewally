@@ -4,3 +4,4 @@
  */
 import '../lib/birthdays';
 import '../lib/meds';
+import '../lib/schoolExtras';
