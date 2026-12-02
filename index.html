@@ -12,14 +12,354 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <title>HomeWally</title>
+    <title>HomeWally — The OS made for your wall</title>
+    <meta name="description" content="HomeWally — The OS made for your wall. If walls could choose their OS, they'd run HomeWally." />
     <!-- Cascade layer order. Module styles are loaded later (code splitting), so their position in the
          page must not decide the result: themes always win over module and app styles. -->
     <style>
       @layer app, modules, themes;
+
+      @layer app {
+        .hw-boot {
+          position: fixed;
+          inset: 0;
+          z-index: 9999;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          padding: max(28px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right)) max(26px, env(safe-area-inset-bottom))
+            max(32px, env(safe-area-inset-left));
+          background:
+            radial-gradient(circle at 22% 50%, rgba(244, 63, 94, 0.2), transparent 44%),
+            radial-gradient(circle at 78% 45%, rgba(139, 92, 246, 0.25), transparent 48%),
+            linear-gradient(135deg, #0b0924 0%, #110e35 55%, #0e1336 100%);
+          color: #f8fafc;
+          font-family:
+            'Plus Jakarta Sans Variable',
+            'Plus Jakarta Sans',
+            system-ui,
+            -apple-system,
+            'Segoe UI',
+            Roboto,
+            sans-serif;
+          overflow: hidden;
+          user-select: none;
+          -webkit-user-select: none;
+          cursor: pointer;
+          opacity: 1;
+          transform: scale(1);
+          transition:
+            opacity 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+            transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .hw-boot.hw-boot-done {
+          opacity: 0;
+          transform: scale(1.018);
+          pointer-events: none;
+        }
+        .hw-boot-ring {
+          position: absolute;
+          border-radius: 999px;
+          border: 1.5px solid rgba(167, 139, 250, 0.18);
+          box-shadow: 0 0 36px rgba(139, 92, 246, 0.12);
+          pointer-events: none;
+        }
+        .hw-boot-center {
+          position: relative;
+          z-index: 1;
+          flex: 1;
+          min-height: 0;
+          width: 100%;
+          max-width: 980px;
+          margin: 0 auto;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: clamp(24px, 5vw, 64px);
+        }
+        .hw-boot-brand {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          text-align: left;
+          max-width: 440px;
+          min-width: 0;
+        }
+        .hw-boot-lockup {
+          display: flex;
+          align-items: center;
+          gap: clamp(14px, 2.2vw, 22px);
+        }
+        .hw-boot-logo {
+          position: relative;
+          width: clamp(64px, 8vw, 88px);
+          height: clamp(64px, 8vw, 88px);
+          display: grid;
+          place-items: center;
+          flex: none;
+        }
+        .hw-boot-logo::before {
+          content: '';
+          position: absolute;
+          inset: -20%;
+          border-radius: 999px;
+          background: radial-gradient(circle, rgba(251, 146, 60, 0.38), rgba(244, 63, 94, 0.08) 56%, transparent 74%);
+        }
+        .hw-boot-logo svg {
+          position: relative;
+          width: 100%;
+          height: 100%;
+          display: block;
+        }
+        .hw-boot-title {
+          margin: 0;
+          font-size: clamp(2.1rem, 4.4vw, 3.2rem);
+          font-weight: 800;
+          letter-spacing: -0.025em;
+          line-height: 1.05;
+          color: #ffffff;
+        }
+        .hw-boot-tagline {
+          margin: 14px 0 0;
+          font-size: clamp(1.05rem, 1.8vw, 1.32rem);
+          font-weight: 700;
+          letter-spacing: -0.01em;
+          color: #e2e8f0;
+        }
+        .hw-boot-slogan {
+          margin: 6px 0 0;
+          font-size: clamp(0.86rem, 1.3vw, 1rem);
+          line-height: 1.4;
+          color: #94a3b8;
+        }
+        .hw-boot-tablet-scene {
+          perspective: 960px;
+          flex: 0 0 clamp(280px, 34vw, 390px);
+        }
+        .hw-boot-tablet {
+          width: 100%;
+          aspect-ratio: 16 / 10.5;
+          padding: 11px;
+          border-radius: 18px;
+          background: linear-gradient(145deg, #272947, #111226);
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          box-shadow:
+            -18px 22px 44px rgba(3, 2, 18, 0.78),
+            0 0 36px rgba(139, 92, 246, 0.22);
+          transform: rotateY(-13deg) rotateX(3deg);
+        }
+        .hw-boot-screen {
+          width: 100%;
+          height: 100%;
+          border-radius: 10px;
+          background: linear-gradient(160deg, #100e33, #171546);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          padding: 10px;
+          display: grid;
+          grid-template-rows: 11px 1fr 1fr;
+          gap: 7px;
+          box-sizing: border-box;
+        }
+        .hw-boot-nav {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .hw-boot-pill {
+          height: 5px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.18);
+        }
+        .hw-boot-row1 {
+          display: grid;
+          grid-template-columns: 1.15fr 1fr 1.1fr 0.9fr;
+          gap: 7px;
+        }
+        .hw-boot-row2 {
+          display: grid;
+          grid-template-columns: 1.5fr 1fr 1fr;
+          gap: 7px;
+        }
+        .hw-boot-w {
+          border-radius: 7px;
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          padding: 7px;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          gap: 5px;
+        }
+        .hw-boot-bar {
+          height: 5px;
+          border-radius: 999px;
+        }
+        .hw-boot-sun {
+          width: 24px;
+          height: 24px;
+          border-radius: 999px;
+          background: radial-gradient(circle at 35% 35%, #fde047, #f59e0b);
+          box-shadow: 0 0 14px rgba(251, 191, 36, 0.65);
+        }
+        .hw-boot-progress {
+          position: relative;
+          z-index: 1;
+          width: min(280px, 68vw);
+          height: 4px;
+          margin: 0 auto;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.12);
+          overflow: hidden;
+        }
+        .hw-boot-fill {
+          width: 100%;
+          height: 100%;
+          border-radius: 999px;
+          background: linear-gradient(90deg, #f43f5e, #f59e0b, #10b981, #0ea5e9, #8b5cf6);
+          transform-origin: left center;
+          transform: scaleX(0.12);
+          animation: hw-boot-progress 820ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        .hw-boot.hw-boot-ready .hw-boot-fill {
+          animation: none;
+          transform: scaleX(1);
+        }
+        @keyframes hw-boot-progress {
+          from {
+            transform: scaleX(0.1);
+          }
+          to {
+            transform: scaleX(0.84);
+          }
+        }
+        @media (max-width: 760px) {
+          .hw-boot-tablet-scene {
+            display: none;
+          }
+          .hw-boot-center {
+            justify-content: center;
+          }
+          .hw-boot-brand {
+            align-items: center;
+            text-align: center;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .hw-boot,
+          .hw-boot-fill {
+            animation: none;
+            transition: none;
+          }
+          .hw-boot-fill {
+            transform: scaleX(1);
+          }
+        }
+      }
     </style>
   </head>
   <body>
+    <div id="hw-boot" class="hw-boot" aria-hidden="true">
+      <div class="hw-boot-ring" style="width: 240px; height: 240px; top: -110px; left: 32%"></div>
+      <div class="hw-boot-ring" style="width: 180px; height: 180px; bottom: -84px; left: 36%"></div>
+      <div class="hw-boot-ring" style="width: 190px; height: 190px; top: 8%; right: 4%"></div>
+      <div class="hw-boot-center">
+        <div class="hw-boot-brand">
+          <div class="hw-boot-lockup">
+            <div class="hw-boot-logo">
+              <svg viewBox="90 92 336 336">
+                <defs>
+                  <linearGradient id="hw-wall" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#FFFFFF" />
+                    <stop offset="100%" stop-color="#EEF2FF" />
+                  </linearGradient>
+                  <linearGradient id="hw-roof" gradientUnits="userSpaceOnUse" x1="108" y1="200" x2="404" y2="140">
+                    <stop offset="0%" stop-color="#F43F5E" />
+                    <stop offset="55%" stop-color="#FB923C" />
+                    <stop offset="100%" stop-color="#FBBF24" />
+                  </linearGradient>
+                </defs>
+                <path
+                  fill="url(#hw-wall)"
+                  d="M142 222Q142 214 150 209L246 147Q256 141 266 147L362 209Q370 214 370 222L370 342Q370 378 334 378L206 378C182 378 158 396 138 402C129 404 125 398 128 388C132 372 142 358 142 338Z"
+                />
+                <rect x="169" y="224" width="22" height="76" rx="11" fill="#F43F5E" />
+                <rect x="207" y="252" width="22" height="76" rx="11" fill="#F59E0B" />
+                <rect x="245" y="234" width="22" height="68" rx="11" fill="#10B981" />
+                <rect x="283" y="252" width="22" height="76" rx="11" fill="#0EA5E9" />
+                <rect x="321" y="224" width="22" height="76" rx="11" fill="#8B5CF6" />
+                <path fill="url(#hw-roof)" d="M154 181L154 130Q154 121 163 121L171 121Q180 121 180 130L180 164Z" />
+                <path
+                  d="M108 212L256 114L404 212"
+                  fill="none"
+                  stroke="url(#hw-roof)"
+                  stroke-width="28"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <p class="hw-boot-title">HomeWally</p>
+          </div>
+          <p class="hw-boot-tagline">The OS made for your wall.</p>
+          <p class="hw-boot-slogan">If walls could choose their OS, they&rsquo;d run HomeWally.</p>
+        </div>
+        <div class="hw-boot-tablet-scene">
+          <div class="hw-boot-tablet">
+            <div class="hw-boot-screen">
+              <div class="hw-boot-nav">
+                <div class="hw-boot-pill" style="width: 30px; background: rgba(251, 146, 60, 0.72)"></div>
+                <div class="hw-boot-pill" style="width: 18px"></div>
+                <div class="hw-boot-pill" style="width: 18px"></div>
+                <div style="flex: 1"></div>
+                <div class="hw-boot-pill" style="width: 24px"></div>
+              </div>
+              <div class="hw-boot-row1">
+                <div class="hw-boot-w" style="border-color: rgba(244, 63, 94, 0.55)">
+                  <div class="hw-boot-bar" style="width: 72%; background: #f43f5e"></div>
+                  <div class="hw-boot-bar" style="width: 88%; background: #10b981"></div>
+                  <div class="hw-boot-bar" style="width: 54%; background: rgba(148, 163, 184, 0.45)"></div>
+                </div>
+                <div class="hw-boot-w" style="border-color: rgba(245, 158, 11, 0.42)">
+                  <div class="hw-boot-bar" style="width: 76%; background: rgba(251, 191, 36, 0.86)"></div>
+                  <div class="hw-boot-bar" style="width: 64%; background: rgba(244, 63, 94, 0.76)"></div>
+                  <div class="hw-boot-bar" style="width: 82%; background: rgba(16, 185, 129, 0.76)"></div>
+                </div>
+                <div class="hw-boot-w" style="border-color: rgba(14, 165, 233, 0.55)">
+                  <div class="hw-boot-bar" style="width: 80%; background: #0ea5e9"></div>
+                  <div class="hw-boot-bar" style="width: 90%; background: #8b5cf6"></div>
+                  <div class="hw-boot-bar" style="width: 48%; background: rgba(148, 163, 184, 0.42)"></div>
+                </div>
+                <div class="hw-boot-w" style="align-items: center; border-color: rgba(251, 191, 36, 0.42)">
+                  <div class="hw-boot-sun"></div>
+                  <div class="hw-boot-bar" style="width: 74%; background: rgba(255, 255, 255, 0.5)"></div>
+                </div>
+              </div>
+              <div class="hw-boot-row2">
+                <div class="hw-boot-w">
+                  <div class="hw-boot-bar" style="width: 62%; background: #fb923c"></div>
+                  <div class="hw-boot-bar" style="width: 84%; background: #10b981"></div>
+                  <div class="hw-boot-bar" style="width: 70%; background: #8b5cf6"></div>
+                </div>
+                <div class="hw-boot-w">
+                  <div class="hw-boot-bar" style="width: 78%; background: rgba(148, 163, 184, 0.46)"></div>
+                  <div class="hw-boot-bar" style="width: 66%; background: rgba(148, 163, 184, 0.36)"></div>
+                  <div class="hw-boot-bar" style="width: 82%; background: rgba(148, 163, 184, 0.36)"></div>
+                </div>
+                <div class="hw-boot-w">
+                  <div class="hw-boot-bar" style="width: 70%; background: rgba(148, 163, 184, 0.46)"></div>
+                  <div class="hw-boot-bar" style="width: 86%; background: rgba(148, 163, 184, 0.36)"></div>
+                  <div class="hw-boot-bar" style="width: 60%; background: rgba(148, 163, 184, 0.36)"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="hw-boot-progress">
+        <div class="hw-boot-fill"></div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

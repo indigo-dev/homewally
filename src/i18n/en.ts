@@ -35,6 +35,8 @@ export const en: Messages = {
   },
   app: {
     title: 'HomeWally',
+    tagline: 'The OS made for your wall',
+    slogan: "If walls could choose their OS, they'd run HomeWally.",
     family: 'Family',
     sections: 'Sections',
     module: 'Module',

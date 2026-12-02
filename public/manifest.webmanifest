@@ -1,6 +1,7 @@
 {
   "name": "HomeWally",
   "short_name": "HomeWally",
+  "description": "The OS made for your wall. If walls could choose their OS, they'd run HomeWally.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
