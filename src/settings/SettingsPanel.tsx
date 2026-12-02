@@ -26,9 +26,10 @@ const SoundsTab = lazyNamed(() => import('./SoundsTab'), 'SoundsTab');
 const VoiceTab = lazyNamed(() => import('./VoiceTab'), 'VoiceTab');
 const DeviceTab = lazyNamed(() => import('./DeviceTab'), 'DeviceTab');
 const BackupTab = lazyNamed(() => import('./BackupTab'), 'BackupTab');
+const AboutTab = lazyNamed(() => import('./AboutTab'), 'AboutTab');
 const MiniAppSettingsTab = lazyNamed(() => import('./MiniAppSettingsTab'), 'MiniAppSettingsTab');
 
-type CorePanelTab = 'family' | 'calendars' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup';
+type CorePanelTab = 'family' | 'calendars' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup' | 'about';
 type PanelTab = CorePanelTab | MiniAppSettingsTabId;
 /** Deep-link targets supported by `openSettings(...)`; `'holidays'` and `'view'` open the matching sub-tab under Calendars. */
 export type SettingsTab = PanelTab | 'holidays' | 'view';
@@ -42,6 +43,7 @@ const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded
   voice: VoiceTab,
   device: DeviceTab,
   backup: BackupTab,
+  about: AboutTab,
 };
 
 const BUILTIN_ICON_MAP: Record<BuiltInMiniAppSettingsId, IconName> = {
@@ -81,6 +83,7 @@ const GROUPS: TabGroup[] = [
     tabs: [
       { id: 'device', icon: '📱' },
       { id: 'backup', icon: '💾' },
+      { id: 'about', icon: 'ℹ️' },
     ],
   },
 ];
@@ -205,11 +208,11 @@ export function SettingsPanel({
               ))}
             </>
           )}
-          <div className="settings-brand">
+          <button type="button" className="settings-brand" onClick={() => setTab('about')}>
             <strong>{t('app.title')}</strong>
             <span>{t('app.tagline')}</span>
             <small>{t('app.slogan')}</small>
-          </div>
+          </button>
         </nav>
         <div className="settings-main">
           <div className="settings-head">
@@ -237,6 +240,7 @@ export function SettingsPanel({
                 {effectiveTab === 'voice' && <VoiceTab />}
                 {effectiveTab === 'device' && <DeviceTab />}
                 {effectiveTab === 'backup' && <BackupTab />}
+                {effectiveTab === 'about' && <AboutTab />}
                 {activePlugin && isMiniAppSettingsTab(effectiveTab) && (
                   <MiniAppSettingsTab pluginId={miniAppSettingsPluginOf(effectiveTab)} onOpenExtSettings={onOpenExtSettings} />
                 )}
