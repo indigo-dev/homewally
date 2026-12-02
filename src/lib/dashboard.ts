@@ -12,13 +12,20 @@ import type { ModuleId } from '../components/ModuleNav';
 export type WidgetType =
   | 'clock'
   | 'weather'
+  | 'wxWind'
+  | 'wxPrecip'
+  | 'wxAir'
+  | 'wxSun'
+  | 'wxUv'
+  | 'wxQuality'
+  | 'wxHourly'
+  | 'wxWeek'
   | 'events'
   | 'timetable'
   | 'todos'
   | 'shopping'
   | 'photos'
   | 'holidays'
-  | 'pollen'
   | 'family'
   | 'games'
   | 'app'
@@ -59,7 +66,14 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'events', icon: '📅', sizes: ['m', 't', 'l', 'xl'], module: 'calendar' },
   { type: 'family', icon: '👨‍👩‍👧', sizes: ['m', 't', 'l', 'xl'], module: 'calendar' },
   { type: 'weather', icon: '⛅', sizes: ['s', 'm', 'l', 'xl'], module: 'weather' },
-  { type: 'pollen', icon: '🌼', sizes: ['s', 'm'], module: 'weather' },
+  { type: 'wxHourly', icon: '📈', sizes: ['m', 'l', 'xl'], module: 'weather' },
+  { type: 'wxWeek', icon: '🗓️', sizes: ['m', 'l', 'xl'], module: 'weather' },
+  { type: 'wxWind', icon: '💨', sizes: ['s'], module: 'weather' },
+  { type: 'wxPrecip', icon: '🌧️', sizes: ['s'], module: 'weather' },
+  { type: 'wxAir', icon: '🌡️', sizes: ['s'], module: 'weather' },
+  { type: 'wxSun', icon: '☀️', sizes: ['s'], module: 'weather' },
+  { type: 'wxUv', icon: '🕶️', sizes: ['s'], module: 'weather' },
+  { type: 'wxQuality', icon: '🌿', sizes: ['s'], module: 'weather' },
   { type: 'timetable', icon: '🎒', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'timetable' },
   { type: 'todos', icon: '📌', sizes: ['s', 'm', 't', 'l'], module: 'todos' },
   { type: 'shopping', icon: '🛒', sizes: ['s', 'm', 't', 'l'], module: 'shopping' },
@@ -127,7 +141,7 @@ const DEFAULT_LAYOUT: [WidgetType, WidgetSize][] = [
   ['clock', 'm'],
   ['weather', 'm'],
   ['holidays', 's'],
-  ['pollen', 's'],
+  ['wxQuality', 's'],
   ['events', 'l'],
   ['timetable', 't'],
   ['todos', 't'],

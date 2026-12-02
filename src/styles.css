@@ -516,7 +516,7 @@
     overflow: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    scroll-snap-type: x proximity;
+    scroll-snap-type: x mandatory;
     scroll-padding-left: var(--gutter);
     touch-action: pan-x pan-y;
     transform: translateZ(0);
@@ -831,7 +831,7 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    scroll-snap-type: y proximity;
+    scroll-snap-type: y mandatory;
     touch-action: pan-y;
     transform: translateZ(0);
     will-change: transform;
@@ -911,7 +911,7 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    scroll-snap-type: y proximity;
+    scroll-snap-type: y mandatory;
     touch-action: pan-y;
     transform: translateZ(0);
     will-change: transform;

@@ -1,0 +1,280 @@
+import { addDays, dayKey, startOfDay } from '../lib/dates';
+import type { Holiday } from '../lib/holidays';
+import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
+import type { CalEvent, Member } from '../types';
+import type { DashData } from './widgets/shared';
+
+const noop = () => {};
+
+function isoHour(baseDay: Date, hourOffset: number): string {
+  const d = new Date(baseDay.getTime() + hourOffset * 3600_000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const h = String(d.getHours()).padStart(2, '0');
+  return `${y}-${m}-${day}T${h}:00`;
+}
+
+function isoMinute(base: Date, minOffset: number): string {
+  const d = new Date(base.getTime() + minOffset * 60_000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const h = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${day}T${h}:${min}`;
+}
+
+function buildPreviewWeather(now: Date, lang: string): { place: Place; data: WeatherData } {
+  const place: Place = { id: 'preview-place', name: lang === 'de' ? 'Zuhause' : 'Home', lat: 48.14, lon: 11.58 };
+  const todayStart = startOfDay(now);
+  const currentHourStart = new Date(todayStart.getTime() + now.getHours() * 3600_000);
+
+  const hourPattern = [
+    { temp: 21, code: 2, rain: 0, prob: 10, wind: 14, gusts: 24, dir: 245, uv: 5.8, hum: 54, pres: 1018 },
+    { temp: 22, code: 1, rain: 0, prob: 10, wind: 15, gusts: 26, dir: 250, uv: 5.2, hum: 50, pres: 1018 },
+    { temp: 23, code: 2, rain: 0, prob: 20, wind: 17, gusts: 29, dir: 255, uv: 4.1, hum: 52, pres: 1017 },
+    { temp: 21, code: 80, rain: 0.9, prob: 65, wind: 20, gusts: 34, dir: 265, uv: 2.3, hum: 68, pres: 1016 },
+    { temp: 19, code: 61, rain: 1.4, prob: 75, wind: 18, gusts: 31, dir: 270, uv: 1.4, hum: 74, pres: 1016 },
+    { temp: 18, code: 2, rain: 0.2, prob: 30, wind: 13, gusts: 22, dir: 260, uv: 0.6, hum: 70, pres: 1017 },
+    { temp: 17, code: 1, rain: 0, prob: 10, wind: 10, gusts: 18, dir: 245, uv: 0.1, hum: 68, pres: 1018 },
+    { temp: 15, code: 0, rain: 0, prob: 5, wind: 8, gusts: 15, dir: 235, uv: 0, hum: 72, pres: 1019 },
+    { temp: 14, code: 0, rain: 0, prob: 5, wind: 7, gusts: 13, dir: 230, uv: 0, hum: 76, pres: 1019 },
+    { temp: 13, code: 1, rain: 0, prob: 5, wind: 7, gusts: 12, dir: 225, uv: 0, hum: 79, pres: 1020 },
+    { temp: 12, code: 1, rain: 0, prob: 5, wind: 6, gusts: 11, dir: 220, uv: 0, hum: 81, pres: 1020 },
+    { temp: 11, code: 2, rain: 0, prob: 10, wind: 6, gusts: 11, dir: 220, uv: 0, hum: 82, pres: 1020 },
+  ];
+
+  const hours: Hour[] = Array.from({ length: 24 }, (_, i) => {
+    const p = hourPattern[i % hourPattern.length];
+    const t = isoHour(currentHourStart, i);
+    const hh = Number(t.slice(11, 13));
+    const isDay = hh >= 6 && hh < 20;
+    return {
+      time: t,
+      temp: p.temp,
+      feels: p.temp - 1,
+      code: p.code,
+      isDay,
+      rain: p.rain,
+      snow: 0,
+      rainProb: p.prob,
+      wind: p.wind,
+      gusts: p.gusts,
+      windDir: p.dir,
+      humidity: p.hum,
+      dewPoint: p.temp - 8,
+      pressure: p.pres,
+      visibility: 18_000,
+      cloud: p.rain > 0 ? 78 : 34,
+      uv: isDay ? p.uv : 0,
+    };
+  });
+
+  const daySpecs = [
+    { code: 2, max: 23, min: 12, rainProb: 65, rainSum: 2.5, rainHours: 2, windMax: 20, gustsMax: 34, sun: 8.5, uvMax: 6.2 },
+    { code: 0, max: 25, min: 13, rainProb: 10, rainSum: 0, rainHours: 0, windMax: 14, gustsMax: 24, sun: 11.2, uvMax: 7.0 },
+    { code: 1, max: 24, min: 14, rainProb: 15, rainSum: 0, rainHours: 0, windMax: 16, gustsMax: 27, sun: 9.8, uvMax: 6.4 },
+    { code: 61, max: 18, min: 11, rainProb: 80, rainSum: 6.8, rainHours: 5, windMax: 26, gustsMax: 42, sun: 2.4, uvMax: 3.1 },
+    { code: 80, max: 19, min: 10, rainProb: 45, rainSum: 1.9, rainHours: 2, windMax: 21, gustsMax: 35, sun: 5.6, uvMax: 4.5 },
+    { code: 2, max: 22, min: 12, rainProb: 20, rainSum: 0.2, rainHours: 1, windMax: 15, gustsMax: 25, sun: 8.9, uvMax: 5.9 },
+    { code: 0, max: 26, min: 14, rainProb: 5, rainSum: 0, rainHours: 0, windMax: 12, gustsMax: 20, sun: 12.1, uvMax: 7.4 },
+  ];
+
+  const days: Day[] = daySpecs.map((s, i) => {
+    const d = addDays(todayStart, i);
+    const dk = dayKey(d);
+    return {
+      date: dk,
+      code: s.code,
+      max: s.max,
+      min: s.min,
+      feelsMax: s.max,
+      feelsMin: s.min - 1,
+      rainProb: s.rainProb,
+      rainSum: s.rainSum,
+      snowSum: 0,
+      rainHours: s.rainHours,
+      windMax: s.windMax,
+      gustsMax: s.gustsMax,
+      windDir: 250,
+      sunrise: `${dk}T06:18`,
+      sunset: `${dk}T20:42`,
+      sunshine: s.sun * 3600,
+      daylight: 14.4 * 3600,
+      uvMax: s.uvMax,
+    };
+  });
+
+  const nowcast: Quarter[] = Array.from({ length: 8 }, (_, i) => ({
+    time: isoMinute(now, i * 15),
+    rain: i >= 4 && i <= 6 ? 0.35 : 0,
+    snow: 0,
+  }));
+
+  const pollen: PollenDay[] = days.slice(0, 3).map((d) => ({
+    date: d.date,
+    values: { alder: 0, birch: 18, grass: 42, mugwort: 0, olive: 0, ragweed: 0 },
+  }));
+
+  const air = hours.map((h) => ({
+    time: h.time,
+    aqi: 26,
+    pm25: 7,
+    pm10: 14,
+    no2: 11,
+    o3: 58,
+  }));
+
+  const data: WeatherData = {
+    fetchedAt: now.getTime(),
+    current: {
+      time: hours[0].time,
+      temp: 21,
+      feels: 20,
+      code: 2,
+      isDay: true,
+      wind: 14,
+      gusts: 24,
+      windDir: 245,
+      humidity: 54,
+      precipitation: 0,
+      pressure: 1018,
+      cloud: 34,
+      dewPoint: 13,
+      visibility: 18_000,
+      uv: 5.8,
+    },
+    nowcast,
+    hours,
+    days,
+    pollen,
+    air,
+    alerts: [],
+  };
+
+  return { place, data };
+}
+
+/**
+ * Builds rich, realistic, static preview data for the visual Widget Gallery.
+ * All mutations/navigation callbacks are no-ops so previews stay completely isolated.
+ */
+export function buildPreviewDashData(members: Member[], lang: string): DashData {
+  const now = new Date();
+  now.setHours(14, 30, 0, 0);
+  const today = startOfDay(now);
+  const tomorrow = addDays(today, 1);
+  const m0 = members[0]?.id ? [members[0].id] : [];
+  const m1 = members[1]?.id ? [members[1].id] : m0;
+  const isDe = lang === 'de';
+
+  const mkEvent = (
+    key: string,
+    title: string,
+    day: Date,
+    sh: number,
+    sm: number,
+    eh: number,
+    em: number,
+    memberIds: string[],
+  ): CalEvent => {
+    const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), sh, sm);
+    const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), eh, em);
+    return { key, calendarIds: ['preview'], title, start, end, allDay: false, memberIds };
+  };
+
+  const events: CalEvent[] = [
+    mkEvent('p-ev-1', isDe ? 'Fußballtraining' : 'Soccer practice', today, 16, 0, 17, 30, m1),
+    mkEvent('p-ev-2', isDe ? 'Abendessen bei Oma' : 'Dinner at Grandma’s', today, 18, 30, 20, 0, m0),
+    mkEvent('p-ev-3', isDe ? 'Zahnarzt' : 'Dentist', tomorrow, 9, 30, 10, 15, m0),
+    mkEvent('p-ev-4', isDe ? 'Klavierunterricht' : 'Piano lesson', tomorrow, 15, 0, 16, 0, m1),
+  ];
+
+  const todayStr = dayKey(today);
+  const tomorrowStr = dayKey(tomorrow);
+
+  const todos: DashData['todos'] = {
+    todos: [
+      { id: 'p-t1', text: isDe ? 'Geschenk einpacken' : 'Wrap birthday gift', memberIds: m0, done: false, due: todayStr, createdAt: 1 },
+      { id: 'p-t2', text: isDe ? 'Sportsachen packen' : 'Pack sports bag', memberIds: m1, done: false, due: todayStr, createdAt: 2 },
+      { id: 'p-t3', text: isDe ? 'Blumen gießen' : 'Water the plants', memberIds: m0, done: false, due: tomorrowStr, createdAt: 3 },
+      { id: 'p-t4', text: isDe ? 'Fahrrad aufpumpen' : 'Pump bike tires', memberIds: m1, done: false, createdAt: 4 },
+    ],
+    upsert: noop,
+    toggleDone: noop,
+    remove: noop,
+    clearDone: noop,
+    patchMany: noop,
+  };
+
+  const shopping: DashData['shopping'] = {
+    list: [
+      { itemId: 'milk', qty: 2, addedAt: 1 },
+      { itemId: 'bread', qty: 1, addedAt: 2 },
+      { itemId: 'apples', qty: 6, addedAt: 3 },
+      { itemId: 'tomatoes', qty: 4, addedAt: 4 },
+      { itemId: 'cheese', qty: 1, addedAt: 5 },
+    ],
+    custom: [],
+    hidden: [],
+    bought: {},
+    add: noop,
+    check: noop,
+    restore: noop,
+    setQty: noop,
+    clearList: noop,
+    restoreList: noop,
+    createItem: () => ({ id: 'preview', name: '', emoji: '🛒', cat: 'other', custom: true }),
+    removeItem: noop,
+    unhideAll: noop,
+  };
+
+  const holidayStart = addDays(today, 14);
+  const holidayEnd = addDays(today, 28);
+  const holidays: Holiday[] = [
+    {
+      id: 'p-h-school',
+      name: isDe ? 'Sommerferien' : 'Summer break',
+      start: dayKey(holidayStart),
+      end: dayKey(holidayEnd),
+      type: 'school',
+    },
+    {
+      id: 'p-h-1',
+      name: isDe ? 'Tag der Arbeit' : 'Labour Day',
+      start: dayKey(addDays(today, 5)),
+      end: dayKey(addDays(today, 5)),
+      type: 'public',
+    },
+    {
+      id: 'p-h-2',
+      name: isDe ? 'Christi Himmelfahrt' : 'Ascension Day',
+      start: dayKey(addDays(today, 19)),
+      end: dayKey(addDays(today, 19)),
+      type: 'public',
+    },
+    {
+      id: 'p-h-3',
+      name: isDe ? 'Pfingstmontag' : 'Whit Monday',
+      start: dayKey(addDays(today, 30)),
+      end: dayKey(addDays(today, 30)),
+      type: 'public',
+    },
+  ];
+
+  return {
+    events,
+    todos,
+    shopping,
+    marks: new Map(),
+    openModule: noop,
+    startFrame: noop,
+    openSettings: noop,
+    preview: {
+      now,
+      weather: buildPreviewWeather(now, lang),
+      holidays,
+    },
+  };
+}

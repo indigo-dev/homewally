@@ -1,4 +1,4 @@
-export const BOOT_MIN_MS = 1500;
+export const BOOT_MIN_MS = 2400;
 export const BOOT_FONT_CAP_MS = 850;
 export const BOOT_COMPLETE_MS = 140;
 export const BOOT_FADE_MS = 300;
@@ -33,7 +33,7 @@ export function computeBootDelayMs(elapsedMs: number, minMs = BOOT_MIN_MS): numb
 
 /**
  * Coordinates fading out the pre-React `#hw-boot` screen once React mounts and fonts settle
- * (capped at `BOOT_FONT_CAP_MS`), keeping a gentle 1500ms minimum Smart Boot presentation
+ * (capped at `BOOT_FONT_CAP_MS`), keeping a gentle 2400ms minimum Smart Boot presentation
  * while supporting instant tap-to-skip (on `click`, avoiding ghost tap-through) and `prefers-reduced-motion`.
  */
 export function startBootDismiss(opts: BootDismissOptions = {}): () => void {

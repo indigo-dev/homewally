@@ -3,6 +3,8 @@ import type { CalEvent, DayMarks, Member, Timetable } from '../../types';
 import type { WidgetInstance, WidgetSize } from '../../lib/dashboard';
 import type { ModuleId } from '../../components/ModuleNav';
 import type { SettingsTab } from '../../settings/SettingsPanel';
+import type { Place, WeatherData } from '../../lib/weather';
+import type { Holiday } from '../../lib/holidays';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
 import { useShopping } from '../../lib/shopping';
@@ -10,6 +12,12 @@ import { schoolHours } from '../../lib/school';
 import { t } from '../../i18n';
 
 /* What all dashboard widgets share: the data of the dashboard, the head line, empty states, undo. */
+
+export interface DashPreview {
+  now: Date;
+  weather: { place: Place; data: WeatherData };
+  holidays: Holiday[];
+}
 
 export interface DashData {
   /** today and tomorrow, all family members */
@@ -21,6 +29,8 @@ export interface DashData {
   openModule: (id: ModuleId) => void;
   startFrame: (startId?: string) => void;
   openSettings: (tab?: SettingsTab) => void;
+  /** static preview context used inside the visual Widget Gallery */
+  preview?: DashPreview;
 }
 
 export const DashCtx = createContext<DashData | null>(null);

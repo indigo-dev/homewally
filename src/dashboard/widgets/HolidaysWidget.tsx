@@ -13,23 +13,25 @@ const parseDay = (s: string) => {
 const daysBetween = (a: Date, b: Date) => Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / 86400000);
 
 export function HolidaysWidget({ size }: WidgetProps) {
-  const { openSettings } = useDash();
-  const now = useToday();
+  const { openSettings, preview } = useDash();
+  const liveNow = useToday();
+  const now = preview ? preview.now : liveNow;
   const { settings } = useStore();
-  const region = settings.holidays.region;
+  const region = preview ? 'DE-BY' : settings.holidays.region;
   const year = now.getFullYear();
   const lang = useLanguage();
-  const [list, setList] = useState<Holiday[] | null>(null);
+  const [loadedList, setLoadedList] = useState<Holiday[] | null>(null);
   useEffect(() => {
-    if (!region) return;
+    if (preview || !region) return;
     let alive = true;
     loadHolidays(region, [year, year + 1])
-      .then((l) => alive && setList(l))
-      .catch(() => alive && setList([]));
+      .then((l) => alive && setLoadedList(l))
+      .catch(() => alive && setLoadedList([]));
     return () => {
       alive = false;
     };
-  }, [region, year, lang]);
+  }, [preview, region, year, lang]);
+  const list = preview ? preview.holidays : loadedList;
 
   if (!region)
     return (

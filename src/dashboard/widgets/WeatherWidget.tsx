@@ -18,12 +18,56 @@ import { t } from '../../i18n';
  */
 
 export function WeatherWidget({ size }: WidgetProps) {
+  const { preview, openModule } = useDash();
+  if (preview) {
+    return (
+      <WeatherWidgetView
+        size={size}
+        now={preview.now}
+        placeName={preview.weather.place.name}
+        data={preview.weather.data}
+        error={null}
+        openWeather={() => openModule('weather')}
+      />
+    );
+  }
+  return <WeatherWidgetLive size={size} />;
+}
+
+function WeatherWidgetLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
   const now = useMinute();
   const { place, data, error } = useHomeWeather();
-  if (!place)
+  return (
+    <WeatherWidgetView
+      size={size}
+      now={now}
+      placeName={place?.name ?? null}
+      data={data}
+      error={error ?? null}
+      openWeather={() => openModule('weather')}
+    />
+  );
+}
+
+function WeatherWidgetView({
+  size,
+  now,
+  placeName,
+  data,
+  error,
+  openWeather,
+}: {
+  size: WidgetProps['size'];
+  now: Date;
+  placeName: string | null;
+  data: WeatherData | null;
+  error: string | null;
+  openWeather: () => void;
+}) {
+  if (!placeName)
     return (
-      <Empty action={t('dashboard.setPlace')} onAction={() => openModule('weather')}>
+      <Empty action={t('dashboard.setPlace')} onAction={openWeather}>
         {t('dashboard.noWeatherPlace')}
       </Empty>
     );
@@ -35,7 +79,7 @@ export function WeatherWidget({ size }: WidgetProps) {
   const hours = data.hours.filter((h) => h.time.slice(0, 13) >= hourKey).slice(0, size === 'm' ? 6 : 8);
   const days = data.days.filter((d) => d.date > todayKey).slice(0, 6);
   const sky = (
-    <Sky data={data} now={now} today={today} place={size === 's' ? undefined : place.name} withNowcast={size !== 's'} rich={size !== 's'} />
+    <Sky data={data} now={now} today={today} place={size === 's' ? undefined : placeName} withNowcast={size !== 's'} rich={size !== 's'} />
   );
 
   if (size === 's' || size === 'm')
