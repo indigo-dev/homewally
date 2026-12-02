@@ -31,6 +31,9 @@ export function rocketStageSpec(stage = 1): RocketStageSpec {
 }
 
 export type Turn = 'left' | 'right';
+export type AmmoType = 'standard' | 'cluster' | 'heavy';
+
+export const DEFAULT_AMMO: Record<AmmoType, number> = { standard: 99, cluster: 2, heavy: 2 };
 
 export interface RocketProjectile {
   x: number;
@@ -38,6 +41,8 @@ export interface RocketProjectile {
   vx: number;
   vy: number;
   owner: Turn;
+  ammo?: AmmoType;
+  submunition?: boolean;
 }
 
 export interface RocketMatch {
@@ -46,6 +51,8 @@ export interface RocketMatch {
   turn: Turn;
   wind: number; // horizontal acceleration
   rocket: RocketProjectile | null;
+  bomblets?: RocketProjectile[];
+  ammo?: [Record<AmmoType, number>, Record<AmmoType, number>];
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -85,6 +92,7 @@ export function randomWind(rnd = Math.random, maxWind = 11): number {
 }
 
 export function newRocketMatch(rnd = Math.random, stage?: number): RocketMatch {
+  const freshAmmo = (): [Record<AmmoType, number>, Record<AmmoType, number>] => [{ ...DEFAULT_AMMO }, { ...DEFAULT_AMMO }];
   if (stage !== undefined) {
     const spec = rocketStageSpec(stage);
     return {
@@ -93,6 +101,7 @@ export function newRocketMatch(rnd = Math.random, stage?: number): RocketMatch {
       turn: 'left',
       wind: randomWind(rnd, spec.maxWind),
       rocket: null,
+      ammo: freshAmmo(),
     };
   }
   return {
@@ -101,6 +110,22 @@ export function newRocketMatch(rnd = Math.random, stage?: number): RocketMatch {
     turn: 'left',
     wind: randomWind(rnd),
     rocket: null,
+    ammo: freshAmmo(),
+  };
+}
+
+/** Fires a projectile of `ammo` from the active side and consumes limited special rounds. */
+export function fireRocket(match: RocketMatch, x: number, y: number, vx: number, vy: number, ammo: AmmoType = 'standard'): RocketMatch {
+  const sideIdx = match.turn === 'left' ? 0 : 1;
+  const curAmmo: [Record<AmmoType, number>, Record<AmmoType, number>] = match.ammo
+    ? [{ ...match.ammo[0] }, { ...match.ammo[1] }]
+    : [{ ...DEFAULT_AMMO }, { ...DEFAULT_AMMO }];
+  const chosen: AmmoType = ammo !== 'standard' && (curAmmo[sideIdx][ammo] ?? 0) > 0 ? ammo : 'standard';
+  if (chosen !== 'standard') curAmmo[sideIdx][chosen] = Math.max(0, curAmmo[sideIdx][chosen] - 1);
+  return {
+    ...match,
+    ammo: curAmmo,
+    rocket: { x, y, vx, vy, owner: match.turn, ammo: chosen },
   };
 }
 
@@ -143,71 +168,119 @@ export function carveCrater(terrain: number[], cx: number, radius = 12.5): numbe
   return next;
 }
 
-export type RocketEvent = { type: 'impact'; x: number; y: number; hit: Turn | null } | { type: 'out' } | null;
+export type RocketImpactEvent = { type: 'impact'; x: number; y: number; hit: Turn | null; ammo?: AmmoType };
+export type RocketEvent = RocketImpactEvent | { type: 'split'; x: number; y: number } | { type: 'out' } | null;
 
-/** Steps the flying projectile by `dt` seconds and resolves terrain or player impacts. */
-export function stepRocket(match: RocketMatch, dt: number, rnd = Math.random, maxWind = 11): { match: RocketMatch; event: RocketEvent } {
-  const r = match.rocket;
-  if (!r) return { match, event: null };
+/** Steps active rocket or cluster bomblets by `dt` seconds and resolves splits, terrain craters & hits. */
+export function stepRocket(
+  match: RocketMatch,
+  dt: number,
+  rnd = Math.random,
+  maxWind = 11,
+): { match: RocketMatch; event: RocketEvent; events?: RocketEvent[] } {
+  const activeList: RocketProjectile[] = match.rocket ? [match.rocket] : [...(match.bomblets ?? [])];
+  if (activeList.length === 0) return { match, event: null };
 
-  const vx = r.vx + match.wind * dt;
-  const vy = r.vy + GRAVITY * dt;
-  const x = r.x + r.vx * dt + 0.5 * match.wind * dt * dt;
-  const y = r.y + r.vy * dt + 0.5 * GRAVITY * dt * dt;
-
-  // Offscreen left, right, or far below bottom
-  if (x < -10 || x > ROCKET_W + 10 || y > ROCKET_H + 10) {
-    const nextTurn: Turn = r.owner === 'left' ? 'right' : 'left';
+  // Cluster mid-air split near apex once rocket starts descending
+  const single = match.rocket;
+  if (single && single.ammo === 'cluster' && !single.submunition && single.vy >= 6) {
+    const spreads = [-22, -11, 0, 11, 22];
+    const bomblets: RocketProjectile[] = spreads.map((dvx) => ({
+      x: single.x,
+      y: single.y,
+      vx: single.vx + dvx,
+      vy: single.vy - 4,
+      owner: single.owner,
+      ammo: 'cluster',
+      submunition: true,
+    }));
+    const splitEv: RocketEvent = { type: 'split', x: single.x, y: single.y };
     return {
-      match: { ...match, rocket: null, turn: nextTurn, wind: randomWind(rnd, maxWind) },
-      event: { type: 'out' },
+      match: { ...match, rocket: null, bomblets },
+      event: splitEv,
+      events: [splitEv],
     };
   }
 
-  // Check opponent / self direct body hit once rocket cleared immediate barrel
-  const leftPos = playerPos(match.terrain, 'left');
-  const rightPos = playerPos(match.terrain, 'right');
-  const hitLeft = r.owner === 'right' && Math.hypot(x - leftPos.x, y - leftPos.y) <= HIT_RADIUS;
-  const hitRight = r.owner === 'left' && Math.hypot(x - rightPos.x, y - rightPos.y) <= HIT_RADIUS;
+  let terrain = match.terrain;
+  const hp: [number, number] = [match.hp[0], match.hp[1]];
+  const leftPos = playerPos(terrain, 'left');
+  const rightPos = playerPos(terrain, 'right');
+  const surviving: RocketProjectile[] = [];
+  const emitted: RocketEvent[] = [];
+  const owner = activeList[0].owner;
 
-  if (hitLeft || hitRight) {
-    const victim: Turn = hitLeft ? 'left' : 'right';
-    const nextHp: [number, number] = [match.hp[0] - (hitLeft ? 1 : 0), match.hp[1] - (hitRight ? 1 : 0)];
-    const nextTurn: Turn = r.owner === 'left' ? 'right' : 'left';
+  for (const r of activeList) {
+    const ammo = r.ammo ?? 'standard';
+    const gravityMul = ammo === 'heavy' ? 1.12 : 1;
+    const vx = r.vx + match.wind * dt;
+    const vy = r.vy + GRAVITY * gravityMul * dt;
+    const x = r.x + r.vx * dt + 0.5 * match.wind * dt * dt;
+    const y = r.y + r.vy * dt + 0.5 * GRAVITY * gravityMul * dt * dt;
+
+    if (x < -10 || x > ROCKET_W + 10 || y > ROCKET_H + 10) {
+      emitted.push({ type: 'out' });
+      continue;
+    }
+
+    const craterR = ammo === 'heavy' ? 19.5 : r.submunition ? 7.2 : 12.5;
+    const splashR = ammo === 'heavy' ? HIT_RADIUS * 1.65 : r.submunition ? HIT_RADIUS * 0.95 : HIT_RADIUS * 1.15;
+
+    const hitLeft = r.owner === 'right' && Math.hypot(x - leftPos.x, y - leftPos.y) <= HIT_RADIUS;
+    const hitRight = r.owner === 'left' && Math.hypot(x - rightPos.x, y - rightPos.y) <= HIT_RADIUS;
+    if (hitLeft || hitRight) {
+      const dmg = ammo === 'heavy' ? 2 : 1;
+      const victim: Turn = hitLeft ? 'left' : 'right';
+      hp[hitLeft ? 0 : 1] -= dmg;
+      terrain = carveCrater(terrain, x, ammo === 'heavy' ? 16 : r.submunition ? 6.5 : 9);
+      emitted.push({ type: 'impact', x, y, hit: victim, ammo });
+      continue;
+    }
+
+    if (x >= 0 && x < ROCKET_W && y >= groundYAt(terrain, x)) {
+      const distL = Math.hypot(x - leftPos.x, y - leftPos.y);
+      const distR = Math.hypot(x - rightPos.x, y - rightPos.y);
+      const splashVictim: Turn | null = distL <= splashR ? 'left' : distR <= splashR ? 'right' : null;
+      if (splashVictim) {
+        const directDist = splashVictim === 'left' ? distL : distR;
+        const dmg = ammo === 'heavy' && directDist <= HIT_RADIUS ? 2 : 1;
+        hp[splashVictim === 'left' ? 0 : 1] -= dmg;
+      }
+      terrain = carveCrater(terrain, x, craterR);
+      emitted.push({ type: 'impact', x, y, hit: splashVictim, ammo });
+      continue;
+    }
+
+    surviving.push({ ...r, x, y, vx, vy });
+  }
+
+  if (surviving.length > 0) {
     return {
       match: {
-        terrain: carveCrater(match.terrain, x, 9),
-        hp: nextHp,
-        turn: nextTurn,
-        wind: randomWind(rnd, maxWind),
-        rocket: null,
+        ...match,
+        terrain,
+        hp,
+        rocket: match.rocket ? surviving[0] : null,
+        bomblets: match.rocket ? undefined : surviving,
       },
-      event: { type: 'impact', x, y, hit: victim },
+      event: emitted[0] ?? null,
+      events: emitted,
     };
   }
 
-  // Terrain impact check (only within horizontal field bounds)
-  if (x >= 0 && x < ROCKET_W && y >= groundYAt(match.terrain, x)) {
-    const distL = Math.hypot(x - leftPos.x, y - leftPos.y);
-    const distR = Math.hypot(x - rightPos.x, y - rightPos.y);
-    const splashVictim: Turn | null = distL <= HIT_RADIUS * 1.15 ? 'left' : distR <= HIT_RADIUS * 1.15 ? 'right' : null;
-    const nextHp: [number, number] = [match.hp[0] - (splashVictim === 'left' ? 1 : 0), match.hp[1] - (splashVictim === 'right' ? 1 : 0)];
-    const nextTurn: Turn = r.owner === 'left' ? 'right' : 'left';
-    return {
-      match: {
-        terrain: carveCrater(match.terrain, x, 12.5),
-        hp: nextHp,
-        turn: nextTurn,
-        wind: randomWind(rnd, maxWind),
-        rocket: null,
-      },
-      event: { type: 'impact', x, y, hit: splashVictim },
-    };
-  }
-
+  const nextTurn: Turn = owner === 'left' ? 'right' : 'left';
   return {
-    match: { ...match, rocket: { x, y, vx, vy, owner: r.owner } },
-    event: null,
+    match: {
+      ...match,
+      terrain,
+      hp,
+      turn: nextTurn,
+      wind: randomWind(rnd, maxWind),
+      rocket: null,
+      bomblets: undefined,
+    },
+    event: emitted[0] ?? null,
+    events: emitted,
   };
 }
 

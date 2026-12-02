@@ -23,7 +23,7 @@ import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } fro
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
 import { isNative, onAndroidBack, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
-import { DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
+import { DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
 import { t, useLanguage } from './i18n';
 import { pickLocalized } from './modules/manifest';
 import { useMiniApps } from './modules/miniAppsStore';
@@ -58,9 +58,10 @@ const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'Setti
 const AppsModule = lazyNamed(() => import('./apps/AppsModule'), 'AppsModule');
 const GamesModule = lazyNamed(() => import('./games/GamesModule'), 'GamesModule');
 const MiniAppHost = lazyNamed(() => import('./modules/MiniAppHost'), 'MiniAppHost');
-// Most-visited modules preload first so background loading settles smoothly without starving the first switch.
+// Most-visited modules & Settings preload first so opening panels never stalls after boot.
 const LAZY = [
   CalendarModule,
+  SettingsPanel,
   TodoBoard,
   ShoppingModule,
   WeatherModule,
@@ -70,7 +71,6 @@ const LAZY = [
   GamesModule,
   ...(isNative ? [AppsModule] : []),
   MiniAppHost,
-  SettingsPanel,
 ];
 const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLoaded: () => boolean }>> = {
   calendar: CalendarModule,
@@ -254,12 +254,15 @@ export function App() {
     else root.setAttribute('data-theme', settings.theme);
   }, [settings.theme]);
 
-  // style + resolved light/dark (the styles only need one dark selector: [data-mode='dark'])
+  const lastThemeColorRef = useRef('');
+
+  // Dynamic accent variables for styles that support custom accent colours (no layout/theme-color recalculation)
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-style', settings.style);
-    if (settings.style === 'robot') {
-      const accent = normalizeHexColor(settings.robotAccent) ?? DEFAULT_ROBOT_ACCENT;
+    if (settings.style === 'robot' || settings.style === 'flow') {
+      const fallback = settings.style === 'robot' ? DEFAULT_ROBOT_ACCENT : DEFAULT_CONCEPT_ACCENT;
+      const rawAccent = settings.style === 'robot' ? settings.robotAccent : settings.conceptAccent;
+      const accent = normalizeHexColor(rawAccent) ?? fallback;
       const ink = contrastInk(accent);
       root.style.setProperty('--accent', accent);
       root.style.setProperty('--accent-text', ink);
@@ -271,26 +274,40 @@ export function App() {
       root.style.removeProperty('--today');
       root.style.removeProperty('--today-text');
     }
+  }, [settings.style, settings.robotAccent, settings.conceptAccent]);
+
+  // style + resolved light/dark (the styles only need one dark selector: [data-mode='dark'])
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-style', settings.style);
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    let raf = 0;
     const apply = () => {
       const dark = settings.theme === 'dark' || (settings.theme === 'auto' && mq.matches);
       root.setAttribute('data-mode', dark ? 'dark' : 'light');
       setSystemBars(dark, settings.hideStatusBar);
-      const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
-      if (bg) {
-        // replace all theme-color metas (incl. media-scoped ones from index.html) so Android PWAs
-        // reliably repaint the status bar for the active style and light/dark choice
-        document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
-        const meta = document.createElement('meta');
-        meta.name = 'theme-color';
-        meta.content = bg;
-        document.head.appendChild(meta);
-      }
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+        if (bg && bg !== lastThemeColorRef.current) {
+          lastThemeColorRef.current = bg;
+          // replace all theme-color metas (incl. media-scoped ones from index.html) so Android PWAs
+          // reliably repaint the status bar for the active style and light/dark choice
+          document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
+          const meta = document.createElement('meta');
+          meta.name = 'theme-color';
+          meta.content = bg;
+          document.head.appendChild(meta);
+        }
+      });
     };
     apply();
     mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, [settings.style, settings.theme, settings.robotAccent, settings.hideStatusBar]);
+    return () => {
+      cancelAnimationFrame(raf);
+      mq.removeEventListener('change', apply);
+    };
+  }, [settings.style, settings.theme, settings.hideStatusBar]);
 
   // after inactivity go back to the dashboard (wall display mode)
   useEffect(() => {

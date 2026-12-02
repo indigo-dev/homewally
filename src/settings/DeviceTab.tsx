@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { useStore } from '../store';
 import {
   SLEEP_METHODS,
@@ -15,22 +16,29 @@ import { LANGUAGES, resolveLanguage, t, withLanguage, type LanguageSetting } fro
 import { useMinute } from '../lib/clock';
 import { fmt, fmtTime } from '../lib/dates';
 
-/** Today's date and time as the language writes it – the preview of a language card. */
-function languageSample(setting: LanguageSetting, now: Date): string {
-  return withLanguage(
+/** Today's date and time as the language writes it – tiny memoized leaf so minute ticks never re-render DeviceTab. */
+const LanguageSample = memo(function LanguageSample({ setting }: { setting: LanguageSetting }) {
+  const now = useMinute();
+  const sample = withLanguage(
     resolveLanguage(setting),
     () => `${fmt(now, { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtTime(now)}`,
   );
-}
+  return (
+    <span className="lang-thumb" aria-hidden>
+      {sample}
+    </span>
+  );
+});
 
 export function DeviceTab() {
   const { settings, updateSettings } = useStore();
-  const now = useMinute();
-  const deviceName = LANGUAGES.find((l) => l.id === resolveLanguage('auto'))!.label;
-  const options: { id: LanguageSetting; label: string; note: string }[] = [
-    { id: 'auto', label: t('settings.device.auto'), note: t('settings.device.autoNote', { language: deviceName }) },
-    ...LANGUAGES.map((l) => ({ id: l.id, label: l.label, note: '' })),
-  ];
+  const options = useMemo<{ id: LanguageSetting; label: string; note: string }[]>(() => {
+    const deviceName = LANGUAGES.find((l) => l.id === resolveLanguage('auto'))!.label;
+    return [
+      { id: 'auto', label: t('settings.device.auto'), note: t('settings.device.autoNote', { language: deviceName }) },
+      ...LANGUAGES.map((l) => ({ id: l.id, label: l.label, note: '' })),
+    ];
+  }, []);
   return (
     <div className="form">
       <Group title={t('settings.device.language')}>
@@ -43,9 +51,7 @@ export function DeviceTab() {
               className={`pick-card ${settings.language === o.id ? 'on' : ''}`}
               onClick={() => updateSettings({ language: o.id })}
             >
-              <span className="lang-thumb" aria-hidden>
-                {languageSample(o.id, now)}
-              </span>
+              <LanguageSample setting={o.id} />
               <span className="pick-label">{o.label}</span>
               {o.note && <span className="pick-note">{o.note}</span>}
             </button>

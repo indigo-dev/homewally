@@ -68,8 +68,18 @@
     font-weight: 500;
   }
 
+  /* Simple (classic): warm, clean humanist typography */
+  :root[data-style='classic'] {
+    font-family:
+      'Open Sans Variable',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      sans-serif;
+  }
+
   /* =====================================================================================
-   GLAS · KLAR  –  floating glass, capsules
+   FROSTY (id: clear)  –  floating glass, capsules, crisp optical Inter type
    ===================================================================================== */
   :root[data-style='clear'] {
     --bg: #e9eefb;
@@ -100,7 +110,13 @@
     --school-text: #0a64c2;
     --school: color-mix(in srgb, #0ea5e9 10%, transparent);
     color-scheme: light;
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', system-ui, sans-serif;
+    font-family:
+      'Inter Variable',
+      -apple-system,
+      BlinkMacSystemFont,
+      'SF Pro Text',
+      system-ui,
+      sans-serif;
   }
   :root[data-style='clear'][data-mode='dark'] {
     --bg: #070b1a;
@@ -177,6 +193,10 @@
   [data-style='clear'] .title {
     font-size: 1.75rem;
     font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  [data-style='clear'] .clock-time {
+    font-weight: 300;
     letter-spacing: -0.02em;
   }
   [data-style='clear'] .title-year {
@@ -560,8 +580,13 @@
       backdrop-filter: blur(10px);
     }
     [data-style='flow'] .module-btn {
-      width: 68px;
+      width: auto;
+      min-width: 76px;
+      padding: 8px 8px;
       font-size: 0.68rem;
+    }
+    [data-style='flow'] .module-label {
+      white-space: nowrap;
     }
   }
   @media (max-width: 640px) {
@@ -901,8 +926,16 @@
     font-weight: 400;
   }
   [data-style='minimal'] .clock-time {
-    font-weight: 300;
-    letter-spacing: -0.01em;
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-style='minimal'] .tg-hour-label,
+  [data-style='minimal'] .chip-event .t,
+  [data-style='minimal'] .agenda-time,
+  [data-style='minimal'] .tt-time small {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
   }
   /* round dark keys (ET 66) */
   [data-style='minimal'] .icon-btn {
@@ -1070,9 +1103,9 @@
     --line-strong: #cbd2de;
     --text: #0b0e13;
     --muted: #656f80;
-    --accent: #a3e635;
+    --accent: #c2f000;
     --accent-text: #091100;
-    --today: #a3e635;
+    --today: #c2f000;
     --today-text: #091100;
     --ok: #16a34a;
     --danger: #e11d48;
@@ -1080,15 +1113,15 @@
     --panel-border: #dde2eb;
     --shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 26px -8px rgba(15, 23, 42, 0.08);
     --spec-highlight: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0) 42%);
-    --display: 'Sora Variable', 'Geist Variable', system-ui, sans-serif;
+    --display: 'Space Grotesk Variable', 'Sora Variable', system-ui, sans-serif;
     --mono: 'Geist Mono Variable', 'IBM Plex Mono', ui-monospace, monospace;
     --holiday: #c2410c;
     --school-text: #0369a1;
     --school: color-mix(in srgb, #0369a1 7%, transparent);
     color-scheme: light;
     font-family:
+      'Space Grotesk Variable',
       'Sora Variable',
-      'Geist Variable',
       -apple-system,
       system-ui,
       sans-serif;
@@ -1298,8 +1331,13 @@
       box-shadow: var(--shadow);
     }
     [data-style='robot'] .module-btn {
-      width: 68px;
+      width: auto;
+      min-width: 74px;
+      padding: 8px 8px;
       font-size: 0.7rem;
+    }
+    [data-style='robot'] .module-label {
+      white-space: nowrap;
     }
   }
   @media (max-width: 640px) {

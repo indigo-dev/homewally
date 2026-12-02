@@ -4,12 +4,14 @@ import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import {
+  DEFAULT_AMMO,
   GRAVITY,
   MAX_PULL,
   ROCKET_H,
   ROCKET_W,
   START_HP,
   aiAimRocket,
+  fireRocket,
   groundYAt,
   newRocketMatch,
   playerPos,
@@ -17,11 +19,12 @@ import {
   rocketStageSpec,
   rocketWinner,
   stepRocket,
+  type AmmoType,
   type RocketMatch,
   type Turn,
 } from './logic/rockets';
 import { ROCKET_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type RocketTheme } from './store';
-import { Result } from './shared';
+import { GameStart, Result } from './shared';
 
 type Mode = 'duo' | 'solo';
 
@@ -84,10 +87,17 @@ const STARS = Array.from({ length: 24 }, (_, i) => ({
 
 /** Artillery rocket duel with Angry-Birds-style slingshot aim directly from the active character. */
 export function RocketDuel({ player }: { player: string }) {
+  const [started, setStarted] = useState(false);
   const [mode, setMode] = useState<Mode>('duo');
   const [stage, setStage] = useState(1);
+  const [selectedAmmo, setSelectedAmmo] = useState<AmmoType>('standard');
   const [over, setOver] = useState<{ winner: Turn; record: boolean } | null>(null);
-  const [hud, setHud] = useState(() => ({ hp: [START_HP, START_HP] as [number, number], turn: 'left' as Turn, wind: 0 }));
+  const [hud, setHud] = useState(() => ({
+    hp: [START_HP, START_HP] as [number, number],
+    turn: 'left' as Turn,
+    wind: 0,
+    ammo: [{ ...DEFAULT_AMMO }, { ...DEFAULT_AMMO }] as [Record<AmmoType, number>, Record<AmmoType, number>],
+  }));
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -108,10 +118,18 @@ export function RocketDuel({ player }: { player: string }) {
   }, [themes.rockets]);
 
   const syncHud = (m: RocketMatch) => {
+    const ammo = m.ammo ?? [{ ...DEFAULT_AMMO }, { ...DEFAULT_AMMO }];
     setHud((prev) =>
-      prev.hp[0] === m.hp[0] && prev.hp[1] === m.hp[1] && prev.turn === m.turn && prev.wind === m.wind
+      prev.hp[0] === m.hp[0] &&
+      prev.hp[1] === m.hp[1] &&
+      prev.turn === m.turn &&
+      prev.wind === m.wind &&
+      prev.ammo[0].cluster === ammo[0].cluster &&
+      prev.ammo[0].heavy === ammo[0].heavy &&
+      prev.ammo[1].cluster === ammo[1].cluster &&
+      prev.ammo[1].heavy === ammo[1].heavy
         ? prev
-        : { hp: m.hp, turn: m.turn, wind: m.wind },
+        : { hp: m.hp, turn: m.turn, wind: m.wind, ammo },
     );
   };
 
@@ -210,7 +228,18 @@ export function RocketDuel({ player }: { player: string }) {
     ctx.closePath();
     ctx.fill();
 
-    // Top ridge accent
+    // Top ridge accent (Neon wireframe glow in Cyber mode)
+    if (bgTheme.grid) {
+      ctx.strokeStyle = 'rgba(232, 121, 249, 0.25)';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      for (let x = 0; x < ROCKET_W; x++) {
+        const gy = groundYAt(m.terrain, x);
+        if (x === 0) ctx.moveTo(x, gy);
+        else ctx.lineTo(x, gy);
+      }
+      ctx.stroke();
+    }
     ctx.strokeStyle = bgTheme.ridge;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -225,8 +254,9 @@ export function RocketDuel({ player }: { player: string }) {
     const leftP = playerPos(m.terrain, 'left');
     const rightP = playerPos(m.terrain, 'right');
     const aimShot = drag ? pullToVelocity(drag.anchorX, drag.anchorY, drag.x, drag.y) : null;
+    const hasFlying = Boolean(m.rocket || (m.bomblets && m.bomblets.length > 0));
 
-    if (!m.rocket && !over) {
+    if (!hasFlying && !over && started) {
       const act = m.turn === 'left' ? leftP : rightP;
       const actColor = m.turn === 'left' ? '#fb923c' : '#0ea5e9';
       if (!(mode === 'solo' && m.turn === 'right')) {
@@ -353,15 +383,19 @@ export function RocketDuel({ player }: { player: string }) {
     }
     ctx.globalAlpha = 1;
 
-    // Rocket projectile
-    if (m.rocket) {
-      const r = m.rocket;
+    // Projectiles (active main rocket or split cluster bomblets)
+    const flyingList = m.rocket ? [m.rocket] : (m.bomblets ?? []);
+    for (const r of flyingList) {
       const angle = Math.atan2(r.vy, r.vx);
+      const isCluster = r.ammo === 'cluster';
+      const isHeavy = r.ammo === 'heavy';
+      const scale = r.submunition ? 0.72 : isHeavy ? 1.38 : 1;
       ctx.save();
       ctx.translate(r.x, r.y);
       ctx.rotate(angle);
+      ctx.scale(scale, scale);
       // Flame
-      ctx.fillStyle = '#fb923c';
+      ctx.fillStyle = isHeavy ? '#38bdf8' : isCluster ? '#facc15' : '#fb923c';
       ctx.beginPath();
       ctx.moveTo(-2.5, -1);
       ctx.lineTo(-5.8, 0);
@@ -369,12 +403,12 @@ export function RocketDuel({ player }: { player: string }) {
       ctx.closePath();
       ctx.fill();
       // Rocket body
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = isHeavy ? '#e0f2fe' : isCluster ? '#fef08a' : '#f8fafc';
       ctx.beginPath();
       ctx.roundRect(-2.6, -1.2, 4.4, 2.4, 1);
       ctx.fill();
       // Nose cone
-      ctx.fillStyle = r.owner === 'left' ? '#fb923c' : '#0ea5e9';
+      ctx.fillStyle = isHeavy ? '#e879f9' : isCluster ? '#eab308' : r.owner === 'left' ? '#fb923c' : '#0ea5e9';
       ctx.beginPath();
       ctx.moveTo(1.4, -1.2);
       ctx.lineTo(3.6, 0);
@@ -435,43 +469,61 @@ export function RocketDuel({ player }: { player: string }) {
         fx.explosions = fx.explosions.filter((ex) => ex.age < ex.dur);
 
         const cur = matchRef.current;
-        if (cur.rocket) {
+        const activeCount = (cur.rocket ? 1 : 0) + (cur.bomblets?.length ?? 0);
+        if (activeCount > 0) {
           puffAccum += dt;
           if (!reduced && puffAccum >= 0.032) {
             puffAccum = 0;
-            fx.puffs.push({ x: cur.rocket.x, y: cur.rocket.y, age: 0, r: 0.7 });
+            const list = cur.rocket ? [cur.rocket] : (cur.bomblets ?? []);
+            for (const item of list) {
+              fx.puffs.push({ x: item.x, y: item.y, age: 0, r: item.submunition ? 0.45 : item.ammo === 'heavy' ? 1.05 : 0.7 });
+            }
           }
           const maxWind = mode === 'solo' ? rocketStageSpec(stage).maxWind : 11;
           const res = stepRocket(cur, dt, Math.random, maxWind);
           matchRef.current = res.match;
-          if (res.event) {
-            if (res.event.type === 'impact') {
-              const hit = res.event.hit;
-              if (!reduced) {
-                const sparks = Array.from({ length: 10 }, (_, idx) => {
-                  const a = (idx / 10) * Math.PI * 2;
-                  const speed = 8 + (idx % 3) * 5;
-                  return {
-                    vx: Math.cos(a) * speed,
-                    vy: Math.sin(a) * speed,
-                    color: hit ? '#fde047' : idx % 2 === 0 ? '#fb923c' : '#94a3b8',
-                  };
-                });
-                fx.explosions.push({ x: res.event.x, y: res.event.y, age: 0, dur: 0.48, hit, sparks });
+          const evList = res.events ?? (res.event ? [res.event] : []);
+          if (evList.length > 0) {
+            for (const ev of evList) {
+              if (!ev) continue;
+              if (ev.type === 'split') {
+                playSound('gameCombo', { pitch: 1.3 });
+                haptic('match');
+                if (!reduced) {
+                  fx.explosions.push({ x: ev.x, y: ev.y, age: 0, dur: 0.3, hit: null, sparks: [] });
+                }
+              } else if (ev.type === 'impact') {
+                const hit = ev.hit;
+                const blastScale = ev.ammo === 'heavy' ? 1.45 : 1;
+                if (!reduced) {
+                  const sparks = Array.from({ length: ev.ammo === 'heavy' ? 14 : 10 }, (_, idx) => {
+                    const a = (idx / (ev.ammo === 'heavy' ? 14 : 10)) * Math.PI * 2;
+                    const speed = (8 + (idx % 3) * 5) * blastScale;
+                    return {
+                      vx: Math.cos(a) * speed,
+                      vy: Math.sin(a) * speed,
+                      color: hit ? '#fde047' : ev.ammo === 'heavy' ? '#e879f9' : idx % 2 === 0 ? '#fb923c' : '#94a3b8',
+                    };
+                  });
+                  fx.explosions.push({ x: ev.x, y: ev.y, age: 0, dur: 0.48, hit, sparks });
+                }
+                if (hit) {
+                  fx.shake = 1;
+                  playSound('gameCombo');
+                  haptic('combo');
+                } else {
+                  playSound('gameWall', { pitch: ev.ammo === 'heavy' ? 0.75 : 1 });
+                  haptic('hit');
+                }
+              } else if (ev.type === 'out') {
+                playSound('gameError');
+                haptic('tap');
               }
-              if (hit) {
-                fx.shake = 1;
-                playSound('gameCombo');
-                haptic('combo');
-              } else {
-                playSound('gameWall');
-                haptic('hit');
-              }
-            } else if (res.event.type === 'out') {
-              playSound('gameError');
-              haptic('tap');
             }
             syncHud(res.match);
+            if (!res.match.rocket && !(res.match.bomblets && res.match.bomblets.length > 0)) {
+              setSelectedAmmo('standard');
+            }
             const w = rocketWinner(res.match.hp);
             if (w) {
               const rec = mode === 'solo' && w === 'left' ? submitResult('rockets', player, wins + 1, false) : false;
@@ -488,23 +540,25 @@ export function RocketDuel({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() uses refs directly so the loop never tears down mid-flight
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, stage, size.width, size.height, player, wins, over, themes.rockets]);
+  }, [mode, stage, size.width, size.height, player, wins, over, started, themes.rockets]);
 
   // Solo AI turn trigger
   useEffect(() => {
     window.clearTimeout(aiTimerRef.current);
-    if (mode !== 'solo' || over || hud.turn !== 'right' || matchRef.current.rocket) return;
+    if (!started || mode !== 'solo' || over || hud.turn !== 'right' || matchRef.current.rocket || matchRef.current.bomblets?.length) return;
     aiTimerRef.current = window.setTimeout(() => {
       const m = matchRef.current;
-      if (m.turn !== 'right' || m.rocket) return;
+      if (m.turn !== 'right' || m.rocket || m.bomblets?.length) return;
       const from = playerPos(m.terrain, 'right');
       const { vx, vy } = aiAimRocket(m, Math.random, rocketStageSpec(stage).aiSpread);
-      matchRef.current = { ...m, rocket: { x: from.x, y: from.y, vx, vy, owner: 'right' } };
+      const aiCluster = stage >= 2 && (m.ammo?.[1].cluster ?? 0) > 0 && Math.random() < 0.35;
+      matchRef.current = fireRocket(m, from.x, from.y, vx, vy, aiCluster ? 'cluster' : 'standard');
+      syncHud(matchRef.current);
       playSound('gameHit', { pitch: 0.85 });
       haptic('tap');
     }, 650);
     return () => window.clearTimeout(aiTimerRef.current);
-  }, [mode, stage, hud.turn, over, hud.hp]);
+  }, [started, mode, stage, hud.turn, over, hud.hp]);
 
   const toField = (clientX: number, clientY: number, rect: DOMRect) => {
     const { s, ox, oy } = geometry();
@@ -513,7 +567,7 @@ export function RocketDuel({ player }: { player: string }) {
 
   const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
     const m = matchRef.current;
-    if (over || m.rocket) return;
+    if (!started || over || m.rocket || m.bomblets?.length) return;
     if (mode === 'solo' && m.turn === 'right') return;
     const p = toField(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
     const anchor = playerPos(m.terrain, m.turn);
@@ -540,23 +594,23 @@ export function RocketDuel({ player }: { player: string }) {
     dragRef.current = null;
     const m = matchRef.current;
     const shot = pullToVelocity(drag.anchorX, drag.anchorY, drag.x, drag.y);
-    if (!shot.valid || m.rocket || over) return;
-    matchRef.current = {
-      ...m,
-      rocket: { x: drag.anchorX, y: drag.anchorY, vx: shot.vx, vy: shot.vy, owner: m.turn },
-    };
-    playSound('gameHit', { pitch: 1.1 });
+    if (!shot.valid || m.rocket || m.bomblets?.length || over) return;
+    matchRef.current = fireRocket(m, drag.anchorX, drag.anchorY, shot.vx, shot.vy, selectedAmmo);
+    syncHud(matchRef.current);
+    playSound('gameHit', { pitch: selectedAmmo === 'heavy' ? 0.8 : 1.1 });
     haptic('hit');
   };
 
-  const restart = (nextMode = mode, nextStage = nextMode === 'solo' ? (nextMode !== mode ? 1 : stage) : 1) => {
+  const restart = (nextMode = mode, nextStage = nextMode === 'solo' ? (nextMode !== mode ? 1 : stage) : 1, keepStarted = true) => {
     window.clearTimeout(aiTimerRef.current);
     dragRef.current = null;
     fxRef.current = { puffs: [], explosions: [], shake: 0 };
     matchRef.current = nextMode === 'solo' ? newRocketMatch(Math.random, nextStage) : newRocketMatch();
     setMode(nextMode);
     setStage(nextStage);
+    setSelectedAmmo('standard');
     setOver(null);
+    setStarted(keepStarted);
     syncHud(matchRef.current);
     playSound('gameSelect');
     haptic('tap');
@@ -577,16 +631,13 @@ export function RocketDuel({ player }: { player: string }) {
   const windDir = Math.abs(hud.wind) < 1 ? '·' : hud.wind > 0 ? '→' : '←';
   const windStr = Math.abs(hud.wind).toFixed(1);
 
+  const turnIdx = hud.turn === 'left' ? 0 : 1;
+  const activeAmmoCounts = hud.ammo[turnIdx];
+  const canPickAmmo = started && !over && !(mode === 'solo' && hud.turn === 'right');
+
   return (
     <div className="game rockets">
       <div className="game-bar">
-        <div className="segmented small" role="tablist">
-          {(['duo', 'solo'] as const).map((m) => (
-            <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'active' : ''} onClick={() => restart(m)}>
-              {t(`games.paddle.${m}`)}
-            </button>
-          ))}
-        </div>
         {mode === 'solo' && <span className="game-stat big">{t('games.bricks.level', { n: stage })}</span>}
         <span className="game-stat">
           {t('games.rockets.wind')}: {windDir} {windStr}
@@ -598,21 +649,38 @@ export function RocketDuel({ player }: { player: string }) {
               ? t('games.rockets.turnTablet')
               : t('games.rockets.turnRight')}
         </span>
-        <select
-          className="game-theme-select"
-          aria-label={t('games.theme')}
-          value={themes.rockets}
-          onChange={(e) => updateGamesThemes({ rockets: e.target.value as RocketTheme })}
-        >
-          {ROCKET_THEMES.map((id) => (
-            <option key={id} value={id}>
-              {t(`games.rockets.themes.${id}`)}
-            </option>
-          ))}
-        </select>
+        {canPickAmmo && (
+          <div className="game-ammo" role="radiogroup" aria-label={t('games.rockets.ammoLabel')}>
+            {(['standard', 'cluster', 'heavy'] as AmmoType[]).map((a) => {
+              const count = activeAmmoCounts[a] ?? 0;
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedAmmo === a}
+                  className={selectedAmmo === a ? 'active' : ''}
+                  disabled={a !== 'standard' && count <= 0}
+                  onClick={() => {
+                    playSound('gameSelect', { pitch: 1.05 });
+                    haptic('tap');
+                    setSelectedAmmo(a);
+                  }}
+                >
+                  <span>{a === 'standard' ? '🚀' : a === 'cluster' ? '💥' : '💣'}</span>
+                  <span>{t(`games.rockets.ammo.${a}`)}</span>
+                  {a !== 'standard' && <small>×{count}</small>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <span className="game-spacer" />
         {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
-        <button className="btn" onClick={() => restart(mode, mode === 'solo' ? 1 : 1)}>
+        <button className="btn" onClick={() => restart(mode, 1, false)}>
+          ⚙
+        </button>
+        <button className="btn" onClick={() => restart(mode, mode === 'solo' ? 1 : 1, true)}>
           {t('games.newGame')}
         </button>
       </div>
@@ -630,11 +698,63 @@ export function RocketDuel({ player }: { player: string }) {
           style={{ width: size.width, height: size.height }}
           aria-label={t('games.rockets.name')}
         />
-        {over && (
+        {!started && (
+          <GameStart
+            gameId="rockets"
+            player={player}
+            recordKey="rockets"
+            hint={t('games.rockets.hint')}
+            onStart={() => setStarted(true)}
+            settings={
+              <>
+                <div className="game-start-row">
+                  <span>{t('games.start.mode')}</span>
+                  <div className="segmented small" role="tablist">
+                    {(['duo', 'solo'] as const).map((m) => (
+                      <button
+                        key={m}
+                        role="tab"
+                        aria-selected={mode === m}
+                        className={mode === m ? 'active' : ''}
+                        onClick={() => restart(m, 1, false)}
+                      >
+                        {t(`games.paddle.${m}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="game-start-row">
+                  <span>{t('games.theme')}</span>
+                  <select
+                    className="game-theme-select"
+                    value={themes.rockets}
+                    onChange={(e) => updateGamesThemes({ rockets: e.target.value as RocketTheme })}
+                  >
+                    {ROCKET_THEMES.map((id) => (
+                      <option key={id} value={id}>
+                        {t(`games.rockets.themes.${id}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            }
+          />
+        )}
+        {over && started && (
           <Result
             won={mode === 'duo' || over.winner === 'left'}
             title={resultTitle}
             text={`${'❤️'.repeat(Math.max(0, hud.hp[0])) || '💥'} : ${'❤️'.repeat(Math.max(0, hud.hp[1])) || '💥'}`}
+            stats={[
+              ...(mode === 'solo' ? [{ label: t('games.stats.level'), value: String(stage) }] : []),
+              {
+                label: t('games.stats.hp'),
+                value: `${Math.max(0, hud.hp[0])} : ${Math.max(0, hud.hp[1])}`,
+                highlight: true,
+              },
+              ...(mode === 'solo' ? [{ label: t('games.stats.wins'), value: String(wins) }] : []),
+            ]}
             record={over.record}
             nextLabel={mode === 'solo' && over.winner === 'left' ? t('games.rockets.nextLevel') : undefined}
             onNext={mode === 'solo' && over.winner === 'left' ? () => restart('solo', stage + 1) : undefined}

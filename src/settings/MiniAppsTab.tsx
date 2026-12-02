@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
-import { MODULES, moduleOrderStore, moveModuleInOrder, type ModuleId } from '../components/ModuleNav';
+import { MODULES, moduleOrderStore, moveModuleInOrder, moveModuleToIndex, type ModuleId } from '../components/ModuleNav';
 import { updateGamesSettings, useGamesSettings } from '../games/store';
 import { t, useLanguage } from '../i18n';
+import { haptic } from '../lib/haptics';
 import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
 import { pickLocalized, type MiniAppManifest } from '../modules/manifest';
@@ -25,7 +26,17 @@ interface PendingInstall {
   replacing: boolean;
 }
 
-/** Settings -> Mini-Apps: enable/disable & reorder modules, and install/remove external `.wma` Mini-Apps. */
+interface DragState {
+  id: ModuleId;
+  pointerId: number;
+  startY: number;
+  fromIdx: number;
+  targetIdx: number;
+  mids: number[];
+  rowHeight: number;
+}
+
+/** Settings -> Mini-Apps: enable/disable & reorder modules via drag-and-drop, and install/remove `.wma` Mini-Apps. */
 export function MiniAppsTab() {
   const { settings, updateSettings } = useStore();
   const games = useGamesSettings();
@@ -33,23 +44,111 @@ export function MiniAppsTab() {
   const order = usePersisted(moduleOrderStore);
   const lang = useLanguage();
   const fileRef = useRef<HTMLInputElement>(null);
+  const rowRefs = useRef(new Map<ModuleId, HTMLDivElement>());
+  const dragRef = useRef<DragState | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   const [pending, setPending] = useState<PendingInstall | null>(null);
   const [removing, setRemoving] = useState<InstalledMiniApp | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dragPreview, setDragPreview] = useState<{ id: ModuleId; fromIdx: number; targetIdx: number; rowHeight: number } | null>(null);
 
-  const builtInMap = new Map(BUILTIN_MINI_APP_DEFS.map((m) => [m.id, m]));
-  const extMap = new Map(miniApps.installed.map((m) => [toMiniAppModuleId(m.manifest.id), m]));
+  const builtInMap = useMemo(() => new Map(BUILTIN_MINI_APP_DEFS.map((m) => [m.id, m])), []);
+  const extMap = useMemo(() => new Map(miniApps.installed.map((m) => [toMiniAppModuleId(m.manifest.id), m])), [miniApps.installed]);
 
   // All sortable module IDs currently present on this device (built-in + installed external `.wma`)
-  const allSortableIds: ModuleId[] = [
-    ...new Set<ModuleId>([
-      ...order.filter((id) => builtInMap.has(id as never) || extMap.has(id)),
-      ...BUILTIN_MINI_APP_DEFS.map((m) => m.id),
-      ...miniApps.installed.map((m) => toMiniAppModuleId(m.manifest.id)),
-    ]),
-  ];
+  const allSortableIds = useMemo<ModuleId[]>(
+    () => [
+      ...new Set<ModuleId>([
+        ...order.filter((id) => builtInMap.has(id as never) || extMap.has(id)),
+        ...BUILTIN_MINI_APP_DEFS.map((m) => m.id),
+        ...miniApps.installed.map((m) => toMiniAppModuleId(m.manifest.id)),
+      ]),
+    ],
+    [order, builtInMap, extMap, miniApps.installed],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  const clearDragTransforms = () => {
+    for (const el of rowRefs.current.values()) el.style.transform = '';
+  };
+
+  const onDragStart = (id: ModuleId, idx: number) => (e: RPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || allSortableIds.length < 2) return;
+    e.preventDefault();
+    // Snapshot row midpoints once at drag start (never measure DOM during pointermove)
+    const mids: number[] = [];
+    let rowHeight = 62;
+    for (let i = 0; i < allSortableIds.length; i++) {
+      const r = rowRefs.current.get(allSortableIds[i])?.getBoundingClientRect();
+      mids.push(r ? r.top + r.height / 2 : 0);
+      if (allSortableIds[i] === id && r) rowHeight = r.height;
+    }
+    dragRef.current = {
+      id,
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      fromIdx: idx,
+      targetIdx: idx,
+      mids,
+      rowHeight,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    haptic('tap');
+    setDragPreview({ id, fromIdx: idx, targetIdx: idx, rowHeight });
+  };
+
+  const onDragMove = (e: RPointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const clientY = e.clientY;
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const cur = dragRef.current;
+      if (!cur) return;
+      const dy = clientY - cur.startY;
+      const rowEl = rowRefs.current.get(cur.id);
+      if (rowEl) rowEl.style.transform = `translate3d(0, ${dy}px, 0) scale(1.015)`;
+
+      const draggedCenter = cur.mids[cur.fromIdx] + dy;
+      let nextIdx = cur.fromIdx;
+      for (let i = 0; i < cur.mids.length; i++) {
+        if (i < cur.fromIdx && draggedCenter < cur.mids[i]) {
+          nextIdx = i;
+          break;
+        }
+        if (i > cur.fromIdx && draggedCenter > cur.mids[i]) nextIdx = i;
+      }
+      if (nextIdx !== cur.targetIdx) {
+        cur.targetIdx = nextIdx;
+        haptic('tap');
+        setDragPreview({ id: cur.id, fromIdx: cur.fromIdx, targetIdx: nextIdx, rowHeight: cur.rowHeight });
+      }
+    });
+  };
+
+  const onDragEnd = (e: RPointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    dragRef.current = null;
+    clearDragTransforms();
+    setDragPreview(null);
+    if (d.targetIdx !== d.fromIdx) {
+      playSound('shopPop');
+      moveModuleToIndex(d.id, d.targetIdx, allSortableIds);
+    }
+  };
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
@@ -110,7 +209,7 @@ export function MiniAppsTab() {
       </Group>
 
       <Group title={t('settings.miniApps.activeTitle')} note={t('settings.miniApps.activeNote')}>
-        <div className="set-card">
+        <div className={`set-card ${dragPreview ? 'miniapps-sorting' : ''}`}>
           {allSortableIds.map((id, idx) => {
             const isExt = isMiniAppModuleId(id);
             const builtIn = !isExt ? builtInMap.get(id) : undefined;
@@ -126,9 +225,57 @@ export function MiniAppsTab() {
                 ? t('settings.miniApps.widgetsCount', { n: builtIn!.widgets.length })
                 : t('settings.miniApps.noWidgets');
 
+            const isDragged = dragPreview?.id === id;
+            let shiftY = 0;
+            if (dragPreview && !isDragged) {
+              if (dragPreview.fromIdx < dragPreview.targetIdx && idx > dragPreview.fromIdx && idx <= dragPreview.targetIdx) {
+                shiftY = -dragPreview.rowHeight;
+              } else if (dragPreview.fromIdx > dragPreview.targetIdx && idx >= dragPreview.targetIdx && idx < dragPreview.fromIdx) {
+                shiftY = dragPreview.rowHeight;
+              }
+            }
+
             return (
-              <div key={id} className="set-row miniapp-row">
+              <div
+                key={id}
+                ref={(el) => {
+                  if (el) rowRefs.current.set(id, el);
+                  else rowRefs.current.delete(id);
+                }}
+                className={`set-row miniapp-row ${isDragged ? 'dragging' : ''}`}
+                style={!isDragged && shiftY !== 0 ? { transform: `translate3d(0, ${shiftY}px, 0)` } : undefined}
+              >
                 <div className="miniapp-row-main">
+                  <button
+                    type="button"
+                    className="miniapp-drag-handle"
+                    aria-label={`${name}: ${t('settings.miniApps.dragHint')}`}
+                    title={t('settings.miniApps.dragHint')}
+                    onPointerDown={onDragStart(id, idx)}
+                    onPointerMove={onDragMove}
+                    onPointerUp={onDragEnd}
+                    onPointerCancel={onDragEnd}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowUp' && idx > 0) {
+                        e.preventDefault();
+                        playSound('shopPop');
+                        moveModuleInOrder(id, -1, allSortableIds);
+                      } else if (e.key === 'ArrowDown' && idx < allSortableIds.length - 1) {
+                        e.preventDefault();
+                        playSound('shopPop');
+                        moveModuleInOrder(id, 1, allSortableIds);
+                      }
+                    }}
+                  >
+                    <svg viewBox="0 0 16 20" width="14" height="18" aria-hidden>
+                      <circle cx="5" cy="4" r="1.5" />
+                      <circle cx="11" cy="4" r="1.5" />
+                      <circle cx="5" cy="10" r="1.5" />
+                      <circle cx="11" cy="10" r="1.5" />
+                      <circle cx="5" cy="16" r="1.5" />
+                      <circle cx="11" cy="16" r="1.5" />
+                    </svg>
+                  </button>
                   <span className="miniapp-row-icon" aria-hidden>
                     {icon}
                   </span>
@@ -140,32 +287,6 @@ export function MiniAppsTab() {
                   </div>
                 </div>
                 <div className="set-row-ctrl">
-                  <button
-                    type="button"
-                    className="btn miniapp-icon-btn"
-                    disabled={idx === 0}
-                    aria-label={t('settings.miniApps.moveUp')}
-                    title={t('settings.miniApps.moveUp')}
-                    onClick={() => {
-                      playSound('shopPop');
-                      moveModuleInOrder(id, -1, allSortableIds);
-                    }}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="btn miniapp-icon-btn"
-                    disabled={idx === allSortableIds.length - 1}
-                    aria-label={t('settings.miniApps.moveDown')}
-                    title={t('settings.miniApps.moveDown')}
-                    onClick={() => {
-                      playSound('shopPop');
-                      moveModuleInOrder(id, 1, allSortableIds);
-                    }}
-                  >
-                    ↓
-                  </button>
                   {ext && (
                     <button
                       type="button"

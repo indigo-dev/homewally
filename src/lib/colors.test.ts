@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { colorScheme, contrastInk, DEFAULT_ROBOT_ACCENT, normalizeHexColor, painter, PALETTE, paletteColors, stylePalette } from './colors';
+import {
+  colorScheme,
+  CONCEPT_ACCENTS,
+  contrastInk,
+  DEFAULT_CONCEPT_ACCENT,
+  DEFAULT_ROBOT_ACCENT,
+  normalizeHexColor,
+  painter,
+  PALETTE,
+  paletteColors,
+  ROBOT_ACCENTS,
+  stylePalette,
+} from './colors';
 
 describe('stylePalette', () => {
   it('gives every style its own colours', () => {
@@ -19,11 +31,20 @@ describe('robot accent helpers', () => {
     expect(normalizeHexColor(123)).toBeNull();
   });
 
-  it('picks high-contrast ink for bright lime vs. deep blue accents', () => {
+  it('picks high-contrast ink for bright lime, yellow and deep red/blue accents', () => {
     expect(contrastInk(DEFAULT_ROBOT_ACCENT)).toBe('#091100');
+    expect(contrastInk('#f5c400')).toBe('#091100');
     expect(contrastInk('#22d3ee')).toBe('#091100');
+    expect(contrastInk(DEFAULT_CONCEPT_ACCENT)).toBe('#ffffff');
     expect(contrastInk('#2563eb')).toBe('#ffffff');
     expect(contrastInk('#000000')).toBe('#ffffff');
+  });
+
+  it('includes a rich yellow swatch in both Robot and Concept preset palettes', () => {
+    expect(ROBOT_ACCENTS).toContain('#f5c400');
+    expect(CONCEPT_ACCENTS).toContain('#f5c400');
+    expect(ROBOT_ACCENTS[0]).toBe(DEFAULT_ROBOT_ACCENT);
+    expect(CONCEPT_ACCENTS[0]).toBe(DEFAULT_CONCEPT_ACCENT);
   });
 });
 

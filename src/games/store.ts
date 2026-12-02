@@ -46,7 +46,7 @@ export type GemTheme = 'jewels' | 'fruits' | 'space' | 'pastel';
 export type PaddleTheme = 'midnight' | 'court' | 'ice' | 'retro';
 export type BrickTheme = 'arcade' | 'neon' | 'pastel' | 'sunset';
 export type RocketTheme = 'night' | 'desert' | 'arctic' | 'cyber';
-export type PoolTheme = 'emerald' | 'tournament' | 'burgundy' | 'slate';
+export type PoolTheme = 'emerald' | 'tournament' | 'neon' | 'slate';
 export type MinigolfTheme = 'modern' | 'club' | 'dune' | 'night';
 
 export const MINE_THEMES: readonly MineTheme[] = ['classic', 'meadow', 'ocean', 'volcano'];
@@ -55,7 +55,7 @@ export const GEM_THEMES: readonly GemTheme[] = ['jewels', 'fruits', 'space', 'pa
 export const PADDLE_THEMES: readonly PaddleTheme[] = ['midnight', 'court', 'ice', 'retro'];
 export const BRICK_THEMES: readonly BrickTheme[] = ['arcade', 'neon', 'pastel', 'sunset'];
 export const ROCKET_THEMES: readonly RocketTheme[] = ['night', 'desert', 'arctic', 'cyber'];
-export const POOL_THEMES: readonly PoolTheme[] = ['emerald', 'tournament', 'burgundy', 'slate'];
+export const POOL_THEMES: readonly PoolTheme[] = ['emerald', 'tournament', 'neon', 'slate'];
 export const MINIGOLF_THEMES: readonly MinigolfTheme[] = ['modern', 'club', 'dune', 'night'];
 
 export interface GamesThemes {
@@ -81,7 +81,7 @@ export function parseGamesThemes(raw: unknown): GamesThemes {
     paddle: pickTheme(v.paddle, PADDLE_THEMES, 'midnight'),
     bricks: pickTheme(v.bricks, BRICK_THEMES, 'arcade'),
     rockets: pickTheme(v.rockets, ROCKET_THEMES, 'night'),
-    pool: pickTheme(v.pool, POOL_THEMES, 'emerald'),
+    pool: v.pool === 'burgundy' ? 'emerald' : pickTheme(v.pool, POOL_THEMES, 'emerald'),
     minigolf: pickTheme(v.minigolf, MINIGOLF_THEMES, 'modern'),
   };
 }

@@ -1,15 +1,99 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { useStore } from '../store';
 import { playSound } from '../lib/sounds';
+import { haptic } from '../lib/haptics';
 import { Avatar } from '../components/Avatar';
-import { GUEST, setPlayer } from './store';
+import { GameArt } from './GameArt';
+import { buildLeaderboard, formatRecordValue } from './leaderboard';
+import { GUEST, setPlayer, useRecords, type GameId } from './store';
 
-/** End of a round: won or not, a new record, play again. Lies over the board. */
+/** Pre-game cover, settings & local highscore overlay shown before starting a round. */
+export function GameStart({
+  gameId,
+  player,
+  recordKey,
+  hint,
+  onStart,
+  settings,
+  children,
+}: {
+  gameId: GameId;
+  player: string;
+  recordKey?: string;
+  hint?: string;
+  onStart: () => void;
+  settings?: ReactNode;
+  children?: ReactNode;
+}) {
+  const body = settings ?? children;
+  const records = useRecords();
+  const { members } = useStore();
+  const { myBest, leaderText } = useMemo(() => {
+    const lb = buildLeaderboard(records, members);
+    const matchingBoards = lb.boards.filter((b) => (recordKey ? b.spec.key === recordKey : b.spec.gameId === gameId));
+    const board = matchingBoards[0];
+    if (!board) return { myBest: null, leaderText: null };
+    const mine = board.entries.find((e) => e.playerId === player);
+    return {
+      myBest: mine ? formatRecordValue(board.spec.format, mine.value) : null,
+      leaderText: `${board.leader.name} · ${formatRecordValue(board.spec.format, board.leader.value)}`,
+    };
+  }, [records, members, gameId, recordKey, player]);
+
+  return (
+    <div className="game-start" role="dialog" aria-label={t(`games.${gameId}.name`)}>
+      <div className="game-start-card">
+        <div className={`game-start-cover game-art art-${gameId}`} aria-hidden>
+          <GameArt id={gameId} />
+        </div>
+        <div className="game-start-head">
+          <h3>{t(`games.${gameId}.name`)}</h3>
+          <p className="muted">{t(`games.${gameId}.note`)}</p>
+        </div>
+        <div className="game-start-scores">
+          <div className="game-result-stat hi">
+            <dt>{t('games.start.myRecord')}</dt>
+            <dd>{myBest ?? '—'}</dd>
+          </div>
+          {leaderText && (
+            <div className="game-result-stat">
+              <dt>👑 {t('games.start.topRecord')}</dt>
+              <dd>{leaderText}</dd>
+            </div>
+          )}
+        </div>
+        {body && <div className="game-start-settings">{body}</div>}
+        <button
+          type="button"
+          className="btn primary game-start-btn"
+          onClick={() => {
+            playSound('gameSelect', { pitch: 1.1 });
+            haptic('tap');
+            onStart();
+          }}
+        >
+          ▶ {t('games.start.play')}
+        </button>
+        {hint && <p className="game-start-hint">{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
+export interface ResultStat {
+  label: string;
+  value: string;
+  highlight?: boolean;
+}
+
+/** End of a round: won or not, structured round stats, a new record, reward audio, play again / next stage. */
 export function Result({
   won,
   title,
   text,
+  stats,
+  icon,
   record,
   onAgain,
   nextLabel,
@@ -18,6 +102,8 @@ export function Result({
   won: boolean;
   title: string;
   text: string;
+  stats?: ResultStat[];
+  icon?: string;
   record?: boolean;
   onAgain: () => void;
   nextLabel?: string;
@@ -25,16 +111,28 @@ export function Result({
 }) {
   useEffect(() => {
     playSound(won ? (record ? 'gameRecord' : 'gameWin') : 'gameLose');
-  }, [won, record]);
+  }, [won, record, title]);
+
+  const badgeIcon = icon ?? (record ? '🏆' : won ? '🎉' : '🙈');
 
   return (
-    <div className={`game-result ${won ? 'won' : 'lost'}`} role="status">
+    <div className={`game-result ${won ? 'won' : 'lost'}${record ? ' record' : ''}`} role="status">
       <div className="game-result-card">
         <div className="game-result-icon" aria-hidden>
-          {won ? '🎉' : '🙈'}
+          {badgeIcon}
         </div>
         <h3>{title}</h3>
         <p>{text}</p>
+        {stats && stats.length > 0 && (
+          <dl className="game-result-stats">
+            {stats.map((st, idx) => (
+              <div key={`${st.label}-${idx}`} className={`game-result-stat ${st.highlight ? 'hi' : ''}`}>
+                <dt>{st.label}</dt>
+                <dd>{st.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {record && <p className="game-record">★ {t('games.newBest')}</p>}
         <div className="game-result-actions">
           {nextLabel && onNext && (

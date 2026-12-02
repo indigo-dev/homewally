@@ -77,7 +77,7 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Styles & light/dark mode** (Settings → Design): **HomeWally** is the app's own design and the default – night
   indigo or daylight, the five-colour spectrum of the logo (every area has its colour), a warm roof gradient for actions
   and Plus Jakarta Sans. The other styles (Simple, Frosty, Concept, Aurora,
-  Retro, Robot with configurable accent) are still available. Light/dark follows the device or is set by hand.
+  Retro, Robot — with configurable accent colour for Concept & Robot) are still available. Light/dark follows the device or is set by hand.
 - **Colours follow the style:** people, subjects and shopping departments keep the colour they were given, but each
   style draws them in its own palette (HomeWally: the logo spectrum, Minimal: muted tones, others: vivid).
 - **Local Mini-App settings & symbols:** shopping symbols (OpenMoji by default, other colour and one-colour sets) and

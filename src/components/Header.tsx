@@ -8,6 +8,10 @@ import { Avatar } from './Avatar';
 import { GlyphIcon } from './Icon';
 import { t } from '../i18n';
 
+const preloadSettings = () => {
+  void import('../settings/SettingsPanel').catch(() => {});
+};
+
 const VIEWS: ViewMode[] = ['days', 'week', 'month', 'year', 'agenda'];
 
 interface Props {
@@ -61,7 +65,13 @@ export function Header({
           <button className={`icon-btn ${loading ? 'spin' : ''}`} onClick={onRefresh} aria-label={t('common.refresh')}>
             <GlyphIcon glyph="⟳" name="refresh" />
           </button>
-          <button className="icon-btn" onClick={onSettings} aria-label={t('common.settings')}>
+          <button
+            className="icon-btn"
+            onPointerEnter={preloadSettings}
+            onPointerDown={preloadSettings}
+            onClick={onSettings}
+            aria-label={t('common.settings')}
+          >
             <GlyphIcon glyph="⚙" name="settings" />
           </button>
         </div>
@@ -163,7 +173,13 @@ export function ModuleHeader({
       <div className="topbar-right">
         {clock && <Clock />}
         {actions}
-        <button className="icon-btn" onClick={onSettings} aria-label={t('common.settings')}>
+        <button
+          className="icon-btn"
+          onPointerEnter={preloadSettings}
+          onPointerDown={preloadSettings}
+          onClick={onSettings}
+          aria-label={t('common.settings')}
+        >
           <GlyphIcon glyph="⚙" name="settings" />
         </button>
       </div>

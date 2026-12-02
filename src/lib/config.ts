@@ -2,7 +2,7 @@ import type { AppConfig, CalendarSource, HolidaySettings, Member, Settings, Time
 import { DEFAULT_PERIODS, parseSchool, parseTimetable } from './school';
 import { DEFAULT_SYMBOL_SET, isSymbolSet } from './symbols';
 import { DEFAULT_WEATHER_ICONS, isWeatherIconSet } from './weatherIcons';
-import { DEFAULT_ROBOT_ACCENT, PALETTE, normalizeHexColor } from './colors';
+import { DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, PALETTE, normalizeHexColor } from './colors';
 import { demoId, uid } from './id';
 import { persisted } from './persisted';
 import { isLanguageSetting, t } from '../i18n';
@@ -105,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'auto',
   style: 'wally',
   robotAccent: DEFAULT_ROBOT_ACCENT,
+  conceptAccent: DEFAULT_CONCEPT_ACCENT,
   symbols: DEFAULT_SYMBOL_SET,
   weatherIcons: DEFAULT_WEATHER_ICONS,
   schoolEnabled: true,
@@ -234,6 +235,7 @@ export function parseConfig(raw: unknown): AppConfig {
   settings.multiDays = clampDays(settings.multiDays);
   if (!STYLE_IDS.includes(settings.style)) settings.style = DEFAULT_SETTINGS.style;
   settings.robotAccent = normalizeHexColor(settings.robotAccent) ?? DEFAULT_SETTINGS.robotAccent;
+  settings.conceptAccent = normalizeHexColor(settings.conceptAccent) ?? DEFAULT_SETTINGS.conceptAccent;
   // backups from before the language setting: 'auto' (= device language)
   if (!isLanguageSetting(settings.language)) settings.language = DEFAULT_SETTINGS.language;
   if ((s.symbols as unknown) === 'phosphor-duotone') settings.symbols = 'phosphor';
