@@ -1708,6 +1708,32 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .settings-brand {
+    margin-top: auto;
+    padding: 14px 10px 2px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .settings-brand strong {
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .settings-brand span {
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text);
+  }
+  .settings-brand small {
+    font-size: 0.7rem;
+    line-height: 1.35;
+    color: var(--muted);
+  }
   .settings-main {
     display: flex;
     flex-direction: column;
@@ -1759,7 +1785,8 @@
       overflow-x: auto;
     }
     .settings-nav h2,
-    .settings-nav-group {
+    .settings-nav-group,
+    .settings-brand {
       display: none;
     }
     .settings-nav-item {

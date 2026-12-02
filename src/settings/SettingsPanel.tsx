@@ -118,6 +118,11 @@ export function SettingsPanel({ onClose, initialTab }: { onClose: () => void; in
               ))}
             </Fragment>
           ))}
+          <div className="settings-brand">
+            <strong>{t('app.title')}</strong>
+            <span>{t('app.tagline')}</span>
+            <small>{t('app.slogan')}</small>
+          </div>
         </nav>
         <div className="settings-main">
           <div className="settings-head">

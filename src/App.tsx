@@ -21,6 +21,7 @@ import { useBatteryMonitor } from './lib/battery';
 import { isQuietTime, useSoundSettings } from './lib/sounds';
 import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
+import { startBootDismiss } from './lib/boot';
 import { isNative, onAndroidBack, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
 import { DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
@@ -245,6 +246,7 @@ export function App() {
     const loader = isMiniAppModuleId(id) ? MiniAppHost : MODULE_LOADER[id];
     loader?.preload().catch(() => {});
   }, []);
+  useEffect(() => startBootDismiss(), []);
   useEffect(() => preloadWhenIdle(LAZY), []);
 
   // theme

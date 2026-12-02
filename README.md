@@ -1,5 +1,8 @@
 # HomeWally
 
+> **HomeWally — The OS made for your wall.**  
+> *If walls could choose their OS, they'd run HomeWally.*
+
 Your shared living wall calendar: a digital family hub for a tablet on the wall. It runs entirely in the browser, with
 no sign-in and no server of your own. Website: <https://indigo-dev.github.io/homewally/>
 

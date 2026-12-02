@@ -13,7 +13,7 @@ import { resolveLanguage, setLanguage, t } from './i18n';
 // store listener – before React re-renders – so every text of the next render is in the new language.
 const syncLanguage = () => {
   setLanguage(resolveLanguage(configStore.get().settings.language));
-  if (typeof document !== 'undefined') document.title = t('app.title');
+  if (typeof document !== 'undefined') document.title = `${t('app.title')} — ${t('app.tagline')}`;
 };
 syncLanguage();
 configStore.subscribe(syncLanguage);

@@ -1,3 +1,5 @@
+HomeWally — The OS made for your wall. If walls could choose their OS, they'd run HomeWally.
+
 HomeWally turns your Android tablet into a shared family wall calendar and home hub – with no sign-in, no subscription, and no cloud server of our own. Your data stays locally on your device.
 
 EVERYTHING FOR THE FAMILY AT A GLANCE

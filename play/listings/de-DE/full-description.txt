@@ -1,3 +1,5 @@
+HomeWally — The OS made for your wall. If walls could choose their OS, they'd run HomeWally.
+
 HomeWally verwandelt dein Android-Tablet in den gemeinsamen Familien-Kalender und Wand-Hub – ganz ohne Benutzerkonto, Abo oder eigenen Server. Alle Daten bleiben lokal auf deinem Gerät.
 
 ALLES FÜR DIE FAMILIE AUF EINEN BLICK
