@@ -118,6 +118,13 @@ export function onAndroidBack(fn: () => void): () => void {
   return () => window.removeEventListener('homewallyback', fn);
 }
 
+/** Fires when the Android Home button is pressed while HomeWally (as default launcher) is already in the foreground. */
+export function onAndroidHome(fn: () => void): () => void {
+  if (!isNative) return () => {};
+  window.addEventListener('homewallyhome', fn);
+  return () => window.removeEventListener('homewallyhome', fn);
+}
+
 /**
  * Loads a URL as text directly from the device, past the browser's CORS rules.
  * Only in the app: on the website calendar links still need the Cloudflare worker.

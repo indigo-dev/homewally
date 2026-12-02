@@ -1,6 +1,9 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { CalEvent, DateRange } from '../types';
-import { isBuiltInMiniAppEnabled, useMiniApps, type ToggleableBuiltInId } from './miniAppsStore';
+import type { BuiltInModuleId } from '../components/ModuleNav';
+import { configStore } from '../lib/config';
+import { usePersisted } from '../lib/persisted';
+import { isBuiltInMiniAppEnabled, useMiniApps } from './miniAppsStore';
 
 /**
  * Standardized contract for self-contained Mini-Apps that contribute events to the Calendar.
@@ -8,7 +11,7 @@ import { isBuiltInMiniAppEnabled, useMiniApps, type ToggleableBuiltInId } from '
  */
 export interface MiniAppCalendarProvider {
   /** Built-in Mini-App ID that owns these calendar events */
-  moduleId: ToggleableBuiltInId;
+  moduleId: BuiltInModuleId;
   /** Subscribe to store changes that affect expanded events */
   subscribe: (listener: () => void) => () => void;
   /** Returns a snapshot reference that changes whenever the underlying store changes */
@@ -17,7 +20,7 @@ export interface MiniAppCalendarProvider {
   expand: (range: DateRange) => CalEvent[];
 }
 
-const providers = new Map<ToggleableBuiltInId, MiniAppCalendarProvider>();
+const providers = new Map<BuiltInModuleId, MiniAppCalendarProvider>();
 const registryListeners = new Set<() => void>();
 
 /** Registers (or replaces) a Mini-App calendar event provider. */
@@ -76,16 +79,17 @@ function getSnapshotTick(): number {
  */
 export function useMiniAppCalendarEvents(range: DateRange): CalEvent[] {
   const miniApps = useMiniApps();
+  const schoolEnabled = usePersisted(configStore).settings.schoolEnabled;
   const tick = useSyncExternalStore(subscribeAll, getSnapshotTick, getSnapshotTick);
 
   return useMemo(() => {
     void tick;
     const out: CalEvent[] = [];
     for (const p of providers.values()) {
-      if (!isBuiltInMiniAppEnabled(p.moduleId, miniApps, true, true)) continue;
+      if (!isBuiltInMiniAppEnabled(p.moduleId, miniApps, schoolEnabled, true)) continue;
       const expanded = p.expand(range);
       if (expanded.length) out.push(...expanded);
     }
     return out;
-  }, [miniApps, tick, range]);
+  }, [miniApps, schoolEnabled, tick, range]);
 }

@@ -54,6 +54,12 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         applyWakeIntent(intent);
+        // Like a real Android launcher: pressing Home while already in HomeWally returns to the Dashboard.
+        if (intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            if (getBridge() != null) {
+                getBridge().triggerWindowJSEvent("homewallyhome");
+            }
+        }
     }
 
     private void applyWakeIntent(Intent intent) {

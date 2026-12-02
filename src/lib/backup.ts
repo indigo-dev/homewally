@@ -5,6 +5,7 @@ import { todos } from './todos';
 import { localEvents } from './localEvents';
 import { birthdays } from './birthdays';
 import { medsStore } from './meds';
+import { schoolExtrasStore } from './schoolExtras';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
 import { powerSettings } from './power';
@@ -22,6 +23,7 @@ export interface BackupData {
   localEvents?: unknown;
   birthdays?: unknown;
   meds?: unknown;
+  schoolExtras?: unknown;
   shopping?: unknown;
   weather?: unknown;
   dashboard?: unknown;
@@ -62,6 +64,7 @@ export function buildBackup(cfg: AppConfig) {
       localEvents: localEvents.get(),
       birthdays: birthdays.get(),
       meds: medsStore.get(),
+      schoolExtras: schoolExtrasStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
       dashboard: dashboardLayout.get(),
@@ -116,6 +119,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('localEvents' in d) data.localEvents = d.localEvents;
   if ('birthdays' in d) data.birthdays = d.birthdays;
   if ('meds' in d) data.meds = d.meds;
+  if ('schoolExtras' in d) data.schoolExtras = d.schoolExtras;
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
   if ('dashboard' in d) data.dashboard = d.dashboard;
@@ -165,6 +169,7 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('localEvents' in d) localEvents.restore(d.localEvents);
   if ('birthdays' in d) birthdays.restore(d.birthdays);
   if ('meds' in d) medsStore.restore(d.meds);
+  if ('schoolExtras' in d) schoolExtrasStore.restore(d.schoolExtras);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);
   if ('dashboard' in d) dashboardLayout.restore(d.dashboard);

@@ -2405,6 +2405,18 @@
     color: var(--muted);
   }
 
+  .dw-tt-pack {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--accent);
+    padding: 3px 7px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* ---------------- Medikamente Widget */
   .dw-meds {
     display: flex;
