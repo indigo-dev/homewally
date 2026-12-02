@@ -8,9 +8,7 @@ import { useTodos } from '../lib/todos';
 import { useShopping } from '../lib/shopping';
 import { useGamesSettings } from '../games/store';
 import {
-  addWidget,
   addAppTile,
-  addMiniAppWidget,
   setPositions,
   removeWidget,
   resetLayout,
@@ -18,21 +16,20 @@ import {
   SIZES,
   useLayout,
   widgetDef,
-  WIDGETS,
   type WidgetInstance,
   type WidgetSize,
 } from '../lib/dashboard';
-import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import type { ModuleId } from '../components/ModuleNav';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { Modal, useModalClose } from '../components/Modal';
+import { Modal } from '../components/Modal';
 import type { SettingsTab } from '../settings/SettingsPanel';
 import { DashCtx, WIDGET_COMPONENTS, type DashData } from './widgets';
+import { WidgetGalleryBody } from './WidgetGallery';
 import './dashboard.css';
 import { useToday } from '../lib/clock';
-import { t, useLanguage } from '../i18n';
+import { t } from '../i18n';
 import { launchApp } from '../native/launcher';
 import { AppPicker } from '../apps/AppPicker';
 import { GAP, gridGeometry } from './geometry';
@@ -729,92 +726,7 @@ function Gallery({ onClose }: { onClose: () => void }) {
     );
   return (
     <Modal onClose={onClose} layerClass="dash-gallery-backdrop" label={t('dashboard.gallery')}>
-      <GalleryBody onPickApp={() => setPicking(true)} onClose={onClose} />
+      <WidgetGalleryBody onPickApp={() => setPicking(true)} onClose={onClose} />
     </Modal>
-  );
-}
-
-function GalleryBody({ onPickApp, onClose }: { onPickApp: () => void; onClose: () => void }) {
-  const { settings } = useStore();
-  const gamesSettings = useGamesSettings();
-  const miniApps = useMiniApps();
-  const lang = useLanguage();
-  const smoothClose = useModalClose(onClose);
-  const builtIn = WIDGETS.filter((d) => {
-    if (d.type === 'miniapp') return false;
-    const owner = WIDGET_OWNER_MODULE[d.type];
-    return !owner || isAnyModuleEnabled(owner, settings.schoolEnabled, gamesSettings.enabled, miniApps);
-  });
-  const extWidgets = miniApps.installed.filter((m) => m.enabled && m.manifest.widget && m.manifest.widget.sizes.length > 0);
-  return (
-    <div className="dash-gallery">
-      <div className="dash-gallery-head">
-        <h2>{t('dashboard.gallery')}</h2>
-        <button className="btn" onClick={smoothClose}>
-          {t('common.close')}
-        </button>
-      </div>
-      <div className="dash-gallery-list">
-        {builtIn.map((d) => (
-          <div key={d.type} className="dash-gallery-item">
-            <span className="dash-gallery-icon">{d.icon}</span>
-            <div className="dash-gallery-text">
-              <strong>{d.title}</strong>
-              <span className="muted">{d.description}</span>
-            </div>
-            <div className="dash-gallery-sizes">
-              {d.sizes.map((s) => (
-                <button
-                  key={s}
-                  className="dash-size-btn"
-                  title={SIZES[s].label}
-                  onClick={() => {
-                    if (d.type === 'app') return onPickApp();
-                    addWidget(d.type, s);
-                    smoothClose();
-                  }}
-                >
-                  <SizeGlyph size={s} />
-                  <span>
-                    {SIZES[s].w}×{SIZES[s].h}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-        {extWidgets.map((app) => {
-          const wTitle = pickLocalized(app.manifest.widget?.title, pickLocalized(app.manifest.name, app.manifest.id, lang), lang);
-          const wDesc = pickLocalized(app.manifest.description, t('dashboard.widgets.miniapp.description'), lang);
-          return (
-            <div key={`miniapp-${app.manifest.id}`} className="dash-gallery-item">
-              <span className="dash-gallery-icon">{app.manifest.icon}</span>
-              <div className="dash-gallery-text">
-                <strong>{wTitle}</strong>
-                <span className="muted">{wDesc}</span>
-              </div>
-              <div className="dash-gallery-sizes">
-                {app.manifest.widget!.sizes.map((s) => (
-                  <button
-                    key={s}
-                    className="dash-size-btn"
-                    title={SIZES[s].label}
-                    onClick={() => {
-                      addMiniAppWidget(app.manifest.id, s);
-                      smoothClose();
-                    }}
-                  >
-                    <SizeGlyph size={s} />
-                    <span>
-                      {SIZES[s].w}×{SIZES[s].h}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
   );
 }

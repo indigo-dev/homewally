@@ -52,9 +52,10 @@ export function rebasedScrollPos(currentPos: number, delta: number, stepPx: numb
 }
 
 /**
- * Keeps a continuously scrollable buffer container (`scroll-snap-type`) centered around `before * stepPx`
- * and notifies `onShift(delta)` once scrolling settles or nears the buffer edge.
- * Rebases relatively (`scrollPos - delta * stepPx`) so consecutive fast scrolls never get snapped back or locked.
+ * Keeps a continuously scrollable buffer container (`scroll-snap-type`) centered at `before * stepPx`
+ * and notifies `onShift(delta)` once scrolling / momentum settles onto a snapped unit.
+ * Separates touch (`touchstart`/`touchend`) from non-touch pointers so `pointercancel` during
+ * native touch scrolling never commits prematurely, and clears any post-rebase ignore immediately on new input.
  */
 export function useSnapScroll({
   ref,
@@ -86,26 +87,22 @@ export function useSnapScroll({
 
   const touchCountRef = useRef(0);
   const mouseDownRef = useRef(false);
-  const pendingShiftRef = useRef(0);
-  const rebasedPosRef = useRef<number | null>(null);
+  const ignoreUntilRef = useRef(0);
   const idleTimerRef = useRef<number | undefined>(undefined);
   const lastLiveDeltaRef = useRef(0);
   const rafRef = useRef<number | undefined>(undefined);
 
-  // Synchronously rebase the scroll container whenever the anchor commits or step width/height changes.
-  // Relative rebase preserves any ongoing scroll offset from a rapid second gesture instead of snapping back.
+  // Synchronously recenter the scroll container whenever the anchor commits or step width/height changes.
   useLayoutEffect(() => {
     lastLiveDeltaRef.current = 0;
     const el = ref.current;
-    const shift = pendingShiftRef.current;
-    pendingShiftRef.current = 0;
     if (!el || stepPx <= 0) return;
+    const rest = before * stepPx;
     const prop = axis === 'x' ? 'scrollLeft' : 'scrollTop';
-    const target = shift !== 0 ? rebasedScrollPos(el[prop], shift, stepPx, before) : before * stepPx;
-    if (Math.abs(el[prop] - target) > 0.5) {
+    if (Math.abs(el[prop] - rest) > 0.5) {
       window.clearTimeout(idleTimerRef.current);
-      rebasedPosRef.current = target;
-      el[prop] = target;
+      ignoreUntilRef.current = performance.now() + 50;
+      el[prop] = rest;
     }
   }, [ref, axis, before, stepPx, anchorKey]);
 
@@ -115,6 +112,23 @@ export function useSnapScroll({
 
     const isInteracting = () => touchCountRef.current > 0 || mouseDownRef.current;
 
+    const emitLive = () => {
+      rafRef.current = undefined;
+      const { before: b, stepPx: s, paused: p } = liveRef.current;
+      if (p || s <= 0 || performance.now() < ignoreUntilRef.current) return;
+      const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
+      const delta = snapDelta(pos, s, b);
+      if (delta !== lastLiveDeltaRef.current) {
+        lastLiveDeltaRef.current = delta;
+        onLiveShiftRef.current?.(delta);
+      }
+    };
+
+    const scheduleLive = () => {
+      if (!onLiveShiftRef.current || rafRef.current !== undefined) return;
+      rafRef.current = window.requestAnimationFrame(emitLive);
+    };
+
     const commit = () => {
       window.clearTimeout(idleTimerRef.current);
       if (rafRef.current !== undefined) {
@@ -122,47 +136,21 @@ export function useSnapScroll({
         rafRef.current = undefined;
       }
       const { before: b, stepPx: s, paused: p } = liveRef.current;
-      if (p || isInteracting() || s <= 0 || pendingShiftRef.current !== 0) return;
+      if (p || isInteracting() || s <= 0 || performance.now() < ignoreUntilRef.current) return;
       const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
       const delta = snapDelta(pos, s, b);
-      if (delta !== 0) {
-        pendingShiftRef.current = delta;
-        onShiftRef.current?.(delta);
-      }
-    };
-
-    const emitLive = () => {
-      rafRef.current = undefined;
-      const { before: b, stepPx: s, paused: p } = liveRef.current;
-      if (p || s <= 0) return;
-      const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
-      const delta = snapDelta(pos, s, b);
-      if (delta !== lastLiveDeltaRef.current) {
-        lastLiveDeltaRef.current = delta;
-        onLiveShiftRef.current?.(delta);
-      }
-      // If a rapid momentum fling nears the buffer boundary, rebase proactively instead of hitting a dead-end wall
-      if (!isInteracting() && pendingShiftRef.current === 0 && Math.abs(delta) >= Math.max(1, b - 1)) {
-        commit();
-      }
-    };
-
-    const scheduleLive = () => {
-      if (rafRef.current !== undefined) return;
-      rafRef.current = window.requestAnimationFrame(emitLive);
+      if (delta !== 0) onShiftRef.current?.(delta);
     };
 
     const scheduleIdle = () => {
       window.clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = window.setTimeout(commit, 120);
+      idleTimerRef.current = window.setTimeout(commit, 140);
     };
 
-    // Track touch and mouse separately: browsers fire `pointercancel` on touch when native scrolling begins,
-    // which must NEVER falsely mark the finger as lifted while it is still on screen.
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
       mouseDownRef.current = true;
-      rebasedPosRef.current = null;
+      ignoreUntilRef.current = 0;
       window.clearTimeout(idleTimerRef.current);
     };
     const onPointerUp = (e: PointerEvent) => {
@@ -172,20 +160,18 @@ export function useSnapScroll({
     };
     const onTouchStart = (e: TouchEvent) => {
       touchCountRef.current = e.touches.length;
-      rebasedPosRef.current = null;
+      ignoreUntilRef.current = 0;
       window.clearTimeout(idleTimerRef.current);
     };
     const onTouchEnd = (e: TouchEvent) => {
       touchCountRef.current = e.touches.length;
       if (touchCountRef.current === 0) scheduleIdle();
     };
+    const onWheel = () => {
+      ignoreUntilRef.current = 0;
+    };
     const onScroll = () => {
-      const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
-      if (rebasedPosRef.current !== null) {
-        const expected = rebasedPosRef.current;
-        rebasedPosRef.current = null;
-        if (Math.abs(pos - expected) < 1.5) return;
-      }
+      if (performance.now() < ignoreUntilRef.current) return;
       scheduleLive();
       scheduleIdle();
     };
@@ -196,6 +182,7 @@ export function useSnapScroll({
     el.addEventListener('touchstart', onTouchStart, { passive: true });
     el.addEventListener('touchend', onTouchEnd, { passive: true });
     el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: true });
     el.addEventListener('scroll', onScroll, { passive: true });
     el.addEventListener('scrollend', commit, { passive: true });
     return () => {
@@ -207,6 +194,7 @@ export function useSnapScroll({
       el.removeEventListener('touchstart', onTouchStart);
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
+      el.removeEventListener('wheel', onWheel);
       el.removeEventListener('scroll', onScroll);
       el.removeEventListener('scrollend', commit);
     };

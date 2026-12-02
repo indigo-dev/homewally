@@ -702,11 +702,24 @@
     --hue: var(--violet);
   }
   [data-style='wally'] .dw.dw-shopping,
-  [data-style='wally'] .dw.dw-pollen {
+  [data-style='wally'] .dw.dw-wxQuality {
     --hue: var(--emerald);
   }
-  [data-style='wally'] .dw.dw-weather {
+  [data-style='wally'] .dw.dw-weather,
+  [data-style='wally'] .dw.dw-wxHourly,
+  [data-style='wally'] .dw.dw-wxWeek,
+  [data-style='wally'] .dw.dw-wxWind,
+  [data-style='wally'] .dw.dw-wxPrecip {
     --hue: var(--sky);
+  }
+  [data-style='wally'] .dw.dw-wxAir {
+    --hue: var(--violet);
+  }
+  [data-style='wally'] .dw.dw-wxSun {
+    --hue: var(--amber);
+  }
+  [data-style='wally'] .dw.dw-wxUv {
+    --hue: var(--rose);
   }
   [data-style='wally'] .dw-head {
     padding: 14px 16px 8px;
