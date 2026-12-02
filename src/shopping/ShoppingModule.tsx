@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
+import { useShoppingCatalogExtras } from '../modules/shoppingProviders';
 import { useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
 import { Modal } from '../components/Modal';
@@ -187,11 +188,12 @@ export function ShoppingModule() {
     };
   }, []);
 
+  const extraItems = useShoppingCatalogExtras();
   const items = useMemo(() => {
     const hidden = new Set(shop.hidden);
-    return [...BUILTIN.filter((i) => !hidden.has(i.id)), ...shop.custom];
-  }, [shop.hidden, shop.custom]);
-  const itemById = useMemo(() => new Map([...BUILTIN, ...shop.custom].map((i) => [i.id, i])), [shop.custom]);
+    return [...BUILTIN.filter((i) => !hidden.has(i.id)), ...shop.custom, ...extraItems];
+  }, [shop.hidden, shop.custom, extraItems]);
+  const itemById = useMemo(() => new Map([...BUILTIN, ...shop.custom, ...extraItems].map((i) => [i.id, i])), [shop.custom, extraItems]);
   const qtyById = useMemo(() => new Map(shop.list.map((e) => [e.itemId, e.qty])), [shop.list]);
 
   // the list in supermarket order; the tile colour shows the department

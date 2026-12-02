@@ -1,0 +1,147 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeStorage } from '../test/fakeStorage';
+import {
+  adherenceSummary,
+  dueDosesForDay,
+  expandMedEvents,
+  logPrnDose,
+  lowStockMeds,
+  medShoppingItemId,
+  medsStore,
+  pruneMedsMember,
+  refillMedication,
+  toggleDoseTaken,
+  upsertMedication,
+  type Medication,
+} from './meds';
+import { getCalendarProviders } from '../modules/calendarProviders';
+import { isBuiltInMiniAppEnabled } from '../modules/miniAppsStore';
+import { getShoppingCatalogProviders } from '../modules/shoppingProviders';
+
+describe('medications Mini-App logic', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', fakeStorage());
+    medsStore.set({ medications: [], logs: [], settings: { showInCalendar: true, calendarMode: 'grouped' } });
+  });
+
+  it('starts disabled by default on fresh installs and can be enabled explicitly', () => {
+    expect(isBuiltInMiniAppEnabled('meds', { builtInEnabled: {}, installed: [] }, true, true)).toBe(false);
+    expect(isBuiltInMiniAppEnabled('meds', { builtInEnabled: { meds: true }, installed: [] }, true, true)).toBe(true);
+  });
+
+  it('toggles scheduled doses with exact timestamp and adjusts stock automatically', () => {
+    const med: Medication = {
+      id: 'm1',
+      name: 'Vitamin D',
+      dosage: '1 Kapsel',
+      memberId: 'p1',
+      active: true,
+      schedule: { kind: 'daily', slots: ['morning', 'evening'] },
+      stock: { remaining: 8, perDose: 1, lowThreshold: 7 },
+      createdAt: 1,
+    };
+    upsertMedication(med);
+    expect(lowStockMeds(medsStore.get().medications)).toHaveLength(0);
+
+    const taken = toggleDoseTaken('m1', '2026-05-10', 'morning', 1_700_000_000_000);
+    expect(taken).toBe(true);
+    expect(medsStore.get().medications[0].stock!.remaining).toBe(7);
+    expect(lowStockMeds(medsStore.get().medications)).toHaveLength(1);
+
+    // Undo restores stock
+    const undone = toggleDoseTaken('m1', '2026-05-10', 'morning');
+    expect(undone).toBe(false);
+    expect(medsStore.get().medications[0].stock!.remaining).toBe(8);
+
+    // Refill increases stock
+    refillMedication('m1', 30);
+    expect(medsStore.get().medications[0].stock!.remaining).toBe(38);
+  });
+
+  it('logs PRN doses and computes adherence across days', () => {
+    upsertMedication({
+      id: 'm1',
+      name: 'Magnesium',
+      dosage: '300 mg',
+      active: true,
+      schedule: { kind: 'daily', slots: ['evening'] },
+      createdAt: 1,
+    });
+    upsertMedication({
+      id: 'm2',
+      name: 'Ibuprofen',
+      dosage: '400 mg',
+      active: true,
+      schedule: { kind: 'prn', slots: [] },
+      stock: { remaining: 10, perDose: 1, lowThreshold: 3 },
+      createdAt: 2,
+    });
+
+    const day = new Date(2026, 4, 10, 18, 30);
+    toggleDoseTaken('m1', '2026-05-10', 'evening', day.getTime());
+    logPrnDose('m2', '2026-05-10', day.getTime());
+
+    expect(dueDosesForDay(medsStore.get().medications, medsStore.get().logs, day)[0].log).toBeDefined();
+    expect(medsStore.get().medications.find((m) => m.id === 'm2')!.stock!.remaining).toBe(9);
+    const adh = adherenceSummary(medsStore.get().medications, medsStore.get().logs, day, 2);
+    expect(adh).toEqual({ taken: 1, scheduled: 2, pct: 50 });
+  });
+
+  it('expands grouped vs individual timed calendar events with memberId binding', () => {
+    const meds: Medication[] = [
+      {
+        id: 'm1',
+        name: 'Vitamin D',
+        dosage: '1x',
+        memberId: 'oma',
+        active: true,
+        schedule: { kind: 'daily', slots: ['morning'] },
+        createdAt: 1,
+      },
+      {
+        id: 'm2',
+        name: 'L-Thyroxin',
+        dosage: '75 µg',
+        memberId: 'oma',
+        active: true,
+        schedule: { kind: 'daily', slots: ['morning'] },
+        createdAt: 2,
+      },
+    ];
+    const range = { start: new Date(2026, 4, 10, 0, 0), end: new Date(2026, 4, 11, 0, 0) };
+
+    const grouped = expandMedEvents({ medications: meds, logs: [], settings: { showInCalendar: true, calendarMode: 'grouped' } }, range);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].memberIds).toEqual(['oma']);
+    expect(grouped[0].allDay).toBe(false);
+    expect(grouped[0].sourceModuleId).toBe('meds');
+
+    const individual = expandMedEvents(
+      { medications: meds, logs: [], settings: { showInCalendar: true, calendarMode: 'individual' } },
+      range,
+    );
+    expect(individual).toHaveLength(2);
+
+    const hidden = expandMedEvents({ medications: meds, logs: [], settings: { showInCalendar: false, calendarMode: 'grouped' } }, range);
+    expect(hidden).toHaveLength(0);
+  });
+
+  it('prunes deleted member references and registers standardized calendar & shopping providers', () => {
+    upsertMedication({
+      id: 'm1',
+      name: 'Zinc',
+      dosage: '1x',
+      memberId: 'p1',
+      active: true,
+      schedule: { kind: 'daily', slots: ['morning'] },
+      createdAt: 1,
+    });
+    pruneMedsMember('p1');
+    expect(medsStore.get().medications[0].memberId).toBeUndefined();
+
+    expect(getCalendarProviders().some((p) => p.moduleId === 'meds')).toBe(true);
+    const shopProv = getShoppingCatalogProviders().find((p) => p.moduleId === 'meds');
+    expect(shopProv).toBeDefined();
+    expect(shopProv!.getItems()).toEqual([{ id: medShoppingItemId('m1'), name: 'Zinc', emoji: '💊', cat: 'care', sourceModuleId: 'meds' }]);
+  });
+});

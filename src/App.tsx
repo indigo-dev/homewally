@@ -54,6 +54,7 @@ const TimetableModule = lazyNamed(() => import('./timetable/TimetableModule'), '
 const TodoBoard = lazyNamed(() => import('./todos/TodoBoard'), 'TodoBoard');
 const ShoppingModule = lazyNamed(() => import('./shopping/ShoppingModule'), 'ShoppingModule');
 const BirthdaysModule = lazyNamed(() => import('./birthdays/BirthdaysModule'), 'BirthdaysModule');
+const MedsModule = lazyNamed(() => import('./meds/MedsModule'), 'MedsModule');
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
 const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'SettingsPanel');
@@ -67,6 +68,7 @@ const LAZY = [
   TodoBoard,
   ShoppingModule,
   BirthdaysModule,
+  MedsModule,
   WeatherModule,
   TimetableModule,
   FrameModule,
@@ -82,6 +84,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   todos: TodoBoard,
   shopping: ShoppingModule,
   birthdays: BirthdaysModule,
+  meds: MedsModule,
   frame: FrameModule,
   games: GamesModule,
   ...(isNative ? { apps: AppsModule } : {}),
@@ -491,6 +494,12 @@ export function App() {
               <>
                 <ModuleHeader title={t('titles.birthdays')} onSettings={() => openSettings()} />
                 <BirthdaysModule />
+              </>
+            )}
+            {module === 'meds' && (
+              <>
+                <ModuleHeader title={t('titles.meds')} onSettings={() => openSettings(settingsTabForModule('meds', miniApps))} />
+                <MedsModule />
               </>
             )}
             {module === 'apps' && isNative && (

@@ -1,0 +1,157 @@
+import { t } from '../../i18n';
+import { useToday } from '../../lib/clock';
+import { dayKey, fmtTime } from '../../lib/dates';
+import { haptic } from '../../lib/haptics';
+import { dueDosesForDay, lowStockMeds, useMeds, type MedLog, type MedSlot, type Medication } from '../../lib/meds';
+import { playSound } from '../../lib/sounds';
+import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
+
+export function MedsWidget({ size }: WidgetProps) {
+  const { preview, openModule } = useDash();
+  if (preview) {
+    return (
+      <MedsView
+        size={size}
+        medications={preview.meds.medications}
+        logs={preview.meds.logs}
+        now={preview.now}
+        onOpen={() => openModule('meds')}
+      />
+    );
+  }
+  return <MedsLive size={size} />;
+}
+
+function MedsLive({ size }: { size: WidgetProps['size'] }) {
+  const { openModule } = useDash();
+  const { medications, logs, toggleDose } = useMeds();
+  const now = useToday();
+  return (
+    <MedsView
+      size={size}
+      medications={medications}
+      logs={logs}
+      now={now}
+      onOpen={() => openModule('meds')}
+      onToggle={(medId, slot) => {
+        const taken = toggleDose(medId, dayKey(now), slot);
+        playSound(taken ? 'todoDone' : 'shopPop');
+        haptic('tap');
+      }}
+    />
+  );
+}
+
+function MedsView({
+  size,
+  medications,
+  logs,
+  now,
+  onOpen,
+  onToggle,
+}: {
+  size: WidgetProps['size'];
+  medications: Medication[];
+  logs: MedLog[];
+  now: Date;
+  onOpen: () => void;
+  onToggle?: (medId: string, slot: MedSlot) => void;
+}) {
+  const doses = dueDosesForDay(medications, logs, now);
+  const low = lowStockMeds(medications);
+  const takenCount = doses.filter((d) => Boolean(d.log)).length;
+  const pending = doses.filter((d) => !d.log);
+
+  if (medications.filter((m) => m.active).length === 0) {
+    return (
+      <Empty action={t('meds.addBtn')} onAction={onOpen}>
+        {t('meds.widgetEmpty')}
+      </Empty>
+    );
+  }
+
+  if (size === 's') {
+    const next = pending[0];
+    return (
+      <div className="dw-count dw-meds s">
+        <Head icon="💊" title={t('nav.meds')} meta={low.length > 0 ? `⚠️ ${low.length}` : undefined} />
+        <div className="dw-count-num">
+          {takenCount}/{doses.length}
+        </div>
+        <div className="dw-count-label">{next ? `${next.time} · ${next.med.name}` : t('meds.allTakenToday')}</div>
+      </div>
+    );
+  }
+
+  if (size === 'm') {
+    const list = (pending.length ? pending : doses).slice(0, 3);
+    return (
+      <div className="dw-meds m">
+        <div className="dw-meds-sum">
+          <div className="dw-cd-kicker">💊 {t('nav.meds')}</div>
+          <div className="dw-cd-num">
+            {takenCount}/{doses.length}
+          </div>
+          <div className="dw-cd-label">
+            {pending.length === 0 ? t('meds.allTakenToday') : t('meds.pendingCount', { n: pending.length })}
+          </div>
+        </div>
+        <div className="dw-meds-side">
+          {list.map((d) => (
+            <button
+              key={`${d.med.id}:${d.slot}`}
+              type="button"
+              className={`dw-med-row ${d.log ? 'taken' : ''}`}
+              onClick={(e) => {
+                stop(e);
+                onToggle?.(d.med.id, d.slot);
+              }}
+            >
+              <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
+                {d.log ? '✓' : ''}
+              </span>
+              <span className="dw-med-name">{d.med.name}</span>
+              <span className="dw-med-time muted">{d.log ? fmtTime(new Date(d.log.takenAt)) : d.time}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const limit = size === 't' ? 5 : 6;
+  return (
+    <div className={`dw-meds ${size}`}>
+      <Head
+        icon="💊"
+        title={t('nav.meds')}
+        meta={low.length > 0 ? `⚠️ ${low.length} · ${takenCount}/${doses.length}` : `${takenCount}/${doses.length}`}
+      />
+      <div className="dw-body dw-scroll dw-meds-list">
+        {doses.slice(0, limit).map((d) => (
+          <button
+            key={`${d.med.id}:${d.slot}`}
+            type="button"
+            className={`dw-med-row ${d.log ? 'taken' : ''}`}
+            onClick={(e) => {
+              stop(e);
+              onToggle?.(d.med.id, d.slot);
+            }}
+          >
+            <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
+              {d.log ? '✓' : ''}
+            </span>
+            <span className="dw-med-info">
+              <span className="dw-med-name">{d.med.name}</span>
+              <small className="muted">
+                {t(`meds.slots.${d.slot}`)}
+                {d.med.dosage ? ` · ${d.med.dosage}` : ''}
+              </small>
+            </span>
+            <span className="dw-med-time muted">{d.log ? fmtTime(new Date(d.log.takenAt)) : d.time}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

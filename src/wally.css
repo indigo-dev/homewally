@@ -707,6 +707,7 @@
     --hue: var(--violet);
   }
   [data-style='wally'] .dw.dw-shopping,
+  [data-style='wally'] .dw.dw-meds,
   [data-style='wally'] .dw.dw-wxQuality {
     --hue: var(--emerald);
   }

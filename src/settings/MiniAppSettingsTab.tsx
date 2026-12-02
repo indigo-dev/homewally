@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { t, useLanguage } from '../i18n';
 import { updateGamesSettings, useGamesSettings } from '../games/store';
+import { useMeds } from '../lib/meds';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -25,6 +26,7 @@ export function MiniAppSettingsTab({
 }) {
   if (pluginId === 'timetable') return <TimetableSettingsContent />;
   if (pluginId === 'shopping') return <ShoppingSettingsPlugin />;
+  if (pluginId === 'meds') return <MedsSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
@@ -41,6 +43,45 @@ function ShoppingSettingsPlugin() {
         <span>{t('settings.design.shoppingTitle')}</span>
         <SymbolPicker value={settings.symbols} onChange={(symbols) => updateSettings({ symbols })} />
       </div>
+    </div>
+  );
+}
+
+function MedsSettingsPlugin() {
+  const { settings, updateSettings } = useMeds();
+  return (
+    <div className="form">
+      <Group title={t('meds.settingsCalendarTitle')} note={t('meds.settingsCalendarNote')}>
+        <div className="set-card">
+          <Row label={t('meds.settingsShowInCalendar')} hint={t('meds.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(v) => updateSettings({ showInCalendar: v })}
+              label={t('meds.settingsShowInCalendar')}
+            />
+          </Row>
+          {settings.showInCalendar && (
+            <Row label={t('meds.settingsCalendarMode')} hint={t('meds.settingsCalendarModeHint')}>
+              <div className="segmented small">
+                <button
+                  type="button"
+                  className={settings.calendarMode === 'grouped' ? 'active' : ''}
+                  onClick={() => updateSettings({ calendarMode: 'grouped' })}
+                >
+                  {t('meds.calendarModeGrouped')}
+                </button>
+                <button
+                  type="button"
+                  className={settings.calendarMode === 'individual' ? 'active' : ''}
+                  onClick={() => updateSettings({ calendarMode: 'individual' })}
+                >
+                  {t('meds.calendarModeIndividual')}
+                </button>
+              </div>
+            </Row>
+          )}
+        </div>
+      </Group>
     </div>
   );
 }

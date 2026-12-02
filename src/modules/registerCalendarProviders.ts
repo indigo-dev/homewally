@@ -3,3 +3,4 @@
  * contribute events to the Calendar without coupling Calendar core to any specific Mini-App.
  */
 import '../lib/birthdays';
+import '../lib/meds';
