@@ -158,8 +158,8 @@
     box-shadow: var(--shadow);
   }
   [data-style='clear'] .view {
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    backdrop-filter: blur(12px) saturate(150%);
+    /* Soft radial backdrop behind .view is already blurred; skipping full-viewport backdrop-filter keeps scroll 60fps on tablets */
+    background: color-mix(in srgb, var(--surface) 88%, var(--sheet));
   }
   [data-style='clear'] .app {
     gap: 14px;
@@ -282,8 +282,8 @@
       background: var(--surface);
       border: 1px solid var(--glass-border);
       box-shadow: var(--shadow);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
-      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
     }
     /* a soft rounded square, not a tall capsule (72 × 62 with 34px corners looked narrow and egg-shaped) */
     [data-style='clear'] .module-btn {
@@ -304,8 +304,8 @@
       border-radius: 999px;
       background: var(--surface);
       box-shadow: var(--shadow);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
-      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
     }
     [data-style='clear'] .module-btn {
       border-radius: 999px;
@@ -381,11 +381,11 @@
     --school-text: #70b8ff;
     color-scheme: dark;
   }
-  [data-style='flow'] .view,
+  [data-style='flow'] .view {
+    border: 1px solid var(--panel-border);
+  }
   [data-style='flow'] .dw {
     border: 1px solid var(--panel-border);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
   }
   [data-style='flow'] .dw-head {
     border-bottom: 1px solid var(--line);
@@ -462,7 +462,8 @@
     border-color: var(--line-strong);
     box-shadow: none;
   }
-  [data-style='flow'] .chip {
+  [data-style='flow'] .chip,
+  [data-style='flow'] .wx-pill {
     border-radius: 4px;
     border-width: 1px;
     font-family: var(--mono);
@@ -689,8 +690,6 @@
   [data-style='aurora'] .view {
     border: 1px solid var(--panel-border);
     box-shadow: var(--shadow);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    backdrop-filter: blur(14px) saturate(140%);
   }
   [data-style='aurora'] .btn,
   [data-style='aurora'] .icon-btn,
@@ -878,8 +877,8 @@
       background: var(--surface);
       border: 1px solid var(--panel-border);
       box-shadow: var(--shadow);
-      -webkit-backdrop-filter: blur(24px) saturate(160%);
-      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
     }
     [data-style='aurora'] .module-btn {
       width: 70px;
@@ -889,8 +888,8 @@
   @media (max-width: 640px) {
     [data-style='aurora'] .module-nav {
       border-top-color: var(--panel-border);
-      -webkit-backdrop-filter: blur(24px) saturate(160%);
-      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
     }
   }
 
@@ -1432,6 +1431,60 @@
       background: var(--surface);
       border-top: 1px solid var(--panel-border);
     }
+  }
+  /* ---- Modern timetable materials per design ---- */
+  [data-style='clear'] .tt-cell,
+  [data-style='aurora'] .tt-cell {
+    border-radius: 16px;
+  }
+  [data-style='clear'] .tt-cell.filled,
+  [data-style='aurora'] .tt-cell.filled {
+    background: linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--c) 24%, var(--surface)) 0%,
+      color-mix(in srgb, var(--c) 10%, var(--surface)) 100%
+    );
+    border-color: color-mix(in srgb, var(--c) 44%, rgba(255, 255, 255, 0.24));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      0 6px 18px -6px color-mix(in srgb, var(--c) 32%, transparent);
+  }
+  [data-style='flow'] .tt-cell,
+  [data-style='robot'] .tt-cell {
+    border-radius: 8px;
+  }
+  [data-style='flow'] .tt-pnum,
+  [data-style='flow'] .tt-wm,
+  [data-style='flow'] .tt-double,
+  [data-style='flow'] .tt-break-pill,
+  [data-style='robot'] .tt-pnum,
+  [data-style='robot'] .tt-wm,
+  [data-style='robot'] .tt-double,
+  [data-style='robot'] .tt-break-pill {
+    font-family: var(--mono);
+  }
+  [data-style='flow'] .tt-cell.filled,
+  [data-style='robot'] .tt-cell.filled {
+    background: color-mix(in srgb, var(--c) 14%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--c) 42%, var(--line));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  [data-style='minimal'] .tt-cell {
+    border-radius: 6px;
+  }
+  [data-style='minimal'] .tt-cell.filled {
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    box-shadow: none;
+  }
+  [data-style='minimal'] .tt-cell.filled .tt-wm {
+    opacity: 0.08;
+  }
+  [data-style='minimal'] .tt-pnum,
+  [data-style='minimal'] .tt-double,
+  [data-style='minimal'] .tt-break-pill {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    border-radius: 4px;
   }
   @media (prefers-reduced-motion: reduce) {
     [data-style='robot'] .btn,

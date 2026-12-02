@@ -488,10 +488,39 @@ const objs = (v: unknown) => (Array.isArray(v) ? v.filter(isRecord) : []);
 const ymdOr = (v: unknown) => (isYmd(str(v)) ? str(v) : undefined);
 const hmOr = (v: unknown) => (isHm(str(v)) ? str(v) : undefined);
 
+const GAME_ALIASES: readonly [GameId, readonly string[]][] = [
+  ['minigolf', ['minigolf', 'mini golf', 'golf']],
+  ['rockets', ['rockets', 'raketen duell', 'raketenduell', 'rocket duel', 'raketen']],
+  ['bricks', ['bricks', 'steinebrecher', 'steinbrecher', 'brick breaker', 'brickbreaker', 'arkanoid', 'breakout']],
+  ['paddle', ['paddle', 'paddel duell', 'paddelduell', 'paddle duel', 'paddel', 'pong']],
+  ['tiles', ['tiles', 'steinpaare', 'tile pairs', 'mahjong', 'mahjongg', 'majong']],
+  ['gems', ['gems', 'juwelenreihe', 'juwelen', 'edelsteine', 'edelstein', 'gem row', 'match 3', 'match three']],
+  ['mines', ['mines', 'minenfeld', 'minefield', 'minesweeper', 'minen']],
+  ['pool', ['pool', 'billard', 'billiards']],
+];
+
+/** Matches a built-in game ID from a model value or spoken transcript (DE/EN names & common aliases). */
+export function resolveGameFromText(text: string): GameId | undefined {
+  const clean = text
+    .toLowerCase()
+    .replace(/[^a-z0-9äöüß]+/g, ' ')
+    .trim();
+  if (!clean) return undefined;
+  const padded = ` ${clean} `;
+  for (const [id, aliases] of GAME_ALIASES) {
+    for (const alias of aliases) {
+      if (padded.includes(` ${alias} `)) return id;
+    }
+  }
+  return undefined;
+}
+
 function parseShow(raw: unknown): ShowRequest | undefined {
   if (!isRecord(raw)) return undefined;
-  const gameRaw = str(raw.game) as GameId;
-  const validGame = GAME_IDS.includes(gameRaw) ? gameRaw : undefined;
+  const gameRaw = str(raw.game);
+  const validGame =
+    (GAME_IDS.includes(gameRaw as GameId) ? (gameRaw as GameId) : undefined) ??
+    (gameRaw && gameRaw.toLowerCase() !== 'none' ? resolveGameFromText(gameRaw) : undefined);
   const moduleRaw = str(raw.module);
   const module = MODULE_IDS.find((id) => id === moduleRaw) ?? (validGame ? 'games' : undefined);
   if (!module) return undefined;

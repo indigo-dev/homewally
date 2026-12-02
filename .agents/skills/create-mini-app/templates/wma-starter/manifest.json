@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "my-mini-app",
+  "version": "1.0.0",
+  "name": {
+    "de": "Meine Mini-App",
+    "en": "My Mini-App"
+  },
+  "description": {
+    "de": "Kurze Beschreibung der Mini-App",
+    "en": "Short description of the Mini-App"
+  },
+  "icon": "🧩",
+  "author": "HomeWally",
+  "entry": "app.html",
+  "hasSettings": true,
+  "permissions": ["storage"],
+  "allowedHosts": [],
+  "widget": {
+    "title": {
+      "de": "Meine Mini-App",
+      "en": "My Mini-App"
+    },
+    "sizes": ["s", "m", "l"]
+  }
+}

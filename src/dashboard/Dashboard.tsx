@@ -166,6 +166,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const dragOff = useRef<{ x: number; y: number } | null>(null);
   const dragPos = useRef<{ x: number; y: number } | null>(null);
   const dragId = useRef<string | null>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const gridMetricsRef = useRef<{ rect: DOMRect; pad: number } | null>(null);
+  const dragMoveRaf = useRef(0);
   /** timer until the dragged widget takes the place it rests over */
   const dwell = useRef(0);
   const scrollRaf = useRef(0);
@@ -219,10 +222,12 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       const off = dragOff.current;
       const idx = g.layout.findIndex((w) => w.id === id);
       if (!grid || !off || idx < 0) return;
-      const box = grid.getBoundingClientRect();
-      const pad = parseFloat(getComputedStyle(grid).paddingLeft) || 0;
-      const gx = clientX - off.x - box.left - pad;
-      const gy = clientY - off.y - box.top - pad + grid.scrollTop;
+      const metrics = gridMetricsRef.current ?? {
+        rect: grid.getBoundingClientRect(),
+        pad: parseFloat(getComputedStyle(grid).paddingLeft) || 0,
+      };
+      const gx = clientX - off.x - metrics.rect.left - metrics.pad;
+      const gy = clientY - off.y - metrics.rect.top - metrics.pad + grid.scrollTop;
       const cell: Cell = {
         x: Math.max(0, Math.min(g.cols - g.boxes[idx].w, Math.round(gx / (g.cellW + GAP)))),
         y: Math.max(0, Math.round(gy / (g.rowH + GAP))),
@@ -244,7 +249,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
           scrollRaf.current = 0;
           return;
         }
-        const box = grid.getBoundingClientRect();
+        const box = gridMetricsRef.current?.rect ?? grid.getBoundingClientRect();
         let dy = 0;
         if (pos.y < box.top + EDGE_SCROLL_PX) {
           const ratio = Math.min(1, (box.top + EDGE_SCROLL_PX - pos.y) / EDGE_SCROLL_PX);
@@ -264,8 +269,13 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     };
     const beginDrag = (id: string, originX: number, originY: number, curX: number, curY: number) => {
       const el = document.querySelector<HTMLElement>(`[data-wid="${id}"]`);
-      if (!el) return false;
+      const grid = gridRef.current;
+      if (!el || !grid) return false;
       const r = el.getBoundingClientRect();
+      gridMetricsRef.current = {
+        rect: grid.getBoundingClientRect(),
+        pad: parseFloat(getComputedStyle(grid).paddingLeft) || 0,
+      };
       suppressClick.current = true;
       lastTarget.current = null;
       dragOff.current = { x: originX - r.left, y: originY - r.top };
@@ -276,6 +286,18 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       return true;
     };
     beginDragRef.current = beginDrag;
+
+    const flushDragFrame = () => {
+      dragMoveRaf.current = 0;
+      const id = dragId.current;
+      const pos = dragPos.current;
+      const off = dragOff.current;
+      if (!id || !pos || !off) return;
+      if (ghostRef.current) {
+        ghostRef.current.style.transform = `translate3d(${pos.x - off.x}px, ${pos.y - off.y}px, 0) scale(1.04)`;
+      }
+      updateTarget(id, pos.x, pos.y);
+    };
 
     const onMove = (e: PointerEvent) => {
       const p = press.current;
@@ -290,16 +312,20 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       if (!dragOff.current) {
         if (dist < 6) return;
         if (!beginDrag(p.id, p.x, p.y, e.clientX, e.clientY)) return;
+        updateTarget(p.id, e.clientX, e.clientY);
       } else {
         dragPos.current = { x: e.clientX, y: e.clientY };
-        setDrag((d) => d && { ...d, x: e.clientX, y: e.clientY });
+        if (!dragMoveRaf.current) dragMoveRaf.current = requestAnimationFrame(flushDragFrame);
       }
-      updateTarget(p.id, e.clientX, e.clientY);
     };
     const onUp = (e: PointerEvent) => {
       if (press.current && e.pointerId !== press.current.pointerId) return;
       endPress();
       stopAutoScroll();
+      if (dragMoveRaf.current) {
+        cancelAnimationFrame(dragMoveRaf.current);
+        dragMoveRaf.current = 0;
+      }
       // let go over a place: it counts at once
       if (dwell.current && dragOff.current && lastTarget.current) {
         window.clearTimeout(dwell.current);
@@ -310,6 +336,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       dragOff.current = null;
       dragPos.current = null;
       dragId.current = null;
+      gridMetricsRef.current = null;
       setDrag(null);
     };
     window.addEventListener('pointermove', onMove);
@@ -317,6 +344,10 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     window.addEventListener('pointercancel', onUp);
     return () => {
       stopAutoScroll();
+      if (dragMoveRaf.current) {
+        cancelAnimationFrame(dragMoveRaf.current);
+        dragMoveRaf.current = 0;
+      }
       window.clearTimeout(dwell.current);
       endPress();
       window.removeEventListener('pointermove', onMove);
@@ -555,8 +586,15 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       </div>
       {drag && dragged && (
         <div
+          ref={ghostRef}
           className={`dw dw-${dragged.type} size-${dragged.size} dw-ghost`}
-          style={{ left: drag.x - drag.offX, top: drag.y - drag.offY, width: drag.w, height: drag.h }}
+          style={{
+            left: 0,
+            top: 0,
+            width: drag.w,
+            height: drag.h,
+            transform: `translate3d(${drag.x - drag.offX}px, ${drag.y - drag.offY}px, 0) scale(1.04)`,
+          }}
         >
           <div className="dw-inner">
             {(() => {

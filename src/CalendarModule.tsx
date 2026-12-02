@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { softly } from './lib/transition';
 import type { CalEvent, ViewMode } from './types';
 import { useStore } from './store';
@@ -221,6 +221,10 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
     [settings.localCalendarEnabled, settings.birthdaysCalendarEnabled, members, selectedIds],
   );
 
+  const onAnchorChange = useCallback((next: Date) => {
+    startTransition(() => setDate(next));
+  }, []);
+
   const viewProps = useMemo(
     () => ({
       date,
@@ -229,7 +233,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       onEvent: setSelected,
       onOpen: open,
       marks,
-      onAnchorChange: setDate,
+      onAnchorChange,
       onLiveDate,
       onCreateEvent: (settings.localCalendarEnabled && members.length > 0) || settings.birthdaysCalendarEnabled ? createEvent : undefined,
     }),
@@ -239,6 +243,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       visible,
       open,
       marks,
+      onAnchorChange,
       onLiveDate,
       settings.localCalendarEnabled,
       settings.birthdaysCalendarEnabled,
