@@ -168,7 +168,7 @@ export function carveCrater(terrain: number[], cx: number, radius = 12.5): numbe
   return next;
 }
 
-export type RocketImpactEvent = { type: 'impact'; x: number; y: number; hit: Turn | null; ammo?: AmmoType };
+export type RocketImpactEvent = { type: 'impact'; x: number; y: number; hit: Turn | null; ammo?: AmmoType; damage?: number };
 export type RocketEvent = RocketImpactEvent | { type: 'split'; x: number; y: number } | { type: 'out' } | null;
 
 /** Steps active rocket or cluster bomblets by `dt` seconds and resolves splits, terrain craters & hits. */
@@ -233,7 +233,7 @@ export function stepRocket(
       const victim: Turn = hitLeft ? 'left' : 'right';
       hp[hitLeft ? 0 : 1] -= dmg;
       terrain = carveCrater(terrain, x, ammo === 'heavy' ? 16 : r.submunition ? 6.5 : 9);
-      emitted.push({ type: 'impact', x, y, hit: victim, ammo });
+      emitted.push({ type: 'impact', x, y, hit: victim, ammo, damage: dmg });
       continue;
     }
 
@@ -241,13 +241,14 @@ export function stepRocket(
       const distL = Math.hypot(x - leftPos.x, y - leftPos.y);
       const distR = Math.hypot(x - rightPos.x, y - rightPos.y);
       const splashVictim: Turn | null = distL <= splashR ? 'left' : distR <= splashR ? 'right' : null;
+      let dmg = 0;
       if (splashVictim) {
         const directDist = splashVictim === 'left' ? distL : distR;
-        const dmg = ammo === 'heavy' && directDist <= HIT_RADIUS ? 2 : 1;
+        dmg = ammo === 'heavy' && directDist <= HIT_RADIUS ? 2 : 1;
         hp[splashVictim === 'left' ? 0 : 1] -= dmg;
       }
       terrain = carveCrater(terrain, x, craterR);
-      emitted.push({ type: 'impact', x, y, hit: splashVictim, ammo });
+      emitted.push({ type: 'impact', x, y, hit: splashVictim, ammo, damage: dmg });
       continue;
     }
 

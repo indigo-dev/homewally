@@ -85,6 +85,7 @@ export function buildSdkClientScript(ctx: SdkInitialContext): string {
   var themeListeners = [];
   var voiceListeners = [];
   var settingsListeners = [];
+  var pendingOpenSettings = false;
   var themeStyle = document.getElementById('hw-theme-style');
 
   function applyTheme(th) {
@@ -129,8 +130,12 @@ export function buildSdkClientScript(ctx: SdkInitialContext): string {
         try { voiceListeners[i](msg.command); } catch (e) {}
       }
     } else if (msg.kind === 'openSettings') {
-      for (var j = 0; j < settingsListeners.length; j++) {
-        try { settingsListeners[j](); } catch (e) {}
+      if (settingsListeners.length === 0) {
+        pendingOpenSettings = true;
+      } else {
+        for (var j = 0; j < settingsListeners.length; j++) {
+          try { settingsListeners[j](); } catch (e) {}
+        }
       }
     }
   });
@@ -170,7 +175,13 @@ export function buildSdkClientScript(ctx: SdkInitialContext): string {
       return function() { voiceListeners = voiceListeners.filter(function(f){ return f !== cb; }); };
     },
     onOpenSettings: function(cb) {
-      if (typeof cb === 'function') settingsListeners.push(cb);
+      if (typeof cb === 'function') {
+        settingsListeners.push(cb);
+        if (pendingOpenSettings) {
+          pendingOpenSettings = false;
+          setTimeout(function() { try { cb(); } catch (e) {} }, 0);
+        }
+      }
       return function() { settingsListeners = settingsListeners.filter(function(f){ return f !== cb; }); };
     }
   });

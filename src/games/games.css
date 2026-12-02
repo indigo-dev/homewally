@@ -120,16 +120,6 @@
   .game-card-crown.me {
     color: var(--ok);
   }
-  .game-theme-select {
-    min-height: 34px;
-    padding: 0 10px;
-    border-radius: 10px;
-    border: 1px solid var(--line-strong);
-    background: var(--surface);
-    color: var(--text);
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
   /* previews */
   .a-open {
     fill: color-mix(in srgb, var(--text) 8%, transparent);
@@ -558,10 +548,6 @@
     place-items: center;
     container-type: size;
   }
-  .game-flag.on {
-    background: color-mix(in srgb, #f43f5e 20%, var(--surface));
-    border-color: #f43f5e;
-  }
   .game-banner {
     position: absolute;
     left: 50%;
@@ -662,6 +648,51 @@
     font-size: 0.82rem;
     font-weight: 700;
     color: var(--muted);
+  }
+  .game-start-row.stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+  .game-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .game-theme-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 5px 10px;
+    border-radius: calc(var(--radius) * 0.55);
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: left;
+    transition:
+      border-color 0.14s ease,
+      background 0.14s ease,
+      transform 0.12s ease;
+  }
+  .game-theme-pill:active {
+    transform: scale(0.97);
+  }
+  .game-theme-pill.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--text);
+    font-weight: 700;
+  }
+  .game-theme-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    flex: none;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
   }
   .game-start-btn {
     min-width: 170px;
@@ -1276,11 +1307,17 @@
   @media (prefers-reduced-motion: reduce) {
     .tile,
     .gem,
-    .gem-svg {
+    .gem-svg,
+    .game-theme-pill {
       transition: none;
     }
+    .game-start,
+    .game-start-card,
+    .game-combo,
+    .tile.hint,
     .tile.mismatch,
     .tile-burst,
+    .gem.hint .gem-svg,
     .gem.falling,
     .gem.shake,
     .gem.is-special .gem-svg,
@@ -1324,8 +1361,5 @@
   }
   .paddle-start small {
     opacity: 0.75;
-  }
-  .game.paddle[data-board-theme='ice'] .paddle-start {
-    color: #0f172a;
   }
 }

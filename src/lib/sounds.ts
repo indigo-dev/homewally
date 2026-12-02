@@ -83,11 +83,19 @@ export type SoundName =
   | 'voiceStart'
   | 'voiceOk'
   | 'voiceError'
+  | 'gameStart'
   | 'gameSelect'
   | 'gameHit'
   | 'gameWall'
   | 'gameMatch'
   | 'gameCombo'
+  | 'gameLine'
+  | 'gameLaser'
+  | 'gameOrb'
+  | 'gamePowerup'
+  | 'gameSplit'
+  | 'gameBlast'
+  | 'gameSplash'
   | 'gameError'
   | 'gameWin'
   | 'gameRecord'
@@ -103,11 +111,19 @@ const CATEGORY: Record<SoundName, Category> = {
   voiceStart: 'actions',
   voiceOk: 'actions',
   voiceError: 'actions',
+  gameStart: 'games',
   gameSelect: 'games',
   gameHit: 'games',
   gameWall: 'games',
   gameMatch: 'games',
   gameCombo: 'games',
+  gameLine: 'games',
+  gameLaser: 'games',
+  gameOrb: 'games',
+  gamePowerup: 'games',
+  gameSplit: 'games',
+  gameBlast: 'games',
+  gameSplash: 'games',
   gameError: 'games',
   gameWin: 'games',
   gameRecord: 'games',
@@ -118,6 +134,8 @@ const CATEGORY: Record<SoundName, Category> = {
 interface Note {
   /** frequency in Hz */
   f: number;
+  /** optional end frequency in Hz for pitch glides / sweeps */
+  fEnd?: number;
   /** start offset in seconds */
   at: number;
   /** decay duration in seconds */
@@ -127,67 +145,130 @@ interface Note {
   type?: OscillatorType;
 }
 
-/** Soft, warm marimba/bell-like tone recipes (no harsh square/sawtooth beeps). */
+/** Confident, warm marimba/synth tone recipes with clear presence on wall tablets. */
 const RECIPES: Record<SoundName, Note[]> = {
   todoDone: [
-    { f: 523.25, at: 0, dur: 0.16, gain: 0.7 },
-    { f: 783.99, at: 0.085, dur: 0.28, gain: 0.85 },
+    { f: 523.25, at: 0, dur: 0.18, gain: 0.8 },
+    { f: 783.99, at: 0.085, dur: 0.3, gain: 0.92 },
   ],
-  shopPop: [{ f: 659.25, at: 0, dur: 0.085, gain: 0.5, type: 'triangle' }],
+  shopPop: [{ f: 659.25, fEnd: 740, at: 0, dur: 0.095, gain: 0.68, type: 'triangle' }],
   eventSaved: [
-    { f: 587.33, at: 0, dur: 0.14, gain: 0.65 },
-    { f: 739.99, at: 0.08, dur: 0.24, gain: 0.75 },
+    { f: 587.33, at: 0, dur: 0.16, gain: 0.78 },
+    { f: 739.99, at: 0.08, dur: 0.26, gain: 0.88 },
   ],
   voiceStart: [
-    { f: 440, at: 0, dur: 0.12, gain: 0.55 },
-    { f: 587.33, at: 0.07, dur: 0.2, gain: 0.65 },
+    { f: 440, at: 0, dur: 0.13, gain: 0.7 },
+    { f: 587.33, at: 0.07, dur: 0.22, gain: 0.82 },
   ],
   voiceOk: [
-    { f: 659.25, at: 0, dur: 0.12, gain: 0.55 },
-    { f: 880, at: 0.075, dur: 0.22, gain: 0.7 },
+    { f: 659.25, at: 0, dur: 0.13, gain: 0.7 },
+    { f: 880, at: 0.075, dur: 0.24, gain: 0.85 },
   ],
   voiceError: [
-    { f: 311.13, at: 0, dur: 0.14, gain: 0.55, type: 'triangle' },
-    { f: 261.63, at: 0.11, dur: 0.2, gain: 0.5, type: 'triangle' },
+    { f: 311.13, at: 0, dur: 0.15, gain: 0.72, type: 'triangle' },
+    { f: 246.94, at: 0.11, dur: 0.24, gain: 0.72, type: 'triangle' },
   ],
-  gameSelect: [{ f: 523.25, at: 0, dur: 0.045, gain: 0.3, type: 'triangle' }],
-  gameHit: [{ f: 740, at: 0, dur: 0.06, gain: 0.4, type: 'triangle' }],
-  gameWall: [{ f: 420, at: 0, dur: 0.05, gain: 0.28, type: 'triangle' }],
+  gameStart: [
+    { f: 523.25, at: 0, dur: 0.12, gain: 0.75, type: 'triangle' },
+    { f: 659.25, at: 0.07, dur: 0.14, gain: 0.82, type: 'triangle' },
+    { f: 783.99, at: 0.14, dur: 0.28, gain: 0.92, type: 'sine' },
+    { f: 1046.5, at: 0.14, dur: 0.26, gain: 0.45, type: 'triangle' },
+  ],
+  gameSelect: [{ f: 587.33, fEnd: 659.25, at: 0, dur: 0.06, gain: 0.52, type: 'triangle' }],
+  gameHit: [{ f: 740, fEnd: 620, at: 0, dur: 0.075, gain: 0.65, type: 'triangle' }],
+  gameWall: [{ f: 420, fEnd: 330, at: 0, dur: 0.065, gain: 0.5, type: 'triangle' }],
   gameMatch: [
-    { f: 659.25, at: 0, dur: 0.11, gain: 0.55 },
-    { f: 987.77, at: 0.065, dur: 0.2, gain: 0.65 },
+    { f: 659.25, at: 0, dur: 0.12, gain: 0.72 },
+    { f: 987.77, at: 0.065, dur: 0.22, gain: 0.84 },
   ],
   gameCombo: [
-    { f: 783.99, at: 0, dur: 0.1, gain: 0.55 },
-    { f: 987.77, at: 0.055, dur: 0.12, gain: 0.62 },
-    { f: 1174.66, at: 0.11, dur: 0.22, gain: 0.7 },
+    { f: 783.99, at: 0, dur: 0.11, gain: 0.75 },
+    { f: 987.77, at: 0.055, dur: 0.13, gain: 0.82 },
+    { f: 1174.66, at: 0.11, dur: 0.25, gain: 0.92 },
+  ],
+  gameLine: [
+    { f: 480, fEnd: 1280, at: 0, dur: 0.22, gain: 0.8, type: 'triangle' },
+    { f: 720, fEnd: 1560, at: 0.04, dur: 0.2, gain: 0.55, type: 'sine' },
+  ],
+  gameLaser: [
+    { f: 1480, fEnd: 340, at: 0, dur: 0.14, gain: 0.78, type: 'sawtooth' },
+    { f: 1220, fEnd: 290, at: 0.07, dur: 0.14, gain: 0.72, type: 'triangle' },
+    { f: 1020, fEnd: 240, at: 0.14, dur: 0.16, gain: 0.68, type: 'triangle' },
+  ],
+  gameOrb: [
+    { f: 160, fEnd: 58, at: 0, dur: 0.28, gain: 0.85, type: 'triangle' },
+    { f: 523.25, at: 0.02, dur: 0.14, gain: 0.7 },
+    { f: 783.99, at: 0.08, dur: 0.18, gain: 0.78 },
+    { f: 1046.5, at: 0.14, dur: 0.26, gain: 0.86 },
+    { f: 1318.5, at: 0.2, dur: 0.34, gain: 0.88 },
+  ],
+  gamePowerup: [
+    { f: 440, at: 0, dur: 0.09, gain: 0.72, type: 'triangle' },
+    { f: 554.37, at: 0.055, dur: 0.1, gain: 0.78, type: 'triangle' },
+    { f: 659.25, at: 0.11, dur: 0.11, gain: 0.84, type: 'triangle' },
+    { f: 880, at: 0.165, dur: 0.24, gain: 0.9, type: 'sine' },
+  ],
+  gameSplit: [
+    { f: 520, fEnd: 940, at: 0, dur: 0.1, gain: 0.76, type: 'triangle' },
+    { f: 680, fEnd: 1180, at: 0.06, dur: 0.12, gain: 0.72, type: 'triangle' },
+  ],
+  gameBlast: [
+    { f: 175, fEnd: 42, at: 0, dur: 0.34, gain: 0.95, type: 'triangle' },
+    { f: 110, fEnd: 34, at: 0.02, dur: 0.38, gain: 0.9, type: 'sawtooth' },
+  ],
+  gameSplash: [
+    { f: 540, fEnd: 210, at: 0, dur: 0.14, gain: 0.72, type: 'sine' },
+    { f: 380, fEnd: 150, at: 0.08, dur: 0.2, gain: 0.68, type: 'triangle' },
   ],
   gameError: [
-    { f: 246.94, at: 0, dur: 0.08, gain: 0.38, type: 'triangle' },
-    { f: 207.65, at: 0.065, dur: 0.11, gain: 0.34, type: 'triangle' },
+    { f: 246.94, at: 0, dur: 0.1, gain: 0.64, type: 'triangle' },
+    { f: 196.0, at: 0.08, dur: 0.15, gain: 0.62, type: 'triangle' },
   ],
   gameWin: [
-    { f: 523.25, at: 0, dur: 0.16, gain: 0.65 },
-    { f: 659.25, at: 0.1, dur: 0.16, gain: 0.7 },
-    { f: 783.99, at: 0.2, dur: 0.34, gain: 0.8 },
+    { f: 523.25, at: 0, dur: 0.16, gain: 0.78 },
+    { f: 659.25, at: 0.095, dur: 0.16, gain: 0.84 },
+    { f: 783.99, at: 0.19, dur: 0.2, gain: 0.88 },
+    { f: 1046.5, at: 0.29, dur: 0.42, gain: 0.95 },
   ],
   gameRecord: [
-    { f: 523.25, at: 0, dur: 0.14, gain: 0.6 },
-    { f: 659.25, at: 0.085, dur: 0.14, gain: 0.65 },
-    { f: 783.99, at: 0.17, dur: 0.16, gain: 0.75 },
-    { f: 1046.5, at: 0.26, dur: 0.42, gain: 0.85 },
+    { f: 523.25, at: 0, dur: 0.14, gain: 0.78 },
+    { f: 659.25, at: 0.08, dur: 0.14, gain: 0.84 },
+    { f: 783.99, at: 0.16, dur: 0.18, gain: 0.88 },
+    { f: 1046.5, at: 0.25, dur: 0.46, gain: 0.96 },
+    { f: 1318.5, at: 0.25, dur: 0.44, gain: 0.52 },
   ],
   gameLose: [
-    { f: 349.23, at: 0, dur: 0.18, gain: 0.5, type: 'triangle' },
-    { f: 261.63, at: 0.14, dur: 0.28, gain: 0.5, type: 'triangle' },
+    { f: 349.23, at: 0, dur: 0.2, gain: 0.84, type: 'triangle' },
+    { f: 329.63, at: 0.17, dur: 0.2, gain: 0.84, type: 'triangle' },
+    { f: 293.66, at: 0.34, dur: 0.22, gain: 0.86, type: 'triangle' },
+    { f: 220.0, fEnd: 185.0, at: 0.52, dur: 0.46, gain: 0.92, type: 'sawtooth' },
+    { f: 110.0, fEnd: 92.5, at: 0.52, dur: 0.46, gain: 0.65, type: 'triangle' },
   ],
   reminder: [
-    { f: 392.0, at: 0, dur: 0.45, gain: 0.75 },
-    { f: 523.25, at: 0.18, dur: 0.65, gain: 0.85 },
+    { f: 392.0, at: 0, dur: 0.45, gain: 0.82 },
+    { f: 523.25, at: 0.18, dur: 0.65, gain: 0.92 },
   ],
 };
 
 let audioCtx: AudioContext | null = null;
+let masterOut: AudioNode | null = null;
+
+function getAudioDestination(ctx: AudioContext): AudioNode {
+  if (masterOut && masterOut.context === ctx) return masterOut;
+  if (typeof ctx.createDynamicsCompressor === 'function') {
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6;
+    limiter.knee.value = 10;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.08;
+    limiter.connect(ctx.destination);
+    masterOut = limiter;
+    return limiter;
+  }
+  masterOut = ctx.destination;
+  return masterOut;
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -196,6 +277,7 @@ function getAudioContext(): AudioContext | null {
   if (!audioCtx || audioCtx.state === 'closed') {
     try {
       audioCtx = new Ctor();
+      masterOut = null;
     } catch {
       return null;
     }
@@ -221,23 +303,26 @@ export function playSound(name: SoundName, opts?: { force?: boolean; now?: Date;
   const pitch = opts?.pitch && opts.pitch > 0 ? opts.pitch : 1;
   const render = () => {
     const base = ctx.currentTime + 0.01;
-    // keep max amplitude gentle so it feels warm even on loud tablets
-    const master = Math.max(0.02, Math.min(1, s.volume)) * 0.24;
+    // clear, present amplitude without clipping on wall tablets
+    const master = Math.max(0.04, Math.min(1, s.volume)) * 0.42;
     for (const n of RECIPES[name]) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = n.type ?? 'sine';
-      osc.frequency.setValueAtTime(n.f * pitch, base + n.at);
-
-      const peak = master * (n.gain ?? 0.7);
       const t0 = base + n.at;
+      osc.frequency.setValueAtTime(n.f * pitch, t0);
+      if (n.fEnd && n.fEnd > 0) {
+        osc.frequency.exponentialRampToValueAtTime(n.fEnd * pitch, t0 + n.dur);
+      }
+
+      const peak = master * (n.gain ?? 0.75);
       const attack = 0.008;
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.linearRampToValueAtTime(peak, t0 + attack);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.dur);
 
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(getAudioDestination(ctx));
       osc.start(t0);
       osc.stop(t0 + n.dur + 0.02);
     }

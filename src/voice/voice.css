@@ -154,7 +154,7 @@
     height: 34px;
     border: 0;
     border-radius: 50%;
-    background: var(--fill);
+    background: var(--fill, var(--surface-2));
     color: var(--muted);
     font-size: 1.3rem;
     line-height: 1;

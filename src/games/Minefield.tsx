@@ -2,11 +2,18 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { t } from '../i18n';
 import { LEVELS, emptyField, isLost, isWon, layMines, open, type Field, type Level } from './logic/mines';
 import { MINE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes, useRecords, type MineTheme } from './store';
-import { GameStart, Result } from './shared';
+import { GameStart, GameThemePicker, Result } from './shared';
 import { nowMs } from './time';
 import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
+
+const MINE_THEME_SWATCHES: Record<MineTheme, [string, string]> = {
+  classic: ['#6366f1', '#cbd5e1'],
+  meadow: ['#22c55e', '#a16207'],
+  ocean: ['#0284c7', '#38bdf8'],
+  volcano: ['#292524', '#f97316'],
+};
 
 const HOLD_MS = 420;
 
@@ -18,10 +25,16 @@ export function Minefield({ player }: { player: string }) {
   const [started, setStarted] = useState<number | null>(null);
   const [now, setNow] = useState(() => nowMs());
   const [end, setEnd] = useState<{ won: boolean; seconds: number; record: boolean } | null>(null);
-  const hold = useRef<{ timer: number; fired: boolean } | null>(null);
+  const hold = useRef<{ timer: number; fired: boolean; firedAt: number } | null>(null);
   const records = useRecords();
   const themes = useGamesThemes();
   const [stageRef, stage] = useSize<HTMLDivElement>();
+
+  const clearHold = () => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+  };
+
+  useEffect(() => () => clearHold(), []);
   /** size of the running game (fixed at the first tap, so turning the device never breaks a game) */
   const [gameDims, setGameDims] = useState({ w: LEVELS[0].w, h: LEVELS[0].h });
   // on a portrait screen a wide field is turned upright: the same fields, but much larger to tap
@@ -33,6 +46,10 @@ export function Minefield({ player }: { player: string }) {
   const best = records[key]?.[player];
 
   const reset = (l = level, keepStarted = true) => {
+    clearHold();
+    hold.current = null;
+    playSound('gameSelect');
+    haptic('tap');
     setLevel(l);
     setFields(emptyField(l.w, l.h));
     setStarted(null);
@@ -50,6 +67,7 @@ export function Minefield({ player }: { player: string }) {
 
   const finish = (next: Field[]) => {
     if (isLost(next)) {
+      // Result overlay plays `gameLose` on mount; avoid colliding with `gameBlast` on the same frame
       haptic('error');
       setFields(next.map((f) => (f.mine ? { ...f, open: true } : f)));
       setEnd({ won: false, seconds, record: false });
@@ -88,32 +106,18 @@ export function Minefield({ player }: { player: string }) {
   };
 
   const flags = fields.filter((f) => f.flag).length;
+  const levelIdx = LEVELS.findIndex((l) => l.id === level.id);
+  const nextLevel = levelIdx >= 0 && levelIdx < LEVELS.length - 1 ? LEVELS[levelIdx + 1] : null;
 
   return (
     <div className="game mines" data-board-theme={themes.mines}>
       <div className="game-bar">
-        <div className="segmented small" role="tablist">
-          {LEVELS.map((l) => (
-            <button
-              key={l.id}
-              role="tab"
-              aria-selected={l.id === level.id}
-              className={l.id === level.id ? 'active' : ''}
-              onClick={() => reset(l, startedGame)}
-            >
-              {t(`games.mines.${l.id}`)}
-            </button>
-          ))}
-        </div>
-        <span className="game-spacer" />
         <span className="game-stat">💣 {level.mines - flags}</span>
         <span className="game-stat">⏱ {clockTime(seconds)}</span>
+        <span className="game-spacer" />
         {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
-        <button className="btn" onClick={() => reset(level, false)} aria-label={t('games.theme')}>
-          ⚙
-        </button>
-        <button className="btn" onClick={() => reset(level, true)}>
-          {t('games.newGame')}
+        <button className="btn" onClick={() => reset(level, false)}>
+          ⚙ {t('games.start.menu')}
         </button>
       </div>
       <div className="game-stage" ref={stageRef}>
@@ -128,22 +132,35 @@ export function Minefield({ player }: { player: string }) {
             <button
               key={i}
               className={`mines-cell ${f.open ? 'open' : ''} ${f.open && f.mine ? 'mine' : ''} ${f.flag ? 'flag' : ''} n${f.n}`}
-              onPointerDown={() => {
-                const h = { fired: false, timer: 0 };
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                clearHold();
+                const h = { fired: false, firedAt: 0, timer: 0 };
                 h.timer = window.setTimeout(() => {
                   h.fired = true;
+                  h.firedAt = nowMs();
                   toggleFlag(i);
                 }, HOLD_MS);
                 hold.current = h;
               }}
-              onPointerUp={() => window.clearTimeout(hold.current?.timer)}
-              onPointerLeave={() => window.clearTimeout(hold.current?.timer)}
+              onPointerUp={clearHold}
+              onPointerLeave={clearHold}
+              onPointerCancel={() => {
+                clearHold();
+                hold.current = null;
+              }}
               onContextMenu={(e) => {
                 e.preventDefault();
+                // Ignore synthetic touch contextmenu fired immediately after our long-press handler
+                if (hold.current?.fired && nowMs() - hold.current.firedAt < 500) return;
                 toggleFlag(i);
               }}
               onClick={() => {
-                if (hold.current?.fired) return;
+                if (hold.current?.fired) {
+                  hold.current = null;
+                  return;
+                }
+                hold.current = null;
                 tap(i);
               }}
               aria-label={f.open ? (f.mine ? '💣' : String(f.n)) : f.flag ? '⚑' : ''}
@@ -177,20 +194,14 @@ export function Minefield({ player }: { player: string }) {
                     ))}
                   </div>
                 </div>
-                <label className="game-start-row">
+                <div className="game-start-row stacked">
                   <span>{t('games.theme')}</span>
-                  <select
-                    className="game-theme-select"
+                  <GameThemePicker
                     value={themes.mines}
-                    onChange={(e) => updateGamesThemes({ mines: e.target.value as MineTheme })}
-                  >
-                    {MINE_THEMES.map((id) => (
-                      <option key={id} value={id}>
-                        {t(`games.mines.themes.${id}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(mines) => updateGamesThemes({ mines })}
+                    options={MINE_THEMES.map((id) => ({ id, label: t(`games.mines.themes.${id}`), colors: MINE_THEME_SWATCHES[id] }))}
+                  />
+                </div>
               </>
             }
           />
@@ -220,19 +231,9 @@ export function Minefield({ player }: { player: string }) {
               ];
             })()}
             record={end.record}
-            nextLabel={(() => {
-              if (!end.won) return undefined;
-              const idx = LEVELS.findIndex((l) => l.id === level.id);
-              const next = idx >= 0 && idx < LEVELS.length - 1 ? LEVELS[idx + 1] : null;
-              return next ? `${t('games.nextStage')}: ${t(`games.mines.${next.id}`)}` : undefined;
-            })()}
-            onNext={(() => {
-              if (!end.won) return undefined;
-              const idx = LEVELS.findIndex((l) => l.id === level.id);
-              const next = idx >= 0 && idx < LEVELS.length - 1 ? LEVELS[idx + 1] : null;
-              return next ? () => reset(next, true) : undefined;
-            })()}
-            onAgain={() => reset(level, true)}
+            nextLabel={end.won && nextLevel ? `${t('games.nextStage')}: ${t(`games.mines.${nextLevel.id}`)}` : undefined}
+            onNext={end.won && nextLevel ? () => reset(nextLevel, true) : undefined}
+            onAgain={() => reset(level, false)}
           />
         )}
       </div>

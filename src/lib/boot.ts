@@ -1,5 +1,5 @@
-export const BOOT_MIN_MS = 800;
-export const BOOT_FONT_CAP_MS = 650;
+export const BOOT_MIN_MS = 1500;
+export const BOOT_FONT_CAP_MS = 850;
 export const BOOT_COMPLETE_MS = 140;
 export const BOOT_FADE_MS = 300;
 
@@ -20,6 +20,7 @@ export interface BootDismissOptions {
   reducedMotion?: boolean;
   minMs?: number;
   fontCapMs?: number;
+  onDismiss?: () => void;
   setTimer?: (fn: () => void, ms: number) => ReturnType<typeof globalThis.setTimeout>;
   clearTimer?: (id: ReturnType<typeof globalThis.setTimeout>) => void;
 }
@@ -32,8 +33,8 @@ export function computeBootDelayMs(elapsedMs: number, minMs = BOOT_MIN_MS): numb
 
 /**
  * Coordinates fading out the pre-React `#hw-boot` screen once React mounts and fonts settle
- * (capped at `BOOT_FONT_CAP_MS`), keeping a gentle ~800ms minimum Smart Boot presentation
- * while supporting instant tap-to-skip and `prefers-reduced-motion`.
+ * (capped at `BOOT_FONT_CAP_MS`), keeping a gentle 1500ms minimum Smart Boot presentation
+ * while supporting instant tap-to-skip (on `click`, avoiding ghost tap-through) and `prefers-reduced-motion`.
  */
 export function startBootDismiss(opts: BootDismissOptions = {}): () => void {
   const el: BootElement | null =
@@ -58,7 +59,6 @@ export function startBootDismiss(opts: BootDismissOptions = {}): () => void {
   };
 
   const cleanupDom = () => {
-    el.removeEventListener('pointerdown', onSkip);
     el.removeEventListener('click', onSkip);
     el.remove();
   };
@@ -66,6 +66,7 @@ export function startBootDismiss(opts: BootDismissOptions = {}): () => void {
   const finish = (immediate: boolean) => {
     if (disposed || dismissed) return;
     dismissed = true;
+    opts.onDismiss?.();
     el.classList.add('hw-boot-ready');
     if (immediate || reduced) {
       el.classList.add('hw-boot-done');
@@ -78,8 +79,8 @@ export function startBootDismiss(opts: BootDismissOptions = {}): () => void {
     }, BOOT_COMPLETE_MS);
   };
 
+  // Skip on `click` (not `pointerdown`) so removing the overlay never lets a synthetic follow-up click hit the UI underneath
   const onSkip = () => finish(true);
-  el.addEventListener('pointerdown', onSkip, { once: true });
   el.addEventListener('click', onSkip, { once: true });
 
   const elapsed = opts.elapsedMs ?? (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0);
@@ -119,7 +120,6 @@ export function startBootDismiss(opts: BootDismissOptions = {}): () => void {
     disposed = true;
     for (const id of timers) clearT(id);
     timers.clear();
-    el.removeEventListener('pointerdown', onSkip);
     el.removeEventListener('click', onSkip);
   };
 }

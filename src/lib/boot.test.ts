@@ -45,7 +45,7 @@ describe('boot screen lifecycle', () => {
   it('computes remaining Smart Boot wait time clamped at 0', () => {
     expect(computeBootDelayMs(0)).toBe(BOOT_MIN_MS);
     expect(computeBootDelayMs(320)).toBe(BOOT_MIN_MS - 320);
-    expect(computeBootDelayMs(950)).toBe(0);
+    expect(computeBootDelayMs(BOOT_MIN_MS + 150)).toBe(0);
     expect(computeBootDelayMs(-20)).toBe(BOOT_MIN_MS);
     expect(computeBootDelayMs(Number.NaN)).toBe(BOOT_MIN_MS);
   });
@@ -77,20 +77,30 @@ describe('boot screen lifecycle', () => {
     vi.useRealTimers();
   });
 
-  it('dismisses immediately when tapped or when reduced-motion is enabled', async () => {
+  it('dismisses immediately on click (not pointerdown) or when reduced-motion is enabled', async () => {
     vi.useFakeTimers();
     const tapped = fakeBootElement();
-    const stopTap = startBootDismiss({ el: tapped.el, elapsedMs: 0, reducedMotion: false });
+    let dismissedCount = 0;
+    const stopTap = startBootDismiss({
+      el: tapped.el,
+      elapsedMs: 0,
+      reducedMotion: false,
+      onDismiss: () => dismissedCount++,
+    });
     tapped.trigger('pointerdown');
+    expect(tapped.removed).toBe(false);
+    expect(dismissedCount).toBe(0);
+    tapped.trigger('click');
     expect(tapped.classes.has('hw-boot-ready')).toBe(true);
     expect(tapped.classes.has('hw-boot-done')).toBe(true);
     expect(tapped.removed).toBe(true);
+    expect(dismissedCount).toBe(1);
     stopTap();
 
     const reduced = fakeBootElement();
     const stopReduced = startBootDismiss({
       el: reduced.el,
-      elapsedMs: 850,
+      elapsedMs: BOOT_MIN_MS + 50,
       fontsReady: Promise.resolve(),
       reducedMotion: true,
     });

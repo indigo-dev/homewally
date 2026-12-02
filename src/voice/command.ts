@@ -153,6 +153,8 @@ export interface Command {
   screensaver?: ScreensaverAction;
   /** name of an installed Android app to launch (e.g. "Netflix", "Spotify") */
   launchApp?: string;
+  /** installed external `.wma` Mini-App name to open */
+  openMiniApp?: string;
   /** short message when nothing else fits */
   reply?: string;
 }
@@ -175,6 +177,8 @@ export interface VoiceContext {
   birthdaysCalendarEnabled?: boolean;
   /** labels of installed Android apps (native app only, empty in browser PWA) */
   apps?: string[];
+  /** names of installed external HomeWally Mini-Apps */
+  miniApps?: string[];
 }
 
 const CAT_IDS = CATEGORIES.map((c) => c.id);
@@ -302,6 +306,10 @@ export const COMMAND_SCHEMA = {
       type: 'STRING',
       description: 'Name of an installed Android app to launch (e.g. "Netflix", "Spotify"). Empty if none.',
     },
+    openMiniApp: {
+      type: 'STRING',
+      description: 'Name of an installed HomeWally Mini-App to open. Empty if none.',
+    },
     reply: { type: 'STRING' },
   },
   required: ['transcript'],
@@ -335,11 +343,12 @@ function germanPrompt(ctx: VoiceContext): string {
     `Lokale Termine: ${quoted(ctx.localEvents ?? [], 'keine')}.`,
     `Geburtstage: ${quoted(ctx.birthdays ?? [], 'keine')}.`,
     ...(ctx.apps?.length ? [`Installierte Apps auf diesem Gerät: ${list(ctx.apps, 'keine')}.`] : []),
+    ...(ctx.miniApps?.length ? [`Installierte HomeWally Mini-Apps: ${list(ctx.miniApps, 'keine')}.`] : []),
     '',
     'Es gibt drei Arten von Bitten – halte sie streng auseinander:',
     '1. ÄNDERN (Einkaufsliste, To-dos, lokaler Familienkalender, Geburtstagskalender)',
     '2. FRAGEN ("was steht …", "welche …", "wie wird …", "lies … vor", "was hat …"): Antwort wird vorgelesen, nichts geöffnet.',
-    '3. ZEIGEN ("zeig …", "öffne …", "geh in …", "wechsle zu …"): nur die Anzeige wechseln, nichts vorlesen.',
+    '3. ZEIGEN ("zeig …", "öffne …", "geh in …", "wechsle zu …", "starte <Spiel>", "spiel …"): nur die Anzeige wechseln, nichts vorlesen.',
     'Nur wenn ausdrücklich beides verlangt wird ("zeig mir die Einkaufsliste und lies sie vor"), FRAGEN und ZEIGEN füllen.',
     '',
     'Namen (members): nur Namen aus der Familie, so wie sie oben stehen.',
@@ -385,6 +394,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  Sonst "none". Zum Starten/Beenden des Bildschirmschoners NICHT show.module "frame" nutzen (das öffnet nur die Foto-Verwaltung).',
     '- launchApp: Name einer Android-App, die gestartet werden soll ("starte Netflix", "öffne Spotify", "mach YouTube auf").',
     '  Passt eine App aus den installierten Apps oben, nimm genau deren Schreibweise. Nicht für HomeWally-Bereiche oder eingebaute Spiele (Minenfeld, Steinpaare, Juwelenreihe, Paddel-Duell, Steinebrecher, Raketen-Duell, Billard, Minigolf) nutzen – dafür gilt show.',
+    '- openMiniApp: Name einer installierten HomeWally Mini-App aus der Liste oben, wenn sie geöffnet werden soll (sonst leer).',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -406,11 +416,12 @@ function englishPrompt(ctx: VoiceContext): string {
     `Local events: ${quoted(ctx.localEvents ?? [], 'none')}.`,
     `Birthdays: ${quoted(ctx.birthdays ?? [], 'none')}.`,
     ...(ctx.apps?.length ? [`Installed apps on this device: ${list(ctx.apps, 'none')}.`] : []),
+    ...(ctx.miniApps?.length ? [`Installed HomeWally Mini-Apps: ${list(ctx.miniApps, 'none')}.`] : []),
     '',
     'There are three kinds of request – keep them strictly apart:',
     '1. CHANGE (shopping list, to-dos, local family calendar, birthdays calendar)',
     '2. ASK ("what\'s on …", "which …", "how will …", "read … out", "what does … have"): the answer is read aloud, nothing is opened.',
-    '3. SHOW ("show …", "open …", "go to …", "switch to …"): only change the screen, read nothing aloud.',
+    '3. SHOW ("show …", "open …", "go to …", "switch to …", "start <game>", "play …"): only change the screen, read nothing aloud.',
     'Fill both ASK and SHOW only if both are asked for explicitly ("show me the shopping list and read it out").',
     '',
     'Names (members): only names from the family, spelled as above.',
@@ -456,6 +467,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  Otherwise "none". Do NOT use show.module "frame" to start or stop the screensaver ("frame" only opens the photo album settings).',
     '- launchApp: name of an Android app to launch ("open Netflix", "start Spotify", "launch YouTube").',
     '  If an app from the installed apps list above matches, use its exact spelling. Do NOT use this for HomeWally sections or built-in games (Minefield, Tile pairs, Gem row, Paddle duel, Brick breaker, Rocket duel, Billiards, Mini golf) – use show for those.',
+    '- openMiniApp: name of an installed HomeWally Mini-App from the list above to open (empty otherwise).',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',
@@ -581,6 +593,7 @@ export function parseCommand(raw: unknown): Command {
     show: parseShow(r.show),
     screensaver,
     launchApp: str(r.launchApp) || undefined,
+    openMiniApp: str(r.openMiniApp) || undefined,
     reply: str(r.reply) || undefined,
   };
 }
@@ -605,8 +618,10 @@ export const isEmpty = (c: Command) =>
   !c.show &&
   !c.screensaver &&
   !c.launchApp &&
+  !c.openMiniApp &&
   !c.reply;
 
 /** true if it only changes the screen, screensaver or launches an app – nothing is said then */
 export const isQuiet = (c: Command) =>
-  (!!c.show || !!c.screensaver || !!c.launchApp) && isEmpty({ ...c, show: undefined, screensaver: undefined, launchApp: undefined });
+  (!!c.show || !!c.screensaver || !!c.launchApp || !!c.openMiniApp) &&
+  isEmpty({ ...c, show: undefined, screensaver: undefined, launchApp: undefined, openMiniApp: undefined });

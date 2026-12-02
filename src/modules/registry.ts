@@ -10,6 +10,10 @@ import {
   type ToggleableBuiltInId,
 } from './miniAppsStore';
 
+export type BuiltInMiniAppSettingsId = 'timetable' | 'shopping' | 'weather' | 'frame' | 'games' | 'apps';
+export type MiniAppSettingsPluginId = BuiltInMiniAppSettingsId | `ext:${string}`;
+export type MiniAppSettingsTabId = `miniapp:${MiniAppSettingsPluginId}`;
+
 export interface CoreModuleMeta {
   id: BuiltInModuleId;
   icon: string;
@@ -17,26 +21,49 @@ export interface CoreModuleMeta {
   widgets: readonly WidgetType[];
   nativeOnly?: boolean;
   settingsTab?: 'calendars';
+  /** Built-in Mini-Apps with settings register themselves as a settings plugin in the main Settings sidebar. */
+  hasSettingsPlugin?: boolean;
 }
 
 /**
  * Architectural map of HomeWally's Core (`dashboard`, `calendar`) and pluggable built-in Mini-Apps.
- * Core modules stay always active; Mini-Apps keep their own local settings inside their view and can be toggled/reordered.
+ * Core modules stay always active; Mini-Apps can be toggled/reordered and plug their settings into Settings -> Mini-Apps.
  */
 export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'dashboard', icon: '🏠', core: true, widgets: ['clock'] },
   { id: 'calendar', icon: '📅', core: true, widgets: ['events', 'family', 'holidays'], settingsTab: 'calendars' },
-  { id: 'timetable', icon: '🎒', core: false, widgets: ['timetable'] },
+  { id: 'timetable', icon: '🎒', core: false, widgets: ['timetable'], hasSettingsPlugin: true },
   { id: 'todos', icon: '📌', core: false, widgets: ['todos'] },
-  { id: 'shopping', icon: '🛒', core: false, widgets: ['shopping'] },
-  { id: 'weather', icon: '⛅', core: false, widgets: ['weather', 'pollen'] },
-  { id: 'frame', icon: '🖼️', core: false, widgets: ['photos'] },
-  { id: 'games', icon: '🎲', core: false, widgets: ['games'] },
-  ...(isNative ? [{ id: 'apps' as const, icon: '📱', core: false, widgets: ['app'] as const, nativeOnly: true }] : []),
+  { id: 'shopping', icon: '🛒', core: false, widgets: ['shopping'], hasSettingsPlugin: true },
+  { id: 'weather', icon: '⛅', core: false, widgets: ['weather', 'pollen'], hasSettingsPlugin: true },
+  { id: 'frame', icon: '🖼️', core: false, widgets: ['photos'], hasSettingsPlugin: true },
+  { id: 'games', icon: '🎲', core: false, widgets: ['games'], hasSettingsPlugin: true },
+  ...(isNative
+    ? [{ id: 'apps' as const, icon: '📱', core: false, widgets: ['app'] as const, nativeOnly: true, hasSettingsPlugin: true }]
+    : []),
 ];
 
 export const BUILTIN_MINI_APP_DEFS: readonly CoreModuleMeta[] = BUILTIN_MODULE_DEFS.filter((m) => !m.core);
 export const CORE_MODULES_INFO_IDS: readonly BuiltInModuleId[] = BUILTIN_MODULE_DEFS.filter((m) => m.core).map((m) => m.id);
+
+export const isMiniAppSettingsTab = (tab: string): tab is MiniAppSettingsTabId => tab.startsWith('miniapp:');
+export const miniAppSettingsPluginOf = (tab: MiniAppSettingsTabId): MiniAppSettingsPluginId =>
+  tab.slice('miniapp:'.length) as MiniAppSettingsPluginId;
+
+/** Resolves the deep-link settings tab for any active module (built-in or external `.wma` Mini-App). */
+export function settingsTabForModule(
+  id: ModuleId,
+  miniApps: MiniAppsState = miniAppsStore.get(),
+): 'family' | 'calendars' | 'miniApps' | MiniAppSettingsTabId {
+  if (id === 'calendar') return 'calendars';
+  if (isMiniAppModuleId(id)) {
+    const ext = miniApps.installed.find((m) => m.manifest.id === miniAppIdOf(id));
+    return ext?.manifest.hasSettings ? `miniapp:ext:${ext.manifest.id}` : 'miniApps';
+  }
+  const meta = BUILTIN_MODULE_DEFS.find((m) => m.id === id);
+  if (meta?.hasSettingsPlugin) return `miniapp:${meta.id as BuiltInMiniAppSettingsId}`;
+  return 'family';
+}
 
 /** Maps every built-in widget type to the Mini-App (or Core) that owns it. */
 export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> = {

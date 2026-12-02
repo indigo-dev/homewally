@@ -5,23 +5,26 @@ import type { GameId } from '../games/store';
  * A request waits here until GamesModule is mounted (or delivers immediately if already open).
  */
 
+let hasPending = false;
 let pending: GameId | null = null;
-const listeners = new Set<(id: GameId) => void>();
+const listeners = new Set<(id: GameId | null) => void>();
 
 function deliver() {
-  if (!pending || !listeners.size) return;
+  if (!hasPending || !listeners.size) return;
   const id = pending;
+  hasPending = false;
   pending = null;
   listeners.forEach((fn) => fn(id));
 }
 
-export function requestGame(gameId: GameId) {
+export function requestGame(gameId: GameId | null) {
+  hasPending = true;
   pending = gameId;
   deliver();
 }
 
 /** GamesModule listens here; a request made before mount arrives right away. */
-export function onGameRequest(fn: (gameId: GameId) => void): () => void {
+export function onGameRequest(fn: (gameId: GameId | null) => void): () => void {
   listeners.add(fn);
   deliver();
   return () => listeners.delete(fn);

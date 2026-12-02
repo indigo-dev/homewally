@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ComponentType } from 'react';
+import { memo, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { onGameRequest } from '../lib/gamesNav';
@@ -6,8 +6,6 @@ import { softly } from '../lib/transition';
 import { useStore } from '../store';
 import { Avatar } from '../components/Avatar';
 import { GlyphIcon } from '../components/Icon';
-import { Modal, useModalClose } from '../components/Modal';
-import { Group, Row, Stepper } from '../settings/controls';
 import { Minefield } from './Minefield';
 import { TilePairs } from './TilePairs';
 import { Gems } from './Gems';
@@ -25,7 +23,6 @@ import {
   addPlaySeconds,
   clockTime,
   gate,
-  updateGamesSettings,
   useGamesSettings,
   usePlayedToday,
   usePlayer,
@@ -87,8 +84,13 @@ const GAMES: {
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
+/** Memoized wrapper so minute-tick updates in `GamesModule` never re-render the active game (`AGENTS.md` §11). */
+const ActiveGameSlot = memo(function ActiveGameSlot({ Comp, player }: { Comp: ComponentType<{ player: string }>; player: string }) {
+  return <Comp player={player} />;
+});
+
 /** The games corner: pick a game, who plays, browse family highscores, play – within the limits set for this device. */
-export function GamesModule() {
+export function GamesModule({ onOpenSettings }: { onOpenSettings?: () => void }) {
   const now = useMinute();
   const cfg = useGamesSettings();
   const played = usePlayedToday(now);
@@ -101,7 +103,6 @@ export function GamesModule() {
   const [game, setGame] = useState<GameId | null>(null);
   const [tab, setTab] = useState<'games' | 'scores'>('games');
   const [scoreFilter, setScoreFilter] = useState<GameId | 'all'>('all');
-  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const lb = useMemo(() => buildLeaderboard(records, members), [records, members]);
   const leaderByGame = useMemo(() => {
@@ -130,11 +131,12 @@ export function GamesModule() {
           </span>
           <h2>{open.reason === 'hours' ? t('games.locked.hours', { from: cfg.from, to: cfg.to }) : t('games.locked.time')}</h2>
           <p className="muted">{open.reason === 'hours' ? t('games.locked.hoursHint') : t('games.locked.timeHint')}</p>
-          <button className="btn" onClick={() => setSettingsOpen(true)}>
-            <GlyphIcon glyph="⚙" name="gear" /> {t('games.settings')}
-          </button>
+          {onOpenSettings && (
+            <button className="btn" onClick={onOpenSettings}>
+              <GlyphIcon glyph="⚙" name="gear" /> {t('games.settings')}
+            </button>
+          )}
         </div>
-        {settingsOpen && <GamesSettingsModal onClose={() => setSettingsOpen(false)} />}
       </main>
     );
   }
@@ -152,7 +154,7 @@ export function GamesModule() {
           <span className="game-spacer" />
           {open.minutesLeft !== null && <span className="game-stat muted">{t('games.left', { n: open.minutesLeft })}</span>}
         </div>
-        <Comp key={`${current.id}:${player}`} player={player} />
+        <ActiveGameSlot key={`${current.id}:${player}`} Comp={Comp} player={player} />
       </main>
     );
   }
@@ -183,9 +185,6 @@ export function GamesModule() {
         </div>
         <span className="game-spacer" />
         {open.minutesLeft !== null && <span className="game-stat muted">{t('games.left', { n: open.minutesLeft })}</span>}
-        <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label={t('games.settings')} title={t('games.settings')}>
-          <GlyphIcon glyph="⚙" name="gear" />
-        </button>
       </div>
 
       {tab === 'games' ? (
@@ -222,58 +221,7 @@ export function GamesModule() {
       ) : (
         <GamesLeaderboard lb={lb} player={player} filter={scoreFilter} onFilter={setScoreFilter} onPlay={startGame} />
       )}
-      {settingsOpen && <GamesSettingsModal onClose={() => setSettingsOpen(false)} />}
     </main>
-  );
-}
-
-function GamesSettingsModal({ onClose }: { onClose: () => void }) {
-  return (
-    <Modal onClose={onClose} label={t('games.settings')}>
-      <GamesSettingsBody onClose={onClose} />
-    </Modal>
-  );
-}
-
-function GamesSettingsBody({ onClose }: { onClose: () => void }) {
-  const g = useGamesSettings();
-  const smoothClose = useModalClose(onClose);
-  return (
-    <div className="modal module-settings-modal">
-      <div className="module-settings-head">
-        <h2>{t('games.settings')}</h2>
-        <button className="btn primary" onClick={smoothClose}>
-          {t('common.done')}
-        </button>
-      </div>
-      <div className="form module-settings-body">
-        <Group title={t('settings.device.gamesTitle')} note={t('settings.device.gamesNote')}>
-          <div className="set-card">
-            <Row label={t('settings.device.gamesMinutes')} hint={t('settings.device.gamesMinutesHint')}>
-              <Stepper
-                value={g.dailyMinutes}
-                min={0}
-                max={240}
-                unit={t('common.minutesShort')}
-                onChange={(dailyMinutes) => updateGamesSettings({ dailyMinutes })}
-              />
-            </Row>
-            <Row label={t('settings.device.gamesFrom')}>
-              <Stepper
-                value={g.from}
-                min={0}
-                max={23}
-                unit={t('settings.device.oClock')}
-                onChange={(from) => updateGamesSettings({ from })}
-              />
-            </Row>
-            <Row label={t('settings.device.gamesTo')} hint={t('settings.device.gamesHoursHint')}>
-              <Stepper value={g.to} min={1} max={24} unit={t('settings.device.oClock')} onChange={(to) => updateGamesSettings({ to })} />
-            </Row>
-          </div>
-        </Group>
-      </div>
-    </div>
   );
 }
 

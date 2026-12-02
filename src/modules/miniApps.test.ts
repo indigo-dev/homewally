@@ -147,5 +147,14 @@ describe('Mini-App stores, order, and registry helpers', () => {
     // Drag-and-drop index helper moves an item across multiple slots cleanly
     navMod.moveModuleToIndex(after[0], 2, after);
     expect(navMod.moduleOrderStore.get().slice(0, 3)).toEqual([after[1], after[2], after[0]]);
+
+    // Deep-link settings plugin routing for built-in Mini-Apps and core modules
+    expect(regMod.settingsTabForModule('calendar')).toBe('calendars');
+    expect(regMod.settingsTabForModule('weather')).toBe('miniapp:weather');
+    expect(regMod.settingsTabForModule('shopping')).toBe('miniapp:shopping');
+    expect(regMod.settingsTabForModule('games')).toBe('miniapp:games');
+    expect(regMod.settingsTabForModule('timetable')).toBe('miniapp:timetable');
+    expect(regMod.settingsTabForModule('frame')).toBe('miniapp:frame');
+    expect(regMod.settingsTabForModule('dashboard')).toBe('family');
   });
 });

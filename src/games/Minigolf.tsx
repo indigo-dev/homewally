@@ -20,7 +20,14 @@ import {
   type MinigolfLength,
 } from './logic/minigolf';
 import { MINIGOLF_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type MinigolfTheme } from './store';
-import { GameStart, Result, type ResultStat } from './shared';
+import { GameStart, GameThemePicker, Result, type ResultStat } from './shared';
+
+const MINIGOLF_THEME_SWATCHES: Record<MinigolfTheme, [string, string]> = {
+  modern: ['#10b981', '#1e293b'],
+  club: ['#22c55e', '#14532d'],
+  dune: ['#84cc16', '#f59e0b'],
+  night: ['#0f172a', '#ec4899'],
+};
 
 type Mode = 'solo' | 'duo';
 
@@ -109,7 +116,7 @@ export function Minigolf({ player }: { player: string }) {
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const matchRef = useRef<GolfMatch>(newGolfMatch());
-  const dragRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const dragRef = useRef<{ pointerId: number; x: number; y: number; rect: DOMRect } | null>(null);
   const fxRef = useRef<{ rings: Ring[]; trail: { x: number; y: number }[]; banner: { text: string; age: number } | null }>({
     rings: [],
     trail: [],
@@ -222,13 +229,14 @@ export function Minigolf({ player }: { player: string }) {
       }
     } else {
       ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath();
       for (let gx = MG_RAIL + 8; gx < MG_W - MG_RAIL; gx += 12) {
         for (let gy = MG_RAIL + 8; gy < MG_H - MG_RAIL; gy += 12) {
-          ctx.beginPath();
+          ctx.moveTo(gx + 0.45, gy);
           ctx.arc(gx, gy, 0.45, 0, Math.PI * 2);
-          ctx.fill();
         }
       }
+      ctx.fill();
     }
     ctx.strokeStyle = th.material === 'night' ? 'rgba(103, 232, 249, 0.7)' : 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 0.55;
@@ -483,7 +491,7 @@ export function Minigolf({ player }: { player: string }) {
   };
 
   useEffect(() => {
-    if (over) {
+    if (!started || over) {
       draw();
       return;
     }
@@ -513,13 +521,17 @@ export function Minigolf({ player }: { player: string }) {
           fx.trail.length = 0;
         }
 
+        let playedWall = false;
         for (const ev of res.events) {
           if (ev.type === 'wall') {
-            playSound('gameWall');
-            haptic('tap');
+            if (!playedWall) {
+              playedWall = true;
+              playSound('gameWall');
+              haptic('tap');
+            }
           } else if (ev.type === 'water') {
             if (!reduced) fx.rings.push({ x: ev.x, y: ev.y, color: '#7dd3fc', age: 0, dur: 0.35 });
-            playSound('gameError');
+            playSound('gameSplash');
             haptic('error');
           } else if (ev.type === 'cup') {
             if (!reduced) fx.rings.push({ x: ev.x, y: ev.y, color: '#fde047', age: 0, dur: 0.42 });
@@ -630,10 +642,11 @@ export function Minigolf({ player }: { player: string }) {
     const m = matchRef.current;
     if (!started || over || m.moving) return;
     const b = m.balls[m.turn];
-    const p = toField(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+    const rect = e.currentTarget.getBoundingClientRect();
+    const p = toField(e.clientX, e.clientY, rect);
     if (Math.hypot(p.x - b.x, p.y - b.y) > 28) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { pointerId: e.pointerId, x: p.x, y: p.y };
+    dragRef.current = { pointerId: e.pointerId, x: p.x, y: p.y, rect };
     playSound('gameSelect');
     haptic('tap');
   };
@@ -641,7 +654,7 @@ export function Minigolf({ player }: { player: string }) {
   const onPointerMove = (e: RPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    const p = toField(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+    const p = toField(e.clientX, e.clientY, drag.rect);
     drag.x = p.x;
     drag.y = p.y;
   };
@@ -688,19 +701,6 @@ export function Minigolf({ player }: { player: string }) {
   return (
     <div className="game minigolf">
       <div className="game-bar">
-        <div className="segmented small" role="tablist">
-          {(['solo', 'duo'] as const).map((m) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={mode === m}
-              className={mode === m ? 'active' : ''}
-              onClick={() => restart(m, courseLength, started)}
-            >
-              {m === 'solo' ? t('games.pool.solo') : t('games.paddle.duo')}
-            </button>
-          ))}
-        </div>
         <span className="game-stat big">
           {t('games.minigolf.hole', { n: hud.hole, total: courseLength })} · Par {hud.par}
         </span>
@@ -718,11 +718,8 @@ export function Minigolf({ player }: { player: string }) {
         )}
         <span className="game-spacer" />
         {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
-        <button className="btn" onClick={() => restart(mode, courseLength, false)} aria-label={t('games.theme')}>
-          ⚙
-        </button>
-        <button className="btn" onClick={() => restart(mode, courseLength, true)}>
-          {t('games.newGame')}
+        <button className="btn" onClick={() => restart(mode, courseLength, false)}>
+          ⚙ {t('games.start.menu')}
         </button>
       </div>
       <div
@@ -780,20 +777,18 @@ export function Minigolf({ player }: { player: string }) {
                     ))}
                   </div>
                 </div>
-                <label className="game-start-row">
+                <div className="game-start-row stacked">
                   <span>{t('games.theme')}</span>
-                  <select
-                    className="game-theme-select"
+                  <GameThemePicker
                     value={themes.minigolf}
-                    onChange={(e) => updateGamesThemes({ minigolf: e.target.value as MinigolfTheme })}
-                  >
-                    {MINIGOLF_THEMES.map((id) => (
-                      <option key={id} value={id}>
-                        {t(`games.minigolf.themes.${id}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    onChange={(minigolf) => updateGamesThemes({ minigolf })}
+                    options={MINIGOLF_THEMES.map((id) => ({
+                      id,
+                      label: t(`games.minigolf.themes.${id}`),
+                      colors: MINIGOLF_THEME_SWATCHES[id],
+                    }))}
+                  />
+                </div>
               </>
             }
           />
@@ -807,7 +802,7 @@ export function Minigolf({ player }: { player: string }) {
             record={over.record}
             nextLabel={over.nextLabel}
             onNext={over.onNext}
-            onAgain={() => restart(mode, courseLength, true)}
+            onAgain={() => restart(mode, courseLength, false)}
           />
         )}
       </div>

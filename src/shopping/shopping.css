@@ -43,15 +43,106 @@
     place-items: center;
   }
   .shop-cats {
-    padding: 10px 14px 4px;
+    padding: 10px 16px 6px;
     flex: none;
   }
-  .shop-cat-chip {
-    padding-left: 10px;
+  .shop-cats .chip {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .shop-cats .shop-cat-chip {
+    padding-left: 14px;
+    padding-right: 16px;
   }
   .shop-cat-icon {
     font-size: 1.3rem;
     line-height: 1;
+  }
+  .shop-zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+  }
+  .shop-zoom-btn {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .shop-pantry[data-size='compact'] .shop-grid {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 7px;
+  }
+  .shop-pantry[data-size='compact'] .shop-tile {
+    min-height: 76px;
+    padding: 7px 4px 6px;
+    border-radius: 13px;
+    gap: 4px;
+  }
+  .shop-pantry[data-size='compact'] .shop-emoji {
+    font-size: 1.65rem;
+  }
+  .shop-pantry[data-size='compact'] .shop-name {
+    font-size: 0.74rem;
+  }
+  .shop-pantry[data-size='compact'] .shop-name.long {
+    font-size: 0.68rem;
+  }
+  .shop-pantry[data-size='compact'] .shop-name.xlong {
+    font-size: 0.62rem;
+  }
+  .shop-pantry[data-size='compact'] .shop-qty {
+    min-width: 22px;
+    height: 22px;
+    font-size: 0.74rem;
+    top: 4px;
+    right: 4px;
+  }
+  .shop-pantry[data-size='compact'] .shop-less {
+    width: 24px;
+    height: 24px;
+    font-size: 0.95rem;
+  }
+  .shop-pantry[data-size='dense'] .shop-grid {
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    gap: 5px;
+  }
+  .shop-pantry[data-size='dense'] .shop-tile {
+    min-height: 60px;
+    padding: 5px 3px 4px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .shop-pantry[data-size='dense'] .shop-emoji {
+    font-size: 1.32rem;
+  }
+  .shop-pantry[data-size='dense'] .shop-name {
+    font-size: 0.66rem;
+    line-height: 1.08;
+  }
+  .shop-pantry[data-size='dense'] .shop-name.long {
+    font-size: 0.6rem;
+  }
+  .shop-pantry[data-size='dense'] .shop-name.xlong {
+    font-size: 0.56rem;
+  }
+  .shop-pantry[data-size='dense'] .shop-qty {
+    min-width: 19px;
+    height: 19px;
+    padding: 0 4px;
+    font-size: 0.68rem;
+    top: 3px;
+    right: 3px;
+  }
+  .shop-pantry[data-size='dense'] .shop-less {
+    width: 21px;
+    height: 21px;
+    font-size: 0.85rem;
+    top: 2px;
+    left: 2px;
   }
   .shop-scroll {
     flex: 1;
