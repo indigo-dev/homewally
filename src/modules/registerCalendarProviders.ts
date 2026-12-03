@@ -8,3 +8,4 @@ import '../lib/schoolExtras';
 import '../lib/todos';
 import '../lib/waste';
 import '../lib/cycle';
+import '../lib/meals';

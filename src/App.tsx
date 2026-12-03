@@ -57,6 +57,7 @@ const BirthdaysModule = lazyNamed(() => import('./birthdays/BirthdaysModule'), '
 const MedsModule = lazyNamed(() => import('./meds/MedsModule'), 'MedsModule');
 const WasteModule = lazyNamed(() => import('./waste/WasteModule'), 'WasteModule');
 const CycleModule = lazyNamed(() => import('./cycle/CycleModule'), 'CycleModule');
+const MealsModule = lazyNamed(() => import('./meals/MealsModule'), 'MealsModule');
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
 const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'SettingsPanel');
@@ -73,6 +74,7 @@ const LAZY = [
   MedsModule,
   WasteModule,
   CycleModule,
+  MealsModule,
   WeatherModule,
   TimetableModule,
   FrameModule,
@@ -91,6 +93,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   meds: MedsModule,
   waste: WasteModule,
   cycle: CycleModule,
+  meals: MealsModule,
   frame: FrameModule,
   games: GamesModule,
   ...(isNative ? { apps: AppsModule } : {}),
@@ -537,6 +540,13 @@ export function App() {
                 <ModuleHeader title={t('titles.cycle')} onSettings={() => openSettings(settingsTabForModule('cycle', miniApps))} />
                 <MemberFilter issues={{}} onIssue={() => {}} />
                 <CycleModule />
+              </>
+            )}
+            {module === 'meals' && (
+              <>
+                <ModuleHeader title={t('titles.meals')} onSettings={() => openSettings(settingsTabForModule('meals', miniApps))} />
+                <MemberFilter issues={{}} onIssue={() => {}} />
+                <MealsModule />
               </>
             )}
             {module === 'apps' && isNative && (

@@ -11,7 +11,7 @@ import {
 } from './miniAppsStore';
 
 export type BuiltInMiniAppSettingsId =
-  'timetable' | 'todos' | 'shopping' | 'meds' | 'waste' | 'cycle' | 'weather' | 'frame' | 'games' | 'apps';
+  'timetable' | 'todos' | 'shopping' | 'meds' | 'waste' | 'cycle' | 'meals' | 'weather' | 'frame' | 'games' | 'apps';
 export type MiniAppSettingsPluginId = BuiltInMiniAppSettingsId | `ext:${string}`;
 export type MiniAppSettingsTabId = `miniapp:${MiniAppSettingsPluginId}`;
 
@@ -40,6 +40,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'meds', icon: '💊', core: false, widgets: ['meds'], hasSettingsPlugin: true },
   { id: 'waste', icon: '🗑️', core: false, widgets: ['waste'], hasSettingsPlugin: true },
   { id: 'cycle', icon: '🌸', core: false, widgets: ['cycle'], hasSettingsPlugin: true },
+  { id: 'meals', icon: '🍽️', core: false, widgets: ['meals'], hasSettingsPlugin: true },
   {
     id: 'weather',
     icon: '⛅',
@@ -86,6 +87,7 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
   meds: 'meds',
   waste: 'waste',
   cycle: 'cycle',
+  meals: 'meals',
   weather: 'weather',
   wxWind: 'weather',
   wxPrecip: 'weather',

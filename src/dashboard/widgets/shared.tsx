@@ -9,6 +9,7 @@ import type { Birthday } from '../../lib/birthdays';
 import type { MedLog, Medication } from '../../lib/meds';
 import type { WasteState } from '../../lib/waste';
 import type { CycleDayLog, CycleSettings } from '../../lib/cycle';
+import type { MealsSettings, MealsState } from '../../lib/meals';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
 import { useShopping } from '../../lib/shopping';
@@ -25,6 +26,7 @@ export interface DashPreview {
   meds: { medications: Medication[]; logs: MedLog[] };
   waste: WasteState;
   cycle: { logs: CycleDayLog[]; settings: CycleSettings };
+  meals: { state: MealsState; settings: MealsSettings };
 }
 
 export interface DashData {
