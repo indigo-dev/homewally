@@ -1,7 +1,7 @@
 import type { AppConfig } from '../types';
 import { parseConfig } from './config';
 import { isRecord } from './persisted';
-import { todos } from './todos';
+import { todoSettingsStore, todos } from './todos';
 import { localEvents } from './localEvents';
 import { birthdays } from './birthdays';
 import { medsStore } from './meds';
@@ -20,6 +20,7 @@ import { t } from '../i18n';
 
 export interface BackupData {
   todos?: unknown;
+  todoSettings?: unknown;
   localEvents?: unknown;
   birthdays?: unknown;
   meds?: unknown;
@@ -61,6 +62,7 @@ export function buildBackup(cfg: AppConfig) {
     ...cfg,
     data: {
       todos: todos.get(),
+      todoSettings: todoSettingsStore.get(),
       localEvents: localEvents.get(),
       birthdays: birthdays.get(),
       meds: medsStore.get(),
@@ -116,6 +118,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   const d = raw.data;
   const data: BackupData = {};
   if ('todos' in d) data.todos = d.todos;
+  if ('todoSettings' in d) data.todoSettings = d.todoSettings;
   if ('localEvents' in d) data.localEvents = d.localEvents;
   if ('birthdays' in d) data.birthdays = d.birthdays;
   if ('meds' in d) data.meds = d.meds;
@@ -166,6 +169,7 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   const d = backup.data;
   if (!d) return;
   if ('todos' in d) todos.restore(d.todos);
+  if ('todoSettings' in d) todoSettingsStore.restore(d.todoSettings);
   if ('localEvents' in d) localEvents.restore(d.localEvents);
   if ('birthdays' in d) birthdays.restore(d.birthdays);
   if ('meds' in d) medsStore.restore(d.meds);

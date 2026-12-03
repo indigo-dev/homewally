@@ -489,7 +489,7 @@ export function App() {
             )}
             {module === 'todos' && (
               <>
-                <ModuleHeader title={t('titles.todos')} onSettings={() => openSettings()} />
+                <ModuleHeader title={t('titles.todos')} onSettings={() => openSettings(settingsTabForModule('todos', miniApps))} />
                 <MemberFilter issues={{}} onIssue={() => {}} />
                 <TodoBoard />
               </>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
@@ -11,6 +11,7 @@ import {
   lowStockMeds,
   medShoppingItemId,
   newMedication,
+  slotTimeOf,
   useMeds,
   type MedSlot,
   type Medication,
@@ -23,12 +24,18 @@ import './meds.css';
 
 type MedTab = 'today' | 'plan' | 'history';
 
-const SLOT_ICON: Record<MedSlot, string> = {
-  morning: '🌅',
-  noon: '☀️',
-  evening: '🌆',
-  night: '🌙',
+const SLOT_META: Record<MedSlot, { icon: string; color: string }> = {
+  morning: { icon: '🌅', color: '#f59e0b' },
+  noon: { icon: '☀️', color: '#0ea5e9' },
+  evening: { icon: '🌆', color: '#8b5cf6' },
+  night: { icon: '🌙', color: '#6366f1' },
 };
+
+function stockRatio(med: Medication): number {
+  if (!med.stock) return 1;
+  const maxRef = Math.max(med.stock.lowThreshold * 4, 30, med.stock.remaining);
+  return Math.max(0, Math.min(1, med.stock.remaining / maxRef));
+}
 
 export function MedsModule() {
   const { medications, logs, upsert, remove, toggleActive, toggleDose, logPrn, refill } = useMeds();
@@ -51,6 +58,12 @@ export function MedsModule() {
   const prnMeds = useMemo(() => filteredMeds.filter((m) => m.active && m.schedule.kind === 'prn'), [filteredMeds]);
   const lowMeds = useMemo(() => lowStockMeds(filteredMeds), [filteredMeds]);
   const adherence = useMemo(() => adherenceSummary(filteredMeds, logs, today, 14), [filteredMeds, logs, today]);
+
+  const takenToday = todayDoses.filter((d) => Boolean(d.log)).length;
+  const totalToday = todayDoses.length;
+  const todayPct = totalToday > 0 ? Math.round((takenToday / totalToday) * 100) : 100;
+  const ringCircumference = 2 * Math.PI * 34;
+  const ringOffset = ringCircumference * (1 - todayPct / 100);
 
   const bySlot = useMemo(() => {
     const map = new Map<MedSlot, typeof todayDoses>();
@@ -151,9 +164,9 @@ export function MedsModule() {
       <div className="med-scroll">
         {medications.length === 0 ? (
           <div className="med-empty">
-            <span className="med-empty-icon" aria-hidden>
+            <div className="med-empty-orb" aria-hidden>
               💊
-            </span>
+            </div>
             <h3>{t('meds.emptyTitle')}</h3>
             <p className="muted">{t('meds.emptyHint')}</p>
             <button type="button" className="btn primary" onClick={() => setEditing({ med: newMedication(), isNew: true })}>
@@ -162,6 +175,59 @@ export function MedsModule() {
           </div>
         ) : (
           <>
+            {/* Visual Health Cockpit Strip */}
+            <div className="med-cockpit">
+              <div className={`med-ring-card ${totalToday > 0 && takenToday === totalToday ? 'complete' : ''}`}>
+                <svg className="med-ring" viewBox="0 0 84 84" aria-hidden>
+                  <circle className="med-ring-bg" cx="42" cy="42" r="34" />
+                  <circle
+                    className="med-ring-fg"
+                    cx="42"
+                    cy="42"
+                    r="34"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringOffset}
+                  />
+                  <text x="42" y="46" textAnchor="middle" className="med-ring-txt">
+                    {totalToday > 0 ? `${takenToday}/${totalToday}` : '✓'}
+                  </text>
+                </svg>
+                <div className="med-ring-meta">
+                  <span className="med-kicker">{t('meds.tabToday')}</span>
+                  <strong>
+                    {totalToday === 0
+                      ? t('meds.noneToday')
+                      : takenToday === totalToday
+                        ? t('meds.allTakenToday')
+                        : t('meds.pendingCount', { n: totalToday - takenToday })}
+                  </strong>
+                  <span className="muted small">{fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+                </div>
+              </div>
+
+              <div className="med-dots-card">
+                <div className="med-dots-head">
+                  <span className="med-kicker">{t('meds.adherenceTitle')}</span>
+                  <strong className="med-dots-pct">{adherence.pct} %</strong>
+                </div>
+                <div className="med-dots-strip" aria-hidden>
+                  {[...historyDays].reverse().map((d) => {
+                    const state = d.total === 0 ? 'empty' : d.taken >= d.total ? 'ok' : d.taken > 0 ? 'part' : 'miss';
+                    return (
+                      <div
+                        key={dayKey(d.date)}
+                        className={`med-dot-col ${state}`}
+                        title={`${fmt(d.date, { day: 'numeric', month: 'short' })}: ${d.taken}/${d.total}`}
+                      >
+                        <i />
+                        <span>{fmt(d.date, { weekday: 'narrow' })}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
             {lowMeds.length > 0 && (
               <div className="med-low-banner" role="status">
                 <div className="med-low-title">⚠️ {t('meds.lowStockBanner', { n: lowMeds.length })}</div>
@@ -170,8 +236,10 @@ export function MedsModule() {
                     const onList = shopAddedIds.includes(m.id) || isItemOnShoppingSink(medShoppingItemId(m.id));
                     return (
                       <div key={m.id} className="med-low-row">
-                        <span>
-                          <strong>{m.name}</strong> · {t('meds.remainingCount', { n: m.stock!.remaining })}
+                        <span className="med-low-name">
+                          <span className="med-low-badge">💊</span>
+                          <strong>{m.name}</strong>
+                          <span className="med-low-rem">{t('meds.remainingCount', { n: m.stock!.remaining })}</span>
                         </span>
                         <div className="med-low-actions">
                           {hasShopping && (
@@ -199,67 +267,99 @@ export function MedsModule() {
 
             {tab === 'today' && (
               <div className="med-today">
-                {[...bySlot.entries()].map(([slot, list]) => (
-                  <section key={slot} className="med-slot-sec">
-                    <h3 className="med-slot-head">
-                      <span aria-hidden>{SLOT_ICON[slot]}</span>
-                      <span>{t(`meds.slots.${slot}`)}</span>
-                    </h3>
-                    <div className="med-dose-list">
-                      {list.map(({ med, time, log }) => {
-                        const member = med.memberId ? memberById.get(med.memberId) : undefined;
-                        return (
-                          <button
-                            key={`${med.id}:${slot}`}
-                            type="button"
-                            className={`med-dose-card ${log ? 'taken' : ''}`}
-                            aria-pressed={Boolean(log)}
-                            onClick={() => {
-                              const taken = toggleDose(med.id, todayKey, slot);
-                              playSound(taken ? 'todoDone' : 'shopPop');
-                              haptic('tap');
-                            }}
-                          >
-                            <span className={`med-check ${log ? 'on' : ''}`} aria-hidden>
-                              {log ? '✓' : ''}
-                            </span>
-                            <div className="med-dose-info">
-                              <div className="med-dose-top">
-                                <strong>{med.name}</strong>
-                                {med.dosage && <span className="med-dosage">{med.dosage}</span>}
+                {[...bySlot.entries()].map(([slot, list]) => {
+                  const meta = SLOT_META[slot];
+                  const slotTaken = list.filter((x) => Boolean(x.log)).length;
+                  return (
+                    <section key={slot} className="med-slot-sec" style={{ '--slot-c': meta.color } as CSSProperties}>
+                      <header className="med-slot-head">
+                        <span className="med-slot-orb" aria-hidden>
+                          {meta.icon}
+                        </span>
+                        <h3>{t(`meds.slots.${slot}`)}</h3>
+                        <span className={`med-slot-pill ${slotTaken === list.length ? 'done' : ''}`}>
+                          {slotTaken}/{list.length}
+                        </span>
+                      </header>
+                      <div className="med-dose-list">
+                        {list.map(({ med, time, log }) => {
+                          const member = med.memberId ? memberById.get(med.memberId) : undefined;
+                          const ratio = stockRatio(med);
+                          const isLow = med.stock !== undefined && med.stock.remaining <= med.stock.lowThreshold;
+                          return (
+                            <button
+                              key={`${med.id}:${slot}`}
+                              type="button"
+                              className={`med-dose-card ${log ? 'taken' : ''}`}
+                              style={{ '--card-c': member?.color ?? meta.color } as CSSProperties}
+                              aria-pressed={Boolean(log)}
+                              onClick={() => {
+                                const taken = toggleDose(med.id, todayKey, slot);
+                                playSound(taken ? 'todoDone' : 'shopPop');
+                                haptic('tap');
+                              }}
+                            >
+                              <span className="med-card-accent" aria-hidden />
+                              <span className={`med-check ${log ? 'on' : ''}`} aria-hidden>
+                                {log ? '✓' : '💊'}
+                              </span>
+                              <div className="med-dose-info">
+                                <div className="med-dose-top">
+                                  <strong>{med.name}</strong>
+                                  {med.dosage && <span className="med-dosage-pill">{med.dosage}</span>}
+                                </div>
+                                <div className="med-dose-sub muted">
+                                  <span className="med-time-chip">🕒 {time}</span>
+                                  {med.notes && <span>{med.notes}</span>}
+                                </div>
+                                {med.stock && (
+                                  <div className={`med-mini-meter ${isLow ? 'low' : ''}`}>
+                                    <span className="med-mini-track" aria-hidden>
+                                      <i style={{ width: `${Math.round(ratio * 100)}%` }} />
+                                    </span>
+                                    <small>{med.stock.remaining}</small>
+                                  </div>
+                                )}
                               </div>
-                              <div className="med-dose-sub muted">
-                                <span>{time}</span>
-                                {med.notes && <span> · {med.notes}</span>}
-                                {med.stock && <span> · {t('meds.remainingShort', { n: med.stock.remaining })}</span>}
+                              <div className="med-dose-right">
+                                {member && <Avatar member={member} size={28} ring={false} />}
+                                {log && <span className="med-taken-at">✓ {fmtTime(new Date(log.takenAt))}</span>}
                               </div>
-                            </div>
-                            {member && <Avatar member={member} size={26} ring={false} />}
-                            {log && <span className="med-taken-at">{fmtTime(new Date(log.takenAt))}</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                ))}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })}
 
                 {prnMeds.length > 0 && (
-                  <section className="med-slot-sec">
-                    <h3 className="med-slot-head">
-                      <span aria-hidden>🩹</span>
-                      <span>{t('meds.kindPrn')}</span>
-                    </h3>
+                  <section className="med-slot-sec" style={{ '--slot-c': '#10b981' } as CSSProperties}>
+                    <header className="med-slot-head">
+                      <span className="med-slot-orb" aria-hidden>
+                        🩹
+                      </span>
+                      <h3>{t('meds.kindPrn')}</h3>
+                    </header>
                     <div className="med-dose-list">
                       {prnMeds.map((med) => {
                         const todayLogs = logs.filter((l) => l.medId === med.id && l.date === todayKey && l.slot === 'prn');
                         const lastLog = todayLogs[todayLogs.length - 1];
                         const member = med.memberId ? memberById.get(med.memberId) : undefined;
                         return (
-                          <div key={med.id} className="med-dose-card prn">
+                          <div
+                            key={med.id}
+                            className="med-dose-card prn"
+                            style={{ '--card-c': member?.color ?? '#10b981' } as CSSProperties}
+                          >
+                            <span className="med-card-accent" aria-hidden />
+                            <span className="med-check prn-orb" aria-hidden>
+                              🩹
+                            </span>
                             <div className="med-dose-info">
                               <div className="med-dose-top">
                                 <strong>{med.name}</strong>
-                                {med.dosage && <span className="med-dosage">{med.dosage}</span>}
+                                {med.dosage && <span className="med-dosage-pill">{med.dosage}</span>}
                               </div>
                               <div className="med-dose-sub muted">
                                 {lastLog
@@ -267,18 +367,20 @@ export function MedsModule() {
                                   : med.notes || t('meds.prnNoneToday')}
                               </div>
                             </div>
-                            {member && <Avatar member={member} size={26} ring={false} />}
-                            <button
-                              type="button"
-                              className="btn small primary"
-                              onClick={() => {
-                                logPrn(med.id, todayKey);
-                                playSound('todoDone');
-                                haptic('tap');
-                              }}
-                            >
-                              {t('meds.takeNow')}
-                            </button>
+                            <div className="med-dose-right">
+                              {member && <Avatar member={member} size={26} ring={false} />}
+                              <button
+                                type="button"
+                                className="btn small primary"
+                                onClick={() => {
+                                  logPrn(med.id, todayKey);
+                                  playSound('todoDone');
+                                  haptic('tap');
+                                }}
+                              >
+                                {t('meds.takeNow')}
+                              </button>
+                            </div>
                           </div>
                         );
                       })}
@@ -295,42 +397,72 @@ export function MedsModule() {
                 {filteredMeds.map((med) => {
                   const member = med.memberId ? memberById.get(med.memberId) : undefined;
                   const low = med.stock !== undefined && med.stock.remaining <= med.stock.lowThreshold;
+                  const ratio = stockRatio(med);
                   const onList = shopAddedIds.includes(med.id) || isItemOnShoppingSink(medShoppingItemId(med.id));
                   return (
-                    <article key={med.id} className={`med-plan-card ${med.active ? '' : 'paused'}`}>
+                    <article
+                      key={med.id}
+                      className={`med-plan-card ${med.active ? '' : 'paused'}`}
+                      style={{ '--card-c': member?.color ?? 'var(--accent)' } as CSSProperties}
+                    >
                       <div className="med-plan-head">
-                        <div>
+                        <span className="med-plan-orb" aria-hidden>
+                          💊
+                        </span>
+                        <div className="med-plan-title">
                           <strong>{med.name}</strong>
-                          {med.dosage && <span className="med-dosage"> {med.dosage}</span>}
-                          <div className="muted small">
-                            {med.schedule.kind === 'prn'
-                              ? t('meds.kindPrn')
-                              : med.schedule.slots.map((s) => t(`meds.slots.${s}`)).join(' · ')}
-                          </div>
+                          {med.dosage && <span className="med-dosage-pill">{med.dosage}</span>}
                         </div>
-                        {member && <Avatar member={member} size={28} ring={false} />}
+                        {member && <Avatar member={member} size={30} ring={false} />}
+                      </div>
+
+                      <div className="med-plan-slots">
+                        {med.schedule.kind === 'prn' ? (
+                          <span className="med-slot-tag">🩹 {t('meds.kindPrn')}</span>
+                        ) : (
+                          med.schedule.slots.map((s) => (
+                            <span key={s} className="med-slot-tag" style={{ '--slot-c': SLOT_META[s].color } as CSSProperties}>
+                              {SLOT_META[s].icon} {slotTimeOf(med, s)}
+                            </span>
+                          ))
+                        )}
                       </div>
 
                       {med.stock && (
-                        <div className={`med-stock-line ${low ? 'low' : ''}`}>
-                          <span>📦 {t('meds.remainingCount', { n: med.stock.remaining })}</span>
-                          <div className="med-low-actions">
-                            {hasShopping && (
-                              <button type="button" className="btn small" disabled={onList} onClick={() => putOnShopping(med)}>
-                                {onList ? '✓ 🛒' : '🛒'}
+                        <div className={`med-stock-panel ${low ? 'low' : ''}`}>
+                          <div className="med-stock-top">
+                            <span>📦 {t('meds.remainingCount', { n: med.stock.remaining })}</span>
+                            <div className="med-low-actions">
+                              {hasShopping && (
+                                <button type="button" className="btn small" disabled={onList} onClick={() => putOnShopping(med)}>
+                                  {onList ? '✓ 🛒' : '🛒'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="btn small"
+                                onClick={() => {
+                                  refill(med.id, 10);
+                                  playSound('eventSaved');
+                                }}
+                              >
+                                +10
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              className="btn small"
-                              onClick={() => {
-                                refill(med.id, 30);
-                                playSound('eventSaved');
-                              }}
-                            >
-                              +30
-                            </button>
+                              <button
+                                type="button"
+                                className="btn small"
+                                onClick={() => {
+                                  refill(med.id, 30);
+                                  playSound('eventSaved');
+                                }}
+                              >
+                                +30
+                              </button>
+                            </div>
                           </div>
+                          <span className="med-stock-bar" aria-hidden>
+                            <i style={{ width: `${Math.round(ratio * 100)}%` }} />
+                          </span>
                         </div>
                       )}
 
@@ -350,21 +482,15 @@ export function MedsModule() {
 
             {tab === 'history' && (
               <div className="med-history">
-                <div className="med-adherence-card">
-                  <div className="med-adherence-pct">{adherence.pct} %</div>
-                  <div>
-                    <strong>{t('meds.adherenceTitle')}</strong>
-                    <p className="muted small">{t('meds.adherenceSub', { taken: adherence.taken, total: adherence.scheduled })}</p>
-                  </div>
-                </div>
                 <div className="med-hist-list">
                   {historyDays.map((row) => {
                     const complete = row.total > 0 && row.taken >= row.total;
+                    const pct = row.total > 0 ? Math.round((row.taken / row.total) * 100) : 0;
                     return (
                       <div key={dayKey(row.date)} className={`med-hist-row ${complete ? 'ok' : ''}`}>
                         <span className="med-hist-day">{fmt(row.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
                         <span className="med-hist-bar" aria-hidden>
-                          <i style={{ width: row.total > 0 ? `${Math.round((row.taken / row.total) * 100)}%` : '0%' }} />
+                          <i style={{ width: `${pct}%` }} />
                         </span>
                         <span className="med-hist-val">
                           {row.total > 0 ? `${row.taken}/${row.total}` : '–'}

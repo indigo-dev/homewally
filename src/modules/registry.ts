@@ -10,7 +10,7 @@ import {
   type ToggleableBuiltInId,
 } from './miniAppsStore';
 
-export type BuiltInMiniAppSettingsId = 'timetable' | 'shopping' | 'meds' | 'weather' | 'frame' | 'games' | 'apps';
+export type BuiltInMiniAppSettingsId = 'timetable' | 'todos' | 'shopping' | 'meds' | 'weather' | 'frame' | 'games' | 'apps';
 export type MiniAppSettingsPluginId = BuiltInMiniAppSettingsId | `ext:${string}`;
 export type MiniAppSettingsTabId = `miniapp:${MiniAppSettingsPluginId}`;
 
@@ -33,7 +33,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'dashboard', icon: '🏠', core: true, widgets: ['clock'] },
   { id: 'calendar', icon: '📅', core: true, widgets: ['events', 'family', 'holidays'], settingsTab: 'calendars' },
   { id: 'timetable', icon: '🎒', core: false, widgets: ['timetable'], hasSettingsPlugin: true },
-  { id: 'todos', icon: '📌', core: false, widgets: ['todos'] },
+  { id: 'todos', icon: '📌', core: false, widgets: ['todos'], hasSettingsPlugin: true },
   { id: 'shopping', icon: '🛒', core: false, widgets: ['shopping'], hasSettingsPlugin: true },
   { id: 'birthdays', icon: '🎂', core: false, widgets: ['birthdays', 'birthdayPerson'] },
   { id: 'meds', icon: '💊', core: false, widgets: ['meds'], hasSettingsPlugin: true },

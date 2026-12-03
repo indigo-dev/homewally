@@ -719,6 +719,15 @@ export const de = {
     clear: 'Alle entfernen',
     newNote: '+ Neuer Zettel',
     noFamily: 'Lege zuerst in den Einstellungen die Familie an.',
+    reminderGrouped: '{n} Aufgaben fällig',
+    settingsCalendarTitle: 'Kalender & Erinnerungen',
+    settingsCalendarNote:
+      'Aufgaben mit Fälligkeitsdatum stehen ruhig als Ganztagesereignis im Kalender. Optional erinnert HomeWally morgens zusammengefasst an alle fälligen Aufgaben.',
+    settingsShowInCalendar: 'Aufgaben mit Datum im Kalender anzeigen',
+    settingsShowInCalendarHint: 'Zeigt offene To-dos mit Fälligkeitsdatum als Ganztagesereignis',
+    settingsRemindMorning: 'Morgens an fällige Aufgaben erinnern',
+    settingsRemindMorningHint: 'Erzeugt eine gebündelte Termin-Erinnerung pro Person zur gewählten Uhrzeit',
+    settingsRemindTime: 'Erinnerungs-Uhrzeit',
     nothingDone: 'Noch nichts erledigt.',
     allDone: 'Alles erledigt',
     noneOpen: 'Keine offenen To-dos.',
@@ -1246,6 +1255,7 @@ export const de = {
     },
     miniAppNotes: {
       timetable: 'Klingelzeiten, Pausen & Schulfächer',
+      todos: 'Aufgaben mit Datum im Kalender & Morgen-Erinnerung',
       shopping: 'Symbolstil für Einkaufsliste & Vorrat',
       meds: 'Kalenderanzeige & Zusammenfassung für Einnahmen',
       weather: 'Wettersymbole & gespeicherte Orte',

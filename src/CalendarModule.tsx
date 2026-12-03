@@ -50,6 +50,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const [selected, setSelected] = useState<CalEvent | null>(null);
   const [editingLocal, setEditingLocal] = useState<{ ev: LocalEvent; isNew: boolean } | null>(null);
   const [nonce, setNonce] = useState(0);
+  const [jumpNonce, setJumpNonce] = useState(0);
   const [banner, setBanner] = useState<string | undefined>();
   const [mountedAt] = useState(Date.now);
   const lastInteraction = useRef(mountedAt);
@@ -250,7 +251,10 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
             setDate(anchorForView(v, base, settings.weekStartsOn));
           });
         }}
-        onToday={() => setDate(anchorForView(view, new Date(), settings.weekStartsOn))}
+        onToday={() => {
+          setDate(anchorForView(view, new Date(), settings.weekStartsOn));
+          setJumpNonce((n) => n + 1);
+        }}
         onRefresh={() => setNonce((n) => n + 1)}
         onSettings={onSettings}
         filter={<MemberFilter issues={memberIssues} onIssue={setBanner} />}
@@ -267,6 +271,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
           <TimeGridView
             {...viewProps}
             days={view === 'day' ? 1 : view === 'week' ? 7 : nDays}
+            jumpNonce={jumpNonce}
             onDayCount={setDayCount}
             onOpenTimetable={onOpenTimetable}
           />
