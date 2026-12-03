@@ -169,3 +169,19 @@ HomeWally läuft oft dauerhaft auf **günstigeren Android-Wand-Tablets** mit beg
   - Lazy-Module gestaffelt in Leerlaufphasen vorladen (`preloadWhenIdle` in `src/lib/lazy.ts`), niemals alle Chunks ungebremst gleichzeitig abfeuern.
   - Gehashte Build-Assets (`/assets/*`) im Service Worker (`public/sw.js`) Cache-First ausliefern; View Transitions (`src/lib/transition.ts`) niemals über Polling-Schleifen einfrieren, wenn ein Chunk noch lädt – die Navigation muss auf dem ersten Frame reagieren.
   - Beim App-Start keine großen Binärdaten (z. B. volle Foto-Blobs aus IndexedDB) vorab komplett einlesen und größere synchrone Parse-/Cache-Arbeit (`localStorage`, ICS) vom Render-Pfad entkoppeln.
+
+---
+
+## 12. Visueller Qualitätsanspruch & Personen-/Avatar-Standard
+
+HomeWally ist ein sichtbares Wand-Tablet-Dashboard – jede neue Mini-App, Unteransicht und Erweiterung muss auf **hochwertigem, modernem Webdesign-Niveau** umgesetzt werden (niemals schlichte Textlisten, nackte Formulare oder minimale „Pflichtübungen“):
+
+- **Visuell statt textlastig:**
+  - Informationen zuerst **visuell erfassbar** gestalten: klare Hierarchie, aussagekräftige Icons/Embleme, dezente Farbcodierung (`color-mix(...)` auf Design-Tokens), taktile Karten mit Akzentbalken, Fortschrittsringe/-balken, SVG-Charts/Heatmaps, Kalenderblätter oder illustrierte Schnell-Kacheln (wie im Einkaufsvorrat, Wetter-Cockpit oder Medikamenten-Cockpit).
+  - Status, Dringlichkeit, Fortschritt und Kategorien auf einen Blick (aus Armeslänge am Wand-Tablet) erkennbar machen – Text unterstützt die Visualisierung, ersetzt sie nicht.
+  - Moderne, ruhige UI-Techniken (CSS Grid/Subgrid, Container-Anpassung, `color-mix`, SVG-Grafiken, sanfte Hover-/Active-Zustände) nutzen und konsequent über alle 6 Designs sowie Hell-/Dunkelmodus absichern.
+- **Personen-Darstellung & Avatare (ausnahmslos Pflicht):**
+  - **Immer Avatare verwenden:** Überall dort, wo Familienmitglieder oder Personen vorkommen (Karten, Listen, Banner, Zuordnungen, Badges, Dialoge, Filter), **muss** `<Avatar />` / `<AvatarStack />` aus `src/components/Avatar.tsx` (inkl. Personenfarbe) verwendet werden – niemals nur nackte Namen oder anonyme Punkte.
+  - **Keine `<select>`-Dropdowns für Personen:** Die Auswahl oder Zuordnung von Personen in Formularen, Editoren und Panels darf **niemals** als `<select>`-Dropdown umgesetzt werden. Immer taktile, Touch-freundliche **Avatar-Pills** (`.chip` mit `<Avatar />`, Personenfarbe und Name, wie in `TodoEditor.tsx`) nutzen.
+  - **Einheitliche Personen-Filter-Pills oben im Modul:** Jedes Modul und jede Mini-App mit personenbezogenen Daten (Kalender, To-dos, Medikamente, Schule/Stundenplan, Training, Studium usw.) **muss** oben die einheitlichen Personen-Pills mit Avataren bereitstellen – im Regelfall direkt über `<MemberFilter />` aus `src/components/Header.tsx` (angebunden an den globalen `selectedIds`-Filter) oder bei teilmengen-spezifischen Modulen (z. B. nur Schulkinder) über `<nav className="filterbar">` mit `<MemberChip />`.
+

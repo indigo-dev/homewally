@@ -54,6 +54,36 @@ function supplyIcon(name: string): string {
   return '✏️';
 }
 
+function KidPills({ kids, value, onChange }: { kids: Member[]; value: string; onChange: (id: string) => void }) {
+  if (kids.length === 0) return null;
+  return (
+    <div className="sx-kid-pills" role="group" aria-label={t('timetable.kids')}>
+      <button type="button" className={`chip ${value === '' ? 'on' : 'off'}`} aria-pressed={value === ''} onClick={() => onChange('')}>
+        {t('schoolExtras.forAllKids')}
+      </button>
+      {kids.map((k) => {
+        const on = value === k.id;
+        return (
+          <button
+            key={k.id}
+            type="button"
+            className={`chip ${on ? 'on' : 'off'}`}
+            style={{
+              borderColor: on ? k.color : undefined,
+              background: on ? `color-mix(in srgb, ${k.color} 22%, var(--surface))` : undefined,
+            }}
+            aria-pressed={on}
+            onClick={() => onChange(k.id)}
+          >
+            <Avatar member={k} size={22} ring={false} />
+            {k.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; selectedKidId?: string }) {
   const { school, paint, memberById } = useStore();
   const { supplies, addSupply, toggleSupply, removeSupply } = useSchoolExtras();
@@ -195,16 +225,7 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
         <div className="sx-picker-head">
           <h3>✏️ {t('schoolExtras.addSupplyTitle')}</h3>
           <div className="sx-picker-ctx">
-            {kids.length > 0 && (
-              <select value={memberId} onChange={(e) => setMemberId(e.target.value)} aria-label={t('timetable.kids')}>
-                <option value="">{t('schoolExtras.forAllKids')}</option>
-                {kids.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.name}
-                  </option>
-                ))}
-              </select>
-            )}
+            <KidPills kids={kids} value={memberId} onChange={setMemberId} />
             <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} aria-label={t('schoolExtras.subjectGeneral')}>
               <option value="">{t('schoolExtras.subjectGeneral')}</option>
               {visibleSubjects.map((sub) => (
@@ -260,25 +281,29 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
             <span className="sx-count">{have.length}</span>
           </h3>
           <div className="sx-have-chips">
-            {have.map((s) => (
-              <div key={s.id} className="sx-have-pill">
-                <button
-                  type="button"
-                  className="sx-have-btn"
-                  aria-label={t('schoolExtras.markNeeded')}
-                  onClick={() => {
-                    toggleSupply(s.id);
-                    playSound('shopPop');
-                  }}
-                >
-                  <span>{supplyIcon(s.name)}</span>
-                  <span>{s.name}</span>
-                </button>
-                <button type="button" className="sx-have-del" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
-                  ✕
-                </button>
-              </div>
-            ))}
+            {have.map((s) => {
+              const kid = s.memberId ? memberById.get(s.memberId) : undefined;
+              return (
+                <div key={s.id} className="sx-have-pill">
+                  <button
+                    type="button"
+                    className="sx-have-btn"
+                    aria-label={t('schoolExtras.markNeeded')}
+                    onClick={() => {
+                      toggleSupply(s.id);
+                      playSound('shopPop');
+                    }}
+                  >
+                    <span>{supplyIcon(s.name)}</span>
+                    {kid && <Avatar member={kid} size={16} ring={false} />}
+                    <span>{s.name}</span>
+                  </button>
+                  <button type="button" className="sx-have-del" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
+                    ✕
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
@@ -394,7 +419,8 @@ export function SchoolExamsAndPackPanel({ kids, selectedKidId }: { kids: Member[
           </div>
         )}
 
-        <form className="sx-form" onSubmit={submitExam}>
+        <form className="sx-form sx-exam-form" onSubmit={submitExam}>
+          <KidPills kids={kids} value={memberId} onChange={setMemberId} />
           <input
             type="text"
             value={title}
@@ -402,16 +428,6 @@ export function SchoolExamsAndPackPanel({ kids, selectedKidId }: { kids: Member[
             placeholder={t('schoolExtras.examTitlePlaceholder')}
           />
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          {kids.length > 0 && (
-            <select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
-              <option value="">{t('schoolExtras.forAllKids')}</option>
-              {kids.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
-                </option>
-              ))}
-            </select>
-          )}
           <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
             <option value="">{t('schoolExtras.subjectGeneral')}</option>
             {[...subjects.values()].map((sub) => (

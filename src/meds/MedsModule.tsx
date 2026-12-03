@@ -39,20 +39,20 @@ function stockRatio(med: Medication): number {
 
 export function MedsModule() {
   const { medications, logs, upsert, remove, toggleActive, toggleDose, logPrn, refill } = useMeds();
-  const { members, memberById } = useStore();
+  const { memberById, selectedIds } = useStore();
   const hasShopping = useHasShoppingSink();
   const today = useToday();
   const todayKey = dayKey(today);
 
   const [tab, setTab] = useState<MedTab>('today');
-  const [memberFilter, setMemberFilter] = useState<string>('all');
   const [editing, setEditing] = useState<{ med: Medication; isNew: boolean } | null>(null);
   const [shopAddedIds, setShopAddedIds] = useState<string[]>([]);
 
   const filteredMeds = useMemo(
-    () => (memberFilter === 'all' ? medications : medications.filter((m) => m.memberId === memberFilter)),
-    [medications, memberFilter],
+    () => (selectedIds.size === 0 ? medications : medications.filter((m) => m.memberId && selectedIds.has(m.memberId))),
+    [medications, selectedIds],
   );
+  const defaultNewMemberId = selectedIds.size === 1 ? [...selectedIds][0] : undefined;
 
   const todayDoses = useMemo(() => dueDosesForDay(filteredMeds, logs, today), [filteredMeds, logs, today]);
   const prnMeds = useMemo(() => filteredMeds.filter((m) => m.active && m.schedule.kind === 'prn'), [filteredMeds]);
@@ -93,9 +93,6 @@ export function MedsModule() {
     setShopAddedIds((cur) => (cur.includes(med.id) ? cur : [...cur, med.id]));
   };
 
-  const usedMemberIds = useMemo(() => new Set(medications.map((m) => m.memberId).filter(Boolean)), [medications]);
-  const filterMembers = useMemo(() => members.filter((m) => usedMemberIds.has(m.id)), [members, usedMemberIds]);
-
   return (
     <div className="med-mod">
       <div className="med-toolbar">
@@ -129,32 +126,13 @@ export function MedsModule() {
           </button>
         </div>
 
-        {filterMembers.length > 1 && (
-          <div className="med-member-filter">
-            <button type="button" className={`chip ${memberFilter === 'all' ? 'on' : ''}`} onClick={() => setMemberFilter('all')}>
-              {t('common.all')}
-            </button>
-            {filterMembers.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className={`chip ${memberFilter === m.id ? 'on' : ''}`}
-                onClick={() => setMemberFilter(m.id)}
-              >
-                <Avatar member={m} size={20} ring={false} />
-                {m.name}
-              </button>
-            ))}
-          </div>
-        )}
-
         <div style={{ flex: 1 }} />
         <button
           type="button"
           className="btn primary"
           onClick={() => {
             haptic('tap');
-            setEditing({ med: newMedication(memberFilter === 'all' ? undefined : memberFilter), isNew: true });
+            setEditing({ med: newMedication(defaultNewMemberId), isNew: true });
           }}
         >
           {t('meds.addBtn')}
@@ -234,10 +212,12 @@ export function MedsModule() {
                 <div className="med-low-items">
                   {lowMeds.map((m) => {
                     const onList = shopAddedIds.includes(m.id) || isItemOnShoppingSink(medShoppingItemId(m.id));
+                    const mMember = m.memberId ? memberById.get(m.memberId) : undefined;
                     return (
                       <div key={m.id} className="med-low-row">
                         <span className="med-low-name">
                           <span className="med-low-badge">💊</span>
+                          {mMember && <Avatar member={mMember} size={22} ring={false} />}
                           <strong>{m.name}</strong>
                           <span className="med-low-rem">{t('meds.remainingCount', { n: m.stock!.remaining })}</span>
                         </span>
