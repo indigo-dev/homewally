@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { t, useLanguage } from '../i18n';
 import { updateGamesSettings, useGamesSettings } from '../games/store';
 import { useMeds } from '../lib/meds';
+import { useTodoSettings } from '../lib/todos';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -25,6 +26,7 @@ export function MiniAppSettingsTab({
   onOpenExtSettings?: (extId: string) => void;
 }) {
   if (pluginId === 'timetable') return <TimetableSettingsContent />;
+  if (pluginId === 'todos') return <TodosSettingsPlugin />;
   if (pluginId === 'shopping') return <ShoppingSettingsPlugin />;
   if (pluginId === 'meds') return <MedsSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
@@ -33,6 +35,45 @@ export function MiniAppSettingsTab({
   if (pluginId === 'apps') return <AppsSettingsPlugin />;
   if (pluginId.startsWith('ext:')) return <ExternalMiniAppSettingsPlugin extId={pluginId.slice(4)} onOpenExtSettings={onOpenExtSettings} />;
   return null;
+}
+
+function TodosSettingsPlugin() {
+  const { settings, updateSettings } = useTodoSettings();
+  return (
+    <div className="form">
+      <Group title={t('todos.settingsCalendarTitle')} note={t('todos.settingsCalendarNote')}>
+        <div className="set-card">
+          <Row label={t('todos.settingsShowInCalendar')} hint={t('todos.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(v) => updateSettings({ showInCalendar: v })}
+              label={t('todos.settingsShowInCalendar')}
+            />
+          </Row>
+          {settings.showInCalendar && (
+            <>
+              <Row label={t('todos.settingsRemindMorning')} hint={t('todos.settingsRemindMorningHint')}>
+                <Switch
+                  checked={settings.remindMorning}
+                  onChange={(v) => updateSettings({ remindMorning: v })}
+                  label={t('todos.settingsRemindMorning')}
+                />
+              </Row>
+              {settings.remindMorning && (
+                <Row label={t('todos.settingsRemindTime')}>
+                  <input
+                    type="time"
+                    value={settings.remindTime}
+                    onChange={(e) => e.target.value && updateSettings({ remindTime: e.target.value })}
+                  />
+                </Row>
+              )}
+            </>
+          )}
+        </div>
+      </Group>
+    </div>
+  );
 }
 
 function ShoppingSettingsPlugin() {

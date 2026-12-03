@@ -717,6 +717,15 @@ export const en: Messages = {
     clear: 'Remove all',
     newNote: '+ New note',
     noFamily: 'First add the family in the settings.',
+    reminderGrouped: '{n} tasks due',
+    settingsCalendarTitle: 'Calendar & reminders',
+    settingsCalendarNote:
+      'Tasks with a due date appear calmly as all-day events in the calendar. Optionally, HomeWally sends a grouped morning reminder for due tasks.',
+    settingsShowInCalendar: 'Show tasks with due date in calendar',
+    settingsShowInCalendarHint: 'Displays open to-dos with a due date as all-day events',
+    settingsRemindMorning: 'Morning reminder for due tasks',
+    settingsRemindMorningHint: 'Creates a grouped reminder per person at the chosen time',
+    settingsRemindTime: 'Reminder time',
     nothingDone: 'Nothing done yet.',
     allDone: 'All done',
     noneOpen: 'No open to-dos.',
@@ -1244,6 +1253,7 @@ export const en: Messages = {
     },
     miniAppNotes: {
       timetable: 'Bell times, breaks & school subjects',
+      todos: 'Due tasks in calendar & morning reminder',
       shopping: 'Symbol style for shopping list & pantry',
       meds: 'Calendar display & grouping for scheduled doses',
       weather: 'Weather icons & saved locations',

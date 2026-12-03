@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
@@ -10,6 +10,49 @@ import { playSound } from '../lib/sounds';
 import { addToShoppingSink, isItemOnShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import type { Member } from '../types';
+
+const PRESET_VISUAL: Record<SupplyPresetId, { icon: string; color: string }> = {
+  gridA4: { icon: '📘', color: '#3b82f6' },
+  linedA4: { icon: '📗', color: '#10b981' },
+  gridA5: { icon: '📓', color: '#6366f1' },
+  linedA5: { icon: '📔', color: '#14b8a6' },
+  vocabA5: { icon: '📙', color: '#f59e0b' },
+  vocabA4: { icon: '📕', color: '#ef4444' },
+  musicBook: { icon: '🎵', color: '#ec4899' },
+  drawingPad: { icon: '🎨', color: '#a855f7' },
+  folder: { icon: '📂', color: '#0ea5e9' },
+  ruler: { icon: '📏', color: '#f97316' },
+  setSquare: { icon: '📐', color: '#0284c7' },
+  compass: { icon: '🧭', color: '#64748b' },
+  pen: { icon: '🖋️', color: '#4f46e5' },
+  pencil: { icon: '✏️', color: '#eab308' },
+  coloredPencils: { icon: '🖍️', color: '#f43f5e' },
+  eraser: { icon: '🧽', color: '#fb7185' },
+  sharpener: { icon: '⚙️', color: '#64748b' },
+  glue: { icon: '🧴', color: '#22c55e' },
+  scissors: { icon: '✂️', color: '#ef4444' },
+  gymBag: { icon: '👟', color: '#14b8a6' },
+};
+
+function supplyIcon(name: string): string {
+  const low = name.toLowerCase();
+  if (low.includes('vokabel') || low.includes('vocab')) return '📙';
+  if (low.includes('kariert') || low.includes('squared')) return '📘';
+  if (low.includes('liniert') || low.includes('lined')) return '📗';
+  if (low.includes('noten') || low.includes('music')) return '🎵';
+  if (low.includes('zeichen') || low.includes('drawing')) return '🎨';
+  if (low.includes('hefter') || low.includes('folder')) return '📂';
+  if (low.includes('geodreieck') || low.includes('set square')) return '📐';
+  if (low.includes('lineal') || low.includes('ruler')) return '📏';
+  if (low.includes('zirkel') || low.includes('compass')) return '🧭';
+  if (low.includes('füller') || low.includes('pen')) return '🖋️';
+  if (low.includes('buntstift') || low.includes('colour')) return '🖍️';
+  if (low.includes('radier') || low.includes('eraser')) return '🧽';
+  if (low.includes('klebe') || low.includes('glue')) return '🧴';
+  if (low.includes('schere') || low.includes('scissor')) return '✂️';
+  if (low.includes('turn') || low.includes('pe ')) return '👟';
+  return '✏️';
+}
 
 export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; selectedKidId?: string }) {
   const { school, paint, memberById } = useStore();
@@ -50,8 +93,13 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
     setDetail('');
   };
 
-  const pickPreset = (preset: SupplyPresetId) => {
-    setName(t(`schoolExtras.presets.${preset}`));
+  const quickAddPreset = (preset: SupplyPresetId) => {
+    addSupply({
+      name: t(`schoolExtras.presets.${preset}`),
+      memberId: memberId || undefined,
+      subjectId: subjectId || undefined,
+    });
+    playSound('shopPop');
     haptic('tap');
   };
 
@@ -64,14 +112,128 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
 
   return (
     <div className="sx-wrap">
+      {/* Needed supplies first – immediately actionable */}
+      <section className="sx-section">
+        <div className="sx-sec-bar">
+          <h3 className="sx-sec-head">
+            <span className="sx-sec-orb" aria-hidden>
+              🎒
+            </span>
+            {t('schoolExtras.neededTitle')}
+            <span className="sx-count">{needed.length}</span>
+          </h3>
+        </div>
+        {needed.length === 0 ? (
+          <div className="sx-empty-pill">
+            <span aria-hidden>✨</span>
+            <span>{t('schoolExtras.noneNeeded')}</span>
+          </div>
+        ) : (
+          <div className="sx-supply-grid">
+            {needed.map((s) => {
+              const kid = s.memberId ? memberById.get(s.memberId) : undefined;
+              const sub = s.subjectId ? subjects.get(s.subjectId) : undefined;
+              const onList = shopAddedIds.includes(s.id) || isItemOnShoppingSink(schoolShoppingItemId(s.id));
+              return (
+                <div
+                  key={s.id}
+                  className="sx-supply-card"
+                  style={{ '--sub-c': sub?.color ?? kid?.color ?? 'var(--accent)' } as CSSProperties}
+                >
+                  <span className="sx-supply-bar" aria-hidden />
+                  <button
+                    type="button"
+                    className="sx-supply-orb"
+                    aria-label={t('schoolExtras.markHave')}
+                    title={t('schoolExtras.markHave')}
+                    onClick={() => {
+                      toggleSupply(s.id);
+                      playSound('todoDone');
+                      haptic('tap');
+                    }}
+                  >
+                    {supplyIcon(s.name)}
+                  </button>
+                  <div className="sx-row-main">
+                    <strong>
+                      {s.name}
+                      {s.detail && <span className="muted"> · {s.detail}</span>}
+                    </strong>
+                    <div className="sx-row-tags">
+                      {sub && (
+                        <span className="sx-tag sub" style={{ '--sub-c': sub.color } as CSSProperties}>
+                          {sub.name}
+                        </span>
+                      )}
+                      {kid && (
+                        <span className="sx-tag kid">
+                          <Avatar member={kid} size={16} ring={false} />
+                          {kid.name}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="sx-supply-actions">
+                    {hasShopping && (
+                      <button type="button" className="btn small" disabled={onList} onClick={() => putOnShopping(s)}>
+                        {onList ? '✓ 🛒' : '🛒'}
+                      </button>
+                    )}
+                    <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Visual pantry-style supply picker */}
       <section className="sx-card">
-        <h3>✏️ {t('schoolExtras.addSupplyTitle')}</h3>
-        <div className="sx-presets" aria-label={t('schoolExtras.presetsLabel')}>
-          {SUPPLY_PRESETS.map((p) => (
-            <button key={p} type="button" className="chip" onClick={() => pickPreset(p)}>
-              {t(`schoolExtras.presets.${p}`)}
-            </button>
-          ))}
+        <div className="sx-picker-head">
+          <h3>✏️ {t('schoolExtras.addSupplyTitle')}</h3>
+          <div className="sx-picker-ctx">
+            {kids.length > 0 && (
+              <select value={memberId} onChange={(e) => setMemberId(e.target.value)} aria-label={t('timetable.kids')}>
+                <option value="">{t('schoolExtras.forAllKids')}</option>
+                {kids.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} aria-label={t('schoolExtras.subjectGeneral')}>
+              <option value="">{t('schoolExtras.subjectGeneral')}</option>
+              {visibleSubjects.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="sx-tile-grid" aria-label={t('schoolExtras.presetsLabel')}>
+          {SUPPLY_PRESETS.map((p) => {
+            const vis = PRESET_VISUAL[p];
+            return (
+              <button
+                key={p}
+                type="button"
+                className="sx-tile"
+                style={{ '--tile-c': vis.color } as CSSProperties}
+                onClick={() => quickAddPreset(p)}
+              >
+                <span className="sx-tile-icon" aria-hidden>
+                  {vis.icon}
+                </span>
+                <span className="sx-tile-label">{t(`schoolExtras.presets.${p}`)}</span>
+              </button>
+            );
+          })}
         </div>
 
         <form className="sx-form" onSubmit={submit}>
@@ -82,110 +244,37 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
             onChange={(e) => setDetail(e.target.value)}
             placeholder={t('schoolExtras.supplyDetailPlaceholder')}
           />
-          {kids.length > 0 && (
-            <select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
-              <option value="">{t('schoolExtras.forAllKids')}</option>
-              {kids.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-            <option value="">{t('schoolExtras.subjectGeneral')}</option>
-            {visibleSubjects.map((sub) => (
-              <option key={sub.id} value={sub.id}>
-                {sub.name}
-              </option>
-            ))}
-          </select>
           <button type="submit" className="btn primary" disabled={!name.trim()}>
             {t('common.add')}
           </button>
         </form>
       </section>
 
-      <section className="sx-section">
-        <h3 className="sx-sec-head">
-          {t('schoolExtras.neededTitle')} <span className="sx-count">{needed.length}</span>
-        </h3>
-        {needed.length === 0 ? (
-          <p className="muted small">{t('schoolExtras.noneNeeded')}</p>
-        ) : (
-          <div className="sx-list">
-            {needed.map((s) => {
-              const kid = s.memberId ? memberById.get(s.memberId) : undefined;
-              const sub = s.subjectId ? subjects.get(s.subjectId) : undefined;
-              const onList = shopAddedIds.includes(s.id) || isItemOnShoppingSink(schoolShoppingItemId(s.id));
-              return (
-                <div key={s.id} className="sx-row">
-                  <button
-                    type="button"
-                    className="sx-check"
-                    aria-label={t('schoolExtras.markHave')}
-                    onClick={() => {
-                      toggleSupply(s.id);
-                      playSound('todoDone');
-                      haptic('tap');
-                    }}
-                  />
-                  <div className="sx-row-main">
-                    <strong>
-                      {s.name}
-                      {s.detail && <span className="muted"> · {s.detail}</span>}
-                    </strong>
-                    <div className="sx-row-tags">
-                      {sub && <span className="sx-tag">{sub.name}</span>}
-                      {kid && (
-                        <span className="sx-tag kid">
-                          <Avatar member={kid} size={16} ring={false} />
-                          {kid.name}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  {hasShopping && (
-                    <button type="button" className="btn small" disabled={onList} onClick={() => putOnShopping(s)}>
-                      {onList ? `✓ 🛒` : `🛒 ${t('schoolExtras.toShopping')}`}
-                    </button>
-                  )}
-                  <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
-                    ✕
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
       {have.length > 0 && (
         <section className="sx-section">
           <h3 className="sx-sec-head">
-            {t('schoolExtras.haveTitle')} <span className="sx-count">{have.length}</span>
+            <span className="sx-sec-orb ok" aria-hidden>
+              ✓
+            </span>
+            {t('schoolExtras.haveTitle')}
+            <span className="sx-count">{have.length}</span>
           </h3>
-          <div className="sx-list">
+          <div className="sx-have-chips">
             {have.map((s) => (
-              <div key={s.id} className="sx-row done">
+              <div key={s.id} className="sx-have-pill">
                 <button
                   type="button"
-                  className="sx-check on"
+                  className="sx-have-btn"
                   aria-label={t('schoolExtras.markNeeded')}
                   onClick={() => {
                     toggleSupply(s.id);
                     playSound('shopPop');
                   }}
                 >
-                  ✓
+                  <span>{supplyIcon(s.name)}</span>
+                  <span>{s.name}</span>
                 </button>
-                <div className="sx-row-main">
-                  <strong>
-                    {s.name}
-                    {s.detail && <span className="muted"> · {s.detail}</span>}
-                  </strong>
-                </div>
-                <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
+                <button type="button" className="sx-have-del" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
                   ✕
                 </button>
               </div>
@@ -248,8 +337,63 @@ export function SchoolExamsAndPackPanel({ kids, selectedKidId }: { kids: Member[
   return (
     <div className="sx-wrap">
       <section className="sx-card">
-        <h3>📝 {t('schoolExtras.examsTitle')}</h3>
-        <p className="muted small">{t('schoolExtras.examsCalendarNote')}</p>
+        <div className="sx-sec-bar">
+          <h3 className="sx-sec-head">
+            <span className="sx-sec-orb" aria-hidden>
+              📝
+            </span>
+            {t('schoolExtras.examsTitle')}
+          </h3>
+          <span className="muted small">{t('schoolExtras.examsCalendarNote')}</span>
+        </div>
+
+        {upcomingExams.length === 0 ? (
+          <div className="sx-empty-pill">
+            <span aria-hidden>📅</span>
+            <span>{t('schoolExtras.noExams')}</span>
+          </div>
+        ) : (
+          <div className="sx-exam-grid">
+            {upcomingExams.map((ex) => {
+              const [y, m, d] = ex.date.split('-').map(Number);
+              const exDate = new Date(y, m - 1, d);
+              const days = Math.round((startOfDay(exDate).getTime() - startOfDay(today).getTime()) / 86_400_000);
+              const kid = ex.memberId ? memberById.get(ex.memberId) : undefined;
+              const sub = ex.subjectId ? subjects.get(ex.subjectId) : undefined;
+              return (
+                <article
+                  key={ex.id}
+                  className={`sx-exam-card ${days <= 3 ? 'soon' : ''}`}
+                  style={{ '--sub-c': sub?.color ?? kid?.color ?? 'var(--accent)' } as CSSProperties}
+                >
+                  <div className="sx-cal-leaf" aria-hidden>
+                    <span className="sx-cal-month">{fmt(exDate, { month: 'short' })}</span>
+                    <strong className="sx-cal-day">{d}</strong>
+                  </div>
+                  <div className="sx-row-main">
+                    <strong>{ex.title}</strong>
+                    {ex.notes && <span className="muted small">{ex.notes}</span>}
+                    <div className="sx-row-tags">
+                      <span className={`sx-tag ${days <= 3 ? 'soon' : 'accent'}`}>
+                        {days === 0 ? t('common.today') : days === 1 ? t('common.tomorrow') : t('dashboard.inDays', { n: days })}
+                      </span>
+                      {kid && (
+                        <span className="sx-tag kid">
+                          <Avatar member={kid} size={16} ring={false} />
+                          {kid.name}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeExam(ex.id)}>
+                    ✕
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
         <form className="sx-form" onSubmit={submitExam}>
           <input
             type="text"
@@ -286,46 +430,18 @@ export function SchoolExamsAndPackPanel({ kids, selectedKidId }: { kids: Member[
             {t('common.add')}
           </button>
         </form>
-
-        {upcomingExams.length === 0 ? (
-          <p className="muted small">{t('schoolExtras.noExams')}</p>
-        ) : (
-          <div className="sx-list">
-            {upcomingExams.map((ex) => {
-              const [y, m, d] = ex.date.split('-').map(Number);
-              const exDate = new Date(y, m - 1, d);
-              const days = Math.round((startOfDay(exDate).getTime() - startOfDay(today).getTime()) / 86_400_000);
-              const kid = ex.memberId ? memberById.get(ex.memberId) : undefined;
-              return (
-                <div key={ex.id} className="sx-row">
-                  <div className="sx-row-main">
-                    <strong>📝 {ex.title}</strong>
-                    <div className="sx-row-tags">
-                      <span className="sx-tag">{fmt(exDate, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                      <span className="sx-tag accent">
-                        {days === 0 ? t('common.today') : days === 1 ? t('common.tomorrow') : t('dashboard.inDays', { n: days })}
-                      </span>
-                      {kid && (
-                        <span className="sx-tag kid">
-                          <Avatar member={kid} size={16} ring={false} />
-                          {kid.name}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeExam(ex.id)}>
-                    ✕
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </section>
 
       <section className="sx-card">
-        <h3>🎒 {t('schoolExtras.packHintsTitle')}</h3>
-        <p className="muted small">{t('schoolExtras.packHintsNote')}</p>
+        <div className="sx-sec-bar">
+          <h3 className="sx-sec-head">
+            <span className="sx-sec-orb" aria-hidden>
+              🎒
+            </span>
+            {t('schoolExtras.packHintsTitle')}
+          </h3>
+          <span className="muted small">{t('schoolExtras.packHintsNote')}</span>
+        </div>
         {usedSubjectIds.length === 0 ? (
           <p className="muted small">{t('schoolExtras.packHintsEmpty')}</p>
         ) : (
@@ -334,8 +450,11 @@ export function SchoolExamsAndPackPanel({ kids, selectedKidId }: { kids: Member[
               const sub = subjects.get(id);
               if (!sub) return null;
               return (
-                <label key={id} className="sx-pack-row">
-                  <span className="sx-pack-sub">{sub.name}</span>
+                <label key={id} className="sx-pack-card" style={{ '--sub-c': sub.color } as CSSProperties}>
+                  <div className="sx-pack-head">
+                    <span className="sx-pack-badge">{sub.short}</span>
+                    <span className="sx-pack-sub">{sub.name}</span>
+                  </div>
                   <input
                     type="text"
                     value={packHints[id] ?? ''}

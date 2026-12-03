@@ -64,6 +64,7 @@ export function useSnapScroll({
   stepPx,
   anchorKey,
   paused = false,
+  edgeMargin = 0,
   onShift,
   onLiveShift,
 }: {
@@ -73,16 +74,22 @@ export function useSnapScroll({
   stepPx: number;
   anchorKey: string | number;
   paused?: boolean;
+  /**
+   * When > 0, scrolling inside the inner tape `[edgeMargin .. 2*before - edgeMargin]` NEVER triggers
+   * a React re-render or scrollLeft rebase – it behaves like a continuous native wallpaper.
+   * Only when the scroll settles within `edgeMargin` steps of either end does it silently recenter.
+   */
+  edgeMargin?: number;
   onShift?: (delta: number) => void;
   onLiveShift?: (delta: number) => void;
 }) {
   const onShiftRef = useRef(onShift);
   const onLiveShiftRef = useRef(onLiveShift);
-  const liveRef = useRef({ before, stepPx, paused });
+  const liveRef = useRef({ before, stepPx, paused, edgeMargin });
   useLayoutEffect(() => {
     onShiftRef.current = onShift;
     onLiveShiftRef.current = onLiveShift;
-    liveRef.current = { before, stepPx, paused };
+    liveRef.current = { before, stepPx, paused, edgeMargin };
   });
 
   const touchCountRef = useRef(0);
@@ -91,13 +98,15 @@ export function useSnapScroll({
   const idleTimerRef = useRef<number | undefined>(undefined);
   const lastLiveDeltaRef = useRef(0);
   const rafRef = useRef<number | undefined>(undefined);
+  const subPixelCarryRef = useRef(0);
 
   // Synchronously recenter the scroll container whenever the anchor commits or step width/height changes.
   useLayoutEffect(() => {
     lastLiveDeltaRef.current = 0;
     const el = ref.current;
     if (!el || stepPx <= 0) return;
-    const rest = before * stepPx;
+    const rest = before * stepPx + subPixelCarryRef.current;
+    subPixelCarryRef.current = 0;
     const prop = axis === 'x' ? 'scrollLeft' : 'scrollTop';
     if (Math.abs(el[prop] - rest) > 0.5) {
       window.clearTimeout(idleTimerRef.current);
@@ -135,16 +144,21 @@ export function useSnapScroll({
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = undefined;
       }
-      const { before: b, stepPx: s, paused: p } = liveRef.current;
+      const { before: b, stepPx: s, paused: p, edgeMargin: margin } = liveRef.current;
       if (p || isInteracting() || s <= 0 || performance.now() < ignoreUntilRef.current) return;
       const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
       const delta = snapDelta(pos, s, b);
-      if (delta !== 0) onShiftRef.current?.(delta);
+      if (delta === 0) return;
+      // Continuous wallpaper mode: stay on the native tape without re-rendering until near an edge
+      if (margin > 0 && Math.abs(delta) < Math.max(1, b - margin)) return;
+      // Preserve exact sub-pixel position across recenter so the tape never visibly jumps
+      subPixelCarryRef.current = margin > 0 ? pos - (b + delta) * s : 0;
+      onShiftRef.current?.(delta);
     };
 
     const scheduleIdle = () => {
       window.clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = window.setTimeout(commit, 140);
+      idleTimerRef.current = window.setTimeout(commit, liveRef.current.edgeMargin > 0 ? 220 : 140);
     };
 
     const onPointerDown = (e: PointerEvent) => {

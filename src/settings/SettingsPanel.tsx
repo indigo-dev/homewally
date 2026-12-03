@@ -48,6 +48,7 @@ const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded
 
 const BUILTIN_ICON_MAP: Record<BuiltInMiniAppSettingsId, IconName> = {
   timetable: 'timetable',
+  todos: 'todos',
   shopping: 'shopping',
   meds: 'meds',
   weather: 'weather',

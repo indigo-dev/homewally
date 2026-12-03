@@ -189,7 +189,7 @@ export function titleFor(view: ViewMode, date: Date, weekStartsOn: 0 | 1, nDays 
   }
 }
 
-export const TIMEGRID_BUF_DAYS = 7;
+export const TIMEGRID_BUF_DAYS = 21;
 export const MONTH_VISIBLE_WEEKS = 6;
 export const MONTH_BUF_WEEKS = 4;
 export const YEAR_BUF_ROWS = 2;

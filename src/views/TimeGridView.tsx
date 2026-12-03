@@ -169,6 +169,8 @@ interface SchoolBand {
 interface Props extends ViewProps {
   /** number of day columns, 1–7; 7 = calendar week */
   days: number;
+  /** bumps when user taps "Today" so the continuous tape always scrolls back to anchor */
+  jumpNonce?: number;
   /** pinch sideways: new number of days and the first day to show; `commit = false` previews mid-gesture */
   onDayCount?: (n: number, start?: Date, commit?: boolean) => void;
   /** tap a school band header to open that child's timetable */
@@ -183,6 +185,7 @@ export const TimeGridView = memo(function TimeGridView({
   onOpen,
   marks,
   days,
+  jumpNonce = 0,
   onDayCount,
   onOpenTimetable,
   onAnchorChange,
@@ -234,8 +237,9 @@ export const TimeGridView = memo(function TimeGridView({
     axis: 'x',
     before: TIMEGRID_BUF_DAYS,
     stepPx: colWidth,
-    anchorKey: `${days}|${first.getTime()}`,
+    anchorKey: `${days}|${first.getTime()}|${jumpNonce}`,
     paused: pinching || draft !== null,
+    edgeMargin: 6,
     onShift: (delta) => onAnchorChange?.(addDays(first, delta)),
     onLiveShift: (delta) => onLiveDate?.(delta === 0 ? null : addDays(first, delta)),
   });

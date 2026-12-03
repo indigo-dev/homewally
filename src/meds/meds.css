@@ -28,25 +28,37 @@
     transform: translateZ(0);
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 2px 2px 24px;
+    gap: 18px;
+    padding: 2px 2px 28px;
   }
   .med-empty {
     margin: auto;
     text-align: center;
-    max-width: 380px;
+    max-width: 400px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-    padding: 32px 16px;
+    gap: 10px;
+    padding: 36px 20px;
   }
-  .med-empty-icon {
-    font-size: 3.4rem;
-    line-height: 1;
+  .med-empty-orb {
+    width: 84px;
+    height: 84px;
+    border-radius: 26px;
+    display: grid;
+    place-items: center;
+    font-size: 2.8rem;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--ok) 22%, var(--surface)),
+      color-mix(in srgb, var(--accent) 16%, var(--surface))
+    );
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
   }
   .med-empty h3 {
     margin: 4px 0 0;
+    font-size: 1.2rem;
   }
   .med-empty p {
     margin: 0 0 8px;
@@ -55,23 +67,150 @@
     text-align: center;
     padding: 28px 12px;
   }
-  .med-low-banner {
-    padding: 12px 14px;
-    border-radius: var(--radius);
-    background: color-mix(in srgb, #f59e0b 14%, var(--surface));
-    border: 1px solid color-mix(in srgb, #f59e0b 40%, var(--line));
+
+  /* Visual Health Cockpit */
+  .med-cockpit {
+    display: grid;
+    grid-template-columns: minmax(260px, 1.1fr) minmax(260px, 1.3fr);
+    gap: 12px;
+  }
+  @media (max-width: 700px) {
+    .med-cockpit {
+      grid-template-columns: 1fr;
+    }
+  }
+  .med-ring-card,
+  .med-dots-card {
+    padding: 16px 18px;
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .med-ring-card.complete {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--ok) 15%, var(--surface)), var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 42%, var(--line));
+  }
+  .med-ring {
+    width: 78px;
+    height: 78px;
+    flex: none;
+  }
+  .med-ring-bg {
+    fill: none;
+    stroke: var(--surface-2);
+    stroke-width: 8;
+  }
+  .med-ring-fg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+    transform-origin: 42px 42px;
+    transition:
+      stroke-dashoffset 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+      stroke 0.25s ease;
+  }
+  .med-ring-card.complete .med-ring-fg {
+    stroke: var(--ok);
+  }
+  .med-ring-txt {
+    fill: var(--text);
+    font-size: 17px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .med-ring-meta {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 2px;
+    min-width: 0;
+  }
+  .med-ring-meta strong {
+    font-size: 1.05rem;
+    font-weight: 800;
+  }
+  .med-kicker {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .med-dots-card {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 10px;
+  }
+  .med-dots-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .med-dots-pct {
+    font-size: 1.25rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--ok);
+  }
+  .med-dots-strip {
+    display: grid;
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .med-dot-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .med-dot-col i {
+    width: 100%;
+    height: 18px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .med-dot-col.ok i {
+    background: var(--ok);
+    border-color: transparent;
+  }
+  .med-dot-col.part i {
+    background: #f59e0b;
+    border-color: transparent;
+  }
+  .med-dot-col.miss i {
+    background: color-mix(in srgb, var(--danger) 35%, var(--surface-2));
+    border-color: transparent;
+  }
+  .med-dot-col span {
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* Low stock banner */
+  .med-low-banner {
+    padding: 13px 16px;
+    border-radius: calc(var(--radius) + 2px);
+    background: linear-gradient(135deg, color-mix(in srgb, #f59e0b 16%, var(--surface)), var(--surface));
+    border: 1px solid color-mix(in srgb, #f59e0b 45%, var(--line));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
   .med-low-title {
-    font-size: 0.84rem;
+    font-size: 0.86rem;
     font-weight: 800;
   }
   .med-low-items {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
   }
   .med-low-row {
     display: flex;
@@ -79,203 +218,364 @@
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
-    font-size: 0.86rem;
+    font-size: 0.88rem;
+  }
+  .med-low-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .med-low-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, #f59e0b 20%, var(--surface));
+  }
+  .med-low-rem {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--muted);
   }
   .med-low-actions {
     display: flex;
     gap: 6px;
   }
+
+  /* Time-of-day sections & tactile dose cards */
   .med-today {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 20px;
   }
   .med-slot-sec {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .med-slot-head {
-    margin: 0;
     display: flex;
     align-items: center;
-    gap: 7px;
-    font-size: 0.92rem;
+    gap: 10px;
+  }
+  .med-slot-orb {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    font-size: 1.15rem;
+    background: color-mix(in srgb, var(--slot-c) 18%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--slot-c) 34%, var(--line));
+  }
+  .med-slot-head h3 {
+    margin: 0;
+    flex: 1;
+    font-size: 1rem;
     font-weight: 800;
-    padding-bottom: 4px;
-    border-bottom: 1px solid var(--line);
+  }
+  .med-slot-pill {
+    font-size: 0.74rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .med-slot-pill.done {
+    background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+    color: var(--ok);
   }
   .med-dose-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 12px;
   }
   .med-dose-card {
+    position: relative;
+    overflow: hidden;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 13px 15px;
-    border-radius: var(--radius);
+    gap: 13px;
+    padding: 14px 16px 14px 18px;
+    border-radius: calc(var(--radius) + 2px);
     background: var(--surface);
     border: 1px solid var(--line);
     color: var(--text);
     text-align: left;
-    min-height: 62px;
+    min-height: 76px;
     transition:
-      background 0.16s ease,
-      border-color 0.16s ease,
-      transform 0.12s ease;
+      background 0.18s ease,
+      border-color 0.18s ease,
+      transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.18s ease;
   }
   .med-dose-card:hover {
-    border-color: var(--line-strong);
+    border-color: color-mix(in srgb, var(--card-c) 50%, var(--line));
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+    transform: translateY(-1px);
   }
   .med-dose-card:active {
-    transform: scale(0.99);
+    transform: scale(0.985);
   }
   .med-dose-card.taken {
-    background: color-mix(in srgb, var(--ok) 11%, var(--surface));
-    border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--ok) 13%, var(--surface)), var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+  }
+  .med-card-accent {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    background: var(--card-c);
+  }
+  .med-dose-card.taken .med-card-accent {
+    background: var(--ok);
   }
   .med-check {
     flex: none;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    border: 2px solid var(--line-strong);
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--card-c) 14%, var(--surface-2));
+    border: 1.5px solid color-mix(in srgb, var(--card-c) 32%, var(--line));
     display: grid;
     place-items: center;
     font-weight: 800;
-    font-size: 0.95rem;
+    font-size: 1.15rem;
+    transition:
+      transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background 0.18s ease;
   }
   .med-check.on {
     background: var(--ok);
     border-color: var(--ok);
     color: #fff;
+    transform: scale(1.04);
   }
   .med-dose-info {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
   }
   .med-dose-top {
     display: flex;
-    align-items: baseline;
-    gap: 6px;
+    align-items: center;
+    gap: 7px;
     flex-wrap: wrap;
   }
-  .med-dosage {
-    font-size: 0.8rem;
+  .med-dose-top strong {
+    font-size: 0.98rem;
+    font-weight: 800;
+  }
+  .med-dosage-pill {
+    font-size: 0.72rem;
     font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
     color: var(--muted);
   }
   .med-dose-sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
     font-size: 0.78rem;
   }
-  .med-taken-at {
+  .med-time-chip {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .med-mini-meter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 150px;
+  }
+  .med-mini-track {
+    flex: 1;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .med-mini-track i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--ok);
+  }
+  .med-mini-meter.low .med-mini-track i {
+    background: #f59e0b;
+  }
+  .med-mini-meter small {
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .med-dose-right {
     flex: none;
-    font-size: 0.76rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .med-taken-at {
+    font-size: 0.74rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     padding: 3px 9px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--ok) 18%, var(--surface));
     color: var(--ok);
+    white-space: nowrap;
   }
+
+  /* Plan & stock visual pharmacy cards */
   .med-plan-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 14px;
   }
   .med-plan-card {
-    padding: 14px 16px;
-    border-radius: var(--radius);
+    padding: 16px;
+    border-radius: calc(var(--radius) + 2px);
     background: var(--surface);
     border: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
   }
   .med-plan-card.paused {
-    opacity: 0.62;
+    opacity: 0.58;
   }
   .med-plan-head {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
+    align-items: center;
+    gap: 12px;
   }
-  .med-stock-line {
+  .med-plan-orb {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    font-size: 1.25rem;
+    flex: none;
+    background: color-mix(in srgb, var(--card-c) 16%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--card-c) 32%, var(--line));
+  }
+  .med-plan-title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .med-plan-title strong {
+    font-size: 1rem;
+    font-weight: 800;
+  }
+  .med-plan-slots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .med-slot-tag {
+    font-size: 0.76rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--slot-c, var(--accent)) 14%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--slot-c, var(--accent)) 28%, var(--line));
+  }
+  .med-stock-panel {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .med-stock-panel.low {
+    background: color-mix(in srgb, #f59e0b 15%, var(--surface-2));
+  }
+  .med-stock-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 6px 10px;
-    border-radius: 10px;
-    background: var(--surface-2);
     font-size: 0.82rem;
     font-weight: 700;
   }
-  .med-stock-line.low {
-    background: color-mix(in srgb, #f59e0b 16%, var(--surface-2));
+  .med-stock-bar {
+    height: 7px;
+    border-radius: 4px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .med-stock-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--ok);
+  }
+  .med-stock-panel.low .med-stock-bar i {
+    background: #f59e0b;
   }
   .med-plan-foot {
     display: flex;
     gap: 8px;
     justify-content: flex-end;
+    margin-top: auto;
   }
+
+  /* History list */
   .med-history {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    max-width: 640px;
-  }
-  .med-adherence-card {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 18px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--line);
-  }
-  .med-adherence-pct {
-    font-size: 2rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    color: var(--ok);
-  }
-  .med-adherence-card p {
-    margin: 2px 0 0;
+    gap: 12px;
+    max-width: 680px;
   }
   .med-hist-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
   }
   .med-hist-row {
     display: grid;
-    grid-template-columns: 7.5rem 1fr 4.5rem;
+    grid-template-columns: 7.5rem 1fr 4.8rem;
     align-items: center;
-    gap: 10px;
-    padding: 7px 12px;
-    border-radius: 10px;
+    gap: 12px;
+    padding: 9px 14px;
+    border-radius: 12px;
     background: var(--surface);
     border: 1px solid var(--line);
-    font-size: 0.84rem;
+    font-size: 0.86rem;
     font-variant-numeric: tabular-nums;
   }
   .med-hist-bar {
-    height: 8px;
-    border-radius: 4px;
+    height: 10px;
+    border-radius: 5px;
     background: var(--surface-2);
     overflow: hidden;
   }
   .med-hist-bar i {
     display: block;
     height: 100%;
-    border-radius: 4px;
+    border-radius: 5px;
     background: var(--accent);
   }
   .med-hist-row.ok .med-hist-bar i {
@@ -283,7 +583,7 @@
   }
   .med-hist-val {
     text-align: right;
-    font-weight: 700;
+    font-weight: 800;
   }
 
   /* Editor */
@@ -341,7 +641,9 @@
     grid-template-columns: repeat(3, 1fr);
   }
   @media (prefers-reduced-motion: reduce) {
-    .med-dose-card {
+    .med-dose-card,
+    .med-ring-fg,
+    .med-check {
       transition: none;
     }
   }

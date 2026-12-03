@@ -12,6 +12,8 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
+    private boolean isForeground = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppLauncherPlugin.class);
@@ -50,12 +52,25 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        isForeground = true;
+    }
+
+    @Override
+    public void onPause() {
+        isForeground = false;
+        super.onPause();
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
         applyWakeIntent(intent);
-        // Like a real Android launcher: pressing Home while already in HomeWally returns to the Dashboard.
-        if (intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME)) {
+        // Only jump to the Dashboard when Home is pressed while HomeWally is ALREADY in the foreground.
+        // Returning from another app resumes whichever HomeWally section was open last.
+        if (isForeground && intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME)) {
             if (getBridge() != null) {
                 getBridge().triggerWindowJSEvent("homewallyhome");
             }
