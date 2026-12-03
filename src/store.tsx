@@ -9,6 +9,7 @@ import { pruneCycleMember } from './lib/cycle';
 import { pruneMealsMember } from './lib/meals';
 import { pruneTrainingMember } from './lib/training';
 import { pruneStudyMember } from './lib/study';
+import { pruneDeparturesMember } from './lib/departures';
 import { pruneGamesRecordsMember } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
 import { arrayOf, isString, persisted, usePersisted } from './lib/persisted';
@@ -64,6 +65,7 @@ const actions = {
     pruneMealsMember(id);
     pruneTrainingMember(id);
     pruneStudyMember(id);
+    pruneDeparturesMember(id);
     pruneGamesRecordsMember(id);
   },
   moveMember(id: string, dir: -1 | 1) {

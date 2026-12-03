@@ -18,7 +18,7 @@ import { EVERYONE, isEmpty, isQuiet, resolveGameFromText, type Command } from '.
 import { understand, VoiceError, type VoiceInput } from './provider';
 import { MicError, micSupported, startRecording, toModelAudio, type Recording } from './recorder';
 import { applyCommand, fillWho, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
-import { EventsAnswer, HighscoresAnswer, ShoppingAnswer, TimetableAnswer, TodosAnswer, WeatherAnswer } from './answers';
+import { DeparturesAnswer, EventsAnswer, HighscoresAnswer, ShoppingAnswer, TimetableAnswer, TodosAnswer, WeatherAnswer } from './answers';
 import { activeApiKey, activeModel, defaultModelFor, updateVoiceSettings, useVoiceSettings } from './settings';
 import './voice.css';
 import { t, useLanguage } from '../i18n';
@@ -713,6 +713,7 @@ export function VoiceButton({
                 <EventsAnswer key={`e${i}`} req={ev} speak={speak} />
               ))}
               {effectivePhase.cmd.askHighscores && <HighscoresAnswer speak={speak} />}
+              {effectivePhase.cmd.askDepartures && <DeparturesAnswer speak={speak} />}
               {effectivePhase.shown && (
                 <div className="voice-line">
                   <span className="voice-line-icon" aria-hidden>

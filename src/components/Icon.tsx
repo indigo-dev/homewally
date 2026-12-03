@@ -89,6 +89,12 @@ const PATHS = {
       <path d="M6 11.5v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-5M20.5 10.5v5" />
     </>
   ),
+  departures: (
+    <>
+      <rect x="5" y="3.5" width="14" height="14" rx="3" />
+      <path d="M5 10.5h14M8.5 14h.01M15.5 14h.01M8 17.5l-2 3M16 17.5l2 3" />
+    </>
+  ),
   weather: (
     <>
       <circle cx="9" cy="9" r="3.2" />

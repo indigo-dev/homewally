@@ -7,6 +7,7 @@ import { defaultCycleSettings, type CycleDayLog, type CycleSettings } from '../l
 import { defaultMealsSettings, planKey, type MealsSettings, type MealsState } from '../lib/meals';
 import type { TrainingState } from '../lib/training';
 import type { StudyState } from '../lib/study';
+import type { DepartureStop, LiveDeparture } from '../lib/departures';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
@@ -481,6 +482,50 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     sessions: [{ id: 'p-ss1', date: todayStr, minutes: 75 }],
   };
 
+  const inMinIso = (m: number) => new Date(now.getTime() + m * 60_000).toISOString();
+  const previewDepartures: { stop: DepartureStop; list: LiveDeparture[] } = {
+    stop: {
+      id: 'p-stop',
+      name: isDe ? 'Hauptstraße' : 'Main Street',
+      walkMin: 5,
+      products: ['suburban', 'bus', 'tram'],
+      memberIds: [],
+    },
+    list: [
+      {
+        tripId: 't1',
+        line: 'S1',
+        product: 'suburban',
+        direction: isDe ? 'Hauptbahnhof' : 'Central Station',
+        when: inMinIso(7),
+        plannedWhen: inMinIso(7),
+        delayMin: 0,
+        platform: '2',
+        cancelled: false,
+      },
+      {
+        tripId: 't2',
+        line: 'Bus 12',
+        product: 'bus',
+        direction: isDe ? 'Universität' : 'University',
+        when: inMinIso(11),
+        plannedWhen: inMinIso(9),
+        delayMin: 2,
+        cancelled: false,
+      },
+      {
+        tripId: 't3',
+        line: 'Tram 5',
+        product: 'tram',
+        direction: isDe ? 'Marktplatz' : 'Market Square',
+        when: inMinIso(16),
+        plannedWhen: inMinIso(16),
+        delayMin: 0,
+        cancelled: false,
+      },
+    ],
+  };
+
   return {
     events,
     todos,
@@ -500,6 +545,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       meals: previewMeals,
       training: previewTraining,
       study: previewStudy,
+      departures: previewDepartures,
     },
   };
 }

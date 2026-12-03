@@ -166,6 +166,18 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
+    id: 'departures',
+    icon: '🚆',
+    titleKey: 'settings.voice.commands.departures.title',
+    items: [
+      {
+        id: 'ask',
+        labelKey: 'settings.voice.commands.departures.ask.label',
+        exampleKey: 'settings.voice.commands.departures.ask.example',
+      },
+    ],
+  },
+  {
     id: 'apps',
     icon: '📱',
     titleKey: 'settings.voice.commands.apps.title',

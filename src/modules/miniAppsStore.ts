@@ -3,7 +3,19 @@ import { parseManifest, type MiniAppManifest, type MiniAppPermission } from './m
 import type { WidgetSnapshot } from './sdk';
 
 export type ToggleableBuiltInId =
-  'todos' | 'shopping' | 'birthdays' | 'meds' | 'waste' | 'cycle' | 'meals' | 'training' | 'study' | 'weather' | 'frame' | 'apps';
+  | 'todos'
+  | 'shopping'
+  | 'birthdays'
+  | 'meds'
+  | 'waste'
+  | 'cycle'
+  | 'meals'
+  | 'training'
+  | 'study'
+  | 'departures'
+  | 'weather'
+  | 'frame'
+  | 'apps';
 export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = [
   'todos',
   'shopping',
@@ -14,12 +26,21 @@ export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = [
   'meals',
   'training',
   'study',
+  'departures',
   'weather',
   'frame',
   'apps',
 ];
 /** Specialized Mini-Apps that start disabled on fresh installs until enabled or activated via a Persona Template. */
-const DEFAULT_DISABLED_BUILTINS: ReadonlySet<ToggleableBuiltInId> = new Set(['meds', 'waste', 'cycle', 'meals', 'training', 'study']);
+const DEFAULT_DISABLED_BUILTINS: ReadonlySet<ToggleableBuiltInId> = new Set([
+  'meds',
+  'waste',
+  'cycle',
+  'meals',
+  'training',
+  'study',
+  'departures',
+]);
 
 export interface InstalledMiniApp {
   manifest: MiniAppManifest;
