@@ -63,6 +63,7 @@
     height: 100%;
     margin: 0;
     overscroll-behavior: none;
+    background-color: var(--bg);
   }
   body {
     background: var(--bg);

@@ -669,51 +669,53 @@ export function RocketDuel({ player }: { player: string }) {
   const canPickAmmo = started && !over && !hud.flying && !(mode === 'solo' && hud.turn === 'right');
 
   return (
-    <div className="game rockets">
-      <div className="game-bar">
-        {mode === 'solo' && <span className="game-stat big">{t('games.bricks.level', { n: stage })}</span>}
-        <span className="game-stat">
-          {t('games.rockets.wind')}: {windDir} {windStr}
-        </span>
-        <span className={`game-turn ${hud.turn}`}>
-          {hud.turn === 'left'
-            ? t('games.rockets.turnLeft')
-            : mode === 'solo'
-              ? t('games.rockets.turnTablet')
-              : t('games.rockets.turnRight')}
-        </span>
-        {canPickAmmo && (
-          <div className="game-ammo" role="radiogroup" aria-label={t('games.rockets.ammoLabel')}>
-            {(['standard', 'cluster', 'heavy'] as AmmoType[]).map((a) => {
-              const count = activeAmmoCounts[a] ?? 0;
-              return (
-                <button
-                  key={a}
-                  type="button"
-                  role="radio"
-                  aria-checked={selectedAmmo === a}
-                  className={selectedAmmo === a ? 'active' : ''}
-                  disabled={a !== 'standard' && count <= 0}
-                  onClick={() => {
-                    playSound('gameSelect', { pitch: 1.05 });
-                    haptic('tap');
-                    setSelectedAmmo(a);
-                  }}
-                >
-                  <span>{a === 'standard' ? '🚀' : a === 'cluster' ? '💥' : '💣'}</span>
-                  <span>{t(`games.rockets.ammo.${a}`)}</span>
-                  {a !== 'standard' && <small>×{count}</small>}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        <span className="game-spacer" />
-        {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
-        <button className="btn" onClick={() => restart(mode, 1, false)}>
-          ⚙ {t('games.start.menu')}
-        </button>
-      </div>
+    <div className={`game rockets ${started ? 'is-playing' : 'is-start'}`}>
+      {started && (
+        <div className="game-bar">
+          {mode === 'solo' && <span className="game-stat big">{t('games.bricks.level', { n: stage })}</span>}
+          <span className="game-stat">
+            {t('games.rockets.wind')}: {windDir} {windStr}
+          </span>
+          <span className={`game-turn ${hud.turn}`}>
+            {hud.turn === 'left'
+              ? t('games.rockets.turnLeft')
+              : mode === 'solo'
+                ? t('games.rockets.turnTablet')
+                : t('games.rockets.turnRight')}
+          </span>
+          {canPickAmmo && (
+            <div className="game-ammo" role="radiogroup" aria-label={t('games.rockets.ammoLabel')}>
+              {(['standard', 'cluster', 'heavy'] as AmmoType[]).map((a) => {
+                const count = activeAmmoCounts[a] ?? 0;
+                return (
+                  <button
+                    key={a}
+                    type="button"
+                    role="radio"
+                    aria-checked={selectedAmmo === a}
+                    className={selectedAmmo === a ? 'active' : ''}
+                    disabled={a !== 'standard' && count <= 0}
+                    onClick={() => {
+                      playSound('gameSelect', { pitch: 1.05 });
+                      haptic('tap');
+                      setSelectedAmmo(a);
+                    }}
+                  >
+                    <span>{a === 'standard' ? '🚀' : a === 'cluster' ? '💥' : '💣'}</span>
+                    <span>{t(`games.rockets.ammo.${a}`)}</span>
+                    {a !== 'standard' && <small>×{count}</small>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <span className="game-spacer" />
+          {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
+          <button className="btn" onClick={() => restart(mode, 1, false)}>
+            ⚙ {t('games.start.menu')}
+          </button>
+        </div>
+      )}
       <div
         className="game-stage paddle-stage"
         ref={wrapRef}

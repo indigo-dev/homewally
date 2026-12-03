@@ -110,16 +110,18 @@ export function Minefield({ player }: { player: string }) {
   const nextLevel = levelIdx >= 0 && levelIdx < LEVELS.length - 1 ? LEVELS[levelIdx + 1] : null;
 
   return (
-    <div className="game mines" data-board-theme={themes.mines}>
-      <div className="game-bar">
-        <span className="game-stat">💣 {level.mines - flags}</span>
-        <span className="game-stat">⏱ {clockTime(seconds)}</span>
-        <span className="game-spacer" />
-        {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
-        <button className="btn" onClick={() => reset(level, false)}>
-          ⚙ {t('games.start.menu')}
-        </button>
-      </div>
+    <div className={`game mines ${startedGame ? 'is-playing' : 'is-start'}`} data-board-theme={themes.mines}>
+      {startedGame && (
+        <div className="game-bar">
+          <span className="game-stat">💣 {level.mines - flags}</span>
+          <span className="game-stat">⏱ {clockTime(seconds)}</span>
+          <span className="game-spacer" />
+          {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
+          <button className="btn" onClick={() => reset(level, false)}>
+            ⚙ {t('games.start.menu')}
+          </button>
+        </div>
+      )}
       <div className="game-stage" ref={stageRef}>
         <div
           className="mines-grid"

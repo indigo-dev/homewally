@@ -576,6 +576,17 @@
     backdrop-filter: blur(4px);
     animation: game-in 0.3s ease both;
   }
+  /* Strict phase separation: while on the Start screen, hide the game canvas/board underneath
+     and present GameStart cleanly without blurred gameplay or live HUD peeking through. */
+  .game.is-start .game-stage > :not(.game-start) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .game.is-start .game-start {
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
   .game-start {
     position: absolute;
     inset: 0;

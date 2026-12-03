@@ -460,14 +460,16 @@ export function Paddle({ player }: { player: string }) {
           : t('games.paddle.tabletWins');
 
   return (
-    <div className="game paddle" data-board-theme={themes.paddle}>
-      <div className="game-bar">
-        {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
-        <span className="game-spacer" />
-        <button className="btn" onClick={resetToSetup}>
-          ⚙ {t('games.start.menu')}
-        </button>
-      </div>
+    <div className={`game paddle ${phase !== 'ready' ? 'is-playing' : 'is-start'}`} data-board-theme={themes.paddle}>
+      {phase !== 'ready' && (
+        <div className="game-bar">
+          {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
+          <span className="game-spacer" />
+          <button className="btn" onClick={resetToSetup}>
+            ⚙ {t('games.start.menu')}
+          </button>
+        </div>
+      )}
       <div className="game-stage paddle-stage" ref={wrapRef} onPointerDown={onPointer} onPointerMove={onPointer}>
         <canvas
           ref={canvas}

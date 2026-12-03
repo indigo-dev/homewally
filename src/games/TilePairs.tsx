@@ -166,44 +166,44 @@ export function TilePairs({ player }: { player: string }) {
   const nextLevel = levelIdx >= 0 && levelIdx < TILE_LEVELS.length - 1 ? TILE_LEVELS[levelIdx + 1] : null;
 
   return (
-    <div className="game tiles" data-board-theme={themes.tiles}>
-      <div className="game-bar">
-        <button
-          className="btn"
-          onClick={() => {
-            playSound('gameSelect');
-            haptic('tap');
-            setHint(findPair(tiles, level.layout));
-          }}
-          disabled={!startedGame || !!end}
-        >
-          💡 {t('games.tiles.hint')}
-        </button>
-        <button className="btn" onClick={undo} disabled={!startedGame || !history.length || !!end}>
-          ↶ {t('games.tiles.undo')}
-        </button>
-        <button
-          className="btn"
-          onClick={() => {
-            playSound('gameSelect');
-            haptic('tap');
-            setTiles((cur) => reshuffle(cur, Math.random, level.layout));
-            setSelected(null);
-          }}
-          disabled={!startedGame || !!end}
-        >
-          🔀 {t('games.tiles.shuffle')}
-        </button>
-        <span className="game-spacer" />
-        <span className="game-stat">{t('games.tiles.left', { n: tiles.size })}</span>
-        <span className="game-stat">
-          ⏱ {clockTime(startedGame ? Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000) : 0)}
-        </span>
-        {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
-        <button className="btn" onClick={() => restart(level, false)}>
-          ⚙ {t('games.start.menu')}
-        </button>
-      </div>
+    <div className={`game tiles ${startedGame ? 'is-playing' : 'is-start'}`} data-board-theme={themes.tiles}>
+      {startedGame && (
+        <div className="game-bar">
+          <button
+            className="btn"
+            onClick={() => {
+              playSound('gameSelect');
+              haptic('tap');
+              setHint(findPair(tiles, level.layout));
+            }}
+            disabled={!!end}
+          >
+            💡 {t('games.tiles.hint')}
+          </button>
+          <button className="btn" onClick={undo} disabled={!history.length || !!end}>
+            ↶ {t('games.tiles.undo')}
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              playSound('gameSelect');
+              haptic('tap');
+              setTiles((cur) => reshuffle(cur, Math.random, level.layout));
+              setSelected(null);
+            }}
+            disabled={!!end}
+          >
+            🔀 {t('games.tiles.shuffle')}
+          </button>
+          <span className="game-spacer" />
+          <span className="game-stat">{t('games.tiles.left', { n: tiles.size })}</span>
+          <span className="game-stat">⏱ {clockTime(Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000))}</span>
+          {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
+          <button className="btn" onClick={() => restart(level, false)}>
+            ⚙ {t('games.start.menu')}
+          </button>
+        </div>
+      )}
       <div className="game-stage" ref={stageRef}>
         <div className="tiles-board" style={{ width: level.cols * u + depth * 3, height: level.rows * TALL * u + depth * 3 }}>
           {[...tiles].map(([i, kind]) => {

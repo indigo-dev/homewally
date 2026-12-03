@@ -8,25 +8,27 @@
   .view.todo-view {
     position: relative;
     overflow: hidden;
+    background-color: var(--surface);
   }
   .todo-canvas {
     position: absolute;
     inset: 0;
     overflow: auto;
     -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
+    overscroll-behavior: none;
     touch-action: pan-x pan-y;
     background-color: var(--surface);
-    background-image: radial-gradient(color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1.4px);
-    background-size: 22px 22px;
-    background-position: 11px 11px;
-    background-attachment: local;
   }
   .todo-canvas.gesturing {
     touch-action: none;
   }
   .todo-plane {
     position: relative;
+    min-width: 100%;
+    min-height: 100%;
+    background-image: radial-gradient(color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1.4px);
+    background-size: 22px 22px;
+    background-position: 11px 11px;
   }
 
   /* ------------------------------------------------------------ note */
