@@ -4,6 +4,7 @@ import type { Birthday } from '../lib/birthdays';
 import type { MedLog, Medication } from '../lib/meds';
 import type { WasteState } from '../lib/waste';
 import { defaultCycleSettings, type CycleDayLog, type CycleSettings } from '../lib/cycle';
+import { defaultMealsSettings, planKey, type MealsSettings, type MealsState } from '../lib/meals';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
@@ -395,6 +396,19 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     settings: defaultCycleSettings(),
   };
 
+  const previewMeals: { state: MealsState; settings: MealsSettings } = {
+    state: {
+      recipes: [],
+      favoriteIds: [],
+      plan: {
+        [planKey(todayStr, 'lunch')]: { recipeId: 'cat-pesto-pasta' },
+        [planKey(todayStr, 'dinner')]: { recipeId: 'cat-curry' },
+        [planKey(dayKey(addDays(today, 1)), 'dinner')]: { recipeId: 'cat-pizza' },
+      },
+    },
+    settings: defaultMealsSettings(),
+  };
+
   return {
     events,
     todos,
@@ -411,6 +425,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       meds: previewMeds,
       waste: previewWaste,
       cycle: previewCycle,
+      meals: previewMeals,
     },
   };
 }

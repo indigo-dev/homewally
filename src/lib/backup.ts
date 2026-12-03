@@ -8,6 +8,7 @@ import { medsStore } from './meds';
 import { schoolExtrasStore } from './schoolExtras';
 import { wasteSettingsStore, wasteStore } from './waste';
 import { cycleSettingsStore, cycleStore } from './cycle';
+import { mealsSettingsStore, mealsStore } from './meals';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
 import { powerSettings } from './power';
@@ -31,6 +32,8 @@ export interface BackupData {
   wasteSettings?: unknown;
   cycle?: unknown;
   cycleSettings?: unknown;
+  meals?: unknown;
+  mealsSettings?: unknown;
   shopping?: unknown;
   weather?: unknown;
   dashboard?: unknown;
@@ -77,6 +80,8 @@ export function buildBackup(cfg: AppConfig) {
       wasteSettings: wasteSettingsStore.get(),
       cycle: cycleStore.get(),
       cycleSettings: cycleSettingsStore.get(),
+      meals: mealsStore.get(),
+      mealsSettings: mealsSettingsStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
       dashboard: dashboardLayout.get(),
@@ -137,6 +142,8 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('wasteSettings' in d) data.wasteSettings = d.wasteSettings;
   if ('cycle' in d) data.cycle = d.cycle;
   if ('cycleSettings' in d) data.cycleSettings = d.cycleSettings;
+  if ('meals' in d) data.meals = d.meals;
+  if ('mealsSettings' in d) data.mealsSettings = d.mealsSettings;
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
   if ('dashboard' in d) data.dashboard = d.dashboard;
@@ -192,6 +199,8 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('wasteSettings' in d) wasteSettingsStore.restore(d.wasteSettings);
   if ('cycle' in d) cycleStore.restore(d.cycle);
   if ('cycleSettings' in d) cycleSettingsStore.restore(d.cycleSettings);
+  if ('meals' in d) mealsStore.restore(d.meals);
+  if ('mealsSettings' in d) mealsSettingsStore.restore(d.mealsSettings);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);
   if ('dashboard' in d) dashboardLayout.restore(d.dashboard);

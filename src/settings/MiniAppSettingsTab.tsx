@@ -5,6 +5,7 @@ import { useMeds } from '../lib/meds';
 import { useTodoSettings } from '../lib/todos';
 import { useWasteSettings } from '../lib/waste';
 import { useCycle } from '../lib/cycle';
+import { useMeals } from '../lib/meals';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -33,6 +34,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'meds') return <MedsSettingsPlugin />;
   if (pluginId === 'waste') return <WasteSettingsPlugin />;
   if (pluginId === 'cycle') return <CycleSettingsPlugin />;
+  if (pluginId === 'meals') return <MealsSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
@@ -213,6 +215,32 @@ function CycleSettingsPlugin() {
               max={10}
               unit="d"
               onChange={(v) => updateSettings({ defaultPeriodLength: v })}
+            />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function MealsSettingsPlugin() {
+  const { settings, updateSettings } = useMeals();
+  return (
+    <div className="form">
+      <Group title={t('meals.settingsTitle')} note={t('meals.settingsNote')}>
+        <div className="set-card">
+          <Row label={t('meals.settingsShowBreakfast')} hint={t('meals.settingsShowBreakfastHint')}>
+            <Switch
+              checked={settings.showBreakfast}
+              onChange={(v) => updateSettings({ showBreakfast: v })}
+              label={t('meals.settingsShowBreakfast')}
+            />
+          </Row>
+          <Row label={t('meals.settingsShowInCalendar')} hint={t('meals.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(v) => updateSettings({ showInCalendar: v })}
+              label={t('meals.settingsShowInCalendar')}
             />
           </Row>
         </div>

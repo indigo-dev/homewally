@@ -72,6 +72,12 @@ const PATHS = {
       <path d="M12 3.5v3M20.5 12h-3" />
     </>
   ),
+  meals: (
+    <>
+      <path d="M4 13a8 8 0 0 1 16 0Z" />
+      <path d="M2.5 16.5h19M12 5V3.5" />
+    </>
+  ),
   weather: (
     <>
       <circle cx="9" cy="9" r="3.2" />

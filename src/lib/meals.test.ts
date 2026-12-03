@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { getShoppingCatalogProviders } from '../modules/shoppingProviders';
+import {
+  allRecipes,
+  collectIngredientsForDays,
+  createRecipeFork,
+  defaultMealsSettings,
+  defaultMealsState,
+  expandMealEvents,
+  mealIngredientShoppingId,
+  mealsSettingsStore,
+  mealsStore,
+  planKey,
+  pruneMealsMember,
+} from './meals';
+import { MEAL_CATALOG_SEEDS } from './mealsCatalog';
+
+beforeEach(() => {
+  mealsStore.set(defaultMealsState());
+  mealsSettingsStore.set(defaultMealsSettings());
+});
+
+describe('meals repository & recipe forking', () => {
+  it('provides a rich built-in starter catalog and forks recipes cleanly without mutating the original', () => {
+    expect(MEAL_CATALOG_SEEDS.length).toBeGreaterThanOrEqual(20);
+    const list = allRecipes(mealsStore.get(), 'de');
+    const bolognese = list.find((r) => r.id === 'cat-bolognese')!;
+    expect(bolognese).toBeTruthy();
+
+    const fork = createRecipeFork(bolognese, 'Veggie');
+    expect(fork.id).not.toBe(bolognese.id);
+    expect(fork.builtIn).toBe(false);
+    expect(fork.forkedFromId).toBe('cat-bolognese');
+    expect(fork.forkedFromName).toBe(bolognese.name);
+    expect(fork.name).toContain('Veggie');
+
+    // Mutating fork ingredients does not affect original
+    fork.ingredients.push({ name: 'Rote Linsen', amount: '200 g', cat: 'pantry' });
+    expect(bolognese.ingredients.some((i) => i.name === 'Rote Linsen')).toBe(false);
+  });
+});
+
+describe('meals shopping pantry auto-sync & weekly bundling', () => {
+  it('exposes custom recipe ingredients via standardized ShoppingCatalogProvider', () => {
+    mealsStore.set({
+      recipes: [
+        {
+          id: 'r-custom',
+          name: 'Miso Ramen',
+          emoji: '🍜',
+          color: '#f97316',
+          prepMin: 25,
+          servings: 2,
+          tags: ['soup'],
+          ingredients: [{ name: 'Misopaste', amount: '2 EL', cat: 'pantry' }],
+        },
+      ],
+      favoriteIds: [],
+      plan: {},
+    });
+
+    const provider = getShoppingCatalogProviders().find((p) => p.moduleId === 'meals');
+    expect(provider).toBeDefined();
+    const items = provider!.getItems();
+    expect(items.some((i) => i.id === mealIngredientShoppingId('Misopaste') && i.name === 'Misopaste')).toBe(true);
+  });
+
+  it('deduplicates weekly ingredients across multiple planned meals', () => {
+    mealsStore.set({
+      recipes: [],
+      favoriteIds: [],
+      plan: {
+        [planKey('2026-07-06', 'dinner')]: { recipeId: 'cat-bolognese' },
+        [planKey('2026-07-07', 'dinner')]: { recipeId: 'cat-tomato-soup' },
+      },
+    });
+    const list = collectIngredientsForDays(mealsStore.get(), ['2026-07-06', '2026-07-07'], ['dinner'], 'de');
+    const passata = list.find((i) => i.name === 'Passierte Tomaten');
+    expect(passata?.count).toBe(2);
+  });
+});
+
+describe('meals calendar expansion & member pruning', () => {
+  it('expands planned meals into calendar events when enabled and prunes deleted cooks', () => {
+    mealsStore.set({
+      recipes: [],
+      favoriteIds: [],
+      plan: {
+        [planKey('2026-07-08', 'dinner')]: { recipeId: 'cat-pizza', cookMemberId: 'm-cook' },
+      },
+    });
+
+    expect(
+      expandMealEvents(mealsStore.get(), defaultMealsSettings(), { start: new Date(2026, 6, 7), end: new Date(2026, 6, 10) }),
+    ).toHaveLength(0);
+
+    const events = expandMealEvents(
+      mealsStore.get(),
+      { showBreakfast: false, showInCalendar: true },
+      { start: new Date(2026, 6, 7), end: new Date(2026, 6, 10) },
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0].memberIds).toEqual(['m-cook']);
+
+    pruneMealsMember('m-cook');
+    expect(mealsStore.get().plan[planKey('2026-07-08', 'dinner')].cookMemberId).toBeUndefined();
+  });
+});
