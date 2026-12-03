@@ -65,6 +65,13 @@ const PATHS = {
       <path d="M10 11v6M14 11v6" />
     </>
   ),
+  cycle: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M12 3.5v3M20.5 12h-3" />
+    </>
+  ),
   weather: (
     <>
       <circle cx="9" cy="9" r="3.2" />

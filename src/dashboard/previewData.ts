@@ -3,6 +3,7 @@ import type { Holiday } from '../lib/holidays';
 import type { Birthday } from '../lib/birthdays';
 import type { MedLog, Medication } from '../lib/meds';
 import type { WasteState } from '../lib/waste';
+import { defaultCycleSettings, type CycleDayLog, type CycleSettings } from '../lib/cycle';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
@@ -385,6 +386,15 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     putOut: {},
   };
 
+  const previewCycle: { logs: CycleDayLog[]; settings: CycleSettings } = {
+    logs: [
+      { date: dayKey(addDays(today, -12)), flow: 'medium' },
+      { date: dayKey(addDays(today, -11)), flow: 'medium' },
+      { date: dayKey(addDays(today, -10)), flow: 'light' },
+    ],
+    settings: defaultCycleSettings(),
+  };
+
   return {
     events,
     todos,
@@ -400,6 +410,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       birthdays,
       meds: previewMeds,
       waste: previewWaste,
+      cycle: previewCycle,
     },
   };
 }

@@ -4,6 +4,7 @@ import { updateGamesSettings, useGamesSettings } from '../games/store';
 import { useMeds } from '../lib/meds';
 import { useTodoSettings } from '../lib/todos';
 import { useWasteSettings } from '../lib/waste';
+import { useCycle } from '../lib/cycle';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -31,6 +32,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'shopping') return <ShoppingSettingsPlugin />;
   if (pluginId === 'meds') return <MedsSettingsPlugin />;
   if (pluginId === 'waste') return <WasteSettingsPlugin />;
+  if (pluginId === 'cycle') return <CycleSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
@@ -162,6 +164,57 @@ function WasteSettingsPlugin() {
               )}
             </>
           )}
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function CycleSettingsPlugin() {
+  const { settings, updateSettings } = useCycle();
+  return (
+    <div className="form">
+      <Group title={t('cycle.settingsTitle')} note={t('cycle.settingsPrivacyNote')}>
+        <div className="set-card">
+          <Row label={t('cycle.settingsDiscreet')} hint={t('cycle.settingsDiscreetHint')}>
+            <Switch
+              checked={settings.discreetMode}
+              onChange={(v) => updateSettings({ discreetMode: v })}
+              label={t('cycle.settingsDiscreet')}
+            />
+          </Row>
+          <Row label={t('cycle.settingsFertile')} hint={t('cycle.settingsFertileHint')}>
+            <Switch
+              checked={settings.showFertileWindow}
+              onChange={(v) => updateSettings({ showFertileWindow: v })}
+              label={t('cycle.settingsFertile')}
+            />
+          </Row>
+          <Row label={t('cycle.settingsShowInCalendar')} hint={t('cycle.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(v) => updateSettings({ showInCalendar: v })}
+              label={t('cycle.settingsShowInCalendar')}
+            />
+          </Row>
+          <Row label={t('cycle.settingsDefaultCycle')}>
+            <Stepper
+              value={settings.defaultCycleLength}
+              min={20}
+              max={45}
+              unit="d"
+              onChange={(v) => updateSettings({ defaultCycleLength: v })}
+            />
+          </Row>
+          <Row label={t('cycle.settingsDefaultPeriod')}>
+            <Stepper
+              value={settings.defaultPeriodLength}
+              min={2}
+              max={10}
+              unit="d"
+              onChange={(v) => updateSettings({ defaultPeriodLength: v })}
+            />
+          </Row>
         </div>
       </Group>
     </div>
