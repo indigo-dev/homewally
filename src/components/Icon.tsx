@@ -78,6 +78,11 @@ const PATHS = {
       <path d="M2.5 16.5h19M12 5V3.5" />
     </>
   ),
+  training: (
+    <>
+      <path d="M6.5 8v8M17.5 8v8M3.5 9.5v5M20.5 9.5v5M6.5 12h11" />
+    </>
+  ),
   weather: (
     <>
       <circle cx="9" cy="9" r="3.2" />

@@ -1,0 +1,498 @@
+import { useCallback } from 'react';
+import { t } from '../i18n';
+import { registerCalendarProvider } from '../modules/calendarProviders';
+import type { CalEvent, DateRange } from '../types';
+import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
+import { uid } from './id';
+import { isRecord, persisted, usePersisted } from './persisted';
+
+export type WorkoutCategory = 'strength' | 'cardio' | 'mobility' | 'sport' | 'hiit';
+export type WorkoutFeeling = 'great' | 'good' | 'tough';
+
+export const WORKOUT_CATEGORIES: readonly WorkoutCategory[] = ['strength', 'cardio', 'mobility', 'sport', 'hiit'];
+export const WORKOUT_FEELINGS: readonly WorkoutFeeling[] = ['great', 'good', 'tough'];
+
+export const CATEGORY_META: Record<WorkoutCategory, { icon: string; color: string }> = {
+  strength: { icon: '🏋️', color: '#ef4444' },
+  cardio: { icon: '🏃', color: '#0ea5e9' },
+  mobility: { icon: '🧘', color: '#10b981' },
+  sport: { icon: '⚽', color: '#f59e0b' },
+  hiit: { icon: '⚡', color: '#8b5cf6' },
+};
+
+export interface WorkoutPlanItem {
+  id: string;
+  title: string;
+  category: WorkoutCategory;
+  /** 0 = Sun .. 6 = Sat */
+  weekday: number;
+  durationMin: number;
+  active: boolean;
+  memberId?: string;
+  notes?: string;
+}
+
+export interface WorkoutLog {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Linked plan item ID, or undefined for ad-hoc workouts */
+  planId?: string;
+  title: string;
+  category: WorkoutCategory;
+  durationMin: number;
+  feeling?: WorkoutFeeling;
+  memberId?: string;
+  notes?: string;
+  loggedAt: number;
+}
+
+export interface WeightEntry {
+  /** YYYY-MM-DD */
+  date: string;
+  kg: number;
+  memberId?: string;
+}
+
+export interface TrainingState {
+  plan: WorkoutPlanItem[];
+  logs: WorkoutLog[];
+  weights: WeightEntry[];
+}
+
+export interface TrainingSettings {
+  showInCalendar: boolean;
+  goalWeightKg?: number;
+}
+
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+const CAT_SET = new Set<string>(WORKOUT_CATEGORIES);
+const FEEL_SET = new Set<string>(WORKOUT_FEELINGS);
+
+export function defaultTrainingState(): TrainingState {
+  return { plan: [], logs: [], weights: [] };
+}
+
+export function defaultTrainingSettings(): TrainingSettings {
+  return { showInCalendar: true };
+}
+
+function sanitizePlanItem(v: unknown): WorkoutPlanItem | null {
+  if (!isRecord(v) || typeof v.id !== 'string' || typeof v.title !== 'string') return null;
+  const title = v.title.trim();
+  if (!title) return null;
+  const category: WorkoutCategory =
+    typeof v.category === 'string' && CAT_SET.has(v.category) ? (v.category as WorkoutCategory) : 'strength';
+  const weekday = typeof v.weekday === 'number' && Number.isInteger(v.weekday) && v.weekday >= 0 && v.weekday <= 6 ? v.weekday : 1;
+  const durationMin =
+    typeof v.durationMin === 'number' && Number.isFinite(v.durationMin) ? Math.max(5, Math.min(300, Math.round(v.durationMin))) : 45;
+  return {
+    id: v.id,
+    title,
+    category,
+    weekday,
+    durationMin,
+    active: typeof v.active === 'boolean' ? v.active : true,
+    memberId: typeof v.memberId === 'string' && v.memberId ? v.memberId : undefined,
+    notes: typeof v.notes === 'string' && v.notes.trim() ? v.notes.trim() : undefined,
+  };
+}
+
+function sanitizeLog(v: unknown): WorkoutLog | null {
+  if (!isRecord(v) || typeof v.id !== 'string' || typeof v.date !== 'string' || !YMD_RE.test(v.date) || typeof v.title !== 'string') {
+    return null;
+  }
+  const title = v.title.trim();
+  if (!title) return null;
+  const category: WorkoutCategory =
+    typeof v.category === 'string' && CAT_SET.has(v.category) ? (v.category as WorkoutCategory) : 'strength';
+  const durationMin =
+    typeof v.durationMin === 'number' && Number.isFinite(v.durationMin) ? Math.max(5, Math.min(360, Math.round(v.durationMin))) : 30;
+  const feeling = typeof v.feeling === 'string' && FEEL_SET.has(v.feeling) ? (v.feeling as WorkoutFeeling) : undefined;
+  return {
+    id: v.id,
+    date: v.date,
+    planId: typeof v.planId === 'string' && v.planId ? v.planId : undefined,
+    title,
+    category,
+    durationMin,
+    feeling,
+    memberId: typeof v.memberId === 'string' && v.memberId ? v.memberId : undefined,
+    notes: typeof v.notes === 'string' && v.notes.trim() ? v.notes.trim() : undefined,
+    loggedAt: typeof v.loggedAt === 'number' && Number.isFinite(v.loggedAt) ? v.loggedAt : Date.now(),
+  };
+}
+
+function sanitizeWeight(v: unknown): WeightEntry | null {
+  if (!isRecord(v) || typeof v.date !== 'string' || !YMD_RE.test(v.date) || typeof v.kg !== 'number' || !Number.isFinite(v.kg)) {
+    return null;
+  }
+  const kg = Math.round(Math.max(20, Math.min(300, v.kg)) * 10) / 10;
+  return {
+    date: v.date,
+    kg,
+    memberId: typeof v.memberId === 'string' && v.memberId ? v.memberId : undefined,
+  };
+}
+
+export function sanitizeTrainingState(raw: unknown): TrainingState {
+  if (!isRecord(raw)) return defaultTrainingState();
+  const plan = Array.isArray(raw.plan) ? raw.plan.map(sanitizePlanItem).filter((x): x is WorkoutPlanItem => Boolean(x)) : [];
+  const logs = Array.isArray(raw.logs) ? raw.logs.map(sanitizeLog).filter((x): x is WorkoutLog => Boolean(x)) : [];
+  const weights = Array.isArray(raw.weights)
+    ? raw.weights
+        .map(sanitizeWeight)
+        .filter((x): x is WeightEntry => Boolean(x))
+        .sort((a, b) => a.date.localeCompare(b.date))
+    : [];
+  return { plan, logs, weights };
+}
+
+export function sanitizeTrainingSettings(raw: unknown): TrainingSettings {
+  const def = defaultTrainingSettings();
+  if (!isRecord(raw)) return def;
+  const goal =
+    typeof raw.goalWeightKg === 'number' && Number.isFinite(raw.goalWeightKg) && raw.goalWeightKg >= 20 && raw.goalWeightKg <= 300
+      ? Math.round(raw.goalWeightKg * 10) / 10
+      : undefined;
+  return {
+    showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
+    goalWeightKg: goal,
+  };
+}
+
+export const trainingStore = persisted<TrainingState>('fc.training', sanitizeTrainingState);
+export const trainingSettingsStore = persisted<TrainingSettings>('fc.training.settings', sanitizeTrainingSettings);
+
+export function newPlanItem(weekday = 1, memberId?: string): WorkoutPlanItem {
+  return {
+    id: uid(),
+    title: '',
+    category: 'strength',
+    weekday,
+    durationMin: 45,
+    active: true,
+    memberId,
+  };
+}
+
+export type StarterTemplateId = 'fullbody' | 'runStrength' | 'mobilityMix';
+
+export function buildStarterPlan(template: StarterTemplateId, memberId?: string): WorkoutPlanItem[] {
+  if (template === 'fullbody') {
+    return [
+      { id: uid(), title: t('training.templates.fullbodyA'), category: 'strength', weekday: 1, durationMin: 45, active: true, memberId },
+      { id: uid(), title: t('training.templates.fullbodyB'), category: 'strength', weekday: 3, durationMin: 45, active: true, memberId },
+      { id: uid(), title: t('training.templates.fullbodyC'), category: 'strength', weekday: 5, durationMin: 45, active: true, memberId },
+    ];
+  }
+  if (template === 'runStrength') {
+    return [
+      { id: uid(), title: t('training.templates.easyRun'), category: 'cardio', weekday: 2, durationMin: 35, active: true, memberId },
+      { id: uid(), title: t('training.templates.coreStrength'), category: 'strength', weekday: 4, durationMin: 40, active: true, memberId },
+      { id: uid(), title: t('training.templates.longRun'), category: 'cardio', weekday: 6, durationMin: 55, active: true, memberId },
+      { id: uid(), title: t('training.templates.stretch'), category: 'mobility', weekday: 0, durationMin: 20, active: true, memberId },
+    ];
+  }
+  return [
+    { id: uid(), title: t('training.templates.morningMob'), category: 'mobility', weekday: 1, durationMin: 20, active: true, memberId },
+    { id: uid(), title: t('training.templates.hiitQuick'), category: 'hiit', weekday: 3, durationMin: 25, active: true, memberId },
+    { id: uid(), title: t('training.templates.stretch'), category: 'mobility', weekday: 5, durationMin: 25, active: true, memberId },
+  ];
+}
+
+/* ----------------------------------------------------- Analytics & Trends */
+
+export function filterTrainingState(state: TrainingState, memberIds?: Set<string>): TrainingState {
+  if (!memberIds || memberIds.size === 0) return state;
+  return {
+    plan: state.plan.filter((p) => p.memberId && memberIds.has(p.memberId)),
+    logs: state.logs.filter((l) => l.memberId && memberIds.has(l.memberId)),
+    weights: state.weights.filter((w) => w.memberId && memberIds.has(w.memberId)),
+  };
+}
+
+export interface TrainingStats {
+  /** Planned workouts this week (Mon–Sun) */
+  weekPlanned: number;
+  /** Completed planned workouts this week */
+  weekDone: number;
+  /** Total workouts logged this week (planned + ad-hoc) */
+  weekTotalLogged: number;
+  /** Plan adherence over the last 28 days (0..100) */
+  adherencePct: number;
+  adherenceDone: number;
+  adherencePlanned: number;
+  /** Consecutive weeks with at least 1 logged workout (or current streak) */
+  weekStreak: number;
+  /** Total training minutes over the last 28 days */
+  minutes28d: number;
+  /** Minutes per category over the last 28 days */
+  byCategory: { category: WorkoutCategory; minutes: number; count: number }[];
+  /** Latest weight & 30-day delta */
+  latestWeight: WeightEntry | null;
+  weightDelta30d: number | null;
+}
+
+export function computeTrainingStats(state: TrainingState, today: Date): TrainingStats {
+  const todayStart = startOfDay(today);
+  const activePlan = state.plan.filter((p) => p.active);
+  const weekStart = startOfWeek(todayStart, 1);
+
+  let weekPlanned = 0;
+  let weekDone = 0;
+  const weekYmds = new Set<string>();
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(weekStart, i);
+    const ymd = dayKey(d);
+    weekYmds.add(ymd);
+    const due = activePlan.filter((p) => p.weekday === d.getDay());
+    weekPlanned += due.length;
+    for (const item of due) {
+      if (state.logs.some((l) => l.date === ymd && (l.planId === item.id || l.title === item.title))) {
+        weekDone += 1;
+      }
+    }
+  }
+  const weekTotalLogged = state.logs.filter((l) => weekYmds.has(l.date)).length;
+
+  // 28-day plan adherence (counting up to today inclusive)
+  let adherencePlanned = 0;
+  let adherenceDone = 0;
+  const start28 = addDays(todayStart, -27);
+  const start28Key = dayKey(start28);
+  const todayKey = dayKey(todayStart);
+
+  for (let i = 0; i < 28; i++) {
+    const d = addDays(start28, i);
+    const ymd = dayKey(d);
+    const due = activePlan.filter((p) => p.weekday === d.getDay());
+    adherencePlanned += due.length;
+    for (const item of due) {
+      if (state.logs.some((l) => l.date === ymd && (l.planId === item.id || l.title === item.title))) {
+        adherenceDone += 1;
+      }
+    }
+  }
+  const adherencePct = adherencePlanned > 0 ? Math.round((adherenceDone / adherencePlanned) * 100) : 0;
+
+  // Week streak (consecutive calendar weeks with >= 1 logged workout)
+  let weekStreak = 0;
+  for (let w = 0; w < 52; w++) {
+    const ws = addDays(weekStart, -w * 7);
+    const we = addDays(ws, 7);
+    const wsKey = dayKey(ws);
+    const weKey = dayKey(we);
+    const hasLog = state.logs.some((l) => l.date >= wsKey && l.date < weKey);
+    if (hasLog) weekStreak += 1;
+    else if (w > 0) break; // current week may still be in progress
+  }
+
+  // 28-day minutes & category breakdown
+  const logs28 = state.logs.filter((l) => l.date >= start28Key && l.date <= todayKey);
+  const minutes28d = logs28.reduce((sum, l) => sum + l.durationMin, 0);
+  const catMap = new Map<WorkoutCategory, { minutes: number; count: number }>();
+  for (const l of logs28) {
+    const cur = catMap.get(l.category) ?? { minutes: 0, count: 0 };
+    cur.minutes += l.durationMin;
+    cur.count += 1;
+    catMap.set(l.category, cur);
+  }
+  const byCategory = [...catMap.entries()].map(([category, v]) => ({ category, ...v })).sort((a, b) => b.minutes - a.minutes);
+
+  // Weight trend
+  const sortedWeights = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
+  const latestWeight = sortedWeights[sortedWeights.length - 1] ?? null;
+  let weightDelta30d: number | null = null;
+  if (latestWeight && sortedWeights.length >= 2) {
+    const cutoff30 = dayKey(addDays(todayStart, -30));
+    const baseline = sortedWeights.find((w) => w.date >= cutoff30 && w.date < latestWeight.date) ?? sortedWeights[0];
+    if (baseline && baseline !== latestWeight) {
+      weightDelta30d = Math.round((latestWeight.kg - baseline.kg) * 10) / 10;
+    }
+  }
+
+  return {
+    weekPlanned,
+    weekDone,
+    weekTotalLogged,
+    adherencePct,
+    adherenceDone,
+    adherencePlanned,
+    weekStreak,
+    minutes28d,
+    byCategory,
+    latestWeight,
+    weightDelta30d,
+  };
+}
+
+export function pruneTrainingMember(memberId: string): void {
+  trainingStore.set((cur) => {
+    const has =
+      cur.plan.some((p) => p.memberId === memberId) ||
+      cur.logs.some((l) => l.memberId === memberId) ||
+      cur.weights.some((w) => w.memberId === memberId);
+    if (!has) return cur;
+    return {
+      plan: cur.plan.map((p) => (p.memberId === memberId ? { ...p, memberId: undefined } : p)),
+      logs: cur.logs.map((l) => (l.memberId === memberId ? { ...l, memberId: undefined } : l)),
+      weights: cur.weights.filter((w) => w.memberId !== memberId),
+    };
+  });
+}
+
+/* ------------------------------------------------------------------ React hook */
+
+export function useTraining() {
+  const state = usePersisted(trainingStore);
+  const settings = usePersisted(trainingSettingsStore);
+
+  const upsertPlanItem = useCallback((item: WorkoutPlanItem) => {
+    trainingStore.set((cur) => {
+      const clean = sanitizePlanItem(item);
+      if (!clean) return cur;
+      const idx = cur.plan.findIndex((p) => p.id === clean.id);
+      const plan = idx >= 0 ? cur.plan.map((p, i) => (i === idx ? clean : p)) : [...cur.plan, clean];
+      return { ...cur, plan };
+    });
+  }, []);
+
+  const removePlanItem = useCallback((id: string) => {
+    trainingStore.set((cur) => ({ ...cur, plan: cur.plan.filter((p) => p.id !== id) }));
+  }, []);
+
+  const togglePlanActive = useCallback((id: string) => {
+    trainingStore.set((cur) => ({
+      ...cur,
+      plan: cur.plan.map((p) => (p.id === id ? { ...p, active: !p.active } : p)),
+    }));
+  }, []);
+
+  const applyTemplate = useCallback((template: StarterTemplateId, memberId?: string) => {
+    trainingStore.set((cur) => ({
+      ...cur,
+      plan: [...cur.plan, ...buildStarterPlan(template, memberId)],
+    }));
+  }, []);
+
+  const togglePlannedDone = useCallback((item: WorkoutPlanItem, ymd: string, feeling: WorkoutFeeling = 'good'): boolean => {
+    let nowDone = false;
+    trainingStore.set((cur) => {
+      const existing = cur.logs.find((l) => l.date === ymd && l.planId === item.id);
+      if (existing) {
+        nowDone = false;
+        return { ...cur, logs: cur.logs.filter((l) => l.id !== existing.id) };
+      }
+      nowDone = true;
+      const log: WorkoutLog = {
+        id: uid(),
+        date: ymd,
+        planId: item.id,
+        title: item.title,
+        category: item.category,
+        durationMin: item.durationMin,
+        feeling,
+        memberId: item.memberId,
+        loggedAt: Date.now(),
+      };
+      return { ...cur, logs: [...cur.logs, log] };
+    });
+    return nowDone;
+  }, []);
+
+  const addQuickLog = useCallback((log: Omit<WorkoutLog, 'id' | 'loggedAt'>) => {
+    trainingStore.set((cur) => ({
+      ...cur,
+      logs: [...cur.logs, { ...log, id: uid(), loggedAt: Date.now() }],
+    }));
+  }, []);
+
+  const removeLog = useCallback((id: string) => {
+    trainingStore.set((cur) => ({ ...cur, logs: cur.logs.filter((l) => l.id !== id) }));
+  }, []);
+
+  const upsertWeight = useCallback((entry: WeightEntry) => {
+    trainingStore.set((cur) => {
+      const clean = sanitizeWeight(entry);
+      if (!clean) return cur;
+      const rest = cur.weights.filter((w) => !(w.date === clean.date && (w.memberId ?? '') === (clean.memberId ?? '')));
+      return { ...cur, weights: [...rest, clean].sort((a, b) => a.date.localeCompare(b.date)) };
+    });
+  }, []);
+
+  const removeWeight = useCallback((date: string, memberId?: string) => {
+    trainingStore.set((cur) => ({
+      ...cur,
+      weights: cur.weights.filter((w) => !(w.date === date && (w.memberId ?? '') === (memberId ?? ''))),
+    }));
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<TrainingSettings>) => {
+    trainingSettingsStore.set((cur) => sanitizeTrainingSettings({ ...cur, ...patch }));
+  }, []);
+
+  return {
+    state,
+    settings,
+    upsertPlanItem,
+    removePlanItem,
+    togglePlanActive,
+    applyTemplate,
+    togglePlannedDone,
+    addQuickLog,
+    removeLog,
+    upsertWeight,
+    removeWeight,
+    updateSettings,
+  };
+}
+
+/* ----------------------------------------------------- Calendar provider */
+
+export function expandTrainingEvents(state: TrainingState, settings: TrainingSettings, range: DateRange): CalEvent[] {
+  if (!settings.showInCalendar) return [];
+  const active = state.plan.filter((p) => p.active);
+  if (active.length === 0) return [];
+  const start = startOfDay(range.start);
+  const end = startOfDay(range.end);
+  const out: CalEvent[] = [];
+
+  for (let d = new Date(start); d < end; d = addDays(d, 1)) {
+    const wd = d.getDay();
+    const ymd = dayKey(d);
+    for (const item of active) {
+      if (item.weekday !== wd) continue;
+      out.push({
+        key: `training:${item.id}:${ymd}`,
+        title: `${CATEGORY_META[item.category].icon} ${item.title} (${item.durationMin}m)`,
+        start: new Date(d),
+        end: addDays(d, 1),
+        allDay: true,
+        memberIds: item.memberId ? [item.memberId] : [],
+        calendarName: t('titles.training'),
+        sourceModuleId: 'training',
+        notes: item.notes,
+      });
+    }
+  }
+  return out;
+}
+
+registerCalendarProvider({
+  moduleId: 'training',
+  subscribe: (fn) => {
+    const u1 = trainingStore.subscribe(fn);
+    const u2 = trainingSettingsStore.subscribe(fn);
+    return () => {
+      u1();
+      u2();
+    };
+  },
+  getSnapshot: () =>
+    `${trainingStore.get().plan.length}:${trainingSettingsStore.get().showInCalendar}:${trainingStore
+      .get()
+      .plan.map((p) => `${p.id}:${p.weekday}:${p.active}:${p.memberId ?? ''}`)
+      .join('|')}`,
+  expand: (range) => expandTrainingEvents(trainingStore.get(), trainingSettingsStore.get(), range),
+});

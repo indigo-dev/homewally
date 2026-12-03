@@ -5,6 +5,7 @@ import type { MedLog, Medication } from '../lib/meds';
 import type { WasteState } from '../lib/waste';
 import { defaultCycleSettings, type CycleDayLog, type CycleSettings } from '../lib/cycle';
 import { defaultMealsSettings, planKey, type MealsSettings, type MealsState } from '../lib/meals';
+import type { TrainingState } from '../lib/training';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
@@ -409,6 +410,48 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     settings: defaultMealsSettings(),
   };
 
+  const previewTraining: TrainingState = {
+    plan: [
+      {
+        id: 'p-t1',
+        title: isDe ? 'Ganzkörper Kraft' : 'Full-body strength',
+        category: 'strength',
+        weekday: today.getDay(),
+        durationMin: 45,
+        active: true,
+      },
+      {
+        id: 'p-t2',
+        title: isDe ? '5 km Lauf' : '5 km run',
+        category: 'cardio',
+        weekday: (today.getDay() + 2) % 7,
+        durationMin: 30,
+        active: true,
+      },
+      {
+        id: 'p-t3',
+        title: isDe ? 'Mobility & Core' : 'Mobility & core',
+        category: 'mobility',
+        weekday: (today.getDay() + 4) % 7,
+        durationMin: 25,
+        active: true,
+      },
+    ],
+    logs: [
+      { id: 'p-tl1', date: dayKey(addDays(today, -2)), planId: 'p-t2', title: 'Run', category: 'cardio', durationMin: 30, loggedAt: 1 },
+      {
+        id: 'p-tl2',
+        date: dayKey(addDays(today, -4)),
+        planId: 'p-t1',
+        title: 'Strength',
+        category: 'strength',
+        durationMin: 45,
+        loggedAt: 2,
+      },
+    ],
+    weights: [{ date: todayStr, kg: 74.2 }],
+  };
+
   return {
     events,
     todos,
@@ -426,6 +469,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       waste: previewWaste,
       cycle: previewCycle,
       meals: previewMeals,
+      training: previewTraining,
     },
   };
 }

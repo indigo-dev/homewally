@@ -9,3 +9,4 @@ import '../lib/todos';
 import '../lib/waste';
 import '../lib/cycle';
 import '../lib/meals';
+import '../lib/training';

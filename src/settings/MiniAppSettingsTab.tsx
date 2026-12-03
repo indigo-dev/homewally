@@ -6,6 +6,7 @@ import { useTodoSettings } from '../lib/todos';
 import { useWasteSettings } from '../lib/waste';
 import { useCycle } from '../lib/cycle';
 import { useMeals } from '../lib/meals';
+import { useTraining } from '../lib/training';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -35,6 +36,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'waste') return <WasteSettingsPlugin />;
   if (pluginId === 'cycle') return <CycleSettingsPlugin />;
   if (pluginId === 'meals') return <MealsSettingsPlugin />;
+  if (pluginId === 'training') return <TrainingSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
@@ -241,6 +243,40 @@ function MealsSettingsPlugin() {
               checked={settings.showInCalendar}
               onChange={(v) => updateSettings({ showInCalendar: v })}
               label={t('meals.settingsShowInCalendar')}
+            />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function TrainingSettingsPlugin() {
+  const { settings, updateSettings } = useTraining();
+  return (
+    <div className="form">
+      <Group title={t('training.settingsTitle')} note={t('training.settingsNote')}>
+        <div className="set-card">
+          <Row label={t('training.settingsShowInCalendar')} hint={t('training.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(v) => updateSettings({ showInCalendar: v })}
+              label={t('training.settingsShowInCalendar')}
+            />
+          </Row>
+          <Row label={t('training.settingsGoalWeight')} hint={t('training.settingsGoalWeightHint')}>
+            <input
+              type="number"
+              step="0.5"
+              min="20"
+              max="300"
+              style={{ width: 96 }}
+              value={settings.goalWeightKg ?? ''}
+              placeholder="–"
+              onChange={(e) => {
+                const v = e.target.value.trim();
+                updateSettings({ goalWeightKg: v ? Number(v) : undefined });
+              }}
             />
           </Row>
         </div>

@@ -10,6 +10,7 @@ import type { MedLog, Medication } from '../../lib/meds';
 import type { WasteState } from '../../lib/waste';
 import type { CycleDayLog, CycleSettings } from '../../lib/cycle';
 import type { MealsSettings, MealsState } from '../../lib/meals';
+import type { TrainingState } from '../../lib/training';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
 import { useShopping } from '../../lib/shopping';
@@ -27,6 +28,7 @@ export interface DashPreview {
   waste: WasteState;
   cycle: { logs: CycleDayLog[]; settings: CycleSettings };
   meals: { state: MealsState; settings: MealsSettings };
+  training: TrainingState;
 }
 
 export interface DashData {
