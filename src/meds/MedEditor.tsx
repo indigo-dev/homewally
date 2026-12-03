@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
@@ -89,17 +90,38 @@ export function MedEditor({
           </div>
 
           {members.length > 0 && (
-            <label className="event-field">
+            <div className="event-field">
               <span>{t('meds.personLabel')}</span>
-              <select value={memberId} onChange={(e) => setMemberId(e.target.value)}>
-                <option value="">{t('meds.personNone')}</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <div className="med-member-pills" role="group" aria-label={t('meds.personLabel')}>
+                <button
+                  type="button"
+                  className={`chip ${memberId === '' ? 'on' : 'off'}`}
+                  aria-pressed={memberId === ''}
+                  onClick={() => setMemberId('')}
+                >
+                  {t('meds.personNone')}
+                </button>
+                {members.map((m) => {
+                  const on = memberId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`chip ${on ? 'on' : 'off'}`}
+                      style={{
+                        borderColor: on ? m.color : undefined,
+                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
+                      }}
+                      aria-pressed={on}
+                      onClick={() => setMemberId(m.id)}
+                    >
+                      <Avatar member={m} size={26} ring={false} />
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           <div className="event-field">

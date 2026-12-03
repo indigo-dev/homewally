@@ -14,10 +14,10 @@
     gap: 10px;
     flex-wrap: wrap;
   }
-  .med-member-filter {
+  .med-member-pills {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
   }
   .med-scroll {

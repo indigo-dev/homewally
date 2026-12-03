@@ -515,6 +515,7 @@ export function App() {
             {module === 'meds' && (
               <>
                 <ModuleHeader title={t('titles.meds')} onSettings={() => openSettings(settingsTabForModule('meds', miniApps))} />
+                <MemberFilter issues={{}} onIssue={() => {}} />
                 <MedsModule />
               </>
             )}
