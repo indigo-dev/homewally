@@ -55,6 +55,7 @@ const BUILTIN_ICON_MAP: Record<BuiltInMiniAppSettingsId, IconName> = {
   cycle: 'cycle',
   meals: 'meals',
   training: 'training',
+  study: 'study',
   weather: 'weather',
   frame: 'frame',
   games: 'games',

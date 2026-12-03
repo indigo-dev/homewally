@@ -21,6 +21,7 @@ export type BuiltInModuleId =
   | 'cycle'
   | 'meals'
   | 'training'
+  | 'study'
   | 'weather'
   | 'frame'
   | 'games'
@@ -43,6 +44,7 @@ const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['cycle', '🌸'],
   ['meals', '🍽️'],
   ['training', '🏋️'],
+  ['study', '🎓'],
   ['weather', '⛅'],
   ['frame', '🖼️'],
   ['games', '🎲'],

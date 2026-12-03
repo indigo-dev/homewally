@@ -6,6 +6,7 @@ import type { WasteState } from '../lib/waste';
 import { defaultCycleSettings, type CycleDayLog, type CycleSettings } from '../lib/cycle';
 import { defaultMealsSettings, planKey, type MealsSettings, type MealsState } from '../lib/meals';
 import type { TrainingState } from '../lib/training';
+import type { StudyState } from '../lib/study';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
@@ -452,6 +453,34 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     weights: [{ date: todayStr, kg: 74.2 }],
   };
 
+  const previewStudy: StudyState = {
+    courses: [
+      {
+        id: 'p-s1',
+        title: isDe ? 'Algorithmen & Datenstrukturen' : 'Algorithms & Data Structures',
+        short: 'AuD',
+        kind: 'lecture',
+        color: '#2563eb',
+        weekday: Math.min(5, Math.max(1, today.getDay())),
+        start: '10:00',
+        end: '11:30',
+        room: 'H14',
+        credits: 6,
+      },
+    ],
+    deadlines: [
+      {
+        id: 'p-d1',
+        title: isDe ? 'Klausur Analysis II' : 'Calculus II Exam',
+        kind: 'exam',
+        date: dayKey(addDays(today, 9)),
+        progress: 50,
+        done: false,
+      },
+    ],
+    sessions: [{ id: 'p-ss1', date: todayStr, minutes: 75 }],
+  };
+
   return {
     events,
     todos,
@@ -470,6 +499,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       cycle: previewCycle,
       meals: previewMeals,
       training: previewTraining,
+      study: previewStudy,
     },
   };
 }

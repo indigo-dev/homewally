@@ -10,6 +10,7 @@ import { wasteSettingsStore, wasteStore } from './waste';
 import { cycleSettingsStore, cycleStore } from './cycle';
 import { mealsSettingsStore, mealsStore } from './meals';
 import { trainingSettingsStore, trainingStore } from './training';
+import { studySettingsStore, studyStore } from './study';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
 import { powerSettings } from './power';
@@ -37,6 +38,8 @@ export interface BackupData {
   mealsSettings?: unknown;
   training?: unknown;
   trainingSettings?: unknown;
+  study?: unknown;
+  studySettings?: unknown;
   shopping?: unknown;
   weather?: unknown;
   dashboard?: unknown;
@@ -87,6 +90,8 @@ export function buildBackup(cfg: AppConfig) {
       mealsSettings: mealsSettingsStore.get(),
       training: trainingStore.get(),
       trainingSettings: trainingSettingsStore.get(),
+      study: studyStore.get(),
+      studySettings: studySettingsStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
       dashboard: dashboardLayout.get(),
@@ -151,6 +156,8 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('mealsSettings' in d) data.mealsSettings = d.mealsSettings;
   if ('training' in d) data.training = d.training;
   if ('trainingSettings' in d) data.trainingSettings = d.trainingSettings;
+  if ('study' in d) data.study = d.study;
+  if ('studySettings' in d) data.studySettings = d.studySettings;
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
   if ('dashboard' in d) data.dashboard = d.dashboard;
@@ -210,6 +217,8 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('mealsSettings' in d) mealsSettingsStore.restore(d.mealsSettings);
   if ('training' in d) trainingStore.restore(d.training);
   if ('trainingSettings' in d) trainingSettingsStore.restore(d.trainingSettings);
+  if ('study' in d) studyStore.restore(d.study);
+  if ('studySettings' in d) studySettingsStore.restore(d.studySettings);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);
   if ('dashboard' in d) dashboardLayout.restore(d.dashboard);
