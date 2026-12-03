@@ -332,7 +332,7 @@ const quoted = (xs: string[], none: string) => (xs.length ? xs.map((x) => `"${x}
 function germanPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('de-DE', { weekday: 'long' });
   return [
-    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Wetter, Stundenplan, Fotos, Spiele).',
+    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Wetter, Stundenplan, Fotos, Spiele).',
     'Du bekommst eine kurze deutsche Sprachaufnahme (oder Text) und füllst daraus die Antwort-Struktur.',
     '',
     `Heute ist ${weekday}, der ${ymd(ctx.now)}, ${pad(ctx.now.getHours())}:${pad(ctx.now.getMinutes())} Uhr.`,
@@ -404,7 +404,7 @@ function germanPrompt(ctx: VoiceContext): string {
 function englishPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('en-GB', { weekday: 'long' });
   return [
-    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, weather, timetable, photos, games).',
+    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, weather, timetable, photos, games).',
     'You get a short voice recording (or text), usually in English, and fill in the answer structure from it.',
     'Write all texts you produce (to-do texts, new item names, reply) in English.',
     '',

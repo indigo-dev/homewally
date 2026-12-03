@@ -1,0 +1,118 @@
+import { t } from '../../i18n';
+import { useToday } from '../../lib/clock';
+import { addDays, dayKey, startOfWeek } from '../../lib/dates';
+import { haptic } from '../../lib/haptics';
+import { playSound } from '../../lib/sounds';
+import { computeTrainingStats, useTraining, type TrainingState, type WorkoutPlanItem } from '../../lib/training';
+import { WeekProgressRing } from '../../training/TrainingCharts';
+import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
+
+export function TrainingWidget({ size }: WidgetProps) {
+  const { preview, openModule } = useDash();
+  if (preview) {
+    return <TrainingView size={size} state={preview.training} now={preview.now} onOpen={() => openModule('training')} />;
+  }
+  return <TrainingLive size={size} />;
+}
+
+function TrainingLive({ size }: { size: WidgetProps['size'] }) {
+  const { openModule } = useDash();
+  const { state, togglePlannedDone } = useTraining();
+  const now = useToday();
+  return (
+    <TrainingView
+      size={size}
+      state={state}
+      now={now}
+      onOpen={() => openModule('training')}
+      onToggle={(item) => {
+        const done = togglePlannedDone(item, dayKey(now));
+        playSound(done ? 'todoDone' : 'shopPop');
+        haptic('tap');
+      }}
+    />
+  );
+}
+
+function TrainingView({
+  size,
+  state,
+  now,
+  onOpen,
+  onToggle,
+}: {
+  size: WidgetProps['size'];
+  state: TrainingState;
+  now: Date;
+  onOpen: () => void;
+  onToggle?: (item: WorkoutPlanItem) => void;
+}) {
+  const stats = computeTrainingStats(state, now);
+  const todayKey = dayKey(now);
+  const todayPlanned = state.plan.filter((p) => p.active && p.weekday === now.getDay());
+  const firstToday = todayPlanned[0];
+  const firstTodayDone = firstToday ? state.logs.some((l) => l.date === todayKey && l.planId === firstToday.id) : false;
+
+  if (state.plan.length === 0 && state.logs.length === 0) {
+    return (
+      <Empty action={t('training.addPlanBtn')} onAction={onOpen}>
+        {t('training.widgetEmpty')}
+      </Empty>
+    );
+  }
+
+  if (size === 's') {
+    return (
+      <div className="w-trn s">
+        <Head icon="🏋️" title={t('nav.training')} meta={stats.weekStreak > 0 ? `🔥 ${stats.weekStreak}` : undefined} />
+        <div className="w-trn-body">
+          <WeekProgressRing done={stats.weekDone} total={stats.weekPlanned} size={74} />
+        </div>
+      </div>
+    );
+  }
+
+  const monday = startOfWeek(now, 1);
+  const dots = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(monday, i);
+    const ymd = dayKey(d);
+    const hasLog = state.logs.some((l) => l.date === ymd);
+    const hasPlan = state.plan.some((p) => p.active && p.weekday === d.getDay());
+    return hasLog ? 'done' : hasPlan ? 'planned' : 'rest';
+  });
+
+  return (
+    <div className={`w-trn ${size}`}>
+      <Head icon="🏋️" title={t('nav.training')} meta={stats.adherencePlanned > 0 ? `${stats.adherencePct} %` : `🔥 ${stats.weekStreak}`} />
+      <div className="w-trn-body">
+        <WeekProgressRing done={stats.weekDone} total={stats.weekPlanned} size={size === 'l' ? 88 : 74} />
+        <div className="w-trn-meta">
+          <strong>{firstToday ? firstToday.title : t('training.restDay')}</strong>
+          <span className="muted small">
+            {stats.latestWeight ? `⚖️ ${stats.latestWeight.kg.toFixed(1)} kg` : `🔥 ${t('training.streakWeeks', { n: stats.weekStreak })}`}
+          </span>
+          {firstToday && onToggle && (
+            <button
+              type="button"
+              className={`btn small ${firstTodayDone ? '' : 'primary'}`}
+              onPointerDown={stop}
+              onClick={(e) => {
+                stop(e);
+                onToggle(firstToday);
+              }}
+            >
+              {firstTodayDone ? `✓ ${t('common.done')}` : t('training.markDoneBtn')}
+            </button>
+          )}
+          {size === 'l' && (
+            <div className="w-trn-dots" aria-hidden>
+              {dots.map((st, idx) => (
+                <span key={idx} className={`w-trn-dot ${st}`} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
