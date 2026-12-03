@@ -6,6 +6,7 @@ import { localEvents } from './localEvents';
 import { birthdays } from './birthdays';
 import { medsStore } from './meds';
 import { schoolExtrasStore } from './schoolExtras';
+import { wasteSettingsStore, wasteStore } from './waste';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
 import { powerSettings } from './power';
@@ -25,6 +26,8 @@ export interface BackupData {
   birthdays?: unknown;
   meds?: unknown;
   schoolExtras?: unknown;
+  waste?: unknown;
+  wasteSettings?: unknown;
   shopping?: unknown;
   weather?: unknown;
   dashboard?: unknown;
@@ -67,6 +70,8 @@ export function buildBackup(cfg: AppConfig) {
       birthdays: birthdays.get(),
       meds: medsStore.get(),
       schoolExtras: schoolExtrasStore.get(),
+      waste: wasteStore.get(),
+      wasteSettings: wasteSettingsStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
       dashboard: dashboardLayout.get(),
@@ -123,6 +128,8 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('birthdays' in d) data.birthdays = d.birthdays;
   if ('meds' in d) data.meds = d.meds;
   if ('schoolExtras' in d) data.schoolExtras = d.schoolExtras;
+  if ('waste' in d) data.waste = d.waste;
+  if ('wasteSettings' in d) data.wasteSettings = d.wasteSettings;
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
   if ('dashboard' in d) data.dashboard = d.dashboard;
@@ -174,6 +181,8 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('birthdays' in d) birthdays.restore(d.birthdays);
   if ('meds' in d) medsStore.restore(d.meds);
   if ('schoolExtras' in d) schoolExtrasStore.restore(d.schoolExtras);
+  if ('waste' in d) wasteStore.restore(d.waste);
+  if ('wasteSettings' in d) wasteSettingsStore.restore(d.wasteSettings);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);
   if ('dashboard' in d) dashboardLayout.restore(d.dashboard);

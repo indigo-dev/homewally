@@ -19,6 +19,7 @@ import { TodosWidget } from './TodosWidget';
 import { ShoppingWidget } from './ShoppingWidget';
 import { BirthdayPersonWidget, BirthdaysWidget } from './BirthdaysWidget';
 import { MedsWidget } from './MedsWidget';
+import { WasteWidget } from './WasteWidget';
 import { PhotosWidget } from './PhotosWidget';
 import { HolidaysWidget } from './HolidaysWidget';
 import { FamilyWidget } from './FamilyWidget';
@@ -48,6 +49,7 @@ export const WIDGET_COMPONENTS: Record<WidgetType, ComponentType<WidgetProps>> =
   birthdays: memo(BirthdaysWidget),
   birthdayPerson: memo(BirthdayPersonWidget),
   meds: memo(MedsWidget),
+  waste: memo(WasteWidget),
   photos: memo(PhotosWidget),
   holidays: memo(HolidaysWidget),
   family: memo(FamilyWidget),

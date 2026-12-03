@@ -7,6 +7,7 @@ import type { Place, WeatherData } from '../../lib/weather';
 import type { Holiday } from '../../lib/holidays';
 import type { Birthday } from '../../lib/birthdays';
 import type { MedLog, Medication } from '../../lib/meds';
+import type { WasteState } from '../../lib/waste';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
 import { useShopping } from '../../lib/shopping';
@@ -21,6 +22,7 @@ export interface DashPreview {
   holidays: Holiday[];
   birthdays: Birthday[];
   meds: { medications: Medication[]; logs: MedLog[] };
+  waste: WasteState;
 }
 
 export interface DashData {

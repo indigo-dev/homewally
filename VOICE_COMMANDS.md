@@ -76,7 +76,7 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
-| Bereich wechseln (Übersicht, Kalender, Stundenplan, To-dos, Einkauf, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne das Wetter“, „Geh in die Einkaufsliste“ | “Show the overview”, “Open weather”, “Go to the shopping list” |
+| Bereich wechseln (Übersicht, Kalender, Stundenplan, To-dos, Einkauf, Geburtstage, Medikamente, Müllkalender, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne den Müllkalender“, „Öffne Medikamente“, „Geh in die Einkaufsliste“ | “Show the overview”, “Open waste calendar”, “Open medications”, “Go to the shopping list” |
 | Installierte HomeWally Mini-App öffnen | `openMiniApp` | „Öffne `<Mini-App>`“, „Zeig mir `<Mini-App>`“ | “Open `<Mini-App>`”, “Show `<Mini-App>`” |
 | Nach Personen filtern | `show` (`members`) | „Zeig die Aufgaben von Anna“, „Zeig den Kalender von Jan“, „Zeig wieder alle“ | “Show Anna’s tasks”, “Show Jan’s calendar”, “Show everyone again” |
 | Kalenderansicht & Zeitraum wechseln (`day`, `days`, `week`, `month`, `year`, `agenda`) | `show` (`view`, `date`) | „Geh in die Wochenansicht“, „Zeig mir den Dezember“, „Wechsle zur Tagesansicht“ | “Go to the week view”, “Show me December”, “Switch to the day view” |

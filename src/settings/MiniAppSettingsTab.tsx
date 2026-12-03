@@ -3,6 +3,7 @@ import { t, useLanguage } from '../i18n';
 import { updateGamesSettings, useGamesSettings } from '../games/store';
 import { useMeds } from '../lib/meds';
 import { useTodoSettings } from '../lib/todos';
+import { useWasteSettings } from '../lib/waste';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -29,6 +30,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'todos') return <TodosSettingsPlugin />;
   if (pluginId === 'shopping') return <ShoppingSettingsPlugin />;
   if (pluginId === 'meds') return <MedsSettingsPlugin />;
+  if (pluginId === 'waste') return <WasteSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
@@ -120,6 +122,45 @@ function MedsSettingsPlugin() {
                 </button>
               </div>
             </Row>
+          )}
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function WasteSettingsPlugin() {
+  const { settings, update } = useWasteSettings();
+  return (
+    <div className="form">
+      <Group title={t('waste.settingsCalendarTitle')} note={t('waste.settingsCalendarNote')}>
+        <div className="set-card">
+          <Row label={t('waste.settingsShowInCalendar')} hint={t('waste.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(v) => update({ showInCalendar: v })}
+              label={t('waste.settingsShowInCalendar')}
+            />
+          </Row>
+          {settings.showInCalendar && (
+            <>
+              <Row label={t('waste.settingsRemindEvening')} hint={t('waste.settingsRemindEveningHint')}>
+                <Switch
+                  checked={settings.remindEveningBefore}
+                  onChange={(v) => update({ remindEveningBefore: v })}
+                  label={t('waste.settingsRemindEvening')}
+                />
+              </Row>
+              {settings.remindEveningBefore && (
+                <Row label={t('waste.settingsRemindTime')}>
+                  <input
+                    type="time"
+                    value={settings.remindTime}
+                    onChange={(e) => e.target.value && update({ remindTime: e.target.value })}
+                  />
+                </Row>
+              )}
+            </>
           )}
         </div>
       </Group>

@@ -1,0 +1,281 @@
+import { useState } from 'react';
+import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Modal } from '../components/Modal';
+import { t } from '../i18n';
+import { dayKey } from '../lib/dates';
+import { WASTE_COLOR_SWATCHES, WASTE_KINDS, WASTE_PRESETS, type WasteBin, type WasteBinKind, type WasteScheduleKind } from '../lib/waste';
+import { useStore } from '../store';
+import { WasteBinSvg } from './WasteBinSvg';
+
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
+const SCHEDULE_KINDS: WasteScheduleKind[] = ['weekly', 'biweekly', 'fourweekly', 'monthly', 'dates'];
+
+export function WasteEditor({
+  initial,
+  isNew,
+  onSave,
+  onDelete,
+  onClose,
+}: {
+  initial: WasteBin;
+  isNew: boolean;
+  onSave: (b: WasteBin) => void;
+  onDelete?: () => void;
+  onClose: () => void;
+}) {
+  const { members } = useStore();
+  const [kind, setKind] = useState<WasteBinKind>(initial.kind);
+  const [name, setName] = useState(initial.name);
+  const [color, setColor] = useState(initial.color);
+  const [memberId, setMemberId] = useState(initial.memberId ?? '');
+  const [notes, setNotes] = useState(initial.notes ?? '');
+  const [schedKind, setSchedKind] = useState<WasteScheduleKind>(initial.schedule.kind);
+  const [weekday, setWeekday] = useState<number>(initial.schedule.weekday ?? 1);
+  const [anchorDate, setAnchorDate] = useState(initial.schedule.anchorDate ?? dayKey(new Date()));
+  const [dayOfMonth, setDayOfMonth] = useState(String(initial.schedule.dayOfMonth ?? 1));
+  const [customDates, setCustomDates] = useState<string[]>(initial.schedule.customDates ?? []);
+  const [newDate, setNewDate] = useState(dayKey(new Date()));
+  const [askDelete, setAskDelete] = useState(false);
+
+  const pickKind = (k: WasteBinKind) => {
+    const prevDefault = t(`waste.kinds.${kind}`);
+    setKind(k);
+    setColor(WASTE_PRESETS[k].color);
+    if (!name.trim() || name === prevDefault) setName(t(`waste.kinds.${k}`));
+  };
+
+  const addCustomDate = () => {
+    if (!newDate) return;
+    setCustomDates((cur) => (cur.includes(newDate) ? cur : [...cur, newDate].sort()));
+  };
+
+  const canSave = name.trim().length > 0;
+
+  const save = () => {
+    if (!canSave) return;
+    const dom = Math.max(1, Math.min(31, Math.round(Number(dayOfMonth) || 1)));
+    onSave({
+      ...initial,
+      kind,
+      name: name.trim(),
+      color,
+      memberId: memberId || undefined,
+      notes: notes.trim() || undefined,
+      schedule: {
+        kind: schedKind,
+        weekday: schedKind === 'weekly' || schedKind === 'biweekly' || schedKind === 'fourweekly' ? weekday : undefined,
+        anchorDate: schedKind === 'biweekly' || schedKind === 'fourweekly' ? anchorDate : undefined,
+        dayOfMonth: schedKind === 'monthly' ? dom : undefined,
+        customDates: schedKind === 'dates' ? customDates : undefined,
+      },
+    });
+  };
+
+  return (
+    <Modal onClose={onClose} label={isNew ? t('waste.newTitle') : t('waste.editTitle')}>
+      <div className="modal event-editor waste-editor">
+        <div className="event-editor-head">
+          <div className="waste-ed-title">
+            <WasteBinSvg color={color} kind={kind} size={36} />
+            <h2>{isNew ? t('waste.newTitle') : t('waste.editTitle')}</h2>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+            ✕
+          </button>
+        </div>
+
+        <div className="event-editor-body">
+          {/* Visual bin type picker */}
+          <div className="event-field">
+            <span>{t('waste.kindLabel')}</span>
+            <div className="waste-kind-grid">
+              {WASTE_KINDS.map((k) => {
+                const on = kind === k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`waste-kind-btn ${on ? 'on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => pickKind(k)}
+                  >
+                    <WasteBinSvg color={WASTE_PRESETS[k].color} kind={k} size={32} />
+                    <span>{t(`waste.kinds.${k}`)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="event-editor-grid">
+            <label className="event-field">
+              <span>{t('waste.nameLabel')}</span>
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('waste.namePlaceholder')} />
+            </label>
+            <div className="event-field">
+              <span>{t('waste.colorLabel')}</span>
+              <div className="waste-swatches" role="radiogroup" aria-label={t('waste.colorLabel')}>
+                {WASTE_COLOR_SWATCHES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`waste-swatch ${color === c ? 'on' : ''}`}
+                    style={{ background: c }}
+                    aria-pressed={color === c}
+                    aria-label={c}
+                    onClick={() => setColor(c)}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Schedule rhythm */}
+          <div className="event-field">
+            <span>{t('waste.rhythmLabel')}</span>
+            <div className="segmented waste-rhythm-seg">
+              {SCHEDULE_KINDS.map((sk) => (
+                <button key={sk} type="button" className={schedKind === sk ? 'active' : ''} onClick={() => setSchedKind(sk)}>
+                  {t(`waste.rhythms.${sk}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(schedKind === 'weekly' || schedKind === 'biweekly' || schedKind === 'fourweekly') && (
+            <div className="event-field">
+              <span>{t('waste.weekdayLabel')}</span>
+              <div className="waste-days-row">
+                {WEEKDAYS.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`chip ${weekday === d ? 'on' : ''}`}
+                    aria-pressed={weekday === d}
+                    onClick={() => setWeekday(d)}
+                  >
+                    {t(`meds.weekdays.d${d}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(schedKind === 'biweekly' || schedKind === 'fourweekly') && (
+            <label className="event-field">
+              <span>{t('waste.anchorLabel')}</span>
+              <input type="date" value={anchorDate} onChange={(e) => setAnchorDate(e.target.value)} />
+              <small className="muted">{t('waste.anchorHint')}</small>
+            </label>
+          )}
+
+          {schedKind === 'monthly' && (
+            <label className="event-field">
+              <span>{t('waste.dayOfMonthLabel')}</span>
+              <input type="number" min={1} max={31} value={dayOfMonth} onChange={(e) => setDayOfMonth(e.target.value)} />
+            </label>
+          )}
+
+          {schedKind === 'dates' && (
+            <div className="event-field">
+              <span>{t('waste.customDatesLabel')}</span>
+              <div className="waste-date-add">
+                <input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                <button type="button" className="btn" onClick={addCustomDate}>
+                  {t('common.add')}
+                </button>
+              </div>
+              {customDates.length > 0 && (
+                <div className="waste-date-chips">
+                  {customDates.map((d) => (
+                    <span key={d} className="waste-date-chip">
+                      {d}
+                      <button
+                        type="button"
+                        aria-label={t('common.delete')}
+                        onClick={() => setCustomDates((cur) => cur.filter((x) => x !== d))}
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Responsible person – Avatar pills only (never <select>) */}
+          {members.length > 0 && (
+            <div className="event-field">
+              <span>{t('waste.personLabel')}</span>
+              <div className="waste-member-pills" role="group" aria-label={t('waste.personLabel')}>
+                <button
+                  type="button"
+                  className={`chip ${memberId === '' ? 'on' : 'off'}`}
+                  aria-pressed={memberId === ''}
+                  onClick={() => setMemberId('')}
+                >
+                  {t('waste.personNone')}
+                </button>
+                {members.map((m) => {
+                  const on = memberId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`chip ${on ? 'on' : 'off'}`}
+                      style={{
+                        borderColor: on ? m.color : undefined,
+                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
+                      }}
+                      aria-pressed={on}
+                      onClick={() => setMemberId(m.id)}
+                    >
+                      <Avatar member={m} size={26} ring={false} />
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <label className="event-field">
+            <span>{t('calendar.local.notesLabel')}</span>
+            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('waste.notesPlaceholder')} />
+          </label>
+        </div>
+
+        <div className="event-editor-foot">
+          {!isNew && onDelete && (
+            <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>
+              {t('common.delete')}
+            </button>
+          )}
+          <div style={{ flex: 1 }} />
+          <button type="button" className="btn" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button type="button" className="btn primary" disabled={!canSave} onClick={save}>
+            {t('common.save')}
+          </button>
+        </div>
+      </div>
+
+      {askDelete && onDelete && (
+        <ConfirmDialog
+          title={t('waste.deleteTitle')}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => {
+            setAskDelete(false);
+            onDelete();
+          }}
+          onClose={() => setAskDelete(false)}
+        >
+          <p>{t('waste.deleteConfirm', { name: name || initial.name })}</p>
+        </ConfirmDialog>
+      )}
+    </Modal>
+  );
+}
