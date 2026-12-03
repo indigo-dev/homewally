@@ -148,6 +148,8 @@ export interface Command {
   askTimetable: TimetableQuestion[];
   /** ask for the family games highscores / leaderboard */
   askHighscores: boolean;
+  /** ask for the next public transit departures */
+  askDepartures: boolean;
   show?: ShowRequest;
   /** start or stop/wake from the photo frame screensaver */
   screensaver?: ScreensaverAction;
@@ -279,6 +281,7 @@ export const COMMAND_SCHEMA = {
       items: { type: 'OBJECT', properties: { date: DATE, members: NAMES }, required: ['date'] },
     },
     askHighscores: { type: 'BOOLEAN' },
+    askDepartures: { type: 'BOOLEAN' },
     show: {
       type: 'OBJECT',
       properties: {
@@ -332,7 +335,7 @@ const quoted = (xs: string[], none: string) => (xs.length ? xs.map((x) => `"${x}
 function germanPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('de-DE', { weekday: 'long' });
   return [
-    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Wetter, Stundenplan, Fotos, Spiele).',
+    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Abfahrtsmonitor, Wetter, Stundenplan, Fotos, Spiele).',
     'Du bekommst eine kurze deutsche Sprachaufnahme (oder Text) und füllst daraus die Antwort-Struktur.',
     '',
     `Heute ist ${weekday}, der ${ymd(ctx.now)}, ${pad(ctx.now.getHours())}:${pad(ctx.now.getMinutes())} Uhr.`,
@@ -380,6 +383,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- askTodos: Fragen nach offenen Aufgaben ("welche Aufgaben hat Lena?").',
     '- askTimetable: Fragen nach Schulstunden ("was hat Jan morgen?", "wann hat Lena heute Schluss?"). date ohne Angabe = heute.',
     '- askHighscores: true bei Fragen nach den Familien-Highscores oder Rekorden in der Spielecke ("wer führt bei den Highscores?", "wer hat die meisten Rekorde?", "welche Rekorde gibt es?").',
+    '- askDepartures: true bei Fragen nach den nächsten Bus- oder Bahn-Abfahrten ("wann fährt der nächste Bus?", "wann kommt die nächste S-Bahn?", "nächste Abfahrten").',
     '- show: nur bei ZEIGEN, sonst module "none". module ist der Bereich, members der Personenfilter:',
     '  Wird bei "zeig den Stundenplan / Kalender / die Aufgaben von <Name>" eine Person genannt, IMMER members füllen',
     '  ("zeig mir den Stundenplan von Jan" → module "timetable", members ["Jan"]).',
@@ -404,7 +408,7 @@ function germanPrompt(ctx: VoiceContext): string {
 function englishPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('en-GB', { weekday: 'long' });
   return [
-    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, weather, timetable, photos, games).',
+    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, departures, weather, timetable, photos, games).',
     'You get a short voice recording (or text), usually in English, and fill in the answer structure from it.',
     'Write all texts you produce (to-do texts, new item names, reply) in English.',
     '',
@@ -453,6 +457,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- askTodos: questions about open tasks ("which tasks does Lena have?").',
     '- askTimetable: questions about school lessons ("what does Jan have tomorrow?", "when does Lena finish today?"). No date = today.',
     '- askHighscores: true for questions about family game highscores or records ("who leads the highscores?", "who has the most records?", "what are the game highscores?").',
+    '- askDepartures: true for questions about upcoming bus or train departures ("when is the next bus?", "when does the next train leave?", "next departures").',
     '- show: only for SHOW, otherwise module "none". module is the section, members the person filter:',
     '  Whenever a person is named ("show <Name>\'s timetable / calendar / to-dos"), ALWAYS fill members',
     '  ("show me Jan\'s timetable" → module "timetable", members ["Jan"]).',
@@ -619,6 +624,7 @@ export function parseCommand(raw: unknown): Command {
     askTodos: objs(r.askTodos).map((q): TodosQuestion => ({ members: strs(q.members) })),
     askTimetable,
     askHighscores: r.askHighscores === true,
+    askDepartures: r.askDepartures === true,
     show: parseShow(r.show),
     screensaver,
     launchApp: str(r.launchApp) || undefined,
@@ -644,6 +650,7 @@ export const isEmpty = (c: Command) =>
   !c.askTodos.length &&
   !c.askTimetable.length &&
   !c.askHighscores &&
+  !c.askDepartures &&
   !c.show &&
   !c.screensaver &&
   !c.launchApp &&

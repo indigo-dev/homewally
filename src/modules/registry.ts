@@ -43,6 +43,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'meals', icon: '🍽️', core: false, widgets: ['meals'], hasSettingsPlugin: true },
   { id: 'training', icon: '🏋️', core: false, widgets: ['training'], hasSettingsPlugin: true },
   { id: 'study', icon: '🎓', core: false, widgets: ['study'], hasSettingsPlugin: true },
+  { id: 'departures', icon: '🚆', core: false, widgets: ['departures'] },
   {
     id: 'weather',
     icon: '⛅',
@@ -92,6 +93,7 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
   meals: 'meals',
   training: 'training',
   study: 'study',
+  departures: 'departures',
   weather: 'weather',
   wxWind: 'weather',
   wxPrecip: 'weather',

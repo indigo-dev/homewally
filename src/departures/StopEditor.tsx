@@ -1,0 +1,300 @@
+import { useEffect, useState } from 'react';
+import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Modal } from '../components/Modal';
+import { t } from '../i18n';
+import {
+  PRODUCT_META,
+  TRANSIT_PRODUCTS,
+  nearbyTransitStops,
+  searchTransitStops,
+  type DepartureStop,
+  type StopSearchResult,
+  type TransitProduct,
+} from '../lib/departures';
+import { useStore } from '../store';
+
+export function StopEditor({
+  initial,
+  isNew,
+  onSave,
+  onDelete,
+  onClose,
+}: {
+  initial?: DepartureStop;
+  isNew: boolean;
+  onSave: (stop: DepartureStop) => void;
+  onDelete?: () => void;
+  onClose: () => void;
+}) {
+  const { members } = useStore();
+  const [selectedStop, setSelectedStop] = useState<{ id: string; name: string } | null>(
+    initial ? { id: initial.id, name: initial.name } : null,
+  );
+  const [query, setQuery] = useState(initial?.name ?? '');
+  const [results, setResults] = useState<StopSearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchErr, setSearchErr] = useState<string | null>(null);
+
+  const [label, setLabel] = useState(initial?.label ?? '');
+  const [walkMin, setWalkMin] = useState(String(initial?.walkMin ?? 5));
+  const [products, setProducts] = useState<TransitProduct[]>(initial?.products ?? ['suburban', 'subway', 'tram', 'bus', 'regional']);
+  const [directionFilter, setDirectionFilter] = useState(initial?.directionFilter ?? '');
+  const [lineFilter, setLineFilter] = useState(initial?.lineFilter ?? '');
+  const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? []);
+  const [askDelete, setAskDelete] = useState(false);
+
+  useEffect(() => {
+    if (!isNew || selectedStop?.name === query) return;
+    const q = query.trim();
+    if (q.length < 2) return;
+    const timer = window.setTimeout(async () => {
+      setSearching(true);
+      setSearchErr(null);
+      try {
+        const res = await searchTransitStops(q);
+        setResults(res);
+      } catch {
+        setSearchErr(t('departures.searchError'));
+      } finally {
+        setSearching(false);
+      }
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [query, isNew, selectedStop?.name]);
+
+  const findNearby = () => {
+    if (!navigator.geolocation) {
+      setSearchErr(t('departures.geoUnavailable'));
+      return;
+    }
+    setSearching(true);
+    setSearchErr(null);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await nearbyTransitStops(pos.coords.latitude, pos.coords.longitude);
+          setResults(res);
+        } catch {
+          setSearchErr(t('departures.searchError'));
+        } finally {
+          setSearching(false);
+        }
+      },
+      () => {
+        setSearching(false);
+        setSearchErr(t('departures.geoDenied'));
+      },
+      { timeout: 8000 },
+    );
+  };
+
+  const toggleProduct = (p: TransitProduct) => {
+    setProducts((cur) => (cur.includes(p) ? (cur.length > 1 ? cur.filter((x) => x !== p) : cur) : [...cur, p]));
+  };
+
+  const toggleMember = (id: string) => {
+    setMemberIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  };
+
+  const canSave = Boolean(selectedStop);
+
+  const save = () => {
+    if (!selectedStop) return;
+    onSave({
+      id: selectedStop.id,
+      name: selectedStop.name,
+      label: label.trim() || undefined,
+      walkMin: Math.max(0, Math.min(60, Math.round(Number(walkMin) || 0))),
+      products,
+      directionFilter: directionFilter.trim() || undefined,
+      lineFilter: lineFilter.trim() || undefined,
+      memberIds,
+    });
+  };
+
+  return (
+    <Modal onClose={onClose} label={isNew ? t('departures.addStopTitle') : t('departures.editStopTitle')}>
+      <div className="modal event-editor dep-editor">
+        <div className="event-editor-head">
+          <h2>🚆 {isNew ? t('departures.addStopTitle') : t('departures.editStopTitle')}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+            ✕
+          </button>
+        </div>
+
+        <div className="event-editor-body">
+          {isNew ? (
+            <div className="event-field">
+              <span>{t('departures.searchStopLabel')}</span>
+              <div className="dep-search-row">
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setQuery(next);
+                    if (next.trim().length < 2) setResults([]);
+                    if (selectedStop && next !== selectedStop.name) setSelectedStop(null);
+                  }}
+                  placeholder={t('departures.searchPlaceholder')}
+                  autoFocus
+                />
+                <button type="button" className="btn" onClick={findNearby} disabled={searching}>
+                  📍 {t('departures.nearbyBtn')}
+                </button>
+              </div>
+              {searching && <small className="muted">{t('common.loading')}</small>}
+              {searchErr && <small className="dep-err">{searchErr}</small>}
+              {results.length > 0 && !selectedStop && (
+                <div className="dep-search-results">
+                  {results.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      className="dep-result-btn"
+                      onClick={() => {
+                        setSelectedStop({ id: r.id, name: r.name });
+                        setQuery(r.name);
+                        setProducts(r.products);
+                        setResults([]);
+                      }}
+                    >
+                      <strong>{r.name}</strong>
+                      <span className="dep-result-prods">
+                        {r.products.map((p) => (
+                          <span key={p} className="dep-mini-badge" style={{ background: PRODUCT_META[p].color }}>
+                            {PRODUCT_META[p].short}
+                          </span>
+                        ))}
+                        {r.distanceM !== undefined && <small className="muted">{r.distanceM} m</small>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {selectedStop && <small className="dep-ok">✓ {selectedStop.name}</small>}
+            </div>
+          ) : (
+            <div className="dep-selected-banner">
+              <strong>{selectedStop?.name}</strong>
+            </div>
+          )}
+
+          <div className="event-editor-grid">
+            <label className="event-field">
+              <span>{t('departures.customLabel')}</span>
+              <input
+                type="text"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder={t('departures.customLabelPlaceholder')}
+              />
+            </label>
+            <label className="event-field">
+              <span>🚶 {t('departures.walkMinLabel')}</span>
+              <input type="number" min={0} max={60} value={walkMin} onChange={(e) => setWalkMin(e.target.value)} />
+            </label>
+          </div>
+
+          <div className="event-field">
+            <span>{t('departures.productsLabel')}</span>
+            <div className="dep-pill-row">
+              {TRANSIT_PRODUCTS.map((p) => {
+                const on = products.includes(p);
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    className={`chip small ${on ? 'on' : 'off'}`}
+                    style={{
+                      borderColor: on ? PRODUCT_META[p].color : undefined,
+                      background: on ? `color-mix(in srgb, ${PRODUCT_META[p].color} 20%, var(--surface))` : undefined,
+                    }}
+                    aria-pressed={on}
+                    onClick={() => toggleProduct(p)}
+                  >
+                    {PRODUCT_META[p].icon} {t(`departures.products.${p}`)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="event-editor-grid">
+            <label className="event-field">
+              <span>{t('departures.lineFilterLabel')}</span>
+              <input type="text" value={lineFilter} onChange={(e) => setLineFilter(e.target.value)} placeholder="S1, 12, U4" />
+            </label>
+            <label className="event-field">
+              <span>{t('departures.directionFilterLabel')}</span>
+              <input
+                type="text"
+                value={directionFilter}
+                onChange={(e) => setDirectionFilter(e.target.value)}
+                placeholder={t('departures.directionFilterPlaceholder')}
+              />
+            </label>
+          </div>
+
+          {/* Person assignment via Avatar Pills only */}
+          {members.length > 0 && (
+            <div className="event-field">
+              <span>{t('departures.membersLabel')}</span>
+              <div className="dep-pill-row">
+                {members.map((m) => {
+                  const on = memberIds.includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`chip ${on ? 'on' : 'off'}`}
+                      style={{
+                        borderColor: on ? m.color : undefined,
+                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
+                      }}
+                      aria-pressed={on}
+                      onClick={() => toggleMember(m.id)}
+                    >
+                      <Avatar member={m} size={24} ring={false} />
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="event-editor-foot">
+          {!isNew && onDelete && (
+            <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>
+              {t('common.delete')}
+            </button>
+          )}
+          <div style={{ flex: 1 }} />
+          <button type="button" className="btn" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button type="button" className="btn primary" disabled={!canSave} onClick={save}>
+            {t('common.save')}
+          </button>
+        </div>
+      </div>
+
+      {askDelete && onDelete && (
+        <ConfirmDialog
+          title={t('departures.deleteStopTitle')}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => {
+            setAskDelete(false);
+            onDelete();
+          }}
+          onClose={() => setAskDelete(false)}
+        >
+          <p>{t('departures.deleteStopConfirm', { name: selectedStop?.name ?? '' })}</p>
+        </ConfirmDialog>
+      )}
+    </Modal>
+  );
+}

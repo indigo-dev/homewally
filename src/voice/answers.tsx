@@ -9,6 +9,7 @@ import { schoolFreeReason, useLocalEvents } from '../lib/localEvents';
 import { schoolHours, subjectMap } from '../lib/school';
 import { useGamesSettings, useRecords } from '../games/store';
 import { buildLeaderboard, formatRecordValue, spokenRecordValue } from '../games/leaderboard';
+import { departuresStore, evaluateWalkStatus, fetchStopDepartures, filterDeparturesForStop, type LiveDeparture } from '../lib/departures';
 import { EVERYONE, type EventsRequest, type TimetableQuestion, type TodosQuestion, type WeatherRequest } from './command';
 import { findMembers, joinAnd, numberWord, whoOf } from './apply';
 import { t } from '../i18n';
@@ -340,6 +341,85 @@ export function HighscoresAnswer({ speak }: { speak: (t: string) => void }) {
               </span>
             </li>
           ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** "Wann fährt der nächste Bus?" – live departures for the primary saved stop. */
+export function DeparturesAnswer({ speak }: { speak: (t: string) => void }) {
+  const stop = departuresStore.get().stops[0];
+  const [state, setState] = useState<'loading' | 'error' | LiveDeparture[]>(stop ? 'loading' : []);
+
+  useEffect(() => {
+    if (!stop) {
+      speak(t('voice.noDeparturesStop'));
+      return;
+    }
+    let alive = true;
+    fetchStopDepartures(stop.id, true)
+      .then((list) => {
+        if (!alive) return;
+        const filtered = filterDeparturesForStop(list, stop);
+        const now = new Date();
+        const reachable = filtered.filter((d) => {
+          const st = evaluateWalkStatus(d, stop.walkMin, now).status;
+          return st === 'goNow' || st === 'ok';
+        });
+        const shown = (reachable.length ? reachable : filtered).slice(0, 3);
+        setState(shown);
+        if (shown.length === 0) {
+          speak(t('voice.noDeparturesFound', { stop: stop.label || stop.name }));
+        } else {
+          const lines = shown.map((d) => {
+            const { mins } = evaluateWalkStatus(d, stop.walkMin, now);
+            const delayPart = d.delayMin > 0 ? t('voice.departureDelayPart', { n: d.delayMin }) : '';
+            return t('voice.departureItem', { line: d.line, dir: d.direction, n: Math.max(0, mins), delay: delayPart });
+          });
+          speak(t('voice.departuresSpeech', { stop: stop.label || stop.name, items: lines.join('. ') }));
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setState('error');
+        speak(t('departures.offlineHint'));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [stop, speak]);
+
+  const head = !stop
+    ? t('voice.noDeparturesStop')
+    : state === 'loading'
+      ? t('common.loading')
+      : state === 'error'
+        ? t('departures.offlineHint')
+        : `${stop.label || stop.name} (🚶 ${stop.walkMin} min)`;
+
+  return (
+    <div className="voice-answer events">
+      <div className="voice-answer-head">
+        <span className="voice-line-icon" aria-hidden>
+          🚆
+        </span>
+        <span>{head}</span>
+      </div>
+      {Array.isArray(state) && state.length > 0 && stop && (
+        <ul className="voice-events">
+          {state.map((d) => {
+            const { mins } = evaluateWalkStatus(d, stop.walkMin, new Date());
+            return (
+              <li key={`${d.tripId}:${d.plannedWhen}`}>
+                <span className="voice-event-time">{d.line}</span>
+                <span className="voice-event-title">{d.direction}</span>
+                <span className="voice-event-who">
+                  {Math.max(0, mins)} min{d.delayMin > 0 ? ` (+${d.delayMin}')` : ''}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
