@@ -10,7 +10,7 @@ import {
   type ToggleableBuiltInId,
 } from './miniAppsStore';
 
-export type BuiltInMiniAppSettingsId = 'timetable' | 'todos' | 'shopping' | 'meds' | 'weather' | 'frame' | 'games' | 'apps';
+export type BuiltInMiniAppSettingsId = 'timetable' | 'todos' | 'shopping' | 'meds' | 'waste' | 'weather' | 'frame' | 'games' | 'apps';
 export type MiniAppSettingsPluginId = BuiltInMiniAppSettingsId | `ext:${string}`;
 export type MiniAppSettingsTabId = `miniapp:${MiniAppSettingsPluginId}`;
 
@@ -37,6 +37,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'shopping', icon: '🛒', core: false, widgets: ['shopping'], hasSettingsPlugin: true },
   { id: 'birthdays', icon: '🎂', core: false, widgets: ['birthdays', 'birthdayPerson'] },
   { id: 'meds', icon: '💊', core: false, widgets: ['meds'], hasSettingsPlugin: true },
+  { id: 'waste', icon: '🗑️', core: false, widgets: ['waste'], hasSettingsPlugin: true },
   {
     id: 'weather',
     icon: '⛅',
@@ -81,6 +82,7 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
   birthdays: 'birthdays',
   birthdayPerson: 'birthdays',
   meds: 'meds',
+  waste: 'waste',
   weather: 'weather',
   wxWind: 'weather',
   wxPrecip: 'weather',

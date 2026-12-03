@@ -2,6 +2,7 @@ import { addDays, dayKey, startOfDay } from '../lib/dates';
 import type { Holiday } from '../lib/holidays';
 import type { Birthday } from '../lib/birthdays';
 import type { MedLog, Medication } from '../lib/meds';
+import type { WasteState } from '../lib/waste';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
@@ -354,6 +355,36 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     ],
   };
 
+  const previewWaste: WasteState = {
+    bins: [
+      {
+        id: 'p-w1',
+        kind: 'paper',
+        name: isDe ? 'Papier' : 'Paper',
+        color: '#2563eb',
+        active: true,
+        schedule: { kind: 'dates', customDates: [dayKey(addDays(today, 1))] },
+      },
+      {
+        id: 'p-w2',
+        kind: 'plastic',
+        name: isDe ? 'Gelber Sack' : 'Recycling',
+        color: '#eab308',
+        active: true,
+        schedule: { kind: 'dates', customDates: [dayKey(addDays(today, 4))] },
+      },
+      {
+        id: 'p-w3',
+        kind: 'bio',
+        name: isDe ? 'Biomüll' : 'Organic',
+        color: '#16a34a',
+        active: true,
+        schedule: { kind: 'dates', customDates: [dayKey(addDays(today, 6))] },
+      },
+    ],
+    putOut: {},
+  };
+
   return {
     events,
     todos,
@@ -368,6 +399,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       holidays,
       birthdays,
       meds: previewMeds,
+      waste: previewWaste,
     },
   };
 }

@@ -1,0 +1,107 @@
+import type { WasteBinKind } from '../lib/waste';
+
+/** Crisp, colour-customisable wheelie-bin SVG illustration with kind emblem and optional "put out" checkmark. */
+export function WasteBinSvg({
+  color,
+  kind,
+  size = 48,
+  putOut = false,
+}: {
+  color: string;
+  kind: WasteBinKind;
+  size?: number;
+  putOut?: boolean;
+}) {
+  return (
+    <svg
+      className={`waste-bin-svg ${putOut ? 'is-out' : ''}`}
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+    >
+      {/* Subtle ground shadow */}
+      <ellipse cx="32" cy="59.5" rx="18" ry="2.6" fill="currentColor" opacity="0.14" />
+
+      {/* Wheels */}
+      <circle cx="20" cy="55" r="4.5" fill="#1e293b" />
+      <circle cx="20" cy="55" r="1.8" fill="#94a3b8" />
+      <circle cx="44" cy="55" r="4.5" fill="#1e293b" />
+      <circle cx="44" cy="55" r="1.8" fill="#94a3b8" />
+
+      {/* Bin body */}
+      <path d="M16 20h32l-3.2 33.2a3 3 0 0 1-3 2.8H22.2a3 3 0 0 1-3-2.8L16 20z" fill={color} />
+      {/* Soft side shading + gloss */}
+      <path d="M16 20h10l-1.8 36h-2a3 3 0 0 1-3-2.8L16 20z" fill="#ffffff" opacity="0.16" />
+      <path d="M40 20h8l-3.2 33.2a3 3 0 0 1-3 2.8H39L40 20z" fill="#000000" opacity="0.14" />
+
+      {/* Lid + handle */}
+      <g className="waste-bin-lid">
+        <path d="M13 18.5a2.5 2.5 0 0 1 2.5-2.5h33a2.5 2.5 0 0 1 2.5 2.5V21H13v-2.5z" fill={color} />
+        <path d="M13 18.5a2.5 2.5 0 0 1 2.5-2.5h33a2.5 2.5 0 0 1 2.5 2.5V21H13v-2.5z" fill="#000000" opacity="0.18" />
+        <path d="M24 16v-2.2A2.8 2.8 0 0 1 26.8 11h10.4A2.8 2.8 0 0 1 40 13.8V16" stroke={color} strokeWidth="3.2" strokeLinecap="round" />
+      </g>
+
+      {/* Kind emblem on body */}
+      <g stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" opacity="0.92">
+        {kind === 'paper' && (
+          <>
+            <path d="M26 30h9l4 4v12H26z" />
+            <path d="M35 30v4h4M29 38h6M29 42h4" />
+          </>
+        )}
+        {kind === 'plastic' && (
+          <>
+            <path d="M32 29l4 7h-8l4-7z" />
+            <path d="M25 43l3-5M39 43l-3-5M28 45h8" />
+          </>
+        )}
+        {kind === 'bio' && (
+          <>
+            <path d="M25 44c0-9 6-14 14-14 0 8-5 14-14 14z" />
+            <path d="M25 44l7-7" />
+          </>
+        )}
+        {kind === 'glass' && (
+          <>
+            <path d="M30 28h4v4l3 4v9a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-9l3-4v-4z" />
+            <path d="M29 38h6" />
+          </>
+        )}
+        {kind === 'garden' && (
+          <>
+            <path d="M32 46V32" />
+            <path d="M32 39c-5 0-7-3-7-7 4 0 7 2 7 7z" />
+            <path d="M32 36c5 0 7-3 7-7-4 0-7 2-7 7z" />
+          </>
+        )}
+        {kind === 'bulky' && (
+          <>
+            <rect x="24" y="34" width="16" height="8" rx="1.8" />
+            <path d="M26 34v-3a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3M26 42v3M38 42v3" />
+          </>
+        )}
+        {kind === 'hazardous' && (
+          <>
+            <path d="M32 29l9 16H23l9-16z" />
+            <path d="M32 35v4M32 42.2h.01" />
+          </>
+        )}
+        {kind === 'residual' && (
+          <>
+            <path d="M26 31v13M32 31v13M38 31v13" />
+          </>
+        )}
+      </g>
+
+      {/* Put-out checkmark badge */}
+      {putOut && (
+        <g>
+          <circle cx="51" cy="14" r="10.5" fill="#16a34a" stroke="#ffffff" strokeWidth="2.4" />
+          <path d="M46.5 14.2l3 3 6-6.2" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+    </svg>
+  );
+}

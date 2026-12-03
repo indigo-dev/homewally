@@ -1,0 +1,198 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  collectionsInRange,
+  defaultWasteSettings,
+  defaultWasteState,
+  detectWasteKind,
+  expandWasteEvents,
+  importWasteFromIcs,
+  pruneWasteMember,
+  wasteSettingsStore,
+  wasteStore,
+  type WasteState,
+} from './waste';
+
+beforeEach(() => {
+  wasteStore.set(defaultWasteState());
+  wasteSettingsStore.set(defaultWasteSettings());
+});
+
+describe('waste schedules & overrides', () => {
+  it('expands weekly, biweekly, fourweekly, monthly, and custom dates', () => {
+    const state: WasteState = {
+      bins: [
+        {
+          id: 'b-week',
+          kind: 'bio',
+          name: 'Biomüll',
+          color: '#16a34a',
+          active: true,
+          schedule: { kind: 'weekly', weekday: 1 }, // Mondays
+        },
+        {
+          id: 'b-bi',
+          kind: 'residual',
+          name: 'Restmüll',
+          color: '#475569',
+          active: true,
+          schedule: { kind: 'biweekly', weekday: 2, anchorDate: '2026-06-02' }, // Tue Jun 2, 16, 30
+        },
+        {
+          id: 'b-month',
+          kind: 'garden',
+          name: 'Grünschnitt',
+          color: '#84cc16',
+          active: true,
+          schedule: { kind: 'monthly', dayOfMonth: 15 },
+        },
+        {
+          id: 'b-dates',
+          kind: 'bulky',
+          name: 'Sperrmüll',
+          color: '#f97316',
+          active: true,
+          schedule: { kind: 'dates', customDates: ['2026-06-10'] },
+        },
+      ],
+      putOut: {},
+    };
+
+    const cols = collectionsInRange(state, { start: new Date(2026, 5, 1), end: new Date(2026, 6, 1) });
+    expect(cols.filter((c) => c.bin.id === 'b-week').map((c) => c.date)).toEqual([
+      '2026-06-01',
+      '2026-06-08',
+      '2026-06-15',
+      '2026-06-22',
+      '2026-06-29',
+    ]);
+    expect(cols.filter((c) => c.bin.id === 'b-bi').map((c) => c.date)).toEqual(['2026-06-02', '2026-06-16', '2026-06-30']);
+    expect(cols.filter((c) => c.bin.id === 'b-month').map((c) => c.date)).toEqual(['2026-06-15']);
+    expect(cols.filter((c) => c.bin.id === 'b-dates').map((c) => c.date)).toEqual(['2026-06-10']);
+  });
+
+  it('applies holiday shifts and cancellations cleanly', () => {
+    const state: WasteState = {
+      bins: [
+        {
+          id: 'b1',
+          kind: 'paper',
+          name: 'Papier',
+          color: '#2563eb',
+          active: true,
+          schedule: { kind: 'weekly', weekday: 1 },
+          overrides: {
+            '2026-06-08': '2026-06-09',
+            '2026-06-15': null,
+          },
+        },
+      ],
+      putOut: { 'b1:2026-06-09': '2026-06-08T19:00:00Z' },
+    };
+
+    const cols = collectionsInRange(state, { start: new Date(2026, 5, 1), end: new Date(2026, 5, 22) });
+    expect(cols.map((c) => ({ d: c.date, from: c.shiftedFrom, out: c.putOut }))).toEqual([
+      { d: '2026-06-01', from: undefined, out: false },
+      { d: '2026-06-09', from: '2026-06-08', out: true },
+    ]);
+  });
+});
+
+describe('waste ICS import', () => {
+  it('detects German and English bin kinds from event titles', () => {
+    expect(detectWasteKind('Blaue Tonne (Altpapier)')).toBe('paper');
+    expect(detectWasteKind('Gelber Sack / Wertstoff')).toBe('plastic');
+    expect(detectWasteKind('Biomüll Leerung')).toBe('bio');
+    expect(detectWasteKind('Restabfall 120L')).toBe('residual');
+    expect(detectWasteKind('Sperrmüll Abholung')).toBe('bulky');
+  });
+
+  it('imports municipal ICS events into matching bins', () => {
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:w1',
+      'DTSTART;VALUE=DATE:20260710',
+      'DTEND;VALUE=DATE:20260711',
+      'SUMMARY:Altpapier',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:w2',
+      'DTSTART;VALUE=DATE:20260714',
+      'DTEND;VALUE=DATE:20260715',
+      'SUMMARY:Gelber Sack',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const res = importWasteFromIcs(ics, new Date(2026, 6, 1));
+    expect(res.binsUpdated).toBe(2);
+    expect(res.datesImported).toBe(2);
+    const kinds = wasteStore
+      .get()
+      .bins.map((b) => b.kind)
+      .sort();
+    expect(kinds).toEqual(['paper', 'plastic']);
+  });
+});
+
+describe('waste calendar expansion & member pruning', () => {
+  it('emits all-day collection events and grouped evening-before reminder', () => {
+    const state: WasteState = {
+      bins: [
+        {
+          id: 'b1',
+          kind: 'paper',
+          name: 'Papier',
+          color: '#2563eb',
+          active: true,
+          memberId: 'm1',
+          schedule: { kind: 'dates', customDates: ['2026-08-12'] },
+        },
+        {
+          id: 'b2',
+          kind: 'plastic',
+          name: 'Gelber Sack',
+          color: '#eab308',
+          active: true,
+          schedule: { kind: 'dates', customDates: ['2026-08-12'] },
+        },
+      ],
+      putOut: {},
+    };
+
+    const events = expandWasteEvents(
+      state,
+      { showInCalendar: true, remindEveningBefore: true, remindTime: '19:30' },
+      { start: new Date(2026, 7, 10), end: new Date(2026, 7, 15) },
+    );
+
+    const allDay = events.filter((e) => e.allDay);
+    const timed = events.filter((e) => !e.allDay);
+    expect(allDay).toHaveLength(2);
+    expect(timed).toHaveLength(1);
+    expect(timed[0].start.getDate()).toBe(11);
+    expect(timed[0].start.getHours()).toBe(19);
+    expect(timed[0].start.getMinutes()).toBe(30);
+    expect(timed[0].memberIds).toEqual(['m1']);
+  });
+
+  it('prunes deleted member assignments cleanly', () => {
+    wasteStore.set({
+      bins: [
+        {
+          id: 'b1',
+          kind: 'residual',
+          name: 'Restmüll',
+          color: '#475569',
+          active: true,
+          memberId: 'm-del',
+          schedule: { kind: 'weekly', weekday: 1 },
+        },
+      ],
+      putOut: {},
+    });
+    pruneWasteMember('m-del');
+    expect(wasteStore.get().bins[0].memberId).toBeUndefined();
+  });
+});

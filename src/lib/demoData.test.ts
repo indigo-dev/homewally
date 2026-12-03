@@ -66,6 +66,7 @@ describe('demo family', () => {
       birthdays: true,
       birthdayPerson: true,
       meds: true,
+      waste: true,
       photos: frame.addDemoPhotos.mock.calls[0]?.[0].length > 0,
       holidays: cfg.settings.holidays.region !== '',
       games: true,
