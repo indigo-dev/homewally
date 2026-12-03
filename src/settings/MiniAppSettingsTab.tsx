@@ -7,6 +7,7 @@ import { useWasteSettings } from '../lib/waste';
 import { useCycle } from '../lib/cycle';
 import { useMeals } from '../lib/meals';
 import { useTraining } from '../lib/training';
+import { useStudy } from '../lib/study';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -37,6 +38,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'cycle') return <CycleSettingsPlugin />;
   if (pluginId === 'meals') return <MealsSettingsPlugin />;
   if (pluginId === 'training') return <TrainingSettingsPlugin />;
+  if (pluginId === 'study') return <StudySettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
@@ -277,6 +279,54 @@ function TrainingSettingsPlugin() {
                 const v = e.target.value.trim();
                 updateSettings({ goalWeightKg: v ? Number(v) : undefined });
               }}
+            />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function StudySettingsPlugin() {
+  const { settings, updateSettings } = useStudy();
+  return (
+    <div className="form">
+      <Group title={t('study.settingsTitle')} note={t('study.settingsNote')}>
+        <div className="set-card">
+          <Row label={t('study.settingsTermType')}>
+            <div className="segmented small">
+              <button
+                type="button"
+                className={settings.termType === 'semester' ? 'active' : ''}
+                onClick={() => updateSettings({ termType: 'semester' })}
+              >
+                {t('study.termTypes.semester')}
+              </button>
+              <button
+                type="button"
+                className={settings.termType === 'trimester' ? 'active' : ''}
+                onClick={() => updateSettings({ termType: 'trimester' })}
+              >
+                {t('study.termTypes.trimester')}
+              </button>
+            </div>
+          </Row>
+          <Row label={t('study.settingsTermName')}>
+            <input
+              type="text"
+              style={{ width: 150 }}
+              value={settings.termName}
+              onChange={(e) => updateSettings({ termName: e.target.value })}
+            />
+          </Row>
+          <Row label={t('study.settingsTargetCredits')}>
+            <Stepper value={settings.targetCredits} min={5} max={90} unit="ECTS" onChange={(v) => updateSettings({ targetCredits: v })} />
+          </Row>
+          <Row label={t('study.settingsShowInCalendar')} hint={t('study.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(v) => updateSettings({ showInCalendar: v })}
+              label={t('study.settingsShowInCalendar')}
             />
           </Row>
         </div>

@@ -31,6 +31,7 @@ export type WidgetType =
   | 'cycle'
   | 'meals'
   | 'training'
+  | 'study'
   | 'photos'
   | 'holidays'
   | 'family'
@@ -91,6 +92,7 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'cycle', icon: '🌸', sizes: ['s', 'm', 'l'], module: 'cycle' },
   { type: 'meals', icon: '🍽️', sizes: ['s', 'm', 'l'], module: 'meals' },
   { type: 'training', icon: '🏋️', sizes: ['s', 'm', 'l'], module: 'training' },
+  { type: 'study', icon: '🎓', sizes: ['s', 'm', 'l'], module: 'study' },
   { type: 'photos', icon: '🖼️', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'frame' },
   { type: 'holidays', icon: '🏖️', sizes: ['s', 'm'] },
   { type: 'games', icon: '🏆', sizes: ['s', 'm', 't', 'l'], module: 'games' },
