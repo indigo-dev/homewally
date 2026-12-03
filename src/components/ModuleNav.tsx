@@ -10,7 +10,19 @@ import { useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled, isMiniAppModuleId, toMiniAppModuleId } from '../modules/registry';
 
 export type BuiltInModuleId =
-  'dashboard' | 'calendar' | 'timetable' | 'todos' | 'shopping' | 'birthdays' | 'meds' | 'waste' | 'weather' | 'frame' | 'games' | 'apps';
+  | 'dashboard'
+  | 'calendar'
+  | 'timetable'
+  | 'todos'
+  | 'shopping'
+  | 'birthdays'
+  | 'meds'
+  | 'waste'
+  | 'cycle'
+  | 'weather'
+  | 'frame'
+  | 'games'
+  | 'apps';
 export type ModuleId = BuiltInModuleId | `miniapp:${string}`;
 
 /**
@@ -26,6 +38,7 @@ const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['birthdays', '🎂'],
   ['meds', '💊'],
   ['waste', '🗑️'],
+  ['cycle', '🌸'],
   ['weather', '⛅'],
   ['frame', '🖼️'],
   ['games', '🎲'],

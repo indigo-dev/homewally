@@ -7,6 +7,7 @@ import { birthdays } from './birthdays';
 import { medsStore } from './meds';
 import { schoolExtrasStore } from './schoolExtras';
 import { wasteSettingsStore, wasteStore } from './waste';
+import { cycleSettingsStore, cycleStore } from './cycle';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
 import { powerSettings } from './power';
@@ -28,6 +29,8 @@ export interface BackupData {
   schoolExtras?: unknown;
   waste?: unknown;
   wasteSettings?: unknown;
+  cycle?: unknown;
+  cycleSettings?: unknown;
   shopping?: unknown;
   weather?: unknown;
   dashboard?: unknown;
@@ -72,6 +75,8 @@ export function buildBackup(cfg: AppConfig) {
       schoolExtras: schoolExtrasStore.get(),
       waste: wasteStore.get(),
       wasteSettings: wasteSettingsStore.get(),
+      cycle: cycleStore.get(),
+      cycleSettings: cycleSettingsStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
       dashboard: dashboardLayout.get(),
@@ -130,6 +135,8 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('schoolExtras' in d) data.schoolExtras = d.schoolExtras;
   if ('waste' in d) data.waste = d.waste;
   if ('wasteSettings' in d) data.wasteSettings = d.wasteSettings;
+  if ('cycle' in d) data.cycle = d.cycle;
+  if ('cycleSettings' in d) data.cycleSettings = d.cycleSettings;
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
   if ('dashboard' in d) data.dashboard = d.dashboard;
@@ -183,6 +190,8 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('schoolExtras' in d) schoolExtrasStore.restore(d.schoolExtras);
   if ('waste' in d) wasteStore.restore(d.waste);
   if ('wasteSettings' in d) wasteSettingsStore.restore(d.wasteSettings);
+  if ('cycle' in d) cycleStore.restore(d.cycle);
+  if ('cycleSettings' in d) cycleSettingsStore.restore(d.cycleSettings);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);
   if ('dashboard' in d) dashboardLayout.restore(d.dashboard);

@@ -5,6 +5,7 @@ import { pruneLocalEventsMember } from './lib/localEvents';
 import { pruneMedsMember } from './lib/meds';
 import { pruneSchoolExtrasMember } from './lib/schoolExtras';
 import { pruneWasteMember } from './lib/waste';
+import { pruneCycleMember } from './lib/cycle';
 import { pruneGamesRecordsMember } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
 import { arrayOf, isString, persisted, usePersisted } from './lib/persisted';
@@ -56,6 +57,7 @@ const actions = {
     pruneMedsMember(id);
     pruneSchoolExtrasMember(id);
     pruneWasteMember(id);
+    pruneCycleMember(id);
     pruneGamesRecordsMember(id);
   },
   moveMember(id: string, dir: -1 | 1) {
