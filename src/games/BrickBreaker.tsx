@@ -602,22 +602,24 @@ export function BrickBreaker({ player }: { player: string }) {
   };
 
   return (
-    <div className="game bricks">
-      <div className="game-bar">
-        <span className="game-stat big">{t('games.bricks.level', { n: hud.level })}</span>
-        <span className="game-stat">{t('games.gems.score', { n: hud.score })}</span>
-        <span className="game-stat" aria-label={t('games.bricks.lives', { n: hud.lives })}>
-          {'❤️'.repeat(Math.max(0, hud.lives))}
-        </span>
-        {hud.pierce > 0 && <span className="game-power p-pierce">🔥 {hud.pierce}s</span>}
-        {hud.shield > 0 && <span className="game-power p-shield">🛡 {hud.shield}s</span>}
-        {hud.wide > 0 && <span className="game-power p-wide">↔ {hud.wide}s</span>}
-        <span className="game-spacer" />
-        {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
-        <button className="btn" onClick={() => restart(false)}>
-          ⚙ {t('games.start.menu')}
-        </button>
-      </div>
+    <div className={`game bricks ${started ? 'is-playing' : 'is-start'}`}>
+      {started && (
+        <div className="game-bar">
+          <span className="game-stat big">{t('games.bricks.level', { n: hud.level })}</span>
+          <span className="game-stat">{t('games.gems.score', { n: hud.score })}</span>
+          <span className="game-stat" aria-label={t('games.bricks.lives', { n: hud.lives })}>
+            {'❤️'.repeat(Math.max(0, hud.lives))}
+          </span>
+          {hud.pierce > 0 && <span className="game-power p-pierce">🔥 {hud.pierce}s</span>}
+          {hud.shield > 0 && <span className="game-power p-shield">🛡 {hud.shield}s</span>}
+          {hud.wide > 0 && <span className="game-power p-wide">↔ {hud.wide}s</span>}
+          <span className="game-spacer" />
+          {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
+          <button className="btn" onClick={() => restart(false)}>
+            ⚙ {t('games.start.menu')}
+          </button>
+        </div>
+      )}
       <div
         className="game-stage paddle-stage"
         ref={wrapRef}

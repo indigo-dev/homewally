@@ -465,30 +465,32 @@ export function Pool({ player }: { player: string }) {
   };
 
   return (
-    <div className="game pool">
-      <div className="game-bar">
-        {mode === 'solo' ? (
-          <>
-            <span className="game-stat">{t('games.pool.strokes', { n: hud.strokes })}</span>
-            <span className="game-stat muted">{t('games.pool.left', { n: hud.leftBalls })}</span>
-          </>
-        ) : (
-          <>
-            <span className={`game-turn ${hud.turn}`}>
-              {hud.turn === 'left' ? t('games.rockets.turnLeft') : t('games.rockets.turnRight')}
-            </span>
-            <span className="game-stat">
-              {hud.scores[0]} : {hud.scores[1]}
-            </span>
-          </>
-        )}
-        {hud.foul && <span className="game-stat warn">{t('games.pool.foul')}</span>}
-        <span className="game-spacer" />
-        {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
-        <button className="btn" onClick={() => restart(mode, rackSize, false)}>
-          ⚙ {t('games.start.menu')}
-        </button>
-      </div>
+    <div className={`game pool ${started ? 'is-playing' : 'is-start'}`}>
+      {started && (
+        <div className="game-bar">
+          {mode === 'solo' ? (
+            <>
+              <span className="game-stat">{t('games.pool.strokes', { n: hud.strokes })}</span>
+              <span className="game-stat muted">{t('games.pool.left', { n: hud.leftBalls })}</span>
+            </>
+          ) : (
+            <>
+              <span className={`game-turn ${hud.turn}`}>
+                {hud.turn === 'left' ? t('games.rockets.turnLeft') : t('games.rockets.turnRight')}
+              </span>
+              <span className="game-stat">
+                {hud.scores[0]} : {hud.scores[1]}
+              </span>
+            </>
+          )}
+          {hud.foul && <span className="game-stat warn">{t('games.pool.foul')}</span>}
+          <span className="game-spacer" />
+          {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
+          <button className="btn" onClick={() => restart(mode, rackSize, false)}>
+            ⚙ {t('games.start.menu')}
+          </button>
+        </div>
+      )}
       <div
         className="game-stage paddle-stage"
         ref={wrapRef}

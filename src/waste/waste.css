@@ -31,7 +31,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: none;
     transform: translateZ(0);
     display: flex;
     flex-direction: column;

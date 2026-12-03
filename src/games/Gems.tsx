@@ -485,20 +485,22 @@ export function Gems({ player }: { player: string }) {
   const target = gemLevelTarget(level);
 
   return (
-    <div className="game gems" data-board-theme={themes.gems}>
-      <div className="game-bar">
-        <span className="game-stat big">{t('games.gems.score', { n: score })}</span>
-        <span className="game-stat muted">
-          {t('games.bricks.level', { n: level })} · {t('games.gems.target', { n: target })}
-        </span>
-        <span className={`game-stat ${moves <= 4 ? 'warn' : ''}`}>{t('games.gems.moves', { n: moves })}</span>
-        {combo > 1 && <span className="game-combo">×{combo}</span>}
-        <span className="game-spacer" />
-        {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
-        <button className="btn" onClick={openSetup}>
-          ⚙ {t('games.start.menu')}
-        </button>
-      </div>
+    <div className={`game gems ${started ? 'is-playing' : 'is-start'}`} data-board-theme={themes.gems}>
+      {started && (
+        <div className="game-bar">
+          <span className="game-stat big">{t('games.gems.score', { n: score })}</span>
+          <span className="game-stat muted">
+            {t('games.bricks.level', { n: level })} · {t('games.gems.target', { n: target })}
+          </span>
+          <span className={`game-stat ${moves <= 4 ? 'warn' : ''}`}>{t('games.gems.moves', { n: moves })}</span>
+          {combo > 1 && <span className="game-combo">×{combo}</span>}
+          <span className="game-spacer" />
+          {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
+          <button className="btn" onClick={openSetup}>
+            ⚙ {t('games.start.menu')}
+          </button>
+        </div>
+      )}
       <div className="game-stage">
         <div
           className={`gems-board ${fx && fx.chain > 1 ? 'combo-flash' : ''}`}

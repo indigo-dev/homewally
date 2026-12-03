@@ -699,29 +699,31 @@ export function Minigolf({ player }: { player: string }) {
   };
 
   return (
-    <div className="game minigolf">
-      <div className="game-bar">
-        <span className="game-stat big">
-          {t('games.minigolf.hole', { n: hud.hole, total: courseLength })} · Par {hud.par}
-        </span>
-        {mode === 'solo' ? (
-          <span className="game-stat">{t('games.pool.strokes', { n: hud.totals[0] })}</span>
-        ) : (
-          <>
-            <span className={`game-turn ${hud.turn === 0 ? 'left' : 'right'}`}>
-              {hud.turn === 0 ? t('games.rockets.turnLeft') : t('games.rockets.turnRight')}
-            </span>
-            <span className="game-stat">
-              {hud.totals[0]} : {hud.totals[1]}
-            </span>
-          </>
-        )}
-        <span className="game-spacer" />
-        {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
-        <button className="btn" onClick={() => restart(mode, courseLength, false)}>
-          ⚙ {t('games.start.menu')}
-        </button>
-      </div>
+    <div className={`game minigolf ${started ? 'is-playing' : 'is-start'}`}>
+      {started && (
+        <div className="game-bar">
+          <span className="game-stat big">
+            {t('games.minigolf.hole', { n: hud.hole, total: courseLength })} · Par {hud.par}
+          </span>
+          {mode === 'solo' ? (
+            <span className="game-stat">{t('games.pool.strokes', { n: hud.totals[0] })}</span>
+          ) : (
+            <>
+              <span className={`game-turn ${hud.turn === 0 ? 'left' : 'right'}`}>
+                {hud.turn === 0 ? t('games.rockets.turnLeft') : t('games.rockets.turnRight')}
+              </span>
+              <span className="game-stat">
+                {hud.totals[0]} : {hud.totals[1]}
+              </span>
+            </>
+          )}
+          <span className="game-spacer" />
+          {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
+          <button className="btn" onClick={() => restart(mode, courseLength, false)}>
+            ⚙ {t('games.start.menu')}
+          </button>
+        </div>
+      )}
       <div
         className="game-stage paddle-stage"
         ref={wrapRef}
