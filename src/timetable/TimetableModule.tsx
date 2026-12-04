@@ -5,7 +5,19 @@ import { onTimetableRequest } from '../lib/timetableNav';
 import { addDays, dayKey, fmt, startOfDay, startOfWeek, fmtHHMM } from '../lib/dates';
 import { useHolidayMarks } from '../lib/holidays';
 import { schoolFreeMap, useLocalEvents } from '../lib/localEvents';
-import { minutes, newSubject, SCHOOL_DAYS, SCHOOL_TYPES, SUBJECT_COLORS, subjectMap, subjectsFor, schoolDayName } from '../lib/school';
+import {
+  minutes,
+  newSubject,
+  newTimetable,
+  SCHOOL_DAYS,
+  SCHOOL_TYPES,
+  SUBJECT_COLORS,
+  subjectMap,
+  subjectsFor,
+  schoolDayName,
+} from '../lib/school';
+import { haptic } from '../lib/haptics';
+import { playSound } from '../lib/sounds';
 import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { MemberChip } from '../components/Header';
@@ -38,7 +50,7 @@ function schoolWeek(now: Date, marks: Map<string, DayMarks>): DayInfo[] {
 
 export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   const now = useMinute();
-  const { members, school, updateMember, updateSchool, selectedIds, settings, paint: paintColor } = useStore();
+  const { members, school, updateMember, patchMember, updateSchool, selectedIds, settings, paint: paintColor } = useStore();
   const kids = members.filter((m) => m.timetable);
   // chosen children, empty = all; starts with the children picked in the person filter
   const fromFilter = () => kids.filter((k) => selectedIds.has(k.id)).map((k) => k.id);
@@ -101,14 +113,35 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
 
   if (kids.length === 0) {
     return (
-      <main className="view tt-view">
+      <main className="tt-empty-screen">
         <div className="tt-empty">
-          <p>{t('timetable.none')}</p>
-          <p className="muted">
-            {t('timetable.howTo1')} <strong>{t('settings.tabs.family')}</strong> {t('timetable.howTo2')}
-          </p>
-          <button className="btn primary" onClick={onSettings}>
-            {t('timetable.openSettings')}
+          <div className="tt-empty-orb" aria-hidden>
+            🎒
+          </div>
+          <h3>{t('timetable.none')}</h3>
+          <p className="muted">{t('settings.school.studentsNote')}</p>
+          {members.length > 0 && (
+            <div className="tt-empty-people">
+              {members.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className="chip"
+                  style={{ borderColor: m.color }}
+                  onClick={() => {
+                    haptic('tap');
+                    playSound('eventSaved');
+                    patchMember(m.id, { timetable: newTimetable('grundschule') });
+                  }}
+                >
+                  <Avatar member={m} size={24} ring={false} />
+                  <span>+ {m.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" className="btn primary" onClick={onSettings}>
+            ⚙ {t('timetable.openSettings')}
           </button>
         </div>
       </main>

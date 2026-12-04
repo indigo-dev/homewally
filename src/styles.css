@@ -2764,18 +2764,45 @@
     overflow: auto;
     -webkit-overflow-scrolling: touch;
   }
+  .tt-empty-screen {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    overflow-y: auto;
+    overscroll-behavior: none;
+  }
   .tt-empty {
     margin: auto;
-    max-width: 420px;
+    max-width: 440px;
     text-align: center;
-    padding: 24px;
+    padding: 36px 20px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     align-items: center;
+  }
+  .tt-empty-orb {
+    width: 80px;
+    height: 80px;
+    border-radius: 24px;
+    display: grid;
+    place-items: center;
+    font-size: 2.5rem;
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    border: 1px solid var(--line);
+  }
+  .tt-empty h3 {
+    margin: 4px 0 0;
   }
   .tt-empty p {
     margin: 0;
+  }
+  .tt-empty-people {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 4px 0;
   }
   .tt-sheets {
     flex: 1;
