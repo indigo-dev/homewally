@@ -19,6 +19,7 @@ import { requestTimetable } from './lib/timetableNav';
 import { EventReminders } from './components/EventReminders';
 import { useBatteryMonitor } from './lib/battery';
 import { isQuietTime, useSoundSettings } from './lib/sounds';
+import { useOnboardingOpen, useOnboardingRequest } from './lib/onboarding';
 import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
 import { startBootDismiss } from './lib/boot';
@@ -67,6 +68,7 @@ const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'Setti
 const AppsModule = lazyNamed(() => import('./apps/AppsModule'), 'AppsModule');
 const GamesModule = lazyNamed(() => import('./games/GamesModule'), 'GamesModule');
 const MiniAppHost = lazyNamed(() => import('./modules/MiniAppHost'), 'MiniAppHost');
+const OnboardingWizard = lazyNamed(() => import('./components/OnboardingWizard'), 'OnboardingWizard');
 // Most-visited modules & Settings preload first so opening panels never stalls after boot.
 const LAZY = [
   CalendarModule,
@@ -109,11 +111,13 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
 };
 
 export function App() {
-  const { settings, members } = useStore();
+  const { config, settings, members } = useStore();
   // re-render everything when the language changes (also with the 'auto' setting and a new device language)
   useLanguage();
   const module = usePersisted(moduleStore);
-  const [settingsOpen, setSettingsOpen] = useState<boolean>(members.length === 0);
+  const onboarding = useOnboardingOpen(config);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(() => members.length === 0 && !onboarding.open);
+  useOnboardingRequest(() => setSettingsOpen(false));
   const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>();
   const [extSettingsTarget, setExtSettingsTarget] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -679,6 +683,11 @@ export function App() {
               setReloadKey((n) => n + 1);
             }}
           />
+        </Suspense>
+      )}
+      {onboarding.open && (
+        <Suspense fallback={null}>
+          <OnboardingWizard onClose={onboarding.close} />
         </Suspense>
       )}
       <EventReminders />
