@@ -78,6 +78,7 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 | --- | --- | --- | --- |
 | Bereich wechseln (Übersicht, Kalender, Stundenplan, To-dos, Einkauf, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Abfahrtsmonitor, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne den Abfahrtsmonitor“, „Öffne Studium“, „Öffne Training“, „Öffne den Essensplan“ | “Show the overview”, “Open departures”, “Open study”, “Open training”, “Open meal plan” |
 | Nächste Bus-/Bahn-Abfahrten abfragen | `askDepartures` | „Wann fährt der nächste Bus?“, „Wann kommt die nächste S-Bahn?“ | “When is the next bus?”, “When does the next train leave?” |
+| Aktuelle Fahrzeit einer gespeicherten Route abfragen | `askRoute` | „Wie lange brauche ich zur Arbeit?“, „Wann muss ich zur Schule los?“ | “How long does it take to get to work?”, “When do I need to leave for school?” |
 | Installierte HomeWally Mini-App öffnen | `openMiniApp` | „Öffne `<Mini-App>`“, „Zeig mir `<Mini-App>`“ | “Open `<Mini-App>`”, “Show `<Mini-App>`” |
 | Nach Personen filtern | `show` (`members`) | „Zeig die Aufgaben von Anna“, „Zeig den Kalender von Jan“, „Zeig wieder alle“ | “Show Anna’s tasks”, “Show Jan’s calendar”, “Show everyone again” |
 | Kalenderansicht & Zeitraum wechseln (`day`, `days`, `week`, `month`, `year`, `agenda`) | `show` (`view`, `date`) | „Geh in die Wochenansicht“, „Zeig mir den Dezember“, „Wechsle zur Tagesansicht“ | “Go to the week view”, “Show me December”, “Switch to the day view” |

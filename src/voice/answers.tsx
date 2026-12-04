@@ -9,7 +9,15 @@ import { schoolFreeReason, useLocalEvents } from '../lib/localEvents';
 import { schoolHours, subjectMap } from '../lib/school';
 import { useGamesSettings, useRecords } from '../games/store';
 import { buildLeaderboard, formatRecordValue, spokenRecordValue } from '../games/leaderboard';
-import { departuresStore, evaluateWalkStatus, fetchStopDepartures, filterDeparturesForStop, type LiveDeparture } from '../lib/departures';
+import {
+  departuresStore,
+  evaluateWalkStatus,
+  fetchStopDepartures,
+  fetchTransitJourneys,
+  filterDeparturesForStop,
+  type LiveDeparture,
+  type LiveJourney,
+} from '../lib/departures';
 import { EVERYONE, type EventsRequest, type TimetableQuestion, type TodosQuestion, type WeatherRequest } from './command';
 import { findMembers, joinAnd, numberWord, whoOf } from './apply';
 import { t } from '../i18n';
@@ -420,6 +428,93 @@ export function DeparturesAnswer({ speak }: { speak: (t: string) => void }) {
               </li>
             );
           })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** "Wie lange brauche ich zur Arbeit?" */
+export function RouteAnswer({ query, speak }: { query: string; speak: (t: string) => void }) {
+  const routes = departuresStore.get().routes;
+  const q = query.trim().toLowerCase();
+  const route =
+    q && q !== '*'
+      ? (routes.find((r) => r.label.toLowerCase().includes(q) || r.to.name.toLowerCase().includes(q)) ?? routes[0])
+      : routes[0];
+
+  const [state, setState] = useState<'loading' | 'error' | LiveJourney[]>('loading');
+
+  useEffect(() => {
+    if (!route) {
+      speak(t('voice.noRouteConfigured'));
+      return;
+    }
+    let alive = true;
+    void fetchTransitJourneys(route, false)
+      .then((list) => {
+        if (!alive) return;
+        const shown = list.slice(0, 2);
+        setState(shown);
+        const first = shown[0];
+        if (!first) {
+          speak(t('voice.noRouteFound', { label: route.label }));
+        } else {
+          const delayPart = first.delayMin > 0 ? t('voice.departureDelayPart', { n: first.delayMin }) : '';
+          speak(
+            t('voice.routeSpeech', {
+              label: route.label,
+              min: first.durationMin,
+              dep: fmtTime(new Date(first.departure)),
+              delay: delayPart,
+            }),
+          );
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setState('error');
+        speak(t('departures.offlineHint'));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [route, speak]);
+
+  const head = !route
+    ? t('voice.noRouteConfigured')
+    : state === 'loading'
+      ? t('common.loading')
+      : state === 'error'
+        ? t('departures.offlineHint')
+        : `${route.icon} ${route.label}`;
+
+  return (
+    <div className="voice-answer events">
+      <div className="voice-answer-head">
+        <span className="voice-line-icon" aria-hidden>
+          🧭
+        </span>
+        <span>{head}</span>
+      </div>
+      {Array.isArray(state) && state.length > 0 && route && (
+        <ul className="voice-events">
+          {state.map((j) => (
+            <li key={j.id}>
+              <span className="voice-event-time">
+                {fmtTime(new Date(j.departure))} → {fmtTime(new Date(j.arrival))}
+              </span>
+              <span className="voice-event-title">
+                {j.legs
+                  .filter((l) => !l.walking && l.line)
+                  .map((l) => l.line)
+                  .join(' › ') || route.to.name}
+              </span>
+              <span className="voice-event-who">
+                {j.durationMin} min{j.delayMin > 0 ? ` (+${j.delayMin}')` : ''}
+              </span>
+            </li>
+          ))}
         </ul>
       )}
     </div>

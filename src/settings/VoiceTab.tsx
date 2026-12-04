@@ -175,6 +175,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
         labelKey: 'settings.voice.commands.departures.ask.label',
         exampleKey: 'settings.voice.commands.departures.ask.example',
       },
+      {
+        id: 'route',
+        labelKey: 'settings.voice.commands.departures.route.label',
+        exampleKey: 'settings.voice.commands.departures.route.example',
+      },
     ],
   },
   {

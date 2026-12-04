@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  computeLeaveBy,
   defaultDeparturesState,
   departuresStore,
   evaluateWalkStatus,
   filterDeparturesForStop,
+  googleMapsDirectionsUrl,
   parseApiDepartures,
+  parseApiJourneys,
   pruneDeparturesMember,
+  sanitizeDeparturesState,
   type DepartureStop,
   type LiveDeparture,
+  type SavedRoute,
 } from './departures';
-import { parseCommand } from '../voice/command';
+import { isEmpty, parseCommand } from '../voice/command';
 
 beforeEach(() => {
   departuresStore.set(defaultDeparturesState());
@@ -66,7 +71,7 @@ describe('departures parsing, walk-time check & filtering', () => {
     expect(evaluateWalkStatus(make(12, true), 5, now).status).toBe('cancelled');
   });
 
-  it('filters departures by product, line, and direction and prunes deleted members', () => {
+  it('filters departures by product, line, and direction and prunes deleted members from stops and routes', () => {
     const stop: DepartureStop = {
       id: '8000105',
       name: 'Hbf',
@@ -74,6 +79,15 @@ describe('departures parsing, walk-time check & filtering', () => {
       products: ['bus', 'suburban'],
       lineFilter: 'S1, 12',
       directionFilter: 'campus',
+      memberIds: ['m-del', 'm-keep'],
+    };
+    const route: SavedRoute = {
+      id: 'rt-1',
+      label: 'Arbeit',
+      icon: '💼',
+      mode: 'transit',
+      from: { name: 'Zuhause', lat: 52.52, lon: 13.4 },
+      to: { name: 'Büro', lat: 52.53, lon: 13.42 },
       memberIds: ['m-del', 'm-keep'],
     };
     const deps: LiveDeparture[] = [
@@ -110,13 +124,106 @@ describe('departures parsing, walk-time check & filtering', () => {
     ];
     expect(filterDeparturesForStop(deps, stop).map((d) => d.tripId)).toEqual(['1']);
 
-    departuresStore.set({ stops: [stop] });
+    departuresStore.set({ stops: [stop], routes: [route] });
     pruneDeparturesMember('m-del');
     expect(departuresStore.get().stops[0].memberIds).toEqual(['m-keep']);
+    expect(departuresStore.get().routes[0].memberIds).toEqual(['m-keep']);
   });
 
-  it('parses askDepartures voice intent', () => {
-    const cmd = parseCommand({ transcript: 'Wann fährt der nächste Bus?', askDepartures: true });
-    expect(cmd.askDepartures).toBe(true);
+  it('parses HAFAS journeys including GeoJSON polylines, walking legs, transfers, and delays', () => {
+    const raw = {
+      journeys: [
+        {
+          refreshToken: 'j1',
+          legs: [
+            {
+              walking: true,
+              distance: 250,
+              origin: { name: 'Zuhause', location: { latitude: 52.5, longitude: 13.3 } },
+              destination: { name: 'S-Bhf', location: { latitude: 52.502, longitude: 13.305 } },
+              departure: '2026-06-10T08:00:00+02:00',
+              arrival: '2026-06-10T08:04:00+02:00',
+            },
+            {
+              line: { name: 'S 1', product: 'suburban' },
+              direction: 'Oranienburg',
+              origin: { name: 'S-Bhf', location: { latitude: 52.502, longitude: 13.305 } },
+              destination: { name: 'Friedrichstraße', location: { latitude: 52.52, longitude: 13.387 } },
+              departure: '2026-06-10T08:06:00+02:00',
+              plannedDeparture: '2026-06-10T08:04:00+02:00',
+              departureDelay: 120,
+              arrival: '2026-06-10T08:20:00+02:00',
+              arrivalDelay: 180,
+              departurePlatform: '2',
+              polyline: {
+                type: 'FeatureCollection',
+                features: [
+                  { type: 'Feature', geometry: { type: 'Point', coordinates: [13.305, 52.502] } },
+                  { type: 'Feature', geometry: { type: 'Point', coordinates: [13.35, 52.51] } },
+                  { type: 'Feature', geometry: { type: 'Point', coordinates: [13.387, 52.52] } },
+                ],
+              },
+            },
+            {
+              line: { name: 'U 6', product: 'subway' },
+              direction: 'Alt-Tegel',
+              origin: { name: 'Friedrichstraße', location: { latitude: 52.52, longitude: 13.387 } },
+              destination: { name: 'Büro', location: { latitude: 52.53, longitude: 13.38 } },
+              departure: '2026-06-10T08:23:00+02:00',
+              arrival: '2026-06-10T08:30:00+02:00',
+            },
+          ],
+        },
+      ],
+    };
+
+    const journeys = parseApiJourneys(raw);
+    expect(journeys).toHaveLength(1);
+    const j = journeys[0];
+    expect(j.durationMin).toBe(30);
+    expect(j.transfers).toBe(1);
+    expect(j.delayMin).toBe(3);
+    expect(j.legs[0].walking).toBe(true);
+    expect(j.legs[1].coords).toEqual([
+      [52.502, 13.305],
+      [52.51, 13.35],
+      [52.52, 13.387],
+    ]);
+    expect(j.legs[2].coords).toEqual([
+      [52.52, 13.387],
+      [52.53, 13.38],
+    ]);
+  });
+
+  it('computes leave-by times, Google Maps links, and keeps older backups backward compatible', () => {
+    expect(computeLeaveBy('08:30', 26)).toBe('08:04');
+    expect(computeLeaveBy('00:10', 25)).toBe('23:45');
+    expect(computeLeaveBy('invalid', 15)).toBeNull();
+
+    const url = googleMapsDirectionsUrl({
+      id: 'r1',
+      label: 'Arbeit',
+      icon: '💼',
+      mode: 'transit',
+      from: { name: 'A', lat: 52.5, lon: 13.3 },
+      to: { name: 'B', lat: 52.6, lon: 13.4 },
+      memberIds: [],
+    });
+    expect(url).toContain('travelmode=transit');
+    expect(url).toContain('52.5%2C13.3');
+
+    const legacy = sanitizeDeparturesState({ stops: [{ id: '1', name: 'Hbf', walkMin: 4, products: ['bus'], memberIds: [] }] });
+    expect(legacy.stops).toHaveLength(1);
+    expect(legacy.routes).toEqual([]);
+  });
+
+  it('parses askDepartures and askRoute voice intents', () => {
+    const depCmd = parseCommand({ transcript: 'Wann fährt der nächste Bus?', askDepartures: true });
+    expect(depCmd.askDepartures).toBe(true);
+    expect(isEmpty(depCmd)).toBe(false);
+
+    const routeCmd = parseCommand({ transcript: 'Wie lange brauche ich zur Arbeit?', askRoute: 'Arbeit' });
+    expect(routeCmd.askRoute).toBe('Arbeit');
+    expect(isEmpty(routeCmd)).toBe(false);
   });
 });

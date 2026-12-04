@@ -150,6 +150,8 @@ export interface Command {
   askHighscores: boolean;
   /** ask for the next public transit departures */
   askDepartures: boolean;
+  /** ask for travel time on a saved route (destination/label or "*" for primary) */
+  askRoute?: string;
   show?: ShowRequest;
   /** start or stop/wake from the photo frame screensaver */
   screensaver?: ScreensaverAction;
@@ -282,6 +284,7 @@ export const COMMAND_SCHEMA = {
     },
     askHighscores: { type: 'BOOLEAN' },
     askDepartures: { type: 'BOOLEAN' },
+    askRoute: { type: 'STRING' },
     show: {
       type: 'OBJECT',
       properties: {
@@ -384,6 +387,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- askTimetable: Fragen nach Schulstunden ("was hat Jan morgen?", "wann hat Lena heute Schluss?"). date ohne Angabe = heute.',
     '- askHighscores: true bei Fragen nach den Familien-Highscores oder Rekorden in der Spielecke ("wer führt bei den Highscores?", "wer hat die meisten Rekorde?", "welche Rekorde gibt es?").',
     '- askDepartures: true bei Fragen nach den nächsten Bus- oder Bahn-Abfahrten ("wann fährt der nächste Bus?", "wann kommt die nächste S-Bahn?", "nächste Abfahrten").',
+    '- askRoute: Zielname bei Fragen nach der aktuellen Fahrzeit einer gespeicherten Route ("wie lange brauche ich zur Arbeit?" → "Arbeit", "wann muss ich zur Schule los?" → "Schule", allgemein → "*").',
     '- show: nur bei ZEIGEN, sonst module "none". module ist der Bereich, members der Personenfilter:',
     '  Wird bei "zeig den Stundenplan / Kalender / die Aufgaben von <Name>" eine Person genannt, IMMER members füllen',
     '  ("zeig mir den Stundenplan von Jan" → module "timetable", members ["Jan"]).',
@@ -458,6 +462,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- askTimetable: questions about school lessons ("what does Jan have tomorrow?", "when does Lena finish today?"). No date = today.',
     '- askHighscores: true for questions about family game highscores or records ("who leads the highscores?", "who has the most records?", "what are the game highscores?").',
     '- askDepartures: true for questions about upcoming bus or train departures ("when is the next bus?", "when does the next train leave?", "next departures").',
+    '- askRoute: destination label for travel time questions on a saved route ("how long to get to work?" → "work", "when do I need to leave for school?" → "school", general → "*").',
     '- show: only for SHOW, otherwise module "none". module is the section, members the person filter:',
     '  Whenever a person is named ("show <Name>\'s timetable / calendar / to-dos"), ALWAYS fill members',
     '  ("show me Jan\'s timetable" → module "timetable", members ["Jan"]).',
@@ -625,6 +630,7 @@ export function parseCommand(raw: unknown): Command {
     askTimetable,
     askHighscores: r.askHighscores === true,
     askDepartures: r.askDepartures === true,
+    askRoute: typeof r.askRoute === 'string' && r.askRoute.trim() ? r.askRoute.trim() : undefined,
     show: parseShow(r.show),
     screensaver,
     launchApp: str(r.launchApp) || undefined,
@@ -651,6 +657,7 @@ export const isEmpty = (c: Command) =>
   !c.askTimetable.length &&
   !c.askHighscores &&
   !c.askDepartures &&
+  !c.askRoute &&
   !c.show &&
   !c.screensaver &&
   !c.launchApp &&
