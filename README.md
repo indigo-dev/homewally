@@ -14,7 +14,8 @@ The app speaks German and English (Settings → Device, or the device language).
 ## What's inside
 
 - **Overview (dashboard):** the start page with widgets – clock, weather, events today & tomorrow, timetable, to-dos,
-  shopping list, photos, holiday countdown, pollen & UV, family today, family highscores, plus Android-only **app
+  shopping list, birthdays, photos, holiday countdown, pollen & UV, family today, family highscores, optional Mini-App
+  widgets (medications, waste, cycle, meal plan, training, study, departures & commute), plus Android-only **app
   shortcut tiles** and a **battery monitor** (1×1, 2×1 and 1×2 with colour-coded level, charging ETA and a 24-hour
   curve). Widgets come in several sizes; long-press (or the pencil) to move, resize, add or remove them, like on a
   phone's home screen. Tapping a widget opens its area; tapping the clock starts the screensaver.
@@ -56,8 +57,9 @@ The app speaks German and English (Settings → Device, or the device language).
   show a top reminder banner – even over the screensaver – with optional chime and spoken announcement.
 - **Voice control (optional):** a microphone button; the spoken request goes to **Google Gemini** or **OpenAI** with
   your own API key (Settings → Voice control). It adds/checks to-dos and shopping items, creates/deletes local events
-  and birthdays (with Undo), answers questions about events, weather, shopping, to-dos, timetables and family
-  highscores, opens any area or directly launches built-in games (e.g. “Start Mini Golf”), starts or wakes from the
+  and birthdays (with Undo), answers questions about events, weather, shopping, to-dos, timetables, family highscores,
+  live public transit departures (“When is the next bus?”) and commute times (“How long does it take to get to work?”),
+  opens any area or directly launches built-in games (e.g. “Start Mini Golf”), starts or wakes from the
   screensaver, and launches installed Android apps (e.g. “Start Netflix”). See [VOICE_COMMANDS.md](VOICE_COMMANDS.md)
   (or Settings → Voice control → All commands) for the complete command reference. In the Android app, an optional
   100% offline **“OK Wally”** wake word (via `sherpa-onnx`, off by default) can be toggled anytime by pressing and
@@ -67,9 +69,20 @@ The app speaks German and English (Settings → Device, or the device language).
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
 - **HomeWally Mini-Apps:** Overview and Calendar form the fixed core; all other areas can be switched on/off and
-  reordered under **Settings → Mini-Apps**, and custom offline **`.wma`** mini-apps (with sandboxed permissions and
-  dashboard widgets) can be installed right from a file. See [`docs/MINI_APPS.md`](docs/MINI_APPS.md) and the example in
-  [`examples/mini-apps/study-timer`](examples/mini-apps/study-timer).
+  reordered under **Settings → Mini-Apps**. In addition to the everyday modules, HomeWally ships with optional built-in
+  Mini-Apps tailored to different households:
+  - **Medications:** daily medication cockpit with check-offs, stock tracking and reminders.
+  - **Waste Calendar:** pickup schedule with SVG wheelie bins, ICS import, calendar sync and evening-before reminders.
+  - **Cycle:** 100% local cycle tracking with 4-phase SVG wheel and a discreet wall-tablet mode.
+  - **Meal Plan:** weekly planner with a 24-recipe starter repository, recipe forking/variants and automatic Shopping pantry sync.
+  - **Training:** workout plans, 12-week consistency heatmap and weight trend chart.
+  - **Study:** semester timetable, ECTS progress ring, exam countdowns and Pomodoro focus timer.
+  - **Departure & Commute Monitor:** live public transit boards with walk-time traffic light (`v6.db.transport.rest`),
+    door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
+    and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments.
+  - Custom offline **`.wma`** mini-apps (with sandboxed permissions and dashboard widgets) can also be installed right
+    from a file. See [`docs/MINI_APPS.md`](docs/MINI_APPS.md) and the example in
+    [`examples/mini-apps/study-timer`](examples/mini-apps/study-timer).
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
   can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
@@ -77,6 +90,9 @@ The app speaks German and English (Settings → Device, or the device language).
 
 ## Design
 
+- **Persona templates** (Settings → Design): 6 curated household presets (**Family with kids**, **Focus & Everyday**,
+  **Health & Balance**, **Study & Campus**, **Sport & Fitness**, **Comfort & Seniors**) that configure style,
+  light/dark mode, matching Mini-Apps and a balanced 6×3 dashboard layout in one tap without touching personal data.
 - **Styles & light/dark mode** (Settings → Design): **HomeWally** is the app's own design and the default – night
   indigo or daylight, the five-colour spectrum of the logo (every area has its colour), a warm roof gradient for actions
   and Plus Jakarta Sans. The other styles (Simple, Frosty, Concept, Aurora,
@@ -91,6 +107,9 @@ The app speaks German and English (Settings → Device, or the device language).
 
 ## Try it & start over
 
+- **Interactive first-start onboarding:** a 4-step guided setup (language & light/dark mode, live Persona template
+  picker, household people & avatars, and a quick tour) launches automatically on fresh installs and can be reopened
+  anytime under **Settings → About HomeWally**.
 - **Demo family:** on the first start (or later under Settings → Backup) the app can load a demo family that fills
   every area – events, timetables, to-dos, shopping list, weather places and photos.
 - **Remove demo data:** Settings → Backup removes only the demo data and keeps everything you entered yourself.
@@ -235,12 +254,15 @@ bar), supports native location access for weather and reads voice answers and op
 - Everything (people, calendar links, local events, birthdays, settings, event cache, to-dos, shopping list, weather
   places, games, mini-app data, sounds, battery history) is stored only on the device, in `localStorage`; photos and
   installed `.wma` mini-app packages in IndexedDB. There is no server of ours.
-- The JSON backup contains the secret calendar links and proxy key – don't share it. Voice API keys are never
-  exported.
+- The JSON backup contains the secret calendar links and proxy key – don't share it. Voice API keys and optional
+  live-traffic API keys (TomTom / Google Routes) stay strictly on this device and are never exported.
 - Services the app talks to directly:
   - Public/school holidays: [OpenHolidays API](https://www.openholidaysapi.org), licence ODbL.
   - Weather, places, pollen and UV: [Open-Meteo](https://open-meteo.com); weather warnings of the DWD via
     [Bright Sky](https://brightsky.dev).
+  - Departure & commute monitor (only when used): [db.transport.rest](https://v6.db.transport.rest) (public transit
+    departures & journeys), [OSRM](https://project-osrm.org) (base car/bike routes), CARTO / OpenStreetMap tiles
+    (interactive route map), and optionally TomTom Routing API or Google Routes API (live traffic with your own key).
   - Voice control (only when switched on with your own key): Google Gemini API or OpenAI API.
   - Demo photos: picsum.photos (only when the demo family is loaded).
 
