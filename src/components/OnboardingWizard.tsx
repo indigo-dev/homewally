@@ -208,7 +208,7 @@ export function OnboardingWizard({ onClose }: Props) {
                     placeholder={t('onboarding.personPlaceholder')}
                   />
                   <button type="submit" className="btn primary" disabled={!newName.trim()}>
-                    + {t('common.add')}
+                    {t('common.add')}
                   </button>
                 </div>
               </form>
