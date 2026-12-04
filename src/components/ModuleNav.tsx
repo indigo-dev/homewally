@@ -167,6 +167,12 @@ export function ModuleNav({
   const start = (d: Drag) => {
     d.active = true;
     swallowClick.current = true;
+    const el = btns.current.get(d.id);
+    try {
+      el?.setPointerCapture(d.pointerId);
+    } catch {
+      // ignore if pointer already ended
+    }
     navigator.vibrate?.(10);
     setDragging(d.id);
     place();
@@ -210,10 +216,13 @@ export function ModuleNav({
       y: e.clientY,
       active: false,
     };
-    // touch / pen: hold to pick up; mouse: just drag
-    if (e.pointerType !== 'mouse') d.timer = window.setTimeout(() => drag.current === d && start(d), HOLD_MS);
+    // touch / pen: hold to pick up (without capturing pointer yet so native touch scrolling works); mouse: just drag
+    if (e.pointerType !== 'mouse') {
+      d.timer = window.setTimeout(() => drag.current === d && start(d), HOLD_MS);
+    } else {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
     drag.current = d;
-    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const onPointerMove = (e: RPointerEvent<HTMLButtonElement>) => {
