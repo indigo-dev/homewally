@@ -147,6 +147,12 @@ HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtb
   - **Audio:** Passende Spielgeräusche über `playSound()` aus `src/lib/sounds.ts` (respektiert Stummschaltung, Spiele-Sound-Toggle und Ruhezeit).
   - **Haptik:** Taktiles Feedback bei relevanten Interaktionen (Auswahl, Treffer, Match, Combo, Fehler/Punkt) über den zentralen Helper `haptic()` aus `src/lib/haptics.ts` (automatisch aktiv, sofern das Gerät Vibration unterstützt).
   - **Visuell:** Klare, GPU-schonende Effekte und Animationen (z. B. Canvas-Partikel, Blitze, Pulse, Wackeln bei Fehlern) für direkte Rückmeldung – ohne teure `ViewTransition`-Snapshots oder CSS-`filter` auf dutzenden Spielsteinen gleichzeitig.
+- **Spiele-Progression, Runden-Richtwert & Startscreen-Highscores (Pflicht):**
+  - **Progressiver Spielfortschritt:** Jedes Spiel muss eine spürbare Progressionskurve bieten – **schneller Einstieg mit raschem Erfolgserlebnis** in Runde/Stufe 1 (typisch 30–60 Sek.), danach **sukzessiv schwieriger, taktischer und länger**.
+  - **Einheitlicher Runden-/Stufen-Richtwert:**
+    - **Stufen-Spiele** (z. B. Minenfeld, Paare, Minigolf, Billard): **3 klare, progressive Stufen** (*Kurz/Leicht* → *Mittel* → *Lang/Schwer*, z. B. 3 / 6 / 9 Bahnen bzw. 6 / 10 / 15 Kugeln) mit direktem *„Nächste Stufe“*-Button nach einem Sieg.
+    - **Arcade-/Duell-Spiele** (z. B. Edelsteine, Steinebrechen, Raketenduell, Schlägerduell Solo): **fortlaufende Level/Stages (1, 2, 3 …)** mit schnellem Level 1 und schrittweise steigender Schwierigkeit (mehr Zielpunkte/HP/Steine, stärkere KI, höhere Geschwindigkeit).
+  - **Highscore immer direkt auf dem Startscreen:** Jeder Spiel-Startscreen (`<GameStart>` in `src/games/shared.tsx`) muss den eigenen Bestwert **und** den aktuellen Familien-Highscore (passend zur gewählten Stufe/Schwierigkeit via `recordKey`) direkt anzeigen – noch vor Spielbeginn.
 - **Mitglieder-Löschung & Datenintegrität:** Wenn neue Daten auf Familienmitglieder referenzieren, beim Entfernen eines Mitglieds (`src/store.tsx`) verwaiste Referenzen sauber bereinigen.
 
 ---
