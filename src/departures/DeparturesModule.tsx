@@ -18,11 +18,13 @@ import {
   type SavedRoute,
 } from '../lib/departures';
 import { haptic } from '../lib/haptics';
+import { formatDistanceKm, useLiveRoadRoutes, useTrafficSecrets, type LiveRoadRoute } from '../lib/roadRouting';
 import { playSound } from '../lib/sounds';
 import { useStore } from '../store';
 import type { Member } from '../types';
 import { RouteEditor } from './RouteEditor';
 import { StopEditor } from './StopEditor';
+import { TrafficSettingsModal } from './TrafficSettingsModal';
 import './departures.css';
 
 const RouteMapModal = lazy(() => import('./RouteMapModal'));
@@ -30,13 +32,16 @@ const RouteMapModal = lazy(() => import('./RouteMapModal'));
 type TabId = 'stops' | 'routes';
 
 export function DeparturesModule() {
-  const { stops, routes, home, upsertStop, removeStop, upsertRoute, removeRoute } = useDeparturesStore();
+  const { stops, routes, home, trafficProvider, upsertStop, removeStop, upsertRoute, removeRoute, setTrafficProvider } =
+    useDeparturesStore();
+  const { secrets, setSecrets } = useTrafficSecrets();
   const { memberById, selectedIds } = useStore();
   const now = useMinute();
   const [tab, setTab] = useState<TabId>(() => (stops.length === 0 && routes.length > 0 ? 'routes' : 'stops'));
   const [editingStop, setEditingStop] = useState<{ stop?: DepartureStop; isNew: boolean } | null>(null);
   const [editingRoute, setEditingRoute] = useState<{ route?: SavedRoute; isNew: boolean } | null>(null);
-  const [mapView, setMapView] = useState<{ route: SavedRoute; journey: LiveJourney } | null>(null);
+  const [showTrafficSettings, setShowTrafficSettings] = useState(false);
+  const [mapView, setMapView] = useState<{ route: SavedRoute; journey?: LiveJourney; road?: LiveRoadRoute } | null>(null);
 
   const visibleStops = useMemo(
     () => (selectedIds.size === 0 ? stops : stops.filter((s) => s.memberIds.some((id) => selectedIds.has(id)))),
@@ -46,13 +51,16 @@ export function DeparturesModule() {
     () => (selectedIds.size === 0 ? routes : routes.filter((r) => r.memberIds.some((id) => selectedIds.has(id)))),
     [routes, selectedIds],
   );
+  const transitRoutes = useMemo(() => visibleRoutes.filter((r) => r.mode === 'transit'), [visibleRoutes]);
+  const roadRoutes = useMemo(() => visibleRoutes.filter((r) => r.mode !== 'transit'), [visibleRoutes]);
 
   const stopLive = useLiveDepartures(tab === 'stops' ? visibleStops : []);
-  const routeLive = useLiveJourneys(tab === 'routes' ? visibleRoutes : []);
+  const routeLive = useLiveJourneys(tab === 'routes' ? transitRoutes : []);
+  const roadLive = useLiveRoadRoutes(tab === 'routes' ? roadRoutes : [], trafficProvider, secrets);
 
-  const activeLoading = tab === 'stops' ? stopLive.loading : routeLive.loading;
-  const activeError = tab === 'stops' ? stopLive.error : routeLive.error;
-  const activeUpdatedAt = tab === 'stops' ? stopLive.updatedAt : routeLive.updatedAt;
+  const activeLoading = tab === 'stops' ? stopLive.loading : routeLive.loading || roadLive.loading;
+  const activeError = tab === 'stops' ? stopLive.error : routeLive.error || roadLive.error;
+  const activeUpdatedAt = tab === 'stops' ? stopLive.updatedAt : (routeLive.updatedAt ?? roadLive.updatedAt);
 
   return (
     <div className="dep-mod">
@@ -93,6 +101,19 @@ export function DeparturesModule() {
 
         <div style={{ flex: 1 }} />
 
+        {tab === 'routes' && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              haptic('tap');
+              setShowTrafficSettings(true);
+            }}
+          >
+            🚦 {t(`departures.providers.${trafficProvider}.short`)}
+          </button>
+        )}
+
         {((tab === 'stops' && visibleStops.length > 0) || (tab === 'routes' && visibleRoutes.length > 0)) && (
           <button
             type="button"
@@ -100,8 +121,12 @@ export function DeparturesModule() {
             disabled={activeLoading}
             onClick={() => {
               haptic('tap');
-              if (tab === 'stops') void stopLive.refresh(true);
-              else void routeLive.refresh(true);
+              if (tab === 'stops') {
+                void stopLive.refresh(true);
+              } else {
+                void routeLive.refresh(true);
+                void roadLive.refresh(true);
+              }
             }}
           >
             ⟳ {t('common.refresh')}
@@ -255,10 +280,109 @@ export function DeparturesModule() {
         ) : (
           <div className="dep-routes-grid">
             {visibleRoutes.map((route) => {
+              const routeMembers = route.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => Boolean(m));
+              const modeIcon = route.mode === 'car' ? '🚗' : route.mode === 'bike' ? '🚲' : '🚆';
+
+              if (route.mode !== 'transit') {
+                const road = roadLive.byRoute[route.id];
+                const leaveBy = road ? computeLeaveBy(route.arriveBy, road.durationMin) : null;
+                const eta = road ? fmtTime(new Date(now.getTime() + road.durationMin * 60_000)) : null;
+
+                return (
+                  <section key={route.id} className="dep-route-card">
+                    <header className="dep-board-head">
+                      <span className="dep-route-orb" aria-hidden>
+                        {route.icon}
+                      </span>
+                      <div className="dep-board-title">
+                        <div className="dep-dir-line">
+                          <h3>{route.label}</h3>
+                          <span className="dep-walk-pill">
+                            {modeIcon} {t(`departures.modes.${route.mode}`)}
+                          </span>
+                        </div>
+                        <span className="muted small dep-route-endpoints">
+                          {route.from.name} → {route.to.name}
+                        </span>
+                      </div>
+                      {routeMembers.length > 0 && <AvatarStack members={routeMembers} size={24} />}
+                      <a
+                        href={googleMapsDirectionsUrl(route)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="icon-btn"
+                        aria-label={t('departures.openInMaps')}
+                        title={t('departures.openInMaps')}
+                      >
+                        ↗
+                      </a>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={t('common.edit')}
+                        onClick={() => setEditingRoute({ route, isNew: false })}
+                      >
+                        ✎
+                      </button>
+                    </header>
+
+                    {!road ? (
+                      <div className="dep-board-empty muted small">
+                        {roadLive.loading ? t('common.loading') : t('departures.noJourneys')}
+                      </div>
+                    ) : (
+                      <div className="dep-route-body">
+                        <button
+                          type="button"
+                          className={`dep-journey-hero tf-${road.traffic}`}
+                          onClick={() => {
+                            haptic('tap');
+                            setMapView({ route, road });
+                          }}
+                        >
+                          <div className="dep-j-hero-top">
+                            <div className="dep-j-dur-block">
+                              <span className="dep-j-dur">{road.durationMin} min</span>
+                              {road.hasLiveTraffic ? (
+                                road.delayMin > 0 ? (
+                                  <span className="dep-delay late">+{road.delayMin}&apos;</span>
+                                ) : (
+                                  <span className="dep-delay ontime">{t('departures.trafficFree')}</span>
+                                )
+                              ) : (
+                                <span className="muted small">{t('departures.trafficNoneShort')}</span>
+                              )}
+                            </div>
+
+                            <div className="dep-j-times">
+                              <strong className="dep-clock">
+                                {formatDistanceKm(road.distanceM)}
+                                {eta ? ` · ${t('departures.etaAt', { time: eta })}` : ''}
+                              </strong>
+                              <span className="muted small">
+                                {road.summary ? `${road.summary} · ` : ''}
+                                {t(`departures.providers.${road.provider}.short`)}
+                              </span>
+                            </div>
+
+                            <span className="dep-map-chip">🗺️ {t('departures.showMap')}</span>
+                          </div>
+
+                          {leaveBy && (
+                            <div className="dep-leave-by">
+                              ⏰ {t('departures.leaveBy', { time: leaveBy, target: route.arriveBy ?? '' })}
+                            </div>
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </section>
+                );
+              }
+
               const journeys = routeLive.byRoute[route.id] ?? [];
               const primary = journeys[0];
               const alts = journeys.slice(1, 3);
-              const routeMembers = route.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => Boolean(m));
               const leaveBy = primary ? computeLeaveBy(route.arriveBy, primary.durationMin) : null;
               const minsUntil = primary ? minutesUntilDeparture(primary.departure, now) : null;
 
@@ -269,7 +393,12 @@ export function DeparturesModule() {
                       {route.icon}
                     </span>
                     <div className="dep-board-title">
-                      <h3>{route.label}</h3>
+                      <div className="dep-dir-line">
+                        <h3>{route.label}</h3>
+                        <span className="dep-walk-pill">
+                          {modeIcon} {t('departures.modes.transit')}
+                        </span>
+                      </div>
                       <span className="muted small dep-route-endpoints">
                         {route.from.name} → {route.to.name}
                       </span>
@@ -449,9 +578,23 @@ export function DeparturesModule() {
         />
       )}
 
+      {showTrafficSettings && (
+        <TrafficSettingsModal
+          provider={trafficProvider}
+          secrets={secrets}
+          onSave={(p, s) => {
+            setTrafficProvider(p);
+            setSecrets(s);
+            playSound('eventSaved');
+            haptic('tap');
+          }}
+          onClose={() => setShowTrafficSettings(false)}
+        />
+      )}
+
       {mapView && (
         <Suspense fallback={null}>
-          <RouteMapModal route={mapView.route} journey={mapView.journey} onClose={() => setMapView(null)} />
+          <RouteMapModal route={mapView.route} journey={mapView.journey} road={mapView.road} onClose={() => setMapView(null)} />
         </Suspense>
       )}
     </div>

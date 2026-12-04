@@ -18,6 +18,7 @@ import {
   type LiveDeparture,
   type LiveJourney,
 } from '../lib/departures';
+import { fetchRoadRoute, formatDistanceKm, trafficSecretsStore, type LiveRoadRoute } from '../lib/roadRouting';
 import { EVERYONE, type EventsRequest, type TimetableQuestion, type TodosQuestion, type WeatherRequest } from './command';
 import { findMembers, joinAnd, numberWord, whoOf } from './apply';
 import { t } from '../i18n';
@@ -436,14 +437,17 @@ export function DeparturesAnswer({ speak }: { speak: (t: string) => void }) {
 
 /** "Wie lange brauche ich zur Arbeit?" */
 export function RouteAnswer({ query, speak }: { query: string; speak: (t: string) => void }) {
-  const routes = departuresStore.get().routes;
+  const storeState = departuresStore.get();
+  const routes = storeState.routes;
   const q = query.trim().toLowerCase();
   const route =
     q && q !== '*'
       ? (routes.find((r) => r.label.toLowerCase().includes(q) || r.to.name.toLowerCase().includes(q)) ?? routes[0])
       : routes[0];
 
-  const [state, setState] = useState<'loading' | 'error' | LiveJourney[]>('loading');
+  const [state, setState] = useState<
+    'loading' | 'error' | { kind: 'transit'; list: LiveJourney[] } | { kind: 'road'; road: LiveRoadRoute }
+  >('loading');
 
   useEffect(() => {
     if (!route) {
@@ -451,35 +455,57 @@ export function RouteAnswer({ query, speak }: { query: string; speak: (t: string
       return;
     }
     let alive = true;
-    void fetchTransitJourneys(route, false)
-      .then((list) => {
-        if (!alive) return;
-        const shown = list.slice(0, 2);
-        setState(shown);
-        const first = shown[0];
-        if (!first) {
-          speak(t('voice.noRouteFound', { label: route.label }));
-        } else {
-          const delayPart = first.delayMin > 0 ? t('voice.departureDelayPart', { n: first.delayMin }) : '';
+    if (route.mode !== 'transit') {
+      void fetchRoadRoute(route, storeState.trafficProvider ?? 'osrm', trafficSecretsStore.get(), false)
+        .then((road) => {
+          if (!alive) return;
+          setState({ kind: 'road', road });
+          const delayPart = road.delayMin > 0 ? t('voice.roadTrafficDelayPart', { n: road.delayMin }) : '';
           speak(
-            t('voice.routeSpeech', {
+            t('voice.roadRouteSpeech', {
               label: route.label,
-              min: first.durationMin,
-              dep: fmtTime(new Date(first.departure)),
+              mode: t(`departures.modes.${route.mode}`),
+              min: road.durationMin,
               delay: delayPart,
             }),
           );
-        }
-      })
-      .catch(() => {
-        if (!alive) return;
-        setState('error');
-        speak(t('departures.offlineHint'));
-      });
+        })
+        .catch(() => {
+          if (!alive) return;
+          setState('error');
+          speak(t('departures.offlineHint'));
+        });
+    } else {
+      void fetchTransitJourneys(route, false)
+        .then((list) => {
+          if (!alive) return;
+          const shown = list.slice(0, 2);
+          setState({ kind: 'transit', list: shown });
+          const first = shown[0];
+          if (!first) {
+            speak(t('voice.noRouteFound', { label: route.label }));
+          } else {
+            const delayPart = first.delayMin > 0 ? t('voice.departureDelayPart', { n: first.delayMin }) : '';
+            speak(
+              t('voice.routeSpeech', {
+                label: route.label,
+                min: first.durationMin,
+                dep: fmtTime(new Date(first.departure)),
+                delay: delayPart,
+              }),
+            );
+          }
+        })
+        .catch(() => {
+          if (!alive) return;
+          setState('error');
+          speak(t('departures.offlineHint'));
+        });
+    }
     return () => {
       alive = false;
     };
-  }, [route, speak]);
+  }, [route, speak, storeState.trafficProvider]);
 
   const head = !route
     ? t('voice.noRouteConfigured')
@@ -497,9 +523,9 @@ export function RouteAnswer({ query, speak }: { query: string; speak: (t: string
         </span>
         <span>{head}</span>
       </div>
-      {Array.isArray(state) && state.length > 0 && route && (
+      {typeof state === 'object' && state.kind === 'transit' && state.list.length > 0 && route && (
         <ul className="voice-events">
-          {state.map((j) => (
+          {state.list.map((j) => (
             <li key={j.id}>
               <span className="voice-event-time">
                 {fmtTime(new Date(j.departure))} → {fmtTime(new Date(j.arrival))}
@@ -515,6 +541,19 @@ export function RouteAnswer({ query, speak }: { query: string; speak: (t: string
               </span>
             </li>
           ))}
+        </ul>
+      )}
+      {typeof state === 'object' && state.kind === 'road' && route && (
+        <ul className="voice-events">
+          <li>
+            <span className="voice-event-time">{route.mode === 'car' ? '🚗' : '🚲'}</span>
+            <span className="voice-event-title">
+              {route.to.name} · {formatDistanceKm(state.road.distanceM)}
+            </span>
+            <span className="voice-event-who">
+              {state.road.durationMin} min{state.road.delayMin > 0 ? ` (+${state.road.delayMin}')` : ''}
+            </span>
+          </li>
         </ul>
       )}
     </div>
