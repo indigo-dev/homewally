@@ -2600,4 +2600,37 @@ export const de = {
       ferry: 'Fähre',
     },
   },
+  personas: {
+    sectionTitle: 'Vorlagen (Personas)',
+    sectionNote: 'Richte Design, passende Mini-Apps und das Dashboard mit einem Tipp für deinen Alltag ein.',
+    applyBtn: 'Vorlage anwenden',
+    confirmTitle: 'Vorlage „{name}“ anwenden?',
+    confirmBody:
+      'Design, aktive Mini-Apps und das Dashboard-Raster werden passend eingerichtet. Alle deine Termine, Aufgaben, Personen und Daten bleiben vollständig erhalten.',
+    appliedToast: 'Vorlage „{name}“ wurde angewendet.',
+    family: {
+      title: 'Familie mit Kindern',
+      desc: 'Schule, Essensplan, Müllkalender, Abfahrten, Einkauf & Spielecke auf einen Blick.',
+    },
+    focus: {
+      title: 'Fokus & Alltag',
+      desc: 'Ruhiges Minimal-Design für Singles & Paare mit Kalender, To-dos, Pendeln & Essensplan.',
+    },
+    wellness: {
+      title: 'Gesundheit & Balance',
+      desc: 'Sanftes Aurora-Glas mit Zyklus, Medikamenten, Essensplan & Fotorahmen.',
+    },
+    study: {
+      title: 'Studium & Campus',
+      desc: 'Klares Glas-Layout mit Studium (ECTS & Prüfungen), Abfahrten, Terminen & To-dos.',
+    },
+    sport: {
+      title: 'Sport & Fitness',
+      desc: 'Dynamisches Dark-Flow mit Training, Essensplan, Luftqualität & UV-Index.',
+    },
+    comfort: {
+      title: 'Komfort & Senioren',
+      desc: 'Kontrastreiches Classic-Design mit Medikamenten, Geburtstagen, Abfahrten & Fotos.',
+    },
+  },
 };

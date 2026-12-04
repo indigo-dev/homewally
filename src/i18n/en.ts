@@ -2593,4 +2593,37 @@ export const en: Messages = {
       ferry: 'Ferry',
     },
   },
+  personas: {
+    sectionTitle: 'Templates (Personas)',
+    sectionNote: 'Set up design, matching Mini-Apps, and a curated dashboard layout with a single tap.',
+    applyBtn: 'Apply template',
+    confirmTitle: 'Apply “{name}” template?',
+    confirmBody:
+      'Your design, active Mini-Apps, and dashboard widgets will be updated. All personal events, tasks, family members, and saved data remain untouched.',
+    appliedToast: '“{name}” template applied.',
+    family: {
+      title: 'Family with kids',
+      desc: 'School, meal plan, waste calendar, departures, shopping & games corner at a glance.',
+    },
+    focus: {
+      title: 'Focus & Everyday',
+      desc: 'Calm minimal layout for singles & couples with calendar, to-dos, commute & meal plan.',
+    },
+    wellness: {
+      title: 'Health & Balance',
+      desc: 'Soft Aurora glass with cycle tracking, medications, meal plan & photo frame.',
+    },
+    study: {
+      title: 'Study & Campus',
+      desc: 'Crisp Clear glass with study tracker (ECTS & exams), departures, calendar & to-dos.',
+    },
+    sport: {
+      title: 'Sport & Fitness',
+      desc: 'Dynamic dark Flow theme with training, meal plan, air quality & UV index.',
+    },
+    comfort: {
+      title: 'Comfort & Seniors',
+      desc: 'High-contrast Classic theme with medications, birthdays, departures & photos.',
+    },
+  },
 };
