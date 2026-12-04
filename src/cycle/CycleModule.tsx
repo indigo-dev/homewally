@@ -19,6 +19,7 @@ import {
 } from '../lib/cycle';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
+import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import { CycleWheelSvg } from './CycleWheelSvg';
 import './cycle.css';
@@ -61,18 +62,29 @@ function parseYmd(ymd: string): Date {
 
 export function CycleModule() {
   const { logs, settings, upsertDay, updateSettings } = useCycle();
-  const { members, selectedIds } = useStore();
+  const { members } = useStore();
+  const miniApps = useMiniApps();
   const today = useToday();
   const todayKey = dayKey(today);
+
+  const allowedCycleIds = miniApps.builtInMembers?.cycle;
+  const profileMembers = useMemo(
+    () => (allowedCycleIds && allowedCycleIds.length > 0 ? members.filter((m) => allowedCycleIds.includes(m.id)) : members),
+    [members, allowedCycleIds],
+  );
 
   const [tab, setTab] = useState<CycleTab>('overview');
   const [activeProfile, setActiveProfile] = useState<string>('');
   const [selectedDay, setSelectedDay] = useState<string>(todayKey);
   const [monthOffset, setMonthOffset] = useState(0);
 
-  // Follow global MemberFilter when a single person is selected; otherwise use local profile pill
-  const effectiveMemberId = selectedIds.size === 1 ? [...selectedIds][0] : activeProfile || undefined;
-  const activeMember = effectiveMemberId ? members.find((m) => m.id === effectiveMemberId) : undefined;
+  const effectiveMemberId =
+    activeProfile && profileMembers.some((m) => m.id === activeProfile)
+      ? activeProfile
+      : profileMembers.length === 1
+        ? profileMembers[0].id
+        : undefined;
+  const activeMember = effectiveMemberId ? profileMembers.find((m) => m.id === effectiveMemberId) : undefined;
 
   const memberLogs = useMemo(() => filterCycleLogs(logs, effectiveMemberId), [logs, effectiveMemberId]);
   const summary = useMemo(() => analyzeCycle(memberLogs, settings, today), [memberLogs, settings, today]);
@@ -279,20 +291,20 @@ export function CycleModule() {
         </button>
       </div>
 
-      {/* Active profile indicator when no single global member is selected */}
-      {members.length > 0 && selectedIds.size !== 1 && (
+      {/* Single profile selector showing only members enabled for Cycle in Mini-App settings */}
+      {profileMembers.length > 1 && (
         <div className="cyc-profile-bar" role="group" aria-label={t('cycle.profileLabel')}>
           <span className="muted small">{t('cycle.profileLabel')}:</span>
           <button
             type="button"
-            className={`chip ${activeProfile === '' ? 'on' : 'off'}`}
-            aria-pressed={activeProfile === ''}
+            className={`chip ${!effectiveMemberId ? 'on' : 'off'}`}
+            aria-pressed={!effectiveMemberId}
             onClick={() => setActiveProfile('')}
           >
             🌸 {t('cycle.profilePersonal')}
           </button>
-          {members.map((m) => {
-            const on = activeProfile === m.id;
+          {profileMembers.map((m) => {
+            const on = effectiveMemberId === m.id;
             return (
               <button
                 key={m.id}

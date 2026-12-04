@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import type { Member, Period, Subject } from '../types';
 import { useStore } from '../store';
-import { catalogColor, catalogGroups, DEFAULT_PERIODS, minutes, newSubject, SUBJECT_COLORS } from '../lib/school';
+import {
+  catalogColor,
+  catalogGroups,
+  DEFAULT_PERIODS,
+  minutes,
+  newSubject,
+  newTimetable,
+  SCHOOL_TYPES,
+  SUBJECT_COLORS,
+} from '../lib/school';
 import { Avatar } from '../components/Avatar';
 import { Group, Row, Switch } from '../settings/controls';
 import { t } from '../i18n';
@@ -10,13 +19,63 @@ const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '
 
 /** Embeddable settings body for the Timetable Mini-App settings plugin (calendar band, bell times, subjects & colours). */
 export function TimetableSettingsContent() {
-  const { members, settings, updateSettings } = useStore();
+  const { members, settings, updateSettings, patchMember } = useStore();
   const kids = members.filter((m) => m.timetable);
   const [kidId, setKidId] = useState<string | undefined>(kids[0]?.id);
   const kid = kids.find((k) => k.id === kidId) ?? kids[0];
 
+  const toggleStudent = (m: Member) => {
+    if (m.timetable) {
+      if (confirm(t('settings.family.confirmDeleteTimetable', { name: m.name }))) {
+        patchMember(m.id, { timetable: undefined });
+      }
+    } else {
+      patchMember(m.id, { timetable: newTimetable('grundschule') });
+      setKidId(m.id);
+    }
+  };
+
   return (
     <div className="form">
+      {members.length > 0 && (
+        <Group title={t('settings.school.studentsTitle')} note={t('settings.school.studentsNote')}>
+          <div className="chip-row">
+            {members.map((m) => {
+              const on = Boolean(m.timetable);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`chip ${on ? 'on' : 'off'}`}
+                  style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 20%, var(--surface))` } : undefined}
+                  aria-pressed={on}
+                  onClick={() => toggleStudent(m)}
+                >
+                  <Avatar member={m} size={24} ring={false} />
+                  <span>{m.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          {kid?.timetable && (
+            <div className="field" style={{ marginTop: 10 }}>
+              <span>{t('settings.school.schoolTypeFor', { name: kid.name })}</span>
+              <div className="segmented small">
+                {(Object.keys(SCHOOL_TYPES) as (keyof typeof SCHOOL_TYPES)[]).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    className={kid.timetable?.schoolType === type ? 'active' : ''}
+                    onClick={() => patchMember(kid.id, { timetable: { ...kid.timetable!, schoolType: type } })}
+                  >
+                    {SCHOOL_TYPES[type]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </Group>
+      )}
       <Group title={t('nav.calendar')}>
         <div className="set-card">
           <Row label={t('settings.view.showSchool')} hint={t('settings.view.showSchoolHint')}>

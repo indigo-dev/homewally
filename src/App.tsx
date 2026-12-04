@@ -537,49 +537,45 @@ export function App() {
             {module === 'meds' && (
               <>
                 <ModuleHeader title={t('titles.meds')} onSettings={() => openSettings(settingsTabForModule('meds', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} />
+                <MemberFilter issues={{}} onIssue={() => {}} allowedIds={miniApps.builtInMembers?.meds} />
                 <MedsModule />
               </>
             )}
             {module === 'waste' && (
               <>
                 <ModuleHeader title={t('titles.waste')} onSettings={() => openSettings(settingsTabForModule('waste', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} />
                 <WasteModule />
               </>
             )}
             {module === 'cycle' && (
               <>
                 <ModuleHeader title={t('titles.cycle')} onSettings={() => openSettings(settingsTabForModule('cycle', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} />
                 <CycleModule />
               </>
             )}
             {module === 'meals' && (
               <>
                 <ModuleHeader title={t('titles.meals')} onSettings={() => openSettings(settingsTabForModule('meals', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} />
                 <MealsModule />
               </>
             )}
             {module === 'training' && (
               <>
                 <ModuleHeader title={t('titles.training')} onSettings={() => openSettings(settingsTabForModule('training', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} />
+                <MemberFilter issues={{}} onIssue={() => {}} allowedIds={miniApps.builtInMembers?.training} />
                 <TrainingModule />
               </>
             )}
             {module === 'study' && (
               <>
                 <ModuleHeader title={t('titles.study')} onSettings={() => openSettings(settingsTabForModule('study', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} />
+                <MemberFilter issues={{}} onIssue={() => {}} allowedIds={miniApps.builtInMembers?.study} />
                 <StudyModule />
               </>
             )}
             {module === 'departures' && (
               <>
                 <ModuleHeader title={t('titles.departures')} onSettings={() => openSettings()} />
-                <MemberFilter issues={{}} onIssue={() => {}} />
                 <DeparturesModule />
               </>
             )}

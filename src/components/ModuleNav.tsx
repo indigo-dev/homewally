@@ -258,8 +258,38 @@ export function ModuleNav({
     isAnyModuleEnabled(m.id, settings.schoolEnabled, games.enabled, miniApps),
   );
 
+  const compact = list.length > 9;
+  const [edge, setEdge] = useState<'none' | 'bottom' | 'top' | 'both'>('none');
+
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const sync = () => {
+      const overflow = el.scrollHeight - el.clientHeight > 6;
+      if (!overflow) {
+        setEdge('none');
+        return;
+      }
+      const up = el.scrollTop > 6;
+      const down = el.scrollTop + el.clientHeight < el.scrollHeight - 6;
+      setEdge(up && down ? 'both' : up ? 'top' : down ? 'bottom' : 'none');
+    };
+    sync();
+    el.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    return () => {
+      el.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, [list.length]);
+
   return (
-    <nav ref={navRef} className={`module-nav ${dragging ? 'sorting' : ''}`} aria-label={t('app.sections')}>
+    <nav
+      ref={navRef}
+      className={`module-nav ${dragging ? 'sorting' : ''} ${compact ? 'compact' : ''}`}
+      data-edge={edge}
+      aria-label={t('app.sections')}
+    >
       <span className="module-nav-label">{t('app.family')}</span>
       {list.map((m) => (
         <button

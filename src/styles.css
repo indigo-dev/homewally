@@ -2623,11 +2623,14 @@
   /* ---------------------------------------------------------------- Module shell */
   .shell {
     height: 100%;
+    min-height: 0;
+    overflow: hidden;
     display: flex;
   }
   .shell > .app {
     flex: 1;
     min-width: 0;
+    min-height: 0;
     padding-left: 12px;
   }
   .module-nav {
@@ -2638,9 +2641,31 @@
   }
   @media (min-width: 641px) {
     .module-nav {
+      min-height: 0;
       max-height: 100%;
       overflow-y: auto;
+      overscroll-behavior: contain;
       scrollbar-width: none;
+    }
+    .module-nav.compact {
+      gap: 2px;
+    }
+    .module-nav.compact .module-btn {
+      padding: 6px 4px 5px;
+      gap: 2px;
+      font-size: 0.7rem;
+    }
+    .module-nav[data-edge='bottom'] {
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 28px), transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 28px), transparent 100%);
+    }
+    .module-nav[data-edge='top'] {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28px, #000 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 28px, #000 100%);
+    }
+    .module-nav[data-edge='both'] {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 24px, #000 calc(100% - 24px), transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 24px, #000 calc(100% - 24px), transparent 100%);
     }
     .module-btn {
       flex: none;

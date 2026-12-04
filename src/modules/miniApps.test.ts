@@ -156,5 +156,13 @@ describe('Mini-App stores, order, and registry helpers', () => {
     expect(regMod.settingsTabForModule('timetable')).toBe('miniapp:timetable');
     expect(regMod.settingsTabForModule('frame')).toBe('miniapp:frame');
     expect(regMod.settingsTabForModule('dashboard')).toBe('family');
+
+    // Per-Mini-App participant scoping and member pruning
+    storeMod.setBuiltInMiniAppMembers('cycle', ['m1', 'm2']);
+    expect(storeMod.miniAppsStore.get().builtInMembers?.cycle).toEqual(['m1', 'm2']);
+    storeMod.pruneMiniAppsMember('m1');
+    expect(storeMod.miniAppsStore.get().builtInMembers?.cycle).toEqual(['m2']);
+    storeMod.pruneMiniAppsMember('m2');
+    expect(storeMod.miniAppsStore.get().builtInMembers).toBeUndefined();
   });
 });

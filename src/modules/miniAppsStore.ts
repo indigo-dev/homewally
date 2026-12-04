@@ -52,6 +52,8 @@ export interface InstalledMiniApp {
 export interface MiniAppsState {
   /** Per-built-in-mini-app enable flags (`timetable` & `games` continue using `settings.schoolEnabled` & `fc.games.enabled`). */
   builtInEnabled: Partial<Record<ToggleableBuiltInId, boolean>>;
+  /** Optional per-built-in-mini-app member allowlist (empty/omitted = all household members). */
+  builtInMembers?: Partial<Record<ToggleableBuiltInId, string[]>>;
   installed: InstalledMiniApp[];
 }
 
@@ -87,6 +89,16 @@ export function parseMiniAppsState(raw: unknown): MiniAppsState {
       if (typeof r.builtInEnabled[id] === 'boolean') builtInEnabled[id] = r.builtInEnabled[id] as boolean;
     }
   }
+  const builtInMembers: Partial<Record<ToggleableBuiltInId, string[]>> = {};
+  if (isRecord(r.builtInMembers)) {
+    for (const id of TOGGLEABLE_BUILTIN_IDS) {
+      const list = r.builtInMembers[id];
+      if (Array.isArray(list)) {
+        const clean = [...new Set(list.filter((x): x is string => typeof x === 'string' && x.length > 0))];
+        if (clean.length > 0) builtInMembers[id] = clean;
+      }
+    }
+  }
   const installed: InstalledMiniApp[] = [];
   const seen = new Set<string>();
   if (Array.isArray(r.installed)) {
@@ -98,7 +110,7 @@ export function parseMiniAppsState(raw: unknown): MiniAppsState {
       }
     }
   }
-  return { builtInEnabled, installed };
+  return Object.keys(builtInMembers).length > 0 ? { builtInEnabled, builtInMembers, installed } : { builtInEnabled, installed };
 }
 
 export const miniAppsStore = persisted<MiniAppsState>('fc.miniapps', parseMiniAppsState);
@@ -109,6 +121,36 @@ export function setBuiltInMiniAppEnabled(id: ToggleableBuiltInId, enabled: boole
     ...cur,
     builtInEnabled: { ...cur.builtInEnabled, [id]: enabled },
   }));
+}
+
+export function setBuiltInMiniAppMembers(id: ToggleableBuiltInId, memberIds: string[]) {
+  miniAppsStore.set((cur) => {
+    const next = { ...(cur.builtInMembers ?? {}) };
+    const clean = [...new Set(memberIds.filter(Boolean))];
+    if (clean.length > 0) next[id] = clean;
+    else delete next[id];
+    return Object.keys(next).length > 0
+      ? { ...cur, builtInMembers: next }
+      : { builtInEnabled: cur.builtInEnabled, installed: cur.installed };
+  });
+}
+
+export function pruneMiniAppsMember(memberId: string) {
+  miniAppsStore.set((cur) => {
+    if (!cur.builtInMembers) return cur;
+    let changed = false;
+    const next: Partial<Record<ToggleableBuiltInId, string[]>> = {};
+    for (const [k, list] of Object.entries(cur.builtInMembers) as [ToggleableBuiltInId, string[] | undefined][]) {
+      if (!list) continue;
+      const filtered = list.filter((id) => id !== memberId);
+      if (filtered.length !== list.length) changed = true;
+      if (filtered.length > 0) next[k] = filtered;
+    }
+    if (!changed) return cur;
+    return Object.keys(next).length > 0
+      ? { ...cur, builtInMembers: next }
+      : { builtInEnabled: cur.builtInEnabled, installed: cur.installed };
+  });
 }
 
 export function isBuiltInMiniAppEnabled(id: string, state: MiniAppsState, schoolEnabled: boolean, gamesEnabled: boolean): boolean {
