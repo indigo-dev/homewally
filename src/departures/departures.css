@@ -485,11 +485,124 @@
   .dep-journey-hero:hover {
     background: var(--surface-2);
   }
-  .dep-journey-hero.delayed {
+  .dep-journey-hero.delayed,
+  .dep-journey-hero.tf-slow {
     border-left-color: #f59e0b;
   }
-  .dep-journey-hero.cancelled {
+  .dep-journey-hero.cancelled,
+  .dep-journey-hero.tf-jam {
     border-left-color: var(--danger);
+  }
+  .dep-journey-hero.tf-free {
+    border-left-color: var(--ok);
+  }
+  .dep-journey-hero.tf-none {
+    border-left-color: var(--accent);
+  }
+
+  .dep-mode-pills {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .dep-mode-pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: calc(var(--radius) * 0.85);
+    background: var(--surface-2);
+    border: 1.5px solid var(--line);
+    color: var(--text);
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      border-color 0.16s,
+      background 0.16s;
+  }
+  .dep-mode-pill.on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  }
+
+  .dep-provider-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .dep-provider-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: calc(var(--radius) * 0.9);
+    background: var(--surface-2);
+    border: 1.5px solid var(--line);
+    text-align: left;
+    color: var(--text);
+    cursor: pointer;
+    transition:
+      border-color 0.16s,
+      background 0.16s;
+  }
+  .dep-provider-card.on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
+  }
+  .dep-provider-icon {
+    font-size: 1.45rem;
+    flex: none;
+  }
+  .dep-provider-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .dep-road-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .dep-traffic-banner {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: calc(var(--radius) * 0.9);
+    background: var(--surface-2);
+    border-left: 4px solid var(--accent);
+  }
+  .dep-traffic-banner strong {
+    font-size: 1.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .dep-traffic-banner.tf-free {
+    border-left-color: var(--ok);
+  }
+  .dep-traffic-banner.tf-slow {
+    border-left-color: #f59e0b;
+  }
+  .dep-traffic-banner.tf-jam {
+    border-left-color: var(--danger);
+  }
+  .dep-road-kv {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.88rem;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .dep-road-endpoints {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 4px;
+    font-size: 0.88rem;
   }
   .dep-j-hero-top {
     display: flex;

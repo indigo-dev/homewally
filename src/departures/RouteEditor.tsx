@@ -6,9 +6,11 @@ import { t } from '../i18n';
 import {
   PRODUCT_META,
   ROUTE_ICONS,
+  ROUTE_MODES,
   nearbyTransitStops,
   searchTransitPlaces,
   type PlaceSearchResult,
+  type RouteMode,
   type RoutePlace,
   type SavedRoute,
 } from '../lib/departures';
@@ -158,6 +160,7 @@ function PlacePicker({
 
 export function RouteEditor({ initial, defaultHome, isNew, onSave, onDelete, onClose }: Props) {
   const { config } = useStore();
+  const [mode, setMode] = useState<RouteMode>(initial?.mode ?? 'transit');
   const [label, setLabel] = useState(initial?.label ?? '');
   const [icon, setIcon] = useState(initial?.icon ?? '💼');
   const [from, setFrom] = useState<RoutePlace | null>(initial?.from ?? defaultHome ?? null);
@@ -179,7 +182,7 @@ export function RouteEditor({ initial, defaultHome, isNew, onSave, onDelete, onC
       id: initial?.id ?? uid(),
       label: label.trim(),
       icon,
-      mode: 'transit',
+      mode,
       from,
       to,
       arriveBy: arriveBy.trim() || undefined,
@@ -198,6 +201,24 @@ export function RouteEditor({ initial, defaultHome, isNew, onSave, onDelete, onC
         </div>
 
         <div className="event-editor-body">
+          <div className="event-field">
+            <span>{t('departures.modeLabel')}</span>
+            <div className="dep-mode-pills">
+              {ROUTE_MODES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`dep-mode-pill ${mode === m ? 'on' : ''}`}
+                  onClick={() => setMode(m)}
+                  aria-pressed={mode === m}
+                >
+                  <span>{m === 'car' ? '🚗' : m === 'bike' ? '🚲' : '🚆'}</span>
+                  <span>{t(`departures.modes.${m}`)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="event-field">
             <span>{t('departures.routeIconLabel')}</span>
             <div className="dep-icon-pills">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isRecord, persisted, usePersisted } from './persisted';
+import type { TrafficProvider } from './roadRouting';
 
 export type TransitProduct = 'suburban' | 'subway' | 'tram' | 'bus' | 'regional' | 'express' | 'ferry';
 
@@ -34,7 +35,9 @@ export interface DepartureStop {
   memberIds: string[];
 }
 
-export type RouteMode = 'transit';
+export type RouteMode = 'transit' | 'car' | 'bike';
+
+export const ROUTE_MODES: readonly RouteMode[] = ['transit', 'car', 'bike'];
 
 export const ROUTE_ICONS = ['💼', '🏫', '🎓', '🏠', '🏋️', '🏥', '🛒', '👵', '⚽', '🎵', '🚆', '📍'] as const;
 
@@ -67,6 +70,8 @@ export interface DeparturesState {
   routes: SavedRoute[];
   /** Optional saved Home origin reused as default start for new routes */
   home?: RoutePlace;
+  /** Selected routing/traffic provider for car & bike routes */
+  trafficProvider?: TrafficProvider;
 }
 
 export interface StopSearchResult {
@@ -199,11 +204,12 @@ function sanitizeRoute(v: unknown): SavedRoute | null {
     ? [...new Set(v.memberIds.filter((m): m is string => typeof m === 'string' && m.length > 0))]
     : [];
   const arriveBy = typeof v.arriveBy === 'string' && TIME_RE.test(v.arriveBy.trim()) ? v.arriveBy.trim() : undefined;
+  const mode: RouteMode = v.mode === 'car' || v.mode === 'bike' ? v.mode : 'transit';
   return {
     id,
     label,
     icon: typeof v.icon === 'string' && v.icon.trim() ? v.icon.trim() : '🧭',
-    mode: 'transit',
+    mode,
     from,
     to,
     arriveBy,
@@ -216,7 +222,9 @@ export function sanitizeDeparturesState(raw: unknown): DeparturesState {
   const stops = Array.isArray(raw.stops) ? raw.stops.map(sanitizeStop).filter((x): x is DepartureStop => Boolean(x)) : [];
   const routes = Array.isArray(raw.routes) ? raw.routes.map(sanitizeRoute).filter((x): x is SavedRoute => Boolean(x)) : [];
   const home = sanitizePlace(raw.home) ?? undefined;
-  return { stops, routes, home };
+  const trafficProvider: TrafficProvider =
+    raw.trafficProvider === 'tomtom' || raw.trafficProvider === 'google' ? raw.trafficProvider : 'osrm';
+  return { stops, routes, home, trafficProvider };
 }
 
 export const departuresStore = persisted<DeparturesState>('fc.departures', sanitizeDeparturesState);
@@ -282,7 +290,8 @@ export function computeLeaveBy(arriveBy: string | undefined, durationMin: number
 export function googleMapsDirectionsUrl(route: SavedRoute): string {
   const origin = `${route.from.lat},${route.from.lon}`;
   const dest = `${route.to.lat},${route.to.lon}`;
-  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=transit`;
+  const travelmode = route.mode === 'car' ? 'driving' : route.mode === 'bike' ? 'bicycling' : 'transit';
+  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=${travelmode}`;
 }
 
 /* ----------------------------------------------------- HAFAS API normalization */
@@ -672,16 +681,22 @@ export function useDeparturesStore() {
     departuresStore.set((cur) => ({ ...cur, home: place ? (sanitizePlace(place) ?? undefined) : undefined }));
   }, []);
 
+  const setTrafficProvider = useCallback((trafficProvider: TrafficProvider) => {
+    departuresStore.set((cur) => ({ ...cur, trafficProvider }));
+  }, []);
+
   return {
     stops: state.stops,
     routes: state.routes,
     home: state.home,
+    trafficProvider: state.trafficProvider ?? 'osrm',
     upsertStop,
     removeStop,
     moveStop,
     upsertRoute,
     removeRoute,
     setHome,
+    setTrafficProvider,
   };
 }
 

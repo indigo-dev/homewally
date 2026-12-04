@@ -13,6 +13,7 @@ import {
   type LiveJourney,
   type SavedRoute,
 } from '../../lib/departures';
+import { formatDistanceKm, useLiveRoadRoutes, useTrafficSecrets, type LiveRoadRoute } from '../../lib/roadRouting';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
 
 export function DeparturesWidget({ size }: WidgetProps) {
@@ -33,14 +34,22 @@ export function DeparturesWidget({ size }: WidgetProps) {
 
 function DeparturesLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
-  const { stops, routes } = useDeparturesStore();
+  const { stops, routes, trafficProvider } = useDeparturesStore();
+  const { secrets } = useTrafficSecrets();
   const primaryStop = stops[0];
   const primaryRoute = routes[0];
+  const needRoute = Boolean(primaryRoute && (!primaryStop || size === 'l'));
   const { byStop } = useLiveDepartures(primaryStop ? [primaryStop] : []);
-  const { byRoute } = useLiveJourneys(!primaryStop && primaryRoute ? [primaryRoute] : size === 'l' && primaryRoute ? [primaryRoute] : []);
+  const { byRoute: transitByRoute } = useLiveJourneys(needRoute && primaryRoute?.mode === 'transit' ? [primaryRoute] : []);
+  const { byRoute: roadByRoute } = useLiveRoadRoutes(
+    needRoute && primaryRoute && primaryRoute.mode !== 'transit' ? [primaryRoute] : [],
+    trafficProvider,
+    secrets,
+  );
   const now = useMinute();
   const list = primaryStop ? filterDeparturesForStop(byStop[primaryStop.id] ?? [], primaryStop) : [];
-  const routeJourneys = primaryRoute ? (byRoute[primaryRoute.id] ?? []) : [];
+  const routeJourneys = primaryRoute ? (transitByRoute[primaryRoute.id] ?? []) : [];
+  const roadRoute = primaryRoute ? roadByRoute[primaryRoute.id] : undefined;
 
   return (
     <DeparturesView
@@ -49,6 +58,7 @@ function DeparturesLive({ size }: { size: WidgetProps['size'] }) {
       departures={list}
       route={primaryRoute}
       journeys={routeJourneys}
+      road={roadRoute}
       now={now}
       onOpen={() => openModule('departures')}
     />
@@ -61,6 +71,7 @@ function DeparturesView({
   departures,
   route,
   journeys = [],
+  road,
   now,
   onOpen,
 }: {
@@ -69,11 +80,54 @@ function DeparturesView({
   departures: LiveDeparture[];
   route?: SavedRoute;
   journeys?: LiveJourney[];
+  road?: LiveRoadRoute;
   now: Date;
   onOpen: () => void;
 }) {
   // Route-only fallback if no stops are configured yet
   if (!stop && route) {
+    if (route.mode !== 'transit') {
+      if (!road) {
+        return (
+          <div className="w-dep">
+            <Head icon={route.icon} title={route.label} />
+            <Empty>{t('departures.noJourneys')}</Empty>
+          </div>
+        );
+      }
+      const modeIcon = route.mode === 'car' ? '🚗' : '🚲';
+      if (size === 's') {
+        return (
+          <div className="w-dep">
+            <Head icon={route.icon} title={route.label} />
+            <div className="w-dep-s">
+              <span className="w-dep-cd">{road.durationMin} min</span>
+              <span className="muted small">
+                {modeIcon} {formatDistanceKm(road.distanceM)}
+                {road.delayMin > 0 ? ` · +${road.delayMin}'` : ''}
+              </span>
+            </div>
+          </div>
+        );
+      }
+      return (
+        <div className="w-dep">
+          <Head icon={route.icon} title={route.label} meta={formatDistanceKm(road.distanceM)} />
+          <div className="w-dep-list">
+            <div className="w-dep-row goNow">
+              <span className="w-dep-line" style={{ background: 'var(--accent)' }}>
+                {modeIcon}
+              </span>
+              <span className="w-dep-dir">{route.to.name}</span>
+              <span className="w-dep-min">
+                {road.durationMin}m{road.delayMin > 0 ? ` +${road.delayMin}` : ''}
+              </span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     const first = journeys[0];
     if (!first) {
       return (
@@ -158,8 +212,11 @@ function DeparturesView({
     );
   }
 
-  const routeSummary = size === 'l' && route && journeys[0] ? { route, journey: journeys[0] } : null;
+  const routeDuration = route ? (route.mode === 'transit' ? journeys[0]?.durationMin : road?.durationMin) : undefined;
+  const routeDelay = route ? (route.mode === 'transit' ? (journeys[0]?.delayMin ?? 0) : (road?.delayMin ?? 0)) : 0;
+  const routeSummary = size === 'l' && route && routeDuration ? { route, durationMin: routeDuration, delayMin: routeDelay } : null;
   const limit = size === 'm' ? 2 : routeSummary ? 4 : 5;
+
   return (
     <div className="w-dep">
       <Head icon="🚆" title={stop.label || stop.name} meta={`🚶 ${stop.walkMin}m`} />
@@ -186,7 +243,7 @@ function DeparturesView({
             </span>
             <span className="w-dep-dir">{routeSummary.route.label}</span>
             <span className="w-dep-min">
-              {routeSummary.journey.durationMin}m{routeSummary.journey.delayMin > 0 ? ` +${routeSummary.journey.delayMin}` : ''}
+              {routeSummary.durationMin}m{routeSummary.delayMin > 0 ? ` +${routeSummary.delayMin}` : ''}
             </span>
           </div>
         )}
