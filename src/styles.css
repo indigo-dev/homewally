@@ -2645,6 +2645,8 @@
       max-height: 100%;
       overflow-y: auto;
       overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
       scrollbar-width: none;
     }
     .module-nav.compact {
@@ -3300,8 +3302,12 @@
 
   /* ---------------------------------------------------------------- Module nav: sorting */
   .module-btn {
-    touch-action: none;
+    touch-action: pan-y;
     -webkit-touch-callout: none;
+  }
+  .module-nav.sorting,
+  .module-nav.sorting .module-btn {
+    touch-action: none;
   }
   .module-btn.pinned {
     position: relative;
@@ -3341,14 +3347,28 @@
       height: auto;
     }
   }
-  /* seven entries must fit the phone bottom bar */
+  /* seven entries fit the phone bottom bar; more scroll smoothly horizontally */
   @media (max-width: 640px) {
+    .module-nav {
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .module-nav.compact {
+      justify-content: flex-start;
+    }
     .module-nav .module-btn {
+      touch-action: pan-x;
       flex: 1 1 0;
       min-width: 0;
       width: auto;
       padding-left: 1px;
       padding-right: 1px;
+    }
+    .module-nav.compact .module-btn {
+      flex: 0 0 58px;
+      min-width: 58px;
     }
     .module-nav .module-label {
       max-width: 100%;
