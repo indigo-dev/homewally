@@ -10,6 +10,21 @@ export const WIN_SCORE = 5;
 const START_SPEED = 74;
 const MAX_SPEED = 190;
 
+export type PaddleDiff = 'easy' | 'medium' | 'hard';
+
+export interface PaddleStageSpec {
+  winScore: number;
+  startSpeed: number;
+  aiSkill: number;
+}
+
+/** Progressive solo stages: quick 3-point opener on Easy, ramping to 5 and 7 points with faster ball & AI. */
+export const PADDLE_DIFF_SPEC: Record<PaddleDiff, PaddleStageSpec> = {
+  easy: { winScore: 3, startSpeed: 68, aiSkill: 0.45 },
+  medium: { winScore: 5, startSpeed: 80, aiSkill: 0.72 },
+  hard: { winScore: 7, startSpeed: 92, aiSkill: 0.96 },
+};
+
 export interface Ball {
   x: number;
   y: number;
@@ -31,13 +46,13 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 export const clampPaddle = (y: number) => clamp(y, PADDLE_H / 2, FIELD_H - PADDLE_H / 2);
 
 /** the ball in the middle, flying towards `dir` (1 = right) at a slight random angle */
-export function serve(dir: 1 | -1, rnd = Math.random): Ball {
+export function serve(dir: 1 | -1, rnd = Math.random, startSpeed = START_SPEED): Ball {
   const angle = (rnd() - 0.5) * 0.9;
-  return { x: FIELD_W / 2, y: FIELD_H / 2, vx: Math.cos(angle) * START_SPEED * dir, vy: Math.sin(angle) * START_SPEED };
+  return { x: FIELD_W / 2, y: FIELD_H / 2, vx: Math.cos(angle) * startSpeed * dir, vy: Math.sin(angle) * startSpeed };
 }
 
-export const newDuel = (rnd = Math.random): Duel => ({
-  ball: serve(rnd() < 0.5 ? 1 : -1, rnd),
+export const newDuel = (rnd = Math.random, startSpeed = START_SPEED): Duel => ({
+  ball: serve(rnd() < 0.5 ? 1 : -1, rnd, startSpeed),
   left: FIELD_H / 2,
   right: FIELD_H / 2,
   score: [0, 0],
@@ -47,7 +62,7 @@ export const newDuel = (rnd = Math.random): Duel => ({
 export type DuelEvent = 'hit' | 'wall' | 'pointLeft' | 'pointRight' | null;
 
 /** Moves the ball by `dt` seconds using sub-steps for smooth high-speed motion and crisp paddle hits. */
-export function step(d: Duel, dt: number, rnd = Math.random): { duel: Duel; event: DuelEvent } {
+export function step(d: Duel, dt: number, rnd = Math.random, startSpeed = START_SPEED): { duel: Duel; event: DuelEvent } {
   if (d.wait > 0) return { duel: { ...d, wait: Math.max(0, d.wait - dt) }, event: null };
   const b = { ...d.ball };
   const substeps = 4;
@@ -84,10 +99,10 @@ export function step(d: Duel, dt: number, rnd = Math.random): { duel: Duel; even
       }
     }
     if (b.x < -BALL_R * 2) {
-      return { duel: { ...d, ball: serve(-1, rnd), score: [d.score[0], d.score[1] + 1], wait: 1 }, event: 'pointRight' };
+      return { duel: { ...d, ball: serve(-1, rnd, startSpeed), score: [d.score[0], d.score[1] + 1], wait: 1 }, event: 'pointRight' };
     }
     if (b.x > FIELD_W + BALL_R * 2) {
-      return { duel: { ...d, ball: serve(1, rnd), score: [d.score[0] + 1, d.score[1]], wait: 1 }, event: 'pointLeft' };
+      return { duel: { ...d, ball: serve(1, rnd, startSpeed), score: [d.score[0] + 1, d.score[1]], wait: 1 }, event: 'pointLeft' };
     }
   }
   return { duel: { ...d, ball: b }, event };
@@ -100,4 +115,5 @@ export function aiMove(d: Duel, dt: number, skill = 0.75): number {
   return clampPaddle(d.right + clamp(target - d.right, -maxStep, maxStep));
 }
 
-export const winner = (d: Duel): 'left' | 'right' | null => (d.score[0] >= WIN_SCORE ? 'left' : d.score[1] >= WIN_SCORE ? 'right' : null);
+export const winner = (d: Duel, winScore = WIN_SCORE): 'left' | 'right' | null =>
+  d.score[0] >= winScore ? 'left' : d.score[1] >= winScore ? 'right' : null;

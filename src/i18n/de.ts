@@ -495,6 +495,7 @@ export const de = {
       rack: 'Kugelzahl',
       rack6: '6 Kugeln',
       rack10: '10 Kugeln',
+      rack15: '15 Kugeln',
       nextRack10: 'Weiter: 10 Kugeln',
       strokes: 'Stöße: {n}',
       strokesResult: { one: '{n} Zug', other: '{n} Züge' },

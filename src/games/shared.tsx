@@ -29,15 +29,21 @@ export function GameStart({
   const body = settings ?? children;
   const records = useRecords();
   const { members } = useStore();
-  const { myBest, leaderText } = useMemo(() => {
+  const { myBest, leaderText, topEntries } = useMemo(() => {
     const lb = buildLeaderboard(records, members);
     const matchingBoards = lb.boards.filter((b) => (recordKey ? b.spec.key === recordKey : b.spec.gameId === gameId));
     const board = matchingBoards[0];
-    if (!board) return { myBest: null, leaderText: null };
+    if (!board) return { myBest: null, leaderText: null, topEntries: [] };
     const mine = board.entries.find((e) => e.playerId === player);
     return {
       myBest: mine ? formatRecordValue(board.spec.format, mine.value) : null,
       leaderText: `${board.leader.name} · ${formatRecordValue(board.spec.format, board.leader.value)}`,
+      topEntries: board.entries.slice(0, 3).map((e) => ({
+        playerId: e.playerId,
+        name: e.name,
+        member: e.member,
+        value: formatRecordValue(board.spec.format, e.value),
+      })),
     };
   }, [records, members, gameId, recordKey, player]);
 
@@ -63,6 +69,18 @@ export function GameStart({
             </div>
           )}
         </div>
+        {topEntries.length > 1 && (
+          <div className="game-start-podium" aria-label={t('games.start.topRecord')}>
+            {topEntries.map((entry, idx) => (
+              <span key={entry.playerId} className={`game-start-rank ${entry.playerId === player ? 'me' : ''}`}>
+                <span aria-hidden>{idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</span>
+                {entry.member && <Avatar member={entry.member} size={18} ring={false} />}
+                <span className="game-start-rank-name">{entry.name}</span>
+                <strong>{entry.value}</strong>
+              </span>
+            ))}
+          </div>
+        )}
         {body && <div className="game-start-settings">{body}</div>}
         <button
           type="button"

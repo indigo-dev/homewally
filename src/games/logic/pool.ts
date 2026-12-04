@@ -7,7 +7,7 @@ export const POCKET_R = 4.6;
 export const BALL_R = 2.7;
 export const MAX_PULL = 30;
 export const MIN_PULL = 3;
-export const SHOT_SPEED = 4.6;
+export const SHOT_SPEED = 6.8;
 export const FRICTION = 0.986; // per 60Hz frame equivalent
 export const STOP_SPEED = 1.4;
 
@@ -65,19 +65,25 @@ const BALL_COLORS = [
   '#1e293b', // 8
   '#eab308', // 9
   '#06b6d4', // 10
+  '#dc2626', // 11
+  '#7c3aed', // 12
+  '#ea580c', // 13
+  '#059669', // 14
+  '#be123c', // 15
 ];
 
 export const CUE_SPOT = { x: POOL_W * 0.27, y: POOL_H / 2 };
 
-export type PoolRackSize = 6 | 10;
+export const POOL_RACK_SIZES = [6, 10, 15] as const;
+export type PoolRackSize = (typeof POOL_RACK_SIZES)[number];
 
 export function newPoolMatch(rackSize: PoolRackSize = 10): PoolMatch {
   const balls: PoolBall[] = [{ id: 0, x: CUE_SPOT.x, y: CUE_SPOT.y, vx: 0, vy: 0, color: BALL_COLORS[0], potted: false }];
-  const apexX = POOL_W * 0.68;
+  const apexX = rackSize === 15 ? POOL_W * 0.64 : POOL_W * 0.68;
   const apexY = POOL_H / 2;
   const dx = BALL_R * 1.82;
   const dy = BALL_R * 1.08;
-  const rows = rackSize === 6 ? 3 : 4;
+  const rows = rackSize === 6 ? 3 : rackSize === 10 ? 4 : 5;
   let id = 1;
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col <= row; col++) {
@@ -146,7 +152,7 @@ export function stepPool(m: PoolMatch, dt: number): { match: PoolMatch; events: 
   let pocketedThisTurn = m.pocketedThisTurn;
   let cueFoul = m.cueFoul;
 
-  const substeps = 3;
+  const substeps = 5;
   const subDt = dt / substeps;
   const damp = Math.pow(FRICTION, subDt * 60);
 

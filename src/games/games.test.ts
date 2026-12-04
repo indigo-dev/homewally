@@ -13,7 +13,7 @@ import {
   resolveGemStep,
   type Gem,
 } from './logic/gems';
-import { FIELD_H, FIELD_W, PADDLE_X, newDuel, step, winner, type Duel } from './logic/paddle';
+import { FIELD_H, FIELD_W, PADDLE_DIFF_SPEC, PADDLE_X, newDuel, step, winner, type Duel } from './logic/paddle';
 import { BRICK_FIELD_H, BRICK_FIELD_W, buildLevel, dragBrickPaddle, launchBall, newBrickGame, stepBricks } from './logic/bricks';
 import {
   LEFT_X,
@@ -338,8 +338,9 @@ describe('rocket duel', () => {
 });
 
 describe('pool billiards', () => {
-  it('racks 6 or 10 object balls, converts slingshot drag, pots balls and handles cue scratches', () => {
+  it('racks 6, 10 or 15 object balls, converts slingshot drag with punchy full power, pots balls and handles cue scratches', () => {
     expect(poolRemaining(newPoolMatch(6).balls)).toBe(6);
+    expect(poolRemaining(newPoolMatch(15).balls)).toBe(15);
     const m = newPoolMatch();
     expect(m.balls).toHaveLength(11);
     expect(poolRemaining(m.balls)).toBe(10);
@@ -347,6 +348,15 @@ describe('pool billiards', () => {
     const shot = pullCueShot(30, 50, 15, 50);
     expect(shot.valid).toBe(true);
     expect(shot.vx).toBeGreaterThan(0);
+    // 100% power break shot is strong enough for a crisp scatter
+    const fullBreak = pullCueShot(40, 50, 0, 50);
+    expect(fullBreak.power).toBe(100);
+    expect(fullBreak.vx).toBeGreaterThanOrEqual(190);
+    // Paddle progressive solo specs ramp score & speed cleanly
+    expect(PADDLE_DIFF_SPEC.easy.winScore).toBe(3);
+    expect(PADDLE_DIFF_SPEC.medium.winScore).toBe(5);
+    expect(PADDLE_DIFF_SPEC.hard.winScore).toBe(7);
+    expect(PADDLE_DIFF_SPEC.hard.startSpeed).toBeGreaterThan(PADDLE_DIFF_SPEC.easy.startSpeed);
 
     // Direct pot keeps player turn
     const target = m.balls[1];

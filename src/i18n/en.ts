@@ -494,6 +494,7 @@ export const en: Messages = {
       rack: 'Rack size',
       rack6: '6 balls',
       rack10: '10 balls',
+      rack15: '15 balls',
       nextRack10: 'Next: 10 balls',
       strokes: 'Shots: {n}',
       strokesResult: { one: '{n} shot', other: '{n} shots' },

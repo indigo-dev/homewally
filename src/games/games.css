@@ -637,6 +637,34 @@
     gap: 8px;
     width: 100%;
   }
+  .game-start-podium {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+  }
+  .game-start-rank {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .game-start-rank.me {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+  }
+  .game-start-rank-name {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .game-start-settings {
     display: flex;
     flex-direction: column;

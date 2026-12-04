@@ -68,7 +68,7 @@ const GAMES: {
     id: 'pool',
     Comp: Pool,
     record: (r, p) => {
-      const v = firstDefined(r, ['pool:quick', 'pool'], p);
+      const v = firstDefined(r, ['pool:quick', 'pool', 'pool:full'], p);
       return v !== undefined ? t('games.pool.best', { n: v }) : null;
     },
   },
