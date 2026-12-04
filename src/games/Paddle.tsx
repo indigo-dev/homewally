@@ -5,15 +5,18 @@ import {
   BALL_R,
   FIELD_H,
   FIELD_W,
+  PADDLE_DIFF_SPEC,
   PADDLE_H,
   PADDLE_W,
   PADDLE_X,
+  WIN_SCORE,
   aiMove,
   clampPaddle,
   newDuel,
   step,
   winner,
   type Duel,
+  type PaddleDiff,
 } from './logic/paddle';
 import { PADDLE_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type PaddleTheme } from './store';
 import { playSound } from '../lib/sounds';
@@ -28,8 +31,7 @@ const PADDLE_THEME_SWATCHES: Record<PaddleTheme, [string, string]> = {
 };
 
 type Mode = 'duo' | 'solo';
-type Diff = 'easy' | 'medium' | 'hard';
-const AI_SKILL: Record<Diff, number> = { easy: 0.45, medium: 0.72, hard: 0.96 };
+type Diff = PaddleDiff;
 
 interface PaddleVisual {
   field: string;
@@ -364,8 +366,11 @@ export function Paddle({ player }: { player: string }) {
       last = time;
       if (document.visibilityState === 'visible') {
         let d = duel.current;
-        if (mode === 'solo') d = { ...d, right: aiMove(d, dt, AI_SKILL[diff]) };
-        const r = step(d, dt);
+        const spec = PADDLE_DIFF_SPEC[diff];
+        const targetScore = mode === 'solo' ? spec.winScore : WIN_SCORE;
+        const startSpeed = mode === 'solo' ? spec.startSpeed : undefined;
+        if (mode === 'solo') d = { ...d, right: aiMove(d, dt, spec.aiSkill) };
+        const r = step(d, dt, Math.random, startSpeed);
         duel.current = r.duel;
         const curFx = fx.current;
         curFx.leftGlow = Math.max(0, curFx.leftGlow - dt * 4.5);
@@ -391,12 +396,12 @@ export function Paddle({ player }: { player: string }) {
           haptic('tap');
         } else if (r.event === 'pointLeft' || r.event === 'pointRight') {
           curFx.trail.length = 0;
-          if (!winner(r.duel)) {
+          if (!winner(r.duel, targetScore)) {
             playSound('gameMatch');
             haptic('score');
           }
         }
-        const w = winner(r.duel);
+        const w = winner(r.duel, targetScore);
         if (w) {
           haptic('combo');
           setWon(w);
@@ -438,9 +443,10 @@ export function Paddle({ player }: { player: string }) {
     setPhase('ready');
   };
 
-  const start = (m = mode) => {
+  const start = (m = mode, d: Diff = diff) => {
     setMode(m);
-    duel.current = newDuel();
+    setDiff(d);
+    duel.current = newDuel(Math.random, m === 'solo' ? PADDLE_DIFF_SPEC[d].startSpeed : undefined);
     fx.current = { leftGlow: 0, rightGlow: 0, bursts: [], trail: [] };
     stageRectRef.current = null;
     setWon(null);
@@ -555,8 +561,7 @@ export function Paddle({ player }: { player: string }) {
               mode === 'solo' && won === 'left' && diff !== 'hard'
                 ? () => {
                     const nextDiff: Diff = diff === 'easy' ? 'medium' : 'hard';
-                    setDiff(nextDiff);
-                    start('solo');
+                    start('solo', nextDiff);
                   }
                 : undefined
             }

@@ -71,6 +71,15 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     shortLabel: () => t('games.pool.name'),
   },
   {
+    key: 'pool:full',
+    gameId: 'pool',
+    icon: '🎱',
+    lowerIsBetter: true,
+    format: 'strokes',
+    label: () => `${t('games.pool.name')} · ${t('games.pool.rack15')}`,
+    shortLabel: () => `${t('games.pool.name')} (${t('games.pool.rack15')})`,
+  },
+  {
     key: 'minigolf:3',
     gameId: 'minigolf',
     icon: '⛳',

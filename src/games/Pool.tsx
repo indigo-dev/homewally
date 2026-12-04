@@ -76,7 +76,8 @@ export function Pool({ player }: { player: string }) {
     font: 'system-ui, sans-serif',
   });
   const records = useRecords();
-  const recordKey = rackSize === 6 ? 'pool:quick' : 'pool';
+  const recordKey = rackSize === 6 ? 'pool:quick' : rackSize === 15 ? 'pool:full' : 'pool';
+  const nextRack: PoolRackSize | null = rackSize === 6 ? 10 : rackSize === 10 ? 15 : null;
   const best = records[recordKey]?.[player];
 
   useEffect(() => {
@@ -533,7 +534,7 @@ export function Pool({ player }: { player: string }) {
                 <div className="game-start-row">
                   <span>{t('games.pool.rack')}</span>
                   <div className="segmented small" role="tablist" aria-label={t('games.pool.rack')}>
-                    {([6, 10] as const).map((sz) => (
+                    {([6, 10, 15] as const).map((sz) => (
                       <button
                         key={sz}
                         role="tab"
@@ -565,8 +566,8 @@ export function Pool({ player }: { player: string }) {
             text={over.text}
             stats={over.stats}
             record={over.record}
-            nextLabel={mode === 'solo' && rackSize === 6 ? t('games.pool.nextRack10') : undefined}
-            onNext={mode === 'solo' && rackSize === 6 ? () => restart('solo', 10, true) : undefined}
+            nextLabel={mode === 'solo' && nextRack ? `${t('games.nextStage')}: ${t(`games.pool.rack${nextRack}`)}` : undefined}
+            onNext={mode === 'solo' && nextRack ? () => restart('solo', nextRack, true) : undefined}
             onAgain={() => restart(mode, rackSize, false)}
           />
         )}
