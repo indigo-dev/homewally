@@ -4,7 +4,6 @@ import { useStore } from '../store';
 import { EMOJIS, imageFileToAvatar, newMember } from '../lib/config';
 import { loadDemo } from '../lib/demoData';
 import { Avatar } from '../components/Avatar';
-import { newTimetable, SCHOOL_TYPES } from '../lib/school';
 import { PALETTE, paletteColors, stylePalette } from '../lib/colors';
 import { t } from '../i18n';
 
@@ -191,37 +190,6 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
           </button>
         </div>
       </div>
-
-      {settings.schoolEnabled && (
-        <div className="field">
-          <span>{t('settings.family.school')}</span>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={!!member.timetable}
-              onChange={(e) => {
-                if (e.target.checked) set({ timetable: newTimetable('grundschule') });
-                else if (confirm(t('settings.family.confirmDeleteTimetable', { name: member.name }))) set({ timetable: undefined });
-              }}
-            />
-            <span>{t('settings.family.hasTimetable')}</span>
-          </label>
-          {member.timetable && (
-            <div className="segmented small">
-              {(Object.keys(SCHOOL_TYPES) as (keyof typeof SCHOOL_TYPES)[]).map((type) => (
-                <button
-                  key={type}
-                  className={member.timetable?.schoolType === type ? 'active' : ''}
-                  onClick={() => set({ timetable: { ...member.timetable!, schoolType: type } })}
-                >
-                  {SCHOOL_TYPES[type]}
-                </button>
-              ))}
-            </div>
-          )}
-          {member.timetable && <p className="hint muted">{t('settings.family.timetableHint')}</p>}
-        </div>
-      )}
     </div>
   );
 }

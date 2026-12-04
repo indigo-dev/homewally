@@ -1,7 +1,8 @@
 @layer modules {
   .ob-modal {
-    width: min(760px, 94vw);
-    max-height: 90vh;
+    width: min(840px, 94vw);
+    height: min(680px, 88vh);
+    max-height: 92vh;
     background: var(--sheet, var(--surface));
     display: flex;
     flex-direction: column;
@@ -69,12 +70,12 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: none;
-    padding: 20px;
+    padding: 26px 28px;
   }
   .ob-slide {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 20px;
     animation: ob-fade 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @keyframes ob-fade {
@@ -194,10 +195,24 @@
   }
   .ob-add-row {
     display: flex;
-    gap: 8px;
+    gap: 10px;
+    align-items: stretch;
   }
   .ob-add-row input {
     flex: 1;
+    min-width: 0;
+    padding: 11px 14px;
+    border-radius: calc(var(--radius) * 0.8);
+    border: 1.5px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.96rem;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .ob-add-row input:focus {
+    border-color: var(--accent);
   }
   .ob-members-list {
     display: flex;

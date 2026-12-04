@@ -9,8 +9,9 @@ import { useMeals } from '../lib/meals';
 import { useTraining } from '../lib/training';
 import { useStudy } from '../lib/study';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
+import { Avatar } from '../components/Avatar';
 import { pickLocalized } from '../modules/manifest';
-import { useMiniApps } from '../modules/miniAppsStore';
+import { setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../modules/miniAppsStore';
 import type { MiniAppSettingsPluginId } from '../modules/registry';
 import { isDefaultLauncher, isNative, openAndroidSettings } from '../native/launcher';
 import { SymbolPicker } from '../shopping/SymbolPicker';
@@ -98,10 +99,52 @@ function ShoppingSettingsPlugin() {
   );
 }
 
+function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) {
+  const { members } = useStore();
+  const miniApps = useMiniApps();
+  if (members.length === 0) return null;
+  const selected = miniApps.builtInMembers?.[appId] ?? [];
+  const toggle = (id: string) => {
+    const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+    setBuiltInMiniAppMembers(appId, next);
+  };
+  return (
+    <Group title={t('settings.miniApps.participantsTitle')} note={t('settings.miniApps.participantsNote')}>
+      <div className="chip-row">
+        <button
+          type="button"
+          className={`chip ${selected.length === 0 ? 'on' : 'off'}`}
+          aria-pressed={selected.length === 0}
+          onClick={() => setBuiltInMiniAppMembers(appId, [])}
+        >
+          {t('common.all')}
+        </button>
+        {members.map((m) => {
+          const on = selected.includes(m.id);
+          return (
+            <button
+              key={m.id}
+              type="button"
+              className={`chip ${on ? 'on' : 'off'}`}
+              style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 20%, var(--surface))` } : undefined}
+              aria-pressed={on}
+              onClick={() => toggle(m.id)}
+            >
+              <Avatar member={m} size={24} ring={false} />
+              <span>{m.name}</span>
+            </button>
+          );
+        })}
+      </div>
+    </Group>
+  );
+}
+
 function MedsSettingsPlugin() {
   const { settings, updateSettings } = useMeds();
   return (
     <div className="form">
+      <MiniAppMembersPicker appId="meds" />
       <Group title={t('meds.settingsCalendarTitle')} note={t('meds.settingsCalendarNote')}>
         <div className="set-card">
           <Row label={t('meds.settingsShowInCalendar')} hint={t('meds.settingsShowInCalendarHint')}>
@@ -180,6 +223,7 @@ function CycleSettingsPlugin() {
   const { settings, updateSettings } = useCycle();
   return (
     <div className="form">
+      <MiniAppMembersPicker appId="cycle" />
       <Group title={t('cycle.settingsTitle')} note={t('cycle.settingsPrivacyNote')}>
         <div className="set-card">
           <Row label={t('cycle.settingsDiscreet')} hint={t('cycle.settingsDiscreetHint')}>
@@ -257,6 +301,7 @@ function TrainingSettingsPlugin() {
   const { settings, updateSettings } = useTraining();
   return (
     <div className="form">
+      <MiniAppMembersPicker appId="training" />
       <Group title={t('training.settingsTitle')} note={t('training.settingsNote')}>
         <div className="set-card">
           <Row label={t('training.settingsShowInCalendar')} hint={t('training.settingsShowInCalendarHint')}>
@@ -291,6 +336,7 @@ function StudySettingsPlugin() {
   const { settings, updateSettings } = useStudy();
   return (
     <div className="form">
+      <MiniAppMembersPicker appId="study" />
       <Group title={t('study.settingsTitle')} note={t('study.settingsNote')}>
         <div className="set-card">
           <Row label={t('study.settingsTermType')}>

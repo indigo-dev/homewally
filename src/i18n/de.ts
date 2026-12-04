@@ -1620,7 +1620,10 @@ export const de = {
       enabledHint:
         'Aus blendet den Stundenplan-Bereich, seine Widgets und die Schulzeiten der Kinder aus. Eingetragene Stundenpläne bleiben erhalten.',
       bellTimes: 'Klingelzeiten',
-      noKid: 'Noch kein Kind mit Stundenplan. Unter „Familie“ bei der Person „Hat Stundenplan“ einschalten.',
+      studentsTitle: 'Wer hat einen Stundenplan?',
+      studentsNote: 'Tippe auf die Avatare der Schulkinder, um deren Stundenplan zu aktivieren oder zu verwalten.',
+      schoolTypeFor: 'Schulform für {name}',
+      noKid: 'Noch kein Kind mit Stundenplan. Wähle oben eine Person aus, um einen Stundenplan anzulegen.',
       confirmRemovePeriod: 'In der {n}. Stunde sind Fächer eingetragen. Trotzdem entfernen?',
       breakMin: '{n} min Pause',
       periodStart: '{n}. Stunde Beginn',
@@ -1641,6 +1644,8 @@ export const de = {
       deleteSubject: '{name} löschen',
     },
     miniApps: {
+      participantsTitle: 'Wer nutzt diese Mini-App?',
+      participantsNote: 'Optional einschränken – im Modul erscheinen dann nur die gewählten Personen („Alle“ = gesamter Haushalt).',
       coreTitle: 'Fester App-Kern',
       coreNote: 'Übersicht und Kalender bilden den festen Kern von HomeWally und bleiben immer aktiv.',
       coreBadge: 'Kern',
@@ -2376,6 +2381,7 @@ export const de = {
     },
     restDay: 'Ruhetag',
     planEmpty: 'Noch keine wiederkehrenden Einheiten angelegt.',
+    planEmptyHint: 'Lege feste Trainingstage an oder starte direkt über eine Vorlage in der Wochenansicht.',
     heatmapTitle: '12-Wochen-Konsistenz',
     heatLess: 'Weniger',
     heatMore: 'Mehr',

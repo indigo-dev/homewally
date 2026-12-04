@@ -317,12 +317,27 @@ export function TrainingModule() {
           </>
         )}
 
-        {tab === 'plan' && (
-          <div className="trn-plan-grid">
-            {scoped.plan.length === 0 ? (
-              <p className="muted">{t('training.planEmpty')}</p>
-            ) : (
-              WEEKDAY_ORDER.flatMap((wd) => scoped.plan.filter((p) => p.weekday === wd)).map((item) => {
+        {tab === 'plan' &&
+          (scoped.plan.length === 0 ? (
+            <div className="trn-empty-center">
+              <div className="trn-empty-orb" aria-hidden>
+                🏋️
+              </div>
+              <h3>{t('training.planEmpty')}</h3>
+              <p className="muted">{t('training.planEmptyHint')}</p>
+              <div className="trn-empty-actions">
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => setEditing({ item: newPlanItem(1, defaultMemberId), isNew: true })}
+                >
+                  {t('training.addPlanBtn')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="trn-plan-grid">
+              {WEEKDAY_ORDER.flatMap((wd) => scoped.plan.filter((p) => p.weekday === wd)).map((item) => {
                 const meta = CATEGORY_META[item.category];
                 const member = item.memberId ? memberById.get(item.memberId) : undefined;
                 const wdKey = (['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6'] as const)[item.weekday] ?? 'd1';
@@ -355,10 +370,9 @@ export function TrainingModule() {
                     </div>
                   </article>
                 );
-              })
-            )}
-          </div>
-        )}
+              })}
+            </div>
+          ))}
 
         {tab === 'trends' && (
           <div className="trn-trends">

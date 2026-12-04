@@ -17,7 +17,13 @@ HomeWally supports two kinds of Mini-Apps. **Default to an external `.wma` Mini-
 | **External `.wma` Mini-App** *(default)* | Self-contained tools, trackers, timers, smart-home panels, family utilities | `examples/mini-apps/<id>/` (packed to `<id>.wma`) |
 | **Built-in Mini-App** | Features needing direct Core stores, Android plugins, or custom calendar/weather hooks | `src/<id>/` + `src/modules/registry.ts` |
 
-Always follow `AGENTS.md` (all 6 styles + light/dark, DE/EN i18n, touch targets ≥ 44 px, `prefers-reduced-motion`, wall-tablet performance).
+Always follow `AGENTS.md` (all 6 styles + light/dark, DE/EN i18n, touch targets ≥ 44 px, `prefers-reduced-motion`, wall-tablet performance, visual quality & centered empty states).
+
+### Mandatory Person-Scoping Check (Before Coding Any Mini-App)
+Before implementing a Mini-App, explicitly decide its **person scoping**:
+1. **Household / Neutral (shared by everyone, NO top `<MemberFilter />`):** e.g. Departure monitor, Meal plan, Waste calendar, Shopping, Weather, Photo frame.
+2. **All household members (global `<MemberFilter />` at top):** e.g. Calendar, To-dos.
+3. **Selected members only (configurable via Avatar Pills in the Mini-App's own settings):** e.g. Cycle, School/Timetable, Medications, Training, Study. Only show configured members inside the Mini-App — never duplicate a top `<MemberFilter />` with a second inner profile switcher, and never place Mini-App-specific member toggles inside core `FamilyTab.tsx` (keep every Mini-App 100% self-contained).
 
 ---
 

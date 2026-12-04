@@ -25,7 +25,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'family',
     icon: '👨‍👩‍👧‍👦',
-    accent: '#2563eb',
+    accent: '#d23f1c',
     style: 'wally',
     theme: 'auto',
     schoolEnabled: true,
@@ -60,7 +60,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'focus',
     icon: '🎯',
-    accent: '#0f172a',
+    accent: '#e5531a',
     style: 'minimal',
     theme: 'auto',
     schoolEnabled: false,
@@ -94,7 +94,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'wellness',
     icon: '🌸',
-    accent: '#db2777',
+    accent: '#6d4cff',
     style: 'aurora',
     theme: 'auto',
     schoolEnabled: false,
@@ -128,7 +128,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'study',
     icon: '🎓',
-    accent: '#7c3aed',
+    accent: '#0a7cff',
     style: 'clear',
     theme: 'auto',
     schoolEnabled: false,
@@ -162,7 +162,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'sport',
     icon: '🏋️',
-    accent: '#ea580c',
+    accent: '#ff6d5a',
     style: 'flow',
     theme: 'dark',
     schoolEnabled: false,
@@ -197,7 +197,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'comfort',
     icon: '🏡',
-    accent: '#059669',
+    accent: '#e8613c',
     style: 'classic',
     theme: 'light',
     schoolEnabled: false,

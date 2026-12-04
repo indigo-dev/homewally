@@ -222,8 +222,17 @@ export function MemberChip({
   );
 }
 
-export function MemberFilter({ issues, onIssue }: { issues: Record<string, string>; onIssue: (message: string) => void }) {
-  const { members, selectedIds, selectOnly, toggleSelected, showAll } = useStore();
+export function MemberFilter({
+  issues,
+  onIssue,
+  allowedIds,
+}: {
+  issues: Record<string, string>;
+  onIssue: (message: string) => void;
+  allowedIds?: string[];
+}) {
+  const { members: allMembers, selectedIds, selectOnly, toggleSelected, showAll } = useStore();
+  const members = allowedIds && allowedIds.length > 0 ? allMembers.filter((m) => allowedIds.includes(m.id)) : allMembers;
   const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
