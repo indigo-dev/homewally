@@ -1,5 +1,7 @@
 import pkg from '../../package.json';
 import { t } from '../i18n';
+import { haptic } from '../lib/haptics';
+import { requestOnboardingOpen } from '../lib/onboarding';
 import { isNative } from '../native/launcher';
 import { Group } from './controls';
 
@@ -31,6 +33,18 @@ export function AboutTab() {
           </div>
           <p className="about-tagline">{t('app.tagline')}</p>
           <p className="about-slogan muted">{t('app.slogan')}</p>
+          <div style={{ marginTop: 10 }}>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                haptic('tap');
+                requestOnboardingOpen();
+              }}
+            >
+              ✨ {t('onboarding.reopenBtn')}
+            </button>
+          </div>
         </div>
       </section>
 
