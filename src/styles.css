@@ -466,6 +466,9 @@
     font-weight: 600;
     display: block;
   }
+  .event-member-label .avatar {
+    vertical-align: middle;
+  }
   .chip-event .dots.ring {
     margin-right: 5px;
     vertical-align: 1px;
@@ -606,6 +609,23 @@
     border-left: 1px solid var(--line);
     -webkit-touch-callout: none;
     user-select: none;
+  }
+  .days-1 .tg-allday-cell {
+    max-height: var(--all-day-max);
+    overflow-y: auto;
+  }
+  .days-1 .tg-allday-cell .chip-event {
+    flex-shrink: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .days-1 .tg-allday-cell .chip-event {
+      transition: opacity 160ms ease;
+    }
+    @starting-style {
+      .days-1 .tg-allday-cell .chip-event {
+        opacity: 0;
+      }
+    }
   }
   .tg-hours-row {
     position: relative;
@@ -3797,6 +3817,17 @@
   }
   .design-sections > button {
     white-space: nowrap;
+  }
+  .wapps-sections {
+    margin-bottom: 14px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wapps-sections > button {
+      transition:
+        background-color 160ms ease,
+        color 160ms ease,
+        box-shadow 160ms ease;
+    }
   }
 
   /* HomeWally Mini-Apps (sandboxed runtime & settings) */

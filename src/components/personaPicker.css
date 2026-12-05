@@ -1,14 +1,15 @@
 @layer modules {
   .persona-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
     gap: 12px;
   }
   .persona-grid.compact {
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
     gap: 10px;
   }
   .persona-card {
+    --p-accent: color-mix(in oklab, var(--persona-color, var(--accent)) 85%, var(--text));
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -80,8 +81,9 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: var(--p-accent, var(--accent));
-    color: #ffffff;
+    background: var(--sheet, var(--surface));
+    border: 2px solid var(--p-accent, var(--accent));
+    color: var(--text);
     font-size: 0.8rem;
     font-weight: 800;
   }

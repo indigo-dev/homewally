@@ -20,6 +20,7 @@ import {
 import { haptic } from '../lib/haptics';
 import { formatDistanceKm, useLiveRoadRoutes, useTrafficSecrets, type LiveRoadRoute } from '../lib/roadRouting';
 import { playSound } from '../lib/sounds';
+import { TRANSIT_SOURCES } from '../lib/transitous';
 import { useStore } from '../store';
 import type { Member } from '../types';
 import { RouteEditor } from './RouteEditor';
@@ -533,12 +534,17 @@ export function DeparturesModule() {
         )}
       </div>
 
+      <a className="dep-credit muted small" href={TRANSIT_SOURCES} target="_blank" rel="noreferrer">
+        {t('departures.dataSources')}
+      </a>
+
       {editingStop && (
         <StopEditor
           initial={editingStop.stop}
           isNew={editingStop.isNew}
+          configuredStops={stops}
           onSave={(s) => {
-            upsertStop(s);
+            upsertStop(s, editingStop.stop?.id);
             playSound('eventSaved');
             haptic('tap');
             setEditingStop(null);

@@ -12,6 +12,7 @@ import { mealsSettingsStore, mealsStore } from './meals';
 import { trainingSettingsStore, trainingStore } from './training';
 import { studySettingsStore, studyStore } from './study';
 import { departuresStore } from './departures';
+import { financeStore } from './finance';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
 import { powerSettings } from './power';
@@ -43,6 +44,7 @@ export interface BackupData {
   study?: unknown;
   studySettings?: unknown;
   departures?: unknown;
+  finance?: unknown;
   shopping?: unknown;
   weather?: unknown;
   dashboard?: unknown;
@@ -96,6 +98,7 @@ export function buildBackup(cfg: AppConfig) {
       study: studyStore.get(),
       studySettings: studySettingsStore.get(),
       departures: departuresStore.get(),
+      finance: financeStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
       dashboard: dashboardLayout.get(),
@@ -124,19 +127,45 @@ export function buildBackup(cfg: AppConfig) {
   };
 }
 
-/** Downloads or saves the full backup as a JSON file (uses Android SAF on native, Blob download on web). */
+const BACKUP_MIME_TYPE = 'application/json';
+
+type BackupSavePicker = (options: {
+  suggestedName: string;
+  types: { accept: Record<string, string[]> }[];
+}) => Promise<FileSystemFileHandle>;
+
+/** Saves the backup in a system picker when available, with a browser download as fallback. */
 export async function exportBackup(cfg: AppConfig): Promise<boolean> {
-  const payload = buildBackup(cfg);
-  const json = JSON.stringify(payload, null, 2);
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const fileName = `${t('settings.backup.fileName')}-${stamp}.json`;
 
   if (isNative) {
-    return saveTextFile(fileName, json, 'application/json');
+    return saveTextFile(fileName, JSON.stringify(buildBackup(cfg), null, 2), BACKUP_MIME_TYPE);
   }
 
-  const blob = new Blob([json], { type: 'application/json' });
+  const fileWindow = window as Window & { showSaveFilePicker?: BackupSavePicker };
+  if (typeof fileWindow.showSaveFilePicker === 'function') {
+    let handle: FileSystemFileHandle;
+    try {
+      handle = await fileWindow.showSaveFilePicker({ suggestedName: fileName, types: [{ accept: { [BACKUP_MIME_TYPE]: ['.json'] } }] });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return false;
+      throw error;
+    }
+    const json = JSON.stringify(buildBackup(cfg), null, 2);
+    const stream = await handle.createWritable();
+    try {
+      await stream.write(json);
+      await stream.close();
+    } catch (error) {
+      await stream.abort().catch(() => undefined);
+      throw error;
+    }
+    return true;
+  }
+
+  const blob = new Blob([JSON.stringify(buildBackup(cfg), null, 2)], { type: BACKUP_MIME_TYPE });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -172,6 +201,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('study' in d) data.study = d.study;
   if ('studySettings' in d) data.studySettings = d.studySettings;
   if ('departures' in d) data.departures = d.departures;
+  if ('finance' in d) data.finance = d.finance;
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
   if ('dashboard' in d) data.dashboard = d.dashboard;
@@ -234,6 +264,7 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('study' in d) studyStore.restore(d.study);
   if ('studySettings' in d) studySettingsStore.restore(d.studySettings);
   if ('departures' in d) departuresStore.restore(d.departures);
+  if ('finance' in d) financeStore.restore(d.finance);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);
   if ('dashboard' in d) dashboardLayout.restore(d.dashboard);

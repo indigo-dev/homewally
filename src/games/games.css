@@ -1388,7 +1388,8 @@
       0 0 0 2px #38bdf8,
       2px 4px 0 #0284c7;
   }
-  .game.tiles[data-board-theme='nature'] .tile {
+  /* Let the shared selection state override these base palettes. */
+  :where(.game.tiles[data-board-theme='nature']) .tile {
     background: linear-gradient(180deg, #f0fdf4, #dcfce7);
     border-color: rgba(22, 163, 74, 0.28);
     box-shadow: 2px 3px 0 #86efac;
@@ -1397,7 +1398,7 @@
     background: linear-gradient(180deg, #d1fae5, #a7f3d0);
     box-shadow: 2px 3px 0 #6ee7b7;
   }
-  .game.tiles[data-board-theme='ocean'] .tile {
+  :where(.game.tiles[data-board-theme='ocean']) .tile {
     background: linear-gradient(155deg, rgba(239, 246, 255, 0.92), rgba(191, 219, 254, 0.9));
     border-color: rgba(56, 189, 248, 0.45);
     box-shadow:

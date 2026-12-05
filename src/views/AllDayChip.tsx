@@ -1,6 +1,7 @@
 import type { CalEvent, Member } from '../types';
 import { LocalMark } from '../components/Icon';
 import { t } from '../i18n';
+import { Avatar } from '../components/Avatar';
 
 /** Filled chip for all-day events; shared events show a dot per additional member. */
 export function AllDayChip({ e, members, onClick }: { e: CalEvent; members: Member[]; onClick: () => void }) {
@@ -24,6 +25,11 @@ export function AllDayChip({ e, members, onClick }: { e: CalEvent; members: Memb
         </span>
       )}
       {e.localId && <LocalMark title={t('calendar.local.badge')} />}
+      {e.calendarMemberScoped && members[0] && (
+        <span className="event-member-label">
+          <Avatar member={members[0]} size={18} ring={false} /> {members[0].name} ·{' '}
+        </span>
+      )}
       {e.title}
     </button>
   );

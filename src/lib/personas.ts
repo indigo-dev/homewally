@@ -14,7 +14,7 @@ export interface PersonaTemplate {
   theme: Settings['theme'];
   schoolEnabled: boolean;
   gamesEnabled: boolean;
-  builtInEnabled: Record<ToggleableBuiltInId, boolean>;
+  builtInEnabled: Partial<Record<ToggleableBuiltInId, boolean>>;
   /** Highlight badges shown on the visual Persona card */
   highlights: readonly string[];
   /** Curated 6×3 (18-cell) wall-tablet dashboard layout */
@@ -60,7 +60,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'focus',
     icon: '🎯',
-    accent: '#e5531a',
+    accent: '#547948',
     style: 'minimal',
     theme: 'auto',
     schoolEnabled: false,
@@ -162,7 +162,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'sport',
     icon: '🏋️',
-    accent: '#ff6d5a',
+    accent: '#008b85',
     style: 'flow',
     theme: 'dark',
     schoolEnabled: false,
@@ -197,7 +197,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'comfort',
     icon: '🏡',
-    accent: '#e8613c',
+    accent: '#ae3e65',
     style: 'classic',
     theme: 'light',
     schoolEnabled: false,

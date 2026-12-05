@@ -10,6 +10,7 @@ import { pruneMealsMember } from './lib/meals';
 import { pruneTrainingMember } from './lib/training';
 import { pruneStudyMember } from './lib/study';
 import { pruneDeparturesMember } from './lib/departures';
+import { pruneFinanceMember } from './lib/finance';
 import { pruneMiniAppsMember } from './modules/miniAppsStore';
 import { pruneGamesRecordsMember } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
@@ -67,6 +68,7 @@ const actions = {
     pruneTrainingMember(id);
     pruneStudyMember(id);
     pruneDeparturesMember(id);
+    pruneFinanceMember(id);
     pruneMiniAppsMember(id);
     pruneGamesRecordsMember(id);
   },

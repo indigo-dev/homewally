@@ -19,7 +19,7 @@ export function PersonaPicker({ selectedId, onSelect, compact }: Props) {
             key={p.id}
             type="button"
             className={`persona-card ${active ? 'on' : ''}`}
-            style={{ '--p-accent': p.accent } as CSSProperties}
+            style={{ '--persona-color': p.accent } as CSSProperties}
             onClick={() => onSelect(p)}
             aria-pressed={active}
           >

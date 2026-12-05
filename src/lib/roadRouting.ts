@@ -70,8 +70,9 @@ export function formatDistanceKm(meters: number): string {
 }
 
 /** Standard Google Encoded Polyline Algorithm Format decoder → [lat, lon][]. */
-export function decodeGooglePolyline(encoded: string): [number, number][] {
+export function decodeGooglePolyline(encoded: string, precision = 5): [number, number][] {
   const out: [number, number][] = [];
+  const scale = 10 ** precision;
   let index = 0;
   let lat = 0;
   let lon = 0;
@@ -98,7 +99,7 @@ export function decodeGooglePolyline(encoded: string): [number, number][] {
     const dLon = result & 1 ? ~(result >> 1) : result >> 1;
     lon += dLon;
 
-    out.push([lat / 1e5, lon / 1e5]);
+    out.push([lat / scale, lon / scale]);
   }
   return out;
 }

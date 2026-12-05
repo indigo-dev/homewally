@@ -36,6 +36,7 @@ import { getApps, isNative, launchApp, onAppsChanged, openAndroidSettings, type 
 import { onWakeWord, setWakeWordPaused } from '../native/wakeword';
 import { useTapOrLongPress } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
+import { requestFinanceTab } from '../lib/financeNav';
 
 type Phase =
   | { s: 'idle' }
@@ -96,6 +97,7 @@ export function VoiceButton({
   onWakeActivity,
   onActiveChange,
   wakeQuiet = false,
+  wakeTestActive = false,
   wakeError = null,
   onDismissWakeError,
 }: {
@@ -109,6 +111,7 @@ export function VoiceButton({
   onWakeActivity?: () => void;
   onActiveChange?: (active: boolean) => void;
   wakeQuiet?: boolean;
+  wakeTestActive?: boolean;
   wakeError?: 'permission' | 'failed' | null;
   onDismissWakeError?: () => void;
 }) {
@@ -271,7 +274,7 @@ export function VoiceButton({
       shown = t('voice.opened', { module: t('wappsStore.title') });
     }
     if (cmd.show) {
-      const { module, view, date, game } = cmd.show;
+      const { module, view, date, game, financeTab } = cmd.show;
       if (module === 'games' && !games.enabled) {
         const msg = t('voice.gamesOff');
         applied.lines.push({ icon: '🎲', text: msg });
@@ -285,6 +288,7 @@ export function VoiceButton({
         // "Stundenplan von Jan": update person filter and explicitly target TimetableModule (never overwrite global filter for games)
         if (module !== 'games' && who.length) selectMembers(who.map((m) => m.id));
         if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
+        if (module === 'finance' && financeTab) requestFinanceTab(financeTab);
         if (module === 'timetable' && who.length) {
           requestTimetable(who.length === members.length ? [] : who.map((m) => m.id));
         }
@@ -526,9 +530,9 @@ export function VoiceButton({
   };
 
   // keep latest refs so native wakeword subscription never drops events during re-renders
-  const wakeRef = useRef({ phase: effectivePhase, listen, onWakeActivity });
+  const wakeRef = useRef({ phase: effectivePhase, listen, onWakeActivity, wakeTestActive });
   useEffect(() => {
-    wakeRef.current = { phase: effectivePhase, listen, onWakeActivity };
+    wakeRef.current = { phase: effectivePhase, listen, onWakeActivity, wakeTestActive };
   });
 
   useEffect(() => {
@@ -536,12 +540,13 @@ export function VoiceButton({
     let settleTimer: number | undefined;
     const unsub = onWakeWord(() => {
       const cur = wakeRef.current;
+      if (cur.wakeTestActive) return;
       cur.onWakeActivity?.();
       if (cur.phase.s === 'listening' || cur.phase.s === 'thinking') return;
       // brief settle so Android AudioFlinger finishes releasing the native AudioRecord before getUserMedia opens it
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => {
-        void wakeRef.current.listen();
+        if (!wakeRef.current.wakeTestActive) void wakeRef.current.listen();
       }, 70);
     });
     return () => {

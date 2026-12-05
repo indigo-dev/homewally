@@ -98,8 +98,19 @@ export function computeWakeServiceConfig(opts: {
   keepAwake: boolean;
   power: PowerSettings;
   quietNow: boolean;
+  testSessionId?: string | null;
 }): WakeWordOptions | null {
   if (!opts.isNative) return null;
+  if (opts.testSessionId && !opts.quietNow) {
+    return {
+      wakeWord: true,
+      soundMonitor: false,
+      soundThreshold: 0,
+      keepCpuAwake: false,
+      wakeOnSound: false,
+      testSessionId: opts.testSessionId,
+    };
+  }
   const wakeWord = opts.hasApiKey && opts.wakeWord && !opts.quietNow;
   const nightOff = opts.quietNow && opts.power.sleepInQuietHours;
   const soundMonitor = opts.power.sleepEnabled && opts.power.trigger === 'silence' && !nightOff;

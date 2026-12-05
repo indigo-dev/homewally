@@ -29,6 +29,7 @@ import com.getcapacitor.annotation.PermissionCallback;
         }
 )
 public class WakeWordPlugin extends Plugin {
+    private volatile PluginCall requestedStart;
 
     @Override
     public void load() {
@@ -38,6 +39,14 @@ public class WakeWordPlugin extends Plugin {
                 JSObject data = new JSObject();
                 data.put("keyword", keyword);
                 notifyListeners("wakeword", data);
+            }
+
+            @Override
+            public void onWakeWordTest(String sessionId, String status) {
+                JSObject data = new JSObject();
+                data.put("sessionId", sessionId);
+                data.put("status", status);
+                notifyListeners("wakewordTest", data);
             }
 
             @Override
@@ -51,6 +60,7 @@ public class WakeWordPlugin extends Plugin {
 
     @PluginMethod
     public void start(PluginCall call) {
+        requestedStart = call;
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
             requestPermissionForAlias("microphone", call, "onMicPermission");
             return;
@@ -60,7 +70,12 @@ public class WakeWordPlugin extends Plugin {
 
     @PermissionCallback
     private void onMicPermission(PluginCall call) {
+        if (requestedStart != call) {
+            call.reject("Microphone request no longer active", "START_FAILED");
+            return;
+        }
         if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            requestedStart = null;
             call.reject("Microphone permission denied", "PERMISSION_DENIED");
             return;
         }
@@ -68,6 +83,7 @@ public class WakeWordPlugin extends Plugin {
     }
 
     private void startServiceWith(PluginCall call) {
+        requestedStart = null;
         boolean wakeWord = Boolean.TRUE.equals(call.getBoolean("wakeWord", false));
         boolean soundMonitor = Boolean.TRUE.equals(call.getBoolean("soundMonitor", false));
         boolean wakeOnSound = Boolean.TRUE.equals(call.getBoolean("wakeOnSound", false));
@@ -83,6 +99,7 @@ public class WakeWordPlugin extends Plugin {
         Intent intent = new Intent(getContext(), WakeWordService.class);
         intent.setAction(WakeWordService.ACTION_START);
         intent.putExtra(WakeWordService.EXTRA_WAKE_WORD, wakeWord);
+        intent.putExtra(WakeWordService.EXTRA_TEST_SESSION_ID, call.getString("testSessionId"));
         intent.putExtra(WakeWordService.EXTRA_SOUND_MONITOR, soundMonitor);
         intent.putExtra(WakeWordService.EXTRA_WAKE_ON_SOUND, wakeOnSound);
         intent.putExtra(WakeWordService.EXTRA_KEEP_CPU_AWAKE, keepCpuAwake);
@@ -97,6 +114,7 @@ public class WakeWordPlugin extends Plugin {
 
     @PluginMethod
     public void stop(PluginCall call) {
+        requestedStart = null;
         stopService();
         call.resolve();
     }

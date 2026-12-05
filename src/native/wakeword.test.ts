@@ -32,6 +32,7 @@ describe('native wakeword bridge', () => {
     const mod = await import('./wakeword');
 
     expect(await mod.startWakeWord(SAMPLE_OPTS)).toEqual({ ok: false, code: 'UNSUPPORTED' });
+    await expect(mod.onWakeWordTest('test-1', vi.fn())).rejects.toThrow('Android');
     await mod.stopWakeWord();
     mod.setWakeWordPaused(true);
     mod.setScreenDim(true);
@@ -47,6 +48,39 @@ describe('native wakeword bridge', () => {
     expect(pluginMock.setScreenDim).not.toHaveBeenCalled();
     expect(pluginMock.wakeScreen).not.toHaveBeenCalled();
     expect(pluginMock.addListener).not.toHaveBeenCalled();
+  });
+
+  it('routes local test events only to the matching session and removes the listener', async () => {
+    const listeners = new Map<string, (data: Record<string, unknown>) => void>();
+    const remove = vi.fn().mockResolvedValue(undefined);
+    const start = vi.fn().mockResolvedValue(undefined);
+    vi.doMock('@capacitor/core', () => ({
+      registerPlugin: () => ({
+        start,
+        addListener: vi.fn().mockImplementation(async (event: string, fn: (data: Record<string, unknown>) => void) => {
+          listeners.set(event, fn);
+          return { remove };
+        }),
+      }),
+    }));
+    vi.doMock('./launcher', () => ({ isNative: true }));
+    const mod = await import('./wakeword');
+    const onStatus = vi.fn();
+    const unsubscribe = await mod.onWakeWordTest('test-1', onStatus);
+    const options = { ...SAMPLE_OPTS, testSessionId: 'test-1' };
+    await expect(mod.startWakeWord(options)).resolves.toEqual({ ok: true });
+    expect(start).toHaveBeenCalledWith(options);
+
+    const emit = listeners.get('wakewordTest');
+    emit?.({ sessionId: 'previous-test', status: 'detected' });
+    emit?.({ sessionId: 'test-1', status: 'invalid' });
+    emit?.({ status: 'ready' });
+    emit?.({ sessionId: 'test-1', status: 'ready' });
+    emit?.({ sessionId: 'test-1', status: 'detected' });
+    emit?.({ sessionId: 'test-1', status: 'failed' });
+    expect(onStatus.mock.calls).toEqual([['ready'], ['detected'], ['failed']]);
+    unsubscribe();
+    expect(remove).toHaveBeenCalledOnce();
   });
 
   it('forwards commands, maps permission/start errors, and manages listeners on Android (isNative === true)', async () => {

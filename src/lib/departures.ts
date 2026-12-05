@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { isRecord, persisted, usePersisted } from './persisted';
 import type { TrafficProvider } from './roadRouting';
+import { distanceToStop, parseApiDepartures, parseApiJourneys, parseTransitPlaces, transitRequest } from './transitous';
 
 export type TransitProduct = 'suburban' | 'subway' | 'tram' | 'bus' | 'regional' | 'express' | 'ferry';
 
@@ -17,7 +18,7 @@ export const PRODUCT_META: Record<TransitProduct, { short: string; color: string
 };
 
 export interface DepartureStop {
-  /** HAFAS / EVA stop ID (e.g. "8000105") */
+  /** Transitous stop ID or the HAFAS ID from an older backup. */
   id: string;
   /** Official stop name */
   name: string;
@@ -42,7 +43,7 @@ export const ROUTE_MODES: readonly RouteMode[] = ['transit', 'car', 'bike'];
 export const ROUTE_ICONS = ['💼', '🏫', '🎓', '🏠', '🏋️', '🏥', '🛒', '👵', '⚽', '🎵', '🚆', '📍'] as const;
 
 export interface RoutePlace {
-  /** HAFAS stop ID if selected place is a transit stop */
+  /** Provider stop ID if selected place is a transit stop. */
   id?: string;
   /** Human-readable place / stop / address name */
   name: string;
@@ -149,8 +150,6 @@ export type WalkStatus = 'cancelled' | 'missed' | 'goNow' | 'ok';
 const PRODUCT_SET = new Set<string>(TRANSIT_PRODUCTS);
 const DEFAULT_PRODUCTS: TransitProduct[] = ['suburban', 'subway', 'tram', 'bus', 'regional'];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-export const TRANSPORT_API_BASE = 'https://v6.db.transport.rest';
 
 export function defaultDeparturesState(): DeparturesState {
   return { stops: [], routes: [] };
@@ -271,7 +270,7 @@ export function filterDeparturesForStop(departures: LiveDeparture[], stop: Depar
     if (dirNeedle && !d.direction.toLowerCase().includes(dirNeedle)) return false;
     if (lineTokens.length > 0) {
       const lineLow = d.line.toLowerCase();
-      if (!lineTokens.some((tok) => lineLow === tok || lineLow.endsWith(` ${tok}`))) return false;
+      if (!lineTokens.some((tok) => lineLow.replace(/\s+/g, '') === tok.replace(/\s+/g, '') || lineLow.endsWith(` ${tok}`))) return false;
     }
     return true;
   });
@@ -294,340 +293,95 @@ export function googleMapsDirectionsUrl(route: SavedRoute): string {
   return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=${travelmode}`;
 }
 
-/* ----------------------------------------------------- HAFAS API normalization */
+/* ----------------------------------------------------- Transitous requests */
 
-function mapApiProduct(raw: unknown): TransitProduct {
-  switch (raw) {
-    case 'suburban':
-      return 'suburban';
-    case 'subway':
-      return 'subway';
-    case 'tram':
-      return 'tram';
-    case 'bus':
-      return 'bus';
-    case 'regional':
-    case 'regionalExpress':
-      return 'regional';
-    case 'national':
-    case 'nationalExpress':
-    case 'express':
-      return 'express';
-    case 'ferry':
-      return 'ferry';
-    default:
-      return 'bus';
-  }
+type TransitStopPlace = PlaceSearchResult & { id: string };
+
+function isTransitStop(place: PlaceSearchResult): place is TransitStopPlace {
+  return place.kind === 'stop' && place.id !== undefined;
 }
 
-function extractProductsMap(raw: unknown): TransitProduct[] {
-  if (!isRecord(raw)) return DEFAULT_PRODUCTS;
-  const out: TransitProduct[] = [];
-  if (raw.suburban) out.push('suburban');
-  if (raw.subway) out.push('subway');
-  if (raw.tram) out.push('tram');
-  if (raw.bus) out.push('bus');
-  if (raw.regional || raw.regionalExpress) out.push('regional');
-  if (raw.national || raw.nationalExpress) out.push('express');
-  if (raw.ferry) out.push('ferry');
-  return out.length ? out : DEFAULT_PRODUCTS;
+function stopResult(place: TransitStopPlace): StopSearchResult {
+  return {
+    id: place.id,
+    name: place.name,
+    lat: place.lat,
+    lon: place.lon,
+    products: place.products?.length ? place.products : DEFAULT_PRODUCTS,
+  };
 }
 
-export function parseApiDepartures(raw: unknown): LiveDeparture[] {
-  const list = isRecord(raw) && Array.isArray(raw.departures) ? raw.departures : Array.isArray(raw) ? raw : [];
-  const out: LiveDeparture[] = [];
-  for (const item of list) {
-    if (!isRecord(item)) continue;
-    const lineObj = isRecord(item.line) ? item.line : {};
-    const line = typeof lineObj.name === 'string' && lineObj.name.trim() ? lineObj.name.trim() : '?';
-    const product = mapApiProduct(lineObj.product);
-    const direction = typeof item.direction === 'string' ? item.direction.trim() : '';
-    const plannedWhen = typeof item.plannedWhen === 'string' ? item.plannedWhen : typeof item.when === 'string' ? item.when : '';
-    const when = typeof item.when === 'string' ? item.when : plannedWhen;
-    if (!when) continue;
-    const delaySec = typeof item.delay === 'number' && Number.isFinite(item.delay) ? item.delay : 0;
-    const platform =
-      typeof item.platform === 'string' && item.platform.trim()
-        ? item.platform.trim()
-        : typeof item.plannedPlatform === 'string' && item.plannedPlatform.trim()
-          ? item.plannedPlatform.trim()
-          : undefined;
-    let remark: string | undefined;
-    if (Array.isArray(item.remarks)) {
-      const warn = item.remarks.find((r) => isRecord(r) && (r.type === 'warning' || r.type === 'status') && typeof r.text === 'string');
-      if (isRecord(warn) && typeof warn.text === 'string') remark = warn.text.trim();
-    }
-    out.push({
-      tripId: typeof item.tripId === 'string' ? item.tripId : `${line}:${plannedWhen}:${direction}`,
-      line,
-      product,
-      direction,
-      when,
-      plannedWhen,
-      delayMin: Math.round(delaySec / 60),
-      platform,
-      cancelled: item.cancelled === true,
-      remark,
-    });
-  }
-  return out.sort((a, b) => Date.parse(a.when) - Date.parse(b.when));
-}
-
-function extractLatLon(obj: unknown): { lat?: number; lon?: number } {
-  if (!isRecord(obj)) return {};
-  const loc = isRecord(obj.location) ? obj.location : obj;
-  const lat = typeof loc.latitude === 'number' ? loc.latitude : undefined;
-  const lon = typeof loc.longitude === 'number' ? loc.longitude : undefined;
-  return { lat, lon };
-}
-
-function extractPolylineCoords(
-  rawLeg: Record<string, unknown>,
-  oLat?: number,
-  oLon?: number,
-  dLat?: number,
-  dLon?: number,
-): [number, number][] {
-  const coords: [number, number][] = [];
-  const poly = rawLeg.polyline;
-  if (isRecord(poly) && Array.isArray(poly.features)) {
-    for (const f of poly.features) {
-      if (!isRecord(f) || !isRecord(f.geometry)) continue;
-      const geom = f.geometry;
-      if (geom.type === 'Point' && Array.isArray(geom.coordinates) && geom.coordinates.length >= 2) {
-        const [lon, lat] = geom.coordinates;
-        if (typeof lat === 'number' && typeof lon === 'number' && Number.isFinite(lat) && Number.isFinite(lon)) {
-          coords.push([lat, lon]);
-        }
-      } else if (geom.type === 'LineString' && Array.isArray(geom.coordinates)) {
-        for (const pair of geom.coordinates) {
-          if (Array.isArray(pair) && pair.length >= 2 && typeof pair[0] === 'number' && typeof pair[1] === 'number') {
-            coords.push([pair[1], pair[0]]);
-          }
-        }
-      }
-    }
-  }
-  if (coords.length >= 2) return coords;
-  if (oLat !== undefined && oLon !== undefined && dLat !== undefined && dLon !== undefined) {
-    return [
-      [oLat, oLon],
-      [dLat, dLon],
-    ];
-  }
-  return coords;
-}
-
-export function parseApiJourneys(raw: unknown): LiveJourney[] {
-  const list = isRecord(raw) && Array.isArray(raw.journeys) ? raw.journeys : Array.isArray(raw) ? raw : [];
-  const out: LiveJourney[] = [];
-
-  for (let i = 0; i < list.length; i++) {
-    const item = list[i];
-    if (!isRecord(item) || !Array.isArray(item.legs) || item.legs.length === 0) continue;
-    const legs: JourneyLeg[] = [];
-    for (const rl of item.legs) {
-      if (!isRecord(rl)) continue;
-      const walking = rl.walking === true || !isRecord(rl.line);
-      const lineObj = isRecord(rl.line) ? rl.line : {};
-      const origin = isRecord(rl.origin) ? rl.origin : {};
-      const dest = isRecord(rl.destination) ? rl.destination : {};
-      const plannedDeparture =
-        typeof rl.plannedDeparture === 'string' ? rl.plannedDeparture : typeof rl.departure === 'string' ? rl.departure : '';
-      const departure = typeof rl.departure === 'string' ? rl.departure : plannedDeparture;
-      const plannedArrival = typeof rl.plannedArrival === 'string' ? rl.plannedArrival : typeof rl.arrival === 'string' ? rl.arrival : '';
-      const arrival = typeof rl.arrival === 'string' ? rl.arrival : plannedArrival;
-      if (!departure || !arrival) continue;
-
-      const depDelaySec = typeof rl.departureDelay === 'number' && Number.isFinite(rl.departureDelay) ? rl.departureDelay : 0;
-      const arrDelaySec = typeof rl.arrivalDelay === 'number' && Number.isFinite(rl.arrivalDelay) ? rl.arrivalDelay : 0;
-      const { lat: originLat, lon: originLon } = extractLatLon(origin);
-      const { lat: destLat, lon: destLon } = extractLatLon(dest);
-      const originName =
-        typeof origin.name === 'string' && origin.name.trim()
-          ? origin.name.trim()
-          : typeof origin.address === 'string'
-            ? origin.address.trim()
-            : '';
-      const destinationName =
-        typeof dest.name === 'string' && dest.name.trim() ? dest.name.trim() : typeof dest.address === 'string' ? dest.address.trim() : '';
-      const departurePlatform =
-        typeof rl.departurePlatform === 'string' && rl.departurePlatform.trim()
-          ? rl.departurePlatform.trim()
-          : typeof rl.plannedDeparturePlatform === 'string' && rl.plannedDeparturePlatform.trim()
-            ? rl.plannedDeparturePlatform.trim()
-            : undefined;
-
-      legs.push({
-        walking,
-        line: !walking && typeof lineObj.name === 'string' ? lineObj.name.trim() : undefined,
-        product: !walking ? mapApiProduct(lineObj.product) : undefined,
-        direction: typeof rl.direction === 'string' ? rl.direction.trim() : undefined,
-        originName,
-        destinationName,
-        originLat,
-        originLon,
-        destLat,
-        destLon,
-        departure,
-        plannedDeparture,
-        arrival,
-        plannedArrival,
-        departureDelayMin: Math.round(depDelaySec / 60),
-        arrivalDelayMin: Math.round(arrDelaySec / 60),
-        departurePlatform,
-        cancelled: rl.cancelled === true,
-        distanceM: typeof rl.distance === 'number' ? Math.round(rl.distance) : undefined,
-        coords: extractPolylineCoords(rl, originLat, originLon, destLat, destLon),
-      });
-    }
-    if (legs.length === 0) continue;
-    const first = legs[0];
-    const last = legs[legs.length - 1];
-    const depTs = Date.parse(first.departure);
-    const arrTs = Date.parse(last.arrival);
-    const durationMin = Number.isFinite(depTs) && Number.isFinite(arrTs) ? Math.max(1, Math.round((arrTs - depTs) / 60_000)) : 0;
-    const transitLegCount = legs.filter((l) => !l.walking).length;
-    const delayMin = Math.max(0, ...legs.map((l) => Math.max(l.departureDelayMin, l.arrivalDelayMin)));
-
-    out.push({
-      id: typeof item.refreshToken === 'string' ? item.refreshToken : `${first.departure}:${last.arrival}:${i}`,
-      departure: first.departure,
-      arrival: last.arrival,
-      durationMin,
-      delayMin,
-      transfers: Math.max(0, transitLegCount - 1),
-      cancelled: legs.some((l) => l.cancelled),
-      legs,
-    });
-  }
-
-  return out.sort((a, b) => Date.parse(a.departure) - Date.parse(b.departure));
-}
-
-export async function searchTransitStops(query: string): Promise<StopSearchResult[]> {
+export async function searchTransitStops(query: string, signal?: AbortSignal): Promise<StopSearchResult[]> {
   const q = query.trim();
   if (q.length < 2) return [];
-  const url = `${TRANSPORT_API_BASE}/locations?query=${encodeURIComponent(q)}&results=8&stops=true&addresses=false&poi=false`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data: unknown = await res.json();
-  if (!Array.isArray(data)) return [];
-  return data
-    .filter((x): x is Record<string, unknown> => isRecord(x) && typeof x.id === 'string' && typeof x.name === 'string')
-    .map((x) => {
-      const { lat, lon } = extractLatLon(x);
-      return {
-        id: String(x.id),
-        name: String(x.name),
-        products: extractProductsMap(x.products),
-        lat,
-        lon,
-      };
-    });
+  const data = await transitRequest('v1/geocode', { text: q, type: 'STOP' }, signal);
+  return parseTransitPlaces(data).filter(isTransitStop).slice(0, 8).map(stopResult);
 }
 
 export async function searchTransitPlaces(query: string): Promise<PlaceSearchResult[]> {
   const q = query.trim();
   if (q.length < 2) return [];
-  const url = `${TRANSPORT_API_BASE}/locations?query=${encodeURIComponent(q)}&results=8&stops=true&addresses=true&poi=true`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data: unknown = await res.json();
-  if (!Array.isArray(data)) return [];
-  const out: PlaceSearchResult[] = [];
-  for (const x of data) {
-    if (!isRecord(x)) continue;
-    const { lat, lon } = extractLatLon(x);
-    if (lat === undefined || lon === undefined) continue;
-    const name =
-      typeof x.name === 'string' && x.name.trim()
-        ? x.name.trim()
-        : typeof x.address === 'string' && x.address.trim()
-          ? x.address.trim()
-          : '';
-    if (!name) continue;
-    const isStop = x.type === 'stop' || x.type === 'station';
-    const kind: PlaceSearchResult['kind'] = isStop ? 'stop' : x.poi === true ? 'poi' : 'address';
-    out.push({
-      id: isStop && typeof x.id === 'string' ? x.id : undefined,
-      name,
-      kind,
-      lat,
-      lon,
-      products: isStop ? extractProductsMap(x.products) : undefined,
-    });
-  }
-  return out;
+  const data = await transitRequest('v1/geocode', { text: q });
+  return parseTransitPlaces(data).slice(0, 8);
 }
 
-export async function nearbyTransitStops(lat: number, lon: number): Promise<StopSearchResult[]> {
-  const url = `${TRANSPORT_API_BASE}/locations/nearby?latitude=${lat}&longitude=${lon}&results=6&stops=true&poi=false`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data: unknown = await res.json();
-  if (!Array.isArray(data)) return [];
-  return data
-    .filter((x): x is Record<string, unknown> => isRecord(x) && typeof x.id === 'string' && typeof x.name === 'string')
-    .map((x) => {
-      const coords = extractLatLon(x);
-      return {
-        id: String(x.id),
-        name: String(x.name),
-        products: extractProductsMap(x.products),
-        distanceM: typeof x.distance === 'number' ? Math.round(x.distance) : undefined,
-        lat: coords.lat,
-        lon: coords.lon,
-      };
-    });
+export async function nearbyTransitStops(lat: number, lon: number, signal?: AbortSignal): Promise<StopSearchResult[]> {
+  if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) return [];
+  const data = await transitRequest('v1/reverse-geocode', { place: String(lat) + ',' + String(lon), type: 'STOP' }, signal);
+  return parseTransitPlaces(data)
+    .filter(isTransitStop)
+    .map((place) => ({ ...stopResult(place), distanceM: distanceToStop(lat, lon, place) }))
+    .sort((a, b) => a.distanceM - b.distanceM)
+    .slice(0, 6);
 }
 
 const depCache = new Map<string, { fetchedAt: number; data: LiveDeparture[] }>();
 const journeyCache = new Map<string, { fetchedAt: number; data: LiveJourney[] }>();
+const stopIdCache = new Map<string, string>();
 const CACHE_TTL_MS = 45_000;
 const JOURNEY_CACHE_TTL_MS = 90_000;
 
-export async function fetchStopDepartures(stopId: string, force = false): Promise<LiveDeparture[]> {
-  const cached = depCache.get(stopId);
-  if (!force && cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
-    return cached.data;
-  }
-  const url = `${TRANSPORT_API_BASE}/stops/${encodeURIComponent(stopId)}/departures?duration=90&results=24&remarks=true`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const json: unknown = await res.json();
-  const parsed = parseApiDepartures(json);
-  depCache.set(stopId, { fetchedAt: Date.now(), data: parsed });
+// Old backups have numeric HAFAS IDs. Keep saved boards intact and only use an unambiguous name match.
+async function resolveStopId(stop: Pick<DepartureStop, 'id' | 'name'>): Promise<string> {
+  if (!/^\d+$/.test(stop.id)) return stop.id;
+  const cached = stopIdCache.get(stop.id);
+  if (cached) return cached;
+  const normalize = (name: string) =>
+    name
+      .toLowerCase()
+      .replace(/\bhauptbahnhof\b/g, 'hbf')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const matches = (await searchTransitStops(stop.name)).filter((candidate) => normalize(candidate.name) === normalize(stop.name));
+  if (matches.length !== 1) throw new Error('Legacy transit stop could not be matched');
+  const resolved = matches[0].id;
+  stopIdCache.set(stop.id, resolved);
+  return resolved;
+}
+
+export async function fetchStopDepartures(stop: Pick<DepartureStop, 'id' | 'name'>, force = false): Promise<LiveDeparture[]> {
+  const cached = depCache.get(stop.id);
+  if (!force && cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) return cached.data;
+  const stopId = await resolveStopId(stop);
+  const json = await transitRequest('v6/stoptimes', { stopId, n: '24' });
+  const end = Date.now() + 90 * 60_000;
+  const parsed = parseApiDepartures(json).filter((departure) => Date.parse(departure.when) <= end);
+  depCache.set(stop.id, { fetchedAt: Date.now(), data: parsed });
   return parsed;
 }
 
-function appendEndpointParams(params: URLSearchParams, prefix: 'from' | 'to', place: RoutePlace) {
-  if (place.id) {
-    params.set(prefix, place.id);
-  } else {
-    params.set(`${prefix}.latitude`, String(place.lat));
-    params.set(`${prefix}.longitude`, String(place.lon));
-    params.set(`${prefix}.address`, place.name);
-  }
+function transitEndpoint(place: RoutePlace): string {
+  return place.id && !/^\d+$/.test(place.id) ? place.id : String(place.lat) + ',' + String(place.lon);
 }
 
 export async function fetchTransitJourneys(route: SavedRoute, force = false): Promise<LiveJourney[]> {
-  const cacheKey = `${route.from.id ?? `${route.from.lat},${route.from.lon}`}->${route.to.id ?? `${route.to.lat},${route.to.lon}`}`;
+  const fromPlace = transitEndpoint(route.from);
+  const toPlace = transitEndpoint(route.to);
+  const cacheKey = fromPlace + '->' + toPlace;
   const cached = journeyCache.get(cacheKey);
-  if (!force && cached && Date.now() - cached.fetchedAt < JOURNEY_CACHE_TTL_MS) {
-    return cached.data;
-  }
-  const params = new URLSearchParams({
-    results: '3',
-    polylines: 'true',
-    remarks: 'true',
-  });
-  appendEndpointParams(params, 'from', route.from);
-  appendEndpointParams(params, 'to', route.to);
-  const url = `${TRANSPORT_API_BASE}/journeys?${params.toString()}`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const json: unknown = await res.json();
+  if (!force && cached && Date.now() - cached.fetchedAt < JOURNEY_CACHE_TTL_MS) return cached.data;
+
+  const json = await transitRequest('v6/plan', { fromPlace, toPlace, numItineraries: '3' });
   const parsed = parseApiJourneys(json);
   journeyCache.set(cacheKey, { fetchedAt: Date.now(), data: parsed });
   return parsed;
@@ -638,12 +392,13 @@ export async function fetchTransitJourneys(route: SavedRoute, force = false): Pr
 export function useDeparturesStore() {
   const state = usePersisted(departuresStore);
 
-  const upsertStop = useCallback((stop: DepartureStop) => {
+  const upsertStop = useCallback((stop: DepartureStop, previousId = stop.id) => {
     departuresStore.set((cur) => {
       const clean = sanitizeStop(stop);
       if (!clean) return cur;
-      const idx = cur.stops.findIndex((s) => s.id === clean.id);
-      const stops = idx >= 0 ? cur.stops.map((s, i) => (i === idx ? clean : s)) : [...cur.stops, clean];
+      if (previousId !== clean.id && cur.stops.some((s) => s.id === clean.id)) return cur;
+      const idx = cur.stops.findIndex((s) => s.id === previousId);
+      const stops = idx < 0 ? [...cur.stops, clean] : cur.stops.map((s, i) => (i === idx ? clean : s));
       return { ...cur, stops };
     });
   }, []);
@@ -706,17 +461,20 @@ export function useLiveDepartures(stops: DepartureStop[]) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const stopKey = stops.map((s) => s.id).join(',');
+  const stopKey = JSON.stringify(stops.map(({ id, name }) => [id, name]));
 
   const refresh = useCallback(
     async (force = false) => {
       if (stops.length === 0) return;
       setLoading(true);
       try {
-        const entries = await Promise.all(stops.map(async (s) => [s.id, await fetchStopDepartures(s.id, force)] as const));
-        setByStop(Object.fromEntries(entries));
-        setError(null);
-        setUpdatedAt(new Date());
+        const results = await Promise.allSettled(stops.map(async (s) => [s.id, await fetchStopDepartures(s, force)] as const));
+        const entries = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+        if (entries.length) {
+          setByStop((previous) => ({ ...previous, ...Object.fromEntries(entries) }));
+          setUpdatedAt(new Date());
+        }
+        setError(entries.length === stops.length ? null : 'network');
       } catch {
         setError('network');
       } finally {
@@ -743,13 +501,13 @@ export function useLiveDepartures(stops: DepartureStop[]) {
   return { byStop, loading, error, updatedAt, refresh };
 }
 
-/** Live-polling hook for saved transit routes (auto-refreshes every 2 min while visible). */
+/** Live-polling hook for saved transit routes (auto-refreshes every 5 min while visible). */
 export function useLiveJourneys(routes: SavedRoute[]) {
   const [byRoute, setByRoute] = useState<Record<string, LiveJourney[]>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const routeKey = routes.map((r) => `${r.id}:${r.from.lat},${r.from.lon}->${r.to.lat},${r.to.lon}`).join('|');
+  const routeKey = JSON.stringify(routes.map((r) => [r.id, transitEndpoint(r.from), transitEndpoint(r.to)]));
 
   const refresh = useCallback(
     async (force = false) => {
@@ -776,7 +534,7 @@ export function useLiveJourneys(routes: SavedRoute[]) {
     }, 0);
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') void refresh(true);
-    }, 120_000);
+    }, 300_000);
     return () => {
       window.clearTimeout(initial);
       window.clearInterval(id);

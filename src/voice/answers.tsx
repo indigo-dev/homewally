@@ -367,7 +367,7 @@ export function DeparturesAnswer({ speak }: { speak: (t: string) => void }) {
       return;
     }
     let alive = true;
-    fetchStopDepartures(stop.id, true)
+    fetchStopDepartures(stop, true)
       .then((list) => {
         if (!alive) return;
         const filtered = filterDeparturesForStop(list, stop);

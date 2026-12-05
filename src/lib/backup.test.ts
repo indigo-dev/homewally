@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import { defaultConfig } from './config';
 import { DEFAULT_PERIODS } from './school';
@@ -55,9 +55,102 @@ async function loadModules() {
   };
 }
 
+describe('backup destination', () => {
+  afterEach(() => {
+    vi.doUnmock('../native/launcher');
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('opens the browser picker immediately and writes JSON to the selected file', async () => {
+    const { backup } = await loadModules();
+    const write = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn().mockResolvedValue(undefined);
+    const showSaveFilePicker = vi.fn().mockResolvedValue({ createWritable: async () => ({ write, close }) });
+    vi.stubGlobal('window', { showSaveFilePicker });
+
+    const saving = backup.exportBackup(defaultConfig());
+    expect(showSaveFilePicker).toHaveBeenCalledWith({
+      suggestedName: expect.stringMatching(/-\d{4}-\d{2}-\d{2}\.json$/),
+      types: [{ accept: { 'application/json': ['.json'] } }],
+    });
+    await expect(saving).resolves.toBe(true);
+    expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ app: 'family-calendar', data: expect.any(Object) });
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('treats dismissing the browser picker as cancellation', async () => {
+    const { backup } = await loadModules();
+    vi.stubGlobal('window', { showSaveFilePicker: vi.fn().mockRejectedValue(new DOMException('Dismissed', 'AbortError')) });
+    await expect(backup.exportBackup(defaultConfig())).resolves.toBe(false);
+  });
+
+  it('aborts a failed write and preserves the failure for the caller', async () => {
+    const { backup } = await loadModules();
+    const error = new DOMException('Disk full', 'QuotaExceededError');
+    const abort = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn();
+    vi.stubGlobal('window', {
+      showSaveFilePicker: async () => ({ createWritable: async () => ({ write: vi.fn().mockRejectedValue(error), close, abort }) }),
+    });
+    await expect(backup.exportBackup(defaultConfig())).rejects.toBe(error);
+    expect(close).not.toHaveBeenCalled();
+    expect(abort).toHaveBeenCalledOnce();
+  });
+
+  it('uses the standard download when the browser has no save picker', async () => {
+    const { backup } = await loadModules();
+    vi.useFakeTimers();
+    const anchor = { style: {}, click: vi.fn(), remove: vi.fn() };
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('document', { createElement: () => anchor, body: { appendChild: vi.fn() } });
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:backup');
+    const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    await expect(backup.exportBackup(defaultConfig())).resolves.toBe(true);
+    expect(createUrl.mock.calls[0][0]).toMatchObject({ type: 'application/json' });
+    expect(anchor).toMatchObject({ href: 'blob:backup', download: expect.stringMatching(/\.json$/) });
+    expect(anchor.click).toHaveBeenCalledOnce();
+    vi.runAllTimers();
+    expect(revokeUrl).toHaveBeenCalledWith('blob:backup');
+  });
+
+  it('passes the JSON to the Android document picker and preserves cancellation and errors', async () => {
+    const saveTextFile = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('Write failed'));
+    vi.doMock('../native/launcher', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('../native/launcher')>()),
+      isNative: true,
+      saveTextFile,
+    }));
+    const { backup } = await loadModules();
+    await expect(backup.exportBackup(defaultConfig())).resolves.toBe(true);
+    expect(saveTextFile).toHaveBeenCalledWith(
+      expect.stringMatching(/\.json$/),
+      expect.stringContaining('family-calendar'),
+      'application/json',
+    );
+    await expect(backup.exportBackup(defaultConfig())).resolves.toBe(false);
+    await expect(backup.exportBackup(defaultConfig())).rejects.toThrow('Write failed');
+  });
+});
+
 describe('full backup export & import', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('round-trips family finances and accepts older backups without finance data', async () => {
+    const { backup } = await loadModules();
+    const { financeStore } = await import('./finance');
+    const plan = { memberId: 'child', cents: 800, firstDate: '2026-12-05', frequency: 'monthly' as const };
+    const paid = { memberId: 'child', cents: 800, date: '2026-12-05', paidOn: '2026-12-06', period: 'month:2026-12' };
+    financeStore.set({ plans: [plan], paid: [paid], expenses: [] });
+    const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
+    financeStore.restore({});
+    backup.applyBackup(payload, vi.fn());
+    expect(financeStore.get()).toEqual({ plans: [plan], paid: [paid], expenses: [] });
+    backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
+    expect(financeStore.get().paid).toEqual([paid]);
   });
 
   it('exports and restores settings, timetables, and all module data while keeping the voice API key private', async () => {

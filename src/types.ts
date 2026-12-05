@@ -138,6 +138,8 @@ export interface CalEvent {
   birthdayAge?: number;
   /** built-in Mini-App ID that provided this event via the standardized calendar provider */
   sourceModuleId?: string;
+  /** Source events that follow the calendar's family member filter. */
+  calendarMemberScoped?: boolean;
   memberIds: string[];
 }
 

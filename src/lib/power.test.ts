@@ -164,6 +164,28 @@ describe('power settings & logic', () => {
     });
   });
 
+  it('allows a local wake-word test without opt-in or API key, while respecting quiet hours and platform', () => {
+    const settings = {
+      isNative: true,
+      hasApiKey: false,
+      wakeWord: false,
+      keepAwake: false,
+      power: DEFAULT_POWER_SETTINGS,
+      quietNow: false,
+    };
+    expect(computeWakeServiceConfig({ ...settings, testSessionId: 'test-1' })).toEqual({
+      wakeWord: true,
+      soundMonitor: false,
+      soundThreshold: 0,
+      keepCpuAwake: false,
+      wakeOnSound: false,
+      testSessionId: 'test-1',
+    });
+    expect(computeWakeServiceConfig({ ...settings, quietNow: true, testSessionId: 'test-1' })).toBeNull();
+    expect(computeWakeServiceConfig({ ...settings, isNative: false, testSessionId: 'test-1' })).toBeNull();
+    expect(computeWakeServiceConfig(settings)).toBeNull();
+  });
+
   it('persists under fc.power, restores cleanly, and resets with factory reset', async () => {
     vi.resetModules();
     const storage = fakeStorage();

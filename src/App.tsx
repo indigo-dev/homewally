@@ -62,6 +62,7 @@ const MealsModule = lazyNamed(() => import('./meals/MealsModule'), 'MealsModule'
 const TrainingModule = lazyNamed(() => import('./training/TrainingModule'), 'TrainingModule');
 const StudyModule = lazyNamed(() => import('./study/StudyModule'), 'StudyModule');
 const DeparturesModule = lazyNamed(() => import('./departures/DeparturesModule'), 'DeparturesModule');
+const FinanceModule = lazyNamed(() => import('./finance/FinanceModule'), 'FinanceModule');
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
 const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'SettingsPanel');
@@ -105,6 +106,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   training: TrainingModule,
   study: StudyModule,
   departures: DeparturesModule,
+  finance: FinanceModule,
   frame: FrameModule,
   games: GamesModule,
   ...(isNative ? { apps: AppsModule } : {}),
@@ -142,6 +144,8 @@ export function App() {
   const [wakeError, setWakeError] = useState<'permission' | 'failed' | null>(null);
   const [voiceActive, setVoiceActive] = useState(false);
   const voiceActiveRef = useRef(false);
+  const [wakeTestId, setWakeTestId] = useState<string | null>(null);
+  const [wakeTestError, setWakeTestError] = useState<{ id: string; permission: boolean } | null>(null);
 
   const wakeUp = useCallback(() => {
     lastInteraction.current = Date.now();
@@ -158,7 +162,7 @@ export function App() {
   });
 
   // keep the screen bright while a voice session (listening, thinking, answering) is active
-  useWakeLock(effectiveKeepAwake || voiceActive);
+  useWakeLock(effectiveKeepAwake || voiceActive || !!wakeTestId);
   useBatteryMonitor();
 
   // coordinate native foreground microphone service for "OK Wally" and/or silence-based auto-sleep
@@ -169,9 +173,10 @@ export function App() {
     keepAwake: settings.keepAwake,
     power,
     quietNow,
+    testSessionId: settingsOpen ? wakeTestId : null,
   });
   const wakeCfgKey = wakeCfg
-    ? `${wakeCfg.wakeWord}|${wakeCfg.soundMonitor}|${wakeCfg.soundThreshold}|${wakeCfg.keepCpuAwake}|${wakeCfg.wakeOnSound}`
+    ? `${wakeCfg.wakeWord}|${wakeCfg.soundMonitor}|${wakeCfg.soundThreshold}|${wakeCfg.keepCpuAwake}|${wakeCfg.wakeOnSound}|${wakeCfg.testSessionId ?? ''}`
     : 'off';
 
   useEffect(() => {
@@ -183,6 +188,11 @@ export function App() {
     let cancelled = false;
     void startWakeWord(wakeCfg).then((res) => {
       if (cancelled || res.ok) return;
+      if (wakeCfg.testSessionId) {
+        setWakeTestError({ id: wakeCfg.testSessionId, permission: res.code === 'PERMISSION_DENIED' });
+        setWakeTestId((id) => (id === wakeCfg.testSessionId ? null : id));
+        return;
+      }
       if (res.code === 'PERMISSION_DENIED') {
         if (wakeCfg.wakeWord) updateVoiceSettings({ wakeWord: false });
         setWakeError('permission');
@@ -579,6 +589,12 @@ export function App() {
                 <DeparturesModule />
               </>
             )}
+            {module === 'finance' && (
+              <>
+                <ModuleHeader title={t('titles.finance')} onSettings={() => openSettings('miniApps')} />
+                <FinanceModule />
+              </>
+            )}
             {module === 'apps' && isNative && (
               <>
                 <ModuleHeader title={t('titles.apps')} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
@@ -635,6 +651,7 @@ export function App() {
             lastInteraction.current = Date.now();
           }}
           wakeQuiet={quietNow}
+          wakeTestActive={!!wakeTestId}
           wakeError={wakeError}
           onDismissWakeError={() => setWakeError(null)}
         />
@@ -672,7 +689,9 @@ export function App() {
       {settingsOpen && (
         <Suspense fallback={null}>
           <SettingsPanel
+            key={settingsTab}
             initialTab={settingsTab}
+            wakeWordTest={{ quiet: quietNow, voiceBusy: voiceActive, error: wakeTestError, onSessionChange: setWakeTestId }}
             onOpenExtSettings={(extId) => {
               setSettingsOpen(false);
               goModule(toMiniAppModuleId(extId));

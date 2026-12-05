@@ -12,6 +12,8 @@ export interface WakeWordOptions {
   keepCpuAwake: boolean;
   /** wake the Android screen when room sound crosses soundThreshold */
   wakeOnSound: boolean;
+  /** Route detections to the local settings test instead of starting voice commands. */
+  testSessionId?: string;
 }
 
 export type WakeWordStartResult =
@@ -24,6 +26,7 @@ interface WakeWordPlugin {
   setScreenDim(opts: { dim: boolean }): Promise<void>;
   wakeScreen(): Promise<void>;
   addListener(event: 'wakeword', fn: (data: { keyword?: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'wakewordTest', fn: (data: { sessionId?: string; status?: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: 'soundActivity', fn: (data: { level?: number }) => void): Promise<PluginListenerHandle>;
 }
 
@@ -70,6 +73,18 @@ export function onWakeWord(fn: (keyword: string) => void): () => void {
   if (!isNative) return () => {};
   const handle = WakeWord.addListener('wakeword', (data) => fn(data?.keyword ?? ''));
   return () => void handle.then((h) => h.remove());
+}
+
+export type WakeWordTestStatus = 'ready' | 'detected' | 'failed';
+
+export async function onWakeWordTest(sessionId: string, fn: (status: WakeWordTestStatus) => void): Promise<() => void> {
+  if (!isNative) throw new Error('Wake word test is only available on Android');
+  const handle = await WakeWord.addListener('wakewordTest', (data) => {
+    if (data?.sessionId !== sessionId) return;
+    const status = data.status;
+    if (status === 'ready' || status === 'detected' || status === 'failed') fn(status);
+  });
+  return () => void handle.remove().catch(() => {});
 }
 
 export function onSoundActivity(fn: (level: number) => void): () => void {

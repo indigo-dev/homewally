@@ -10,6 +10,7 @@ import { useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled } from '../modules/registry';
 import type { BuiltInModuleId } from '../components/ModuleNav';
 import { t, locale, type MessageKey } from '../i18n';
+import { WakeWordTest, type WakeWordTestControls } from './WakeWordTest';
 
 type Test = { busy: true } | { busy: false; ok: boolean; text: string };
 
@@ -136,6 +137,19 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
+    id: 'finance',
+    module: 'finance',
+    icon: '💶',
+    titleKey: 'titles.finance',
+    items: [
+      {
+        id: 'finance',
+        labelKey: 'settings.voice.commands.navigation.finance.label',
+        exampleKey: 'settings.voice.commands.navigation.finance.example',
+      },
+    ],
+  },
+  {
     id: 'screensaver',
     icon: '🖼️',
     titleKey: 'settings.voice.commands.screensaver.title',
@@ -209,7 +223,7 @@ const PROVIDERS: { id: VoiceProviderId; labelKey: MessageKey }[] = [
 
 const inputStyle = { flex: 1, minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px' };
 
-export function VoiceTab() {
+export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls }) {
   const voice = useVoiceSettings();
   const [showCommands, setShowCommands] = useState(false);
   const [key, setKey] = useState(() => activeApiKey(voice));
@@ -393,6 +407,7 @@ export function VoiceTab() {
               />
             </Row>
           )}
+          {isNative && <WakeWordTest controls={wakeWordTest} />}
         </div>
       </Group>
 
