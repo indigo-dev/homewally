@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   getApps,
   isDefaultLauncher,
@@ -13,8 +13,12 @@ import { addAppTile } from '../lib/dashboard';
 import { useTapOrLongPress } from '../lib/hooks';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
+import { groupAppsByCategory } from './categories';
+import { DeviceInfoModal } from './DeviceInfoModal';
 import './apps.css';
 import { t, locale } from '../i18n';
+
+type AppsViewMode = 'all' | 'categories';
 
 function AppTile({ app, onLaunch, onMenu }: { app: InstalledApp; onLaunch: () => void; onMenu: () => void }) {
   const press = useTapOrLongPress(onLaunch, onMenu);
@@ -33,16 +37,18 @@ function AppTile({ app, onLaunch, onMenu }: { app: InstalledApp; onLaunch: () =>
 }
 
 /**
- * Module "Apps" (only in the Android app): all installed apps to start, e.g. Netflix or Disney+.
- * The home button brings you back to HomeWally afterwards.
+ * Module "Android" (only in the Android app): all installed apps (flat or grouped by category),
+ * centered search bar, quick Device Info dialog, and direct Android system settings.
  */
 export function AppsModule() {
   const [apps, setApps] = useState<InstalledApp[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<AppsViewMode>('all');
   const [isHome, setIsHome] = useState(true);
   const [menuApp, setMenuApp] = useState<InstalledApp | null>(null);
+  const [showDeviceInfo, setShowDeviceInfo] = useState(false);
 
   const load = useCallback(() => {
     getApps()
@@ -75,7 +81,8 @@ export function AppsModule() {
   }, [notice]);
 
   const q = query.trim().toLocaleLowerCase(locale());
-  const shown = (apps ?? []).filter((a) => !q || a.label.toLocaleLowerCase(locale()).includes(q));
+  const shown = useMemo(() => (apps ?? []).filter((a) => !q || a.label.toLocaleLowerCase(locale()).includes(q)), [apps, q]);
+  const grouped = useMemo(() => (viewMode === 'categories' ? groupAppsByCategory(shown) : []), [viewMode, shown]);
 
   const addToDashboard = (app: InstalledApp) => {
     addAppTile(app);
@@ -104,18 +111,61 @@ export function AppsModule() {
         </div>
       )}
       <div className="apps-bar">
-        <input
-          type="search"
-          value={query}
-          placeholder={t('apps.search')}
-          onChange={(e) => setQuery(e.target.value)}
-          enterKeyHint="search"
-        />
-        <button className="btn apps-settings-btn" onClick={() => openAndroidSettings()}>
-          <GlyphIcon glyph="⚙" name="gear" />
-          <span>{t('apps.systemSettings')}</span>
-        </button>
+        <div className="apps-bar-left">
+          <div className="segmented" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'all'}
+              className={viewMode === 'all' ? 'active' : ''}
+              onClick={() => setViewMode('all')}
+            >
+              {t('apps.tabAll')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'categories'}
+              className={viewMode === 'categories' ? 'active' : ''}
+              onClick={() => setViewMode('categories')}
+            >
+              {t('apps.tabCategories')}
+            </button>
+          </div>
+        </div>
+
+        <div className="apps-bar-center">
+          <div className="apps-search-box">
+            <span className="apps-search-icon" aria-hidden>
+              🔍
+            </span>
+            <input
+              type="search"
+              value={query}
+              placeholder={t('apps.search')}
+              onChange={(e) => setQuery(e.target.value)}
+              enterKeyHint="search"
+            />
+            {query && (
+              <button type="button" className="apps-search-clear" onClick={() => setQuery('')} aria-label={t('common.close')}>
+                ✕
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="apps-bar-right">
+          <button type="button" className="btn apps-settings-btn" onClick={() => setShowDeviceInfo(true)}>
+            <span aria-hidden>📱</span>
+            <span>{t('apps.deviceBtn')}</span>
+          </button>
+          <button type="button" className="btn apps-settings-btn" onClick={() => openAndroidSettings()}>
+            <GlyphIcon glyph="⚙" name="gear" />
+            <span>{t('apps.systemSettings')}</span>
+          </button>
+        </div>
       </div>
+
       {notice && (
         <div className="apps-notice" role="status">
           {notice}
@@ -124,16 +174,46 @@ export function AppsModule() {
       {error && <p className="empty">{error}</p>}
       {!error && apps === null && <div className="module-loading" aria-busy="true" />}
       {!error && apps !== null && shown.length === 0 && <p className="empty">{t('apps.none')}</p>}
-      <div className="apps-grid">
-        {shown.map((app) => (
-          <AppTile
-            key={`${app.packageName}/${app.activity}`}
-            app={app}
-            onLaunch={() => launchApp(app).catch(() => setError(t('apps.startFailed', { name: app.label })))}
-            onMenu={() => setMenuApp(app)}
-          />
-        ))}
-      </div>
+
+      {viewMode === 'all' ? (
+        <div className="apps-grid">
+          {shown.map((app) => (
+            <AppTile
+              key={`${app.packageName}/${app.activity}`}
+              app={app}
+              onLaunch={() => launchApp(app).catch(() => setError(t('apps.startFailed', { name: app.label })))}
+              onMenu={() => setMenuApp(app)}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="apps-cat-list">
+          {grouped.map(({ meta, apps: catApps }) => (
+            <section key={meta.id} className="apps-cat-section" style={{ '--cat-c': meta.color } as CSSProperties}>
+              <header className="apps-cat-head">
+                <span className="apps-cat-orb" aria-hidden>
+                  {meta.icon}
+                </span>
+                <h3>{t(`apps.categories.${meta.id}`)}</h3>
+                <span className="apps-cat-count">{catApps.length}</span>
+              </header>
+              <div className="apps-grid">
+                {catApps.map((app) => (
+                  <AppTile
+                    key={`${app.packageName}/${app.activity}`}
+                    app={app}
+                    onLaunch={() => launchApp(app).catch(() => setError(t('apps.startFailed', { name: app.label })))}
+                    onMenu={() => setMenuApp(app)}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {showDeviceInfo && <DeviceInfoModal appCount={apps?.length ?? 0} onClose={() => setShowDeviceInfo(false)} />}
+
       {menuApp && (
         <Modal onClose={() => setMenuApp(null)} label={menuApp.label}>
           <div className="modal app-menu">

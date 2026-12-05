@@ -1,5 +1,6 @@
 package io.github.indigodev.homewally;
 
+import android.app.ActivityManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -16,9 +17,13 @@ import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.BatteryManager;
 import android.os.Build;
+import android.os.Environment;
+import android.os.StatFs;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Base64;
 import android.util.DisplayMetrics;
+import android.view.Display;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -130,6 +135,9 @@ public class AppLauncherPlugin extends Plugin {
             app.put("label", label != null ? label.toString() : ri.activityInfo.packageName);
             boolean isSystem = (ri.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
             app.put("system", isSystem);
+            if (Build.VERSION.SDK_INT >= 26) {
+                app.put("category", ri.activityInfo.applicationInfo.category);
+            }
             if (withIcons) {
                 try {
                     app.put("icon", toDataUrl(ri.loadIcon(pm)));
@@ -298,6 +306,68 @@ public class AppLauncherPlugin extends Plugin {
             }
         }
         return ret;
+    }
+
+    /** Hardware, OS, memory, storage, display & uptime details for the Android Device Info dialog. */
+    @PluginMethod
+    public void getDeviceInfo(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("manufacturer", Build.MANUFACTURER != null ? Build.MANUFACTURER : "");
+        ret.put("model", Build.MODEL != null ? Build.MODEL : "");
+        ret.put("device", Build.DEVICE != null ? Build.DEVICE : "");
+        ret.put("androidVersion", Build.VERSION.RELEASE != null ? Build.VERSION.RELEASE : "");
+        ret.put("sdkInt", Build.VERSION.SDK_INT);
+        if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SECURITY_PATCH != null) {
+            ret.put("securityPatch", Build.VERSION.SECURITY_PATCH);
+        }
+        ret.put("hardware", Build.HARDWARE != null ? Build.HARDWARE : "");
+        if (Build.VERSION.SDK_INT >= 31 && Build.SOC_MODEL != null && !Build.SOC_MODEL.isEmpty()) {
+            ret.put("socModel", Build.SOC_MODEL);
+        }
+        ret.put("cpuCores", Runtime.getRuntime().availableProcessors());
+        if (Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0) {
+            ret.put("abi", Build.SUPPORTED_ABIS[0]);
+        }
+        ret.put("uptimeMs", SystemClock.elapsedRealtime());
+
+        try {
+            ActivityManager am = (ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) {
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                ret.put("ramTotalMb", Math.round(mi.totalMem / (1024.0 * 1024.0)));
+                ret.put("ramAvailMb", Math.round(mi.availMem / (1024.0 * 1024.0)));
+            }
+        } catch (Exception ignored) {
+            // optional
+        }
+
+        try {
+            StatFs stat = new StatFs(Environment.getDataDirectory().getPath());
+            double totalGb = (stat.getBlockCountLong() * (double) stat.getBlockSizeLong()) / (1024.0 * 1024.0 * 1024.0);
+            double availGb = (stat.getAvailableBlocksLong() * (double) stat.getBlockSizeLong()) / (1024.0 * 1024.0 * 1024.0);
+            ret.put("storageTotalGb", Math.round(totalGb * 10.0) / 10.0);
+            ret.put("storageAvailGb", Math.round(availGb * 10.0) / 10.0);
+        } catch (Exception ignored) {
+            // optional
+        }
+
+        try {
+            DisplayMetrics dm = getContext().getResources().getDisplayMetrics();
+            ret.put("screenWidthPx", dm.widthPixels);
+            ret.put("screenHeightPx", dm.heightPixels);
+            ret.put("densityDpi", dm.densityDpi);
+            if (getActivity() != null && getActivity().getWindowManager() != null) {
+                Display disp = getActivity().getWindowManager().getDefaultDisplay();
+                if (disp != null) {
+                    ret.put("refreshRateHz", Math.round(disp.getRefreshRate()));
+                }
+            }
+        } catch (Exception ignored) {
+            // optional
+        }
+
+        call.resolve(ret);
     }
 
     @Override
