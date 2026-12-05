@@ -93,7 +93,6 @@ const GROUPS: TabGroup[] = [
     tabs: [
       { id: 'device', icon: '📱' },
       { id: 'backup', icon: '💾' },
-      { id: 'about', icon: 'ℹ️' },
     ],
   },
 ];
@@ -169,7 +168,7 @@ export function SettingsPanel({
   }, [tab]);
 
   return (
-    <Modal onClose={onClose} label={t('settings.title')} dismissible={false}>
+    <Modal onClose={onClose} label={t('settings.title')}>
       <div className="modal settings">
         <nav className="settings-nav" aria-label={t('app.sections')}>
           <h2>{t('settings.title')}</h2>
@@ -219,9 +218,21 @@ export function SettingsPanel({
               ))}
             </>
           )}
-          <button type="button" className="settings-brand" onClick={() => setTab('about')}>
-            <strong>{t('app.title')}</strong>
-            <span>{t('app.tagline')}</span>
+          <button
+            type="button"
+            className={`settings-brand ${effectiveTab === 'about' ? 'active' : ''}`}
+            data-tab="about"
+            aria-current={effectiveTab === 'about' ? 'page' : undefined}
+            onPointerEnter={() => void TAB_LOADERS.about.preload()}
+            onClick={() => setTab('about')}
+          >
+            <span className="settings-brand-top">
+              <strong>{t('app.title')}</strong>
+              <span className="settings-brand-cta">
+                {t('settings.tabs.about')} <span aria-hidden>›</span>
+              </span>
+            </span>
+            <span className="settings-brand-tagline">{t('app.tagline')}</span>
             <small>{t('app.slogan')}</small>
           </button>
         </nav>
