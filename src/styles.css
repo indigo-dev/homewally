@@ -832,16 +832,15 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    scroll-snap-type: y mandatory;
+    scroll-snap-type: none;
     touch-action: pan-y;
     transform: translateZ(0);
-    will-change: transform;
+    will-change: scroll-position;
   }
   .month-row {
     flex: none;
     border-bottom: 1px solid var(--line);
     min-height: 0;
-    scroll-snap-align: start;
   }
   .month-dayhead {
     display: flex;
@@ -912,10 +911,10 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    scroll-snap-type: y mandatory;
+    scroll-snap-type: none;
     touch-action: pan-y;
     transform: translateZ(0);
-    will-change: transform;
+    will-change: scroll-position;
   }
   .year-row {
     flex: none;
@@ -923,7 +922,6 @@
     gap: 22px;
     padding: 8px 0;
     min-height: 0;
-    scroll-snap-align: start;
   }
   .year-month {
     display: flex;
@@ -1642,8 +1640,10 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
-    contain: layout style paint;
+    touch-action: pan-y;
+    contain: layout style;
     transform: translateZ(0);
+    will-change: scroll-position;
   }
   .settings-nav h2 {
     font-size: 1.25rem;
@@ -1670,6 +1670,7 @@
     text-align: left;
     font-weight: 600;
     color: var(--text);
+    touch-action: pan-y;
     transition: background 0.15s;
   }
   .settings-nav-item:hover {
@@ -1792,6 +1793,7 @@
       border-right: 0;
       border-bottom: 1px solid var(--line);
       overflow-x: auto;
+      touch-action: pan-x;
     }
     .settings-nav h2,
     .settings-nav-group,
@@ -1801,6 +1803,7 @@
     .settings-nav-item {
       flex: none;
       min-height: 40px;
+      touch-action: pan-x;
     }
     .settings-head,
     .settings-body {
