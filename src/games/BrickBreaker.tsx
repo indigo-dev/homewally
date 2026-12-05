@@ -231,71 +231,77 @@ export function BrickBreaker({ player }: { player: string }) {
       }
     }
 
-    // Bricks (distinct material rendering: Neon translucent glass + halo glow, Pastel frosted matte glass, Arcade metallic bevel)
+    // Bricks (refined modern finish: fine crisp rims, subtle glass sheen & clean geometry)
     for (const br of g.bricks) {
       const col = brickColorFor(br.color, th.bricks);
       if (isNeon) {
-        // Outer neon aura halo
         ctx.save();
-        ctx.globalAlpha = 0.28;
+        // Subtle outer neon glow
+        ctx.globalAlpha = 0.18;
         ctx.strokeStyle = col;
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.roundRect(br.x - 0.3, br.y - 0.3, br.w + 0.6, br.h + 0.6, 1.5);
+        ctx.roundRect(br.x - 0.15, br.y - 0.15, br.w + 0.3, br.h + 0.3, 1.5);
         ctx.stroke();
         // Translucent tinted glass body
-        ctx.globalAlpha = 0.24;
+        ctx.globalAlpha = 0.22;
         ctx.fillStyle = col;
         ctx.beginPath();
-        ctx.roundRect(br.x, br.y, br.w, br.h, 1.4);
+        ctx.roundRect(br.x, br.y, br.w, br.h, 1.5);
         ctx.fill();
-        // Crisp bright neon rim
-        ctx.globalAlpha = 0.96;
+        // Ultra-crisp thin neon rim
+        ctx.globalAlpha = 0.92;
         ctx.strokeStyle = col;
-        ctx.lineWidth = 0.7;
+        ctx.lineWidth = 0.36;
         ctx.stroke();
-        // Diagonal glass reflection sheen
-        ctx.globalAlpha = 0.22;
+        // Fine top edge sheen
+        ctx.globalAlpha = 0.26;
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.moveTo(br.x + 1.2, br.y + 0.4);
-        ctx.lineTo(br.x + Math.min(br.w - 1, 6.2), br.y + 0.4);
-        ctx.lineTo(br.x + 3.6, br.y + br.h - 0.4);
-        ctx.lineTo(br.x + 0.8, br.y + br.h - 0.4);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillRect(br.x + 1.2, br.y + 0.35, br.w - 2.4, 0.35);
         ctx.restore();
       } else if (isPastel) {
-        // Frosted milky matte ceramic-glass look
+        // Frosted satin matte glass with hairline rim
         ctx.save();
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = 0.84;
         ctx.fillStyle = col;
         ctx.beginPath();
-        ctx.roundRect(br.x, br.y, br.w, br.h, 1.8);
+        ctx.roundRect(br.x, br.y, br.w, br.h, 1.7);
         ctx.fill();
-        ctx.globalAlpha = 0.55;
-        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-        ctx.lineWidth = 0.5;
+        ctx.globalAlpha = 0.45;
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 0.28;
         ctx.stroke();
+        ctx.globalAlpha = 0.25;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(br.x + 1.2, br.y + 0.35, br.w - 2.4, 0.4);
         ctx.restore();
       } else {
-        // Glossy metallic/enamel beveled bricks (Arcade & Sunset)
+        // Sleek modern satin bricks with subtle top light & hairline border (Arcade & Sunset)
+        ctx.save();
         ctx.fillStyle = col;
         ctx.beginPath();
-        ctx.roundRect(br.x, br.y, br.w, br.h, 1.2);
+        ctx.roundRect(br.x, br.y, br.w, br.h, 1.5);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.32)';
-        ctx.fillRect(br.x + 0.8, br.y + 0.45, br.w - 1.6, 0.95);
-        ctx.fillStyle = 'rgba(0,0,0,0.22)';
-        ctx.fillRect(br.x + 0.8, br.y + br.h - 1.1, br.w - 1.6, 0.7);
+        // Soft vertical sheen
+        const grad = ctx.createLinearGradient(br.x, br.y, br.x, br.y + br.h);
+        grad.addColorStop(0, 'rgba(255,255,255,0.24)');
+        grad.addColorStop(0.5, 'rgba(255,255,255,0.03)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.16)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        // Ultra-thin refined rim
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.lineWidth = 0.3;
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Armor border / crack on multi-hit bricks
       if (br.maxHp > 1) {
-        ctx.strokeStyle = br.hp === 1 ? 'rgba(255,255,255,0.85)' : isNeon ? '#ffffff' : 'rgba(255,255,255,0.65)';
-        ctx.lineWidth = 0.55;
+        ctx.strokeStyle = br.hp === 1 ? 'rgba(255,255,255,0.82)' : isNeon ? '#ffffff' : 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 0.36;
         ctx.beginPath();
-        ctx.roundRect(br.x + 0.3, br.y + 0.3, br.w - 0.6, br.h - 0.6, 1);
+        ctx.roundRect(br.x + 0.25, br.y + 0.25, br.w - 0.5, br.h - 0.5, 1.3);
         ctx.stroke();
         if (br.hp === 1) {
           ctx.beginPath();

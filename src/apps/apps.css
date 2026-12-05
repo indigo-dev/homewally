@@ -252,18 +252,15 @@
     border: 1px solid var(--line);
   }
   .dev-bat-card {
-    --bat-c: var(--ok);
+    --bat-c: var(--accent);
     display: flex;
     flex-direction: column;
     gap: 12px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--bat-c) 12%, var(--surface-2)), var(--surface-2));
-    border-color: color-mix(in srgb, var(--bat-c) 30%, var(--line));
-  }
-  .dev-bat-card.tone-warn {
-    --bat-c: #f59e0b;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--surface-2)), var(--surface-2));
+    border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
   }
   .dev-bat-card.tone-low {
-    --bat-c: var(--danger);
+    --bat-c: color-mix(in srgb, var(--danger) 75%, var(--accent));
   }
   .dev-bat-top {
     display: flex;

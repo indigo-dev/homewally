@@ -259,6 +259,351 @@
     fill: #fb7185;
   }
 
+  /* ---- Live theme-aware GameArt previews (matches the selected per-game theme on Start screens) ---- */
+  .game-art[data-game-theme],
+  .game-art[data-game-theme] rect,
+  .game-art[data-game-theme] circle,
+  .game-art[data-game-theme] path,
+  .game-art[data-game-theme] line {
+    transition:
+      background 0.22s ease,
+      fill 0.22s ease,
+      stroke 0.22s ease,
+      opacity 0.22s ease;
+  }
+
+  /* Mines */
+  .art-mines[data-game-theme='meadow'] {
+    background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+  }
+  .art-mines[data-game-theme='meadow'] .a-closed {
+    fill: #22c55e;
+  }
+  .art-mines[data-game-theme='meadow'] .a-open {
+    fill: rgba(21, 128, 61, 0.14);
+  }
+  .art-mines[data-game-theme='ocean'] {
+    background: linear-gradient(135deg, #0c4a6e, #082f49);
+  }
+  .art-mines[data-game-theme='ocean'] .a-closed {
+    fill: #0ea5e9;
+  }
+  .art-mines[data-game-theme='ocean'] .a-open {
+    fill: rgba(186, 230, 253, 0.14);
+  }
+  .art-mines[data-game-theme='volcano'] {
+    background: linear-gradient(135deg, #29130f, #431407);
+  }
+  .art-mines[data-game-theme='volcano'] .a-closed {
+    fill: #ea580c;
+  }
+  .art-mines[data-game-theme='volcano'] .a-open {
+    fill: rgba(254, 215, 170, 0.14);
+  }
+
+  /* Tiles */
+  .art-tiles[data-game-theme='night'] {
+    background: linear-gradient(135deg, #1e1b4b, #0f172a);
+  }
+  .art-tiles[data-game-theme='night'] .a-tile {
+    fill: #312e81;
+    stroke: #6366f1;
+  }
+  .art-tiles[data-game-theme='night'] .a-tile-side {
+    fill: #1e1b4b;
+  }
+  .art-tiles[data-game-theme='nature'] {
+    background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  }
+  .art-tiles[data-game-theme='nature'] .a-tile {
+    fill: #fefce8;
+    stroke: #86efac;
+  }
+  .art-tiles[data-game-theme='nature'] .a-tile-side {
+    fill: #15803d;
+  }
+  .art-tiles[data-game-theme='ocean'] {
+    background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+  }
+  .art-tiles[data-game-theme='ocean'] .a-tile {
+    fill: #f0f9ff;
+    stroke: #38bdf8;
+  }
+  .art-tiles[data-game-theme='ocean'] .a-tile-side {
+    fill: #0369a1;
+  }
+
+  /* Gems */
+  .art-gems[data-game-theme='fruits'] {
+    background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  }
+  .art-gems[data-game-theme='fruits'] .g0 {
+    fill: #ef4444;
+  }
+  .art-gems[data-game-theme='fruits'] .g1 {
+    fill: #f97316;
+  }
+  .art-gems[data-game-theme='fruits'] .g2 {
+    fill: #eab308;
+  }
+  .art-gems[data-game-theme='fruits'] .g3 {
+    fill: #22c55e;
+  }
+  .art-gems[data-game-theme='fruits'] .g4 {
+    fill: #a855f7;
+  }
+  .art-gems[data-game-theme='fruits'] .g5 {
+    fill: #ec4899;
+  }
+  .art-gems[data-game-theme='space'] {
+    background: linear-gradient(135deg, #090d1f, #1e1b4b);
+  }
+  .art-gems[data-game-theme='space'] .g0 {
+    fill: #38bdf8;
+  }
+  .art-gems[data-game-theme='space'] .g1 {
+    fill: #c084fc;
+  }
+  .art-gems[data-game-theme='space'] .g2 {
+    fill: #34d399;
+  }
+  .art-gems[data-game-theme='space'] .g3 {
+    fill: #fbbf24;
+  }
+  .art-gems[data-game-theme='space'] .g4 {
+    fill: #fb7185;
+  }
+  .art-gems[data-game-theme='space'] .g5 {
+    fill: #818cf8;
+  }
+  .art-gems[data-game-theme='pastel'] {
+    background: linear-gradient(135deg, #fdf2f8, #eff6ff);
+  }
+  .art-gems[data-game-theme='pastel'] .g0 {
+    fill: #fda4af;
+  }
+  .art-gems[data-game-theme='pastel'] .g1 {
+    fill: #fdba74;
+  }
+  .art-gems[data-game-theme='pastel'] .g2 {
+    fill: #fde047;
+  }
+  .art-gems[data-game-theme='pastel'] .g3 {
+    fill: #86efac;
+  }
+  .art-gems[data-game-theme='pastel'] .g4 {
+    fill: #93c5fd;
+  }
+  .art-gems[data-game-theme='pastel'] .g5 {
+    fill: #d8b4fe;
+  }
+
+  /* Paddle */
+  .art-paddle[data-game-theme='court'] .a-field {
+    fill: #15803d;
+  }
+  .art-paddle[data-game-theme='court'] .a-left {
+    fill: #fef08a;
+  }
+  .art-paddle[data-game-theme='court'] .a-right {
+    fill: #ffffff;
+  }
+  .art-paddle[data-game-theme='ice'] .a-field {
+    fill: #e0f2fe;
+  }
+  .art-paddle[data-game-theme='ice'] .a-net {
+    stroke: rgba(14, 116, 144, 0.35);
+  }
+  .art-paddle[data-game-theme='ice'] .a-left {
+    fill: #ef4444;
+  }
+  .art-paddle[data-game-theme='ice'] .a-right {
+    fill: #2563eb;
+  }
+  .art-paddle[data-game-theme='ice'] .a-ball {
+    fill: #0f172a;
+  }
+  .art-paddle[data-game-theme='retro'] .a-field {
+    fill: #050805;
+  }
+  .art-paddle[data-game-theme='retro'] .a-net {
+    stroke: rgba(74, 222, 128, 0.45);
+  }
+  .art-paddle[data-game-theme='retro'] .a-left,
+  .art-paddle[data-game-theme='retro'] .a-right,
+  .art-paddle[data-game-theme='retro'] .a-ball {
+    fill: #4ade80;
+  }
+
+  /* BrickBreaker */
+  .art-bricks[data-game-theme='neon'] .a-field {
+    fill: #050816;
+  }
+  .art-bricks[data-game-theme='neon'] .a-dot {
+    fill-opacity: 0.28;
+    stroke-width: 0.8;
+  }
+  .art-bricks[data-game-theme='neon'] .d0 {
+    fill: #22d3ee;
+    stroke: #22d3ee;
+  }
+  .art-bricks[data-game-theme='neon'] .d1 {
+    fill: #f472b6;
+    stroke: #f472b6;
+  }
+  .art-bricks[data-game-theme='neon'] .d2 {
+    fill: #a78bfa;
+    stroke: #a78bfa;
+  }
+  .art-bricks[data-game-theme='neon'] .d3 {
+    fill: #4ade80;
+    stroke: #4ade80;
+  }
+  .art-bricks[data-game-theme='neon'] .d4 {
+    fill: #fbbf24;
+    stroke: #fbbf24;
+  }
+  .art-bricks[data-game-theme='neon'] .a-right {
+    fill: #22d3ee;
+  }
+  .art-bricks[data-game-theme='pastel'] .a-field {
+    fill: #f5f3ff;
+  }
+  .art-bricks[data-game-theme='pastel'] .d0 {
+    fill: #fda4af;
+  }
+  .art-bricks[data-game-theme='pastel'] .d1 {
+    fill: #fdba74;
+  }
+  .art-bricks[data-game-theme='pastel'] .d2 {
+    fill: #86efac;
+  }
+  .art-bricks[data-game-theme='pastel'] .d3 {
+    fill: #93c5fd;
+  }
+  .art-bricks[data-game-theme='pastel'] .d4 {
+    fill: #d8b4fe;
+  }
+  .art-bricks[data-game-theme='pastel'] .a-right {
+    fill: #8b5cf6;
+  }
+  .art-bricks[data-game-theme='pastel'] .a-left {
+    fill: #ec4899;
+  }
+  .art-bricks[data-game-theme='sunset'] .a-field {
+    fill: #2e1065;
+  }
+  .art-bricks[data-game-theme='sunset'] .d0 {
+    fill: #fb7185;
+  }
+  .art-bricks[data-game-theme='sunset'] .d1 {
+    fill: #fb923c;
+  }
+  .art-bricks[data-game-theme='sunset'] .d2 {
+    fill: #fbbf24;
+  }
+  .art-bricks[data-game-theme='sunset'] .d3 {
+    fill: #f472b6;
+  }
+  .art-bricks[data-game-theme='sunset'] .d4 {
+    fill: #c084fc;
+  }
+  .art-bricks[data-game-theme='sunset'] .a-right {
+    fill: #fbbf24;
+  }
+
+  /* Rockets */
+  .art-rockets[data-game-theme='desert'] .a-field {
+    fill: #fed7aa;
+  }
+  .art-rockets[data-game-theme='desert'] .a-hill {
+    fill: #d97706;
+  }
+  .art-rockets[data-game-theme='desert'] .a-arc {
+    stroke: #9a3412;
+  }
+  .art-rockets[data-game-theme='arctic'] .a-field {
+    fill: #bae6fd;
+  }
+  .art-rockets[data-game-theme='arctic'] .a-hill {
+    fill: #f8fafc;
+  }
+  .art-rockets[data-game-theme='arctic'] .a-arc {
+    stroke: #0369a1;
+  }
+  .art-rockets[data-game-theme='cyber'] .a-field {
+    fill: #0f0728;
+  }
+  .art-rockets[data-game-theme='cyber'] .a-hill {
+    fill: #3b0764;
+  }
+  .art-rockets[data-game-theme='cyber'] .a-left {
+    fill: #22d3ee;
+  }
+  .art-rockets[data-game-theme='cyber'] .a-right {
+    fill: #f472b6;
+  }
+  .art-rockets[data-game-theme='cyber'] .a-arc {
+    stroke: #4ade80;
+  }
+
+  /* Pool */
+  .art-pool[data-game-theme='tournament'] .a-pool-rail {
+    fill: #1e293b;
+  }
+  .art-pool[data-game-theme='tournament'] .a-pool-felt {
+    fill: #1d4ed8;
+  }
+  .art-pool[data-game-theme='neon'] .a-pool-rail {
+    fill: #020617;
+    stroke: #22d3ee;
+    stroke-width: 1.5;
+  }
+  .art-pool[data-game-theme='neon'] .a-pool-felt {
+    fill: #0f172a;
+  }
+  .art-pool[data-game-theme='slate'] .a-pool-rail {
+    fill: #334155;
+  }
+  .art-pool[data-game-theme='slate'] .a-pool-felt {
+    fill: #475569;
+  }
+
+  /* Minigolf */
+  .art-minigolf[data-game-theme='club'] .a-golf-frame {
+    fill: #78350f;
+  }
+  .art-minigolf[data-game-theme='club'] .a-golf-turf {
+    fill: #16a34a;
+  }
+  .art-minigolf[data-game-theme='club'] .a-golf-wall {
+    fill: #92400e;
+  }
+  .art-minigolf[data-game-theme='dune'] .a-golf-frame {
+    fill: #b45309;
+  }
+  .art-minigolf[data-game-theme='dune'] .a-golf-turf {
+    fill: #65a30d;
+  }
+  .art-minigolf[data-game-theme='dune'] .a-golf-wall {
+    fill: #f59e0b;
+  }
+  .art-minigolf[data-game-theme='night'] .a-golf-frame {
+    fill: #020617;
+  }
+  .art-minigolf[data-game-theme='night'] .a-golf-turf {
+    fill: #064e3b;
+  }
+  .art-minigolf[data-game-theme='night'] .a-golf-wall {
+    fill: #1e293b;
+  }
+  .art-minigolf[data-game-theme='night'] .a-golf-gate {
+    fill: #22d3ee;
+  }
+  .art-minigolf[data-game-theme='night'] .a-golf-flag {
+    fill: #f472b6;
+  }
+
   /* ---------------------------------------------------------------- highscore board */
   .games-hs-wrap {
     flex: 1;

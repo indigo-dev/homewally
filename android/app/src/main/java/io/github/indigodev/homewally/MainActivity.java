@@ -12,7 +12,7 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
-    private boolean isForeground = false;
+    private boolean isStarted = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -52,15 +52,15 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        isForeground = true;
+    public void onStart() {
+        super.onStart();
+        isStarted = true;
     }
 
     @Override
-    public void onPause() {
-        isForeground = false;
-        super.onPause();
+    public void onStop() {
+        isStarted = false;
+        super.onStop();
     }
 
     @Override
@@ -68,9 +68,10 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         applyWakeIntent(intent);
-        // Only jump to the Dashboard when Home is pressed while HomeWally is ALREADY in the foreground.
-        // Returning from another app resumes whichever HomeWally section was open last.
-        if (isForeground && intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME)) {
+        // Only jump to the Dashboard when Home is pressed while HomeWally is ALREADY visible (started).
+        // Android calls onPause() before onNewIntent() on singleTask activities, so onStart/onStop
+        // reliably distinguishes "already in HomeWally" from "returning from another app".
+        if (isStarted && intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME)) {
             if (getBridge() != null) {
                 getBridge().triggerWindowJSEvent("homewallyhome");
             }
