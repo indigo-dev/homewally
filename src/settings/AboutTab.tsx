@@ -8,7 +8,7 @@ import { Group } from './controls';
 export const ABOUT_LINKS = {
   repo: 'https://github.com/indigo-dev/homewally',
   issues: 'https://github.com/indigo-dev/homewally/issues',
-  miniApps: 'https://github.com/indigo-dev/homewally#readme',
+  miniApps: 'https://github.com/indigo-dev/homewally/blob/main/docs/WAPPS.md',
   privacy: './privacy.html',
 } as const;
 

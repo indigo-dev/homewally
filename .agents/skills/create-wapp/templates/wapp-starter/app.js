@@ -2,7 +2,7 @@
   const hw = window.HomeWally;
   const STRINGS = {
     de: {
-      title: 'Meine Mini-App',
+      title: 'Meine Wapp',
       subtitle: 'Nutzt HomeWally-Design-Tokens, Speicher & Dashboard-Widget.',
       settings: 'Einstellungen',
       done: 'Fertig',
@@ -11,7 +11,7 @@
       widgetLabel: 'Aktueller Stand',
     },
     en: {
-      title: 'My Mini-App',
+      title: 'My Wapp',
       subtitle: 'Uses HomeWally design tokens, storage & dashboard widget.',
       settings: 'Settings',
       done: 'Done',

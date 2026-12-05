@@ -157,7 +157,7 @@ export interface Command {
   screensaver?: ScreensaverAction;
   /** name of an installed Android app to launch (e.g. "Netflix", "Spotify") */
   launchApp?: string;
-  /** installed external `.wma` Mini-App name to open */
+  /** installed external `.wapp` Wapp name to open */
   openMiniApp?: string;
   /** short message when nothing else fits */
   reply?: string;
@@ -181,7 +181,7 @@ export interface VoiceContext {
   birthdaysCalendarEnabled?: boolean;
   /** labels of installed Android apps (native app only, empty in browser PWA) */
   apps?: string[];
-  /** names of installed external HomeWally Mini-Apps */
+  /** names of installed external HomeWally Wally Apps (Wapps) */
   miniApps?: string[];
 }
 
@@ -314,7 +314,7 @@ export const COMMAND_SCHEMA = {
     },
     openMiniApp: {
       type: 'STRING',
-      description: 'Name of an installed HomeWally Mini-App to open. Empty if none.',
+      description: 'Name of an installed HomeWally Wally App (Wapp) to open. Empty if none.',
     },
     reply: { type: 'STRING' },
   },
@@ -349,7 +349,7 @@ function germanPrompt(ctx: VoiceContext): string {
     `Lokale Termine: ${quoted(ctx.localEvents ?? [], 'keine')}.`,
     `Geburtstage: ${quoted(ctx.birthdays ?? [], 'keine')}.`,
     ...(ctx.apps?.length ? [`Installierte Apps auf diesem Gerät: ${list(ctx.apps, 'keine')}.`] : []),
-    ...(ctx.miniApps?.length ? [`Installierte HomeWally Mini-Apps: ${list(ctx.miniApps, 'keine')}.`] : []),
+    ...(ctx.miniApps?.length ? [`Installierte HomeWally Wally Apps (Wapps): ${list(ctx.miniApps, 'keine')}.`] : []),
     '',
     'Es gibt drei Arten von Bitten – halte sie streng auseinander:',
     '1. ÄNDERN (Einkaufsliste, To-dos, lokaler Familienkalender, Geburtstagskalender)',
@@ -402,7 +402,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  Sonst "none". Zum Starten/Beenden von Standby NICHT show.module "frame" nutzen (das öffnet nur die Standby-Verwaltung).',
     '- launchApp: Name einer Android-App, die gestartet werden soll ("starte Netflix", "öffne Spotify", "mach YouTube auf").',
     '  Passt eine App aus den installierten Apps oben, nimm genau deren Schreibweise. Nicht für HomeWally-Bereiche oder eingebaute Spiele (Minenfeld, Steinpaare, Juwelenreihe, Paddel-Duell, Steinebrecher, Raketen-Duell, Billard, Minigolf) nutzen – dafür gilt show.',
-    '- openMiniApp: Name einer installierten HomeWally Mini-App aus der Liste oben, wenn sie geöffnet werden soll (sonst leer).',
+    '- openMiniApp: Name einer installierten HomeWally Wally App (Wapp) aus der Liste oben, wenn sie geöffnet werden soll (sonst leer).',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -424,7 +424,7 @@ function englishPrompt(ctx: VoiceContext): string {
     `Local events: ${quoted(ctx.localEvents ?? [], 'none')}.`,
     `Birthdays: ${quoted(ctx.birthdays ?? [], 'none')}.`,
     ...(ctx.apps?.length ? [`Installed apps on this device: ${list(ctx.apps, 'none')}.`] : []),
-    ...(ctx.miniApps?.length ? [`Installed HomeWally Mini-Apps: ${list(ctx.miniApps, 'none')}.`] : []),
+    ...(ctx.miniApps?.length ? [`Installed HomeWally Wally Apps (Wapps): ${list(ctx.miniApps, 'none')}.`] : []),
     '',
     'There are three kinds of request – keep them strictly apart:',
     '1. CHANGE (shopping list, to-dos, local family calendar, birthdays calendar)',
@@ -477,7 +477,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  Otherwise "none". Do NOT use show.module "frame" to start or stop Standby ("frame" only opens the Standby setup view).',
     '- launchApp: name of an Android app to launch ("open Netflix", "start Spotify", "launch YouTube").',
     '  If an app from the installed apps list above matches, use its exact spelling. Do NOT use this for HomeWally sections or built-in games (Minefield, Tile pairs, Gem row, Paddle duel, Brick breaker, Rocket duel, Billiards, Mini golf) – use show for those.',
-    '- openMiniApp: name of an installed HomeWally Mini-App from the list above to open (empty otherwise).',
+    '- openMiniApp: name of an installed HomeWally Wally App (Wapp) from the list above to open (empty otherwise).',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',

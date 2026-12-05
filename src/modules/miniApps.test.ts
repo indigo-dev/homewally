@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import { isAllowedMiniAppUrl, parseManifest, pickLocalized, sanitizeArchivePath } from './manifest';
-import { buildSrcDocHtml, parseWmaPackage } from './package';
+import { buildSrcDocHtml, parseWappPackage } from './package';
 import { createZip, readZip } from './zip';
 
 const encoder = new TextEncoder();
 
-describe('HomeWally Mini-Apps manifest & constraints', () => {
+describe('HomeWally Wapps manifest & constraints', () => {
   it('validates valid manifests and strips unsafe hosts or invalid permissions', () => {
     const manifest = parseManifest({
       schemaVersion: 1,
@@ -46,7 +46,7 @@ describe('HomeWally Mini-Apps manifest & constraints', () => {
   });
 });
 
-describe('HomeWally .wma ZIP archive & sandboxed HTML builder', () => {
+describe('HomeWally .wapp ZIP archive & sandboxed HTML builder', () => {
   it('packs, reads, validates, and builds a CSP-protected srcdoc bundle', async () => {
     const zipBytes = createZip([
       {
@@ -78,7 +78,7 @@ describe('HomeWally .wma ZIP archive & sandboxed HTML builder', () => {
     const unzipped = await readZip(zipBytes);
     expect(unzipped.size).toBe(5);
 
-    const pkg = await parseWmaPackage(zipBytes);
+    const pkg = await parseWappPackage(zipBytes);
     expect(pkg.manifest.id).toBe('study-timer');
 
     const html = buildSrcDocHtml(pkg.manifest, pkg.files, 'ch-test', {
@@ -99,7 +99,7 @@ describe('HomeWally .wma ZIP archive & sandboxed HTML builder', () => {
 
   it('rejects archives missing manifest.json or entry HTML', async () => {
     const noManifest = createZip([{ name: 'app.html', data: encoder.encode('<h1>Hi</h1>') }]);
-    await expect(parseWmaPackage(noManifest)).rejects.toThrow(/manifest\.json/i);
+    await expect(parseWappPackage(noManifest)).rejects.toThrow(/manifest\.json/i);
 
     const noEntry = createZip([
       {
@@ -107,11 +107,11 @@ describe('HomeWally .wma ZIP archive & sandboxed HTML builder', () => {
         data: encoder.encode(JSON.stringify({ schemaVersion: 1, id: 'demo-app', name: 'Demo', entry: 'missing.html' })),
       },
     ]);
-    await expect(parseWmaPackage(noEntry)).rejects.toThrow(/missing\.html/i);
+    await expect(parseWappPackage(noEntry)).rejects.toThrow(/missing\.html/i);
   });
 });
 
-describe('Mini-App stores, order, and registry helpers', () => {
+describe('Wapp stores, order, and registry helpers', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', fakeStorage());
     vi.resetModules();
