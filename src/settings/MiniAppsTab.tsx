@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { GlyphIcon, type IconName } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { MODULES, moduleOrderStore, moveModuleInOrder, moveModuleToIndex, type ModuleId } from '../components/ModuleNav';
 import { updateGamesSettings, useGamesSettings } from '../games/store';
@@ -288,7 +289,7 @@ export function MiniAppsTab() {
                     </svg>
                   </button>
                   <span className="miniapp-row-icon" aria-hidden>
-                    {icon}
+                    {ext ? icon : <GlyphIcon glyph={icon} name={builtIn!.id as IconName} />}
                   </span>
                   <div className="set-row-label miniapp-row-body">
                     <div className="miniapp-row-head">

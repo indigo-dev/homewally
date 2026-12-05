@@ -6,7 +6,7 @@ import { haptic } from '../lib/haptics';
 import { Avatar } from '../components/Avatar';
 import { GameArt } from './GameArt';
 import { buildLeaderboard, formatRecordValue } from './leaderboard';
-import { GUEST, setPlayer, useRecords, type GameId } from './store';
+import { GUEST, setPlayer, useGamesThemes, useRecords, type GameId } from './store';
 
 /** Pre-game cover, settings & local highscore overlay shown before starting a round. */
 export function GameStart({
@@ -28,6 +28,8 @@ export function GameStart({
 }) {
   const body = settings ?? children;
   const records = useRecords();
+  const themes = useGamesThemes();
+  const activeTheme = themes[gameId];
   const { members } = useStore();
   const { myBest, leaderText, topEntries } = useMemo(() => {
     const lb = buildLeaderboard(records, members);
@@ -50,7 +52,7 @@ export function GameStart({
   return (
     <div className="game-start" role="dialog" aria-label={t(`games.${gameId}.name`)}>
       <div className="game-start-card">
-        <div className={`game-start-cover game-art art-${gameId}`} aria-hidden>
+        <div className={`game-start-cover game-art art-${gameId}`} data-game-theme={activeTheme} aria-hidden>
           <GameArt id={gameId} />
         </div>
         <div className="game-start-head">

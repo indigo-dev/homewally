@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { MemberChip } from '../components/Header';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
@@ -78,12 +79,7 @@ export function CycleModule() {
   const [selectedDay, setSelectedDay] = useState<string>(todayKey);
   const [monthOffset, setMonthOffset] = useState(0);
 
-  const effectiveMemberId =
-    activeProfile && profileMembers.some((m) => m.id === activeProfile)
-      ? activeProfile
-      : profileMembers.length === 1
-        ? profileMembers[0].id
-        : undefined;
+  const effectiveMemberId = activeProfile && profileMembers.some((m) => m.id === activeProfile) ? activeProfile : profileMembers[0]?.id;
   const activeMember = effectiveMemberId ? profileMembers.find((m) => m.id === effectiveMemberId) : undefined;
 
   const memberLogs = useMemo(() => filterCycleLogs(logs, effectiveMemberId), [logs, effectiveMemberId]);
@@ -272,6 +268,24 @@ export function CycleModule() {
           </button>
         </div>
 
+        {profileMembers.length > 1 && (
+          <nav className="filterbar" aria-label={t('cycle.profileLabel')}>
+            {profileMembers.map((m) => {
+              const on = effectiveMemberId === m.id;
+              return (
+                <MemberChip
+                  key={m.id}
+                  member={m}
+                  active={on}
+                  dimmed={!on}
+                  onTap={() => setActiveProfile(m.id)}
+                  onLongPress={() => setActiveProfile(m.id)}
+                />
+              );
+            })}
+          </nav>
+        )}
+
         <div style={{ flex: 1 }} />
 
         <span className="cyc-local-pill" title={t('cycle.localOnlyHint')}>
@@ -290,40 +304,6 @@ export function CycleModule() {
           {settings.discreetMode ? `🙈 ${t('cycle.discreetOn')}` : `👁️ ${t('cycle.discreetOff')}`}
         </button>
       </div>
-
-      {/* Single profile selector showing only members enabled for Cycle in Mini-App settings */}
-      {profileMembers.length > 1 && (
-        <div className="cyc-profile-bar" role="group" aria-label={t('cycle.profileLabel')}>
-          <span className="muted small">{t('cycle.profileLabel')}:</span>
-          <button
-            type="button"
-            className={`chip ${!effectiveMemberId ? 'on' : 'off'}`}
-            aria-pressed={!effectiveMemberId}
-            onClick={() => setActiveProfile('')}
-          >
-            🌸 {t('cycle.profilePersonal')}
-          </button>
-          {profileMembers.map((m) => {
-            const on = effectiveMemberId === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                className={`chip ${on ? 'on' : 'off'}`}
-                style={{
-                  borderColor: on ? m.color : undefined,
-                  background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
-                }}
-                aria-pressed={on}
-                onClick={() => setActiveProfile(m.id)}
-              >
-                <Avatar member={m} size={22} ring={false} />
-                {m.name}
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       <div className="cyc-scroll">
         {tab === 'overview' && (
