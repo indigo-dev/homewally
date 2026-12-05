@@ -2,13 +2,13 @@
 
 HomeWally besteht aus einem festen **Kern** (**Übersicht** & **Kalender** inkl. Personenfilter, Themes, Sounds, Sprachsteuerung und Backup) und modularen **Wapps**.
 
-Unter **Einstellungen → Wapps** lassen sich alle Bereiche aktivieren/deaktivieren, neu sortieren und eigene **`.wapp`-Pakete** (*Wally App*) direkt von jedem Gerät aus laden.
+Unter **Einstellungen → Wapps** lassen sich Bereiche aktivieren, deaktivieren und neu sortieren. Im **Wapps Store** zeigt die Web-App den öffentlichen Katalog und unterstützt Installationen aus dem Katalog sowie den Import eigener `.wapp`-Dateien unter **Einstellungen → Wapps**. Native Builds aktivieren ausschließlich mitgelieferte Wapps und lesen deren Paketdaten aus dem App-Bundle.
 
 ---
 
 ## 1. Das `.wapp`-Paketformat
 
-Eine `.wapp`-Datei ist technisch ein standardmäßiges **ZIP-Archiv** (max. 10 MB komprimiert / 20 MB entpackt / max. 200 Dateien) mit folgendem Aufbau:
+Eine `.wapp`-Datei ist technisch ein standardmäßiges **ZIP-Archiv**. Der Store und neue Dateiimporte in der Web-App erlauben bis zu 2.000.000 Bytes pro Archiv, 20 MB entpackt und 200 Dateien.
 
 ```text
 meine-app.wapp (ZIP)
@@ -22,7 +22,7 @@ meine-app.wapp (ZIP)
 Verpacken eines Ordners zu `.wapp`:
 
 ```bash
-node scripts/pack-wapp.mjs examples/wapps/study-timer
+node scripts/pack-wapp.mjs wapps/study-timer
 ```
 
 > **Offline-Hinweis:** Alle Referenzen in `app.html` (`<link rel="stylesheet" href="...">`, `<script src="...">`, `<img src="...">`) müssen lokal im Paket liegen. Externe CDN-Skripte oder direkte `fetch()`-Aufrufe im DOM werden per Content Security Policy blockiert.
@@ -123,13 +123,17 @@ const res = await HomeWally.fetch('https://example.org/data.json');
 
 ## 5. Beispiel-Wapp
 
-Unter [`examples/Wapps/study-timer`](../examples/Wapps/study-timer/) liegt eine vollständige, lauffähige Beispiel-Wapp (**Lernzeit / Study Timer**). Mit folgendem Befehl packst du sie direkt als `study-timer.wapp`:
+Unter [`wapps/study-timer`](../wapps/study-timer/) liegt eine vollständige, lauffähige Beispiel-Wapp (**Lernzeit / Study Timer**). Mit folgendem Befehl packst du sie direkt als `study-timer.wapp`:
 
 ```bash
-npm run pack:wapp examples/Wapps/study-timer
+npm run pack:wapp -- wapps/study-timer
 ```
 
 Danach in HomeWally **Einstellungen → Wapps → „Wapp hinzufügen (.wapp)…“** antippen und `study-timer.wapp` wählen.
+
+Der Katalog-Build erwartet eine englische Beschreibung und einen englischen Namen (`description.en` und `name.en`), einen Autor, eine Version im Format `x.y.z`, `preview.png` und eine Kategorie (`focus`, `family`, `home` oder `utilities`). Die Website unter `/wapps/` und die Wapp-Detailseiten werden zusammen mit dem Web-Build veröffentlicht. Die [Anleitung für Einreichungen](../CONTRIBUTING.md) beschreibt den Pull-Request-Ablauf.
+
+Für native Plattformen erzeugt `npm run build:native` den Web-Build mit den in `wapps/catalog.json` ausgewählten Paketversionen. Der Android-Workflow nutzt diesen Build vor `cap sync android`. Ein zukünftiger iOS-Build verwendet denselben Schritt und benötigt für den QR-Scanner die passende Kamera-Beschreibung in `Info.plist`.
 
 ---
 

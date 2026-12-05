@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { wappsCatalog } from './scripts/wapps-catalog.mjs';
 
 /**
  * Gives every build its own service worker cache: `__BUILD_ID__` in dist/sw.js becomes a hash of the
@@ -32,7 +33,7 @@ function serviceWorkerVersion(): Plugin {
 
 // base './' -> relative asset paths, so the build runs under any sub-path
 // (e.g. https://<user>.github.io/Family_Calendar/) without extra config.
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react(), serviceWorkerVersion()],
-});
+  plugins: [react(), serviceWorkerVersion(), wappsCatalog(process.cwd(), mode === 'native')],
+}));

@@ -80,9 +80,10 @@ The app speaks German and English (Settings → Device, or the device language).
   - **Departure & Commute Monitor:** live public transit boards with walk-time traffic light (`v6.db.transport.rest`),
     door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
     and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments.
-  - Custom offline **`.wapp`** Wapps (with sandboxed permissions and dashboard widgets) can also be installed right
-    from a file. See [`docs/WAPPS.md`](docs/WAPPS.md) and the example in
-    [`examples/Wapps/study-timer`](examples/Wapps/study-timer).
+  - Browse the free **[Wapps Store](https://indigo-dev.github.io/homewally/wapps/)** on the web or under **Settings →
+    Wapps Store**. Scan a Wapp's QR code to open its details. The Web app installs from the catalog or a local
+    `.wapp` file. The native app activates Wapps shipped in its app bundle.
+  - See the [Wapp SDK guide](docs/WAPPS.md), [Study Timer](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
   can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
@@ -233,9 +234,9 @@ bar), supports native location access for weather and reads voice answers and op
   `npm run wakeword:fetch`, builds the web bundle and runs `cap sync`), then open `android/` in Android Studio.
 - App icon: adaptive icon (background, foreground and a monochrome layer for themed icons) as vector drawables in
   `android/app/src/main/res/drawable/`; the web icons are in `public/`.
-- The workflow `.github/workflows/android.yml` builds a signed AAB on every push to `main` and uploads it to Google Play
-  (internal testing), so the tablets update themselves. Required repository secrets are listed at the top of the
-  workflow file.
+- The workflow `.github/workflows/android.yml` builds a signed AAB for a release tag or a manual run and can upload it
+  to Google Play internal testing. The bundle includes the Wapps selected in `wapps/catalog.json`. Required repository
+  secrets are listed at the top of the workflow file.
 - Store listing metadata, graphics and privacy policy live in `play/` and `public/privacy.html` and can be synced to
   Google Play via `.github/workflows/play-store.yml` (`node scripts/play-sync.mjs`).
 

@@ -131,6 +131,16 @@ describe('full backup export & import', () => {
     m.navMod.moduleOrderStore.set(['todos', 'shopping', 'calendar', 'timetable', 'weather', 'frame', 'games', 'apps']);
     m.miniAppsMod.setBuiltInMiniAppEnabled('weather', false);
     m.miniAppsMod.writeMiniAppStateKey('study-timer', 'minutesToday', 45);
+    m.miniAppsMod.miniAppsStore.restore({
+      ...m.miniAppsMod.miniAppsStore.get(),
+      installed: [
+        {
+          manifest: { schemaVersion: 1, id: 'study-timer', version: '1.0.0', name: 'Study Timer' },
+          source: 'catalog',
+          grantedPermissions: ['storage'],
+        },
+      ],
+    });
     m.voiceMod.updateVoiceSettings({
       provider: 'openai',
       apiKey: 'SECRET-KEY-123',
@@ -207,6 +217,10 @@ describe('full backup export & import', () => {
     expect(target.navMod.moduleOrderStore.get().slice(0, 2)).toEqual(['todos', 'shopping']);
     expect(target.miniAppsMod.miniAppsStore.get().builtInEnabled.weather).toBe(false);
     expect(target.miniAppsMod.readMiniAppState('study-timer')).toEqual({ minutesToday: 45 });
+    expect(target.miniAppsMod.miniAppsStore.get().installed[0]).toMatchObject({
+      source: 'catalog',
+      grantedPermissions: ['storage'],
+    });
     expect(target.voiceMod.getVoiceSettings()).toEqual({
       provider: 'openai',
       apiKey: 'LOCAL-DEVICE-KEY',
@@ -244,10 +258,17 @@ describe('full backup export & import', () => {
       data: {
         games: { themes: { tiles: 'night' } },
         voice: { model: 'gemini-3.5-flash', speak: false },
+        miniApps: {
+          installed: [{ manifest: { schemaVersion: 1, id: 'study-timer', name: 'Study Timer' } }],
+        },
       },
     };
     const parsed = m.backup.parseBackup(older);
     m.backup.applyBackup(parsed, () => {});
+    expect(m.miniAppsMod.miniAppsStore.get().installed[0]).toMatchObject({
+      manifest: { id: 'study-timer' },
+      grantedPermissions: ['storage'],
+    });
 
     // missing fields must not crash or wipe existing device defaults/settings
     expect(m.gamesMod.gamesThemesStore.get()).toEqual({

@@ -1,6 +1,7 @@
-﻿#!/usr/bin/env node
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+#!/usr/bin/env node
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const CRC_TABLE = (() => {
   const tbl = new Uint32Array(256);
@@ -19,11 +20,12 @@ function crc32(bytes) {
 }
 
 function walk(dir, list = []) {
-  for (const name of readdirSync(dir)) {
-    if (name.startsWith('.')) continue;
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) walk(full, list);
-    else list.push(full);
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || /\.(wapp|wma)$/i.test(entry.name)) continue;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, list);
+    else if (entry.isFile()) list.push(full);
+    else throw new Error(`Unsupported entry in Wapp: ${full}`);
   }
   return list;
 }
@@ -93,28 +95,27 @@ function buildZip(entries) {
   return out;
 }
 
-const srcArg = process.argv[2];
-if (!srcArg) {
-  console.error('Usage: node scripts/pack-wapp.mjs <wapp-folder> [output.wapp]');
-  process.exit(1);
+export function packWapp(srcDir) {
+  const files = walk(srcDir)
+    .map((file) => ({ name: relative(srcDir, file).split('\\').join('/'), file }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name === b.name ? 0 : 1))
+    .map(({ name, file }) => ({ name, data: readFileSync(file) }));
+  return { files, archive: buildZip(files) };
 }
 
-const srcDir = resolve(srcArg);
-const manifestPath = join(srcDir, 'manifest.json');
-const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-if (!manifest.id || !manifest.entry) {
-  console.error('manifest.json must contain "id" and "entry".');
-  process.exit(1);
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const srcArg = process.argv[2];
+  if (!srcArg) {
+    console.error('Usage: node scripts/pack-wapp.mjs <wapp-folder> [output.wapp]');
+    process.exit(1);
+  }
+  const srcDir = resolve(srcArg);
+  const { files, archive } = packWapp(srcDir);
+  const manifest = JSON.parse(files.find(({ name }) => name === 'manifest.json')?.data.toString('utf8') ?? 'null');
+  if (!manifest || !/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(manifest.id) || !manifest.entry) {
+    throw new Error('manifest.json must contain a valid "id" and "entry".');
+  }
+  const outFile = resolve(process.argv[3] || join(srcDir, `${manifest.id}.wapp`));
+  writeFileSync(outFile, archive);
+  console.log(`Packed ${files.length} files (${archive.byteLength} bytes) -> ${outFile}`);
 }
-
-const files = walk(srcDir)
-  .filter((f) => !f.endsWith('.wapp'))
-  .map((f) => ({
-    name: relative(srcDir, f).replace(/\\/g, '/'),
-    data: new Uint8Array(readFileSync(f)),
-  }));
-
-const outFile = resolve(process.argv[3] || join(srcDir, `${manifest.id}.wapp`));
-const archive = buildZip(files);
-writeFileSync(outFile, archive);
-console.log(`Packed ${files.length} files (${archive.byteLength} bytes) -> ${outFile}`);

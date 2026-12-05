@@ -5,6 +5,7 @@ import { useToday } from '../lib/clock';
 import { proxyOf, useEvents } from '../lib/events';
 import { haptic, type HapticPattern } from '../lib/haptics';
 import { playSound, type SoundName } from '../lib/sounds';
+import { isNative } from '../native/launcher';
 import { useStore } from '../store';
 import type { CalEvent } from '../types';
 import { isAllowedMiniAppUrl, pickLocalized } from './manifest';
@@ -29,7 +30,29 @@ const SOUND_MAP: Record<string, SoundName> = {
 };
 
 const HAPTICS: readonly HapticPattern[] = ['tap', 'hit', 'match', 'combo', 'score', 'error'];
-const MAX_FETCH_BODY_CHARS = 512 * 1024;
+const MAX_FETCH_BODY_BYTES = 512 * 1024;
+
+async function readWappResponse(response: Response): Promise<string> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      bytes += value.byteLength;
+      if (bytes > MAX_FETCH_BODY_BYTES) {
+        await reader.cancel();
+        throw new Error('Wapp response exceeds the size limit.');
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 function CalendarBridgeReader({ eventsRef }: { eventsRef: MutableRefObject<CalEvent[]> }) {
   const { members, calendars, settings } = useStore();
@@ -210,7 +233,7 @@ export function MiniAppHost({
             return;
           }
           case 'net.fetch': {
-            if (!perms.includes('network')) throw new Error('Permission denied: network');
+            if (isNative || !perms.includes('network')) throw new Error('Permission denied: network');
             const url = typeof params.url === 'string' ? params.url : '';
             if (!isAllowedMiniAppUrl(url, hostsRef.current)) {
               throw new Error(`Host not allowed by mini-app manifest: ${url}`);
@@ -230,8 +253,15 @@ export function MiniAppHost({
               }
             }
             const body = typeof rawOpts.body === 'string' ? rawOpts.body : undefined;
-            const res = await fetch(url, { method, headers, ...(body && method !== 'GET' ? { body } : {}) });
-            const text = (await res.text()).slice(0, MAX_FETCH_BODY_CHARS);
+            const res = await fetch(url, {
+              method,
+              headers,
+              credentials: 'omit',
+              redirect: 'error',
+              signal: AbortSignal.timeout(8000),
+              ...(body && method !== 'GET' ? { body } : {}),
+            });
+            const text = await readWappResponse(res);
             reply(id, { ok: res.ok, status: res.status, statusText: res.statusText, body: text });
             return;
           }

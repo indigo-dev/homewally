@@ -159,6 +159,7 @@ export interface Command {
   launchApp?: string;
   /** installed external `.wapp` Wapp name to open */
   openMiniApp?: string;
+  openWappStore?: boolean;
   /** short message when nothing else fits */
   reply?: string;
 }
@@ -316,6 +317,7 @@ export const COMMAND_SCHEMA = {
       type: 'STRING',
       description: 'Name of an installed HomeWally Wally App (Wapp) to open. Empty if none.',
     },
+    openWappStore: { type: 'BOOLEAN', description: 'Open the HomeWally Wapps Store.' },
     reply: { type: 'STRING' },
   },
   required: ['transcript'],
@@ -403,6 +405,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- launchApp: Name einer Android-App, die gestartet werden soll ("starte Netflix", "öffne Spotify", "mach YouTube auf").',
     '  Passt eine App aus den installierten Apps oben, nimm genau deren Schreibweise. Nicht für HomeWally-Bereiche oder eingebaute Spiele (Minenfeld, Steinpaare, Juwelenreihe, Paddel-Duell, Steinebrecher, Raketen-Duell, Billard, Minigolf) nutzen – dafür gilt show.',
     '- openMiniApp: Name einer installierten HomeWally Wally App (Wapp) aus der Liste oben, wenn sie geöffnet werden soll (sonst leer).',
+    '- openWappStore: true bei „Öffne den Wapps Store“.',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -478,6 +481,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- launchApp: name of an Android app to launch ("open Netflix", "start Spotify", "launch YouTube").',
     '  If an app from the installed apps list above matches, use its exact spelling. Do NOT use this for HomeWally sections or built-in games (Minefield, Tile pairs, Gem row, Paddle duel, Brick breaker, Rocket duel, Billiards, Mini golf) – use show for those.',
     '- openMiniApp: name of an installed HomeWally Wally App (Wapp) from the list above to open (empty otherwise).',
+    '- openWappStore: true for “Open the Wapps Store”.',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',
@@ -635,6 +639,7 @@ export function parseCommand(raw: unknown): Command {
     screensaver,
     launchApp: str(r.launchApp) || undefined,
     openMiniApp: str(r.openMiniApp) || undefined,
+    openWappStore: r.openWappStore === true || undefined,
     reply: str(r.reply) || undefined,
   };
 }
@@ -662,9 +667,10 @@ export const isEmpty = (c: Command) =>
   !c.screensaver &&
   !c.launchApp &&
   !c.openMiniApp &&
+  !c.openWappStore &&
   !c.reply;
 
 /** true if it only changes the screen, screensaver or launches an app – nothing is said then */
 export const isQuiet = (c: Command) =>
-  (!!c.show || !!c.screensaver || !!c.launchApp || !!c.openMiniApp) &&
-  isEmpty({ ...c, show: undefined, screensaver: undefined, launchApp: undefined, openMiniApp: undefined });
+  (!!c.show || !!c.screensaver || !!c.launchApp || !!c.openMiniApp || !!c.openWappStore) &&
+  isEmpty({ ...c, show: undefined, screensaver: undefined, launchApp: undefined, openMiniApp: undefined, openWappStore: undefined });

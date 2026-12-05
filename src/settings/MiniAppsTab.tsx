@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { GlyphIcon, type IconName } from '../components/Icon';
-import { Modal } from '../components/Modal';
 import { MODULES, moduleOrderStore, moveModuleInOrder, moveModuleToIndex, type ModuleId } from '../components/ModuleNav';
 import { updateGamesSettings, useGamesSettings } from '../games/store';
 import { t, useLanguage } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
-import { pickLocalized, type MiniAppManifest } from '../modules/manifest';
-import { installMiniAppPackage, uninstallMiniApp, useMiniApps, type InstalledMiniApp } from '../modules/miniAppsStore';
+import { pickLocalized, type MiniAppPermission } from '../modules/manifest';
+import { canInstallWebWapp, installMiniAppPackage, uninstallMiniApp, useMiniApps, type InstalledMiniApp } from '../modules/miniAppsStore';
 import { parseWappPackage, type ParsedWappPackage } from '../modules/package';
 import {
   BUILTIN_MINI_APP_DEFS,
@@ -20,11 +19,14 @@ import {
   toMiniAppModuleId,
 } from '../modules/registry';
 import { useStore } from '../store';
+import { isNative } from '../native/launcher';
+import { MAX_WAPP_BYTES } from '../wapps/catalog';
+import { WappInstallDialog } from '../wapps/WappInstallDialog';
 import { Group, Switch } from './controls';
 
 interface PendingInstall {
   pkg: ParsedWappPackage;
-  replacing: boolean;
+  existing?: InstalledMiniApp;
 }
 
 interface DragState {
@@ -39,7 +41,7 @@ interface DragState {
 }
 
 /** Settings -> Mini-Apps: enable/disable & reorder modules via drag-and-drop, and install/remove `.wma` Mini-Apps. */
-export function MiniAppsTab() {
+export function MiniAppsTab({ onOpenStore }: { onOpenStore: () => void }) {
   const { settings, updateSettings } = useStore();
   const games = useGamesSettings();
   const miniApps = useMiniApps();
@@ -157,29 +159,38 @@ export function MiniAppsTab() {
   const onDragCancel = (e: RPointerEvent<HTMLButtonElement>) => finishDrag(e, false);
 
   const handleFile = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || isNative) return;
     setError(null);
     try {
+      if (file.size > MAX_WAPP_BYTES) {
+        setError(t('wappsStore.tooLarge'));
+        return;
+      }
       const buf = new Uint8Array(await file.arrayBuffer());
       const pkg = await parseWappPackage(buf);
-      const replacing = miniApps.installed.some((m) => m.manifest.id === pkg.manifest.id);
-      setPending({ pkg, replacing });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('settings.miniApps.invalidFile'));
+      const existing = miniApps.installed.find((m) => m.manifest.id === pkg.manifest.id);
+      if (!canInstallWebWapp(existing, pkg.manifest)) {
+        setError(t('wappsStore.wrongSource'));
+        return;
+      }
+      setPending({ pkg, existing });
+    } catch {
+      setError(t('settings.miniApps.invalidFile'));
     } finally {
       if (fileRef.current) fileRef.current.value = '';
     }
   };
 
-  const confirmInstall = async () => {
+  const confirmInstall = async (permissions: MiniAppPermission[]) => {
     if (!pending) return;
     setBusy(true);
     try {
-      await installMiniAppPackage(pending.pkg.manifest, pending.pkg.files, pending.pkg.manifest.permissions);
+      await installMiniAppPackage(pending.pkg.manifest, pending.pkg.files, permissions);
       playSound('eventSaved');
       setPending(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('settings.miniApps.installFailed'));
+    } catch {
+      setError(t('settings.miniApps.installFailed'));
+      setPending(null);
     } finally {
       setBusy(false);
     }
@@ -199,6 +210,11 @@ export function MiniAppsTab() {
 
   return (
     <div className="form">
+      <div className="miniapps-install-bar">
+        <button className="btn primary" type="button" onClick={onOpenStore}>
+          {t('wappsStore.title')}
+        </button>
+      </div>
       <Group title={t('settings.miniApps.coreTitle')} note={t('settings.miniApps.coreNote')}>
         <div className="miniapps-core-pills">
           {CORE_MODULES_INFO_IDS.map((id) => {
@@ -330,28 +346,31 @@ export function MiniAppsTab() {
         </div>
       </Group>
 
-      <Group title={t('settings.miniApps.installTitle')} note={t('settings.miniApps.installNote')}>
-        <div className="miniapps-install-bar">
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".wapp,.zip,application/zip"
-            className="visually-hidden"
-            onChange={(e) => void handleFile(e.target.files?.[0])}
-          />
-          <button type="button" className="btn primary" onClick={() => fileRef.current?.click()}>
-            + {t('settings.miniApps.addButton')}
-          </button>
-        </div>
-        {error && <p className="miniapps-error">{error}</p>}
-      </Group>
+      {!isNative && (
+        <Group title={t('settings.miniApps.installTitle')} note={t('settings.miniApps.installNote')}>
+          <div className="miniapps-install-bar">
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".wapp,.zip,application/zip"
+              className="visually-hidden"
+              onChange={(e) => void handleFile(e.target.files?.[0])}
+            />
+            <button type="button" className="btn primary" onClick={() => fileRef.current?.click()}>
+              + {t('settings.miniApps.addButton')}
+            </button>
+          </div>
+          {error && <p className="miniapps-error">{error}</p>}
+        </Group>
+      )}
 
       {pending && (
-        <InstallConfirmModal
+        <WappInstallDialog
           manifest={pending.pkg.manifest}
-          replacing={pending.replacing}
+          initialPermissions={pending.existing?.grantedPermissions}
+          action={t(pending.existing ? 'settings.miniApps.updateButton' : 'settings.miniApps.installButton')}
           busy={busy}
-          onConfirm={() => void confirmInstall()}
+          onConfirm={(permissions) => void confirmInstall(permissions)}
           onClose={() => !busy && setPending(null)}
         />
       )}
@@ -368,65 +387,5 @@ export function MiniAppsTab() {
         </ConfirmDialog>
       )}
     </div>
-  );
-}
-
-function InstallConfirmModal({
-  manifest,
-  replacing,
-  busy,
-  onConfirm,
-  onClose,
-}: {
-  manifest: MiniAppManifest;
-  replacing: boolean;
-  busy: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  const lang = useLanguage();
-  const title = pickLocalized(manifest.name, manifest.id, lang);
-  const desc = pickLocalized(manifest.description, '', lang);
-  return (
-    <Modal onClose={onClose} label={t('settings.miniApps.installDialogTitle')} dismissible={!busy}>
-      <div className="modal miniapp-install-modal">
-        <div className="miniapp-install-head">
-          <span className="miniapp-install-icon" aria-hidden>
-            {manifest.icon}
-          </span>
-          <div>
-            <h3>{title}</h3>
-            <small className="muted">
-              {manifest.id} · v{manifest.version}
-              {manifest.author ? ` · ${manifest.author}` : ''}
-            </small>
-          </div>
-        </div>
-        {desc && <p className="miniapp-install-desc">{desc}</p>}
-        {replacing && <p className="miniapp-install-warn">{t('settings.miniApps.replacingHint')}</p>}
-        <div className="miniapp-perms-box">
-          <strong>{t('settings.miniApps.permissionsTitle')}</strong>
-          <ul>
-            {manifest.permissions.map((perm) => (
-              <li key={perm}>
-                <span>{t(`settings.miniApps.perm.${perm}`)}</span>
-                {perm === 'network' && manifest.allowedHosts.length > 0 && (
-                  <small className="muted"> ({manifest.allowedHosts.join(', ')})</small>
-                )}
-              </li>
-            ))}
-          </ul>
-          <small className="muted">{t('settings.miniApps.sandboxNote')}</small>
-        </div>
-        <div className="modal-actions">
-          <button type="button" className="btn" onClick={onClose} disabled={busy}>
-            {t('common.cancel')}
-          </button>
-          <button type="button" className="btn primary" onClick={onConfirm} disabled={busy}>
-            {replacing ? t('settings.miniApps.updateButton') : t('settings.miniApps.installButton')}
-          </button>
-        </div>
-      </div>
-    </Modal>
   );
 }

@@ -598,7 +598,7 @@ export function App() {
                   onSettings={() => openSettings(settingsTabForModule(toMiniAppModuleId(activeExtApp.manifest.id), miniApps))}
                 />
                 <MiniAppHost
-                  key={activeExtApp.manifest.id}
+                  key={`${activeExtApp.manifest.id}:${activeExtApp.installedAt}`}
                   app={activeExtApp}
                   openSettingsPending={extSettingsTarget === activeExtApp.manifest.id}
                   onSettingsConsumed={() => setExtSettingsTarget(null)}
@@ -614,6 +614,10 @@ export function App() {
           onOpenModule={(id) => {
             setFrame(null);
             goModule(id);
+          }}
+          onOpenWappStore={() => {
+            setFrame(null);
+            openSettings('wappStore');
           }}
           onStartScreensaver={startScreensaver}
           onStopScreensaver={stopScreensaver}
