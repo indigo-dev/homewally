@@ -1,5 +1,6 @@
-package io.github.indigodev.homewally;
+﻿package io.github.indigodev.homewally;
 
+import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -15,6 +16,7 @@ import android.graphics.Canvas;
 import android.content.res.Resources;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Environment;
@@ -27,6 +29,7 @@ import android.view.Display;
 import android.view.Window;
 import android.view.WindowManager;
 
+import androidx.activity.result.ActivityResult;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -37,9 +40,12 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -58,6 +64,7 @@ public class AppLauncherPlugin extends Plugin {
     private Boolean lastBatteryCharging = null;
     private boolean lastDark = false;
     private boolean lastHideStatusBar = false;
+    private String pendingSaveContent = null;
 
     @Override
     public void load() {
@@ -176,7 +183,7 @@ public class AppLauncherPlugin extends Plugin {
             getActivity().startActivity(intent);
             call.resolve();
         } catch (Exception e) {
-            call.reject("App lässt sich nicht starten", e);
+            call.reject("App lÃ¤sst sich nicht starten", e);
         }
     }
 
@@ -203,55 +210,6 @@ public class AppLauncherPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Opens Android's app info page for a specific package (permissions, storage, force stop, …). */
-    @PluginMethod
-    public void openAppInfo(PluginCall call) {
-        String pkg = call.getString("packageName");
-        if (pkg == null || pkg.isEmpty()) {
-            call.reject("packageName fehlt");
-            return;
-        }
-        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-            .setData(android.net.Uri.fromParts("package", pkg, null))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            getActivity().startActivity(intent);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject("App-Info lässt sich nicht öffnen", e);
-        }
-    }
-
-    /** Opens Android's uninstall confirmation dialog for a package. */
-    @PluginMethod
-    public void uninstall(PluginCall call) {
-        String pkg = call.getString("packageName");
-        if (pkg == null || pkg.isEmpty()) {
-            call.reject("packageName fehlt");
-            return;
-        }
-        Intent intent = new Intent(Intent.ACTION_DELETE)
-            .setData(android.net.Uri.fromParts("package", pkg, null))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            getActivity().startActivity(intent);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject("Deinstallation lässt sich nicht starten", e);
-        }
-    }
-
-    /** Is HomeWally the current home app? */
-    @PluginMethod
-    public void isDefaultLauncher(PluginCall call) {
-        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-        ResolveInfo ri = getContext().getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
-        boolean isDefault = ri != null && ri.activityInfo != null && getContext().getPackageName().equals(ri.activityInfo.packageName);
-        JSObject ret = new JSObject();
-        ret.put("value", isDefault);
-        call.resolve(ret);
-    }
-
     /** Keeps the screen on while HomeWally is in front (replaces the browser's Wake Lock). */
     @PluginMethod
     public void setKeepAwake(PluginCall call) {
@@ -269,7 +227,7 @@ public class AppLauncherPlugin extends Plugin {
         Intent intent = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         JSObject info = readBattery(intent);
         if (info == null) {
-            call.reject("Akkustatus nicht verfügbar");
+            call.reject("Akkustatus nicht verfÃ¼gbar");
             return;
         }
         call.resolve(info);
@@ -409,8 +367,8 @@ public class AppLauncherPlugin extends Plugin {
 
     /**
      * One app's icon in the best resolution the app ships: the drawable for the highest screen density
-     * (xxxhdpi), drawn at its full size – 432 px for adaptive icons (108 dp × 4), at most 512 px.
-     * For the 1×1 app tiles on the dashboard.
+     * (xxxhdpi), drawn at its full size â€“ 432 px for adaptive icons (108 dp Ã— 4), at most 512 px.
+     * For the 1Ã—1 app tiles on the dashboard.
      */
     @PluginMethod
     public void getAppIcon(PluginCall call) {
@@ -445,6 +403,50 @@ public class AppLauncherPlugin extends Plugin {
         ret.put("icon", toDataUrl(icon, px));
         ret.put("size", px);
         call.resolve(ret);
+    }
+
+
+
+    /** Opens Android's native Save File dialog (SAF) and writes UTF-8 text (e.g. JSON backup). */
+    @PluginMethod
+    public void saveTextFile(PluginCall call) {
+        String filename = call.getString("filename", "homewally-backup.json");
+        String content = call.getString("content", "");
+        String mimeType = call.getString("mimeType", "application/json");
+        pendingSaveContent = content;
+
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(mimeType);
+        intent.putExtra(Intent.EXTRA_TITLE, filename);
+        startActivityForResult(call, intent, "onSaveTextFileResult");
+    }
+
+    @ActivityCallback
+    private void onSaveTextFileResult(PluginCall call, ActivityResult result) {
+        String content = pendingSaveContent;
+        pendingSaveContent = null;
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            JSObject ret = new JSObject();
+            ret.put("saved", false);
+            call.resolve(ret);
+            return;
+        }
+        Uri uri = result.getData().getData();
+        try (OutputStream out = getContext().getContentResolver().openOutputStream(uri)) {
+            if (out == null) {
+                call.reject("Datei konnte nicht geÃ¶ffnet werden");
+                return;
+            }
+            out.write((content != null ? content : "").getBytes(StandardCharsets.UTF_8));
+            out.flush();
+            JSObject ret = new JSObject();
+            ret.put("saved", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Datei konnte nicht gespeichert werden", e);
+        }
     }
 
     private static String toDataUrl(Drawable icon) {

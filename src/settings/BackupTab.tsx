@@ -61,7 +61,17 @@ export function BackupTab() {
       <p>{t('settings.backup.intro')}</p>
       <p className="warn">{t('settings.backup.warn')}</p>
       <div className="row-actions">
-        <button className="btn primary" onClick={() => exportBackup(config)}>
+        <button
+          className="btn primary"
+          onClick={async () => {
+            try {
+              const saved = await exportBackup(config);
+              if (saved) setMsg({ ok: true, text: t('settings.backup.exported') });
+            } catch (e) {
+              setMsg({ ok: false, text: e instanceof Error ? e.message : t('settings.backup.exportFailed') });
+            }
+          }}
+        >
           {t('settings.backup.export')}
         </button>
         <button className="btn" onClick={() => fileRef.current?.click()}>

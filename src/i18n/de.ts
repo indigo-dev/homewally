@@ -1278,6 +1278,7 @@ export const de = {
     device: {
       title: 'Geräteinformationen',
       androidTablet: 'Android-Gerät',
+      battery: 'Akku',
       batFull: 'Vollständig geladen',
       batCharging: 'Wird geladen',
       batDischarging: 'Akkubetrieb',
@@ -1499,6 +1500,8 @@ export const de = {
       },
       calendars: { one: '{n} Kalender', other: '{n} Kalendern' },
       imported: 'Import erfolgreich.',
+      exported: 'Sicherung wurde gespeichert.',
+      exportFailed: 'Sicherung konnte nicht exportiert werden.',
       demoTitle: 'Demodaten',
       demoNote:
         'Die Demo-Familie füllt alle Bereiche mit Beispielen. Wenn ihr die App richtig nutzt, entfernt ihr sie hier – eigene Personen, Notizen, Einkäufe, Orte und Fotos bleiben erhalten.',
@@ -1553,7 +1556,7 @@ export const de = {
       avatar: 'Avatar',
       initials: 'Initialen',
       emoji: 'Emoji',
-      symbolsAndPacks: 'Symbole & Packs',
+      symbolsAndPacks: 'Symbole',
       avatarPackLabel: 'Avatar-Stilpaket',
       avatarPacks: {
         illustrated: 'Illustriert',
@@ -2165,6 +2168,13 @@ export const de = {
     syncActiveBadge: 'Mit Einkauf verbunden',
     shoppingCategoryLabel: 'Schule & Schreibwaren',
     shoppingCategoryShort: 'Schule',
+    clearSuppliesBtn: 'Leeren',
+    clearSuppliesTitle: 'Schulmittel-Liste leeren?',
+    clearSuppliesConfirm: 'Alle {n} Einträge aus „Zu besorgen“ entfernen?',
+    addExamBtn: 'Test / Arbeit',
+    newExamTitle: 'Neuer Test / Klassenarbeit',
+    examDateLabel: 'Datum',
+    examNotesLabel: 'Notizen / Thema',
     addSupplyTitle: 'Schulmittel hinzufügen',
     presetsLabel: 'Vorlagen für Schulmittel',
     presets: {

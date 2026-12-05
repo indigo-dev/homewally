@@ -23,6 +23,7 @@ import { moduleOrderStore } from '../components/ModuleNav';
 import { exportAllMiniAppStates, miniAppsStore, restoreAllMiniAppStates } from '../modules/miniAppsStore';
 import { getVoiceSettings, isVoiceProvider, updateVoiceSettings, type VoiceProviderId } from '../voice/settings';
 import { t } from '../i18n';
+import { isNative, saveTextFile } from '../native/launcher';
 
 export interface BackupData {
   todos?: unknown;
@@ -123,20 +124,29 @@ export function buildBackup(cfg: AppConfig) {
   };
 }
 
-/** Downloads the full backup as a JSON file. */
-export function exportBackup(cfg: AppConfig): void {
+/** Downloads or saves the full backup as a JSON file (uses Android SAF on native, Blob download on web). */
+export async function exportBackup(cfg: AppConfig): Promise<boolean> {
   const payload = buildBackup(cfg);
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const json = JSON.stringify(payload, null, 2);
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const fileName = `${t('settings.backup.fileName')}-${stamp}.json`;
+
+  if (isNative) {
+    return saveTextFile(fileName, json, 'application/json');
+  }
+
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
   a.href = url;
-  a.download = `${t('settings.backup.fileName')}-${stamp}.json`;
+  a.download = fileName;
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return true;
 }
 
 /** Parses a backup object. Older config-only backups (without `data`) remain fully supported. */

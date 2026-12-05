@@ -2299,13 +2299,24 @@
     font-weight: 600;
     color: var(--muted);
   }
-  .field input:not([type='checkbox']):not([type='color']),
-  .field select {
+  .field input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not([type='file']),
+  .field select,
+  .field textarea,
+  .settings-body input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not([type='file']),
+  .settings-body select,
+  .settings-body textarea {
     min-height: 44px;
-    border: 1px solid var(--line-strong);
+    border: 1.5px solid var(--line-strong);
     border-radius: 10px;
-    padding: 0 12px;
+    padding: 10px 14px;
     background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+  .settings-body input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not([type='file']):focus,
+  .settings-body textarea:focus {
+    outline: none;
+    border-color: var(--accent);
   }
   .field-row {
     display: grid;
@@ -2379,6 +2390,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  .avatar-pack-tabs .chip.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
   }
   .avatar-svg-grid {
     grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
@@ -3840,7 +3856,7 @@
     line-height: 1;
     flex: none;
     color: var(--muted);
-    background: var(--surface-2);
+    background: var(--surface);
     border: 1px solid var(--line);
   }
   .miniapp-row-icon .ui-icon {
@@ -3848,9 +3864,9 @@
     height: 26px;
   }
   .miniapp-row.active .miniapp-row-icon {
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 13%, var(--surface-2));
-    border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+    color: var(--text);
+    background: var(--surface);
+    border-color: var(--line-strong);
   }
   .miniapp-row-body {
     display: flex;
@@ -4283,7 +4299,6 @@
     font-weight: 800;
   }
   .sx-sync-badge {
-    margin-left: auto;
     padding: 3px 10px;
     border-radius: 999px;
     font-size: 0.74rem;
@@ -4291,6 +4306,9 @@
     background: color-mix(in srgb, var(--ok) 15%, var(--surface-2));
     border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line));
     color: var(--ok);
+  }
+  .sx-clear-btn {
+    margin-left: auto;
   }
   .sx-pantry-controls {
     flex: none;

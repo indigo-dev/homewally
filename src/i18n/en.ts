@@ -1276,6 +1276,7 @@ export const en: Messages = {
     device: {
       title: 'Device info',
       androidTablet: 'Android device',
+      battery: 'Battery',
       batFull: 'Fully charged',
       batCharging: 'Charging',
       batDischarging: 'On battery',
@@ -1495,6 +1496,8 @@ export const en: Messages = {
       },
       calendars: { one: '{n} calendar', other: '{n} calendars' },
       imported: 'Import successful.',
+      exported: 'Backup saved.',
+      exportFailed: 'Could not export backup.',
       demoTitle: 'Demo data',
       demoNote:
         'The demo family fills every area with examples. Once you use the app for real, remove it here – your own people, notes, shopping, places and photos stay.',
@@ -1549,7 +1552,7 @@ export const en: Messages = {
       avatar: 'Avatar',
       initials: 'Initials',
       emoji: 'Emoji',
-      symbolsAndPacks: 'Symbols & Packs',
+      symbolsAndPacks: 'Symbols',
       avatarPackLabel: 'Avatar style pack',
       avatarPacks: {
         illustrated: 'Illustrated',
@@ -2158,6 +2161,13 @@ export const en: Messages = {
     syncActiveBadge: 'Synced to Shopping',
     shoppingCategoryLabel: 'School & Stationery',
     shoppingCategoryShort: 'School',
+    clearSuppliesBtn: 'Clear',
+    clearSuppliesTitle: 'Clear school supplies list?',
+    clearSuppliesConfirm: 'Remove all {n} needed items from the list?',
+    addExamBtn: 'Exam / Test',
+    newExamTitle: 'New exam / test',
+    examDateLabel: 'Date',
+    examNotesLabel: 'Notes / topic',
     addSupplyTitle: 'Add school supply',
     presetsLabel: 'School supply templates',
     presets: {
