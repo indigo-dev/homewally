@@ -5,6 +5,7 @@ import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import {
+  ALL_MEAL_SLOTS,
   allRecipes,
   collectIngredientsForDays,
   createRecipeFork,
@@ -203,77 +204,96 @@ export function MealsModule() {
             </div>
 
             <div className="meal-week-grid">
-              {weekDays.map((day) => (
-                <section key={day.ymd} className={`meal-day-col ${day.isToday ? 'today' : ''}`}>
-                  <header className="meal-day-head">
-                    <span className="meal-day-wd">{fmt(day.date, { weekday: 'short' })}</span>
-                    <strong>{day.date.getDate()}.</strong>
-                    <span className="muted small">{fmt(day.date, { month: 'short' })}</span>
-                  </header>
+              {weekDays.map((day) => {
+                const filledSlots = ALL_MEAL_SLOTS.filter((slot) => {
+                  const p = state.plan[planKey(day.ymd, slot)];
+                  return Boolean(p?.recipeId || p?.customTitle);
+                });
+                const nextFreeSlot: MealSlot | undefined = (['dinner', 'lunch', 'breakfast'] as MealSlot[]).find(
+                  (s) => !filledSlots.includes(s),
+                );
 
-                  <div className="meal-day-slots">
-                    {activeSlots.map((slot) => {
-                      const planned = state.plan[planKey(day.ymd, slot)];
-                      const rec = planned?.recipeId ? recipeById.get(planned.recipeId) : undefined;
-                      const cook = planned?.cookMemberId ? memberById.get(planned.cookMemberId) : undefined;
-                      const dimmed = selectedIds.size > 0 && (!planned?.cookMemberId || !selectedIds.has(planned.cookMemberId));
-                      const title = rec?.name ?? planned?.customTitle;
+                return (
+                  <section key={day.ymd} className={`meal-day-col ${day.isToday ? 'today' : ''}`}>
+                    <header className="meal-day-head">
+                      <span className="meal-day-wd">{fmt(day.date, { weekday: 'short' })}</span>
+                      <span className="meal-day-num">{day.date.getDate()}.</span>
+                      <span className="muted small">{fmt(day.date, { month: 'short' })}</span>
+                    </header>
 
-                      return (
-                        <div
-                          key={slot}
-                          className={`meal-slot-card ${title ? 'filled' : 'empty'} ${dimmed ? 'dim' : ''}`}
-                          style={{ '--mc': rec?.color ?? cook?.color ?? 'var(--accent)' } as CSSProperties}
-                        >
-                          <button
-                            type="button"
-                            className="meal-slot-tap"
-                            onClick={() => {
-                              haptic('tap');
-                              setPicking({ ymd: day.ymd, slot });
-                            }}
+                    <div className="meal-day-slots">
+                      {filledSlots.map((slot) => {
+                        const planned = state.plan[planKey(day.ymd, slot)];
+                        const rec = planned?.recipeId ? recipeById.get(planned.recipeId) : undefined;
+                        const cook = planned?.cookMemberId ? memberById.get(planned.cookMemberId) : undefined;
+                        const dimmed = selectedIds.size > 0 && (!planned?.cookMemberId || !selectedIds.has(planned.cookMemberId));
+                        const title = rec?.name ?? planned?.customTitle;
+
+                        return (
+                          <div
+                            key={slot}
+                            className={`meal-slot-card filled ${dimmed ? 'dim' : ''}`}
+                            style={{ '--mc': rec?.color ?? cook?.color ?? 'var(--accent)' } as CSSProperties}
                           >
-                            <span className="meal-slot-kicker">{t(`meals.slots.${slot}`)}</span>
-                            {title ? (
+                            <button
+                              type="button"
+                              className="meal-slot-tap"
+                              onClick={() => {
+                                haptic('tap');
+                                setPicking({ ymd: day.ymd, slot });
+                              }}
+                            >
+                              <span className="meal-slot-kicker">{t(`meals.slots.${slot}`)}</span>
                               <div className="meal-slot-body">
                                 <span className="meal-slot-orb" aria-hidden>
                                   {rec?.emoji ?? '🍽️'}
                                 </span>
                                 <div className="meal-slot-text">
-                                  <strong>{title}</strong>
+                                  <span className="meal-slot-name">{title}</span>
                                   <div className="meal-slot-meta">
                                     {rec && <span className="muted small">⏱ {rec.prepMin}m</span>}
                                     {cook && (
                                       <span className="meal-cook-tag">
-                                        <Avatar member={cook} size={16} ring={false} />
+                                        <Avatar member={cook} size={15} ring={false} />
                                         {cook.name}
                                       </span>
                                     )}
                                   </div>
                                 </div>
                               </div>
-                            ) : (
-                              <span className="meal-slot-add">+ {t('meals.pickMeal')}</span>
-                            )}
-                          </button>
-
-                          {rec && hasShopping && (
-                            <button
-                              type="button"
-                              className="meal-slot-shop"
-                              title={t('meals.shopRecipeHint')}
-                              aria-label={t('meals.shopRecipeHint')}
-                              onClick={() => sendRecipeToShopping(rec)}
-                            >
-                              🛒
                             </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
+
+                            {rec && hasShopping && (
+                              <button
+                                type="button"
+                                className="meal-slot-shop"
+                                title={t('meals.shopRecipeHint')}
+                                aria-label={t('meals.shopRecipeHint')}
+                                onClick={() => sendRecipeToShopping(rec)}
+                              >
+                                🛒
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {nextFreeSlot && (
+                        <button
+                          type="button"
+                          className="meal-add-btn"
+                          onClick={() => {
+                            haptic('tap');
+                            setPicking({ ymd: day.ymd, slot: nextFreeSlot });
+                          }}
+                        >
+                          + {t('meals.pickMeal')}
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           </>
         )}
@@ -371,17 +391,17 @@ export function MealsModule() {
       {picking && (
         <MealSlotPicker
           ymd={picking.ymd}
-          slot={picking.slot}
-          current={state.plan[planKey(picking.ymd, picking.slot)]}
+          initialSlot={picking.slot}
+          plan={state.plan}
           recipes={recipes}
-          onPick={(meal) => {
-            setPlannedMeal(picking.ymd, picking.slot, meal);
+          onPick={(slot, meal) => {
+            setPlannedMeal(picking.ymd, slot, meal);
             playSound('eventSaved');
             haptic('tap');
             setPicking(null);
           }}
-          onClear={() => {
-            setPlannedMeal(picking.ymd, picking.slot, null);
+          onClear={(slot) => {
+            setPlannedMeal(picking.ymd, slot, null);
             playSound('shopPop');
             setPicking(null);
           }}
