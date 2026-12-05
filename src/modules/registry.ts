@@ -44,6 +44,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'training', icon: '🏋️', core: false, widgets: ['training'], hasSettingsPlugin: true },
   { id: 'study', icon: '🎓', core: false, widgets: ['study'], hasSettingsPlugin: true },
   { id: 'departures', icon: '🚆', core: false, widgets: ['departures'] },
+  { id: 'finance', icon: '💶', core: false, widgets: [] },
   {
     id: 'weather',
     icon: '⛅',

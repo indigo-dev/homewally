@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalEvent, CalendarSource } from '../types';
-import { cachedEventsOf, merge, readOverlappingCache, writeCache } from './events';
+import { cachedEventsOf, calendarRefreshFallback, merge, readOverlappingCache, writeCache } from './events';
 
 const cal = (id: string, name: string, memberIds: string[]): CalendarSource => ({
   id,
@@ -25,6 +25,35 @@ describe('merge', () => {
     const [e] = merge([[ev('a', 'c1', 'Papa', ['papa'])], [ev('a', 'c2', 'Mama', ['mama'])]]);
     expect(e.memberIds).toEqual(['papa', 'mama']);
     expect(e.calendarIds).toEqual(['c1', 'c2']);
+  });
+});
+
+describe('calendar refresh fallback', () => {
+  const day = (n: number) => new Date(Date.UTC(2026, 4, n));
+  const allDay = (key: string, from: number, to: number) => ({
+    ...ev(key, 'c1', 'School', ['m1']),
+    start: day(from),
+    end: day(to),
+    allDay: true,
+  });
+
+  it('keeps already loaded all-day events when the disk cache is empty or stale', () => {
+    const range = { start: day(4), end: day(5) };
+    const known = allDay('known', 3, 5);
+    const previous = { startMs: day(3).getTime(), endMs: day(6).getTime(), events: [known] };
+    expect(calendarRefreshFallback(range, [], previous)).toEqual([known]);
+    expect(calendarRefreshFallback(range, [allDay('removed', 4, 5)], previous)).toEqual([known]);
+  });
+
+  it('uses cached dates outside the previous range and respects exclusive day boundaries', () => {
+    const range = { start: day(4), end: day(8) };
+    const before = allDay('before', 4, 5);
+    const multiDay = allDay('multi-day', 5, 7);
+    const after = allDay('after', 7, 8);
+    const outside = allDay('outside', 8, 9);
+    const previous = { startMs: day(5).getTime(), endMs: day(7).getTime(), events: [multiDay] };
+    expect(calendarRefreshFallback(range, [before, multiDay, after, outside], previous)).toEqual([before, multiDay, after]);
+    expect(calendarRefreshFallback(range, [before, outside])).toEqual([before]);
   });
 });
 

@@ -10,6 +10,7 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 > - **Kombinieren:** Mehrere Anliegen lassen sich in einem Satz verbinden (z. B. *„Pack Milch auf die Einkaufsliste und wie wird das Wetter morgen?“*).
 > - **Rückfragen:** Fehlt bei Aufgaben, Terminen oder Stundenplan eine Person, fragt HomeWally *„Für wen?“* (Antwort per Stimme oder Tippen).
 > - **„OK Wally“ (nur Android-App):** Optionales 100 % lokales Aktivierungswort – funktioniert auch über dem Bildschirmschoner und pausiert automatisch während der Ruhezeit. Umschaltbar in den Einstellungen oder durch langes Drücken auf den Mikrofon-Knopf.
+> - **Aktivierungswort testen (nur Android-App):** Unter Einstellungen → Sprachsteuerung → Aktivierungswort testen kannst du Treffer zählen. Der Test läuft lokal, startet keine Sprachbefehle und braucht keinen API-Schlüssel.
 
 ---
 
@@ -80,7 +81,8 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 | Nächste Bus-/Bahn-Abfahrten abfragen | `askDepartures` | „Wann fährt der nächste Bus?“, „Wann kommt die nächste S-Bahn?“ | “When is the next bus?”, “When does the next train leave?” |
 | Aktuelle Fahrzeit einer gespeicherten Route abfragen | `askRoute` | „Wie lange brauche ich zur Arbeit?“, „Wann muss ich zur Schule los?“ | “How long does it take to get to work?”, “When do I need to leave for school?” |
 | Installierte HomeWally Wally App (Wapp) öffnen | `openMiniApp` | „Öffne `<Wapp>`“, „Zeig mir `<Wapp>`“ | “Open `<Wapp>`”, “Show `<Wapp>`” |
-| Wapps Store öffnen | `openWappStore` | „Öffne den Wapps Store“ | “Open the Wapps Store” |
+| Wapps Store unter Einstellungen → Wapps öffnen | `openWappStore` | „Öffne den Wapps Store“ | “Open the Wapps Store” |
+| Taschengeld oder Ausgaben öffnen | `show.module = finance`, `show.financeTab` | „Zeig das Taschengeld“ · „Öffne die Ausgaben“ | “Show allowance” · “Open expenses” |
 | Nach Personen filtern | `show` (`members`) | „Zeig die Aufgaben von Anna“, „Zeig den Kalender von Jan“, „Zeig wieder alle“ | “Show Anna’s tasks”, “Show Jan’s calendar”, “Show everyone again” |
 | Kalenderansicht & Zeitraum wechseln (`day`, `days`, `week`, `month`, `year`, `agenda`) | `show` (`view`, `date`) | „Geh in die Wochenansicht“, „Zeig mir den Dezember“, „Wechsle zur Tagesansicht“ | “Go to the week view”, “Show me December”, “Switch to the day view” |
 

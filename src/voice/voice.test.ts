@@ -904,6 +904,15 @@ describe('harmonized voice providers & OpenAI adapter', () => {
     expect(isEmpty(command)).toBe(false);
   });
 
+  it('opens either family finances tab without a spoken answer', () => {
+    for (const financeTab of ['allowance', 'expenses']) {
+      const command = parseCommand({ transcript: 'Familienfinanzen öffnen', show: { module: 'finance', financeTab } });
+      expect(command.show).toMatchObject({ module: 'finance', financeTab });
+      expect(isQuiet(command)).toBe(true);
+    }
+    expect(parseCommand({ show: { module: 'calendar', financeTab: 'expenses' } }).show?.financeTab).toBeUndefined();
+  });
+
   it('resolves built-in games from localized names, aliases and spoken transcripts', () => {
     expect(resolveGameFromText('Starte Minigolf')).toBe('minigolf');
     expect(resolveGameFromText('Starte das Spiel Minigolf')).toBe('minigolf');

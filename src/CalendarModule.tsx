@@ -157,7 +157,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         .map((e) => ({ ...e, memberIds: e.memberIds.filter((id) => memberById.has(id)) }))
         .filter(
           (e) =>
-            Boolean(e.sourceModuleId || e.birthdayId) ||
+            Boolean((e.sourceModuleId && !e.calendarMemberScoped) || e.birthdayId) ||
             (selectedIds.size > 0 ? e.memberIds.some((id) => selectedIds.has(id)) : e.memberIds.length > 0),
         ),
     [events, selectedIds, memberById],

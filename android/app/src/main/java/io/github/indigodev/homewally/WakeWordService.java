@@ -30,6 +30,8 @@ import com.k2fsa.sherpa.onnx.KeywordSpotterKt;
 import com.k2fsa.sherpa.onnx.OnlineModelConfig;
 import com.k2fsa.sherpa.onnx.OnlineStream;
 
+import java.util.Objects;
+
 /**
  * Foreground microphone service for offline "OK Wally" wake-word detection (sherpa-onnx) and optional
  * room sound/silence monitoring. Everything stays 100% on-device; audio is never stored or uploaded.
@@ -50,6 +52,7 @@ public class WakeWordService extends Service {
     public static final String ACTION_WAKE_SCREEN = "io.github.indigodev.homewally.WAKE_SCREEN";
 
     public static final String EXTRA_WAKE_WORD = "wakeWord";
+    public static final String EXTRA_TEST_SESSION_ID = "testSessionId";
     public static final String EXTRA_SOUND_MONITOR = "soundMonitor";
     public static final String EXTRA_SOUND_THRESHOLD = "soundThreshold";
     public static final String EXTRA_KEEP_CPU_AWAKE = "keepCpuAwake";
@@ -58,6 +61,7 @@ public class WakeWordService extends Service {
 
     public interface Listener {
         void onWakeWord(String keyword);
+        void onWakeWordTest(String sessionId, String status);
         void onSoundActivity(float level);
     }
 
@@ -78,6 +82,7 @@ public class WakeWordService extends Service {
     }
 
     private volatile boolean wakeWordEnabled = false;
+    private volatile String testSessionId;
     private volatile boolean soundMonitorEnabled = false;
     private volatile boolean wakeOnSound = false;
     private volatile float soundThreshold = 0.045f;
@@ -107,11 +112,15 @@ public class WakeWordService extends Service {
             return START_NOT_STICKY;
         }
 
+        String nextTestSession = intent.getStringExtra(EXTRA_TEST_SESSION_ID);
+        boolean startingTest = nextTestSession != null && !nextTestSession.equals(testSessionId);
         wakeWordEnabled = intent.getBooleanExtra(EXTRA_WAKE_WORD, false);
         soundMonitorEnabled = intent.getBooleanExtra(EXTRA_SOUND_MONITOR, false);
         wakeOnSound = intent.getBooleanExtra(EXTRA_WAKE_ON_SOUND, false);
         soundThreshold = intent.getFloatExtra(EXTRA_SOUND_THRESHOLD, 0.045f);
         keepCpuAwake = intent.getBooleanExtra(EXTRA_KEEP_CPU_AWAKE, false);
+        testSessionId = nextTestSession;
+        if (startingTest) paused = false;
 
         if (!wakeWordEnabled && !soundMonitorEnabled) {
             stopEverything();
@@ -121,6 +130,7 @@ public class WakeWordService extends Service {
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             Log.w(TAG, "RECORD_AUDIO permission missing; stopping wake service");
+            reportTestStatus(testSessionId, "failed");
             stopEverything();
             stopSelf();
             return START_NOT_STICKY;
@@ -132,6 +142,7 @@ public class WakeWordService extends Service {
             ensureWorker();
         } catch (Throwable t) {
             Log.e(TAG, "Failed to start WakeWordService", t);
+            reportTestStatus(testSessionId, "failed");
             stopEverything();
             stopSelf();
         }
@@ -239,6 +250,8 @@ public class WakeWordService extends Service {
     private void listenLoop() {
         AudioRecord recorder = null;
         OnlineStream stream = null;
+        String streamSession = null;
+        String readySession = null;
         short[] pcm = new short[CHUNK_SAMPLES];
         float[] samples = new float[CHUNK_SAMPLES];
         long lastWakeAt = 0;
@@ -259,6 +272,17 @@ public class WakeWordService extends Service {
                     continue;
                 }
 
+                String session = testSessionId;
+                if (!Objects.equals(session, streamSession)) {
+                    if (stream != null) {
+                        stream.release();
+                        stream = null;
+                    }
+                    streamSession = session;
+                    readySession = null;
+                    lastWakeAt = 0;
+                }
+
                 if (recorder == null) {
                     recorder = createRecorder();
                     if (recorder == null) {
@@ -269,6 +293,11 @@ public class WakeWordService extends Service {
                 }
 
                 KeywordSpotter kws = wakeWordEnabled ? ensureSpotter() : null;
+                if (session != null && wakeWordEnabled && kws == null) {
+                    reportTestStatus(session, "failed");
+                    sleepQuietly(500);
+                    continue;
+                }
                 if (kws != null && stream == null) {
                     stream = kws.createStream("");
                 } else if (kws == null && stream != null) {
@@ -281,6 +310,7 @@ public class WakeWordService extends Service {
                     sleepQuietly(40);
                     continue;
                 }
+                if (!Objects.equals(session, testSessionId)) continue;
 
                 double sumSq = 0;
                 for (int i = 0; i < read; i++) {
@@ -301,6 +331,10 @@ public class WakeWordService extends Service {
                 }
 
                 if (kws != null && stream != null) {
+                    if (session != null && !session.equals(readySession)) {
+                        readySession = session;
+                        reportTestStatus(session, "ready");
+                    }
                     float[] chunk = read == samples.length ? samples : java.util.Arrays.copyOf(samples, read);
                     stream.acceptWaveform(chunk, SAMPLE_RATE);
                     while (kws.isReady(stream)) {
@@ -311,6 +345,11 @@ public class WakeWordService extends Service {
                         kws.reset(stream);
                         if (now - lastWakeAt >= WAKE_COOLDOWN_MS) {
                             lastWakeAt = now;
+                            if (!Objects.equals(session, testSessionId)) continue;
+                            if (session != null) {
+                                reportTestStatus(session, "detected");
+                                continue;
+                            }
                             Log.i(TAG, "Wake word detected: " + kw);
                             Listener l = listener;
                             if (l != null) {
@@ -331,10 +370,18 @@ public class WakeWordService extends Service {
             }
         } catch (Throwable t) {
             Log.e(TAG, "WakeWord listen loop stopped with error", t);
+            reportTestStatus(streamSession, "failed");
         } finally {
             if (recorder != null) releaseRecorder(recorder);
             if (stream != null) stream.release();
             running = false;
+        }
+    }
+
+    private void reportTestStatus(String sessionId, String status) {
+        Listener current = listener;
+        if (current != null && sessionId != null && sessionId.equals(testSessionId)) {
+            current.onWakeWordTest(sessionId, status);
         }
     }
 

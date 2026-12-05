@@ -64,7 +64,8 @@ The app speaks German and English (Settings → Device, or the device language).
   (or Settings → Voice control → All commands) for the complete command reference. In the Android app, an optional
   100% offline **“OK Wally”** wake word (via `sherpa-onnx`, off by default) can be toggled anytime by pressing and
   holding the microphone button (or in Settings → Voice control) – it also works over the photo frame and automatically
-  pauses during quiet hours.
+  pauses during quiet hours. **Settings → Voice control → Test wake word** counts local detections without a voice
+  command or API key.
 - **Apps (Android app only):** lists and starts installed apps, so the tablet can use HomeWally as its home screen.
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
@@ -77,11 +78,15 @@ The app speaks German and English (Settings → Device, or the device language).
   - **Meal Plan:** weekly planner with a 24-recipe starter repository, recipe forking/variants and automatic Shopping pantry sync.
   - **Training:** workout plans, 12-week consistency heatmap and weight trend chart.
   - **Study:** semester timetable, ECTS progress ring, exam countdowns and Pomodoro focus timer.
-  - **Departure & Commute Monitor:** live public transit boards with walk-time traffic light (`v6.db.transport.rest`),
+  - **Family finances:** track shared euro expenses and settlements. Set weekly or monthly allowances per child and mark
+    them as paid. Due dates and payout status appear in the calendar. Enable the Wapp in Settings → Wapps. The expenses
+    tab can open Splid and preview Excel files that list the date, description, amount, payer and equal-split participants.
+  - **Departure & Commute Monitor:** live public transit boards with walk-time traffic light ([Transitous](https://transitous.org/sources/)),
     door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
-    and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments.
+    and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments. Older saved stops are
+    looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
   - Browse the free **[Wapps Store](https://indigo-dev.github.io/homewally/wapps/)** on the web or under **Settings →
-    Wapps Store**. Scan a Wapp's QR code to open its details. The Web app installs from the catalog or a local
+    Wapps → Wapps Store**. Scan a Wapp's QR code to open its details. The Web app installs from the catalog or a local
     `.wapp` file. The native app activates Wapps shipped in its app bundle.
   - See the [Wapp SDK guide](docs/WAPPS.md), [Study Timer](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
@@ -119,6 +124,8 @@ The app speaks German and English (Settings → Device, or the device language).
   birthdays, timetables, settings, to-dos, shopping list, weather places, dashboard layout, photo frame settings, games
   & records, Wapp settings & data, sound/reminder settings, power saving settings and module order) to back it up or
   move it to another device. Local photos, `.wapp` packages and API keys stay on the device.
+  On Android, the system picker lets you choose a local folder or a writable folder from an available cloud provider.
+  Browsers with a save dialog offer a destination picker. Other browsers use their download settings.
 
 ## Run locally
 
@@ -261,8 +268,8 @@ bar), supports native location access for weather and reads voice answers and op
   - Public/school holidays: [OpenHolidays API](https://www.openholidaysapi.org), licence ODbL.
   - Weather, places, pollen and UV: [Open-Meteo](https://open-meteo.com); weather warnings of the DWD via
     [Bright Sky](https://brightsky.dev).
-  - Departure & commute monitor (only when used): [db.transport.rest](https://v6.db.transport.rest) (public transit
-    departures & journeys), [OSRM](https://project-osrm.org) (base car/bike routes), CARTO / OpenStreetMap tiles
+  - Departure & commute monitor (only when used): [Transitous](https://transitous.org/sources/) (stop searches by name or
+    coordinates, public transit departures and journeys), [OSRM](https://project-osrm.org) (base car/bike routes), CARTO / OpenStreetMap tiles
     (interactive route map), and optionally TomTom Routing API or Google Routes API (live traffic with your own key).
   - Voice control (only when switched on with your own key): Google Gemini API or OpenAI API.
   - Demo photos: picsum.photos (only when the demo family is loaded).

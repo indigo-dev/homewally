@@ -2,6 +2,7 @@ package io.github.indigodev.homewally;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -44,9 +45,11 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The launcher functions the web app needs: list the installed apps, start one, open the Android
@@ -64,7 +67,7 @@ public class AppLauncherPlugin extends Plugin {
     private Boolean lastBatteryCharging = null;
     private boolean lastDark = false;
     private boolean lastHideStatusBar = false;
-    private String pendingSaveContent = null;
+    private final AtomicBoolean saveInProgress = new AtomicBoolean();
 
     @Override
     public void load() {
@@ -407,47 +410,64 @@ public class AppLauncherPlugin extends Plugin {
 
 
 
-    /** Opens Android's native Save File dialog (SAF) and writes UTF-8 text (e.g. JSON backup). */
+    /** Saves UTF-8 text to a local or cloud document selected in Android's system picker. */
     @PluginMethod
     public void saveTextFile(PluginCall call) {
+        if (!saveInProgress.compareAndSet(false, true)) {
+            call.reject("A document save is already in progress");
+            return;
+        }
         String filename = call.getString("filename", "homewally-backup.json");
-        String content = call.getString("content", "");
         String mimeType = call.getString("mimeType", "application/json");
-        pendingSaveContent = content;
 
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType(mimeType);
         intent.putExtra(Intent.EXTRA_TITLE, filename);
-        startActivityForResult(call, intent, "onSaveTextFileResult");
+        intent.putExtra(Intent.EXTRA_LOCAL_ONLY, false);
+        try {
+            startActivityForResult(call, intent, "onSaveTextFileResult");
+        } catch (ActivityNotFoundException | SecurityException e) {
+            saveInProgress.set(false);
+            call.reject("Could not open the document picker", e);
+        }
     }
 
     @ActivityCallback
     private void onSaveTextFileResult(PluginCall call, ActivityResult result) {
-        String content = pendingSaveContent;
-        pendingSaveContent = null;
-        if (call == null) return;
-        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+        if (call == null) {
+            saveInProgress.set(false);
+            return;
+        }
+        if (result.getResultCode() != Activity.RESULT_OK) {
+            saveInProgress.set(false);
             JSObject ret = new JSObject();
             ret.put("saved", false);
             call.resolve(ret);
             return;
         }
-        Uri uri = result.getData().getData();
-        try (OutputStream out = getContext().getContentResolver().openOutputStream(uri)) {
-            if (out == null) {
-                call.reject("Datei konnte nicht geÃ¶ffnet werden");
+        Uri uri = result.getData() == null ? null : result.getData().getData();
+        if (uri == null) {
+            saveInProgress.set(false);
+            call.reject("No document was selected");
+            return;
+        }
+        getBridge().execute(() -> {
+            try (OutputStream out = getContext().getContentResolver().openOutputStream(uri)) {
+                if (out == null) throw new IOException("Document provider did not open a stream");
+                out.write(call.getString("content", "").getBytes(StandardCharsets.UTF_8));
+            } catch (IOException | SecurityException e) {
+                call.reject("Could not write the selected document", e);
                 return;
+            } finally {
+                saveInProgress.set(false);
             }
-            out.write((content != null ? content : "").getBytes(StandardCharsets.UTF_8));
-            out.flush();
             JSObject ret = new JSObject();
             ret.put("saved", true);
             call.resolve(ret);
-        } catch (Exception e) {
-            call.reject("Datei konnte nicht gespeichert werden", e);
-        }
+        });
     }
+
 
     private static String toDataUrl(Drawable icon) {
         return toDataUrl(icon, ICON_PX);

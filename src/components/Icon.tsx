@@ -26,6 +26,12 @@ const PATHS = {
       <rect x="13" y="11" width="8" height="10" rx="2" />
     </>
   ),
+  finance: (
+    <>
+      <rect x="3" y="6" width="18" height="13" rx="3" />
+      <path d="M4 7V5a2 2 0 0 1 2-2h10M21 10h-5a2.5 2.5 0 0 0 0 5h5m-4-2.5h.01" />
+    </>
+  ),
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
   calendar: (
     <>

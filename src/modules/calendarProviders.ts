@@ -4,6 +4,7 @@ import type { BuiltInModuleId } from '../components/ModuleNav';
 import { configStore } from '../lib/config';
 import { usePersisted } from '../lib/persisted';
 import { isBuiltInMiniAppEnabled, useMiniApps } from './miniAppsStore';
+import { useLanguage } from '../i18n';
 
 /**
  * Standardized contract for self-contained Mini-Apps that contribute events to the Calendar.
@@ -78,12 +79,14 @@ function getSnapshotTick(): number {
  * React hook used by the Calendar (`useEvents`) to collect events from all enabled Mini-App providers.
  */
 export function useMiniAppCalendarEvents(range: DateRange): CalEvent[] {
+  const language = useLanguage();
   const miniApps = useMiniApps();
   const schoolEnabled = usePersisted(configStore).settings.schoolEnabled;
   const tick = useSyncExternalStore(subscribeAll, getSnapshotTick, getSnapshotTick);
 
   return useMemo(() => {
     void tick;
+    void language;
     const out: CalEvent[] = [];
     for (const p of providers.values()) {
       if (!isBuiltInMiniAppEnabled(p.moduleId, miniApps, schoolEnabled, true)) continue;
@@ -91,5 +94,5 @@ export function useMiniAppCalendarEvents(range: DateRange): CalEvent[] {
       if (expanded.length) out.push(...expanded);
     }
     return out;
-  }, [miniApps, schoolEnabled, tick, range]);
+  }, [miniApps, schoolEnabled, tick, range, language]);
 }

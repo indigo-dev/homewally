@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { LocateError, locate, weatherSettings } from '../lib/weather';
 import { openAndroidSettings } from '../native/launcher';
 import {
@@ -19,12 +19,14 @@ import { useStore } from '../store';
 export function StopEditor({
   initial,
   isNew,
+  configuredStops,
   onSave,
   onDelete,
   onClose,
 }: {
   initial?: DepartureStop;
   isNew: boolean;
+  configuredStops: readonly DepartureStop[];
   onSave: (stop: DepartureStop) => void;
   onDelete?: () => void;
   onClose: () => void;
@@ -37,6 +39,9 @@ export function StopEditor({
   const [results, setResults] = useState<StopSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchErr, setSearchErr] = useState<string | null>(null);
+  const [searchMode, setSearchMode] = useState<'text' | 'nearby'>('text');
+  const [canOpenGeoSettings, setCanOpenGeoSettings] = useState(false);
+  const nearbyRequest = useRef<AbortController | null>(null);
 
   const [label, setLabel] = useState(initial?.label ?? '');
   const [walkMin, setWalkMin] = useState(String(initial?.walkMin ?? 5));
@@ -47,27 +52,36 @@ export function StopEditor({
   const [askDelete, setAskDelete] = useState(false);
 
   useEffect(() => {
-    if (!isNew || selectedStop?.name === query) return;
+    if (searchMode !== 'text' || selectedStop?.name === query) return;
     const q = query.trim();
     if (q.length < 2) return;
+    const request = new AbortController();
     const timer = window.setTimeout(async () => {
       setSearching(true);
       setSearchErr(null);
       try {
-        const res = await searchTransitStops(q);
-        setResults(res);
+        const res = await searchTransitStops(q, request.signal);
+        if (!request.signal.aborted) setResults(res);
       } catch {
-        setSearchErr(t('departures.searchError'));
+        if (!request.signal.aborted) setSearchErr(t('departures.searchError'));
       } finally {
-        setSearching(false);
+        if (!request.signal.aborted) setSearching(false);
       }
     }, 320);
-    return () => window.clearTimeout(timer);
-  }, [query, isNew, selectedStop?.name]);
+    return () => {
+      request.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query, searchMode, selectedStop?.name]);
 
-  const [canOpenGeoSettings, setCanOpenGeoSettings] = useState(false);
+  useEffect(() => () => nearbyRequest.current?.abort(), []);
 
   const findNearby = async () => {
+    nearbyRequest.current?.abort();
+    const request = new AbortController();
+    nearbyRequest.current = request;
+    setSearchMode('nearby');
+    setResults([]);
     setSearching(true);
     setSearchErr(null);
     setCanOpenGeoSettings(false);
@@ -75,6 +89,7 @@ export function StopEditor({
     try {
       coords = await locate();
     } catch (e) {
+      if (request.signal.aborted) return;
       const home = weatherSettings.get().places[0];
       if (home) {
         coords = { lat: home.lat, lon: home.lon };
@@ -85,14 +100,16 @@ export function StopEditor({
         return;
       }
     }
+    if (request.signal.aborted) return;
     try {
-      const res = await nearbyTransitStops(coords.lat, coords.lon);
+      const res = await nearbyTransitStops(coords.lat, coords.lon, request.signal);
+      if (request.signal.aborted) return;
       setResults(res);
       if (res.length === 0) setSearchErr(t('departures.noSearchResults'));
     } catch {
-      setSearchErr(t('departures.searchError'));
+      if (!request.signal.aborted) setSearchErr(t('departures.searchError'));
     } finally {
-      setSearching(false);
+      if (!request.signal.aborted) setSearching(false);
     }
   };
 
@@ -104,10 +121,11 @@ export function StopEditor({
     setMemberIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   };
 
-  const canSave = Boolean(selectedStop);
+  const isDuplicate = !!selectedStop && configuredStops.some((stop) => stop.id === selectedStop.id && stop.id !== initial?.id);
+  const canSave = Boolean(selectedStop) && !isDuplicate;
 
   const save = () => {
-    if (!selectedStop) return;
+    if (!selectedStop || !canSave) return;
     onSave({
       id: selectedStop.id,
       name: selectedStop.name,
@@ -131,71 +149,78 @@ export function StopEditor({
         </div>
 
         <div className="event-editor-body">
-          {isNew ? (
-            <div className="event-field">
-              <span>{t('departures.searchStopLabel')}</span>
-              <div className="dep-search-row">
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setQuery(next);
-                    if (next.trim().length < 2) setResults([]);
-                    if (selectedStop && next !== selectedStop.name) setSelectedStop(null);
-                  }}
-                  placeholder={t('departures.searchPlaceholder')}
-                  autoFocus
-                />
-                <button type="button" className="btn" onClick={findNearby} disabled={searching}>
-                  📍 {t('departures.nearbyBtn')}
-                </button>
+          <div className="event-field">
+            <span>{t('departures.searchStopLabel')}</span>
+            <div className="dep-search-row">
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  nearbyRequest.current?.abort();
+                  setSearchMode('text');
+                  setSearchErr(null);
+                  setCanOpenGeoSettings(false);
+                  setSearching(false);
+                  setResults([]);
+                  setQuery(next);
+                  if (selectedStop && next !== selectedStop.name) setSelectedStop(null);
+                }}
+                placeholder={t('departures.searchPlaceholder')}
+                autoFocus={isNew}
+              />
+              <button type="button" className="btn" onClick={findNearby} disabled={searching}>
+                📍 {t('departures.nearbyBtn')}
+              </button>
+            </div>
+            {searching && <small className="muted">{t('common.loading')}</small>}
+            {searchErr && (
+              <div className="dep-err-row">
+                <small className="dep-err">{searchErr}</small>
+                {canOpenGeoSettings && (
+                  <button type="button" className="btn small" onClick={() => openAndroidSettings('app')}>
+                    {t('weather.locate.openAppSettings')}
+                  </button>
+                )}
               </div>
-              {searching && <small className="muted">{t('common.loading')}</small>}
-              {searchErr && (
-                <div className="dep-err-row">
-                  <small className="dep-err">{searchErr}</small>
-                  {canOpenGeoSettings && (
-                    <button type="button" className="btn small" onClick={() => openAndroidSettings('app')}>
-                      {t('weather.locate.openAppSettings')}
-                    </button>
-                  )}
-                </div>
-              )}
-              {results.length > 0 && !selectedStop && (
-                <div className="dep-search-results">
-                  {results.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      className="dep-result-btn"
-                      onClick={() => {
-                        setSelectedStop({ id: r.id, name: r.name });
-                        setQuery(r.name);
-                        setProducts(r.products);
-                        setResults([]);
-                      }}
-                    >
-                      <strong>{r.name}</strong>
-                      <span className="dep-result-prods">
-                        {r.products.map((p) => (
-                          <span key={p} className="dep-mini-badge" style={{ background: PRODUCT_META[p].color }}>
-                            {PRODUCT_META[p].short}
-                          </span>
-                        ))}
-                        {r.distanceM !== undefined && <small className="muted">{r.distanceM} m</small>}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {selectedStop && <small className="dep-ok">✓ {selectedStop.name}</small>}
-            </div>
-          ) : (
-            <div className="dep-selected-banner">
-              <strong>{selectedStop?.name}</strong>
-            </div>
-          )}
+            )}
+            {results.length > 0 && (
+              <div className="dep-search-results">
+                {results.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className="dep-result-btn"
+                    onClick={() => {
+                      setSelectedStop({ id: r.id, name: r.name });
+                      setQuery(r.name);
+                      if (isNew) setProducts(r.products);
+                      setResults([]);
+                    }}
+                  >
+                    <strong>{r.name}</strong>
+                    <span className="dep-result-prods">
+                      {r.products.map((p) => (
+                        <span key={p} className="dep-mini-badge" style={{ background: PRODUCT_META[p].color }}>
+                          {PRODUCT_META[p].short}
+                        </span>
+                      ))}
+                      {r.distanceM !== undefined && (
+                        <small className="muted">
+                          {new Intl.NumberFormat(locale(), { style: 'unit', unit: 'meter' }).format(r.distanceM)}
+                        </small>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {isDuplicate ? (
+              <small className="dep-err">{t('departures.stopAlreadyConfigured')}</small>
+            ) : (
+              selectedStop && <small className="dep-ok">✓ {selectedStop.name}</small>
+            )}
+          </div>
 
           <div className="event-editor-grid">
             <label className="event-field">

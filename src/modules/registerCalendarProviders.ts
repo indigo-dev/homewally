@@ -11,3 +11,4 @@ import '../lib/cycle';
 import '../lib/meals';
 import '../lib/training';
 import '../lib/study';
+import '../lib/finance';

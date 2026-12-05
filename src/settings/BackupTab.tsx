@@ -5,6 +5,7 @@ import { hasDemoData, loadDemo, removeDemo, resetApp, useDemoSummary, type DemoS
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Group } from './controls';
 import { t } from '../i18n';
+import { isNative } from '../native/launcher';
 
 /** what "remove demo data" deletes, one line per area */
 function demoParts(s: DemoSummary): string[] {
@@ -21,6 +22,7 @@ export function BackupTab() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [ask, setAsk] = useState<'demo' | 'reset' | null>(null);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const demo = useDemoSummary();
   const parts = demoParts(demo);
 
@@ -60,26 +62,36 @@ export function BackupTab() {
     <div className="form narrow">
       <p>{t('settings.backup.intro')}</p>
       <p className="warn">{t('settings.backup.warn')}</p>
+      <p className="muted">{t(isNative ? 'settings.backup.exportTargetAndroid' : 'settings.backup.exportTargetWeb')}</p>
       <div className="row-actions">
         <button
           className="btn primary"
+          disabled={exporting}
           onClick={async () => {
+            setMsg(null);
+            setExporting(true);
             try {
               const saved = await exportBackup(config);
               if (saved) setMsg({ ok: true, text: t('settings.backup.exported') });
-            } catch (e) {
-              setMsg({ ok: false, text: e instanceof Error ? e.message : t('settings.backup.exportFailed') });
+            } catch {
+              setMsg({ ok: false, text: t('settings.backup.exportFailed') });
+            } finally {
+              setExporting(false);
             }
           }}
         >
           {t('settings.backup.export')}
         </button>
-        <button className="btn" onClick={() => fileRef.current?.click()}>
+        <button className="btn" disabled={exporting} onClick={() => fileRef.current?.click()}>
           {t('settings.backup.import')}
         </button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => onImport(e.target.files?.[0])} />
       </div>
-      {msg && <p className={msg.ok ? 'success' : 'error'}>{msg.text}</p>}
+      {msg && (
+        <p role="status" className={msg.ok ? 'success' : 'error'}>
+          {msg.text}
+        </p>
+      )}
 
       <Group title={t('settings.backup.demoTitle')} note={t('settings.backup.demoNote')}>
         {hasDemoData(demo) ? (

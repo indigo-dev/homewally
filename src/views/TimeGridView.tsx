@@ -715,7 +715,13 @@ export const TimeGridView = memo(function TimeGridView({
       <div
         className="tg-scroll"
         ref={scrollRef}
-        style={{ '--col-w': `${colWidth}px`, '--canvas-w': `${GUTTER_W + totalDays * colWidth}px` } as CSSProperties}
+        style={
+          {
+            '--col-w': `${colWidth}px`,
+            '--canvas-w': `${GUTTER_W + totalDays * colWidth}px`,
+            '--all-day-max': `${Math.max(32, Math.floor(size.height * 0.28))}px`,
+          } as CSSProperties
+        }
       >
         <div className="tg-canvas">
           <div className="tg-sticky-top" ref={stickyRef}>
@@ -751,7 +757,7 @@ export const TimeGridView = memo(function TimeGridView({
               })}
             </div>
 
-            {hasAllDay && (
+            {(days === 1 || hasAllDay) && (
               <div className="tg-allday">
                 <div className="tg-gutter small muted">{t('common.allDay')}</div>
                 {dayColumns.map(({ d, iso, dk }) => {

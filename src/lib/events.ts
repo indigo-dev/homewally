@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CalEvent, CalendarSource, DateRange, Member } from '../types';
-import { addDays } from './dates';
+import { addDays, overlaps } from './dates';
 import { parseIcs, icsCalendarName } from './ics';
 import { demoEvents } from './demo';
 import { configStore } from './config';
@@ -267,6 +267,17 @@ interface SlabEntry {
   lastUpdated: Date;
   at: number;
 }
+
+/** Prefer the last loaded data. Disk snapshots can fill dates outside that snapshot's coverage. */
+export function calendarRefreshFallback(range: DateRange, cached: CalEvent[], previous?: Pick<SlabEntry, 'startMs' | 'endMs' | 'events'>) {
+  const inRange = (event: CalEvent) => overlaps(event.start, event.end, range.start, range.end);
+  if (!previous) return cached.filter(inRange);
+  const outsidePrevious = cached.filter(
+    (event) => inRange(event) && (event.end.getTime() <= previous.startMs || event.start.getTime() >= previous.endMs),
+  );
+  return merge([previous.events.filter(inRange), outsidePrevious]);
+}
+
 const slabCache = new Map<string, SlabEntry>();
 
 export function useEvents(
@@ -294,15 +305,13 @@ export function useEvents(
   const startMs = range.start.getTime();
   const endMs = range.end.getTime();
   const memSlab = slabCache.get(sig);
-  const slabHit = memSlab && memSlab.nonce === refreshNonce && memSlab.startMs <= startMs && memSlab.endMs >= endMs ? memSlab : null;
+  const slabHit = memSlab && memSlab.startMs <= startMs && memSlab.endMs >= endMs ? memSlab : null;
 
   useEffect(() => {
     const id = ++runId.current;
     const prev = slabCache.get(sig);
     const force = prev !== undefined && prev.nonce !== refreshNonce;
-    if (force) slabCache.delete(sig);
-    const cachedSlab = slabCache.get(sig);
-    if (cachedSlab && cachedSlab.startMs <= startMs && cachedSlab.endMs >= endMs && Date.now() - cachedSlab.at < TEXT_TTL_MS) {
+    if (prev && !force && prev.startMs <= startMs && prev.endMs >= endMs && Date.now() - prev.at < TEXT_TTL_MS) {
       return;
     }
 
@@ -324,19 +333,19 @@ export function useEvents(
       return;
     }
 
-    const cached = readCache(key) ?? readOverlappingCache(range, active);
-    // show cached events (or overlapping in-memory events) at once while the calendars load
-    setState((s) => ({
-      ...s,
-      events: merge([demo, cached ?? s.events.filter((e) => !e.key.startsWith('demo-') && e.start < range.end && e.end > range.start)]),
-      loading: true,
-    }));
-
     const spanDays = Math.round((endMs - startMs) / 86_400_000);
     const fetchRange: DateRange =
       spanDays <= 100
         ? { start: addDays(range.start, -SLAB_PAD_BEFORE_DAYS), end: addDays(range.end, SLAB_PAD_AFTER_DAYS) }
         : { start: addDays(range.start, -14), end: addDays(range.end, 14) };
+    const cached = readCache(key) ?? readOverlappingCache(range, active) ?? [];
+    const fallback = calendarRefreshFallback(fetchRange, cached, prev);
+    // Keep previously loaded events in view while the new request runs.
+    setState((s) => ({
+      ...s,
+      events: merge([demo, fallback.filter((e) => overlaps(e.start, e.end, range.start, range.end))]),
+      loading: true,
+    }));
     let writeTimer: number | undefined;
 
     (async () => {
@@ -349,8 +358,9 @@ export function useEvents(
             return evs;
           } catch (e) {
             status[cal.id] = { state: 'error', message: e instanceof Error ? e.message : String(e) };
-            // keep previously cached events of this calendar if the fetch failed
-            return cachedEventsOf(cached ?? [], cal);
+            const latest = slabCache.get(sig);
+            const retained = latest === prev ? fallback : calendarRefreshFallback(fetchRange, fallback, latest);
+            return cachedEventsOf(retained, cal);
           }
         }),
       );
@@ -385,11 +395,11 @@ export function useEvents(
     const slice = slabHit.events.filter((e) => e.start.getTime() < endMs && e.end.getTime() > startMs);
     return {
       events: demo.length ? merge([demo, slice]) : slice,
-      loading: false,
+      loading: state.loading && slabHit.nonce !== refreshNonce,
       status: slabHit.status,
       lastUpdated: slabHit.lastUpdated,
     };
-  }, [slabHit, state, members, range, startMs, endMs]);
+  }, [slabHit, state, members, range, startMs, endMs, refreshNonce]);
 
   const events = useMemo(() => {
     const extras: CalEvent[][] = [];

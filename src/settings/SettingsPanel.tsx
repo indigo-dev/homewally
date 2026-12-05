@@ -2,6 +2,7 @@ import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal, useModalClose } from '../components/Modal';
 import type { CalendarSection } from './CalendarsTab';
+import type { WakeWordTestControls } from './WakeWordTest';
 import { lazyNamed, preloadWhenIdle } from '../lib/lazy';
 import { t, useLanguage } from '../i18n';
 import { GlyphIcon, type IconName } from '../components/Icon';
@@ -31,13 +32,12 @@ const BackupTab = lazyNamed(() => import('./BackupTab'), 'BackupTab');
 const AboutTab = lazyNamed(() => import('./AboutTab'), 'AboutTab');
 const MiniAppSettingsTab = lazyNamed(() => import('./MiniAppSettingsTab'), 'MiniAppSettingsTab');
 
-type CorePanelTab =
-  'family' | 'calendars' | 'templates' | 'miniApps' | 'wappStore' | 'design' | 'sounds' | 'voice' | 'device' | 'backup' | 'about';
+type CorePanelTab = 'family' | 'calendars' | 'templates' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup' | 'about';
 type PanelTab = CorePanelTab | MiniAppSettingsTabId;
-/** Deep-link targets supported by `openSettings(...)`; `'holidays'` and `'view'` open the matching sub-tab under Calendars. */
-export type SettingsTab = PanelTab | 'holidays' | 'view';
+/** Includes deep links to sections within Calendars and Wapps. */
+export type SettingsTab = PanelTab | 'holidays' | 'view' | 'wappStore';
 
-const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
+const TAB_LOADERS: Record<CorePanelTab | 'wappStore', { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
   family: FamilyTab,
   calendars: CalendarsTab,
   templates: TemplatesTab,
@@ -81,7 +81,6 @@ const GROUPS: TabGroup[] = [
       { id: 'calendars', icon: '📅' },
       { id: 'templates', icon: '✨' },
       { id: 'miniApps', icon: '🧩' },
-      { id: 'wappStore', icon: '🛍️' },
     ],
   },
   {
@@ -101,7 +100,7 @@ const GROUPS: TabGroup[] = [
   },
 ];
 
-function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab; calSection: CalendarSection } {
+function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab | 'wappStore'; calSection: CalendarSection } {
   if (initialTab === 'holidays') return { tab: 'calendars', calSection: 'holidays' };
   if (initialTab === 'view') return { tab: 'calendars', calSection: 'view' };
   return { tab: initialTab ?? 'family', calSection: 'sources' };
@@ -110,14 +109,16 @@ function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab; calSection: 
 export function SettingsPanel({
   onClose,
   initialTab,
+  wakeWordTest,
   onOpenExtSettings,
 }: {
   onClose: () => void;
   initialTab?: SettingsTab;
+  wakeWordTest: WakeWordTestControls;
   onOpenExtSettings?: (extId: string) => void;
 }) {
   const initial = resolveInitial(initialTab);
-  const [tab, setTab] = useState<PanelTab>(initial.tab);
+  const [tab, setTab] = useState(initial.tab);
   const [calSection, setCalSection] = useState<CalendarSection>(initial.calSection);
   const { settings } = useStore();
   const games = useGamesSettings();
@@ -147,7 +148,8 @@ export function SettingsPanel({
   }, [settings.schoolEnabled, games.enabled, miniApps, lang]);
 
   const activePlugin = isMiniAppSettingsTab(tab) ? miniAppPlugins.find((p) => p.id === tab) : undefined;
-  const effectiveTab: PanelTab = isMiniAppSettingsTab(tab) && !activePlugin ? 'miniApps' : tab;
+  const showStore = tab === 'wappStore';
+  const effectiveTab: PanelTab = showStore || (isMiniAppSettingsTab(tab) && !activePlugin) ? 'miniApps' : tab;
 
   const info = activePlugin
     ? { label: activePlugin.label, note: activePlugin.note }
@@ -156,7 +158,7 @@ export function SettingsPanel({
   // Preload remaining settings tabs smoothly during idle frames so switching tabs never stalls
   useEffect(() => {
     const rest = [
-      ...(Object.keys(TAB_LOADERS) as CorePanelTab[]).filter((k) => k !== initial.tab).map((k) => TAB_LOADERS[k]),
+      ...(Object.keys(TAB_LOADERS) as (CorePanelTab | 'wappStore')[]).filter((k) => k !== initial.tab).map((k) => TAB_LOADERS[k]),
       ...(isMiniAppSettingsTab(initial.tab) ? [] : [MiniAppSettingsTab]),
     ];
     return preloadWhenIdle(rest, 80, 50);
@@ -248,7 +250,17 @@ export function SettingsPanel({
             <SettingsDoneButton onClose={onClose} />
           </div>
           <div className="settings-body">
-            <ErrorBoundary label={info.label} resetKey={effectiveTab} retrySec={0}>
+            {effectiveTab === 'miniApps' && (
+              <div className="segmented design-sections wapps-sections" role="group" aria-label={t('settings.tabs.miniApps')}>
+                <button type="button" className={showStore ? '' : 'active'} aria-pressed={!showStore} onClick={() => setTab('miniApps')}>
+                  {t('settings.miniApps.sectionManage')}
+                </button>
+                <button type="button" className={showStore ? 'active' : ''} aria-pressed={showStore} onClick={() => setTab('wappStore')}>
+                  {t('wappsStore.title')}
+                </button>
+              </div>
+            )}
+            <ErrorBoundary label={info.label} resetKey={showStore ? 'wappStore' : effectiveTab} retrySec={0}>
               <Suspense fallback={null}>
                 {effectiveTab === 'family' && (
                   <FamilyTab
@@ -260,11 +272,10 @@ export function SettingsPanel({
                 )}
                 {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
                 {effectiveTab === 'templates' && <TemplatesTab />}
-                {effectiveTab === 'miniApps' && <MiniAppsTab onOpenStore={() => setTab('wappStore')} />}
-                {effectiveTab === 'wappStore' && <WappsStoreTab />}
+                {effectiveTab === 'miniApps' && (showStore ? <WappsStoreTab /> : <MiniAppsTab />)}
                 {effectiveTab === 'design' && <DesignTab />}
                 {effectiveTab === 'sounds' && <SoundsTab />}
-                {effectiveTab === 'voice' && <VoiceTab />}
+                {effectiveTab === 'voice' && <VoiceTab wakeWordTest={wakeWordTest} />}
                 {effectiveTab === 'device' && <DeviceTab />}
                 {effectiveTab === 'backup' && <BackupTab />}
                 {effectiveTab === 'about' && <AboutTab />}

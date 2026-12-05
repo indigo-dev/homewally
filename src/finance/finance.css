@@ -1,0 +1,188 @@
+@layer modules {
+  .finance-module {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .finance-tabs {
+    align-self: flex-start;
+  }
+  .finance-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 2px 2px 20px;
+  }
+  .finance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 14px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .finance-card {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-inline-start: 4px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .finance-card h3,
+  .finance-empty h3,
+  .finance-empty p,
+  .finance-editor h2 {
+    margin: 0;
+  }
+  .finance-card-head,
+  .finance-card-meta,
+  .finance-toolbar,
+  .finance-actions,
+  .finance-pills,
+  .finance-person,
+  .finance-toast {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  .finance-card-meta {
+    justify-content: space-between;
+  }
+  .finance-amount {
+    margin-inline-start: auto;
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+  }
+  .finance-badge,
+  .finance-balance {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    border: 1px solid var(--line);
+    color: var(--text);
+  }
+  .finance-badge.paid {
+    background: color-mix(in srgb, var(--ok) 21%, var(--surface-2));
+  }
+  .finance-balance small {
+    display: block;
+    color: var(--muted);
+  }
+  .finance-empty {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    margin: auto;
+    text-align: center;
+    max-width: 420px;
+    padding: 24px 12px;
+  }
+  .finance-orb {
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 68px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--text);
+    font-size: 1.65rem;
+  }
+  .finance-editor {
+    width: min(620px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 20px;
+    background: var(--sheet, var(--surface));
+    display: grid;
+    gap: 14px;
+  }
+  .finance-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 12px;
+  }
+  .finance-fields label {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+  }
+  .finance-editor fieldset {
+    margin: 0;
+    padding: 10px;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .finance-editor :is(input, select),
+  .finance-toolbar select {
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    font: inherit;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .finance-editor :is(input, select):focus-visible,
+  .finance-toolbar select:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .finance-pills .chip,
+  .finance-module .btn,
+  .finance-editor .btn,
+  .finance-tabs button {
+    min-height: 44px;
+  }
+  .finance-form-actions {
+    flex-wrap: wrap;
+  }
+  .finance-import-preview {
+    display: grid;
+    gap: 8px;
+    max-height: 36vh;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .finance-import-preview > li {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px;
+    background: var(--surface-2);
+    border-radius: var(--radius);
+    overflow-wrap: anywhere;
+  }
+  .finance-import-split {
+    grid-column: 1 / -1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .finance-badge,
+    .finance-tabs button {
+      transition:
+        background-color 180ms ease,
+        color 180ms ease;
+    }
+  }
+}

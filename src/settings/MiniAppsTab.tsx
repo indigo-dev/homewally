@@ -41,7 +41,7 @@ interface DragState {
 }
 
 /** Settings -> Mini-Apps: enable/disable & reorder modules via drag-and-drop, and install/remove `.wma` Mini-Apps. */
-export function MiniAppsTab({ onOpenStore }: { onOpenStore: () => void }) {
+export function MiniAppsTab() {
   const { settings, updateSettings } = useStore();
   const games = useGamesSettings();
   const miniApps = useMiniApps();
@@ -210,19 +210,15 @@ export function MiniAppsTab({ onOpenStore }: { onOpenStore: () => void }) {
 
   return (
     <div className="form">
-      <div className="miniapps-install-bar">
-        <button className="btn primary" type="button" onClick={onOpenStore}>
-          {t('wappsStore.title')}
-        </button>
-      </div>
       <Group title={t('settings.miniApps.coreTitle')} note={t('settings.miniApps.coreNote')}>
         <div className="miniapps-core-pills">
           {CORE_MODULES_INFO_IDS.map((id) => {
             const mod = MODULES.find((m) => m.id === id);
+            if (!mod) return null;
             return (
               <span key={id} className="miniapps-core-pill">
-                <span aria-hidden>{mod?.icon}</span>
-                <strong>{mod?.label}</strong>
+                <GlyphIcon glyph={mod.icon} name={mod.id} />
+                <strong>{mod.label}</strong>
                 <small className="muted">{t('settings.miniApps.coreBadge')}</small>
               </span>
             );
