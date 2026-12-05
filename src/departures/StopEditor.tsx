@@ -3,6 +3,8 @@ import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
+import { LocateError, locate, weatherSettings } from '../lib/weather';
+import { openAndroidSettings } from '../native/launcher';
 import {
   PRODUCT_META,
   TRANSIT_PRODUCTS,
@@ -63,30 +65,35 @@ export function StopEditor({
     return () => window.clearTimeout(timer);
   }, [query, isNew, selectedStop?.name]);
 
-  const findNearby = () => {
-    if (!navigator.geolocation) {
-      setSearchErr(t('departures.geoUnavailable'));
-      return;
-    }
+  const [canOpenGeoSettings, setCanOpenGeoSettings] = useState(false);
+
+  const findNearby = async () => {
     setSearching(true);
     setSearchErr(null);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const res = await nearbyTransitStops(pos.coords.latitude, pos.coords.longitude);
-          setResults(res);
-        } catch {
-          setSearchErr(t('departures.searchError'));
-        } finally {
-          setSearching(false);
-        }
-      },
-      () => {
+    setCanOpenGeoSettings(false);
+    let coords: { lat: number; lon: number };
+    try {
+      coords = await locate();
+    } catch (e) {
+      const home = weatherSettings.get().places[0];
+      if (home) {
+        coords = { lat: home.lat, lon: home.lon };
+      } else {
         setSearching(false);
-        setSearchErr(t('departures.geoDenied'));
-      },
-      { timeout: 8000 },
-    );
+        setSearchErr(e instanceof Error ? e.message : t('departures.geoDenied'));
+        setCanOpenGeoSettings(e instanceof LocateError && e.canOpenSettings);
+        return;
+      }
+    }
+    try {
+      const res = await nearbyTransitStops(coords.lat, coords.lon);
+      setResults(res);
+      if (res.length === 0) setSearchErr(t('departures.noSearchResults'));
+    } catch {
+      setSearchErr(t('departures.searchError'));
+    } finally {
+      setSearching(false);
+    }
   };
 
   const toggleProduct = (p: TransitProduct) => {
@@ -145,7 +152,16 @@ export function StopEditor({
                 </button>
               </div>
               {searching && <small className="muted">{t('common.loading')}</small>}
-              {searchErr && <small className="dep-err">{searchErr}</small>}
+              {searchErr && (
+                <div className="dep-err-row">
+                  <small className="dep-err">{searchErr}</small>
+                  {canOpenGeoSettings && (
+                    <button type="button" className="btn small" onClick={() => openAndroidSettings('app')}>
+                      {t('weather.locate.openAppSettings')}
+                    </button>
+                  )}
+                </div>
+              )}
               {results.length > 0 && !selectedStop && (
                 <div className="dep-search-results">
                   {results.map((r) => (
