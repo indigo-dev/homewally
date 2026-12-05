@@ -85,12 +85,12 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 
 ---
 
-## 8. Bildschirmschoner & Fotorahmen / Screensaver & photo frame
+## 8. Standby & Bildschirmschoner / Standby & Screensaver
 
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
-| Bildschirmschoner / Fotorahmen starten | `screensaver: "start"` | „Starte den Bildschirmschoner“, „Mach den Fotorahmen an“, „Diashow starten“, „Schlaf ein“, „Geh schlafen“ | “Start the screensaver”, “Turn on the photo frame”, “Start slideshow”, “Go to sleep” |
-| Aufwecken / Bildschirmschoner beenden | `screensaver: "stop"` | „Wach auf“, „Aufwachen“, „Beende den Bildschirmschoner“, „Bildschirmschoner aus“ | “Wake up”, “Stop the screensaver”, “Turn off screensaver”, “Exit photo frame” |
+| Standby / Bildschirmschoner starten | `screensaver: "start"` | „Starte Standby“, „Starte den Bildschirmschoner“, „Mach den Fotorahmen an“, „Diashow starten“, „Schlaf ein“ | “Start Standby”, “Start the screensaver”, “Turn on the photo frame”, “Start slideshow”, “Go to sleep” |
+| Aufwecken / Standby beenden | `screensaver: "stop"` | „Wach auf“, „Aufwachen“, „Beende Standby“, „Beende den Bildschirmschoner“, „Bildschirmschoner aus“ | “Wake up”, “Stop Standby”, “Stop the screensaver”, “Turn off screensaver”, “Exit photo frame” |
 
 ---
 
