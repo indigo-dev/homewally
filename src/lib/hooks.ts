@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { isNative, setKeepAwake } from '../native/launcher';
 
-/** Observes an element's size. */
-export function useSize<T extends HTMLElement>() {
+/** Observes an element's size. Pass `'width'` to ignore vertical height animations (e.g. expanding toolbars). */
+export function useSize<T extends HTMLElement>(mode: 'both' | 'width' = 'both') {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
@@ -10,11 +10,14 @@ export function useSize<T extends HTMLElement>() {
     if (!el) return;
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
-      setSize((s) => (s.width === width && s.height === height ? s : { width, height }));
+      setSize((s) => {
+        if (mode === 'width') return s.width === width ? s : { width, height };
+        return s.width === width && s.height === height ? s : { width, height };
+      });
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [mode]);
   return [ref, size] as const;
 }
 

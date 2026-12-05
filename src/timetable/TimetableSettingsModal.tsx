@@ -12,6 +12,7 @@ import {
   SUBJECT_COLORS,
 } from '../lib/school';
 import { Avatar } from '../components/Avatar';
+import { useSchoolExtras } from '../lib/schoolExtras';
 import { Group, Row, Switch } from '../settings/controls';
 import { t } from '../i18n';
 
@@ -20,6 +21,7 @@ const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '
 /** Embeddable settings body for the Timetable Mini-App settings plugin (calendar band, bell times, subjects & colours). */
 export function TimetableSettingsContent() {
   const { members, settings, updateSettings, patchMember } = useStore();
+  const { syncSuppliesToShopping, setSyncSuppliesToShopping } = useSchoolExtras();
   const kids = members.filter((m) => m.timetable);
   const [kidId, setKidId] = useState<string | undefined>(kids[0]?.id);
   const kid = kids.find((k) => k.id === kidId) ?? kids[0];
@@ -83,6 +85,17 @@ export function TimetableSettingsContent() {
               checked={settings.showSchoolInCalendar}
               onChange={(v) => updateSettings({ showSchoolInCalendar: v })}
               label={t('settings.view.showSchool')}
+            />
+          </Row>
+        </div>
+      </Group>
+      <Group title={t('nav.shopping')}>
+        <div className="set-card">
+          <Row label={t('settings.school.syncSuppliesTitle')} hint={t('settings.school.syncSuppliesHint')}>
+            <Switch
+              checked={Boolean(syncSuppliesToShopping)}
+              onChange={(v) => setSyncSuppliesToShopping(v)}
+              label={t('settings.school.syncSuppliesTitle')}
             />
           </Row>
         </div>

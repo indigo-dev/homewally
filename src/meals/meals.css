@@ -397,6 +397,35 @@
     border: 1px solid var(--line);
     font-size: 0.82rem;
   }
+  .meal-picker {
+    width: min(740px, 94vw);
+  }
+  .meal-picker .event-editor-body {
+    gap: 14px;
+  }
+  .meal-picker input[type='text'],
+  .meal-picker input[type='search'],
+  .meal-mod input[type='search'],
+  .meal-mod input[type='text'] {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 14px;
+    border-radius: calc(var(--radius) * 0.85);
+    border: 1.5px solid var(--line-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.94rem;
+    outline: none;
+    transition: border-color 0.16s ease;
+  }
+  .meal-picker input[type='text']:focus,
+  .meal-picker input[type='search']:focus,
+  .meal-mod input[type='search']:focus,
+  .meal-mod input[type='text']:focus {
+    border-color: var(--accent);
+  }
   .meal-cook-pills {
     display: flex;
     flex-wrap: wrap;
@@ -404,29 +433,40 @@
   }
   .meal-custom-row {
     display: flex;
-    gap: 8px;
+    align-items: stretch;
+    gap: 10px;
   }
   .meal-pick-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 8px;
-    max-height: 300px;
+    grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    gap: 12px;
+    max-height: 380px;
     overflow-y: auto;
-    overscroll-behavior: none;
-    padding: 2px;
+    overscroll-behavior: contain;
+    transform: translateZ(0);
+    padding: 4px 2px 10px;
   }
   .meal-pick-card {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 10px;
-    border-radius: calc(var(--radius) * 0.9);
+    gap: 12px;
+    min-height: 64px;
+    padding: 12px 14px;
+    border-radius: calc(var(--radius) * 0.95);
     background: var(--surface-2);
     border: 1.5px solid var(--line);
     border-left: 4px solid var(--mc, var(--accent));
     text-align: left;
     color: var(--text);
     cursor: pointer;
+    transition:
+      transform 0.14s ease,
+      border-color 0.16s ease,
+      background 0.16s ease;
+  }
+  .meal-pick-card:hover {
+    border-color: color-mix(in srgb, var(--mc, var(--accent)) 55%, var(--line));
+    transform: translateY(-1px);
   }
   .meal-pick-card.on {
     border-color: var(--accent);
@@ -434,16 +474,23 @@
   }
   .meal-pick-orb {
     flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
     font-size: 1.45rem;
+    background: color-mix(in srgb, var(--mc, var(--accent)) 14%, var(--surface));
   }
   .meal-pick-info {
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
   }
   .meal-pick-info strong {
-    font-size: 0.86rem;
+    font-size: 0.92rem;
+    line-height: 1.25;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

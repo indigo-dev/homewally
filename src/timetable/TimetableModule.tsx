@@ -22,7 +22,7 @@ import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { MemberChip } from '../components/Header';
 import { useMinute } from '../lib/clock';
-import { SchoolExamsAndPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
+import { SchoolExamsPanel, SchoolPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
 import { t } from '../i18n';
 
 /** Breaks of at least this many minutes get their own row. */
@@ -62,7 +62,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     setSeenFilter(filterKey);
     setChosen(fromFilter());
   }
-  const [schoolTab, setSchoolTab] = useState<'timetable' | 'supplies' | 'exams'>('timetable');
+  const [schoolTab, setSchoolTab] = useState<'timetable' | 'supplies' | 'exams' | 'pack'>('timetable');
   const [editing, setEditing] = useState(false);
   const [brush, setBrush] = useState<string | null>(null);
 
@@ -185,6 +185,18 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           >
             {t('schoolExtras.tabExams')}
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={schoolTab === 'pack'}
+            className={schoolTab === 'pack' ? 'active' : ''}
+            onClick={() => {
+              setEditing(false);
+              setSchoolTab('pack');
+            }}
+          >
+            {t('schoolExtras.tabPack')}
+          </button>
         </div>
         {kids.length > 1 && (
           <nav className="filterbar" aria-label={t('timetable.kids')}>
@@ -227,12 +239,16 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           ))}
       </div>{' '}
       {schoolTab === 'supplies' ? (
-        <main className="view sx-view" data-vt-section>
+        <main className="sx-supplies-stage" data-vt-section>
           <SchoolSuppliesPanel kids={kids} selectedKidId={active?.id} />
         </main>
       ) : schoolTab === 'exams' ? (
         <main className="view sx-view" data-vt-section>
-          <SchoolExamsAndPackPanel kids={kids} selectedKidId={active?.id} />
+          <SchoolExamsPanel kids={kids} selectedKidId={active?.id} />
+        </main>
+      ) : schoolTab === 'pack' ? (
+        <main className="view sx-view" data-vt-section>
+          <SchoolPackPanel kids={kids} />
         </main>
       ) : (
         <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} data-vt-section>

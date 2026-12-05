@@ -8,9 +8,9 @@ import {
   allRecipes,
   collectIngredientsForDays,
   createRecipeFork,
-  mealIngredientShoppingId,
   newRecipe,
   planKey,
+  resolveMealIngredientShoppingId,
   useMeals,
   type MealSlot,
 } from '../lib/meals';
@@ -85,7 +85,7 @@ export function MealsModule() {
   const sendRecipeToShopping = (rec: Recipe) => {
     let added = 0;
     for (const ing of rec.ingredients) {
-      if (addToShoppingSink(mealIngredientShoppingId(ing.name), 1)) added += 1;
+      if (addToShoppingSink(resolveMealIngredientShoppingId(ing.name), 1)) added += 1;
     }
     if (added > 0) {
       playSound('shopPop');

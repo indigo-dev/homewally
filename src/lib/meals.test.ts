@@ -7,12 +7,15 @@ import {
   defaultMealsSettings,
   defaultMealsState,
   expandMealEvents,
+  ingredientEmojiFor,
   mealIngredientShoppingId,
   mealsSettingsStore,
   mealsStore,
   planKey,
   pruneMealsMember,
+  resolveMealIngredientShoppingId,
 } from './meals';
+import './shopping';
 import { MEAL_CATALOG_SEEDS } from './mealsCatalog';
 
 beforeEach(() => {
@@ -77,6 +80,41 @@ describe('meals shopping pantry auto-sync & weekly bundling', () => {
     const list = collectIngredientsForDays(mealsStore.get(), ['2026-07-06', '2026-07-07'], ['dinner'], 'de');
     const passata = list.find((i) => i.name === 'Passierte Tomaten');
     expect(passata?.count).toBe(2);
+  });
+
+  it('reuses core Shopping items (e.g. Milch -> milk) and never stamps dish emojis like potato onto milk', () => {
+    expect(resolveMealIngredientShoppingId('Milch')).toBe('milk');
+    expect(resolveMealIngredientShoppingId('Kartoffeln')).toBe('potatoes');
+    expect(ingredientEmojiFor('Hafermilch', 'dairy')).toBe('🥛');
+    expect(ingredientEmojiFor('Unbekannte Zutat', 'produce')).toBe('🥦');
+
+    mealsStore.set({
+      recipes: [
+        {
+          id: 'r-gratin',
+          name: 'Kartoffelgratin',
+          emoji: '🥔',
+          color: '#eab308',
+          prepMin: 45,
+          servings: 4,
+          tags: [],
+          ingredients: [
+            { name: 'Milch', amount: '200 ml', cat: 'dairy' },
+            { name: 'Muskatnuss', amount: '1 Prise', cat: 'pantry' },
+          ],
+        },
+      ],
+      favoriteIds: [],
+      plan: {},
+    });
+    const provider = getShoppingCatalogProviders().find((p) => p.moduleId === 'meals')!;
+    const items = provider.getItems();
+    // Milch resolves to core 'milk', so no duplicate ext:meals:milch entry is created
+    expect(items.some((i) => i.name === 'Milch')).toBe(false);
+    // Custom ingredient Muskatnuss gets pantry icon (🍝), NOT the dish's potato emoji (🥔)
+    const nutmeg = items.find((i) => i.name === 'Muskatnuss');
+    expect(nutmeg?.emoji).toBe('🍝');
+    expect(nutmeg?.emoji).not.toBe('🥔');
   });
 });
 

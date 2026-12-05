@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
-import { useShoppingCatalogExtras } from '../modules/shoppingProviders';
+import { useShoppingCatalogExtras, useShoppingCategoryExtras, type ShoppingCategoryId } from '../modules/shoppingProviders';
 import { useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
 import { Modal } from '../components/Modal';
@@ -22,8 +22,18 @@ const FREQUENT_MAX = 12;
 const CATS_KEY = 'fc.shopping.cats';
 const PANTRY_SIZE_KEY = 'fc.shopping.pantrySize';
 
-/** department filter of the pantry, per device */
-const catsStore = persisted<CategoryId[]>(CATS_KEY, (raw) => arrayOf(raw, (id): id is CategoryId => CATEGORIES.some((c) => c.id === id)));
+interface DisplayCategory {
+  id: ShoppingCategoryId;
+  label: string;
+  short: string;
+  icon: string;
+  color: string;
+}
+
+/** department filter of the pantry, per device (supports core + Mini-App plugin categories) */
+const catsStore = persisted<ShoppingCategoryId[]>(CATS_KEY, (raw) =>
+  arrayOf(raw, (id): id is ShoppingCategoryId => typeof id === 'string' && id.length > 0),
+);
 const setCats = catsStore.set;
 
 /** pantry tile density (normal + two smaller tiers), persisted per device */
@@ -38,7 +48,7 @@ function CategoryChip({
   onTap,
   onLongPress,
 }: {
-  cat: (typeof CATEGORIES)[number];
+  cat: DisplayCategory;
   active: boolean;
   dimmed: boolean;
   onTap: () => void;
@@ -65,20 +75,22 @@ function CategoryChip({
   );
 }
 
-const catColor = new Map(CATEGORIES.map((c) => [c.id, c.color]));
+const fallbackCatColor = new Map<string, string>(CATEGORIES.map((c) => [c.id, c.color]));
 /** long names get a smaller font instead of a break in the middle of the word (not every device hyphenates German) */
 const nameSize = (name: string) => (name.length > 13 ? 'xlong' : name.length > 10 ? 'long' : '');
-const catIcon = new Map(CATEGORIES.map((c) => [c.id, c.icon]));
+const fallbackCatIcon = new Map<string, string>(CATEGORIES.map((c) => [c.id, c.icon]));
 
 /** item picture in the chosen symbol style; the department icon stands in if the style lacks it */
-function ItemSym({ item }: { item: ShopItem }) {
+function ItemSym({ item, catIcon }: { item: ShopItem; catIcon?: Map<string, string> }) {
   return (
     <span className="shop-emoji">
-      <Sym emoji={item.emoji} fallback={catIcon.get(item.cat)} />
+      <Sym emoji={item.emoji} fallback={(catIcon ?? fallbackCatIcon).get(item.cat)} />
     </span>
   );
 }
-const tileStyle = (item: ShopItem, paint: Paint): CSSProperties => ({ ['--cat' as string]: paint(catColor.get(item.cat)) ?? '#8a8f98' });
+const tileStyle = (item: ShopItem, paint: Paint, catColor?: Map<string, string>): CSSProperties => ({
+  ['--cat' as string]: paint((catColor ?? fallbackCatColor).get(item.cat)) ?? '#8a8f98',
+});
 
 type UndoAction = { kind: 'one'; entry: ListEntry; name: string } | { kind: 'clear'; entries: ListEntry[] };
 
@@ -189,6 +201,11 @@ export function ShoppingModule() {
   }, []);
 
   const extraItems = useShoppingCatalogExtras();
+  const extraCats = useShoppingCategoryExtras();
+  const allCategories = useMemo<DisplayCategory[]>(() => [...CATEGORIES, ...extraCats], [extraCats]);
+  const catColor = useMemo(() => new Map<string, string>(allCategories.map((c) => [c.id, c.color])), [allCategories]);
+  const catIcon = useMemo(() => new Map<string, string>(allCategories.map((c) => [c.id, c.icon])), [allCategories]);
+
   const items = useMemo(() => {
     const hidden = new Set(shop.hidden);
     return [...BUILTIN.filter((i) => !hidden.has(i.id)), ...shop.custom, ...extraItems];
@@ -196,25 +213,25 @@ export function ShoppingModule() {
   const itemById = useMemo(() => new Map([...BUILTIN, ...shop.custom, ...extraItems].map((i) => [i.id, i])), [shop.custom, extraItems]);
   const qtyById = useMemo(() => new Map(shop.list.map((e) => [e.itemId, e.qty])), [shop.list]);
 
-  // the list in supermarket order; the tile colour shows the department
+  // the list in supermarket order (plus plugged-in Mini-App categories at the end)
   const listed = useMemo(() => {
-    const order = new Map(CATEGORIES.map((c, i) => [c.id, i]));
+    const order = new Map<string, number>(allCategories.map((c, i) => [c.id, i]));
     return shop.list
       .map((e) => ({ entry: e, item: itemById.get(e.itemId) }))
       .filter((x): x is { entry: ListEntry; item: ShopItem } => !!x.item)
-      .sort((a, b) => order.get(a.item.cat)! - order.get(b.item.cat)! || a.entry.addedAt - b.entry.addedAt);
-  }, [shop.list, itemById]);
+      .sort((a, b) => (order.get(a.item.cat) ?? 999) - (order.get(b.item.cat) ?? 999) || a.entry.addedAt - b.entry.addedAt);
+  }, [shop.list, itemById, allCategories]);
   const listCount = listed.length;
-  // the list by department, in the order of the store (CATEGORIES)
+  // the list by department, in the order of the store (allCategories)
   const listGroups = useMemo(() => {
-    const groups: { cat: (typeof CATEGORIES)[number]; rows: typeof listed }[] = [];
+    const groups: { cat: DisplayCategory; rows: typeof listed }[] = [];
     for (const row of listed) {
       const last = groups[groups.length - 1];
       if (last?.cat.id === row.item.cat) last.rows.push(row);
-      else groups.push({ cat: CATEGORIES.find((c) => c.id === row.item.cat) ?? CATEGORIES[CATEGORIES.length - 1], rows: [row] });
+      else groups.push({ cat: allCategories.find((c) => c.id === row.item.cat) ?? CATEGORIES[CATEGORIES.length - 1], rows: [row] });
     }
     return groups;
-  }, [listed]);
+  }, [listed, allCategories]);
   const listDensity = useMemo(
     () =>
       pickListDensity(
@@ -226,17 +243,21 @@ export function ShoppingModule() {
   );
 
   const q = norm(query);
-  // "Sonstiges" only gets a chip once it has items
-  const filterCats = useMemo(() => CATEGORIES.filter((c) => c.id !== 'other' || items.some((i) => i.cat === 'other')), [items]);
+  // "Sonstiges" & plugin categories only get a chip once they have items
+  const filterCats = useMemo(
+    () => allCategories.filter((c) => (c.id !== 'other' && CATEGORIES.some((b) => b.id === c.id)) || items.some((i) => i.cat === c.id)),
+    [allCategories, items],
+  );
   const allCats = cats.length === 0;
   // a search always looks through the whole pantry, so nothing is hidden by a forgotten filter
-  const catOk = useCallback((cat: CategoryId) => q !== '' || allCats || cats.includes(cat), [q, allCats, cats]);
+  const catOk = useCallback((cat: ShoppingCategoryId) => q !== '' || allCats || cats.includes(cat), [q, allCats, cats]);
   const pantryGroups = useMemo(() => {
     const match = (i: ShopItem) => !q || norm(i.name).includes(q);
-    return CATEGORIES.filter((c) => catOk(c.id))
+    return allCategories
+      .filter((c) => catOk(c.id))
       .map((c) => ({ cat: c, items: items.filter((i) => i.cat === c.id && match(i)) }))
-      .filter((g) => g.items.length > 0 || (!q && g.cat.id !== 'other'));
-  }, [items, q, catOk]);
+      .filter((g) => g.items.length > 0 || (!q && g.cat.id !== 'other' && CATEGORIES.some((b) => b.id === g.cat.id)));
+  }, [allCategories, items, q, catOk]);
   const frequent = useMemo(() => {
     if (q || editMode) return [];
     return items
@@ -405,7 +426,7 @@ export function ShoppingModule() {
                         <button
                           key={item.id}
                           className={`shop-tile on-list ${leaving.has(item.id) ? 'leaving' : ''} ${fresh.has(item.id) ? 'fresh' : ''}`}
-                          style={tileStyle(item, paint)}
+                          style={tileStyle(item, paint, catColor)}
                           onClick={() => checkOff(entry, item)}
                           aria-label={
                             entry.qty > 1
@@ -413,7 +434,7 @@ export function ShoppingModule() {
                               : t('shopping.check', { name: item.name })
                           }
                         >
-                          <ItemSym item={item} />
+                          <ItemSym item={item} catIcon={catIcon} />
                           <span className={`shop-name ${nameSize(item.name)}`}>{item.name}</span>
                           {entry.qty > 1 && <span className="shop-qty">×{entry.qty}</span>}
                           <span className="shop-check" aria-hidden>
@@ -536,6 +557,8 @@ export function ShoppingModule() {
                       item={item}
                       qty={qtyById.get(item.id) ?? 0}
                       editMode={false}
+                      catColor={catColor}
+                      catIcon={catIcon}
                       onTap={tapPantry}
                       onLess={(id, qty) => shop.setQty(id, qty)}
                     />
@@ -563,14 +586,16 @@ export function ShoppingModule() {
                       item={item}
                       qty={qtyById.get(item.id) ?? 0}
                       editMode={editMode}
+                      catColor={catColor}
+                      catIcon={catIcon}
                       onTap={tapPantry}
                       onLess={(id, qty) => shop.setQty(id, qty)}
                     />
                   ))}
-                  {!q && (
+                  {!q && CATEGORIES.some((b) => b.id === cat.id) && (
                     <button
                       className="shop-tile add"
-                      onClick={() => setCreating({ name: '', cat: cat.id })}
+                      onClick={() => setCreating({ name: '', cat: cat.id as CategoryId })}
                       aria-label={t('shopping.newIn', { cat: cat.label })}
                     >
                       <span className="shop-emoji" aria-hidden>
@@ -629,7 +654,7 @@ function FullscreenList({
   count,
   onClose,
 }: {
-  groups: { cat: (typeof CATEGORIES)[number]; rows: { entry: ListEntry; item: ShopItem }[] }[];
+  groups: { cat: DisplayCategory; rows: { entry: ListEntry; item: ShopItem }[] }[];
   count: number;
   onClose: () => void;
 }) {
@@ -687,12 +712,16 @@ function PantryTile({
   item,
   qty,
   editMode,
+  catColor,
+  catIcon,
   onTap,
   onLess,
 }: {
   item: ShopItem;
   qty: number;
   editMode: boolean;
+  catColor: Map<string, string>;
+  catIcon: Map<string, string>;
   onTap: (item: ShopItem) => void;
   onLess: (itemId: string, qty: number) => void;
 }) {
@@ -701,7 +730,7 @@ function PantryTile({
     <div className="shop-tile-wrap">
       <button
         className={`shop-tile ${qty > 0 ? 'picked' : ''} ${editMode ? 'removable' : ''}`}
-        style={tileStyle(item, paint)}
+        style={tileStyle(item, paint, catColor)}
         onClick={() => onTap(item)}
         aria-label={
           editMode
@@ -711,7 +740,7 @@ function PantryTile({
               : t('shopping.addToList', { name: item.name })
         }
       >
-        <ItemSym item={item} />
+        <ItemSym item={item} catIcon={catIcon} />
         <span className={`shop-name ${nameSize(item.name)}`}>{item.name}</span>
         {!editMode && qty > 0 && <span className="shop-qty">{qty > 1 ? `×${qty}` : '✓'}</span>}
         {editMode && (
@@ -749,8 +778,8 @@ function ItemEditor({
 
   return (
     <Modal onClose={onClose} label={t('shopping.newItem')}>
-      <div className="modal shop-editor" style={{ ['--cat' as string]: paint(catColor.get(cat)) }}>
-        <div className="shop-editor-preview" style={{ ['--cat' as string]: paint(catColor.get(cat)) }}>
+      <div className="modal shop-editor" style={{ ['--cat' as string]: paint(fallbackCatColor.get(cat)) }}>
+        <div className="shop-editor-preview" style={{ ['--cat' as string]: paint(fallbackCatColor.get(cat)) }}>
           <span className="shop-emoji">
             <Sym emoji={emoji} />
           </span>

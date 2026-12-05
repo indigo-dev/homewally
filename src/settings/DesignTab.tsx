@@ -1,21 +1,14 @@
-import { useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import type { Settings } from '../types';
 import { t } from '../i18n';
 import { useStore } from '../store';
 import { CONCEPT_ACCENTS, DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, ROBOT_ACCENTS } from '../lib/colors';
 import { UI_STYLES } from '../lib/config';
-import { haptic } from '../lib/haptics';
-import { applyPersona, type PersonaTemplate } from '../lib/personas';
-import { playSound } from '../lib/sounds';
-import { ConfirmDialog } from '../components/ConfirmDialog';
-import { PersonaPicker } from '../components/PersonaPicker';
 import { Group } from './controls';
 
-/** Core app design settings: Persona templates, light/dark appearance, overall UI style and style-specific accent colour. */
+/** Core app design settings: light/dark appearance, overall UI style and style-specific accent colour. */
 export function DesignTab() {
   const { settings, updateSettings } = useStore();
-  const [pendingPersona, setPendingPersona] = useState<PersonaTemplate | null>(null);
-  const [appliedLabel, setAppliedLabel] = useState<string | null>(null);
   const accentStyle = settings.style === 'flow' ? 'flow' : settings.style === 'robot' ? 'robot' : null;
   const presets = accentStyle === 'flow' ? CONCEPT_ACCENTS : ROBOT_ACCENTS;
   const fallbackAccent = accentStyle === 'flow' ? DEFAULT_CONCEPT_ACCENT : DEFAULT_ROBOT_ACCENT;
@@ -27,16 +20,6 @@ export function DesignTab() {
 
   return (
     <div className="form design-tab">
-      <Group title={t('personas.sectionTitle')} note={t('personas.sectionNote')}>
-        {appliedLabel && <div className="persona-toast">✓ {t('personas.appliedToast', { name: appliedLabel })}</div>}
-        <PersonaPicker
-          onSelect={(p) => {
-            haptic('tap');
-            setPendingPersona(p);
-          }}
-        />
-      </Group>
-
       <Group title={t('settings.design.lightDark')}>
         <div className="pick-grid three" role="radiogroup" aria-label={t('settings.design.lightDark')}>
           {(
@@ -130,22 +113,6 @@ export function DesignTab() {
             )}
           </div>
         </Group>
-      )}
-      {pendingPersona && (
-        <ConfirmDialog
-          title={t('personas.confirmTitle', { name: t(`personas.${pendingPersona.id}.title`) })}
-          confirmLabel={t('personas.applyBtn')}
-          onConfirm={() => {
-            applyPersona(pendingPersona.id, updateSettings);
-            playSound('eventSaved');
-            haptic('tap');
-            setAppliedLabel(t(`personas.${pendingPersona.id}.title`));
-            setPendingPersona(null);
-          }}
-          onClose={() => setPendingPersona(null)}
-        >
-          <p>{t('personas.confirmBody')}</p>
-        </ConfirmDialog>
       )}
     </div>
   );

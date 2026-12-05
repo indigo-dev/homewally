@@ -2,14 +2,10 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
 import { BUILTIN, CATEGORIES, type ListEntry, type ShopItem } from '../../lib/shopping';
-import { useShoppingCatalogExtras } from '../../modules/shoppingProviders';
+import { useShoppingCatalogExtras, useShoppingCategoryExtras } from '../../modules/shoppingProviders';
 import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { t } from '../../i18n';
 import { Sym } from '../../components/Sym';
-
-const CAT_ORDER = new Map(CATEGORIES.map((c, i) => [c.id, i]));
-/** department icon: the symbol for items whose own emoji is missing in the chosen symbol style */
-const CAT_ICON = new Map(CATEGORIES.map((c) => [c.id, c.icon]));
 
 export function ShoppingWidget({ size }: WidgetProps) {
   const { shopping } = useDash();
@@ -17,6 +13,11 @@ export function ShoppingWidget({ size }: WidgetProps) {
   const [setUndo, undoNode] = useUndo();
   const [leaving, setLeaving] = useState<string[]>([]);
   const extraItems = useShoppingCatalogExtras();
+  const extraCats = useShoppingCategoryExtras();
+  const allCats = useMemo(() => [...CATEGORIES, ...extraCats], [extraCats]);
+  const catOrder = useMemo(() => new Map<string, number>(allCats.map((c, i) => [c.id, i])), [allCats]);
+  const catIcon = useMemo(() => new Map<string, string>(allCats.map((c) => [c.id, c.icon])), [allCats]);
+  const catColor = useMemo(() => new Map<string, string>(allCats.map((c) => [c.id, c.color])), [allCats]);
   const items = useMemo(() => {
     const m = new Map<string, ShopItem>();
     for (const i of BUILTIN) m.set(i.id, i);
@@ -27,7 +28,7 @@ export function ShoppingWidget({ size }: WidgetProps) {
   const list = shopping.list
     .map((e) => ({ e, item: items.get(e.itemId) }))
     .filter((x): x is { e: ListEntry; item: ShopItem } => !!x.item)
-    .sort((a, b) => (CAT_ORDER.get(a.item.cat) ?? 99) - (CAT_ORDER.get(b.item.cat) ?? 99));
+    .sort((a, b) => (catOrder.get(a.item.cat) ?? 99) - (catOrder.get(b.item.cat) ?? 99));
 
   const check = (entry: ListEntry, item: ShopItem) => {
     setLeaving((l) => [...l, entry.itemId]);
@@ -51,8 +52,8 @@ export function ShoppingWidget({ size }: WidgetProps) {
         <div className="dw-count-label">{t('dashboard.onList', { n: list.length })}</div>
         <div className="dw-count-emoji">
           {list.slice(0, 6).map(({ e, item }) => (
-            <span key={e.itemId} style={{ '--cat': paint(CATEGORIES.find((c) => c.id === item.cat)?.color) } as CSSProperties}>
-              <Sym emoji={item.emoji} fallback={CAT_ICON.get(item.cat)} />
+            <span key={e.itemId} style={{ '--cat': paint(catColor.get(item.cat)) } as CSSProperties}>
+              <Sym emoji={item.emoji} fallback={catIcon.get(item.cat)} />
             </span>
           ))}
         </div>
@@ -67,7 +68,7 @@ export function ShoppingWidget({ size }: WidgetProps) {
       <div className={`dw-body dw-scroll ${size === 'm' || size === 'l' ? 'tiles' : ''}`}>
         {list.length === 0 && <div className="dw-none">{t('dashboard.listEmpty')}</div>}
         {list.map(({ e, item }) => {
-          const color = paint(CATEGORIES.find((c) => c.id === item.cat)?.color);
+          const color = paint(catColor.get(item.cat));
           return (
             <button
               key={e.itemId}
@@ -80,7 +81,7 @@ export function ShoppingWidget({ size }: WidgetProps) {
               aria-label={t('dashboard.check', { name: item.name })}
             >
               <span className="dw-shop-emoji">
-                <Sym emoji={item.emoji} fallback={CAT_ICON.get(item.cat)} />
+                <Sym emoji={item.emoji} fallback={catIcon.get(item.cat)} />
               </span>
               <span className="dw-shop-name">{item.name}</span>
               {e.qty > 1 && <span className="dw-shop-qty">{e.qty}×</span>}

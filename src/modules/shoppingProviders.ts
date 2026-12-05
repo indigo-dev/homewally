@@ -4,8 +4,20 @@ import { configStore } from '../lib/config';
 import { usePersisted } from '../lib/persisted';
 import { isBuiltInMiniAppEnabled, miniAppsStore, useMiniApps, type ToggleableBuiltInId } from './miniAppsStore';
 
-export type ShoppingCategoryId =
+export type CoreShoppingCategoryId =
   'produce' | 'bakery' | 'dairy' | 'meat' | 'pantry' | 'breakfast' | 'drinks' | 'frozen' | 'care' | 'household' | 'other';
+
+/** Open category ID: core grocery departments plus any custom categories contributed by Mini-App plugins (e.g. `'school'`). */
+export type ShoppingCategoryId = CoreShoppingCategoryId | (string & {});
+
+export interface ExternalShoppingCategory {
+  id: string;
+  label: string;
+  short: string;
+  icon: string;
+  color: string;
+  sourceModuleId: BuiltInModuleId;
+}
 
 export interface ExternalShoppingItem {
   /** Deterministic ID prefixed by source (e.g. `ext:meds:<id>`), never colliding with built-in/custom IDs */
@@ -18,13 +30,15 @@ export interface ExternalShoppingItem {
 
 /**
  * Standardized contract for Mini-Apps (e.g. Medications, School Supplies, Meal Plan) that
- * dynamically contribute items to the Shopping pantry while they are active.
+ * dynamically contribute custom categories and/or items to the Shopping collector while active.
  */
 export interface ShoppingCatalogProvider {
   moduleId: BuiltInModuleId;
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => unknown;
   getItems: () => ExternalShoppingItem[];
+  /** Optional custom categories plugged into Shopping (e.g. School supplies department). */
+  getCategories?: () => ExternalShoppingCategory[];
 }
 
 /**
@@ -34,7 +48,10 @@ export interface ShoppingCatalogProvider {
 export interface ShoppingSink {
   moduleId: ToggleableBuiltInId;
   addItem: (itemId: string, qty?: number) => void;
+  removeItem?: (itemId: string) => void;
   isOnList: (itemId: string) => boolean;
+  /** Resolves a grocery name to an existing core/custom Shopping catalog item ID (prevents duplicates & keeps exact icons). */
+  resolveItemId?: (name: string) => string | null;
 }
 
 const catalogProviders = new Map<BuiltInModuleId, ShoppingCatalogProvider>();
@@ -63,6 +80,17 @@ export function addToShoppingSink(itemId: string, qty = 1): boolean {
   if (!activeSink || !isShoppingSinkAvailable()) return false;
   activeSink.addItem(itemId, qty);
   return true;
+}
+
+export function removeFromShoppingSink(itemId: string): boolean {
+  if (!activeSink?.removeItem || !isShoppingSinkAvailable()) return false;
+  activeSink.removeItem(itemId);
+  return true;
+}
+
+export function resolveShoppingItemId(name: string): string | null {
+  if (!activeSink?.resolveItemId) return null;
+  return activeSink.resolveItemId(name);
 }
 
 export function isItemOnShoppingSink(itemId: string): boolean {
@@ -112,6 +140,28 @@ export function useShoppingCatalogExtras(): ExternalShoppingItem[] {
     for (const p of catalogProviders.values()) {
       if (!isBuiltInMiniAppEnabled(p.moduleId, miniApps, schoolEnabled, true)) continue;
       out.push(...p.getItems());
+    }
+    return out;
+  }, [miniApps, schoolEnabled, version]);
+}
+
+/** Collects dynamic custom categories contributed by enabled Mini-App catalog providers. */
+export function useShoppingCategoryExtras(): ExternalShoppingCategory[] {
+  const miniApps = useMiniApps();
+  const schoolEnabled = usePersisted(configStore).settings.schoolEnabled;
+  const version = useSyncExternalStore(subscribeAll, getSnapshotTick, getSnapshotTick);
+
+  return useMemo(() => {
+    void version;
+    const seen = new Set<string>();
+    const out: ExternalShoppingCategory[] = [];
+    for (const p of catalogProviders.values()) {
+      if (!p.getCategories || !isBuiltInMiniAppEnabled(p.moduleId, miniApps, schoolEnabled, true)) continue;
+      for (const cat of p.getCategories()) {
+        if (seen.has(cat.id)) continue;
+        seen.add(cat.id);
+        out.push(cat);
+      }
     }
     return out;
   }, [miniApps, schoolEnabled, version]);

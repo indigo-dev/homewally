@@ -1,7 +1,12 @@
 import { useCallback } from 'react';
 import { getLanguage, t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
-import { registerShoppingCatalogProvider, type ExternalShoppingItem, type ShoppingCategoryId } from '../modules/shoppingProviders';
+import {
+  registerShoppingCatalogProvider,
+  resolveShoppingItemId,
+  type ExternalShoppingItem,
+  type ShoppingCategoryId,
+} from '../modules/shoppingProviders';
 import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
@@ -181,7 +186,7 @@ export function createRecipeFork(source: Recipe, suffix: string): Recipe {
   };
 }
 
-/** Deterministic Shopping pantry ID for any ingredient name used in Meals. */
+/** Deterministic Shopping pantry ID for any ingredient name not already in the core Shopping catalog. */
 export function mealIngredientShoppingId(name: string): string {
   const slug = name
     .trim()
@@ -191,6 +196,60 @@ export function mealIngredientShoppingId(name: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
   return `ext:meals:${slug || 'item'}`;
+}
+
+/**
+ * Resolves a meal ingredient to the matching core Shopping catalog ID whenever possible
+ * (so e.g. "Milch" -> `'milk'` with 🥛 in Dairy, avoiding duplicates and wrong dish emojis).
+ */
+export function resolveMealIngredientShoppingId(name: string): string {
+  return resolveShoppingItemId(name) ?? mealIngredientShoppingId(name);
+}
+
+const CAT_FALLBACK_EMOJI: Record<string, string> = {
+  produce: '🥦',
+  bakery: '🥐',
+  dairy: '🥛',
+  meat: '🥩',
+  pantry: '🍝',
+  breakfast: '🍯',
+  drinks: '🥤',
+  frozen: '🧊',
+  care: '🧴',
+  household: '🧻',
+  other: '🛒',
+};
+
+/** Picks a sensible grocery emoji for a custom meal ingredient (never the dish's own emoji). */
+export function ingredientEmojiFor(name: string, cat?: ShoppingCategoryId): string {
+  const low = name.toLowerCase();
+  if (low.includes('milch') || low.includes('milk') || low.includes('sahne') || low.includes('cream')) return '🥛';
+  if (low.includes('käse') || low.includes('kase') || low.includes('cheese') || low.includes('parmesan') || low.includes('feta'))
+    return '🧀';
+  if (low.includes('butter')) return '🧈';
+  if (low.includes('ei') && /\b(ei|eier|egg|eggs)\b/.test(low)) return '🥚';
+  if (low.includes('kartoffel') || low.includes('potato')) return '🥔';
+  if (low.includes('tomat')) return '🍅';
+  if (low.includes('zwiebel') || low.includes('onion')) return '🧅';
+  if (low.includes('knoblauch') || low.includes('garlic')) return '🧄';
+  if (low.includes('karotte') || low.includes('möhre') || low.includes('carrot')) return '🥕';
+  if (low.includes('paprika') || low.includes('pepper')) return '🫑';
+  if (low.includes('gurke') || low.includes('cucumber') || low.includes('zucchini')) return '🥒';
+  if (low.includes('salat') || low.includes('spinat') || low.includes('lettuce') || low.includes('spinach')) return '🥬';
+  if (low.includes('pilz') || low.includes('champignon') || low.includes('mushroom')) return '🍄';
+  if (low.includes('lachs') || low.includes('fisch') || low.includes('fish') || low.includes('salmon') || low.includes('thunfisch'))
+    return '🐟';
+  if (low.includes('hähnchen') || low.includes('hühn') || low.includes('chicken') || low.includes('pute')) return '🍗';
+  if (low.includes('hack') || low.includes('rind') || low.includes('fleisch') || low.includes('beef') || low.includes('pork')) return '🥩';
+  if (low.includes('nudel') || low.includes('spaghetti') || low.includes('pasta') || low.includes('penne')) return '🍝';
+  if (low.includes('reis') || low.includes('rice')) return '🍚';
+  if (low.includes('brot') || low.includes('bread') || low.includes('toast')) return '🍞';
+  if (low.includes('kräuter') || low.includes('basilikum') || low.includes('petersilie') || low.includes('herb')) return '🌿';
+  if (low.includes('zitrone') || low.includes('lemon') || low.includes('limette')) return '🍋';
+  if (low.includes('apfel') || low.includes('apple')) return '🍎';
+  if (low.includes('banane') || low.includes('banana')) return '🍌';
+  if (low.includes('öl') || low.includes('oil') || low.includes('essig') || low.includes('soße') || low.includes('sauce')) return '🫙';
+  return CAT_FALLBACK_EMOJI[cat ?? 'pantry'] ?? '🛒';
 }
 
 /** Collects deduplicated ingredients for a given list of dates & slots. */
@@ -210,7 +269,7 @@ export function collectIngredientsForDays(
       const rec = catalog.get(planned.recipeId);
       if (!rec) continue;
       for (const ing of rec.ingredients) {
-        const id = mealIngredientShoppingId(ing.name);
+        const id = resolveMealIngredientShoppingId(ing.name);
         const existing = map.get(id);
         if (existing) existing.count += 1;
         else map.set(id, { id, name: ing.name, cat: ing.cat ?? 'pantry', count: 1 });
@@ -333,13 +392,17 @@ function buildMealShoppingItems(state: MealsState): ExternalShoppingItem[] {
 
   for (const rec of [...state.recipes, ...plannedRecipes]) {
     for (const ing of rec.ingredients) {
+      // If the ingredient already exists in the core Shopping catalog (e.g. "Milch" -> "milk"),
+      // reuse that exact core item directly instead of adding a duplicate entry.
+      if (resolveShoppingItemId(ing.name)) continue;
       const id = mealIngredientShoppingId(ing.name);
       if (map.has(id)) continue;
+      const cat = ing.cat ?? 'pantry';
       map.set(id, {
         id,
         name: ing.name,
-        emoji: rec.emoji || '🥗',
-        cat: ing.cat ?? 'pantry',
+        emoji: ingredientEmojiFor(ing.name, cat),
+        cat,
         sourceModuleId: 'meals',
       });
     }

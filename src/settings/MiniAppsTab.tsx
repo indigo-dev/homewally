@@ -224,6 +224,11 @@ export function MiniAppsTab() {
             const active = isAnyModuleEnabled(id, settings.schoolEnabled, games.enabled, miniApps);
             const icon = ext ? ext.manifest.icon : builtIn!.icon;
             const name = ext ? pickLocalized(ext.manifest.name, ext.manifest.id, lang) : t(`nav.${builtIn!.id}`);
+            const desc = ext
+              ? pickLocalized(ext.manifest.description, '', lang)
+              : builtIn && builtIn.id !== 'dashboard' && builtIn.id !== 'calendar'
+                ? t(`settings.miniApps.descriptions.${builtIn.id}`)
+                : '';
             const sub = ext
               ? `${ext.manifest.version}${ext.manifest.widget ? ` · ${t('settings.miniApps.hasWidget')}` : ''}`
               : builtIn!.widgets.length > 0
@@ -247,7 +252,7 @@ export function MiniAppsTab() {
                   if (el) rowRefs.current.set(id, el);
                   else rowRefs.current.delete(id);
                 }}
-                className={`set-row miniapp-row ${isDragged ? 'dragging' : ''}`}
+                className={`set-row miniapp-row ${active ? 'active' : ''} ${isDragged ? 'dragging' : ''}`}
                 style={!isDragged && shiftY !== 0 ? { transform: `translate3d(0, ${shiftY}px, 0)` } : undefined}
               >
                 <div className="miniapp-row-main">
@@ -285,11 +290,13 @@ export function MiniAppsTab() {
                   <span className="miniapp-row-icon" aria-hidden>
                     {icon}
                   </span>
-                  <div className="set-row-label">
-                    <span>
-                      {name} {ext && <small className="miniapp-badge">.wma</small>}
-                    </span>
-                    <small>{sub}</small>
+                  <div className="set-row-label miniapp-row-body">
+                    <div className="miniapp-row-head">
+                      <strong className="miniapp-row-title">{name}</strong>
+                      {ext && <small className="miniapp-badge">.wma</small>}
+                      <small className="miniapp-meta-pill">{sub}</small>
+                    </div>
+                    {desc && <p className="miniapp-row-desc">{desc}</p>}
                   </div>
                 </div>
                 <div className="set-row-ctrl">

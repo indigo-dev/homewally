@@ -260,8 +260,9 @@ export function WidgetGalleryBody({
     const target = sectionRefs.current.get(id);
     if (!scroller || !target) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const top = Math.max(0, scroller.scrollTop + target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8);
     scroller.scrollTo({
-      top: Math.max(0, target.offsetTop - 8),
+      top,
       behavior: reduced ? 'auto' : 'smooth',
     });
   };

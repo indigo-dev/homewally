@@ -78,7 +78,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     [stored, settings.schoolEnabled, gamesSettings.enabled, miniApps],
   );
   const [stageRef, stageSize] = useSize<HTMLDivElement>();
-  const [gridRef, size] = useSize<HTMLDivElement>();
+  const [gridRef, size] = useSize<HTMLDivElement>('width');
   const [gallery, setGallery] = useState(false);
 
   /* ---------------- shared data for all widgets */

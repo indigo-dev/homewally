@@ -3,7 +3,12 @@ import { addDays } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 import { registerCalendarProvider } from '../modules/calendarProviders';
-import { registerShoppingCatalogProvider } from '../modules/shoppingProviders';
+import {
+  addToShoppingSink,
+  registerShoppingCatalogProvider,
+  removeFromShoppingSink,
+  type ExternalShoppingCategory,
+} from '../modules/shoppingProviders';
 import { t } from '../i18n';
 
 const KEY = 'fc.schoolExtras';
@@ -59,6 +64,8 @@ export interface SchoolExtrasState {
   exams: SchoolExam[];
   /** subjectId -> short packing reminder (e.g. "Hallenschuhe & Trinkflasche") */
   packHints: Record<string, string>;
+  /** Automatically sync needed school supplies into the Shopping list under a dedicated "School" category. */
+  syncSuppliesToShopping?: boolean;
 }
 
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -104,7 +111,32 @@ function parseState(raw: unknown): SchoolExtrasState {
       if (k && typeof v === 'string' && v.trim()) packHints[k] = v.trim();
     }
   }
-  return { supplies, exams, packHints };
+  return {
+    supplies,
+    exams,
+    packHints,
+    syncSuppliesToShopping: r.syncSuppliesToShopping === true,
+  };
+}
+
+export function supplyEmojiFor(name: string): string {
+  const low = name.toLowerCase();
+  if (low.includes('vokabel') || low.includes('vocab')) return '📙';
+  if (low.includes('kariert') || low.includes('squared')) return '📘';
+  if (low.includes('liniert') || low.includes('lined')) return '📗';
+  if (low.includes('noten') || low.includes('music')) return '🎵';
+  if (low.includes('zeichen') || low.includes('drawing')) return '🎨';
+  if (low.includes('hefter') || low.includes('folder')) return '📂';
+  if (low.includes('geodreieck') || low.includes('set square')) return '📐';
+  if (low.includes('lineal') || low.includes('ruler')) return '📏';
+  if (low.includes('zirkel') || low.includes('compass')) return '🧭';
+  if (low.includes('füller') || low.includes('pen')) return '🖋️';
+  if (low.includes('buntstift') || low.includes('colour')) return '🖍️';
+  if (low.includes('radier') || low.includes('eraser')) return '🧽';
+  if (low.includes('klebe') || low.includes('glue')) return '🧴';
+  if (low.includes('schere') || low.includes('scissor')) return '✂️';
+  if (low.includes('turn') || low.includes('pe ')) return '👟';
+  return '✏️';
 }
 
 export const schoolExtrasStore = persisted<SchoolExtrasState>(KEY, parseState);
@@ -121,18 +153,40 @@ export function addSchoolSupply(item: Omit<SchoolSupply, 'id' | 'createdAt' | 's
     createdAt: Date.now(),
   };
   schoolExtrasStore.set((s) => ({ ...s, supplies: [entry, ...s.supplies] }));
+  if (schoolExtrasStore.get().syncSuppliesToShopping) {
+    addToShoppingSink(schoolShoppingItemId(entry.id), 1);
+  }
   return entry;
 }
 
 export function toggleSchoolSupply(id: string): void {
+  let nextStatus: 'needed' | 'have' | null = null;
   schoolExtrasStore.set((s) => ({
     ...s,
-    supplies: s.supplies.map((x) => (x.id === id ? { ...x, status: x.status === 'needed' ? 'have' : 'needed' } : x)),
+    supplies: s.supplies.map((x) => {
+      if (x.id !== id) return x;
+      nextStatus = x.status === 'needed' ? 'have' : 'needed';
+      return { ...x, status: nextStatus };
+    }),
   }));
+  if (schoolExtrasStore.get().syncSuppliesToShopping && nextStatus) {
+    if (nextStatus === 'needed') addToShoppingSink(schoolShoppingItemId(id), 1);
+    else removeFromShoppingSink(schoolShoppingItemId(id));
+  }
 }
 
 export function removeSchoolSupply(id: string): void {
   schoolExtrasStore.set((s) => ({ ...s, supplies: s.supplies.filter((x) => x.id !== id) }));
+  removeFromShoppingSink(schoolShoppingItemId(id));
+}
+
+export function setSyncSuppliesToShopping(enabled: boolean): void {
+  schoolExtrasStore.set((s) => ({ ...s, syncSuppliesToShopping: enabled }));
+  if (enabled) {
+    for (const sup of schoolExtrasStore.get().supplies) {
+      if (sup.status === 'needed') addToShoppingSink(schoolShoppingItemId(sup.id), 1);
+    }
+  }
 }
 
 export function addSchoolExam(exam: Omit<SchoolExam, 'id' | 'createdAt'>): SchoolExam {
@@ -176,6 +230,7 @@ export function useSchoolExtras() {
     addSupply: addSchoolSupply,
     toggleSupply: toggleSchoolSupply,
     removeSupply: removeSchoolSupply,
+    setSyncSuppliesToShopping,
     addExam: addSchoolExam,
     removeExam: removeSchoolExam,
     setPackHint,
@@ -228,11 +283,24 @@ registerCalendarProvider({
   expand: (range) => expandSchoolExams(schoolExtrasStore.get().exams, range),
 });
 
-// Register needed School supplies with standardized Shopping catalog provider
+// Register School supplies & custom "School" category with the generic Shopping collector
 registerShoppingCatalogProvider({
   moduleId: 'timetable',
   subscribe: (fn) => schoolExtrasStore.subscribe(fn),
-  getSnapshot: () => schoolExtrasStore.get().supplies,
+  getSnapshot: () => {
+    const s = schoolExtrasStore.get();
+    return `${s.supplies.length}:${s.supplies.map((x) => `${x.id}:${x.status}`).join(',')}:${s.syncSuppliesToShopping ? 1 : 0}`;
+  },
+  getCategories: (): ExternalShoppingCategory[] => [
+    {
+      id: 'school',
+      label: t('schoolExtras.shoppingCategoryLabel'),
+      short: t('schoolExtras.shoppingCategoryShort'),
+      icon: '🎒',
+      color: '#4f46e5',
+      sourceModuleId: 'timetable',
+    },
+  ],
   getItems: () =>
     schoolExtrasStore
       .get()
@@ -240,8 +308,8 @@ registerShoppingCatalogProvider({
       .map((s) => ({
         id: schoolShoppingItemId(s.id),
         name: s.detail ? `${s.name} (${s.detail})` : s.name,
-        emoji: '✏️',
-        cat: 'household' as const,
+        emoji: supplyEmojiFor(s.name),
+        cat: 'school',
         sourceModuleId: 'timetable' as const,
       })),
 });

@@ -112,7 +112,6 @@
     user-select: none;
     -webkit-user-select: none;
     cursor: grab;
-    will-change: transform;
     backface-visibility: hidden;
     animation: dw-wiggle 0.34s ease-in-out infinite alternate;
     animation-delay: calc(var(--i) * -0.11s);
@@ -1598,11 +1597,12 @@
     align-items: center;
     gap: 7px;
     overflow-x: auto;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    transform: translateZ(0);
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    padding: 2px 4px;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    padding: 2px 6px;
   }
   .dg-nav-track::-webkit-scrollbar {
     display: none;
@@ -1620,6 +1620,7 @@
     color: var(--text);
     font-size: 0.82rem;
     font-weight: 700;
+    touch-action: pan-x;
     white-space: nowrap;
     transition:
       background 0.16s ease,
@@ -1659,8 +1660,6 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 340px;
   }
   .dg-sec-head {
     display: flex;
