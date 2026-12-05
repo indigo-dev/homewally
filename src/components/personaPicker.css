@@ -117,6 +117,68 @@
     font-weight: 700;
     color: var(--text);
   }
+  .templates-tab {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .tpl-intro-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+    border-radius: calc(var(--radius) * 1.05);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 11%, var(--surface)), var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  }
+  .tpl-intro-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .tpl-intro-orb {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    font-size: 1.4rem;
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  }
+  .tpl-intro-head h4 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+  .tpl-intro-head p {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+  .tpl-intro-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tpl-intro-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+  }
+  .tpl-intro-pill.ok {
+    background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 34%, var(--line));
+    color: var(--ok);
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .persona-card {

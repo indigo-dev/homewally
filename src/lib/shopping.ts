@@ -1,7 +1,7 @@
 import { uid } from './id';
 import { arrayOf, isRecord, isString, persisted, usePersisted } from './persisted';
 import { playSound } from './sounds';
-import { registerShoppingSink } from '../modules/shoppingProviders';
+import { registerShoppingSink, type ShoppingCategoryId } from '../modules/shoppingProviders';
 import { t, type Messages } from '../i18n';
 
 const KEY = 'fc.shopping';
@@ -42,7 +42,7 @@ export interface ShopItem {
   id: string;
   name: string;
   emoji: string;
-  cat: CategoryId;
+  cat: ShoppingCategoryId;
   /** created by the family, not part of the built-in catalogue */
   custom?: boolean;
 }
@@ -396,6 +396,126 @@ export function norm(s: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
+/** Common German/English grocery aliases & singular forms mapped to core catalog IDs. */
+const GROCERY_ALIASES: Record<string, ItemId> = {
+  milch: 'milk',
+  vollmilch: 'milk',
+  frischmilch: 'milk',
+  milk: 'milk',
+  wholemilk: 'milk',
+  sahne: 'cream',
+  schlagsahne: 'cream',
+  kochcreme: 'cream',
+  cream: 'cream',
+  ei: 'eggs',
+  eier: 'eggs',
+  egg: 'eggs',
+  eggs: 'eggs',
+  kartoffel: 'potatoes',
+  kartoffeln: 'potatoes',
+  potato: 'potatoes',
+  potatoes: 'potatoes',
+  tomate: 'tomatoes',
+  tomaten: 'tomatoes',
+  kirschtomaten: 'tomatoes',
+  cherrytomaten: 'tomatoes',
+  tomato: 'tomatoes',
+  tomatoes: 'tomatoes',
+  zwiebel: 'onions',
+  zwiebeln: 'onions',
+  onion: 'onions',
+  onions: 'onions',
+  knoblauch: 'garlic',
+  knoblauchzehe: 'garlic',
+  knoblauchzehen: 'garlic',
+  garlic: 'garlic',
+  karotte: 'carrots',
+  karotten: 'carrots',
+  mohre: 'carrots',
+  mohren: 'carrots',
+  carrot: 'carrots',
+  carrots: 'carrots',
+  paprika: 'peppers',
+  pepper: 'peppers',
+  peppers: 'peppers',
+  gurke: 'cucumber',
+  salatgurke: 'cucumber',
+  cucumber: 'cucumber',
+  salat: 'lettuce',
+  blattsalat: 'lettuce',
+  lettuce: 'lettuce',
+  champignons: 'mushrooms',
+  pilze: 'mushrooms',
+  mushrooms: 'mushrooms',
+  apfel: 'apples',
+  apples: 'apples',
+  banane: 'bananas',
+  bananen: 'bananas',
+  bananas: 'bananas',
+  zitrone: 'lemons',
+  zitronen: 'lemons',
+  lemons: 'lemons',
+  kase: 'cheeseslices',
+  reibekase: 'cheeseslices',
+  geriebenerkase: 'cheeseslices',
+  cheese: 'cheeseslices',
+  spaghetti: 'pasta',
+  penne: 'pasta',
+  fusilli: 'pasta',
+  tagliatelle: 'pasta',
+  nudeln: 'pasta',
+  pasta: 'pasta',
+  reis: 'rice',
+  basmatireis: 'rice',
+  rice: 'rice',
+  hackfleisch: 'mince',
+  rinderhack: 'mince',
+  hack: 'mince',
+  mince: 'mince',
+  hahnchen: 'chicken',
+  hahnchenbrust: 'chicken',
+  huhnchen: 'chicken',
+  chicken: 'chicken',
+  schinken: 'ham',
+  ham: 'ham',
+  mehl: 'flour',
+  weizenmehl: 'flour',
+  flour: 'flour',
+  zucker: 'sugar',
+  sugar: 'sugar',
+  salz: 'salt',
+  salt: 'salt',
+  butter: 'butter',
+  olivenol: 'oil',
+  oliveoil: 'oil',
+  brot: 'bread',
+  bread: 'bread',
+  brotchen: 'rolls',
+  rolls: 'rolls',
+  joghurt: 'yogurt',
+  yogurt: 'yogurt',
+  parmesan: 'parmesan',
+  mozzarella: 'mozzarella',
+  frischkase: 'creamcheese',
+  creamcheese: 'creamcheese',
+  passiertetomaten: 'tomatosauce',
+  dosentomaten: 'tomatosauce',
+  cannedtomatoes: 'tomatosauce',
+};
+
+/** Resolves a grocery name to an existing core/custom Shopping catalog item ID (prevents duplicates & keeps exact icons). */
+export function resolveCatalogItemId(name: string): string | null {
+  const n = norm(name);
+  if (!n) return null;
+  const builtinExact = BUILTIN.find((i) => norm(i.name) === n);
+  if (builtinExact) return builtinExact.id;
+  const alias = GROCERY_ALIASES[n];
+  if (alias) return alias;
+  const customExact = shopping.get().custom.find((i) => norm(i.name) === n);
+  if (customExact) return customExact.id;
+  return null;
+}
+
 registerShoppingSink({
   moduleId: 'shopping',
   addItem: (itemId, qty = 1) => {
@@ -407,5 +527,7 @@ registerShoppingSink({
       if (qty > 1) setQty(itemId, qty);
     }
   },
+  removeItem: (itemId) => setQty(itemId, 0),
   isOnList: (itemId) => shopping.get().list.some((e) => e.itemId === itemId),
+  resolveItemId: resolveCatalogItemId,
 });

@@ -2,6 +2,14 @@ import { useRef, useState } from 'react';
 import type { Member } from '../types';
 import { useStore } from '../store';
 import { EMOJIS, imageFileToAvatar, newMember } from '../lib/config';
+import {
+  AVATAR_PACK_ORDER,
+  AvatarSvg,
+  EMOJI_AVATAR_PACKS,
+  GEOMETRIC_AVATARS,
+  ILLUSTRATED_AVATARS,
+  type AvatarPackId,
+} from '../lib/avatarPacks';
 import { loadDemo } from '../lib/demoData';
 import { Avatar } from '../components/Avatar';
 import { PALETTE, paletteColors, stylePalette } from '../lib/colors';
@@ -70,6 +78,15 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
   const shown = paletteColors(stylePalette(settings.style));
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pack, setPack] = useState<AvatarPackId>(() => {
+    if (member.avatar.type === 'svg') return member.avatar.pack;
+    if (member.avatar.type === 'emoji') {
+      if (EMOJI_AVATAR_PACKS.animals.includes(member.avatar.value)) return 'animals';
+      if (EMOJI_AVATAR_PACKS.hobbies.includes(member.avatar.value)) return 'hobbies';
+      return 'people';
+    }
+    return 'illustrated';
+  });
   const set = (patch: Partial<Member>) => patchMember(member.id, patch);
   const mine = calendars.filter((c) => c.memberIds.includes(member.id));
 
@@ -145,27 +162,69 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
             {t('settings.family.initials')}
           </button>
           <button
-            className={member.avatar.type === 'emoji' ? 'active' : ''}
-            onClick={() => set({ avatar: { type: 'emoji', value: member.avatar.type === 'emoji' ? member.avatar.value : EMOJIS[0] } })}
+            className={member.avatar.type === 'emoji' || member.avatar.type === 'svg' ? 'active' : ''}
+            onClick={() => {
+              if (member.avatar.type === 'emoji' || member.avatar.type === 'svg') return;
+              set({ avatar: { type: 'svg', pack: 'illustrated', id: ILLUSTRATED_AVATARS[0].id } });
+              setPack('illustrated');
+            }}
           >
-            {t('settings.family.emoji')}
+            {t('settings.family.symbolsAndPacks')}
           </button>
           <button className={member.avatar.type === 'image' ? 'active' : ''} onClick={() => fileRef.current?.click()}>
             {t('settings.family.photo')}
           </button>
         </div>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
-        {member.avatar.type === 'emoji' && (
-          <div className="emoji-grid">
-            {EMOJIS.map((em) => (
-              <button
-                key={em}
-                className={member.avatar.type === 'emoji' && member.avatar.value === em ? 'on' : ''}
-                onClick={() => set({ avatar: { type: 'emoji', value: em } })}
-              >
-                {em}
-              </button>
-            ))}
+        {(member.avatar.type === 'emoji' || member.avatar.type === 'svg') && (
+          <div className="avatar-packs-box">
+            <div className="avatar-pack-tabs" role="tablist" aria-label={t('settings.family.avatarPackLabel')}>
+              {AVATAR_PACK_ORDER.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={pack === p.id}
+                  className={`chip small ${pack === p.id ? 'on' : ''}`}
+                  onClick={() => setPack(p.id)}
+                >
+                  <span aria-hidden>{p.icon}</span>
+                  <span>{t(`settings.family.avatarPacks.${p.id}`)}</span>
+                </button>
+              ))}
+            </div>
+            {pack === 'illustrated' || pack === 'geometric' ? (
+              <div className="emoji-grid avatar-svg-grid">
+                {(pack === 'illustrated' ? ILLUSTRATED_AVATARS : GEOMETRIC_AVATARS).map((item) => {
+                  const active = member.avatar.type === 'svg' && member.avatar.pack === pack && member.avatar.id === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`avatar-svg-btn ${active ? 'on' : ''}`}
+                      onClick={() => set({ avatar: { type: 'svg', pack, id: item.id } })}
+                    >
+                      <span className="avatar-svg-preview" style={{ background: member.color }}>
+                        <AvatarSvg pack={pack} id={item.id} size={34} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="emoji-grid">
+                {(EMOJI_AVATAR_PACKS[pack] ?? EMOJIS).map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    className={member.avatar.type === 'emoji' && member.avatar.value === em ? 'on' : ''}
+                    onClick={() => set({ avatar: { type: 'emoji', value: em } })}
+                  >
+                    {em}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {error && <p className="error">{error}</p>}

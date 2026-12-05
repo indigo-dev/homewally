@@ -20,6 +20,7 @@ import { useStore } from '../store';
 
 const FamilyTab = lazyNamed(() => import('./FamilyTab'), 'FamilyTab');
 const CalendarsTab = lazyNamed(() => import('./CalendarsTab'), 'CalendarsTab');
+const TemplatesTab = lazyNamed(() => import('./TemplatesTab'), 'TemplatesTab');
 const MiniAppsTab = lazyNamed(() => import('./MiniAppsTab'), 'MiniAppsTab');
 const DesignTab = lazyNamed(() => import('./DesignTab'), 'DesignTab');
 const SoundsTab = lazyNamed(() => import('./SoundsTab'), 'SoundsTab');
@@ -29,7 +30,7 @@ const BackupTab = lazyNamed(() => import('./BackupTab'), 'BackupTab');
 const AboutTab = lazyNamed(() => import('./AboutTab'), 'AboutTab');
 const MiniAppSettingsTab = lazyNamed(() => import('./MiniAppSettingsTab'), 'MiniAppSettingsTab');
 
-type CorePanelTab = 'family' | 'calendars' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup' | 'about';
+type CorePanelTab = 'family' | 'calendars' | 'templates' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup' | 'about';
 type PanelTab = CorePanelTab | MiniAppSettingsTabId;
 /** Deep-link targets supported by `openSettings(...)`; `'holidays'` and `'view'` open the matching sub-tab under Calendars. */
 export type SettingsTab = PanelTab | 'holidays' | 'view';
@@ -37,6 +38,7 @@ export type SettingsTab = PanelTab | 'holidays' | 'view';
 const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
   family: FamilyTab,
   calendars: CalendarsTab,
+  templates: TemplatesTab,
   miniApps: MiniAppsTab,
   design: DesignTab,
   sounds: SoundsTab,
@@ -74,6 +76,7 @@ const GROUPS: TabGroup[] = [
     tabs: [
       { id: 'family', icon: '👨‍👩‍👧' },
       { id: 'calendars', icon: '📅' },
+      { id: 'templates', icon: '✨' },
       { id: 'miniApps', icon: '🧩' },
     ],
   },
@@ -186,7 +189,10 @@ export function SettingsPanel({
                   aria-current={effectiveTab === x.id}
                 >
                   <span className="settings-nav-icon" aria-hidden>
-                    <GlyphIcon glyph={x.icon} name={(x.id === 'calendars' ? 'calendar' : x.id) as IconName} />
+                    <GlyphIcon
+                      glyph={x.icon}
+                      name={(x.id === 'calendars' ? 'calendar' : x.id === 'templates' ? 'design' : x.id) as IconName}
+                    />
                   </span>
                   <span className="settings-nav-label">{t(`settings.tabs.${x.id}`)}</span>
                 </button>
@@ -239,6 +245,7 @@ export function SettingsPanel({
                   />
                 )}
                 {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
+                {effectiveTab === 'templates' && <TemplatesTab />}
                 {effectiveTab === 'miniApps' && <MiniAppsTab />}
                 {effectiveTab === 'design' && <DesignTab />}
                 {effectiveTab === 'sounds' && <SoundsTab />}

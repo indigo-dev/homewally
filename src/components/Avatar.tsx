@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Member } from '../types';
 import { initials } from '../lib/config';
+import { AvatarSvg } from '../lib/avatarPacks';
 
 export function Avatar({ member, size = 32, ring = true }: { member: Member; size?: number; ring?: boolean }) {
   const style: CSSProperties = {
@@ -14,6 +15,8 @@ export function Avatar({ member, size = 32, ring = true }: { member: Member; siz
     <span className="avatar" style={style} title={member.name} aria-label={member.name}>
       {member.avatar.type === 'image' ? (
         <img src={member.avatar.dataUrl} alt="" />
+      ) : member.avatar.type === 'svg' ? (
+        <AvatarSvg pack={member.avatar.pack} id={member.avatar.id} size={size} />
       ) : member.avatar.type === 'emoji' ? (
         <span className="avatar-emoji">{member.avatar.value}</span>
       ) : (

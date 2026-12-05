@@ -3,11 +3,11 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import { MEAL_TAGS, type MealIngredient, type MealTag, type Recipe } from '../lib/mealsCatalog';
-import type { ShoppingCategoryId } from '../modules/shoppingProviders';
+import type { CoreShoppingCategoryId } from '../modules/shoppingProviders';
 
 const FOOD_EMOJIS = ['🍝', '🍕', '🍛', '🥗', '🍲', '🌮', '🥞', '🐟', '🍗', '🥕', '🍜', '🥪', '🥣', '🥟', '🍳', '🍰'];
 const MEAL_COLORS = ['#ef4444', '#f97316', '#f59e0b', '#16a34a', '#10b981', '#0ea5e9', '#8b5cf6', '#ec4899'];
-const ING_CATS: ShoppingCategoryId[] = ['produce', 'dairy', 'pantry', 'meat', 'bakery', 'frozen'];
+const ING_CATS: CoreShoppingCategoryId[] = ['produce', 'dairy', 'pantry', 'meat', 'bakery', 'frozen'];
 
 export function RecipeEditor({
   initial,
@@ -32,7 +32,7 @@ export function RecipeEditor({
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [ingName, setIngName] = useState('');
   const [ingAmount, setIngAmount] = useState('');
-  const [ingCat, setIngCat] = useState<ShoppingCategoryId>('produce');
+  const [ingCat, setIngCat] = useState<CoreShoppingCategoryId>('produce');
   const [askDelete, setAskDelete] = useState(false);
 
   const toggleTag = (tag: MealTag) => {

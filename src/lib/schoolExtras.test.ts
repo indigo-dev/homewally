@@ -10,8 +10,10 @@ import {
   schoolExtrasStore,
   schoolShoppingItemId,
   setPackHint,
+  setSyncSuppliesToShopping,
   toggleSchoolSupply,
 } from './schoolExtras';
+import { shopping } from './shopping';
 import { getCalendarProviders } from '../modules/calendarProviders';
 import { getShoppingCatalogProviders } from '../modules/shoppingProviders';
 
@@ -28,13 +30,20 @@ describe('school extras (supplies, exams & packing hints)', () => {
     const s = addSchoolSupply({ name: 'Vokabelheft A5', detail: 'Englisch', memberId: 'k1', subjectId: 'en' });
     const shopProv = getShoppingCatalogProviders().find((p) => p.moduleId === 'timetable');
     expect(shopProv).toBeDefined();
+    expect(shopProv!.getCategories?.().map((c) => c.id)).toEqual(['school']);
     expect(shopProv!.getItems()).toEqual([
-      { id: schoolShoppingItemId(s.id), name: 'Vokabelheft A5 (Englisch)', emoji: '✏️', cat: 'household', sourceModuleId: 'timetable' },
+      { id: schoolShoppingItemId(s.id), name: 'Vokabelheft A5 (Englisch)', emoji: '📙', cat: 'school', sourceModuleId: 'timetable' },
     ]);
 
-    // Marking as available removes it from the dynamic Shopping pantry
+    // Enabling auto-sync pushes needed supplies straight into the Shopping list
+    shopping.set({ list: [], custom: [], hidden: [], bought: {} });
+    setSyncSuppliesToShopping(true);
+    expect(shopping.get().list.some((e) => e.itemId === schoolShoppingItemId(s.id))).toBe(true);
+
+    // Marking as available removes it from both the dynamic Shopping pantry and the synced Shopping list
     toggleSchoolSupply(s.id);
     expect(shopProv!.getItems()).toEqual([]);
+    expect(shopping.get().list.some((e) => e.itemId === schoolShoppingItemId(s.id))).toBe(false);
   });
 
   it('expands exams into Calendar events and prunes deleted members', () => {
