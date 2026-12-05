@@ -48,6 +48,7 @@ export const MonthView = memo(function MonthView({
     axis: 'y',
     before: MONTH_BUF_WEEKS,
     stepPx: rowH,
+    edgeMargin: 4,
     anchorKey: first.getTime(),
     onShift: (deltaWeeks) => onAnchorChange?.(addDays(first, deltaWeeks * 7)),
     onLiveShift: (deltaWeeks) => onLiveDate?.(deltaWeeks === 0 ? null : addDays(first, deltaWeeks * 7)),

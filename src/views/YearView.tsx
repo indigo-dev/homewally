@@ -47,6 +47,7 @@ export const YearView = memo(function YearView({
     axis: 'y',
     before: YEAR_BUF_ROWS,
     stepPx: rowH,
+    edgeMargin: 2,
     anchorKey: `${anchorMonth.getTime()}|${cols}`,
     onShift: (deltaRows) => onAnchorChange?.(addMonths(anchorMonth, deltaRows * cols)),
     onLiveShift: (deltaRows) => onLiveDate?.(deltaRows === 0 ? null : addMonths(anchorMonth, deltaRows * cols)),

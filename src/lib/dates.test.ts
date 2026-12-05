@@ -83,8 +83,8 @@ describe('views', () => {
     const splitAnchor = d(2026, 11, 9); // Nov 9 -> ~22 days Nov, 20 days Dec
     expect(dominantMonth(splitAnchor).months.filter((m) => m.count >= 18)).toHaveLength(2);
 
-    // Buffered fetch range adds padding around the visible span
+    // Buffered fetch range adds padding around the visible span (YEAR_BUF_ROWS = 6 rows * 4 cols = 24 months each side)
     const fYear = rollingFetchRange('year', d(2026, 5, 1), 3, 4);
-    expect([dayKey(fYear.start), dayKey(fYear.end)]).toEqual(['2025-09-01', '2028-01-01']);
+    expect([dayKey(fYear.start), dayKey(fYear.end)]).toEqual(['2024-05-01', '2029-05-01']);
   });
 });

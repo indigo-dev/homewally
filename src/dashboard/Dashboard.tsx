@@ -174,8 +174,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const scrollRaf = useRef(0);
   const beginDragRef = useRef<(id: string, originX: number, originY: number, curX: number, curY: number) => boolean>(() => false);
 
-  // while armed/dragging, touch browsers (Android WebView, iOS) must not scroll the page
+  // Attach non-passive touchmove ONLY while in edit mode so normal viewing never delays the touch compositor
   useEffect(() => {
+    if (!editing) return;
     const el = gridRef.current;
     if (!el) return;
     const block = (e: TouchEvent) => {
@@ -183,7 +184,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     };
     el.addEventListener('touchmove', block, { passive: false });
     return () => el.removeEventListener('touchmove', block);
-  }, [gridRef]);
+  }, [gridRef, editing]);
 
   const endPress = () => {
     if (press.current?.timer) window.clearTimeout(press.current.timer);

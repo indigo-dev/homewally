@@ -179,7 +179,6 @@ export function SettingsPanel({
                   className={`settings-nav-item ${effectiveTab === x.id ? 'active' : ''}`}
                   data-tab={x.id}
                   onPointerEnter={() => void TAB_LOADERS[x.id].preload()}
-                  onPointerDown={() => void TAB_LOADERS[x.id].preload()}
                   onClick={() => {
                     if (x.id === 'calendars' && effectiveTab !== 'calendars') setCalSection('sources');
                     setTab(x.id);
@@ -203,7 +202,6 @@ export function SettingsPanel({
                   className={`settings-nav-item ${tab === p.id ? 'active' : ''}`}
                   data-tab={p.id}
                   onPointerEnter={() => void MiniAppSettingsTab.preload()}
-                  onPointerDown={() => void MiniAppSettingsTab.preload()}
                   onClick={() => setTab(p.id)}
                   aria-current={tab === p.id}
                 >
