@@ -15,6 +15,30 @@ export interface InstalledApp {
   icon?: string;
   /** pre-installed system app (cannot be uninstalled directly) */
   system?: boolean;
+  /** Android ApplicationInfo.category (API 26+; -1 = undefined) */
+  category?: number;
+}
+
+export interface DeviceInfo {
+  manufacturer: string;
+  model: string;
+  device: string;
+  androidVersion: string;
+  sdkInt: number;
+  securityPatch?: string;
+  hardware?: string;
+  socModel?: string;
+  cpuCores?: number;
+  abi?: string;
+  uptimeMs?: number;
+  ramTotalMb?: number;
+  ramAvailMb?: number;
+  storageTotalGb?: number;
+  storageAvailGb?: number;
+  screenWidthPx?: number;
+  screenHeightPx?: number;
+  densityDpi?: number;
+  refreshRateHz?: number;
 }
 
 export interface BatteryStatus {
@@ -39,6 +63,7 @@ interface AppLauncherPlugin {
   setKeepAwake(opts: { enabled: boolean }): Promise<void>;
   setSystemBars(opts: { dark: boolean; hideStatusBar?: boolean }): Promise<void>;
   getBattery(): Promise<BatteryStatus>;
+  getDeviceInfo(): Promise<DeviceInfo>;
   addListener(event: 'appsChanged', fn: () => void): Promise<PluginListenerHandle>;
   addListener(event: 'batteryChanged', fn: (status: BatteryStatus) => void): Promise<PluginListenerHandle>;
 }
@@ -99,6 +124,15 @@ export async function getBattery(): Promise<BatteryStatus | null> {
   if (!isNative) return null;
   try {
     return await AppLauncher.getBattery();
+  } catch {
+    return null;
+  }
+}
+
+export async function getDeviceInfo(): Promise<DeviceInfo | null> {
+  if (!isNative) return null;
+  try {
+    return await AppLauncher.getDeviceInfo();
   } catch {
     return null;
   }

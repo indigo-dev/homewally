@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { categorizeApp, groupAppsByCategory } from './categories';
+
+describe('Android app categorization', () => {
+  it('prefers native Android ApplicationInfo categories when present', () => {
+    expect(categorizeApp({ packageName: 'com.foo.bar', label: 'Mystery', category: 0 })).toBe('games');
+    expect(categorizeApp({ packageName: 'com.foo.bar', label: 'Mystery', category: 2 })).toBe('media');
+    expect(categorizeApp({ packageName: 'com.foo.bar', label: 'Mystery', category: 6 })).toBe('navigation');
+  });
+
+  it('falls back cleanly to package/label heuristics and system flag when category is undefined', () => {
+    expect(categorizeApp({ packageName: 'com.netflix.mediaclient', label: 'Netflix', category: -1 })).toBe('media');
+    expect(categorizeApp({ packageName: 'com.whatsapp', label: 'WhatsApp', category: -1 })).toBe('communication');
+    expect(categorizeApp({ packageName: 'io.homeassistant.companion.android', label: 'Home Assistant', category: -1 })).toBe(
+      'productivity',
+    );
+    expect(categorizeApp({ packageName: 'com.vendor.sys', label: 'Updater', category: -1, system: true })).toBe('tools');
+    expect(categorizeApp({ packageName: 'com.example.custom', label: 'Custom App', category: -1 })).toBe('more');
+  });
+
+  it('groups apps into non-empty ordered category sections', () => {
+    const groups = groupAppsByCategory([
+      { packageName: 'com.netflix.mediaclient', activity: '.Main', label: 'Netflix', category: -1 },
+      { packageName: 'com.whatsapp', activity: '.Main', label: 'WhatsApp', category: -1 },
+      { packageName: 'com.spotify.music', activity: '.Main', label: 'Spotify', category: 1 },
+    ]);
+    expect(groups.map((g) => g.meta.id)).toEqual(['media', 'communication']);
+    expect(groups[0].apps.map((a) => a.label)).toEqual(['Netflix', 'Spotify']);
+  });
+});
