@@ -1,4 +1,19 @@
+import { isRecord, persisted, usePersisted } from '../lib/persisted';
 import type { InstalledApp } from '../native/launcher';
+
+export type AppsViewMode = 'all' | 'categories';
+
+export interface AppsSettings {
+  defaultView: AppsViewMode;
+}
+
+export const appsSettingsStore = persisted<AppsSettings>('fc.apps.settings', (raw) => {
+  const r = isRecord(raw) ? raw : {};
+  return { defaultView: r.defaultView === 'categories' ? 'categories' : 'all' };
+});
+
+export const useAppsSettings = () => usePersisted(appsSettingsStore);
+export const updateAppsSettings = (patch: Partial<AppsSettings>) => appsSettingsStore.set((cur) => ({ ...cur, ...patch }));
 
 export type AppCategoryId = 'media' | 'communication' | 'games' | 'productivity' | 'navigation' | 'tools' | 'more';
 

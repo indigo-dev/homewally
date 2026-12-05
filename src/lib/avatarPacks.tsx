@@ -267,32 +267,95 @@ export const GEOMETRIC_AVATARS: readonly SvgAvatarItem[] = [
   },
 ];
 
+export type SkinToneId = 'default' | 'light' | 'medLight' | 'medium' | 'medDark' | 'dark';
+
+export const SKIN_TONES: readonly { id: SkinToneId; mod: string; swatch: string }[] = [
+  { id: 'default', mod: '', swatch: '#facc15' },
+  { id: 'light', mod: '\u{1F3FB}', swatch: '#fde2c4' },
+  { id: 'medLight', mod: '\u{1F3FC}', swatch: '#e8be94' },
+  { id: 'medium', mod: '\u{1F3FD}', swatch: '#c68e5e' },
+  { id: 'medDark', mod: '\u{1F3FE}', swatch: '#8d5b36' },
+  { id: 'dark', mod: '\u{1F3FF}', swatch: '#4f311c' },
+];
+
+const SKIN_MOD_RE = /[\u{1F3FB}-\u{1F3FF}]/gu;
+
+/** Strips any existing skin-tone modifier from an emoji to detect its base character. */
+export function stripSkinTone(emoji: string): string {
+  return emoji.replace(SKIN_MOD_RE, '');
+}
+
+/** Detects the skin-tone modifier currently present in an emoji (empty string = default). */
+export function extractSkinTone(emoji: string): string {
+  const m = emoji.match(SKIN_MOD_RE);
+  return m ? m[0] : '';
+}
+
+/** Applies a Unicode Fitzpatrick skin-tone modifier cleanly to simple and ZWJ people emojis. */
+export function applySkinTone(baseEmoji: string, toneMod: string): string {
+  const clean = stripSkinTone(baseEmoji);
+  if (!toneMod) return clean;
+  const zwjIdx = clean.indexOf('\u200D');
+  if (zwjIdx > 0) {
+    const head = clean.slice(0, zwjIdx).replace(/\uFE0F$/, '');
+    return `${head}${toneMod}${clean.slice(zwjIdx)}`;
+  }
+  return `${clean.replace(/\uFE0F$/, '')}${toneMod}`;
+}
+
 export const EMOJI_AVATAR_PACKS: Record<'people' | 'animals' | 'hobbies', readonly string[]> = {
   people: [
-    '👨',
+    // Classic family & ages
     '👩',
+    '👨',
+    '🧑',
     '👧',
     '👦',
+    '🧒',
     '👶',
-    '👴',
     '👵',
-    '🧑',
+    '👴',
+    '🧓',
+    // Hair colours & styles (blonde, red, curly, white/grey, bald, beard, headscarf)
     '👱‍♀️',
     '👱‍♂️',
-    '🧔',
+    '👱',
     '👩‍🦰',
+    '👨‍🦰',
+    '🧑‍🦰',
+    '👩‍🦱',
     '👨‍🦱',
+    '🧑‍🦱',
     '👩‍🦳',
-    '🧑‍🎓',
+    '👨‍🦳',
+    '🧑‍🦳',
+    '👩‍🦲',
+    '👨‍🦲',
+    '🧑‍🦲',
+    '🧔',
+    '🧔‍♀️',
+    '🧕',
+    // Roles, professions & fantasy
+    '👩‍🎓',
+    '👨‍🎓',
     '👩‍💻',
+    '👨‍💻',
+    '👩‍🍳',
     '👨‍🍳',
     '👩‍🎨',
+    '👨‍🎨',
+    '👩‍⚕️',
+    '👨‍⚕️',
+    '👩‍🎤',
+    '👨‍🎤',
     '🧑‍🚀',
     '🦸‍♀️',
     '🦸‍♂️',
     '🧙‍♀️',
-    '🧝',
-    '🧚',
+    '🧙‍♂️',
+    '👸',
+    '🤴',
+    '🥷',
   ],
   animals: [
     '🦊',
@@ -319,21 +382,35 @@ export const EMOJI_AVATAR_PACKS: Record<'people' | 'animals' | 'hobbies', readon
     '🦩',
     '🐳',
     '🦝',
+    '🐺',
+    '🦌',
+    '🐴',
+    '🐥',
+    '🦜',
+    '🦥',
   ],
   hobbies: [
     '⚽',
     '🏀',
     '🎾',
+    '🏐',
     '🚴',
+    '🏊',
+    '🎿',
     '🎸',
     '🎹',
+    '🎧',
     '🎨',
+    '📷',
     '📚',
     '🎮',
+    '♟️',
     '🚀',
     '✈️',
     '⛵',
+    '🏕️',
     '🌻',
+    '🌸',
     '🌵',
     '🌈',
     '🔥',

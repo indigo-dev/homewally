@@ -8,6 +8,10 @@ import {
   EMOJI_AVATAR_PACKS,
   GEOMETRIC_AVATARS,
   ILLUSTRATED_AVATARS,
+  SKIN_TONES,
+  applySkinTone,
+  extractSkinTone,
+  stripSkinTone,
   type AvatarPackId,
 } from '../lib/avatarPacks';
 import { loadDemo } from '../lib/demoData';
@@ -78,11 +82,13 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
   const shown = paletteColors(stylePalette(settings.style));
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
+  const [skinTone, setSkinTone] = useState<string>(() => (member.avatar.type === 'emoji' ? extractSkinTone(member.avatar.value) : ''));
   const [pack, setPack] = useState<AvatarPackId>(() => {
     if (member.avatar.type === 'svg') return member.avatar.pack;
     if (member.avatar.type === 'emoji') {
-      if (EMOJI_AVATAR_PACKS.animals.includes(member.avatar.value)) return 'animals';
-      if (EMOJI_AVATAR_PACKS.hobbies.includes(member.avatar.value)) return 'hobbies';
+      const base = stripSkinTone(member.avatar.value);
+      if (EMOJI_AVATAR_PACKS.animals.includes(base)) return 'animals';
+      if (EMOJI_AVATAR_PACKS.hobbies.includes(base)) return 'hobbies';
       return 'people';
     }
     return 'illustrated';
@@ -212,18 +218,46 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
                 })}
               </div>
             ) : (
-              <div className="emoji-grid">
-                {(EMOJI_AVATAR_PACKS[pack] ?? EMOJIS).map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    className={member.avatar.type === 'emoji' && member.avatar.value === em ? 'on' : ''}
-                    onClick={() => set({ avatar: { type: 'emoji', value: em } })}
-                  >
-                    {em}
-                  </button>
-                ))}
-              </div>
+              <>
+                {pack === 'people' && (
+                  <div className="avatar-tone-bar" role="radiogroup" aria-label={t('settings.family.skinToneLabel')}>
+                    <span className="muted small">{t('settings.family.skinToneLabel')}:</span>
+                    {SKIN_TONES.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={skinTone === st.mod}
+                        className={`avatar-tone-dot ${skinTone === st.mod ? 'on' : ''}`}
+                        style={{ background: st.swatch }}
+                        title={t(`settings.family.skinTones.${st.id}`)}
+                        aria-label={t(`settings.family.skinTones.${st.id}`)}
+                        onClick={() => {
+                          setSkinTone(st.mod);
+                          if (member.avatar.type === 'emoji' && EMOJI_AVATAR_PACKS.people.includes(stripSkinTone(member.avatar.value))) {
+                            set({ avatar: { type: 'emoji', value: applySkinTone(member.avatar.value, st.mod) } });
+                          }
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+                <div className="emoji-grid">
+                  {(EMOJI_AVATAR_PACKS[pack] ?? EMOJIS).map((rawEm) => {
+                    const em = pack === 'people' ? applySkinTone(rawEm, skinTone) : rawEm;
+                    return (
+                      <button
+                        key={rawEm}
+                        type="button"
+                        className={member.avatar.type === 'emoji' && member.avatar.value === em ? 'on' : ''}
+                        onClick={() => set({ avatar: { type: 'emoji', value: em } })}
+                      >
+                        {em}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
         )}
