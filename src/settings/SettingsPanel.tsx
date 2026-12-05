@@ -22,6 +22,7 @@ const FamilyTab = lazyNamed(() => import('./FamilyTab'), 'FamilyTab');
 const CalendarsTab = lazyNamed(() => import('./CalendarsTab'), 'CalendarsTab');
 const TemplatesTab = lazyNamed(() => import('./TemplatesTab'), 'TemplatesTab');
 const MiniAppsTab = lazyNamed(() => import('./MiniAppsTab'), 'MiniAppsTab');
+const WappsStoreTab = lazyNamed(() => import('../wapps/WappsStore'), 'WappsStore');
 const DesignTab = lazyNamed(() => import('./DesignTab'), 'DesignTab');
 const SoundsTab = lazyNamed(() => import('./SoundsTab'), 'SoundsTab');
 const VoiceTab = lazyNamed(() => import('./VoiceTab'), 'VoiceTab');
@@ -30,7 +31,8 @@ const BackupTab = lazyNamed(() => import('./BackupTab'), 'BackupTab');
 const AboutTab = lazyNamed(() => import('./AboutTab'), 'AboutTab');
 const MiniAppSettingsTab = lazyNamed(() => import('./MiniAppSettingsTab'), 'MiniAppSettingsTab');
 
-type CorePanelTab = 'family' | 'calendars' | 'templates' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup' | 'about';
+type CorePanelTab =
+  'family' | 'calendars' | 'templates' | 'miniApps' | 'wappStore' | 'design' | 'sounds' | 'voice' | 'device' | 'backup' | 'about';
 type PanelTab = CorePanelTab | MiniAppSettingsTabId;
 /** Deep-link targets supported by `openSettings(...)`; `'holidays'` and `'view'` open the matching sub-tab under Calendars. */
 export type SettingsTab = PanelTab | 'holidays' | 'view';
@@ -40,6 +42,7 @@ const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded
   calendars: CalendarsTab,
   templates: TemplatesTab,
   miniApps: MiniAppsTab,
+  wappStore: WappsStoreTab,
   design: DesignTab,
   sounds: SoundsTab,
   voice: VoiceTab,
@@ -78,6 +81,7 @@ const GROUPS: TabGroup[] = [
       { id: 'calendars', icon: '📅' },
       { id: 'templates', icon: '✨' },
       { id: 'miniApps', icon: '🧩' },
+      { id: 'wappStore', icon: '🛍️' },
     ],
   },
   {
@@ -226,14 +230,13 @@ export function SettingsPanel({
             onPointerEnter={() => void TAB_LOADERS.about.preload()}
             onClick={() => setTab('about')}
           >
-            <span className="settings-brand-top">
-              <strong>{t('app.title')}</strong>
-              <span className="settings-brand-cta">
-                {t('settings.tabs.about')} <span aria-hidden>›</span>
-              </span>
-            </span>
+            <strong>{t('app.title')}</strong>
             <span className="settings-brand-tagline">{t('app.tagline')}</span>
             <small>{t('app.slogan')}</small>
+            <span className="settings-brand-cta">
+              <span>{t('settings.tabs.about')}</span>
+              <span aria-hidden>›</span>
+            </span>
           </button>
         </nav>
         <div className="settings-main">
@@ -257,7 +260,8 @@ export function SettingsPanel({
                 )}
                 {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
                 {effectiveTab === 'templates' && <TemplatesTab />}
-                {effectiveTab === 'miniApps' && <MiniAppsTab />}
+                {effectiveTab === 'miniApps' && <MiniAppsTab onOpenStore={() => setTab('wappStore')} />}
+                {effectiveTab === 'wappStore' && <WappsStoreTab />}
                 {effectiveTab === 'design' && <DesignTab />}
                 {effectiveTab === 'sounds' && <SoundsTab />}
                 {effectiveTab === 'voice' && <VoiceTab />}

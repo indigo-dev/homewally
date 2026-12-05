@@ -270,6 +270,13 @@ export function ModuleNav({
 
   const compact = list.length > 9;
 
+  // Whenever returning to the Dashboard (e.g. via Android Home button), scroll the main nav back to top
+  useEffect(() => {
+    if (active === 'dashboard') {
+      navRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    }
+  }, [active]);
+
   useEffect(() => {
     const el = navRef.current;
     if (!el) return;
