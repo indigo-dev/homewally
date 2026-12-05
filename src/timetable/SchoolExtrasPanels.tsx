@@ -1,5 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { dayKey, fmt, startOfDay } from '../lib/dates';
@@ -75,7 +77,7 @@ function KidPills({ kids, value, onChange }: { kids: Member[]; value: string; on
 
 export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; selectedKidId?: string }) {
   const { school, paint, memberById } = useStore();
-  const { supplies, syncSuppliesToShopping, addSupply, toggleSupply, removeSupply } = useSchoolExtras();
+  const { supplies, syncSuppliesToShopping, addSupply, toggleSupply, removeSupply, clearNeededSupplies } = useSchoolExtras();
   const hasShopping = useHasShoppingSink();
   const subjects = subjectMap(school, paint);
 
@@ -86,6 +88,7 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
   const [memberId, setMemberId] = useState(selectedKidId ?? kids[0]?.id ?? '');
   const [subjectId, setSubjectId] = useState('');
   const [shopAddedIds, setShopAddedIds] = useState<string[]>([]);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const visibleSubjects = useMemo(() => {
     const kid = kids.find((k) => k.id === memberId) ?? kids[0];
@@ -183,6 +186,11 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
               <span className="sx-sync-badge" title={t('settings.school.syncSuppliesHint')}>
                 🛒 {t('schoolExtras.syncActiveBadge')}
               </span>
+            )}
+            {needed.length > 0 && (
+              <button type="button" className="btn small sx-clear-btn" onClick={() => setConfirmClear(true)}>
+                {t('schoolExtras.clearSuppliesBtn')}
+              </button>
             )}
           </div>
 
@@ -372,6 +380,21 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
           </div>
         </section>
       </div>
+      {confirmClear && (
+        <ConfirmDialog
+          title={t('schoolExtras.clearSuppliesTitle')}
+          confirmLabel={t('schoolExtras.clearSuppliesBtn')}
+          onConfirm={() => {
+            clearNeededSupplies(selectedKidId);
+            playSound('shopPop');
+            haptic('tap');
+            setConfirmClear(false);
+          }}
+          onClose={() => setConfirmClear(false)}
+        >
+          <p>{t('schoolExtras.clearSuppliesConfirm', { n: needed.length })}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
@@ -383,6 +406,7 @@ export function SchoolExamsPanel({ kids, selectedKidId }: { kids: Member[]; sele
   const todayKey = dayKey(today);
   const subjects = subjectMap(school, paint);
 
+  const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(todayKey);
   const [memberId, setMemberId] = useState(selectedKidId ?? kids[0]?.id ?? '');
@@ -394,6 +418,15 @@ export function SchoolExamsPanel({ kids, selectedKidId }: { kids: Member[]; sele
       .filter((e) => e.date >= todayKey && (!selectedKidId || !e.memberId || e.memberId === selectedKidId))
       .sort((a, b) => a.date.localeCompare(b.date));
   }, [exams, todayKey, selectedKidId]);
+
+  const openCreator = () => {
+    setMemberId(selectedKidId ?? kids[0]?.id ?? '');
+    setDate(todayKey);
+    setTitle('');
+    setSubjectId('');
+    setNotes('');
+    setCreating(true);
+  };
 
   const submitExam = (e: React.FormEvent) => {
     e.preventDefault();
@@ -409,27 +442,36 @@ export function SchoolExamsPanel({ kids, selectedKidId }: { kids: Member[]; sele
     });
     playSound('eventSaved');
     haptic('tap');
-    setTitle('');
-    setNotes('');
+    setCreating(false);
   };
 
   return (
     <div className="sx-wrap">
       <section className="sx-card">
         <div className="sx-sec-bar">
-          <h3 className="sx-sec-head">
-            <span className="sx-sec-orb" aria-hidden>
-              📝
-            </span>
-            {t('schoolExtras.examsTitle')}
-          </h3>
-          <span className="muted small">{t('schoolExtras.examsCalendarNote')}</span>
+          <div>
+            <h3 className="sx-sec-head">
+              <span className="sx-sec-orb" aria-hidden>
+                📝
+              </span>
+              {t('schoolExtras.examsTitle')}
+            </h3>
+            <span className="muted small">{t('schoolExtras.examsCalendarNote')}</span>
+          </div>
+          <button type="button" className="btn primary" onClick={openCreator}>
+            + {t('schoolExtras.addExamBtn')}
+          </button>
         </div>
 
         {upcomingExams.length === 0 ? (
-          <div className="sx-empty-pill">
-            <span aria-hidden>📅</span>
-            <span>{t('schoolExtras.noExams')}</span>
+          <div className="sx-empty-center">
+            <span className="sx-empty-big" aria-hidden>
+              📝
+            </span>
+            <strong>{t('schoolExtras.noExams')}</strong>
+            <button type="button" className="btn primary" style={{ marginTop: 8 }} onClick={openCreator}>
+              + {t('schoolExtras.addExamBtn')}
+            </button>
           </div>
         ) : (
           <div className="sx-exam-grid">
@@ -472,35 +514,73 @@ export function SchoolExamsPanel({ kids, selectedKidId }: { kids: Member[]; sele
             })}
           </div>
         )}
-
-        <form className="sx-form sx-exam-form" onSubmit={submitExam}>
-          <KidPills kids={kids} value={memberId} onChange={setMemberId} />
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={t('schoolExtras.examTitlePlaceholder')}
-          />
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-            <option value="">{t('schoolExtras.subjectGeneral')}</option>
-            {[...subjects.values()].map((sub) => (
-              <option key={sub.id} value={sub.id}>
-                {sub.name}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={t('schoolExtras.examNotesPlaceholder')}
-          />
-          <button type="submit" className="btn primary" disabled={!title.trim()}>
-            {t('common.add')}
-          </button>
-        </form>
       </section>
+
+      {creating && (
+        <Modal onClose={() => setCreating(false)} label={t('schoolExtras.newExamTitle')}>
+          <form className="modal event-editor" onSubmit={submitExam}>
+            <div className="event-editor-head">
+              <h2>📝 {t('schoolExtras.newExamTitle')}</h2>
+              <button type="button" className="icon-btn" onClick={() => setCreating(false)} aria-label={t('common.close')}>
+                ✕
+              </button>
+            </div>
+            <div className="event-editor-body">
+              {kids.length > 0 && (
+                <div className="field">
+                  <span>{t('timetable.kids')}</span>
+                  <KidPills kids={kids} value={memberId} onChange={setMemberId} />
+                </div>
+              )}
+              <label className="field">
+                <span>{t('schoolExtras.examsTitle')}</span>
+                <input
+                  type="text"
+                  autoFocus
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={t('schoolExtras.examTitlePlaceholder')}
+                />
+              </label>
+              <div className="field-row">
+                <label className="field">
+                  <span>{t('schoolExtras.examDateLabel')}</span>
+                  <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                </label>
+                <label className="field">
+                  <span>{t('schoolExtras.subjectGeneral')}</span>
+                  <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+                    <option value="">{t('schoolExtras.subjectGeneral')}</option>
+                    {[...subjects.values()].map((sub) => (
+                      <option key={sub.id} value={sub.id}>
+                        {sub.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label className="field">
+                <span>{t('schoolExtras.examNotesLabel')}</span>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={t('schoolExtras.examNotesPlaceholder')}
+                />
+              </label>
+            </div>
+            <div className="event-editor-foot">
+              <button type="button" className="btn" onClick={() => setCreating(false)}>
+                {t('common.cancel')}
+              </button>
+              <div style={{ flex: 1 }} />
+              <button type="submit" className="btn primary" disabled={!title.trim()}>
+                {t('common.save')}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

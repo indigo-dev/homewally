@@ -64,6 +64,7 @@ interface AppLauncherPlugin {
   setSystemBars(opts: { dark: boolean; hideStatusBar?: boolean }): Promise<void>;
   getBattery(): Promise<BatteryStatus>;
   getDeviceInfo(): Promise<DeviceInfo>;
+  saveTextFile(opts: { filename: string; content: string; mimeType?: string }): Promise<{ saved: boolean }>;
   addListener(event: 'appsChanged', fn: () => void): Promise<PluginListenerHandle>;
   addListener(event: 'batteryChanged', fn: (status: BatteryStatus) => void): Promise<PluginListenerHandle>;
 }
@@ -136,6 +137,12 @@ export async function getDeviceInfo(): Promise<DeviceInfo | null> {
   } catch {
     return null;
   }
+}
+
+export async function saveTextFile(filename: string, content: string, mimeType = 'application/json'): Promise<boolean> {
+  if (!isNative) return false;
+  const res = await AppLauncher.saveTextFile({ filename, content, mimeType });
+  return Boolean(res.saved);
 }
 
 /** Called whenever the Android battery level or charging state changes. */

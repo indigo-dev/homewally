@@ -180,6 +180,15 @@ export function removeSchoolSupply(id: string): void {
   removeFromShoppingSink(schoolShoppingItemId(id));
 }
 
+export function clearNeededSchoolSupplies(memberId?: string): void {
+  const cur = schoolExtrasStore.get();
+  const toClear = cur.supplies.filter((x) => x.status === 'needed' && (!memberId || !x.memberId || x.memberId === memberId));
+  if (toClear.length === 0) return;
+  const ids = new Set(toClear.map((x) => x.id));
+  schoolExtrasStore.set((s) => ({ ...s, supplies: s.supplies.filter((x) => !ids.has(x.id)) }));
+  for (const x of toClear) removeFromShoppingSink(schoolShoppingItemId(x.id));
+}
+
 export function setSyncSuppliesToShopping(enabled: boolean): void {
   schoolExtrasStore.set((s) => ({ ...s, syncSuppliesToShopping: enabled }));
   if (enabled) {
@@ -230,6 +239,7 @@ export function useSchoolExtras() {
     addSupply: addSchoolSupply,
     toggleSupply: toggleSchoolSupply,
     removeSupply: removeSchoolSupply,
+    clearNeededSupplies: clearNeededSchoolSupplies,
     setSyncSuppliesToShopping,
     addExam: addSchoolExam,
     removeExam: removeSchoolExam,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
-import { batteryTone, buildBatteryChart, useBattery } from '../lib/battery';
+import { buildBatteryChart, useBattery } from '../lib/battery';
 import { getDeviceInfo, openAndroidSettings, type DeviceInfo } from '../native/launcher';
 
 function formatUptime(ms: number): string {
@@ -54,7 +54,6 @@ export function DeviceInfoModal({ appCount, onClose }: { appCount: number; onClo
 
   const [nowMs] = useState(() => Date.now());
   const chart = useMemo(() => buildBatteryChart(history, nowMs, 360, 86), [history, nowMs]);
-  const batTone = battery ? batteryTone(battery.level) : 'good';
 
   return (
     <Modal onClose={onClose} label={t('apps.device.title')}>
@@ -92,54 +91,56 @@ export function DeviceInfoModal({ appCount, onClose }: { appCount: number; onClo
         </div>
 
         <div className="dev-body">
-          {/* Battery & 24h Curve */}
-          <section className={`dev-card dev-bat-card tone-${batTone}`}>
-            <div className="dev-bat-top">
-              <div className="dev-bat-left">
-                <div className="dev-bat-pct">
-                  {battery ? `${battery.level}%` : '—'}
-                  {battery?.charging && (
-                    <span className="dev-bat-bolt" aria-hidden>
-                      ⚡
-                    </span>
-                  )}
-                </div>
-                <div className="dev-bat-sub">
-                  <span>
-                    {battery
-                      ? battery.full
-                        ? t('apps.device.batFull')
-                        : battery.charging
-                          ? t('apps.device.batCharging')
-                          : t('apps.device.batDischarging')
-                      : t('apps.device.batUnavailable')}
+          {/* Battery & 24h Curve – styled consistently with RAM & Storage cards */}
+          <section className="dev-card dev-bat-card">
+            <div className="dev-meter-head">
+              <span>
+                🔋 {t('apps.device.battery')}
+                {battery?.charging && (
+                  <span className="dev-bat-bolt" aria-hidden>
+                    {' '}
+                    ⚡
                   </span>
-                  {battery?.tempC != null && <span>· {battery.tempC.toFixed(1).replace('.', ',')} °C</span>}
-                  {battery?.chargeTimeMin != null && <span>· {t('apps.device.batRemaining', { n: battery.chargeTimeMin })}</span>}
-                </div>
-              </div>
-              <div className="dev-bat-bar-wrap" aria-hidden>
-                <div className="dev-bat-bar-fill" style={{ width: `${battery?.level ?? 0}%` }} />
-              </div>
+                )}
+              </span>
+              <strong className="dev-bat-val">{battery ? `${battery.level}%` : '—'}</strong>
+            </div>
+            <div className="dev-meter-track">
+              <i style={{ width: `${battery?.level ?? 0}%` }} />
+            </div>
+            <div className="dev-bat-sub">
+              <span>
+                {battery
+                  ? battery.full
+                    ? t('apps.device.batFull')
+                    : battery.charging
+                      ? t('apps.device.batCharging')
+                      : t('apps.device.batDischarging')
+                  : t('apps.device.batUnavailable')}
+              </span>
+              {battery?.tempC != null && <span>· {battery.tempC.toFixed(1).replace('.', ',')} °C</span>}
+              {battery?.chargeTimeMin != null && <span>· {t('apps.device.batRemaining', { n: battery.chargeTimeMin })}</span>}
             </div>
 
             {chart && chart.segments.length > 0 && (
               <div className="dev-bat-chart">
                 <div className="dev-chart-label muted small">{t('apps.device.batHistory')}</div>
-                <svg viewBox="0 0 360 86" className="dev-bat-svg" preserveAspectRatio="none" aria-hidden>
-                  <line x1="0" y1="22" x2="360" y2="22" className="dev-chart-grid" />
-                  <line x1="0" y1="43" x2="360" y2="43" className="dev-chart-grid" />
-                  <line x1="0" y1="64" x2="360" y2="64" className="dev-chart-grid" />
-                  {chart.bridges.map((d, i) => (
-                    <path key={`b-${i}`} d={d} className="dev-chart-grid" fill="none" />
-                  ))}
-                  {chart.segments.map((seg, i) => (
-                    <g key={i}>
-                      {seg.area && <path d={seg.area} className="dev-chart-area" />}
-                      <path d={seg.line} className="dev-chart-line" />
-                    </g>
-                  ))}
-                </svg>
+                <div className="dev-bat-chart-box">
+                  <svg viewBox="0 0 360 86" className="dev-bat-svg" preserveAspectRatio="none" aria-hidden>
+                    <line x1="0" y1="22" x2="360" y2="22" className="dev-chart-grid" />
+                    <line x1="0" y1="43" x2="360" y2="43" className="dev-chart-grid" />
+                    <line x1="0" y1="64" x2="360" y2="64" className="dev-chart-grid" />
+                    {chart.bridges.map((d, i) => (
+                      <path key={`b-${i}`} d={d} className="dev-chart-grid" fill="none" />
+                    ))}
+                    {chart.segments.map((seg, i) => (
+                      <g key={i}>
+                        {seg.area && <path d={seg.area} className="dev-chart-area" />}
+                        <path d={seg.line} className="dev-chart-line" />
+                      </g>
+                    ))}
+                  </svg>
+                </div>
               </div>
             )}
           </section>
