@@ -2396,6 +2396,30 @@
     border-color: var(--accent);
     color: var(--accent-text);
   }
+  .avatar-tone-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 4px 2px;
+  }
+  .avatar-tone-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--line-strong);
+    cursor: pointer;
+    transition:
+      transform 0.14s ease,
+      box-shadow 0.16s ease;
+  }
+  .avatar-tone-dot.on {
+    border-color: var(--text);
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--accent);
+    transform: scale(1.1);
+  }
   .avatar-svg-grid {
     grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
     gap: 8px;

@@ -126,11 +126,11 @@
   .apps-cat-list {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 18px;
     padding: 8px 16px 24px;
   }
   .apps-cat-section {
-    padding: 14px 14px 6px;
+    padding: 12px 14px 6px;
     border-radius: calc(var(--radius) + 2px);
     background: var(--surface);
     border: 1px solid var(--line);
@@ -138,34 +138,37 @@
   .apps-cat-head {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 0 4px 8px;
+    gap: 8px;
+    padding: 2px 4px 10px;
     border-bottom: 1px solid var(--line);
+    color: var(--muted);
   }
-  .apps-cat-orb {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+  .apps-cat-icon {
     display: grid;
     place-items: center;
-    font-size: 1.05rem;
-    background: color-mix(in srgb, var(--cat-c, var(--accent)) 16%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--cat-c, var(--accent)) 32%, var(--line));
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    color: var(--muted);
+    flex: none;
   }
   .apps-cat-head h3 {
     margin: 0;
     flex: 1;
-    font-size: 0.98rem;
-    font-weight: 800;
-  }
-  .apps-cat-count {
     font-size: 0.74rem;
     font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .apps-cat-count {
+    font-size: 0.72rem;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    padding: 2px 9px;
+    padding: 1px 8px;
     border-radius: 999px;
     background: var(--surface-2);
-    border: 1px solid var(--line);
     color: var(--muted);
   }
   .apps-cat-section .apps-grid {

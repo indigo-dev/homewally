@@ -19,6 +19,7 @@ import { useStore } from '../store';
 import { TimetableSettingsContent } from '../timetable/TimetableSettingsModal';
 import { PlacesSheet } from '../weather/Places';
 import { WeatherIconPicker } from '../weather/WeatherIconPicker';
+import { updateAppsSettings, useAppsSettings } from '../apps/categories';
 import { Group, Row, Stepper, Switch } from './controls';
 
 const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
@@ -514,6 +515,7 @@ function GamesSettingsPlugin() {
 
 function AppsSettingsPlugin() {
   const [isHome, setIsHome] = useState(true);
+  const appsSettings = useAppsSettings();
   useEffect(() => {
     if (!isNative) return;
     isDefaultLauncher()
@@ -527,6 +529,28 @@ function AppsSettingsPlugin() {
     <div className="form">
       <Group title={t('titles.apps')}>
         <div className="set-card">
+          <Row label={t('apps.defaultViewTitle')} hint={t('apps.defaultViewHint')}>
+            <div className="segmented small" role="tablist" aria-label={t('apps.defaultViewTitle')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={appsSettings.defaultView === 'all'}
+                className={appsSettings.defaultView === 'all' ? 'active' : ''}
+                onClick={() => updateAppsSettings({ defaultView: 'all' })}
+              >
+                {t('apps.tabAll')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={appsSettings.defaultView === 'categories'}
+                className={appsSettings.defaultView === 'categories' ? 'active' : ''}
+                onClick={() => updateAppsSettings({ defaultView: 'categories' })}
+              >
+                {t('apps.tabCategories')}
+              </button>
+            </div>
+          </Row>
           {isNative && !isHome && (
             <Row label={t('apps.setHome')} hint={t('apps.notHome')}>
               <button type="button" className="btn primary" onClick={() => openAndroidSettings('home')}>
