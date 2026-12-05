@@ -1,5 +1,7 @@
 /** Line icons for the modern styles. The classic style keeps its emoji / text glyphs (see `.ui-glyph`). */
 const PATHS = {
+  wappStore: <path d="M4 10h16v10H4zM7 10V7a5 5 0 0 1 10 0v3M4 14h16" />,
+  wappQr: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-3M14 20h1m5-6h1" />,
   back: <path d="M15 5l-7 7 7 7" />,
   forward: <path d="M9 5l7 7-7 7" />,
   refresh: <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />,

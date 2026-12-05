@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -b && vite build",
+    "build:native": "tsc -b && vite build --mode native",
     "preview": "vite preview --host",
     "typecheck": "tsc -b",
     "lint": "eslint .",
@@ -20,7 +21,7 @@
     "weather-icons": "node scripts/fetch-weather-icons.mjs",
     "wakeword:fetch": "node scripts/fetch-wakeword.mjs",
     "pack:wapp": "node scripts/pack-wapp.mjs",
-    "android:sync": "npm run wakeword:fetch && npm run build && cap sync android"
+    "android:sync": "npm run wakeword:fetch && npm run build:native && cap sync android"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
@@ -35,7 +36,9 @@
     "@fontsource-variable/sora": "^5.3.0",
     "@fontsource-variable/space-grotesk": "^5.3.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
+    "jsqr": "1.4.0",
     "leaflet": "^1.9.4",
+    "qrcode-generator": "2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

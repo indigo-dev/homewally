@@ -3,6 +3,7 @@ dist
 *.local
 .DS_Store
 *.tsbuildinfo
+wapps/**/*.wapp
 install-log.txt
 _claude-*
 # Cloudflare Worker (wrangler): local state and local secrets

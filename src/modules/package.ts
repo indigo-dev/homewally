@@ -134,7 +134,7 @@ export function buildSrcDocHtml(
   }).replace(/<\/script/gi, '<\\/script');
 
   const headInject = [
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline' data:; img-src data:; font-src data:; connect-src 'none';">`,
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline' data:; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none';">`,
     `<meta name="viewport" content="width=device-width, initial-scale=1.0">`,
     `<style id="hw-theme-style">\n${buildThemeCss(theme)}\n</style>`,
     `<script>\n${sdkCode}\n</script>`,

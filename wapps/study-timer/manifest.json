@@ -12,6 +12,8 @@
   },
   "icon": "⏱️",
   "author": "HomeWally",
+  "category": "focus",
+  "preview": "preview.png",
   "entry": "app.html",
   "permissions": ["storage", "family:read"],
   "widget": {

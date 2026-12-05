@@ -89,6 +89,7 @@ const fromYmd = (s: string) => new Date(`${s}T00:00`);
 /** Always reachable microphone button plus the card that shows what was understood and done. */
 export function VoiceButton({
   onOpenModule,
+  onOpenWappStore,
   onStartScreensaver,
   onStopScreensaver,
   onSettings,
@@ -99,6 +100,7 @@ export function VoiceButton({
   onDismissWakeError,
 }: {
   onOpenModule: (id: ModuleId) => void;
+  onOpenWappStore: () => void;
   /** starts the photo frame screensaver; returns true if it opened or false if setup is needed */
   onStartScreensaver?: () => boolean;
   /** closes the photo frame screensaver and wakes the display */
@@ -264,6 +266,10 @@ export function VoiceButton({
     });
 
     let shown: string | undefined;
+    if (cmd.openWappStore) {
+      onOpenWappStore();
+      shown = t('voice.opened', { module: t('wappsStore.title') });
+    }
     if (cmd.show) {
       const { module, view, date, game } = cmd.show;
       if (module === 'games' && !games.enabled) {

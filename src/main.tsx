@@ -1,10 +1,11 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { StoreProvider } from './store';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { configStore } from './lib/config';
-import { t } from './i18n';
+import { resolveLanguage, setLanguage, t } from './i18n';
+import { lazyNamed } from './lib/lazy';
 import { isNative } from './native/launcher';
 import './styles.css';
 // self-hosted fonts for the Flow and Aurora styles (only downloaded when a style uses them)
@@ -26,13 +27,34 @@ import './wally.css';
 
 // set the style before the first paint (App.tsx keeps it in sync afterwards)
 document.documentElement.setAttribute('data-style', configStore.get().settings.style);
+const storePage = isNative ? null : document.querySelector<HTMLMetaElement>('meta[name="homewally-wapps-store"]');
+const PublicWapps = lazyNamed(() => import('./wapps/WappsStore'), 'WappsStore');
+if (storePage) {
+  const { language, theme } = configStore.get().settings;
+  const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  const applyMode = () =>
+    document.documentElement.setAttribute('data-mode', theme === 'dark' || (theme === 'auto' && dark.matches) ? 'dark' : 'light');
+  applyMode();
+  if (theme === 'auto') dark.addEventListener('change', applyMode);
+  setLanguage(resolveLanguage(language));
+  document.title = `${t('wappsStore.title')} · HomeWally`;
+  document.getElementById('hw-boot')?.remove();
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary label={t('app.wholeApp')}>
-      <StoreProvider>
-        <App />
-      </StoreProvider>
+      {storePage ? (
+        <main className="wapps-page">
+          <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
+            <PublicWapps page={storePage.content} />
+          </Suspense>
+        </main>
+      ) : (
+        <StoreProvider>
+          <App />
+        </StoreProvider>
+      )}
     </ErrorBoundary>
   </StrictMode>,
 );

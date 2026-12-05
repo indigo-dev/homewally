@@ -1,7 +1,7 @@
 name: Android (HomeWally)
 
 # Builds the Android app from the same web code as the website.
-# - every push to main: signed AAB as a download (Actions > run > Artifacts) and, once the Play service
+# - release tags: signed AAB as a download (Actions > run > Artifacts) and, once the Play service
 #   account is stored, automatically uploaded to Google Play (internal testing) – the tablets update themselves
 # - "Run workflow": the same by hand; untick "Play" for a build without upload
 #
@@ -13,7 +13,6 @@ name: Android (HomeWally)
 
 on:
   push:
-    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -50,7 +49,7 @@ jobs:
           cache: gradle
       - run: npm ci
       - run: npm run wakeword:fetch
-      - run: npm run build
+      - run: npm run build:native
       - run: npx cap sync android
 
       - name: Version name

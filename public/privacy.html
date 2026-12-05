@@ -175,6 +175,10 @@
         <h3>3. Android-Berechtigungen</h3>
         <ul>
           <li>
+            <strong>Kamera (<code>CAMERA</code>):</strong> Optional beim Scannen eines QR-Codes für den Wapps Store. HomeWally verarbeitet
+            die Kamerabilder auf dem Gerät. Die Bilder werden weder gespeichert noch übertragen.
+          </li>
+          <li>
             <strong>Mikrofon (<code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code>):</strong> Optional für Sprachbefehle,
             das komplett offline laufende Aktivierungswort „Hey Wally“ (lokale Erkennung per <code>sherpa-onnx</code>) sowie die optionale
             Stille-Erkennung zum automatischen Bildschirm-Abschalten. Die lokale Erkennung verarbeitet Audio ausschließlich im
@@ -252,6 +256,10 @@
 
         <h3>3. Android Permissions</h3>
         <ul>
+          <li>
+            <strong>Camera (<code>CAMERA</code>):</strong> Optional when scanning a QR code for the Wapps Store. HomeWally processes camera
+            frames on the device. It does not store or upload the frames.
+          </li>
           <li>
             <strong>Microphone (<code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code>):</strong> Optional, used for voice
             commands, completely offline on-device “Hey Wally” wake-word detection (<code>sherpa-onnx</code>), and optional room-silence

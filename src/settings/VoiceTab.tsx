@@ -114,6 +114,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     titleKey: 'settings.voice.commands.navigation.title',
     items: [
       {
+        id: 'wappStore',
+        labelKey: 'settings.voice.commands.navigation.wappStore.label',
+        exampleKey: 'settings.voice.commands.navigation.wappStore.example',
+      },
+      {
         id: 'module',
         labelKey: 'settings.voice.commands.navigation.module.label',
         exampleKey: 'settings.voice.commands.navigation.module.example',

@@ -896,6 +896,14 @@ describe('harmonized voice providers & OpenAI adapter', () => {
     expect(resolved.map((m) => m.id)).toEqual(['m1']);
   });
 
+  it('supports opening the Wapps Store as quiet navigation', () => {
+    const command = parseCommand({ transcript: 'Öffne den Wapps Store', openWappStore: true });
+    expect(COMMAND_SCHEMA.properties.openWappStore.type).toBe('BOOLEAN');
+    expect(command.openWappStore).toBe(true);
+    expect(isQuiet(command)).toBe(true);
+    expect(isEmpty(command)).toBe(false);
+  });
+
   it('resolves built-in games from localized names, aliases and spoken transcripts', () => {
     expect(resolveGameFromText('Starte Minigolf')).toBe('minigolf');
     expect(resolveGameFromText('Starte das Spiel Minigolf')).toBe('minigolf');

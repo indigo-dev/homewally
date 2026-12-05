@@ -1,0 +1,8 @@
+# Contributing Wapps
+
+1. Fork HomeWally, create a branch, and add your Wapp under `wapps/<id>/`. Use the [Study Timer](wapps/study-timer/) as a starting point.
+2. Provide a `manifest.json` with a unique ID, version, author, English name and description, a category, and the permissions your Wapp needs. Add a `preview.png` you have permission to publish. Keep executable files and other assets self-contained.
+3. Run `npm run pack:wapp -- wapps/<id>` to test the package in the Web app under **Settings → Wapps**. The store accepts packages up to 2 MB. Run `npm run check` and `npm run build` from the repository root.
+4. Open a pull request with your Wapp's source, preview, and a short test guide. Include the license or redistribution terms for the code and assets. For updates, increase the manifest version.
+
+The maintainers review contributions before publishing to the Wapps Store. Entries selected in `wapps/catalog.json` are also included in the next native app release. See the [Wapp SDK guide](docs/WAPPS.md) for the capabilities provided by HomeWally.

@@ -1,4 +1,4 @@
-﻿package io.github.indigodev.homewally;
+package io.github.indigodev.homewally;
 
 import android.app.Activity;
 import android.app.ActivityManager;

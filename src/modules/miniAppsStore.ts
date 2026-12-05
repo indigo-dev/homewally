@@ -1,4 +1,6 @@
 import { isRecord, persisted, storage, usePersisted } from '../lib/persisted';
+import { isNative } from '../native/launcher';
+import { bundledWapp, isOlderWapp, loadBundledWapp } from '../wapps/catalog';
 import { parseManifest, type MiniAppManifest, type MiniAppPermission } from './manifest';
 import type { WidgetSnapshot } from './sdk';
 
@@ -47,6 +49,7 @@ export interface InstalledMiniApp {
   enabled: boolean;
   installedAt: number;
   grantedPermissions: MiniAppPermission[];
+  source?: 'catalog' | 'bundled';
 }
 
 export interface MiniAppsState {
@@ -64,13 +67,21 @@ const MAX_STATE_JSON_CHARS = 512 * 1024;
 
 function parseInstalled(raw: unknown): InstalledMiniApp | null {
   if (!isRecord(raw) || !isRecord(raw.manifest)) return null;
+  const source = raw.source === 'catalog' || raw.source === 'bundled' ? raw.source : undefined;
   let manifest: MiniAppManifest;
   try {
     manifest = parseManifest(raw.manifest);
   } catch {
     return null;
   }
-  const permsRaw = Array.isArray(raw.grantedPermissions) ? raw.grantedPermissions : manifest.permissions;
+  if (isNative) {
+    const entry = source === 'bundled' && bundledWapp(manifest.id);
+    if (!entry) return null;
+    manifest = entry.manifest;
+  } else if (source === 'bundled') {
+    return null;
+  }
+  const permsRaw = Array.isArray(raw.grantedPermissions) ? raw.grantedPermissions : source ? ['storage'] : manifest.permissions;
   const granted = manifest.permissions.filter((p) => permsRaw.includes(p));
   if (!granted.includes('storage')) granted.unshift('storage');
   return {
@@ -78,6 +89,7 @@ function parseInstalled(raw: unknown): InstalledMiniApp | null {
     enabled: raw.enabled !== false,
     installedAt: typeof raw.installedAt === 'number' && Number.isFinite(raw.installedAt) ? raw.installedAt : 0,
     grantedPermissions: granted,
+    ...(source ? { source } : {}),
   };
 }
 
@@ -298,7 +310,11 @@ export async function installMiniAppPackage(
   manifest: MiniAppManifest,
   files: Map<string, Uint8Array>,
   grantedPermissions: MiniAppPermission[],
+  source?: 'catalog',
 ): Promise<void> {
+  if (isNative) throw new Error('Only bundled Wapps can be installed in the native app.');
+  const existing = miniAppsStore.get().installed.find((item) => item.manifest.id === manifest.id);
+  if (!canInstallWebWapp(existing, manifest, source)) throw new Error('This Wapp cannot replace the installed version.');
   const db = await openDb();
   try {
     const payload = await serializeFiles(files);
@@ -307,17 +323,35 @@ export async function installMiniAppPackage(
       tx.objectStore(STORE_NAME).put(payload, manifest.id);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
   } finally {
     db.close();
   }
 
+  saveInstalledWapp(manifest, grantedPermissions, source);
+}
+
+export function canInstallWebWapp(existing: InstalledMiniApp | undefined, manifest: MiniAppManifest, source?: 'catalog') {
+  if (!existing) return true;
+  return existing.source === source && (!source || !isOlderWapp(manifest.version, existing.manifest.version));
+}
+
+export async function activateBundledWapp(id: string, grantedPermissions: MiniAppPermission[]): Promise<void> {
+  if (!isNative) throw new Error('Bundled Wapps are only available in the native app.');
+  const pkg = await loadBundledWapp(id);
+  if (!pkg) throw new Error('This Wapp is not included in the app bundle.');
+  saveInstalledWapp(pkg.manifest, grantedPermissions, 'bundled');
+}
+
+function saveInstalledWapp(manifest: MiniAppManifest, grantedPermissions: MiniAppPermission[], source?: InstalledMiniApp['source']) {
   miniAppsStore.set((cur) => {
     const entry: InstalledMiniApp = {
       manifest,
       enabled: true,
       installedAt: Date.now(),
-      grantedPermissions: [...new Set(['storage' as MiniAppPermission, ...grantedPermissions])],
+      grantedPermissions: ['storage', ...manifest.permissions.filter((perm) => perm !== 'storage' && grantedPermissions.includes(perm))],
+      ...(source ? { source } : {}),
     };
     const exists = cur.installed.some((x) => x.manifest.id === manifest.id);
     return {
@@ -328,6 +362,7 @@ export async function installMiniAppPackage(
 }
 
 export async function loadMiniAppFiles(id: string): Promise<Map<string, Uint8Array> | null> {
+  if (isNative) return (await loadBundledWapp(id))?.files ?? null;
   const db = await openDb();
   let raw: unknown;
   try {
