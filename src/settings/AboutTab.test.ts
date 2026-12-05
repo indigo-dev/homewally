@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ABOUT_LINKS, APP_VERSION } from './AboutTab';
 
 describe('AboutTab metadata', () => {
-  it('exposes the GitHub repo, issues, mini-app docs and privacy links without discussions', () => {
+  it('exposes the GitHub repo, issues, Wapp docs and privacy links without discussions', () => {
     expect(ABOUT_LINKS.repo).toBe('https://github.com/indigo-dev/homewally');
     expect(ABOUT_LINKS.issues).toBe('https://github.com/indigo-dev/homewally/issues');
     expect(ABOUT_LINKS.privacy).toBe('./privacy.html');

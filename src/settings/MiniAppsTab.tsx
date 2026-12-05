@@ -9,7 +9,7 @@ import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
 import { pickLocalized, type MiniAppManifest } from '../modules/manifest';
 import { installMiniAppPackage, uninstallMiniApp, useMiniApps, type InstalledMiniApp } from '../modules/miniAppsStore';
-import { parseWmaPackage, type ParsedWmaPackage } from '../modules/package';
+import { parseWappPackage, type ParsedWappPackage } from '../modules/package';
 import {
   BUILTIN_MINI_APP_DEFS,
   CORE_MODULES_INFO_IDS,
@@ -22,7 +22,7 @@ import { useStore } from '../store';
 import { Group, Switch } from './controls';
 
 interface PendingInstall {
-  pkg: ParsedWmaPackage;
+  pkg: ParsedWappPackage;
   replacing: boolean;
 }
 
@@ -160,7 +160,7 @@ export function MiniAppsTab() {
     setError(null);
     try {
       const buf = new Uint8Array(await file.arrayBuffer());
-      const pkg = await parseWmaPackage(buf);
+      const pkg = await parseWappPackage(buf);
       const replacing = miniApps.installed.some((m) => m.manifest.id === pkg.manifest.id);
       setPending({ pkg, replacing });
     } catch (err) {
@@ -293,7 +293,7 @@ export function MiniAppsTab() {
                   <div className="set-row-label miniapp-row-body">
                     <div className="miniapp-row-head">
                       <strong className="miniapp-row-title">{name}</strong>
-                      {ext && <small className="miniapp-badge">.wma</small>}
+                      {ext && <small className="miniapp-badge">.wapp</small>}
                       <small className="miniapp-meta-pill">{sub}</small>
                     </div>
                     {desc && <p className="miniapp-row-desc">{desc}</p>}
@@ -334,7 +334,7 @@ export function MiniAppsTab() {
           <input
             ref={fileRef}
             type="file"
-            accept=".wma,.zip,application/zip"
+            accept=".wapp,.zip,application/zip"
             className="visually-hidden"
             onChange={(e) => void handleFile(e.target.files?.[0])}
           />

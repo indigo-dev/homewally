@@ -2,7 +2,7 @@ import { parseManifest, sanitizeArchivePath, type MiniAppManifest } from './mani
 import { buildSdkClientScript, buildThemeCss, type MiniAppThemeSnapshot } from './sdk';
 import { readZip } from './zip';
 
-export interface ParsedWmaPackage {
+export interface ParsedWappPackage {
   manifest: MiniAppManifest;
   files: Map<string, Uint8Array>;
   totalBytes: number;
@@ -57,11 +57,11 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(bin);
 }
 
-/** Parses and validates a `.wma` binary archive, ensuring `manifest.json` and entry HTML exist. */
-export async function parseWmaPackage(bytes: Uint8Array): Promise<ParsedWmaPackage> {
+/** Parses and validates a `.wapp` binary archive, ensuring `manifest.json` and entry HTML exist. */
+export async function parseWappPackage(bytes: Uint8Array): Promise<ParsedWappPackage> {
   const files = await readZip(bytes);
   const manifestBytes = files.get('manifest.json');
-  if (!manifestBytes) throw new Error('Missing "manifest.json" in .wma archive.');
+  if (!manifestBytes) throw new Error('Missing "manifest.json" in .wapp archive.');
 
   let rawJson: unknown;
   try {

@@ -1,36 +1,36 @@
 ---
-name: create-mini-app
+name: create-wapp
 description: >-
-  Step-by-step guide and starter templates for creating new HomeWally Mini-Apps
-  — either installable external `.wma` packages (sandboxed iframe + `window.HomeWally`
-  SDK) or built-in Core Mini-Apps with settings plugins, dashboard widgets, backup,
+  Step-by-step guide and starter templates for creating new HomeWally Wally Apps (Wapps)
+  — either installable external `.wapp` packages (sandboxed iframe + `window.HomeWally`
+  SDK) or built-in Core Wapps with settings plugins, dashboard widgets, backup,
   i18n, and voice control. Use whenever the user asks to create, scaffold, or package
-  a new Mini-App for HomeWally.
+  a new Wapp for HomeWally.
 ---
 
-# Creating a HomeWally Mini-App
+# Creating a HomeWally Wally App (Wapp)
 
-HomeWally supports two kinds of Mini-Apps. **Default to an external `.wma` Mini-App** unless the feature requires deep Core store mutations or native Capacitor Android APIs.
+HomeWally supports two kinds of Wapps. **Default to an external `.wapp` Wapp** unless the feature requires deep Core store mutations or native Capacitor Android APIs.
 
 | Kind | Best For | Location |
 | --- | --- | --- |
-| **External `.wma` Mini-App** *(default)* | Self-contained tools, trackers, timers, smart-home panels, family utilities | `examples/mini-apps/<id>/` (packed to `<id>.wma`) |
-| **Built-in Mini-App** | Features needing direct Core stores, Android plugins, or custom calendar/weather hooks | `src/<id>/` + `src/modules/registry.ts` |
+| **External `.wapp` Wapp** *(default)* | Self-contained tools, trackers, timers, smart-home panels, family utilities | `examples/wapps/<id>/` (packed to `<id>.wapp`) |
+| **Built-in Wapp** | Features needing direct Core stores, Android plugins, or custom calendar/weather hooks | `src/<id>/` + `src/modules/registry.ts` |
 
 Always follow `AGENTS.md` (all 6 styles + light/dark, DE/EN i18n, touch targets ≥ 44 px, `prefers-reduced-motion`, wall-tablet performance, visual quality & centered empty states).
 
-### Mandatory Person-Scoping Check (Before Coding Any Mini-App)
-Before implementing a Mini-App, explicitly decide its **person scoping**:
+### Mandatory Person-Scoping Check (Before Coding Any Wapp)
+Before implementing a Wapp, explicitly decide its **person scoping**:
 1. **Household / Neutral (shared by everyone, NO top `<MemberFilter />`):** e.g. Departure monitor, Meal plan, Waste calendar, Shopping, Weather, Photo frame.
 2. **All household members (global `<MemberFilter />` at top):** e.g. Calendar, To-dos.
-3. **Selected members only (configurable via Avatar Pills in the Mini-App's own settings):** e.g. Cycle, School/Timetable, Medications, Training, Study. Only show configured members inside the Mini-App — never duplicate a top `<MemberFilter />` with a second inner profile switcher, and never place Mini-App-specific member toggles inside core `FamilyTab.tsx` (keep every Mini-App 100% self-contained).
+3. **Selected members only (configurable via Avatar Pills in the Wapp's own settings):** e.g. Cycle, School/Timetable, Medications, Training, Study. Only show configured members inside the Wapp — never duplicate a top `<MemberFilter />` with a second inner profile switcher, and never place Wapp-specific member toggles inside core `FamilyTab.tsx` (keep every Wapp 100% self-contained).
 
 ---
 
-## Option A: External `.wma` Mini-App (Recommended)
+## Option A: External `.wapp` Wapp (Recommended)
 
 ### 1. Scaffold from the starter template
-Copy `.agents/skills/create-mini-app/templates/wma-starter/` into `examples/mini-apps/<id>/`.
+Copy `.agents/skills/create-wapp/templates/wapp-starter/` into `examples/wapps/<id>/`.
 - `id` must match `/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/` (lowercase kebab-case, 3–40 chars).
 
 ### 2. Configure `manifest.json` (`schemaVersion: 1`)
@@ -42,7 +42,7 @@ Required & supported fields (validated by `src/modules/manifest.ts`):
 - `icon`: single emoji (e.g. `"🪴"`)
 - `author`: author/team name
 - `entry`: `"app.html"` (relative HTML entry file; relative CSS/JS files are inlined by `buildSrcDocHtml`)
-- `hasSettings`: `true` if the Mini-App provides its own in-app settings panel via `HomeWally.onOpenSettings(cb)`
+- `hasSettings`: `true` if the Wapp provides its own in-app settings panel via `HomeWally.onOpenSettings(cb)`
 - `permissions`: subset of `["storage", "family:read", "calendar:read", "voice", "network"]` (`storage` is always granted)
 - `allowedHosts`: `["https://api.example.com"]` (required when `"network"` is requested; enforced by `MiniAppHost`)
 - `widget`: optional `{ "title": { "de": "...", "en": "..." }, "sizes": ["s", "m", "t", "l"] }` (`xl` is not valid for external widgets)
@@ -63,20 +63,20 @@ The host injects all core tokens into `:root` (`--bg`, `--surface`, `--surface-2
 - Respect `@media (prefers-reduced-motion: reduce)`.
 - Support both `de` and `en` UI strings based on `HomeWally.language` (and re-render on `HomeWally.onThemeChange`).
 
-### 5. Pack & Verify `.wma`
+### 5. Pack & Verify `.wapp`
 Run from repo root:
 ```powershell
-node scripts/pack-miniapp.mjs examples/mini-apps/<id>
+node scripts/pack-wapp.mjs examples/Wapps/<id>
 ```
-This creates `examples/mini-apps/<id>/<id>.wma` (installable via **Settings → Mini-Apps → Install `.wma`**).
-- Voice control automatically supports opening installed Mini-Apps by name (`openMiniApp` in `src/voice/command.ts`).
+This creates `examples/Wapps/<id>/<id>.wapp` (installable via **Settings → Wapps → Install `.wapp`**).
+- Voice control automatically supports opening installed Wapps by name (`openMiniApp` in `src/voice/command.ts`).
 - Add/run unit tests (`npm.cmd run check` & `npm.cmd run build`) if you touched any host files.
 
 ---
 
-## Option B: Built-in Mini-App Checklist
+## Option B: Built-in Wapp Checklist
 
-Only use this when the Mini-App needs direct access to Core React stores or Capacitor Android plugins:
+Only use this when the Wapp needs direct access to Core React stores or Capacitor Android plugins:
 1. **Registry & Navigation:** Add module metadata to `BUILTIN_MODULE_DEFS` in `src/modules/registry.ts` (`core: false`, `hasSettingsPlugin: true` if it has settings), `MODULES` in `src/components/ModuleNav.tsx`, and lazy-load it in `src/App.tsx`.
 2. **Settings Plugin:** Register its settings body in `src/settings/MiniAppSettingsTab.tsx` and add `settings.miniAppNotes.<id>` in `src/i18n/de.ts` & `src/i18n/en.ts`. Do **not** add a second local settings gear button inside the module.
 3. **Persistence & Backup:** Use `persisted('fc.<id>', ...)` (`fc.` prefix for `resetApp()`), wire export/import/restore in `src/lib/backup.ts`, and add a round-trip + backward-compatibility test in `src/lib/backup.test.ts`.

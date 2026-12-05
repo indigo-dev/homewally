@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
@@ -95,7 +95,7 @@ function buildZip(entries) {
 
 const srcArg = process.argv[2];
 if (!srcArg) {
-  console.error('Usage: node scripts/pack-miniapp.mjs <miniapp-folder> [output.wma]');
+  console.error('Usage: node scripts/pack-wapp.mjs <wapp-folder> [output.wapp]');
   process.exit(1);
 }
 
@@ -108,13 +108,13 @@ if (!manifest.id || !manifest.entry) {
 }
 
 const files = walk(srcDir)
-  .filter((f) => !f.endsWith('.wma'))
+  .filter((f) => !f.endsWith('.wapp'))
   .map((f) => ({
     name: relative(srcDir, f).replace(/\\/g, '/'),
     data: new Uint8Array(readFileSync(f)),
   }));
 
-const outFile = resolve(process.argv[3] || join(srcDir, `${manifest.id}.wma`));
+const outFile = resolve(process.argv[3] || join(srcDir, `${manifest.id}.wapp`));
 const archive = buildZip(files);
 writeFileSync(outFile, archive);
 console.log(`Packed ${files.length} files (${archive.byteLength} bytes) -> ${outFile}`);

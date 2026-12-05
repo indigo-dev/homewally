@@ -19,7 +19,7 @@
     "symbols": "node scripts/fetch-symbols.mjs",
     "weather-icons": "node scripts/fetch-weather-icons.mjs",
     "wakeword:fetch": "node scripts/fetch-wakeword.mjs",
-    "pack:miniapp": "node scripts/pack-miniapp.mjs",
+    "pack:wapp": "node scripts/pack-wapp.mjs",
     "android:sync": "npm run wakeword:fetch && npm run build && cap sync android"
   },
   "dependencies": {

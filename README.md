@@ -14,7 +14,7 @@ The app speaks German and English (Settings → Device, or the device language).
 ## What's inside
 
 - **Overview (dashboard):** the start page with widgets – clock, weather, events today & tomorrow, timetable, to-dos,
-  shopping list, birthdays, photos, holiday countdown, pollen & UV, family today, family highscores, optional Mini-App
+  shopping list, birthdays, photos, holiday countdown, pollen & UV, family today, family highscores, optional Wapp
   widgets (medications, waste, cycle, meal plan, training, study, departures & commute), plus Android-only **app
   shortcut tiles** and a **battery monitor** (1×1, 2×1 and 1×2 with colour-coded level, charging ETA and a 24-hour
   curve). Widgets come in several sizes; long-press (or the pencil) to move, resize, add or remove them, like on a
@@ -68,9 +68,9 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Apps (Android app only):** lists and starts installed apps, so the tablet can use HomeWally as its home screen.
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
-- **HomeWally Mini-Apps:** Overview and Calendar form the fixed core; all other areas can be switched on/off and
-  reordered under **Settings → Mini-Apps**. In addition to the everyday modules, HomeWally ships with optional built-in
-  Mini-Apps tailored to different households:
+- **HomeWally Wally Apps (Wapps):** Overview and Calendar form the fixed core; all other areas can be switched on/off and
+  reordered under **Settings → Wapps**. In addition to the everyday modules, HomeWally ships with optional built-in
+  Wapps tailored to different households:
   - **Medications:** daily medication cockpit with check-offs, stock tracking and reminders.
   - **Waste Calendar:** pickup schedule with SVG wheelie bins, ICS import, calendar sync and evening-before reminders.
   - **Cycle:** 100% local cycle tracking with 4-phase SVG wheel and a discreet wall-tablet mode.
@@ -80,9 +80,9 @@ The app speaks German and English (Settings → Device, or the device language).
   - **Departure & Commute Monitor:** live public transit boards with walk-time traffic light (`v6.db.transport.rest`),
     door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
     and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments.
-  - Custom offline **`.wma`** mini-apps (with sandboxed permissions and dashboard widgets) can also be installed right
-    from a file. See [`docs/MINI_APPS.md`](docs/MINI_APPS.md) and the example in
-    [`examples/mini-apps/study-timer`](examples/mini-apps/study-timer).
+  - Custom offline **`.wapp`** Wapps (with sandboxed permissions and dashboard widgets) can also be installed right
+    from a file. See [`docs/WAPPS.md`](docs/WAPPS.md) and the example in
+    [`examples/Wapps/study-timer`](examples/Wapps/study-timer).
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
   can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
@@ -92,14 +92,14 @@ The app speaks German and English (Settings → Device, or the device language).
 
 - **Persona templates** (Settings → Design): 6 curated household presets (**Family with kids**, **Focus & Everyday**,
   **Health & Balance**, **Study & Campus**, **Sport & Fitness**, **Comfort & Seniors**) that configure style,
-  light/dark mode, matching Mini-Apps and a balanced 6×3 dashboard layout in one tap without touching personal data.
+  light/dark mode, matching Wapps and a balanced 6×3 dashboard layout in one tap without touching personal data.
 - **Styles & light/dark mode** (Settings → Design): **HomeWally** is the app's own design and the default – night
   indigo or daylight, the five-colour spectrum of the logo (every area has its colour), a warm roof gradient for actions
   and Plus Jakarta Sans. The other styles (Simple, Frosty, Concept, Aurora,
   Retro, Robot — with configurable accent colour for Concept & Robot) are still available. Light/dark follows the device or is set by hand.
 - **Colours follow the style:** people, subjects and shopping departments keep the colour they were given, but each
   style draws them in its own palette (HomeWally: the logo spectrum, Minimal: muted tones, others: vivid).
-- **Local Mini-App settings & symbols:** shopping symbols (OpenMoji by default, other colour and one-colour sets) and
+- **Local Wapp settings & symbols:** shopping symbols (OpenMoji by default, other colour and one-colour sets) and
   weather icons (Meteocons, Material, Fluent) are bundled with the app and configured directly inside **Shopping** and
   **Weather**; timetable bell times/subjects live in **Timetable**, and game limits live in **Games**.
 - **Transitions** between the areas: fade (default), glide, zoom or instant.
@@ -116,8 +116,8 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Reset the app:** Settings → Backup puts the app back into its first-start state on this device.
 - **Full backup (export/import):** Settings → Backup exports all device data as JSON (people, calendars, local events,
   birthdays, timetables, settings, to-dos, shopping list, weather places, dashboard layout, photo frame settings, games
-  & records, mini-app settings & data, sound/reminder settings, power saving settings and module order) to back it up or
-  move it to another device. Local photos, `.wma` packages and API keys stay on the device.
+  & records, Wapp settings & data, sound/reminder settings, power saving settings and module order) to back it up or
+  move it to another device. Local photos, `.wapp` packages and API keys stay on the device.
 
 ## Run locally
 
@@ -252,8 +252,8 @@ bar), supports native location access for weather and reads voice answers and op
 ## Configuration & privacy
 
 - Everything (people, calendar links, local events, birthdays, settings, event cache, to-dos, shopping list, weather
-  places, games, mini-app data, sounds, battery history) is stored only on the device, in `localStorage`; photos and
-  installed `.wma` mini-app packages in IndexedDB. There is no server of ours.
+  places, games, Wapp data, sounds, battery history) is stored only on the device, in `localStorage`; photos and
+  installed `.wapp` Wapp packages in IndexedDB. There is no server of ours.
 - The JSON backup contains the secret calendar links and proxy key – don't share it. Voice API keys and optional
   live-traffic API keys (TomTom / Google Routes) stay strictly on this device and are never exported.
 - Services the app talks to directly:
@@ -278,10 +278,10 @@ src/
   styles.css            app shell and shared components
   dashboard/            overview with its widgets
   CalendarModule.tsx    calendar area; views/ = day/days/week, month, year, agenda
-  modules/              Core module registry, .wma ZIP/manifest parser & sandboxed Mini-App runtime/SDK
+  modules/              Core module registry, .wapp ZIP/manifest parser & sandboxed Wapp runtime/SDK
   timetable/ todos/ shopping/ weather/ frame/ games/ apps/ voice/
                         the other areas
-  settings/             core settings dialog (family, calendars, mini-apps, design, sounds, voice, device, backup)
+  settings/             core settings dialog (family, calendars, Wapps, design, sounds, voice, device, backup)
   lib/ics.ts            iCal parser incl. recurring events and time zones
   lib/events.ts         load subscription links via the proxy (or directly in the app), merge with local & birthday events, cache
   lib/localEvents.ts    local family calendar (one-off and repeating events)
@@ -298,9 +298,9 @@ src/
   native/               bridge to the Android app (launcher, app management, battery, system bars, direct fetch, speech, wake word)
 public/                 icons, manifest, service worker, bundled symbols and weather icons
 worker/                 Cloudflare Worker (ICS proxy), wrangler.toml, tests
-docs/MINI_APPS.md      Mini-App developer guide, manifest/SDK spec and AI helper prompt
+docs/WAPPS.md      Wapp developer guide, manifest/SDK spec and AI helper prompt
 docs/prompts/           ready-made AI agent setup prompts (e.g. Cloudflare Worker)
-examples/mini-apps/     example HomeWally Mini-Apps (e.g. study-timer)
+examples/Wapps/     example HomeWally Wally Apps (Wapps) (e.g. study-timer)
 android/                Android project (Capacitor, HomeWally)
-scripts/                fetch symbols/icons and pack .wma Mini-Apps (`pack-miniapp.mjs`)
+scripts/                fetch symbols/icons and pack .wapp Wapps (`pack-wapp.mjs`)
 ```

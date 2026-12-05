@@ -180,7 +180,7 @@ HomeWally läuft oft dauerhaft auf **günstigeren Android-Wand-Tablets** mit beg
 
 ## 12. Visueller Qualitätsanspruch & Personen-/Avatar-Standard
 
-HomeWally ist ein sichtbares Wand-Tablet-Dashboard – jede neue Mini-App, Unteransicht und Erweiterung muss auf **hochwertigem, modernem Webdesign-Niveau** umgesetzt werden (niemals schlichte Textlisten, nackte Formulare oder minimale „Pflichtübungen“):
+HomeWally ist ein sichtbares Wand-Tablet-Dashboard – jede neue Wapp, Unteransicht und Erweiterung muss auf **hochwertigem, modernem Webdesign-Niveau** umgesetzt werden (niemals schlichte Textlisten, nackte Formulare oder minimale „Pflichtübungen“):
 
 - **Visuell statt textlastig:**
   - Informationen zuerst **visuell erfassbar** gestalten: klare Hierarchie, aussagekräftige Icons/Embleme, dezente Farbcodierung (`color-mix(...)` auf Design-Tokens), taktile Karten mit Akzentbalken, Fortschrittsringe/-balken, SVG-Charts/Heatmaps, Kalenderblätter oder illustrierte Schnell-Kacheln (wie im Einkaufsvorrat, Wetter-Cockpit oder Medikamenten-Cockpit).
@@ -189,12 +189,12 @@ HomeWally ist ein sichtbares Wand-Tablet-Dashboard – jede neue Mini-App, Unter
 - **Personen-Darstellung & Avatare (ausnahmslos Pflicht):**
   - **Immer Avatare verwenden:** Überall dort, wo Familienmitglieder oder Personen vorkommen (Karten, Listen, Banner, Zuordnungen, Badges, Dialoge, Filter), **muss** `<Avatar />` / `<AvatarStack />` aus `src/components/Avatar.tsx` (inkl. Personenfarbe) verwendet werden – niemals nur nackte Namen oder anonyme Punkte.
   - **Keine `<select>`-Dropdowns für Personen:** Die Auswahl oder Zuordnung von Personen in Formularen, Editoren und Panels darf **niemals** als `<select>`-Dropdown umgesetzt werden. Immer taktile, Touch-freundliche **Avatar-Pills** (`.chip` mit `<Avatar />`, Personenfarbe und Name, wie in `TodoEditor.tsx`) nutzen.
-  - **Personen-Scoping pro Mini-App verbindlich prüfen (kein blindes Einblenden, keine Doppelung):**
-    - Vor der Umsetzung **jeder** Mini-App muss explizit festgelegt werden, für wen sie gilt:
+  - **Personen-Scoping pro Wapp verbindlich prüfen (kein blindes Einblenden, keine Doppelung):**
+    - Vor der Umsetzung **jeder** Wapp muss explizit festgelegt werden, für wen sie gilt:
       1. **Haushalt / Neutral (für alle gemeinsam, KEIN `<MemberFilter />` oben):** z. B. Abfahrtsmonitor, Essensplan, Müllkalender, Einkauf, Wetter, Fotorahmen.
       2. **Alle Personen (`<MemberFilter />` oben):** z. B. Kalender, To-dos.
-      3. **Ausgewählte / konfigurierbare Personen (Teilnehmer-Auswahl per Avatar-Pills in den Einstellungen der Mini-App):** z. B. Zyklus, Schule/Stundenplan, Medikamente, Training, Studium. Im Modul dürfen dann **nur** diese freigeschalteten Personen im Filter bzw. Profil-Umschalter erscheinen – niemals doppelt (nicht gleichzeitig `<MemberFilter />` oben **und** ein zweiter Profil-Umschalter darunter).
-    - **Self-Contained-Prinzip:** Mini-App-spezifische Personen-Zuordnungen (wie *„hat Stundenplan“* oder *„nutzt Zyklus“*) gehören **ausschließlich** in die Einstellungen der jeweiligen Mini-App – **niemals** in die allgemeinen Familien-Haupteinstellungen (`FamilyTab.tsx`).
+      3. **Ausgewählte / konfigurierbare Personen (Teilnehmer-Auswahl per Avatar-Pills in den Einstellungen der Wapp):** z. B. Zyklus, Schule/Stundenplan, Medikamente, Training, Studium. Im Modul dürfen dann **nur** diese freigeschalteten Personen im Filter bzw. Profil-Umschalter erscheinen – niemals doppelt (nicht gleichzeitig `<MemberFilter />` oben **und** ein zweiter Profil-Umschalter darunter).
+    - **Self-Contained-Prinzip:** Wapp-spezifische Personen-Zuordnungen (wie *„hat Stundenplan“* oder *„nutzt Zyklus“*) gehören **ausschließlich** in die Einstellungen der jeweiligen Wapp – **niemals** in die allgemeinen Familien-Haupteinstellungen (`FamilyTab.tsx`).
   - **Einheitliche, zentrierte Leerzustände (Empty States):** Wenn in einem Modul oder Unter-Tab noch keine Daten vorhanden sind, immer einen ruhigen, zentrierten Empty State (Orb-Emblem + Titel + kurzer Hinweis + klarer Primär-Button) darstellen – niemals losen Text oben links.
   - **Formular-Controls & Textfelder (Pflicht):** Jedes `<input>`, `<textarea>` und Suchfeld in Modals, Dialogen und Formularen **muss** ein großzügiges inneres Padding (typisch `10px 14px`), klaren Rahmen (`1.5px solid var(--line)`), abgerundete Ecken und Fokus-Highlight (`var(--accent)`) besitzen – niemals gedrungene Browser-Standard-Eingabefelder ohne Padding.
 

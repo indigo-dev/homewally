@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "id": "my-mini-app",
+  "id": "my-Wapp",
   "version": "1.0.0",
   "name": {
-    "de": "Meine Mini-App",
-    "en": "My Mini-App"
+    "de": "Meine Wapp",
+    "en": "My Wapp"
   },
   "description": {
-    "de": "Kurze Beschreibung der Mini-App",
-    "en": "Short description of the Mini-App"
+    "de": "Kurze Beschreibung der Wapp",
+    "en": "Short description of the Wapp"
   },
   "icon": "🧩",
   "author": "HomeWally",
@@ -18,8 +18,8 @@
   "allowedHosts": [],
   "widget": {
     "title": {
-      "de": "Meine Mini-App",
-      "en": "My Mini-App"
+      "de": "Meine Wapp",
+      "en": "My Wapp"
     },
     "sizes": ["s", "m", "l"]
   }

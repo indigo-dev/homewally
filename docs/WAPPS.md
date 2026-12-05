@@ -1,17 +1,17 @@
-# HomeWally Mini-Apps – Entwickler- & Bauanleitung
+# HomeWally Wally Apps (Wapps) – Entwickler- & Bauanleitung
 
-HomeWally besteht aus einem festen **Kern** (**Übersicht** & **Kalender** inkl. Personenfilter, Themes, Sounds, Sprachsteuerung und Backup) und modularen **Mini-Apps**.
+HomeWally besteht aus einem festen **Kern** (**Übersicht** & **Kalender** inkl. Personenfilter, Themes, Sounds, Sprachsteuerung und Backup) und modularen **Wapps**.
 
-Unter **Einstellungen → Mini-Apps** lassen sich alle Bereiche aktivieren/deaktivieren, neu sortieren und eigene **`.wma`-Pakete** (*HomeWally Mini-App*) direkt von jedem Gerät aus laden.
+Unter **Einstellungen → Wapps** lassen sich alle Bereiche aktivieren/deaktivieren, neu sortieren und eigene **`.wapp`-Pakete** (*Wally App*) direkt von jedem Gerät aus laden.
 
 ---
 
-## 1. Das `.wma`-Paketformat
+## 1. Das `.wapp`-Paketformat
 
-Eine `.wma`-Datei ist technisch ein standardmäßiges **ZIP-Archiv** (max. 10 MB komprimiert / 20 MB entpackt / max. 200 Dateien) mit folgendem Aufbau:
+Eine `.wapp`-Datei ist technisch ein standardmäßiges **ZIP-Archiv** (max. 10 MB komprimiert / 20 MB entpackt / max. 200 Dateien) mit folgendem Aufbau:
 
 ```text
-meine-app.wma (ZIP)
+meine-app.wapp (ZIP)
 ├── manifest.json       # Pflicht: ID, Name, Icon, Einstieg, Berechtigungen
 ├── app.html            # Einstiegspunkt (lokale JS/CSS/Bilder per relativen Pfaden)
 ├── app.css
@@ -19,10 +19,10 @@ meine-app.wma (ZIP)
 └── assets/             # optionale Bilder/SVGs (komplett offline gebündelt)
 ```
 
-Verpacken eines Ordners zu `.wma`:
+Verpacken eines Ordners zu `.wapp`:
 
 ```bash
-node scripts/pack-miniapp.mjs examples/mini-apps/study-timer
+node scripts/pack-wapp.mjs examples/wapps/study-timer
 ```
 
 > **Offline-Hinweis:** Alle Referenzen in `app.html` (`<link rel="stylesheet" href="...">`, `<script src="...">`, `<img src="...">`) müssen lokal im Paket liegen. Externe CDN-Skripte oder direkte `fetch()`-Aufrufe im DOM werden per Content Security Policy blockiert.
@@ -56,14 +56,14 @@ node scripts/pack-miniapp.mjs examples/mini-apps/study-timer
 - **`id`**: Eindeutige ID (`3–40` Zeichen, nur `a-z`, `0-9` und `-`, z. B. `vokabel-trainer`).
 - **`name` / `description`**: String oder `{ "de": "...", "en": "..." }`.
 - **`entry`**: Relative `.html`-Datei innerhalb des Pakets (Standard `app.html`).
-- **`hasSettings`** *(optional)*: Blendet im oberen Header eine Modul-Einstellungstaste ein und ruft in der App `HomeWally.onOpenSettings(cb)` auf (lokale Einstellungen liegen komplett in der Mini-App).
+- **`hasSettings`** *(optional)*: Blendet im oberen Header eine Modul-Einstellungstaste ein und ruft in der App `HomeWally.onOpenSettings(cb)` auf (lokale Einstellungen liegen komplett in der Wapp).
 - **`widget`** *(optional)*: Erlaubt Platzierung auf dem HomeWally-Dashboard in Größen aus `["s", "m", "t", "l"]`.
 
 ---
 
 ## 3. Berechtigungen & Constraints (Sicherheitsgrenzen)
 
-Jede externe Mini-App läuft isoliert in einer `<iframe sandbox="allow-scripts allow-forms">`-Umgebung (**kein** `allow-same-origin`, `connect-src 'none'`). Beim Installieren sieht der Nutzer alle angeforderten Berechtigungen:
+Jede externe Wapp läuft isoliert in einer `<iframe sandbox="allow-scripts allow-forms">`-Umgebung (**kein** `allow-same-origin`, `connect-src 'none'`). Beim Installieren sieht der Nutzer alle angeforderten Berechtigungen:
 
 | Permission | Bedeutung |
 |---|---|
@@ -74,13 +74,13 @@ Jede externe Mini-App läuft isoliert in einer `<iframe sandbox="allow-scripts a
 | `network` | Ermöglicht `HomeWally.fetch(url)` **nur** an Hosts aus `allowedHosts` (z. B. `["homeassistant.local:8123"]`). Platzhalter `*` für alle Domains ist verboten. |
 
 **Was grundsätzlich nicht erlaubt ist:**
-- Kein Zugriff auf Gemini-/OpenAI-API-Keys, Kalender-Abo-Links oder Daten anderer Mini-Apps.
+- Kein Zugriff auf Gemini-/OpenAI-API-Keys, Kalender-Abo-Links oder Daten anderer Wapps.
 - Kein Zugriff auf Android-System-APIs (`uninstall`, App-Launcher, Mikrofon-Daueraufnahme).
-- Speicherlimit: max. 512 KB JSON pro Mini-App-Store.
+- Speicherlimit: max. 512 KB JSON pro Wapp-Store.
 
 ---
 
-## 4. Das `window.HomeWally`-SDK in der Mini-App
+## 4. Das `window.HomeWally`-SDK in der Wapp
 
 HomeWally injiziert automatisch alle aktiven CSS-Theme-Tokens (`--bg`, `--surface`, `--surface-2`, `--sheet`, `--text`, `--muted`, `--accent`, `--accent-text`, `--line`, `--line-strong`, `--ok`, `--danger`, `--radius`, `--shadow`) sowie `data-style`, `data-mode` (`light`/`dark`) und `lang`:
 
@@ -89,9 +89,9 @@ HomeWally injiziert automatisch alle aktiven CSS-Theme-Tokens (`--bg`, `--surfac
 HomeWally.language; // 'de' | 'en'
 HomeWally.theme;    // { style, mode, language, fontFamily, tokens }
 HomeWally.onThemeChange((theme) => { /* reagieren falls nötig */ });
-HomeWally.onOpenSettings(() => { /* eigenes Einstellungs-Panel in der Mini-App öffnen */ });
+HomeWally.onOpenSettings(() => { /* eigenes Einstellungs-Panel in der Wapp öffnen */ });
 
-// Gekapselter Speicher (pro Mini-App, im HomeWally-Backup enthalten)
+// Gekapselter Speicher (pro Wapp, im HomeWally-Backup enthalten)
 await HomeWally.storage.set('sessions', data);
 const data = await HomeWally.storage.get('sessions');
 await HomeWally.storage.remove('sessions');
@@ -121,28 +121,28 @@ const res = await HomeWally.fetch('https://example.org/data.json');
 
 ---
 
-## 5. Beispiel-Mini-App
+## 5. Beispiel-Wapp
 
-Unter [`examples/mini-apps/study-timer`](../examples/mini-apps/study-timer/) liegt eine vollständige, lauffähige Beispiel-Mini-App (**Lernzeit / Study Timer**). Mit folgendem Befehl packst du sie direkt als `study-timer.wma`:
+Unter [`examples/Wapps/study-timer`](../examples/Wapps/study-timer/) liegt eine vollständige, lauffähige Beispiel-Wapp (**Lernzeit / Study Timer**). Mit folgendem Befehl packst du sie direkt als `study-timer.wapp`:
 
 ```bash
-npm run pack:miniapp examples/mini-apps/study-timer
+npm run pack:wapp examples/Wapps/study-timer
 ```
 
-Danach in HomeWally **Einstellungen → Mini-Apps → „Mini-App hinzufügen (.wma)…“** antippen und `study-timer.wma` wählen.
+Danach in HomeWally **Einstellungen → Wapps → „Wapp hinzufügen (.wapp)…“** antippen und `study-timer.wapp` wählen.
 
 ---
 
-## 6. KI-Hilfsprompt für neue HomeWally Mini-Apps
+## 6. KI-Hilfsprompt für neue HomeWally Wally Apps (Wapps)
 
-Diesen Prompt kannst du direkt kopieren, um mit einer KI neue Mini-Apps für HomeWally zu erstellen:
+Diesen Prompt kannst du direkt kopieren, um mit einer KI neue Wapps für HomeWally zu erstellen:
 
 ```text
-Erstelle eine vollständige HomeWally Mini-App als eigenständigen Ordner (`manifest.json`, `app.html`, `app.css`, `app.js`) für mein Wand-Tablet / Familienhub.
+Erstelle eine vollständige HomeWally Wally App (Wapp) als eigenständigen Ordner (`manifest.json`, `app.html`, `app.css`, `app.js`) für mein Wand-Tablet / Familienhub.
 
-Zweck der Mini-App: [HIER DEINE IDEE BESCHREIBEN, z. B. "Vokabel-Trainer für Englisch mit Tagesziel" oder "Pflanzen-Gießplan"]
+Zweck der Wapp: [HIER DEINE IDEE BESCHREIBEN, z. B. "Vokabel-Trainer für Englisch mit Tagesziel" oder "Pflanzen-Gießplan"]
 
-Halte dich strikt an das HomeWally Mini-App-Format (Schema v1):
+Halte dich strikt an das HomeWally Wally App (Wapp)-Format (Schema v1):
 1. `manifest.json`:
    - `schemaVersion`: 1
    - `id`: eindeutiger kleingeschriebener Slug (3-40 Zeichen, a-z, 0-9, -)
@@ -153,7 +153,7 @@ Halte dich strikt an das HomeWally Mini-App-Format (Schema v1):
    - falls Dashboard-Widget sinnvoll: `"widget": { "title": { "de": "...", "en": "..." }, "sizes": ["s", "m", "l"] }`
 2. Keine externen CDNs, keine inline `<script>`-Blöcke mit externen URLs, kein direktes `fetch()` (nur `await window.HomeWally.fetch(url)` falls `"network"` + `allowedHosts` angegeben sind). Alle Assets lokal im Ordner referenzieren (`app.css`, `app.js`).
 3. UI & Design:
-   - Ausschließlich HomeWally CSS-Custom-Properties nutzen: `var(--surface)`, `var(--surface-2)`, `var(--text)`, `var(--muted)`, `var(--accent)`, `var(--accent-text)`, `var(--line)`, `var(--line-strong)`, `var(--ok)`, `var(--danger)`, `var(--radius)`. Dadurch funktioniert die Mini-App automatisch in allen 6 Stilen sowie im Hell- und Dunkelmodus.
+   - Ausschließlich HomeWally CSS-Custom-Properties nutzen: `var(--surface)`, `var(--surface-2)`, `var(--text)`, `var(--muted)`, `var(--accent)`, `var(--accent-text)`, `var(--line)`, `var(--line-strong)`, `var(--ok)`, `var(--danger)`, `var(--radius)`. Dadurch funktioniert die Wapp automatisch in allen 6 Stilen sowie im Hell- und Dunkelmodus.
    - Touch-optimiert für Querformat-Tablets (große Buttons >= 44px, keine horizontalen Scrollbalken) und responsive auf kleineren Screens.
    - Zweisprachig (`window.HomeWally.language` -> `'de'` / `'en'`).
 4. Integration über `window.HomeWally`:
