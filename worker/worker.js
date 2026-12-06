@@ -24,6 +24,12 @@ const TIMEOUT_MS = 15_000;
 /** how long Cloudflare keeps a calendar at the edge (normal loads) */
 const EDGE_CACHE_S = 300;
 
+const SPLID_BASE = 'https://splid.herokuapp.com/parse/functions/';
+const SPLID_FUNCTIONS = new Set(['joinGroupWithAnyCode', 'findObjects']);
+const SPLID_CLASSES = new Set(['GroupInfo', 'Person', 'Entry']);
+const SPLID_APP_ID = 'AKCaB0FCF0NIigWjxcDBpDYh7q6eN7gYfKxk5QBN';
+const SPLID_CLIENT_KEY = '4Z29DJvRGdVnB5dcTvDTTG01fbkITxvcPCPOt21M';
+
 const DEFAULT_ORIGINS = 'https://indigo-dev.github.io';
 // local development: localhost and the home network
 const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/;
@@ -139,6 +145,54 @@ const looksLikeIcs = (chunks) => {
   return new TextDecoder().decode(head.subarray(0, 256)).trimStart().startsWith('BEGIN:VCALENDAR');
 };
 
+async function handleSplid(request, env) {
+  let input;
+  try {
+    input = await request.json();
+  } catch {
+    return fail(400, 'bad_request', request, env);
+  }
+  const fn = typeof input?.fn === 'string' ? input.fn : '';
+  const payload = input?.payload;
+  if (!SPLID_FUNCTIONS.has(fn) || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return fail(400, 'bad_request', request, env);
+  }
+  if (fn === 'findObjects' && !SPLID_CLASSES.has(payload.className)) {
+    return fail(403, 'splid_class_not_allowed', request, env);
+  }
+  const installationId =
+    typeof input?.installationId === 'string' && input.installationId.length <= 64 ? input.installationId : crypto.randomUUID();
+  let upstream;
+  try {
+    upstream = await fetch(`${SPLID_BASE}${fn}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-parse-app-build-version': '182063',
+        'x-parse-app-display-version': '1.8.2',
+        'x-parse-application-id': SPLID_APP_ID,
+        'x-parse-client-key': SPLID_CLIENT_KEY,
+        'x-parse-installation-id': installationId,
+        'X-Parse-Client-Version': 'i1.17.3',
+        'x-parse-os-version': '13',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (e) {
+    return fail(e?.name === 'TimeoutError' ? 504 : 502, 'unreachable', request, env);
+  }
+  const text = await upstream.text();
+  return new Response(text, {
+    status: upstream.status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...baseHeaders(request, env),
+    },
+  });
+}
+
 async function handle(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: baseHeaders(request, env) });
   if (request.method !== 'GET' && request.method !== 'POST') return fail(405, 'method_not_allowed', request, env);
@@ -153,6 +207,9 @@ async function handle(request, env) {
     });
   }
   if (!keyOk) return fail(401, 'key_invalid', request, env);
+
+  const pathname = new URL(request.url).pathname.replace(/\/+$/, '');
+  if (pathname === '/splid') return handleSplid(request, env);
 
   let input;
   try {

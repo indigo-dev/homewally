@@ -904,9 +904,9 @@ describe('harmonized voice providers & OpenAI adapter', () => {
     expect(isEmpty(command)).toBe(false);
   });
 
-  it('opens either family finances tab without a spoken answer', () => {
-    for (const financeTab of ['allowance', 'expenses']) {
-      const command = parseCommand({ transcript: 'Familienfinanzen öffnen', show: { module: 'finance', financeTab } });
+  it('opens any finance tab without a spoken answer', () => {
+    for (const financeTab of ['allowance', 'chores', 'expenses']) {
+      const command = parseCommand({ transcript: 'Ausgaben öffnen', show: { module: 'finance', financeTab } });
       expect(command.show).toMatchObject({ module: 'finance', financeTab });
       expect(isQuiet(command)).toBe(true);
     }

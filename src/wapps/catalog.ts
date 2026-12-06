@@ -33,7 +33,7 @@ export function parseWappsCatalog(raw: unknown): CatalogWapp[] {
       !Number.isInteger(row.bytes) ||
       row.bytes < 22 ||
       row.bytes > MAX_WAPP_BYTES ||
-      row.preview !== `previews/${name}.png` ||
+      (row.preview !== `previews/${name}.png` && row.preview !== `previews/${name}.jpg`) ||
       row.file !== `packages/${name}.wapp` ||
       typeof row.sha256 !== 'string' ||
       !/^[a-f0-9]{64}$/.test(row.sha256) ||

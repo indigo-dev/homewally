@@ -7,18 +7,29 @@ import { locale, t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { dayKey, fmt } from '../lib/dates';
 import {
+  allowanceTimeline,
   centsFromInput,
-  currentAllowance,
+  completeChore,
   expenseBalances,
   financeStore,
+  nextAllowanceForPlan,
+  openChoreBonusByMember,
+  paidThisMonthCents,
+  payAllChoresForMember,
   setAllowancePaid,
+  setChoreLogPaid,
   suggestedSettlements,
+  undoPayChores,
   type AllowanceDue,
   type AllowanceFrequency,
   type AllowancePlan,
+  type ChoreTask,
   type Expense,
   type FinancePerson,
+  type SplidGroupLink,
 } from '../lib/finance';
+import { proxyOf } from '../lib/events';
+import { formatSplidCode, SplidSyncError, syncSplidGroup, type SplidErrorCode } from '../lib/splid';
 import { onFinanceTabRequest, type FinanceTab } from '../lib/financeNav';
 import { haptic } from '../lib/haptics';
 import { uid } from '../lib/id';
@@ -32,9 +43,20 @@ import type { Member } from '../types';
 import { ExpenseImport } from './ExpenseImport';
 import './finance.css';
 
-const tabs: readonly FinanceTab[] = ['allowance', 'expenses'];
+const TABS: readonly FinanceTab[] = ['allowance', 'chores', 'expenses'];
+const CHORE_ICONS = ['🗑️', '🍽️', '🧹', '🧽', '🪴', '🛏️', '🧺', '🐕', '🚗', '🌿', '🛒', '✨'] as const;
+
+const CHORE_PRESETS = [
+  { key: 'trash', icon: '🗑️', cents: 100 },
+  { key: 'dishwasher', icon: '🍽️', cents: 150 },
+  { key: 'room', icon: '🧹', cents: 200 },
+  { key: 'vacuum', icon: '🧽', cents: 250 },
+  { key: 'plants', icon: '🪴', cents: 100 },
+  { key: 'table', icon: '🍽️', cents: 50 },
+] as const;
+
 const todayDate = () => dayKey(new Date());
-const shortDate = (date: string) => fmt(parseYmd(date), { day: 'numeric', month: 'short', year: 'numeric' });
+const compactDate = (date: string) => fmt(parseYmd(date), { weekday: 'short', day: 'numeric', month: 'short' });
 const money = (cents: number) => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR' }).format(cents / 100);
 
 function saved() {
@@ -42,30 +64,66 @@ function saved() {
   playSound('eventSaved');
 }
 
+function relativeDaysLabel(days: number): string {
+  if (days === 0) return t('finance.dueToday');
+  if (days === 1) return t('finance.dueTomorrow');
+  if (days > 1) return t('finance.inDays', { n: days });
+  if (days === -1) return t('finance.yesterday');
+  return t('finance.daysAgo', { n: Math.abs(days) });
+}
+
 export function FinanceModule() {
   const [tab, setTab] = useState<FinanceTab>('allowance');
+  const { plans, paid, choreLogs } = usePersisted(financeStore);
+  const { memberById } = useStore();
+  const today = useToday();
+
   useEffect(() => onFinanceTabRequest(setTab), []);
+
+  const openAllowanceCount = useMemo(
+    () =>
+      plans.reduce((count, plan) => {
+        if (!memberById.has(plan.memberId)) return count;
+        const { current } = nextAllowanceForPlan(plan, today, paid);
+        return count + (current.paidOn ? 0 : 1);
+      }, 0),
+    [plans, today, paid, memberById],
+  );
+
+  const openChoreCents = useMemo(
+    () => choreLogs.reduce((sum, log) => sum + (!log.paidOn && memberById.has(log.memberId) ? log.cents : 0), 0),
+    [choreLogs, memberById],
+  );
+
   return (
     <div className="finance-module">
-      <div className="segmented finance-tabs" role="group" aria-label={t('titles.finance')}>
-        {tabs.map((id) => (
-          <button
-            type="button"
-            className={tab === id ? 'active' : ''}
-            aria-pressed={tab === id}
-            key={id}
-            onClick={() => softly(() => setTab(id))}
-          >
-            {t(`finance.${id}`)}
-          </button>
-        ))}
+      <div className="finance-header">
+        <div className="segmented finance-tabs" role="group" aria-label={t('titles.finance')}>
+          {TABS.map((id) => (
+            <button
+              type="button"
+              className={tab === id ? 'active' : ''}
+              aria-pressed={tab === id}
+              key={id}
+              onClick={() => softly(() => setTab(id))}
+            >
+              <span>{t(`finance.${id}`)}</span>
+              {id === 'allowance' && openAllowanceCount > 0 && <span className="fin-tab-pill">{openAllowanceCount}</span>}
+              {id === 'chores' && openChoreCents > 0 && <span className="fin-tab-pill ok">{money(openChoreCents)}</span>}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="finance-scroll">{tab === 'allowance' ? <Allowances /> : <Expenses />}</div>
+      <div className="finance-scroll">
+        {tab === 'allowance' && <Allowances onOpenChores={() => softly(() => setTab('chores'))} />}
+        {tab === 'chores' && <Chores />}
+        {tab === 'expenses' && <Expenses />}
+      </div>
     </div>
   );
 }
 
-function Empty({ title, hint, action }: { title: string; hint: string; action?: ReactNode }) {
+function Empty({ title, hint, action, extra }: { title: string; hint: string; action?: ReactNode; extra?: ReactNode }) {
   return (
     <div className="finance-empty">
       <span className="finance-orb" aria-hidden>
@@ -74,6 +132,7 @@ function Empty({ title, hint, action }: { title: string; hint: string; action?: 
       <h3>{title}</h3>
       <p className="muted">{hint}</p>
       {action}
+      {extra}
     </div>
   );
 }
@@ -119,78 +178,276 @@ function FormButtons({ onClose, disabled, extra }: { onClose: () => void; disabl
   );
 }
 
-function Allowances() {
+/* ─────────────────────────── ALLOWANCE + TIMELINE ─────────────────────────── */
+
+function Allowances({ onOpenChores }: { onOpenChores: () => void }) {
   const { members, memberById } = useStore();
-  const { plans, paid } = usePersisted(financeStore);
+  const data = usePersisted(financeStore);
+  const { plans, paid, choreLogs } = data;
   const today = useToday();
   const [editing, setEditing] = useState<AllowancePlan | 'new' | null>(null);
   const [undo, setUndo] = useState<AllowanceDue | null>(null);
+  const [timelineMember, setTimelineMember] = useState<string>('');
+
+  const bonusByMember = useMemo(() => openChoreBonusByMember(choreLogs), [choreLogs]);
+
   const items = useMemo(
     () =>
       plans.flatMap((plan) => {
         const member = memberById.get(plan.memberId);
-        return member ? [{ plan, member, due: currentAllowance(plan, today, paid) }] : [];
+        if (!member) return [];
+        const info = nextAllowanceForPlan(plan, today, paid);
+        return [{ plan, member, ...info, bonus: bonusByMember.get(plan.memberId) }];
       }),
-    [plans, today, paid, memberById],
+    [plans, today, paid, memberById, bonusByMember],
   );
-  const openCount = items.filter(({ due }) => !due.paidOn).length;
-  const add = members.some((member) => !plans.some((plan) => plan.memberId === member.id)) && (
-    <button className="btn primary" onClick={() => setEditing('new')}>
-      {t('finance.addPlan')}
+
+  const soonest = useMemo(() => {
+    if (!items.length) return null;
+    return [...items].sort((a, b) => a.daysUntilNext - b.daysUntilNext)[0];
+  }, [items]);
+
+  const openItems = items.filter(({ current }) => !current.paidOn);
+  const openAllowanceCents = openItems.reduce((sum, item) => sum + item.current.cents, 0);
+  const openBonusTotal = items.reduce((sum, item) => sum + (item.bonus?.cents ?? 0), 0);
+  const monthPaidCents = useMemo(() => paidThisMonthCents(data, today), [data, today]);
+
+  const timeline = useMemo(
+    () =>
+      allowanceTimeline(data, today, {
+        memberId: timelineMember || undefined,
+        pastPeriods: 3,
+        futurePeriods: 3,
+      }).filter((item) => memberById.has(item.memberId)),
+    [data, today, timelineMember, memberById],
+  );
+
+  const canAddPlan = members.some((member) => !plans.some((plan) => plan.memberId === member.id));
+  const addBtn = canAddPlan && (
+    <button type="button" className="btn primary" onClick={() => setEditing('new')}>
+      + {t('finance.addPlan')}
     </button>
   );
+
+  const togglePaid = (due: AllowanceDue) => {
+    const nextPaid = !due.paidOn;
+    setAllowancePaid(due, nextPaid);
+    setUndo(nextPaid ? due : null);
+    saved();
+  };
+
   return (
     <>
       {items.length ? (
         <>
-          <div className="finance-toolbar">
-            <span className="finance-badge">{t('finance.openCount', { n: openCount })}</span>
-            {add}
+          {/* Hero KPI strip */}
+          <div className="fin-kpi-grid">
+            <section className="fin-kpi fin-kpi-accent">
+              <span className="fin-kpi-label">{t('finance.nextPayout')}</span>
+              {soonest && (
+                <>
+                  <strong className="fin-kpi-val">
+                    {soonest.daysUntilNext < 0
+                      ? t('finance.overdueBy', { n: Math.abs(soonest.daysUntilNext) })
+                      : relativeDaysLabel(soonest.daysUntilNext)}
+                  </strong>
+                  <div className="fin-kpi-sub">
+                    <Avatar member={soonest.member} size={22} ring={false} />
+                    <span>
+                      {soonest.member.name} · {money(soonest.next.cents)} · {compactDate(soonest.next.date)}
+                    </span>
+                  </div>
+                </>
+              )}
+            </section>
+
+            <section className="fin-kpi">
+              <span className="fin-kpi-label">{t('finance.openSummary')}</span>
+              <strong className="fin-kpi-val">{money(openAllowanceCents + openBonusTotal)}</strong>
+              <div className="fin-kpi-sub muted">
+                <span>{t('finance.openCount', { n: openItems.length })}</span>
+                {openBonusTotal > 0 && (
+                  <span>
+                    · +{money(openBonusTotal)} {t('finance.choresShort')}
+                  </span>
+                )}
+              </div>
+            </section>
+
+            <section className="fin-kpi fin-kpi-ok">
+              <span className="fin-kpi-label">{t('finance.paidThisMonth')}</span>
+              <strong className="fin-kpi-val">{money(monthPaidCents)}</strong>
+              <div className="fin-kpi-sub muted">{t('finance.paidThisMonthHint')}</div>
+            </section>
+          </div>
+
+          {/* Per-child allowance cockpit cards */}
+          <div className="fin-section-head">
+            <h3>{t('finance.plansTitle')}</h3>
+            {addBtn}
           </div>
           <ul className="finance-grid">
-            {items.map(({ plan, member, due }) => (
-              <li className="finance-card" key={plan.memberId} style={{ borderInlineStartColor: member.color }}>
-                <div className="finance-card-head">
-                  <Avatar member={member} size={42} />
-                  <div>
-                    <strong>{member.name}</strong>
-                    <div className="muted">{t(`finance.${plan.frequency}`)}</div>
+            {items.map(({ plan, member, current, next, daysUntilNext, progress, bonus }) => {
+              const isOverdue = !current.paidOn && daysUntilNext < 0;
+              const isDueToday = !current.paidOn && daysUntilNext === 0;
+              const isCurrentPaid = !!current.paidOn;
+              const statusTone = isCurrentPaid ? 'paid' : isOverdue ? 'overdue' : isDueToday ? 'today' : 'upcoming';
+              return (
+                <li
+                  className={`finance-card fin-plan-card ${statusTone}`}
+                  key={plan.memberId}
+                  style={{ '--member-color': member.color } as React.CSSProperties}
+                >
+                  <div className="finance-card-head">
+                    <Avatar member={member} size={46} />
+                    <div className="fin-plan-ident">
+                      <strong>{member.name}</strong>
+                      <div className="fin-plan-tags">
+                        <span className="fin-pill subtle">{t(`finance.${plan.frequency}`)}</span>
+                        {bonus && bonus.cents > 0 && (
+                          <button type="button" className="fin-pill bonus" onClick={onOpenChores}>
+                            +{money(bonus.cents)} {t('finance.choresShort')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <strong className="finance-amount fin-amount-lg">{money(current.cents)}</strong>
                   </div>
-                  <strong className="finance-amount">{money(due.cents)}</strong>
-                </div>
-                <div className="finance-card-meta">
-                  <span>{t('finance.dueOn', { date: shortDate(due.date) })}</span>
-                  <span className={`finance-badge ${due.paidOn ? 'paid' : ''}`}>
-                    {due.paidOn ? t('finance.paidOn', { date: shortDate(due.paidOn) }) : t('finance.open')}
-                  </span>
-                </div>
-                <div className="finance-actions">
-                  <button className="btn" onClick={() => setEditing(plan)}>
-                    {t('common.edit')}
-                  </button>
-                  <button
-                    className={`btn ${due.paidOn ? '' : 'primary'}`}
-                    onClick={() => {
-                      setAllowancePaid(due, !due.paidOn);
-                      setUndo(due.paidOn ? null : due);
-                      saved();
-                    }}
-                  >
-                    {t(due.paidOn ? 'finance.markOpen' : 'finance.markPaid')}
-                  </button>
-                </div>
-              </li>
-            ))}
+
+                  {/* Countdown & progress bar */}
+                  <div className="fin-countdown">
+                    <div className="fin-countdown-row">
+                      <span className={`fin-status-dot ${statusTone}`} aria-hidden />
+                      <span className="fin-countdown-text">
+                        {isCurrentPaid
+                          ? t('finance.paidNextIn', {
+                              paid: compactDate(current.paidOn!),
+                              next: relativeDaysLabel(daysUntilNext),
+                            })
+                          : isOverdue
+                            ? t('finance.overdueOn', { date: compactDate(current.date), n: Math.abs(daysUntilNext) })
+                            : `${relativeDaysLabel(daysUntilNext)} · ${compactDate(next.date)}`}
+                      </span>
+                    </div>
+                    <div className="fin-progress-track" aria-hidden>
+                      <div
+                        className={`fin-progress-fill ${statusTone}`}
+                        style={{ width: `${Math.round((isOverdue ? 1 : progress) * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="finance-actions">
+                    <button type="button" className="btn" onClick={() => setEditing(plan)}>
+                      {t('common.edit')}
+                    </button>
+                    <button type="button" className={`btn ${isCurrentPaid ? '' : 'primary'}`} onClick={() => togglePaid(current)}>
+                      {t(isCurrentPaid ? 'finance.markOpen' : 'finance.markPaid')}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
+
+          {/* Allowance Timeline: Past -> Next/Now -> Upcoming */}
+          <section className="fin-timeline-card">
+            <div className="fin-section-head">
+              <div>
+                <h3>{t('finance.timelineTitle')}</h3>
+                <p className="muted fin-section-sub">{t('finance.timelineHint')}</p>
+              </div>
+              {items.length > 1 && (
+                <div className="finance-pills">
+                  <button type="button" className={`chip ${timelineMember === '' ? 'on' : ''}`} onClick={() => setTimelineMember('')}>
+                    {t('common.all')}
+                  </button>
+                  {items.map(({ member }) => (
+                    <button
+                      type="button"
+                      key={member.id}
+                      className={`chip ${timelineMember === member.id ? 'on' : ''}`}
+                      onClick={() => setTimelineMember(member.id)}
+                    >
+                      <Avatar member={member} size={22} ring={false} /> {member.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <ol className="fin-timeline">
+              {timeline.map((item) => {
+                const member = memberById.get(item.memberId);
+                if (!member) return null;
+                const isPaid = !!item.paidOn;
+                const isOverdue = !isPaid && item.daysFromToday < 0;
+                const isCurrent = item.phase === 'current';
+                const nodeTone = isPaid ? 'paid' : isOverdue ? 'overdue' : isCurrent ? 'current' : 'upcoming';
+                return (
+                  <li key={`${item.memberId}:${item.period}`} className={`fin-tl-item phase-${item.phase} tone-${nodeTone}`}>
+                    <div className="fin-tl-rail" aria-hidden>
+                      <span className={`fin-tl-node ${nodeTone}`}>{isPaid ? '✓' : isCurrent ? '●' : ''}</span>
+                    </div>
+                    <div className="fin-tl-body" style={{ '--member-color': member.color } as React.CSSProperties}>
+                      <div className="fin-tl-main">
+                        <Avatar member={member} size={32} ring={false} />
+                        <div className="fin-tl-copy">
+                          <div className="fin-tl-title-row">
+                            <strong>{member.name}</strong>
+                            {isCurrent && (
+                              <span className={`fin-pill ${isOverdue ? 'danger' : 'accent'}`}>
+                                {isOverdue ? t('finance.overdueBadge') : t('finance.nextBadge')}
+                              </span>
+                            )}
+                            {isPaid && <span className="fin-pill ok">{t('finance.paidBadge')}</span>}
+                            {!isPaid && item.phase === 'past' && <span className="fin-pill danger">{t('finance.missedBadge')}</span>}
+                          </div>
+                          <div className="fin-tl-meta muted">
+                            <span>{compactDate(item.date)}</span>
+                            <span>·</span>
+                            <span className={isCurrent || isOverdue ? 'fin-tl-countdown' : ''}>
+                              {relativeDaysLabel(item.daysFromToday)}
+                            </span>
+                            {isPaid && item.paidOn && (
+                              <>
+                                <span>·</span>
+                                <span>{t('finance.paidOn', { date: compactDate(item.paidOn) })}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="fin-tl-right">
+                        <strong className="finance-amount">{money(item.cents)}</strong>
+                        {(item.phase !== 'upcoming' || isPaid) && (
+                          <button
+                            type="button"
+                            className={`btn fin-btn-sm ${!isPaid && (isCurrent || isOverdue) ? 'primary' : ''}`}
+                            onClick={() => togglePaid(item)}
+                          >
+                            {t(isPaid ? 'finance.markOpen' : 'finance.markPaidShort')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
         </>
       ) : (
-        <Empty title={t('finance.emptyAllowance')} hint={t('finance.emptyAllowanceHint')} action={add} />
+        <Empty title={t('finance.emptyAllowance')} hint={t('finance.emptyAllowanceHint')} action={addBtn} />
       )}
+
       {undo && (
         <div className="finance-toast" role="status">
-          {t('finance.payoutRecorded')}{' '}
+          <span>{t('finance.payoutRecorded')}</span>
           <button
-            className="btn"
+            type="button"
+            className="btn fin-btn-sm"
             onClick={() => {
               setAllowancePaid(undo, false);
               setUndo(null);
@@ -200,6 +457,7 @@ function Allowances() {
           </button>
         </div>
       )}
+
       {editing && (
         <PlanEditor
           members={
@@ -288,142 +546,688 @@ function PlanEditor({ members, plan, onClose }: { members: Member[]; plan?: Allo
   );
 }
 
-function Expenses() {
+/* ─────────────────────────── EARNABLE CHORES ─────────────────────────── */
+
+function Chores() {
   const { members, memberById } = useStore();
-  const { expenses } = usePersisted(financeStore);
+  const { chores, choreLogs } = usePersisted(financeStore);
+  const [editingChore, setEditingChore] = useState<ChoreTask | 'new' | null>(null);
+  const [claimingChore, setClaimingChore] = useState<ChoreTask | null>(null);
+  const [undoPaidIds, setUndoPaidIds] = useState<string[] | null>(null);
+
+  const bonusByMember = useMemo(() => openChoreBonusByMember(choreLogs), [choreLogs]);
+  const memberBalances = useMemo(
+    () =>
+      members
+        .map((member) => ({ member, bonus: bonusByMember.get(member.id) }))
+        .filter((entry): entry is { member: Member; bonus: { cents: number; count: number } } => !!entry.bonus && entry.bonus.cents > 0),
+    [members, bonusByMember],
+  );
+
+  const recentLogs = useMemo(() => choreLogs.filter((log) => memberById.has(log.memberId)).slice(0, 20), [choreLogs, memberById]);
+
+  const addPreset = (preset: (typeof CHORE_PRESETS)[number]) => {
+    const title = t(`finance.chorePresets.${preset.key}`);
+    financeStore.set((cur) => {
+      if (cur.chores.some((c) => c.title.toLowerCase() === title.toLowerCase())) return cur;
+      return { ...cur, chores: [...cur.chores, { id: uid(), title, cents: preset.cents, icon: preset.icon }] };
+    });
+    saved();
+  };
+
+  const addAllPresets = () => {
+    financeStore.set((cur) => {
+      const existing = new Set(cur.chores.map((c) => c.title.toLowerCase()));
+      const next = CHORE_PRESETS.filter((p) => !existing.has(t(`finance.chorePresets.${p.key}`).toLowerCase())).map((p) => ({
+        id: uid(),
+        title: t(`finance.chorePresets.${p.key}`),
+        cents: p.cents,
+        icon: p.icon,
+      }));
+      return { ...cur, chores: [...cur.chores, ...next] };
+    });
+    saved();
+  };
+
+  return (
+    <>
+      {/* Open bonus balance cards per member */}
+      {memberBalances.length > 0 && (
+        <div className="fin-bonus-grid">
+          {memberBalances.map(({ member, bonus }) => (
+            <section key={member.id} className="fin-bonus-card" style={{ '--member-color': member.color } as React.CSSProperties}>
+              <Avatar member={member} size={42} />
+              <div className="fin-bonus-info">
+                <strong>{member.name}</strong>
+                <span className="muted">{t('finance.choreOpenCount', { n: bonus.count })}</span>
+              </div>
+              <strong className="finance-amount fin-bonus-val">+{money(bonus.cents)}</strong>
+              <button
+                type="button"
+                className="btn primary fin-btn-sm"
+                onClick={() => {
+                  const ids = payAllChoresForMember(member.id);
+                  if (ids.length) {
+                    setUndoPaidIds(ids);
+                    saved();
+                  }
+                }}
+              >
+                {t('finance.payBonus')}
+              </button>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* Chore board header */}
+      <div className="fin-section-head">
+        <div>
+          <h3>{t('finance.choresTitle')}</h3>
+          <p className="muted fin-section-sub">{t('finance.choresHint')}</p>
+        </div>
+        <button type="button" className="btn primary" onClick={() => setEditingChore('new')}>
+          + {t('finance.addChore')}
+        </button>
+      </div>
+
+      {chores.length ? (
+        <ul className="fin-chore-grid">
+          {chores.map((chore) => (
+            <li className="fin-chore-card" key={chore.id}>
+              <div className="fin-chore-top">
+                <span className="fin-chore-icon" aria-hidden>
+                  {chore.icon}
+                </span>
+                <div className="fin-chore-copy">
+                  <strong>{chore.title}</strong>
+                  <span className="fin-pill ok">+{money(chore.cents)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn fin-icon-btn"
+                  aria-label={t('common.edit')}
+                  title={t('common.edit')}
+                  onClick={() => setEditingChore(chore)}
+                >
+                  <GlyphIcon name="edit" glyph="✎" />
+                </button>
+              </div>
+              <button
+                type="button"
+                className="btn primary fin-chore-claim"
+                disabled={!members.length}
+                onClick={() => setClaimingChore(chore)}
+              >
+                ✓ {t('finance.choreDone')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty
+          title={t('finance.emptyChores')}
+          hint={t('finance.emptyChoresHint')}
+          action={
+            <button type="button" className="btn primary" onClick={addAllPresets}>
+              ✨ {t('finance.addDefaultChores')}
+            </button>
+          }
+          extra={
+            <div className="fin-preset-row">
+              {CHORE_PRESETS.map((preset) => (
+                <button type="button" key={preset.key} className="chip" onClick={() => addPreset(preset)}>
+                  <span>{preset.icon}</span>
+                  <span>{t(`finance.chorePresets.${preset.key}`)}</span>
+                  <span className="muted">+{money(preset.cents)}</span>
+                </button>
+              ))}
+            </div>
+          }
+        />
+      )}
+
+      {/* Recent completed chores log */}
+      {recentLogs.length > 0 && (
+        <section className="fin-log-card">
+          <h3>{t('finance.choreHistory')}</h3>
+          <ul className="fin-tx-list">
+            {recentLogs.map((log) => {
+              const member = memberById.get(log.memberId);
+              if (!member) return null;
+              return (
+                <li key={log.id} className={`fin-tx-row ${log.paidOn ? 'is-paid' : ''}`}>
+                  <span className="fin-tx-icon" aria-hidden>
+                    {log.icon}
+                  </span>
+                  <div className="fin-tx-main">
+                    <div className="fin-tl-title-row">
+                      <strong>{log.title}</strong>
+                      <span className={`fin-pill ${log.paidOn ? 'ok' : 'accent'}`}>
+                        {log.paidOn ? t('finance.paidBadge') : t('finance.open')}
+                      </span>
+                    </div>
+                    <div className="fin-tl-meta muted">
+                      <span className="finance-person">
+                        <Avatar member={member} size={20} ring={false} /> {member.name}
+                      </span>
+                      <span>·</span>
+                      <span>{compactDate(log.date)}</span>
+                    </div>
+                  </div>
+                  <strong className="finance-amount">+{money(log.cents)}</strong>
+                  <div className="fin-tx-actions">
+                    <button
+                      type="button"
+                      className="btn fin-btn-sm"
+                      onClick={() => {
+                        setChoreLogPaid(log.id, !log.paidOn);
+                        saved();
+                      }}
+                    >
+                      {t(log.paidOn ? 'finance.markOpen' : 'finance.markPaidShort')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn fin-icon-btn danger-ghost"
+                      aria-label={t('common.delete')}
+                      title={t('common.delete')}
+                      onClick={() => {
+                        financeStore.set((cur) => ({ ...cur, choreLogs: cur.choreLogs.filter((item) => item.id !== log.id) }));
+                        saved();
+                      }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {undoPaidIds && (
+        <div className="finance-toast" role="status">
+          <span>{t('finance.bonusPaidRecorded')}</span>
+          <button
+            type="button"
+            className="btn fin-btn-sm"
+            onClick={() => {
+              undoPayChores(undoPaidIds);
+              setUndoPaidIds(null);
+            }}
+          >
+            {t('finance.undo')}
+          </button>
+        </div>
+      )}
+
+      {claimingChore && (
+        <ChoreClaimModal
+          chore={claimingChore}
+          members={members}
+          onPick={(memberId) => {
+            completeChore(claimingChore, memberId);
+            saved();
+            setClaimingChore(null);
+          }}
+          onClose={() => setClaimingChore(null)}
+        />
+      )}
+
+      {editingChore && <ChoreEditor chore={editingChore === 'new' ? undefined : editingChore} onClose={() => setEditingChore(null)} />}
+    </>
+  );
+}
+
+function ChoreClaimModal({
+  chore,
+  members,
+  onPick,
+  onClose,
+}: {
+  chore: ChoreTask;
+  members: readonly Member[];
+  onPick: (memberId: string) => void;
+  onClose: () => void;
+}) {
+  const close = useModalClose(onClose);
+  return (
+    <Modal onClose={onClose} label={t('finance.choreWhoTitle')}>
+      <div className="modal finance-editor">
+        <div className="fin-claim-head">
+          <span className="fin-chore-icon lg" aria-hidden>
+            {chore.icon}
+          </span>
+          <div>
+            <h2>{chore.title}</h2>
+            <span className="fin-pill ok">+{money(chore.cents)}</span>
+          </div>
+        </div>
+        <p className="muted">{t('finance.choreWhoHint')}</p>
+        <div className="fin-claim-grid">
+          {members.map((member) => (
+            <button
+              type="button"
+              key={member.id}
+              className="fin-claim-member"
+              style={{ '--member-color': member.color } as React.CSSProperties}
+              onClick={() => onPick(member.id)}
+            >
+              <Avatar member={member} size={48} />
+              <strong>{member.name}</strong>
+            </button>
+          ))}
+        </div>
+        <div className="modal-actions finance-form-actions">
+          <button type="button" className="btn" onClick={close}>
+            {t('common.cancel')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ChoreEditor({ chore, onClose }: { chore?: ChoreTask; onClose: () => void }) {
+  const [title, setTitle] = useState(chore?.title ?? '');
+  const [amount, setAmount] = useState(chore ? String(chore.cents / 100) : '1.00');
+  const [icon, setIcon] = useState(chore?.icon ?? '🗑️');
+  const [remove, setRemove] = useState(false);
+  const cents = centsFromInput(amount);
+  const heading = t(chore ? 'finance.editChore' : 'finance.addChore');
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!title.trim() || !cents) return;
+    const item: ChoreTask = { id: chore?.id ?? uid(), title: title.trim(), cents, icon };
+    financeStore.set((cur) => ({
+      ...cur,
+      chores: chore ? cur.chores.map((c) => (c.id === chore.id ? item : c)) : [...cur.chores, item],
+    }));
+    saved();
+    onClose();
+  };
+  return (
+    <Modal onClose={onClose} label={heading}>
+      <form className="modal finance-editor" onSubmit={submit}>
+        <h2>{heading}</h2>
+        <fieldset>
+          <legend>{t('finance.choreIcon')}</legend>
+          <div className="fin-icon-picker">
+            {CHORE_ICONS.map((glyph) => (
+              <button
+                type="button"
+                key={glyph}
+                className={`fin-icon-choice ${icon === glyph ? 'on' : ''}`}
+                aria-pressed={icon === glyph}
+                onClick={() => setIcon(glyph)}
+              >
+                {glyph}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="finance-fields">
+          <label>
+            {t('finance.description')}
+            <input value={title} placeholder={t('finance.chorePresets.trash')} onChange={(e) => setTitle(e.target.value)} required />
+          </label>
+          <label>
+            {t('finance.rewardAmount')}
+            <input type="text" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          </label>
+        </div>
+        <FormButtons
+          onClose={onClose}
+          disabled={!title.trim() || !cents}
+          extra={
+            chore && (
+              <button type="button" className="btn danger" onClick={() => setRemove(true)}>
+                {t('common.delete')}
+              </button>
+            )
+          }
+        />
+      </form>
+      {remove && chore && (
+        <ConfirmDialog
+          title={t('finance.removeChore')}
+          confirmLabel={t('common.delete')}
+          onClose={() => setRemove(false)}
+          onConfirm={() => {
+            financeStore.set((cur) => ({ ...cur, chores: cur.chores.filter((c) => c.id !== chore.id) }));
+            saved();
+            onClose();
+          }}
+        >
+          {chore.title}
+        </ConfirmDialog>
+      )}
+    </Modal>
+  );
+}
+
+/* ─────────────────────────── SHARED EXPENSES ─────────────────────────── */
+
+function Expenses() {
+  const { members, memberById, config } = useStore();
+  const { expenses, splidGroups } = usePersisted(financeStore);
   const [group, setGroup] = useState('');
   const [editor, setEditor] = useState<Expense | 'new' | 'settlement' | null>(null);
+  const [splidModal, setSplidModal] = useState(false);
+  const [syncingGroupId, setSyncingGroupId] = useState<string | null>(null);
+  const [syncMessage, setSyncMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [splidFailed, setSplidFailed] = useState(false);
-  const groups = useMemo(() => [...new Set(expenses.map((entry) => entry.group))].sort((a, b) => a.localeCompare(b, locale())), [expenses]);
+
+  const proxy = useMemo(() => proxyOf(config.settings), [config.settings]);
+  const groups = useMemo(
+    () =>
+      [...new Set([...expenses.map((entry) => entry.group), ...splidGroups.map((g) => g.groupName)])].sort((a, b) =>
+        a.localeCompare(b, locale()),
+      ),
+    [expenses, splidGroups],
+  );
   const active = groups.includes(group) ? group : (groups[0] ?? '');
+  const activeSplidLink = useMemo(() => splidGroups.find((g) => g.groupName === active), [splidGroups, active]);
   const entries = useMemo(
     () => expenses.filter((entry) => entry.group === active).sort((a, b) => b.date.localeCompare(a.date)),
     [expenses, active],
   );
   const balances = useMemo(() => expenseBalances(entries), [entries]);
+  const maxAbsBalance = useMemo(() => Math.max(1, ...balances.map((b) => Math.abs(b.cents))), [balances]);
   const transfers = useMemo(() => suggestedSettlements(balances), [balances]);
   const total = entries.reduce((sum, entry) => sum + (entry.settlement ? 0 : entry.cents), 0);
+  const expenseCount = entries.filter((entry) => !entry.settlement).length;
+
   const person = (ref: FinancePerson): Member =>
     (ref.memberId && memberById.get(ref.memberId)) || { id: ref.id, name: ref.name, avatar: { type: 'initials' }, color: 'var(--accent)' };
+
+  const splidErrorText = (code: SplidErrorCode): string => t(`finance.splidErrors.${code}`);
+
+  const runSplidSync = async (inviteCode: string, existingGroupId?: string) => {
+    setSyncMessage(null);
+    setSyncingGroupId(existingGroupId ?? '__new__');
+    try {
+      const result = await syncSplidGroup(inviteCode, proxy, members, t('finance.settlement'));
+      const prefix = `splid:${result.link.groupId}:`;
+      financeStore.set((cur) => ({
+        ...cur,
+        expenses: [...cur.expenses.filter((item) => !item.id.startsWith(prefix)), ...result.expenses],
+        splidGroups: [...cur.splidGroups.filter((g) => g.groupId !== result.link.groupId), result.link],
+      }));
+      setGroup(result.link.groupName);
+      saved();
+      setSyncMessage({
+        kind: 'ok',
+        text:
+          result.skipped > 0
+            ? t('finance.splidSyncedSkipped', {
+                n: result.expenses.length,
+                group: result.link.groupName,
+                skipped: result.skipped,
+              })
+            : t('finance.splidSynced', { n: result.expenses.length, group: result.link.groupName }),
+      });
+      return true;
+    } catch (err) {
+      const code: SplidErrorCode = err instanceof SplidSyncError ? err.code : 'unknown';
+      setSyncMessage({ kind: 'err', text: splidErrorText(code) });
+      return false;
+    } finally {
+      setSyncingGroupId(null);
+    }
+  };
+
+  const recordSuggestedSettlement = (from: FinancePerson, to: FinancePerson, cents: number) => {
+    const entry: Expense = {
+      id: uid(),
+      group: active,
+      title: t('finance.settlement'),
+      date: todayDate(),
+      cents,
+      payer: from,
+      participants: [to],
+      settlement: true,
+    };
+    financeStore.set((cur) => ({ ...cur, expenses: [...cur.expenses, entry] }));
+    saved();
+  };
+
   const newExpense = (
-    <button className="btn primary" disabled={!members.length} onClick={() => setEditor('new')}>
-      {t('finance.addExpense')}
+    <button type="button" className="btn primary" disabled={!members.length} onClick={() => setEditor('new')}>
+      + {t('finance.addExpense')}
     </button>
   );
+
   return (
     <>
-      <div className="finance-toolbar">
+      <div className="fin-expense-bar">
         {groups.length > 0 && (
-          <select aria-label={t('finance.group')} value={active} onChange={(event) => setGroup(event.target.value)}>
+          <div className="finance-pills" role="group" aria-label={t('finance.group')}>
             {groups.map((name) => (
-              <option key={name} value={name}>
+              <button
+                type="button"
+                key={name || '__household'}
+                className={`chip ${active === name ? 'on' : ''}`}
+                aria-pressed={active === name}
+                onClick={() => setGroup(name)}
+              >
                 {name || t('finance.household')}
-              </option>
+              </button>
             ))}
-          </select>
+          </div>
         )}
-        {entries.length > 0 && newExpense}
-        {entries.length > 0 && members.length > 1 && (
-          <button className="btn" onClick={() => setEditor('settlement')}>
-            {t('finance.addSettlement')}
+        <div className="fin-expense-actions">
+          {entries.length > 0 && newExpense}
+          {entries.length > 0 && members.length > 1 && (
+            <button type="button" className="btn" onClick={() => setEditor('settlement')}>
+              {t('finance.addSettlement')}
+            </button>
+          )}
+          <button type="button" className="btn fin-splid-btn" onClick={() => setSplidModal(true)}>
+            <GlyphIcon name="refresh" glyph="↻" />
+            <span>{t('finance.splidSyncBtn')}</span>
           </button>
-        )}
-        {isNative ? (
+          <ExpenseImport
+            members={members}
+            onImport={(items) => {
+              financeStore.set((cur) => {
+                const ids = new Set(cur.expenses.map((entry) => entry.id));
+                return { ...cur, expenses: [...cur.expenses, ...items.filter((entry) => !ids.has(entry.id))] };
+              });
+              if (items[0]) setGroup(items[0].group);
+              saved();
+            }}
+          />
+          {isNative ? (
+            <button
+              type="button"
+              className="btn fin-splid-btn"
+              onClick={() => void launchApp({ packageName: 'splid.teamturtle.com.splid', activity: '' }).catch(() => setSplidFailed(true))}
+            >
+              <GlyphIcon name="external" glyph="↗" />
+              <span>{t('finance.openSplid')}</span>
+            </button>
+          ) : (
+            <a className="btn fin-splid-btn" href="https://splid.app/" target="_blank" rel="noreferrer">
+              <GlyphIcon name="external" glyph="↗" />
+              <span>{t('finance.openSplid')}</span>
+            </a>
+          )}
+        </div>
+      </div>
+
+      {activeSplidLink && (
+        <div className="fin-splid-banner">
+          <div className="fin-splid-meta">
+            <span className="fin-pill accent">Splid · {formatSplidCode(activeSplidLink.inviteCode)}</span>
+            {activeSplidLink.lastSync && (
+              <span className="muted">
+                {t('finance.splidLastSync', {
+                  time: fmt(new Date(activeSplidLink.lastSync), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+                })}
+              </span>
+            )}
+          </div>
           <button
-            className="btn"
-            onClick={() => void launchApp({ packageName: 'splid.teamturtle.com.splid', activity: '' }).catch(() => setSplidFailed(true))}
+            type="button"
+            className="btn fin-btn-sm fin-splid-btn"
+            disabled={syncingGroupId !== null}
+            onClick={() => void runSplidSync(activeSplidLink.inviteCode, activeSplidLink.groupId)}
           >
-            {t('finance.openSplid')}
+            <GlyphIcon name="refresh" glyph="↻" />
+            <span>{syncingGroupId === activeSplidLink.groupId ? t('common.loading') : t('finance.splidRefreshNow')}</span>
           </button>
-        ) : (
-          <a className="btn" href="https://splid.app/" target="_blank" rel="noreferrer">
-            {t('finance.openSplid')}
-          </a>
-        )}
-        {splidFailed && (
+        </div>
+      )}
+
+      {syncMessage && !splidModal && (
+        <div className={`fin-splid-banner ${syncMessage.kind === 'err' ? 'is-err' : 'is-ok'}`} role="status">
+          <span>{syncMessage.text}</span>
+          <button type="button" className="btn fin-btn-sm" onClick={() => setSyncMessage(null)}>
+            ×
+          </button>
+        </div>
+      )}
+
+      {splidFailed && (
+        <div className="fin-splid-banner" role="status">
+          <span>{t('finance.splidNotInstalled')}</span>
           <a
-            className="btn"
+            className="btn fin-splid-btn"
             href="https://play.google.com/store/apps/details?id=splid.teamturtle.com.splid"
             target="_blank"
             rel="noreferrer"
           >
             {t('finance.installSplid')}
           </a>
-        )}
-        <ExpenseImport
-          members={members}
-          onImport={(items) => {
-            financeStore.set((cur) => {
-              const ids = new Set(cur.expenses.map((entry) => entry.id));
-              return { ...cur, expenses: [...cur.expenses, ...items.filter((entry) => !ids.has(entry.id))] };
-            });
-            if (items[0]) setGroup(items[0].group);
-            saved();
-          }}
-        />
-      </div>
+        </div>
+      )}
+
       {entries.length ? (
         <>
-          <section className="finance-card">
-            <div className="finance-card-head">
-              <h3>{t('finance.expenseTotal')}</h3>
-              <strong className="finance-amount">{money(total)}</strong>
-            </div>
-            <div className="finance-pills">
-              {balances.map(({ person: ref, cents }) => (
-                <span className="finance-balance" key={ref.id}>
-                  <Avatar member={person(ref)} size={28} ring={false} />{' '}
-                  <span>
-                    {person(ref).name}
-                    <small>
-                      {t(cents < 0 ? 'finance.owes' : cents > 0 ? 'finance.gets' : 'finance.settled', { amount: money(Math.abs(cents)) })}
-                    </small>
-                  </span>
-                </span>
-              ))}
-            </div>
-          </section>
-          {transfers.length > 0 && (
-            <section className="finance-card">
-              <h3>{t('finance.suggestedSettlements')}</h3>
-              {transfers.map(({ from, to, cents }) => (
-                <div key={JSON.stringify([from.id, to.id])} className="finance-card-meta">
-                  <span className="finance-person">
-                    <Avatar member={person(from)} size={26} ring={false} />
-                    {person(from).name} → <Avatar member={person(to)} size={26} ring={false} />
-                    {person(to).name}
-                  </span>
-                  <strong>{money(cents)}</strong>
+          <div className="fin-expense-hero">
+            {/* Total & visual balance bars */}
+            <section className="finance-card fin-balance-card">
+              <div className="finance-card-head">
+                <div>
+                  <span className="fin-kpi-label">{t('finance.expenseTotal')}</span>
+                  <strong className="fin-kpi-val">{money(total)}</strong>
                 </div>
-              ))}
+                <span className="fin-pill subtle">{t('finance.expenseCount', { n: expenseCount })}</span>
+              </div>
+              <ul className="fin-balance-list">
+                {balances.map(({ person: ref, cents }) => {
+                  const m = person(ref);
+                  const tone = cents > 0 ? 'pos' : cents < 0 ? 'neg' : 'zero';
+                  const pct = cents === 0 ? 0 : Math.max(8, Math.round((Math.abs(cents) / maxAbsBalance) * 100));
+                  return (
+                    <li key={ref.id} className="fin-balance-row">
+                      <Avatar member={m} size={32} ring={false} />
+                      <div className="fin-balance-mid">
+                        <div className="fin-balance-top">
+                          <strong>{m.name}</strong>
+                          <span className={`fin-balance-amt ${tone}`}>
+                            {t(cents < 0 ? 'finance.owes' : cents > 0 ? 'finance.gets' : 'finance.settled', {
+                              amount: money(Math.abs(cents)),
+                            })}
+                          </span>
+                        </div>
+                        <div className="fin-progress-track thin" aria-hidden>
+                          <div className={`fin-progress-fill ${tone}`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
-          )}
-          <ul className="finance-grid">
-            {entries.map((entry) => (
-              <li className="finance-card" key={entry.id}>
-                <div className="finance-card-head">
-                  <strong>{entry.title}</strong>
+
+            {/* Suggested settlements with 1-click settle */}
+            <section className="finance-card fin-settle-card">
+              <h3>{t('finance.suggestedSettlements')}</h3>
+              {transfers.length > 0 ? (
+                <ul className="fin-transfer-list">
+                  {transfers.map(({ from, to, cents }) => (
+                    <li key={JSON.stringify([from.id, to.id])} className="fin-transfer-row">
+                      <div className="fin-transfer-people">
+                        <Avatar member={person(from)} size={28} ring={false} />
+                        <span>{person(from).name}</span>
+                        <span className="muted" aria-hidden>
+                          →
+                        </span>
+                        <Avatar member={person(to)} size={28} ring={false} />
+                        <span>{person(to).name}</span>
+                      </div>
+                      <div className="fin-transfer-right">
+                        <strong className="finance-amount">{money(cents)}</strong>
+                        <button type="button" className="btn fin-btn-sm primary" onClick={() => recordSuggestedSettlement(from, to, cents)}>
+                          {t('finance.settleNow')}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="fin-all-settled">
+                  <span className="fin-pill ok">✓ {t('finance.allSettled')}</span>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Transaction ledger */}
+          <section className="fin-log-card">
+            <h3>{t('finance.transactions')}</h3>
+            <ul className="fin-tx-list">
+              {entries.map((entry) => (
+                <li key={entry.id} className={`fin-tx-row ${entry.settlement ? 'is-settlement' : ''}`}>
+                  <div className="fin-tx-date">{compactDate(entry.date)}</div>
+                  <div className="fin-tx-main">
+                    <div className="fin-tl-title-row">
+                      <strong>{entry.title}</strong>
+                      {entry.settlement && <span className="fin-pill subtle">{t('finance.settlement')}</span>}
+                    </div>
+                    <div className="fin-tl-meta muted">
+                      <span className="finance-person">
+                        <Avatar member={person(entry.payer)} size={20} ring={false} /> {person(entry.payer).name}
+                      </span>
+                      <span>→</span>
+                      <AvatarStack members={entry.participants.map(person)} />
+                    </div>
+                  </div>
                   <strong className="finance-amount">{money(entry.cents)}</strong>
-                </div>
-                <div className="finance-card-meta">
-                  <span className="finance-person">
-                    <Avatar member={person(entry.payer)} size={26} ring={false} /> {person(entry.payer).name}
-                  </span>
-                  <span>{shortDate(entry.date)}</span>
-                </div>
-                <div className="finance-card-meta">
-                  <AvatarStack members={entry.participants.map(person)} />
-                  <button className="btn" onClick={() => setEditor(entry)}>
+                  <button type="button" className="btn fin-btn-sm" onClick={() => setEditor(entry)}>
                     {t('common.edit')}
                   </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          </section>
         </>
       ) : (
         <Empty title={t('finance.emptyExpenses')} hint={t('finance.emptyExpensesHint')} action={newExpense} />
       )}
+
+      {splidModal && (
+        <SplidSyncModal
+          links={splidGroups}
+          busyId={syncingGroupId}
+          message={syncMessage}
+          hasProxy={!!proxy.url.trim()}
+          onSync={runSplidSync}
+          onUnlink={(groupId) => {
+            financeStore.set((cur) => ({ ...cur, splidGroups: cur.splidGroups.filter((g) => g.groupId !== groupId) }));
+            saved();
+          }}
+          onClose={() => {
+            setSplidModal(false);
+            setSyncMessage(null);
+          }}
+        />
+      )}
+
       {editor && (
         <ExpenseEditor
           entry={typeof editor === 'object' ? editor : undefined}
@@ -440,6 +1244,111 @@ function Expenses() {
         />
       )}
     </>
+  );
+}
+
+function SplidSyncModal({
+  links,
+  busyId,
+  message,
+  hasProxy,
+  onSync,
+  onUnlink,
+  onClose,
+}: {
+  links: readonly SplidGroupLink[];
+  busyId: string | null;
+  message: { kind: 'ok' | 'err'; text: string } | null;
+  hasProxy: boolean;
+  onSync: (inviteCode: string, existingGroupId?: string) => Promise<boolean>;
+  onUnlink: (groupId: string) => void;
+  onClose: () => void;
+}) {
+  const close = useModalClose(onClose);
+  const [code, setCode] = useState('');
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!code.trim() || busyId) return;
+    const ok = await onSync(code);
+    if (ok) setCode('');
+  };
+  return (
+    <Modal onClose={onClose} label={t('finance.splidModalTitle')}>
+      <form className="modal finance-editor" onSubmit={(e) => void submit(e)}>
+        <div className="fin-tl-title-row">
+          <h2>{t('finance.splidModalTitle')}</h2>
+          <span className={`fin-pill ${isNative || hasProxy ? 'ok' : 'danger'}`}>
+            {t(isNative ? 'finance.splidModeNative' : hasProxy ? 'finance.splidModeProxy' : 'finance.splidModeNoProxy')}
+          </span>
+        </div>
+        <p className="muted">{t('finance.splidModalHint')}</p>
+        <div className="fin-splid-input-row">
+          <input
+            type="text"
+            value={code}
+            placeholder={t('finance.splidCodePlaceholder')}
+            aria-label={t('finance.splidCodeLabel')}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <button type="submit" className="btn primary" disabled={!code.trim() || busyId !== null}>
+            {busyId === '__new__' ? t('common.loading') : t('finance.splidConnectBtn')}
+          </button>
+        </div>
+
+        {message && (
+          <div className={`fin-splid-banner ${message.kind === 'err' ? 'is-err' : 'is-ok'}`} role="status">
+            <span>{message.text}</span>
+          </div>
+        )}
+
+        {links.length > 0 && (
+          <fieldset>
+            <legend>{t('finance.splidLinkedGroups')}</legend>
+            <ul className="fin-tx-list">
+              {links.map((link) => (
+                <li key={link.groupId} className="fin-tx-row">
+                  <div className="fin-tx-main">
+                    <strong>{link.groupName}</strong>
+                    <span className="muted">
+                      {formatSplidCode(link.inviteCode)}
+                      {link.lastSync
+                        ? ` · ${fmt(new Date(link.lastSync), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+                        : ''}
+                    </span>
+                  </div>
+                  <div className="fin-tx-actions">
+                    <button
+                      type="button"
+                      className="btn fin-btn-sm"
+                      disabled={busyId !== null}
+                      onClick={() => void onSync(link.inviteCode, link.groupId)}
+                    >
+                      {busyId === link.groupId ? t('common.loading') : t('finance.splidRefreshNow')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn fin-btn-sm danger"
+                      disabled={busyId !== null}
+                      onClick={() => onUnlink(link.groupId)}
+                    >
+                      {t('finance.splidUnlink')}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
+
+        <div className="modal-actions finance-form-actions">
+          <button type="button" className="btn" onClick={close}>
+            {t('common.done')}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

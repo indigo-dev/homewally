@@ -3,14 +3,23 @@ import { expensesFromSheet } from '../finance/readExpenseWorkbook';
 import { configStore, defaultConfig } from './config';
 import {
   allowanceEntries,
+  allowanceTimeline,
   centsFromInput,
+  completeChore,
   currentAllowance,
+  daysBetweenYmd,
   expandAllowanceCalendar,
   expenseBalances,
   financeStore,
+  nextAllowanceForPlan,
+  openChoreBonusByMember,
+  paidThisMonthCents,
+  payAllChoresForMember,
   pruneFinanceMember,
   setAllowancePaid,
+  setChoreLogPaid,
   suggestedSettlements,
+  undoPayChores,
   type AllowancePlan,
   type Expense,
   type FinancePerson,
@@ -45,7 +54,7 @@ describe('family finances', () => {
   });
 
   it('puts the payout status on the due date and retains it across schedule changes until reopened', () => {
-    financeStore.set({ plans: [plan], paid: [], expenses: [] });
+    financeStore.set({ plans: [plan], paid: [], expenses: [], chores: [], choreLogs: [], splidGroups: [] });
     const period = dates('2026-02-01', '2026-03-01');
     const [due] = allowanceEntries(financeStore.get(), period);
     const [open] = expandAllowanceCalendar(period);
@@ -67,6 +76,9 @@ describe('family finances', () => {
       plans: [{ ...plan, firstDate: '2026-12-25', frequency: 'weekly' }],
       paid: [],
       expenses: [expense(anna, [sam], 501)],
+      chores: [],
+      choreLogs: [],
+      splidGroups: [],
     });
     expect(allowanceEntries(financeStore.get(), dates('2026-12-20', '2027-01-02')).map((item) => item.date)).toEqual([
       '2026-12-25',
@@ -101,5 +113,56 @@ describe('family finances', () => {
       { title: 'Diner', date: '2026-12-05', cents: 1550, payer: anna, participants: [anna, { name: 'Sam' }] },
     ]);
     expect(expensesFromSheet(rows, 'Urlaub', []).expenses[0].id).toBe(result.expenses[0].id);
+  });
+
+  it('builds an allowance timeline with past, next countdown and upcoming dates', () => {
+    const weeklyPlan: AllowancePlan = { memberId: anna.id, cents: 500, firstDate: '2026-11-06', frequency: 'weekly' };
+    const today = parseYmd('2026-12-06'); // Sunday
+    // Current period's Friday was 2026-12-04 (2 days ago) -> unpaid means it is 'current' and overdue (-2)
+    const unpaidTimeline = allowanceTimeline({ plans: [weeklyPlan], paid: [] }, today, { pastPeriods: 2, futurePeriods: 2 });
+    expect(unpaidTimeline.map((item) => [item.date, item.phase, item.daysFromToday])).toEqual([
+      ['2026-11-20', 'past', -16],
+      ['2026-11-27', 'past', -9],
+      ['2026-12-04', 'current', -2],
+      ['2026-12-11', 'upcoming', 5],
+      ['2026-12-18', 'upcoming', 12],
+    ]);
+
+    // Once 2026-12-04 is paid, 2026-12-11 (+5 days) becomes the 'current' next target
+    const paidDec4 = { memberId: anna.id, cents: 500, date: '2026-12-04', period: 'week:2026-11-30', paidOn: '2026-12-04' };
+    const nextInfo = nextAllowanceForPlan(weeklyPlan, today, [paidDec4]);
+    expect(nextInfo.next.date).toBe('2026-12-11');
+    expect(nextInfo.daysUntilNext).toBe(5);
+    expect(daysBetweenYmd('2026-12-06', '2026-12-11')).toBe(5);
+
+    const paidTimeline = allowanceTimeline({ plans: [weeklyPlan], paid: [paidDec4] }, today, { pastPeriods: 1, futurePeriods: 1 });
+    expect(paidTimeline.map((item) => [item.date, item.phase, Boolean(item.paidOn)])).toEqual([
+      ['2026-12-04', 'past', true],
+      ['2026-12-11', 'current', false],
+      ['2026-12-18', 'upcoming', false],
+    ]);
+  });
+
+  it('tracks earnable chores, bonus payouts, undo, monthly totals and member pruning', () => {
+    const chore = { id: 'c1', title: 'Müll rausbringen', cents: 150, icon: '🗑️' };
+    financeStore.set((cur) => ({ ...cur, chores: [chore] }));
+    const log1 = completeChore(chore, anna.id, '2026-12-05');
+    const log2 = completeChore(chore, anna.id, '2026-12-06');
+
+    expect(openChoreBonusByMember(financeStore.get().choreLogs).get(anna.id)).toEqual({ cents: 300, count: 2 });
+
+    setChoreLogPaid(log1.id, true);
+    expect(openChoreBonusByMember(financeStore.get().choreLogs).get(anna.id)).toEqual({ cents: 150, count: 1 });
+
+    const paidIds = payAllChoresForMember(anna.id);
+    expect(paidIds).toEqual([log2.id]);
+    expect(openChoreBonusByMember(financeStore.get().choreLogs).get(anna.id)).toBeUndefined();
+    expect(paidThisMonthCents(financeStore.get(), new Date())).toBe(300);
+
+    undoPayChores(paidIds);
+    expect(openChoreBonusByMember(financeStore.get().choreLogs).get(anna.id)).toEqual({ cents: 150, count: 1 });
+
+    pruneFinanceMember(anna.id);
+    expect(financeStore.get().choreLogs).toEqual([]);
   });
 });

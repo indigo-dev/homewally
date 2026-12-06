@@ -5,7 +5,10 @@ import { packWapp } from './pack-wapp.mjs';
 
 const ID = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+const PREVIEW_SIGNATURES = {
+  png: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+  jpg: Buffer.from([255, 216, 255]),
+};
 const CATEGORIES = ['focus', 'family', 'home', 'utilities'];
 const PERMISSIONS = ['storage', 'family:read', 'calendar:read', 'network', 'voice'];
 const MAX_BYTES = 2_000_000;
@@ -38,8 +41,12 @@ export function readWapps(root) {
       ) {
         throw new Error(`${id}: invalid entry, category or permissions.`);
       }
-      const preview = manifest.preview === 'preview.png' && get(manifest.preview);
-      if (!preview || !preview.subarray(0, 8).equals(PNG)) throw new Error(`${id}: a valid preview.png is required.`);
+      const previewType = /^preview\.(png|jpg)$/.exec(manifest.preview)?.[1];
+      const preview = previewType && get(manifest.preview);
+      const signature = PREVIEW_SIGNATURES[previewType];
+      if (!preview || !preview.subarray(0, signature.length).equals(signature)) {
+        throw new Error(`${id}: a valid preview.png or preview.jpg is required.`);
+      }
       if (archive.byteLength > MAX_BYTES || files.length > 200) throw new Error(`${id}: package exceeds 2 MB or 200 files.`);
       if (bundled.includes(id) && manifest.permissions.includes('network')) {
         throw new Error(`${id}: bundled Wapps cannot request network access.`);
@@ -51,7 +58,7 @@ export function readWapps(root) {
           official: official.includes(id),
           bundled: bundled.includes(id),
           category: manifest.category,
-          preview: `previews/${name}.png`,
+          preview: `previews/${name}.${previewType}`,
           file: `packages/${name}.wapp`,
           bytes: archive.byteLength,
           sha256: createHash('sha256').update(archive).digest('hex'),
@@ -130,7 +137,13 @@ export function wappsCatalog(root, native = false) {
             }
             res.setHeader(
               'Content-Type',
-              path.endsWith('.json') ? 'application/json' : path.endsWith('.png') ? 'image/png' : 'application/octet-stream',
+              path.endsWith('.json')
+                ? 'application/json'
+                : path.endsWith('.png')
+                  ? 'image/png'
+                  : path.endsWith('.jpg')
+                    ? 'image/jpeg'
+                    : 'application/octet-stream',
             );
             res.end(body);
           }

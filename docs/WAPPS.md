@@ -131,7 +131,7 @@ npm run pack:wapp -- wapps/study-timer
 
 Danach in HomeWally **Einstellungen → Wapps → „Wapp hinzufügen (.wapp)…“** antippen und `study-timer.wapp` wählen.
 
-Der Katalog-Build erwartet eine englische Beschreibung und einen englischen Namen (`description.en` und `name.en`), einen Autor, eine Version im Format `x.y.z`, `preview.png` und eine Kategorie (`focus`, `family`, `home` oder `utilities`). Die Website unter `/wapps/` und die Wapp-Detailseiten werden zusammen mit dem Web-Build veröffentlicht. Die [Anleitung für Einreichungen](../CONTRIBUTING.md) beschreibt den Pull-Request-Ablauf.
+Der Katalog-Build erwartet eine englische Beschreibung und einen englischen Namen (`description.en` und `name.en`), einen Autor, eine Version im Format `x.y.z`, ein Vorschaubild (`preview.png` oder `preview.jpg`) und eine Kategorie (`focus`, `family`, `home` oder `utilities`). Die Website unter `/wapps/` und die Wapp-Detailseiten werden zusammen mit dem Web-Build veröffentlicht. Die [Anleitung für Einreichungen](../CONTRIBUTING.md) beschreibt den Pull-Request-Ablauf.
 
 Für native Plattformen erzeugt `npm run build:native` den Web-Build mit den in `wapps/catalog.json` ausgewählten Paketversionen. Der Android-Workflow nutzt diesen Build vor `cap sync android`. Ein zukünftiger iOS-Build verwendet denselben Schritt und benötigt für den QR-Scanner die passende Kamera-Beschreibung in `Info.plist`.
 
