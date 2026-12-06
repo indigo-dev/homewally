@@ -3,132 +3,86 @@ import qrcode from 'qrcode-generator';
 import pkg from '../../package.json';
 import { GlyphIcon } from '../components/Icon';
 import type { ModuleId } from '../components/ModuleNav';
-import { updateGamesSettings, useGamesSettings } from '../games/store';
 import { locale, t, useLanguage } from '../i18n';
 import { playSound } from '../lib/sounds';
-import { pickLocalized, type MiniAppPermission } from '../modules/manifest';
-import { activateBundledWapp, useMiniApps } from '../modules/miniAppsStore';
-import { BUILTIN_MODULE_DEFS, isAnyModuleEnabled, setModuleEnabled, toMiniAppModuleId } from '../modules/registry';
+import type { MiniAppPermission } from '../modules/manifest';
+import { installBundledWapp, updateBundledWappPermissions } from '../modules/miniAppsStore';
+import { isMiniAppModuleId } from '../modules/registry';
 import { isNative } from '../native/launcher';
-import { useStore } from '../store';
-import { builtInCategories, catalogModules } from './builtInCatalog';
-import { bundledCatalog, publicWappUrl, WAPP_CATEGORIES, wappStoreUrl, type CatalogWapp, type WappCategory } from './catalog';
+import { publicWappUrl, WAPP_CATEGORIES, wappStoreUrl, type WappCategory } from './catalog';
+import { filterWappEntries, readWappEntries, type StoreEntry, type WappModuleId } from './entries';
+import { setBuiltInWappInstalled, useInstalledWapps } from './lifecycle';
 import { WappInstallDialog } from './WappInstallDialog';
+import { WappUninstallDialog } from './WappUninstallDialog';
 import './wapps-store.css';
 
-interface StoreEntry {
-  id: string;
-  module: ModuleId;
-  name: string;
-  description: string;
-  icon: string;
-  preview: string;
-  category: WappCategory;
-  author: string;
-  official: boolean;
-  androidOnly?: boolean;
-  pack?: CatalogWapp;
-}
-
-function readEntries(): StoreEntry[] {
-  return [
-    ...bundledCatalog.map((pack) => ({
-      id: pack.manifest.id,
-      module: toMiniAppModuleId(pack.manifest.id),
-      name: pickLocalized(pack.manifest.name, pack.manifest.id),
-      description: pickLocalized(pack.manifest.description),
-      icon: pack.manifest.icon,
-      preview: pack.preview,
-      category: pack.category,
-      author: pack.manifest.author ?? 'HomeWally',
-      official: pack.official,
-      pack,
-    })),
-    ...catalogModules.map((module) => ({
-      id: module,
-      module,
-      name: t(`nav.${module}`),
-      description: t(`settings.miniApps.descriptions.${module}`),
-      icon: BUILTIN_MODULE_DEFS.find(({ id }) => id === module)?.icon ?? '📱',
-      preview: `previews/built-in/${module}.jpg`,
-      category: builtInCategories[module],
-      author: 'HomeWally',
-      official: true,
-      androidOnly: module === 'apps',
-    })),
-  ];
-}
-
 interface AppActions {
-  enabled: (entry: StoreEntry) => boolean;
+  installed: ReadonlySet<WappModuleId>;
   permissions: (id: string) => MiniAppPermission[] | undefined;
-  activate: (entry: StoreEntry) => void;
   open: (id: ModuleId) => void;
 }
 
 export function AppWappsStore({ onOpenModule }: { onOpenModule: (id: ModuleId) => void }) {
-  const { settings, updateSettings } = useStore();
-  const games = useGamesSettings();
-  const miniApps = useMiniApps();
+  const { installed, packages } = useInstalledWapps();
   return (
     <WappsStore
       app={{
-        enabled: (entry) => isAnyModuleEnabled(entry.module, settings.schoolEnabled, games.enabled, miniApps),
-        permissions: (id) => miniApps.installed.find(({ manifest }) => manifest.id === id)?.grantedPermissions,
-        activate: (entry) =>
-          setModuleEnabled(entry.module, true, {
-            setSchool: (schoolEnabled) => updateSettings({ schoolEnabled }),
-            setGames: (enabled) => updateGamesSettings({ enabled }),
-          }),
+        installed,
+        permissions: (id) => packages.find(({ manifest, enabled }) => enabled && manifest.id === id)?.grantedPermissions,
         open: onOpenModule,
       }}
     />
   );
 }
 
+type Feedback = 'installSuccess' | 'installFailed' | 'uninstallSuccess' | 'permissionsSaved';
+
 export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
-  useLanguage();
-  const entries = readEntries();
+  const lang = useLanguage();
+  const entries = useMemo(() => readWappEntries(lang), [lang]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<WappCategory | ''>('');
+  const [installedOnly, setInstalledOnly] = useState(false);
   const [selectedId, setSelectedId] = useState(page || undefined);
-  const [pending, setPending] = useState<StoreEntry | null>(null);
+  const [pending, setPending] = useState<{ entry: StoreEntry; editPermissions: boolean } | null>(null);
+  const [removing, setRemoving] = useState<StoreEntry | null>(null);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<'success' | 'error'>();
+  const [feedback, setFeedback] = useState<Feedback>();
   const viewRef = useRef<HTMLElement>(null);
   const listScroll = useRef(0);
   const root = wappStoreUrl();
   const externalPage = app === undefined;
-  const needle = query.trim().toLocaleLowerCase(locale());
-  const filtered = entries.filter(
-    (entry) =>
-      (!category || category === entry.category) &&
-      [entry.name, entry.description, entry.author].some((value) => value.toLocaleLowerCase(locale()).includes(needle)),
+  const installed = app?.installed;
+  const activeFilters = Boolean(query.trim() || category);
+  const filtered = useMemo(
+    () => filterWappEntries(entries, query, category, installedOnly ? installed : undefined),
+    [entries, query, category, installedOnly, installed],
   );
   const detail = entries.find(({ id }) => id === selectedId);
-  const enabled = detail && app?.enabled(detail);
+  const detailInstalled = Boolean(detail && installed?.has(detail.module));
 
   useLayoutEffect(() => {
-    const scroll = viewRef.current?.closest('.wapps-in-app, .settings-body');
+    const scroll = viewRef.current?.closest('.settings-body');
     if (scroll) scroll.scrollTop = selectedId ? 0 : listScroll.current;
   }, [selectedId]);
 
   const pick = (id?: string) => {
-    if (id && !selectedId) listScroll.current = viewRef.current?.closest('.wapps-in-app, .settings-body')?.scrollTop ?? 0;
+    if (id && !selectedId) listScroll.current = viewRef.current?.closest('.settings-body')?.scrollTop ?? 0;
     setSelectedId(id);
     setFeedback(undefined);
   };
 
-  const activatePackage = async (permissions: MiniAppPermission[]) => {
+  const savePackage = async (permissions: MiniAppPermission[]) => {
     if (!pending || busy) return;
     setBusy(true);
     setFeedback(undefined);
     try {
-      await activateBundledWapp(pending.id, permissions);
+      if (pending.editPermissions) updateBundledWappPermissions(pending.entry.id, permissions);
+      else await installBundledWapp(pending.entry.id, permissions);
       playSound('eventSaved');
-      setFeedback('success');
+      setFeedback(pending.editPermissions ? 'permissionsSaved' : 'installSuccess');
     } catch {
-      setFeedback('error');
+      setFeedback('installFailed');
     } finally {
       setBusy(false);
       setPending(null);
@@ -136,7 +90,7 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
   };
 
   return (
-    <section className="wapps-store" ref={viewRef} aria-label={t('wappsStore.title')}>
+    <section className={`wapps-store${externalPage ? '' : ' wapps-store--settings'}`} ref={viewRef} aria-label={t('wappsStore.title')}>
       {externalPage && (
         <header className="wapps-store-header">
           <a className="wapps-store-home" href={new URL('./', document.baseURI).href}>
@@ -154,31 +108,35 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
           backHref={externalPage ? root.href : undefined}
           onBack={() => pick()}
           available={Boolean(app && (!detail.androidOnly || isNative))}
-          enabled={Boolean(enabled)}
+          installed={detailInstalled}
           feedback={feedback}
           onAction={() => {
             if (!app) return;
-            if (enabled) app.open(detail.module);
-            else if (detail.pack) setPending(detail);
+            if (detailInstalled) app.open(detail.module);
+            else if (detail.pack) setPending({ entry: detail, editPermissions: false });
             else {
-              app.activate(detail);
+              if (isMiniAppModuleId(detail.module)) return;
+              setBuiltInWappInstalled(detail.module, true);
               playSound('eventSaved');
-              setFeedback('success');
+              setFeedback('installSuccess');
             }
           }}
-          onPermissions={app && detail.pack && enabled ? () => setPending(detail) : undefined}
+          onPermissions={detail.pack && detailInstalled ? () => setPending({ entry: detail, editPermissions: true }) : undefined}
+          onUninstall={detailInstalled ? () => setRemoving(detail) : undefined}
         />
       ) : (
         <>
-          <div className="wapps-store-intro">
-            <span className="wapps-store-orb" aria-hidden>
-              <GlyphIcon glyph="🛍️" name="wappStore" />
-            </span>
-            <div className="wapps-store-intro-text">
-              <h1>{t('wappsStore.title')}</h1>
-              <p>{t(externalPage ? 'wappsStore.previewIntro' : 'wappsStore.includedIntro')}</p>
+          {externalPage && (
+            <div className="wapps-store-intro">
+              <span className="wapps-store-orb" aria-hidden>
+                <GlyphIcon glyph="🛍️" name="wappStore" />
+              </span>
+              <div className="wapps-store-intro-text">
+                <h1>{t('wappsStore.title')}</h1>
+                <p>{t('wappsStore.previewIntro')}</p>
+              </div>
             </div>
-          </div>
+          )}
           <div className="wapps-store-tools">
             <label className="wapps-store-search">
               <GlyphIcon glyph="⌕" name="wappSearch" />
@@ -191,9 +149,19 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
                 onChange={(event) => setQuery(event.target.value)}
               />
             </label>
+            {app && (
+              <button
+                type="button"
+                className="wapp-filter wapp-store-installed-filter"
+                aria-pressed={installedOnly}
+                onClick={() => setInstalledOnly((value) => !value)}
+              >
+                <GlyphIcon glyph="✓" name="wappCheck" /> {t('wappsStore.onlyInstalled')}
+              </button>
+            )}
             <div className="wapps-store-filters" role="group" aria-label={t('wappsStore.category')}>
               <button type="button" className="wapp-filter" aria-pressed={category === ''} onClick={() => setCategory('')}>
-                {t('common.all')}
+                {t(app ? 'wappsStore.allCategories' : 'common.all')}
               </button>
               {WAPP_CATEGORIES.map((item) => (
                 <button key={item} type="button" className="wapp-filter" aria-pressed={category === item} onClick={() => setCategory(item)}>
@@ -207,8 +175,10 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
               <span className="wapps-store-orb" aria-hidden>
                 <GlyphIcon glyph="🛍️" name="wappStore" />
               </span>
-              <strong>{t(selectedId ? 'wappsStore.missing' : 'wappsStore.empty')}</strong>
-              {(query || category) && (
+              <strong>
+                {t(selectedId ? 'wappsStore.missing' : installedOnly && !activeFilters ? 'wappsStore.noneInstalled' : 'wappsStore.empty')}
+              </strong>
+              {activeFilters && (
                 <button
                   className="wapp-action"
                   type="button"
@@ -220,6 +190,11 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
                   {t('common.reset')}
                 </button>
               )}
+              {installedOnly && !activeFilters && (
+                <button className="wapp-action wapp-action--accent" type="button" onClick={() => setInstalledOnly(false)}>
+                  {t('wappsStore.allWapps')}
+                </button>
+              )}
             </div>
           )}
           <div className="wapps-store-grid">
@@ -227,7 +202,8 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
               <WappCard
                 key={entry.id}
                 entry={entry}
-                featured={index === 0 && !needle && !category}
+                featured={index === 0 && !activeFilters && !installedOnly}
+                installed={Boolean(installed?.has(entry.module))}
                 href={externalPage ? new URL(`${entry.id}/`, root).href : undefined}
                 onOpen={() => pick(entry.id)}
               />
@@ -235,15 +211,25 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
           </div>
         </>
       )}
-      {pending?.pack && (
+      {pending?.entry.pack && (
         <WappInstallDialog
-          manifest={pending.pack.manifest}
-          initialPermissions={app?.permissions(pending.id)}
-          action={t(app?.enabled(pending) ? 'common.save' : 'wappsStore.activate')}
+          manifest={pending.entry.pack.manifest}
+          initialPermissions={app?.permissions(pending.entry.id)}
+          editPermissions={pending.editPermissions}
           busy={busy}
-          onConfirm={(permissions) => void activatePackage(permissions)}
+          onConfirm={(permissions) => void savePackage(permissions)}
           onClose={() => {
             if (!busy) setPending(null);
+          }}
+        />
+      )}
+      {removing && (
+        <WappUninstallDialog
+          entry={removing}
+          onClose={() => setRemoving(null)}
+          onUninstalled={() => {
+            setRemoving(null);
+            setFeedback('uninstallSuccess');
           }}
         />
       )}
@@ -251,7 +237,19 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
   );
 }
 
-function WappCard({ entry, featured, href, onOpen }: { entry: StoreEntry; featured: boolean; href?: string; onOpen: () => void }) {
+function WappCard({
+  entry,
+  featured,
+  installed,
+  href,
+  onOpen,
+}: {
+  entry: StoreEntry;
+  featured: boolean;
+  installed: boolean;
+  href?: string;
+  onOpen: () => void;
+}) {
   const action = (
     <>
       {t('wappsStore.details')} <GlyphIcon glyph="›" name="forward" />
@@ -283,10 +281,22 @@ function WappCard({ entry, featured, href, onOpen }: { entry: StoreEntry; featur
               {action}
             </button>
           )}
-          <span className="wapps-store-author">{entry.androidOnly ? 'Android' : entry.author}</span>
+          {installed ? (
+            <InstalledBadge />
+          ) : (
+            <span className="wapps-store-author">{entry.androidOnly ? t('wappsStore.androidOnly') : entry.author}</span>
+          )}
         </div>
       </div>
     </article>
+  );
+}
+
+function InstalledBadge() {
+  return (
+    <span className="wapps-store-installed">
+      <GlyphIcon glyph="✓" name="wappCheck" /> {t('wappsStore.installed')}
+    </span>
   );
 }
 
@@ -294,22 +304,28 @@ function WappDetail({
   entry,
   backHref,
   onBack,
-  enabled,
+  installed,
   available,
   feedback,
   onAction,
   onPermissions,
+  onUninstall,
 }: {
   entry: StoreEntry;
   backHref?: string;
   onBack: () => void;
-  enabled: boolean;
+  installed: boolean;
   available: boolean;
-  feedback?: 'success' | 'error';
+  feedback?: Feedback;
   onAction: () => void;
   onPermissions?: () => void;
+  onUninstall?: () => void;
 }) {
   const link = publicWappUrl(entry.id).href;
+  const primaryAction = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (feedback === 'uninstallSuccess') primaryAction.current?.focus({ preventScroll: true });
+  }, [feedback]);
   const qr = useMemo(() => {
     const image = qrcode(0, 'M');
     image.addData(link);
@@ -346,10 +362,11 @@ function WappDetail({
           <p>{entry.description}</p>
           {available && (
             <div className="wapps-store-detail-actions">
-              <button type="button" className="wapp-action wapp-action--accent" onClick={onAction}>
-                <GlyphIcon glyph={enabled ? '›' : '✓'} name={enabled ? 'forward' : 'wappCheck'} />
-                {t(enabled ? 'wappsStore.open' : 'wappsStore.activate')}
+              <button ref={primaryAction} type="button" className="wapp-action wapp-action--accent" onClick={onAction}>
+                <GlyphIcon glyph={installed ? '›' : '+'} name={installed ? 'forward' : 'wappPlus'} />
+                {t(installed ? 'wappsStore.open' : 'wappsStore.install')}
               </button>
+              {installed && <InstalledBadge />}
               {onPermissions && (
                 <button type="button" className="wapp-action" onClick={onPermissions}>
                   {t('wappsStore.managePermissions')}
@@ -357,10 +374,15 @@ function WappDetail({
               )}
             </div>
           )}
+          {onUninstall && (
+            <button type="button" className="wapp-action wapp-action--danger" onClick={onUninstall}>
+              <GlyphIcon glyph="−" name="wappRemove" /> {t('wappsStore.uninstall')}
+            </button>
+          )}
           {feedback && (
-            <p className={`wapps-store-feedback wapps-store-feedback--${feedback}`} role="status">
-              {feedback === 'success' && <GlyphIcon glyph="✓" name="wappCheck" />}
-              {t(feedback === 'success' ? 'wappsStore.activationSuccess' : 'settings.miniApps.installFailed')}
+            <p className={`wapps-store-feedback wapps-store-feedback--${feedback === 'installFailed' ? 'error' : 'success'}`} role="status">
+              {feedback !== 'installFailed' && <GlyphIcon glyph="✓" name="wappCheck" />}
+              {t(`wappsStore.${feedback}`)}
             </p>
           )}
         </div>

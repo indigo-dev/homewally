@@ -351,6 +351,20 @@ describe('full backup export & import', () => {
     expect(m.todosMod.todos.get()[0].id).toBe('existing');
   });
 
+  it('backs up content kept after uninstalling a bundled Wapp without reinstalling it on restore', async () => {
+    const source = await loadModules();
+    await source.miniAppsMod.installBundledWapp('study-timer', []);
+    source.miniAppsMod.writeMiniAppStateKey('study-timer', 'minutesToday', 30);
+    source.miniAppsMod.uninstallBundledWapp('study-timer');
+    const raw = JSON.parse(JSON.stringify(source.backup.buildBackup(defaultConfig())));
+
+    const target = await loadModules();
+    target.backup.applyBackup(target.backup.parseBackup(raw), () => {});
+    expect(target.miniAppsMod.miniAppsStore.get().installed).toEqual([]);
+    await target.miniAppsMod.installBundledWapp('study-timer', []);
+    expect(target.miniAppsMod.readMiniAppState('study-timer')).toEqual({ minutesToday: 30 });
+  });
+
   it('stays backward-compatible with older data backups that predate power and voice.wakeWord', async () => {
     const m = await loadModules();
     m.voiceMod.updateVoiceSettings({ apiKey: 'KEEP-KEY', wakeWord: true });

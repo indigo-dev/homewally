@@ -64,7 +64,6 @@ export interface MiniAppsState {
 
 const VALID_ID = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const DB_NAME = 'homewally-miniapps';
-const STORE_NAME = 'packages';
 const MAX_STATE_JSON_CHARS = 512 * 1024;
 
 function parseInstalled(raw: unknown): InstalledMiniApp | null {
@@ -280,37 +279,27 @@ export function restoreAllMiniAppStates(raw: unknown): void {
   });
 }
 
-/* ---------------- IndexedDB storage for `.wma` file bundles */
+/* ---------------- installation and permissions for bundled Wapps */
 
-function openDb(): Promise<IDBDatabase> {
-  if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(STORE_NAME)) req.result.createObjectStore(STORE_NAME);
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+function wappPermissions(manifest: MiniAppManifest, grantedPermissions: readonly MiniAppPermission[]): MiniAppPermission[] {
+  return ['storage', ...manifest.permissions.filter((perm) => perm !== 'storage' && grantedPermissions.includes(perm))];
 }
 
-export async function activateBundledWapp(id: string, grantedPermissions: MiniAppPermission[]): Promise<void> {
+export async function installBundledWapp(id: string, grantedPermissions: MiniAppPermission[]): Promise<void> {
   const pkg = await loadBundledWapp(id);
   if (!pkg) throw new Error('This Wapp is not included in the app bundle.');
   const { manifest } = pkg;
   miniAppsStore.set((cur) => {
+    const previous = cur.installed.find((item) => item.manifest.id === id);
+    if (previous?.enabled) return cur;
     const entry: InstalledMiniApp = {
       manifest,
       enabled: true,
       installedAt: Date.now(),
-      grantedPermissions: ['storage', ...manifest.permissions.filter((perm) => perm !== 'storage' && grantedPermissions.includes(perm))],
+      grantedPermissions: wappPermissions(manifest, grantedPermissions),
       source: 'bundled',
     };
-    const exists = cur.installed.some((x) => x.manifest.id === manifest.id);
-    return {
-      ...cur,
-      installed: exists ? cur.installed.map((x) => (x.manifest.id === manifest.id ? entry : x)) : [...cur.installed, entry],
-    };
+    return { ...cur, installed: [...cur.installed.filter((item) => item.manifest.id !== id), entry] };
   });
 }
 
@@ -318,14 +307,16 @@ export async function loadMiniAppFiles(id: string): Promise<Map<string, Uint8Arr
   return (await loadBundledWapp(id))?.files ?? null;
 }
 
-export function setInstalledMiniAppEnabled(id: string, enabled: boolean) {
+export function updateBundledWappPermissions(id: string, permissions: MiniAppPermission[]): void {
   miniAppsStore.set((cur) => ({
     ...cur,
-    installed: cur.installed.map((m) => (m.manifest.id === id ? { ...m, enabled } : m)),
+    installed: cur.installed.map((m) =>
+      m.manifest.id === id && m.enabled ? { ...m, grantedPermissions: wappPermissions(m.manifest, permissions) } : m,
+    ),
   }));
 }
 
-export async function uninstallMiniApp(id: string): Promise<void> {
+export function uninstallBundledWapp(id: string): void {
   miniAppsStore.set((cur) => ({
     ...cur,
     installed: cur.installed.filter((m) => m.manifest.id !== id),
@@ -336,22 +327,6 @@ export async function uninstallMiniApp(id: string): Promise<void> {
     delete next[id];
     return next;
   });
-  storage.remove(stateKey(id));
-  try {
-    const db = await openDb();
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).delete(id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    } finally {
-      db.close();
-    }
-  } catch {
-    // IndexedDB may be unavailable in Node unit tests
-  }
 }
 
 export async function deleteMiniAppsDatabase(): Promise<void> {

@@ -69,16 +69,11 @@ const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'Setti
 const AppsModule = lazyNamed(() => import('./apps/AppsModule'), 'AppsModule');
 const GamesModule = lazyNamed(() => import('./games/GamesModule'), 'GamesModule');
 const MiniAppHost = lazyNamed(() => import('./modules/MiniAppHost'), 'MiniAppHost');
-const AppWappsStore = lazyNamed<'AppWappsStore', { onOpenModule: (id: ModuleId) => void }>(
-  () => import('./wapps/WappsStore'),
-  'AppWappsStore',
-);
 const OnboardingWizard = lazyNamed(() => import('./components/OnboardingWizard'), 'OnboardingWizard');
 // Most-visited modules & Settings preload first so opening panels never stalls after boot.
 const LAZY = [
   CalendarModule,
   SettingsPanel,
-  AppWappsStore,
   TodoBoard,
   ShoppingModule,
   BirthdaysModule,
@@ -98,7 +93,6 @@ const LAZY = [
   MiniAppHost,
 ];
 const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLoaded: () => boolean }>> = {
-  wappStore: AppWappsStore,
   calendar: CalendarModule,
   weather: WeatherModule,
   timetable: TimetableModule,
@@ -126,7 +120,7 @@ export function App() {
   const onboarding = useOnboardingOpen(config);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() => members.length === 0 && !onboarding.open);
   useOnboardingRequest(() => setSettingsOpen(false));
-  const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>();
+  const [settingsView, setSettingsView] = useState<{ tab?: SettingsTab; revision: number }>({ revision: 0 });
   const [extSettingsTarget, setExtSettingsTarget] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [dashEditing, setDashEditing] = useState(false);
@@ -439,7 +433,7 @@ export function App() {
   );
 
   const openSettings = (tab?: SettingsTab) => {
-    setSettingsTab(tab);
+    setSettingsView((current) => ({ tab, revision: current.revision + 1 }));
     setSettingsOpen(true);
   };
 
@@ -470,11 +464,6 @@ export function App() {
       <div className="app">
         <ErrorBoundary label={errorLabel} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>
-            {module === 'wappStore' && (
-              <main className="wapps-in-app">
-                <AppWappsStore onOpenModule={goModule} />
-              </main>
-            )}
             {module === 'dashboard' && (
               <>
                 <ModuleHeader
@@ -644,8 +633,7 @@ export function App() {
           }}
           onOpenWappStore={() => {
             setFrame(null);
-            setSettingsOpen(false);
-            goModule('wappStore');
+            openSettings('wappStore');
           }}
           onStartScreensaver={startScreensaver}
           onStopScreensaver={stopScreensaver}
@@ -701,8 +689,8 @@ export function App() {
       {settingsOpen && (
         <Suspense fallback={null}>
           <SettingsPanel
-            key={settingsTab}
-            initialTab={settingsTab}
+            key={settingsView.revision}
+            initialTab={settingsView.tab}
             wakeWordTest={{ quiet: quietNow, voiceBusy: voiceActive, error: wakeTestError, onSessionChange: setWakeTestId }}
             onOpenWapp={(id) => {
               setSettingsOpen(false);

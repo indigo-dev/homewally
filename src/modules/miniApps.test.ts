@@ -117,6 +117,39 @@ describe('Wapp stores, order, and registry helpers', () => {
     vi.resetModules();
   });
 
+  it('uninstalls and reinstalls bundled and built-in Wapps while retaining personal content', async () => {
+    const [store, lifecycle, registry, config, games] = await Promise.all([
+      import('./miniAppsStore'),
+      import('../wapps/lifecycle'),
+      import('./registry'),
+      import('../lib/config'),
+      import('../games/store'),
+    ]);
+    const installed = (id: string) =>
+      registry.isAnyModuleEnabled(id, config.configStore.get().settings.schoolEnabled, games.gamesSettingsStore.get().enabled);
+    expect(installed('finance')).toBe(false);
+    for (const id of ['finance', 'timetable', 'games'] as const) {
+      lifecycle.setBuiltInWappInstalled(id, true);
+      expect(installed(id)).toBe(true);
+      lifecycle.uninstallWapp(id);
+      expect(installed(id)).toBe(false);
+    }
+    store.setBuiltInMiniAppMembers('meds', ['member-1']);
+    lifecycle.uninstallWapp('meds');
+    expect(store.miniAppsStore.get().builtInMembers?.meds).toEqual(['member-1']);
+    await store.installBundledWapp('study-timer', []);
+    store.writeMiniAppStateKey('study-timer', 'sessions', 3);
+    store.updateMiniAppWidget('study-timer', { metric: '25' });
+    lifecycle.uninstallWapp('miniapp:study-timer');
+    expect(installed('miniapp:study-timer')).toBe(false);
+    expect(store.miniAppWidgetStore.get()['study-timer']).toBeUndefined();
+    store.updateBundledWappPermissions('study-timer', []);
+    expect(installed('miniapp:study-timer')).toBe(false);
+    await store.installBundledWapp('study-timer', []);
+    expect(installed('miniapp:study-timer')).toBe(true);
+    expect(store.readMiniAppState('study-timer')).toEqual({ sessions: 3 });
+  });
+
   it('tracks built-in toggles, external widget snapshots, and module ordering safely', async () => {
     const [storeMod, regMod, navMod] = await Promise.all([
       import('./miniAppsStore'),
@@ -136,6 +169,11 @@ describe('Wapp stores, order, and registry helpers', () => {
     expect(storeMod.readMiniAppState('study-timer')).toEqual({ sessions: 3 });
     storeMod.updateMiniAppWidget('study-timer', { metric: '25', unit: 'min', items: [{ text: 'Mathe', meta: '25m' }] });
     expect(storeMod.miniAppWidgetStore.get()['study-timer']).toMatchObject({ metric: '25', unit: 'min' });
+
+    // Older orders can contain the removed navigation shortcut.
+    navMod.moduleOrderStore.restore(['wappStore', 'shopping', 'todos']);
+    expect(navMod.moduleOrderStore.get().slice(0, 3)).toEqual(['shopping', 'todos', 'calendar']);
+    expect(navMod.moduleOrderStore.get()).not.toContain('wappStore');
 
     // Reordering helper swaps adjacent sortable entries cleanly
     const before = navMod.moduleOrderStore.get().slice(0, 3);

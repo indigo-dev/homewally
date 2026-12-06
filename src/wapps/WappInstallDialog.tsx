@@ -7,24 +7,28 @@ import './wapps-store.css';
 export function WappInstallDialog({
   manifest,
   initialPermissions = [],
-  action,
+  editPermissions,
   busy,
   onConfirm,
   onClose,
 }: {
   manifest: MiniAppManifest;
   initialPermissions?: MiniAppPermission[];
-  action: string;
+  editPermissions: boolean;
   busy: boolean;
   onConfirm: (permissions: MiniAppPermission[]) => void;
   onClose: () => void;
 }) {
   return (
-    <Modal onClose={onClose} label={t('settings.miniApps.installDialogTitle')} dismissible={!busy}>
+    <Modal
+      onClose={onClose}
+      label={t(editPermissions ? 'wappsStore.managePermissions' : 'wappsStore.installDialogTitle')}
+      dismissible={!busy}
+    >
       <PermissionForm
         manifest={manifest}
         initialPermissions={initialPermissions}
-        action={action}
+        action={t(editPermissions ? 'common.save' : 'wappsStore.install')}
         busy={busy}
         onConfirm={onConfirm}
         onClose={onClose}

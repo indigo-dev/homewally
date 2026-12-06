@@ -1,7 +1,7 @@
 import type { BuiltInModuleId } from '../components/ModuleNav';
 import type { WappCategory } from './catalog';
 
-export type CatalogModule = Exclude<BuiltInModuleId, 'dashboard' | 'calendar' | 'wappStore'>;
+export type CatalogModule = Exclude<BuiltInModuleId, 'dashboard' | 'calendar'>;
 
 export const builtInCategories = {
   timetable: 'focus',

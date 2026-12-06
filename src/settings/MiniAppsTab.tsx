@@ -1,311 +1,316 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { ConfirmDialog } from '../components/ConfirmDialog';
-import { GlyphIcon, type IconName } from '../components/Icon';
-import { MODULES, moduleOrderStore, moveModuleInOrder, moveModuleToIndex, type ModuleId } from '../components/ModuleNav';
-import { updateGamesSettings, useGamesSettings } from '../games/store';
-import { t, useLanguage } from '../i18n';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RowPointerEvent } from 'react';
+import { GlyphIcon } from '../components/Icon';
+import { Modal, useModalClose } from '../components/Modal';
+import { moduleOrderStore, moveModuleInOrder, moveModuleToIndex, type ModuleId } from '../components/ModuleNav';
+import { locale, t, useLanguage } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
-import { pickLocalized } from '../modules/manifest';
-import { uninstallMiniApp, useMiniApps, type InstalledMiniApp } from '../modules/miniAppsStore';
-import {
-  BUILTIN_MINI_APP_DEFS,
-  CORE_MODULES_INFO_IDS,
-  isAnyModuleEnabled,
-  isMiniAppModuleId,
-  setModuleEnabled,
-  toMiniAppModuleId,
-} from '../modules/registry';
-import { useStore } from '../store';
-import { Group, Switch } from './controls';
+import { wappStoreUrl } from '../wapps/catalog';
+import { installedWappsInOrder, readWappEntries, type StoreEntry } from '../wapps/entries';
+import { useInstalledWapps } from '../wapps/lifecycle';
+import { WappUninstallDialog } from '../wapps/WappUninstallDialog';
+import './miniapps-tab.css';
 
 interface DragState {
   id: ModuleId;
   pointerId: number;
   startY: number;
-  fromIdx: number;
-  targetIdx: number;
-  mids: number[];
-  rowHeight: number;
   lastY: number;
+  from: number;
+  target: number;
+  midpoints: number[];
+  rowStep: number;
+  scroller: HTMLElement | null;
+  scrollStart: number;
+  edgeTop: number;
+  edgeBottom: number;
 }
 
-/** Settings -> Mini-Apps: enable/disable & reorder modules via drag-and-drop, and install/remove `.wma` Mini-Apps. */
-export function MiniAppsTab() {
-  const { settings, updateSettings } = useStore();
-  const games = useGamesSettings();
-  const miniApps = useMiniApps();
+export function MiniAppsTab({ onBrowse }: { onBrowse: () => void }) {
+  const { installed } = useInstalledWapps();
   const order = usePersisted(moduleOrderStore);
   const lang = useLanguage();
-  const rowRefs = useRef(new Map<ModuleId, HTMLDivElement>());
-  const dragRef = useRef<DragState | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const catalog = useMemo(() => readWappEntries(lang), [lang]);
+  const entries = useMemo(() => installedWappsInOrder(catalog, installed, order), [catalog, installed, order]);
+  const ids = useMemo(() => entries.map(({ module }) => module), [entries]);
+  const rowRefs = useRef(new Map<ModuleId, HTMLLIElement>());
+  const heading = useRef<HTMLHeadingElement>(null);
+  const drag = useRef<DragState | null>(null);
+  const frame = useRef<number | null>(null);
+  const [shifting, setShifting] = useState<{ id: ModuleId; from: number; target: number; rowStep: number } | null>(null);
+  const [managing, setManaging] = useState<StoreEntry | null>(null);
+  const [removing, setRemoving] = useState<StoreEntry | null>(null);
+  const [removed, setRemoved] = useState<StoreEntry | null>(null);
+  const manageIndex = managing ? ids.indexOf(managing.module) : -1;
 
-  const [removing, setRemoving] = useState<InstalledMiniApp | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [dragPreview, setDragPreview] = useState<{ id: ModuleId; fromIdx: number; targetIdx: number; rowHeight: number } | null>(null);
-
-  const builtInMap = useMemo(
-    () => new Map<ModuleId, (typeof BUILTIN_MINI_APP_DEFS)[number]>(BUILTIN_MINI_APP_DEFS.map((m) => [m.id, m])),
+  useEffect(
+    () => () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    },
     [],
   );
-  const extMap = useMemo(() => new Map(miniApps.installed.map((m) => [toMiniAppModuleId(m.manifest.id), m])), [miniApps.installed]);
 
-  // All sortable module IDs currently present on this device (built-in + installed external `.wma`)
-  const allSortableIds = useMemo<ModuleId[]>(
-    () => [
-      ...new Set<ModuleId>([
-        ...order.filter((id) => builtInMap.has(id) || extMap.has(id)),
-        ...BUILTIN_MINI_APP_DEFS.map((m) => m.id),
-        ...miniApps.installed.map((m) => toMiniAppModuleId(m.manifest.id)),
-      ]),
-    ],
-    [order, builtInMap, extMap, miniApps.installed],
+  useLayoutEffect(() => {
+    if (removed) heading.current?.focus({ preventScroll: true });
+  }, [removed]);
+
+  const move = (id: ModuleId, index: number, by: -1 | 1) => {
+    if (index + by < 0 || index + by >= ids.length) return;
+    moveModuleInOrder(id, by, ids);
+    playSound('shopPop');
+  };
+
+  const onDragStart = (event: RowPointerEvent<HTMLButtonElement>, id: ModuleId, from: number) => {
+    if (event.button !== 0 || drag.current || ids.length < 2) return;
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    const boxes = ids.map((item) => rowRefs.current.get(item)!.getBoundingClientRect());
+    const scroller = event.currentTarget.closest<HTMLElement>('.settings-body');
+    const bounds = scroller?.getBoundingClientRect();
+    const edgeTop = (bounds?.top ?? 0) + 52;
+    const edgeBottom = (bounds?.bottom ?? window.innerHeight) - 52;
+    const startY = event.clientY;
+    drag.current = {
+      id,
+      pointerId: event.pointerId,
+      startY,
+      lastY: startY,
+      from,
+      target: from,
+      midpoints: boxes.map((box) => box.top + box.height / 2),
+      rowStep: boxes[1].top - boxes[0].top,
+      scroller,
+      scrollStart: scroller?.scrollTop ?? 0,
+      edgeTop,
+      edgeBottom,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    haptic('tap');
+    setShifting({ id, from, target: from, rowStep: drag.current.rowStep });
+  };
+
+  const updateDrag = () => {
+    frame.current = null;
+    const current = drag.current;
+    if (!current) return;
+    const { scroller, lastY, edgeTop, edgeBottom } = current;
+    const scrollBefore = scroller?.scrollTop ?? 0;
+    if (scroller) {
+      if (lastY < edgeTop) scroller.scrollTop -= Math.min(20, (edgeTop - lastY) / 4);
+      else if (lastY > edgeBottom) scroller.scrollTop += Math.min(20, (lastY - edgeBottom) / 4);
+    }
+    const scrollNow = scroller?.scrollTop ?? 0;
+    const dy = lastY - current.startY + scrollNow - current.scrollStart;
+    const row = rowRefs.current.get(current.id);
+    if (row) row.style.setProperty('--wapp-row-drag', `${dy}px`);
+    const center = current.midpoints[current.from] + dy;
+    let target = current.from;
+    for (let i = 0; i < current.midpoints.length; i++) {
+      if (i < current.from && center < current.midpoints[i]) {
+        target = i;
+        break;
+      }
+      if (i > current.from && center > current.midpoints[i]) target = i;
+    }
+    if (target !== current.target) {
+      current.target = target;
+      setShifting({ id: current.id, from: current.from, target, rowStep: current.rowStep });
+      haptic('tap');
+    }
+    if (scrollNow !== scrollBefore) frame.current = requestAnimationFrame(updateDrag);
+  };
+
+  const onDragMove = (event: RowPointerEvent<HTMLButtonElement>) => {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current.lastY = event.clientY;
+    if (frame.current === null) frame.current = requestAnimationFrame(updateDrag);
+  };
+
+  const finishDrag = (event: RowPointerEvent<HTMLButtonElement>, commit: boolean) => {
+    const current = drag.current;
+    if (current?.pointerId !== event.pointerId) return;
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    if (commit) {
+      current.lastY = event.clientY;
+      updateDrag();
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    }
+    frame.current = null;
+    drag.current = null;
+    rowRefs.current.get(current.id)?.style.removeProperty('--wapp-row-drag');
+    setShifting(null);
+    if (commit && current.target !== current.from) {
+      moveModuleToIndex(current.id, current.target, ids);
+      playSound('shopPop');
+    }
+  };
+
+  const browse = (
+    <button className="wapp-manage-action wapp-manage-browse" type="button" onClick={onBrowse}>
+      <GlyphIcon glyph="🛍️" name="wappStore" /> {t('settings.miniApps.discover')}
+    </button>
   );
 
-  useEffect(() => {
-    return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-    };
-  }, []);
-
-  const clearDragTransforms = () => {
-    for (const el of rowRefs.current.values()) el.style.transform = '';
-  };
-
-  const onDragStart = (id: ModuleId, idx: number) => (e: RPointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 || allSortableIds.length < 2) return;
-    e.preventDefault();
-    // Snapshot row midpoints once at drag start (never measure DOM during pointermove)
-    const mids: number[] = [];
-    let rowHeight = 62;
-    for (let i = 0; i < allSortableIds.length; i++) {
-      const r = rowRefs.current.get(allSortableIds[i])?.getBoundingClientRect();
-      mids.push(r ? r.top + r.height / 2 : 0);
-      if (allSortableIds[i] === id && r) rowHeight = r.height;
-    }
-    dragRef.current = {
-      id,
-      pointerId: e.pointerId,
-      startY: e.clientY,
-      lastY: e.clientY,
-      fromIdx: idx,
-      targetIdx: idx,
-      mids,
-      rowHeight,
-    };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    haptic('tap');
-    setDragPreview({ id, fromIdx: idx, targetIdx: idx, rowHeight });
-  };
-
-  const onDragMove = (e: RPointerEvent<HTMLButtonElement>) => {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    d.lastY = e.clientY;
-    if (rafRef.current !== null) return;
-    rafRef.current = requestAnimationFrame(() => {
-      rafRef.current = null;
-      const cur = dragRef.current;
-      if (!cur) return;
-      const dy = cur.lastY - cur.startY;
-      const rowEl = rowRefs.current.get(cur.id);
-      if (rowEl) rowEl.style.transform = `translate3d(0, ${dy}px, 0) scale(1.015)`;
-
-      const draggedCenter = cur.mids[cur.fromIdx] + dy;
-      let nextIdx = cur.fromIdx;
-      for (let i = 0; i < cur.mids.length; i++) {
-        if (i < cur.fromIdx && draggedCenter < cur.mids[i]) {
-          nextIdx = i;
-          break;
-        }
-        if (i > cur.fromIdx && draggedCenter > cur.mids[i]) nextIdx = i;
-      }
-      if (nextIdx !== cur.targetIdx) {
-        cur.targetIdx = nextIdx;
-        haptic('tap');
-        setDragPreview({ id: cur.id, fromIdx: cur.fromIdx, targetIdx: nextIdx, rowHeight: cur.rowHeight });
-      }
-    });
-  };
-
-  const finishDrag = (e: RPointerEvent<HTMLButtonElement>, commit: boolean) => {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
-    dragRef.current = null;
-    clearDragTransforms();
-    setDragPreview(null);
-    if (commit && d.targetIdx !== d.fromIdx) {
-      playSound('shopPop');
-      moveModuleToIndex(d.id, d.targetIdx, allSortableIds);
-    }
-  };
-
-  const onDragEnd = (e: RPointerEvent<HTMLButtonElement>) => finishDrag(e, true);
-  const onDragCancel = (e: RPointerEvent<HTMLButtonElement>) => finishDrag(e, false);
-
-  const confirmUninstall = async () => {
-    if (!removing) return;
-    setBusy(true);
-    try {
-      await uninstallMiniApp(removing.manifest.id);
-      playSound('shopPop');
-      setRemoving(null);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
-    <div className="form">
-      <Group title={t('settings.miniApps.coreTitle')} note={t('settings.miniApps.coreNote')}>
-        <div className="miniapps-core-pills">
-          {CORE_MODULES_INFO_IDS.map((id) => {
-            const mod = MODULES.find((m) => m.id === id);
-            if (!mod) return null;
-            return (
-              <span key={id} className="miniapps-core-pill">
-                <GlyphIcon glyph={mod.icon} name={mod.id} />
-                <strong>{mod.label}</strong>
-                <small className="muted">{t('settings.miniApps.coreBadge')}</small>
-              </span>
-            );
-          })}
+    <section className="wapp-management" aria-labelledby="installed-wapps-title">
+      <header className="wapp-management-header">
+        <div>
+          <h3 id="installed-wapps-title" ref={heading} tabIndex={-1}>
+            {t('settings.miniApps.installedTitle')}
+          </h3>
+          <p>{t('settings.miniApps.installedCount', { n: entries.length })}</p>
         </div>
-      </Group>
-
-      <Group title={t('settings.miniApps.activeTitle')} note={t('settings.miniApps.activeNote')}>
-        <div className={`set-card miniapps-list ${dragPreview ? 'miniapps-sorting' : ''}`}>
-          {allSortableIds.map((id, idx) => {
-            const isExt = isMiniAppModuleId(id);
-            const builtIn = !isExt ? builtInMap.get(id) : undefined;
-            const ext = isExt ? extMap.get(id) : undefined;
-            if (!builtIn && !ext) return null;
-
-            const active = isAnyModuleEnabled(id, settings.schoolEnabled, games.enabled, miniApps);
-            const icon = ext ? ext.manifest.icon : builtIn!.icon;
-            const name = ext ? pickLocalized(ext.manifest.name, ext.manifest.id, lang) : t(`nav.${builtIn!.id}`);
-            const desc = ext
-              ? pickLocalized(ext.manifest.description, '', lang)
-              : builtIn && builtIn.id !== 'dashboard' && builtIn.id !== 'calendar'
-                ? t(`settings.miniApps.descriptions.${builtIn.id}`)
-                : '';
-            const sub = ext
-              ? `${ext.manifest.version}${ext.manifest.widget ? ` · ${t('settings.miniApps.hasWidget')}` : ''}`
-              : builtIn!.widgets.length > 0
-                ? t('settings.miniApps.widgetsCount', { n: builtIn!.widgets.length })
-                : t('settings.miniApps.noWidgets');
-
-            const isDragged = dragPreview?.id === id;
-            let shiftY = 0;
-            if (dragPreview && !isDragged) {
-              if (dragPreview.fromIdx < dragPreview.targetIdx && idx > dragPreview.fromIdx && idx <= dragPreview.targetIdx) {
-                shiftY = -dragPreview.rowHeight;
-              } else if (dragPreview.fromIdx > dragPreview.targetIdx && idx >= dragPreview.targetIdx && idx < dragPreview.fromIdx) {
-                shiftY = dragPreview.rowHeight;
+        {entries.length > 0 && browse}
+      </header>
+      <div role="status" className="visually-hidden">
+        {removed ? t('settings.miniApps.removed', { name: removed.name }) : ''}
+      </div>
+      {entries.length > 0 ? (
+        <>
+          <p className="wapp-manage-sort-note">{t('settings.miniApps.sortNote')}</p>
+          <ul className={`wapp-manage-list${shifting ? ' sorting' : ''}`} aria-label={t('settings.miniApps.installedTitle')}>
+            {entries.map((entry, index) => {
+              const { module, name, category, preview } = entry;
+              const dragging = shifting?.id === module;
+              let offset = 0;
+              if (!dragging && shifting) {
+                if (index > shifting.from && index <= shifting.target) offset = -shifting.rowStep;
+                else if (index < shifting.from && index >= shifting.target) offset = shifting.rowStep;
               }
-            }
-
-            return (
-              <div
-                key={id}
-                ref={(el) => {
-                  if (el) rowRefs.current.set(id, el);
-                  else rowRefs.current.delete(id);
-                }}
-                className={`set-row miniapp-row ${active ? 'active' : ''} ${isDragged ? 'dragging' : ''}`}
-                style={!isDragged && shiftY !== 0 ? { transform: `translate3d(0, ${shiftY}px, 0)` } : undefined}
-              >
-                <div className="miniapp-row-main">
+              return (
+                <li
+                  ref={(node) => {
+                    if (node) rowRefs.current.set(module, node);
+                    else rowRefs.current.delete(module);
+                  }}
+                  className={`wapp-manage-row${dragging ? ' dragging' : ''}`}
+                  style={offset ? { translate: `0 ${offset}px` } : undefined}
+                  key={module}
+                >
                   <button
                     type="button"
-                    className="miniapp-drag-handle"
-                    aria-label={`${name}: ${t('settings.miniApps.dragHint')}`}
-                    title={t('settings.miniApps.dragHint')}
-                    onPointerDown={onDragStart(id, idx)}
+                    className="wapp-manage-icon-button wapp-manage-grip"
+                    aria-label={t('settings.miniApps.dragHint', { name })}
+                    disabled={ids.length < 2}
+                    onPointerDown={(event) => onDragStart(event, module, index)}
                     onPointerMove={onDragMove}
-                    onPointerUp={onDragEnd}
-                    onPointerCancel={onDragCancel}
-                    onLostPointerCapture={onDragCancel}
-                    onKeyDown={(e) => {
-                      if (e.key === 'ArrowUp' && idx > 0) {
-                        e.preventDefault();
-                        playSound('shopPop');
-                        moveModuleInOrder(id, -1, allSortableIds);
-                      } else if (e.key === 'ArrowDown' && idx < allSortableIds.length - 1) {
-                        e.preventDefault();
-                        playSound('shopPop');
-                        moveModuleInOrder(id, 1, allSortableIds);
-                      }
+                    onPointerUp={(event) => finishDrag(event, true)}
+                    onPointerCancel={(event) => finishDrag(event, false)}
+                    onLostPointerCapture={(event) => finishDrag(event, false)}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                      event.preventDefault();
+                      move(module, index, event.key === 'ArrowUp' ? -1 : 1);
                     }}
                   >
-                    <svg viewBox="0 0 16 20" width="14" height="18" aria-hidden>
-                      <circle cx="5" cy="4" r="1.5" />
-                      <circle cx="11" cy="4" r="1.5" />
-                      <circle cx="5" cy="10" r="1.5" />
-                      <circle cx="11" cy="10" r="1.5" />
-                      <circle cx="5" cy="16" r="1.5" />
-                      <circle cx="11" cy="16" r="1.5" />
-                    </svg>
+                    <GlyphIcon glyph="⠿" name="wappGrip" />
                   </button>
-                  <span className="miniapp-row-icon" aria-hidden>
-                    {ext ? icon : <GlyphIcon glyph={icon} name={builtIn!.id as IconName} />}
-                  </span>
-                  <div className="miniapp-row-body">
-                    <div className="miniapp-row-head">
-                      <strong className="miniapp-row-title">{name}</strong>
-                      {ext && <small className="miniapp-badge">.wapp</small>}
-                      <small className="miniapp-meta-pill">{sub}</small>
-                    </div>
-                    {desc && <p className="miniapp-row-desc">{desc}</p>}
+                  <img className="wapp-manage-cover" src={wappStoreUrl(preview).href} alt="" loading="lazy" />
+                  <div className="wapp-manage-name">
+                    <strong>{name}</strong>
+                    <small>{t(`wappsStore.categories.${category}`)}</small>
                   </div>
-                </div>
-                <div className="miniapp-row-controls">
-                  {ext && (
-                    <button
-                      type="button"
-                      className="miniapp-remove"
-                      aria-label={`${t('settings.miniApps.removeConfirm')} – ${name}`}
-                      onClick={() => setRemoving(ext)}
-                    >
-                      <GlyphIcon glyph="🗑️" name="wappRemove" />
-                      {t('settings.miniApps.removeConfirm')}
-                    </button>
-                  )}
-                  <Switch
-                    checked={active}
-                    label={name}
-                    onChange={(on) => {
-                      playSound('shopPop');
-                      setModuleEnabled(id, on, {
-                        setSchool: (v) => updateSettings({ schoolEnabled: v }),
-                        setGames: (v) => updateGamesSettings({ enabled: v }),
-                      });
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
+                  <button
+                    type="button"
+                    className="wapp-manage-icon-button wapp-manage-options"
+                    aria-label={t('settings.miniApps.manage', { name })}
+                    title={t('settings.miniApps.manage', { name })}
+                    aria-haspopup="dialog"
+                    onClick={() => setManaging(entry)}
+                  >
+                    <span className="wapp-manage-options-label">{t('settings.miniApps.manageAction')}</span>
+                    <GlyphIcon glyph="⋯" name="wappMore" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <div className="wapp-manage-empty">
+          <span className="wapp-manage-orb" aria-hidden>
+            <GlyphIcon glyph="🧩" name="miniApps" />
+          </span>
+          <strong>{t('wappsStore.noneInstalled')}</strong>
+          <p>{t('settings.miniApps.emptyNote')}</p>
+          {browse}
         </div>
-      </Group>
-
-      {removing && (
-        <ConfirmDialog
-          title={t('settings.miniApps.removeTitle', { name: pickLocalized(removing.manifest.name, removing.manifest.id, lang) })}
-          confirmLabel={t('settings.miniApps.removeConfirm')}
-          busy={busy}
-          onConfirm={() => void confirmUninstall()}
-          onClose={() => setRemoving(null)}
-        >
-          <p>{t('settings.miniApps.removeNote')}</p>
-        </ConfirmDialog>
       )}
+      {managing && manageIndex >= 0 && (
+        <Modal label={t('settings.miniApps.manage', { name: managing.name })} onClose={() => setManaging(null)}>
+          <ManageActions
+            entry={managing}
+            index={manageIndex}
+            count={ids.length}
+            onMove={(by) => move(managing.module, manageIndex, by)}
+            onRemove={() => {
+              setManaging(null);
+              setRemoving(managing);
+            }}
+            onClose={() => setManaging(null)}
+          />
+        </Modal>
+      )}
+      {removing && (
+        <WappUninstallDialog
+          entry={removing}
+          onClose={() => setRemoving(null)}
+          onUninstalled={() => {
+            setRemoving(null);
+            setRemoved(removing);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function ManageActions({
+  entry,
+  index,
+  count,
+  onMove,
+  onRemove,
+  onClose,
+}: {
+  entry: StoreEntry;
+  index: number;
+  count: number;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}) {
+  const close = useModalClose(onClose);
+  return (
+    <div className="modal wapp-manage-sheet">
+      <div className="wapp-manage-sheet-heading">
+        <img className="wapp-manage-cover" src={wappStoreUrl(entry.preview).href} alt="" />
+        <div>
+          <h3>{entry.name}</h3>
+          <p role="status">
+            {t('settings.miniApps.position', { position: (index + 1).toLocaleString(locale()), total: count.toLocaleString(locale()) })}
+          </p>
+        </div>
+      </div>
+      {count > 1 && (
+        <div className="wapp-manage-sheet-move">
+          <button type="button" className="wapp-manage-action" disabled={index === 0} onClick={() => onMove(-1)}>
+            <GlyphIcon glyph="↑" name="wappUp" /> {t('settings.miniApps.moveUp')}
+          </button>
+          <button type="button" className="wapp-manage-action" disabled={index === count - 1} onClick={() => onMove(1)}>
+            <GlyphIcon glyph="↓" name="wappDown" /> {t('settings.miniApps.moveDown')}
+          </button>
+        </div>
+      )}
+      <div className="wapp-manage-sheet-footer">
+        <button type="button" className="wapp-manage-action wapp-manage-danger" onClick={onRemove}>
+          <GlyphIcon glyph="−" name="wappRemove" /> {t('wappsStore.uninstall')}
+        </button>
+        <button type="button" className="wapp-manage-action" onClick={close} autoFocus>
+          {t('common.done')}
+        </button>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,74 @@
+import type { ModuleId } from '../components/ModuleNav';
+import { getLanguage, locale, t } from '../i18n';
+import { pickLocalized } from '../modules/manifest';
+import { BUILTIN_MODULE_DEFS, toMiniAppModuleId } from '../modules/registry';
+import { builtInCategories, catalogModules, type CatalogModule } from './builtInCatalog';
+import { bundledCatalog, type CatalogWapp, type WappCategory } from './catalog';
+
+export type WappModuleId = CatalogModule | `miniapp:${string}`;
+
+export interface StoreEntry {
+  id: string;
+  module: WappModuleId;
+  name: string;
+  description: string;
+  icon: string;
+  preview: string;
+  category: WappCategory;
+  author: string;
+  official: boolean;
+  androidOnly?: boolean;
+  pack?: CatalogWapp;
+}
+
+export function readWappEntries(lang = getLanguage()): StoreEntry[] {
+  return [
+    ...bundledCatalog.map((pack) => ({
+      id: pack.manifest.id,
+      module: toMiniAppModuleId(pack.manifest.id),
+      name: pickLocalized(pack.manifest.name, pack.manifest.id, lang),
+      description: pickLocalized(pack.manifest.description, '', lang),
+      icon: pack.manifest.icon,
+      preview: pack.preview,
+      category: pack.category,
+      author: pack.manifest.author ?? 'HomeWally',
+      official: pack.official,
+      pack,
+    })),
+    ...catalogModules.map((module) => ({
+      id: module,
+      module,
+      name: t(`nav.${module}`),
+      description: t(`settings.miniApps.descriptions.${module}`),
+      icon: BUILTIN_MODULE_DEFS.find(({ id }) => id === module)?.icon ?? '📱',
+      preview: `previews/built-in/${module}.jpg`,
+      category: builtInCategories[module],
+      author: 'HomeWally',
+      official: true,
+      androidOnly: module === 'apps',
+    })),
+  ];
+}
+
+export function filterWappEntries(
+  entries: readonly StoreEntry[],
+  query: string,
+  category: WappCategory | '',
+  installed?: ReadonlySet<ModuleId>,
+) {
+  const language = locale();
+  const needle = query.trim().toLocaleLowerCase(language);
+  return entries.filter(
+    (entry) =>
+      (!installed || installed.has(entry.module)) &&
+      (!category || category === entry.category) &&
+      (!needle || [entry.name, entry.description, entry.author].some((value) => value.toLocaleLowerCase(language).includes(needle))),
+  );
+}
+
+export function installedWappsInOrder(entries: readonly StoreEntry[], installed: ReadonlySet<ModuleId>, order: readonly ModuleId[]) {
+  const byModule = new Map<ModuleId, StoreEntry>(
+    entries.filter(({ module }) => installed.has(module)).map((entry) => [entry.module, entry]),
+  );
+  return [...new Set([...order, ...byModule.keys()])].flatMap((module) => byModule.get(module) ?? []);
+}

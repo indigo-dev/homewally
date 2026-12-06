@@ -2,7 +2,7 @@
 
 HomeWally besteht aus einem festen **Kern** (**Übersicht** & **Kalender** inkl. Personenfilter, Themes, Sounds, Sprachsteuerung und Backup) und modularen **Wapps**.
 
-Der **Wapps Store** ist Teil der Hauptnavigation in der Web-App und unter Android. Beide Builds bringen den Katalog und die Wapp-Pakete mit. Unter **Einstellungen → Wapps** lassen sich aktive Bereiche verwalten und sortieren. Ein QR-Code zur Wapp führt zu ihrer öffentlichen Web-Vorschau.
+In der Web-App und unter Android findest du den **Wapps Store** unter **Einstellungen → Wapps → Store**. Beide Builds bringen den Katalog und die Wapp-Pakete mit. Im Store kannst du Wapps installieren, filtern und deinstallieren. Im Reiter **Installiert** sortierst du die Wapps für die Hauptnavigation und kannst sie über **Verwalten** deinstallieren. Deine gespeicherten Inhalte sind bei einer Neuinstallation wieder verfügbar. Ein QR-Code zur Wapp führt zu ihrer öffentlichen Web-Vorschau.
 
 ---
 
@@ -129,7 +129,7 @@ Unter [`wapps/study-timer`](../wapps/study-timer/) liegt eine vollständige, lau
 npm run pack:wapp -- wapps/study-timer
 ```
 
-Zum Testen `npm run dev` starten und die Wapp im **Wapps Store** aktivieren. Der Build erzeugt das benötigte Paket selbst.
+Zum Testen `npm run dev` starten und die Wapp unter **Einstellungen → Wapps → Store** installieren. Der Build erzeugt das benötigte Paket selbst.
 
 Der Katalog-Build erwartet eine englische Beschreibung und einen englischen Namen (`description.en` und `name.en`), einen Autor, eine Version im Format `x.y.z`, ein Vorschaubild (`preview.png` oder `preview.jpg`) und eine Kategorie (`focus`, `family`, `home` oder `utilities`). Die Website unter `/wapps/` und die Wapp-Detailseiten werden zusammen mit dem Web-Build veröffentlicht. Die [Anleitung für Einreichungen](../CONTRIBUTING.md) beschreibt den Pull-Request-Ablauf.
 

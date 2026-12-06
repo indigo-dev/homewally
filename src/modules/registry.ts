@@ -1,14 +1,7 @@
 import type { BuiltInModuleId, ModuleId } from '../components/ModuleNav';
 import { isNative } from '../native/launcher';
 import type { WidgetType } from '../lib/dashboard';
-import {
-  isBuiltInMiniAppEnabled,
-  miniAppsStore,
-  setBuiltInMiniAppEnabled,
-  setInstalledMiniAppEnabled,
-  type MiniAppsState,
-  type ToggleableBuiltInId,
-} from './miniAppsStore';
+import { isBuiltInMiniAppEnabled, miniAppsStore, type MiniAppsState } from './miniAppsStore';
 
 export type BuiltInMiniAppSettingsId =
   'timetable' | 'todos' | 'shopping' | 'meds' | 'waste' | 'cycle' | 'meals' | 'training' | 'study' | 'weather' | 'frame' | 'games' | 'apps';
@@ -16,7 +9,7 @@ export type MiniAppSettingsPluginId = BuiltInMiniAppSettingsId | `ext:${string}`
 export type MiniAppSettingsTabId = `miniapp:${MiniAppSettingsPluginId}`;
 
 export interface CoreModuleMeta {
-  id: Exclude<BuiltInModuleId, 'wappStore'>;
+  id: BuiltInModuleId;
   icon: string;
   core: boolean;
   widgets: readonly WidgetType[];
@@ -28,7 +21,7 @@ export interface CoreModuleMeta {
 
 /**
  * Architectural map of HomeWally's Core (`dashboard`, `calendar`) and pluggable built-in Mini-Apps.
- * Core modules stay always active; Mini-Apps can be toggled/reordered and plug their settings into Settings -> Mini-Apps.
+ * Core modules stay always active; installed Wapps can be reordered and contribute settings to the sidebar.
  */
 export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'dashboard', icon: '🏠', core: true, widgets: ['clock'] },
@@ -60,7 +53,6 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
 ];
 
 export const BUILTIN_MINI_APP_DEFS: readonly CoreModuleMeta[] = BUILTIN_MODULE_DEFS.filter((m) => !m.core);
-export const CORE_MODULES_INFO_IDS: readonly BuiltInModuleId[] = BUILTIN_MODULE_DEFS.filter((m) => m.core).map((m) => m.id);
 
 export const isMiniAppSettingsTab = (tab: string): tab is MiniAppSettingsTabId => tab.startsWith('miniapp:');
 export const miniAppSettingsPluginOf = (tab: MiniAppSettingsTabId): MiniAppSettingsPluginId =>
@@ -111,7 +103,7 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
 
 export const isMiniAppModuleId = (id: string): id is `miniapp:${string}` => id.startsWith('miniapp:');
 export const miniAppIdOf = (id: string): string => (isMiniAppModuleId(id) ? id.slice('miniapp:'.length) : id);
-export const toMiniAppModuleId = (miniAppId: string): ModuleId => `miniapp:${miniAppId}`;
+export const toMiniAppModuleId = (miniAppId: string): `miniapp:${string}` => `miniapp:${miniAppId}`;
 
 /** Checks whether any module (built-in or external `.wma`) is currently active on this device. */
 export function isAnyModuleEnabled(
@@ -126,18 +118,4 @@ export function isAnyModuleEnabled(
   }
   if (id === 'apps' && !isNative) return false;
   return isBuiltInMiniAppEnabled(id, miniApps, schoolEnabled, gamesEnabled);
-}
-
-export function setModuleEnabled(
-  id: string,
-  enabled: boolean,
-  deps: { setSchool: (on: boolean) => void; setGames: (on: boolean) => void },
-): void {
-  if (isMiniAppModuleId(id)) {
-    setInstalledMiniAppEnabled(miniAppIdOf(id), enabled);
-    return;
-  }
-  if (id === 'timetable') deps.setSchool(enabled);
-  else if (id === 'games') deps.setGames(enabled);
-  else setBuiltInMiniAppEnabled(id as ToggleableBuiltInId, enabled);
 }
