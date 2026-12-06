@@ -105,7 +105,7 @@ export function MiniAppHost({
     hostsRef.current = app.manifest.allowedHosts;
   }, [members, app.grantedPermissions, app.manifest.id, app.manifest.allowedHosts]);
 
-  // Load package bytes from IndexedDB when opening or updating a mini-app
+  // Load the bundled package when opening or updating a mini-app.
   useEffect(() => {
     let active = true;
     loadMiniAppFiles(app.manifest.id)

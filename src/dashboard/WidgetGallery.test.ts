@@ -73,6 +73,7 @@ describe('buildGallerySections', () => {
         {
           enabled: true,
           installedAt: 1,
+          source: 'bundled',
           grantedPermissions: [],
           manifest: {
             schemaVersion: 1,

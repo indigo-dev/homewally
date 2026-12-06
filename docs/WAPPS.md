@@ -2,13 +2,13 @@
 
 HomeWally besteht aus einem festen **Kern** (**Übersicht** & **Kalender** inkl. Personenfilter, Themes, Sounds, Sprachsteuerung und Backup) und modularen **Wapps**.
 
-Unter **Einstellungen → Wapps** lassen sich Bereiche aktivieren, deaktivieren und neu sortieren. Im **Wapps Store** zeigt die Web-App den öffentlichen Katalog und unterstützt Installationen aus dem Katalog sowie den Import eigener `.wapp`-Dateien unter **Einstellungen → Wapps**. Native Builds aktivieren ausschließlich mitgelieferte Wapps und lesen deren Paketdaten aus dem App-Bundle.
+Der **Wapps Store** ist Teil der Hauptnavigation in der Web-App und unter Android. Beide Builds bringen den Katalog und die Wapp-Pakete mit. Unter **Einstellungen → Wapps** lassen sich aktive Bereiche verwalten und sortieren. Ein QR-Code zur Wapp führt zu ihrer öffentlichen Web-Vorschau.
 
 ---
 
 ## 1. Das `.wapp`-Paketformat
 
-Eine `.wapp`-Datei ist technisch ein standardmäßiges **ZIP-Archiv**. Der Store und neue Dateiimporte in der Web-App erlauben bis zu 2.000.000 Bytes pro Archiv, 20 MB entpackt und 200 Dateien.
+Eine `.wapp`-Datei ist technisch ein standardmäßiges **ZIP-Archiv**. Der Build erlaubt bis zu 2.000.000 Bytes pro Archiv, 20 MB entpackt und 200 Dateien.
 
 ```text
 meine-app.wapp (ZIP)
@@ -129,11 +129,11 @@ Unter [`wapps/study-timer`](../wapps/study-timer/) liegt eine vollständige, lau
 npm run pack:wapp -- wapps/study-timer
 ```
 
-Danach in HomeWally **Einstellungen → Wapps → „Wapp hinzufügen (.wapp)…“** antippen und `study-timer.wapp` wählen.
+Zum Testen `npm run dev` starten und die Wapp im **Wapps Store** aktivieren. Der Build erzeugt das benötigte Paket selbst.
 
 Der Katalog-Build erwartet eine englische Beschreibung und einen englischen Namen (`description.en` und `name.en`), einen Autor, eine Version im Format `x.y.z`, ein Vorschaubild (`preview.png` oder `preview.jpg`) und eine Kategorie (`focus`, `family`, `home` oder `utilities`). Die Website unter `/wapps/` und die Wapp-Detailseiten werden zusammen mit dem Web-Build veröffentlicht. Die [Anleitung für Einreichungen](../CONTRIBUTING.md) beschreibt den Pull-Request-Ablauf.
 
-Für native Plattformen erzeugt `npm run build:native` den Web-Build mit den in `wapps/catalog.json` ausgewählten Paketversionen. Der Android-Workflow nutzt diesen Build vor `cap sync android`. Ein zukünftiger iOS-Build verwendet denselben Schritt und benötigt für den QR-Scanner die passende Kamera-Beschreibung in `Info.plist`.
+`npm run build` und `npm run build:native` bündeln dieselben Wapps. Der Android-Workflow nutzt den nativen Build vor `cap sync android`. Der Web-Build veröffentlicht zusätzlich die Vorschauseiten.
 
 ---
 

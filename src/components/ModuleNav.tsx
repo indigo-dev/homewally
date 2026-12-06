@@ -11,6 +11,7 @@ import { isAnyModuleEnabled, isMiniAppModuleId, toMiniAppModuleId } from '../mod
 
 export type BuiltInModuleId =
   | 'dashboard'
+  | 'wappStore'
   | 'calendar'
   | 'timetable'
   | 'todos'
@@ -36,6 +37,7 @@ export type ModuleId = BuiltInModuleId | `miniapp:${string}`;
  */
 const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['dashboard', '🏠'],
+  ['wappStore', '🛍️'],
   ['calendar', '📅'],
   ['timetable', '🎒'],
   ['todos', '📌'],
@@ -64,7 +66,9 @@ export const MODULES: { id: BuiltInModuleId; label: string; icon: string }[] = M
 }));
 
 const ORDER_KEY = 'fc.moduleOrder';
-const SORTABLE: BuiltInModuleId[] = MODULES.filter((m) => m.id !== 'dashboard').map((m) => m.id);
+const PINNED = ['dashboard', 'wappStore'] as const;
+const isPinned = (id: ModuleId) => id === 'dashboard' || id === 'wappStore';
+const SORTABLE: BuiltInModuleId[] = MODULES.filter((m) => !isPinned(m.id)).map((m) => m.id);
 const MINIAPP_ORDER_RE = /^miniapp:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const HOLD_MS = 380;
 
@@ -114,8 +118,9 @@ export function moveModuleToIndex(id: ModuleId, targetIndex: number, candidates:
 /** position of a module in the navigation as the user sorted it */
 export const navIndex = (id: ModuleId) => {
   if (id === 'dashboard') return 0;
+  if (id === 'wappStore') return 1;
   const idx = orderStore.get().indexOf(id);
-  return idx >= 0 ? idx + 1 : orderStore.get().length + 1;
+  return idx >= 0 ? idx + PINNED.length : orderStore.get().length + PINNED.length;
 };
 
 interface Drag {
@@ -205,7 +210,7 @@ export function ModuleNav({
 
   const onPointerDown = (id: ModuleId) => (e: RPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse') onPreload?.(id);
-    if (id === 'dashboard' || e.button !== 0) return;
+    if (isPinned(id) || e.button !== 0) return;
     swallowClick.current = false;
     const r = e.currentTarget.getBoundingClientRect();
     const d: Drag = {
@@ -266,9 +271,10 @@ export function ModuleNav({
     ...extItems.map((m) => [m.id, m] as const),
   ]);
   const orderedIds: ModuleId[] = [...new Set([...order, ...extItems.map((m) => m.id)])];
-  const list = [MODULES[0], ...orderedIds.map((id) => allById.get(id)).filter((m): m is NonNullable<typeof m> => Boolean(m))].filter((m) =>
-    isAnyModuleEnabled(m.id, settings.schoolEnabled, games.enabled, miniApps),
-  );
+  const list = [...PINNED, ...orderedIds]
+    .map((id) => allById.get(id))
+    .filter((m): m is NonNullable<typeof m> => Boolean(m))
+    .filter((m) => isAnyModuleEnabled(m.id, settings.schoolEnabled, games.enabled, miniApps));
 
   const compact = list.length > 9;
 
@@ -325,12 +331,10 @@ export function ModuleNav({
             if (el) btns.current.set(m.id, el);
             else btns.current.delete(m.id);
           }}
-          className={`module-btn ${active === m.id ? 'active' : ''} ${dragging === m.id ? 'lifted' : ''} ${
-            m.id === 'dashboard' ? 'pinned' : ''
-          }`}
+          className={`module-btn ${active === m.id ? 'active' : ''} ${dragging === m.id ? 'lifted' : ''} ${isPinned(m.id) ? 'pinned' : ''}`}
           data-module={m.id}
           aria-current={active === m.id ? 'page' : undefined}
-          title={m.id === 'dashboard' ? undefined : t('nav.sortHint')}
+          title={isPinned(m.id) ? m.label : t('nav.sortHint')}
           onPointerDown={onPointerDown(m.id)}
           onPointerMove={onPointerMove}
           onPointerUp={finish}

@@ -7,6 +7,14 @@
     color: var(--text);
   }
 
+  .wapps-in-app {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
   .wapps-store {
     --store-panel: var(--sheet, var(--surface));
     --store-tint: color-mix(in srgb, var(--accent) 10%, var(--store-panel));
@@ -85,7 +93,7 @@
 
   .wapps-store-intro {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     gap: clamp(0.7rem, 2.4cqi, 1.5rem);
     padding: clamp(1rem, 3.4cqi, 2.15rem);
@@ -256,7 +264,7 @@
   .wapps-store-grid {
     display: grid;
     gap: 1.05rem;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   }
 
   .wapps-store-card,
@@ -495,144 +503,6 @@
     width: 1.2rem;
     height: 1.2rem;
     accent-color: var(--accent);
-  }
-
-  .wapp-scanner-layer {
-    padding: clamp(0.5rem, 3vw, 1.5rem);
-  }
-
-  .modal.wapp-scanner {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    width: min(38rem, 100%);
-    max-height: 100%;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--line-strong, var(--line));
-    background: var(--sheet, var(--surface));
-  }
-
-  .wapp-scanner-header {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: start;
-    gap: clamp(0.55rem, 2vw, 0.9rem);
-    padding: clamp(0.8rem, 3vw, 1.35rem);
-  }
-
-  .wapp-scanner-header h3 {
-    font-size: clamp(1.13rem, 3vw, 1.55rem);
-  }
-
-  .wapp-scanner-header p {
-    margin-top: 0.3rem;
-    font-size: 0.88rem;
-  }
-
-  .wapp-scanner-body {
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: 0 clamp(0.8rem, 3vw, 1.35rem) 0.6rem;
-  }
-
-  .wapp-scanner-footer {
-    display: flex;
-    justify-content: flex-end;
-    padding: 0.65rem clamp(0.8rem, 3vw, 1.35rem) 0.9rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .wapp-viewfinder {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-width: 0;
-    min-height: 8rem;
-    height: clamp(8rem, 44dvh, 19rem);
-    overflow: hidden;
-    isolation: isolate;
-    border: 1px solid var(--line-strong, var(--line));
-    border-radius: 0.95rem;
-    background: radial-gradient(ellipse, color-mix(in srgb, var(--accent) 14%, var(--surface-2)), var(--surface-2) 85%);
-  }
-
-  .wapp-scanner-preview {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-
-  .wapp-viewfinder-frame {
-    --finder-corner: clamp(0.9rem, 3vw, 1.55rem);
-    position: absolute;
-    inset: 50% auto auto 50%;
-    width: auto;
-    height: 74%;
-    aspect-ratio: 1;
-    transform: translate(-50%, -50%);
-    pointer-events: none;
-    border-radius: 0.4rem;
-    background:
-      linear-gradient(var(--accent), var(--accent)) top left / var(--finder-corner) 3px no-repeat,
-      linear-gradient(var(--accent), var(--accent)) top left / 3px var(--finder-corner) no-repeat,
-      linear-gradient(var(--accent), var(--accent)) top right / var(--finder-corner) 3px no-repeat,
-      linear-gradient(var(--accent), var(--accent)) top right / 3px var(--finder-corner) no-repeat,
-      linear-gradient(var(--accent), var(--accent)) bottom left / var(--finder-corner) 3px no-repeat,
-      linear-gradient(var(--accent), var(--accent)) bottom left / 3px var(--finder-corner) no-repeat,
-      linear-gradient(var(--accent), var(--accent)) bottom right / var(--finder-corner) 3px no-repeat,
-      linear-gradient(var(--accent), var(--accent)) bottom right / 3px var(--finder-corner) no-repeat;
-  }
-
-  .wapp-viewfinder-frame.is-scanning {
-    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--text) 20%, transparent);
-  }
-
-  .wapp-viewfinder-start {
-    position: relative;
-    max-width: calc(100% - 1rem);
-  }
-
-  .wapp-viewfinder .wapp-viewfinder-status {
-    position: relative;
-    padding: 0.45rem 0.7rem;
-    border-radius: 0.6rem;
-    background: var(--sheet, var(--surface));
-    color: var(--text);
-  }
-
-  .wapp-scanner-link,
-  .wapp-camera-error {
-    display: grid;
-    gap: 0.75rem;
-    padding: 0.85rem;
-    border-radius: 0.95rem;
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-  }
-
-  .wapp-scanner-link label {
-    font-size: 0.88rem;
-    font-weight: 720;
-  }
-
-  .wapp-scanner-link > div,
-  .wapp-camera-error > div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-  }
-
-  .wapp-scanner-link .wapp-store-input {
-    flex: 1 1 12rem;
-  }
-
-  .wapp-scanner .wapp-scanner-message {
-    margin-top: 0.55rem;
-    font-size: 0.88rem;
-    font-weight: 650;
   }
 
   .wapps-store-detail,

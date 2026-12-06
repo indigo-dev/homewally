@@ -1,111 +1,142 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
+import pkg from '../../package.json';
 import { GlyphIcon } from '../components/Icon';
+import type { ModuleId } from '../components/ModuleNav';
+import { updateGamesSettings, useGamesSettings } from '../games/store';
 import { locale, t, useLanguage } from '../i18n';
-import { lazyNamed } from '../lib/lazy';
 import { playSound } from '../lib/sounds';
 import { pickLocalized, type MiniAppPermission } from '../modules/manifest';
-import { activateBundledWapp, canInstallWebWapp, installMiniAppPackage, useMiniApps } from '../modules/miniAppsStore';
+import { activateBundledWapp, useMiniApps } from '../modules/miniAppsStore';
+import { BUILTIN_MODULE_DEFS, isAnyModuleEnabled, setModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import { isNative } from '../native/launcher';
-import {
-  bundledCatalog,
-  downloadCatalogWapp,
-  fetchWappsCatalog,
-  WAPP_CATEGORIES,
-  wappFromStoreLink,
-  wappStoreUrl,
-  type CatalogWapp,
-  type WappCategory,
-} from './catalog';
+import { useStore } from '../store';
+import { builtInCategories, catalogModules } from './builtInCatalog';
+import { bundledCatalog, publicWappUrl, WAPP_CATEGORIES, wappStoreUrl, type CatalogWapp, type WappCategory } from './catalog';
 import { WappInstallDialog } from './WappInstallDialog';
 import './wapps-store.css';
 
-const Scanner = lazyNamed(() => import('./WappScanner'), 'WappScanner');
-const PUBLISHED_STORE = 'https://indigo-dev.github.io/homewally/wapps/';
+interface StoreEntry {
+  id: string;
+  module: ModuleId;
+  name: string;
+  description: string;
+  icon: string;
+  preview: string;
+  category: WappCategory;
+  author: string;
+  official: boolean;
+  androidOnly?: boolean;
+  pack?: CatalogWapp;
+}
 
-type CatalogState = { status: 'loading' | 'error' } | { status: 'ready'; entries: CatalogWapp[] };
+function readEntries(): StoreEntry[] {
+  return [
+    ...bundledCatalog.map((pack) => ({
+      id: pack.manifest.id,
+      module: toMiniAppModuleId(pack.manifest.id),
+      name: pickLocalized(pack.manifest.name, pack.manifest.id),
+      description: pickLocalized(pack.manifest.description),
+      icon: pack.manifest.icon,
+      preview: pack.preview,
+      category: pack.category,
+      author: pack.manifest.author ?? 'HomeWally',
+      official: pack.official,
+      pack,
+    })),
+    ...catalogModules.map((module) => ({
+      id: module,
+      module,
+      name: t(`nav.${module}`),
+      description: t(`settings.miniApps.descriptions.${module}`),
+      icon: BUILTIN_MODULE_DEFS.find(({ id }) => id === module)?.icon ?? '📱',
+      preview: `previews/built-in/${module}.jpg`,
+      category: builtInCategories[module],
+      author: 'HomeWally',
+      official: true,
+      androidOnly: module === 'apps',
+    })),
+  ];
+}
 
-export function WappsStore({ page }: { page?: string }) {
-  const lang = useLanguage();
-  const { installed } = useMiniApps();
-  const [catalog, setCatalog] = useState<CatalogState>(() =>
-    isNative ? { status: 'ready', entries: bundledCatalog } : { status: 'loading' },
+interface AppActions {
+  enabled: (entry: StoreEntry) => boolean;
+  permissions: (id: string) => MiniAppPermission[] | undefined;
+  activate: (entry: StoreEntry) => void;
+  open: (id: ModuleId) => void;
+}
+
+export function AppWappsStore({ onOpenModule }: { onOpenModule: (id: ModuleId) => void }) {
+  const { settings, updateSettings } = useStore();
+  const games = useGamesSettings();
+  const miniApps = useMiniApps();
+  return (
+    <WappsStore
+      app={{
+        enabled: (entry) => isAnyModuleEnabled(entry.module, settings.schoolEnabled, games.enabled, miniApps),
+        permissions: (id) => miniApps.installed.find(({ manifest }) => manifest.id === id)?.grantedPermissions,
+        activate: (entry) =>
+          setModuleEnabled(entry.module, true, {
+            setSchool: (schoolEnabled) => updateSettings({ schoolEnabled }),
+            setGames: (enabled) => updateGamesSettings({ enabled }),
+          }),
+        open: onOpenModule,
+      }}
+    />
   );
-  const [attempt, setAttempt] = useState(0);
+}
+
+export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
+  useLanguage();
+  const entries = readEntries();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<WappCategory | ''>('');
   const [selectedId, setSelectedId] = useState(page || undefined);
-  const [scannerOpen, setScannerOpen] = useState(false);
-  const [pending, setPending] = useState<CatalogWapp | null>(null);
+  const [pending, setPending] = useState<StoreEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<'success' | 'error'>();
-  const installController = useRef<AbortController | null>(null);
-  const root = isNative ? new URL(PUBLISHED_STORE) : wappStoreUrl();
-  const externalPage = page !== undefined;
+  const viewRef = useRef<HTMLElement>(null);
+  const listScroll = useRef(0);
+  const root = wappStoreUrl();
+  const externalPage = app === undefined;
+  const needle = query.trim().toLocaleLowerCase(locale());
+  const filtered = entries.filter(
+    (entry) =>
+      (!category || category === entry.category) &&
+      [entry.name, entry.description, entry.author].some((value) => value.toLocaleLowerCase(locale()).includes(needle)),
+  );
+  const detail = entries.find(({ id }) => id === selectedId);
+  const enabled = detail && app?.enabled(detail);
 
-  useEffect(() => {
-    if (isNative) return;
-    const controller = new AbortController();
-    void fetchWappsCatalog(controller.signal).then(
-      (entries) => {
-        if (!controller.signal.aborted) setCatalog({ status: 'ready', entries });
-      },
-      () => {
-        if (!controller.signal.aborted) setCatalog({ status: 'error' });
-      },
-    );
-    return () => controller.abort();
-  }, [attempt]);
-  useEffect(() => () => installController.current?.abort(), []);
-
-  const filtered = useMemo(() => {
-    if (catalog.status !== 'ready') return [];
-    const needle = query.trim().toLocaleLowerCase(locale());
-    return catalog.entries.filter(
-      ({ manifest, category: key }) =>
-        (!category || category === key) &&
-        [pickLocalized(manifest.name, manifest.id, lang), pickLocalized(manifest.description, '', lang), manifest.author].some((value) =>
-          value?.toLocaleLowerCase(locale()).includes(needle),
-        ),
-    );
-  }, [catalog, category, lang, query]);
-  const detail = catalog.status === 'ready' && catalog.entries.find(({ manifest }) => manifest.id === selectedId);
-  const existing = detail ? installed.find(({ manifest }) => manifest.id === detail.manifest.id) : undefined;
-  const installExisting = pending ? installed.find(({ manifest }) => manifest.id === pending.manifest.id) : undefined;
-
-  const install = async (permissions: MiniAppPermission[]) => {
-    if (!pending || busy) return;
-    const controller = new AbortController();
-    installController.current = controller;
-    setBusy(true);
-    setFeedback(undefined);
-    try {
-      if (isNative) {
-        await activateBundledWapp(pending.manifest.id, permissions);
-      } else {
-        const pkg = await downloadCatalogWapp(pending, controller.signal);
-        if (controller.signal.aborted) return;
-        await installMiniAppPackage(pkg.manifest, pkg.files, permissions, 'catalog');
-      }
-      playSound('eventSaved');
-      setFeedback('success');
-    } catch {
-      if (!controller.signal.aborted) setFeedback('error');
-    } finally {
-      if (!controller.signal.aborted) {
-        setBusy(false);
-        setPending(null);
-      }
-    }
-  };
+  useLayoutEffect(() => {
+    const scroll = viewRef.current?.closest('.wapps-in-app, .settings-body');
+    if (scroll) scroll.scrollTop = selectedId ? 0 : listScroll.current;
+  }, [selectedId]);
 
   const pick = (id?: string) => {
+    if (id && !selectedId) listScroll.current = viewRef.current?.closest('.wapps-in-app, .settings-body')?.scrollTop ?? 0;
     setSelectedId(id);
     setFeedback(undefined);
   };
 
+  const activatePackage = async (permissions: MiniAppPermission[]) => {
+    if (!pending || busy) return;
+    setBusy(true);
+    setFeedback(undefined);
+    try {
+      await activateBundledWapp(pending.id, permissions);
+      playSound('eventSaved');
+      setFeedback('success');
+    } catch {
+      setFeedback('error');
+    } finally {
+      setBusy(false);
+      setPending(null);
+    }
+  };
+
   return (
-    <section className="wapps-store" aria-label={t('wappsStore.title')}>
+    <section className="wapps-store" ref={viewRef} aria-label={t('wappsStore.title')}>
       {externalPage && (
         <header className="wapps-store-header">
           <a className="wapps-store-home" href={new URL('./', document.baseURI).href}>
@@ -116,144 +147,111 @@ export function WappsStore({ page }: { page?: string }) {
           </a>
         </header>
       )}
-      {catalog.status === 'loading' && (
-        <p className="wapps-store-empty" role="status">
-          {t('common.loading')}
-        </p>
-      )}
-      {catalog.status === 'error' && (
-        <div className="wapps-store-empty">
-          <p role="status">{t('wappsStore.unavailable')}</p>
-          <button
-            className="wapp-action"
-            type="button"
-            onClick={() => {
-              setCatalog({ status: 'loading' });
-              setAttempt((count) => count + 1);
-            }}
-          >
-            {t('common.retry')}
-          </button>
-        </div>
-      )}
-      {catalog.status === 'ready' &&
-        (detail ? (
-          <WappDetail
-            key={detail.manifest.id}
-            entry={detail}
-            root={root}
-            page={externalPage}
-            back={() => pick()}
-            installedVersion={existing?.manifest.version}
-            canInstall={isNative || canInstallWebWapp(existing, detail.manifest, 'catalog')}
-            onInstall={() => setPending(detail)}
-            feedback={feedback}
-          />
-        ) : (
-          <>
-            <div className="wapps-store-intro">
+      {detail ? (
+        <WappDetail
+          key={detail.id}
+          entry={detail}
+          backHref={externalPage ? root.href : undefined}
+          onBack={() => pick()}
+          available={Boolean(app && (!detail.androidOnly || isNative))}
+          enabled={Boolean(enabled)}
+          feedback={feedback}
+          onAction={() => {
+            if (!app) return;
+            if (enabled) app.open(detail.module);
+            else if (detail.pack) setPending(detail);
+            else {
+              app.activate(detail);
+              playSound('eventSaved');
+              setFeedback('success');
+            }
+          }}
+          onPermissions={app && detail.pack && enabled ? () => setPending(detail) : undefined}
+        />
+      ) : (
+        <>
+          <div className="wapps-store-intro">
+            <span className="wapps-store-orb" aria-hidden>
+              <GlyphIcon glyph="🛍️" name="wappStore" />
+            </span>
+            <div className="wapps-store-intro-text">
+              <h1>{t('wappsStore.title')}</h1>
+              <p>{t(externalPage ? 'wappsStore.previewIntro' : 'wappsStore.includedIntro')}</p>
+            </div>
+          </div>
+          <div className="wapps-store-tools">
+            <label className="wapps-store-search">
+              <GlyphIcon glyph="⌕" name="wappSearch" />
+              <span className="visually-hidden">{t('wappsStore.search')}</span>
+              <input
+                className="wapp-store-input"
+                type="search"
+                placeholder={t('wappsStore.search')}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <div className="wapps-store-filters" role="group" aria-label={t('wappsStore.category')}>
+              <button type="button" className="wapp-filter" aria-pressed={category === ''} onClick={() => setCategory('')}>
+                {t('common.all')}
+              </button>
+              {WAPP_CATEGORIES.map((item) => (
+                <button key={item} type="button" className="wapp-filter" aria-pressed={category === item} onClick={() => setCategory(item)}>
+                  {t(`wappsStore.categories.${item}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+          {(selectedId || filtered.length === 0) && (
+            <div className="wapps-store-empty">
               <span className="wapps-store-orb" aria-hidden>
                 <GlyphIcon glyph="🛍️" name="wappStore" />
               </span>
-              <div className="wapps-store-intro-text">
-                <h1>{t('wappsStore.title')}</h1>
-                <p>{t(isNative ? 'wappsStore.nativeIntro' : 'wappsStore.intro')}</p>
-              </div>
-              {!externalPage && (
-                <button className="wapp-action wapp-action--accent" type="button" onClick={() => setScannerOpen(true)}>
-                  <GlyphIcon glyph="▦" name="wappQr" /> {t('wappsStore.scan')}
+              <strong>{t(selectedId ? 'wappsStore.missing' : 'wappsStore.empty')}</strong>
+              {(query || category) && (
+                <button
+                  className="wapp-action"
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setCategory('');
+                  }}
+                >
+                  {t('common.reset')}
                 </button>
               )}
             </div>
-            <div className="wapps-store-tools">
-              <label className="wapps-store-search">
-                <GlyphIcon glyph="⌕" name="wappSearch" />
-                <span className="visually-hidden">{t('wappsStore.search')}</span>
-                <input
-                  className="wapp-store-input"
-                  type="search"
-                  placeholder={t('wappsStore.search')}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </label>
-              <div className="wapps-store-filters" role="group" aria-label={t('wappsStore.category')}>
-                <button type="button" className="wapp-filter" aria-pressed={category === ''} onClick={() => setCategory('')}>
-                  {t('common.all')}
-                </button>
-                {WAPP_CATEGORIES.filter((key) => catalog.entries.some((item) => item.category === key)).map((key) => (
-                  <button type="button" className="wapp-filter" key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>
-                    {t(`wappsStore.categories.${key}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {(selectedId || filtered.length === 0) && (
-              <div className="wapps-store-empty">
-                <span aria-hidden className="wapps-store-orb">
-                  <GlyphIcon glyph="🛍️" name="wappStore" />
-                </span>
-                <strong>{t(selectedId ? 'wappsStore.missing' : 'wappsStore.empty')}</strong>
-                {(query || category) && (
-                  <button
-                    type="button"
-                    className="wapp-action"
-                    onClick={() => {
-                      setQuery('');
-                      setCategory('');
-                    }}
-                  >
-                    {t('common.reset')}
-                  </button>
-                )}
-              </div>
-            )}
-            <div className="wapps-store-grid">
-              {filtered.map((entry, index) => (
-                <WappCard
-                  key={entry.manifest.id}
-                  entry={entry}
-                  featured={index === 0 && (filtered.length === 1 || (entry.official && !query.trim() && !category))}
-                  href={externalPage ? new URL(`${entry.manifest.id}/`, root).href : undefined}
-                  onOpen={() => pick(entry.manifest.id)}
-                />
-              ))}
-            </div>
-          </>
-        ))}
-      {pending && (
+          )}
+          <div className="wapps-store-grid">
+            {filtered.map((entry, index) => (
+              <WappCard
+                key={entry.id}
+                entry={entry}
+                featured={index === 0 && !needle && !category}
+                href={externalPage ? new URL(`${entry.id}/`, root).href : undefined}
+                onOpen={() => pick(entry.id)}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {pending?.pack && (
         <WappInstallDialog
-          manifest={pending.manifest}
-          initialPermissions={installExisting?.grantedPermissions}
-          action={t(isNative ? 'wappsStore.activate' : 'settings.miniApps.installButton')}
+          manifest={pending.pack.manifest}
+          initialPermissions={app?.permissions(pending.id)}
+          action={t(app?.enabled(pending) ? 'common.save' : 'wappsStore.activate')}
           busy={busy}
-          onConfirm={(permissions) => void install(permissions)}
+          onConfirm={(permissions) => void activatePackage(permissions)}
           onClose={() => {
             if (!busy) setPending(null);
           }}
         />
       )}
-      {scannerOpen && (
-        <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
-          <Scanner
-            onClose={() => setScannerOpen(false)}
-            onCode={(value) => {
-              const id = wappFromStoreLink(value, root);
-              if (!id || catalog.status !== 'ready' || !catalog.entries.some(({ manifest }) => manifest.id === id)) return false;
-              pick(id);
-              setScannerOpen(false);
-              return true;
-            }}
-          />
-        </Suspense>
-      )}
     </section>
   );
 }
 
-function WappCard({ entry, featured, href, onOpen }: { entry: CatalogWapp; featured: boolean; href?: string; onOpen: () => void }) {
-  const { manifest } = entry;
-  const name = pickLocalized(manifest.name, manifest.id);
+function WappCard({ entry, featured, href, onOpen }: { entry: StoreEntry; featured: boolean; href?: string; onOpen: () => void }) {
   const action = (
     <>
       {t('wappsStore.details')} <GlyphIcon glyph="›" name="forward" />
@@ -267,14 +265,14 @@ function WappCard({ entry, featured, href, onOpen }: { entry: CatalogWapp; featu
       <div className="wapps-store-card-body">
         <div className="wapps-store-detail-heading">
           <span className="wapps-store-app-icon" aria-hidden>
-            {manifest.icon}
+            {entry.icon}
           </span>
           <div>
             <small>{t(`wappsStore.categories.${entry.category}`)}</small>
-            <h2>{name}</h2>
+            <h2>{entry.name}</h2>
           </div>
         </div>
-        <p>{pickLocalized(manifest.description)}</p>
+        <p>{entry.description}</p>
         <div className="wapps-store-card-actions">
           {href ? (
             <a className="wapp-action wapp-action--accent wapp-card-link" href={href}>
@@ -285,7 +283,7 @@ function WappCard({ entry, featured, href, onOpen }: { entry: CatalogWapp; featu
               {action}
             </button>
           )}
-          <span className="wapps-store-author">{manifest.author}</span>
+          <span className="wapps-store-author">{entry.androidOnly ? 'Android' : entry.author}</span>
         </div>
       </div>
     </article>
@@ -294,89 +292,75 @@ function WappCard({ entry, featured, href, onOpen }: { entry: CatalogWapp; featu
 
 function WappDetail({
   entry,
-  root,
-  page,
-  back,
-  installedVersion,
-  canInstall,
-  onInstall,
+  backHref,
+  onBack,
+  enabled,
+  available,
   feedback,
+  onAction,
+  onPermissions,
 }: {
-  entry: CatalogWapp;
-  root: URL;
-  page: boolean;
-  back: () => void;
-  installedVersion?: string;
-  canInstall: boolean;
-  onInstall: () => void;
+  entry: StoreEntry;
+  backHref?: string;
+  onBack: () => void;
+  enabled: boolean;
+  available: boolean;
   feedback?: 'success' | 'error';
+  onAction: () => void;
+  onPermissions?: () => void;
 }) {
-  const lang = useLanguage();
-  const { manifest } = entry;
-  const link = new URL(`${manifest.id}/`, root).href;
+  const link = publicWappUrl(entry.id).href;
   const qr = useMemo(() => {
     const image = qrcode(0, 'M');
     image.addData(link);
     image.make();
     return image.createDataURL(5, 20);
   }, [link]);
-  const name = pickLocalized(manifest.name, manifest.id, lang);
-  const size = new Intl.NumberFormat(locale(), { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 1 }).format(entry.bytes / 1000);
+  const back = (
+    <>
+      <GlyphIcon glyph="‹" name="back" /> {t('common.back')}
+    </>
+  );
   return (
     <article className="wapps-store-detail">
-      {page ? (
-        <a className="wapp-action wapps-store-back" href={root.href}>
-          <GlyphIcon glyph="‹" name="back" /> {t('common.back')}
+      {backHref ? (
+        <a className="wapp-action wapps-store-back" href={backHref}>
+          {back}
         </a>
       ) : (
-        <button className="wapp-action wapps-store-back" type="button" onClick={back}>
-          <GlyphIcon glyph="‹" name="back" /> {t('common.back')}
+        <button className="wapp-action wapps-store-back" type="button" onClick={onBack}>
+          {back}
         </button>
       )}
       <div className="wapps-store-detail-hero">
         <div className="wapps-store-detail-copy">
           <div className="wapps-store-detail-heading">
             <span className="wapps-store-app-icon" aria-hidden>
-              {manifest.icon}
+              {entry.icon}
             </span>
             <div>
               <small>{t(`wappsStore.categories.${entry.category}`)}</small>
-              <h1>{name}</h1>
+              <h1>{entry.name}</h1>
             </div>
           </div>
-          <p>{pickLocalized(manifest.description, '', lang)}</p>
-          <div className="wapps-store-detail-actions">
-            <button className="wapp-action wapp-action--accent" type="button" disabled={!canInstall} onClick={onInstall}>
-              <GlyphIcon
-                glyph={installedVersion === manifest.version ? '⚙' : '✓'}
-                name={installedVersion === manifest.version ? 'settings' : 'wappCheck'}
-              />
-              {t(
-                installedVersion === manifest.version
-                  ? 'wappsStore.managePermissions'
-                  : isNative
-                    ? 'wappsStore.activate'
-                    : installedVersion
-                      ? 'settings.miniApps.updateButton'
-                      : 'settings.miniApps.installButton',
+          <p>{entry.description}</p>
+          {available && (
+            <div className="wapps-store-detail-actions">
+              <button type="button" className="wapp-action wapp-action--accent" onClick={onAction}>
+                <GlyphIcon glyph={enabled ? '›' : '✓'} name={enabled ? 'forward' : 'wappCheck'} />
+                {t(enabled ? 'wappsStore.open' : 'wappsStore.activate')}
+              </button>
+              {onPermissions && (
+                <button type="button" className="wapp-action" onClick={onPermissions}>
+                  {t('wappsStore.managePermissions')}
+                </button>
               )}
-            </button>
-            {!isNative && (
-              <a className="wapp-action" download href={wappStoreUrl(entry.file).href}>
-                <GlyphIcon glyph="↓" name="wappDownload" /> {t('wappsStore.download')}
-              </a>
-            )}
-          </div>
-          {installedVersion && (
-            <p className="wapps-store-installed">
-              <GlyphIcon glyph="✓" name="wappCheck" /> {t('wappsStore.installedVersion', { version: installedVersion })}
-            </p>
+            </div>
           )}
-          {!canInstall && <p>{t('wappsStore.wrongSource')}</p>}
           {feedback && (
             <p className={`wapps-store-feedback wapps-store-feedback--${feedback}`} role="status">
               {feedback === 'success' && <GlyphIcon glyph="✓" name="wappCheck" />}
-              {t(feedback === 'success' ? 'wappsStore.installSuccess' : 'settings.miniApps.installFailed')}
+              {t(feedback === 'success' ? 'wappsStore.activationSuccess' : 'settings.miniApps.installFailed')}
             </p>
           )}
         </div>
@@ -386,30 +370,41 @@ function WappDetail({
         <dl className="wapps-store-facts">
           <div>
             <dt>{t('wappsStore.author')}</dt>
-            <dd>{manifest.author}</dd>
-          </div>
-          <div>
-            <dt>{t('wappsStore.version')}</dt>
-            <dd>{manifest.version}</dd>
-          </div>
-          <div>
-            <dt>{t('wappsStore.size')}</dt>
-            <dd>{size}</dd>
+            <dd>{entry.author}</dd>
           </div>
           <div>
             <dt>{t('wappsStore.source')}</dt>
             <dd>{t(entry.official ? 'wappsStore.official' : 'wappsStore.community')}</dd>
           </div>
           <div>
+            <dt>{t('wappsStore.version')}</dt>
+            <dd>{entry.pack?.manifest.version ?? `HomeWally ${pkg.version}`}</dd>
+          </div>
+          <div>
+            <dt>{t('wappsStore.packageSize')}</dt>
+            <dd>
+              {entry.pack
+                ? new Intl.NumberFormat(locale(), { style: 'unit', unit: 'kilobyte', maximumFractionDigits: 1 }).format(
+                    entry.pack.bytes / 1000,
+                  )
+                : t('wappsStore.builtIntoApp')}
+            </dd>
+          </div>
+          <div>
             <dt>{t('wappsStore.platform')}</dt>
-            <dd>{t(entry.bundled ? 'wappsStore.bundleAvailable' : 'wappsStore.webAvailable')}</dd>
+            <dd>{t(entry.androidOnly ? 'wappsStore.androidOnly' : 'wappsStore.localPlatforms')}</dd>
           </div>
         </dl>
         <figure className="wapps-store-qr">
-          <img alt={t('wappsStore.qr', { name })} src={qr} width="150" height="150" />
+          <img alt={t('wappsStore.qr', { name: entry.name })} src={qr} width="150" height="150" />
           <figcaption>
-            <strong>{t('wappsStore.scan')}</strong>
-            <span>{t('wappsStore.qrHint')}</span>
+            <strong>{t('wappsStore.share')}</strong>
+            <span>{t('wappsStore.shareHint')}</span>
+            {!backHref && (
+              <a className="wapp-action" href={link} target="_blank" rel="noreferrer">
+                <GlyphIcon glyph="↗" name="wappLink" /> {t('wappsStore.preview')}
+              </a>
+            )}
           </figcaption>
         </figure>
       </div>

@@ -7,7 +7,7 @@ import { packWapp } from './pack-wapp.mjs';
 
 it('builds the same Study Timer package from the catalog and independent packer', () => {
   const [{ entry, archive }] = readWapps('wapps');
-  expect(entry).toMatchObject({ official: true, bundled: true, manifest: { id: 'study-timer' } });
+  expect(entry).toMatchObject({ official: true, manifest: { id: 'study-timer' } });
   expect(entry.preview).toBe(`previews/study-timer-${entry.manifest.version}.jpg`);
   expect(entry.bytes).toBe(archive.byteLength);
   expect(packWapp('wapps/study-timer').archive).toEqual(archive);

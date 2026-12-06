@@ -13,6 +13,7 @@ import { wappsCatalog } from './scripts/wapps-catalog.mjs';
 function serviceWorkerVersion(): Plugin {
   let outDir = 'dist';
   let buildId = '';
+  let localWappFiles: string[] = [];
   return {
     name: 'service-worker-version',
     apply: 'build',
@@ -20,13 +21,26 @@ function serviceWorkerVersion(): Plugin {
       outDir = config.build.outDir;
     },
     generateBundle(_options, bundle) {
-      buildId = createHash('sha256').update(Object.keys(bundle).sort().join('\n')).digest('hex').slice(0, 12);
+      const files = Object.keys(bundle).sort();
+      const previews = files.filter((file) => file.startsWith('wapps/previews/'));
+      localWappFiles = [
+        './',
+        './icon.svg',
+        ...files.filter((file) => file.startsWith('assets/') && /\.(?:js|css|woff2)$/.test(file)).map((file) => `./${file}`),
+        ...previews.map((file) => `./${file}`),
+      ];
+      const hash = createHash('sha256').update(files.join('\n'));
+      for (const preview of previews) {
+        const asset = bundle[preview];
+        if (asset.type === 'asset') hash.update(asset.source);
+      }
+      buildId = hash.digest('hex').slice(0, 12);
     },
     closeBundle() {
       const file = join(outDir, 'sw.js');
       const src = readFileSync(file, 'utf8');
       if (!src.includes('__BUILD_ID__')) throw new Error('sw.js: Platzhalter __BUILD_ID__ fehlt');
-      writeFileSync(file, src.replaceAll('__BUILD_ID__', buildId));
+      writeFileSync(file, src.replaceAll('__BUILD_ID__', buildId).replace("['__WAPP_FILES__']", JSON.stringify(localWappFiles)));
     },
   };
 }
@@ -35,5 +49,5 @@ function serviceWorkerVersion(): Plugin {
 // (e.g. https://<user>.github.io/Family_Calendar/) without extra config.
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react(), serviceWorkerVersion(), wappsCatalog(process.cwd(), mode === 'native')],
+  plugins: [react(), wappsCatalog(process.cwd(), mode === 'native'), serviceWorkerVersion()],
 }));
