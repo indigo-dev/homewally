@@ -4,6 +4,7 @@ import type { ModuleId } from '../components/ModuleNav';
 import { Modal, useModalClose } from '../components/Modal';
 import type { CalendarSection } from './CalendarsTab';
 import type { WakeWordTestControls } from './WakeWordTest';
+import type { WappsSettingsSection } from './WappsSettings';
 import { lazyNamed, preloadWhenIdle } from '../lib/lazy';
 import { t, useLanguage } from '../i18n';
 import { GlyphIcon, type IconName } from '../components/Icon';
@@ -23,11 +24,7 @@ import { useStore } from '../store';
 const FamilyTab = lazyNamed(() => import('./FamilyTab'), 'FamilyTab');
 const CalendarsTab = lazyNamed(() => import('./CalendarsTab'), 'CalendarsTab');
 const TemplatesTab = lazyNamed(() => import('./TemplatesTab'), 'TemplatesTab');
-const MiniAppsTab = lazyNamed(() => import('./MiniAppsTab'), 'MiniAppsTab');
-const WappsStoreTab = lazyNamed<'AppWappsStore', { onOpenModule: (id: ModuleId) => void }>(
-  () => import('../wapps/WappsStore'),
-  'AppWappsStore',
-);
+const WappsSettings = lazyNamed(() => import('./WappsSettings'), 'WappsSettings');
 const DesignTab = lazyNamed(() => import('./DesignTab'), 'DesignTab');
 const SoundsTab = lazyNamed(() => import('./SoundsTab'), 'SoundsTab');
 const VoiceTab = lazyNamed(() => import('./VoiceTab'), 'VoiceTab');
@@ -41,12 +38,11 @@ type PanelTab = CorePanelTab | MiniAppSettingsTabId;
 /** Includes deep links to sections within Calendars and Wapps. */
 export type SettingsTab = PanelTab | 'holidays' | 'view' | 'wappStore';
 
-const TAB_LOADERS: Record<CorePanelTab | 'wappStore', { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
+const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
   family: FamilyTab,
   calendars: CalendarsTab,
   templates: TemplatesTab,
-  miniApps: MiniAppsTab,
-  wappStore: WappsStoreTab,
+  miniApps: WappsSettings,
   design: DesignTab,
   sounds: SoundsTab,
   voice: VoiceTab,
@@ -104,9 +100,10 @@ const GROUPS: TabGroup[] = [
   },
 ];
 
-function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab | 'wappStore'; calSection: CalendarSection } {
+function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab; calSection: CalendarSection; wappsSection?: WappsSettingsSection } {
   if (initialTab === 'holidays') return { tab: 'calendars', calSection: 'holidays' };
   if (initialTab === 'view') return { tab: 'calendars', calSection: 'view' };
+  if (initialTab === 'wappStore') return { tab: 'miniApps', calSection: 'sources', wappsSection: 'store' };
   return { tab: initialTab ?? 'family', calSection: 'sources' };
 }
 
@@ -154,8 +151,7 @@ export function SettingsPanel({
   }, [settings.schoolEnabled, games.enabled, miniApps, lang]);
 
   const activePlugin = isMiniAppSettingsTab(tab) ? miniAppPlugins.find((p) => p.id === tab) : undefined;
-  const showStore = tab === 'wappStore';
-  const effectiveTab: PanelTab = showStore || (isMiniAppSettingsTab(tab) && !activePlugin) ? 'miniApps' : tab;
+  const effectiveTab: PanelTab = isMiniAppSettingsTab(tab) && !activePlugin ? 'miniApps' : tab;
 
   const info = activePlugin
     ? { label: activePlugin.label, note: activePlugin.note }
@@ -164,7 +160,7 @@ export function SettingsPanel({
   // Preload remaining settings tabs smoothly during idle frames so switching tabs never stalls
   useEffect(() => {
     const rest = [
-      ...(Object.keys(TAB_LOADERS) as (CorePanelTab | 'wappStore')[]).filter((k) => k !== initial.tab).map((k) => TAB_LOADERS[k]),
+      ...(Object.keys(TAB_LOADERS) as CorePanelTab[]).filter((k) => k !== initial.tab).map((k) => TAB_LOADERS[k]),
       ...(isMiniAppSettingsTab(initial.tab) ? [] : [MiniAppSettingsTab]),
     ];
     return preloadWhenIdle(rest, 80, 50);
@@ -255,42 +251,35 @@ export function SettingsPanel({
             </div>
             <SettingsDoneButton onClose={onClose} />
           </div>
-          <div className="settings-body">
-            {effectiveTab === 'miniApps' && (
-              <div className="segmented design-sections wapps-sections" role="group" aria-label={t('settings.tabs.miniApps')}>
-                <button type="button" className={showStore ? '' : 'active'} aria-pressed={!showStore} onClick={() => setTab('miniApps')}>
-                  {t('settings.miniApps.sectionManage')}
-                </button>
-                <button type="button" className={showStore ? 'active' : ''} aria-pressed={showStore} onClick={() => setTab('wappStore')}>
-                  {t('wappsStore.title')}
-                </button>
-              </div>
-            )}
-            <ErrorBoundary label={info.label} resetKey={showStore ? 'wappStore' : effectiveTab} retrySec={0}>
-              <Suspense fallback={null}>
-                {effectiveTab === 'family' && (
-                  <FamilyTab
-                    onGoCalendars={() => {
-                      setCalSection('sources');
-                      setTab('calendars');
-                    }}
-                  />
-                )}
-                {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
-                {effectiveTab === 'templates' && <TemplatesTab />}
-                {effectiveTab === 'miniApps' && (showStore ? <WappsStoreTab onOpenModule={onOpenWapp} /> : <MiniAppsTab />)}
-                {effectiveTab === 'design' && <DesignTab />}
-                {effectiveTab === 'sounds' && <SoundsTab />}
-                {effectiveTab === 'voice' && <VoiceTab wakeWordTest={wakeWordTest} />}
-                {effectiveTab === 'device' && <DeviceTab />}
-                {effectiveTab === 'backup' && <BackupTab />}
-                {effectiveTab === 'about' && <AboutTab />}
-                {activePlugin && isMiniAppSettingsTab(effectiveTab) && (
-                  <MiniAppSettingsTab pluginId={miniAppSettingsPluginOf(effectiveTab)} onOpenExtSettings={onOpenExtSettings} />
-                )}
-              </Suspense>
-            </ErrorBoundary>
-          </div>
+          <ErrorBoundary label={info.label} resetKey={effectiveTab} retrySec={0}>
+            <Suspense fallback={null}>
+              {effectiveTab === 'miniApps' ? (
+                <WappsSettings initialSection={initial.wappsSection} onOpenModule={onOpenWapp} />
+              ) : (
+                <div className="settings-body">
+                  {effectiveTab === 'family' && (
+                    <FamilyTab
+                      onGoCalendars={() => {
+                        setCalSection('sources');
+                        setTab('calendars');
+                      }}
+                    />
+                  )}
+                  {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
+                  {effectiveTab === 'templates' && <TemplatesTab />}
+                  {effectiveTab === 'design' && <DesignTab />}
+                  {effectiveTab === 'sounds' && <SoundsTab />}
+                  {effectiveTab === 'voice' && <VoiceTab wakeWordTest={wakeWordTest} />}
+                  {effectiveTab === 'device' && <DeviceTab />}
+                  {effectiveTab === 'backup' && <BackupTab />}
+                  {effectiveTab === 'about' && <AboutTab />}
+                  {activePlugin && isMiniAppSettingsTab(effectiveTab) && (
+                    <MiniAppSettingsTab pluginId={miniAppSettingsPluginOf(effectiveTab)} onOpenExtSettings={onOpenExtSettings} />
+                  )}
+                </div>
+              )}
+            </Suspense>
+          </ErrorBoundary>
         </div>
       </div>
     </Modal>

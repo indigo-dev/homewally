@@ -1,0 +1,278 @@
+@layer modules {
+  .wapp-management {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  .wapp-management-header,
+  .wapp-manage-empty {
+    padding: clamp(0.9rem, 3cqi, 1.45rem);
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+    border-radius: var(--radius);
+    background: linear-gradient(115deg, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%), var(--sheet, var(--surface));
+  }
+
+  .wapp-management-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem 1rem;
+  }
+
+  .wapp-management h3,
+  .wapp-manage-sheet h3 {
+    margin: 0;
+    font-family: var(--display, inherit);
+    font-size: clamp(1.2rem, 4cqi, 1.65rem);
+    overflow-wrap: anywhere;
+  }
+
+  .wapp-management-header p,
+  .wapp-manage-sort-note,
+  .wapp-manage-empty p,
+  .wapp-manage-sheet p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.45;
+    font-size: 0.9rem;
+  }
+
+  .wapp-management-header p,
+  .wapp-manage-sheet p {
+    margin-top: 0.25rem;
+  }
+
+  .wapp-manage-list {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .wapp-manage-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: clamp(0.25rem, 2cqi, 0.85rem);
+    align-items: center;
+    min-width: 0;
+    min-height: 4.65rem;
+    padding: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.95rem;
+    background: var(--sheet, var(--surface));
+    transition: border-color 160ms ease;
+  }
+
+  .wapp-manage-list.sorting .wapp-manage-row:not(.dragging) {
+    transition: translate 175ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .wapp-manage-list .wapp-manage-row.dragging {
+    position: relative;
+    z-index: 1;
+    translate: 0 var(--wapp-row-drag, 0);
+    border-color: var(--accent);
+    box-shadow: var(--shadow);
+    transition: none;
+  }
+
+  .wapp-manage-cover {
+    display: block;
+    width: clamp(2.5rem, 11cqi, 4.45rem);
+    aspect-ratio: 1.35;
+    object-fit: cover;
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+  }
+
+  .wapp-manage-name {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .wapp-manage-name :is(strong, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wapp-manage-name small {
+    color: var(--muted);
+    font-size: 0.81rem;
+  }
+
+  .wapp-manage-action,
+  .wapp-manage-icon-button {
+    --control-ink: var(--text);
+    --control-fill: var(--surface-2);
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.73rem;
+    background: var(--control-fill);
+    color: var(--control-ink);
+    font: inherit;
+    font-weight: 710;
+    cursor: pointer;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      scale 160ms ease;
+  }
+
+  .wapp-manage-icon-button {
+    --control-ink: var(--muted);
+    --control-fill: transparent;
+    width: 44px;
+    padding: 0;
+    border-color: transparent;
+  }
+
+  .wapp-manage-icon-button .ui-icon,
+  .wapp-manage-action .ui-icon {
+    width: 1.2rem;
+    height: 1.2rem;
+    flex: none;
+  }
+
+  .wapp-manage-options {
+    --control-fill: var(--surface-2);
+    border-color: var(--line);
+  }
+
+  .wapp-manage-options-label {
+    display: none;
+  }
+
+  @container (min-width: 32rem) {
+    .wapp-manage-options {
+      width: auto;
+      padding-inline: 0.7rem;
+    }
+
+    .wapp-manage-options-label {
+      display: inline;
+      font-size: 0.84rem;
+    }
+  }
+
+  .wapp-manage-grip {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .dragging .wapp-manage-grip {
+    cursor: grabbing;
+  }
+
+  .wapp-manage-browse {
+    --control-ink: var(--accent-text);
+    --control-fill: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .wapp-manage-danger {
+    --control-ink: var(--danger);
+    --control-fill: color-mix(in srgb, var(--danger) 9%, var(--sheet, var(--surface)));
+    border-color: color-mix(in srgb, var(--danger) 32%, var(--line));
+  }
+
+  :is(.wapp-manage-action, .wapp-manage-icon-button):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  :is(.wapp-manage-action, .wapp-manage-icon-button):disabled {
+    opacity: 0.48;
+    cursor: default;
+  }
+
+  :is(.wapp-manage-action, .wapp-manage-icon-button):not(:disabled):active {
+    scale: 0.97;
+  }
+
+  .wapp-manage-empty {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.7rem;
+    min-height: 12rem;
+    text-align: center;
+  }
+
+  .wapp-manage-orb {
+    display: grid;
+    place-items: center;
+    width: 2.85rem;
+    aspect-ratio: 1;
+    border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+    border-radius: 0.85rem;
+    background: color-mix(in srgb, var(--accent) 14%, var(--sheet, var(--surface)));
+  }
+
+  .wapp-manage-sheet {
+    display: grid;
+    gap: 1rem;
+    width: min(28rem, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    padding: clamp(0.9rem, 4vw, 1.4rem);
+    overflow: auto;
+    background: var(--sheet, var(--surface));
+  }
+
+  .wapp-manage-sheet-heading,
+  .wapp-manage-sheet-move,
+  .wapp-manage-sheet-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .wapp-manage-sheet-heading .wapp-manage-cover {
+    width: 3.8rem;
+  }
+
+  .wapp-manage-sheet-move > button {
+    flex: 1 1 auto;
+  }
+
+  .wapp-manage-sheet-footer {
+    justify-content: space-between;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .wapp-manage-row:not(.dragging):hover {
+      border-color: var(--line-strong);
+    }
+
+    :is(.wapp-manage-action, .wapp-manage-icon-button):not(:disabled):hover {
+      border-color: color-mix(in srgb, var(--control-ink) 45%, var(--line));
+      background: color-mix(in srgb, var(--control-ink) 10%, var(--control-fill));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wapp-manage-row,
+    .wapp-manage-list.sorting .wapp-manage-row:not(.dragging),
+    .wapp-manage-action,
+    .wapp-manage-icon-button {
+      transition: none;
+    }
+
+    :is(.wapp-manage-action, .wapp-manage-icon-button):active {
+      scale: none;
+    }
+  }
+}

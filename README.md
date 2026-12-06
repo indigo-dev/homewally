@@ -85,8 +85,9 @@ The app speaks German and English (Settings → Device, or the device language).
     door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
     and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
-  - Open **Wapps Store** directly from the app navigation to browse or activate included Wapps. The Web and Android
-    app builds carry the catalog and packages locally. Share a Wapp with the QR code on its detail page. It opens
+  - Under **Settings → Wapps → Store**, browse the full catalog or filter to installed Wapps. The Web and Android builds
+    carry the packages locally. Install and uninstall from the detail page, or reorder and uninstall in the **Installed** tab.
+    Uninstalling keeps your saved content for a later reinstall. The QR code on a Wapp’s detail page opens
     the public, browse-only [Wapps Store](https://indigo-dev.github.io/homewally/wapps/).
   - See the [Wapp SDK guide](docs/WAPPS.md), [Study Timer](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself

@@ -11,7 +11,6 @@ import { isAnyModuleEnabled, isMiniAppModuleId, toMiniAppModuleId } from '../mod
 
 export type BuiltInModuleId =
   | 'dashboard'
-  | 'wappStore'
   | 'calendar'
   | 'timetable'
   | 'todos'
@@ -32,12 +31,11 @@ export type BuiltInModuleId =
 export type ModuleId = BuiltInModuleId | `miniapp:${string}`;
 
 /**
- * The dashboard always comes first; the others (plus installed `.wma` Mini-Apps) can be reordered by drag & drop
- * or in Settings -> Mini-Apps. "Apps" (start other Android apps) only exists in the Android app.
+ * The dashboard always comes first. Installed Wapps can be reordered in Settings or by dragging their navigation buttons.
+ * "Apps" (start other Android apps) only exists in the Android app.
  */
 const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['dashboard', '🏠'],
-  ['wappStore', '🛍️'],
   ['calendar', '📅'],
   ['timetable', '🎒'],
   ['todos', '📌'],
@@ -66,8 +64,8 @@ export const MODULES: { id: BuiltInModuleId; label: string; icon: string }[] = M
 }));
 
 const ORDER_KEY = 'fc.moduleOrder';
-const PINNED = ['dashboard', 'wappStore'] as const;
-const isPinned = (id: ModuleId) => id === 'dashboard' || id === 'wappStore';
+const PINNED = ['dashboard'] as const;
+const isPinned = (id: ModuleId) => id === 'dashboard';
 const SORTABLE: BuiltInModuleId[] = MODULES.filter((m) => !isPinned(m.id)).map((m) => m.id);
 const MINIAPP_ORDER_RE = /^miniapp:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const HOLD_MS = 380;
@@ -118,7 +116,6 @@ export function moveModuleToIndex(id: ModuleId, targetIndex: number, candidates:
 /** position of a module in the navigation as the user sorted it */
 export const navIndex = (id: ModuleId) => {
   if (id === 'dashboard') return 0;
-  if (id === 'wappStore') return 1;
   const idx = orderStore.get().indexOf(id);
   return idx >= 0 ? idx + PINNED.length : orderStore.get().length + PINNED.length;
 };
