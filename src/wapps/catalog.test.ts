@@ -48,6 +48,11 @@ describe('included Wapps', () => {
     const entries = readWappEntries();
     const installed = new Set(['finance', 'miniapp:study-timer'] as const);
     expect(filterWappEntries(entries, '', '')).toEqual(entries);
+    expect(filterWappEntries(entries, '', '', installed, 'all')).toEqual(entries);
+    expect(filterWappEntries(entries, '', '', installed, 'notInstalled')).toEqual(
+      entries.filter((entry) => !['study-timer', 'finance'].includes(entry.id)),
+    );
+    expect(filterWappEntries(entries, 'study timer', 'focus', installed, 'notInstalled')).toEqual([]);
     expect(filterWappEntries(entries, '', '', new Set())).toEqual([]);
     expect(filterWappEntries(entries, '', '', installed).map(({ id }) => id)).toEqual(['study-timer', 'finance']);
     expect(filterWappEntries(entries, ' HOMEWALLY ', 'family', installed).map(({ id }) => id)).toEqual(['finance']);

@@ -10,7 +10,7 @@ import { installBundledWapp, updateBundledWappPermissions } from '../modules/min
 import { isMiniAppModuleId } from '../modules/registry';
 import { isNative } from '../native/launcher';
 import { publicWappUrl, WAPP_CATEGORIES, wappStoreUrl, type WappCategory } from './catalog';
-import { filterWappEntries, readWappEntries, type StoreEntry, type WappModuleId } from './entries';
+import { filterWappEntries, INSTALL_STATES, type InstallFilter, readWappEntries, type StoreEntry, type WappModuleId } from './entries';
 import { setBuiltInWappInstalled, useInstalledWapps } from './lifecycle';
 import { WappInstallDialog } from './WappInstallDialog';
 import { WappUninstallDialog } from './WappUninstallDialog';
@@ -42,7 +42,7 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
   const entries = useMemo(() => readWappEntries(lang), [lang]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<WappCategory | ''>('');
-  const [installedOnly, setInstalledOnly] = useState(false);
+  const [status, setStatus] = useState<InstallFilter>('all');
   const [selectedId, setSelectedId] = useState(page || undefined);
   const [pending, setPending] = useState<{ entry: StoreEntry; editPermissions: boolean } | null>(null);
   const [removing, setRemoving] = useState<StoreEntry | null>(null);
@@ -55,8 +55,8 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
   const installed = app?.installed;
   const activeFilters = Boolean(query.trim() || category);
   const filtered = useMemo(
-    () => filterWappEntries(entries, query, category, installedOnly ? installed : undefined),
-    [entries, query, category, installedOnly, installed],
+    () => filterWappEntries(entries, query, category, installed, status),
+    [entries, query, category, status, installed],
   );
   const detail = entries.find(({ id }) => id === selectedId);
   const detailInstalled = Boolean(detail && installed?.has(detail.module));
@@ -150,14 +150,13 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
               />
             </label>
             {app && (
-              <button
-                type="button"
-                className="wapp-filter wapp-store-installed-filter"
-                aria-pressed={installedOnly}
-                onClick={() => setInstalledOnly((value) => !value)}
-              >
-                <GlyphIcon glyph="✓" name="wappCheck" /> {t('wappsStore.onlyInstalled')}
-              </button>
+              <div role="group" className="wapp-status-filter" aria-label={t('wappsStore.installStatus')}>
+                {INSTALL_STATES.map((item) => (
+                  <button type="button" className="wapp-filter" key={item} aria-pressed={status === item} onClick={() => setStatus(item)}>
+                    {t(item === 'all' ? 'common.all' : item === 'installed' ? 'wappsStore.installed' : 'wappsStore.notInstalled')}
+                  </button>
+                ))}
+              </div>
             )}
             <div className="wapps-store-filters" role="group" aria-label={t('wappsStore.category')}>
               <button type="button" className="wapp-filter" aria-pressed={category === ''} onClick={() => setCategory('')}>
@@ -176,7 +175,13 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
                 <GlyphIcon glyph="🛍️" name="wappStore" />
               </span>
               <strong>
-                {t(selectedId ? 'wappsStore.missing' : installedOnly && !activeFilters ? 'wappsStore.noneInstalled' : 'wappsStore.empty')}
+                {t(
+                  selectedId
+                    ? 'wappsStore.missing'
+                    : status === 'installed' && !activeFilters
+                      ? 'wappsStore.noneInstalled'
+                      : 'wappsStore.empty',
+                )}
               </strong>
               {activeFilters && (
                 <button
@@ -185,13 +190,14 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
                   onClick={() => {
                     setQuery('');
                     setCategory('');
+                    setStatus('all');
                   }}
                 >
                   {t('common.reset')}
                 </button>
               )}
-              {installedOnly && !activeFilters && (
-                <button className="wapp-action wapp-action--accent" type="button" onClick={() => setInstalledOnly(false)}>
+              {status !== 'all' && !activeFilters && (
+                <button className="wapp-action wapp-action--accent" type="button" onClick={() => setStatus('all')}>
                   {t('wappsStore.allWapps')}
                 </button>
               )}
@@ -202,7 +208,7 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
               <WappCard
                 key={entry.id}
                 entry={entry}
-                featured={index === 0 && !activeFilters && !installedOnly}
+                featured={index === 0 && !activeFilters && status === 'all'}
                 installed={Boolean(installed?.has(entry.module))}
                 href={externalPage ? new URL(`${entry.id}/`, root).href : undefined}
                 onOpen={() => pick(entry.id)}
@@ -360,6 +366,7 @@ function WappDetail({
             </div>
           </div>
           <p>{entry.description}</p>
+          {!available && !backHref && entry.androidOnly && <p>{t('wappsStore.requiresAndroid')}</p>}
           {available && (
             <div className="wapps-store-detail-actions">
               <button ref={primaryAction} type="button" className="wapp-action wapp-action--accent" onClick={onAction}>
