@@ -1,9 +1,11 @@
+import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
 import { addDays, dayKey, startOfWeek } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { playSound } from '../../lib/sounds';
 import { computeTrainingStats, useTraining, type TrainingState, type WorkoutPlanItem } from '../../lib/training';
+import { useStore } from '../../store';
 import { WeekProgressRing } from '../../training/TrainingCharts';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
@@ -47,6 +49,7 @@ function TrainingView({
   onOpen: () => void;
   onToggle?: (item: WorkoutPlanItem) => void;
 }) {
+  const { memberById } = useStore();
   const stats = computeTrainingStats(state, now);
   const todayKey = dayKey(now);
   const todayPlanned = state.plan.filter((p) => p.active && p.weekday === now.getDay());
@@ -87,7 +90,12 @@ function TrainingView({
       <div className="w-trn-body">
         <WeekProgressRing done={stats.weekDone} total={stats.weekPlanned} size={size === 'l' ? 88 : 74} />
         <div className="w-trn-meta">
-          <strong>{firstToday ? firstToday.title : t('training.restDay')}</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            {firstToday?.memberId && memberById.get(firstToday.memberId) && (
+              <Avatar member={memberById.get(firstToday.memberId)!} size={22} ring={false} />
+            )}
+            <strong>{firstToday ? firstToday.title : t('training.restDay')}</strong>
+          </div>
           <span className="muted small">
             {stats.latestWeight ? `⚖️ ${stats.latestWeight.kg.toFixed(1)} kg` : `🔥 ${t('training.streakWeeks', { n: stats.weekStreak })}`}
           </span>

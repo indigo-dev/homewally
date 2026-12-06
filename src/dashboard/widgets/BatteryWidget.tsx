@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { batteryTone, buildBatteryChart, useBattery, type BatterySample } from '../../lib/battery';
 import { useMinute } from '../../lib/clock';
-import { Empty, Head, type WidgetProps } from './shared';
+import { Empty, Head, useDash, type WidgetProps } from './shared';
 import { t } from '../../i18n';
 
 function formatChargeEta(minutes: number): string {
@@ -74,8 +74,12 @@ function BatteryGraph({ samples, nowMs, tall }: { samples: BatterySample[]; nowM
 }
 
 export function BatteryWidget({ size }: WidgetProps) {
-  const { status, history } = useBattery();
-  const now = useMinute();
+  const live = useBattery();
+  const liveNow = useMinute();
+  const { preview } = useDash();
+  const status = preview?.battery.status ?? live.status;
+  const history = preview?.battery.history ?? live.history;
+  const now = preview?.now ?? liveNow;
 
   if (!status) return <Empty>{t('dashboard.loading')}</Empty>;
 

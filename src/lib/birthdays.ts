@@ -226,6 +226,23 @@ export function archiveGiftIdea(birthdayId: string, giftId: string, year = new D
   );
 }
 
+export interface BirthdaySettings {
+  showInCalendar: boolean;
+}
+
+function parseBirthdaySettings(raw: unknown): BirthdaySettings {
+  const obj = isRecord(raw) ? raw : {};
+  return { showInCalendar: typeof obj.showInCalendar === 'boolean' ? obj.showInCalendar : true };
+}
+
+export const birthdaySettingsStore = persisted<BirthdaySettings>('fc.birthdays.settings', parseBirthdaySettings);
+
+export function useBirthdaySettings() {
+  const settings = usePersisted(birthdaySettingsStore);
+  const update = (patch: Partial<BirthdaySettings>) => birthdaySettingsStore.set((cur) => ({ ...cur, ...patch }));
+  return { settings, update };
+}
+
 export function useBirthdays() {
   return {
     birthdays: usePersisted(birthdays),
@@ -350,7 +367,14 @@ export function expandBirthdays(items: Birthday[], range: DateRange): CalEvent[]
 // Register Birthdays as a standardized, self-contained Mini-App Calendar Event Provider
 registerCalendarProvider({
   moduleId: 'birthdays',
-  subscribe: (fn) => birthdays.subscribe(fn),
-  getSnapshot: () => birthdays.get(),
-  expand: (range) => expandBirthdays(birthdays.get(), range),
+  subscribe: (fn) => {
+    const u1 = birthdays.subscribe(fn);
+    const u2 = birthdaySettingsStore.subscribe(fn);
+    return () => {
+      u1();
+      u2();
+    };
+  },
+  getSnapshot: () => ({ list: birthdays.get(), settings: birthdaySettingsStore.get() }),
+  expand: (range) => (birthdaySettingsStore.get().showInCalendar ? expandBirthdays(birthdays.get(), range) : []),
 });

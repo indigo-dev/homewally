@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { GlyphIcon } from '../components/Icon';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { fmt, startOfDay } from '../lib/dates';
@@ -18,6 +19,7 @@ import {
   type StudyDeadline,
 } from '../lib/study';
 import { useStore } from '../store';
+import { effectiveMiniAppMemberIds, useMiniApps } from '../modules/miniAppsStore';
 import { CourseEditor, DeadlineEditor } from './StudyEditors';
 import './study.css';
 
@@ -50,6 +52,7 @@ function fmtClock(sec: number): string {
 export function StudyModule() {
   const { state, settings, upsertCourse, removeCourse, upsertDeadline, removeDeadline, stepDeadlineProgress, logSession } = useStudy();
   const { memberById, selectedIds } = useStore();
+  const miniApps = useMiniApps();
   const today = useToday();
 
   const [tab, setTab] = useState<StudyTab>('schedule');
@@ -63,8 +66,9 @@ export function StudyModule() {
   const [running, setRunning] = useState(false);
   const [focusCourseId, setFocusCourseId] = useState<string>('');
 
-  const defaultMemberId = selectedIds.size === 1 ? [...selectedIds][0] : undefined;
-  const scoped = useMemo(() => filterStudyState(state, selectedIds), [state, selectedIds]);
+  const activeMemberIds = useMemo(() => effectiveMiniAppMemberIds(miniApps, 'study', selectedIds), [miniApps, selectedIds]);
+  const defaultMemberId = activeMemberIds.size === 1 ? [...activeMemberIds][0] : undefined;
+  const scoped = useMemo(() => filterStudyState(state, activeMemberIds), [state, activeMemberIds]);
   const courseById = useMemo(() => new Map(scoped.courses.map((c) => [c.id, c])), [scoped.courses]);
 
   const upcoming = useMemo(() => upcomingDeadlines(scoped.deadlines, today), [scoped.deadlines, today]);
@@ -345,7 +349,7 @@ export function StudyModule() {
                         aria-label={t('common.edit')}
                         onClick={() => setEditingDl({ dl, isNew: false })}
                       >
-                        ✎
+                        <GlyphIcon glyph="✎" name="edit" />
                       </button>
                     </article>
                   );
@@ -461,38 +465,56 @@ export function StudyModule() {
         )}
 
         {/* Tab 4: Courses & ECTS */}
-        {tab === 'courses' && (
-          <div className="std-courses-grid">
-            {scoped.courses.map((c) => {
-              const member = c.memberId ? memberById.get(c.memberId) : undefined;
-              const wdKey = (['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6'] as const)[c.weekday] ?? 'd1';
-              return (
-                <article key={c.id} className="std-course-card" style={{ '--c-col': c.color } as CSSProperties}>
-                  <div className="std-cc-head">
-                    <span className="std-cc-badge">{c.short}</span>
-                    <div className="std-cc-title">
-                      <strong>{c.title}</strong>
-                      <span className="muted small">
-                        {t(`study.courseKinds.${c.kind}`)} · {t(`meds.weekdays.${wdKey}`)} {c.start}–{c.end}
-                      </span>
+        {tab === 'courses' &&
+          (scoped.courses.length === 0 ? (
+            <div className="std-empty">
+              <div className="std-empty-orb" aria-hidden>
+                🎓
+              </div>
+              <h3>{t('study.emptyTitle')}</h3>
+              <p className="muted">{t('study.emptyHint')}</p>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() =>
+                  setEditingCourse({ course: newCourse(Math.min(5, Math.max(1, today.getDay())), defaultMemberId), isNew: true })
+                }
+              >
+                {t('study.addCourseBtn')}
+              </button>
+            </div>
+          ) : (
+            <div className="std-courses-grid">
+              {scoped.courses.map((c) => {
+                const member = c.memberId ? memberById.get(c.memberId) : undefined;
+                const wdKey = (['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6'] as const)[c.weekday] ?? 'd1';
+                return (
+                  <article key={c.id} className="std-course-card" style={{ '--c-col': c.color } as CSSProperties}>
+                    <div className="std-cc-head">
+                      <span className="std-cc-badge">{c.short}</span>
+                      <div className="std-cc-title">
+                        <strong>{c.title}</strong>
+                        <span className="muted small">
+                          {t(`study.courseKinds.${c.kind}`)} · {t(`meds.weekdays.${wdKey}`)} {c.start}–{c.end}
+                        </span>
+                      </div>
+                      {member && <Avatar member={member} size={26} ring={false} />}
                     </div>
-                    {member && <Avatar member={member} size={26} ring={false} />}
-                  </div>
-                  <div className="std-cc-meta">
-                    {c.room && <span className="std-badge">📍 {c.room}</span>}
-                    {c.credits && <span className="std-badge">{c.credits} ECTS</span>}
-                    {c.lecturer && <span className="muted small">{c.lecturer}</span>}
-                  </div>
-                  <div className="std-cc-foot">
-                    <button type="button" className="btn small" onClick={() => setEditingCourse({ course: c, isNew: false })}>
-                      {t('common.edit')}
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+                    <div className="std-cc-meta">
+                      {c.room && <span className="std-badge">📍 {c.room}</span>}
+                      {c.credits && <span className="std-badge">{c.credits} ECTS</span>}
+                      {c.lecturer && <span className="muted small">{c.lecturer}</span>}
+                    </div>
+                    <div className="std-cc-foot">
+                      <button type="button" className="btn small" onClick={() => setEditingCourse({ course: c, isNew: false })}>
+                        {t('common.edit')}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ))}
       </div>
 
       {editingCourse && (

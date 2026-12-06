@@ -3,6 +3,16 @@ import { configStore, demoMembers } from './config';
 import { todos, type Todo } from './todos';
 import { shopping, type ListEntry } from './shopping';
 import { birthdays, type Birthday } from './birthdays';
+import { allowancePeriod, financeStore } from './finance';
+import { medsStore } from './meds';
+import { wasteStore } from './waste';
+import { cycleStore } from './cycle';
+import { mealsStore, planKey } from './meals';
+import { trainingStore } from './training';
+import { studyStore } from './study';
+import { departuresStore } from './departures';
+import { schoolExtrasStore } from './schoolExtras';
+import { gamesRecordsStore } from '../games/store';
 import { removePlace, weatherSettings, type Place } from './weather';
 import { addDemoPhotos, deletePhotoDatabase, removeDemoPhotos, usePhotos } from './frame';
 import { demoId, isDemoId } from './id';
@@ -62,13 +72,20 @@ interface DemoMarks {
   region?: string;
   /** purchase counts added by the demo */
   bought?: Record<string, number>;
+  /** meal plan keys added by the demo */
+  mealKeys?: string[];
 }
 
 const marks = persisted<DemoMarks>('fc.demo', (raw) => {
   if (!isRecord(raw)) return {};
   const bought: Record<string, number> = {};
   if (isRecord(raw.bought)) for (const [k, v] of Object.entries(raw.bought)) if (typeof v === 'number') bought[k] = v;
-  return { region: typeof raw.region === 'string' ? raw.region : undefined, bought: Object.keys(bought).length ? bought : undefined };
+  const mealKeys = Array.isArray(raw.mealKeys) ? raw.mealKeys.filter((x): x is string => typeof x === 'string') : [];
+  return {
+    region: typeof raw.region === 'string' ? raw.region : undefined,
+    bought: Object.keys(bought).length ? bought : undefined,
+    mealKeys: mealKeys.length ? mealKeys : undefined,
+  };
 });
 
 function demoTodos(members: Member[], today: Date): Todo[] {
@@ -172,6 +189,360 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     birthdays.set((cur) => [...cur, ...demoBdays]);
   }
 
+  // Demo finance data: allowance plans for the two kids (with paid past period for the timeline), starter chores + bonus & household expenses
+  const kid1 = members[2];
+  const kid2 = members[3];
+  const parent1 = members[0];
+  const parent2 = members[1];
+  const isDe = t('common.today') === 'Heute';
+  const todayStart = startOfDay(today);
+  const todayStr = dayKey(todayStart);
+
+  if (kid1 && kid2 && !financeStore.get().plans.some((p) => isDemoId(p.memberId))) {
+    const d1First = dayKey(addDays(today, -26));
+    const d2First = dayKey(addDays(today, -24));
+    const lastPaid1 = addDays(today, -5);
+    const lastPaid2 = addDays(today, -10);
+    const chore1Id = demoId();
+    const chore2Id = demoId();
+    const chore3Id = demoId();
+    financeStore.set((cur) => ({
+      ...cur,
+      plans: [
+        ...cur.plans,
+        { memberId: kid1.id, cents: 800, firstDate: d1First, frequency: 'weekly' },
+        { memberId: kid2.id, cents: 500, firstDate: d2First, frequency: 'weekly' },
+      ],
+      paid: [
+        ...cur.paid,
+        { memberId: kid1.id, cents: 800, date: dayKey(lastPaid1), period: allowancePeriod(lastPaid1, 'weekly'), paidOn: dayKey(lastPaid1) },
+        { memberId: kid2.id, cents: 500, date: dayKey(lastPaid2), period: allowancePeriod(lastPaid2, 'weekly'), paidOn: dayKey(lastPaid2) },
+      ],
+      chores: [
+        ...cur.chores,
+        { id: chore1Id, title: isDe ? 'Müll rausbringen' : 'Take out trash', cents: 100, icon: '🗑️' },
+        { id: chore2Id, title: isDe ? 'Spülmaschine ausräumen' : 'Empty dishwasher', cents: 150, icon: '🍽️' },
+        { id: chore3Id, title: isDe ? 'Zimmer aufräumen' : 'Tidy up room', cents: 200, icon: '🧹' },
+      ],
+      choreLogs: [
+        {
+          id: demoId(),
+          choreId: chore1Id,
+          title: isDe ? 'Müll rausbringen' : 'Take out trash',
+          icon: '🗑️',
+          memberId: kid1.id,
+          cents: 100,
+          date: dayKey(addDays(today, -1)),
+        },
+        {
+          id: demoId(),
+          choreId: chore2Id,
+          title: isDe ? 'Spülmaschine ausräumen' : 'Empty dishwasher',
+          icon: '🍽️',
+          memberId: kid2.id,
+          cents: 150,
+          date: dayKey(today),
+        },
+        ...cur.choreLogs,
+      ],
+      expenses: [
+        ...cur.expenses,
+        ...(parent1 && parent2
+          ? [
+              {
+                id: demoId(),
+                group: '',
+                title: isDe ? 'Wocheneinkauf' : 'Weekly groceries',
+                date: dayKey(addDays(today, -2)),
+                cents: 7850,
+                payer: { id: parent1.id, memberId: parent1.id, name: parent1.name },
+                participants: [
+                  { id: parent1.id, memberId: parent1.id, name: parent1.name },
+                  { id: parent2.id, memberId: parent2.id, name: parent2.name },
+                ],
+                settlement: false,
+              },
+              {
+                id: demoId(),
+                group: '',
+                title: isDe ? 'Eisdiele am Sonntag' : 'Sunday ice cream',
+                date: dayKey(addDays(today, -1)),
+                cents: 1800,
+                payer: { id: parent2.id, memberId: parent2.id, name: parent2.name },
+                participants: [
+                  { id: parent1.id, memberId: parent1.id, name: parent1.name },
+                  { id: parent2.id, memberId: parent2.id, name: parent2.name },
+                ],
+                settlement: false,
+              },
+            ]
+          : []),
+      ],
+    }));
+  }
+
+  // Demo meds
+  if (parent1 && parent2 && !medsStore.get().medications.some((x) => isDemoId(x.id))) {
+    const med1Id = demoId();
+    const med2Id = demoId();
+    medsStore.set((cur) => ({
+      ...cur,
+      medications: [
+        ...cur.medications,
+        {
+          id: med1Id,
+          name: 'Vitamin D3',
+          dosage: isDe ? '1 Kapsel' : '1 capsule',
+          memberId: parent1.id,
+          active: true,
+          schedule: { kind: 'daily', slots: ['morning'] },
+          stock: { remaining: 24, perDose: 1, lowThreshold: 7 },
+          createdAt: Date.now(),
+        },
+        {
+          id: med2Id,
+          name: 'Magnesium',
+          dosage: '300 mg',
+          memberId: parent2.id,
+          active: true,
+          schedule: { kind: 'daily', slots: ['evening'] },
+          stock: { remaining: 6, perDose: 1, lowThreshold: 7 },
+          createdAt: Date.now() + 1,
+        },
+      ],
+      logs: [
+        ...cur.logs,
+        {
+          id: demoId(),
+          medId: med1Id,
+          date: todayStr,
+          slot: 'morning',
+          takenAt: new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate(), 8, 10).getTime(),
+        },
+      ],
+    }));
+  }
+
+  // Demo waste bins
+  if (!wasteStore.get().bins.some((b) => isDemoId(b.id))) {
+    wasteStore.set((cur) => ({
+      ...cur,
+      bins: [
+        ...cur.bins,
+        {
+          id: demoId(),
+          kind: 'paper',
+          name: isDe ? 'Papier' : 'Paper',
+          color: '#2563eb',
+          active: true,
+          memberId: parent1?.id,
+          schedule: { kind: 'dates', customDates: [dayKey(addDays(todayStart, 1)), dayKey(addDays(todayStart, 29))] },
+        },
+        {
+          id: demoId(),
+          kind: 'plastic',
+          name: isDe ? 'Gelber Sack' : 'Recycling',
+          color: '#eab308',
+          active: true,
+          memberId: parent2?.id,
+          schedule: { kind: 'dates', customDates: [dayKey(addDays(todayStart, 3)), dayKey(addDays(todayStart, 17))] },
+        },
+        {
+          id: demoId(),
+          kind: 'bio',
+          name: isDe ? 'Biomüll' : 'Organic',
+          color: '#16a34a',
+          active: true,
+          memberId: parent1?.id,
+          schedule: { kind: 'dates', customDates: [dayKey(addDays(todayStart, 5)), dayKey(addDays(todayStart, 12))] },
+        },
+      ],
+    }));
+  }
+
+  // Demo cycle logs (scoped to demo parent2)
+  if (parent2 && !cycleStore.get().logs.some((l) => l.memberId && isDemoId(l.memberId))) {
+    cycleStore.set((cur) => ({
+      ...cur,
+      logs: [
+        ...cur.logs,
+        { date: dayKey(addDays(todayStart, -12)), memberId: parent2.id, flow: 'medium', mood: 'calm' },
+        { date: dayKey(addDays(todayStart, -11)), memberId: parent2.id, flow: 'medium', mood: 'tired' },
+        { date: dayKey(addDays(todayStart, -10)), memberId: parent2.id, flow: 'light', mood: 'good' },
+      ],
+    }));
+  }
+
+  // Demo meal plan (only fills empty slots and records keys in marks)
+  if (!marks.get().mealKeys) {
+    const entries: [string, { recipeId: string; cookMemberId?: string }][] = [
+      [planKey(todayStr, 'lunch'), { recipeId: 'cat-pesto-pasta', cookMemberId: parent2?.id }],
+      [planKey(todayStr, 'dinner'), { recipeId: 'cat-curry', cookMemberId: parent1?.id }],
+      [planKey(dayKey(addDays(todayStart, 1)), 'dinner'), { recipeId: 'cat-pizza', cookMemberId: parent1?.id }],
+    ];
+    const addedKeys: string[] = [];
+    mealsStore.set((cur) => {
+      const plan = { ...cur.plan };
+      for (const [k, meal] of entries) {
+        if (!plan[k]) {
+          plan[k] = meal;
+          addedKeys.push(k);
+        }
+      }
+      return { ...cur, plan };
+    });
+    if (addedKeys.length) marks.set((m) => ({ ...m, mealKeys: addedKeys }));
+  }
+
+  // Demo training plan, logs & weight
+  if (parent1 && !trainingStore.get().plan.some((p) => isDemoId(p.id))) {
+    const p1 = demoId();
+    const p2 = demoId();
+    trainingStore.set((cur) => ({
+      ...cur,
+      plan: [
+        ...cur.plan,
+        {
+          id: p1,
+          title: isDe ? 'Ganzkörper Kraft' : 'Full-body strength',
+          category: 'strength',
+          weekday: todayStart.getDay(),
+          durationMin: 45,
+          active: true,
+          memberId: parent1.id,
+        },
+        {
+          id: p2,
+          title: isDe ? '5 km Lauf' : '5 km run',
+          category: 'cardio',
+          weekday: (todayStart.getDay() + 2) % 7,
+          durationMin: 30,
+          active: true,
+          memberId: parent1.id,
+        },
+      ],
+      logs: [
+        ...cur.logs,
+        {
+          id: demoId(),
+          date: dayKey(addDays(todayStart, -2)),
+          planId: p2,
+          title: isDe ? '5 km Lauf' : '5 km run',
+          category: 'cardio',
+          durationMin: 30,
+          feeling: 'good',
+          memberId: parent1.id,
+          loggedAt: Date.now() - 172_800_000,
+        },
+      ],
+      weights: [...cur.weights, { date: todayStr, kg: 76.4, memberId: parent1.id }],
+    }));
+  }
+
+  // Demo study course, deadline & session
+  if (kid1 && !studyStore.get().courses.some((c) => isDemoId(c.id))) {
+    const courseId = demoId();
+    studyStore.set((cur) => ({
+      ...cur,
+      courses: [
+        ...cur.courses,
+        {
+          id: courseId,
+          title: isDe ? 'Algorithmen & Datenstrukturen' : 'Algorithms & Data Structures',
+          short: 'AuD',
+          kind: 'lecture',
+          color: '#2563eb',
+          weekday: Math.min(5, Math.max(1, todayStart.getDay())),
+          start: '10:00',
+          end: '11:30',
+          room: 'H14',
+          credits: 6,
+          memberId: kid1.id,
+        },
+      ],
+      deadlines: [
+        ...cur.deadlines,
+        {
+          id: demoId(),
+          title: isDe ? 'Klausur Analysis II' : 'Calculus II Exam',
+          kind: 'exam',
+          courseId,
+          date: dayKey(addDays(todayStart, 9)),
+          progress: 50,
+          done: false,
+          memberId: kid1.id,
+        },
+      ],
+      sessions: [...cur.sessions, { id: demoId(), date: todayStr, minutes: 50, courseId, memberId: kid1.id }],
+    }));
+  }
+
+  // Demo departure stop
+  if (!departuresStore.get().stops.some((s) => isDemoId(s.id))) {
+    departuresStore.set((cur) => ({
+      ...cur,
+      stops: [
+        ...cur.stops,
+        {
+          id: demoId(),
+          name: isDe ? 'Berlin Hauptbahnhof' : 'Berlin Central Station',
+          label: isDe ? 'Hauptbahnhof' : 'Central Station',
+          walkMin: 6,
+          products: ['suburban', 'subway', 'tram', 'bus'],
+          memberIds: parent1 ? [parent1.id] : [],
+        },
+      ],
+    }));
+  }
+
+  // Demo games records (keyed by demo member IDs so removeDemo cleans them cleanly)
+  if (kid1 && kid2 && parent1) {
+    gamesRecordsStore.set((cur) => ({
+      ...cur,
+      gems: { ...(cur.gems ?? {}), [kid1.id]: 1420, [kid2.id]: 1180, [parent1.id]: 940 },
+      'mines:easy': { ...(cur['mines:easy'] ?? {}), [parent1.id]: 34, [kid1.id]: 48 },
+      'tiles:easy': { ...(cur['tiles:easy'] ?? {}), [kid2.id]: 29, [kid1.id]: 35 },
+    }));
+  }
+
+  // Demo school extras (supplies + upcoming exam)
+  if (kid1 && kid2 && !schoolExtrasStore.get().supplies.some((s) => isDemoId(s.id))) {
+    schoolExtrasStore.set((cur) => ({
+      ...cur,
+      supplies: [
+        ...cur.supplies,
+        {
+          id: demoId(),
+          name: isDe ? 'Kariertes Heft A4' : 'Squared notebook A4',
+          detail: isDe ? 'Blauer Umschlag' : 'Blue cover',
+          memberId: kid1.id,
+          subjectId: 'ma',
+          status: 'needed',
+          createdAt: Date.now(),
+        },
+        {
+          id: demoId(),
+          name: isDe ? 'Zeichenblock A3' : 'Drawing pad A3',
+          memberId: kid2.id,
+          subjectId: 'ku',
+          status: 'have',
+          createdAt: Date.now() + 1,
+        },
+      ],
+      exams: [
+        ...cur.exams,
+        {
+          id: demoId(),
+          title: isDe ? 'Mathe-Klassenarbeit (Brüche)' : 'Maths test (Fractions)',
+          date: dayKey(addDays(todayStart, 6)),
+          memberId: kid1.id,
+          subjectId: 'ma',
+          createdAt: Date.now(),
+        },
+      ],
+    }));
+  }
+
   return { members, photos: addDemoPhotos(DEMO_MOTIFS).catch(() => 0) };
 }
 
@@ -182,23 +553,51 @@ export interface DemoSummary {
   shopping: number;
   places: number;
   photos: number;
+  /** demo records across birthdays, finance, meds, waste, cycle, meals, training, study, departures, schoolExtras, games */
+  other: number;
   /** holiday region or purchase counts changed by the demo */
   settings: boolean;
 }
 
 export function demoSummary(photoIds: string[] = []): DemoSummary {
   const m = marks.get();
+  const fin = financeStore.get();
+  const meds = medsStore.get();
+  const waste = wasteStore.get();
+  const cycle = cycleStore.get();
+  const trn = trainingStore.get();
+  const std = studyStore.get();
+  const dep = departuresStore.get();
+  const sx = schoolExtrasStore.get();
+  const games = gamesRecordsStore.get();
+  const gameCount = Object.values(games).reduce((n, board) => n + Object.keys(board).filter(isDemoId).length, 0);
+  const other =
+    birthdays.get().filter((x) => isDemoId(x.id)).length +
+    fin.plans.filter((x) => isDemoId(x.memberId)).length +
+    fin.chores.filter((x) => isDemoId(x.id)).length +
+    fin.expenses.filter((x) => isDemoId(x.id)).length +
+    meds.medications.filter((x) => isDemoId(x.id)).length +
+    waste.bins.filter((x) => isDemoId(x.id)).length +
+    cycle.logs.filter((x) => Boolean(x.memberId && isDemoId(x.memberId))).length +
+    (m.mealKeys?.length ?? 0) +
+    trn.plan.filter((x) => isDemoId(x.id)).length +
+    std.courses.filter((x) => isDemoId(x.id)).length +
+    dep.stops.filter((x) => isDemoId(x.id)).length +
+    sx.supplies.filter((x) => isDemoId(x.id)).length +
+    sx.exams.filter((x) => isDemoId(x.id)).length +
+    gameCount;
   return {
     members: configStore.get().members.filter((x) => isDemoId(x.id)).length,
     todos: todos.get().filter((x) => isDemoId(x.id)).length,
     shopping: shopping.get().list.filter((e) => e.demo).length,
     places: weatherSettings.get().places.filter((p) => isDemoId(p.id)).length,
     photos: photoIds.filter(isDemoId).length,
+    other,
     settings: !!(m.region || m.bought),
   };
 }
 
-export const hasDemoData = (s: DemoSummary) => s.members + s.todos + s.shopping + s.places + s.photos > 0 || s.settings;
+export const hasDemoData = (s: DemoSummary) => s.members + s.todos + s.shopping + s.places + s.photos + s.other > 0 || s.settings;
 
 /** The demo summary, updated when any of the stores change. */
 export function useDemoSummary(): DemoSummary {
@@ -206,6 +605,17 @@ export function useDemoSummary(): DemoSummary {
   usePersisted(todos);
   usePersisted(shopping);
   usePersisted(weatherSettings);
+  usePersisted(birthdays);
+  usePersisted(financeStore);
+  usePersisted(medsStore);
+  usePersisted(wasteStore);
+  usePersisted(cycleStore);
+  usePersisted(mealsStore);
+  usePersisted(trainingStore);
+  usePersisted(studyStore);
+  usePersisted(departuresStore);
+  usePersisted(schoolExtrasStore);
+  usePersisted(gamesRecordsStore);
   usePersisted(marks);
   const photos = usePhotos();
   return demoSummary(photos?.map((p) => p.id));
@@ -232,6 +642,67 @@ export async function removeDemo(): Promise<void> {
 
   todos.set((cur) => cur.filter((x) => !isDemoId(x.id)));
   birthdays.set((cur) => cur.filter((x) => !isDemoId(x.id)));
+  financeStore.set((cur) => ({
+    ...cur,
+    plans: cur.plans.filter((p) => !isDemoId(p.memberId)),
+    paid: cur.paid.filter((p) => !isDemoId(p.memberId)),
+    chores: cur.chores.filter((c) => !isDemoId(c.id)),
+    choreLogs: cur.choreLogs.filter((l) => !isDemoId(l.id) && !isDemoId(l.memberId)),
+    expenses: cur.expenses.filter((e) => !isDemoId(e.id)),
+  }));
+  medsStore.set((cur) => ({
+    ...cur,
+    medications: cur.medications.filter((x) => !isDemoId(x.id)),
+    logs: cur.logs.filter((x) => !isDemoId(x.id) && !isDemoId(x.medId)),
+  }));
+  wasteStore.set((cur) => ({
+    ...cur,
+    bins: cur.bins.filter((b) => !isDemoId(b.id)),
+    putOut: Object.fromEntries(Object.entries(cur.putOut).filter(([k]) => !isDemoId(k.split(':')[0]))),
+  }));
+  cycleStore.set((cur) => ({
+    ...cur,
+    logs: cur.logs.filter((l) => !l.memberId || !isDemoId(l.memberId)),
+  }));
+  mealsStore.set((cur) => {
+    const removeKeys = new Set(m.mealKeys ?? []);
+    const plan: typeof cur.plan = {};
+    for (const [k, meal] of Object.entries(cur.plan)) {
+      if (removeKeys.has(k)) continue;
+      plan[k] = meal.cookMemberId && isDemoId(meal.cookMemberId) ? { ...meal, cookMemberId: undefined } : meal;
+    }
+    return { ...cur, plan };
+  });
+  trainingStore.set((cur) => ({
+    ...cur,
+    plan: cur.plan.filter((p) => !isDemoId(p.id)),
+    logs: cur.logs.filter((l) => !isDemoId(l.id)),
+    weights: cur.weights.filter((w) => !w.memberId || !isDemoId(w.memberId)),
+  }));
+  studyStore.set((cur) => ({
+    ...cur,
+    courses: cur.courses.filter((c) => !isDemoId(c.id)),
+    deadlines: cur.deadlines.filter((d) => !isDemoId(d.id)),
+    sessions: cur.sessions.filter((s) => !isDemoId(s.id)),
+  }));
+  departuresStore.set((cur) => ({
+    ...cur,
+    stops: cur.stops.filter((s) => !isDemoId(s.id)),
+    routes: cur.routes.filter((r) => !isDemoId(r.id)),
+  }));
+  schoolExtrasStore.set((cur) => ({
+    ...cur,
+    supplies: cur.supplies.filter((s) => !isDemoId(s.id)),
+    exams: cur.exams.filter((e) => !isDemoId(e.id)),
+  }));
+  gamesRecordsStore.set((cur) => {
+    const next: typeof cur = {};
+    for (const [boardKey, board] of Object.entries(cur)) {
+      const kept = Object.fromEntries(Object.entries(board).filter(([pid]) => !isDemoId(pid)));
+      if (Object.keys(kept).length > 0) next[boardKey] = kept;
+    }
+    return next;
+  });
 
   shopping.set((s) => {
     const bought = { ...s.bought };

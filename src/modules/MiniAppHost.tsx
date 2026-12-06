@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { t, useLanguage } from '../i18n';
-import { addDays, dayKey, fmtTime, startOfDay } from '../lib/dates';
+import { rangeFor } from '../lib/dates';
 import { useToday } from '../lib/clock';
 import { proxyOf, useEvents } from '../lib/events';
 import { haptic, type HapticPattern } from '../lib/haptics';
@@ -18,7 +18,7 @@ import {
   type InstalledMiniApp,
 } from './miniAppsStore';
 import { buildSrcDocHtml } from './package';
-import { readCoreThemeSnapshot } from './sdk';
+import { readCoreThemeSnapshot, todaysWappEvents } from './sdk';
 
 const SOUND_MAP: Record<string, SoundName> = {
   select: 'shopPop',
@@ -56,11 +56,8 @@ async function readWappResponse(response: Response): Promise<string> {
 
 function CalendarBridgeReader({ eventsRef }: { eventsRef: MutableRefObject<CalEvent[]> }) {
   const { members, calendars, settings } = useStore();
-  const todayKey = dayKey(useToday());
-  const range = useMemo(() => {
-    const start = startOfDay(new Date(todayKey + 'T12:00'));
-    return { start, end: addDays(start, 2) };
-  }, [todayKey]);
+  const today = useToday();
+  const range = useMemo(() => rangeFor('day', today, 1), [today]);
   const { events } = useEvents(range, members, calendars, proxyOf(settings), 0);
   useEffect(() => {
     eventsRef.current = events;
@@ -220,16 +217,7 @@ export function MiniAppHost({
           }
           case 'calendar.today': {
             if (!perms.includes('calendar:read')) throw new Error('Permission denied: calendar:read');
-            reply(
-              id,
-              eventsRef.current.map((e) => ({
-                title: e.title,
-                allDay: e.allDay,
-                startTime: e.allDay ? undefined : fmtTime(e.start),
-                endTime: e.allDay ? undefined : fmtTime(e.end),
-                memberIds: e.memberIds,
-              })),
-            );
+            reply(id, todaysWappEvents(eventsRef.current, new Date()));
             return;
           }
           case 'net.fetch': {

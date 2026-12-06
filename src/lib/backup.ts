@@ -1,9 +1,9 @@
 import type { AppConfig } from '../types';
 import { parseConfig } from './config';
-import { isRecord } from './persisted';
+import { isRecord, withStorageBatch } from './persisted';
 import { todoSettingsStore, todos } from './todos';
 import { localEvents } from './localEvents';
-import { birthdays } from './birthdays';
+import { birthdaySettingsStore, birthdays } from './birthdays';
 import { medsStore } from './meds';
 import { schoolExtrasStore } from './schoolExtras';
 import { wasteSettingsStore, wasteStore } from './waste';
@@ -12,13 +12,14 @@ import { mealsSettingsStore, mealsStore } from './meals';
 import { trainingSettingsStore, trainingStore } from './training';
 import { studySettingsStore, studyStore } from './study';
 import { departuresStore } from './departures';
-import { financeStore } from './finance';
+import { financeSettingsStore, financeStore } from './finance';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
 import { powerSettings } from './power';
 import { weatherSettings } from './weather';
 import { dashboardLayout } from './dashboard';
 import { frameSettings } from './frame';
+import { appsSettingsStore } from '../apps/categories';
 import { gamesRecordsStore, gamesSettingsStore, gamesThemesStore } from '../games/store';
 import { moduleOrderStore } from '../components/ModuleNav';
 import { exportAllMiniAppStates, miniAppsStore, restoreAllMiniAppStates } from '../modules/miniAppsStore';
@@ -31,6 +32,7 @@ export interface BackupData {
   todoSettings?: unknown;
   localEvents?: unknown;
   birthdays?: unknown;
+  birthdaySettings?: unknown;
   meds?: unknown;
   schoolExtras?: unknown;
   waste?: unknown;
@@ -45,10 +47,12 @@ export interface BackupData {
   studySettings?: unknown;
   departures?: unknown;
   finance?: unknown;
+  financeSettings?: unknown;
   shopping?: unknown;
   weather?: unknown;
   dashboard?: unknown;
   frame?: unknown;
+  appsSettings?: unknown;
   games?: {
     settings?: unknown;
     records?: unknown;
@@ -85,6 +89,7 @@ export function buildBackup(cfg: AppConfig) {
       todoSettings: todoSettingsStore.get(),
       localEvents: localEvents.get(),
       birthdays: birthdays.get(),
+      birthdaySettings: birthdaySettingsStore.get(),
       meds: medsStore.get(),
       schoolExtras: schoolExtrasStore.get(),
       waste: wasteStore.get(),
@@ -99,10 +104,12 @@ export function buildBackup(cfg: AppConfig) {
       studySettings: studySettingsStore.get(),
       departures: departuresStore.get(),
       finance: financeStore.get(),
+      financeSettings: financeSettingsStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
       dashboard: dashboardLayout.get(),
       frame: frameSettings.get(),
+      appsSettings: appsSettingsStore.get(),
       games: {
         settings: gamesSettingsStore.get(),
         records: gamesRecordsStore.get(),
@@ -188,6 +195,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('todoSettings' in d) data.todoSettings = d.todoSettings;
   if ('localEvents' in d) data.localEvents = d.localEvents;
   if ('birthdays' in d) data.birthdays = d.birthdays;
+  if ('birthdaySettings' in d) data.birthdaySettings = d.birthdaySettings;
   if ('meds' in d) data.meds = d.meds;
   if ('schoolExtras' in d) data.schoolExtras = d.schoolExtras;
   if ('waste' in d) data.waste = d.waste;
@@ -202,10 +210,12 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('studySettings' in d) data.studySettings = d.studySettings;
   if ('departures' in d) data.departures = d.departures;
   if ('finance' in d) data.finance = d.finance;
+  if ('financeSettings' in d) data.financeSettings = d.financeSettings;
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
   if ('dashboard' in d) data.dashboard = d.dashboard;
   if ('frame' in d) data.frame = d.frame;
+  if ('appsSettings' in d) data.appsSettings = d.appsSettings;
   if (isRecord(d.games)) {
     data.games = {
       ...('settings' in d.games ? { settings: d.games.settings } : {}),
@@ -244,6 +254,14 @@ export async function readBackupFile(file: File): Promise<BackupPayload> {
 
 /** Applies a parsed backup to the app config and every included module store. */
 export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) => void): void {
+  try {
+    withStorageBatch(() => restoreBackup(backup, replaceConfig));
+  } catch {
+    throw new Error(t('settings.backup.importFailed'));
+  }
+}
+
+function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) => void): void {
   replaceConfig(backup.config);
   const d = backup.data;
   if (!d) return;
@@ -251,6 +269,7 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('todoSettings' in d) todoSettingsStore.restore(d.todoSettings);
   if ('localEvents' in d) localEvents.restore(d.localEvents);
   if ('birthdays' in d) birthdays.restore(d.birthdays);
+  if ('birthdaySettings' in d) birthdaySettingsStore.restore(d.birthdaySettings);
   if ('meds' in d) medsStore.restore(d.meds);
   if ('schoolExtras' in d) schoolExtrasStore.restore(d.schoolExtras);
   if ('waste' in d) wasteStore.restore(d.waste);
@@ -265,10 +284,12 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
   if ('studySettings' in d) studySettingsStore.restore(d.studySettings);
   if ('departures' in d) departuresStore.restore(d.departures);
   if ('finance' in d) financeStore.restore(d.finance);
+  if ('financeSettings' in d) financeSettingsStore.restore(d.financeSettings);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);
   if ('dashboard' in d) dashboardLayout.restore(d.dashboard);
   if ('frame' in d) frameSettings.restore(d.frame);
+  if ('appsSettings' in d) appsSettingsStore.restore(d.appsSettings);
   if (d.games) {
     if ('settings' in d.games) gamesSettingsStore.restore(d.games.settings);
     if ('records' in d.games) gamesRecordsStore.restore(d.games.records);

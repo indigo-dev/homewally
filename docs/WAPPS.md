@@ -82,7 +82,7 @@ Jede externe Wapp läuft isoliert in einer `<iframe sandbox="allow-scripts allow
 
 ## 4. Das `window.HomeWally`-SDK in der Wapp
 
-HomeWally injiziert automatisch alle aktiven CSS-Theme-Tokens (`--bg`, `--surface`, `--surface-2`, `--sheet`, `--text`, `--muted`, `--accent`, `--accent-text`, `--line`, `--line-strong`, `--ok`, `--danger`, `--radius`, `--shadow`) sowie `data-style`, `data-mode` (`light`/`dark`) und `lang`:
+HomeWally injiziert automatisch alle aktiven CSS-Theme-Tokens (`--bg`, `--surface`, `--surface-2`, `--sheet`, `--tint-base`, `--text`, `--muted`, `--accent`, `--accent-text`, `--line`, `--line-strong`, `--ok`, `--danger`, `--radius`, `--shadow`, `--display`, `--mono`) sowie `data-style`, `data-mode` (`light`/`dark`) und `lang`:
 
 ```js
 // Sprache & Theme
@@ -123,7 +123,7 @@ const res = await HomeWally.fetch('https://example.org/data.json');
 
 ## 5. Beispiel-Wapp
 
-Unter [`wapps/study-timer`](../wapps/study-timer/) liegt eine vollständige, lauffähige Beispiel-Wapp (**Lernzeit / Study Timer**). Mit folgendem Befehl packst du sie direkt als `study-timer.wapp`:
+Unter [`wapps/study-timer`](../wapps/study-timer/) liegt eine vollständige, lauffähige Beispiel-Wapp (**Timer** – universelle Multi-Timer-, Küchen-, Fokus- & Familien-Wapp). Mit folgendem Befehl packst du sie direkt als `study-timer.wapp`:
 
 ```bash
 npm run pack:wapp -- wapps/study-timer
@@ -146,22 +146,31 @@ Erstelle eine vollständige HomeWally Wally App (Wapp) als eigenständigen Ordne
 
 Zweck der Wapp: [HIER DEINE IDEE BESCHREIBEN, z. B. "Vokabel-Trainer für Englisch mit Tagesziel" oder "Pflanzen-Gießplan"]
 
-Halte dich strikt an das HomeWally Wally App (Wapp)-Format (Schema v1):
+Halte dich strikt an das HomeWally Wally App (Wapp)-Format (Schema v1) und alle Qualitätsstandards:
 1. `manifest.json`:
    - `schemaVersion`: 1
    - `id`: eindeutiger kleingeschriebener Slug (3-40 Zeichen, a-z, 0-9, -)
+   - `version`: Semver (z. B. `"1.0.0"`), `author`
    - `name` & `description` zweisprachig `{ "de": "...", "en": "..." }`
-   - `icon`: passendes Emoji
-   - `entry`: "app.html"
-   - `permissions`: nur wirklich benötigte aus `["storage", "family:read", "calendar:read", "network"]`
-   - falls Dashboard-Widget sinnvoll: `"widget": { "title": { "de": "...", "en": "..." }, "sizes": ["s", "m", "l"] }`
-2. Keine externen CDNs, keine inline `<script>`-Blöcke mit externen URLs, kein direktes `fetch()` (nur `await window.HomeWally.fetch(url)` falls `"network"` + `allowedHosts` angegeben sind). Alle Assets lokal im Ordner referenzieren (`app.css`, `app.js`).
-3. UI & Design:
-   - Ausschließlich HomeWally CSS-Custom-Properties nutzen: `var(--surface)`, `var(--surface-2)`, `var(--text)`, `var(--muted)`, `var(--accent)`, `var(--accent-text)`, `var(--line)`, `var(--line-strong)`, `var(--ok)`, `var(--danger)`, `var(--radius)`. Dadurch funktioniert die Wapp automatisch in allen 6 Stilen sowie im Hell- und Dunkelmodus.
-   - Touch-optimiert für Querformat-Tablets (große Buttons >= 44px, keine horizontalen Scrollbalken) und responsive auf kleineren Screens.
-   - Zweisprachig (`window.HomeWally.language` -> `'de'` / `'en'`).
-4. Integration über `window.HomeWally`:
-   - Daten mit `await HomeWally.storage.get(...)` / `.set(...)` speichern.
-   - Dashboard-Widget per `await HomeWally.widget.update({ metric, unit, label, items })` aktuell halten.
-   - Klicks/Erfolge mit `HomeWally.feedback.sound('select' | 'done' | 'win' | 'error')` und `HomeWally.feedback.haptic('tap' | 'match')` bestätigen.
+   - `icon`: passendes Emoji, `entry`: `"app.html"`, `hasSettings`: `true` (falls eigene Einstellungen sinnvoll sind)
+   - `permissions`: nur wirklich benötigte aus `["storage", "family:read", "calendar:read", "network"]` (`storage` immer enthalten; `family:read` sobald Personenbezug sinnvoll ist)
+   - Dashboard-Widget: `"widget": { "title": { "de": "...", "en": "..." }, "sizes": ["s", "m", "l"] }` (sinnvolle Größenstufen aus `s`, `m`, `t`, `l` wählen)
+2. Offline & Sicherheit:
+   - Keine externen CDNs, keine inline `<script>`-Blöcke mit externen URLs, kein direktes `fetch()` (nur `await window.HomeWally.fetch(url)` falls `"network"` + `allowedHosts` angegeben sind). Alle Assets lokal im Ordner referenzieren (`app.css`, `app.js`).
+3. Familienbezug & Personen-Zuordnung:
+   - Prüfe vorab explizit: Gilt die Wapp für den ganzen Haushalt (neutral, kein unnötiger Personenfilter) oder für einzelne/ausgewählte Familienmitglieder?
+   - Bei Personenbezug `"family:read"` nutzen (`await HomeWally.family.list()`) und Personen IMMER als taktile Avatar-Pills mit Personenfarbe und Avatar/Initialen darstellen – niemals als `<select>`-Dropdown. Gelöschte oder fehlende Mitglieder sauber abfangen.
+4. Export, Backup & Persistenz:
+   - Sämtliche Daten und Einstellungen ausschließlich über `await HomeWally.storage.get(...)` / `.set(...)` / `.remove(...)` speichern (kein `localStorage`!). Dadurch sind alle Wapp-Daten automatisch im HomeWally-Export/-Import und Werksreset enthalten.
+   - Klare, abwärtskompatible JSON-Struktur ohne geheime Schlüssel; bei umfangreichen Einstellungen ein eigenes Einstellungs-Panel per `HomeWally.onOpenSettings(...)` inkl. sauberer Reset-Option anbieten.
+5. Dashboard-Widget:
+   - Beim Start und nach jeder relevanten Datenänderung `await HomeWally.widget.update({ metric, unit, label, badge, items: [{ text, meta, done }], updatedAt: Date.now() })` aufrufen, damit das Widget in allen freigegebenen Größenstufen aussagekräftig und aktuell bleibt.
+6. Demo- & Starter-Daten:
+   - Die Wapp darf nach der Installation nicht wie eine nackte leere Seite wirken: Liefere sinnvolle, zweisprachige (`de`/`en`) Starter-Presets bzw. Beispiel-Vorlagen mit (und falls die Wapp eigene Einträge verwaltet, zusätzlich einen ruhigen zentrierten Empty State mit direktem Knopf für „Beispieldaten laden“ / „Ersten Eintrag anlegen“ sowie eine Möglichkeit, Beispieldaten wieder sauber zu entfernen).
+7. UI, Design & Barrierefreiheit:
+   - Visuell klar und hochwertig (Karten, Ringe/Balken, klare Hierarchie) statt schlichter Textlisten.
+   - Ausschließlich HomeWally CSS-Custom-Properties nutzen: `var(--bg)`, `var(--surface)`, `var(--surface-2)`, `var(--sheet)`, `var(--text)`, `var(--muted)`, `var(--accent)`, `var(--accent-text)`, `var(--line)`, `var(--line-strong)`, `var(--ok)`, `var(--danger)`, `var(--radius)`, `var(--shadow)`, `var(--display)`, `var(--mono)`. Dialoge/Sheets immer mit deckendem `var(--sheet, var(--surface))` für Glas-Themes (`aurora`, `clear`, `flow`).
+   - Touch-optimiert für Querformat-Tablets (große Buttons >= 44px, keine horizontalen Scrollbalken), responsive auf schmaleren Screens, `prefers-reduced-motion: reduce` respektieren.
+   - Vollständig zweisprachig (`HomeWally.language` -> `'de'` / `'en'`, Live-Update über `HomeWally.onThemeChange`).
+   - Klicks/Erfolge mit `HomeWally.feedback.sound('select' | 'done' | 'saved' | 'ok' | 'win' | 'error')` und `HomeWally.feedback.haptic('tap' | 'match')` bestätigen.
 ```

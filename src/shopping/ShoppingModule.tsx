@@ -109,6 +109,7 @@ export function ShoppingModule() {
   const [creating, setCreating] = useState<{ name: string; cat: CategoryId } | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmItem, setConfirmItem] = useState<ShopItem | null>(null);
   const undoTimer = useRef<number | undefined>(undefined);
   const freshTimers = useRef<Map<string, number>>(new Map());
   const [listScrollRef, listSize] = useSize<HTMLDivElement>();
@@ -324,7 +325,7 @@ export function ShoppingModule() {
 
   const tapPantry = (item: ShopItem) => {
     if (editMode) {
-      if (confirm(t(item.custom ? 'shopping.confirmDelete' : 'shopping.confirmHide', { name: item.name }))) shop.removeItem(item);
+      setConfirmItem(item);
       return;
     }
     const isNew = !qtyById.has(item.id);
@@ -643,6 +644,19 @@ export function ShoppingModule() {
           <p>{t('shopping.clearConfirm', { n: listCount })}</p>
         </ConfirmDialog>
       )}
+      {confirmItem && (
+        <ConfirmDialog
+          title={confirmItem.name}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => {
+            shop.removeItem(confirmItem);
+            setConfirmItem(null);
+          }}
+          onClose={() => setConfirmItem(null)}
+        >
+          <p>{t(confirmItem.custom ? 'shopping.confirmDelete' : 'shopping.confirmHide', { name: confirmItem.name })}</p>
+        </ConfirmDialog>
+      )}
       {fullscreen && listCount > 0 && <FullscreenList groups={listGroups} count={listCount} onClose={() => setFullscreen(false)} />}
     </>
   );
@@ -792,7 +806,7 @@ function ItemEditor({
             onKeyDown={(e) => e.key === 'Enter' && save()}
           />
         </div>
-        <div className="todo-editor-section">
+        <div className="shop-editor-section">
           <div className="muted small">{t('shopping.picture')}</div>
           <div className="shop-emoji-grid">
             {EMOJI_CHOICES.map((e) => (
@@ -802,9 +816,9 @@ function ItemEditor({
             ))}
           </div>
         </div>
-        <div className="todo-editor-section">
+        <div className="shop-editor-section">
           <div className="muted small">{t('shopping.where')}</div>
-          <div className="todo-editor-members">
+          <div className="shop-editor-cats">
             {CATEGORIES.map((c) => (
               <button
                 key={c.id}
@@ -818,7 +832,7 @@ function ItemEditor({
             ))}
           </div>
         </div>
-        <div className="modal-actions todo-editor-actions">
+        <div className="modal-actions shop-editor-actions">
           <span className="board-spacer" />
           <button className="btn" onClick={onClose}>
             {t('common.cancel')}

@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { AppConfig, CalendarSource, Member, SchoolConfig, Settings } from './types';
 import { configStore } from './lib/config';
 import { pruneLocalEventsMember } from './lib/localEvents';
+import { pruneTodosMember } from './lib/todos';
 import { pruneMedsMember } from './lib/meds';
 import { pruneSchoolExtrasMember } from './lib/schoolExtras';
 import { pruneWasteMember } from './lib/waste';
@@ -60,6 +61,7 @@ const actions = {
       calendars: c.calendars.map((cal) => ({ ...cal, memberIds: cal.memberIds.filter((x) => x !== id) })),
     }));
     pruneLocalEventsMember(id);
+    pruneTodosMember(id);
     pruneMedsMember(id);
     pruneSchoolExtrasMember(id);
     pruneWasteMember(id);
@@ -71,6 +73,7 @@ const actions = {
     pruneFinanceMember(id);
     pruneMiniAppsMember(id);
     pruneGamesRecordsMember(id);
+    selectedStore.set((cur) => cur.filter((x) => x !== id));
   },
   moveMember(id: string, dir: -1 | 1) {
     update((c) => {

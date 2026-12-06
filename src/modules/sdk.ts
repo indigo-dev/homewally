@@ -1,4 +1,19 @@
+import type { CalEvent } from '../types';
+import { fmtTime, overlaps, rangeFor } from '../lib/dates';
 import type { MiniAppManifest } from './manifest';
+
+export function todaysWappEvents(events: CalEvent[], today: Date) {
+  const range = rangeFor('day', today, 1);
+  return events
+    .filter((event) => overlaps(event.start, event.end, range.start, range.end))
+    .map((event) => ({
+      title: event.title,
+      allDay: event.allDay,
+      memberIds: event.memberIds,
+      startTime: event.allDay ? undefined : fmtTime(event.start),
+      endTime: event.allDay ? undefined : fmtTime(event.end),
+    }));
+}
 
 export interface MiniAppThemeSnapshot {
   style: string;
@@ -47,6 +62,8 @@ export const CORE_THEME_TOKENS = [
   '--danger',
   '--radius',
   '--shadow',
+  '--display',
+  '--mono',
 ] as const;
 
 /** Reads active HomeWally design tokens from `document.documentElement`. */

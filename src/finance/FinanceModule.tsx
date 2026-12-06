@@ -11,6 +11,9 @@ import {
   centsFromInput,
   completeChore,
   expenseBalances,
+  expenseGroupKey,
+  expenseGroups,
+  financeSettingsStore,
   financeStore,
   nextAllowanceForPlan,
   openChoreBonusByMember,
@@ -37,6 +40,7 @@ import { parseYmd } from '../lib/localEvents';
 import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
 import { softly } from '../lib/transition';
+import { useMiniApps } from '../modules/miniAppsStore';
 import { isNative, launchApp } from '../native/launcher';
 import { useStore } from '../store';
 import type { Member } from '../types';
@@ -73,10 +77,19 @@ function relativeDaysLabel(days: number): string {
 }
 
 export function FinanceModule() {
-  const [tab, setTab] = useState<FinanceTab>('allowance');
+  const [tab, setTab] = useState<FinanceTab>(() => financeSettingsStore.get().defaultTab);
   const { plans, paid, choreLogs } = usePersisted(financeStore);
-  const { memberById } = useStore();
+  const { members, memberById } = useStore();
+  const miniApps = useMiniApps();
   const today = useToday();
+
+  const scopedIds = miniApps.builtInMembers?.finance;
+  const scopedMembers = useMemo(() => {
+    if (!scopedIds || scopedIds.length === 0) return members;
+    const set = new Set(scopedIds);
+    const filtered = members.filter((m) => set.has(m.id));
+    return filtered.length ? filtered : members;
+  }, [members, scopedIds]);
 
   useEffect(() => onFinanceTabRequest(setTab), []);
 
@@ -115,8 +128,8 @@ export function FinanceModule() {
         </div>
       </div>
       <div className="finance-scroll">
-        {tab === 'allowance' && <Allowances onOpenChores={() => softly(() => setTab('chores'))} />}
-        {tab === 'chores' && <Chores />}
+        {tab === 'allowance' && <Allowances scopedMembers={scopedMembers} onOpenChores={() => softly(() => setTab('chores'))} />}
+        {tab === 'chores' && <Chores scopedMembers={scopedMembers} />}
         {tab === 'expenses' && <Expenses />}
       </div>
     </div>
@@ -180,13 +193,13 @@ function FormButtons({ onClose, disabled, extra }: { onClose: () => void; disabl
 
 /* ─────────────────────────── ALLOWANCE + TIMELINE ─────────────────────────── */
 
-function Allowances({ onOpenChores }: { onOpenChores: () => void }) {
-  const { members, memberById } = useStore();
+function Allowances({ scopedMembers, onOpenChores }: { scopedMembers: readonly Member[]; onOpenChores: () => void }) {
+  const { memberById } = useStore();
   const data = usePersisted(financeStore);
   const { plans, paid, choreLogs } = data;
   const today = useToday();
   const [editing, setEditing] = useState<AllowancePlan | 'new' | null>(null);
-  const [undo, setUndo] = useState<AllowanceDue | null>(null);
+  const [undo, setUndo] = useState<{ due: AllowanceDue; choreLogIds: string[] } | null>(null);
   const [timelineMember, setTimelineMember] = useState<string>('');
 
   const bonusByMember = useMemo(() => openChoreBonusByMember(choreLogs), [choreLogs]);
@@ -222,17 +235,18 @@ function Allowances({ onOpenChores }: { onOpenChores: () => void }) {
     [data, today, timelineMember, memberById],
   );
 
-  const canAddPlan = members.some((member) => !plans.some((plan) => plan.memberId === member.id));
+  const canAddPlan = scopedMembers.some((member) => !plans.some((plan) => plan.memberId === member.id));
   const addBtn = canAddPlan && (
     <button type="button" className="btn primary" onClick={() => setEditing('new')}>
       + {t('finance.addPlan')}
     </button>
   );
 
-  const togglePaid = (due: AllowanceDue) => {
+  const togglePaid = (due: AllowanceDue, withBonus = false) => {
     const nextPaid = !due.paidOn;
     setAllowancePaid(due, nextPaid);
-    setUndo(nextPaid ? due : null);
+    const paidChoreIds = nextPaid && withBonus ? payAllChoresForMember(due.memberId) : [];
+    setUndo(nextPaid ? { due, choreLogIds: paidChoreIds } : null);
     saved();
   };
 
@@ -341,9 +355,20 @@ function Allowances({ onOpenChores }: { onOpenChores: () => void }) {
                     <button type="button" className="btn" onClick={() => setEditing(plan)}>
                       {t('common.edit')}
                     </button>
-                    <button type="button" className={`btn ${isCurrentPaid ? '' : 'primary'}`} onClick={() => togglePaid(current)}>
-                      {t(isCurrentPaid ? 'finance.markOpen' : 'finance.markPaid')}
-                    </button>
+                    {!isCurrentPaid && bonus && bonus.cents > 0 ? (
+                      <>
+                        <button type="button" className="btn" onClick={() => togglePaid(current, false)}>
+                          {t('finance.markPaidShort')}
+                        </button>
+                        <button type="button" className="btn primary" onClick={() => togglePaid(current, true)}>
+                          {t('finance.markPaidWithBonus', { amount: money(current.cents + bonus.cents) })}
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className={`btn ${isCurrentPaid ? '' : 'primary'}`} onClick={() => togglePaid(current)}>
+                        {t(isCurrentPaid ? 'finance.markOpen' : 'finance.markPaid')}
+                      </button>
+                    )}
                   </div>
                 </li>
               );
@@ -444,12 +469,13 @@ function Allowances({ onOpenChores }: { onOpenChores: () => void }) {
 
       {undo && (
         <div className="finance-toast" role="status">
-          <span>{t('finance.payoutRecorded')}</span>
+          <span>{t(undo.choreLogIds.length ? 'finance.payoutWithBonusRecorded' : 'finance.payoutRecorded')}</span>
           <button
             type="button"
             className="btn fin-btn-sm"
             onClick={() => {
-              setAllowancePaid(undo, false);
+              setAllowancePaid(undo.due, false);
+              if (undo.choreLogIds.length) undoPayChores(undo.choreLogIds);
               setUndo(null);
             }}
           >
@@ -462,8 +488,8 @@ function Allowances({ onOpenChores }: { onOpenChores: () => void }) {
         <PlanEditor
           members={
             editing === 'new'
-              ? members.filter((member) => !plans.some((plan) => plan.memberId === member.id))
-              : members.filter((member) => member.id === editing.memberId)
+              ? scopedMembers.filter((member) => !plans.some((plan) => plan.memberId === member.id))
+              : [memberById.get(editing.memberId)].filter((m): m is Member => !!m)
           }
           plan={editing === 'new' ? undefined : editing}
           onClose={() => setEditing(null)}
@@ -548,23 +574,32 @@ function PlanEditor({ members, plan, onClose }: { members: Member[]; plan?: Allo
 
 /* ─────────────────────────── EARNABLE CHORES ─────────────────────────── */
 
-function Chores() {
-  const { members, memberById } = useStore();
+function Chores({ scopedMembers }: { scopedMembers: readonly Member[] }) {
+  const { memberById } = useStore();
   const { chores, choreLogs } = usePersisted(financeStore);
   const [editingChore, setEditingChore] = useState<ChoreTask | 'new' | null>(null);
   const [claimingChore, setClaimingChore] = useState<ChoreTask | null>(null);
+  const [historyFilter, setHistoryFilter] = useState<string>('');
   const [undoPaidIds, setUndoPaidIds] = useState<string[] | null>(null);
 
   const bonusByMember = useMemo(() => openChoreBonusByMember(choreLogs), [choreLogs]);
   const memberBalances = useMemo(
     () =>
-      members
+      scopedMembers
         .map((member) => ({ member, bonus: bonusByMember.get(member.id) }))
         .filter((entry): entry is { member: Member; bonus: { cents: number; count: number } } => !!entry.bonus && entry.bonus.cents > 0),
-    [members, bonusByMember],
+    [scopedMembers, bonusByMember],
   );
 
-  const recentLogs = useMemo(() => choreLogs.filter((log) => memberById.has(log.memberId)).slice(0, 20), [choreLogs, memberById]);
+  const recentLogs = useMemo(
+    () => choreLogs.filter((log) => memberById.has(log.memberId) && (!historyFilter || log.memberId === historyFilter)).slice(0, 20),
+    [choreLogs, memberById, historyFilter],
+  );
+
+  const historyMembers = useMemo(() => {
+    const ids = new Set(choreLogs.map((l) => l.memberId));
+    return [...ids].map((id) => memberById.get(id)).filter((m): m is Member => !!m);
+  }, [choreLogs, memberById]);
 
   const addPreset = (preset: (typeof CHORE_PRESETS)[number]) => {
     const title = t(`finance.chorePresets.${preset.key}`);
@@ -656,7 +691,7 @@ function Chores() {
               <button
                 type="button"
                 className="btn primary fin-chore-claim"
-                disabled={!members.length}
+                disabled={!scopedMembers.length}
                 onClick={() => setClaimingChore(chore)}
               >
                 ✓ {t('finance.choreDone')}
@@ -688,9 +723,28 @@ function Chores() {
       )}
 
       {/* Recent completed chores log */}
-      {recentLogs.length > 0 && (
+      {choreLogs.some((l) => memberById.has(l.memberId)) && (
         <section className="fin-log-card">
-          <h3>{t('finance.choreHistory')}</h3>
+          <div className="fin-section-head">
+            <h3>{t('finance.choreHistory')}</h3>
+            {historyMembers.length > 1 && (
+              <div className="finance-pills">
+                <button type="button" className={`chip ${historyFilter === '' ? 'on' : ''}`} onClick={() => setHistoryFilter('')}>
+                  {t('common.all')}
+                </button>
+                {historyMembers.map((member) => (
+                  <button
+                    type="button"
+                    key={member.id}
+                    className={`chip ${historyFilter === member.id ? 'on' : ''}`}
+                    onClick={() => setHistoryFilter(member.id)}
+                  >
+                    <Avatar member={member} size={22} ring={false} /> {member.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <ul className="fin-tx-list">
             {recentLogs.map((log) => {
               const member = memberById.get(log.memberId);
@@ -766,7 +820,7 @@ function Chores() {
       {claimingChore && (
         <ChoreClaimModal
           chore={claimingChore}
-          members={members}
+          members={scopedMembers}
           onPick={(memberId) => {
             completeChore(claimingChore, memberId);
             saved();
@@ -922,16 +976,13 @@ function Expenses() {
 
   const proxy = useMemo(() => proxyOf(config.settings), [config.settings]);
   const groups = useMemo(
-    () =>
-      [...new Set([...expenses.map((entry) => entry.group), ...splidGroups.map((g) => g.groupName)])].sort((a, b) =>
-        a.localeCompare(b, locale()),
-      ),
+    () => expenseGroups(expenses, splidGroups).sort((a, b) => a.name.localeCompare(b.name, locale()) || a.key.localeCompare(b.key)),
     [expenses, splidGroups],
   );
-  const active = groups.includes(group) ? group : (groups[0] ?? '');
-  const activeSplidLink = useMemo(() => splidGroups.find((g) => g.groupName === active), [splidGroups, active]);
+  const active = groups.find((item) => item.key === group) ?? groups[0];
+  const activeSplidLink = splidGroups.find((link) => link.groupId === active?.splidId);
   const entries = useMemo(
-    () => expenses.filter((entry) => entry.group === active).sort((a, b) => b.date.localeCompare(a.date)),
+    () => expenses.filter((entry) => expenseGroupKey(entry) === active?.key).sort((a, b) => b.date.localeCompare(a.date)),
     [expenses, active],
   );
   const balances = useMemo(() => expenseBalances(entries), [entries]);
@@ -956,7 +1007,7 @@ function Expenses() {
         expenses: [...cur.expenses.filter((item) => !item.id.startsWith(prefix)), ...result.expenses],
         splidGroups: [...cur.splidGroups.filter((g) => g.groupId !== result.link.groupId), result.link],
       }));
-      setGroup(result.link.groupName);
+      setGroup('splid:' + result.link.groupId);
       saved();
       setSyncMessage({
         kind: 'ok',
@@ -982,7 +1033,8 @@ function Expenses() {
   const recordSuggestedSettlement = (from: FinancePerson, to: FinancePerson, cents: number) => {
     const entry: Expense = {
       id: uid(),
-      group: active,
+      group: active?.name ?? '',
+      splidGroupId: active?.splidId ?? null,
       title: t('finance.settlement'),
       date: todayDate(),
       cents,
@@ -1005,15 +1057,16 @@ function Expenses() {
       <div className="fin-expense-bar">
         {groups.length > 0 && (
           <div className="finance-pills" role="group" aria-label={t('finance.group')}>
-            {groups.map((name) => (
+            {groups.map(({ name, key, splidId }) => (
               <button
                 type="button"
-                key={name || '__household'}
-                className={`chip ${active === name ? 'on' : ''}`}
-                aria-pressed={active === name}
-                onClick={() => setGroup(name)}
+                key={key}
+                className={`chip ${active?.key === key ? 'on' : ''}`}
+                aria-pressed={active?.key === key}
+                onClick={() => setGroup(key)}
               >
                 {name || t('finance.household')}
+                {splidId && groups.some((other) => other.key !== key && other.name === name) ? ' · ' + splidId : ''}
               </button>
             ))}
           </div>
@@ -1036,7 +1089,7 @@ function Expenses() {
                 const ids = new Set(cur.expenses.map((entry) => entry.id));
                 return { ...cur, expenses: [...cur.expenses, ...items.filter((entry) => !ids.has(entry.id))] };
               });
-              if (items[0]) setGroup(items[0].group);
+              if (items[0]) setGroup(expenseGroupKey(items[0]));
               saved();
             }}
           />
@@ -1232,11 +1285,13 @@ function Expenses() {
         <ExpenseEditor
           entry={typeof editor === 'object' ? editor : undefined}
           settlement={editor === 'settlement' || (typeof editor === 'object' && !!editor.settlement)}
-          group={active}
+          group={active?.name ?? ''}
           members={members}
-          onSave={(entry) => {
+          groupEntries={entries}
+          onSave={(draft) => {
+            const entry = { ...draft, splidGroupId: draft.group === active?.name ? active.splidId : null };
             financeStore.set((cur) => ({ ...cur, expenses: [...cur.expenses.filter((item) => item.id !== entry.id), entry] }));
-            setGroup(entry.group);
+            setGroup(expenseGroupKey(entry));
             saved();
             setEditor(null);
           }}
@@ -1357,6 +1412,7 @@ function ExpenseEditor({
   settlement,
   group,
   members,
+  groupEntries,
   onSave,
   onClose,
 }: {
@@ -1364,32 +1420,38 @@ function ExpenseEditor({
   settlement: boolean;
   group: string;
   members: Member[];
+  groupEntries: readonly Expense[];
   onSave: (entry: Expense) => void;
   onClose: () => void;
 }) {
   const [amount, setAmount] = useState(entry ? String(entry.cents / 100) : '');
   const [label, setLabel] = useState(entry?.title ?? (settlement ? t('finance.settlement') : ''));
-  const [groupName, setGroupName] = useState(entry?.group ?? group);
+  const [groupName, setGroupName] = useState(group);
   const [date, setDate] = useState(entry?.date ?? todayDate);
   const [payer, setPayer] = useState(entry?.payer.id ?? members[0]?.id ?? '');
   const [splits, setSplits] = useState(
     entry?.participants.map((person) => person.id) ?? (settlement ? [] : members.map((member) => member.id)),
   );
   const [remove, setRemove] = useState(false);
+  const knownRefs = useMemo(() => {
+    const map = new Map<string, FinancePerson>();
+    for (const row of entry ? [entry, ...groupEntries] : groupEntries) {
+      map.set(row.payer.id, row.payer);
+      for (const p of row.participants) map.set(p.id, p);
+    }
+    return map;
+  }, [entry, groupEntries]);
   const people = useMemo(() => {
     const all = new Map(members.map((member) => [member.id, member]));
-    if (entry)
-      for (const person of [entry.payer, ...entry.participants]) {
-        if (!all.has(person.id))
-          all.set(person.id, { id: person.id, name: person.name, avatar: { type: 'initials' }, color: 'var(--accent)' });
-      }
+    for (const person of knownRefs.values()) {
+      if (!all.has(person.id))
+        all.set(person.id, { id: person.id, name: person.name, avatar: { type: 'initials' }, color: 'var(--accent)' });
+    }
     return [...all.values()];
-  }, [entry, members]);
+  }, [knownRefs, members]);
   const ref = (id: string): FinancePerson | undefined => {
     const member = members.find((item) => item.id === id);
-    return member
-      ? { id, memberId: id, name: member.name }
-      : [entry?.payer, ...(entry?.participants ?? [])].find((item) => item?.id === id);
+    return member ? { id, memberId: id, name: member.name } : knownRefs.get(id);
   };
   const cents = centsFromInput(amount);
   const title = t(entry ? 'common.edit' : settlement ? 'finance.addSettlement' : 'finance.addExpense');
@@ -1419,7 +1481,12 @@ function ExpenseEditor({
           </label>
           <label>
             {t('finance.group')}
-            <input value={groupName} placeholder={t('finance.household')} onChange={(event) => setGroupName(event.target.value)} />
+            <input
+              readOnly={entry?.id.startsWith('splid:')}
+              value={groupName}
+              placeholder={t('finance.household')}
+              onChange={(event) => setGroupName(event.target.value)}
+            />
           </label>
           <label>
             {t('finance.amount')}

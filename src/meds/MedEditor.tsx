@@ -5,6 +5,7 @@ import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import { DEFAULT_SLOT_TIMES, MED_SLOTS, type MedSlot, type Medication } from '../lib/meds';
 import { useStore } from '../store';
+import { scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 
@@ -21,7 +22,9 @@ export function MedEditor({
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const { members } = useStore();
+  const { members: allMembers } = useStore();
+  const miniApps = useMiniApps();
+  const members = scopedMiniAppMembers(miniApps, 'meds', allMembers);
   const [name, setName] = useState(initial.name);
   const [dosage, setDosage] = useState(initial.dosage);
   const [memberId, setMemberId] = useState(initial.memberId ?? '');

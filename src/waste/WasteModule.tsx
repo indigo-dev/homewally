@@ -54,7 +54,7 @@ function scheduleSummary(bin: WasteBin): string {
 
 export function WasteModule() {
   const { state, bins, upsertBin, removeBin, toggleActive, togglePutOut, shiftCollection, addQuickSet } = useWaste();
-  const { memberById, selectedIds } = useStore();
+  const { memberById } = useStore();
   const today = useToday();
   const todayKey = dayKey(today);
   const tomorrowKey = dayKey(addDays(today, 1));
@@ -65,14 +65,11 @@ export function WasteModule() {
   const [editing, setEditing] = useState<{ bin: WasteBin; isNew: boolean } | null>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
 
-  const defaultNewMemberId = selectedIds.size === 1 ? [...selectedIds][0] : undefined;
+  const defaultNewMemberId = undefined;
 
-  const visibleBins = useMemo(
-    () => (selectedIds.size === 0 ? bins : bins.filter((b) => b.memberId && selectedIds.has(b.memberId))),
-    [bins, selectedIds],
-  );
+  const visibleBins = bins;
 
-  const upcoming = useMemo(() => upcomingCollections(state, today, 35, selectedIds), [state, today, selectedIds]);
+  const upcoming = useMemo(() => upcomingCollections(state, today, 35), [state, today]);
 
   const spotlight = useMemo(() => upcoming.filter((c) => c.date === todayKey || c.date === tomorrowKey), [upcoming, todayKey, tomorrowKey]);
 
@@ -92,7 +89,7 @@ export function WasteModule() {
     const first = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
     const gridStart = startOfWeek(first, 1);
     const gridEnd = addDays(gridStart, 42);
-    const cols = collectionsInRange(state, { start: gridStart, end: gridEnd }, selectedIds);
+    const cols = collectionsInRange(state, { start: gridStart, end: gridEnd });
     const byDay = new Map<string, WasteCollection[]>();
     for (const c of cols) {
       const list = byDay.get(c.date);
@@ -110,7 +107,7 @@ export function WasteModule() {
         collections: byDay.get(ymd) ?? [],
       };
     });
-  }, [monthDate, state, selectedIds, todayKey]);
+  }, [monthDate, state, todayKey]);
 
   const onIcsFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

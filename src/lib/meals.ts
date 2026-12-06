@@ -461,6 +461,6 @@ registerCalendarProvider({
       u2();
     };
   },
-  getSnapshot: () => `${Object.keys(mealsStore.get().plan).length}:${mealsSettingsStore.get().showInCalendar}`,
+  getSnapshot: () => (mealsSettingsStore.get().showInCalendar ? mealsStore.get() : null),
   expand: (range) => expandMealEvents(mealsStore.get(), mealsSettingsStore.get(), range),
 });

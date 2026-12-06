@@ -241,7 +241,11 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
                         <span className="dep-clock">
                           {fmtTime(new Date(leg.departure))} → {fmtTime(new Date(leg.arrival))}
                         </span>
-                        {leg.departurePlatform && <span className="dep-plat">Gl. {leg.departurePlatform}</span>}
+                        {leg.departurePlatform && (
+                          <span className="dep-plat">
+                            {t('departures.platformShort')} {leg.departurePlatform}
+                          </span>
+                        )}
                         {leg.departureDelayMin > 0 && <span className="dep-delay late">+{leg.departureDelayMin}&apos;</span>}
                       </div>
                       <div className="dep-leg-places">

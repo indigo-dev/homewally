@@ -102,25 +102,12 @@
       border-color 0.18s;
   }
   .meal-slot-card.filled {
+    height: 78px;
     border-left: 4px solid var(--mc, var(--accent));
     background: color-mix(in srgb, var(--mc, var(--accent)) 8%, var(--surface-2));
   }
   .meal-slot-card.dim {
     opacity: 0.36;
-  }
-  .meal-slot-tap {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 9px 10px;
-    text-align: left;
-    color: var(--text);
-    cursor: pointer;
-  }
-  .meal-slot-card.filled {
-    height: 78px;
   }
   .meal-slot-tap {
     flex: 1;
@@ -645,5 +632,12 @@
   .w-meal-row-main span {
     font-size: 0.72rem;
     color: var(--muted);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .meal-slot-card,
+    .meal-tab,
+    .meal-picker-tile {
+      transition: none;
+    }
   }
 }

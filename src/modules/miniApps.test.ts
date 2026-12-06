@@ -204,3 +204,18 @@ describe('Wapp stores, order, and registry helpers', () => {
     expect(storeMod.miniAppsStore.get().builtInMembers).toBeUndefined();
   });
 });
+
+it('exposes only events overlapping the local day across a daylight saving transition', async () => {
+  const { todaysWappEvents } = await import('./sdk');
+  const event = (title: string, start: Date, end: Date) => ({ key: title, title, start, end, allDay: true, memberIds: [] });
+  const day = new Date(2026, 2, 29);
+  const tomorrow = new Date(2026, 2, 30);
+  const yesterday = new Date(2026, 2, 28);
+  const events = [
+    event('ends at midnight', yesterday, day),
+    event('ongoing', yesterday, tomorrow),
+    event('tonight', new Date(2026, 2, 29, 23, 59), tomorrow),
+    event('tomorrow', tomorrow, new Date(2026, 2, 31)),
+  ];
+  expect(todaysWappEvents(events, day).map((item) => item.title)).toEqual(['ongoing', 'tonight']);
+});

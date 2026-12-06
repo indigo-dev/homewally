@@ -143,6 +143,22 @@
     gap: 8px;
     flex-wrap: wrap;
   }
+  .trn-quick-inputs input,
+  .trn-weight-inputs input {
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: calc(var(--radius) * 0.78);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    min-width: 0;
+  }
+  .trn-quick-inputs input:focus-visible,
+  .trn-weight-inputs input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
   .trn-quick-inputs input[type='text'] {
     flex: 1;
     min-width: 180px;

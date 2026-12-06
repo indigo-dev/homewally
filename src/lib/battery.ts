@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { getBattery, isNative, onBatteryChanged, type BatteryStatus } from '../native/launcher';
+export type { BatteryStatus };
 import { arrayOf, isRecord, persisted, usePersisted } from './persisted';
 
 const HISTORY_KEY = 'fc.batteryHistory';

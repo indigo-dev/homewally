@@ -84,6 +84,7 @@ const LAZY = [
   TrainingModule,
   StudyModule,
   DeparturesModule,
+  FinanceModule,
   WeatherModule,
   TimetableModule,
   FrameModule,
@@ -326,9 +327,17 @@ export function App() {
     const apply = () => {
       const dark = settings.theme === 'dark' || (settings.theme === 'auto' && mq.matches);
       root.setAttribute('data-mode', dark ? 'dark' : 'light');
-      // Keep light status-bar icons & dark theme-color while the dark #hw-boot splash is still covering the screen
-      if (bootActive) {
+      // Keep light status-bar icons & dark theme-color while the dark #hw-boot splash or Standby (#000) covers the screen
+      if (bootActive || frame !== null) {
         setSystemBars(true, settings.hideStatusBar);
+        if (frame !== null && lastThemeColorRef.current !== '#000000') {
+          lastThemeColorRef.current = '#000000';
+          document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
+          const meta = document.createElement('meta');
+          meta.name = 'theme-color';
+          meta.content = '#000000';
+          document.head.appendChild(meta);
+        }
         return;
       }
       setSystemBars(dark, settings.hideStatusBar);
@@ -353,7 +362,7 @@ export function App() {
       cancelAnimationFrame(raf);
       mq.removeEventListener('change', apply);
     };
-  }, [settings.style, settings.theme, settings.hideStatusBar, bootActive]);
+  }, [settings.style, settings.theme, settings.hideStatusBar, bootActive, frame]);
 
   // after inactivity go back to the dashboard (wall display mode)
   useEffect(() => {
@@ -516,7 +525,7 @@ export function App() {
             {module === 'timetable' && (
               <>
                 <ModuleHeader title={t('titles.timetable')} onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />
-                <TimetableModule onSettings={() => openSettings('family')} />
+                <TimetableModule onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />
               </>
             )}
             {module === 'todos' && (
@@ -540,7 +549,7 @@ export function App() {
             )}
             {module === 'birthdays' && (
               <>
-                <ModuleHeader title={t('titles.birthdays')} onSettings={() => openSettings()} />
+                <ModuleHeader title={t('titles.birthdays')} onSettings={() => openSettings(settingsTabForModule('birthdays', miniApps))} />
                 <BirthdaysModule />
               </>
             )}
@@ -585,13 +594,16 @@ export function App() {
             )}
             {module === 'departures' && (
               <>
-                <ModuleHeader title={t('titles.departures')} onSettings={() => openSettings()} />
+                <ModuleHeader
+                  title={t('titles.departures')}
+                  onSettings={() => openSettings(settingsTabForModule('departures', miniApps))}
+                />
                 <DeparturesModule />
               </>
             )}
             {module === 'finance' && (
               <>
-                <ModuleHeader title={t('titles.finance')} onSettings={() => openSettings('miniApps')} />
+                <ModuleHeader title={t('titles.finance')} onSettings={() => openSettings(settingsTabForModule('finance', miniApps))} />
                 <FinanceModule />
               </>
             )}

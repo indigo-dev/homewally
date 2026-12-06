@@ -236,7 +236,7 @@
     text-transform: uppercase;
     padding: 2px 0;
     background: var(--dl-c, var(--accent));
-    color: #ffffff;
+    color: var(--accent-text, #ffffff);
   }
   .std-cal-leaf strong {
     font-size: 1.25rem;
@@ -329,6 +329,7 @@
   .std-timer-txt {
     font-size: 40px;
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
     fill: var(--text);
   }
   .std-timer-sub {

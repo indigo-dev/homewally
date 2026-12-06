@@ -1,8 +1,10 @@
 import type { CSSProperties } from 'react';
+import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
 import { startOfDay } from '../../lib/dates';
 import { DEADLINE_META, upcomingDeadlines, useStudy, weeklyStudyMinutes, type StudyState } from '../../lib/study';
+import { useStore } from '../../store';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
 
 function parseYmd(ymd: string): Date {
@@ -30,6 +32,7 @@ function StudyLive({ size }: { size: WidgetProps['size'] }) {
 }
 
 function StudyView({ size, state, now, onOpen }: { size: WidgetProps['size']; state: StudyState; now: Date; onOpen: () => void }) {
+  const { memberById } = useStore();
   const upcoming = upcomingDeadlines(state.deadlines, now);
   const todayCourses = state.courses.filter((c) => c.weekday === now.getDay()).sort((a, b) => a.start.localeCompare(b.start));
   const weekMins = weeklyStudyMinutes(state.sessions, now);
@@ -63,13 +66,15 @@ function StudyView({ size, state, now, onOpen }: { size: WidgetProps['size']; st
         <Head icon="🎓" title={t('nav.study')} />
         <div className="w-std-s">
           <strong>{firstCourse ? firstCourse.short : t('study.freeDay')}</strong>
-          <span className="muted small">{firstCourse ? `${firstCourse.start} · ${firstCourse.room ?? ''}` : `${weekMins}m`}</span>
+          <span className="muted small">
+            {firstCourse ? `${firstCourse.start}${firstCourse.room ? ` · ${firstCourse.room}` : ''}` : `${weekMins}m`}
+          </span>
         </div>
       </div>
     );
   }
 
-  const rows: { key: string; title: string; sub: string; color: string; icon: string }[] = [];
+  const rows: { key: string; title: string; sub: string; color: string; icon: string; memberId?: string }[] = [];
   for (const c of todayCourses.slice(0, size === 'm' ? 1 : 2)) {
     rows.push({
       key: `c:${c.id}`,
@@ -77,6 +82,7 @@ function StudyView({ size, state, now, onOpen }: { size: WidgetProps['size']; st
       sub: `${c.start}–${c.end}${c.room ? ` · ${c.room}` : ''}`,
       color: c.color,
       icon: '🎓',
+      memberId: c.memberId,
     });
   }
   for (const dl of upcoming.slice(0, size === 'm' ? 1 : 3)) {
@@ -87,6 +93,7 @@ function StudyView({ size, state, now, onOpen }: { size: WidgetProps['size']; st
       sub: days === 0 ? t('common.today') : days === 1 ? t('common.tomorrow') : t('dashboard.inDays', { n: days }),
       color: DEADLINE_META[dl.kind].color,
       icon: DEADLINE_META[dl.kind].icon,
+      memberId: dl.memberId,
     });
   }
 
@@ -101,6 +108,7 @@ function StudyView({ size, state, now, onOpen }: { size: WidgetProps['size']; st
               <strong>{r.title}</strong>
               <span>{r.sub}</span>
             </div>
+            {r.memberId && memberById.get(r.memberId) && <Avatar member={memberById.get(r.memberId)!} size={20} ring={false} />}
           </div>
         ))}
       </div>

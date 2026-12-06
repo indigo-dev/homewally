@@ -15,6 +15,7 @@ function parseYmd(ymd: string): Date {
 export function MealSlotPicker({
   ymd,
   initialSlot,
+  slots = ALL_MEAL_SLOTS,
   plan,
   recipes,
   onPick,
@@ -23,6 +24,7 @@ export function MealSlotPicker({
 }: {
   ymd: string;
   initialSlot: MealSlot;
+  slots?: readonly MealSlot[];
   plan: Record<string, PlannedMeal>;
   recipes: Recipe[];
   onPick: (slot: MealSlot, meal: PlannedMeal) => void;
@@ -67,7 +69,7 @@ export function MealSlotPicker({
             <h2>🍽️ {t('meals.pickMeal')}</h2>
           </div>
           <div className="segmented small" role="tablist" aria-label={t('meals.pickMeal')}>
-            {ALL_MEAL_SLOTS.map((s) => (
+            {slots.map((s) => (
               <button
                 key={s}
                 type="button"

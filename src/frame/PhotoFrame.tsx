@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useSize, useSwipe, useWakeLock } from '../lib/hooks';
 import { useMinute } from '../lib/clock';
-import { computeClockDrift, isAnalog, photoById, resolveFramePresentation, shuffle, useFrameSettings, type Photo } from '../lib/frame';
+import { computeClockDrift, isAnalog, readPhoto, resolveFramePresentation, shuffle, useFrameSettings, type Photo } from '../lib/frame';
 import { FrameWeather } from '../weather/WeatherChip';
 import { Clock, FrameEvents } from './Clocks';
 import './frame.css';
@@ -77,20 +77,21 @@ export function PhotoFrame({
 
   // load + decode the photo before it fades in, so there is never a half-drawn image
   useEffect(() => {
-    const photo = photoById(playlist[index]);
-    if (!photo) return;
+    const id = playlist[index];
+    if (!id) return;
     let cancelled = false;
-    const url = URL.createObjectURL(photo.full);
-    const img = new Image();
-    img.src = url;
-    img
-      .decode()
-      .catch(() => {})
-      .then(() => {
+    void readPhoto(id)
+      .then(async (photo) => {
+        if (cancelled || !photo) return;
+        const url = URL.createObjectURL(photo.full);
+        const img = new Image();
+        img.src = url;
+        await img.decode().catch(() => undefined);
         if (cancelled) return URL.revokeObjectURL(url);
         const key = ++keyRef.current;
         setSlides((s) => [...s.slice(-1), { key, url, photo }]);
-      });
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -202,7 +203,7 @@ export function PhotoFrame({
         </div>
       )}
 
-      {current?.photo.credit && <div className="pf-credit">Foto: {current.photo.credit} · Unsplash</div>}
+      {current?.photo.credit && <div className="pf-credit">{t('frame.photoCredit', { credit: current.photo.credit })}</div>}
 
       {mode === 'manual' && (
         <div className="pf-ui" onClick={(e) => e.stopPropagation()}>

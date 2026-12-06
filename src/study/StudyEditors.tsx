@@ -14,6 +14,7 @@ import {
   type StudyDeadline,
 } from '../lib/study';
 import { useStore } from '../store';
+import { scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
 
 const STUDY_DAYS = [1, 2, 3, 4, 5, 6] as const;
 const PROGRESS_STEPS = [0, 25, 50, 75, 100] as const;
@@ -31,7 +32,9 @@ export function CourseEditor({
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const { members } = useStore();
+  const { members: allMembers } = useStore();
+  const miniApps = useMiniApps();
+  const members = scopedMiniAppMembers(miniApps, 'study', allMembers);
   const [title, setTitle] = useState(initial.title);
   const [short, setShort] = useState(initial.short);
   const [kind, setKind] = useState<CourseKind>(initial.kind);
@@ -252,7 +255,9 @@ export function DeadlineEditor({
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const { members } = useStore();
+  const { members: allMembers } = useStore();
+  const miniApps = useMiniApps();
+  const members = scopedMiniAppMembers(miniApps, 'study', allMembers);
   const [title, setTitle] = useState(initial.title);
   const [kind, setKind] = useState<DeadlineKind>(initial.kind);
   const [courseId, setCourseId] = useState(initial.courseId ?? '');

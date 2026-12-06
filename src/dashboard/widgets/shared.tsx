@@ -13,6 +13,8 @@ import type { MealsSettings, MealsState } from '../../lib/meals';
 import type { TrainingState } from '../../lib/training';
 import type { StudyState } from '../../lib/study';
 import type { DepartureStop, LiveDeparture } from '../../lib/departures';
+import type { FinanceData } from '../../lib/finance';
+import type { BatterySample, BatteryStatus } from '../../lib/battery';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
 import { useShopping } from '../../lib/shopping';
@@ -33,6 +35,9 @@ export interface DashPreview {
   training: TrainingState;
   study: StudyState;
   departures: { stop: DepartureStop; list: LiveDeparture[] };
+  finance: { data: FinanceData; members: Member[] };
+  games: { records: Record<string, Record<string, number>>; members: Member[] };
+  battery: { status: BatteryStatus; history: BatterySample[] };
 }
 
 export interface DashData {

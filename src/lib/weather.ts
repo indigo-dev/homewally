@@ -239,9 +239,9 @@ export interface SearchHit {
   lon: number;
 }
 
-/** Place search (Open-Meteo geocoding, Germany only). */
+/** Place search (Open-Meteo geocoding, worldwide). */
 export async function searchPlaces(query: string, signal?: AbortSignal): Promise<SearchHit[]> {
-  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=${getLanguage()}&countryCode=DE`;
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=${getLanguage()}`;
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = (await res.json()) as {
@@ -396,7 +396,7 @@ async function fetchForecast(p: Place) {
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,sunrise,sunset,' +
     'apparent_temperature_max,apparent_temperature_min,sunshine_duration,daylight_duration,precipitation_hours,snowfall_sum,' +
     'wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant' +
-    '&timezone=Europe%2FBerlin&past_days=1&forecast_days=8';
+    '&timezone=auto&past_days=1&forecast_days=8';
   const j = await getJson<ForecastJson>(url);
   const c = j.current;
   const h = j.hourly;
@@ -472,7 +472,7 @@ async function fetchAir(p: Place): Promise<{ pollen: PollenDay[]; air: AirHour[]
   const url =
     `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}` +
     `&hourly=${POLLEN.map((t) => `${t}_pollen`).join(',')},european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone` +
-    '&timezone=Europe%2FBerlin&forecast_days=4';
+    '&timezone=auto&forecast_days=4';
   const j = await getJson<{ hourly: Record<string, (number | null)[]> & { time: string[] } }>(url);
   const v = (key: string, i: number) => j.hourly[key]?.[i] ?? null;
   const air: AirHour[] = [];

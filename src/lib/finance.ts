@@ -5,7 +5,8 @@ import { addDays, dayKey, overlaps, startOfMonth, startOfWeek } from './dates';
 import { configStore } from './config';
 import { uid } from './id';
 import { parseYmd as fromYmd } from './localEvents';
-import { isRecord, persisted } from './persisted';
+import { isRecord, persisted, usePersisted } from './persisted';
+import type { FinanceTab } from './financeNav';
 
 export type AllowanceFrequency = 'weekly' | 'monthly';
 export interface AllowancePlan {
@@ -29,6 +30,8 @@ export interface FinancePerson {
 export interface Expense {
   id: string;
   group: string;
+  /** Group of a locally recorded expense or settlement. Synced rows carry it in their ID. */
+  splidGroupId?: string | null;
   title: string;
   date: string;
   cents: number;
@@ -64,7 +67,7 @@ export interface SplidGroupLink {
   lastSync?: string;
 }
 
-interface FinanceData {
+export interface FinanceData {
   plans: AllowancePlan[];
   paid: AllowanceDue[];
   expenses: Expense[];
@@ -112,6 +115,7 @@ function parseFinance(raw: unknown): FinanceData {
     return {
       id: row.id,
       group: row.group,
+      ...(row.splidGroupId === null || typeof row.splidGroupId === 'string' ? { splidGroupId: row.splidGroupId } : {}),
       title: row.title,
       date: row.date,
       cents: row.cents,
@@ -171,6 +175,13 @@ function parseFinance(raw: unknown): FinanceData {
       ...(lastSync ? { lastSync } : {}),
     };
   });
+  // Old manual settlements only recorded the display name. Associate them only when unambiguous.
+  const legacyGroups = expenseGroups(expenses, splidGroups);
+  for (const item of expenses) {
+    if (item.splidGroupId !== undefined || item.id.startsWith('splid:') || item.id.startsWith('excel:')) continue;
+    const matches = legacyGroups.filter((group) => group.splidId && group.name === item.group);
+    item.splidGroupId = matches.length === 1 ? matches[0].splidId : null;
+  }
   return {
     plans: [...new Map(plans.map((plan) => [plan.memberId, plan])).values()],
     paid: [...new Map(paid.map((item) => [allowanceKey(item), item])).values()],
@@ -181,7 +192,27 @@ function parseFinance(raw: unknown): FinanceData {
   };
 }
 
+export interface FinanceSettings {
+  defaultTab: FinanceTab;
+  showInCalendar: boolean;
+}
+
+function parseFinanceSettings(raw: unknown): FinanceSettings {
+  const obj = isRecord(raw) ? raw : {};
+  const defaultTab: FinanceTab =
+    obj.defaultTab === 'chores' || obj.defaultTab === 'expenses' || obj.defaultTab === 'allowance' ? obj.defaultTab : 'allowance';
+  const showInCalendar = typeof obj.showInCalendar === 'boolean' ? obj.showInCalendar : true;
+  return { defaultTab, showInCalendar };
+}
+
 export const financeStore = persisted<FinanceData>('fc.finance', parseFinance);
+export const financeSettingsStore = persisted<FinanceSettings>('fc.financeSettings', parseFinanceSettings);
+
+export function useFinanceSettings() {
+  const settings = usePersisted(financeSettingsStore);
+  const updateSettings = (patch: Partial<FinanceSettings>) => financeSettingsStore.set((cur) => ({ ...cur, ...patch }));
+  return { settings, updateSettings };
+}
 
 export function centsFromInput(text: string): number | undefined {
   const value = text.trim().replace(',', '.');
@@ -406,6 +437,28 @@ export function setAllowancePaid(due: AllowanceDue, paid: boolean): void {
   });
 }
 
+function expenseSplidId(item: Expense): string | null {
+  return item.splidGroupId ?? /^splid:([^:]+):/.exec(item.id)?.[1] ?? null;
+}
+
+export function expenseGroupKey(item: Expense): string {
+  const splidId = expenseSplidId(item);
+  return splidId ? 'splid:' + splidId : 'local:' + item.group;
+}
+
+export function expenseGroups(expenses: Expense[], links: SplidGroupLink[]) {
+  const groups = new Map<string, { key: string; name: string; splidId: string | null }>();
+  for (const item of expenses) {
+    const key = expenseGroupKey(item);
+    groups.set(key, { key, name: item.group, splidId: expenseSplidId(item) });
+  }
+  for (const link of links) {
+    const key = 'splid:' + link.groupId;
+    groups.set(key, { key, name: link.groupName, splidId: link.groupId });
+  }
+  return [...groups.values()];
+}
+
 export function expenseBalances(expenses: readonly Expense[]) {
   const balances = new Map<string, { person: FinancePerson; cents: number }>();
   const credit = (person: FinancePerson, cents: number) => {
@@ -458,6 +511,7 @@ export function pruneFinanceMember(memberId: string): void {
 }
 
 export function expandAllowanceCalendar(range: DateRange): CalEvent[] {
+  if (!financeSettingsStore.get().showInCalendar) return [];
   const members = new Set(configStore.get().members.map((member) => member.id));
   return allowanceEntries(financeStore.get(), range)
     .filter((due) => members.has(due.memberId))
@@ -478,7 +532,14 @@ export function expandAllowanceCalendar(range: DateRange): CalEvent[] {
 
 registerCalendarProvider({
   moduleId: 'finance',
-  subscribe: financeStore.subscribe,
-  getSnapshot: financeStore.get,
+  subscribe: (fn) => {
+    const a = financeStore.subscribe(fn);
+    const b = financeSettingsStore.subscribe(fn);
+    return () => {
+      a();
+      b();
+    };
+  },
+  getSnapshot: () => ({ data: financeStore.get(), settings: financeSettingsStore.get() }),
   expand: expandAllowanceCalendar,
 });

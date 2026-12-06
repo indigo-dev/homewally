@@ -742,7 +742,7 @@ export function Minigolf({ player }: { player: string }) {
           <GameStart
             gameId="minigolf"
             player={player}
-            recordKey={mode === 'solo' ? recordKey : undefined}
+            recordKey={mode === 'solo' ? recordKey : null}
             hint={t('games.minigolf.hint')}
             onStart={() => setStarted(true)}
             settings={

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   INTERVALS,
   SCREENSAVER,
@@ -9,7 +10,7 @@ import {
   patchFrameSettings,
   removePhotos,
   shuffledPages,
-  thumbUrl,
+  usePhotoImage,
   toggleSelected,
   useFrameSettings,
   usePhotos,
@@ -24,6 +25,24 @@ import { Clock } from './Clocks';
 import './frame.css';
 import { t } from '../i18n';
 
+function AlbumThumbnail({ id }: { id: string }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [visible, setVisible] = useState(typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (!ref.current || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: '160px' });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  const image = usePhotoImage(visible ? id : undefined, 'thumb');
+  return (
+    <>
+      <img ref={ref} src={image?.url} alt="" draggable={false} />
+      {image?.credit && <span className="fr-tile-cap">{image.credit}</span>}
+    </>
+  );
+}
+
 type Tab = 'mine' | 'motifs';
 
 const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
@@ -35,6 +54,8 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
   const [tab, setTab] = useState<Tab>('mine');
   const [editing, setEditing] = useState(false);
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
+  const [notice, setNotice] = useState('');
+  const [confirmPhotoId, setConfirmPhotoId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const selected = new Set(cfg.selected);
@@ -45,19 +66,25 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
     const files = [...(list ?? [])];
     if (fileRef.current) fileRef.current.value = '';
     if (!files.length) return;
+    setNotice('');
     setImporting({ done: 0, total: files.length });
     const ok = await addFiles(files, (done) => setImporting({ done, total: files.length }));
     setImporting(null);
-    if (ok < files.length) alert(t('frame.unreadable', { n: files.length - ok }));
+    if (ok < files.length) setNotice(t('frame.unreadable', { n: files.length - ok }));
   };
 
   const removeOne = (id: string) => {
-    if (confirm(t('frame.confirmDelete'))) removePhotos([id]);
+    setConfirmPhotoId(id);
   };
 
   return (
     <div className="fr">
       <section className="view">
+        {notice && (
+          <p className="fr-note warn" role="status">
+            {notice}
+          </p>
+        )}
         <div className="fr-head">
           <div className="segmented small" role="tablist">
             <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>
@@ -125,11 +152,10 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
                         onClick={() => (editing ? removeOne(p.id) : toggleSelected(p.id))}
                         aria-label={editing ? t('frame.deletePhoto') : on ? t('frame.removeFromShow') : t('frame.addToShow')}
                       >
-                        <img src={thumbUrl(p)} alt="" loading="lazy" draggable={false} />
+                        <AlbumThumbnail id={p.id} />
                         <span className="fr-check" aria-hidden>
                           {editing ? '✕' : on ? '✓' : ''}
                         </span>
-                        {p.credit && <span className="fr-tile-cap">{p.credit}</span>}
                       </button>
                       {!editing && (
                         <button className="fr-play" onClick={() => onStart(p.id)} aria-label={t('frame.startHere')}>
@@ -241,6 +267,19 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
           </div>
         </div>
       </aside>
+      {confirmPhotoId && (
+        <ConfirmDialog
+          title={t('common.delete')}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => {
+            removePhotos([confirmPhotoId]);
+            setConfirmPhotoId(null);
+          }}
+          onClose={() => setConfirmPhotoId(null)}
+        >
+          <p>{t('frame.confirmDelete')}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
@@ -345,18 +384,21 @@ function MotifBrowser() {
   }, [pages, page, retry]);
 
   const inAlbum = new Map((photos ?? []).filter((p) => p.motifId).map((p) => [p.motifId!, p.id]));
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
+  const [motifNotice, setMotifNotice] = useState('');
 
   const pick = async (m: Motif) => {
+    setMotifNotice('');
     const existing = inAlbum.get(m.id);
     if (existing) {
-      if (confirm(t('frame.confirmRemoveMotif'))) removePhotos([existing]);
+      setConfirmRemoveId(existing);
       return;
     }
     setBusy((b) => new Set(b).add(m.id));
     try {
       await addMotif(m);
     } catch {
-      alert(t('frame.motifFailed'));
+      setMotifNotice(t('frame.motifFailed'));
     } finally {
       setBusy((b) => {
         const n = new Set(b);
@@ -369,6 +411,11 @@ function MotifBrowser() {
   return (
     <>
       <p className="fr-note">{t('frame.motifNote')}</p>
+      {motifNotice && (
+        <p className="fr-note warn" role="status">
+          {motifNotice}
+        </p>
+      )}
       <div className="fr-grid">
         {motifs.map((m) => {
           const has = inAlbum.has(m.id);
@@ -423,6 +470,19 @@ function MotifBrowser() {
             {loading ? t('dashboard.loading') : t('frame.moreMotifs')}
           </button>
         </div>
+      )}
+      {confirmRemoveId && (
+        <ConfirmDialog
+          title={t('common.delete')}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => {
+            removePhotos([confirmRemoveId]);
+            setConfirmRemoveId(null);
+          }}
+          onClose={() => setConfirmRemoveId(null)}
+        >
+          <p>{t('frame.confirmRemoveMotif')}</p>
+        </ConfirmDialog>
       )}
     </>
   );

@@ -19,9 +19,11 @@ function PlayerBadge({ player, size = 26 }: { player: Pick<PlayerRanking, 'membe
 
 /** Family highscores widget across all games in the games corner (s 1×1, m 2×1, t 1×2, l 2×2). */
 export function GamesWidget({ size }: WidgetProps) {
-  const { members } = useStore();
-  const records = useRecords();
-  const { openModule } = useDash();
+  const { members: liveMembers } = useStore();
+  const liveRecords = useRecords();
+  const { openModule, preview } = useDash();
+  const members = preview?.games.members ?? liveMembers;
+  const records = preview?.games.records ?? liveRecords;
   const lb = useMemo(() => buildLeaderboard(records, members), [records, members]);
 
   const title = t('dashboard.widgets.games.title');

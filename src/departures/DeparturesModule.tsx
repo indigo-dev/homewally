@@ -1,5 +1,6 @@
 import { Suspense, lazy, useMemo, useState, type CSSProperties } from 'react';
 import { AvatarStack } from '../components/Avatar';
+import { GlyphIcon } from '../components/Icon';
 import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { fmtTime } from '../lib/dates';
@@ -36,7 +37,7 @@ export function DeparturesModule() {
   const { stops, routes, home, trafficProvider, upsertStop, removeStop, upsertRoute, removeRoute, setTrafficProvider } =
     useDeparturesStore();
   const { secrets, setSecrets } = useTrafficSecrets();
-  const { memberById, selectedIds } = useStore();
+  const { memberById } = useStore();
   const now = useMinute();
   const [tab, setTab] = useState<TabId>(() => (stops.length === 0 && routes.length > 0 ? 'routes' : 'stops'));
   const [editingStop, setEditingStop] = useState<{ stop?: DepartureStop; isNew: boolean } | null>(null);
@@ -44,14 +45,8 @@ export function DeparturesModule() {
   const [showTrafficSettings, setShowTrafficSettings] = useState(false);
   const [mapView, setMapView] = useState<{ route: SavedRoute; journey?: LiveJourney; road?: LiveRoadRoute } | null>(null);
 
-  const visibleStops = useMemo(
-    () => (selectedIds.size === 0 ? stops : stops.filter((s) => s.memberIds.some((id) => selectedIds.has(id)))),
-    [stops, selectedIds],
-  );
-  const visibleRoutes = useMemo(
-    () => (selectedIds.size === 0 ? routes : routes.filter((r) => r.memberIds.some((id) => selectedIds.has(id)))),
-    [routes, selectedIds],
-  );
+  const visibleStops = stops;
+  const visibleRoutes = routes;
   const transitRoutes = useMemo(() => visibleRoutes.filter((r) => r.mode === 'transit'), [visibleRoutes]);
   const roadRoutes = useMemo(() => visibleRoutes.filter((r) => r.mode !== 'transit'), [visibleRoutes]);
 
@@ -204,7 +199,7 @@ export function DeparturesModule() {
                         aria-label={t('common.edit')}
                         onClick={() => setEditingStop({ stop, isNew: false })}
                       >
-                        ✎
+                        <GlyphIcon glyph="✎" name="edit" />
                       </button>
                     </header>
 
@@ -229,7 +224,11 @@ export function DeparturesModule() {
                               <div className="dep-row-main">
                                 <div className="dep-dir-line">
                                   <strong>{dep.direction}</strong>
-                                  {dep.platform && <span className="dep-plat">Gl. {dep.platform}</span>}
+                                  {dep.platform && (
+                                    <span className="dep-plat">
+                                      {t('departures.platformShort')} {dep.platform}
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="dep-meta-line">
                                   <span className="dep-clock">{effTime}</span>
@@ -323,7 +322,7 @@ export function DeparturesModule() {
                         aria-label={t('common.edit')}
                         onClick={() => setEditingRoute({ route, isNew: false })}
                       >
-                        ✎
+                        <GlyphIcon glyph="✎" name="edit" />
                       </button>
                     </header>
 
@@ -421,7 +420,7 @@ export function DeparturesModule() {
                       aria-label={t('common.edit')}
                       onClick={() => setEditingRoute({ route, isNew: false })}
                     >
-                      ✎
+                      <GlyphIcon glyph="✎" name="edit" />
                     </button>
                   </header>
 

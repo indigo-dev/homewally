@@ -139,17 +139,51 @@ describe('full backup export & import', () => {
     vi.restoreAllMocks();
   });
 
+  it('rolls back config, orphan cleanup and store changes when localStorage refuses the import', async () => {
+    const { backup, todosMod, miniAppsMod } = await loadModules();
+    const { configStore } = await import('./config');
+    const before = configStore.get();
+    configStore.restore(before);
+    const old = [{ ...todosMod.newTodo(['m']), text: 'existing' }];
+    todosMod.todos.set(old);
+    miniAppsMod.writeMiniAppStateKey('orphan-app', 'keep', true);
+    const changes = vi.fn();
+    const unsubscribe = todosMod.todos.subscribe(changes);
+    const write = localStorage.setItem.bind(localStorage);
+    const fail = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === 'fc.todos') throw new DOMException('Full', 'QuotaExceededError');
+      write(key, value);
+    });
+    const incoming = { ...before, settings: { ...before.settings, style: 'clear' as const } };
+    const payload = { config: incoming, data: { todos: [{ ...old[0], text: 'imported'.repeat(150) }], miniAppStates: {} } };
+    expect(() => backup.applyBackup(payload, configStore.set)).toThrow();
+    expect(changes).not.toHaveBeenCalled();
+    expect(configStore.get()).toEqual(before);
+    expect(todosMod.todos.get()).toEqual(old);
+    configStore.reload();
+    todosMod.todos.reload();
+    expect(configStore.get()).toEqual(before);
+    expect(todosMod.todos.get()).toEqual(old);
+    expect(miniAppsMod.readMiniAppState('orphan-app')).toEqual({ keep: true });
+    fail.mockRestore();
+    backup.applyBackup(payload, configStore.set);
+    expect(todosMod.todos.get()).toEqual(payload.data.todos);
+    unsubscribe();
+  });
+
   it('round-trips family finances and accepts older backups without finance data', async () => {
     const { backup } = await loadModules();
-    const { financeStore } = await import('./finance');
+    const { financeSettingsStore, financeStore } = await import('./finance');
     const plan = { memberId: 'child', cents: 800, firstDate: '2026-12-05', frequency: 'monthly' as const };
     const paid = { memberId: 'child', cents: 800, date: '2026-12-05', paidOn: '2026-12-06', period: 'month:2026-12' };
     const chore = { id: 'c1', title: 'Müll rausbringen', cents: 100, icon: '🗑️' };
     const choreLog = { id: 'l1', choreId: 'c1', title: 'Müll rausbringen', icon: '🗑️', memberId: 'child', cents: 100, date: '2026-12-06' };
     const splidGroup = { inviteCode: 'PWJE2BP7A', groupId: 'g1', groupName: 'Urlaub', lastSync: '2026-12-06T10:00:00.000Z' };
     financeStore.set({ plans: [plan], paid: [paid], expenses: [], chores: [chore], choreLogs: [choreLog], splidGroups: [splidGroup] });
+    financeSettingsStore.set({ defaultTab: 'expenses', showInCalendar: false });
     const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
     financeStore.restore({});
+    financeSettingsStore.restore({});
     backup.applyBackup(payload, vi.fn());
     expect(financeStore.get()).toEqual({
       plans: [plan],
@@ -159,6 +193,7 @@ describe('full backup export & import', () => {
       choreLogs: [choreLog],
       splidGroups: [splidGroup],
     });
+    expect(financeSettingsStore.get()).toEqual({ defaultTab: 'expenses', showInCalendar: false });
     backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
     expect(financeStore.get().paid).toEqual([paid]);
   });
@@ -409,5 +444,121 @@ describe('full backup export & import', () => {
       wakeWord: true,
     });
     expect(m.powerMod.powerSettings.get()).toMatchObject({ sleepEnabled: true, sleepMinutes: 10 });
+  });
+
+  it('round-trips built-in Wapp stores, birthday settings, todo settings, and apps settings', async () => {
+    const { backup } = await loadModules();
+    const [
+      { todoSettingsStore },
+      { birthdaySettingsStore },
+      { medsStore },
+      { schoolExtrasStore },
+      { wasteStore, wasteSettingsStore },
+      { cycleStore, cycleSettingsStore },
+      { mealsStore, mealsSettingsStore },
+      { trainingStore, trainingSettingsStore },
+      { studyStore, studySettingsStore },
+      { departuresStore },
+      { appsSettingsStore },
+    ] = await Promise.all([
+      import('./todos'),
+      import('./birthdays'),
+      import('./meds'),
+      import('./schoolExtras'),
+      import('./waste'),
+      import('./cycle'),
+      import('./meals'),
+      import('./training'),
+      import('./study'),
+      import('./departures'),
+      import('../apps/categories'),
+    ]);
+
+    todoSettingsStore.set({ showInCalendar: false, remindMorning: false, remindTime: '08:00' });
+    birthdaySettingsStore.set({ showInCalendar: false });
+    medsStore.set({
+      medications: [
+        { id: 'med1', name: 'Vitamin C', dosage: '500 mg', active: true, schedule: { kind: 'daily', slots: ['morning'] }, createdAt: 1 },
+      ],
+      logs: [],
+      settings: { showInCalendar: false, calendarMode: 'individual' },
+    });
+    schoolExtrasStore.set({
+      supplies: [{ id: 'sup1', name: 'Heft A4', status: 'needed', createdAt: 1 }],
+      exams: [{ id: 'ex1', title: 'Bio', date: '2026-12-10', createdAt: 1 }],
+      packHints: { sp: 'Hallenschuhe' },
+      syncSuppliesToShopping: false,
+    });
+    wasteStore.set({
+      bins: [{ id: 'bin1', kind: 'paper', name: 'Papier', color: '#2563eb', active: true, schedule: { kind: 'weekly', weekday: 2 } }],
+      putOut: {},
+    });
+    wasteSettingsStore.set({ showInCalendar: false, remindEveningBefore: false, remindTime: '20:00' });
+    cycleStore.set({ logs: [{ date: '2026-12-01', flow: 'medium' }] });
+    cycleSettingsStore.set({
+      defaultCycleLength: 30,
+      defaultPeriodLength: 4,
+      showFertileWindow: false,
+      discreetMode: true,
+      showInCalendar: true,
+    });
+    mealsStore.set({ recipes: [], favoriteIds: ['cat-curry'], plan: { '2026-12-06:dinner': { recipeId: 'cat-curry' } } });
+    mealsSettingsStore.set({ showBreakfast: true, showInCalendar: true });
+    trainingStore.set({
+      plan: [{ id: 'tp1', title: 'Lauf', category: 'cardio', weekday: 1, durationMin: 30, active: true }],
+      logs: [],
+      weights: [{ date: '2026-12-06', kg: 72.5 }],
+    });
+    trainingSettingsStore.set({ showInCalendar: false, goalWeightKg: 70 });
+    studyStore.set({
+      courses: [{ id: 'sc1', title: 'Info', short: 'INF', kind: 'lecture', color: '#2563eb', weekday: 2, start: '10:00', end: '11:30' }],
+      deadlines: [],
+      sessions: [],
+    });
+    studySettingsStore.set({ termType: 'trimester', termName: 'HT 26', targetCredits: 25, showInCalendar: false });
+    departuresStore.set({
+      stops: [{ id: 'st1', name: 'Hbf', walkMin: 5, products: ['bus'], memberIds: [] }],
+      routes: [],
+      trafficProvider: 'osrm',
+    });
+    appsSettingsStore.set({ defaultView: 'categories' });
+
+    const raw = JSON.parse(JSON.stringify(backup.buildBackup(defaultConfig())));
+
+    todoSettingsStore.restore({});
+    birthdaySettingsStore.restore({});
+    medsStore.restore({});
+    schoolExtrasStore.restore({});
+    wasteStore.restore({});
+    wasteSettingsStore.restore({});
+    cycleStore.restore({});
+    cycleSettingsStore.restore({});
+    mealsStore.restore({});
+    mealsSettingsStore.restore({});
+    trainingStore.restore({});
+    trainingSettingsStore.restore({});
+    studyStore.restore({});
+    studySettingsStore.restore({});
+    departuresStore.restore({});
+    appsSettingsStore.restore({});
+
+    backup.applyBackup(backup.parseBackup(raw), vi.fn());
+
+    expect(todoSettingsStore.get()).toMatchObject({ showInCalendar: false });
+    expect(birthdaySettingsStore.get()).toEqual({ showInCalendar: false });
+    expect(medsStore.get().medications[0].name).toBe('Vitamin C');
+    expect(schoolExtrasStore.get().supplies[0].name).toBe('Heft A4');
+    expect(wasteStore.get().bins[0].name).toBe('Papier');
+    expect(wasteSettingsStore.get().remindTime).toBe('20:00');
+    expect(cycleStore.get().logs[0].date).toBe('2026-12-01');
+    expect(cycleSettingsStore.get().discreetMode).toBe(true);
+    expect(mealsStore.get().favoriteIds).toEqual(['cat-curry']);
+    expect(mealsSettingsStore.get().showBreakfast).toBe(true);
+    expect(trainingStore.get().weights[0].kg).toBe(72.5);
+    expect(trainingSettingsStore.get().goalWeightKg).toBe(70);
+    expect(studyStore.get().courses[0].short).toBe('INF');
+    expect(studySettingsStore.get().termType).toBe('trimester');
+    expect(departuresStore.get().stops[0].name).toBe('Hbf');
+    expect(appsSettingsStore.get()).toEqual({ defaultView: 'categories' });
   });
 });

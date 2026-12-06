@@ -119,6 +119,29 @@ export function parseMiniAppsState(raw: unknown): MiniAppsState {
 export const miniAppsStore = persisted<MiniAppsState>('fc.miniapps', parseMiniAppsState);
 export const useMiniApps = () => usePersisted(miniAppsStore);
 
+/** Intersects global `selectedIds` with a built-in Wapp's configured participant list (`builtInMembers[id]`). */
+export function effectiveMiniAppMemberIds(miniApps: MiniAppsState, id: ToggleableBuiltInId, selectedIds: Set<string>): Set<string> {
+  const allowed = miniApps.builtInMembers?.[id];
+  if (!allowed || allowed.length === 0) return selectedIds;
+  const allowSet = new Set(allowed);
+  if (selectedIds.size === 0) return allowSet;
+  const both = [...selectedIds].filter((x) => allowSet.has(x));
+  return both.length > 0 ? new Set(both) : allowSet;
+}
+
+/** Returns only the family members enabled for a built-in Wapp (or all members if unscoped). */
+export function scopedMiniAppMembers<T extends { id: string }>(
+  miniApps: MiniAppsState,
+  id: ToggleableBuiltInId,
+  members: readonly T[],
+): T[] {
+  const allowed = miniApps.builtInMembers?.[id];
+  if (!allowed || allowed.length === 0) return [...members];
+  const allowSet = new Set(allowed);
+  const filtered = members.filter((m) => allowSet.has(m.id));
+  return filtered.length > 0 ? filtered : [...members];
+}
+
 export function setBuiltInMiniAppEnabled(id: ToggleableBuiltInId, enabled: boolean) {
   miniAppsStore.set((cur) => ({
     ...cur,

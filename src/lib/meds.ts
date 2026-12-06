@@ -53,6 +53,8 @@ export interface MedLog {
   date: string;
   slot: MedSlot | 'prn';
   takenAt: number;
+  /** Actual stock deducted at the time of this dose. Older logs lack this field. */
+  stockDeducted?: number;
 }
 
 export interface MedSettings {
@@ -135,7 +137,15 @@ function parseLog(raw: unknown): MedLog | null {
   const slot = raw.slot === 'prn' || MED_SLOTS.includes(raw.slot as MedSlot) ? (raw.slot as MedSlot | 'prn') : null;
   if (!slot) return null;
   const takenAt = typeof raw.takenAt === 'number' && Number.isFinite(raw.takenAt) ? raw.takenAt : Date.now();
-  return { id: raw.id, medId: raw.medId, date: raw.date, slot, takenAt };
+  const deducted = raw.stockDeducted;
+  return {
+    id: raw.id,
+    medId: raw.medId,
+    date: raw.date,
+    slot,
+    takenAt,
+    ...(typeof deducted === 'number' && Number.isFinite(deducted) && deducted >= 0 ? { stockDeducted: deducted } : {}),
+  };
 }
 
 function parseState(raw: unknown): MedsState {
@@ -200,7 +210,11 @@ export function toggleDoseTaken(medId: string, date: string, slot: MedSlot, now 
     const existing = s.logs.find((l) => l.medId === medId && l.date === date && l.slot === slot);
     const med = s.medications.find((m) => m.id === medId);
     if (!med) return s;
-    const delta = med.stock ? med.stock.perDose : 0;
+    const delta = existing
+      ? (existing.stockDeducted ?? med.stock?.perDose ?? 0)
+      : med.stock
+        ? Math.min(med.stock.remaining, med.stock.perDose)
+        : 0;
     if (existing) {
       takenNow = false;
       return {
@@ -214,7 +228,7 @@ export function toggleDoseTaken(medId: string, date: string, slot: MedSlot, now 
       };
     }
     takenNow = true;
-    const entry: MedLog = { id: uid(), medId, date, slot, takenAt: now };
+    const entry: MedLog = { id: uid(), medId, date, slot, takenAt: now, stockDeducted: delta };
     return {
       ...s,
       logs: pruneOldLogs([...s.logs, entry], new Date(now)),
@@ -375,7 +389,7 @@ export function expandMedEvents(state: MedsState, range: DateRange): CalEvent[] 
       // Group by (memberId, slot) so the calendar stays calm and readable
       const groups = new Map<string, ScheduledDose[]>();
       for (const dose of doses) {
-        const key = `${dose.med.memberId ?? ''}|${dose.slot}`;
+        const key = `${dose.med.memberId ?? ''}|${dose.slot}|${dose.time}`;
         const list = groups.get(key);
         if (list) list.push(dose);
         else groups.set(key, [dose]);

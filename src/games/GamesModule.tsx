@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useState, type ComponentType } from 'react';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { onGameRequest } from '../lib/gamesNav';
 import { softly } from '../lib/transition';
@@ -345,7 +345,7 @@ function GamesLeaderboard({
                             ? `+${clockTime(diff)}`
                             : b.spec.format === 'strokes'
                               ? `+${diff}`
-                              : `−${diff.toLocaleString()}`
+                              : `−${diff.toLocaleString(locale())}`
                           : null;
                       return (
                         <li key={e.playerId} className={`games-hs-entry ${isLeader ? 'lead' : ''} ${e.playerId === player ? 'me' : ''}`}>

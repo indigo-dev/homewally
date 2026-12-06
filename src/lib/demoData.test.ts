@@ -16,17 +16,68 @@ async function load(stored: Record<string, unknown> = {}) {
   vi.stubGlobal('localStorage', fakeStorage());
   for (const [k, v] of Object.entries(stored)) localStorage.setItem(k, JSON.stringify(v));
   vi.resetModules();
-  const [demoData, config, todos, shopping, weather, demo, id, i18n] = await Promise.all([
+  const [
+    demoData,
+    config,
+    todos,
+    shopping,
+    weather,
+    finance,
+    birthdays,
+    meds,
+    waste,
+    cycle,
+    meals,
+    training,
+    study,
+    departures,
+    schoolExtras,
+    games,
+    demo,
+    id,
+    i18n,
+  ] = await Promise.all([
     import('./demoData'),
     import('./config'),
     import('./todos'),
     import('./shopping'),
     import('./weather'),
+    import('./finance'),
+    import('./birthdays'),
+    import('./meds'),
+    import('./waste'),
+    import('./cycle'),
+    import('./meals'),
+    import('./training'),
+    import('./study'),
+    import('./departures'),
+    import('./schoolExtras'),
+    import('../games/store'),
     import('./demo'),
     import('./id'),
     import('../i18n'),
   ]);
-  return { ...demoData, config, todos: todos.todos, shopping: shopping.shopping, weather: weather.weatherSettings, demo, id, i18n };
+  return {
+    ...demoData,
+    config,
+    todos: todos.todos,
+    shopping: shopping.shopping,
+    weather: weather.weatherSettings,
+    finance: finance.financeStore,
+    birthdays: birthdays.birthdays,
+    meds: meds.medsStore,
+    waste: waste.wasteStore,
+    cycle: cycle.cycleStore,
+    meals: meals.mealsStore,
+    training: training.trainingStore,
+    study: study.studyStore,
+    departures: departures.departuresStore,
+    schoolExtras: schoolExtras.schoolExtrasStore,
+    gamesRecords: games.gamesRecordsStore,
+    demo,
+    id,
+    i18n,
+  };
 }
 
 const TODAY = new Date(2026, 10, 23); // a Monday
@@ -63,18 +114,19 @@ describe('demo family', () => {
       timetable: cfg.members.filter((m) => m.timetable).length === 2,
       todos: s.todos.get().filter((t) => !t.done).length > 0,
       shopping: s.shopping.get().list.length > 0,
-      birthdays: true,
-      birthdayPerson: true,
-      meds: true,
-      waste: true,
-      cycle: true,
-      meals: true,
-      training: true,
-      study: true,
-      departures: true,
+      birthdays: s.birthdays.get().length > 0,
+      birthdayPerson: s.birthdays.get().length > 0,
+      meds: s.meds.get().medications.length > 0,
+      waste: s.waste.get().bins.length > 0,
+      cycle: s.cycle.get().logs.length > 0,
+      meals: Object.keys(s.meals.get().plan).length > 0,
+      training: s.training.get().plan.length > 0 && s.training.get().logs.length > 0,
+      study: s.study.get().courses.length > 0 && s.study.get().deadlines.length > 0,
+      departures: s.departures.get().stops.length > 0,
+      finance: s.finance.get().plans.length > 0 && s.finance.get().chores.length > 0 && s.finance.get().expenses.length > 0,
       photos: frame.addDemoPhotos.mock.calls[0]?.[0].length > 0,
       holidays: cfg.settings.holidays.region !== '',
-      games: true,
+      games: Object.keys(s.gamesRecords.get()).length > 0,
       // Android-only hardware/app widgets and external mini-app widgets: nothing to fill with demo data
       app: true,
       battery: true,
@@ -143,6 +195,15 @@ describe('remove demo data', () => {
     expect(s.shopping.get().list).toEqual([{ itemId: 'milk', qty: 3, addedAt: 1 }]);
     expect(s.shopping.get().bought).toEqual({ milk: 2, flour: 1 });
     expect(s.weather.get().places).toEqual([]);
+    expect(s.meds.get().medications).toEqual([]);
+    expect(s.waste.get().bins).toEqual([]);
+    expect(s.cycle.get().logs).toEqual([]);
+    expect(s.meals.get().plan).toEqual({});
+    expect(s.training.get().plan).toEqual([]);
+    expect(s.study.get().courses).toEqual([]);
+    expect(s.departures.get().stops).toEqual([]);
+    expect(s.schoolExtras.get().supplies).toEqual([]);
+    expect(s.gamesRecords.get()).toEqual({});
     expect(frame.removeDemoPhotos).toHaveBeenCalledOnce();
     expect(s.hasDemoData(s.demoSummary())).toBe(false);
   });

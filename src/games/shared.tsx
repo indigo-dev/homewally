@@ -20,7 +20,7 @@ export function GameStart({
 }: {
   gameId: GameId;
   player: string;
-  recordKey?: string;
+  recordKey?: string | null;
   hint?: string;
   onStart: () => void;
   settings?: ReactNode;
@@ -32,6 +32,7 @@ export function GameStart({
   const activeTheme = themes[gameId];
   const { members } = useStore();
   const { myBest, leaderText, topEntries } = useMemo(() => {
+    if (recordKey === null) return { myBest: null, leaderText: null, topEntries: [] };
     const lb = buildLeaderboard(records, members);
     const matchingBoards = lb.boards.filter((b) => (recordKey ? b.spec.key === recordKey : b.spec.gameId === gameId));
     const board = matchingBoards[0];

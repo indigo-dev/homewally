@@ -4,7 +4,22 @@ import type { WidgetType } from '../lib/dashboard';
 import { isBuiltInMiniAppEnabled, miniAppsStore, type MiniAppsState } from './miniAppsStore';
 
 export type BuiltInMiniAppSettingsId =
-  'timetable' | 'todos' | 'shopping' | 'meds' | 'waste' | 'cycle' | 'meals' | 'training' | 'study' | 'weather' | 'frame' | 'games' | 'apps';
+  | 'timetable'
+  | 'todos'
+  | 'shopping'
+  | 'birthdays'
+  | 'meds'
+  | 'waste'
+  | 'cycle'
+  | 'meals'
+  | 'training'
+  | 'study'
+  | 'departures'
+  | 'finance'
+  | 'weather'
+  | 'frame'
+  | 'games'
+  | 'apps';
 export type MiniAppSettingsPluginId = BuiltInMiniAppSettingsId | `ext:${string}`;
 export type MiniAppSettingsTabId = `miniapp:${MiniAppSettingsPluginId}`;
 
@@ -29,15 +44,15 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'timetable', icon: '🎒', core: false, widgets: ['timetable'], hasSettingsPlugin: true },
   { id: 'todos', icon: '📌', core: false, widgets: ['todos'], hasSettingsPlugin: true },
   { id: 'shopping', icon: '🛒', core: false, widgets: ['shopping'], hasSettingsPlugin: true },
-  { id: 'birthdays', icon: '🎂', core: false, widgets: ['birthdays', 'birthdayPerson'] },
+  { id: 'birthdays', icon: '🎂', core: false, widgets: ['birthdays', 'birthdayPerson'], hasSettingsPlugin: true },
   { id: 'meds', icon: '💊', core: false, widgets: ['meds'], hasSettingsPlugin: true },
   { id: 'waste', icon: '🗑️', core: false, widgets: ['waste'], hasSettingsPlugin: true },
   { id: 'cycle', icon: '🌸', core: false, widgets: ['cycle'], hasSettingsPlugin: true },
   { id: 'meals', icon: '🍽️', core: false, widgets: ['meals'], hasSettingsPlugin: true },
   { id: 'training', icon: '🏋️', core: false, widgets: ['training'], hasSettingsPlugin: true },
   { id: 'study', icon: '🎓', core: false, widgets: ['study'], hasSettingsPlugin: true },
-  { id: 'departures', icon: '🚆', core: false, widgets: ['departures'] },
-  { id: 'finance', icon: '💶', core: false, widgets: [] },
+  { id: 'departures', icon: '🚆', core: false, widgets: ['departures'], hasSettingsPlugin: true },
+  { id: 'finance', icon: '💶', core: false, widgets: ['finance'], hasSettingsPlugin: true },
   {
     id: 'weather',
     icon: '⛅',
@@ -87,6 +102,7 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
   training: 'training',
   study: 'study',
   departures: 'departures',
+  finance: 'finance',
   weather: 'weather',
   wxWind: 'weather',
   wxPrecip: 'weather',

@@ -743,7 +743,19 @@
   [data-style='aurora'] .wx-now-temp,
   [data-style='aurora'] .wx-now-text,
   [data-style='aurora'] .wx-wd-name,
-  [data-style='aurora'] .shop-pane-head h2 {
+  [data-style='aurora'] .shop-pane-head h2,
+  [data-style='aurora'] .fin-kpi-val,
+  [data-style='aurora'] .fin-amount-lg,
+  [data-style='aurora'] .fin-bonus-val,
+  [data-style='aurora'] .dw-count-num,
+  [data-style='aurora'] .w-std-num,
+  [data-style='aurora'] .w-dep-cd,
+  [data-style='aurora'] .cyc-wheel-day,
+  [data-style='aurora'] .trn-ring-txt,
+  [data-style='aurora'] .std-timer-txt,
+  [data-style='aurora'] .std-kpi-big,
+  [data-style='aurora'] .bday-hero-count,
+  [data-style='aurora'] .dev-bat-val {
     font-family: var(--display);
   }
   [data-style='aurora'] .month-wk,
@@ -1241,7 +1253,19 @@
   [data-style='robot'] .dw-sky-text,
   [data-style='robot'] .wx-now-text,
   [data-style='robot'] .wx-wd-name,
-  [data-style='robot'] .shop-pane-head h2 {
+  [data-style='robot'] .shop-pane-head h2,
+  [data-style='robot'] .fin-kpi-val,
+  [data-style='robot'] .fin-amount-lg,
+  [data-style='robot'] .fin-bonus-val,
+  [data-style='robot'] .dw-count-num,
+  [data-style='robot'] .w-std-num,
+  [data-style='robot'] .w-dep-cd,
+  [data-style='robot'] .cyc-wheel-day,
+  [data-style='robot'] .trn-ring-txt,
+  [data-style='robot'] .std-timer-txt,
+  [data-style='robot'] .std-kpi-big,
+  [data-style='robot'] .bday-hero-count,
+  [data-style='robot'] .dev-bat-val {
     font-family: var(--display);
     letter-spacing: -0.025em;
   }

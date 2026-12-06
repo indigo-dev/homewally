@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { getCalendarProviders } from '../modules/calendarProviders';
 import { getShoppingCatalogProviders } from '../modules/shoppingProviders';
 import {
   allRecipes,
@@ -143,4 +144,16 @@ describe('meals calendar expansion & member pruning', () => {
     pruneMealsMember('m-cook');
     expect(mealsStore.get().plan[planKey('2026-07-08', 'dinner')].cookMemberId).toBeUndefined();
   });
+});
+
+it('invalidates the calendar snapshot when replacing a meal in an occupied slot', () => {
+  mealsSettingsStore.set({ ...defaultMealsSettings(), showInCalendar: true });
+  const provider = getCalendarProviders().find((p) => p.moduleId === 'meals')!;
+  const setDinner = (title: string) => mealsStore.set((s) => ({ ...s, plan: { '2026-12-06:dinner': { customTitle: title } } }));
+  setDinner('Pasta');
+  const before = provider.getSnapshot();
+  expect(provider.getSnapshot()).toBe(before);
+  setDinner('Curry');
+  expect(provider.getSnapshot()).not.toBe(before);
+  expect(provider.expand({ start: new Date(2026, 11, 6), end: new Date(2026, 11, 7) })[0].title).toContain('Curry');
 });

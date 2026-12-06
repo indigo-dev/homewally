@@ -5,7 +5,6 @@ import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import {
-  ALL_MEAL_SLOTS,
   allRecipes,
   collectIngredientsForDays,
   createRecipeFork,
@@ -28,7 +27,7 @@ type MealsTab = 'week' | 'recipes';
 export function MealsModule() {
   const lang = useLanguage();
   const { state, settings, upsertRecipe, removeRecipe, toggleFavorite, setPlannedMeal, fillWeekRandomly } = useMeals();
-  const { memberById, selectedIds } = useStore();
+  const { memberById } = useStore();
   const hasShopping = useHasShoppingSink();
   const today = useToday();
   const todayKey = dayKey(today);
@@ -205,13 +204,12 @@ export function MealsModule() {
 
             <div className="meal-week-grid">
               {weekDays.map((day) => {
-                const filledSlots = ALL_MEAL_SLOTS.filter((slot) => {
+                const filledSlots = activeSlots.filter((slot) => {
                   const p = state.plan[planKey(day.ymd, slot)];
                   return Boolean(p?.recipeId || p?.customTitle);
                 });
-                const nextFreeSlot: MealSlot | undefined = (['dinner', 'lunch', 'breakfast'] as MealSlot[]).find(
-                  (s) => !filledSlots.includes(s),
-                );
+                const preferredOrder: MealSlot[] = settings.showBreakfast ? ['dinner', 'lunch', 'breakfast'] : ['dinner', 'lunch'];
+                const nextFreeSlot: MealSlot | undefined = preferredOrder.find((s) => !filledSlots.includes(s));
 
                 return (
                   <section key={day.ymd} className={`meal-day-col ${day.isToday ? 'today' : ''}`}>
@@ -226,13 +224,12 @@ export function MealsModule() {
                         const planned = state.plan[planKey(day.ymd, slot)];
                         const rec = planned?.recipeId ? recipeById.get(planned.recipeId) : undefined;
                         const cook = planned?.cookMemberId ? memberById.get(planned.cookMemberId) : undefined;
-                        const dimmed = selectedIds.size > 0 && (!planned?.cookMemberId || !selectedIds.has(planned.cookMemberId));
                         const title = rec?.name ?? planned?.customTitle;
 
                         return (
                           <div
                             key={slot}
-                            className={`meal-slot-card filled ${dimmed ? 'dim' : ''}`}
+                            className="meal-slot-card filled"
                             style={{ '--mc': rec?.color ?? cook?.color ?? 'var(--accent)' } as CSSProperties}
                           >
                             <button
@@ -393,6 +390,7 @@ export function MealsModule() {
           ymd={picking.ymd}
           initialSlot={picking.slot}
           plan={state.plan}
+          slots={activeSlots}
           recipes={recipes}
           onPick={(slot, meal) => {
             setPlannedMeal(picking.ymd, slot, meal);

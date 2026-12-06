@@ -3,6 +3,7 @@ import { softly } from '../lib/transition';
 
 import { activeAlerts, deg, refresh, setActivePlace, useWeather, useWeatherSettings, type Place } from '../lib/weather';
 import { WxIcon } from './WxIcon';
+import { GlyphIcon } from '../components/Icon';
 import './weather.css';
 import { Forecast } from './Forecast';
 import { AddPlace, PlacesSheet } from './Places';
@@ -61,10 +62,10 @@ export function WeatherModule() {
             disabled={loading}
             aria-label={t('common.refresh')}
           >
-            ⟳
+            <GlyphIcon glyph="⟳" name="refresh" />
           </button>
         </div>
-      </div>{' '}
+      </div>
       <div className="wx-scroll" data-vt-section>
         {data ? (
           <Forecast key={place.id} data={data} now={now} />

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '../components/Modal';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { buildBatteryChart, useBattery } from '../lib/battery';
 import { getDeviceInfo, openAndroidSettings, type DeviceInfo } from '../native/launcher';
 
@@ -14,12 +14,16 @@ function formatUptime(ms: number): string {
   return t('apps.device.uptimeMins', { m: mins });
 }
 
+function fmtOneDec(n: number): string {
+  return new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+}
+
 function fmtGbFromMb(mb: number): string {
-  return (mb / 1024).toFixed(1).replace('.', ',');
+  return fmtOneDec(mb / 1024);
 }
 
 function fmtGb(gb: number): string {
-  return gb.toFixed(1).replace('.', ',');
+  return fmtOneDec(gb);
 }
 
 export function DeviceInfoModal({ appCount, onClose }: { appCount: number; onClose: () => void }) {
@@ -118,7 +122,7 @@ export function DeviceInfoModal({ appCount, onClose }: { appCount: number; onClo
                       : t('apps.device.batDischarging')
                   : t('apps.device.batUnavailable')}
               </span>
-              {battery?.tempC != null && <span>· {battery.tempC.toFixed(1).replace('.', ',')} °C</span>}
+              {battery?.tempC != null && <span>· {fmtOneDec(battery.tempC)} °C</span>}
               {battery?.chargeTimeMin != null && <span>· {t('apps.device.batRemaining', { n: battery.chargeTimeMin })}</span>}
             </div>
 

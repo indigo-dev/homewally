@@ -10,6 +10,9 @@ import {
   daysBetweenYmd,
   expandAllowanceCalendar,
   expenseBalances,
+  expenseGroupKey,
+  expenseGroups,
+  financeSettingsStore,
   financeStore,
   nextAllowanceForPlan,
   openChoreBonusByMember,
@@ -43,6 +46,7 @@ const expense = (payer: FinancePerson, participants: FinancePerson[], cents: num
 
 beforeEach(() => {
   financeStore.restore({});
+  financeSettingsStore.restore({});
   configStore.restore({ ...defaultConfig(), members: [{ id: 'a', name: 'Anna', color: '#888888', avatar: { type: 'initials' } }] });
 });
 
@@ -164,5 +168,26 @@ describe('family finances', () => {
 
     pruneFinanceMember(anna.id);
     expect(financeStore.get().choreLogs).toEqual([]);
+
+    // showInCalendar setting toggles calendar expansion
+    financeStore.set((cur) => ({ ...cur, plans: [plan] }));
+    const period = dates('2026-02-01', '2026-03-01');
+    expect(expandAllowanceCalendar(period)).toHaveLength(1);
+    financeSettingsStore.set({ defaultTab: 'expenses', showInCalendar: false });
+    expect(expandAllowanceCalendar(period)).toEqual([]);
   });
+});
+
+it('separates colliding group names and migrates older settlements only for an unambiguous group', () => {
+  const row = { ...expense(anna, [sam], 300), group: 'Trip' };
+  const a = { ...row, id: 'splid:a:e1' };
+  const b = { ...row, id: 'splid:b:e2' };
+  const links = ['a', 'b'].map((groupId) => ({ groupId, groupName: 'Trip', inviteCode: groupId }));
+  financeStore.restore({ expenses: [a, b, row], splidGroups: links });
+  expect(financeStore.get().expenses.map(expenseGroupKey)).toEqual(['splid:a', 'splid:b', 'local:Trip']);
+  expect(expenseGroups(financeStore.get().expenses, links)).toHaveLength(3);
+  financeStore.restore({ expenses: [a, row, { ...row, id: 'manual', splidGroupId: null }], splidGroups: links.slice(0, 1) });
+  expect(financeStore.get().expenses.map(expenseGroupKey)).toEqual(['splid:a', 'splid:a', 'local:Trip']);
+  financeStore.reload();
+  expect(financeStore.get().expenses[1].splidGroupId).toBe('a');
 });
