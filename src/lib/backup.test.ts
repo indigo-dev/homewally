@@ -144,11 +144,21 @@ describe('full backup export & import', () => {
     const { financeStore } = await import('./finance');
     const plan = { memberId: 'child', cents: 800, firstDate: '2026-12-05', frequency: 'monthly' as const };
     const paid = { memberId: 'child', cents: 800, date: '2026-12-05', paidOn: '2026-12-06', period: 'month:2026-12' };
-    financeStore.set({ plans: [plan], paid: [paid], expenses: [] });
+    const chore = { id: 'c1', title: 'Müll rausbringen', cents: 100, icon: '🗑️' };
+    const choreLog = { id: 'l1', choreId: 'c1', title: 'Müll rausbringen', icon: '🗑️', memberId: 'child', cents: 100, date: '2026-12-06' };
+    const splidGroup = { inviteCode: 'PWJE2BP7A', groupId: 'g1', groupName: 'Urlaub', lastSync: '2026-12-06T10:00:00.000Z' };
+    financeStore.set({ plans: [plan], paid: [paid], expenses: [], chores: [chore], choreLogs: [choreLog], splidGroups: [splidGroup] });
     const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
     financeStore.restore({});
     backup.applyBackup(payload, vi.fn());
-    expect(financeStore.get()).toEqual({ plans: [plan], paid: [paid], expenses: [] });
+    expect(financeStore.get()).toEqual({
+      plans: [plan],
+      paid: [paid],
+      expenses: [],
+      chores: [chore],
+      choreLogs: [choreLog],
+      splidGroups: [splidGroup],
+    });
     backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
     expect(financeStore.get().paid).toEqual([paid]);
   });

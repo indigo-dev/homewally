@@ -3821,6 +3821,16 @@
   .wapps-sections {
     margin-bottom: 14px;
   }
+  .wapps-sections > button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .wapps-sections > button:not(.active):hover {
+      background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+      color: var(--text);
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
     .wapps-sections > button {
       transition:
@@ -3889,19 +3899,23 @@
     font-size: 0.9rem;
   }
   .set-row.miniapp-row {
-    padding: 18px 18px;
-    min-height: 88px;
-    gap: 14px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 16px clamp(8px, 2cqi, 18px);
+    min-height: 82px;
+    gap: 4px clamp(8px, 1.8cqi, 16px);
     align-items: center;
     contain: layout style;
     touch-action: pan-y;
   }
+  .miniapps-list {
+    container-type: inline-size;
+  }
   .miniapp-row-main {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: clamp(6px, 1.6cqi, 14px);
     min-width: 0;
-    flex: 1 1 240px;
   }
   .miniapp-row-icon {
     width: 50px;
@@ -3942,6 +3956,7 @@
     font-size: 1rem;
     font-weight: 800;
     line-height: 1.2;
+    overflow-wrap: anywhere;
   }
   .miniapp-meta-pill {
     display: inline-flex;
@@ -3967,10 +3982,10 @@
   .miniapp-drag-handle {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
-    margin-left: -6px;
+    margin-inline-start: -4px;
     border-radius: 10px;
     color: var(--muted);
     cursor: grab;
@@ -4010,7 +4025,6 @@
   }
   .miniapp-badge {
     display: inline-block;
-    margin-left: 6px;
     padding: 1px 6px;
     border-radius: 6px;
     font-size: 0.72rem;
@@ -4019,13 +4033,86 @@
     border: 1px solid var(--line-strong);
     color: var(--muted);
   }
-  .miniapp-icon-btn {
-    min-width: 40px;
-    min-height: 40px;
-    padding: 0 10px;
+  .miniapp-row-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
-  .miniapp-icon-btn.danger-text {
+  .miniapp-row-controls .switch {
+    height: 44px;
+  }
+  .miniapp-row-controls .switch-track {
+    inset-block: 6px;
+  }
+  .miniapp-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 9px;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 720;
+    cursor: pointer;
+    transition:
+      color 160ms ease,
+      background-color 160ms ease,
+      border-color 160ms ease,
+      transform 160ms ease;
+  }
+  .miniapp-remove .ui-icon {
+    width: 1rem;
+    height: 1rem;
+  }
+  .miniapp-remove:is(:focus-visible, :active) {
     color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 11%, var(--sheet, var(--surface)));
+    border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+  }
+  .miniapp-remove:focus-visible {
+    outline: 2px solid var(--danger);
+    outline-offset: 2px;
+  }
+  .miniapp-remove:active {
+    transform: scale(0.96);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .miniapp-remove:hover {
+      color: var(--danger);
+      background: color-mix(in srgb, var(--danger) 11%, var(--sheet, var(--surface)));
+      border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .miniapp-remove {
+      transition: none;
+      transform: none;
+    }
+  }
+  @container (max-width: 29rem) {
+    .miniapp-row-controls {
+      display: contents;
+    }
+    .miniapp-row-controls .switch {
+      grid-area: 1 / 2;
+    }
+    .miniapp-remove {
+      grid-column: 1 / -1;
+      justify-self: end;
+    }
+    .miniapp-row-icon {
+      width: 38px;
+      height: 38px;
+    }
+    .miniapp-row-icon .ui-icon {
+      width: 20px;
+      height: 20px;
+    }
   }
   .miniapps-install-bar {
     display: flex;

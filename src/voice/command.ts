@@ -123,7 +123,7 @@ export interface ShowRequest {
   date?: string;
   /** games only: specific game to start directly */
   game?: GameId;
-  financeTab?: 'allowance' | 'expenses';
+  financeTab?: 'allowance' | 'chores' | 'expenses';
 }
 
 export type ScreensaverAction = 'start' | 'stop';
@@ -291,7 +291,7 @@ export const COMMAND_SCHEMA = {
       type: 'OBJECT',
       properties: {
         module: { type: 'STRING', enum: [...MODULE_IDS, 'none'] },
-        financeTab: { type: 'STRING', enum: ['allowance', 'expenses'], description: 'Family finances only: tab to open' },
+        financeTab: { type: 'STRING', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
         members: {
           ...NAMES,
           description:
@@ -408,7 +408,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  Passt eine App aus den installierten Apps oben, nimm genau deren Schreibweise. Nicht für HomeWally-Bereiche oder eingebaute Spiele (Minenfeld, Steinpaare, Juwelenreihe, Paddel-Duell, Steinebrecher, Raketen-Duell, Billard, Minigolf) nutzen – dafür gilt show.',
     '- openMiniApp: Name einer installierten HomeWally Wally App (Wapp) aus der Liste oben, wenn sie geöffnet werden soll (sonst leer).',
     '- openWappStore: true bei „Öffne den Wapps Store“.',
-    '  „Zeig das Taschengeld“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance" bzw. "expenses".',
+    '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -485,7 +485,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  If an app from the installed apps list above matches, use its exact spelling. Do NOT use this for HomeWally sections or built-in games (Minefield, Tile pairs, Gem row, Paddle duel, Brick breaker, Rocket duel, Billiards, Mini golf) – use show for those.',
     '- openMiniApp: name of an installed HomeWally Wally App (Wapp) from the list above to open (empty otherwise).',
     '- openWappStore: true for “Open the Wapps Store”.',
-    '  “Show allowance” or “Open expenses” → show.module "finance", financeTab "allowance" or "expenses", respectively.',
+    '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',
@@ -550,7 +550,10 @@ function parseShow(raw: unknown): ShowRequest | undefined {
     view: calendar && VIEW_IDS.includes(view) ? view : undefined,
     date: calendar ? ymdOr(raw.date) : undefined,
     game: module === 'games' ? validGame : undefined,
-    financeTab: module === 'finance' && (raw.financeTab === 'allowance' || raw.financeTab === 'expenses') ? raw.financeTab : undefined,
+    financeTab:
+      module === 'finance' && (raw.financeTab === 'allowance' || raw.financeTab === 'chores' || raw.financeTab === 'expenses')
+        ? raw.financeTab
+        : undefined,
   };
 }
 

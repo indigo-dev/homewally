@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal, useModalClose } from '../components/Modal';
 import { t, useLanguage } from '../i18n';
 import { pickLocalized, type MiniAppManifest, type MiniAppPermission } from '../modules/manifest';
+import './wapps-store.css';
 
 export function WappInstallDialog({
   manifest,
@@ -96,11 +97,11 @@ function PermissionForm({
         <small className="muted">{t('settings.miniApps.sandboxNote')}</small>
       </div>
       <div className="modal-actions">
-        <button type="button" className="btn" onClick={close} disabled={busy}>
+        <button type="button" className="wapp-action" onClick={close} disabled={busy}>
           {t('common.cancel')}
         </button>
-        <button type="button" className="btn primary" onClick={() => onConfirm(permissions)} disabled={busy}>
-          {action}
+        <button type="button" className="wapp-action wapp-action--accent" onClick={() => onConfirm(permissions)} disabled={busy}>
+          {busy ? t('common.loading') : action}
         </button>
       </div>
     </div>

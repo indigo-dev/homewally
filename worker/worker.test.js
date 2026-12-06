@@ -126,3 +126,32 @@ describe('GET', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('POST /splid', () => {
+  const splidPost = (body, { key, origin = APP } = {}) =>
+    new Request('https://w.example/splid', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: origin, ...(key ? { 'X-Access-Key': key } : {}) },
+      body: JSON.stringify(body),
+    });
+
+  it('forwards whitelisted read-only Splid Parse functions with Parse headers and CORS', async () => {
+    upstream['https://splid.herokuapp.com/parse/functions/joinGroupWithAnyCode'] = () =>
+      new Response(JSON.stringify({ result: { objectId: 'g1', shortCode: 'ABC123DEF' } }));
+    const res = await run(splidPost({ fn: 'joinGroupWithAnyCode', payload: { code: 'ABC123DEF' }, installationId: 'inst-1' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ result: { objectId: 'g1', shortCode: 'ABC123DEF' } });
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe(APP);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(calls[0].init.headers['x-parse-application-id']).toBeTruthy();
+    expect(calls[0].init.headers['x-parse-installation-id']).toBe('inst-1');
+  });
+
+  it('blocks non-whitelisted Splid functions, write classes, and invalid access keys', async () => {
+    expect((await run(splidPost({ fn: 'createEntry', payload: {} }))).status).toBe(400);
+    expect((await run(splidPost({ fn: 'findObjects', payload: { className: '_User' } }))).status).toBe(403);
+    expect((await run(splidPost({ fn: 'joinGroupWithAnyCode', payload: { code: 'ABC123DEF' } }), { ACCESS_KEY: 'secret' })).status).toBe(
+      401,
+    );
+  });
+});

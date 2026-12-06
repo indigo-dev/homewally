@@ -82,7 +82,7 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 | Aktuelle Fahrzeit einer gespeicherten Route abfragen | `askRoute` | „Wie lange brauche ich zur Arbeit?“, „Wann muss ich zur Schule los?“ | “How long does it take to get to work?”, “When do I need to leave for school?” |
 | Installierte HomeWally Wally App (Wapp) öffnen | `openMiniApp` | „Öffne `<Wapp>`“, „Zeig mir `<Wapp>`“ | “Open `<Wapp>`”, “Show `<Wapp>`” |
 | Wapps Store unter Einstellungen → Wapps öffnen | `openWappStore` | „Öffne den Wapps Store“ | “Open the Wapps Store” |
-| Taschengeld oder Ausgaben öffnen | `show.module = finance`, `show.financeTab` | „Zeig das Taschengeld“ · „Öffne die Ausgaben“ | “Show allowance” · “Open expenses” |
+| Taschengeld, Hausarbeiten oder Ausgaben öffnen | `show.module = finance`, `show.financeTab` | „Zeig das Taschengeld“ · „Zeig die Hausarbeiten“ · „Öffne die Ausgaben“ | “Show allowance” · “Show chores” · “Open expenses” |
 | Nach Personen filtern | `show` (`members`) | „Zeig die Aufgaben von Anna“, „Zeig den Kalender von Jan“, „Zeig wieder alle“ | “Show Anna’s tasks”, “Show Jan’s calendar”, “Show everyone again” |
 | Kalenderansicht & Zeitraum wechseln (`day`, `days`, `week`, `month`, `year`, `agenda`) | `show` (`view`, `date`) | „Geh in die Wochenansicht“, „Zeig mir den Dezember“, „Wechsle zur Tagesansicht“ | “Go to the week view”, “Show me December”, “Switch to the day view” |
 

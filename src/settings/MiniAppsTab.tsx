@@ -227,7 +227,7 @@ export function MiniAppsTab() {
       </Group>
 
       <Group title={t('settings.miniApps.activeTitle')} note={t('settings.miniApps.activeNote')}>
-        <div className={`set-card ${dragPreview ? 'miniapps-sorting' : ''}`}>
+        <div className={`set-card miniapps-list ${dragPreview ? 'miniapps-sorting' : ''}`}>
           {allSortableIds.map((id, idx) => {
             const isExt = isMiniAppModuleId(id);
             const builtIn = !isExt ? builtInMap.get(id) : undefined;
@@ -303,7 +303,7 @@ export function MiniAppsTab() {
                   <span className="miniapp-row-icon" aria-hidden>
                     {ext ? icon : <GlyphIcon glyph={icon} name={builtIn!.id as IconName} />}
                   </span>
-                  <div className="set-row-label miniapp-row-body">
+                  <div className="miniapp-row-body">
                     <div className="miniapp-row-head">
                       <strong className="miniapp-row-title">{name}</strong>
                       {ext && <small className="miniapp-badge">.wapp</small>}
@@ -312,16 +312,16 @@ export function MiniAppsTab() {
                     {desc && <p className="miniapp-row-desc">{desc}</p>}
                   </div>
                 </div>
-                <div className="set-row-ctrl">
+                <div className="miniapp-row-controls">
                   {ext && (
                     <button
                       type="button"
-                      className="btn miniapp-icon-btn danger-text"
-                      aria-label={t('settings.miniApps.remove')}
-                      title={t('settings.miniApps.remove')}
+                      className="miniapp-remove"
+                      aria-label={`${t('settings.miniApps.removeConfirm')} – ${name}`}
                       onClick={() => setRemoving(ext)}
                     >
-                      ✕
+                      <GlyphIcon glyph="🗑️" name="wappRemove" />
+                      {t('settings.miniApps.removeConfirm')}
                     </button>
                   )}
                   <Switch

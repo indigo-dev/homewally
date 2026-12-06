@@ -2,6 +2,12 @@
 const PATHS = {
   wappStore: <path d="M4 10h16v10H4zM7 10V7a5 5 0 0 1 10 0v3M4 14h16" />,
   wappQr: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-3M14 20h1m5-6h1" />,
+  wappSearch: <path d="M16 16l4 4M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0z" />,
+  wappDownload: <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />,
+  wappLink: <path d="m10 14 4-4M8 16l-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 8a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1" />,
+  wappRemove: <path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7" />,
+  wappClose: <path d="m6 6 12 12M6 18 18 6" />,
+  wappCheck: <path d="m5 12 4 4L19 6" />,
   back: <path d="M15 5l-7 7 7 7" />,
   forward: <path d="M9 5l7 7-7 7" />,
   refresh: <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />,
@@ -33,6 +39,7 @@ const PATHS = {
     </>
   ),
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
+  external: <path d="M14 4h6v6M10 14 20 4M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" />,
   calendar: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="3" />

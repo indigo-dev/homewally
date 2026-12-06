@@ -58,6 +58,8 @@ export function Modal({ onClose, layerClass = 'modal-backdrop', label, dismissib
         className={`dialog-layer ${layerClass} ${closing ? 'closing' : ''}`}
         aria-label={label}
         onCancel={(e) => {
+          // A portal dialog can bubble through a parent dialog in the React tree.
+          if (e.target !== e.currentTarget) return;
           // Escape: animate out, then let React unmount the dialog
           e.preventDefault();
           requestClose();

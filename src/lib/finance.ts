@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { addDays, dayKey, overlaps, startOfMonth, startOfWeek } from './dates';
 import { configStore } from './config';
+import { uid } from './id';
 import { parseYmd as fromYmd } from './localEvents';
 import { isRecord, persisted } from './persisted';
 
@@ -35,11 +36,41 @@ export interface Expense {
   participants: FinancePerson[];
   settlement?: boolean;
 }
+export interface ChoreTask {
+  id: string;
+  title: string;
+  cents: number;
+  icon: string;
+}
+export interface ChoreCompletion {
+  id: string;
+  choreId: string;
+  title: string;
+  icon: string;
+  memberId: string;
+  cents: number;
+  date: string;
+  paidOn?: string;
+}
+export interface AllowanceTimelineItem extends AllowanceDue {
+  daysFromToday: number;
+  phase: 'past' | 'current' | 'upcoming';
+}
+
+export interface SplidGroupLink {
+  inviteCode: string;
+  groupId: string;
+  groupName: string;
+  lastSync?: string;
+}
 
 interface FinanceData {
   plans: AllowancePlan[];
   paid: AllowanceDue[];
   expenses: Expense[];
+  chores: ChoreTask[];
+  choreLogs: ChoreCompletion[];
+  splidGroups: SplidGroupLink[];
 }
 
 const validCents = (value: unknown): value is number =>
@@ -89,10 +120,64 @@ function parseFinance(raw: unknown): FinanceData {
       settlement: row.settlement === true,
     };
   });
+  const chores = parseList(obj.chores, (row): ChoreTask | null => {
+    if (!isRecord(row) || typeof row.id !== 'string' || !row.id || typeof row.title !== 'string' || !row.title.trim()) return null;
+    if (!validCents(row.cents)) return null;
+    const icon = typeof row.icon === 'string' && row.icon.trim() ? row.icon.trim().slice(0, 8) : '✨';
+    return { id: row.id, title: row.title.trim(), cents: row.cents, icon };
+  });
+  const choreLogs = parseList(obj.choreLogs, (row): ChoreCompletion | null => {
+    if (
+      !isRecord(row) ||
+      typeof row.id !== 'string' ||
+      !row.id ||
+      typeof row.choreId !== 'string' ||
+      typeof row.title !== 'string' ||
+      !row.title.trim() ||
+      typeof row.memberId !== 'string' ||
+      !row.memberId
+    )
+      return null;
+    if (!validCents(row.cents) || !isYmd(row.date)) return null;
+    const icon = typeof row.icon === 'string' && row.icon.trim() ? row.icon.trim().slice(0, 8) : '✨';
+    const paidOn = isYmd(row.paidOn) ? row.paidOn : undefined;
+    return {
+      id: row.id,
+      choreId: row.choreId,
+      title: row.title.trim(),
+      icon,
+      memberId: row.memberId,
+      cents: row.cents,
+      date: row.date,
+      ...(paidOn ? { paidOn } : {}),
+    };
+  });
+  const splidGroups = parseList(obj.splidGroups, (row): SplidGroupLink | null => {
+    if (
+      !isRecord(row) ||
+      typeof row.inviteCode !== 'string' ||
+      !row.inviteCode.trim() ||
+      typeof row.groupId !== 'string' ||
+      !row.groupId.trim() ||
+      typeof row.groupName !== 'string' ||
+      !row.groupName.trim()
+    )
+      return null;
+    const lastSync = typeof row.lastSync === 'string' && row.lastSync.trim() ? row.lastSync.trim() : undefined;
+    return {
+      inviteCode: row.inviteCode.trim().toUpperCase(),
+      groupId: row.groupId.trim(),
+      groupName: row.groupName.trim(),
+      ...(lastSync ? { lastSync } : {}),
+    };
+  });
   return {
     plans: [...new Map(plans.map((plan) => [plan.memberId, plan])).values()],
     paid: [...new Map(paid.map((item) => [allowanceKey(item), item])).values()],
     expenses: [...new Map(expenses.map((expense) => [expense.id, expense])).values()],
+    chores: [...new Map(chores.map((chore) => [chore.id, chore])).values()],
+    choreLogs: [...new Map(choreLogs.map((log) => [log.id, log])).values()],
+    splidGroups: [...new Map(splidGroups.map((g) => [g.groupId, g])).values()],
   };
 }
 
@@ -128,6 +213,162 @@ export function currentAllowance(plan: AllowancePlan, today: Date, paid: readonl
   const due = dueInPeriod(plan, today);
   const current = allowanceDue(plan, dayKey(due) < plan.firstDate ? fromYmd(plan.firstDate) : due);
   return paid.find((item) => allowanceKey(item) === allowanceKey(current)) ?? current;
+}
+
+export function daysBetweenYmd(from: string, to: string): number {
+  const a = fromYmd(from);
+  const b = fromYmd(to);
+  return Math.round(
+    (Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86_400_000,
+  );
+}
+
+function stepPeriod(periodStart: Date, frequency: AllowanceFrequency, delta: number): Date {
+  if (frequency === 'weekly') return addDays(periodStart, delta * 7);
+  return new Date(periodStart.getFullYear(), periodStart.getMonth() + delta, 1);
+}
+
+function periodStartOf(date: Date, frequency: AllowanceFrequency): Date {
+  return frequency === 'weekly' ? startOfWeek(date, 1) : startOfMonth(date);
+}
+
+/**
+ * Returns the active/next allowance payout for a plan:
+ * - If the current period is unpaid, that period is the active target (may be due today, upcoming, or overdue).
+ * - If the current period is already paid, advances to the next scheduled period so the countdown stays useful.
+ */
+export function nextAllowanceForPlan(
+  plan: AllowancePlan,
+  today: Date,
+  paid: readonly AllowanceDue[],
+): { current: AllowanceDue; next: AllowanceDue; daysUntilNext: number; progress: number } {
+  const todayYmd = dayKey(today);
+  const current = currentAllowance(plan, today, paid);
+  let next = current;
+  if (current.paidOn) {
+    const nextPeriod = stepPeriod(periodStartOf(fromYmd(current.date), plan.frequency), plan.frequency, 1);
+    const nextDate = dueInPeriod(plan, nextPeriod);
+    const candidate = allowanceDue(plan, nextDate);
+    next = paid.find((item) => allowanceKey(item) === allowanceKey(candidate)) ?? candidate;
+  }
+  const daysUntilNext = daysBetweenYmd(todayYmd, next.date);
+  const prevPeriod = stepPeriod(periodStartOf(fromYmd(next.date), plan.frequency), plan.frequency, -1);
+  const prevDate = dayKey(dueInPeriod(plan, prevPeriod));
+  const span = Math.max(1, daysBetweenYmd(prevDate, next.date));
+  const elapsed = span - daysUntilNext;
+  const progress = Math.max(0, Math.min(1, elapsed / span));
+  return { current, next, daysUntilNext, progress };
+}
+
+/**
+ * Builds a chronological timeline of past, current/next, and upcoming allowance payouts
+ * so families have context on what was already paid, what is due next (with days countdown), and what comes after.
+ */
+export function allowanceTimeline(
+  data: Pick<FinanceData, 'plans' | 'paid'>,
+  today: Date,
+  options?: { memberId?: string; pastPeriods?: number; futurePeriods?: number },
+): AllowanceTimelineItem[] {
+  const pastPeriods = options?.pastPeriods ?? 3;
+  const futurePeriods = options?.futurePeriods ?? 3;
+  const todayYmd = dayKey(today);
+  const paidMap = new Map(data.paid.map((item) => [allowanceKey(item), item]));
+  const plans = options?.memberId ? data.plans.filter((p) => p.memberId === options.memberId) : data.plans;
+  const result = new Map<string, AllowanceTimelineItem>();
+
+  for (const plan of plans) {
+    const { next } = nextAllowanceForPlan(plan, today, data.paid);
+    const anchorPeriod = periodStartOf(fromYmd(next.date), plan.frequency);
+    const firstYmd = plan.firstDate;
+
+    for (let offset = -pastPeriods; offset <= futurePeriods; offset++) {
+      const pStart = stepPeriod(anchorPeriod, plan.frequency, offset);
+      const dueDate = dueInPeriod(plan, pStart);
+      const dueYmd = dayKey(dueDate);
+      if (dueYmd < firstYmd) continue;
+      const base = allowanceDue(plan, dueDate);
+      const resolved = paidMap.get(allowanceKey(base)) ?? base;
+      const daysFromToday = daysBetweenYmd(todayYmd, resolved.date);
+      const phase: AllowanceTimelineItem['phase'] = offset < 0 ? 'past' : offset === 0 ? 'current' : 'upcoming';
+      result.set(allowanceKey(resolved), { ...resolved, daysFromToday, phase });
+    }
+  }
+
+  return [...result.values()].sort((a, b) => a.date.localeCompare(b.date) || a.memberId.localeCompare(b.memberId));
+}
+
+export function completeChore(chore: ChoreTask, memberId: string, date = dayKey(new Date())): ChoreCompletion {
+  const entry: ChoreCompletion = {
+    id: uid(),
+    choreId: chore.id,
+    title: chore.title,
+    icon: chore.icon,
+    memberId,
+    cents: chore.cents,
+    date,
+  };
+  financeStore.set((cur) => ({ ...cur, choreLogs: [entry, ...cur.choreLogs] }));
+  return entry;
+}
+
+export function setChoreLogPaid(logId: string, paid: boolean): void {
+  const today = dayKey(new Date());
+  financeStore.set((cur) => ({
+    ...cur,
+    choreLogs: cur.choreLogs.map((log) => {
+      if (log.id !== logId) return log;
+      if (paid) return { ...log, paidOn: log.paidOn ?? today };
+      const { paidOn: _omit, ...rest } = log;
+      void _omit;
+      return rest;
+    }),
+  }));
+}
+
+export function payAllChoresForMember(memberId: string): string[] {
+  const today = dayKey(new Date());
+  const paidIds: string[] = [];
+  financeStore.set((cur) => ({
+    ...cur,
+    choreLogs: cur.choreLogs.map((log) => {
+      if (log.memberId !== memberId || log.paidOn) return log;
+      paidIds.push(log.id);
+      return { ...log, paidOn: today };
+    }),
+  }));
+  return paidIds;
+}
+
+export function undoPayChores(logIds: readonly string[]): void {
+  if (!logIds.length) return;
+  const ids = new Set(logIds);
+  financeStore.set((cur) => ({
+    ...cur,
+    choreLogs: cur.choreLogs.map((log) => {
+      if (!ids.has(log.id)) return log;
+      const { paidOn: _omit, ...rest } = log;
+      void _omit;
+      return rest;
+    }),
+  }));
+}
+
+export function openChoreBonusByMember(logs: readonly ChoreCompletion[]): Map<string, { cents: number; count: number }> {
+  const map = new Map<string, { cents: number; count: number }>();
+  for (const log of logs) {
+    if (log.paidOn) continue;
+    const prev = map.get(log.memberId) ?? { cents: 0, count: 0 };
+    map.set(log.memberId, { cents: prev.cents + log.cents, count: prev.count + 1 });
+  }
+  return map;
+}
+
+export function paidThisMonthCents(data: Pick<FinanceData, 'paid' | 'choreLogs'>, today: Date): number {
+  const monthPrefix = dayKey(today).slice(0, 7);
+  let sum = 0;
+  for (const item of data.paid) if (item.paidOn?.startsWith(monthPrefix)) sum += item.cents;
+  for (const log of data.choreLogs) if (log.paidOn?.startsWith(monthPrefix)) sum += log.cents;
+  return sum;
 }
 
 export function allowanceEntries(data: Pick<FinanceData, 'plans' | 'paid'>, range: DateRange): AllowanceDue[] {
@@ -210,6 +451,9 @@ export function pruneFinanceMember(memberId: string): void {
     plans: cur.plans.filter((plan) => plan.memberId !== memberId),
     paid: cur.paid.filter((item) => item.memberId !== memberId),
     expenses: cur.expenses.map((expense) => ({ ...expense, payer: detach(expense.payer), participants: expense.participants.map(detach) })),
+    chores: cur.chores,
+    choreLogs: cur.choreLogs.filter((log) => log.memberId !== memberId),
+    splidGroups: cur.splidGroups,
   }));
 }
 
