@@ -20,21 +20,26 @@ HomeWally unterstützt **6 Stile** (`<html data-style="...">`: `wally`, `classic
 
 ---
 
-## 2. Export, Import, Reset & Persistenz
+## 2. Export, Import, Reset, Demo-Daten & Persistenz
 
-Jedes neue Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig in Sicherung und Wiederherstellung eingebunden sein.
+Jedes neue Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig in Sicherung, Wiederherstellung und Demo-Modus eingebunden sein.
 
-- **Key-Konvention:** Alle `persisted()`-Stores (`src/lib/persisted.ts`) müssen den Präfix `fc.` tragen (z. B. `fc.birthdays`), damit der Werksreset (`resetApp()` in `src/lib/demoData.ts`) sie automatisch mitlöscht.
+- **Key-Konvention:** Alle `persisted()`-Stores (`src/lib/persisted.ts`) – inklusive Wapp-Einstellungs-Stores wie `fc.<id>.settings` – müssen den Präfix `fc.` tragen (z. B. `fc.birthdays`), damit der Werksreset (`resetApp()` in `src/lib/demoData.ts`) sie automatisch mitlöscht.
 - **Vollständige Backup-Integration in `src/lib/backup.ts`:**
-  1. `BackupData` um das neue Feld erweitern.
+  1. `BackupData` um das neue Feld erweitern (Daten-Store **und** ggf. Einstellungs-Store).
   2. `buildBackup()` exportiert den Store-Zustand (oder das Feld liegt bereits in `AppConfig` / `config.settings`).
   3. `parseBackup()` liest das Feld abwärtskompatibel ein (ältere Backups ohne das Feld müssen fehlerfrei importierbar bleiben!).
   4. `applyBackup()` stellt den Store via `.restore(...)` wieder her.
+- **Demo-Daten für jede Wapp (Pflicht):**
+  - Jede neue Built-in-Wapp (Ausnahme: reine Android-Hardware-/Launcher-Wapps wie `apps`/`battery`) **muss** in `src/lib/demoData.ts` realistische, sprachabhängige (`de`/`en`) Beispieldaten mit `demoId()`-Markierung in `loadDemo()` anlegen.
+  - `removeDemo()` muss sämtliche Demo-Einträge (inkl. Referenzen auf Demo-Mitglieder) rückstandslos entfernen, ohne eigene Daten der Familie zu verändern.
+  - `demoSummary()` / `useDemoSummary()` müssen den neuen Demo-Bereich berücksichtigen, und `src/lib/demoData.test.ts` muss echte inhaltliche Assertions (keine pauschalen `true`-Platzhalter) prüfen.
+  - Externe `.wapp`-Pakete starten direkt nach Installation mit sinnvollen, zweisprachigen Starter-Presets/Beispieldaten (oder einem klaren „Beispieldaten laden“-Weg) und speichern ausschließlich über `HomeWally.storage` (dadurch automatisch im HomeWally-Export/-Import enthalten).
 - **Tests & Beschreibung:**
   - Round-Trip- und Abwärtskompatibilitäts-Test in `src/lib/backup.test.ts` ergänzen.
   - Bei größeren neuen Datenbereichen den Hinweistext `settings.backup.intro` in `src/i18n/de.ts` und `src/i18n/en.ts` aktuell halten.
 - **Bewusste Ausnahmen (nie exportieren):**
-  - Geheime Schlüssel (insbesondere der Gemini-API-Key – lokaler Key muss beim Import erhalten bleiben).
+  - Geheime Schlüssel (insbesondere Gemini-/OpenAI-/Traffic-API-Keys – lokale Keys müssen beim Import erhalten bleiben).
   - Große binäre Daten in IndexedDB (lokale Fotos).
   - Gerätespezifische Hardware-Telemetrie (z. B. `fc.batteryHistory`).
   - Flüchtige UI-/Sitzungszustände (aktiver Tab, Filterchips, Zoomstufen, Caches).
@@ -98,7 +103,10 @@ Bei jedem neuen Dashboard-Widget – sowie bei funktionalen Erweiterungen besteh
 - **Sinnvolle Größenvarianten anbieten:** Prüfen, ob neben einer kompakten Kachel (`s` 1×1) weitere Größen mit echtem Mehrwert sinnvoll sind (z. B. zusätzliche Details in `m` 2×1, Liste/Verlauf/Graph in `t` 1×2 oder `l` 2×2, Übersicht in `xl` 3×2).
 - **Inhalt & Layout pro Größe anpassen:** Jede freigegebene Größe muss den verfügbaren Platz sinnvoll nutzen – kompakt ohne Überladung bei kleinen Größen, mehr Information/Visualisierung bei großen Größen, niemals einfach leer gestreckt oder abgeschnitten.
 - **Normal- & Bearbeitungsmodus prüfen:** Jede Größenvariante muss sowohl im regulären Betrieb als auch im Dashboard-Bearbeitungsmodus (inkl. Größenmenü, Verschieben und Raster-Packen) stabil bleiben.
-- **Vollständige Registrierung:** Bei neuen Widgets `WidgetType` & `DEFS` in `src/lib/dashboard.ts`, Renderer in `src/dashboard/widgets/index.tsx`, i18n-Einträge (`dashboard.widgets.<type>`) sowie `src/lib/demoData.test.ts` aktualisieren.
+- **Widget-CSS im Initial-Bundle (Pflicht):** Alle Dashboard-Widget-Klassen (`.w-*` / `.dw-*`) gehören in `src/dashboard/dashboard.css` – **niemals** nur in lazy geladene Modul-CSS-Dateien, damit Widgets schon beim ersten Dashboard-Start vollständig gestylt sind.
+- **Widget-Galerie-Vorschau (Pflicht):** Jedes Widget muss statische, zweisprachige Vorschau-Daten über `preview` aus `src/dashboard/previewData.ts` (`DashPreview`) unterstützen, damit in der Widget-Galerie niemals leere Zustände oder Lade-Spinner erscheinen.
+- **Familienbezug & Theme-Farben:** Personenbezogene Widgets zeigen `<Avatar />` / `<AvatarStack />` und respektieren das Wapp-Personen-Scoping (`builtInMembers.<id>`). In `src/wally.css` die `--hue`-Akzentfarbe ergänzen und große Kennzahlen/Timer in die `--display`-Selektoren (`src/wally.css` & `src/themes.css`) aufnehmen.
+- **Vollständige Registrierung:** Bei neuen Widgets `WidgetType` & `DEFS` in `src/lib/dashboard.ts`, Renderer in `src/dashboard/widgets/index.tsx`, Vorschau in `src/dashboard/previewData.ts`, i18n-Einträge (`dashboard.widgets.<type>`) sowie echte Demo-Assertions in `src/lib/demoData.test.ts` aktualisieren.
 
 ---
 

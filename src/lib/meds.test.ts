@@ -58,6 +58,25 @@ describe('medications Mini-App logic', () => {
     expect(medsStore.get().medications[0].stock!.remaining).toBe(38);
   });
 
+  it.each([0, 0.5, 2])('restores the actual deduction from a stock of %s after reloading', (remaining) => {
+    upsertMedication({
+      id: 'm',
+      name: 'A',
+      dosage: '',
+      active: true,
+      createdAt: 1,
+      schedule: { kind: 'daily', slots: ['morning'] },
+      stock: { remaining, perDose: 1, lowThreshold: 1 },
+    });
+    const when = new Date(2026, 4, 10).getTime();
+    toggleDoseTaken('m', '2026-05-10', 'morning', when);
+    medsStore.reload();
+    const med = medsStore.get().medications[0];
+    upsertMedication({ ...med, stock: { ...med.stock!, perDose: 3 } });
+    toggleDoseTaken('m', '2026-05-10', 'morning', when);
+    expect(medsStore.get().medications[0].stock?.remaining).toBe(remaining);
+  });
+
   it('logs PRN doses and computes adherence across days', () => {
     upsertMedication({
       id: 'm1',
@@ -115,6 +134,14 @@ describe('medications Mini-App logic', () => {
     expect(grouped[0].memberIds).toEqual(['oma']);
     expect(grouped[0].allDay).toBe(false);
     expect(grouped[0].sourceModuleId).toBe('meds');
+
+    const later = { ...meds[1], schedule: { ...meds[1].schedule, times: { morning: '10:00' } } };
+    const separate = expandMedEvents(
+      { medications: [meds[0], later], logs: [], settings: { showInCalendar: true, calendarMode: 'grouped' } },
+      range,
+    );
+    expect(separate.map((event) => event.start.getHours())).toEqual([8, 10]);
+    expect(new Set(separate.map((event) => event.key)).size).toBe(2);
 
     const individual = expandMedEvents(
       { medications: meds, logs: [], settings: { showInCalendar: true, calendarMode: 'individual' } },

@@ -17,6 +17,7 @@ import {
   type WorkoutPlanItem,
 } from '../lib/training';
 import { useStore } from '../store';
+import { effectiveMiniAppMemberIds, scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
 import { ConsistencyHeatmap, WeekProgressRing, WeightTrendSvg } from './TrainingCharts';
 import { WorkoutEditor } from './WorkoutEditor';
 import './training.css';
@@ -24,6 +25,12 @@ import './training.css';
 type TrainingTab = 'week' | 'plan' | 'trends' | 'weight';
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+
+function fmtYmd(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y || !m || !d) return ymd;
+  return fmt(new Date(y, m - 1, d), { day: 'numeric', month: 'short' });
+}
 
 export function TrainingModule() {
   const {
@@ -39,7 +46,9 @@ export function TrainingModule() {
     upsertWeight,
     removeWeight,
   } = useTraining();
-  const { members, memberById, selectedIds } = useStore();
+  const { members: allMembers, memberById, selectedIds } = useStore();
+  const miniApps = useMiniApps();
+  const members = useMemo(() => scopedMiniAppMembers(miniApps, 'training', allMembers), [miniApps, allMembers]);
   const today = useToday();
   const todayKey = dayKey(today);
 
@@ -55,10 +64,11 @@ export function TrainingModule() {
   const [weightDate, setWeightDate] = useState(todayKey);
   const [weightMemberId, setWeightMemberId] = useState('');
 
-  const defaultMemberId = selectedIds.size === 1 ? [...selectedIds][0] : undefined;
+  const activeMemberIds = useMemo(() => effectiveMiniAppMemberIds(miniApps, 'training', selectedIds), [miniApps, selectedIds]);
+  const defaultMemberId = activeMemberIds.size === 1 ? [...activeMemberIds][0] : undefined;
   const effectiveWeightMember = defaultMemberId ?? (weightMemberId || undefined);
 
-  const scoped = useMemo(() => filterTrainingState(state, selectedIds), [state, selectedIds]);
+  const scoped = useMemo(() => filterTrainingState(state, activeMemberIds), [state, activeMemberIds]);
   const stats = useMemo(() => computeTrainingStats(scoped, today), [scoped, today]);
 
   const weekStart = useMemo(() => startOfWeek(today, 1), [today]);
@@ -188,7 +198,7 @@ export function TrainingModule() {
               {settings.goalWeightKg
                 ? `🎯 ${t('training.goalLabel', { kg: settings.goalWeightKg })}`
                 : stats.latestWeight
-                  ? stats.latestWeight.date
+                  ? fmtYmd(stats.latestWeight.date)
                   : t('training.noWeightYet')}
             </span>
           </div>
@@ -474,7 +484,7 @@ export function TrainingModule() {
                       const m = w.memberId ? memberById.get(w.memberId) : undefined;
                       return (
                         <div key={`${w.date}:${w.memberId ?? ''}`} className="trn-weight-row">
-                          <span>{w.date}</span>
+                          <span>{fmtYmd(w.date)}</span>
                           {m && <Avatar member={m} size={18} ring={false} />}
                           <strong>{w.kg.toFixed(1)} kg</strong>
                           <button

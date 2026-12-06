@@ -9,8 +9,10 @@ const SPLID_BASE = 'https://splid.herokuapp.com/parse/functions/';
 const SPLID_APP_ID = 'AKCaB0FCF0NIigWjxcDBpDYh7q6eN7gYfKxk5QBN';
 const SPLID_CLIENT_KEY = '4Z29DJvRGdVnB5dcTvDTTG01fbkITxvcPCPOt21M';
 const PAGE_LIMIT = 100;
+const MAX_ROWS_PER_CLASS = 20_000;
 
-export type SplidErrorCode = 'invalid_code' | 'proxy_missing' | 'proxy_key_invalid' | 'proxy_outdated' | 'network' | 'unknown';
+export type SplidErrorCode =
+  'invalid_code' | 'proxy_missing' | 'proxy_key_invalid' | 'proxy_outdated' | 'network' | 'incomplete' | 'unknown';
 
 export class SplidSyncError extends Error {
   readonly code: SplidErrorCode;
@@ -119,7 +121,7 @@ async function splidCall(fn: 'joinGroupWithAnyCode' | 'findObjects', payload: Re
 
 async function fetchAllClassObjects(className: 'GroupInfo' | 'Person' | 'Entry', groupId: string, proxy: Proxy): Promise<unknown[]> {
   const all: unknown[] = [];
-  for (let page = 0; page < 20; page++) {
+  while (true) {
     const res = await splidCall(
       'findObjects',
       {
@@ -131,11 +133,18 @@ async function fetchAllClassObjects(className: 'GroupInfo' | 'Person' | 'Entry',
       },
       proxy,
     );
-    const results = isRecord(res) && isRecord(res.result) && Array.isArray(res.result.results) ? res.result.results : [];
+    if (!isRecord(res) || !isRecord(res.result) || !Array.isArray(res.result.results) || res.result.results.length > PAGE_LIMIT) {
+      throw new SplidSyncError('incomplete');
+    }
+    const results = res.result.results;
+    if (
+      all.length + results.length > MAX_ROWS_PER_CLASS ||
+      results.some((row) => !isRecord(row) || (className !== 'GroupInfo' && (typeof row.GlobalId !== 'string' || !row.GlobalId)))
+    )
+      throw new SplidSyncError('incomplete');
     all.push(...results);
-    if (results.length < PAGE_LIMIT) break;
+    if (results.length < PAGE_LIMIT) return all;
   }
-  return all;
 }
 
 interface RawSplidObject {
@@ -166,7 +175,7 @@ function equalShares(shareMap: Record<string, unknown>): string[] | null {
   if (!entries.length) return null;
   const expected = 1 / entries.length;
   for (const [, share] of entries) {
-    if (Math.abs((share as number) - expected) > 0.015) return null;
+    if (Math.abs((share as number) - expected) > Number.EPSILON * 4) return null;
   }
   return entries.map(([id]) => id);
 }

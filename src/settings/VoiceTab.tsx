@@ -75,6 +75,7 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
   {
     id: 'birthdays',
     icon: '🎂',
+    module: 'birthdays',
     titleKey: 'settings.voice.commands.birthdays.title',
     items: [
       { id: 'add', labelKey: 'settings.voice.commands.birthdays.add.label', exampleKey: 'settings.voice.commands.birthdays.add.example' },
@@ -187,6 +188,7 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
   {
     id: 'departures',
     icon: '🚆',
+    module: 'departures',
     titleKey: 'settings.voice.commands.departures.title',
     items: [
       {

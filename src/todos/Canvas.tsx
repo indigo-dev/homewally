@@ -29,6 +29,9 @@ export function Canvas({
   const [width, setWidth] = useState(0);
   const [live, setLive] = useState<Live | null>(null);
   const liveRef = useRef<Live | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const wheelTimerRef = useRef<number | null>(null);
+  const wheelPendingRef = useRef<Record<string, number>>({});
   const gesture = useRef<Gesture | null>(null);
   const allRef = useRef(all);
   useLayoutEffect(() => {
@@ -51,8 +54,21 @@ export function Canvas({
   }, [all, width, patchMany]);
 
   const setLiveBoth = (l: Live | null) => {
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     liveRef.current = l;
     setLive(l);
+  };
+  const scheduleLive = (l: Live) => {
+    liveRef.current = l;
+    if (rafRef.current == null) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        setLive(liveRef.current);
+      });
+    }
   };
   const posOf = (t: Todo): Live => ({ id: t.id, x: t.x ?? 0, y: t.y ?? 0, size: t.size ?? 1, z: t.z ?? 0 });
   const topZ = () => Math.max(0, ...allRef.current.map((t) => t.z ?? 0)) + 1;
@@ -65,13 +81,29 @@ export function Canvas({
       if (gesture.current) e.preventDefault();
     };
     const noZoom = (e: Event) => e.preventDefault();
+    const flushWheel = () => {
+      wheelTimerRef.current = null;
+      const pending = wheelPendingRef.current;
+      const ids = Object.keys(pending);
+      if (!ids.length) return;
+      wheelPendingRef.current = {};
+      const patch: Record<string, Partial<Todo>> = {};
+      for (const id of ids) patch[id] = { size: Math.round(pending[id] * 100) / 100 };
+      patchMany(patch);
+      if (!gesture.current) setLiveBoth(null);
+    };
     const wheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-note]')?.dataset.note;
       const t = id && allRef.current.find((x) => x.id === id);
       e.preventDefault();
       if (!t) return;
-      patchMany({ [t.id]: { size: clampSize((t.size ?? 1) * Math.exp(-e.deltaY / 120)) } });
+      const base = wheelPendingRef.current[t.id] ?? t.size ?? 1;
+      const next = clampSize(base * Math.exp(-e.deltaY / 120));
+      wheelPendingRef.current[t.id] = next;
+      scheduleLive({ ...posOf(t), size: next });
+      if (wheelTimerRef.current != null) window.clearTimeout(wheelTimerRef.current);
+      wheelTimerRef.current = window.setTimeout(flushWheel, 140);
     };
     el.addEventListener('touchmove', block, { passive: false });
     el.addEventListener('gesturestart', noZoom);
@@ -80,6 +112,14 @@ export function Canvas({
       el.removeEventListener('touchmove', block);
       el.removeEventListener('gesturestart', noZoom);
       el.removeEventListener('wheel', wheel);
+      if (wheelTimerRef.current != null) {
+        window.clearTimeout(wheelTimerRef.current);
+        flushWheel();
+      }
+      if (rafRef.current != null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
     };
   }, [patchMany]);
 
@@ -150,16 +190,16 @@ export function Canvas({
       g.start = { ...s, z: topZ() };
     }
     if (g.mode === 'drag') {
-      setLiveBoth({ ...g.start, x: Math.max(0, g.start.x + dx), y: Math.max(0, g.start.y + dy) });
+      scheduleLive({ ...g.start, x: Math.max(0, g.start.x + dx), y: Math.max(0, g.start.y + dy) });
     } else if (g.mode === 'resize') {
       const k = ((NOTE_W * s.size + dx) / (NOTE_W * s.size) + (NOTE_H * s.size + dy) / (NOTE_H * s.size)) / 2;
-      setLiveBoth({ ...s, size: clampSize(s.size * k) });
+      scheduleLive({ ...s, size: clampSize(s.size * k) });
     } else if (g.mode === 'pinch' && g.pointers.size >= 2) {
       const [a, b] = [...g.pointers.values()];
       const size = clampSize((s.size * Math.hypot(a.x - b.x, a.y - b.y)) / g.startDist!);
       const k = size / s.size;
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      setLiveBoth({
+      scheduleLive({
         ...s,
         size,
         x: Math.max(0, s.x + (mid.x - g.origin.x) + g.anchor!.x * (1 - k)),

@@ -100,6 +100,11 @@ export function AppsModule() {
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState<AppsViewMode>(() => appsSettings.defaultView);
+  const [seenDefaultView, setSeenDefaultView] = useState<AppsViewMode>(() => appsSettings.defaultView);
+  if (seenDefaultView !== appsSettings.defaultView) {
+    setSeenDefaultView(appsSettings.defaultView);
+    setViewMode(appsSettings.defaultView);
+  }
   const [isHome, setIsHome] = useState(true);
   const [menuApp, setMenuApp] = useState<InstalledApp | null>(null);
   const [showDeviceInfo, setShowDeviceInfo] = useState(false);

@@ -21,7 +21,7 @@ import { playSound } from '../lib/sounds';
 import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { MemberChip } from '../components/Header';
-import { useMinute } from '../lib/clock';
+import { useMinute, useToday } from '../lib/clock';
 import { SchoolExamsPanel, SchoolPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
 import { t } from '../i18n';
 
@@ -49,7 +49,7 @@ function schoolWeek(now: Date, marks: Map<string, DayMarks>): DayInfo[] {
 }
 
 export function TimetableModule({ onSettings }: { onSettings: () => void }) {
-  const now = useMinute();
+  const today = useToday();
   const { members, school, updateMember, patchMember, updateSchool, selectedIds, settings, paint: paintColor } = useStore();
   const kids = members.filter((m) => m.timetable);
   // chosen children, empty = all; starts with the children picked in the person filter
@@ -92,14 +92,14 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   const all = picked.length === 0;
 
   const { events: localList } = useLocalEvents();
-  const monday = startOfWeek(addDays(startOfDay(now), now.getDay() === 6 ? 2 : now.getDay() === 0 ? 1 : 0), 1).getTime();
+  const monday = startOfWeek(addDays(startOfDay(today), today.getDay() === 6 ? 2 : today.getDay() === 0 ? 1 : 0), 1).getTime();
   const range = useMemo(() => ({ start: new Date(monday), end: addDays(new Date(monday), 7) }), [monday]);
   const { marks } = useHolidayMarks(range, settings.holidays);
   const freeByDay = useMemo(
     () => schoolFreeMap(localList, range, settings.localCalendarEnabled),
     [localList, range, settings.localCalendarEnabled],
   );
-  const days = useMemo(() => schoolWeek(now, marks), [now, marks]);
+  const days = useMemo(() => schoolWeek(today, marks), [today, marks]);
   const subjects = subjectMap(school, paintColor);
 
   // works on the current state: a fast stroke paints several cells before the next render
@@ -260,7 +260,6 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
                 timetable={k.timetable!}
                 subjects={subjects}
                 days={days.map((d) => ({ ...d, off: d.off ?? freeByDay.get(dayKey(d.date))?.get(k.id) }))}
-                now={now}
                 titled={shown.length > 1}
                 editing={editing && active?.id === k.id}
                 brush={brush}
@@ -293,7 +292,6 @@ function TimetableGrid({
   timetable,
   subjects,
   days,
-  now,
   titled,
   editing,
   brush,
@@ -303,12 +301,12 @@ function TimetableGrid({
   timetable: Timetable;
   subjects: Map<string, Subject>;
   days: DayInfo[];
-  now: Date;
   titled: boolean;
   editing: boolean;
   brush: string | null;
   onPaint: (day: number, period: number, value: string | null) => void;
 }) {
+  const now = useMinute();
   const { periods, cells } = timetable;
   const lastUsed = cells.reduce(
     (max, row) =>

@@ -734,7 +734,7 @@ export function RocketDuel({ player }: { player: string }) {
           <GameStart
             gameId="rockets"
             player={player}
-            recordKey="rockets"
+            recordKey={mode === 'solo' ? 'rockets' : null}
             hint={t('games.rockets.hint')}
             onStart={() => setStarted(true)}
             settings={

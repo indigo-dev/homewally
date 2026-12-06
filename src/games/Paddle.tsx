@@ -487,7 +487,7 @@ export function Paddle({ player }: { player: string }) {
           <GameStart
             gameId="paddle"
             player={player}
-            recordKey={mode === 'solo' ? 'paddle' : undefined}
+            recordKey={mode === 'solo' ? 'paddle' : null}
             hint={mode === 'duo' ? t('games.paddle.hint') : t('games.paddle.hintSolo')}
             onStart={() => start()}
             settings={

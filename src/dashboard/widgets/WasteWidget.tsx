@@ -1,10 +1,12 @@
 import type { CSSProperties } from 'react';
+import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
 import { fmt, startOfDay } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { playSound } from '../../lib/sounds';
 import { upcomingCollections, useWaste, type WasteState } from '../../lib/waste';
+import { useStore } from '../../store';
 import { WasteBinSvg } from '../../waste/WasteBinSvg';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
@@ -63,6 +65,7 @@ function WasteView({
   onOpen: () => void;
   onToggle?: (binId: string, ymd: string) => void;
 }) {
+  const { memberById } = useStore();
   const cols = upcomingCollections(state, now, 35);
 
   if (state.bins.filter((b) => b.active).length === 0) {
@@ -115,6 +118,9 @@ function WasteView({
                   {dateLabel} · {countdownLabel(days)}
                 </span>
               </div>
+              {col.bin.memberId && memberById.get(col.bin.memberId) && (
+                <Avatar member={memberById.get(col.bin.memberId)!} size={22} ring={false} />
+              )}
               {days <= 1 && onToggle && (
                 <button
                   type="button"

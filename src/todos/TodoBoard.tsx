@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { softly } from '../lib/transition';
 import type { Member } from '../types';
 import { useStore } from '../store';
@@ -19,6 +20,7 @@ export function TodoBoard() {
   const { todos, upsert, remove, toggleDone, clearDone, patchMany } = useTodos();
   const [tab, setTab] = useState<Tab>('open');
   const [editing, setEditing] = useState<Todo | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const today = startOfDay(now);
 
   const membersOf = (t: Todo) => t.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => !!m);
@@ -71,7 +73,7 @@ export function TodoBoard() {
           </button>
         )}
         {tab === 'done' && done.length > 0 && (
-          <button className="btn danger" onClick={() => confirm(t('todos.confirmClear')) && softly(clearDone, { items: true })}>
+          <button className="btn danger" onClick={() => setConfirmClear(true)}>
             {t('todos.clear')}
           </button>
         )}
@@ -125,6 +127,19 @@ export function TodoBoard() {
           }}
           onClose={() => setEditing(null)}
         />
+      )}
+      {confirmClear && (
+        <ConfirmDialog
+          title={t('todos.clear')}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => {
+            softly(clearDone, { items: true });
+            setConfirmClear(false);
+          }}
+          onClose={() => setConfirmClear(false)}
+        >
+          <p>{t('todos.confirmClear')}</p>
+        </ConfirmDialog>
       )}
     </>
   );

@@ -14,23 +14,36 @@ HomeWally supports two kinds of Wapps. **Default to an external `.wapp` Wapp** u
 
 | Kind | Best For | Location |
 | --- | --- | --- |
-| **External `.wapp` Wapp** *(default)* | Self-contained tools, trackers, timers, smart-home panels, family utilities | `examples/wapps/<id>/` (packed to `<id>.wapp`) |
+| **External `.wapp` Wapp** *(default)* | Self-contained tools, trackers, timers, smart-home panels, family utilities | `wapps/<id>/` (packed to `<id>.wapp`) |
 | **Built-in Wapp** | Features needing direct Core stores, Android plugins, or custom calendar/weather hooks | `src/<id>/` + `src/modules/registry.ts` |
 
 Always follow `AGENTS.md` (all 6 styles + light/dark, DE/EN i18n, touch targets ≥ 44 px, `prefers-reduced-motion`, wall-tablet performance, visual quality & centered empty states).
 
-### Mandatory Person-Scoping Check (Before Coding Any Wapp)
-Before implementing a Wapp, explicitly decide its **person scoping**:
-1. **Household / Neutral (shared by everyone, NO top `<MemberFilter />`):** e.g. Departure monitor, Meal plan, Waste calendar, Shopping, Weather, Photo frame.
-2. **All household members (global `<MemberFilter />` at top):** e.g. Calendar, To-dos.
-3. **Selected members only (configurable via Avatar Pills in the Wapp's own settings):** e.g. Cycle, School/Timetable, Medications, Training, Study. Only show configured members inside the Wapp — never duplicate a top `<MemberFilter />` with a second inner profile switcher, and never place Wapp-specific member toggles inside core `FamilyTab.tsx` (keep every Wapp 100% self-contained).
+### Mandatory 4-Pillar Check (Before Coding Any Wapp)
+Before implementing **any** Wapp (external or built-in), explicitly design and verify these four pillars:
+1. **Familienbezug & Personen-Scoping:**
+   - Decide explicitly who the Wapp is for:
+     - **Household / Neutral (shared by everyone, NO top `<MemberFilter />`):** e.g. Departure monitor, Meal plan, Waste calendar, Shopping, Weather, Photo frame.
+     - **All household members (global `<MemberFilter />` at top):** e.g. Calendar, To-dos.
+     - **Selected members only (configurable via Avatar Pills in the Wapp's own settings):** e.g. Cycle, School/Timetable, Medications, Training, Study, Finance. Only show configured members inside the Wapp — never duplicate a top `<MemberFilter />` with a second inner profile switcher, and never place Wapp-specific member toggles inside core `FamilyTab.tsx`.
+   - Always render people with **Avatars** (`<Avatar />` / `<AvatarStack />` in built-in Wapps; avatar badge + person color via `HomeWally.family.list()` in `.wapp` Wapps) and **tactile Avatar Pills** instead of `<select>` dropdowns. Clean up orphan references when a member is removed (`prune*Member` in `src/store.tsx`).
+2. **Export, Import, Backup & Reset:**
+   - External `.wapp`: persist **exclusively** via `HomeWally.storage` (`fc.miniapp.<id>` — automatically included in HomeWally backup export/import & reset; never store API secrets in storage).
+   - Built-in Wapp: use `fc.`-prefixed `persisted()` stores (data + settings), wire all stores into `src/lib/backup.ts` (`BackupData`, `buildBackup`, `parseBackup`, `applyBackup`), and add round-trip + backward-compatibility tests in `src/lib/backup.test.ts`.
+3. **Dashboard Widget:**
+   - Design a meaningful widget with appropriate size tiers (`s`, `m`, `t`, `l` — plus `xl` for built-in when useful) where every tier adapts its layout/content to the space.
+   - External `.wapp`: declare `"widget"` in `manifest.json` and call `HomeWally.widget.update(...)` on startup and on every state change.
+   - Built-in Wapp: register `WidgetType` & `DEFS` in `src/lib/dashboard.ts`, place all widget CSS directly in `src/dashboard/dashboard.css` (not lazy module CSS), add static DE/EN preview data in `src/dashboard/previewData.ts`, add `--hue` in `src/wally.css`, and add display-font selectors in `src/wally.css` & `src/themes.css`.
+4. **Demo & Starter Data:**
+   - Built-in Wapp (except Android-only hardware/launcher Wapps): seed realistic, localized (`de`/`en`) `demoId()`-tagged demo records in `src/lib/demoData.ts` (`loadDemo()`), remove them cleanly in `removeDemo()` without touching user data, count them in `demoSummary()` / `useDemoSummary()`, and verify with real assertions (no `true` placeholders) in `src/lib/demoData.test.ts`.
+   - External `.wapp`: ship directly usable, localized starter presets/examples (plus a clear empty state or optional "load/clear sample data" control in settings) so the Wapp feels alive right after installation.
 
 ---
 
 ## Option A: External `.wapp` Wapp (Recommended)
 
 ### 1. Scaffold from the starter template
-Copy `.agents/skills/create-wapp/templates/wapp-starter/` into `examples/wapps/<id>/`.
+Copy `.agents/skills/create-wapp/templates/wapp-starter/` into `wapps/<id>/`.
 - `id` must match `/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/` (lowercase kebab-case, 3–40 chars).
 
 ### 2. Configure `manifest.json` (`schemaVersion: 1`)
@@ -57,18 +70,19 @@ Never access `localStorage` directly inside the sandboxed iframe (no `allow-same
 - **Optional permissioned APIs:** `HomeWally.family.list()` (`family:read`), `HomeWally.calendar.today()` (`calendar:read`), `HomeWally.fetch(url, opts)` (`network` + `allowedHosts`)
 
 ### 4. Style strictly with HomeWally Design Tokens
-The host injects all core tokens into `:root` (`--bg`, `--surface`, `--surface-2`, `--sheet`, `--tint-base`, `--line`, `--line-strong`, `--text`, `--muted`, `--accent`, `--accent-text`, `--today`, `--today-text`, `--ok`, `--danger`, `--radius`, `--shadow`) plus `font-family`.
+The host injects all core tokens into `:root` (`--bg`, `--surface`, `--surface-2`, `--sheet`, `--tint-base`, `--line`, `--line-strong`, `--text`, `--muted`, `--accent`, `--accent-text`, `--today`, `--today-text`, `--ok`, `--danger`, `--radius`, `--shadow`, `--display`, `--mono`) plus `font-family`.
 - Never hardcode `#fff`/`#000` backgrounds or foreign font families.
 - For modals/sheets/overlays, always use `background: var(--sheet, var(--surface))` so glass themes (`aurora`, `clear`, `flow`) stay opaque and readable.
 - Respect `@media (prefers-reduced-motion: reduce)`.
 - Support both `de` and `en` UI strings based on `HomeWally.language` (and re-render on `HomeWally.onThemeChange`).
+- Include localized starter presets/examples and family avatar pills when `"family:read"` is used.
 
 ### 5. Pack & Verify `.wapp`
 Run from repo root:
 ```powershell
-node scripts/pack-wapp.mjs examples/Wapps/<id>
+node scripts/pack-wapp.mjs wapps/<id>
 ```
-This creates `examples/Wapps/<id>/<id>.wapp` (installable via **Settings → Wapps → Install `.wapp`**).
+This creates `wapps/<id>/<id>.wapp` (installable via **Settings → Wapps → Install `.wapp`**).
 - Voice control automatically supports opening installed Wapps by name (`openMiniApp` in `src/voice/command.ts`).
 - Add/run unit tests (`npm.cmd run check` & `npm.cmd run build`) if you touched any host files.
 
@@ -77,9 +91,10 @@ This creates `examples/Wapps/<id>/<id>.wapp` (installable via **Settings → Wap
 ## Option B: Built-in Wapp Checklist
 
 Only use this when the Wapp needs direct access to Core React stores or Capacitor Android plugins:
-1. **Registry & Navigation:** Add module metadata to `BUILTIN_MODULE_DEFS` in `src/modules/registry.ts` (`core: false`, `hasSettingsPlugin: true` if it has settings), `MODULES` in `src/components/ModuleNav.tsx`, and lazy-load it in `src/App.tsx`.
-2. **Settings Plugin:** Register its settings body in `src/settings/MiniAppSettingsTab.tsx` and add `settings.miniAppNotes.<id>` in `src/i18n/de.ts` & `src/i18n/en.ts`. Do **not** add a second local settings gear button inside the module.
-3. **Persistence & Backup:** Use `persisted('fc.<id>', ...)` (`fc.` prefix for `resetApp()`), wire export/import/restore in `src/lib/backup.ts`, and add a round-trip + backward-compatibility test in `src/lib/backup.test.ts`.
-4. **Dashboard Widget:** Register `WidgetType` & sizes (`s`/`m`/`t`/`l`/`xl`) in `src/lib/dashboard.ts`, add memoized component in `src/dashboard/widgets/index.tsx`, and update `src/lib/demoData.test.ts`.
-5. **Voice Control:** Update `src/voice/command.ts`, `src/voice/apply.ts`, `src/voice/VoiceButton.tsx`, `src/voice/voice.test.ts`, `src/settings/VoiceTab.tsx`, and `VOICE_COMMANDS.md`.
-6. **Verify:** Run `npm.cmd run format`, `npm.cmd run check`, and `npm.cmd run build`.
+1. **Registry & Navigation:** Add module metadata to `BUILTIN_MODULE_DEFS` in `src/modules/registry.ts` (`core: false`, `hasSettingsPlugin: true` if it has settings), `MODULES` in `src/components/ModuleNav.tsx`, and lazy-load + idle-preload it in `src/App.tsx`.
+2. **Settings Plugin & Family Scoping:** Register its settings body in `src/settings/MiniAppSettingsTab.tsx` (with `<MiniAppMembersPicker />` if member-scoped), add `settings.miniAppNotes.<id>` in `src/i18n/de.ts` & `src/i18n/en.ts`, use `<Avatar />` / Avatar Pills everywhere, and prune member references in `src/store.tsx`. Do **not** add a second local settings gear button inside the module.
+3. **Persistence & Backup:** Use `persisted('fc.<id>', ...)` (`fc.` prefix for `resetApp()`), wire data + settings export/import/restore in `src/lib/backup.ts`, and add a round-trip + backward-compatibility test in `src/lib/backup.test.ts`.
+4. **Demo Data & Cleanup:** Seed localized `demoId()`-tagged demo records in `src/lib/demoData.ts` (`loadDemo()`), clean them up in `removeDemo()` without touching user records, reflect them in `demoSummary()` / `useDemoSummary()`, and assert both load & remove in `src/lib/demoData.test.ts`.
+5. **Dashboard Widget & Gallery Preview:** Register `WidgetType` & sizes (`s`/`m`/`t`/`l`/`xl`) in `src/lib/dashboard.ts`, add memoized component in `src/dashboard/widgets/index.tsx`, place all widget CSS in `src/dashboard/dashboard.css`, add static DE/EN preview data in `src/dashboard/previewData.ts`, and update `--hue` / `--display` in `src/wally.css` & `src/themes.css`.
+6. **Voice Control:** Update `src/voice/command.ts`, `src/voice/apply.ts`, `src/voice/VoiceButton.tsx`, `src/voice/voice.test.ts`, `src/settings/VoiceTab.tsx`, and `VOICE_COMMANDS.md`.
+7. **Verify:** Run `npm.cmd run format`, `npm.cmd run check`, `npm.cmd run build`, and `npm.cmd run build:native`.

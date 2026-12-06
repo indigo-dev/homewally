@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { locale } from '../i18n';
 import { isRecord, persisted, usePersisted } from './persisted';
 import type { SavedRoute } from './departures';
 
@@ -66,7 +67,9 @@ export function classifyTraffic(delayMin: number, baseDurationMin?: number): Tra
 export function formatDistanceKm(meters: number): string {
   if (meters < 1000) return `${Math.round(meters)} m`;
   const km = meters / 1000;
-  return km >= 100 ? `${Math.round(km)} km` : `${km.toFixed(1).replace('.', ',')} km`;
+  return km >= 100
+    ? `${Math.round(km)} km`
+    : `${new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(km)} km`;
 }
 
 /** Standard Google Encoded Polyline Algorithm Format decoder → [lat, lon][]. */

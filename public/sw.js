@@ -2,7 +2,8 @@
 // Cross-origin requests (calendar worker, weather, photos) are never touched.
 // The build id below is filled in per build (vite.config.ts), so every deploy gets a fresh cache
 // and the caches of older builds are deleted when the new worker activates.
-const CACHE = 'family-calendar-__BUILD_ID__';
+const CACHE_PREFIX = `family-calendar:${encodeURIComponent(self.registration.scope)}:`;
+const CACHE = `${CACHE_PREFIX}__BUILD_ID__`;
 const WAPP_FILES = ['__WAPP_FILES__'];
 
 self.addEventListener('install', (event) => {
@@ -17,7 +18,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -52,6 +53,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((r) => r || caches.match('./'))),
+      .catch(() => caches.open(CACHE).then(async (cache) => (await cache.match(req)) || (await cache.match('./')) || Response.error())),
   );
 });

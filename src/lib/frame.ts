@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { demoId, isDemoId, uid } from './id';
 import { arrayOf, isRecord, isString, oneOf, persisted, usePersisted } from './persisted';
 import { t } from '../i18n';
@@ -194,9 +194,21 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 
 function db(): Promise<IDBDatabase> {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
-    req.onsuccess = () => resolve(req.result);
+    const req = indexedDB.open(DB, 2);
+    req.onupgradeneeded = () => {
+      const photos = req.result.objectStoreNames.contains(STORE)
+        ? req.transaction!.objectStore(STORE)
+        : req.result.createObjectStore(STORE, { keyPath: 'id' });
+      photos.createIndex('addedAt', 'addedAt');
+      photos.createIndex('motifId', 'motifId');
+    };
+    req.onsuccess = () => {
+      req.result.onversionchange = () => {
+        req.result.close();
+        dbPromise = null;
+      };
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
@@ -215,22 +227,44 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 
 /* ------------------------------------------------------------------ photo store */
 
-let photos: Photo[] = [];
+type AlbumEntry = Pick<Photo, 'id' | 'motifId'>;
+
+/** Read the chronological IDs and motif references using indexes only, including for version-one albums. */
+export async function readPhotoAlbum(): Promise<AlbumEntry[]> {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const transaction = d.transaction(STORE, 'readonly');
+    const store = transaction.objectStore(STORE);
+    const ordered = store.index('addedAt').getAllKeys();
+    const motifs = new Map<string, string>();
+    const request = store.index('motifId').openKeyCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (cursor) {
+        motifs.set(String(cursor.primaryKey), String(cursor.key));
+        cursor.continue();
+      }
+    };
+    transaction.oncomplete = () => resolve(ordered.result.map((key) => ({ id: String(key), motifId: motifs.get(String(key)) })));
+    transaction.onabort = transaction.onerror = () => reject(transaction.error);
+  });
+}
+
+let photos: AlbumEntry[] = [];
 let loaded = false;
 const photoListeners = new Set<() => void>();
-const thumbUrls = new Map<string, string>();
 
-function emitPhotos(next: Photo[]) {
+function emitPhotos(next: AlbumEntry[]) {
   photos = next;
   photoListeners.forEach((l) => l());
 }
 
 let loading: Promise<void> | null = null;
 function ensureLoaded() {
-  loading ??= tx<Photo[]>('readonly', (s) => s.getAll())
+  loading ??= readPhotoAlbum()
     .then((all) => {
       loaded = true;
-      emitPhotos(all.sort((a, b) => a.addedAt - b.addedAt));
+      emitPhotos(all);
       // drop selections of photos that no longer exist
       const ids = new Set(all.map((p) => p.id));
       const { selected } = frameSettings.get();
@@ -244,7 +278,7 @@ function ensureLoaded() {
 }
 
 /** All photos of this device, oldest first. `null` while loading. */
-export function usePhotos(): Photo[] | null {
+export function usePhotos(): AlbumEntry[] | null {
   const list = useSyncExternalStore(
     (l) => {
       photoListeners.add(l);
@@ -256,17 +290,29 @@ export function usePhotos(): Photo[] | null {
   return loaded ? list : null;
 }
 
-export function thumbUrl(p: Photo): string {
-  let url = thumbUrls.get(p.id);
-  if (!url) {
-    url = URL.createObjectURL(p.thumb);
-    thumbUrls.set(p.id, url);
-  }
-  return url;
+export function readPhoto(id: string): Promise<Photo | undefined> {
+  return tx('readonly', (s) => s.get(id));
 }
 
-export function photoById(id: string): Photo | undefined {
-  return photos.find((p) => p.id === id);
+export function usePhotoImage(id: string | undefined, size: 'thumb' | 'full') {
+  const [image, setImage] = useState<{ id: string; size: string; url: string; credit?: string }>();
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    let url: string | undefined;
+    void readPhoto(id)
+      .then((photo) => {
+        if (!active || !photo) return;
+        url = URL.createObjectURL(photo[size]);
+        setImage({ id, size, url, credit: photo.credit });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [id, size]);
+  return image && image.id === id && image.size === size ? image : undefined;
 }
 
 export async function removePhotos(ids: string[]) {
@@ -276,11 +322,6 @@ export async function removePhotos(ids: string[]) {
     ids.forEach((id) => t.objectStore(STORE).delete(id));
     t.oncomplete = () => resolve();
     t.onerror = () => reject(t.error);
-  });
-  ids.forEach((id) => {
-    const u = thumbUrls.get(id);
-    if (u) URL.revokeObjectURL(u);
-    thumbUrls.delete(id);
   });
   const gone = new Set(ids);
   emitPhotos(photos.filter((p) => !gone.has(p.id)));
@@ -317,7 +358,7 @@ async function store(source: Blob, meta: Pick<Photo, 'source' | 'credit' | 'moti
     thumb: thumb.blob,
   };
   await tx('readwrite', (s) => s.put(photo));
-  emitPhotos([...photos, photo]);
+  emitPhotos([...photos, { id: photo.id, motifId: photo.motifId }]);
   if (select) frameSettings.set((s) => ({ ...s, selected: [...s.selected, photo.id] }));
   // ask the browser not to evict the photos when space gets low
   navigator.storage?.persist?.().catch(() => {});

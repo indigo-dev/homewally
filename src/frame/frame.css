@@ -120,8 +120,14 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .pf-motion {
+    .pf,
+    .pf-motion,
+    .pf-slide,
+    .ck-colon,
+    .ck-card,
+    .pf-solo .pf-clock {
       animation: none;
+      transition: none;
     }
   }
 

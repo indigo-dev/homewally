@@ -44,7 +44,7 @@ export function useTodoSettings() {
 export interface Todo {
   id: string;
   text: string;
-  /** at least one family member */
+  /** May be unassigned after a member was removed. */
   memberIds: string[];
   /** optional due day as YYYY-MM-DD */
   due?: string;
@@ -66,6 +66,16 @@ const isTodo = (t: unknown): t is Todo =>
 
 /** the stored to-dos (demo data and resets use it directly; components use `useTodos`) */
 export const todos = persisted<Todo[]>(KEY, (raw) => arrayOf(raw, isTodo));
+
+export function pruneTodosMember(memberId: string): void {
+  todos.set((items) =>
+    items.some((item) => item.memberIds.includes(memberId))
+      ? items.map((item) =>
+          item.memberIds.includes(memberId) ? { ...item, memberIds: item.memberIds.filter((id) => id !== memberId) } : item,
+        )
+      : items,
+  );
+}
 
 export function newTodo(memberIds: string[]): Todo {
   return { id: uid(), text: '', memberIds, done: false, createdAt: Date.now() };
@@ -182,7 +192,7 @@ registerCalendarProvider({
   getSnapshot: () =>
     `${todos.get().length}:${todoSettingsStore.get().showInCalendar}:${todoSettingsStore.get().remindMorning}:${todoSettingsStore.get().remindTime}:${todos
       .get()
-      .map((x) => `${x.id}:${x.due ?? ''}:${x.done}`)
+      .map((x) => `${x.id}:${x.due ?? ''}:${x.done}:${x.text}:${x.memberIds.join(',')}`)
       .join('|')}`,
   expand: (range) => expandTodoEvents(todos.get(), todoSettingsStore.get(), range),
 });

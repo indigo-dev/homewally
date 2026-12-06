@@ -36,14 +36,24 @@ function AppPickerBody({ onPick, onClose }: { onPick: (app: InstalledApp) => voi
           {t('common.close')}
         </button>
       </div>
-      <div className="apps-bar">
-        <input
-          type="search"
-          value={query}
-          placeholder={t('apps.search')}
-          onChange={(e) => setQuery(e.target.value)}
-          enterKeyHint="search"
-        />
+      <div className="app-picker-search">
+        <div className="apps-search-box">
+          <span className="apps-search-icon" aria-hidden>
+            🔍
+          </span>
+          <input
+            type="search"
+            value={query}
+            placeholder={t('apps.search')}
+            onChange={(e) => setQuery(e.target.value)}
+            enterKeyHint="search"
+          />
+          {query && (
+            <button type="button" className="apps-search-clear" onClick={() => setQuery('')} aria-label={t('common.close')}>
+              ×
+            </button>
+          )}
+        </div>
       </div>
       <p className="help app-picker-hint">{t('apps.pickHint')}</p>
       <div className="app-picker-list">

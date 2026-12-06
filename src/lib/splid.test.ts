@@ -86,7 +86,7 @@ describe('Splid client (PWA via Cloudflare Worker)', () => {
             currencyCode: 'EUR',
             createdAt: '2026-12-05T08:00:00.000Z',
             updatedAt: '2026-12-05T08:00:00.000Z',
-            items: [{ AM: 30, P: { P: { p1: 0.8, p2: 0.2 }, PT: 0 } }],
+            items: [{ AM: 30, P: { P: { p1: 0.51, p2: 0.49 }, PT: 0 } }],
           },
         ],
       },
@@ -152,6 +152,31 @@ describe('Splid client (PWA via Cloudflare Worker)', () => {
         headers: expect.objectContaining({ 'X-Access-Key': 'k1' }),
       }),
     );
+  });
+
+  it.each(['complete', 'invalid', 'oversized'] as const)('checks paginated results before accepting a %s sync', async (scenario) => {
+    const row = { GlobalId: 'p1', name: 'Anna' };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url, init: RequestInit) => {
+        const { fn, payload } = JSON.parse(String(init.body));
+        if (fn === 'joinGroupWithAnyCode') return Response.json({ result: { objectId: 'group' } });
+        if (payload.className === 'Person') return Response.json({ result: { results: [row] } });
+        if (payload.className === 'GroupInfo') return Response.json({ result: { results: [] } });
+        if (scenario === 'invalid' && payload.skip > 0) return Response.json({ result: {} });
+        const length = scenario === 'complete' ? Math.min(100, 2001 - payload.skip) : 100;
+        const results = Array.from({ length }, (_, i) => ({
+          GlobalId: String(payload.skip + i),
+          primaryPayer: 'p1',
+          date: '2026-12-06',
+          items: [{ AM: 1, P: { P: { p1: 1 } } }],
+        }));
+        return Response.json({ result: { results } });
+      }),
+    );
+    const sync = syncSplidGroup('EXAMPLE', { url: 'https://proxy.example', key: '' }, members, 'Ausgleich');
+    if (scenario === 'complete') expect((await sync).expenses).toHaveLength(2001);
+    else await expect(sync).rejects.toMatchObject({ code: 'incomplete' });
   });
 
   it('detects outdated workers that do not support /splid yet', async () => {

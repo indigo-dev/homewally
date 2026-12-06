@@ -1,8 +1,12 @@
+import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
 import { dayKey } from '../../lib/dates';
 import { analyzeCycle, filterCycleLogs, useCycle, type CycleDayLog, type CycleSettings } from '../../lib/cycle';
 import { CycleWheelSvg } from '../../cycle/CycleWheelSvg';
+import { useMiniApps } from '../../modules/miniAppsStore';
+import { useStore } from '../../store';
+import type { Member } from '../../types';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
 
 export function CycleWidget({ size }: WidgetProps) {
@@ -24,11 +28,20 @@ export function CycleWidget({ size }: WidgetProps) {
 function CycleLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
   const { logs, settings } = useCycle();
+  const { memberById } = useStore();
+  const miniApps = useMiniApps();
   const now = useToday();
-  // Use personal logs if present, else first member with logs
-  const primaryMemberId = logs.some((l) => !l.memberId) ? undefined : logs[0]?.memberId;
-  const scoped = filterCycleLogs(logs, primaryMemberId);
-  return <CycleView size={size} logs={scoped} settings={settings} now={now} onOpen={() => openModule('cycle')} />;
+  const allowed = miniApps.builtInMembers?.cycle;
+  const allowSet = allowed && allowed.length > 0 ? new Set(allowed) : null;
+  const allowedLogs = allowSet ? logs.filter((l) => l.memberId && allowSet.has(l.memberId)) : logs;
+  const primaryMemberId = allowSet
+    ? (allowedLogs[0]?.memberId ?? allowed?.[0])
+    : allowedLogs.some((l) => !l.memberId)
+      ? undefined
+      : allowedLogs[0]?.memberId;
+  const scoped = filterCycleLogs(allowedLogs, primaryMemberId);
+  const member = primaryMemberId ? memberById.get(primaryMemberId) : undefined;
+  return <CycleView size={size} logs={scoped} settings={settings} now={now} member={member} onOpen={() => openModule('cycle')} />;
 }
 
 function CycleView({
@@ -36,12 +49,14 @@ function CycleView({
   logs,
   settings,
   now,
+  member,
   onOpen,
 }: {
   size: WidgetProps['size'];
   logs: CycleDayLog[];
   settings: CycleSettings;
   now: Date;
+  member?: Member;
   onOpen: () => void;
 }) {
   const summary = analyzeCycle(logs, settings, now);
@@ -87,6 +102,12 @@ function CycleView({
       <div className="w-cyc-body">
         <CycleWheelSvg summary={summary} showFertile={settings.showFertileWindow} discreet={settings.discreetMode} size={wheelSize} />
         <div className="w-cyc-meta">
+          {member && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 700 }}>
+              <Avatar member={member} size={20} ring={false} />
+              {member.name}
+            </span>
+          )}
           <strong>
             {settings.discreetMode ? t('cycle.discreetActive') : summary.phase ? t(`cycle.phases.${summary.phase}`) : t('titles.cycle')}
           </strong>

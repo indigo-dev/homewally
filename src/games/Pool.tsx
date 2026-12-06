@@ -510,7 +510,7 @@ export function Pool({ player }: { player: string }) {
           <GameStart
             gameId="pool"
             player={player}
-            recordKey={mode === 'solo' ? recordKey : undefined}
+            recordKey={mode === 'solo' ? recordKey : null}
             hint={t('games.pool.hint')}
             onStart={() => setStarted(true)}
             settings={

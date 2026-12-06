@@ -182,6 +182,7 @@ export function pruneGamesRecordsMember(memberId: string) {
     }
     return changed ? next : r;
   });
+  playerStore.set((p) => (p === memberId ? GUEST : p));
 }
 
 /** "1:23" for seconds */

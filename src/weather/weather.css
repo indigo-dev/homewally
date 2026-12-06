@@ -1093,6 +1093,12 @@
       opacity: 0;
     }
   }
+  @media (prefers-reduced-motion: reduce) {
+    .wx-sheet-backdrop,
+    .wx-refresh.spin {
+      animation: none;
+    }
+  }
   .wx-sheet {
     width: min(520px, 100%);
     /* the screen height, not 100 % of the layer (that does not resolve): on a phone held sideways the

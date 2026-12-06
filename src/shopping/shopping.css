@@ -762,6 +762,26 @@
   }
 
   /* new item */
+  .shop-editor-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .shop-editor-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .shop-editor-actions {
+    gap: 10px;
+    margin-top: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .shop-tile.removable,
+    .shop-toast {
+      animation: none;
+    }
+  }
   .shop-editor {
     width: min(560px, 100%);
     padding: 22px;

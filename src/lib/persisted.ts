@@ -1,5 +1,43 @@
 import { useSyncExternalStore } from 'react';
 
+interface StorageBatch {
+  writes: Map<string, string | null>;
+  revertMemory: (() => void)[];
+  notify: Set<() => void>;
+}
+let batch: StorageBatch | undefined;
+
+function writeRaw(key: string, value: string | null) {
+  if (value === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, value);
+}
+
+/** Apply a synchronous multi-store import, notifying listeners only after all writes succeed. */
+export function withStorageBatch(change: () => void): void {
+  if (batch) throw new Error('Nested storage batch');
+  const current: StorageBatch = { writes: new Map(), revertMemory: [], notify: new Set() };
+  const applied: { key: string; before: string | null }[] = [];
+  batch = current;
+  try {
+    change();
+    const writes = [...current.writes].map(([key, after]) => ({ key, after, before: localStorage.getItem(key) }));
+    const growth = (write: (typeof writes)[number]) => (write.after?.length ?? 0) - (write.before?.length ?? 0);
+    // Free space before growing other keys. Reverse order also frees space first on rollback.
+    for (const write of writes.sort((a, b) => growth(a) - growth(b))) {
+      if (write.before === write.after) continue;
+      writeRaw(write.key, write.after);
+      applied.push(write);
+    }
+  } catch (error) {
+    for (const undo of current.revertMemory.reverse()) undo();
+    for (const { key, before } of applied.reverse()) writeRaw(key, before);
+    throw error;
+  } finally {
+    batch = undefined;
+  }
+  current.notify.forEach((notify) => notify());
+}
+
 /**
  * localStorage access that never throws: private mode, a full quota or blocked storage
  * must not break the app – it keeps working in memory.
@@ -8,7 +46,7 @@ export const storage = {
   /** parsed JSON value, `undefined` if missing or unreadable */
   read(key: string): unknown {
     try {
-      const s = localStorage.getItem(key);
+      const s = batch?.writes.has(key) ? (batch.writes.get(key) ?? null) : localStorage.getItem(key);
       return s === null ? undefined : JSON.parse(s);
     } catch {
       return undefined;
@@ -16,6 +54,10 @@ export const storage = {
   },
   /** false if the value could not be stored */
   write(key: string, value: unknown): boolean {
+    if (batch) {
+      batch.writes.set(key, JSON.stringify(value));
+      return true;
+    }
     try {
       localStorage.setItem(key, JSON.stringify(value));
       return true;
@@ -24,6 +66,10 @@ export const storage = {
     }
   },
   remove(key: string): void {
+    if (batch) {
+      batch.writes.set(key, null);
+      return;
+    }
     try {
       localStorage.removeItem(key);
     } catch {
@@ -33,8 +79,17 @@ export const storage = {
   keys(): string[] {
     try {
       // via key(i): works for the real Storage and the in-memory one of the tests
-      return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null);
-    } catch {
+      const keys = new Set(
+        Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null),
+      );
+      if (batch)
+        for (const [key, value] of batch.writes) {
+          if (value === null) keys.delete(key);
+          else keys.add(key);
+        }
+      return [...keys];
+    } catch (error) {
+      if (batch) throw error;
       return [];
     }
   },
@@ -86,6 +141,22 @@ export function persisted<T>(key: string, parse: (raw: unknown) => T, { syncTabs
     }
   };
 
+  function save(next: T) {
+    if (batch) {
+      const previous = value;
+      const wasLoaded = loaded;
+      batch.revertMemory.push(() => {
+        value = previous;
+        loaded = wasLoaded;
+      });
+      batch.notify.add(emit);
+    }
+    value = next;
+    loaded = true;
+    storage.write(key, next);
+    if (!batch) emit();
+  }
+
   const store: Persisted<T> = {
     get() {
       if (!loaded) {
@@ -98,9 +169,7 @@ export function persisted<T>(key: string, parse: (raw: unknown) => T, { syncTabs
       const current = store.get();
       const v = typeof next === 'function' ? (next as (c: T) => T)(current) : next;
       if (Object.is(v, current)) return;
-      value = v;
-      storage.write(key, v);
-      emit();
+      save(v);
     },
     restore(raw) {
       let next: T;
@@ -109,10 +178,7 @@ export function persisted<T>(key: string, parse: (raw: unknown) => T, { syncTabs
       } catch {
         next = parse(undefined);
       }
-      value = next;
-      loaded = true;
-      storage.write(key, next);
-      emit();
+      save(next);
     },
     subscribe(listener) {
       listenToOtherTabs();

@@ -1,9 +1,11 @@
+import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
 import { dayKey, fmtTime } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { dueDosesForDay, lowStockMeds, useMeds, type MedLog, type MedSlot, type Medication } from '../../lib/meds';
 import { playSound } from '../../lib/sounds';
+import { useStore } from '../../store';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
 export function MedsWidget({ size }: WidgetProps) {
@@ -57,6 +59,7 @@ function MedsView({
   onOpen: () => void;
   onToggle?: (medId: string, slot: MedSlot) => void;
 }) {
+  const { memberById } = useStore();
   const doses = dueDosesForDay(medications, logs, now);
   const low = lowStockMeds(medications);
   const takenCount = doses.filter((d) => Boolean(d.log)).length;
@@ -110,6 +113,9 @@ function MedsView({
               <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
                 {d.log ? '✓' : ''}
               </span>
+              {d.med.memberId && memberById.get(d.med.memberId) && (
+                <Avatar member={memberById.get(d.med.memberId)!} size={20} ring={false} />
+              )}
               <span className="dw-med-name">{d.med.name}</span>
               <span className="dw-med-time muted">{d.log ? fmtTime(new Date(d.log.takenAt)) : d.time}</span>
             </button>
@@ -141,6 +147,7 @@ function MedsView({
             <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
               {d.log ? '✓' : ''}
             </span>
+            {d.med.memberId && memberById.get(d.med.memberId) && <Avatar member={memberById.get(d.med.memberId)!} size={22} ring={false} />}
             <span className="dw-med-info">
               <span className="dw-med-name">{d.med.name}</span>
               <small className="muted">

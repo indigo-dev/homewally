@@ -19,6 +19,7 @@ import {
 import { playSound } from '../lib/sounds';
 import { addToShoppingSink, isItemOnShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
+import { effectiveMiniAppMemberIds, useMiniApps } from '../modules/miniAppsStore';
 import { MedEditor } from './MedEditor';
 import './meds.css';
 
@@ -40,6 +41,7 @@ function stockRatio(med: Medication): number {
 export function MedsModule() {
   const { medications, logs, upsert, remove, toggleActive, toggleDose, logPrn, refill } = useMeds();
   const { memberById, selectedIds } = useStore();
+  const miniApps = useMiniApps();
   const hasShopping = useHasShoppingSink();
   const today = useToday();
   const todayKey = dayKey(today);
@@ -48,11 +50,12 @@ export function MedsModule() {
   const [editing, setEditing] = useState<{ med: Medication; isNew: boolean } | null>(null);
   const [shopAddedIds, setShopAddedIds] = useState<string[]>([]);
 
+  const activeMemberIds = useMemo(() => effectiveMiniAppMemberIds(miniApps, 'meds', selectedIds), [miniApps, selectedIds]);
   const filteredMeds = useMemo(
-    () => (selectedIds.size === 0 ? medications : medications.filter((m) => m.memberId && selectedIds.has(m.memberId))),
-    [medications, selectedIds],
+    () => (activeMemberIds.size === 0 ? medications : medications.filter((m) => m.memberId && activeMemberIds.has(m.memberId))),
+    [medications, activeMemberIds],
   );
-  const defaultNewMemberId = selectedIds.size === 1 ? [...selectedIds][0] : undefined;
+  const defaultNewMemberId = activeMemberIds.size === 1 ? [...activeMemberIds][0] : undefined;
 
   const todayDoses = useMemo(() => dueDosesForDay(filteredMeds, logs, today), [filteredMeds, logs, today]);
   const prnMeds = useMemo(() => filteredMeds.filter((m) => m.active && m.schedule.kind === 'prn'), [filteredMeds]);
@@ -372,93 +375,109 @@ export function MedsModule() {
               </div>
             )}
 
-            {tab === 'plan' && (
-              <div className="med-plan-grid">
-                {filteredMeds.map((med) => {
-                  const member = med.memberId ? memberById.get(med.memberId) : undefined;
-                  const low = med.stock !== undefined && med.stock.remaining <= med.stock.lowThreshold;
-                  const ratio = stockRatio(med);
-                  const onList = shopAddedIds.includes(med.id) || isItemOnShoppingSink(medShoppingItemId(med.id));
-                  return (
-                    <article
-                      key={med.id}
-                      className={`med-plan-card ${med.active ? '' : 'paused'}`}
-                      style={{ '--card-c': member?.color ?? 'var(--accent)' } as CSSProperties}
-                    >
-                      <div className="med-plan-head">
-                        <span className="med-plan-orb" aria-hidden>
-                          💊
-                        </span>
-                        <div className="med-plan-title">
-                          <strong>{med.name}</strong>
-                          {med.dosage && <span className="med-dosage-pill">{med.dosage}</span>}
-                        </div>
-                        {member && <Avatar member={member} size={30} ring={false} />}
-                      </div>
-
-                      <div className="med-plan-slots">
-                        {med.schedule.kind === 'prn' ? (
-                          <span className="med-slot-tag">🩹 {t('meds.kindPrn')}</span>
-                        ) : (
-                          med.schedule.slots.map((s) => (
-                            <span key={s} className="med-slot-tag" style={{ '--slot-c': SLOT_META[s].color } as CSSProperties}>
-                              {SLOT_META[s].icon} {slotTimeOf(med, s)}
-                            </span>
-                          ))
-                        )}
-                      </div>
-
-                      {med.stock && (
-                        <div className={`med-stock-panel ${low ? 'low' : ''}`}>
-                          <div className="med-stock-top">
-                            <span>📦 {t('meds.remainingCount', { n: med.stock.remaining })}</span>
-                            <div className="med-low-actions">
-                              {hasShopping && (
-                                <button type="button" className="btn small" disabled={onList} onClick={() => putOnShopping(med)}>
-                                  {onList ? '✓ 🛒' : '🛒'}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="btn small"
-                                onClick={() => {
-                                  refill(med.id, 10);
-                                  playSound('eventSaved');
-                                }}
-                              >
-                                +10
-                              </button>
-                              <button
-                                type="button"
-                                className="btn small"
-                                onClick={() => {
-                                  refill(med.id, 30);
-                                  playSound('eventSaved');
-                                }}
-                              >
-                                +30
-                              </button>
-                            </div>
-                          </div>
-                          <span className="med-stock-bar" aria-hidden>
-                            <i style={{ width: `${Math.round(ratio * 100)}%` }} />
+            {tab === 'plan' &&
+              (filteredMeds.length === 0 ? (
+                <div className="med-empty">
+                  <div className="med-empty-orb" aria-hidden>
+                    💊
+                  </div>
+                  <h3>{t('meds.emptyTitle')}</h3>
+                  <p className="muted">{t('meds.emptyHint')}</p>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => setEditing({ med: newMedication(defaultNewMemberId), isNew: true })}
+                  >
+                    {t('meds.addBtn')}
+                  </button>
+                </div>
+              ) : (
+                <div className="med-plan-grid">
+                  {filteredMeds.map((med) => {
+                    const member = med.memberId ? memberById.get(med.memberId) : undefined;
+                    const low = med.stock !== undefined && med.stock.remaining <= med.stock.lowThreshold;
+                    const ratio = stockRatio(med);
+                    const onList = shopAddedIds.includes(med.id) || isItemOnShoppingSink(medShoppingItemId(med.id));
+                    return (
+                      <article
+                        key={med.id}
+                        className={`med-plan-card ${med.active ? '' : 'paused'}`}
+                        style={{ '--card-c': member?.color ?? 'var(--accent)' } as CSSProperties}
+                      >
+                        <div className="med-plan-head">
+                          <span className="med-plan-orb" aria-hidden>
+                            💊
                           </span>
+                          <div className="med-plan-title">
+                            <strong>{med.name}</strong>
+                            {med.dosage && <span className="med-dosage-pill">{med.dosage}</span>}
+                          </div>
+                          {member && <Avatar member={member} size={30} ring={false} />}
                         </div>
-                      )}
 
-                      <div className="med-plan-foot">
-                        <button type="button" className="btn small" onClick={() => toggleActive(med.id)}>
-                          {med.active ? t('meds.pause') : t('meds.resume')}
-                        </button>
-                        <button type="button" className="btn small" onClick={() => setEditing({ med, isNew: false })}>
-                          {t('common.edit')}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
+                        <div className="med-plan-slots">
+                          {med.schedule.kind === 'prn' ? (
+                            <span className="med-slot-tag">🩹 {t('meds.kindPrn')}</span>
+                          ) : (
+                            med.schedule.slots.map((s) => (
+                              <span key={s} className="med-slot-tag" style={{ '--slot-c': SLOT_META[s].color } as CSSProperties}>
+                                {SLOT_META[s].icon} {slotTimeOf(med, s)}
+                              </span>
+                            ))
+                          )}
+                        </div>
+
+                        {med.stock && (
+                          <div className={`med-stock-panel ${low ? 'low' : ''}`}>
+                            <div className="med-stock-top">
+                              <span>📦 {t('meds.remainingCount', { n: med.stock.remaining })}</span>
+                              <div className="med-low-actions">
+                                {hasShopping && (
+                                  <button type="button" className="btn small" disabled={onList} onClick={() => putOnShopping(med)}>
+                                    {onList ? '✓ 🛒' : '🛒'}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="btn small"
+                                  onClick={() => {
+                                    refill(med.id, 10);
+                                    playSound('eventSaved');
+                                  }}
+                                >
+                                  +10
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn small"
+                                  onClick={() => {
+                                    refill(med.id, 30);
+                                    playSound('eventSaved');
+                                  }}
+                                >
+                                  +30
+                                </button>
+                              </div>
+                            </div>
+                            <span className="med-stock-bar" aria-hidden>
+                              <i style={{ width: `${Math.round(ratio * 100)}%` }} />
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="med-plan-foot">
+                          <button type="button" className="btn small" onClick={() => toggleActive(med.id)}>
+                            {med.active ? t('meds.pause') : t('meds.resume')}
+                          </button>
+                          <button type="button" className="btn small" onClick={() => setEditing({ med, isNew: false })}>
+                            {t('common.edit')}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ))}
 
             {tab === 'history' && (
               <div className="med-history">

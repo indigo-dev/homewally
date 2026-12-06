@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { AvatarStack } from '../../components/Avatar';
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
 import { addDays, dayKey, fmt } from '../../lib/dates';
 import type { Todo } from '../../lib/todos';
-import { gradient, Head, stop, useDash, useUndo, type WidgetProps } from './shared';
+import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { useToday } from '../../lib/clock';
 import { t } from '../../i18n';
 
@@ -82,7 +83,7 @@ export function TodosWidget({ size }: WidgetProps) {
               </button>
               <span className="dw-todo-text">{todo.text}</span>
               {due && <span className={`dw-due ${due.cls}`}>{due.text}</span>}
-              <span className="dw-todo-dot" style={{ background: gradient(ms) }} />
+              {ms.length > 0 && <AvatarStack members={ms} size={20} />}
             </div>
           );
         })}

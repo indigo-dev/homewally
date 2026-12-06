@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expandTodoEvents, type Todo } from './todos';
+import { expandTodoEvents, pruneTodosMember, todos, type Todo } from './todos';
 import { getCalendarProviders } from '../modules/calendarProviders';
 
 describe('todos calendar & morning reminder provider', () => {
@@ -10,6 +10,16 @@ describe('todos calendar & morning reminder provider', () => {
     { id: 't4', text: 'Ohne Datum', memberIds: ['m1'], done: false, createdAt: 4 },
   ];
   const range = { start: new Date(2026, 5, 1), end: new Date(2026, 6, 1) };
+
+  it('keeps unassigned and shared tasks when removing a member', () => {
+    todos.set([sample[0], { ...sample[1], memberIds: ['m1', 'm2'] }]);
+    pruneTodosMember('m1');
+    todos.reload();
+    expect(todos.get().map((item) => [item.id, item.memberIds])).toEqual([
+      ['t1', []],
+      ['t2', ['m2']],
+    ]);
+  });
 
   it('expands open due tasks as all-day calendar events and skips done/undated ones', () => {
     const events = expandTodoEvents(sample, { showInCalendar: true, remindMorning: false, remindTime: '09:00' }, range);

@@ -5,6 +5,7 @@ import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import { CATEGORY_META, WORKOUT_CATEGORIES, type WorkoutCategory, type WorkoutPlanItem } from '../lib/training';
 import { useStore } from '../store';
+import { scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 const DURATION_PRESETS = [20, 30, 45, 60, 90] as const;
@@ -22,7 +23,9 @@ export function WorkoutEditor({
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const { members } = useStore();
+  const { members: allMembers } = useStore();
+  const miniApps = useMiniApps();
+  const members = scopedMiniAppMembers(miniApps, 'training', allMembers);
   const [title, setTitle] = useState(initial.title);
   const [category, setCategory] = useState<WorkoutCategory>(initial.category);
   const [weekday, setWeekday] = useState(initial.weekday);

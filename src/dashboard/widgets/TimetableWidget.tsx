@@ -68,7 +68,7 @@ export function TimetableWidget({ size }: WidgetProps) {
   );
   if (kids.length === 0)
     return (
-      <Empty action={t('dashboard.setUp')} onAction={() => openSettings('family')}>
+      <Empty action={t('dashboard.setUp')} onAction={() => openSettings('miniapp:timetable')}>
         {t('dashboard.noTimetable')}
       </Empty>
     );

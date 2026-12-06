@@ -109,8 +109,15 @@ export function TimetableSettingsContent() {
             {kids.length > 1 && (
               <div className="segmented small">
                 {kids.map((k) => (
-                  <button key={k.id} className={k.id === kid.id ? 'active' : ''} onClick={() => setKidId(k.id)}>
-                    {k.name}
+                  <button
+                    key={k.id}
+                    type="button"
+                    className={k.id === kid.id ? 'active' : ''}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    onClick={() => setKidId(k.id)}
+                  >
+                    <Avatar member={k} size={20} ring={false} />
+                    <span>{k.name}</span>
                   </button>
                 ))}
               </div>

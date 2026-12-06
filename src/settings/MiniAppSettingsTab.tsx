@@ -8,6 +8,10 @@ import { useCycle } from '../lib/cycle';
 import { useMeals } from '../lib/meals';
 import { useTraining } from '../lib/training';
 import { useStudy } from '../lib/study';
+import { useBirthdaySettings } from '../lib/birthdays';
+import { useDeparturesStore } from '../lib/departures';
+import { clearRoadCache, useTrafficSecrets, type TrafficProvider } from '../lib/roadRouting';
+import { useFinanceSettings } from '../lib/finance';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { Avatar } from '../components/Avatar';
 import { pickLocalized } from '../modules/manifest';
@@ -35,12 +39,15 @@ export function MiniAppSettingsTab({
   if (pluginId === 'timetable') return <TimetableSettingsContent />;
   if (pluginId === 'todos') return <TodosSettingsPlugin />;
   if (pluginId === 'shopping') return <ShoppingSettingsPlugin />;
+  if (pluginId === 'birthdays') return <BirthdaysSettingsPlugin />;
   if (pluginId === 'meds') return <MedsSettingsPlugin />;
   if (pluginId === 'waste') return <WasteSettingsPlugin />;
   if (pluginId === 'cycle') return <CycleSettingsPlugin />;
   if (pluginId === 'meals') return <MealsSettingsPlugin />;
   if (pluginId === 'training') return <TrainingSettingsPlugin />;
   if (pluginId === 'study') return <StudySettingsPlugin />;
+  if (pluginId === 'departures') return <DeparturesSettingsPlugin />;
+  if (pluginId === 'finance') return <FinanceSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
@@ -506,6 +513,122 @@ function GamesSettingsPlugin() {
           </Row>
           <Row label={t('settings.device.gamesTo')} hint={t('settings.device.gamesHoursHint')}>
             <Stepper value={g.to} min={1} max={24} unit={t('settings.device.oClock')} onChange={(to) => updateGamesSettings({ to })} />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function BirthdaysSettingsPlugin() {
+  const { settings, update } = useBirthdaySettings();
+  return (
+    <div className="form">
+      <Group title={t('birthdays.settingsTitle')} note={t('birthdays.settingsNote')}>
+        <div className="set-card">
+          <Row label={t('birthdays.settingsShowInCalendar')} hint={t('birthdays.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(showInCalendar) => update({ showInCalendar })}
+              label={t('birthdays.settingsShowInCalendar')}
+            />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function DeparturesSettingsPlugin() {
+  const { trafficProvider, setTrafficProvider } = useDeparturesStore();
+  const { secrets, setSecrets } = useTrafficSecrets();
+  const providers: readonly TrafficProvider[] = ['osrm', 'tomtom', 'google'];
+  return (
+    <div className="form">
+      <Group title={t('departures.trafficTitle')} note={t('departures.trafficIntro')}>
+        <div className="set-card">
+          <Row label={t('departures.trafficTitle')}>
+            <div className="segmented small" role="tablist" aria-label={t('departures.trafficTitle')}>
+              {providers.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  role="tab"
+                  aria-selected={trafficProvider === p}
+                  className={trafficProvider === p ? 'active' : ''}
+                  onClick={() => {
+                    clearRoadCache();
+                    setTrafficProvider(p);
+                  }}
+                >
+                  {t(`departures.providers.${p}.title`)}
+                </button>
+              ))}
+            </div>
+          </Row>
+          {trafficProvider === 'tomtom' && (
+            <Row label={t('departures.tomtomKeyLabel')} hint={t('departures.tomtomKeyHint')}>
+              <input
+                type="password"
+                value={secrets.tomtomKey}
+                placeholder="TomTom API Key"
+                autoComplete="off"
+                onChange={(e) => {
+                  clearRoadCache();
+                  setSecrets({ ...secrets, tomtomKey: e.target.value.trim() });
+                }}
+              />
+            </Row>
+          )}
+          {trafficProvider === 'google' && (
+            <Row label={t('departures.googleKeyLabel')} hint={t('departures.googleKeyHint')}>
+              <input
+                type="password"
+                value={secrets.googleKey}
+                placeholder="Google Routes API Key"
+                autoComplete="off"
+                onChange={(e) => {
+                  clearRoadCache();
+                  setSecrets({ ...secrets, googleKey: e.target.value.trim() });
+                }}
+              />
+            </Row>
+          )}
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function FinanceSettingsPlugin() {
+  const { settings, updateSettings } = useFinanceSettings();
+  return (
+    <div className="form">
+      <MiniAppMembersPicker appId="finance" />
+      <Group title={t('finance.settingsTitle')} note={t('finance.settingsNote')}>
+        <div className="set-card">
+          <Row label={t('finance.settingsDefaultTab')} hint={t('finance.settingsDefaultTabHint')}>
+            <div className="segmented small" role="tablist" aria-label={t('finance.settingsDefaultTab')}>
+              {(['allowance', 'chores', 'expenses'] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={settings.defaultTab === id}
+                  className={settings.defaultTab === id ? 'active' : ''}
+                  onClick={() => updateSettings({ defaultTab: id })}
+                >
+                  {t(`finance.${id}`)}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('finance.settingsShowInCalendar')} hint={t('finance.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+              label={t('finance.settingsShowInCalendar')}
+            />
           </Row>
         </div>
       </Group>

@@ -8,6 +8,8 @@ import { defaultMealsSettings, planKey, type MealsSettings, type MealsState } fr
 import type { TrainingState } from '../lib/training';
 import type { StudyState } from '../lib/study';
 import type { DepartureStop, LiveDeparture } from '../lib/departures';
+import { allowancePeriod, type FinanceData } from '../lib/finance';
+import type { BatterySample, BatteryStatus } from '../lib/battery';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
@@ -526,6 +528,81 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     ],
   };
 
+  const kidA = members[2] ?? members[0];
+  const kidB = members[3] ?? members[1] ?? members[0];
+  const adultA = members[0];
+  const adultB = members[1] ?? members[0];
+  const prevWeek = addDays(today, -5);
+  const previewFinance: { data: FinanceData; members: Member[] } = {
+    members,
+    data: {
+      plans: [
+        { memberId: kidA.id, cents: 800, firstDate: dayKey(addDays(today, -26)), frequency: 'weekly' },
+        { memberId: kidB.id, cents: 500, firstDate: dayKey(addDays(today, -24)), frequency: 'weekly' },
+      ],
+      paid: [
+        {
+          memberId: kidA.id,
+          cents: 800,
+          date: dayKey(prevWeek),
+          period: allowancePeriod(prevWeek, 'weekly'),
+          paidOn: dayKey(prevWeek),
+        },
+      ],
+      chores: [{ id: 'p-c1', title: isDe ? 'Müll rausbringen' : 'Take out trash', cents: 100, icon: '🗑️' }],
+      choreLogs: [
+        {
+          id: 'p-cl1',
+          choreId: 'p-c1',
+          title: isDe ? 'Müll rausbringen' : 'Take out trash',
+          icon: '🗑️',
+          memberId: kidA.id,
+          cents: 150,
+          date: dayKey(today),
+        },
+      ],
+      expenses: [
+        {
+          id: 'p-e1',
+          group: '',
+          title: isDe ? 'Wocheneinkauf' : 'Weekly groceries',
+          date: dayKey(addDays(today, -1)),
+          cents: 6420,
+          payer: { id: adultA.id, memberId: adultA.id, name: adultA.name },
+          participants: [
+            { id: adultA.id, memberId: adultA.id, name: adultA.name },
+            { id: adultB.id, memberId: adultB.id, name: adultB.name },
+          ],
+          settlement: false,
+        },
+      ],
+      splidGroups: [],
+    },
+  };
+
+  const previewGames = {
+    members,
+    records: {
+      gems: { [kidA.id]: 1420, [kidB.id]: 1180, [adultA.id]: 940 },
+      'mines:easy': { [adultA.id]: 34, [kidA.id]: 48 },
+      'tiles:easy': { [kidB.id]: 29, [kidA.id]: 35 },
+    },
+  };
+
+  const nowMs = now.getTime();
+  const previewBattery: { status: BatteryStatus; history: BatterySample[] } = {
+    status: { level: 84, charging: false, full: false, tempC: 29.4 },
+    history: [
+      { t: nowMs - 22 * 3600_000, level: 98, charging: true },
+      { t: nowMs - 18 * 3600_000, level: 100, charging: false },
+      { t: nowMs - 14 * 3600_000, level: 95, charging: false },
+      { t: nowMs - 10 * 3600_000, level: 91, charging: false },
+      { t: nowMs - 6 * 3600_000, level: 88, charging: false },
+      { t: nowMs - 3 * 3600_000, level: 86, charging: false },
+      { t: nowMs, level: 84, charging: false },
+    ],
+  };
+
   return {
     events,
     todos,
@@ -546,6 +623,9 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       training: previewTraining,
       study: previewStudy,
       departures: previewDepartures,
+      finance: previewFinance,
+      games: previewGames,
+      battery: previewBattery,
     },
   };
 }
