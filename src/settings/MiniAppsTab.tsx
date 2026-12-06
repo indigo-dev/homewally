@@ -7,9 +7,8 @@ import { t, useLanguage } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
-import { pickLocalized, type MiniAppPermission } from '../modules/manifest';
-import { canInstallWebWapp, installMiniAppPackage, uninstallMiniApp, useMiniApps, type InstalledMiniApp } from '../modules/miniAppsStore';
-import { parseWappPackage, type ParsedWappPackage } from '../modules/package';
+import { pickLocalized } from '../modules/manifest';
+import { uninstallMiniApp, useMiniApps, type InstalledMiniApp } from '../modules/miniAppsStore';
 import {
   BUILTIN_MINI_APP_DEFS,
   CORE_MODULES_INFO_IDS,
@@ -19,15 +18,7 @@ import {
   toMiniAppModuleId,
 } from '../modules/registry';
 import { useStore } from '../store';
-import { isNative } from '../native/launcher';
-import { MAX_WAPP_BYTES } from '../wapps/catalog';
-import { WappInstallDialog } from '../wapps/WappInstallDialog';
 import { Group, Switch } from './controls';
-
-interface PendingInstall {
-  pkg: ParsedWappPackage;
-  existing?: InstalledMiniApp;
-}
 
 interface DragState {
   id: ModuleId;
@@ -47,25 +38,25 @@ export function MiniAppsTab() {
   const miniApps = useMiniApps();
   const order = usePersisted(moduleOrderStore);
   const lang = useLanguage();
-  const fileRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef(new Map<ModuleId, HTMLDivElement>());
   const dragRef = useRef<DragState | null>(null);
   const rafRef = useRef<number | null>(null);
 
-  const [pending, setPending] = useState<PendingInstall | null>(null);
   const [removing, setRemoving] = useState<InstalledMiniApp | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragPreview, setDragPreview] = useState<{ id: ModuleId; fromIdx: number; targetIdx: number; rowHeight: number } | null>(null);
 
-  const builtInMap = useMemo(() => new Map(BUILTIN_MINI_APP_DEFS.map((m) => [m.id, m])), []);
+  const builtInMap = useMemo(
+    () => new Map<ModuleId, (typeof BUILTIN_MINI_APP_DEFS)[number]>(BUILTIN_MINI_APP_DEFS.map((m) => [m.id, m])),
+    [],
+  );
   const extMap = useMemo(() => new Map(miniApps.installed.map((m) => [toMiniAppModuleId(m.manifest.id), m])), [miniApps.installed]);
 
   // All sortable module IDs currently present on this device (built-in + installed external `.wma`)
   const allSortableIds = useMemo<ModuleId[]>(
     () => [
       ...new Set<ModuleId>([
-        ...order.filter((id) => builtInMap.has(id as never) || extMap.has(id)),
+        ...order.filter((id) => builtInMap.has(id) || extMap.has(id)),
         ...BUILTIN_MINI_APP_DEFS.map((m) => m.id),
         ...miniApps.installed.map((m) => toMiniAppModuleId(m.manifest.id)),
       ]),
@@ -157,44 +148,6 @@ export function MiniAppsTab() {
 
   const onDragEnd = (e: RPointerEvent<HTMLButtonElement>) => finishDrag(e, true);
   const onDragCancel = (e: RPointerEvent<HTMLButtonElement>) => finishDrag(e, false);
-
-  const handleFile = async (file: File | undefined) => {
-    if (!file || isNative) return;
-    setError(null);
-    try {
-      if (file.size > MAX_WAPP_BYTES) {
-        setError(t('wappsStore.tooLarge'));
-        return;
-      }
-      const buf = new Uint8Array(await file.arrayBuffer());
-      const pkg = await parseWappPackage(buf);
-      const existing = miniApps.installed.find((m) => m.manifest.id === pkg.manifest.id);
-      if (!canInstallWebWapp(existing, pkg.manifest)) {
-        setError(t('wappsStore.wrongSource'));
-        return;
-      }
-      setPending({ pkg, existing });
-    } catch {
-      setError(t('settings.miniApps.invalidFile'));
-    } finally {
-      if (fileRef.current) fileRef.current.value = '';
-    }
-  };
-
-  const confirmInstall = async (permissions: MiniAppPermission[]) => {
-    if (!pending) return;
-    setBusy(true);
-    try {
-      await installMiniAppPackage(pending.pkg.manifest, pending.pkg.files, permissions);
-      playSound('eventSaved');
-      setPending(null);
-    } catch {
-      setError(t('settings.miniApps.installFailed'));
-      setPending(null);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const confirmUninstall = async () => {
     if (!removing) return;
@@ -341,35 +294,6 @@ export function MiniAppsTab() {
           })}
         </div>
       </Group>
-
-      {!isNative && (
-        <Group title={t('settings.miniApps.installTitle')} note={t('settings.miniApps.installNote')}>
-          <div className="miniapps-install-bar">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".wapp,.zip,application/zip"
-              className="visually-hidden"
-              onChange={(e) => void handleFile(e.target.files?.[0])}
-            />
-            <button type="button" className="btn primary" onClick={() => fileRef.current?.click()}>
-              + {t('settings.miniApps.addButton')}
-            </button>
-          </div>
-          {error && <p className="miniapps-error">{error}</p>}
-        </Group>
-      )}
-
-      {pending && (
-        <WappInstallDialog
-          manifest={pending.pkg.manifest}
-          initialPermissions={pending.existing?.grantedPermissions}
-          action={t(pending.existing ? 'settings.miniApps.updateButton' : 'settings.miniApps.installButton')}
-          busy={busy}
-          onConfirm={(permissions) => void confirmInstall(permissions)}
-          onClose={() => !busy && setPending(null)}
-        />
-      )}
 
       {removing && (
         <ConfirmDialog

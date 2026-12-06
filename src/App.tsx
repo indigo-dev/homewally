@@ -69,11 +69,16 @@ const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'Setti
 const AppsModule = lazyNamed(() => import('./apps/AppsModule'), 'AppsModule');
 const GamesModule = lazyNamed(() => import('./games/GamesModule'), 'GamesModule');
 const MiniAppHost = lazyNamed(() => import('./modules/MiniAppHost'), 'MiniAppHost');
+const AppWappsStore = lazyNamed<'AppWappsStore', { onOpenModule: (id: ModuleId) => void }>(
+  () => import('./wapps/WappsStore'),
+  'AppWappsStore',
+);
 const OnboardingWizard = lazyNamed(() => import('./components/OnboardingWizard'), 'OnboardingWizard');
 // Most-visited modules & Settings preload first so opening panels never stalls after boot.
 const LAZY = [
   CalendarModule,
   SettingsPanel,
+  AppWappsStore,
   TodoBoard,
   ShoppingModule,
   BirthdaysModule,
@@ -93,6 +98,7 @@ const LAZY = [
   MiniAppHost,
 ];
 const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLoaded: () => boolean }>> = {
+  wappStore: AppWappsStore,
   calendar: CalendarModule,
   weather: WeatherModule,
   timetable: TimetableModule,
@@ -464,6 +470,11 @@ export function App() {
       <div className="app">
         <ErrorBoundary label={errorLabel} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>
+            {module === 'wappStore' && (
+              <main className="wapps-in-app">
+                <AppWappsStore onOpenModule={goModule} />
+              </main>
+            )}
             {module === 'dashboard' && (
               <>
                 <ModuleHeader
@@ -633,7 +644,8 @@ export function App() {
           }}
           onOpenWappStore={() => {
             setFrame(null);
-            openSettings('wappStore');
+            setSettingsOpen(false);
+            goModule('wappStore');
           }}
           onStartScreensaver={startScreensaver}
           onStopScreensaver={stopScreensaver}
@@ -692,6 +704,10 @@ export function App() {
             key={settingsTab}
             initialTab={settingsTab}
             wakeWordTest={{ quiet: quietNow, voiceBusy: voiceActive, error: wakeTestError, onSessionChange: setWakeTestId }}
+            onOpenWapp={(id) => {
+              setSettingsOpen(false);
+              goModule(id);
+            }}
             onOpenExtSettings={(extId) => {
               setSettingsOpen(false);
               goModule(toMiniAppModuleId(extId));

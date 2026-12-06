@@ -16,7 +16,7 @@ export type MiniAppSettingsPluginId = BuiltInMiniAppSettingsId | `ext:${string}`
 export type MiniAppSettingsTabId = `miniapp:${MiniAppSettingsPluginId}`;
 
 export interface CoreModuleMeta {
-  id: BuiltInModuleId;
+  id: Exclude<BuiltInModuleId, 'wappStore'>;
   icon: string;
   core: boolean;
   widgets: readonly WidgetType[];

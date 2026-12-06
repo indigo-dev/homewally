@@ -3,8 +3,16 @@
 // The build id below is filled in per build (vite.config.ts), so every deploy gets a fresh cache
 // and the caches of older builds are deleted when the new worker activates.
 const CACHE = 'family-calendar-__BUILD_ID__';
+const WAPP_FILES = ['__WAPP_FILES__'];
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(WAPP_FILES))
+      .then(() => self.skipWaiting()),
+  );
+});
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches

@@ -1,5 +1,6 @@
 import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import type { ModuleId } from '../components/ModuleNav';
 import { Modal, useModalClose } from '../components/Modal';
 import type { CalendarSection } from './CalendarsTab';
 import type { WakeWordTestControls } from './WakeWordTest';
@@ -23,7 +24,10 @@ const FamilyTab = lazyNamed(() => import('./FamilyTab'), 'FamilyTab');
 const CalendarsTab = lazyNamed(() => import('./CalendarsTab'), 'CalendarsTab');
 const TemplatesTab = lazyNamed(() => import('./TemplatesTab'), 'TemplatesTab');
 const MiniAppsTab = lazyNamed(() => import('./MiniAppsTab'), 'MiniAppsTab');
-const WappsStoreTab = lazyNamed(() => import('../wapps/WappsStore'), 'WappsStore');
+const WappsStoreTab = lazyNamed<'AppWappsStore', { onOpenModule: (id: ModuleId) => void }>(
+  () => import('../wapps/WappsStore'),
+  'AppWappsStore',
+);
 const DesignTab = lazyNamed(() => import('./DesignTab'), 'DesignTab');
 const SoundsTab = lazyNamed(() => import('./SoundsTab'), 'SoundsTab');
 const VoiceTab = lazyNamed(() => import('./VoiceTab'), 'VoiceTab');
@@ -111,11 +115,13 @@ export function SettingsPanel({
   initialTab,
   wakeWordTest,
   onOpenExtSettings,
+  onOpenWapp,
 }: {
   onClose: () => void;
   initialTab?: SettingsTab;
   wakeWordTest: WakeWordTestControls;
   onOpenExtSettings?: (extId: string) => void;
+  onOpenWapp: (id: ModuleId) => void;
 }) {
   const initial = resolveInitial(initialTab);
   const [tab, setTab] = useState(initial.tab);
@@ -272,7 +278,7 @@ export function SettingsPanel({
                 )}
                 {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
                 {effectiveTab === 'templates' && <TemplatesTab />}
-                {effectiveTab === 'miniApps' && (showStore ? <WappsStoreTab /> : <MiniAppsTab />)}
+                {effectiveTab === 'miniApps' && (showStore ? <WappsStoreTab onOpenModule={onOpenWapp} /> : <MiniAppsTab />)}
                 {effectiveTab === 'design' && <DesignTab />}
                 {effectiveTab === 'sounds' && <SoundsTab />}
                 {effectiveTab === 'voice' && <VoiceTab wakeWordTest={wakeWordTest} />}

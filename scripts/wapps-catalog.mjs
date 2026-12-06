@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { packWapp } from './pack-wapp.mjs';
@@ -16,10 +15,10 @@ const MAX_BYTES = 2_000_000;
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
 
 export function readWapps(root) {
-  const { official, bundled } = JSON.parse(readFileSync(join(root, 'catalog.json'), 'utf8'));
-  if (!Array.isArray(official) || !Array.isArray(bundled)) throw new Error('Invalid Wapps Store configuration.');
+  const { official } = JSON.parse(readFileSync(join(root, 'catalog.json'), 'utf8'));
+  if (!Array.isArray(official)) throw new Error('Invalid Wapps Store configuration.');
   const wapps = readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== '_covers')
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(({ name: id }) => {
       const { files, archive } = packWapp(join(root, id));
@@ -48,7 +47,7 @@ export function readWapps(root) {
         throw new Error(`${id}: a valid preview.png or preview.jpg is required.`);
       }
       if (archive.byteLength > MAX_BYTES || files.length > 200) throw new Error(`${id}: package exceeds 2 MB or 200 files.`);
-      if (bundled.includes(id) && manifest.permissions.includes('network')) {
+      if (manifest.permissions.includes('network')) {
         throw new Error(`${id}: bundled Wapps cannot request network access.`);
       }
       const name = `${id}-${manifest.version}`;
@@ -56,19 +55,20 @@ export function readWapps(root) {
         entry: {
           manifest,
           official: official.includes(id),
-          bundled: bundled.includes(id),
           category: manifest.category,
           preview: `previews/${name}.${previewType}`,
-          file: `packages/${name}.wapp`,
           bytes: archive.byteLength,
-          sha256: createHash('sha256').update(archive).digest('hex'),
         },
         archive,
         preview,
       };
     });
-  for (const id of [...official, ...bundled]) {
+  for (const id of official) {
     if (!wapps.some(({ entry }) => entry.manifest.id === id)) throw new Error(`Unknown Wapp in catalog.json: ${id}`);
+  }
+  const builtInIds = new Set(readdirSync(join(root, '_covers')).map((file) => file.replace(/\.jpg$/, '')));
+  for (const { entry } of wapps) {
+    if (builtInIds.has(entry.manifest.id)) throw new Error(`Wapp id is already used by an included module: ${entry.manifest.id}`);
   }
   return wapps;
 }
@@ -78,6 +78,10 @@ function storePage(html, base, id) {
 }
 
 export function wappsCatalog(root, native = false) {
+  const coversDir = join(root, 'wapps', '_covers');
+  const coverNames = readdirSync(coversDir)
+    .filter((name) => /^[a-z-]+\.jpg$/.test(name))
+    .sort();
   const catalogModule = 'virtual:wapps-bundled-catalog';
   const archivesModule = 'virtual:wapps-bundled-archives';
   const archivePrefix = 'virtual:wapps-archive:';
@@ -86,10 +90,9 @@ export function wappsCatalog(root, native = false) {
   let out = 'dist';
   const assets = (wapps) => {
     const files = new Map();
-    if (!native) files.set('wapps/catalog.json', JSON.stringify(wapps.map(({ entry }) => entry)));
-    for (const { entry, archive, preview } of wapps) {
+    for (const name of coverNames) files.set(`wapps/previews/built-in/${name}`, readFileSync(join(coversDir, name)));
+    for (const { entry, preview } of wapps) {
       files.set(`wapps/${entry.preview}`, preview);
-      if (!native) files.set(`wapps/${entry.file}`, archive);
     }
     return files;
   };
@@ -104,7 +107,7 @@ export function wappsCatalog(root, native = false) {
     },
     load(id) {
       if (id !== '\0' + catalogModule && id !== '\0' + archivesModule && !id.startsWith('\0' + archivePrefix)) return;
-      const wapps = native ? (built ?? read()).filter(({ entry }) => entry.bundled) : [];
+      const wapps = built ?? read();
       if (id === '\0' + catalogModule) return `export default ${JSON.stringify(wapps.map(({ entry }) => entry))};`;
       if (id === '\0' + archivesModule) {
         const loaders = wapps.map(({ entry }) => {
@@ -122,7 +125,7 @@ export function wappsCatalog(root, native = false) {
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?')[0] ?? '';
         const page = /^\/wapps(?:\/([a-z0-9-]+))?\/?$/.exec(path);
-        if (!page && !/^\/wapps\/(?:catalog\.json|(?:previews|packages)\/[^/]+)$/.test(path)) return next();
+        if (!page && !/^\/wapps\/previews\/(?:built-in\/)?[^/]+$/.test(path)) return next();
         try {
           if (page) {
             const html = await server.transformIndexHtml(path, readFileSync(join(root, 'index.html'), 'utf8'));
@@ -135,16 +138,7 @@ export function wappsCatalog(root, native = false) {
               res.end();
               return;
             }
-            res.setHeader(
-              'Content-Type',
-              path.endsWith('.json')
-                ? 'application/json'
-                : path.endsWith('.png')
-                  ? 'image/png'
-                  : path.endsWith('.jpg')
-                    ? 'image/jpeg'
-                    : 'application/octet-stream',
-            );
+            res.setHeader('Content-Type', path.endsWith('.png') ? 'image/png' : 'image/jpeg');
             res.end(body);
           }
         } catch (error) {
@@ -153,13 +147,12 @@ export function wappsCatalog(root, native = false) {
       });
     },
     generateBundle() {
-      const wapps = native ? built.filter(({ entry }) => entry.bundled) : built;
-      for (const [fileName, source] of assets(wapps)) this.emitFile({ type: 'asset', fileName, source });
+      for (const [fileName, source] of assets(built)) this.emitFile({ type: 'asset', fileName, source });
     },
     closeBundle() {
       if (native) return;
       const html = readFileSync(join(out, 'index.html'), 'utf8');
-      for (const id of ['', ...built.map(({ entry }) => entry.manifest.id)]) {
+      for (const id of ['', ...built.map(({ entry }) => entry.manifest.id), ...coverNames.map((file) => file.slice(0, -4))]) {
         const file = join(out, 'wapps', id, 'index.html');
         mkdirSync(dirname(file), { recursive: true });
         const base = relative(dirname(file), out).replaceAll('\\', '/');

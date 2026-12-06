@@ -321,7 +321,7 @@ describe('full backup export & import', () => {
     expect(target.miniAppsMod.miniAppsStore.get().builtInEnabled.weather).toBe(false);
     expect(target.miniAppsMod.readMiniAppState('study-timer')).toEqual({ minutesToday: 45 });
     expect(target.miniAppsMod.miniAppsStore.get().installed[0]).toMatchObject({
-      source: 'catalog',
+      source: 'bundled',
       grantedPermissions: ['storage'],
     });
     expect(target.voiceMod.getVoiceSettings()).toEqual({

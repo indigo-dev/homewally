@@ -1,0 +1,25 @@
+import type { BuiltInModuleId } from '../components/ModuleNav';
+import type { WappCategory } from './catalog';
+
+export type CatalogModule = Exclude<BuiltInModuleId, 'dashboard' | 'calendar' | 'wappStore'>;
+
+export const builtInCategories = {
+  timetable: 'focus',
+  todos: 'family',
+  shopping: 'home',
+  birthdays: 'family',
+  meds: 'home',
+  waste: 'home',
+  cycle: 'home',
+  meals: 'home',
+  training: 'focus',
+  study: 'focus',
+  departures: 'utilities',
+  finance: 'family',
+  weather: 'utilities',
+  frame: 'home',
+  games: 'family',
+  apps: 'utilities',
+} as const satisfies Record<CatalogModule, WappCategory>;
+
+export const catalogModules = Object.keys(builtInCategories) as CatalogModule[];
