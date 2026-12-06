@@ -147,9 +147,27 @@
     width: 100%;
   }
 
-  .wapp-store-installed-filter .ui-icon {
-    width: 1rem;
-    height: 1rem;
+  .wapp-status-filter {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    padding: 3px;
+    gap: 2px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 0.9rem;
+  }
+  .wapp-status-filter .wapp-filter {
+    flex: 1 1 auto;
+    border-radius: 0.65rem;
+    padding-inline: 0.65rem;
+    --action-fill: transparent;
+    --action-edge: transparent;
+  }
+  .wapp-status-filter .wapp-filter[aria-pressed='true'] {
+    --action-fill: var(--accent);
+    --action-edge: var(--accent);
+    color: var(--accent-text);
   }
 
   .wapps-store-search {

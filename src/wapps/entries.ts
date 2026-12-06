@@ -50,17 +50,21 @@ export function readWappEntries(lang = getLanguage()): StoreEntry[] {
   ];
 }
 
+export const INSTALL_STATES = ['all', 'installed', 'notInstalled'] as const;
+export type InstallFilter = (typeof INSTALL_STATES)[number];
+
 export function filterWappEntries(
   entries: readonly StoreEntry[],
   query: string,
   category: WappCategory | '',
   installed?: ReadonlySet<ModuleId>,
+  status: InstallFilter = installed ? 'installed' : 'all',
 ) {
   const language = locale();
   const needle = query.trim().toLocaleLowerCase(language);
   return entries.filter(
     (entry) =>
-      (!installed || installed.has(entry.module)) &&
+      (!installed || status === 'all' || installed.has(entry.module) === (status === 'installed')) &&
       (!category || category === entry.category) &&
       (!needle || [entry.name, entry.description, entry.author].some((value) => value.toLocaleLowerCase(language).includes(needle))),
   );
