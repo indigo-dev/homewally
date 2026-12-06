@@ -135,7 +135,7 @@ HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtb
 
 ---
 
-## 9. Tests & Dokumentation (`README.md`)
+## 9. Tests, Dokumentation (`README.md`) & Releases
 
 - **Automatisierte Tests (Pflicht):**
   - Jede neue Funktion, Geschäftslogik, Store-Persistenz, Hilfsfunktion und Native-Bridge muss durch gezielte automatisierte Tests (Vitest) abgedeckt sein – inklusive Randfällen, ungültigen Eingaben, Fehlerpfaden und Abwärtskompatibilität.
@@ -145,6 +145,13 @@ HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtb
 - **Dokumentation (`README.md`) mit Augenmaß:**
   - Wichtige, benutzerrelevante neue Features, geänderte Workflows oder neue Build-/Setup-Schritte prägnant in `README.md` dokumentieren.
   - Nicht jedes kleine interne Detail aufführen – die `README.md` soll übersichtlich, aktuell und gut lesbar bleiben.
+- **Releases & Versionierung (Pflicht bei „Release erstellen“):**
+  - Ein normales *„commit und push“* pusht ausschließlich den Branch (`main` → PWA-Deploy) und setzt **niemals** ungefragt ein Release-Tag (`v*`).
+  - Bei einem ausdrücklichen Release-Auftrag (*„mach ein release“*) immer:
+    1. Bisherige Tags (`git tag` / `git ls-remote --tags origin`) und `package.json` prüfen.
+    2. Falls die aktuelle `package.json`-Version bereits getaggt ist, zuerst die nächste passende Semver-Version wählen (**Patch** `x.y.(z+1)` bei Bugfixes/Feinschliff, **Minor** `x.(y+1).0` bei neuen Features/Wapps, oder ausdrücklich gewünschte Version) und `package.json` sowie `package-lock.json` konsistent hochzählen und committen (damit „Über HomeWally“, PWA, Git-Tag und Android-`versionName` exakt übereinstimmen).
+    3. Ein annotiertes Git-Tag `v<version>` erstellen und `main` + Tag `v<version>` pushen (löst `Android (HomeWally)` inkl. automatischem `versionCode = github.run_number` und Google-Play-Upload aus).
+    4. Den ausgelösten GitHub-Actions-Lauf prüfen und das Ergebnis melden.
 
 ---
 
