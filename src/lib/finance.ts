@@ -498,6 +498,27 @@ export function suggestedSettlements(balances: ReturnType<typeof expenseBalances
   return transfers;
 }
 
+/** The dashboard shows one payment from a single group's ledger. */
+export function firstOpenSettlement(expenses: Expense[], links: SplidGroupLink[]) {
+  const ledgers = new Map<string, Expense[]>();
+  for (const expense of expenses) {
+    const key = expenseGroupKey(expense);
+    const ledger = ledgers.get(key);
+    if (ledger) ledger.push(expense);
+    else ledgers.set(key, [expense]);
+  }
+  const groups = expenseGroups(expenses, links);
+  for (const group of groups) {
+    const ledger = ledgers.get(group.key);
+    if (!ledger) continue;
+    const [payment] = suggestedSettlements(expenseBalances(ledger));
+    if (!payment) continue;
+    const sameName = groups.some((other) => other.key !== group.key && other.name === group.name);
+    const label = sameName && group.splidId ? `${group.name} · ${group.splidId}` : group.name;
+    return { ...payment, group: label };
+  }
+}
+
 export function pruneFinanceMember(memberId: string): void {
   const detach = (person: FinancePerson) => (person.memberId === memberId ? { id: person.id, name: person.name } : person);
   financeStore.set((cur) => ({
@@ -540,6 +561,6 @@ registerCalendarProvider({
       b();
     };
   },
-  getSnapshot: () => ({ data: financeStore.get(), settings: financeSettingsStore.get() }),
+  getSnapshot: () => (financeSettingsStore.get().showInCalendar ? financeStore.get() : null),
   expand: expandAllowanceCalendar,
 });

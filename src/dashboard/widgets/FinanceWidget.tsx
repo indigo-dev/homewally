@@ -1,15 +1,8 @@
-import type { CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { locale, t } from '../../i18n';
 import { useToday } from '../../lib/clock';
-import {
-  expenseBalances,
-  financeStore,
-  nextAllowanceForPlan,
-  openChoreBonusByMember,
-  suggestedSettlements,
-  type FinanceData,
-} from '../../lib/finance';
+import { firstOpenSettlement, financeStore, nextAllowanceForPlan, openChoreBonusByMember, type FinanceData } from '../../lib/finance';
 import { usePersisted } from '../../lib/persisted';
 import { useStore } from '../../store';
 import type { Member } from '../../types';
@@ -75,7 +68,7 @@ function FinanceView({
     .sort((a, b) => a.daysUntilNext - b.daysUntilNext);
 
   const totalExpenses = data.expenses.reduce((sum, e) => sum + (e.settlement ? 0 : e.cents), 0);
-  const openTransfers = suggestedSettlements(expenseBalances(data.expenses));
+  const firstTransfer = useMemo(() => firstOpenSettlement(data.expenses, data.splidGroups), [data.expenses, data.splidGroups]);
   const totalOpenBonus = [...bonusMap.values()].reduce((sum, b) => sum + b.cents, 0);
 
   if (planRows.length === 0 && data.expenses.length === 0 && totalOpenBonus === 0) {
@@ -129,13 +122,12 @@ function FinanceView({
     });
   }
 
-  if (rows.length < maxRows && openTransfers.length > 0) {
-    const firstTransfer = openTransfers[0];
+  if (rows.length < maxRows && firstTransfer) {
     rows.push({
       key: `t:${firstTransfer.from.id}:${firstTransfer.to.id}`,
       icon: '⇄',
       title: `${firstTransfer.from.name} → ${firstTransfer.to.name}`,
-      sub: t('finance.suggestedSettlements'),
+      sub: firstTransfer.group || t('finance.suggestedSettlements'),
       right: money(firstTransfer.cents),
       color: 'var(--accent)',
     });
