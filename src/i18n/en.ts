@@ -2932,7 +2932,7 @@ export const en: Messages = {
     },
     sport: {
       title: 'Sport & Fitness',
-      desc: 'Dynamic dark Flow theme with training, meal plan, air quality & UV index.',
+      desc: 'Modern Robot design with training, meal plan, air quality & UV index.',
     },
     comfort: {
       title: 'Comfort & Seniors',

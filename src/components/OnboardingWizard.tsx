@@ -140,8 +140,18 @@ export function OnboardingWizard({ onClose }: Props) {
                     ))}
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
 
-                <div className="ob-pref-group">
+          {step === 1 && (
+            <div className="ob-slide">
+              <div className="ob-persona-head">
+                <div className="ob-slide-head">
+                  <h2>{t('onboarding.personaTitle')}</h2>
+                  <p className="muted">{t('onboarding.personaSub')}</p>
+                </div>
+                <div className="ob-pref-group ob-theme-pick">
                   <span className="muted small">{t('settings.design.lightDark')}</span>
                   <div className="ob-seg">
                     {(['auto', 'light', 'dark'] as Settings['theme'][]).map((mode) => (
@@ -156,15 +166,6 @@ export function OnboardingWizard({ onClose }: Props) {
                     ))}
                   </div>
                 </div>
-              </div>
-            </div>
-          )}
-
-          {step === 1 && (
-            <div className="ob-slide">
-              <div className="ob-slide-head">
-                <h2>{t('onboarding.personaTitle')}</h2>
-                <p className="muted">{t('onboarding.personaSub')}</p>
               </div>
               <PersonaPicker
                 compact
