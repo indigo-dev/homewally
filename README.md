@@ -69,27 +69,27 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Apps (Android app only):** lists and starts installed apps, so the tablet can use HomeWally as its home screen.
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
-- **HomeWally Wally Apps (Wapps):** Overview and Calendar form the fixed core; all other areas can be switched on/off and
-  reordered under **Settings → Wapps**. In addition to the everyday modules, HomeWally ships with optional built-in
-  Wapps tailored to different households:
+- **HomeWally Wally Apps (Wapps) & Wapps Store:** Overview and Calendar form the fixed core; every other area is a
+  modular **Wapp** that you can discover, install, uninstall and reorder in the integrated **Wapps Store**
+  (**Settings → Wapps → Store** and **Installed**). Both the Web/PWA and Android builds bundle the catalog and packages
+  locally (uninstalling preserves your saved content for later reinstalls), you can also install custom `.wapp` files,
+  and QR codes on detail pages link to the public browse-only [Wapps Store](https://indigo-dev.github.io/homewally/wapps/).
+  Built-in optional Wapps include:
   - **Medications:** daily medication cockpit with check-offs, stock tracking and reminders.
-  - **Waste Calendar:** pickup schedule with SVG wheelie bins, ICS import, calendar sync and evening-before reminders.
+  - **Waste Calendar:** pickup schedule with SVG wheelie bins, choice between compact multi-column list and a
+    horizontally scrolling bin calendar (Settings → Waste Calendar), ICS import, calendar sync and evening-before reminders.
   - **Cycle:** 100% local cycle tracking with 4-phase SVG wheel and a discreet wall-tablet mode.
   - **Meal Plan:** weekly planner with a 24-recipe starter repository, recipe forking/variants and automatic Shopping pantry sync.
   - **Training:** workout plans, 12-week consistency heatmap and weight trend chart.
   - **Study:** semester timetable, ECTS progress ring, exam countdowns and Pomodoro focus timer.
-  - **Family finances:** track shared euro expenses and settlements. Set weekly or monthly allowances per child and mark
-    them as paid. Due dates and payout status appear in the calendar. Enable the Wapp in Settings → Wapps. The expenses
-    tab can open Splid and preview Excel files that list the date, description, amount, payer and equal-split participants.
+  - **Expenses:** track allowances (weekly/monthly plans with payout timeline), earnable household chores with bonus
+    payouts, and shared euro expenses per group — including live **Splid** group sync (native on Android, via the
+    Cloudflare Worker in PWA), Splid Excel (`.xlsx`) import, and a Dashboard widget.
   - **Departure & Commute Monitor:** live public transit boards with walk-time traffic light ([Transitous](https://transitous.org/sources/)),
     door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
     and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
-  - Under **Settings → Wapps → Store**, browse the full catalog or filter to installed Wapps. The Web and Android builds
-    carry the packages locally. Install and uninstall from the detail page, or reorder and uninstall in the **Installed** tab.
-    Uninstalling keeps your saved content for a later reinstall. The QR code on a Wapp’s detail page opens
-    the public, browse-only [Wapps Store](https://indigo-dev.github.io/homewally/wapps/).
-  - See the [Wapp SDK guide](docs/WAPPS.md), [Study Timer](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
+  - See the [Wapp SDK guide](docs/WAPPS.md), the bundled universal [Timer Wapp](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
   can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
@@ -97,9 +97,9 @@ The app speaks German and English (Settings → Device, or the device language).
 
 ## Design
 
-- **Persona templates** (Settings → Design): 6 curated household presets (**Family with kids**, **Focus & Everyday**,
-  **Health & Balance**, **Study & Campus**, **Sport & Fitness**, **Comfort & Seniors**) that configure style,
-  light/dark mode, matching Wapps and a balanced 6×3 dashboard layout in one tap without touching personal data.
+- **Persona templates** (Settings → Templates): 6 curated household presets (**Family with kids**, **Focus & Everyday**,
+  **Health & Balance**, **Study & Campus**, **Sport & Fitness**, **Comfort & Seniors**) that configure visual style,
+  matching Wapps and a balanced 6×3 dashboard layout in one tap without overwriting light/dark mode or touching personal data.
 - **Styles & light/dark mode** (Settings → Design): **HomeWally** is the app's own design and the default – night
   indigo or daylight, the five-colour spectrum of the logo (every area has its colour), a warm roof gradient for actions
   and Plus Jakarta Sans. The other styles (Simple, Frosty, Concept, Aurora,
@@ -114,9 +114,9 @@ The app speaks German and English (Settings → Device, or the device language).
 
 ## Try it & start over
 
-- **Interactive first-start onboarding:** a 4-step guided setup (language & light/dark mode, live Persona template
-  picker, household people & avatars, and a quick tour) launches automatically on fresh installs and can be reopened
-  anytime under **Settings → About HomeWally**.
+- **Interactive first-start onboarding:** a 4-step guided setup (language, live Persona template picker with light/dark
+  mode, household people & avatars, and a quick tour introducing the **Wapps Store**, Dashboard editing and voice
+  control) launches automatically on fresh installs and can be reopened anytime under **Settings → About HomeWally**.
 - **Demo family:** on the first start (or later under Settings → Backup) the app can load a demo family that fills
   every area – events, timetables, to-dos, shopping list, weather places and photos.
 - **Remove demo data:** Settings → Backup removes only the demo data and keeps everything you entered yourself.

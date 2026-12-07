@@ -51,11 +51,15 @@ export interface WasteState {
   putOut: Record<string, string>;
 }
 
+export type WasteViewMode = 'list' | 'horizontal';
+
 export interface WasteSettings {
   showInCalendar: boolean;
   remindEveningBefore: boolean;
   /** HH:MM local time for the evening-before reminder (default 19:00) */
   remindTime: string;
+  /** Upcoming collections layout: compact list or horizontal scrolling bin calendar */
+  viewMode: WasteViewMode;
 }
 
 export const WASTE_PRESETS: Record<WasteBinKind, WastePreset> = {
@@ -96,6 +100,7 @@ export function defaultWasteSettings(): WasteSettings {
     showInCalendar: true,
     remindEveningBefore: true,
     remindTime: '19:00',
+    viewMode: 'list',
   };
 }
 
@@ -178,6 +183,7 @@ export function sanitizeWasteSettings(raw: unknown): WasteSettings {
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
     remindEveningBefore: typeof raw.remindEveningBefore === 'boolean' ? raw.remindEveningBefore : def.remindEveningBefore,
     remindTime: typeof raw.remindTime === 'string' && HM_RE.test(raw.remindTime) ? raw.remindTime : def.remindTime,
+    viewMode: raw.viewMode === 'horizontal' ? 'horizontal' : 'list',
   };
 }
 
