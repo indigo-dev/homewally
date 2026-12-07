@@ -531,9 +531,6 @@
     scroll-snap-type: none;
     touch-action: none;
   }
-  .timegrid.tg-pinching .tg-hours-row {
-    will-change: transform;
-  }
   .tg-canvas {
     width: var(--canvas-w, 100%);
     min-width: 100%;

@@ -192,6 +192,27 @@ function WasteSettingsPlugin() {
   const { settings, update } = useWasteSettings();
   return (
     <div className="form">
+      <Group title={t('waste.settingsViewTitle')} note={t('waste.settingsViewNote')}>
+        <div className="set-card">
+          <Row label={t('waste.settingsViewMode')} hint={t('waste.settingsViewModeHint')}>
+            <div className="segmented small" role="tablist" aria-label={t('waste.settingsViewMode')}>
+              {(['list', 'horizontal'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={settings.viewMode === mode}
+                  className={settings.viewMode === mode ? 'active' : ''}
+                  onClick={() => update({ viewMode: mode })}
+                >
+                  {t(mode === 'horizontal' ? 'waste.viewHorizontal' : 'waste.viewList')}
+                </button>
+              ))}
+            </div>
+          </Row>
+        </div>
+      </Group>
+
       <Group title={t('waste.settingsCalendarTitle')} note={t('waste.settingsCalendarNote')}>
         <div className="set-card">
           <Row label={t('waste.settingsShowInCalendar')} hint={t('waste.settingsShowInCalendarHint')}>

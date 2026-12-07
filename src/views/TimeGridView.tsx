@@ -115,9 +115,7 @@ interface Pinch {
   axis: 'x' | 'y' | null;
   /** minute under the fingers when the pinch started */
   minute0: number;
-  /** initial midpoint Y so GPU preview transform tracks the fingers 1:1 without React re-renders */
-  midY0: number;
-  /** latest clamped hour height & midpoint Y to commit once on release */
+  /** latest clamped hour height & midpoint Y to persist once on release */
   lastH: number;
   lastMidY: number;
   /** cached viewport top of `.tg-body` so pinch move avoids repeated layout reads */
@@ -221,7 +219,6 @@ export const TimeGridView = memo(function TimeGridView({
 
   const [scrollRef, size] = useSize<HTMLDivElement>();
   const [stickyRef, stickySize] = useSize<HTMLDivElement>();
-  const hoursRowRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const stickyH = stickySize.height > 0 ? stickySize.height : 52;
   const bodyH = Math.max(0, size.height - stickyH);
@@ -464,32 +461,17 @@ export const TimeGridView = memo(function TimeGridView({
       return next;
     };
 
-    const clearGpuPreview = () => {
-      const hr = hoursRowRef.current;
-      if (!hr) return;
-      hr.style.transform = '';
-      hr.style.transformOrigin = '';
-    };
-
     const flushZoom = () => {
       zoomRaf = 0;
       const p = pendingZoom;
       if (!p || !g) return;
       pendingZoom = null;
       const next = clamp(p.h, live.current.minH, MAX_HOUR);
+      if (Math.abs(next - g.lastH) < 0.4 && Math.abs(p.clientY - g.lastMidY) < 0.5) return;
       g.lastH = next;
       g.lastMidY = p.clientY;
-      const hr = hoursRowRef.current;
-      if (hr) {
-        // Pure GPU preview transform during the pinch gesture (0 React re-renders, 0 layout reflows)
-        const scale = next / Math.max(1, g.h0);
-        const originY = g.minute0 * g.h0;
-        const shiftY = p.clientY - g.midY0;
-        hr.style.transformOrigin = `0 ${originY}px`;
-        hr.style.transform = `translate3d(0, ${shiftY}px, 0) scaleY(${scale})`;
-      } else {
-        zoomTo(next, p.minute, p.clientY, p.bodyTop);
-      }
+      // Update real hourHeight per animation frame (never scaleY) so text, times, and avatars stay crisp.
+      zoomTo(next, p.minute, p.clientY, p.bodyTop);
     };
 
     const attachMove = () => {
@@ -528,7 +510,6 @@ export const TimeGridView = memo(function TimeGridView({
         n0: L.days,
         axis: null,
         minute0: (body.scrollTop + midY - bodyTop) / L.hourHeight,
-        midY0: midY,
         lastH: L.hourHeight,
         lastMidY: midY,
         bodyTop,
@@ -575,10 +556,7 @@ export const TimeGridView = memo(function TimeGridView({
       detachMove();
       root.classList.remove('tg-pinching');
       setPinching(false);
-      if (!g) {
-        clearGpuPreview();
-        return;
-      }
+      if (!g) return;
       if (zoomRaf) {
         window.cancelAnimationFrame(zoomRaf);
         zoomRaf = 0;
@@ -586,12 +564,11 @@ export const TimeGridView = memo(function TimeGridView({
       if (pendingZoom) {
         const p = pendingZoom;
         pendingZoom = null;
-        g.lastH = clamp(p.h, live.current.minH, MAX_HOUR);
+        g.lastH = zoomTo(p.h, p.minute, p.clientY, p.bodyTop);
         g.lastMidY = p.clientY;
       }
-      clearGpuPreview();
       if (g.axis === 'y') {
-        saveZoom(zoomTo(g.lastH, g.minute0, g.lastMidY, g.bodyTop));
+        saveZoom(g.lastH);
       } else if (g.axis === 'x' && g.lastN >= 2 && g.lastN <= 6) {
         live.current.onDayCount?.(g.lastN, undefined, true);
       }
@@ -790,7 +767,7 @@ export const TimeGridView = memo(function TimeGridView({
             )}
           </div>
 
-          <div className="tg-hours-row" ref={hoursRowRef} style={{ height: hours * hourHeight }}>
+          <div className="tg-hours-row" style={{ height: hours * hourHeight }}>
             <div className="tg-gutter tg-hours">
               {labels.map((m) => (
                 <div key={m} className={`tg-hour-label ${m % 60 ? 'sub' : ''}`} style={{ top: m * pxPerMin }}>

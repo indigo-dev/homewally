@@ -755,7 +755,9 @@
   [data-style='aurora'] .std-timer-txt,
   [data-style='aurora'] .std-kpi-big,
   [data-style='aurora'] .bday-hero-count,
-  [data-style='aurora'] .dev-bat-val {
+  [data-style='aurora'] .dev-bat-val,
+  [data-style='aurora'] .waste-cal-num,
+  [data-style='aurora'] .waste-hcal-day-num {
     font-family: var(--display);
   }
   [data-style='aurora'] .month-wk,
@@ -1265,7 +1267,9 @@
   [data-style='robot'] .std-timer-txt,
   [data-style='robot'] .std-kpi-big,
   [data-style='robot'] .bday-hero-count,
-  [data-style='robot'] .dev-bat-val {
+  [data-style='robot'] .dev-bat-val,
+  [data-style='robot'] .waste-cal-num,
+  [data-style='robot'] .waste-hcal-day-num {
     font-family: var(--display);
     letter-spacing: -0.025em;
   }

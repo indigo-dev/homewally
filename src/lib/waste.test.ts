@@ -7,6 +7,7 @@ import {
   expandWasteEvents,
   importWasteFromIcs,
   pruneWasteMember,
+  sanitizeWasteSettings,
   wasteSettingsStore,
   wasteStore,
   type WasteState,
@@ -163,7 +164,7 @@ describe('waste calendar expansion & member pruning', () => {
 
     const events = expandWasteEvents(
       state,
-      { showInCalendar: true, remindEveningBefore: true, remindTime: '19:30' },
+      { showInCalendar: true, remindEveningBefore: true, remindTime: '19:30', viewMode: 'list' },
       { start: new Date(2026, 7, 10), end: new Date(2026, 7, 15) },
     );
 
@@ -194,5 +195,16 @@ describe('waste calendar expansion & member pruning', () => {
     });
     pruneWasteMember('m-del');
     expect(wasteStore.get().bins[0].memberId).toBeUndefined();
+  });
+
+  it('sanitizes waste viewMode with backward-compatible list fallback', () => {
+    expect(sanitizeWasteSettings({ showInCalendar: false, remindTime: '18:30' })).toEqual({
+      showInCalendar: false,
+      remindEveningBefore: true,
+      remindTime: '18:30',
+      viewMode: 'list',
+    });
+    expect(sanitizeWasteSettings({ viewMode: 'horizontal' }).viewMode).toBe('horizontal');
+    expect(sanitizeWasteSettings({ viewMode: 'unknown' }).viewMode).toBe('list');
   });
 });

@@ -182,7 +182,9 @@
   [data-style='wally'] .std-timer-txt,
   [data-style='wally'] .std-kpi-big,
   [data-style='wally'] .bday-hero-count,
-  [data-style='wally'] .dev-bat-val {
+  [data-style='wally'] .dev-bat-val,
+  [data-style='wally'] .waste-cal-num,
+  [data-style='wally'] .waste-hcal-day-num {
     font-family: var(--display);
   }
   [data-style='wally'] .clock-time,
