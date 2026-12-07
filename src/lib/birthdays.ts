@@ -375,6 +375,6 @@ registerCalendarProvider({
       u2();
     };
   },
-  getSnapshot: () => ({ list: birthdays.get(), settings: birthdaySettingsStore.get() }),
+  getSnapshot: () => (birthdaySettingsStore.get().showInCalendar ? birthdays.get() : null),
   expand: (range) => (birthdaySettingsStore.get().showInCalendar ? expandBirthdays(birthdays.get(), range) : []),
 });

@@ -12,6 +12,7 @@ import {
   expenseBalances,
   expenseGroupKey,
   expenseGroups,
+  firstOpenSettlement,
   financeSettingsStore,
   financeStore,
   nextAllowanceForPlan,
@@ -190,4 +191,13 @@ it('separates colliding group names and migrates older settlements only for an u
   expect(financeStore.get().expenses.map(expenseGroupKey)).toEqual(['splid:a', 'splid:a', 'local:Trip']);
   financeStore.reload();
   expect(financeStore.get().expenses[1].splidGroupId).toBe('a');
+});
+
+it('keeps opposite debts in identically named groups visible in the dashboard', () => {
+  const a = { ...expense(anna, [sam], 300), id: 'splid:a:e1', group: 'Trip' };
+  const b = { ...expense(sam, [anna], 300), id: 'splid:b:e2', group: 'Trip' };
+  expect(firstOpenSettlement([a, b], [])).toEqual({ from: sam, to: anna, cents: 300, group: 'Trip · a' });
+  const paid = { ...expense(sam, [anna], 300, true), splidGroupId: 'a', group: 'Trip' };
+  expect(firstOpenSettlement([a, paid, b], [])).toEqual({ from: anna, to: sam, cents: 300, group: 'Trip · b' });
+  expect(firstOpenSettlement([a, paid], [])).toBeUndefined();
 });

@@ -1,5 +1,53 @@
-import { describe, expect, it } from 'vitest';
-import { computeClockDrift, resolveFramePresentation } from './frame';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { computeClockDrift, deletePhotoDatabase, readPhoto, readPhotoAlbum, resolveFramePresentation } from './frame';
+
+describe('photo album indexes', () => {
+  beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
+  afterEach(async () => {
+    await deletePhotoDatabase();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('starts with an empty album on a new device', async () => {
+    expect(await readPhotoAlbum()).toEqual([]);
+    expect(await readPhoto('missing')).toBeUndefined();
+  });
+
+  it('indexes existing photos in date order and reads image data only on demand', async () => {
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('fc-frame', 1);
+      request.onupgradeneeded = () => {
+        const store = request.result.createObjectStore('photos', { keyPath: 'id' });
+        const images = { full: new Blob(['original']), thumb: new Blob(['preview']), width: 1200, height: 800 };
+        store.put({ id: 'a', addedAt: 20, source: 'local', ...images });
+        store.put({ id: 'z', addedAt: 10, source: 'picsum', motifId: '42', ...images });
+      };
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+      request.onerror = () => reject(request.error);
+    });
+
+    const readOne = vi.spyOn(IDBObjectStore.prototype, 'get');
+    const readAll = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+    const readCursor = vi.spyOn(IDBObjectStore.prototype, 'openCursor');
+    expect(await readPhotoAlbum()).toEqual([
+      { id: 'z', motifId: '42' },
+      { id: 'a', motifId: undefined },
+    ]);
+    expect(readOne).not.toHaveBeenCalled();
+    expect(readAll).not.toHaveBeenCalled();
+    expect(readCursor).not.toHaveBeenCalled();
+
+    const photo = await readPhoto('z');
+    expect(readOne).toHaveBeenCalledWith('z');
+    expect(await photo?.full.text()).toBe('original');
+    expect(await photo?.thumb.text()).toBe('preview');
+  });
+});
 
 describe('resolveFramePresentation', () => {
   it('honours clockLayout even when no photos are selected', () => {
