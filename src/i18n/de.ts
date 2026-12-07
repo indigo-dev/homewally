@@ -2942,7 +2942,7 @@ export const de = {
     },
     sport: {
       title: 'Sport & Fitness',
-      desc: 'Dynamisches Dark-Flow mit Training, Essensplan, Luftqualität & UV-Index.',
+      desc: 'Modernes Robot-Design mit Training, Essensplan, Luftqualität & UV-Index.',
     },
     comfort: {
       title: 'Komfort & Senioren',
