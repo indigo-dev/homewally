@@ -47,7 +47,17 @@ export function Modal({ onClose, layerClass = 'modal-backdrop', label, dismissib
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    const preFocused =
+      dialog.contains(document.activeElement) && document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (!dialog.open) dialog.showModal();
+    if (preFocused && preFocused !== dialog) {
+      preFocused.focus({ preventScroll: true });
+    } else {
+      const active = document.activeElement;
+      const isTextControl =
+        active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement;
+      if (!isTextControl) dialog.focus({ preventScroll: true });
+    }
     return () => dialog.close();
   }, []);
 
@@ -55,6 +65,7 @@ export function Modal({ onClose, layerClass = 'modal-backdrop', label, dismissib
     <ModalCloseCtx.Provider value={requestClose}>
       <dialog
         ref={ref}
+        tabIndex={-1}
         className={`dialog-layer ${layerClass} ${closing ? 'closing' : ''}`}
         aria-label={label}
         onCancel={(e) => {

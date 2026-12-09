@@ -78,21 +78,31 @@ function sanitizeRecipe(v: unknown): Recipe | null {
   if (!name) return null;
   const emoji = typeof v.emoji === 'string' && v.emoji.trim() ? v.emoji.trim() : '🍽️';
   const color = typeof v.color === 'string' && v.color.trim() ? v.color.trim() : '#f97316';
-  const prepMin = typeof v.prepMin === 'number' && Number.isFinite(v.prepMin) ? Math.max(5, Math.min(240, Math.round(v.prepMin))) : 25;
+  const prepMin = typeof v.prepMin === 'number' && Number.isFinite(v.prepMin) ? Math.max(1, Math.min(240, Math.round(v.prepMin))) : 20;
+  const cookMin =
+    typeof v.cookMin === 'number' && Number.isFinite(v.cookMin) ? Math.max(0, Math.min(360, Math.round(v.cookMin))) : undefined;
   const servings = typeof v.servings === 'number' && Number.isFinite(v.servings) ? Math.max(1, Math.min(16, Math.round(v.servings))) : 4;
   const tags = Array.isArray(v.tags) ? [...new Set(v.tags.filter((x): x is MealTag => typeof x === 'string' && TAG_SET.has(x)))] : [];
   const ingredients = Array.isArray(v.ingredients)
     ? v.ingredients.map(sanitizeIngredient).filter((x): x is MealIngredient => Boolean(x))
     : [];
+  const steps = Array.isArray(v.steps)
+    ? v.steps
+        .filter((s): s is string => typeof s === 'string')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : undefined;
   return {
     id: v.id,
     name,
     emoji,
     color,
     prepMin,
+    cookMin,
     servings,
     tags,
     ingredients,
+    steps: steps && steps.length > 0 ? steps : undefined,
     notes: typeof v.notes === 'string' && v.notes.trim() ? v.notes.trim() : undefined,
     forkedFromId: typeof v.forkedFromId === 'string' && v.forkedFromId ? v.forkedFromId : undefined,
     forkedFromName: typeof v.forkedFromName === 'string' && v.forkedFromName ? v.forkedFromName : undefined,
@@ -165,10 +175,12 @@ export function newRecipe(): Recipe {
     name: '',
     emoji: '🍽️',
     color: '#f97316',
-    prepMin: 25,
+    prepMin: 15,
+    cookMin: 15,
     servings: 4,
     tags: [],
     ingredients: [],
+    steps: [],
   };
 }
 
@@ -182,6 +194,7 @@ export function createRecipeFork(source: Recipe, suffix: string): Recipe {
     forkedFromId: source.id,
     forkedFromName: source.name,
     ingredients: source.ingredients.map((i) => ({ ...i })),
+    steps: source.steps ? [...source.steps] : undefined,
     tags: [...source.tags],
   };
 }

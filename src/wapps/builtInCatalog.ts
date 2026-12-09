@@ -16,6 +16,7 @@ export const builtInCategories = {
   study: 'focus',
   departures: 'utilities',
   finance: 'family',
+  prepping: 'home',
   weather: 'utilities',
   frame: 'home',
   games: 'family',

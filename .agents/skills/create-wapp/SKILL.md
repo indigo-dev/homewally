@@ -19,24 +19,30 @@ HomeWally supports two kinds of Wapps. **Default to an external `.wapp` Wapp** u
 
 Always follow `AGENTS.md` (all 6 styles + light/dark, DE/EN i18n, touch targets ≥ 44 px, `prefers-reduced-motion`, wall-tablet performance, visual quality & centered empty states).
 
-### Mandatory 4-Pillar Check (Before Coding Any Wapp)
-Before implementing **any** Wapp (external or built-in), explicitly design and verify these four pillars:
-1. **Familienbezug & Personen-Scoping:**
+### Mandatory 6-Pillar Check (Before Coding Any Wapp)
+Before implementing **any** Wapp (external or built-in), explicitly design and verify these six pillars:
+1. **Bildhafte Darstellung, Customizing & liebevolle Spielereien (Visual-First & HomeWally-DNA):**
+   - Never rely on plain text lists or a single generic icon when entries represent distinct real-world items, forms, or categories.
+   - Provide **clear pictorial representations** AND **delightful customization extras** that make the app uniquely personal (e.g. Medications' 16-shape SVG pack + custom Pill & Capsule Designer for shape/texture/two-tone colours; Waste's Bin Designer for full-coloured vs. black-body/coloured-lid bins; Shopping pantry symbols; Game themes; Avatar packs) — always optional with smart, ready-to-use defaults and full backward-compatible persistence.
+2. **Familienbezug & Personen-Scoping:**
    - Decide explicitly who the Wapp is for:
      - **Household / Neutral (shared by everyone, NO top `<MemberFilter />`):** e.g. Departure monitor, Meal plan, Waste calendar, Shopping, Weather, Photo frame.
      - **All household members (global `<MemberFilter />` at top):** e.g. Calendar, To-dos.
      - **Selected members only (configurable via Avatar Pills in the Wapp's own settings):** e.g. Cycle, School/Timetable, Medications, Training, Study, Finance. Only show configured members inside the Wapp — never duplicate a top `<MemberFilter />` with a second inner profile switcher, and never place Wapp-specific member toggles inside core `FamilyTab.tsx`.
    - Always render people with **Avatars** (`<Avatar />` / `<AvatarStack />` in built-in Wapps; avatar badge + person color via `HomeWally.family.list()` in `.wapp` Wapps) and **tactile Avatar Pills** instead of `<select>` dropdowns. Clean up orphan references when a member is removed (`prune*Member` in `src/store.tsx`).
-2. **Export, Import, Backup & Reset:**
+3. **Export, Import, Backup & Reset:**
    - External `.wapp`: persist **exclusively** via `HomeWally.storage` (`fc.miniapp.<id>` — automatically included in HomeWally backup export/import & reset; never store API secrets in storage).
    - Built-in Wapp: use `fc.`-prefixed `persisted()` stores (data + settings), wire all stores into `src/lib/backup.ts` (`BackupData`, `buildBackup`, `parseBackup`, `applyBackup`), and add round-trip + backward-compatibility tests in `src/lib/backup.test.ts`.
-3. **Dashboard Widget:**
+4. **Dashboard Widget:**
    - Design a meaningful widget with appropriate size tiers (`s`, `m`, `t`, `l` — plus `xl` for built-in when useful) where every tier adapts its layout/content to the space.
    - External `.wapp`: declare `"widget"` in `manifest.json` and call `HomeWally.widget.update(...)` on startup and on every state change.
    - Built-in Wapp: register `WidgetType` & `DEFS` in `src/lib/dashboard.ts`, place all widget CSS directly in `src/dashboard/dashboard.css` (not lazy module CSS), add static DE/EN preview data in `src/dashboard/previewData.ts`, add `--hue` in `src/wally.css`, and add display-font selectors in `src/wally.css` & `src/themes.css`.
-4. **Demo & Starter Data:**
+5. **Demo & Starter Data:**
    - Built-in Wapp (except Android-only hardware/launcher Wapps): seed realistic, localized (`de`/`en`) `demoId()`-tagged demo records in `src/lib/demoData.ts` (`loadDemo()`), remove them cleanly in `removeDemo()` without touching user data, count them in `demoSummary()` / `useDemoSummary()`, and verify with real assertions (no `true` placeholders) in `src/lib/demoData.test.ts`.
    - External `.wapp`: ship directly usable, localized starter presets/examples (plus a clear empty state or optional "load/clear sample data" control in settings) so the Wapp feels alive right after installation.
+6. **Wapps Store Cover Image (Mandatory):**
+   - Every new **Built-in Wapp** MUST ship a dedicated, high-craft 3:2 cover image at `wapps/_covers/<id>.jpg` (380×252 JPEG matching existing store covers; enforced by `src/wapps/catalog.test.ts`). Never leave a Wapp without a real cover image.
+   - Every **External `.wapp`** package should also include a distinct icon and matching store cover/preview artwork when listed in the catalog (`wapps/catalog.json`).
 
 ---
 
@@ -91,7 +97,7 @@ This creates `wapps/<id>/<id>.wapp` (installable via **Settings → Wapps → In
 ## Option B: Built-in Wapp Checklist
 
 Only use this when the Wapp needs direct access to Core React stores or Capacitor Android plugins:
-1. **Registry & Navigation:** Add module metadata to `BUILTIN_MODULE_DEFS` in `src/modules/registry.ts` (`core: false`, `hasSettingsPlugin: true` if it has settings), `MODULES` in `src/components/ModuleNav.tsx`, and lazy-load + idle-preload it in `src/App.tsx`.
+1. **Registry, Navigation & Store Cover:** Add module metadata to `BUILTIN_MODULE_DEFS` in `src/modules/registry.ts` (`core: false`, `hasSettingsPlugin: true` if it has settings), `MODULES` in `src/components/ModuleNav.tsx`, `builtInCategories` in `src/wapps/builtInCatalog.ts`, add a 380×252 cover image at `wapps/_covers/<id>.jpg`, and lazy-load + idle-preload it in `src/App.tsx`.
 2. **Settings Plugin & Family Scoping:** Register its settings body in `src/settings/MiniAppSettingsTab.tsx` (with `<MiniAppMembersPicker />` if member-scoped), add `settings.miniAppNotes.<id>` in `src/i18n/de.ts` & `src/i18n/en.ts`, use `<Avatar />` / Avatar Pills everywhere, and prune member references in `src/store.tsx`. Do **not** add a second local settings gear button inside the module.
 3. **Persistence & Backup:** Use `persisted('fc.<id>', ...)` (`fc.` prefix for `resetApp()`), wire data + settings export/import/restore in `src/lib/backup.ts`, and add a round-trip + backward-compatibility test in `src/lib/backup.test.ts`.
 4. **Demo Data & Cleanup:** Seed localized `demoId()`-tagged demo records in `src/lib/demoData.ts` (`loadDemo()`), clean them up in `removeDemo()` without touching user records, reflect them in `demoSummary()` / `useDemoSummary()`, and assert both load & remove in `src/lib/demoData.test.ts`.

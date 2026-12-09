@@ -65,7 +65,7 @@ function spokenReminder(e: CalEvent, minsLeft: number, memberNames: string[], to
  * Watches upcoming timed calendar events (subscribed + local) and displays a calm visual banner,
  * optional chime, and optional spoken announcement. Mounted globally so it also works over the photo frame.
  */
-export function EventReminders() {
+export function EventReminders({ onOpenEvent }: { onOpenEvent?: (e: CalEvent) => void } = {}) {
   const sound = useSoundSettings();
   const { members, calendars, settings, memberById } = useStore();
   const now = useMinute();
@@ -124,27 +124,34 @@ export function EventReminders() {
 
   const dismiss = (key: string) => setActive((cur) => cur.filter((x) => x.key !== key));
 
+  const openEvent = (e: CalEvent) => {
+    dismiss(e.key);
+    onOpenEvent?.(e);
+  };
+
   return (
     <div className="reminder-stack" role="region" aria-live="polite" aria-label={t('reminders.region')}>
       {active.map((e) => {
         const ms = e.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => !!m);
         const minsLeft = Math.round((e.start.getTime() - now.getTime()) / 60_000);
         return (
-          <div key={e.key} className="reminder-banner" role="status">
-            <span className="reminder-bar" style={{ background: ms[0]?.color ?? 'var(--accent)' }} />
-            <div className="reminder-body">
-              <div className="reminder-meta">
-                <span className="reminder-when">{formatLead(minsLeft)}</span>
-                <span className="muted">· {fmtTime(e.start)}</span>
-                {e.location && <span className="muted">· 📍 {e.location}</span>}
+          <div key={e.key} className={`reminder-banner${onOpenEvent ? ' clickable' : ''}`} role="status">
+            <button type="button" className="reminder-open" onClick={() => openEvent(e)}>
+              <span className="reminder-bar" style={{ background: ms[0]?.color ?? 'var(--accent)' }} />
+              <div className="reminder-body">
+                <div className="reminder-meta">
+                  <span className="reminder-when">{formatLead(minsLeft)}</span>
+                  <span className="muted">· {fmtTime(e.start)}</span>
+                  {e.location && <span className="muted">· 📍 {e.location}</span>}
+                </div>
+                <strong className="reminder-title">
+                  {e.localId && <LocalMark title={t('calendar.local.badge')} />}
+                  {e.title}
+                </strong>
               </div>
-              <strong className="reminder-title">
-                {e.localId && <LocalMark title={t('calendar.local.badge')} />}
-                {e.title}
-              </strong>
-            </div>
-            {ms.length > 0 && <AvatarStack members={ms} size={28} />}
-            <button className="btn primary reminder-ok" onClick={() => dismiss(e.key)}>
+              {ms.length > 0 && <AvatarStack members={ms} size={28} />}
+            </button>
+            <button type="button" className="btn primary reminder-ok" onClick={() => dismiss(e.key)}>
               {t('reminders.ok')}
             </button>
           </div>

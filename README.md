@@ -15,7 +15,7 @@ The app speaks German and English (Settings → Device, or the device language).
 
 - **Overview (dashboard):** the start page with widgets – clock, weather, events today & tomorrow, timetable, to-dos,
   shopping list, birthdays, photos, holiday countdown, pollen & UV, family today, family highscores, optional Wapp
-  widgets (medications, waste, cycle, meal plan, training, study, departures & commute), plus Android-only **app
+  widgets (medications, waste, cycle, meal plan, training, study, departures & commute, expenses, emergency prep), plus Android-only **app
   shortcut tiles** and a **battery monitor** (1×1, 2×1 and 1×2 with colour-coded level, charging ETA and a 24-hour
   curve). Widgets come in several sizes; long-press (or the pencil) to move, resize, add or remove them, like on a
   phone's home screen. Tapping a widget opens its area; tapping the clock starts the screensaver.

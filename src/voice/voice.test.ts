@@ -913,6 +913,13 @@ describe('harmonized voice providers & OpenAI adapter', () => {
     expect(parseCommand({ show: { module: 'calendar', financeTab: 'expenses' } }).show?.financeTab).toBeUndefined();
   });
 
+  it('opens the prepping module without a spoken answer', () => {
+    const command = parseCommand({ transcript: 'Öffne die Notfallvorsorge', show: { module: 'prepping' } });
+    expect(command.show).toMatchObject({ module: 'prepping' });
+    expect(isQuiet(command)).toBe(true);
+    expect(isEmpty(command)).toBe(false);
+  });
+
   it('resolves built-in games from localized names, aliases and spoken transcripts', () => {
     expect(resolveGameFromText('Starte Minigolf')).toBe('minigolf');
     expect(resolveGameFromText('Starte das Spiel Minigolf')).toBe('minigolf');

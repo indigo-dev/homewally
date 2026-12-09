@@ -1,4 +1,4 @@
-export type FinanceTab = 'allowance' | 'chores' | 'expenses';
+export type FinanceTab = 'expenses' | 'allowance' | 'chores';
 
 let pending: FinanceTab | undefined;
 const listeners = new Set<(tab: FinanceTab) => void>();

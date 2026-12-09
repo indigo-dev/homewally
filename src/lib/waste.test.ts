@@ -8,6 +8,10 @@ import {
   importWasteFromIcs,
   pruneWasteMember,
   sanitizeWasteSettings,
+  sanitizeWasteState,
+  WASTE_DARK_BODY,
+  WASTE_GREY_BODY,
+  wasteBinBodyColor,
   wasteSettingsStore,
   wasteStore,
   type WasteState,
@@ -206,5 +210,42 @@ describe('waste calendar expansion & member pruning', () => {
     });
     expect(sanitizeWasteSettings({ viewMode: 'horizontal' }).viewMode).toBe('horizontal');
     expect(sanitizeWasteSettings({ viewMode: 'unknown' }).viewMode).toBe('list');
+  });
+
+  it('resolves bin designer variants (full, black/grey body with coloured lid, custom) and sanitizes safely', () => {
+    expect(wasteBinBodyColor({ color: '#eab308' })).toBe('#eab308');
+    expect(wasteBinBodyColor({ color: '#eab308', binStyle: 'full' })).toBe('#eab308');
+    expect(wasteBinBodyColor({ color: '#eab308', binStyle: 'lid-dark' })).toBe(WASTE_DARK_BODY);
+    expect(wasteBinBodyColor({ color: '#2563eb', binStyle: 'lid-grey' })).toBe(WASTE_GREY_BODY);
+    expect(wasteBinBodyColor({ color: '#2563eb', binStyle: 'custom', bodyColor: '#78350f' })).toBe('#78350f');
+
+    const sanitized = sanitizeWasteState({
+      bins: [
+        {
+          id: 'b-lid',
+          kind: 'plastic',
+          name: 'Gelbe Tonne',
+          color: '#eab308',
+          binStyle: 'lid-dark',
+          emblem: 'none',
+          schedule: { kind: 'biweekly', weekday: 4 },
+        },
+        {
+          id: 'b-custom',
+          kind: 'paper',
+          name: 'Papier',
+          color: '#2563eb',
+          binStyle: 'custom',
+          bodyColor: '#475569',
+          schedule: { kind: 'fourweekly', weekday: 3 },
+        },
+      ],
+      putOut: {},
+    });
+    expect(sanitized.bins[0].binStyle).toBe('lid-dark');
+    expect(sanitized.bins[0].emblem).toBe('none');
+    expect(sanitized.bins[0].bodyColor).toBeUndefined();
+    expect(sanitized.bins[1].binStyle).toBe('custom');
+    expect(sanitized.bins[1].bodyColor).toBe('#475569');
   });
 });

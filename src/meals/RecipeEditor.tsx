@@ -26,9 +26,12 @@ export function RecipeEditor({
   const [emoji, setEmoji] = useState(initial.emoji);
   const [color, setColor] = useState(initial.color);
   const [prepMin, setPrepMin] = useState(String(initial.prepMin));
+  const [cookMin, setCookMin] = useState(String(initial.cookMin ?? 0));
   const [servings, setServings] = useState(String(initial.servings));
   const [tags, setTags] = useState<MealTag[]>(initial.tags);
   const [ingredients, setIngredients] = useState<MealIngredient[]>(initial.ingredients);
+  const [steps, setSteps] = useState<string[]>(initial.steps ?? []);
+  const [stepDraft, setStepDraft] = useState('');
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [ingName, setIngName] = useState('');
   const [ingAmount, setIngAmount] = useState('');
@@ -46,19 +49,30 @@ export function RecipeEditor({
     setIngAmount('');
   };
 
+  const addStep = () => {
+    const clean = stepDraft.trim();
+    if (!clean) return;
+    setSteps((cur) => [...cur, clean]);
+    setStepDraft('');
+  };
+
   const canSave = name.trim().length > 0;
 
   const save = () => {
     if (!canSave) return;
+    const parsedCook = Math.max(0, Math.min(360, Math.round(Number(cookMin) || 0)));
+    const cleanSteps = steps.map((s) => s.trim()).filter(Boolean);
     onSave({
       ...initial,
       name: name.trim(),
       emoji,
       color,
-      prepMin: Math.max(5, Math.min(240, Math.round(Number(prepMin) || 25))),
+      prepMin: Math.max(1, Math.min(240, Math.round(Number(prepMin) || 15))),
+      cookMin: parsedCook,
       servings: Math.max(1, Math.min(16, Math.round(Number(servings) || 4))),
       tags,
       ingredients,
+      steps: cleanSteps.length > 0 ? cleanSteps : undefined,
       notes: notes.trim() || undefined,
       builtIn: false,
     });
@@ -124,10 +138,14 @@ export function RecipeEditor({
             </div>
           </div>
 
-          <div className="event-editor-grid">
+          <div className="event-editor-grid meal-time-grid">
             <label className="event-field">
               <span>{t('meals.prepMinLabel')}</span>
-              <input type="number" min={5} max={240} step={5} value={prepMin} onChange={(e) => setPrepMin(e.target.value)} />
+              <input type="number" min={1} max={240} step={5} value={prepMin} onChange={(e) => setPrepMin(e.target.value)} />
+            </label>
+            <label className="event-field">
+              <span>{t('meals.cookMinLabel')}</span>
+              <input type="number" min={0} max={360} step={5} value={cookMin} onChange={(e) => setCookMin(e.target.value)} />
             </label>
             <label className="event-field">
               <span>{t('meals.servingsLabel')}</span>
@@ -212,6 +230,45 @@ export function RecipeEditor({
                   </span>
                 ))}
               </div>
+            )}
+          </div>
+
+          <div className="event-field">
+            <span>{t('meals.stepsLabel')}</span>
+            <div className="meal-ing-add">
+              <input
+                type="text"
+                value={stepDraft}
+                onChange={(e) => setStepDraft(e.target.value)}
+                placeholder={t('meals.stepPlaceholder')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addStep();
+                  }
+                }}
+              />
+              <button type="button" className="btn" disabled={!stepDraft.trim()} onClick={addStep}>
+                +
+              </button>
+            </div>
+            {steps.length > 0 && (
+              <ol className="meal-ed-steps">
+                {steps.map((st, idx) => (
+                  <li key={idx} className="meal-ed-step-row">
+                    <span className="meal-ed-step-num">{idx + 1}.</span>
+                    <span className="meal-ed-step-text">{st}</span>
+                    <button
+                      type="button"
+                      className="icon-btn small"
+                      aria-label={t('common.delete')}
+                      onClick={() => setSteps((cur) => cur.filter((_, i) => i !== idx))}
+                    >
+                      ✕
+                    </button>
+                  </li>
+                ))}
+              </ol>
             )}
           </div>
 

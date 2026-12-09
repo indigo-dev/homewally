@@ -3,7 +3,8 @@ import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
 import { dayKey, fmtTime } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
-import { dueDosesForDay, lowStockMeds, useMeds, type MedLog, type MedSlot, type Medication } from '../../lib/meds';
+import { dueDosesForDay, lowStockMeds, medColorOf, medIconOf, useMeds, type MedLog, type MedSlot, type Medication } from '../../lib/meds';
+import { MedIcon } from '../../meds/MedIcon';
 import { playSound } from '../../lib/sounds';
 import { useStore } from '../../store';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
@@ -113,6 +114,7 @@ function MedsView({
               <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
                 {d.log ? '✓' : ''}
               </span>
+              <MedIcon icon={medIconOf(d.med)} color={medColorOf(d.med)} design={d.med.pillDesign} size={20} className="dw-med-ico" />
               {d.med.memberId && memberById.get(d.med.memberId) && (
                 <Avatar member={memberById.get(d.med.memberId)!} size={20} ring={false} />
               )}
@@ -147,6 +149,7 @@ function MedsView({
             <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
               {d.log ? '✓' : ''}
             </span>
+            <MedIcon icon={medIconOf(d.med)} color={medColorOf(d.med)} design={d.med.pillDesign} size={22} className="dw-med-ico" />
             {d.med.memberId && memberById.get(d.med.memberId) && <Avatar member={memberById.get(d.med.memberId)!} size={22} ring={false} />}
             <span className="dw-med-info">
               <span className="dw-med-name">{d.med.name}</span>

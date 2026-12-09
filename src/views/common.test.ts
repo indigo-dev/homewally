@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CalEvent } from '../types';
 import { bucketEventsByDay, rebasedScrollPos, snapDelta } from './common';
-import { initialDraftRange, minutesToHm, updateDraftRange } from './TimeGridView';
+import { computeSchoolTagPlacement, initialDraftRange, minutesToHm, updateDraftRange } from './TimeGridView';
+import { onCalendarRequest, requestCalendar } from '../lib/calendarNav';
 import { FIVE_MIN_STEPS, formatHm, minuteOptionsFor, splitHm } from '../components/EventEditor';
 
 function ev(key: string, start: Date, end: Date, allDay = false): CalEvent {
@@ -97,5 +98,33 @@ describe('time-grid long-press draft helpers', () => {
     expect(formatHm('14', '35')).toBe('14:35');
     expect(minuteOptionsFor('15')).toEqual(FIVE_MIN_STEPS);
     expect(minuteOptionsFor('17')).toContain('17');
+  });
+});
+
+describe('computeSchoolTagPlacement & calendarNav event deep-link', () => {
+  it('keeps school tag at top when unobstructed and slides below an overlapping morning medication event', () => {
+    expect(computeSchoolTagPlacement(120, 300, 0, 1, [])).toEqual({ top: 3, elevated: false });
+    // Medication at 08:00 (topPx=121..151) overlaps the top of school band (120..420)
+    const shifted = computeSchoolTagPlacement(120, 300, 0, 1, [{ topPx: 121, bottomPx: 151, leftFrac: 0, rightFrac: 1 }]);
+    expect(shifted).toEqual({ top: 35, elevated: false });
+    // Non-overlapping horizontal column leaves tag at top
+    expect(computeSchoolTagPlacement(120, 300, 0, 0.5, [{ topPx: 121, bottomPx: 151, leftFrac: 0.5, rightFrac: 1 }])).toEqual({
+      top: 3,
+      elevated: false,
+    });
+    // Entire band covered -> docks neatly above the band as an elevated tag
+    const fullCover = computeSchoolTagPlacement(120, 60, 0, 1, [{ topPx: 120, bottomPx: 185, leftFrac: 0, rightFrac: 1 }]);
+    expect(fullCover).toEqual({ top: -27, elevated: true });
+  });
+
+  it('delivers event requests through calendarNav for clickable reminder banners', () => {
+    const sample = ev('med-1', new Date(2026, 10, 2, 8, 0), new Date(2026, 10, 2, 8, 30));
+    let received: CalEvent | undefined;
+    requestCalendar({ date: sample.start, event: sample });
+    const unsub = onCalendarRequest((r) => {
+      received = r.event;
+    });
+    unsub();
+    expect(received?.key).toBe('med-1');
   });
 });

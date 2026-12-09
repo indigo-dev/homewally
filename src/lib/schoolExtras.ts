@@ -1,5 +1,5 @@
 import type { CalEvent, DateRange } from '../types';
-import { addDays } from './dates';
+import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 import { registerCalendarProvider } from '../modules/calendarProviders';
@@ -48,27 +48,161 @@ export interface SchoolSupply {
   createdAt: number;
 }
 
+export type SchoolExamKind = 'exam' | 'presentation';
+
+export interface PresentationSteps {
+  topic: boolean;
+  research: boolean;
+  slides: boolean;
+  practiced: boolean;
+}
+
+export interface StudySessionSlot {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:MM */
+  time: string;
+  durationMin: number;
+  topic?: string;
+  done: boolean;
+}
+
+export interface SchoolStudyPlan {
+  daysBefore: number;
+  durationMin: number;
+  /** HH:MM default study time */
+  time: string;
+  sessions: StudySessionSlot[];
+}
+
 export interface SchoolExam {
   id: string;
   title: string;
   /** YYYY-MM-DD */
   date: string;
+  kind?: SchoolExamKind;
   memberId?: string;
   subjectId?: string;
   notes?: string;
+  /** Optional achieved grade (1.0 .. 6.0) once returned */
+  grade?: number;
+  presentationSteps?: PresentationSteps;
+  studyPlan?: SchoolStudyPlan;
   createdAt: number;
+}
+
+export interface SchoolHomework {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD */
+  dueDate: string;
+  memberId?: string;
+  subjectId?: string;
+  notes?: string;
+  done: boolean;
+  showInCalendar?: boolean;
+  createdAt: number;
+}
+
+export interface SchoolTeacher {
+  id: string;
+  memberId: string;
+  name: string;
+  subjectIds: string[];
+  isClassTeacher: boolean;
+  room?: string;
+  note?: string;
+}
+
+export type SchoolGradeKind = 'written' | 'oral' | 'presentation';
+
+export interface SchoolGrade {
+  id: string;
+  memberId: string;
+  subjectId: string;
+  /** German scale 1.0 (best) .. 6.0 (worst), supports +/- steps like 1.3, 1.7, 2.3 */
+  value: number;
+  kind: SchoolGradeKind;
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Optional link to an exam/presentation */
+  examId?: string;
+}
+
+export interface SchoolReportCard {
+  id: string;
+  memberId: string;
+  /** e.g. "2025/26 Halbjahr" or "2025/26 Endjahr" */
+  title: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** subjectId -> numeric grade (1.0 .. 6.0) */
+  grades: Record<string, number>;
 }
 
 export interface SchoolExtrasState {
   supplies: SchoolSupply[];
   exams: SchoolExam[];
+  homework: SchoolHomework[];
+  teachers: SchoolTeacher[];
+  grades: SchoolGrade[];
+  reportCards: SchoolReportCard[];
   /** subjectId -> short packing reminder (e.g. "Hallenschuhe & Trinkflasche") */
   packHints: Record<string, string>;
   /** Automatically sync needed school supplies into the Shopping list under a dedicated "School" category. */
   syncSuppliesToShopping?: boolean;
 }
 
+/** Curated German school grade options for 1-tap pill selection (1+ through 6). */
+export const GRADE_PILLS: readonly { value: number; label: string }[] = [
+  { value: 0.7, label: '1+' },
+  { value: 1.0, label: '1' },
+  { value: 1.3, label: '1−' },
+  { value: 1.7, label: '2+' },
+  { value: 2.0, label: '2' },
+  { value: 2.3, label: '2−' },
+  { value: 2.7, label: '3+' },
+  { value: 3.0, label: '3' },
+  { value: 3.3, label: '3−' },
+  { value: 3.7, label: '4+' },
+  { value: 4.0, label: '4' },
+  { value: 4.3, label: '4−' },
+  { value: 4.7, label: '5+' },
+  { value: 5.0, label: '5' },
+  { value: 5.3, label: '5−' },
+  { value: 6.0, label: '6' },
+];
+
+export const REPORT_CARD_GRADES: readonly number[] = [1, 2, 3, 4, 5, 6];
+
+export function formatGrade(value: number): string {
+  const exact = GRADE_PILLS.find((g) => Math.abs(g.value - value) < 0.04);
+  if (exact) return exact.label;
+  return value.toFixed(1).replace('.', ',');
+}
+
+export function formatAverage(value: number): string {
+  return value.toFixed(2).replace('.', ',');
+}
+
+export function gradeColor(value: number): string {
+  if (value <= 1.5) return '#10b981';
+  if (value <= 2.5) return '#22c55e';
+  if (value <= 3.5) return '#f59e0b';
+  if (value <= 4.5) return '#f97316';
+  return '#ef4444';
+}
+
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HM_RE = /^\d{2}:\d{2}$/;
+
+function clampGrade(n: unknown): number | undefined {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return undefined;
+  if (n < 0.7 || n > 6) return undefined;
+  return Math.round(n * 10) / 10;
+}
 
 function parseSupply(raw: unknown): SchoolSupply | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
@@ -85,26 +219,147 @@ function parseSupply(raw: unknown): SchoolSupply | null {
   };
 }
 
+function parseStudySession(raw: unknown): StudySessionSlot | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
+  const date = typeof raw.date === 'string' && YMD_RE.test(raw.date) ? raw.date : '';
+  if (!date) return null;
+  const time = typeof raw.time === 'string' && HM_RE.test(raw.time) ? raw.time : '16:00';
+  const durationMin =
+    typeof raw.durationMin === 'number' && Number.isFinite(raw.durationMin) ? Math.max(10, Math.min(240, Math.round(raw.durationMin))) : 30;
+  return {
+    id: raw.id,
+    date,
+    time,
+    durationMin,
+    topic: typeof raw.topic === 'string' && raw.topic.trim() ? raw.topic.trim() : undefined,
+    done: raw.done === true,
+  };
+}
+
+function parseStudyPlan(raw: unknown): SchoolStudyPlan | undefined {
+  if (!isRecord(raw)) return undefined;
+  const sessions = Array.isArray(raw.sessions) ? raw.sessions.map(parseStudySession).filter((x): x is StudySessionSlot => !!x) : [];
+  const daysBefore =
+    typeof raw.daysBefore === 'number' && Number.isFinite(raw.daysBefore) ? Math.max(1, Math.min(30, Math.round(raw.daysBefore))) : 5;
+  const durationMin =
+    typeof raw.durationMin === 'number' && Number.isFinite(raw.durationMin) ? Math.max(10, Math.min(180, Math.round(raw.durationMin))) : 30;
+  const time = typeof raw.time === 'string' && HM_RE.test(raw.time) ? raw.time : '16:00';
+  return { daysBefore, durationMin, time, sessions };
+}
+
+function parsePresentationSteps(raw: unknown): PresentationSteps | undefined {
+  if (!isRecord(raw)) return undefined;
+  return {
+    topic: raw.topic === true,
+    research: raw.research === true,
+    slides: raw.slides === true,
+    practiced: raw.practiced === true,
+  };
+}
+
 function parseExam(raw: unknown): SchoolExam | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
   const title = typeof raw.title === 'string' ? raw.title.trim() : '';
   const date = typeof raw.date === 'string' && YMD_RE.test(raw.date) ? raw.date : '';
   if (!title || !date) return null;
+  const kind: SchoolExamKind | undefined = raw.kind === 'presentation' ? 'presentation' : raw.kind === 'exam' ? 'exam' : undefined;
   return {
     id: raw.id,
     title,
     date,
+    kind,
     memberId: typeof raw.memberId === 'string' && raw.memberId ? raw.memberId : undefined,
     subjectId: typeof raw.subjectId === 'string' && raw.subjectId ? raw.subjectId : undefined,
     notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined,
+    grade: clampGrade(raw.grade),
+    presentationSteps: parsePresentationSteps(raw.presentationSteps),
+    studyPlan: parseStudyPlan(raw.studyPlan),
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
   };
+}
+
+function parseHomework(raw: unknown): SchoolHomework | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  const dueDate = typeof raw.dueDate === 'string' && YMD_RE.test(raw.dueDate) ? raw.dueDate : '';
+  if (!title || !dueDate) return null;
+  return {
+    id: raw.id,
+    title,
+    dueDate,
+    memberId: typeof raw.memberId === 'string' && raw.memberId ? raw.memberId : undefined,
+    subjectId: typeof raw.subjectId === 'string' && raw.subjectId ? raw.subjectId : undefined,
+    notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined,
+    done: raw.done === true,
+    showInCalendar: raw.showInCalendar === true,
+    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+  };
+}
+
+function parseTeacher(raw: unknown): SchoolTeacher | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
+  const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+  const memberId = typeof raw.memberId === 'string' ? raw.memberId : '';
+  if (!name || !memberId) return null;
+  const subjectIds = Array.isArray(raw.subjectIds)
+    ? [...new Set(raw.subjectIds.filter((s): s is string => typeof s === 'string' && s.length > 0))]
+    : [];
+  return {
+    id: raw.id,
+    memberId,
+    name,
+    subjectIds,
+    isClassTeacher: raw.isClassTeacher === true,
+    room: typeof raw.room === 'string' && raw.room.trim() ? raw.room.trim() : undefined,
+    note: typeof raw.note === 'string' && raw.note.trim() ? raw.note.trim() : undefined,
+  };
+}
+
+function parseGrade(raw: unknown): SchoolGrade | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
+  const memberId = typeof raw.memberId === 'string' ? raw.memberId : '';
+  const subjectId = typeof raw.subjectId === 'string' ? raw.subjectId : '';
+  const value = clampGrade(raw.value);
+  const date = typeof raw.date === 'string' && YMD_RE.test(raw.date) ? raw.date : '';
+  if (!memberId || !subjectId || value == null || !date) return null;
+  const kind: SchoolGradeKind = raw.kind === 'oral' || raw.kind === 'presentation' ? raw.kind : 'written';
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  return {
+    id: raw.id,
+    memberId,
+    subjectId,
+    value,
+    kind,
+    title,
+    date,
+    examId: typeof raw.examId === 'string' && raw.examId ? raw.examId : undefined,
+  };
+}
+
+function parseReportCard(raw: unknown): SchoolReportCard | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
+  const memberId = typeof raw.memberId === 'string' ? raw.memberId : '';
+  const title = typeof raw.title === 'string' ? raw.title.trim() : '';
+  const date = typeof raw.date === 'string' && YMD_RE.test(raw.date) ? raw.date : '';
+  if (!memberId || !title || !date) return null;
+  const grades: Record<string, number> = {};
+  if (isRecord(raw.grades)) {
+    for (const [sub, val] of Object.entries(raw.grades)) {
+      const clamped = clampGrade(val);
+      if (sub && clamped != null) grades[sub] = clamped;
+    }
+  }
+  return { id: raw.id, memberId, title, date, grades };
 }
 
 function parseState(raw: unknown): SchoolExtrasState {
   const r = isRecord(raw) ? raw : {};
   const supplies = Array.isArray(r.supplies) ? r.supplies.map(parseSupply).filter((s): s is SchoolSupply => !!s) : [];
   const exams = Array.isArray(r.exams) ? r.exams.map(parseExam).filter((e): e is SchoolExam => !!e) : [];
+  const homework = Array.isArray(r.homework) ? r.homework.map(parseHomework).filter((h): h is SchoolHomework => !!h) : [];
+  const teachers = Array.isArray(r.teachers) ? r.teachers.map(parseTeacher).filter((x): x is SchoolTeacher => !!x) : [];
+  const grades = Array.isArray(r.grades) ? r.grades.map(parseGrade).filter((x): x is SchoolGrade => !!x) : [];
+  const reportCards = Array.isArray(r.reportCards) ? r.reportCards.map(parseReportCard).filter((x): x is SchoolReportCard => !!x) : [];
   const packHints: Record<string, string> = {};
   if (isRecord(r.packHints)) {
     for (const [k, v] of Object.entries(r.packHints)) {
@@ -114,6 +369,10 @@ function parseState(raw: unknown): SchoolExtrasState {
   return {
     supplies,
     exams,
+    homework,
+    teachers,
+    grades,
+    reportCards,
     packHints,
     syncSuppliesToShopping: r.syncSuppliesToShopping === true,
   };
@@ -142,6 +401,8 @@ export function supplyEmojiFor(name: string): string {
 export const schoolExtrasStore = persisted<SchoolExtrasState>(KEY, parseState);
 
 export const schoolShoppingItemId = (supplyId: string) => `ext:school:${supplyId}`;
+
+/* ------------------------------------------------------------------ Supplies */
 
 export function addSchoolSupply(item: Omit<SchoolSupply, 'id' | 'createdAt' | 'status'>): SchoolSupply {
   const entry: SchoolSupply = {
@@ -198,21 +459,365 @@ export function setSyncSuppliesToShopping(enabled: boolean): void {
   }
 }
 
+/* ------------------------------------------------------------------ Exams, Presentations & Study Planner */
+
+/** Builds an evenly spaced study plan ending the day before the exam/presentation. */
+export function buildStudyPlan(
+  examDate: string,
+  daysBefore: number,
+  sessionCount: number,
+  durationMin: number,
+  time = '16:00',
+  today = new Date(),
+): SchoolStudyPlan {
+  const [y, m, d] = examDate.split('-').map(Number);
+  const examDay = new Date(y, m - 1, d);
+  const minDay = startOfDay(today);
+  const startDay = new Date(Math.max(minDay.getTime(), addDays(examDay, -Math.max(1, daysBefore)).getTime()));
+  const endDay = addDays(examDay, -1);
+  const spanDays = Math.max(0, Math.round((endDay.getTime() - startDay.getTime()) / 86_400_000));
+  const count = Math.max(1, Math.min(14, Math.min(sessionCount, spanDays + 1)));
+
+  const sessions: StudySessionSlot[] = [];
+  for (let i = 0; i < count; i++) {
+    const offset = count === 1 ? spanDays : Math.round((i * spanDays) / (count - 1));
+    const slotDay = addDays(startDay, offset);
+    sessions.push({
+      id: uid(),
+      date: dayKey(slotDay),
+      time: HM_RE.test(time) ? time : '16:00',
+      durationMin: Math.max(10, Math.min(180, Math.round(durationMin))),
+      done: false,
+    });
+  }
+  return {
+    daysBefore: Math.max(1, Math.round(daysBefore)),
+    durationMin: Math.max(10, Math.min(180, Math.round(durationMin))),
+    time: HM_RE.test(time) ? time : '16:00',
+    sessions,
+  };
+}
+
 export function addSchoolExam(exam: Omit<SchoolExam, 'id' | 'createdAt'>): SchoolExam {
   const entry: SchoolExam = {
     ...exam,
     id: uid(),
     title: exam.title.trim(),
     notes: exam.notes?.trim() || undefined,
+    presentationSteps:
+      exam.kind === 'presentation'
+        ? (exam.presentationSteps ?? { topic: true, research: false, slides: false, practiced: false })
+        : undefined,
     createdAt: Date.now(),
   };
   schoolExtrasStore.set((s) => ({ ...s, exams: [...s.exams, entry].sort((a, b) => a.date.localeCompare(b.date)) }));
   return entry;
 }
 
+export function updateSchoolExam(id: string, patch: Partial<Omit<SchoolExam, 'id' | 'createdAt'>>): void {
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    exams: s.exams.map((x) => (x.id === id ? { ...x, ...patch } : x)).sort((a, b) => a.date.localeCompare(b.date)),
+  }));
+}
+
+export function toggleStudySession(examId: string, sessionId: string): boolean {
+  let nextDone = false;
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    exams: s.exams.map((x) => {
+      if (x.id !== examId || !x.studyPlan) return x;
+      return {
+        ...x,
+        studyPlan: {
+          ...x.studyPlan,
+          sessions: x.studyPlan.sessions.map((slot) => {
+            if (slot.id !== sessionId) return slot;
+            nextDone = !slot.done;
+            return { ...slot, done: nextDone };
+          }),
+        },
+      };
+    }),
+  }));
+  return nextDone;
+}
+
+export function togglePresentationStep(examId: string, step: keyof PresentationSteps): boolean {
+  let nextVal = false;
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    exams: s.exams.map((x) => {
+      if (x.id !== examId) return x;
+      const cur = x.presentationSteps ?? { topic: true, research: false, slides: false, practiced: false };
+      nextVal = !cur[step];
+      return { ...x, presentationSteps: { ...cur, [step]: nextVal } };
+    }),
+  }));
+  return nextVal;
+}
+
+/** Records a grade directly on an exam/presentation and syncs it to `grades` when member & subject are set. */
+export function setExamGrade(examId: string, value: number | undefined): void {
+  const clamped = value != null ? clampGrade(value) : undefined;
+  schoolExtrasStore.set((s) => {
+    const exam = s.exams.find((x) => x.id === examId);
+    if (!exam) return s;
+    const exams = s.exams.map((x) => (x.id === examId ? { ...x, grade: clamped } : x));
+    let grades = s.grades;
+    if (exam.memberId && exam.subjectId) {
+      const existing = grades.find((g) => g.examId === examId);
+      if (clamped == null) {
+        grades = grades.filter((g) => g.examId !== examId);
+      } else if (existing) {
+        grades = grades.map((g) => (g.examId === examId ? { ...g, value: clamped } : g));
+      } else {
+        grades = [
+          {
+            id: uid(),
+            memberId: exam.memberId,
+            subjectId: exam.subjectId,
+            value: clamped,
+            kind: exam.kind === 'presentation' ? 'presentation' : 'written',
+            title: exam.title,
+            date: exam.date,
+            examId: exam.id,
+          },
+          ...grades,
+        ];
+      }
+    }
+    return { ...s, exams, grades };
+  });
+}
+
 export function removeSchoolExam(id: string): void {
   schoolExtrasStore.set((s) => ({ ...s, exams: s.exams.filter((x) => x.id !== id) }));
 }
+
+/* ------------------------------------------------------------------ Homework */
+
+export function addSchoolHomework(hw: Omit<SchoolHomework, 'id' | 'createdAt' | 'done'>): SchoolHomework {
+  const entry: SchoolHomework = {
+    ...hw,
+    id: uid(),
+    title: hw.title.trim(),
+    notes: hw.notes?.trim() || undefined,
+    done: false,
+    createdAt: Date.now(),
+  };
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    homework: [...s.homework, entry].sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
+  }));
+  return entry;
+}
+
+export function toggleSchoolHomework(id: string): boolean {
+  let nextDone = false;
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    homework: s.homework.map((h) => {
+      if (h.id !== id) return h;
+      nextDone = !h.done;
+      return { ...h, done: nextDone };
+    }),
+  }));
+  return nextDone;
+}
+
+export function removeSchoolHomework(id: string): void {
+  schoolExtrasStore.set((s) => ({ ...s, homework: s.homework.filter((h) => h.id !== id) }));
+}
+
+/* ------------------------------------------------------------------ Teachers */
+
+export function upsertSchoolTeacher(teacher: Omit<SchoolTeacher, 'id'> & { id?: string }): SchoolTeacher {
+  const entry: SchoolTeacher = {
+    id: teacher.id || uid(),
+    memberId: teacher.memberId,
+    name: teacher.name.trim(),
+    subjectIds: [...new Set(teacher.subjectIds)],
+    isClassTeacher: teacher.isClassTeacher,
+    room: teacher.room?.trim() || undefined,
+    note: teacher.note?.trim() || undefined,
+  };
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    teachers: s.teachers.some((x) => x.id === entry.id) ? s.teachers.map((x) => (x.id === entry.id ? entry : x)) : [...s.teachers, entry],
+  }));
+  return entry;
+}
+
+export function toggleClassTeacher(id: string): boolean {
+  let next = false;
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    teachers: s.teachers.map((x) => {
+      if (x.id !== id) return x;
+      next = !x.isClassTeacher;
+      return { ...x, isClassTeacher: next };
+    }),
+  }));
+  return next;
+}
+
+export function removeSchoolTeacher(id: string): void {
+  schoolExtrasStore.set((s) => ({ ...s, teachers: s.teachers.filter((x) => x.id !== id) }));
+}
+
+/** Finds teachers assigned to a given child + subject (optional). */
+export function teachersForSubject(teachers: readonly SchoolTeacher[], memberId: string, subjectId: string): SchoolTeacher[] {
+  return teachers.filter((t) => t.memberId === memberId && t.subjectIds.includes(subjectId));
+}
+
+export function classTeachersForMember(teachers: readonly SchoolTeacher[], memberId: string): SchoolTeacher[] {
+  return teachers.filter((t) => t.memberId === memberId && t.isClassTeacher);
+}
+
+/* ------------------------------------------------------------------ Grades, Report Cards & Trend Engine */
+
+export function addSchoolGrade(grade: Omit<SchoolGrade, 'id'>): SchoolGrade {
+  const entry: SchoolGrade = {
+    ...grade,
+    id: uid(),
+    title: grade.title.trim(),
+    value: clampGrade(grade.value) ?? 3,
+  };
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    grades: [entry, ...s.grades].sort((a, b) => b.date.localeCompare(a.date)),
+  }));
+  return entry;
+}
+
+export function removeSchoolGrade(id: string): void {
+  schoolExtrasStore.set((s) => ({ ...s, grades: s.grades.filter((g) => g.id !== id) }));
+}
+
+export function upsertReportCard(rc: Omit<SchoolReportCard, 'id'> & { id?: string }): SchoolReportCard {
+  const cleanGrades: Record<string, number> = {};
+  for (const [sub, val] of Object.entries(rc.grades)) {
+    const c = clampGrade(val);
+    if (sub && c != null) cleanGrades[sub] = c;
+  }
+  const entry: SchoolReportCard = {
+    id: rc.id || uid(),
+    memberId: rc.memberId,
+    title: rc.title.trim(),
+    date: rc.date,
+    grades: cleanGrades,
+  };
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    reportCards: (s.reportCards.some((x) => x.id === entry.id)
+      ? s.reportCards.map((x) => (x.id === entry.id ? entry : x))
+      : [...s.reportCards, entry]
+    ).sort((a, b) => a.date.localeCompare(b.date)),
+  }));
+  return entry;
+}
+
+export function removeReportCard(id: string): void {
+  schoolExtrasStore.set((s) => ({ ...s, reportCards: s.reportCards.filter((x) => x.id !== id) }));
+}
+
+export interface SubjectGradeSummary {
+  subjectId: string;
+  currentAvg: number | null;
+  writtenAvg: number | null;
+  oralAvg: number | null;
+  lastReportGrade: number | null;
+  /** Positive means improved (e.g. +0.5 when moving from 2.5 to 2.0 on German 1..6 scale) */
+  delta: number | null;
+  entries: SchoolGrade[];
+}
+
+export interface MemberGradesOverview {
+  currentOverall: number | null;
+  lastReportOverall: number | null;
+  lastReportTitle: string | null;
+  /** Positive = improved vs last report card (German scale: lower number is better!) */
+  overallDelta: number | null;
+  bySubject: SubjectGradeSummary[];
+  /** Chronological report card averages + current running average for sparkline visualization */
+  timeline: { label: string; avg: number; isCurrent?: boolean }[];
+}
+
+const avg = (nums: number[]): number | null =>
+  nums.length ? Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 100) / 100 : null;
+
+export function reportCardAverage(rc: SchoolReportCard): number | null {
+  return avg(Object.values(rc.grades));
+}
+
+/**
+ * Computes per-subject and overall grade averages plus motivating trends vs. the most recent report card.
+ * German grading convention: 1.0 is best, 6.0 is worst, so moving 2.5 -> 2.0 gives `delta = +0.5` (improvement).
+ * When a subject has both written (exams) and oral/presentation grades, they are weighted 50/50.
+ */
+export function computeMemberGrades(
+  memberId: string,
+  allGrades: readonly SchoolGrade[],
+  allReportCards: readonly SchoolReportCard[],
+): MemberGradesOverview {
+  const memberGrades = allGrades.filter((g) => g.memberId === memberId);
+  const memberReports = allReportCards.filter((r) => r.memberId === memberId).sort((a, b) => a.date.localeCompare(b.date));
+  const latestReport = memberReports[memberReports.length - 1];
+
+  const subjectIds = new Set<string>();
+  for (const g of memberGrades) subjectIds.add(g.subjectId);
+  if (latestReport) {
+    for (const sub of Object.keys(latestReport.grades)) subjectIds.add(sub);
+  }
+
+  const bySubject: SubjectGradeSummary[] = [];
+  for (const subjectId of subjectIds) {
+    const entries = memberGrades.filter((g) => g.subjectId === subjectId).sort((a, b) => b.date.localeCompare(a.date));
+    const written = entries.filter((e) => e.kind === 'written').map((e) => e.value);
+    const oral = entries.filter((e) => e.kind !== 'written').map((e) => e.value);
+    const writtenAvg = avg(written);
+    const oralAvg = avg(oral);
+    const currentAvg =
+      writtenAvg != null && oralAvg != null ? Math.round(((writtenAvg + oralAvg) / 2) * 100) / 100 : (writtenAvg ?? oralAvg);
+
+    const lastReportGrade = latestReport?.grades[subjectId] ?? null;
+    const delta = currentAvg != null && lastReportGrade != null ? Math.round((lastReportGrade - currentAvg) * 100) / 100 : null;
+    bySubject.push({ subjectId, currentAvg, writtenAvg, oralAvg, lastReportGrade, delta, entries });
+  }
+
+  bySubject.sort((a, b) => {
+    const avA = a.currentAvg ?? a.lastReportGrade ?? 9;
+    const avB = b.currentAvg ?? b.lastReportGrade ?? 9;
+    return avA - avB;
+  });
+
+  const activeSubjectAvgs = bySubject.map((s) => s.currentAvg).filter((n): n is number => n != null);
+  const currentOverall = avg(activeSubjectAvgs);
+  const lastReportOverall = latestReport ? reportCardAverage(latestReport) : null;
+  const overallDelta =
+    currentOverall != null && lastReportOverall != null ? Math.round((lastReportOverall - currentOverall) * 100) / 100 : null;
+
+  const timeline: { label: string; avg: number; isCurrent?: boolean }[] = [];
+  for (const rc of memberReports) {
+    const a = reportCardAverage(rc);
+    if (a != null) timeline.push({ label: rc.title, avg: a });
+  }
+  if (currentOverall != null) {
+    timeline.push({ label: t('schoolExtras.currentTermShort'), avg: currentOverall, isCurrent: true });
+  }
+
+  return {
+    currentOverall,
+    lastReportOverall,
+    lastReportTitle: latestReport?.title ?? null,
+    overallDelta,
+    bySubject,
+    timeline,
+  };
+}
+
+/* ------------------------------------------------------------------ Pack Hints & Pruning */
 
 export function setPackHint(subjectId: string, hint: string): void {
   const clean = hint.trim();
@@ -229,6 +834,10 @@ export function pruneSchoolExtrasMember(memberId: string): void {
     ...s,
     supplies: s.supplies.map((x) => (x.memberId === memberId ? { ...x, memberId: undefined } : x)),
     exams: s.exams.map((x) => (x.memberId === memberId ? { ...x, memberId: undefined } : x)),
+    homework: s.homework.map((x) => (x.memberId === memberId ? { ...x, memberId: undefined } : x)),
+    teachers: s.teachers.filter((x) => x.memberId !== memberId),
+    grades: s.grades.filter((x) => x.memberId !== memberId),
+    reportCards: s.reportCards.filter((x) => x.memberId !== memberId),
   }));
 }
 
@@ -242,7 +851,21 @@ export function useSchoolExtras() {
     clearNeededSupplies: clearNeededSchoolSupplies,
     setSyncSuppliesToShopping,
     addExam: addSchoolExam,
+    updateExam: updateSchoolExam,
+    toggleStudySession,
+    togglePresentationStep,
+    setExamGrade,
     removeExam: removeSchoolExam,
+    addHomework: addSchoolHomework,
+    toggleHomework: toggleSchoolHomework,
+    removeHomework: removeSchoolHomework,
+    upsertTeacher: upsertSchoolTeacher,
+    toggleClassTeacher,
+    removeTeacher: removeSchoolTeacher,
+    addGrade: addSchoolGrade,
+    removeGrade: removeSchoolGrade,
+    upsertReportCard,
+    removeReportCard,
     setPackHint,
   };
 }
@@ -260,37 +883,89 @@ export function packHintsForSubjects(subjectIds: readonly (string | null | undef
   return out;
 }
 
-/** Expands school exams into all-day Calendar events via the standardized MiniAppCalendarProvider. */
-export function expandSchoolExams(exams: SchoolExam[], range: DateRange): CalEvent[] {
-  if (exams.length === 0) return [];
+/* ------------------------------------------------------------------ Calendar Integration */
+
+/** Expands exams, presentations, study-plan sessions, and opt-in homework into Calendar events. */
+export function expandSchoolEvents(state: Pick<SchoolExtrasState, 'exams' | 'homework'>, range: DateRange): CalEvent[] {
   const calName = t('nav.timetable');
   const out: CalEvent[] = [];
-  for (const ex of exams) {
+
+  for (const ex of state.exams) {
     const [y, m, d] = ex.date.split('-').map(Number);
+    const start = new Date(y, m - 1, d);
+    const end = addDays(start, 1);
+    const icon = ex.kind === 'presentation' ? '🎤' : '📝';
+    if (end > range.start && start < range.end) {
+      out.push({
+        key: `school-exam:${ex.id}`,
+        title: `${icon} ${ex.title}`,
+        start,
+        end,
+        allDay: true,
+        notes: ex.notes,
+        calendarName: calName,
+        sourceModuleId: 'timetable',
+        memberIds: ex.memberId ? [ex.memberId] : [],
+      });
+    }
+
+    // Study plan timed blocks
+    if (ex.studyPlan) {
+      for (const slot of ex.studyPlan.sessions) {
+        const [sy, sm, sd] = slot.date.split('-').map(Number);
+        const [hh, mm] = slot.time.split(':').map(Number);
+        const sStart = new Date(sy, sm - 1, sd, hh, mm);
+        const sEnd = new Date(sStart.getTime() + slot.durationMin * 60_000);
+        if (sEnd <= range.start || sStart >= range.end) continue;
+        const prefix = slot.done ? '✓ 📖' : '📖';
+        out.push({
+          key: `school-study:${ex.id}:${slot.id}`,
+          title: `${prefix} ${t('schoolExtras.calendarStudyTitle', { title: ex.title })}`,
+          start: sStart,
+          end: sEnd,
+          allDay: false,
+          notes: slot.topic || ex.notes,
+          calendarName: calName,
+          sourceModuleId: 'timetable',
+          memberIds: ex.memberId ? [ex.memberId] : [],
+        });
+      }
+    }
+  }
+
+  for (const hw of state.homework) {
+    if (!hw.showInCalendar || hw.done) continue;
+    const [y, m, d] = hw.dueDate.split('-').map(Number);
     const start = new Date(y, m - 1, d);
     const end = addDays(start, 1);
     if (end <= range.start || start >= range.end) continue;
     out.push({
-      key: `school-exam:${ex.id}`,
-      title: `📝 ${ex.title}`,
+      key: `school-hw:${hw.id}`,
+      title: `📚 ${hw.title}`,
       start,
       end,
       allDay: true,
-      notes: ex.notes,
+      notes: hw.notes,
       calendarName: calName,
       sourceModuleId: 'timetable',
-      memberIds: ex.memberId ? [ex.memberId] : [],
+      memberIds: hw.memberId ? [hw.memberId] : [],
     });
   }
+
   return out;
 }
 
-// Register School exams with standardized Calendar provider
+/** Kept as an alias for existing callers/tests. */
+export function expandSchoolExams(exams: SchoolExam[], range: DateRange): CalEvent[] {
+  return expandSchoolEvents({ exams, homework: [] }, range);
+}
+
+// Register School exams, presentations, study plans & opt-in homework with standardized Calendar provider
 registerCalendarProvider({
   moduleId: 'timetable',
   subscribe: (fn) => schoolExtrasStore.subscribe(fn),
-  getSnapshot: () => schoolExtrasStore.get().exams,
-  expand: (range) => expandSchoolExams(schoolExtrasStore.get().exams, range),
+  getSnapshot: () => schoolExtrasStore.get(),
+  expand: (range) => expandSchoolEvents(schoolExtrasStore.get(), range),
 });
 
 // Register School supplies & custom "School" category with the generic Shopping collector

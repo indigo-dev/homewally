@@ -26,6 +26,7 @@ import { TrainingWidget } from './TrainingWidget';
 import { StudyWidget } from './StudyWidget';
 import { DeparturesWidget } from './DeparturesWidget';
 import { FinanceWidget } from './FinanceWidget';
+import { PreppingWidget } from './PreppingWidget';
 import { PhotosWidget } from './PhotosWidget';
 import { HolidaysWidget } from './HolidaysWidget';
 import { FamilyWidget } from './FamilyWidget';
@@ -62,6 +63,7 @@ export const WIDGET_COMPONENTS: Record<WidgetType, ComponentType<WidgetProps>> =
   study: memo(StudyWidget),
   departures: memo(DeparturesWidget),
   finance: memo(FinanceWidget),
+  prepping: memo(PreppingWidget),
   photos: memo(PhotosWidget),
   holidays: memo(HolidaysWidget),
   family: memo(FamilyWidget),

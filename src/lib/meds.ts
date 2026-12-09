@@ -12,6 +12,76 @@ const MAX_LOG_DAYS = 60;
 export const MED_SLOTS = ['morning', 'noon', 'evening', 'night'] as const;
 export type MedSlot = (typeof MED_SLOTS)[number];
 
+export const MED_ICON_IDS = [
+  'capsule',
+  'capsule-soft',
+  'tablet-round',
+  'tablet-oval',
+  'tablet-double',
+  'effervescent',
+  'drops',
+  'syrup',
+  'spray',
+  'inhaler',
+  'ointment',
+  'eyedrops',
+  'patch',
+  'syringe',
+  'sachet',
+  'herbal',
+] as const;
+export type MedIconId = (typeof MED_ICON_IDS)[number];
+
+export const MED_ICON_COLORS = [
+  '#0ea5e9',
+  '#e11d48',
+  '#f97316',
+  '#f59e0b',
+  '#10b981',
+  '#14b8a6',
+  '#6366f1',
+  '#8b5cf6',
+  '#ec4899',
+  '#64748b',
+] as const;
+
+export const MED_PILL_SHAPES = ['round', 'oval', 'capsule', 'diamond', 'triangle'] as const;
+export type MedPillShape = (typeof MED_PILL_SHAPES)[number];
+
+export const MED_PILL_TEXTURES = ['plain', 'scored', 'cross', 'split', 'speckled', 'ring'] as const;
+export type MedPillTexture = (typeof MED_PILL_TEXTURES)[number];
+
+export interface MedPillDesign {
+  shape: MedPillShape;
+  texture: MedPillTexture;
+  color1: string;
+  color2?: string;
+}
+
+export const MED_PILL_COLORS = [
+  '#f8fafc',
+  '#fef3c7',
+  '#facc15',
+  '#fb923c',
+  '#ef4444',
+  '#f472b6',
+  '#a78bfa',
+  '#38bdf8',
+  '#2563eb',
+  '#34d399',
+  '#2dd4bf',
+  '#94a3b8',
+] as const;
+
+export function pillUsesSecondColor(shape: MedPillShape, texture: MedPillTexture): boolean {
+  return shape === 'capsule' || texture === 'split' || texture === 'speckled';
+}
+
+const MED_ICON_SET = new Set<string>(MED_ICON_IDS);
+const PILL_SHAPE_SET = new Set<string>(MED_PILL_SHAPES);
+const PILL_TEXTURE_SET = new Set<string>(MED_PILL_TEXTURES);
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
 export const DEFAULT_SLOT_TIMES: Record<MedSlot, string> = {
   morning: '08:00',
   noon: '12:30',
@@ -38,12 +108,49 @@ export interface Medication {
   id: string;
   name: string;
   dosage: string;
+  /** Pictorial icon from the Medication Icon Pack. */
+  icon?: MedIconId;
+  /** Accent color of the medication icon (matches the real pill/pack). */
+  color?: string;
+  /** Optional custom pill/capsule built with the Pill Designer (overrides icon pack). */
+  pillDesign?: MedPillDesign;
   memberId?: string;
   notes?: string;
   active: boolean;
   schedule: MedSchedule;
   stock?: MedStock;
   createdAt: number;
+}
+
+/** Smart pictorial default when a legacy medication has no explicit icon yet. */
+export function medIconOf(med: Pick<Medication, 'icon' | 'name' | 'dosage' | 'schedule'>): MedIconId {
+  if (med.icon && MED_ICON_SET.has(med.icon)) return med.icon;
+  const text = `${med.name} ${med.dosage}`.toLowerCase();
+  if (/tropfen|drop|pipett/.test(text)) return /auge|eye/.test(text) ? 'eyedrops' : 'drops';
+  if (/spray|nasen|rachen/.test(text)) return 'spray';
+  if (/inhal|asthma|hub|puff/.test(text)) return 'inhaler';
+  if (/salbe|creme|gel|cream|ointment/.test(text)) return 'ointment';
+  if (/saft|sirup|syrup|ml\b/.test(text)) return 'syrup';
+  if (/brause|effervesc|magnesium/.test(text)) return 'effervescent';
+  if (/pflaster|patch/.test(text)) return 'patch';
+  if (/spritz|pen|insulin|inject/.test(text)) return 'syringe';
+  if (/pulver|granulat|beutel|sachet/.test(text)) return 'sachet';
+  if (/vitamin d|omega|öl|oil|softgel/.test(text)) return 'capsule-soft';
+  if (/tablett|tablet|dragee|mg\b/.test(text)) return 'tablet-round';
+  if (/pflanz|kraut|herb|baldrian|johanniskraut/.test(text)) return 'herbal';
+  return med.schedule.kind === 'prn' ? 'tablet-oval' : 'capsule';
+}
+
+export function medColorOf(med: Pick<Medication, 'color' | 'icon' | 'name' | 'dosage' | 'schedule'>): string {
+  if (med.color) return med.color;
+  const icon = medIconOf(med);
+  if (icon === 'capsule-soft') return '#f59e0b';
+  if (icon === 'effervescent' || icon === 'drops' || icon === 'eyedrops') return '#0ea5e9';
+  if (icon === 'herbal' || icon === 'inhaler') return '#10b981';
+  if (icon === 'spray' || icon === 'syrup') return '#8b5cf6';
+  if (icon === 'ointment' || icon === 'patch') return '#f97316';
+  if (icon === 'syringe') return '#e11d48';
+  return '#6366f1';
 }
 
 export interface MedLog {
@@ -112,15 +219,31 @@ function parseSchedule(raw: unknown): MedSchedule {
   };
 }
 
+function parsePillDesign(raw: unknown): MedPillDesign | undefined {
+  if (!isRecord(raw)) return undefined;
+  const shape = typeof raw.shape === 'string' && PILL_SHAPE_SET.has(raw.shape) ? (raw.shape as MedPillShape) : null;
+  const texture = typeof raw.texture === 'string' && PILL_TEXTURE_SET.has(raw.texture) ? (raw.texture as MedPillTexture) : null;
+  const color1 = typeof raw.color1 === 'string' && HEX_COLOR_RE.test(raw.color1.trim()) ? raw.color1.trim() : null;
+  if (!shape || !texture || !color1) return undefined;
+  const color2 = typeof raw.color2 === 'string' && HEX_COLOR_RE.test(raw.color2.trim()) ? raw.color2.trim() : undefined;
+  return { shape, texture, color1, color2 };
+}
+
 function parseMedication(raw: unknown): Medication | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!name) return null;
   const dosage = typeof raw.dosage === 'string' ? raw.dosage.trim() : '';
+  const icon = typeof raw.icon === 'string' && MED_ICON_SET.has(raw.icon) ? (raw.icon as MedIconId) : undefined;
+  const color = typeof raw.color === 'string' && HEX_COLOR_RE.test(raw.color.trim()) ? raw.color.trim() : undefined;
+  const pillDesign = parsePillDesign(raw.pillDesign);
   return {
     id: raw.id,
     name,
     dosage,
+    icon,
+    color,
+    pillDesign,
     memberId: typeof raw.memberId === 'string' && raw.memberId ? raw.memberId : undefined,
     notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined,
     active: raw.active !== false,
@@ -172,6 +295,8 @@ export function newMedication(memberId?: string): Medication {
     id: uid(),
     name: '',
     dosage: '',
+    icon: 'capsule',
+    color: '#0ea5e9',
     memberId,
     active: true,
     schedule: { kind: 'daily', slots: ['morning'] },

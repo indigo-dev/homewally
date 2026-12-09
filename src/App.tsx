@@ -15,6 +15,7 @@ import { Dashboard } from './dashboard/Dashboard';
 import { GlyphIcon } from './components/Icon';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { VoiceButton } from './voice/VoiceButton';
+import { requestCalendar } from './lib/calendarNav';
 import { requestTimetable } from './lib/timetableNav';
 import { EventReminders } from './components/EventReminders';
 import { useBatteryMonitor } from './lib/battery';
@@ -63,6 +64,7 @@ const TrainingModule = lazyNamed(() => import('./training/TrainingModule'), 'Tra
 const StudyModule = lazyNamed(() => import('./study/StudyModule'), 'StudyModule');
 const DeparturesModule = lazyNamed(() => import('./departures/DeparturesModule'), 'DeparturesModule');
 const FinanceModule = lazyNamed(() => import('./finance/FinanceModule'), 'FinanceModule');
+const PreppingModule = lazyNamed(() => import('./prepping/PreppingModule'), 'PreppingModule');
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
 const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'SettingsPanel');
@@ -85,6 +87,7 @@ const LAZY = [
   StudyModule,
   DeparturesModule,
   FinanceModule,
+  PreppingModule,
   WeatherModule,
   TimetableModule,
   FrameModule,
@@ -108,6 +111,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   study: StudyModule,
   departures: DeparturesModule,
   finance: FinanceModule,
+  prepping: PreppingModule,
   frame: FrameModule,
   games: GamesModule,
   ...(isNative ? { apps: AppsModule } : {}),
@@ -607,6 +611,12 @@ export function App() {
                 <FinanceModule />
               </>
             )}
+            {module === 'prepping' && (
+              <>
+                <ModuleHeader title={t('titles.prepping')} onSettings={() => openSettings(settingsTabForModule('prepping', miniApps))} />
+                <PreppingModule />
+              </>
+            )}
             {module === 'apps' && isNative && (
               <>
                 <ModuleHeader title={t('titles.apps')} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
@@ -725,7 +735,14 @@ export function App() {
           <OnboardingWizard onClose={onboarding.close} />
         </Suspense>
       )}
-      <EventReminders />
+      <EventReminders
+        onOpenEvent={(ev) => {
+          setFrame(null);
+          setSettingsOpen(false);
+          requestCalendar({ date: ev.start, event: ev });
+          goModule('calendar');
+        }}
+      />
     </div>
   );
 }

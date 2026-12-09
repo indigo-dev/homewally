@@ -9,6 +9,7 @@ import type { TrainingState } from '../lib/training';
 import type { StudyState } from '../lib/study';
 import type { DepartureStop, LiveDeparture } from '../lib/departures';
 import { allowancePeriod, type FinanceData } from '../lib/finance';
+import { defaultPreppingSettings, defaultPreppingState, type PreppingSettings, type PreppingState } from '../lib/prepping';
 import type { BatterySample, BatteryStatus } from '../lib/battery';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
@@ -328,6 +329,8 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         id: 'p-m1',
         name: 'Vitamin D3',
         dosage: isDe ? '1 Kapsel' : '1 capsule',
+        icon: 'capsule-soft',
+        color: '#f59e0b',
         active: true,
         schedule: { kind: 'daily', slots: ['morning'] },
         stock: { remaining: 24, perDose: 1, lowThreshold: 7 },
@@ -337,6 +340,8 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         id: 'p-m2',
         name: 'Magnesium',
         dosage: '300 mg',
+        icon: 'effervescent',
+        color: '#0ea5e9',
         active: true,
         schedule: { kind: 'daily', slots: ['evening'] },
         stock: { remaining: 5, perDose: 1, lowThreshold: 7 },
@@ -346,6 +351,8 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         id: 'p-m3',
         name: 'Omega-3',
         dosage: isDe ? '1 Kapsel' : '1 capsule',
+        icon: 'capsule',
+        color: '#10b981',
         active: true,
         schedule: { kind: 'daily', slots: ['noon'] },
         createdAt: 3,
@@ -580,6 +587,59 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     },
   };
 
+  const previewPrepping: { state: PreppingState; settings: PreppingSettings } = {
+    settings: defaultPreppingSettings(),
+    state: {
+      ...defaultPreppingState(),
+      items: [
+        {
+          id: 'p-pr1',
+          name: isDe ? 'Trinkwasser (Kanister & Kisten)' : 'Drinking water (jugs & cases)',
+          category: 'water',
+          quantity: 54,
+          target: 60,
+          unit: 'L',
+          location: 'cellar',
+          expiresAt: dayKey(addDays(today, 180)),
+          createdAt: 1,
+        },
+        {
+          id: 'p-pr2',
+          name: isDe ? 'H-Milch & Haferdrink' : 'UHT milk & oat drink',
+          category: 'food',
+          quantity: 6,
+          target: 8,
+          unit: 'L',
+          location: 'pantry',
+          expiresAt: dayKey(addDays(today, 14)),
+          createdAt: 2,
+        },
+        {
+          id: 'p-pr3',
+          name: isDe ? 'Kurbel- & Solar-Notfallradio' : 'Crank & solar emergency radio',
+          category: 'radio',
+          quantity: 1,
+          target: 1,
+          unit: '×',
+          location: 'backpack',
+          createdAt: 3,
+        },
+        {
+          id: 'p-pr4',
+          name: isDe ? 'Konserven & Eintöpfe' : 'Canned meals & stews',
+          category: 'food',
+          quantity: 10,
+          target: 16,
+          unit: isDe ? 'Dosen' : 'cans',
+          location: 'pantry',
+          expiresAt: dayKey(addDays(today, 320)),
+          createdAt: 4,
+        },
+      ],
+      checkedIds: ['chk-water', 'chk-food', 'chk-light', 'chk-radio', 'chk-power', 'chk-firstaid', 'chk-cash', 'chk-docs'],
+    },
+  };
+
   const previewGames = {
     members,
     records: {
@@ -624,6 +684,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       study: previewStudy,
       departures: previewDepartures,
       finance: previewFinance,
+      prepping: previewPrepping,
       games: previewGames,
       battery: previewBattery,
     },

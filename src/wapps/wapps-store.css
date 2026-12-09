@@ -402,7 +402,15 @@
     font-size: 0.875rem;
   }
 
-  .wapp-card-link::after {
+  .wapps-store-card--interactive {
+    cursor: pointer;
+  }
+
+  .wapps-store-card--interactive:active {
+    transform: scale(0.99);
+  }
+
+  a.wapp-card-link::after {
     position: absolute;
     inset: 0;
     content: '';
@@ -537,6 +545,46 @@
 
   .wapps-store-detail-copy .wapps-store-feedback--error {
     border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+  }
+
+  .wapps-store-progress {
+    width: 100%;
+    max-width: 20rem;
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 0.85rem;
+    border: 1px solid var(--store-edge);
+    background: var(--store-tint);
+    animation: wapps-store-enter 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .wapps-store-progress-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--text);
+  }
+
+  .wapps-store-progress-meta strong {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+  }
+
+  .wapps-store-progress-track {
+    height: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+  }
+
+  .wapps-store-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 70ms linear;
   }
 
   .wapp-permission-list label {

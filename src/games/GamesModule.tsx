@@ -14,7 +14,6 @@ import { BrickBreaker } from './BrickBreaker';
 import { RocketDuel } from './RocketDuel';
 import { Pool } from './Pool';
 import { Minigolf } from './Minigolf';
-import { PlayerPicker } from './shared';
 import { GameArt } from './GameArt';
 import { buildLeaderboard, formatRecordValue, type BoardStanding } from './leaderboard';
 import {
@@ -154,7 +153,7 @@ export function GamesModule({ onOpenSettings }: { onOpenSettings?: () => void })
           <span className="game-spacer" />
           {open.minutesLeft !== null && <span className="game-stat muted">{t('games.left', { n: open.minutesLeft })}</span>}
         </div>
-        <ActiveGameSlot key={`${current.id}:${player}`} Comp={Comp} player={player} />
+        <ActiveGameSlot key={current.id} Comp={Comp} player={player} />
       </main>
     );
   }
@@ -188,36 +187,33 @@ export function GamesModule({ onOpenSettings }: { onOpenSettings?: () => void })
       </div>
 
       {tab === 'games' ? (
-        <>
-          <PlayerPicker player={player} />
-          <div className="games-grid">
-            {GAMES.map((g) => {
-              const standing = leaderByGame.get(g.id);
-              const myBest = g.record(records, player);
-              const isLeading = standing?.leaders.some((l) => l.playerId === player);
-              return (
-                <button key={g.id} className={`game-card game-card-${g.id}`} onClick={() => startGame(g.id)}>
-                  <span className={`game-art art-${g.id}`} aria-hidden>
-                    <GameArt id={g.id} />
-                  </span>
-                  <span className="game-card-name">{t(`games.${g.id}.name`)}</span>
-                  <span className="game-card-note">{t(`games.${g.id}.note`)}</span>
-                  <div className="game-card-foot">
-                    <span className="game-card-best">{myBest ?? t('games.noBest')}</span>
-                    {standing && (
-                      <span className={`game-card-crown ${isLeading ? 'me' : ''}`}>
-                        👑{' '}
-                        {isLeading
-                          ? t('games.highscores.youLead')
-                          : `${standing.leader.name} · ${formatRecordValue(standing.spec.format, standing.leader.value)}`}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </>
+        <div className="games-grid">
+          {GAMES.map((g) => {
+            const standing = leaderByGame.get(g.id);
+            const myBest = g.record(records, player);
+            const isLeading = standing?.leaders.some((l) => l.playerId === player);
+            return (
+              <button key={g.id} className={`game-card game-card-${g.id}`} onClick={() => startGame(g.id)}>
+                <span className={`game-art art-${g.id}`} aria-hidden>
+                  <GameArt id={g.id} />
+                </span>
+                <span className="game-card-name">{t(`games.${g.id}.name`)}</span>
+                <span className="game-card-note">{t(`games.${g.id}.note`)}</span>
+                <div className="game-card-foot">
+                  <span className="game-card-best">{myBest ?? t('games.noBest')}</span>
+                  {standing && (
+                    <span className={`game-card-crown ${isLeading ? 'me' : ''}`}>
+                      👑{' '}
+                      {isLeading
+                        ? t('games.highscores.youLead')
+                        : `${standing.leader.name} · ${formatRecordValue(standing.spec.format, standing.leader.value)}`}
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
       ) : (
         <GamesLeaderboard lb={lb} player={player} filter={scoreFilter} onFilter={setScoreFilter} onPlay={startGame} />
       )}

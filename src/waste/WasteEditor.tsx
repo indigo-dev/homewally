@@ -4,7 +4,22 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import { dayKey } from '../lib/dates';
-import { WASTE_COLOR_SWATCHES, WASTE_KINDS, WASTE_PRESETS, type WasteBin, type WasteBinKind, type WasteScheduleKind } from '../lib/waste';
+import {
+  WASTE_BIN_EMBLEMS,
+  WASTE_BIN_STYLES,
+  WASTE_COLOR_SWATCHES,
+  WASTE_DARK_BODY,
+  WASTE_GREY_BODY,
+  WASTE_KINDS,
+  WASTE_PRESETS,
+  wasteBinBodyColor,
+  type WasteBin,
+  type WasteBinEmblem,
+  type WasteBinKind,
+  type WasteBinStyle,
+  type WasteScheduleKind,
+} from '../lib/waste';
+import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
 import { WasteBinSvg } from './WasteBinSvg';
 
@@ -28,6 +43,9 @@ export function WasteEditor({
   const [kind, setKind] = useState<WasteBinKind>(initial.kind);
   const [name, setName] = useState(initial.name);
   const [color, setColor] = useState(initial.color);
+  const [binStyle, setBinStyle] = useState<WasteBinStyle>(initial.binStyle ?? 'full');
+  const [bodyColor, setBodyColor] = useState(initial.bodyColor ?? WASTE_DARK_BODY);
+  const [emblem, setEmblem] = useState<WasteBinEmblem>(initial.emblem ?? 'auto');
   const [memberId, setMemberId] = useState(initial.memberId ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [schedKind, setSchedKind] = useState<WasteScheduleKind>(initial.schedule.kind);
@@ -52,6 +70,8 @@ export function WasteEditor({
 
   const canSave = name.trim().length > 0;
 
+  const effectiveBody = wasteBinBodyColor({ color, binStyle, bodyColor });
+
   const save = () => {
     if (!canSave) return;
     const dom = Math.max(1, Math.min(31, Math.round(Number(dayOfMonth) || 1)));
@@ -60,6 +80,9 @@ export function WasteEditor({
       kind,
       name: name.trim(),
       color,
+      binStyle,
+      bodyColor: binStyle === 'custom' ? bodyColor : undefined,
+      emblem: emblem === 'auto' ? undefined : emblem,
       memberId: memberId || undefined,
       notes: notes.trim() || undefined,
       schedule: {
@@ -77,7 +100,7 @@ export function WasteEditor({
       <div className="modal event-editor waste-editor">
         <div className="event-editor-head">
           <div className="waste-ed-title">
-            <WasteBinSvg color={color} kind={kind} size={36} />
+            <WasteBinSvg color={color} bodyColor={effectiveBody} kind={kind} emblem={emblem} size={38} />
             <h2>{isNew ? t('waste.newTitle') : t('waste.editTitle')}</h2>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
@@ -108,25 +131,106 @@ export function WasteEditor({
             </div>
           </div>
 
-          <div className="event-editor-grid">
-            <label className="event-field">
-              <span>{t('waste.nameLabel')}</span>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('waste.namePlaceholder')} />
-            </label>
-            <div className="event-field">
-              <span>{t('waste.colorLabel')}</span>
-              <div className="waste-swatches" role="radiogroup" aria-label={t('waste.colorLabel')}>
-                {WASTE_COLOR_SWATCHES.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={`waste-swatch ${color === c ? 'on' : ''}`}
-                    style={{ background: c }}
-                    aria-pressed={color === c}
-                    aria-label={c}
-                    onClick={() => setColor(c)}
-                  />
-                ))}
+          <label className="event-field">
+            <span>{t('waste.nameLabel')}</span>
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('waste.namePlaceholder')} />
+          </label>
+
+          {/* Interactive Bin Designer */}
+          <div className="waste-designer">
+            <div className="waste-designer-stage">
+              <WasteBinSvg color={color} bodyColor={effectiveBody} kind={kind} emblem={emblem} size={86} />
+              <span className="muted small">{t('waste.designerTitle')}</span>
+            </div>
+            <div className="waste-designer-controls">
+              <div className="event-field">
+                <span>{t('waste.designerVariant')}</span>
+                <div className="waste-style-grid" role="radiogroup" aria-label={t('waste.designerVariant')}>
+                  {WASTE_BIN_STYLES.map((st) => {
+                    const on = binStyle === st;
+                    const previewBody =
+                      st === 'lid-dark' ? WASTE_DARK_BODY : st === 'lid-grey' ? WASTE_GREY_BODY : st === 'custom' ? bodyColor : color;
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        className={`waste-style-opt ${on ? 'on' : ''}`}
+                        onClick={() => {
+                          haptic('tap');
+                          setBinStyle(st);
+                        }}
+                      >
+                        <WasteBinSvg color={color} bodyColor={previewBody} kind={kind} emblem={emblem} size={34} />
+                        <span>{t(`waste.styles.${st}`)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="event-field">
+                <span>{binStyle === 'full' ? t('waste.colorLabel') : t('waste.lidColorLabel')}</span>
+                <div className="waste-swatches" role="radiogroup" aria-label={t('waste.lidColorLabel')}>
+                  {WASTE_COLOR_SWATCHES.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`waste-swatch ${color === c ? 'on' : ''}`}
+                      style={{ background: c }}
+                      aria-pressed={color === c}
+                      aria-label={c}
+                      onClick={() => {
+                        haptic('tap');
+                        setColor(c);
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {binStyle === 'custom' && (
+                <div className="event-field">
+                  <span>{t('waste.bodyColorLabel')}</span>
+                  <div className="waste-swatches" role="radiogroup" aria-label={t('waste.bodyColorLabel')}>
+                    {WASTE_COLOR_SWATCHES.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={`waste-swatch ${bodyColor === c ? 'on' : ''}`}
+                        style={{ background: c }}
+                        aria-pressed={bodyColor === c}
+                        aria-label={c}
+                        onClick={() => {
+                          haptic('tap');
+                          setBodyColor(c);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="event-field">
+                <span>{t('waste.emblemLabel')}</span>
+                <div className="waste-emblem-row" role="radiogroup" aria-label={t('waste.emblemLabel')}>
+                  {WASTE_BIN_EMBLEMS.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      role="radio"
+                      aria-checked={emblem === em}
+                      className={`chip small ${emblem === em ? 'on' : ''}`}
+                      onClick={() => {
+                        haptic('tap');
+                        setEmblem(em);
+                      }}
+                    >
+                      {em === 'auto' ? t('waste.emblemAuto') : em === 'none' ? t('waste.emblemNone') : t(`waste.kinds.${em}`)}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

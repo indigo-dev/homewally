@@ -5,6 +5,8 @@ import {
   aqiLevel,
   beaufort,
   describe as describeCode,
+  extractPlaceFromReverseGeocode,
+  isGenericPlaceName,
   localIso,
   nowcast,
   pressureTrend,
@@ -96,5 +98,25 @@ describe('weather cockpit values', () => {
     expect(airAt(air, '2026-11-23T15:00')?.aqi).toBe(18);
     expect(airAt(air, '2026-11-27T12:00')).toBeNull();
     expect(airAt(null, '2026-11-23T15:00')).toBeNull();
+  });
+
+  it('extracts city name from reverse geocoding and detects legacy generic labels', () => {
+    expect(
+      extractPlaceFromReverseGeocode({
+        city: 'München',
+        locality: 'Maxvorstadt',
+        principalSubdivision: 'Bayern',
+        countryName: 'Deutschland',
+      }),
+    ).toEqual({ name: 'München', region: 'Bayern, Deutschland' });
+    expect(extractPlaceFromReverseGeocode({ city: '', locality: 'Garmisch', principalSubdivision: 'Bayern' })).toEqual({
+      name: 'Garmisch',
+      region: 'Bayern',
+    });
+    expect(extractPlaceFromReverseGeocode({})).toBeNull();
+    expect(isGenericPlaceName('Zuhause')).toBe(true);
+    expect(isGenericPlaceName('Home')).toBe(true);
+    expect(isGenericPlaceName('Mein Standort')).toBe(true);
+    expect(isGenericPlaceName('München')).toBe(false);
   });
 });

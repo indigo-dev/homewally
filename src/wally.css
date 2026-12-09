@@ -184,7 +184,12 @@
   [data-style='wally'] .bday-hero-count,
   [data-style='wally'] .dev-bat-val,
   [data-style='wally'] .waste-cal-num,
-  [data-style='wally'] .waste-hcal-day-num {
+  [data-style='wally'] .waste-hcal-day-num,
+  [data-style='wally'] .w-prep-big,
+  [data-style='wally'] .prep-kpi-big,
+  [data-style='wally'] .sx-grade-big,
+  [data-style='wally'] .sx-sub-avg,
+  [data-style='wally'] .sx-rc-avg {
     font-family: var(--display);
   }
   [data-style='wally'] .clock-time,
@@ -359,17 +364,22 @@
     box-shadow: var(--shadow);
     font-weight: 700;
   }
-  /* "Alle" is a state, not an action: neutral like the active view in the switch */
-  [data-style='wally'] .chip.all.on {
+  /* "Alle" and selected toggle pills */
+  [data-style='wally'] .chip.all.on,
+  [data-style='wally'] .chip.on:not(:has(> .avatar)) {
     background: var(--ink);
     border-color: transparent;
     color: #fff;
     box-shadow: 0 4px 12px -4px rgba(26, 24, 70, 0.45);
   }
-  [data-style='wally'][data-mode='dark'] .chip.all.on {
+  [data-style='wally'][data-mode='dark'] .chip.all.on,
+  [data-style='wally'][data-mode='dark'] .chip.on:not(:has(> .avatar)) {
     background: #fff;
     color: var(--ink);
     box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+  }
+  [data-style='wally'] .chip.on:has(> .avatar) {
+    border-width: 2px;
   }
   [data-style='wally'] .badge {
     font-weight: 700;
@@ -398,7 +408,8 @@
   [data-style='wally'] .module-btn[data-module='todos'] {
     --hue: var(--violet);
   }
-  [data-style='wally'] .module-btn[data-module='shopping'] {
+  [data-style='wally'] .module-btn[data-module='shopping'],
+  [data-style='wally'] .module-btn[data-module='prepping'] {
     --hue: var(--emerald);
   }
   [data-style='wally'] .module-btn[data-module='weather'] {
@@ -406,6 +417,9 @@
   }
   [data-style='wally'] .module-btn[data-module='frame'] {
     --hue: var(--pink);
+  }
+  [data-style='wally'] .module-btn[data-module='miniapp:study-timer'] {
+    --hue: var(--amber);
   }
   [data-style='wally'] .module-svg.ui-icon {
     stroke-width: 2;
@@ -728,6 +742,7 @@
   [data-style='wally'] .dw.dw-meds,
   [data-style='wally'] .dw.dw-training,
   [data-style='wally'] .dw.dw-finance,
+  [data-style='wally'] .dw.dw-prepping,
   [data-style='wally'] .dw.dw-wxQuality {
     --hue: var(--emerald);
   }

@@ -587,6 +587,160 @@
   }
 
   /* Editor */
+  .med-svg-icon {
+    display: block;
+    flex: none;
+  }
+  .med-ed-head-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .med-ed-head-title h2 {
+    margin: 0;
+  }
+  .med-ed-preview {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: color-mix(in srgb, var(--med-c, var(--accent)) 16%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--med-c, var(--accent)) 36%, var(--line));
+  }
+  .med-icon-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 7px;
+  }
+  .med-icon-opt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 6px;
+    min-height: 68px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1.5px solid var(--line);
+    color: var(--text);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      border-color 0.16s ease,
+      background-color 0.16s ease,
+      transform 0.14s ease;
+  }
+  .med-icon-opt:hover {
+    border-color: color-mix(in srgb, var(--med-c, var(--accent)) 55%, var(--line));
+  }
+  .med-icon-opt.on {
+    border-color: var(--med-c, var(--accent));
+    background: color-mix(in srgb, var(--med-c, var(--accent)) 16%, var(--surface));
+    box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--med-c, var(--accent)) 55%, transparent);
+  }
+  .med-color-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .med-color-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition:
+      transform 0.14s ease,
+      box-shadow 0.16s ease;
+  }
+  .med-color-dot.on {
+    border-color: var(--text);
+    box-shadow:
+      0 0 0 2px var(--sheet, var(--surface)),
+      0 0 0 4px var(--accent);
+    transform: scale(1.12);
+  }
+  .med-color-dot.pill-swatch {
+    border: 1.5px solid var(--line-strong);
+  }
+  .med-visual-head,
+  .med-color-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .med-designer {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
+    border-radius: calc(var(--radius) * 1.05);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  @media (max-width: 600px) {
+    .med-designer {
+      grid-template-columns: 1fr;
+    }
+  }
+  .med-designer-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 8px;
+    border-radius: calc(var(--radius) * 0.9);
+    background: var(--sheet, var(--surface));
+    border: 1px solid var(--line);
+    text-align: center;
+  }
+  .med-designer-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .med-pill-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px;
+  }
+  .med-pill-opt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 5px;
+    border-radius: 11px;
+    background: var(--sheet, var(--surface));
+    border: 1.5px solid var(--line);
+    color: var(--text);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+  .med-pill-opt.on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, var(--sheet, var(--surface)));
+  }
   .med-slot-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));

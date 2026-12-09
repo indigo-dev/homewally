@@ -47,7 +47,7 @@ import type { Member } from '../types';
 import { ExpenseImport } from './ExpenseImport';
 import './finance.css';
 
-const TABS: readonly FinanceTab[] = ['allowance', 'chores', 'expenses'];
+const TABS: readonly FinanceTab[] = ['expenses', 'allowance', 'chores'];
 const CHORE_ICONS = ['🗑️', '🍽️', '🧹', '🧽', '🪴', '🛏️', '🧺', '🐕', '🚗', '🌿', '🛒', '✨'] as const;
 
 const CHORE_PRESETS = [

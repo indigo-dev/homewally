@@ -59,12 +59,32 @@
     scrollbar-color: color-mix(in srgb, var(--text) 18%, transparent) transparent;
   }
   html,
-  body,
-  #root {
+  body {
+    width: 100%;
     height: 100%;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
     margin: 0;
+    overflow: hidden;
     overscroll-behavior: none;
     background-color: var(--bg);
+  }
+  /* Pin #root to all four viewport edges so iPadOS/iOS standalone PWAs with viewport-fit=cover
+     never leave an unused gap below the app shell. */
+  #root {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background-color: var(--bg);
+  }
+  /* Keep the underlying document dark while #hw-boot is mounted so no light strip can flash on Android resize. */
+  html:has(#hw-boot),
+  html:has(#hw-boot) body {
+    background-color: #0b0924;
   }
   body {
     background: var(--bg);
@@ -351,6 +371,12 @@
     -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
     mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
   }
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
   .chip-wrap {
     position: relative;
     display: inline-flex;
@@ -360,12 +386,22 @@
     align-items: center;
     gap: 8px;
     min-height: 42px;
-    padding: 0 14px 0 6px;
+    padding: 0 14px;
     border-radius: 999px;
     border: 2px solid var(--line);
     background: var(--surface);
+    color: var(--text);
     font-weight: 600;
     white-space: nowrap;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      opacity 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .chip:has(> .avatar) {
+    padding-left: 6px;
   }
   .filterbar .chip {
     -webkit-touch-callout: none;
@@ -376,10 +412,22 @@
     padding-left: 16px;
     padding-right: 16px;
   }
+  .chip.all.on,
+  .chip.on:not(:has(> .avatar)) {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+    box-shadow: 0 3px 10px -4px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
   .chip.all.on {
     background: var(--text);
     color: var(--bg);
     border-color: var(--text);
+    box-shadow: none;
+  }
+  .chip.on:has(> .avatar) {
+    border-width: 2px;
+    box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--text) 22%, transparent);
   }
   .chip.off {
     opacity: 0.45;
@@ -714,15 +762,18 @@
   .tg-school-layer {
     position: absolute;
     inset: 0;
-    z-index: 1;
     pointer-events: none;
   }
   .tg-school-band {
     position: absolute;
+    z-index: 1;
     border-radius: 9px;
     background: color-mix(in srgb, var(--kid) 9%, transparent);
     border: 1px dashed color-mix(in srgb, var(--kid) 34%, transparent);
     border-left: 3px solid color-mix(in srgb, var(--kid) 55%, transparent);
+  }
+  .tg-school-band.tag-elevated {
+    z-index: 3;
   }
   .tg-school-tag {
     position: absolute;
@@ -743,8 +794,12 @@
     pointer-events: auto;
     z-index: 1;
     transition:
+      top 0.16s ease,
       background-color 0.16s ease,
       transform 0.14s ease;
+  }
+  .tg-school-tag.elevated {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
   }
   .tg-school-tag:hover {
     background: color-mix(in srgb, var(--kid) 26%, var(--tint-base, var(--surface)));
@@ -763,8 +818,12 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .timegrid.tg-pinching .tg-school-tag {
+  .timegrid.tg-pinching .tg-school-tag,
+  .timegrid.tg-pinching .tg-event {
     transition: none;
+  }
+  .timegrid.tg-pinching .tg-col[data-offscreen='1'] {
+    visibility: hidden;
   }
   @media (prefers-reduced-motion: reduce) {
     .tg-school-tag {
@@ -1180,6 +1239,9 @@
     color: inherit;
     overflow: hidden;
   }
+  dialog.dialog-layer:focus {
+    outline: none;
+  }
   dialog.dialog-layer:not([open]) {
     display: none;
   }
@@ -1456,6 +1518,30 @@
     backdrop-filter: blur(26px) saturate(160%);
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
     animation: reminder-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition:
+      border-color 0.16s ease,
+      transform 0.16s ease;
+  }
+  .reminder-banner.clickable:hover {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  }
+  .reminder-open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 12px;
+  }
+  .reminder-open:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
   }
   @keyframes reminder-in {
     from {
@@ -1713,6 +1799,11 @@
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--line);
     flex: none;
+  }
+  .settings-nav-item:focus-visible,
+  .settings-brand:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .settings-nav-item.active .settings-nav-icon {
     box-shadow: 0 0 0 1.5px var(--accent);

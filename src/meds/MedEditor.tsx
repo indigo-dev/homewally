@@ -1,9 +1,28 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
-import { DEFAULT_SLOT_TIMES, MED_SLOTS, type MedSlot, type Medication } from '../lib/meds';
+import {
+  DEFAULT_SLOT_TIMES,
+  MED_ICON_COLORS,
+  MED_ICON_IDS,
+  MED_PILL_COLORS,
+  MED_PILL_SHAPES,
+  MED_PILL_TEXTURES,
+  MED_SLOTS,
+  medColorOf,
+  medIconOf,
+  pillUsesSecondColor,
+  type MedIconId,
+  type MedPillDesign,
+  type MedPillShape,
+  type MedPillTexture,
+  type MedSlot,
+  type Medication,
+} from '../lib/meds';
+import { haptic } from '../lib/haptics';
+import { MedIcon } from './MedIcon';
 import { useStore } from '../store';
 import { scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
 
@@ -27,6 +46,13 @@ export function MedEditor({
   const members = scopedMiniAppMembers(miniApps, 'meds', allMembers);
   const [name, setName] = useState(initial.name);
   const [dosage, setDosage] = useState(initial.dosage);
+  const [visualMode, setVisualMode] = useState<'symbols' | 'designer'>(() => (initial.pillDesign ? 'designer' : 'symbols'));
+  const [icon, setIcon] = useState<MedIconId>(() => medIconOf(initial));
+  const [color, setColor] = useState<string>(() => medColorOf(initial));
+  const [pillShape, setPillShape] = useState<MedPillShape>(() => initial.pillDesign?.shape ?? 'capsule');
+  const [pillTexture, setPillTexture] = useState<MedPillTexture>(() => initial.pillDesign?.texture ?? 'split');
+  const [pillColor1, setPillColor1] = useState<string>(() => initial.pillDesign?.color1 ?? '#f8fafc');
+  const [pillColor2, setPillColor2] = useState<string>(() => initial.pillDesign?.color2 ?? '#2563eb');
   const [memberId, setMemberId] = useState(initial.memberId ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [kind, setKind] = useState<'daily' | 'prn'>(initial.schedule.kind);
@@ -49,6 +75,17 @@ export function MedEditor({
 
   const canSave = name.trim().length > 0 && (kind === 'prn' || slots.length > 0);
 
+  const activeDesign: MedPillDesign | undefined =
+    visualMode === 'designer'
+      ? {
+          shape: pillShape,
+          texture: pillTexture,
+          color1: pillColor1,
+          color2: pillUsesSecondColor(pillShape, pillTexture) ? pillColor2 : undefined,
+        }
+      : undefined;
+  const previewAccent = visualMode === 'designer' ? (pillColor1 === '#f8fafc' ? pillColor2 : pillColor1) : color;
+
   const save = () => {
     if (!canSave) return;
     const remNum = Math.max(0, Number(remaining) || 0);
@@ -58,6 +95,9 @@ export function MedEditor({
       ...initial,
       name: name.trim(),
       dosage: dosage.trim(),
+      icon,
+      color: visualMode === 'designer' ? previewAccent : color,
+      pillDesign: activeDesign,
       memberId: memberId || undefined,
       notes: notes.trim() || undefined,
       schedule: {
@@ -74,7 +114,12 @@ export function MedEditor({
     <Modal onClose={onClose} label={isNew ? t('meds.newTitle') : t('meds.editTitle')}>
       <div className="modal event-editor med-editor">
         <div className="event-editor-head">
-          <h2>💊 {isNew ? t('meds.newTitle') : t('meds.editTitle')}</h2>
+          <div className="med-ed-head-title">
+            <span className="med-ed-preview" style={{ '--med-c': previewAccent } as CSSProperties}>
+              <MedIcon icon={icon} color={color} design={activeDesign} size={32} />
+            </span>
+            <h2>{isNew ? t('meds.newTitle') : t('meds.editTitle')}</h2>
+          </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
             ✕
           </button>
@@ -90,6 +135,229 @@ export function MedEditor({
               <span>{t('meds.dosageLabel')}</span>
               <input type="text" value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder={t('meds.dosagePlaceholder')} />
             </label>
+          </div>
+
+          <div className="event-field">
+            <div className="med-visual-head">
+              <span>{t('meds.iconAndColor')}</span>
+              <div className="segmented small" role="tablist" aria-label={t('meds.iconAndColor')}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={visualMode === 'symbols'}
+                  className={visualMode === 'symbols' ? 'active' : ''}
+                  onClick={() => {
+                    haptic('tap');
+                    setVisualMode('symbols');
+                  }}
+                >
+                  {t('meds.modeSymbols')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={visualMode === 'designer'}
+                  className={visualMode === 'designer' ? 'active' : ''}
+                  onClick={() => {
+                    haptic('tap');
+                    setVisualMode('designer');
+                  }}
+                >
+                  ✨ {t('meds.modeDesigner')}
+                </button>
+              </div>
+            </div>
+
+            {visualMode === 'symbols' ? (
+              <>
+                <div className="med-icon-grid" role="radiogroup" aria-label={t('meds.modeSymbols')}>
+                  {MED_ICON_IDS.map((id) => {
+                    const on = icon === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        className={`med-icon-opt ${on ? 'on' : ''}`}
+                        style={{ '--med-c': color } as CSSProperties}
+                        onClick={() => {
+                          haptic('tap');
+                          setIcon(id);
+                        }}
+                      >
+                        <MedIcon icon={id} color={color} size={30} />
+                        <span>{t(`meds.icons.${id}`)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="med-color-row" role="radiogroup" aria-label={t('meds.colorLabel')}>
+                  {MED_ICON_COLORS.map((c) => {
+                    const on = color.toLowerCase() === c.toLowerCase();
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        aria-label={c}
+                        className={`med-color-dot ${on ? 'on' : ''}`}
+                        style={{ background: c }}
+                        onClick={() => {
+                          haptic('tap');
+                          setColor(c);
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="med-designer">
+                <div className="med-designer-stage">
+                  <MedIcon icon={icon} design={activeDesign} size={74} />
+                  <span className="muted small">
+                    {t(`meds.shapes.${pillShape}`)} · {t(`meds.textures.${pillTexture}`)}
+                  </span>
+                </div>
+                <div className="med-designer-controls">
+                  <div className="event-field">
+                    <span>{t('meds.shapeLabel')}</span>
+                    <div className="med-pill-grid" role="radiogroup" aria-label={t('meds.shapeLabel')}>
+                      {MED_PILL_SHAPES.map((sh) => {
+                        const on = pillShape === sh;
+                        return (
+                          <button
+                            key={sh}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            className={`med-pill-opt ${on ? 'on' : ''}`}
+                            onClick={() => {
+                              haptic('tap');
+                              setPillShape(sh);
+                            }}
+                          >
+                            <MedIcon
+                              icon={icon}
+                              design={{
+                                shape: sh,
+                                texture: pillTexture,
+                                color1: pillColor1,
+                                color2: pillUsesSecondColor(sh, pillTexture) ? pillColor2 : undefined,
+                              }}
+                              size={30}
+                            />
+                            <span>{t(`meds.shapes.${sh}`)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="event-field">
+                    <span>{t('meds.textureLabel')}</span>
+                    <div className="med-pill-grid" role="radiogroup" aria-label={t('meds.textureLabel')}>
+                      {MED_PILL_TEXTURES.map((tx) => {
+                        const on = pillTexture === tx;
+                        return (
+                          <button
+                            key={tx}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            className={`med-pill-opt ${on ? 'on' : ''}`}
+                            onClick={() => {
+                              haptic('tap');
+                              setPillTexture(tx);
+                            }}
+                          >
+                            <MedIcon
+                              icon={icon}
+                              design={{
+                                shape: pillShape,
+                                texture: tx,
+                                color1: pillColor1,
+                                color2: pillUsesSecondColor(pillShape, tx) ? pillColor2 : undefined,
+                              }}
+                              size={28}
+                            />
+                            <span>{t(`meds.textures.${tx}`)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="event-field">
+                    <div className="med-color-head">
+                      <span>{t('meds.color1Label')}</span>
+                      {pillUsesSecondColor(pillShape, pillTexture) && (
+                        <button
+                          type="button"
+                          className="btn small"
+                          onClick={() => {
+                            haptic('tap');
+                            const prev1 = pillColor1;
+                            setPillColor1(pillColor2);
+                            setPillColor2(prev1);
+                          }}
+                        >
+                          ⇄ {t('meds.swapColors')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="med-color-row" role="radiogroup" aria-label={t('meds.color1Label')}>
+                      {MED_PILL_COLORS.map((c) => {
+                        const on = pillColor1.toLowerCase() === c.toLowerCase();
+                        return (
+                          <button
+                            key={c}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            aria-label={c}
+                            className={`med-color-dot pill-swatch ${on ? 'on' : ''}`}
+                            style={{ background: c }}
+                            onClick={() => {
+                              haptic('tap');
+                              setPillColor1(c);
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {pillUsesSecondColor(pillShape, pillTexture) && (
+                    <div className="event-field">
+                      <span>{t('meds.color2Label')}</span>
+                      <div className="med-color-row" role="radiogroup" aria-label={t('meds.color2Label')}>
+                        {MED_PILL_COLORS.map((c) => {
+                          const on = pillColor2.toLowerCase() === c.toLowerCase();
+                          return (
+                            <button
+                              key={c}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              aria-label={c}
+                              className={`med-color-dot pill-swatch ${on ? 'on' : ''}`}
+                              style={{ background: c }}
+                              onClick={() => {
+                                haptic('tap');
+                                setPillColor2(c);
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {members.length > 0 && (

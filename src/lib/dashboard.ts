@@ -34,6 +34,7 @@ export type WidgetType =
   | 'study'
   | 'departures'
   | 'finance'
+  | 'prepping'
   | 'photos'
   | 'holidays'
   | 'family'
@@ -97,6 +98,7 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'study', icon: '🎓', sizes: ['s', 'm', 'l'], module: 'study' },
   { type: 'departures', icon: '🚆', sizes: ['s', 'm', 'l'], module: 'departures' },
   { type: 'finance', icon: '💶', sizes: ['s', 'm', 'l'], module: 'finance' },
+  { type: 'prepping', icon: '🛡️', sizes: ['s', 'm', 't', 'l'], module: 'prepping' },
   { type: 'photos', icon: '🖼️', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'frame' },
   { type: 'holidays', icon: '🏖️', sizes: ['s', 'm'] },
   { type: 'games', icon: '🏆', sizes: ['s', 'm', 't', 'l'], module: 'games' },

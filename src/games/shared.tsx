@@ -60,6 +60,9 @@ export function GameStart({
           <h3>{t(`games.${gameId}.name`)}</h3>
           <p className="muted">{t(`games.${gameId}.note`)}</p>
         </div>
+        <div className="game-start-player">
+          <PlayerPicker player={player} />
+        </div>
         <div className="game-start-scores">
           <div className="game-result-stat hi">
             <dt>{t('games.start.myRecord')}</dt>
@@ -221,30 +224,39 @@ export function Result({
 /** Who plays? Records are kept per family member (or as guest). */
 export function PlayerPicker({ player }: { player: string }) {
   const { members } = useStore();
+  const pick = (id: string) => {
+    playSound('gameSelect', { pitch: 1.05 });
+    haptic('tap');
+    setPlayer(id);
+  };
   return (
     <div className="game-players" role="radiogroup" aria-label={t('games.whoPlays')}>
       <span className="game-players-label">{t('games.whoPlays')}</span>
-      {members.map((m) => (
+      <div className="game-players-list">
+        {members.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            role="radio"
+            aria-checked={player === m.id}
+            className={`chip ${player === m.id ? 'on' : ''}`}
+            style={player === m.id ? { background: `color-mix(in srgb, ${m.color} 26%, var(--surface))`, borderColor: m.color } : undefined}
+            onClick={() => pick(m.id)}
+          >
+            <Avatar member={m} size={28} />
+            {m.name}
+          </button>
+        ))}
         <button
-          key={m.id}
+          type="button"
           role="radio"
-          aria-checked={player === m.id}
-          className={`chip ${player === m.id ? 'on' : ''}`}
-          style={player === m.id ? { background: `color-mix(in srgb, ${m.color} 22%, var(--surface))`, borderColor: m.color } : undefined}
-          onClick={() => setPlayer(m.id)}
+          aria-checked={player === GUEST}
+          className={`chip all ${player === GUEST ? 'on' : ''}`}
+          onClick={() => pick(GUEST)}
         >
-          <Avatar member={m} size={28} />
-          {m.name}
+          {t('games.guest')}
         </button>
-      ))}
-      <button
-        role="radio"
-        aria-checked={player === GUEST}
-        className={`chip all ${player === GUEST ? 'on' : ''}`}
-        onClick={() => setPlayer(GUEST)}
-      >
-        {t('games.guest')}
-      </button>
+      </div>
     </div>
   );
 }

@@ -17,7 +17,8 @@ import {
   resolveMealIngredientShoppingId,
 } from './meals';
 import './shopping';
-import { MEAL_CATALOG_SEEDS } from './mealsCatalog';
+import { MEAL_CATALOG_SEEDS, recipeTotalMin } from './mealsCatalog';
+import { sanitizeMealsState } from './meals';
 
 beforeEach(() => {
   mealsStore.set(defaultMealsState());
@@ -41,6 +42,44 @@ describe('meals repository & recipe forking', () => {
     // Mutating fork ingredients does not affect original
     fork.ingredients.push({ name: 'Rote Linsen', amount: '200 g', cat: 'pantry' });
     expect(bolognese.ingredients.some((i) => i.name === 'Rote Linsen')).toBe(false);
+    // Fork preserves cookMin and cooking steps cleanly
+    expect(fork.cookMin).toBe(bolognese.cookMin);
+    expect(fork.steps).toEqual(bolognese.steps);
+    expect(fork.steps).not.toBe(bolognese.steps);
+  });
+
+  it('includes bilingual cooking steps and prep/cook times for every built-in recipe and sanitizes safely', () => {
+    const de = allRecipes(defaultMealsState(), 'de');
+    const en = allRecipes(defaultMealsState(), 'en');
+    for (const list of [de, en]) {
+      for (const r of list) {
+        expect(r.prepMin).toBeGreaterThan(0);
+        expect(typeof r.cookMin).toBe('number');
+        expect(recipeTotalMin(r)).toBe(r.prepMin + (r.cookMin ?? 0));
+        expect(r.steps?.length ?? 0).toBeGreaterThanOrEqual(3);
+      }
+    }
+    const sanitized = sanitizeMealsState({
+      recipes: [
+        {
+          id: 'r1',
+          name: 'Test',
+          prepMin: 10,
+          cookMin: 20,
+          servings: 2,
+          tags: [],
+          ingredients: [],
+          steps: ['  Step 1  ', '', 'Step 2'],
+        },
+        { id: 'r-legacy', name: 'Legacy', prepMin: 15, servings: 4, tags: [], ingredients: [] },
+      ],
+      favoriteIds: [],
+      plan: {},
+    });
+    expect(sanitized.recipes[0].cookMin).toBe(20);
+    expect(sanitized.recipes[0].steps).toEqual(['Step 1', 'Step 2']);
+    expect(sanitized.recipes[1].cookMin).toBeUndefined();
+    expect(sanitized.recipes[1].steps).toBeUndefined();
   });
 });
 
