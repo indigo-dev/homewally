@@ -218,6 +218,15 @@ export function renamePlace(id: string, name: string) {
   weatherSettings.set((s) => ({ ...s, places: s.places.map((p) => (p.id === id ? { ...p, name } : p)) }));
 }
 
+export function updatePlaceMeta(id: string, name: string, region?: string) {
+  const clean = name.trim();
+  if (!clean) return;
+  weatherSettings.set((s) => ({
+    ...s,
+    places: s.places.map((p) => (p.id === id ? { ...p, name: clean, region: region || p.region } : p)),
+  }));
+}
+
 /** Moves a place to the top – it becomes "home". */
 export function makeHome(id: string) {
   weatherSettings.set((s) => {
@@ -253,6 +262,68 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
     lat: r.latitude,
     lon: r.longitude,
   }));
+}
+
+interface ReverseGeoResponse {
+  city?: string;
+  locality?: string;
+  principalSubdivision?: string;
+  countryName?: string;
+}
+
+/** Extracts the clearest city/locality label from a reverse-geocoding response. */
+export function extractPlaceFromReverseGeocode(data: ReverseGeoResponse | null | undefined): { name: string; region?: string } | null {
+  if (!data) return null;
+  const city = data.city?.trim() || '';
+  const locality = data.locality?.trim() || '';
+  const sub = data.principalSubdivision?.trim() || '';
+  const name = city || locality || sub;
+  if (!name) return null;
+  const region = [sub && sub !== name ? sub : undefined, data.countryName?.trim() || undefined].filter(Boolean).join(', ') || undefined;
+  return { name, region };
+}
+
+const GENERIC_PLACE_NAMES = new Set(['zuhause', 'home', 'mein standort', 'my location']);
+
+export function isGenericPlaceName(name: string): boolean {
+  return GENERIC_PLACE_NAMES.has(name.trim().toLowerCase());
+}
+
+/**
+ * Resolves coordinates to a human-readable city name (BigDataCloud free client API with Transitous fallback).
+ * Returns null silently when offline or lookup fails so callers can keep a safe fallback label.
+ */
+export async function reverseGeocodePlace(
+  lat: number,
+  lon: number,
+  signal?: AbortSignal,
+): Promise<{ name: string; region?: string } | null> {
+  const lang = getLanguage();
+  try {
+    const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=${encodeURIComponent(lang)}`;
+    const res = await fetch(url, { signal });
+    if (res.ok) {
+      const json = (await res.json()) as ReverseGeoResponse;
+      const hit = extractPlaceFromReverseGeocode(json);
+      if (hit) return hit;
+    }
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') return null;
+  }
+  try {
+    const url = `https://api.transitous.org/api/v1/reverse-geocode?place=${encodeURIComponent(`${lat},${lon}`)}`;
+    const res = await fetch(url, { signal });
+    if (res.ok) {
+      const items = (await res.json()) as { areas?: { name?: string; adminLevel?: number }[]; name?: string }[];
+      const first = items?.[0];
+      const cityArea = first?.areas?.find((a) => a.adminLevel === 8)?.name ?? first?.areas?.find((a) => a.adminLevel === 6)?.name;
+      const name = (cityArea || first?.name || '').trim();
+      if (name) return { name };
+    }
+  } catch {
+    // ignore fallback failure
+  }
+  return null;
 }
 
 export const isApple = () => /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;

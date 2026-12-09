@@ -7,6 +7,7 @@ import {
   makeHome,
   removePlace,
   renamePlace,
+  reverseGeocodePlace,
   searchPlaces,
   setActivePlace,
   useWeatherSettings,
@@ -118,7 +119,12 @@ export function AddPlace({ first = false, onAdded }: { first?: boolean; onAdded?
     setError(null);
     try {
       const pos = await locate();
-      addPlace({ name: first ? t('weather.home') : t('weather.myLocation'), ...pos });
+      const resolved = await reverseGeocodePlace(pos.lat, pos.lon);
+      addPlace({
+        name: resolved?.name ?? (first ? t('weather.home') : t('weather.myLocation')),
+        region: resolved?.region,
+        ...pos,
+      });
       onAdded?.();
     } catch (e) {
       setError({

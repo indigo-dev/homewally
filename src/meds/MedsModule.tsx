@@ -9,6 +9,8 @@ import {
   adherenceSummary,
   dueDosesForDay,
   lowStockMeds,
+  medColorOf,
+  medIconOf,
   medShoppingItemId,
   newMedication,
   slotTimeOf,
@@ -21,6 +23,7 @@ import { addToShoppingSink, isItemOnShoppingSink, useHasShoppingSink } from '../
 import { useStore } from '../store';
 import { effectiveMiniAppMemberIds, useMiniApps } from '../modules/miniAppsStore';
 import { MedEditor } from './MedEditor';
+import { MedIcon } from './MedIcon';
 import './meds.css';
 
 type MedTab = 'today' | 'plan' | 'history';
@@ -219,7 +222,9 @@ export function MedsModule() {
                     return (
                       <div key={m.id} className="med-low-row">
                         <span className="med-low-name">
-                          <span className="med-low-badge">💊</span>
+                          <span className="med-low-badge">
+                            <MedIcon icon={medIconOf(m)} color={medColorOf(m)} design={m.pillDesign} size={22} />
+                          </span>
                           {mMember && <Avatar member={mMember} size={22} ring={false} />}
                           <strong>{m.name}</strong>
                           <span className="med-low-rem">{t('meds.remainingCount', { n: m.stock!.remaining })}</span>
@@ -284,7 +289,7 @@ export function MedsModule() {
                             >
                               <span className="med-card-accent" aria-hidden />
                               <span className={`med-check ${log ? 'on' : ''}`} aria-hidden>
-                                {log ? '✓' : '💊'}
+                                {log ? '✓' : <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={28} />}
                               </span>
                               <div className="med-dose-info">
                                 <div className="med-dose-top">
@@ -337,7 +342,7 @@ export function MedsModule() {
                           >
                             <span className="med-card-accent" aria-hidden />
                             <span className="med-check prn-orb" aria-hidden>
-                              🩹
+                              <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={28} />
                             </span>
                             <div className="med-dose-info">
                               <div className="med-dose-top">
@@ -405,8 +410,8 @@ export function MedsModule() {
                         style={{ '--card-c': member?.color ?? 'var(--accent)' } as CSSProperties}
                       >
                         <div className="med-plan-head">
-                          <span className="med-plan-orb" aria-hidden>
-                            💊
+                          <span className="med-plan-orb" style={{ '--med-c': medColorOf(med) } as CSSProperties} aria-hidden>
+                            <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={32} />
                           </span>
                           <div className="med-plan-title">
                             <strong>{med.name}</strong>

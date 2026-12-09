@@ -116,10 +116,11 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       onCalendarRequest((r) => {
         lastInteraction.current = Date.now();
         softly(() => {
-          setSelected(null);
+          setSelected(r.event ?? null);
           const nextView = r.view ?? view;
           if (r.view) setView(r.view);
-          if (r.date) setDate(anchorForView(nextView, r.date, settings.weekStartsOn));
+          const targetDate = r.date ?? r.event?.start;
+          if (targetDate) setDate(anchorForView(nextView, targetDate, settings.weekStartsOn));
           else if (r.view) setDate((d) => anchorForView(r.view!, d, settings.weekStartsOn));
         });
       }),

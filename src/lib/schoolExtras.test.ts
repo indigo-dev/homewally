@@ -3,24 +3,46 @@ import { fakeStorage } from '../test/fakeStorage';
 import {
   SUPPLY_PRESETS,
   addSchoolExam,
+  addSchoolGrade,
+  addSchoolHomework,
   addSchoolSupply,
+  buildStudyPlan,
+  classTeachersForMember,
+  computeMemberGrades,
+  expandSchoolEvents,
   expandSchoolExams,
   packHintsForSubjects,
   pruneSchoolExtrasMember,
   schoolExtrasStore,
   schoolShoppingItemId,
+  setExamGrade,
   setPackHint,
   setSyncSuppliesToShopping,
+  teachersForSubject,
+  toggleClassTeacher,
+  togglePresentationStep,
+  toggleSchoolHomework,
   toggleSchoolSupply,
+  toggleStudySession,
+  upsertReportCard,
+  upsertSchoolTeacher,
 } from './schoolExtras';
 import { shopping } from './shopping';
 import { getCalendarProviders } from '../modules/calendarProviders';
 import { getShoppingCatalogProviders } from '../modules/shoppingProviders';
 
-describe('school extras (supplies, exams & packing hints)', () => {
+describe('school extras (supplies, exams, study plan, homework, teachers & grades)', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', fakeStorage());
-    schoolExtrasStore.set({ supplies: [], exams: [], packHints: {} });
+    schoolExtrasStore.set({
+      supplies: [],
+      exams: [],
+      homework: [],
+      teachers: [],
+      grades: [],
+      reportCards: [],
+      packHints: {},
+    });
   });
 
   it('includes vocabulary notebooks in supply presets and exposes needed supplies to Shopping', () => {
@@ -35,27 +57,93 @@ describe('school extras (supplies, exams & packing hints)', () => {
       { id: schoolShoppingItemId(s.id), name: 'Vokabelheft A5 (Englisch)', emoji: '📙', cat: 'school', sourceModuleId: 'timetable' },
     ]);
 
-    // Enabling auto-sync pushes needed supplies straight into the Shopping list
     shopping.set({ list: [], custom: [], hidden: [], bought: {} });
     setSyncSuppliesToShopping(true);
     expect(shopping.get().list.some((e) => e.itemId === schoolShoppingItemId(s.id))).toBe(true);
 
-    // Marking as available removes it from both the dynamic Shopping pantry and the synced Shopping list
     toggleSchoolSupply(s.id);
     expect(shopProv!.getItems()).toEqual([]);
     expect(shopping.get().list.some((e) => e.itemId === schoolShoppingItemId(s.id))).toBe(false);
   });
 
-  it('expands exams into Calendar events and prunes deleted members', () => {
-    addSchoolExam({ title: 'Mathe: Bruchrechnen', date: '2026-06-12', memberId: 'k1', subjectId: 'math' });
-    const events = expandSchoolExams(schoolExtrasStore.get().exams, { start: new Date(2026, 5, 1), end: new Date(2026, 6, 1) });
-    expect(events).toHaveLength(1);
-    expect(events[0].memberIds).toEqual(['k1']);
-    expect(events[0].sourceModuleId).toBe('timetable');
+  it('expands exams, presentations, study-plan sessions, and opt-in homework into Calendar events', () => {
+    const plan = buildStudyPlan('2026-06-12', 5, 3, 45, '16:30', new Date(2026, 5, 1));
+    expect(plan.sessions).toHaveLength(3);
+    expect(plan.sessions[0].date).toBe('2026-06-07');
+    expect(plan.sessions[2].date).toBe('2026-06-11');
+
+    const ex = addSchoolExam({
+      title: 'Mathe: Bruchrechnen',
+      date: '2026-06-12',
+      kind: 'exam',
+      memberId: 'k1',
+      subjectId: 'ma',
+      studyPlan: plan,
+    });
+    const pres = addSchoolExam({
+      title: 'Bio: Wald',
+      date: '2026-06-15',
+      kind: 'presentation',
+      memberId: 'k1',
+      subjectId: 'bi',
+    });
+    const hwCal = addSchoolHomework({ title: 'S. 12 Nr. 1', dueDate: '2026-06-09', memberId: 'k1', showInCalendar: true });
+    addSchoolHomework({ title: 'S. 14 lesen', dueDate: '2026-06-09', memberId: 'k1', showInCalendar: false });
+
+    const range = { start: new Date(2026, 5, 1), end: new Date(2026, 6, 1) };
+    expect(expandSchoolExams(schoolExtrasStore.get().exams, range).length).toBeGreaterThanOrEqual(2);
+    const events = expandSchoolEvents(schoolExtrasStore.get(), range);
+    // 1 exam + 3 study sessions + 1 presentation + 1 opt-in homework = 6 events
+    expect(events).toHaveLength(6);
+    expect(events.filter((e) => !e.allDay)).toHaveLength(3);
+    expect(events.some((e) => e.title.startsWith('🎤'))).toBe(true);
+    expect(events.some((e) => e.title.startsWith('📚'))).toBe(true);
     expect(getCalendarProviders().some((p) => p.moduleId === 'timetable')).toBe(true);
+
+    // Toggling study session, presentation step & homework works
+    expect(toggleStudySession(ex.id, plan.sessions[0].id)).toBe(true);
+    expect(togglePresentationStep(pres.id, 'research')).toBe(true);
+    expect(toggleSchoolHomework(hwCal.id)).toBe(true);
+    // Done homework no longer crowds the calendar
+    expect(expandSchoolEvents(schoolExtrasStore.get(), range)).toHaveLength(5);
 
     pruneSchoolExtrasMember('k1');
     expect(schoolExtrasStore.get().exams[0].memberId).toBeUndefined();
+    expect(schoolExtrasStore.get().homework[0].memberId).toBeUndefined();
+  });
+
+  it('supports subject teachers and multiple class teachers per child', () => {
+    const t1 = upsertSchoolTeacher({ memberId: 'k1', name: 'Frau Weber', subjectIds: ['ma', 'ph'], isClassTeacher: false, room: 'R204' });
+    const t2 = upsertSchoolTeacher({ memberId: 'k1', name: 'Herr Brandt', subjectIds: ['de'], isClassTeacher: true });
+    expect(teachersForSubject(schoolExtrasStore.get().teachers, 'k1', 'ma').map((t) => t.name)).toEqual(['Frau Weber']);
+    expect(classTeachersForMember(schoolExtrasStore.get().teachers, 'k1').map((t) => t.name)).toEqual(['Herr Brandt']);
+
+    // Flag an existing subject teacher as a second class teacher
+    expect(toggleClassTeacher(t1.id)).toBe(true);
+    expect(classTeachersForMember(schoolExtrasStore.get().teachers, 'k1').map((t) => t.id)).toEqual([t1.id, t2.id]);
+
+    pruneSchoolExtrasMember('k1');
+    expect(schoolExtrasStore.get().teachers).toEqual([]);
+  });
+
+  it('computes report card averages, weighted subject averages, motivating trends and syncs exam grades', () => {
+    upsertReportCard({ memberId: 'k1', title: '2025/26 Halbjahr', date: '2026-01-30', grades: { ma: 3, de: 2 } });
+    addSchoolGrade({ memberId: 'k1', subjectId: 'ma', value: 2.0, kind: 'written', title: 'Arbeit 1', date: '2026-03-10' });
+    addSchoolGrade({ memberId: 'k1', subjectId: 'ma', value: 1.0, kind: 'oral', title: 'Mitarbeit', date: '2026-03-12' });
+
+    const ex = addSchoolExam({ title: 'Deutsch Aufsatz', date: '2026-03-20', memberId: 'k1', subjectId: 'de' });
+    setExamGrade(ex.id, 1.7);
+
+    const overview = computeMemberGrades('k1', schoolExtrasStore.get().grades, schoolExtrasStore.get().reportCards);
+    // Maths: written 2.0 + oral 1.0 -> 50/50 = 1.5; German: 1.7 -> overall = 1.6
+    const math = overview.bySubject.find((s) => s.subjectId === 'ma')!;
+    expect(math.currentAvg).toBe(1.5);
+    expect(math.lastReportGrade).toBe(3);
+    expect(math.delta).toBe(1.5); // improved by 1.5 grades!
+    expect(overview.lastReportOverall).toBe(2.5);
+    expect(overview.currentOverall).toBe(1.6);
+    expect(overview.overallDelta).toBe(0.9);
+    expect(overview.timeline).toHaveLength(2);
   });
 
   it('collects unique packing hints for a school day', () => {

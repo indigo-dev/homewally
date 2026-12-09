@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { useGamesSettings } from '../games/store';
 import { useStore } from '../store';
-import { Icon } from './Icon';
+import { externalWappIconName, Icon } from './Icon';
 import { arrayOf, persisted, usePersisted } from '../lib/persisted';
 import { isNative } from '../native/launcher';
 import { t, useLanguage } from '../i18n';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
-import { isAnyModuleEnabled, isMiniAppModuleId, toMiniAppModuleId } from '../modules/registry';
+import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
 
 export type BuiltInModuleId =
   | 'dashboard'
@@ -24,6 +24,7 @@ export type BuiltInModuleId =
   | 'study'
   | 'departures'
   | 'finance'
+  | 'prepping'
   | 'weather'
   | 'frame'
   | 'games'
@@ -49,6 +50,7 @@ const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['study', '🎓'],
   ['departures', '🚆'],
   ['finance', '💶'],
+  ['prepping', '🛡️'],
   ['weather', '⛅'],
   ['frame', '🖼️'],
   ['games', '🎲'],
@@ -345,18 +347,10 @@ export function ModuleNav({
             onSelect(m.id);
           }}
         >
-          {isMiniAppModuleId(m.id) ? (
-            <span className="module-ext-icon" aria-hidden>
-              {m.icon}
-            </span>
-          ) : (
-            <>
-              <span className="module-icon ui-glyph" aria-hidden>
-                {m.icon}
-              </span>
-              <Icon name={m.id} className="module-svg" />
-            </>
-          )}
+          <span className="module-icon ui-glyph" aria-hidden>
+            {m.icon}
+          </span>
+          <Icon name={isMiniAppModuleId(m.id) ? externalWappIconName(miniAppIdOf(m.id)) : m.id} className="module-svg" />
           <span className="module-label">{m.label}</span>
         </button>
       ))}

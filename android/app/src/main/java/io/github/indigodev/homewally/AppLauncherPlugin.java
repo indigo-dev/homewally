@@ -67,6 +67,7 @@ public class AppLauncherPlugin extends Plugin {
     private Boolean lastBatteryCharging = null;
     private boolean lastDark = false;
     private boolean lastHideStatusBar = false;
+    private Boolean appliedHideStatusBar = null;
     private final AtomicBoolean saveInProgress = new AtomicBoolean();
 
     @Override
@@ -335,7 +336,7 @@ public class AppLauncherPlugin extends Plugin {
     protected void handleOnResume() {
         super.handleOnResume();
         if (lastHideStatusBar && getActivity() != null) {
-            getActivity().runOnUiThread(() -> applySystemBars(lastDark, true));
+            getActivity().runOnUiThread(() -> applySystemBars(lastDark, true, true));
         }
     }
 
@@ -346,13 +347,20 @@ public class AppLauncherPlugin extends Plugin {
         boolean hideStatusBar = call.getBoolean("hideStatusBar", false);
         lastDark = dark;
         lastHideStatusBar = hideStatusBar;
+        if (getContext() != null) {
+            android.content.SharedPreferences prefs = getContext().getSharedPreferences("homewally_ui", Context.MODE_PRIVATE);
+            if (appliedHideStatusBar == null) {
+                appliedHideStatusBar = prefs.getBoolean("hide_status_bar", false);
+            }
+            prefs.edit().putBoolean("hide_status_bar", hideStatusBar).apply();
+        }
         getActivity().runOnUiThread(() -> {
-            applySystemBars(dark, hideStatusBar);
+            applySystemBars(dark, hideStatusBar, false);
             call.resolve();
         });
     }
 
-    private void applySystemBars(boolean dark, boolean hideStatusBar) {
+    private void applySystemBars(boolean dark, boolean hideStatusBar, boolean forceVisibility) {
         if (getActivity() == null) return;
         Window window = getActivity().getWindow();
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
@@ -360,10 +368,15 @@ public class AppLauncherPlugin extends Plugin {
             controller.setAppearanceLightStatusBars(!dark);
             controller.setAppearanceLightNavigationBars(!dark);
             controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            if (hideStatusBar) {
-                controller.hide(WindowInsetsCompat.Type.statusBars());
-            } else {
-                controller.show(WindowInsetsCompat.Type.statusBars());
+            // MainActivity.onCreate already applied the persisted state before frame 1; avoid redundant
+            // show()/hide() calls during boot that trigger an unnecessary WindowInsets relayout jump.
+            if (forceVisibility || appliedHideStatusBar == null || appliedHideStatusBar != hideStatusBar) {
+                appliedHideStatusBar = hideStatusBar;
+                if (hideStatusBar) {
+                    controller.hide(WindowInsetsCompat.Type.statusBars());
+                } else {
+                    controller.show(WindowInsetsCompat.Type.statusBars());
+                }
             }
         }
     }

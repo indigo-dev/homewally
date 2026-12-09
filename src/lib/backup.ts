@@ -13,6 +13,7 @@ import { trainingSettingsStore, trainingStore } from './training';
 import { studySettingsStore, studyStore } from './study';
 import { departuresStore } from './departures';
 import { financeSettingsStore, financeStore } from './finance';
+import { preppingSettingsStore, preppingStore } from './prepping';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
 import { powerSettings } from './power';
@@ -48,6 +49,8 @@ export interface BackupData {
   departures?: unknown;
   finance?: unknown;
   financeSettings?: unknown;
+  prepping?: unknown;
+  preppingSettings?: unknown;
   shopping?: unknown;
   weather?: unknown;
   dashboard?: unknown;
@@ -105,6 +108,8 @@ export function buildBackup(cfg: AppConfig) {
       departures: departuresStore.get(),
       finance: financeStore.get(),
       financeSettings: financeSettingsStore.get(),
+      prepping: preppingStore.get(),
+      preppingSettings: preppingSettingsStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
       dashboard: dashboardLayout.get(),
@@ -211,6 +216,8 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('departures' in d) data.departures = d.departures;
   if ('finance' in d) data.finance = d.finance;
   if ('financeSettings' in d) data.financeSettings = d.financeSettings;
+  if ('prepping' in d) data.prepping = d.prepping;
+  if ('preppingSettings' in d) data.preppingSettings = d.preppingSettings;
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
   if ('dashboard' in d) data.dashboard = d.dashboard;
@@ -285,6 +292,8 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('departures' in d) departuresStore.restore(d.departures);
   if ('finance' in d) financeStore.restore(d.finance);
   if ('financeSettings' in d) financeSettingsStore.restore(d.financeSettings);
+  if ('prepping' in d) preppingStore.restore(d.prepping);
+  if ('preppingSettings' in d) preppingSettingsStore.restore(d.preppingSettings);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);
   if ('dashboard' in d) dashboardLayout.restore(d.dashboard);

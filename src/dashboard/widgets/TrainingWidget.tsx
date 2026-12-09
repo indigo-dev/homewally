@@ -6,7 +6,6 @@ import { haptic } from '../../lib/haptics';
 import { playSound } from '../../lib/sounds';
 import { computeTrainingStats, useTraining, type TrainingState, type WorkoutPlanItem } from '../../lib/training';
 import { useStore } from '../../store';
-import { WeekProgressRing } from '../../training/TrainingCharts';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
 export function TrainingWidget({ size }: WidgetProps) {
@@ -64,12 +63,22 @@ function TrainingView({
     );
   }
 
+  const weekPct =
+    stats.weekPlanned > 0 ? Math.min(100, Math.round((stats.weekDone / stats.weekPlanned) * 100)) : stats.weekDone > 0 ? 100 : 0;
+
   if (size === 's') {
     return (
       <div className="w-trn s">
         <Head icon="🏋️" title={t('nav.training')} meta={stats.weekStreak > 0 ? `🔥 ${stats.weekStreak}` : undefined} />
-        <div className="w-trn-body">
-          <WeekProgressRing done={stats.weekDone} total={stats.weekPlanned} size={74} />
+        <div className="w-trn-body w-trn-linear">
+          <strong className="w-trn-big">
+            {stats.weekDone}
+            <span>/{stats.weekPlanned}</span>
+          </strong>
+          <div className="w-trn-bar" aria-hidden>
+            <i style={{ width: `${weekPct}%` }} />
+          </div>
+          <span className="muted small">{firstToday ? firstToday.title : t('training.restDay')}</span>
         </div>
       </div>
     );
@@ -88,7 +97,20 @@ function TrainingView({
     <div className={`w-trn ${size}`}>
       <Head icon="🏋️" title={t('nav.training')} meta={stats.adherencePlanned > 0 ? `${stats.adherencePct} %` : `🔥 ${stats.weekStreak}`} />
       <div className="w-trn-body">
-        <WeekProgressRing done={stats.weekDone} total={stats.weekPlanned} size={size === 'l' ? 88 : 74} />
+        <div className="w-trn-stat-box">
+          <strong className="w-trn-big">
+            {stats.weekDone}
+            <span>/{stats.weekPlanned}</span>
+          </strong>
+          <div className="w-trn-bar" aria-hidden>
+            <i style={{ width: `${weekPct}%` }} />
+          </div>
+          <div className="w-trn-dots" aria-hidden>
+            {dots.map((st, idx) => (
+              <span key={idx} className={`w-trn-dot ${st}`} />
+            ))}
+          </div>
+        </div>
         <div className="w-trn-meta">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             {firstToday?.memberId && memberById.get(firstToday.memberId) && (
@@ -111,13 +133,6 @@ function TrainingView({
             >
               {firstTodayDone ? `✓ ${t('common.done')}` : t('training.markDoneBtn')}
             </button>
-          )}
-          {size === 'l' && (
-            <div className="w-trn-dots" aria-hidden>
-              {dots.map((st, idx) => (
-                <span key={idx} className={`w-trn-dot ${st}`} />
-              ))}
-            </div>
           )}
         </div>
       </div>

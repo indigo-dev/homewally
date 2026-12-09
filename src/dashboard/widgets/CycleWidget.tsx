@@ -1,9 +1,9 @@
+import type { CSSProperties } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
 import { dayKey } from '../../lib/dates';
-import { analyzeCycle, filterCycleLogs, useCycle, type CycleDayLog, type CycleSettings } from '../../lib/cycle';
-import { CycleWheelSvg } from '../../cycle/CycleWheelSvg';
+import { PHASE_COLORS, analyzeCycle, filterCycleLogs, useCycle, type CycleDayLog, type CycleSettings } from '../../lib/cycle';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { useStore } from '../../store';
 import type { Member } from '../../types';
@@ -78,29 +78,53 @@ function CycleView({
           ? t('common.tomorrow')
           : t('dashboard.inDays', { n: summary.daysUntilNextPeriod });
 
+  const phaseColor = settings.discreetMode || !summary.phase ? 'var(--accent)' : PHASE_COLORS[summary.phase];
+  const cycleLen = Math.max(1, summary.avgCycleLength || settings.defaultCycleLength || 28);
+  const progressPct = Math.min(100, Math.max(4, Math.round((summary.currentDay / cycleLen) * 100)));
+  const phaseLabel = settings.discreetMode
+    ? t('cycle.discreetActive')
+    : summary.phase
+      ? t(`cycle.phases.${summary.phase}`)
+      : t('titles.cycle');
+
   if (size === 's') {
     return (
-      <div className="w-cyc s">
+      <div className="w-cyc s" style={{ '--cyc-c': phaseColor } as CSSProperties}>
         <Head icon="🌸" title={t('nav.cycle')} />
-        <div className="w-cyc-body">
-          <CycleWheelSvg summary={summary} showFertile={settings.showFertileWindow} discreet={settings.discreetMode} size={86} />
+        <div className="w-cyc-body w-cyc-linear">
+          <strong className="w-cyc-day-num">
+            {summary.currentDay}
+            <span>/{cycleLen}</span>
+          </strong>
+          <div className="w-cyc-bar" aria-hidden>
+            <i style={{ width: `${progressPct}%` }} />
+          </div>
+          <span className="w-cyc-phase-pill">{phaseLabel}</span>
         </div>
       </div>
     );
   }
 
-  const wheelSize = size === 'm' ? 88 : 132;
   const todayLogged = logs.some((l) => l.date === dayKey(now));
 
   return (
-    <div className={`w-cyc ${size}`}>
+    <div className={`w-cyc ${size}`} style={{ '--cyc-c': phaseColor } as CSSProperties}>
       <Head
         icon="🌸"
         title={t('nav.cycle')}
         meta={settings.discreetMode ? `🌸 ${summary.currentDay}` : `${t('cycle.cycleDayLabel')} ${summary.currentDay}`}
       />
       <div className="w-cyc-body">
-        <CycleWheelSvg summary={summary} showFertile={settings.showFertileWindow} discreet={settings.discreetMode} size={wheelSize} />
+        <div className="w-cyc-stat-box">
+          <strong className="w-cyc-day-num">
+            {summary.currentDay}
+            <span>/{cycleLen}</span>
+          </strong>
+          <div className="w-cyc-bar" aria-hidden>
+            <i style={{ width: `${progressPct}%` }} />
+          </div>
+          <span className="w-cyc-phase-pill">{phaseLabel}</span>
+        </div>
         <div className="w-cyc-meta">
           {member && (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', fontWeight: 700 }}>
@@ -108,9 +132,7 @@ function CycleView({
               {member.name}
             </span>
           )}
-          <strong>
-            {settings.discreetMode ? t('cycle.discreetActive') : summary.phase ? t(`cycle.phases.${summary.phase}`) : t('titles.cycle')}
-          </strong>
+          <strong>{phaseLabel}</strong>
           <span className="muted small">
             {settings.discreetMode ? t('cycle.discreetNext') : t('cycle.nextPeriod')}: {nextText}
           </span>

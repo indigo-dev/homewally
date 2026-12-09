@@ -22,8 +22,13 @@ import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { MemberChip } from '../components/Header';
 import { useMinute, useToday } from '../lib/clock';
-import { SchoolExamsPanel, SchoolPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
+import { classTeachersForMember, teachersForSubject, useSchoolExtras, type SchoolTeacher } from '../lib/schoolExtras';
+import { SchoolPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
+import { SchoolGradesPanel } from './SchoolGradesPanel';
+import { SchoolTasksPanel } from './SchoolTasksPanel';
+import { SchoolTeachersPanel } from './SchoolTeachersPanel';
 import { t } from '../i18n';
+import './school-extras.css';
 
 /** Breaks of at least this many minutes get their own row. */
 const BREAK_MIN = 10;
@@ -62,7 +67,8 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     setSeenFilter(filterKey);
     setChosen(fromFilter());
   }
-  const [schoolTab, setSchoolTab] = useState<'timetable' | 'supplies' | 'exams' | 'pack'>('timetable');
+  const [schoolTab, setSchoolTab] = useState<'timetable' | 'tasks' | 'grades' | 'teachers' | 'supplies' | 'pack'>('timetable');
+  const { teachers } = useSchoolExtras();
   const [editing, setEditing] = useState(false);
   const [brush, setBrush] = useState<string | null>(null);
 
@@ -164,6 +170,42 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           <button
             type="button"
             role="tab"
+            aria-selected={schoolTab === 'tasks'}
+            className={schoolTab === 'tasks' ? 'active' : ''}
+            onClick={() => {
+              setEditing(false);
+              setSchoolTab('tasks');
+            }}
+          >
+            {t('schoolExtras.tabTasks')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={schoolTab === 'grades'}
+            className={schoolTab === 'grades' ? 'active' : ''}
+            onClick={() => {
+              setEditing(false);
+              setSchoolTab('grades');
+            }}
+          >
+            {t('schoolExtras.tabGrades')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={schoolTab === 'teachers'}
+            className={schoolTab === 'teachers' ? 'active' : ''}
+            onClick={() => {
+              setEditing(false);
+              setSchoolTab('teachers');
+            }}
+          >
+            {t('schoolExtras.tabTeachers')}
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={schoolTab === 'supplies'}
             className={schoolTab === 'supplies' ? 'active' : ''}
             onClick={() => {
@@ -172,18 +214,6 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
             }}
           >
             {t('schoolExtras.tabSupplies')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={schoolTab === 'exams'}
-            className={schoolTab === 'exams' ? 'active' : ''}
-            onClick={() => {
-              setEditing(false);
-              setSchoolTab('exams');
-            }}
-          >
-            {t('schoolExtras.tabExams')}
           </button>
           <button
             type="button"
@@ -242,9 +272,17 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
         <main className="sx-supplies-stage" data-vt-section>
           <SchoolSuppliesPanel kids={kids} selectedKidId={active?.id} />
         </main>
-      ) : schoolTab === 'exams' ? (
+      ) : schoolTab === 'tasks' ? (
         <main className="view sx-view" data-vt-section>
-          <SchoolExamsPanel kids={kids} selectedKidId={active?.id} />
+          <SchoolTasksPanel kids={kids} selectedKidId={active?.id} />
+        </main>
+      ) : schoolTab === 'grades' ? (
+        <main className="view sx-view" data-vt-section>
+          <SchoolGradesPanel kids={kids} selectedKidId={active?.id} />
+        </main>
+      ) : schoolTab === 'teachers' ? (
+        <main className="view sx-view" data-vt-section>
+          <SchoolTeachersPanel kids={kids} selectedKidId={active?.id} />
         </main>
       ) : schoolTab === 'pack' ? (
         <main className="view sx-view" data-vt-section>
@@ -259,6 +297,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
                 member={k}
                 timetable={k.timetable!}
                 subjects={subjects}
+                teachers={teachers}
                 days={days.map((d) => ({ ...d, off: d.off ?? freeByDay.get(dayKey(d.date))?.get(k.id) }))}
                 titled={shown.length > 1}
                 editing={editing && active?.id === k.id}
@@ -291,6 +330,7 @@ function TimetableGrid({
   member,
   timetable,
   subjects,
+  teachers,
   days,
   titled,
   editing,
@@ -300,6 +340,7 @@ function TimetableGrid({
   member: Member;
   timetable: Timetable;
   subjects: Map<string, Subject>;
+  teachers: readonly SchoolTeacher[];
   days: DayInfo[];
   titled: boolean;
   editing: boolean;
@@ -307,6 +348,7 @@ function TimetableGrid({
   onPaint: (day: number, period: number, value: string | null) => void;
 }) {
   const now = useMinute();
+  const classTeachers = useMemo(() => classTeachersForMember(teachers, member.id), [teachers, member.id]);
   const { periods, cells } = timetable;
   const lastUsed = cells.reduce(
     (max, row) =>
@@ -376,6 +418,8 @@ function TimetableGrid({
       let q = p;
       if (!editing && id) while (q + 1 < count && cells[d][q + 1] === id && !breakBefore[q + 1]) q++;
       const s = id ? subjects.get(id) : undefined;
+      const cellTeachers = id && !editing ? teachersForSubject(teachers, member.id, id) : [];
+      const teacherLabel = cellTeachers.map((x) => x.name).join(' / ');
       const isNow = !editing && Array.from({ length: q - p + 1 }, (_, i) => current(d, p + i)).some(Boolean);
       const startM = minutes(periods[p].start);
       const endM = minutes(periods[q].end);
@@ -405,6 +449,7 @@ function TimetableGrid({
               </span>
               <span className="tt-name">{s.name}</span>
               <span className="tt-short">{s.short}</span>
+              {teacherLabel && <span className="tt-teacher">{teacherLabel}</span>}
               {isNow && (
                 <span className="tt-progress" aria-hidden style={{ '--p': `${Math.round(nowProgress * 100)}%` } as CSSProperties} />
               )}
@@ -422,11 +467,20 @@ function TimetableGrid({
 
   return (
     <section className={`tt-sheet ${editing ? 'editing' : ''}`}>
-      {titled && (
-        <h2 className="tt-sheet-title">
-          <Avatar member={member} size={26} ring={false} />
-          {member.name}
-        </h2>
+      {(titled || classTeachers.length > 0) && (
+        <div className="tt-sheet-head">
+          {titled && (
+            <h2 className="tt-sheet-title" style={{ margin: 0 }}>
+              <Avatar member={member} size={26} ring={false} />
+              {member.name}
+            </h2>
+          )}
+          {classTeachers.length > 0 && (
+            <span className="tt-class-ribbon">
+              ⭐ {t('schoolExtras.classTeacherShort')}: {classTeachers.map((x) => x.name).join(' & ')}
+            </span>
+          )}
+        </div>
       )}
       <div className="tt-grid" style={{ gridTemplateRows: template }} {...handlers}>
         {todayIdx >= 0 && !editing && (

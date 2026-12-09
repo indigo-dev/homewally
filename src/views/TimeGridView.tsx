@@ -90,6 +90,55 @@ export function updateDraftRange(
   return { dayIndex, startMin: Math.max(winStartMin, Math.min(anchorStartMin - DRAFT_MIN_SPAN, snapped)), endMin: anchorStartMin };
 }
 
+export interface EventBox {
+  topPx: number;
+  bottomPx: number;
+  leftFrac: number;
+  rightFrac: number;
+}
+
+const SCHOOL_TAG_HEIGHT = 24;
+
+/**
+ * Computes a collision-free vertical offset (relative to `bandTopPx`) for a school band's header tag
+ * so overlapping timed events (e.g. a morning medication reminder at 08:00) never hide the school title.
+ */
+export function computeSchoolTagPlacement(
+  bandTopPx: number,
+  bandHeightPx: number,
+  bandLeftFrac: number,
+  bandRightFrac: number,
+  events: readonly EventBox[],
+): { top: number; elevated: boolean } {
+  const overlapping = events
+    .filter(
+      (ev) => ev.leftFrac < bandRightFrac && ev.rightFrac > bandLeftFrac && ev.bottomPx > bandTopPx && ev.topPx < bandTopPx + bandHeightPx,
+    )
+    .sort((a, b) => a.topPx - b.topPx);
+
+  let y = 3;
+  for (let pass = 0; pass < overlapping.length; pass++) {
+    let shifted = false;
+    for (const ev of overlapping) {
+      const tagTopAbs = bandTopPx + y;
+      const tagBotAbs = tagTopAbs + SCHOOL_TAG_HEIGHT;
+      if (ev.topPx < tagBotAbs + 2 && ev.bottomPx > tagTopAbs - 2) {
+        y = Math.ceil(ev.bottomPx - bandTopPx + 4);
+        shifted = true;
+      }
+    }
+    if (!shifted) break;
+  }
+
+  if (y + SCHOOL_TAG_HEIGHT + 3 <= bandHeightPx) {
+    return { top: y, elevated: false };
+  }
+  if (bandTopPx >= SCHOOL_TAG_HEIGHT + 4) {
+    return { top: -(SCHOOL_TAG_HEIGHT + 3), elevated: true };
+  }
+  return { top: Math.max(3, bandHeightPx - SCHOOL_TAG_HEIGHT - 3), elevated: true };
+}
+
 /** Grid line step in minutes at a given hour height. */
 function lineStep(h: number): number {
   return h >= 200 ? 15 : h >= 90 ? 30 : 60;
@@ -100,11 +149,11 @@ function labelStep(h: number): number {
 }
 
 /** Current-time indicator in today's column; subscribes to `useMinute()` alone so the grid stays static on clock ticks. */
-function NowLine({ winStartMs, hours, pxPerMin }: { winStartMs: number; hours: number; pxPerMin: number }) {
+function NowLine({ winStartMs, hours }: { winStartMs: number; hours: number }) {
   const now = useMinute();
   const nowMin = (now.getTime() - winStartMs) / 60000;
   if (nowMin < 0 || nowMin > hours * 60) return null;
-  return <div className="tg-now" style={{ top: nowMin * pxPerMin }} />;
+  return <div className="tg-now" style={{ top: `calc(${nowMin} * var(--tg-ppm))` }} />;
 }
 
 interface Pinch {
@@ -220,6 +269,7 @@ export const TimeGridView = memo(function TimeGridView({
   const [scrollRef, size] = useSize<HTMLDivElement>();
   const [stickyRef, stickySize] = useSize<HTMLDivElement>();
   const rootRef = useRef<HTMLDivElement>(null);
+  const hoursRowRef = useRef<HTMLDivElement>(null);
   const stickyH = stickySize.height > 0 ? stickySize.height : 52;
   const bodyH = Math.max(0, size.height - stickyH);
   const fit = bodyH > 0 ? bodyH / hours : 0;
@@ -454,6 +504,19 @@ export const TimeGridView = memo(function TimeGridView({
     let pendingZoom: { h: number; minute: number; clientY: number; bodyTop: number } | null = null;
     let wheelSaveTimer: number | undefined;
 
+    const applyLiveZoom = (h: number, minute: number, clientY: number, bodyTop: number) => {
+      const next = clamp(h, live.current.minH, MAX_HOUR);
+      const row = hoursRowRef.current;
+      if (row) {
+        row.style.setProperty('--tg-ppm', `${next / 60}px`);
+        body.scrollTop = Math.max(0, minute * next - (clientY - bodyTop));
+      } else {
+        pendingScroll.current = minute * next - (clientY - bodyTop);
+        setZoom(next);
+      }
+      return next;
+    };
+
     const zoomTo = (h: number, minute: number, clientY: number, bodyTop: number) => {
       const next = clamp(h, live.current.minH, MAX_HOUR);
       pendingScroll.current = minute * next - (clientY - bodyTop);
@@ -467,11 +530,11 @@ export const TimeGridView = memo(function TimeGridView({
       if (!p || !g) return;
       pendingZoom = null;
       const next = clamp(p.h, live.current.minH, MAX_HOUR);
-      if (Math.abs(next - g.lastH) < 0.4 && Math.abs(p.clientY - g.lastMidY) < 0.5) return;
+      if (Math.abs(next - g.lastH) < 0.35 && Math.abs(p.clientY - g.lastMidY) < 0.5) return;
       g.lastH = next;
       g.lastMidY = p.clientY;
-      // Update real hourHeight per animation frame (never scaleY) so text, times, and avatars stay crisp.
-      zoomTo(next, p.minute, p.clientY, p.bodyTop);
+      // Update single CSS variable `--tg-ppm` directly on the DOM (zero React re-renders, zero scaleY text stretch).
+      applyLiveZoom(next, p.minute, p.clientY, p.bodyTop);
     };
 
     const attachMove = () => {
@@ -564,10 +627,11 @@ export const TimeGridView = memo(function TimeGridView({
       if (pendingZoom) {
         const p = pendingZoom;
         pendingZoom = null;
-        g.lastH = zoomTo(p.h, p.minute, p.clientY, p.bodyTop);
+        g.lastH = applyLiveZoom(p.h, p.minute, p.clientY, p.bodyTop);
         g.lastMidY = p.clientY;
       }
       if (g.axis === 'y') {
+        zoomTo(g.lastH, g.minute0, g.lastMidY, g.bodyTop);
         saveZoom(g.lastH);
       } else if (g.axis === 'x' && g.lastN >= 2 && g.lastN <= 6) {
         live.current.onDayCount?.(g.lastN, undefined, true);
@@ -767,108 +831,137 @@ export const TimeGridView = memo(function TimeGridView({
             )}
           </div>
 
-          <div className="tg-hours-row" style={{ height: hours * hourHeight }}>
+          <div
+            className="tg-hours-row"
+            ref={hoursRowRef}
+            style={{ '--tg-ppm': `${pxPerMin}px`, height: `calc(${hours * 60} * var(--tg-ppm))` } as CSSProperties}
+          >
             <div className="tg-gutter tg-hours">
               {labels.map((m) => (
-                <div key={m} className={`tg-hour-label ${m % 60 ? 'sub' : ''}`} style={{ top: m * pxPerMin }}>
+                <div key={m} className={`tg-hour-label ${m % 60 ? 'sub' : ''}`} style={{ top: `calc(${m} * var(--tg-ppm))` }}>
                   {hm(m)}
                 </div>
               ))}
             </div>
-            {dayColumns.map(({ iso, mk, winStartMs, isToday, schoolBands, placed }, dayIdx) => (
-              <div key={iso} data-day-idx={dayIdx} className={`tg-col ${isToday ? 'today' : ''} ${markClass(mk)}`}>
-                {lines.map((m) => (
-                  <div key={m} className={`tg-line ${m % 60 ? 'sub' : ''}`} style={{ top: m * pxPerMin }} />
-                ))}
-                {draft && draft.dayIndex === dayIdx && (
-                  <div
-                    className="tg-draft-event"
-                    style={{
-                      top: (draft.startMin - winStartMin) * pxPerMin + 1,
-                      height: Math.max(MIN_EVENT_PX, (draft.endMin - draft.startMin) * pxPerMin - 2),
-                    }}
-                  >
-                    <span>{t('calendar.local.newTitle')}</span>
-                    <small>
-                      {fmtHHMM(minutesToHm(draft.startMin))} – {fmtHHMM(minutesToHm(draft.endMin))}
-                    </small>
-                  </div>
-                )}
-                {schoolBands.length > 0 && (
-                  <div className="tg-school-layer">
-                    {schoolBands.map((band, bi) => {
-                      const topMin = Math.max(winStartMin, band.startMin);
-                      const botMin = Math.min(winEndMin, band.endMin);
-                      const topPx = (topMin - winStartMin) * pxPerMin;
-                      const heightPx = Math.max(20, (botMin - topMin) * pxPerMin);
-                      const timeLabel = `${fmtHHMM(band.start)}–${fmtHHMM(band.end)}`;
+            {dayColumns.map(({ iso, mk, winStartMs, isToday, schoolBands, placed }, dayIdx) => {
+              const offscreen = dayIdx < TIMEGRID_BUF_DAYS || dayIdx >= TIMEGRID_BUF_DAYS + days;
+              return (
+                <div
+                  key={iso}
+                  data-day-idx={dayIdx}
+                  data-offscreen={offscreen ? '1' : undefined}
+                  className={`tg-col ${isToday ? 'today' : ''} ${markClass(mk)}`}
+                >
+                  {lines.map((m) => (
+                    <div key={m} className={`tg-line ${m % 60 ? 'sub' : ''}`} style={{ top: `calc(${m} * var(--tg-ppm))` }} />
+                  ))}
+                  {draft && draft.dayIndex === dayIdx && (
+                    <div
+                      className="tg-draft-event"
+                      style={{
+                        top: `calc(${draft.startMin - winStartMin} * var(--tg-ppm) + 1px)`,
+                        height: `max(${MIN_EVENT_PX}px, calc(${draft.endMin - draft.startMin} * var(--tg-ppm) - 2px))`,
+                      }}
+                    >
+                      <span>{t('calendar.local.newTitle')}</span>
+                      <small>
+                        {fmtHHMM(minutesToHm(draft.startMin))} – {fmtHHMM(minutesToHm(draft.endMin))}
+                      </small>
+                    </div>
+                  )}
+                  {schoolBands.length > 0 &&
+                    (() => {
+                      const eventBoxes: EventBox[] = placed.map(({ top, bottom, col, cols }) => {
+                        const evTopPx = top * pxPerMin + 1;
+                        const evHeight = Math.max(MIN_EVENT_PX, (bottom - top) * pxPerMin - 2);
+                        return {
+                          topPx: evTopPx,
+                          bottomPx: evTopPx + evHeight,
+                          leftFrac: col / cols,
+                          rightFrac: (col + 1) / cols,
+                        };
+                      });
                       return (
-                        <div
-                          key={band.member.id}
-                          className="tg-school-band"
-                          style={
-                            {
-                              '--kid': band.member.color,
-                              top: topPx,
-                              height: heightPx,
-                              left: `calc(${(bi / schoolBands.length) * 100}% + 2px)`,
-                              width: `calc(${100 / schoolBands.length}% - 4px)`,
-                            } as CSSProperties
-                          }
-                        >
-                          <button
-                            type="button"
-                            className="tg-school-tag"
-                            onClick={() => onOpenTimetable?.(band.member.id)}
-                            title={`${band.member.name} · ${t('dashboard.school')} ${timeLabel}`}
-                          >
-                            <span aria-hidden>🎒</span>
-                            <span className="tg-school-who">{band.member.name}</span>
-                            <span className="tg-school-span">{days === 1 ? timeLabel : fmtHHMM(band.end)}</span>
-                          </button>
+                        <div className="tg-school-layer">
+                          {schoolBands.map((band, bi) => {
+                            const topMin = Math.max(winStartMin, band.startMin);
+                            const botMin = Math.min(winEndMin, band.endMin);
+                            const topPx = (topMin - winStartMin) * pxPerMin;
+                            const heightPx = Math.max(20, (botMin - topMin) * pxPerMin);
+                            const leftFrac = bi / schoolBands.length;
+                            const rightFrac = (bi + 1) / schoolBands.length;
+                            const tagPos = computeSchoolTagPlacement(topPx, heightPx, leftFrac, rightFrac, eventBoxes);
+                            const timeLabel = `${fmtHHMM(band.start)}–${fmtHHMM(band.end)}`;
+                            return (
+                              <div
+                                key={band.member.id}
+                                className={`tg-school-band ${tagPos.elevated ? 'tag-elevated' : ''}`}
+                                style={
+                                  {
+                                    '--kid': band.member.color,
+                                    top: `calc(${topMin - winStartMin} * var(--tg-ppm))`,
+                                    height: `max(20px, calc(${botMin - topMin} * var(--tg-ppm)))`,
+                                    left: `calc(${leftFrac * 100}% + 2px)`,
+                                    width: `calc(${100 / schoolBands.length}% - 4px)`,
+                                  } as CSSProperties
+                                }
+                              >
+                                <button
+                                  type="button"
+                                  className={`tg-school-tag ${tagPos.elevated ? 'elevated' : ''}`}
+                                  style={{ top: tagPos.top }}
+                                  onClick={() => onOpenTimetable?.(band.member.id)}
+                                  title={`${band.member.name} · ${t('dashboard.school')} ${timeLabel}`}
+                                >
+                                  <span aria-hidden>🎒</span>
+                                  <span className="tg-school-who">{band.member.name}</span>
+                                  <span className="tg-school-span">{days === 1 ? timeLabel : fmtHHMM(band.end)}</span>
+                                </button>
+                              </div>
+                            );
+                          })}
                         </div>
                       );
-                    })}
-                  </div>
-                )}
-                {placed.map(({ e, top, bottom, col, cols }) => {
-                  const ms = membersOf(e, memberById);
-                  const height = Math.max(MIN_EVENT_PX, (bottom - top) * pxPerMin - 2);
-                  const compact = height < 40;
-                  return (
-                    <button
-                      key={e.key}
-                      className={`tg-event ${compact ? 'compact' : ''}`}
-                      style={{
-                        top: top * pxPerMin + 1,
-                        height,
-                        left: `calc(${(col / cols) * 100}% + 2px)`,
-                        width: `calc(${100 / cols}% - 4px)`,
-                        background: tint(ms[0]?.color ?? '#888'),
-                      }}
-                      onClick={() => onEvent(e)}
-                    >
-                      <span className="ev-stripe" style={{ background: stripe(ms) }} />
-                      <span className="ev-body">
-                        <span className="ev-title">
-                          {e.localId && <LocalMark title={t('calendar.local.badge')} />}
-                          {e.title}
-                        </span>
-                        {!compact && (
-                          <span className="ev-time">
-                            {fmtTime(e.start)} – {fmtTime(e.end)}
-                            {e.location ? ` · ${e.location}` : ''}
+                    })()}
+                  {placed.map(({ e, top, bottom, col, cols }) => {
+                    const ms = membersOf(e, memberById);
+                    const height = Math.max(MIN_EVENT_PX, (bottom - top) * pxPerMin - 2);
+                    const compact = height < 40;
+                    return (
+                      <button
+                        key={e.key}
+                        className={`tg-event ${compact ? 'compact' : ''}`}
+                        style={{
+                          top: `calc(${top} * var(--tg-ppm) + 1px)`,
+                          height: `max(${MIN_EVENT_PX}px, calc(${bottom - top} * var(--tg-ppm) - 2px))`,
+                          left: `calc(${(col / cols) * 100}% + 2px)`,
+                          width: `calc(${100 / cols}% - 4px)`,
+                          background: tint(ms[0]?.color ?? '#888'),
+                        }}
+                        onClick={() => onEvent(e)}
+                      >
+                        <span className="ev-stripe" style={{ background: stripe(ms) }} />
+                        <span className="ev-body">
+                          <span className="ev-title">
+                            {e.localId && <LocalMark title={t('calendar.local.badge')} />}
+                            {e.title}
                           </span>
-                        )}
-                      </span>
-                      {!compact && days === 1 && <AvatarStack members={ms} size={24} />}
-                      {!compact && days > 1 && ms.length > 1 && <AvatarStack members={ms} size={18} />}
-                    </button>
-                  );
-                })}
-                {isToday && <NowLine winStartMs={winStartMs} hours={hours} pxPerMin={pxPerMin} />}
-              </div>
-            ))}
+                          {!compact && (
+                            <span className="ev-time">
+                              {fmtTime(e.start)} – {fmtTime(e.end)}
+                              {e.location ? ` · ${e.location}` : ''}
+                            </span>
+                          )}
+                        </span>
+                        {!compact && days === 1 && <AvatarStack members={ms} size={24} />}
+                        {!compact && days > 1 && ms.length > 1 && <AvatarStack members={ms} size={18} />}
+                      </button>
+                    );
+                  })}
+                  {isToday && <NowLine winStartMs={winStartMs} hours={hours} />}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

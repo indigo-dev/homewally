@@ -151,6 +151,19 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
+    id: 'prepping',
+    module: 'prepping',
+    icon: '🛡️',
+    titleKey: 'titles.prepping',
+    items: [
+      {
+        id: 'prepping',
+        labelKey: 'settings.voice.commands.navigation.prepping.label',
+        exampleKey: 'settings.voice.commands.navigation.prepping.example',
+      },
+    ],
+  },
+  {
     id: 'screensaver',
     icon: '🖼️',
     titleKey: 'settings.voice.commands.screensaver.title',

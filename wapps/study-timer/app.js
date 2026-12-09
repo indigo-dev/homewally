@@ -144,10 +144,20 @@
       var first = running[0];
       var remMin = Math.max(1, Math.ceil(remainingSecondsOf(first) / 60));
       var who = findMember(first.memberId);
+      var activeCount = running.filter(function (t) {
+        return !t.paused;
+      }).length;
       HW.widget.update({
         metric: String(remMin),
         unit: 'min',
-        badge: running.length > 1 ? running.length + ' ' + tr('aktiv', 'active') : tr('läuft', 'running'),
+        badge:
+          activeCount > 1
+            ? activeCount + ' ' + tr('aktiv', 'active')
+            : first.paused
+              ? first.started === false
+                ? tr('bereit', 'ready')
+                : tr('pausiert', 'paused')
+              : tr('läuft', 'running'),
         label: first.icon + ' ' + first.label + (who ? ' · ' + who.name : ''),
         items: running.slice(0, 4).map(function (t) {
           var m = findMember(t.memberId);
@@ -179,6 +189,7 @@
     var mins = Math.max(1, Math.min(180, Math.round(opts.minutes || 15)));
     var totalSec = mins * 60;
     var now = Date.now();
+    var autoStart = Boolean(opts.autoStart);
     var item = {
       id: 'tm-' + now + '-' + Math.random().toString(36).slice(2, 6),
       label: (opts.label || '').trim() || tr('Timer', 'Timer'),
@@ -187,8 +198,9 @@
       memberId: opts.memberId !== undefined ? opts.memberId : selectedMemberId,
       totalSec: totalSec,
       remainingSec: totalSec,
-      endsAt: now + totalSec * 1000,
-      paused: false,
+      endsAt: autoStart ? now + totalSec * 1000 : null,
+      paused: !autoStart,
+      started: autoStart,
       done: false,
       pomodoro: Boolean(opts.pomodoro),
     };
@@ -376,7 +388,9 @@
       ends.textContent = t.done
         ? tr('Fertig!', 'Done!')
         : t.paused
-          ? tr('Pausiert', 'Paused')
+          ? t.started === false
+            ? tr('Bereit', 'Ready')
+            : tr('Pausiert', 'Paused')
           : tr('bis ', 'until ') + fmtTimeOfDay(t.endsAt);
       center.appendChild(clock);
       center.appendChild(ends);
@@ -417,11 +431,16 @@
         var toggle = document.createElement('button');
         toggle.type = 'button';
         toggle.className = 'tm-btn sm ' + (t.paused ? 'primary' : '');
-        toggle.textContent = t.paused ? tr('Weiter', 'Resume') : tr('Pause', 'Pause');
+        toggle.textContent = t.paused
+          ? t.started === false
+            ? '▶ ' + tr('Starten', 'Start')
+            : '▶ ' + tr('Weiter', 'Resume')
+          : '⏸ ' + tr('Pause', 'Pause');
         toggle.onclick = function () {
           HW.feedback.sound('select');
           HW.feedback.haptic('tap');
           if (t.paused) {
+            t.started = true;
             t.paused = false;
             t.endsAt = Date.now() + (t.remainingSec || 0) * 1000;
           } else {
@@ -573,7 +592,7 @@
 
     elLabelInput.placeholder = tr('Eigener Timer (z. B. Braten, Vokabeln …)', 'Custom timer (e.g. Roast, Vocab …)');
     elMinUnit.textContent = tr('Min.', 'min');
-    elStartBtn.textContent = '▶ ' + tr('Starten', 'Start');
+    elStartBtn.textContent = '+ ' + tr('Hinzufügen', 'Add');
   }
 
   function renderSide() {

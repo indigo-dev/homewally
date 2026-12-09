@@ -7,7 +7,7 @@ import type { WakeWordTestControls } from './WakeWordTest';
 import type { WappsSettingsSection } from './WappsSettings';
 import { lazyNamed, preloadWhenIdle } from '../lib/lazy';
 import { t, useLanguage } from '../i18n';
-import { GlyphIcon, type IconName } from '../components/Icon';
+import { externalWappIconName, GlyphIcon, type IconName } from '../components/Icon';
 import { useGamesSettings } from '../games/store';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -64,6 +64,7 @@ const BUILTIN_ICON_MAP: Record<BuiltInMiniAppSettingsId, IconName> = {
   study: 'study',
   departures: 'departures',
   finance: 'finance',
+  prepping: 'prepping',
   weather: 'weather',
   frame: 'frame',
   games: 'games',
@@ -146,7 +147,7 @@ export function SettingsPanel({
       .map((m) => ({
         id: `miniapp:ext:${m.manifest.id}` as MiniAppSettingsTabId,
         icon: m.manifest.icon,
-        iconName: 'miniApps' as IconName,
+        iconName: externalWappIconName(m.manifest.id),
         label: pickLocalized(m.manifest.name, m.manifest.id, lang),
         note: pickLocalized(m.manifest.description, t('miniApps.appSettings'), lang),
       }));

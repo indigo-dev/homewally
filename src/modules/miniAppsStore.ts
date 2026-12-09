@@ -15,6 +15,7 @@ export type ToggleableBuiltInId =
   | 'study'
   | 'departures'
   | 'finance'
+  | 'prepping'
   | 'weather'
   | 'frame'
   | 'apps';
@@ -30,6 +31,7 @@ export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = [
   'study',
   'departures',
   'finance',
+  'prepping',
   'weather',
   'frame',
   'apps',
@@ -44,6 +46,7 @@ const DEFAULT_DISABLED_BUILTINS: ReadonlySet<ToggleableBuiltInId> = new Set([
   'study',
   'departures',
   'finance',
+  'prepping',
 ]);
 
 export interface InstalledMiniApp {

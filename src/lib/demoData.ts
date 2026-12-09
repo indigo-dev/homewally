@@ -4,6 +4,7 @@ import { todos, type Todo } from './todos';
 import { shopping, type ListEntry } from './shopping';
 import { birthdays, type Birthday } from './birthdays';
 import { allowancePeriod, financeStore } from './finance';
+import { defaultEmergencyPlan, preppingStore } from './prepping';
 import { medsStore } from './meds';
 import { wasteStore } from './waste';
 import { cycleStore } from './cycle';
@@ -11,7 +12,7 @@ import { mealsStore, planKey } from './meals';
 import { trainingStore } from './training';
 import { studyStore } from './study';
 import { departuresStore } from './departures';
-import { schoolExtrasStore } from './schoolExtras';
+import { buildStudyPlan, schoolExtrasStore } from './schoolExtras';
 import { gamesRecordsStore } from '../games/store';
 import { removePlace, weatherSettings, type Place } from './weather';
 import { addDemoPhotos, deletePhotoDatabase, removeDemoPhotos, usePhotos } from './frame';
@@ -293,6 +294,8 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           id: med1Id,
           name: 'Vitamin D3',
           dosage: isDe ? '1 Kapsel' : '1 capsule',
+          icon: 'capsule-soft',
+          color: '#f59e0b',
           memberId: parent1.id,
           active: true,
           schedule: { kind: 'daily', slots: ['morning'] },
@@ -303,6 +306,8 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           id: med2Id,
           name: 'Magnesium',
           dosage: '300 mg',
+          icon: 'effervescent',
+          color: '#0ea5e9',
           memberId: parent2.id,
           active: true,
           schedule: { kind: 'daily', slots: ['evening'] },
@@ -341,8 +346,9 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         {
           id: demoId(),
           kind: 'plastic',
-          name: isDe ? 'Gelber Sack' : 'Recycling',
+          name: isDe ? 'Gelbe Tonne' : 'Recycling',
           color: '#eab308',
+          binStyle: 'lid-dark',
           active: true,
           memberId: parent2?.id,
           schedule: { kind: 'dates', customDates: [dayKey(addDays(todayStart, 3)), dayKey(addDays(todayStart, 17))] },
@@ -505,8 +511,10 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  // Demo school extras (supplies + upcoming exam)
+  // Demo school extras (supplies, exams + study plan, presentation, homework, teachers, grades & report card)
   if (kid1 && kid2 && !schoolExtrasStore.get().supplies.some((s) => isDemoId(s.id))) {
+    const examDate = dayKey(addDays(todayStart, 6));
+    const presDate = dayKey(addDays(todayStart, 11));
     schoolExtrasStore.set((cur) => ({
       ...cur,
       supplies: [
@@ -533,13 +541,232 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         ...cur.exams,
         {
           id: demoId(),
-          title: isDe ? 'Mathe-Klassenarbeit (Brüche)' : 'Maths test (Fractions)',
-          date: dayKey(addDays(todayStart, 6)),
+          title: isDe ? 'Mathe: Bruchrechnen' : 'Maths: Fractions',
+          date: examDate,
+          kind: 'exam',
           memberId: kid1.id,
           subjectId: 'ma',
+          notes: isDe ? 'Buch S. 34–48 wiederholen' : 'Review book pp. 34–48',
+          studyPlan: buildStudyPlan(examDate, 5, 3, 30, '16:00', todayStart),
           createdAt: Date.now(),
         },
+        {
+          id: demoId(),
+          title: isDe ? 'Bio: Ökosystem Wald' : 'Biology: Forest ecosystem',
+          date: presDate,
+          kind: 'presentation',
+          memberId: kid1.id,
+          subjectId: 'bi',
+          presentationSteps: { topic: true, research: true, slides: false, practiced: false },
+          createdAt: Date.now() + 1,
+        },
       ],
+      homework: [
+        ...cur.homework,
+        {
+          id: demoId(),
+          title: isDe ? 'Arbeitsblatt S. 24 Nr. 1–4' : 'Worksheet p. 24 ex. 1–4',
+          dueDate: dayKey(addDays(todayStart, 1)),
+          memberId: kid1.id,
+          subjectId: 'ma',
+          done: false,
+          showInCalendar: true,
+          createdAt: Date.now(),
+        },
+        {
+          id: demoId(),
+          title: isDe ? 'Englisch Vokabeln Unit 3 lernen' : 'Study English vocab Unit 3',
+          dueDate: dayKey(addDays(todayStart, 2)),
+          memberId: kid1.id,
+          subjectId: 'en',
+          done: false,
+          showInCalendar: false,
+          createdAt: Date.now() + 1,
+        },
+      ],
+      teachers: [
+        ...cur.teachers,
+        {
+          id: demoId(),
+          memberId: kid1.id,
+          name: isDe ? 'Frau Weber' : 'Ms. Weber',
+          subjectIds: ['ma', 'ph'],
+          isClassTeacher: true,
+          room: 'R 204',
+          note: isDe ? 'Sprechstunde Di 14:00' : 'Office hours Tue 2pm',
+        },
+        {
+          id: demoId(),
+          memberId: kid1.id,
+          name: isDe ? 'Herr Brandt' : 'Mr. Brandt',
+          subjectIds: ['de', 'ge'],
+          isClassTeacher: true,
+          room: 'R 108',
+        },
+        {
+          id: demoId(),
+          memberId: kid1.id,
+          name: isDe ? 'Frau Klein' : 'Ms. Klein',
+          subjectIds: ['en'],
+          isClassTeacher: false,
+          room: 'R 302',
+        },
+      ],
+      reportCards: [
+        ...cur.reportCards,
+        {
+          id: demoId(),
+          memberId: kid1.id,
+          title: isDe ? '2025/26 Halbjahr' : '2025/26 Midterm',
+          date: dayKey(addDays(todayStart, -120)),
+          grades: { ma: 2, de: 2, en: 3, bi: 2, sp: 1 },
+        },
+      ],
+      grades: [
+        ...cur.grades,
+        {
+          id: demoId(),
+          memberId: kid1.id,
+          subjectId: 'ma',
+          value: 1.7,
+          kind: 'written',
+          title: isDe ? '1. Klassenarbeit' : '1st exam',
+          date: dayKey(addDays(todayStart, -20)),
+        },
+        {
+          id: demoId(),
+          memberId: kid1.id,
+          subjectId: 'ma',
+          value: 1.3,
+          kind: 'oral',
+          title: isDe ? 'Mitarbeit' : 'Participation',
+          date: dayKey(addDays(todayStart, -10)),
+        },
+        {
+          id: demoId(),
+          memberId: kid1.id,
+          subjectId: 'en',
+          value: 2.0,
+          kind: 'written',
+          title: isDe ? 'Vokabeltest Unit 2' : 'Vocab quiz Unit 2',
+          date: dayKey(addDays(todayStart, -14)),
+        },
+        {
+          id: demoId(),
+          memberId: kid1.id,
+          subjectId: 'de',
+          value: 2.0,
+          kind: 'written',
+          title: isDe ? 'Aufsatz' : 'Essay',
+          date: dayKey(addDays(todayStart, -18)),
+        },
+      ],
+    }));
+  }
+
+  // Demo prepping supplies, checklist progress & offline emergency plan
+  if (!preppingStore.get().items.some((x) => isDemoId(x.id))) {
+    const planEmpty = !preppingStore.get().plan.meetingPointNear && preppingStore.get().plan.contacts.length === 0;
+    preppingStore.set((cur) => ({
+      ...cur,
+      items: [
+        ...cur.items,
+        {
+          id: demoId(),
+          name: isDe ? 'Trinkwasser (Kanister & Kisten)' : 'Drinking water (jugs & cases)',
+          category: 'water',
+          quantity: 56,
+          target: 80,
+          unit: 'L',
+          location: 'cellar',
+          expiresAt: dayKey(addDays(todayStart, 210)),
+          notes: isDe ? 'Richtwert: 2 L pro Person & Tag' : 'Guideline: 2 L per person & day',
+          createdAt: Date.now(),
+        },
+        {
+          id: demoId(),
+          name: isDe ? 'H-Milch & Haferdrink' : 'UHT milk & oat drink',
+          category: 'food',
+          quantity: 6,
+          target: 8,
+          unit: 'L',
+          location: 'pantry',
+          expiresAt: dayKey(addDays(todayStart, 14)),
+          createdAt: Date.now() + 1,
+        },
+        {
+          id: demoId(),
+          name: isDe ? 'Konserven (Eintöpfe, Bohnen, Gemüse)' : 'Canned meals, beans & veggies',
+          category: 'food',
+          quantity: 12,
+          target: 16,
+          unit: isDe ? 'Dosen' : 'cans',
+          location: 'pantry',
+          expiresAt: dayKey(addDays(todayStart, 420)),
+          createdAt: Date.now() + 2,
+        },
+        {
+          id: demoId(),
+          name: isDe ? 'Kurbel- & Solar-Notfallradio (UKW/DAB+)' : 'Hand-crank & solar emergency radio',
+          category: 'radio',
+          quantity: 1,
+          target: 1,
+          unit: '×',
+          location: 'backpack',
+          createdAt: Date.now() + 3,
+        },
+        {
+          id: demoId(),
+          name: isDe ? 'LED-Taschenlampe & Ersatzbatterien' : 'LED flashlight & spare batteries',
+          category: 'light',
+          quantity: 2,
+          target: 2,
+          unit: '×',
+          location: 'kitchen',
+          expiresAt: dayKey(addDays(todayStart, 600)),
+          createdAt: Date.now() + 4,
+        },
+        {
+          id: demoId(),
+          name: isDe ? 'Erste-Hilfe-Set & Hausapotheke' : 'First-aid kit & essential meds',
+          category: 'firstAid',
+          quantity: 1,
+          target: 1,
+          unit: 'Set',
+          location: 'backpack',
+          expiresAt: dayKey(addDays(todayStart, 365)),
+          createdAt: Date.now() + 5,
+        },
+      ],
+      customChecklist: [
+        ...cur.customChecklist,
+        {
+          id: demoId(),
+          title: isDe ? 'Powerbanks auf 100 % prüfen' : 'Top up power banks to 100%',
+          category: 'power',
+          done: false,
+          memberId: parent1?.id,
+        },
+      ],
+      plan: planEmpty
+        ? {
+            ...cur.plan,
+            meetingPointNear: isDe ? 'Spielplatz am Parkeingang' : 'Playground at the park entrance',
+            meetingPointFar: isDe ? 'Bei Oma & Opa (Hauptstr. 12)' : 'Grandma & Grandpa (12 Main St)',
+            radioStation: 'UKW 94,3 MHz / DAB+',
+            waterShutoff: isDe ? 'Keller links neben der Waschmaschine' : 'Basement left next to the washer',
+            fuseBox: isDe ? 'Flur EG im Schrank' : 'Hallway cabinet, ground floor',
+            documentsLocation: isDe ? 'Roter Notfallordner im Arbeitszimmer' : 'Red emergency binder in the study',
+            contacts: [
+              {
+                id: demoId(),
+                name: isDe ? 'Oma Helga' : 'Grandma Helen',
+                role: isDe ? 'Familie / Treffpunkt' : 'Family / Meeting point',
+                phone: '+49 170 0000001',
+              },
+            ],
+          }
+        : cur.plan,
     }));
   }
 
@@ -569,6 +796,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
   const std = studyStore.get();
   const dep = departuresStore.get();
   const sx = schoolExtrasStore.get();
+  const prep = preppingStore.get();
   const games = gamesRecordsStore.get();
   const gameCount = Object.values(games).reduce((n, board) => n + Object.keys(board).filter(isDemoId).length, 0);
   const other =
@@ -585,6 +813,13 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     dep.stops.filter((x) => isDemoId(x.id)).length +
     sx.supplies.filter((x) => isDemoId(x.id)).length +
     sx.exams.filter((x) => isDemoId(x.id)).length +
+    sx.homework.filter((x) => isDemoId(x.id)).length +
+    sx.teachers.filter((x) => isDemoId(x.id)).length +
+    sx.grades.filter((x) => isDemoId(x.id)).length +
+    sx.reportCards.filter((x) => isDemoId(x.id)).length +
+    prep.items.filter((x) => isDemoId(x.id)).length +
+    prep.customChecklist.filter((x) => isDemoId(x.id)).length +
+    prep.plan.contacts.filter((x) => isDemoId(x.id)).length +
     gameCount;
   return {
     members: configStore.get().members.filter((x) => isDemoId(x.id)).length,
@@ -615,6 +850,7 @@ export function useDemoSummary(): DemoSummary {
   usePersisted(studyStore);
   usePersisted(departuresStore);
   usePersisted(schoolExtrasStore);
+  usePersisted(preppingStore);
   usePersisted(gamesRecordsStore);
   usePersisted(marks);
   const photos = usePhotos();
@@ -694,7 +930,28 @@ export async function removeDemo(): Promise<void> {
     ...cur,
     supplies: cur.supplies.filter((s) => !isDemoId(s.id)),
     exams: cur.exams.filter((e) => !isDemoId(e.id)),
+    homework: cur.homework.filter((h) => !isDemoId(h.id)),
+    teachers: cur.teachers.filter((x) => !isDemoId(x.id)),
+    grades: cur.grades.filter((g) => !isDemoId(g.id)),
+    reportCards: cur.reportCards.filter((r) => !isDemoId(r.id)),
   }));
+  preppingStore.set((cur) => {
+    const hadDemoContacts = cur.plan.contacts.some((c) => isDemoId(c.id));
+    const keptContacts = cur.plan.contacts.filter((c) => !isDemoId(c.id));
+    const assignees: Record<string, string> = {};
+    for (const [k, v] of Object.entries(cur.checklistAssignees)) {
+      if (!isDemoId(v)) assignees[k] = v;
+    }
+    return {
+      ...cur,
+      items: cur.items.filter((i) => !isDemoId(i.id)),
+      customChecklist: cur.customChecklist
+        .filter((c) => !isDemoId(c.id))
+        .map((c) => (c.memberId && isDemoId(c.memberId) ? { ...c, memberId: undefined } : c)),
+      checklistAssignees: assignees,
+      plan: hadDemoContacts && keptContacts.length === 0 ? defaultEmergencyPlan() : { ...cur.plan, contacts: keptContacts },
+    };
+  });
   gamesRecordsStore.set((cur) => {
     const next: typeof cur = {};
     for (const [boardKey, board] of Object.entries(cur)) {

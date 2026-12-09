@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import {
+  MED_ICON_IDS,
   adherenceSummary,
   dueDosesForDay,
   expandMedEvents,
   logPrnDose,
   lowStockMeds,
+  medColorOf,
+  medIconOf,
   medShoppingItemId,
   medsStore,
+  pillUsesSecondColor,
   pruneMedsMember,
   refillMedication,
   toggleDoseTaken,
@@ -170,5 +174,55 @@ describe('medications Mini-App logic', () => {
     const shopProv = getShoppingCatalogProviders().find((p) => p.moduleId === 'meds');
     expect(shopProv).toBeDefined();
     expect(shopProv!.getItems()).toEqual([{ id: medShoppingItemId('m1'), name: 'Zinc', emoji: '💊', cat: 'care', sourceModuleId: 'meds' }]);
+  });
+
+  it('persists medication icon & color and infers sensible pictorial defaults for legacy meds', () => {
+    expect(MED_ICON_IDS.length).toBeGreaterThanOrEqual(16);
+    upsertMedication({
+      id: 'm-icon',
+      name: 'Nasenspray',
+      dosage: '1 Hub',
+      icon: 'spray',
+      color: '#8b5cf6',
+      active: true,
+      schedule: { kind: 'daily', slots: ['morning'] },
+      createdAt: 1,
+    });
+    medsStore.reload();
+    const saved = medsStore.get().medications[0];
+    expect(saved.icon).toBe('spray');
+    expect(saved.color).toBe('#8b5cf6');
+    expect(medIconOf(saved)).toBe('spray');
+    expect(medColorOf(saved)).toBe('#8b5cf6');
+
+    // Legacy meds without icon get smart pictorial defaults
+    expect(medIconOf({ name: 'Vitamin D3', dosage: '1 Kapsel', schedule: { kind: 'daily', slots: ['morning'] } })).toBe('capsule-soft');
+    expect(medIconOf({ name: 'Augentropfen', dosage: '2 Tropfen', schedule: { kind: 'daily', slots: ['morning'] } })).toBe('eyedrops');
+    expect(medIconOf({ name: 'Magnesium', dosage: '300 mg', schedule: { kind: 'daily', slots: ['evening'] } })).toBe('effervescent');
+    expect(medIconOf({ name: 'Hustensaft', dosage: '10 ml', schedule: { kind: 'prn', slots: [] } })).toBe('syrup');
+  });
+
+  it('persists custom pill designer shapes, textures, and two-tone colours cleanly', () => {
+    expect(pillUsesSecondColor('capsule', 'plain')).toBe(true);
+    expect(pillUsesSecondColor('round', 'split')).toBe(true);
+    expect(pillUsesSecondColor('round', 'speckled')).toBe(true);
+    expect(pillUsesSecondColor('round', 'scored')).toBe(false);
+
+    upsertMedication({
+      id: 'm-design',
+      name: 'Ibuprofen',
+      dosage: '400 mg',
+      pillDesign: { shape: 'capsule', texture: 'split', color1: '#f8fafc', color2: '#ef4444' },
+      active: true,
+      schedule: { kind: 'prn', slots: [] },
+      createdAt: 2,
+    });
+    medsStore.reload();
+    expect(medsStore.get().medications[0].pillDesign).toEqual({
+      shape: 'capsule',
+      texture: 'split',
+      color1: '#f8fafc',
+      color2: '#ef4444',
+    });
   });
 });

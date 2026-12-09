@@ -1,13 +1,14 @@
-import type { ViewMode } from '../types';
+import type { CalEvent, ViewMode } from '../types';
 
 /*
- * Lets other parts of the app (the voice control) switch the calendar's view and date. The calendar keeps
- * both as its own state; a request waits here until the calendar is on screen and picks it up.
+ * Lets other parts of the app (voice control, event reminders) switch the calendar's view, date, or open an event.
+ * The calendar keeps these as its own state; a request waits here until the calendar is on screen and picks it up.
  */
 
 export interface CalendarRequest {
   view?: ViewMode;
   date?: Date;
+  event?: CalEvent;
 }
 
 let pending: CalendarRequest | null = null;
@@ -21,7 +22,7 @@ function deliver() {
 }
 
 export function requestCalendar(r: CalendarRequest) {
-  if (!r.view && !r.date) return;
+  if (!r.view && !r.date && !r.event) return;
   pending = r;
   deliver();
 }

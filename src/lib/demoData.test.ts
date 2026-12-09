@@ -32,6 +32,7 @@ async function load(stored: Record<string, unknown> = {}) {
     study,
     departures,
     schoolExtras,
+    prepping,
     games,
     demo,
     id,
@@ -52,6 +53,7 @@ async function load(stored: Record<string, unknown> = {}) {
     import('./study'),
     import('./departures'),
     import('./schoolExtras'),
+    import('./prepping'),
     import('../games/store'),
     import('./demo'),
     import('./id'),
@@ -73,6 +75,7 @@ async function load(stored: Record<string, unknown> = {}) {
     study: study.studyStore,
     departures: departures.departuresStore,
     schoolExtras: schoolExtras.schoolExtrasStore,
+    prepping: prepping.preppingStore,
     gamesRecords: games.gamesRecordsStore,
     demo,
     id,
@@ -124,6 +127,7 @@ describe('demo family', () => {
       study: s.study.get().courses.length > 0 && s.study.get().deadlines.length > 0,
       departures: s.departures.get().stops.length > 0,
       finance: s.finance.get().plans.length > 0 && s.finance.get().chores.length > 0 && s.finance.get().expenses.length > 0,
+      prepping: s.prepping.get().items.length > 0 && s.prepping.get().plan.contacts.length > 0,
       photos: frame.addDemoPhotos.mock.calls[0]?.[0].length > 0,
       holidays: cfg.settings.holidays.region !== '',
       games: Object.keys(s.gamesRecords.get()).length > 0,
@@ -203,6 +207,13 @@ describe('remove demo data', () => {
     expect(s.study.get().courses).toEqual([]);
     expect(s.departures.get().stops).toEqual([]);
     expect(s.schoolExtras.get().supplies).toEqual([]);
+    expect(s.schoolExtras.get().teachers).toEqual([]);
+    expect(s.schoolExtras.get().grades).toEqual([]);
+    expect(s.schoolExtras.get().reportCards).toEqual([]);
+    expect(s.schoolExtras.get().homework).toEqual([]);
+    expect(s.prepping.get().items).toEqual([]);
+    expect(s.prepping.get().customChecklist).toEqual([]);
+    expect(s.prepping.get().plan.contacts).toEqual([]);
     expect(s.gamesRecords.get()).toEqual({});
     expect(frame.removeDemoPhotos).toHaveBeenCalledOnce();
     expect(s.hasDemoData(s.demoSummary())).toBe(false);

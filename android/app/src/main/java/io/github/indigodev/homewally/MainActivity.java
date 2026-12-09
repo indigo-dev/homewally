@@ -1,12 +1,16 @@
 package io.github.indigodev.homewally;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -22,6 +26,19 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             getWindow().setNavigationBarContrastEnforced(false);
+        }
+        // Apply persisted status-bar visibility and dark splash bar icons BEFORE WebView paints frame 1
+        // so the loading screen never jumps or flickers at the bottom when React mounts.
+        SharedPreferences uiPrefs = getSharedPreferences("homewally_ui", MODE_PRIVATE);
+        boolean hideStatusBar = uiPrefs.getBoolean("hide_status_bar", false);
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (insetsController != null) {
+            insetsController.setAppearanceLightStatusBars(false);
+            insetsController.setAppearanceLightNavigationBars(false);
+            insetsController.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (hideStatusBar) {
+                insetsController.hide(WindowInsetsCompat.Type.statusBars());
+            }
         }
         applyWakeIntent(getIntent());
 

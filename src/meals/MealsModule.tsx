@@ -14,11 +14,12 @@ import {
   useMeals,
   type MealSlot,
 } from '../lib/meals';
-import { MEAL_TAGS, type MealTag, type Recipe } from '../lib/mealsCatalog';
+import { MEAL_TAGS, recipeTotalMin, type MealTag, type Recipe } from '../lib/mealsCatalog';
 import { playSound } from '../lib/sounds';
 import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import { MealSlotPicker } from './MealSlotPicker';
+import { RecipeDetailModal } from './RecipeDetailModal';
 import { RecipeEditor } from './RecipeEditor';
 import './meals.css';
 
@@ -35,6 +36,7 @@ export function MealsModule() {
   const [tab, setTab] = useState<MealsTab>('week');
   const [weekOffset, setWeekOffset] = useState(0);
   const [picking, setPicking] = useState<{ ymd: string; slot: MealSlot } | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ recipe: Recipe; isNew: boolean } | null>(null);
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState<MealTag | 'all' | 'fav' | 'mine'>('all');
@@ -325,7 +327,23 @@ export function MealsModule() {
 
             <div className="meal-recipe-grid">
               {filteredRecipes.map((rec) => (
-                <article key={rec.id} className="meal-rec-card" style={{ '--mc': rec.color } as CSSProperties}>
+                <article
+                  key={rec.id}
+                  className="meal-rec-card meal-rec-card--clickable"
+                  style={{ '--mc': rec.color } as CSSProperties}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    haptic('tap');
+                    setViewingId(rec.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setViewingId(rec.id);
+                    }
+                  }}
+                >
                   <div className="meal-rec-head">
                     <span className="meal-rec-orb" aria-hidden>
                       {rec.emoji}
@@ -333,7 +351,7 @@ export function MealsModule() {
                     <div className="meal-rec-title">
                       <strong>{rec.name}</strong>
                       <div className="meal-rec-badges">
-                        <span className="meal-badge">⏱ {rec.prepMin} min</span>
+                        <span className="meal-badge">⏱ {recipeTotalMin(rec)} min</span>
                         <span className="meal-badge">🍽️ {rec.servings}</span>
                         {rec.forkedFromName && <span className="meal-badge fork">⑂ {t('meals.variantBadge')}</span>}
                       </div>
@@ -343,7 +361,8 @@ export function MealsModule() {
                       className={`meal-fav-btn ${rec.favorite ? 'on' : ''}`}
                       aria-label={t('meals.favorites')}
                       aria-pressed={Boolean(rec.favorite)}
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
                         toggleFavorite(rec.id);
                         haptic('tap');
                       }}
@@ -363,7 +382,7 @@ export function MealsModule() {
                     </div>
                   )}
 
-                  <div className="meal-rec-foot">
+                  <div className="meal-rec-foot" onClick={(e) => e.stopPropagation()}>
                     {hasShopping && rec.ingredients.length > 0 && (
                       <button type="button" className="btn small" onClick={() => sendRecipeToShopping(rec)}>
                         🛒 {t('meals.shopShort')}
@@ -404,6 +423,30 @@ export function MealsModule() {
             setPicking(null);
           }}
           onClose={() => setPicking(null)}
+        />
+      )}
+
+      {viewingId && recipeById.get(viewingId) && (
+        <RecipeDetailModal
+          recipe={recipeById.get(viewingId)!}
+          hasShopping={hasShopping}
+          onToggleFavorite={() => toggleFavorite(viewingId)}
+          onShop={() => sendRecipeToShopping(recipeById.get(viewingId)!)}
+          onFork={() => {
+            const rec = recipeById.get(viewingId)!;
+            setViewingId(null);
+            forkAndEdit(rec);
+          }}
+          onEdit={
+            recipeById.get(viewingId)!.builtIn
+              ? undefined
+              : () => {
+                  const rec = recipeById.get(viewingId)!;
+                  setViewingId(null);
+                  setEditing({ recipe: rec, isNew: false });
+                }
+          }
+          onClose={() => setViewingId(null)}
         />
       )}
 

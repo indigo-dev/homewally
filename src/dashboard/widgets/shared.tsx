@@ -14,6 +14,7 @@ import type { TrainingState } from '../../lib/training';
 import type { StudyState } from '../../lib/study';
 import type { DepartureStop, LiveDeparture } from '../../lib/departures';
 import type { FinanceData } from '../../lib/finance';
+import type { PreppingSettings, PreppingState } from '../../lib/prepping';
 import type { BatterySample, BatteryStatus } from '../../lib/battery';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
@@ -36,6 +37,7 @@ export interface DashPreview {
   study: StudyState;
   departures: { stop: DepartureStop; list: LiveDeparture[] };
   finance: { data: FinanceData; members: Member[] };
+  prepping: { state: PreppingState; settings: PreppingSettings };
   games: { records: Record<string, Record<string, number>>; members: Member[] };
   battery: { status: BatteryStatus; history: BatterySample[] };
 }

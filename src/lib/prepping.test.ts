@@ -1,0 +1,179 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeStorage } from '../test/fakeStorage';
+import { BUILTIN_PREP_CHECKLIST_COUNT, getPrepGuideChecklist, getPrepScenarios } from './preppingCatalog';
+
+async function load() {
+  vi.stubGlobal('localStorage', fakeStorage());
+  vi.resetModules();
+  return import('./prepping');
+}
+
+const TODAY = new Date(2026, 11, 10); // 2026-12-10
+
+beforeEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('prepping store & calculations', () => {
+  it('computes recommended water, stocked litres (L & mL), readiness score and expiry status', async () => {
+    const p = await load();
+    expect(p.recommendedWaterLitres(4, 10)).toBe(80);
+    expect(p.recommendedWaterLitres(0, 10)).toBe(20);
+
+    const items = [
+      {
+        id: 'w1',
+        name: 'Wasser Kisten',
+        category: 'water' as const,
+        quantity: 40,
+        target: 80,
+        unit: 'L',
+        location: 'cellar' as const,
+        expiresAt: '2026-12-20', // soon (10 days)
+        createdAt: 1,
+      },
+      {
+        id: 'w2',
+        name: 'Not-Beutel',
+        category: 'water' as const,
+        quantity: 2000,
+        target: 2000,
+        unit: 'ml',
+        location: 'backpack' as const,
+        expiresAt: '2026-12-01', // expired (-9 days)
+        createdAt: 2,
+      },
+      {
+        id: 'f1',
+        name: 'Konserven',
+        category: 'food' as const,
+        quantity: 12,
+        target: 12,
+        unit: 'Dosen',
+        location: 'pantry' as const,
+        expiresAt: '2028-06-01', // fresh
+        createdAt: 3,
+      },
+    ];
+
+    expect(p.stockedWaterLitres(items)).toBe(42);
+    expect(p.expiryStatusOf(items[0], TODAY, 30)).toBe('soon');
+    expect(p.expiryStatusOf(items[1], TODAY, 30)).toBe('expired');
+    expect(p.expiryStatusOf(items[2], TODAY, 30)).toBe('ok');
+    expect(p.daysUntilExpiry('2026-12-20', TODAY)).toBe(10);
+    expect(p.daysUntilExpiry('2026-12-01', TODAY)).toBe(-9);
+
+    const state = { ...p.defaultPreppingState(), items, checkedIds: ['chk-water', 'chk-radio'] };
+    const summary = p.computeReadiness(state, p.defaultPreppingSettings(), 4, BUILTIN_PREP_CHECKLIST_COUNT, TODAY);
+    expect(summary.waterLitres).toBe(42);
+    expect(summary.waterTargetLitres).toBe(80);
+    expect(summary.waterDays).toBe(5.3);
+    expect(summary.expiredCount).toBe(1);
+    expect(summary.soonCount).toBe(1);
+    expect(summary.itemsFullCount).toBe(2);
+    expect(summary.scorePct).toBeGreaterThan(40);
+    expect(summary.scorePct).toBeLessThan(80);
+
+    const exp = p.expiringItems(items, TODAY, 30);
+    expect(exp.map((i) => i.id)).toEqual(['w2', 'w1']);
+  });
+
+  it('adds scaled BBK starter kit, adjusts quantities, rotates expiry and prunes removed members', async () => {
+    const p = await load();
+    p.addStarterSupplyKit(3, 10, 'de');
+    const items = p.preppingStore.get().items;
+    expect(items.length).toBeGreaterThanOrEqual(8);
+    const water = items.find((i) => i.category === 'water')!;
+    expect(water.target).toBe(60); // 3 persons × 10 days × 2 L
+
+    // Adjust quantity & rotate expiry
+    const prevQty = water.quantity;
+    p.adjustPrepItemQuantity(water.id, 6);
+    expect(p.preppingStore.get().items.find((i) => i.id === water.id)?.quantity).toBe(prevQty + 6);
+
+    p.rotatePrepItem(water.id, TODAY);
+    const rotated = p.preppingStore.get().items.find((i) => i.id === water.id)!;
+    expect(rotated.quantity).toBe(rotated.target);
+    expect(rotated.expiresAt).toBe('2027-12-10');
+
+    // Checklist assignment & member pruning
+    p.assignBuiltInCheck('chk-water', 'm1');
+    p.addCustomCheck('Ersatzschlüssel prüfen', 'tools', 'm1');
+    expect(p.preppingStore.get().checklistAssignees['chk-water']).toBe('m1');
+    expect(p.preppingStore.get().customChecklist[0].memberId).toBe('m1');
+
+    p.prunePreppingMember('m1');
+    expect(p.preppingStore.get().checklistAssignees['chk-water']).toBeUndefined();
+    expect(p.preppingStore.get().customChecklist[0].memberId).toBeUndefined();
+  });
+
+  it('expands expiring items into calendar events when showInCalendar is enabled', async () => {
+    const p = await load();
+    p.upsertPrepItem({
+      id: 'exp-1',
+      name: 'H-Milch',
+      category: 'food',
+      quantity: 4,
+      target: 6,
+      unit: 'L',
+      location: 'pantry',
+      expiresAt: '2026-12-15',
+      createdAt: 1,
+    });
+    const range = { start: new Date(2026, 11, 1), end: new Date(2026, 11, 31) };
+    const events = p.expandPreppingEvents(p.preppingStore.get(), { ...p.defaultPreppingSettings(), showInCalendar: true }, range);
+    expect(events).toHaveLength(1);
+    expect(events[0].allDay).toBe(true);
+    expect(events[0].sourceModuleId).toBe('prepping');
+    expect(events[0].title).toContain('H-Milch');
+
+    const disabled = p.expandPreppingEvents(p.preppingStore.get(), { ...p.defaultPreppingSettings(), showInCalendar: false }, range);
+    expect(disabled).toEqual([]);
+  });
+
+  it('sanitizes malformed stored payloads gracefully', async () => {
+    const p = await load();
+    p.preppingStore.restore({
+      items: [{ id: 'ok', name: 'Wasser', category: 'bogus', quantity: -5, target: 0, location: 'mars' }, { bad: true }],
+      checkedIds: ['chk-water', 42],
+      plan: { meetingPointNear: 'Park', contacts: [{ id: 'c1', name: 'Oma', phone: '123' }, { invalid: true }] },
+    });
+    const st = p.preppingStore.get();
+    expect(st.items).toHaveLength(1);
+    expect(st.items[0].category).toBe('food');
+    expect(st.items[0].location).toBe('pantry');
+    expect(st.items[0].quantity).toBe(0);
+    expect(st.items[0].target).toBe(1);
+    expect(st.checkedIds).toEqual(['chk-water']);
+    expect(st.plan.meetingPointNear).toBe('Park');
+    expect(st.plan.contacts).toHaveLength(1);
+
+    p.preppingSettingsStore.restore({ targetDays: 99, householdOverride: -3, expiryWarnDays: 5, showInCalendar: 'yes' });
+    expect(p.preppingSettingsStore.get()).toEqual({
+      targetDays: 30,
+      householdOverride: 0,
+      expiryWarnDays: 7,
+      showInCalendar: true,
+    });
+
+    p.preppingSettingsStore.restore({ targetDays: 'bad', householdOverride: 'bad', expiryWarnDays: null });
+    expect(p.preppingSettingsStore.get()).toEqual(p.defaultPreppingSettings());
+  });
+
+  it('provides complete bilingual scenarios and BBK checklist items', () => {
+    const deScenarios = getPrepScenarios('de');
+    const enScenarios = getPrepScenarios('en');
+    expect(deScenarios.map((s) => s.id)).toEqual(enScenarios.map((s) => s.id));
+    expect(deScenarios[0].id).toBe('blackout');
+    for (const sc of [...deScenarios, ...enScenarios]) {
+      expect(sc.immediateSteps.length).toBeGreaterThanOrEqual(4);
+      expect(sc.tricks.length).toBeGreaterThanOrEqual(2);
+      expect(sc.warnings.length).toBeGreaterThanOrEqual(2);
+    }
+
+    const deChecks = getPrepGuideChecklist('de');
+    const enChecks = getPrepGuideChecklist('en');
+    expect(deChecks.length).toBe(BUILTIN_PREP_CHECKLIST_COUNT);
+    expect(enChecks.map((c) => c.id)).toEqual(deChecks.map((c) => c.id));
+  });
+});

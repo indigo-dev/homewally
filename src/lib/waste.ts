@@ -11,6 +11,15 @@ export type WasteBinKind = 'residual' | 'paper' | 'plastic' | 'bio' | 'glass' | 
 
 export const WASTE_KINDS: readonly WasteBinKind[] = ['residual', 'paper', 'plastic', 'bio', 'glass', 'garden', 'bulky', 'hazardous'];
 
+export type WasteBinStyle = 'full' | 'lid-dark' | 'lid-grey' | 'custom';
+export const WASTE_BIN_STYLES: readonly WasteBinStyle[] = ['full', 'lid-dark', 'lid-grey', 'custom'];
+
+export type WasteBinEmblem = 'auto' | 'none' | WasteBinKind;
+export const WASTE_BIN_EMBLEMS: readonly WasteBinEmblem[] = ['auto', 'none', 'plastic', 'paper', 'bio', 'residual', 'glass', 'garden'];
+
+export const WASTE_DARK_BODY = '#27272a';
+export const WASTE_GREY_BODY = '#64748b';
+
 export interface WastePreset {
   kind: WasteBinKind;
   color: string;
@@ -35,7 +44,14 @@ export interface WasteBin {
   id: string;
   kind: WasteBinKind;
   name: string;
+  /** Primary / lid colour (also used for calendar dots and card accents). */
   color: string;
+  /** Visual variant: full-coloured bin, coloured lid on black/grey body, or custom two-tone. */
+  binStyle?: WasteBinStyle;
+  /** Custom body colour when `binStyle === 'custom'`. */
+  bodyColor?: string;
+  /** Emblem printed on the bin front ('auto' follows `kind`). */
+  emblem?: WasteBinEmblem;
   active: boolean;
   schedule: WasteSchedule;
   /** Optional holiday shifts: original YYYY-MM-DD -> moved YYYY-MM-DD (or null if cancelled). */
@@ -43,6 +59,14 @@ export interface WasteBin {
   /** Optional assigned family member responsible for putting the bin out. */
   memberId?: string;
   notes?: string;
+}
+
+/** Resolves the rendered body colour of a bin based on its selected designer variant. */
+export function wasteBinBodyColor(bin: Pick<WasteBin, 'color' | 'binStyle' | 'bodyColor'>): string {
+  if (bin.binStyle === 'lid-dark') return WASTE_DARK_BODY;
+  if (bin.binStyle === 'lid-grey') return WASTE_GREY_BODY;
+  if (bin.binStyle === 'custom') return bin.bodyColor || WASTE_DARK_BODY;
+  return bin.color;
 }
 
 export interface WasteState {
@@ -74,10 +98,12 @@ export const WASTE_PRESETS: Record<WasteBinKind, WastePreset> = {
 };
 
 export const WASTE_COLOR_SWATCHES = [
+  '#27272a',
   '#475569',
   '#2563eb',
   '#eab308',
   '#16a34a',
+  '#78350f',
   '#0d9488',
   '#84cc16',
   '#f97316',
@@ -89,6 +115,8 @@ export const WASTE_COLOR_SWATCHES = [
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^\d{2}:\d{2}$/;
 const KIND_SET = new Set<string>(WASTE_KINDS);
+const STYLE_SET = new Set<string>(WASTE_BIN_STYLES);
+const EMBLEM_SET = new Set<string>(['auto', 'none', ...WASTE_KINDS]);
 const SCHED_SET = new Set<string>(['weekly', 'biweekly', 'fourweekly', 'monthly', 'dates']);
 
 export function defaultWasteState(): WasteState {
@@ -151,11 +179,18 @@ function sanitizeBin(v: unknown): WasteBin | null {
     if (Object.keys(clean).length) overrides = clean;
   }
 
+  const binStyle = typeof v.binStyle === 'string' && STYLE_SET.has(v.binStyle) ? (v.binStyle as WasteBinStyle) : undefined;
+  const bodyColor = typeof v.bodyColor === 'string' && v.bodyColor.trim() ? v.bodyColor.trim() : undefined;
+  const emblem = typeof v.emblem === 'string' && EMBLEM_SET.has(v.emblem) ? (v.emblem as WasteBinEmblem) : undefined;
+
   return {
     id: v.id,
     kind,
     name,
     color,
+    binStyle,
+    bodyColor: binStyle === 'custom' ? bodyColor : undefined,
+    emblem: emblem && emblem !== 'auto' ? emblem : undefined,
     active: typeof v.active === 'boolean' ? v.active : true,
     schedule: { kind: skind, weekday, anchorDate, dayOfMonth, customDates },
     overrides,

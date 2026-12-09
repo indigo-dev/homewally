@@ -220,10 +220,14 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.5),
       0 2px 10px rgba(0, 0, 0, 0.1);
   }
-  [data-style='clear'] .chip.all.on {
+  [data-style='clear'] .chip.all.on,
+  [data-style='clear'] .chip.on:not(:has(> .avatar)) {
     background: var(--accent);
     border-color: transparent;
     color: var(--accent-text);
+  }
+  [data-style='clear'] .chip.on:has(> .avatar) {
+    border-width: 2px;
   }
   [data-style='clear'] .month-cell.other {
     background: transparent;
@@ -470,10 +474,14 @@
     font-size: 0.8rem;
     font-weight: 500;
   }
-  [data-style='flow'] .chip.all.on {
+  [data-style='flow'] .chip.all.on,
+  [data-style='flow'] .chip.on:not(:has(> .avatar)) {
     background: var(--accent);
     border-color: var(--accent);
     color: var(--accent-text);
+  }
+  [data-style='flow'] .chip.on:has(> .avatar) {
+    border-width: 2px;
   }
   [data-style='flow'] .clock-time,
   [data-style='flow'] .clock-date,
@@ -757,7 +765,12 @@
   [data-style='aurora'] .bday-hero-count,
   [data-style='aurora'] .dev-bat-val,
   [data-style='aurora'] .waste-cal-num,
-  [data-style='aurora'] .waste-hcal-day-num {
+  [data-style='aurora'] .waste-hcal-day-num,
+  [data-style='aurora'] .w-prep-big,
+  [data-style='aurora'] .prep-kpi-big,
+  [data-style='aurora'] .sx-grade-big,
+  [data-style='aurora'] .sx-sub-avg,
+  [data-style='aurora'] .sx-rc-avg {
     font-family: var(--display);
   }
   [data-style='aurora'] .month-wk,
@@ -817,10 +830,14 @@
   [data-style='aurora'] .chip {
     border-width: 1.5px;
   }
-  [data-style='aurora'] .chip.all.on {
+  [data-style='aurora'] .chip.all.on,
+  [data-style='aurora'] .chip.on:not(:has(> .avatar)) {
     background: linear-gradient(135deg, #7c5cff, #22b8d8);
     border-color: transparent;
     color: #fff;
+  }
+  [data-style='aurora'] .chip.on:has(> .avatar) {
+    border-width: 2px;
   }
   [data-style='aurora'] .view {
     border-radius: 22px;
@@ -984,7 +1001,11 @@
   [data-style='minimal'] .dw-cd-num,
   [data-style='minimal'] .dw-sky-temp,
   [data-style='minimal'] .dw-bat-pct,
-  [data-style='minimal'] .wx-now-temp {
+  [data-style='minimal'] .wx-now-temp,
+  [data-style='minimal'] .w-prep-big,
+  [data-style='minimal'] .prep-kpi-big,
+  [data-style='minimal'] .sx-grade-big,
+  [data-style='minimal'] .sx-sub-avg {
     font-family: 'IBM Plex Mono', ui-monospace, monospace;
     font-weight: 400;
     letter-spacing: -0.02em;
@@ -1057,10 +1078,14 @@
     border-width: 1.5px;
     font-weight: 500;
   }
-  [data-style='minimal'] .chip.all.on {
+  [data-style='minimal'] .chip.all.on,
+  [data-style='minimal'] .chip.on:not(:has(> .avatar)) {
     background: var(--key);
     border-color: var(--key);
     color: var(--key-text);
+  }
+  [data-style='minimal'] .chip.on:has(> .avatar) {
+    border-width: 2px;
   }
   [data-style='minimal'] .month-head > div,
   [data-style='minimal'] .tg-wd,
@@ -1269,7 +1294,12 @@
   [data-style='robot'] .bday-hero-count,
   [data-style='robot'] .dev-bat-val,
   [data-style='robot'] .waste-cal-num,
-  [data-style='robot'] .waste-hcal-day-num {
+  [data-style='robot'] .waste-hcal-day-num,
+  [data-style='robot'] .w-prep-big,
+  [data-style='robot'] .prep-kpi-big,
+  [data-style='robot'] .sx-grade-big,
+  [data-style='robot'] .sx-sub-avg,
+  [data-style='robot'] .sx-rc-avg {
     font-family: var(--display);
     letter-spacing: -0.025em;
   }
@@ -1389,10 +1419,14 @@
     border: 1px solid var(--panel-border);
     border-radius: 11px;
   }
-  [data-style='robot'] .chip.all.on {
+  [data-style='robot'] .chip.all.on,
+  [data-style='robot'] .chip.on:not(:has(> .avatar)) {
     background: var(--accent);
     border-color: color-mix(in srgb, var(--accent) 70%, var(--text));
     color: var(--accent-text);
+  }
+  [data-style='robot'] .chip.on:has(> .avatar) {
+    border-width: 2px;
   }
   [data-style='robot'] .switch input:checked + .switch-track {
     background: var(--accent);

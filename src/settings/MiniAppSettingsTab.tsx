@@ -12,6 +12,7 @@ import { useBirthdaySettings } from '../lib/birthdays';
 import { useDeparturesStore } from '../lib/departures';
 import { clearRoadCache, useTrafficSecrets, type TrafficProvider } from '../lib/roadRouting';
 import { useFinanceSettings } from '../lib/finance';
+import { usePrepping } from '../lib/prepping';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { Avatar } from '../components/Avatar';
 import { pickLocalized } from '../modules/manifest';
@@ -48,6 +49,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'study') return <StudySettingsPlugin />;
   if (pluginId === 'departures') return <DeparturesSettingsPlugin />;
   if (pluginId === 'finance') return <FinanceSettingsPlugin />;
+  if (pluginId === 'prepping') return <PreppingSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
@@ -121,7 +123,7 @@ function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) {
       <div className="chip-row">
         <button
           type="button"
-          className={`chip ${selected.length === 0 ? 'on' : 'off'}`}
+          className={`chip all ${selected.length === 0 ? 'on' : 'off'}`}
           aria-pressed={selected.length === 0}
           onClick={() => setBuiltInMiniAppMembers(appId, [])}
         >
@@ -134,7 +136,7 @@ function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) {
               key={m.id}
               type="button"
               className={`chip ${on ? 'on' : 'off'}`}
-              style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 20%, var(--surface))` } : undefined}
+              style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 26%, var(--surface))` } : undefined}
               aria-pressed={on}
               onClick={() => toggle(m.id)}
             >
@@ -630,7 +632,7 @@ function FinanceSettingsPlugin() {
         <div className="set-card">
           <Row label={t('finance.settingsDefaultTab')} hint={t('finance.settingsDefaultTabHint')}>
             <div className="segmented small" role="tablist" aria-label={t('finance.settingsDefaultTab')}>
-              {(['allowance', 'chores', 'expenses'] as const).map((id) => (
+              {(['expenses', 'allowance', 'chores'] as const).map((id) => (
                 <button
                   key={id}
                   type="button"
@@ -649,6 +651,67 @@ function FinanceSettingsPlugin() {
               checked={settings.showInCalendar}
               onChange={(showInCalendar) => updateSettings({ showInCalendar })}
               label={t('finance.settingsShowInCalendar')}
+            />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function PreppingSettingsPlugin() {
+  const { settings, updateSettings } = usePrepping();
+  const { members } = useStore();
+  return (
+    <div className="form">
+      <Group title={t('titles.prepping')} note={t('settings.miniAppNotes.prepping')}>
+        <div className="set-card">
+          <Row label={t('prepping.settingsTargetDays')} hint={t('prepping.settingsTargetDaysHint')}>
+            <div className="segmented small" role="tablist" aria-label={t('prepping.settingsTargetDays')}>
+              {([3, 7, 10, 14] as const).map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  role="tab"
+                  aria-selected={settings.targetDays === days}
+                  className={settings.targetDays === days ? 'active' : ''}
+                  onClick={() => updateSettings({ targetDays: days })}
+                >
+                  {days}d
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('prepping.settingsHousehold')} hint={t('prepping.settingsHouseholdHint', { n: Math.max(1, members.length) })}>
+            <Stepper
+              value={settings.householdOverride}
+              min={0}
+              max={12}
+              unit={settings.householdOverride === 0 ? t('prepping.settingsHouseholdAuto') : ''}
+              onChange={(householdOverride) => updateSettings({ householdOverride })}
+            />
+          </Row>
+          <Row label={t('prepping.settingsExpiryWarn')} hint={t('prepping.settingsExpiryWarnHint')}>
+            <div className="segmented small" role="tablist" aria-label={t('prepping.settingsExpiryWarn')}>
+              {([14, 30, 60] as const).map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  role="tab"
+                  aria-selected={settings.expiryWarnDays === days}
+                  className={settings.expiryWarnDays === days ? 'active' : ''}
+                  onClick={() => updateSettings({ expiryWarnDays: days })}
+                >
+                  {days}d
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('prepping.settingsShowInCalendar')} hint={t('prepping.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+              label={t('prepping.settingsShowInCalendar')}
             />
           </Row>
         </div>

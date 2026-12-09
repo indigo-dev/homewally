@@ -9,6 +9,8 @@ import {
 import { catalogModules } from './builtInCatalog';
 import { bundledCatalog, loadBundledWapp, parseWappsCatalog, publicWappUrl, wappStoreUrl } from './catalog';
 import { filterWappEntries, installedWappsInOrder, readWappEntries } from './entries';
+import { installProgressAt, randomInstallDurationMs } from './WappsStore';
+import { externalWappIconName } from '../components/Icon';
 
 describe('included Wapps', () => {
   const study = bundledCatalog.find(({ manifest }) => manifest.id === 'study-timer')!;
@@ -88,5 +90,17 @@ describe('included Wapps', () => {
     expect(wappStoreUrl('previews/built-in/study.jpg', 'https://example.test/homewally/').href).toBe(
       'https://example.test/homewally/wapps/previews/built-in/study.jpg',
     );
+  });
+
+  it('computes randomized install durations, smooth progress, and consistent external Wapp icons', () => {
+    expect(randomInstallDurationMs(() => 0)).toBeGreaterThanOrEqual(1000);
+    expect(randomInstallDurationMs(() => 1)).toBeLessThanOrEqual(2500);
+    expect(randomInstallDurationMs(() => 0.5)).toBeGreaterThan(randomInstallDurationMs(() => 0));
+    expect(installProgressAt(0, 1500)).toBe(0);
+    expect(installProgressAt(750, 1500)).toBeGreaterThan(50);
+    expect(installProgressAt(750, 1500)).toBeLessThan(100);
+    expect(installProgressAt(1500, 1500)).toBe(100);
+    expect(externalWappIconName('study-timer')).toBe('timer');
+    expect(externalWappIconName('custom-app')).toBe('miniApps');
   });
 });

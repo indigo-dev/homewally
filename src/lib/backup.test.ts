@@ -198,6 +198,41 @@ describe('full backup export & import', () => {
     expect(financeStore.get().paid).toEqual([paid]);
   });
 
+  it('round-trips prepping supplies and settings and accepts older backups without prepping data', async () => {
+    const { backup } = await loadModules();
+    const { defaultPreppingState, preppingSettingsStore, preppingStore } = await import('./prepping');
+    const item = {
+      id: 'prep-1',
+      name: 'Trinkwasser',
+      category: 'water' as const,
+      quantity: 40,
+      target: 60,
+      unit: 'L',
+      location: 'cellar' as const,
+      expiresAt: '2027-06-01',
+      createdAt: 1000,
+    };
+    const nextState = {
+      ...defaultPreppingState(),
+      items: [item],
+      checkedIds: ['chk-water'],
+      plan: { ...defaultPreppingState().plan, meetingPointNear: 'Park', radioStation: '94,3 MHz' },
+    };
+    preppingStore.set(nextState);
+    preppingSettingsStore.set({ targetDays: 14, householdOverride: 3, expiryWarnDays: 60, showInCalendar: false });
+
+    const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
+    preppingStore.restore({});
+    preppingSettingsStore.restore({});
+    backup.applyBackup(payload, vi.fn());
+    expect(preppingStore.get()).toEqual(nextState);
+    expect(preppingSettingsStore.get()).toEqual({ targetDays: 14, householdOverride: 3, expiryWarnDays: 60, showInCalendar: false });
+
+    // Older backup without prepping leaves existing prepping state intact
+    backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
+    expect(preppingStore.get().items).toEqual([item]);
+  });
+
   it('exports and restores settings, timetables, and all module data while keeping the voice API key private', async () => {
     const m = await loadModules();
 
@@ -485,7 +520,11 @@ describe('full backup export & import', () => {
     });
     schoolExtrasStore.set({
       supplies: [{ id: 'sup1', name: 'Heft A4', status: 'needed', createdAt: 1 }],
-      exams: [{ id: 'ex1', title: 'Bio', date: '2026-12-10', createdAt: 1 }],
+      exams: [{ id: 'ex1', title: 'Bio', date: '2026-12-10', kind: 'exam', createdAt: 1 }],
+      homework: [{ id: 'hw1', title: 'S. 12', dueDate: '2026-12-11', done: false, createdAt: 1 }],
+      teachers: [{ id: 't1', memberId: 'm1', name: 'Frau Weber', subjectIds: ['ma'], isClassTeacher: true }],
+      grades: [{ id: 'g1', memberId: 'm1', subjectId: 'ma', value: 1.7, kind: 'written', title: 'Arbeit 1', date: '2026-12-01' }],
+      reportCards: [{ id: 'rc1', memberId: 'm1', title: '2025/26 Halbjahr', date: '2026-01-30', grades: { ma: 2 } }],
       packHints: { sp: 'Hallenschuhe' },
       syncSuppliesToShopping: false,
     });

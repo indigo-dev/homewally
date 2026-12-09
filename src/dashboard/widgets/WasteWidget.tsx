@@ -5,7 +5,7 @@ import { useToday } from '../../lib/clock';
 import { fmt, startOfDay } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { playSound } from '../../lib/sounds';
-import { upcomingCollections, useWaste, type WasteState } from '../../lib/waste';
+import { upcomingCollections, useWaste, wasteBinBodyColor, type WasteState } from '../../lib/waste';
 import { useStore } from '../../store';
 import { WasteBinSvg } from '../../waste/WasteBinSvg';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
@@ -87,7 +87,14 @@ function WasteView({
       <div className="w-waste">
         <Head icon="🗑️" title={t('nav.waste')} />
         <div className="w-waste-s">
-          <WasteBinSvg color={next.bin.color} kind={next.bin.kind} size={46} putOut={next.putOut} />
+          <WasteBinSvg
+            color={next.bin.color}
+            bodyColor={wasteBinBodyColor(next.bin)}
+            kind={next.bin.kind}
+            emblem={next.bin.emblem}
+            size={46}
+            putOut={next.putOut}
+          />
           <strong>{next.bin.name}</strong>
           <span className="muted small">{next.putOut ? `✓ ${t('waste.putOutDone')}` : countdownLabel(days)}</span>
         </div>
@@ -111,7 +118,14 @@ function WasteView({
               className={`w-waste-row ${col.putOut ? 'is-out' : ''}`}
               style={{ '--bin-c': col.bin.color } as CSSProperties}
             >
-              <WasteBinSvg color={col.bin.color} kind={col.bin.kind} size={28} putOut={col.putOut} />
+              <WasteBinSvg
+                color={col.bin.color}
+                bodyColor={wasteBinBodyColor(col.bin)}
+                kind={col.bin.kind}
+                emblem={col.bin.emblem}
+                size={28}
+                putOut={col.putOut}
+              />
               <div className="w-waste-row-main">
                 <strong>{col.bin.name}</strong>
                 <span>

@@ -43,6 +43,12 @@ const PATHS = {
       <path d="M4 7V5a2 2 0 0 1 2-2h10M21 10h-5a2.5 2.5 0 0 0 0 5h5m-4-2.5h.01" />
     </>
   ),
+  prepping: (
+    <>
+      <path d="M12 3 5 6v6c0 4.6 3 7.8 7 9 4-1.2 7-4.4 7-9V6l-7-3z" />
+      <path d="M12 8.5v5M9.5 11h5" />
+    </>
+  ),
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
   external: <path d="M14 4h6v6M10 14 20 4M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" />,
   calendar: (
@@ -107,6 +113,12 @@ const PATHS = {
     <>
       <path d="M2.5 9.5L12 5l9.5 4.5L12 14z" />
       <path d="M6 11.5v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-5M20.5 10.5v5" />
+    </>
+  ),
+  timer: (
+    <>
+      <circle cx="12" cy="13.5" r="7.5" />
+      <path d="M9.5 3h5M12 3v3M12 13.5l3-3M17.5 7.5l1.5-1.5" />
     </>
   ),
   departures: (
@@ -221,6 +233,12 @@ const PATHS = {
 };
 
 export type IconName = keyof typeof PATHS;
+
+/** Resolves a matching line-SVG icon for bundled/external Wapps so they match built-in modules in modern themes. */
+export function externalWappIconName(appId: string): IconName {
+  if (appId === 'study-timer') return 'timer';
+  return 'miniApps';
+}
 
 export function Icon({ name, className = '' }: { name: IconName; className?: string }) {
   return (
