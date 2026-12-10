@@ -72,16 +72,59 @@ interface AppLauncherPlugin {
 /** native part: android/app/src/main/java/io/github/indigodev/homewally/AppLauncherPlugin.java */
 const AppLauncher = registerPlugin<AppLauncherPlugin>('AppLauncher');
 
-export async function getApps(icons = true): Promise<InstalledApp[]> {
-  if (!isNative) return [];
-  const { apps } = await AppLauncher.getApps({ icons });
-  return apps.sort((a, b) => a.label.localeCompare(b.label, locale(), { sensitivity: 'base' }));
+const bigIcons = new Map<string, Promise<string>>();
+let appsCacheWithIcons: Promise<InstalledApp[]> | null = null;
+let appsCacheNoIcons: Promise<InstalledApp[]> | null = null;
+let appsCacheListenerAttached = false;
+
+/** Clears cached installed-app lists and high-res icons (called automatically when packages change). */
+export function invalidateAppsCache(): void {
+  appsCacheWithIcons = null;
+  appsCacheNoIcons = null;
+  bigIcons.clear();
 }
 
-const bigIcons = new Map<string, Promise<string>>();
+function ensureAppsCacheInvalidation(): void {
+  if (!isNative || appsCacheListenerAttached) return;
+  appsCacheListenerAttached = true;
+  AppLauncher.addListener('appsChanged', invalidateAppsCache).catch(() => {
+    appsCacheListenerAttached = false;
+  });
+}
+
+function sortApps(apps: InstalledApp[]): InstalledApp[] {
+  return [...apps].sort((a, b) => a.label.localeCompare(b.label, locale(), { sensitivity: 'base' }));
+}
+
+export async function getApps(icons = true): Promise<InstalledApp[]> {
+  if (!isNative) return [];
+  ensureAppsCacheInvalidation();
+  if (icons) {
+    if (!appsCacheWithIcons) {
+      const p = AppLauncher.getApps({ icons: true }).then((r) => r.apps);
+      p.catch(() => {
+        if (appsCacheWithIcons === p) appsCacheWithIcons = null;
+      });
+      appsCacheWithIcons = p;
+    }
+    return sortApps(await appsCacheWithIcons);
+  }
+  if (appsCacheWithIcons) {
+    return sortApps(await appsCacheWithIcons);
+  }
+  if (!appsCacheNoIcons) {
+    const p = AppLauncher.getApps({ icons: false }).then((r) => r.apps);
+    p.catch(() => {
+      if (appsCacheNoIcons === p) appsCacheNoIcons = null;
+    });
+    appsCacheNoIcons = p;
+  }
+  return sortApps(await appsCacheNoIcons);
+}
 
 /** An app's icon in the highest resolution it ships (up to 512 px), for the dashboard's app tiles. Kept in memory. */
 export function getAppIcon(app: Pick<InstalledApp, 'packageName' | 'activity'>): Promise<string> {
+  ensureAppsCacheInvalidation();
   const key = `${app.packageName}/${app.activity}`;
   let p = bigIcons.get(key);
   if (!p) {

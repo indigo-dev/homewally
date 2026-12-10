@@ -22,6 +22,7 @@ import { PADDLE_THEMES, submitResult, updateGamesThemes, useGamesThemes, useReco
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { GameStart, GameThemePicker, Result } from './shared';
+import { canvasScale, releaseCanvas } from './canvas';
 
 const PADDLE_THEME_SWATCHES: Record<PaddleTheme, [string, string]> = {
   midnight: ['#090d1f', '#22d3ee'],
@@ -137,6 +138,8 @@ export function Paddle({ player }: { player: string }) {
     };
   }, [themes.paddle, size.width, size.height, phase, mode]);
 
+  useEffect(() => () => releaseCanvas(canvas.current), []);
+
   /** field → screen: uniform scale, centred */
   const geometry = () => {
     const s = Math.min(size.width / FIELD_W, size.height / FIELD_H);
@@ -147,9 +150,7 @@ export function Paddle({ player }: { player: string }) {
     const c = canvas.current;
     const ctx = c?.getContext('2d');
     if (!c || !ctx) return;
-    const dpr = window.devicePixelRatio || 1;
-    const cw = Math.round(size.width * dpr);
-    const ch = Math.round(size.height * dpr);
+    const { dpr, cw, ch } = canvasScale(size.width, size.height);
     if (c.width !== cw || c.height !== ch) {
       c.width = cw;
       c.height = ch;

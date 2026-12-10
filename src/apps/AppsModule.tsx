@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   getApps,
+  invalidateAppsCache,
   isDefaultLauncher,
   launchApp,
   onAppsChanged,
@@ -110,6 +111,12 @@ export function AppsModule() {
   const [menuApp, setMenuApp] = useState<InstalledApp | null>(null);
   const [showDeviceInfo, setShowDeviceInfo] = useState(false);
 
+  const checkHome = useCallback(() => {
+    isDefaultLauncher()
+      .then(setIsHome)
+      .catch(() => {});
+  }, []);
+
   const load = useCallback(() => {
     getApps()
       .then((list) => {
@@ -117,22 +124,23 @@ export function AppsModule() {
         setError('');
       })
       .catch(() => setError(t('apps.loadFailed')));
-    isDefaultLauncher()
-      .then(setIsHome)
-      .catch(() => {});
-  }, []);
+    checkHome();
+  }, [checkHome]);
 
   useEffect(() => {
     load();
-    const off = onAppsChanged(load);
-    // back from the Android settings (home app chosen?): check again
-    const onVis = () => document.visibilityState === 'visible' && load();
+    const off = onAppsChanged(() => {
+      invalidateAppsCache();
+      load();
+    });
+    // back from the Android settings (home app chosen?): only re-check default launcher status
+    const onVis = () => document.visibilityState === 'visible' && checkHome();
     document.addEventListener('visibilitychange', onVis);
     return () => {
       off();
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [load]);
+  }, [load, checkHome]);
 
   useEffect(() => {
     if (!notice) return;

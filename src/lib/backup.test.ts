@@ -544,7 +544,7 @@ describe('full backup export & import', () => {
     ]);
 
     todoSettingsStore.set({ showInCalendar: false, remindMorning: false, remindTime: '08:00' });
-    birthdaySettingsStore.set({ showInCalendar: false });
+    birthdaySettingsStore.set({ showInCalendar: false, defaultView: 'months' });
     medsStore.set({
       medications: [
         { id: 'med1', name: 'Vitamin C', dosage: '500 mg', active: true, schedule: { kind: 'daily', slots: ['morning'] }, createdAt: 1 },
@@ -624,7 +624,7 @@ describe('full backup export & import', () => {
     backup.applyBackup(backup.parseBackup(raw), vi.fn());
 
     expect(todoSettingsStore.get()).toMatchObject({ showInCalendar: false });
-    expect(birthdaySettingsStore.get()).toEqual({ showInCalendar: false });
+    expect(birthdaySettingsStore.get()).toEqual({ showInCalendar: false, defaultView: 'months' });
     expect(medsStore.get().medications[0].name).toBe('Vitamin C');
     expect(schoolExtrasStore.get().supplies[0].name).toBe('Heft A4');
     expect(wasteStore.get().bins[0].name).toBe('Papier');

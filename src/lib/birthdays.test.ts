@@ -3,6 +3,7 @@ import { fakeStorage } from '../test/fakeStorage';
 import {
   addGiftIdea,
   archiveGiftIdea,
+  birthdaySettingsStore,
   birthdays,
   cycleGiftStatus,
   expandBirthdays,
@@ -109,5 +110,16 @@ describe('birthdays Mini-App logic', () => {
 
   it('registers itself as a standardized Mini-App calendar provider', () => {
     expect(getCalendarProviders().some((p) => p.moduleId === 'birthdays')).toBe(true);
+  });
+
+  it('persists defaultView safely and falls back to upcoming for older or invalid payloads', () => {
+    birthdaySettingsStore.restore({ showInCalendar: false });
+    expect(birthdaySettingsStore.get()).toEqual({ showInCalendar: false, defaultView: 'upcoming' });
+
+    birthdaySettingsStore.restore({ showInCalendar: true, defaultView: 'months' });
+    expect(birthdaySettingsStore.get()).toEqual({ showInCalendar: true, defaultView: 'months' });
+
+    birthdaySettingsStore.restore({ showInCalendar: true, defaultView: 'invalid' });
+    expect(birthdaySettingsStore.get().defaultView).toBe('upcoming');
   });
 });

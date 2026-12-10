@@ -10,7 +10,7 @@ import { useTraining } from '../lib/training';
 import { useStudy } from '../lib/study';
 import { updateTimerSettings, useTimerSettings } from '../timer/store';
 import { TIMER_CATEGORIES, type TimerCategoryId } from '../timer/types';
-import { useBirthdaySettings } from '../lib/birthdays';
+import { BIRTHDAY_VIEWS, useBirthdaySettings, type BirthdayView } from '../lib/birthdays';
 import { useDeparturesStore } from '../lib/departures';
 import { clearRoadCache, useTrafficSecrets, type TrafficProvider } from '../lib/roadRouting';
 import { useFinanceSettings } from '../lib/finance';
@@ -575,6 +575,26 @@ function BirthdaysSettingsPlugin() {
   const { settings, update } = useBirthdaySettings();
   return (
     <div className="form">
+      <Group title={t('birthdays.defaultViewTitle')} note={t('birthdays.defaultViewNote')}>
+        <div className="set-card">
+          <Row label={t('birthdays.defaultViewLabel')} hint={t('birthdays.defaultViewHint')}>
+            <div className="segmented small" role="tablist" aria-label={t('birthdays.defaultViewLabel')}>
+              {BIRTHDAY_VIEWS.map((v: BirthdayView) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={settings.defaultView === v}
+                  className={settings.defaultView === v ? 'active' : ''}
+                  onClick={() => update({ defaultView: v })}
+                >
+                  {v === 'upcoming' ? t('birthdays.viewUpcoming') : t('birthdays.viewMonths')}
+                </button>
+              ))}
+            </div>
+          </Row>
+        </div>
+      </Group>
       <Group title={t('birthdays.settingsTitle')} note={t('birthdays.settingsNote')}>
         <div className="set-card">
           <Row label={t('birthdays.settingsShowInCalendar')} hint={t('birthdays.settingsShowInCalendarHint')}>

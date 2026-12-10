@@ -18,6 +18,7 @@ import {
 } from './logic/bricks';
 import { BRICK_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type BrickTheme } from './store';
 import { GameStart, GameThemePicker, Result } from './shared';
+import { canvasScale, releaseCanvas } from './canvas';
 
 const BRICK_THEME_SWATCHES: Record<BrickTheme, [string, string]> = {
   arcade: ['#0f172a', '#f97316'],
@@ -140,6 +141,8 @@ export function BrickBreaker({ player }: { player: string }) {
   const records = useRecords();
   const best = records.bricks?.[player];
 
+  useEffect(() => () => releaseCanvas(canvasRef.current), []);
+
   useEffect(() => {
     const c = canvasRef.current;
     const css = c ? getComputedStyle(c) : null;
@@ -187,9 +190,7 @@ export function BrickBreaker({ player }: { player: string }) {
     const c = canvasRef.current;
     const ctx = c?.getContext('2d');
     if (!c || !ctx || size.width <= 0 || size.height <= 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    const cw = Math.round(size.width * dpr);
-    const ch = Math.round(size.height * dpr);
+    const { dpr, cw, ch } = canvasScale(size.width, size.height);
     if (c.width !== cw || c.height !== ch) {
       c.width = cw;
       c.height = ch;
@@ -231,11 +232,10 @@ export function BrickBreaker({ player }: { player: string }) {
       }
     }
 
-    // Bricks (refined modern finish: fine crisp rims, subtle glass sheen & clean geometry)
+    // Bricks (refined modern finish: zero per-brick gradient or save/restore allocations for 60-120fps WebView stability)
     for (const br of g.bricks) {
       const col = brickColorFor(br.color, th.bricks);
       if (isNeon) {
-        ctx.save();
         // Subtle outer neon glow
         ctx.globalAlpha = 0.18;
         ctx.strokeStyle = col;
@@ -258,10 +258,9 @@ export function BrickBreaker({ player }: { player: string }) {
         ctx.globalAlpha = 0.26;
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(br.x + 1.2, br.y + 0.35, br.w - 2.4, 0.35);
-        ctx.restore();
+        ctx.globalAlpha = 1;
       } else if (isPastel) {
         // Frosted satin matte glass with hairline rim
-        ctx.save();
         ctx.globalAlpha = 0.84;
         ctx.fillStyle = col;
         ctx.beginPath();
@@ -274,26 +273,22 @@ export function BrickBreaker({ player }: { player: string }) {
         ctx.globalAlpha = 0.25;
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(br.x + 1.2, br.y + 0.35, br.w - 2.4, 0.4);
-        ctx.restore();
+        ctx.globalAlpha = 1;
       } else {
-        // Sleek modern satin bricks with subtle top light & hairline border (Arcade & Sunset)
-        ctx.save();
+        // Sleek modern satin bricks with top light sheen, bottom shade & hairline rim (Arcade & Sunset)
         ctx.fillStyle = col;
         ctx.beginPath();
         ctx.roundRect(br.x, br.y, br.w, br.h, 1.5);
         ctx.fill();
-        // Soft vertical sheen
-        const grad = ctx.createLinearGradient(br.x, br.y, br.x, br.y + br.h);
-        grad.addColorStop(0, 'rgba(255,255,255,0.24)');
-        grad.addColorStop(0.5, 'rgba(255,255,255,0.03)');
-        grad.addColorStop(1, 'rgba(0,0,0,0.16)');
-        ctx.fillStyle = grad;
-        ctx.fill();
+        // Soft top highlight & subtle bottom depth without allocating Skia gradients per brick
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(br.x + 0.7, br.y + 0.3, br.w - 1.4, br.h * 0.36);
+        ctx.fillStyle = 'rgba(0,0,0,0.14)';
+        ctx.fillRect(br.x + 0.7, br.y + br.h * 0.72, br.w - 1.4, br.h * 0.24);
         // Ultra-thin refined rim
         ctx.strokeStyle = 'rgba(255,255,255,0.28)';
         ctx.lineWidth = 0.3;
         ctx.stroke();
-        ctx.restore();
       }
 
       // Armor border / crack on multi-hit bricks
@@ -448,11 +443,13 @@ export function BrickBreaker({ player }: { player: string }) {
 
     const addSparks = (x: number, y: number, color: string, count = 6) => {
       if (reduced) return;
+      const sparks = fxRef.current.sparks;
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2 + 0.3;
         const speed = 12 + (i % 3) * 8;
-        fxRef.current.sparks.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, color, age: 0, dur: 0.3 });
+        sparks.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, color, age: 0, dur: 0.3 });
       }
+      if (sparks.length > 96) sparks.splice(0, sparks.length - 96);
     };
 
     const tick = (time: number) => {

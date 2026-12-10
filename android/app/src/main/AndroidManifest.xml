@@ -78,6 +78,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- subtle haptic feedback for games and long-press actions (no runtime prompt) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- weather location ("Use my location"); Android asks the first time it is used -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

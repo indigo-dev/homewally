@@ -226,13 +226,21 @@ export function archiveGiftIdea(birthdayId: string, giftId: string, year = new D
   );
 }
 
+export const BIRTHDAY_VIEWS = ['upcoming', 'months'] as const;
+export type BirthdayView = (typeof BIRTHDAY_VIEWS)[number];
+
 export interface BirthdaySettings {
   showInCalendar: boolean;
+  defaultView: BirthdayView;
 }
 
 function parseBirthdaySettings(raw: unknown): BirthdaySettings {
   const obj = isRecord(raw) ? raw : {};
-  return { showInCalendar: typeof obj.showInCalendar === 'boolean' ? obj.showInCalendar : true };
+  const defaultView = BIRTHDAY_VIEWS.includes(obj.defaultView as BirthdayView) ? (obj.defaultView as BirthdayView) : 'upcoming';
+  return {
+    showInCalendar: typeof obj.showInCalendar === 'boolean' ? obj.showInCalendar : true,
+    defaultView,
+  };
 }
 
 export const birthdaySettingsStore = persisted<BirthdaySettings>('fc.birthdays.settings', parseBirthdaySettings);

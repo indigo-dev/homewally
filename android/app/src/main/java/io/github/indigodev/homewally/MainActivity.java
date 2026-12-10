@@ -5,6 +5,10 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.Log;
+import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -14,14 +18,22 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
 
+    private static final String TAG = "HomeWally";
     private static final long HOME_PAUSE_WINDOW_MS = 400L;
+    private static final long RAPID_CRASH_WINDOW_MS = 15_000L;
+    private static final int MAX_RAPID_RECOVERIES = 3;
+
+    private static long lastRenderRecoveryMs = 0L;
+    private static int rapidRecoveryCount = 0;
 
     private boolean isResumed = false;
     private boolean inForeground = false;
     private long pausedAtMs = 0L;
+    private boolean renderRecoveryScheduled = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -56,6 +68,47 @@ public class MainActivity extends BridgeActivity {
                 WebView.HitTestResult hit = initialWebView.getHitTestResult();
                 int type = hit != null ? hit.getType() : WebView.HitTestResult.UNKNOWN_TYPE;
                 return type != WebView.HitTestResult.EDIT_TEXT_TYPE;
+            });
+        }
+
+        // Recover cleanly when Android's sandboxed WebView renderer dies (e.g. 32-bit OOM / SIGTRAP)
+        // instead of letting AwBrowserTerminator hard-crash the entire launcher process.
+        if (getBridge() != null) {
+            getBridge().addWebViewListener(new WebViewListener() {
+                @Override
+                public boolean onRenderProcessGone(WebView webView, RenderProcessGoneDetail detail) {
+                    boolean didCrash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail != null && detail.didCrash();
+                    long now = SystemClock.elapsedRealtime();
+                    if (now - lastRenderRecoveryMs < RAPID_CRASH_WINDOW_MS) {
+                        rapidRecoveryCount++;
+                    } else {
+                        rapidRecoveryCount = 1;
+                    }
+                    lastRenderRecoveryMs = now;
+
+                    if (rapidRecoveryCount > MAX_RAPID_RECOVERIES) {
+                        Log.e(TAG, "Repeated WebView render process crashes (" + rapidRecoveryCount + "); letting system restart");
+                        return false;
+                    }
+
+                    Log.w(TAG, "WebView render process gone (didCrash=" + didCrash + "); recreating activity");
+                    if (!renderRecoveryScheduled) {
+                        renderRecoveryScheduled = true;
+                        runOnUiThread(() -> {
+                            if (webView != null) {
+                                ViewParent parent = webView.getParent();
+                                if (parent instanceof ViewGroup) {
+                                    ((ViewGroup) parent).removeView(webView);
+                                }
+                                webView.destroy();
+                            }
+                            if (!isFinishing() && !isDestroyed()) {
+                                recreate();
+                            }
+                        });
+                    }
+                    return true;
+                }
             });
         }
 

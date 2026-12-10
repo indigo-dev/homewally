@@ -498,7 +498,11 @@ public class AppLauncherPlugin extends Plugin {
         icon.setBounds(0, 0, px, px);
         icon.draw(canvas);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        bmp.compress(Build.VERSION.SDK_INT >= 30 ? Bitmap.CompressFormat.WEBP_LOSSLESS : Bitmap.CompressFormat.PNG, 100, out);
+        if (Build.VERSION.SDK_INT >= 30) {
+            bmp.compress(Bitmap.CompressFormat.WEBP_LOSSY, 85, out);
+        } else {
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
         bmp.recycle();
         String mime = Build.VERSION.SDK_INT >= 30 ? "image/webp" : "image/png";
         return "data:" + mime + ";base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
