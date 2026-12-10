@@ -233,6 +233,45 @@ describe('full backup export & import', () => {
     expect(preppingStore.get().items).toEqual([item]);
   });
 
+  it('round-trips flatshare cleaning rota and settings and accepts older backups without flatshare data', async () => {
+    const { backup } = await loadModules();
+    const { defaultFlatshareState, flatshareSettingsStore, flatshareStore } = await import('./flatshare');
+    const task = {
+      id: 'wg-t1',
+      title: 'Bad & WC',
+      icon: 'bath' as const,
+      color: '#0ea5e9',
+      points: 4,
+      frequency: 'weekly' as const,
+      dueDate: '2026-05-24',
+      assigneeId: 'm1',
+      rotationOrder: ['m1', 'm2'],
+      steps: ['Spiegel', 'Dusche'],
+      stepsDone: [0],
+      active: true,
+      createdAt: 1,
+    };
+    const nextState = {
+      ...defaultFlatshareState(),
+      tasks: [task],
+      supplies: [{ id: 'wg-s1', name: 'Toilettenpapier', emoji: '🧻', status: 'low' as const }],
+      presence: { m1: 'home' as const },
+    };
+    flatshareStore.set(nextState);
+    flatshareSettingsStore.set({ assignMode: 'rotation', showInCalendar: false, fairnessWindowDays: 90 });
+
+    const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
+    flatshareStore.restore({});
+    flatshareSettingsStore.restore({});
+    backup.applyBackup(payload, vi.fn());
+    expect(flatshareStore.get()).toEqual(nextState);
+    expect(flatshareSettingsStore.get()).toEqual({ assignMode: 'rotation', showInCalendar: false, fairnessWindowDays: 90 });
+
+    // Older backup without flatshare leaves existing flatshare state intact
+    backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
+    expect(flatshareStore.get().tasks).toEqual([task]);
+  });
+
   it('exports and restores settings, timetables, and all module data while keeping the voice API key private', async () => {
     const m = await loadModules();
 

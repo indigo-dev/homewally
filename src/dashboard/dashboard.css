@@ -3285,9 +3285,196 @@
     font-weight: 700;
     font-size: 0.88rem;
   }
+
+  /* ---------------- WG-Plan (Flatshare) Widget (ring-free) */
+  .w-wg {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .w-wg-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 14px 12px;
+    min-height: 0;
+  }
+  .w-wg-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .w-wg-big {
+    font-size: clamp(1.5rem, 16cqmin, 2.2rem);
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .w-wg-big.ok {
+    color: var(--ok);
+  }
+  .w-wg-big.warn {
+    color: #d97706;
+  }
+  .w-wg-big.danger {
+    color: var(--danger);
+  }
+  .w-wg-sub {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .w-wg-bar-wrap {
+    padding: 0 14px 6px;
+  }
+  .w-wg-bar {
+    height: 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    overflow: hidden;
+  }
+  .w-wg-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    transition: width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .w-wg-bar i.ok {
+    background: var(--ok);
+  }
+  .w-wg-bar i.warn {
+    background: #f59e0b;
+  }
+  .w-wg-bar i.danger {
+    background: var(--danger);
+  }
+  .w-wg-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .w-wg-who {
+    display: inline-flex;
+    align-items: center;
+  }
+  .w-wg-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .w-wg-pill.ok {
+    background: color-mix(in srgb, var(--ok) 15%, transparent);
+    color: var(--ok);
+  }
+  .w-wg-pill.warn {
+    background: color-mix(in srgb, #f59e0b 16%, transparent);
+    color: #b45309;
+  }
+  .w-wg-pill.danger {
+    background: color-mix(in srgb, var(--danger) 16%, transparent);
+    color: var(--danger);
+  }
+  .w-wg-m-row {
+    flex: 1;
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    padding: 2px 14px 12px;
+    min-height: 0;
+  }
+  .w-wg-stat-box {
+    flex: 0 0 96px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: calc(var(--radius) * 0.75);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .w-wg-mini-list {
+    flex: 1;
+    min-width: 0;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .w-wg-list {
+    list-style: none;
+    margin: 0;
+    padding: 2px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .w-wg-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 9px;
+    border-radius: 11px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    min-width: 0;
+  }
+  .w-wg-row-ico {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+  .w-wg-row-ico svg {
+    width: 18px;
+    height: 18px;
+  }
+  .w-wg-row-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .w-wg-row-badge {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    background: var(--surface);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .w-wg-row-badge.warn {
+    background: color-mix(in srgb, #f59e0b 18%, transparent);
+    color: #b45309;
+  }
+  .w-wg-row-badge.danger {
+    background: color-mix(in srgb, var(--danger) 18%, transparent);
+    color: var(--danger);
+  }
   @media (prefers-reduced-motion: reduce) {
     .trn-ring-fg,
-    .w-prep-bar i {
+    .w-prep-bar i,
+    .w-wg-bar i {
       transition: none;
     }
   }

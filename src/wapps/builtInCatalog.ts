@@ -17,6 +17,7 @@ export const builtInCategories = {
   departures: 'utilities',
   finance: 'family',
   prepping: 'home',
+  flatshare: 'home',
   weather: 'utilities',
   frame: 'home',
   games: 'family',

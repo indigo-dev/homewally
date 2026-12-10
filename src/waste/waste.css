@@ -38,6 +38,11 @@
     gap: 18px;
     padding: 2px 2px 28px;
   }
+  .waste-scroll.is-hcal {
+    overflow: hidden;
+    padding: 2px 2px 6px;
+    gap: 10px;
+  }
 
   /* ---- Empty / Quick Start ---- */
   .waste-empty {
@@ -67,31 +72,91 @@
     justify-content: center;
   }
 
-  /* ---- Spotlight Hero (Today / Tomorrow) ---- */
+  /* ---- Shared List / Spotlight Editorial Aura & Grounded Stage ---- */
+  .waste-list-aura {
+    pointer-events: none;
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 52%;
+    background: radial-gradient(
+      90% 110% at 0% 50%,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 16%, transparent) 0%,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 5%, transparent) 55%,
+      transparent 100%
+    );
+    z-index: 0;
+  }
+  .waste-spot-card.is-out .waste-list-aura,
+  .waste-col-card.is-out .waste-list-aura {
+    background: radial-gradient(90% 110% at 0% 50%, color-mix(in srgb, var(--ok) 18%, transparent) 0%, transparent 100%);
+  }
+  .waste-list-stage {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(
+      circle at 50% 48%,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 20%, transparent) 0%,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 6%, transparent) 60%,
+      transparent 75%
+    );
+  }
+  .waste-list-stage.spot {
+    width: 90px;
+    height: 90px;
+  }
+  .waste-list-floor {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 48px;
+    height: 8px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0, 0, 0, 0.24) 0%, transparent 72%);
+    pointer-events: none;
+  }
+  .waste-list-stage.spot .waste-list-floor {
+    bottom: 7px;
+    width: 56px;
+    height: 9px;
+  }
+  .waste-col-card:hover .waste-bin-svg .waste-bin-lid {
+    transform: rotate(-10deg);
+  }
+  .waste-spot-info,
+  .waste-col-head,
+  .waste-col-actions {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ---- Spotlight Hero (Today / Tomorrow, full-width single column) ---- */
   .waste-spotlight {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 14px 16px;
-    border-radius: calc(var(--radius) * 1.25);
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--accent) 12%, var(--surface)) 0%,
-      color-mix(in srgb, var(--surface) 92%, var(--surface-2)) 100%
-    );
-    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+    gap: 12px;
+    padding: 16px 18px;
+    border-radius: calc(var(--radius) * 1.32);
+    background: var(--surface-2);
+    border: 1.5px solid color-mix(in srgb, var(--line-strong, var(--line)) 85%, transparent);
     box-shadow: var(--shadow);
   }
   .waste-spot-kicker {
-    font-size: 0.78rem;
+    font-size: 0.82rem;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--accent);
+    letter-spacing: 0.08em;
+    color: var(--text);
   }
   .waste-spot-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    display: flex;
+    flex-direction: column;
     gap: 12px;
   }
   .waste-spot-card {
@@ -99,26 +164,25 @@
     overflow: hidden;
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 14px 16px 14px 20px;
-    border-radius: calc(var(--radius) * 1.1);
+    flex-wrap: wrap;
+    gap: 14px 18px;
+    padding: 16px 20px 16px 24px;
+    border-radius: calc(var(--radius) * 1.25);
     background: var(--surface);
-    border: 1px solid color-mix(in srgb, var(--bin-c, var(--accent)) 36%, var(--line));
+    border: 1.5px solid color-mix(in srgb, var(--bin-c, var(--accent)) 48%, var(--line));
     text-align: left;
     color: var(--text);
-    cursor: pointer;
-    box-shadow: var(--shadow);
+    box-shadow:
+      0 14px 32px -18px color-mix(in srgb, var(--bin-c, var(--accent)) 40%, rgba(0, 0, 0, 0.2)),
+      inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent),
+      var(--shadow);
     transition:
-      transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
       background 0.18s,
       border-color 0.18s;
   }
-  .waste-spot-card:active {
-    transform: scale(0.985);
-  }
   .waste-spot-card.is-out {
-    background: color-mix(in srgb, var(--ok) 10%, var(--surface));
-    border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+    background: color-mix(in srgb, var(--ok) 8%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 50%, var(--line));
   }
   .waste-spot-bar {
     position: absolute;
@@ -126,43 +190,56 @@
     top: 0;
     bottom: 0;
     width: 6px;
-    background: var(--bin-c, var(--accent));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 80%, transparent),
+      var(--bin-c, var(--accent)),
+      color-mix(in srgb, var(--bin-c, var(--accent)) 80%, transparent)
+    );
+    z-index: 2;
   }
   .waste-spot-card.is-out .waste-spot-bar {
     background: var(--ok);
   }
   .waste-spot-info {
-    flex: 1;
+    flex: 1 1 200px;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
   }
   .waste-spot-info strong {
-    font-size: 1.08rem;
-    line-height: 1.2;
+    font-size: 1.34rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.18;
   }
   .waste-when-badge {
     align-self: flex-start;
-    padding: 2px 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
     border-radius: 999px;
-    font-size: 0.72rem;
+    font-size: 0.76rem;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
   }
   .waste-when-badge.today {
     background: color-mix(in srgb, var(--danger) 18%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent);
     color: var(--danger);
   }
   .waste-when-badge.tomorrow {
-    background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
-    color: var(--accent);
+    background: color-mix(in srgb, var(--bin-c, var(--accent)) 20%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--bin-c, var(--accent)) 46%, transparent);
+    color: var(--text);
   }
   .waste-spot-meta {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     flex-wrap: wrap;
     margin-top: 2px;
   }
@@ -192,64 +269,77 @@
     transform: rotate(-10deg);
   }
 
-  /* ---- Upcoming Timeline (Responsive multi-column on landscape tablets) ---- */
+  /* ---- Upcoming Timeline (Always generous single-column list) ---- */
   .waste-timeline {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr));
-    gap: 14px 18px;
-    align-items: start;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
   .waste-day-group {
     display: flex;
-    align-items: flex-start;
-    gap: 12px;
+    align-items: stretch;
+    gap: 16px;
     min-width: 0;
   }
   .waste-cal-leaf {
+    position: relative;
     flex: none;
-    width: 58px;
-    border-radius: calc(var(--radius) * 0.95);
+    width: 82px;
+    border-radius: calc(var(--radius) * 1.18);
     overflow: hidden;
     background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
+    border: 1.5px solid color-mix(in srgb, var(--day-c, var(--line)) 30%, var(--line));
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent),
+      var(--shadow);
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     text-align: center;
-    padding-bottom: 5px;
+    padding-bottom: 10px;
+  }
+  .waste-cal-leaf::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 4px;
+    background: var(--day-c, var(--accent));
   }
   .waste-cal-wd {
     width: 100%;
-    padding: 3px 0;
-    font-size: 0.68rem;
+    padding: 8px 0 4px;
+    font-size: 0.72rem;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
-    color: var(--accent);
-  }
-  .waste-day-group.urgent .waste-cal-wd {
-    background: var(--accent);
-    color: var(--accent-text);
+    letter-spacing: 0.08em;
+    background: color-mix(in srgb, var(--day-c, var(--accent)) 10%, var(--surface-2));
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
   }
   .waste-cal-num {
-    font-size: 1.35rem;
-    line-height: 1.15;
-    padding-top: 4px;
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    padding-top: 8px;
+    font-variant-numeric: tabular-nums;
   }
   .waste-cal-mon {
-    font-size: 0.68rem;
+    font-size: 0.78rem;
     color: var(--muted);
     text-transform: uppercase;
     font-weight: 700;
+    margin-top: 2px;
   }
   .waste-day-cards {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
   }
   .waste-col-card {
     position: relative;
@@ -257,65 +347,101 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 10px 12px;
-    padding: 12px 14px 12px 18px;
-    border-radius: calc(var(--radius) * 1.05);
+    gap: 12px 18px;
+    padding: 16px 20px 16px 24px;
+    border-radius: calc(var(--radius) * 1.25);
     background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
+    border: 1.5px solid color-mix(in srgb, var(--bin-c, var(--line)) 28%, var(--line));
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent),
+      var(--shadow);
     transition:
       border-color 0.18s,
       background 0.18s;
   }
   .waste-col-head {
-    flex: 1 1 200px;
+    flex: 1 1 220px;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 16px;
   }
   .waste-col-card.is-out {
     background: color-mix(in srgb, var(--ok) 8%, var(--surface));
-    border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+    border-color: color-mix(in srgb, var(--ok) 48%, var(--line));
   }
   .waste-col-accent {
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
-    width: 5px;
-    background: var(--bin-c, var(--accent));
+    width: 6px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 80%, transparent),
+      var(--bin-c, var(--accent)),
+      color-mix(in srgb, var(--bin-c, var(--accent)) 80%, transparent)
+    );
+    z-index: 2;
+  }
+  .waste-col-card.is-out .waste-col-accent {
+    background: var(--ok);
   }
   .waste-col-main {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
   }
   .waste-col-top {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     flex-wrap: wrap;
+  }
+  .waste-col-top strong {
+    font-size: 1.22rem;
+    font-weight: 800;
+    letter-spacing: -0.015em;
   }
   .waste-col-sub {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     flex-wrap: wrap;
   }
   .waste-cd-pill {
-    padding: 2px 8px;
+    padding: 4px 11px;
     border-radius: 999px;
-    font-size: 0.74rem;
+    font-size: 0.8rem;
     font-weight: 700;
     background: var(--surface-2);
-    color: var(--muted);
+    border: 1px solid var(--line);
+    color: var(--text);
   }
   .waste-cd-pill.urgent {
-    background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
-    color: var(--accent);
+    background: color-mix(in srgb, var(--bin-c, var(--accent)) 22%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--bin-c, var(--accent)) 45%, transparent);
+    color: var(--text);
+  }
+  .waste-list-put-btn {
+    min-height: 44px;
+    padding-inline: 18px;
+    border-radius: 999px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .waste-list-put-btn.is-done {
+    background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 48%, transparent);
+    color: var(--ok);
+  }
+  .waste-list-shift-btn {
+    min-height: 44px;
+    min-width: 52px;
+    border-radius: 999px;
+    font-weight: 700;
   }
   .waste-shift-pill {
     padding: 2px 8px;
@@ -343,20 +469,21 @@
     margin-left: auto;
   }
 
-  /* ---- Horizontal Bin Calendar (Sleek Landscape Ribbon) ---- */
+  /* ---- Horizontal Bin Calendar (Modern Full-Height Editorial Wheel) ---- */
   .waste-hcal-stage {
     flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
   }
   .waste-hcal-bar {
+    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 2px 4px;
+    padding: 2px 6px;
   }
   .waste-hcal-summary {
     display: flex;
@@ -379,68 +506,80 @@
   .waste-hcal-counter {
     font-variant-numeric: tabular-nums;
     margin-right: 4px;
+    font-weight: 700;
   }
   .waste-hcal-viewport {
-    --wheel-card-w: clamp(248px, 31vw, 314px);
+    --wheel-card-w: clamp(278px, 34vw, 356px);
     position: relative;
     flex: 1;
     min-height: 0;
+    height: 100%;
     display: flex;
-    align-items: center;
+    align-items: stretch;
     overflow: hidden;
-    padding-block: 10px 4px;
   }
-  /* Center "wheel picker" highlight disc / selection window */
+  /* Precision center frame matching the exact full height of the focused card */
   .waste-hcal-reticle {
     pointer-events: none;
     position: absolute;
-    top: 4px;
-    bottom: 14px;
+    top: 8px;
+    bottom: 8px;
     left: 50%;
     transform: translateX(-50%);
-    width: calc(var(--wheel-card-w) + 18px);
-    border-radius: calc(var(--radius) * 1.45);
-    border: 2px solid color-mix(in srgb, var(--active-bin-c, var(--accent)) 45%, var(--line));
-    background: radial-gradient(
-      ellipse at 50% 45%,
-      color-mix(in srgb, var(--active-bin-c, var(--accent)) 14%, transparent) 0%,
-      color-mix(in srgb, var(--active-bin-c, var(--accent)) 4%, transparent) 64%,
+    width: calc(var(--wheel-card-w) + 14px);
+    border-radius: calc(var(--radius) * 1.48);
+    border: 2px solid color-mix(in srgb, var(--active-bin-c, var(--accent)) 52%, var(--line));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--active-bin-c, var(--accent)) 10%, transparent) 0%,
+      color-mix(in srgb, var(--active-bin-c, var(--accent)) 3%, transparent) 55%,
       transparent 100%
     );
-    box-shadow: 0 12px 34px -16px color-mix(in srgb, var(--active-bin-c, var(--accent)) 55%, transparent);
+    box-shadow:
+      0 18px 44px -22px color-mix(in srgb, var(--active-bin-c, var(--accent)) 62%, transparent),
+      inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent);
     transition:
-      border-color 0.24s ease,
-      box-shadow 0.24s ease;
+      border-color 0.22s ease,
+      box-shadow 0.22s ease;
     z-index: 0;
   }
   .waste-hcal-pointer {
     position: absolute;
-    top: -6px;
     left: 50%;
     transform: translateX(-50%);
-    width: 38px;
-    height: 6px;
+    width: 44px;
+    height: 5px;
     border-radius: 999px;
     background: var(--active-bin-c, var(--accent));
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--active-bin-c, var(--accent)) 60%, transparent);
-    transition: background-color 0.24s ease;
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--active-bin-c, var(--accent)) 65%, transparent);
+    transition: background-color 0.22s ease;
+  }
+  .waste-hcal-pointer-top {
+    top: -4px;
+  }
+  .waste-hcal-pointer-bot {
+    bottom: -4px;
+    width: 28px;
+    opacity: 0.72;
   }
   .waste-hcal-track {
     position: relative;
     z-index: 1;
     width: 100%;
+    height: 100%;
     display: flex;
     align-items: stretch;
-    gap: 10px;
+    gap: 14px;
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    padding: 12px calc(50% - var(--wheel-card-w) / 2) 18px;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    padding: 15px calc(50% - var(--wheel-card-w) / 2);
     transform: translateZ(0);
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 52px, #000 calc(100% - 52px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 52px, #000 calc(100% - 52px), transparent);
   }
   .waste-hcal-track::-webkit-scrollbar {
     display: none;
@@ -449,43 +588,33 @@
     position: relative;
     overflow: hidden;
     flex: 0 0 var(--wheel-card-w);
+    height: 100%;
     scroll-snap-align: center;
-    scroll-snap-stop: always;
+    scroll-snap-stop: normal;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: 16px;
-    border-radius: calc(var(--radius) * 1.25);
+    gap: 12px;
+    padding: 18px 18px 16px;
+    border-radius: calc(var(--radius) * 1.32);
     background: var(--surface);
     border: 1.5px solid var(--line);
     box-shadow: var(--shadow);
     transform-origin: center center;
+    will-change: transform, opacity;
+    contain: layout style paint;
+    cursor: pointer;
     transition:
-      transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
-      opacity 0.24s ease,
-      border-color 0.24s ease,
-      box-shadow 0.24s ease,
-      background 0.24s ease;
+      border-color 0.22s ease,
+      box-shadow 0.22s ease;
   }
-  .waste-hcal-card.is-center {
-    transform: scale(1);
-    opacity: 1;
+  .waste-hcal-card[data-center='1'] {
     z-index: 2;
-    border-color: color-mix(in srgb, var(--bin-c, var(--accent)) 62%, var(--line));
-    background: linear-gradient(180deg, color-mix(in srgb, var(--bin-c, var(--accent)) 11%, var(--surface)) 0%, var(--surface) 46%);
+    cursor: default;
+    border-color: color-mix(in srgb, var(--bin-c, var(--accent)) 60%, var(--line));
     box-shadow:
-      0 14px 32px -14px color-mix(in srgb, var(--bin-c, var(--accent)) 45%, rgba(0, 0, 0, 0.22)),
+      0 18px 38px -18px color-mix(in srgb, var(--bin-c, var(--accent)) 42%, rgba(0, 0, 0, 0.24)),
+      inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent),
       var(--shadow);
-  }
-  .waste-hcal-card.is-near {
-    transform: scale(0.86);
-    opacity: 0.78;
-    cursor: pointer;
-  }
-  .waste-hcal-card.is-far {
-    transform: scale(0.76);
-    opacity: 0.56;
-    cursor: pointer;
   }
   .waste-hcal-card::before {
     content: '';
@@ -493,140 +622,197 @@
     left: 0;
     right: 0;
     top: 0;
-    height: 4px;
-    background: var(--bin-c, var(--accent));
-  }
-  .waste-hcal-card.is-center::before {
     height: 5px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 75%, transparent),
+      var(--bin-c, var(--accent)),
+      color-mix(in srgb, var(--bin-c, var(--accent)) 75%, transparent)
+    );
+    z-index: 2;
   }
-  .waste-hcal-card.urgent {
-    border-color: color-mix(in srgb, var(--bin-c, var(--accent)) 48%, var(--line));
-    background: linear-gradient(180deg, color-mix(in srgb, var(--bin-c, var(--accent)) 9%, var(--surface)) 0%, var(--surface) 44%);
+  .waste-hcal-aura {
+    pointer-events: none;
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 58%;
+    background: radial-gradient(
+      95% 85% at 50% 0%,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 18%, transparent) 0%,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 5%, transparent) 52%,
+      transparent 100%
+    );
+    z-index: 0;
   }
   .waste-hcal-card.all-out {
-    border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
-    background: color-mix(in srgb, var(--ok) 7%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 48%, var(--line));
+    background: color-mix(in srgb, var(--ok) 6%, var(--surface));
   }
   .waste-hcal-card.all-out::before {
     background: var(--ok);
   }
+  .waste-hcal-card.all-out .waste-hcal-aura {
+    background: radial-gradient(95% 85% at 50% 0%, color-mix(in srgb, var(--ok) 18%, transparent) 0%, transparent 100%);
+  }
   .waste-hcal-head {
+    position: relative;
+    z-index: 1;
+    flex: none;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 8px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--line);
+    gap: 10px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid color-mix(in srgb, var(--line-strong, var(--line)) 70%, transparent);
   }
   .waste-hcal-date {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 12px;
-    transition:
-      background-color 0.22s ease,
-      color 0.22s ease;
-  }
-  .waste-hcal-card.is-center .waste-hcal-date {
-    background: color-mix(in srgb, var(--bin-c, var(--accent)) 18%, var(--surface-2));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bin-c, var(--accent)) 36%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
   .waste-hcal-wd {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 800;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.08em;
     color: var(--muted);
   }
-  .waste-hcal-card.urgent .waste-hcal-wd,
-  .waste-hcal-card.is-center .waste-hcal-wd {
+  .waste-hcal-card[data-center='1'] .waste-hcal-wd,
+  .waste-hcal-card.urgent .waste-hcal-wd {
     color: var(--text);
   }
-  .waste-hcal-day-num {
-    font-size: 1.45rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    transition: font-size 0.2s ease;
+  .waste-hcal-date-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
   }
-  .waste-hcal-card.is-center .waste-hcal-day-num {
-    font-size: 1.85rem;
+  .waste-hcal-day-num {
+    font-size: 2.05rem;
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
   }
   .waste-hcal-mon {
-    font-size: 0.78rem;
+    font-size: 0.96rem;
     font-weight: 700;
     color: var(--muted);
   }
-  .waste-hcal-card.is-center .waste-hcal-mon {
+  .waste-hcal-cd {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
     color: var(--text);
   }
+  .waste-hcal-cd.urgent {
+    background: color-mix(in srgb, var(--bin-c, var(--accent)) 20%, var(--surface));
+    border-color: color-mix(in srgb, var(--bin-c, var(--accent)) 52%, transparent);
+    color: var(--text);
+  }
+  .waste-hcal-cd.done {
+    background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 48%, transparent);
+    color: var(--ok);
+  }
+  .waste-hcal-live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--bin-c, var(--accent));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bin-c, var(--accent)) 26%, transparent);
+  }
+
   .waste-hcal-bins {
+    position: relative;
+    z-index: 1;
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
   }
   .waste-hcal-bins.multi {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
     gap: 10px;
     align-items: stretch;
   }
   .waste-hcal-bin {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: space-between;
     text-align: center;
     gap: 10px;
-    padding: 8px 6px 2px;
-    border-radius: calc(var(--radius) * 0.9);
   }
   .waste-hcal-bins.multi .waste-hcal-bin {
-    padding: 10px 8px;
+    padding: 12px 10px 10px;
+    border-radius: calc(var(--radius) * 0.95);
     background: color-mix(in srgb, var(--bin-c, var(--accent)) 6%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--bin-c, var(--accent)) 22%, var(--line));
+    border: 1px solid color-mix(in srgb, var(--bin-c, var(--accent)) 24%, var(--line));
+  }
+  .waste-hcal-bin-hero {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
   }
   .waste-hcal-bin-stage {
-    width: 104px;
-    height: 104px;
+    position: relative;
+    width: 152px;
+    height: 152px;
     border-radius: 50%;
     display: grid;
     place-items: center;
     background: radial-gradient(
-      circle,
-      color-mix(in srgb, var(--bin-c, var(--accent)) 18%, transparent) 0%,
-      color-mix(in srgb, var(--bin-c, var(--accent)) 5%, transparent) 62%,
+      circle at 50% 48%,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 22%, transparent) 0%,
+      color-mix(in srgb, var(--bin-c, var(--accent)) 7%, transparent) 58%,
       transparent 74%
     );
-    transition:
-      width 0.22s ease,
-      height 0.22s ease;
   }
-  .waste-hcal-card.is-center .waste-hcal-bin-stage {
-    width: 128px;
-    height: 128px;
+  .waste-hcal-floor {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 78px;
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0, 0, 0, 0.24) 0%, transparent 72%);
+    pointer-events: none;
   }
   .waste-hcal-bins.multi .waste-hcal-bin-stage {
-    width: 72px;
-    height: 72px;
+    width: 92px;
+    height: 92px;
   }
-  .waste-hcal-card.is-center .waste-hcal-bins.multi .waste-hcal-bin-stage {
-    width: 86px;
-    height: 86px;
+  .waste-hcal-bins.multi .waste-hcal-floor {
+    bottom: 6px;
+    width: 50px;
+    height: 8px;
   }
-  .waste-hcal-card.is-center .waste-bin-svg .waste-bin-lid,
-  .waste-hcal-card:hover .waste-bin-svg .waste-bin-lid {
-    transform: rotate(-8deg);
+  .waste-hcal-card[data-center='1'] .waste-bin-svg .waste-bin-lid {
+    transform: rotate(-10deg);
   }
   @media (prefers-reduced-motion: reduce) {
     .waste-hcal-card,
     .waste-hcal-reticle,
     .waste-hcal-pointer,
-    .waste-hcal-date,
-    .waste-hcal-day-num,
-    .waste-hcal-bin-stage {
+    .waste-bin-svg .waste-bin-lid {
       transition: none;
     }
   }
@@ -639,12 +825,14 @@
     width: 100%;
   }
   .waste-hcal-bin-info strong {
-    font-size: 1.06rem;
-    line-height: 1.2;
+    font-size: 1.24rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.18;
     word-break: break-word;
   }
   .waste-hcal-bins.multi .waste-hcal-bin-info strong {
-    font-size: 0.92rem;
+    font-size: 0.96rem;
   }
   .waste-hcal-bin-meta {
     display: flex;
@@ -660,18 +848,41 @@
     overflow: hidden;
   }
   .waste-hcal-actions {
-    margin-top: auto;
+    flex: none;
     width: 100%;
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding-top: 6px;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  }
+  .waste-hcal-future-hint {
+    flex: 1;
+    text-align: left;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .waste-hcal-put-btn {
     flex: 1;
-    min-height: 38px;
+    min-height: 44px;
+    border-radius: 999px;
+    font-weight: 800;
     white-space: nowrap;
+  }
+  .waste-hcal-put-btn.is-done {
+    background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 48%, transparent);
+    color: var(--ok);
+  }
+  .waste-hcal-shift-btn {
+    flex: none;
+    min-height: 44px;
+    min-width: 52px;
+    border-radius: 999px;
+    font-weight: 700;
   }
 
   /* ---- Month Calendar View ---- */

@@ -187,6 +187,8 @@
   [data-style='wally'] .waste-hcal-day-num,
   [data-style='wally'] .w-prep-big,
   [data-style='wally'] .prep-kpi-big,
+  [data-style='wally'] .w-wg-big,
+  [data-style='wally'] .wg-kpi-big,
   [data-style='wally'] .sx-grade-big,
   [data-style='wally'] .sx-sub-avg,
   [data-style='wally'] .sx-rc-avg {
@@ -405,7 +407,8 @@
   [data-style='wally'] .module-btn[data-module='timetable'] {
     --hue: var(--amber);
   }
-  [data-style='wally'] .module-btn[data-module='todos'] {
+  [data-style='wally'] .module-btn[data-module='todos'],
+  [data-style='wally'] .module-btn[data-module='flatshare'] {
     --hue: var(--violet);
   }
   [data-style='wally'] .module-btn[data-module='shopping'],
@@ -735,7 +738,8 @@
   }
   [data-style='wally'] .dw.dw-todos,
   [data-style='wally'] .dw.dw-photos,
-  [data-style='wally'] .dw.dw-study {
+  [data-style='wally'] .dw.dw-study,
+  [data-style='wally'] .dw.dw-flatshare {
     --hue: var(--violet);
   }
   [data-style='wally'] .dw.dw-shopping,

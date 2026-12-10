@@ -17,6 +17,7 @@ export type BuiltInMiniAppSettingsId =
   | 'departures'
   | 'finance'
   | 'prepping'
+  | 'flatshare'
   | 'weather'
   | 'frame'
   | 'games'
@@ -55,6 +56,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'departures', icon: '🚆', core: false, widgets: ['departures'], hasSettingsPlugin: true },
   { id: 'finance', icon: '💶', core: false, widgets: ['finance'], hasSettingsPlugin: true },
   { id: 'prepping', icon: '🛡️', core: false, widgets: ['prepping'], hasSettingsPlugin: true },
+  { id: 'flatshare', icon: '🧽', core: false, widgets: ['flatshare'], hasSettingsPlugin: true },
   {
     id: 'weather',
     icon: '⛅',
@@ -106,6 +108,7 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
   departures: 'departures',
   finance: 'finance',
   prepping: 'prepping',
+  flatshare: 'flatshare',
   weather: 'weather',
   wxWind: 'weather',
   wxPrecip: 'weather',

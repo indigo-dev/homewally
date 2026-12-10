@@ -49,6 +49,13 @@ const PATHS = {
       <path d="M12 8.5v5M9.5 11h5" />
     </>
   ),
+  flatshare: (
+    <>
+      <path d="M3 10.5 12 4l9 6.5" />
+      <path d="M5.5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9.5" />
+      <path d="m9.5 14.5 1.8 1.8 3.5-3.8" />
+    </>
+  ),
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
   external: <path d="M14 4h6v6M10 14 20 4M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" />,
   calendar: (

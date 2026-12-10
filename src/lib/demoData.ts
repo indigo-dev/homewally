@@ -5,6 +5,7 @@ import { shopping, type ListEntry } from './shopping';
 import { birthdays, type Birthday } from './birthdays';
 import { allowancePeriod, financeStore } from './finance';
 import { defaultEmergencyPlan, preppingStore } from './prepping';
+import { FLATSHARE_ICON_COLORS, flatshareStore } from './flatshare';
 import { medsStore } from './meds';
 import { wasteStore } from './waste';
 import { cycleStore } from './cycle';
@@ -770,6 +771,197 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
+  // Demo flatshare (WG-Plan): cleaning tasks, fairness log history, shared basics, rules & live presence
+  if (!flatshareStore.get().tasks.some((x) => isDemoId(x.id))) {
+    const wgMembers = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m));
+    const wgIds = wgMembers.map((m) => m.id);
+    const r0 = wgIds[0];
+    const r1 = wgIds[1] ?? r0;
+    const r2 = wgIds[2] ?? r0;
+    const tBathId = demoId();
+    const tKitchenId = demoId();
+    const tVacuumId = demoId();
+    const tTrashId = demoId();
+    const tHallwayId = demoId();
+    const nowTs = Date.now();
+    flatshareStore.set((cur) => ({
+      ...cur,
+      tasks: [
+        ...cur.tasks,
+        {
+          id: tBathId,
+          title: isDe ? 'Bad & WC putzen' : 'Clean bathroom & WC',
+          icon: 'bath',
+          color: FLATSHARE_ICON_COLORS.bath,
+          points: 4,
+          frequency: 'weekly',
+          dueDate: dayKey(todayStart),
+          assigneeId: r0,
+          rotationOrder: wgIds,
+          steps: isDe
+            ? ['Waschbecken & Spiegel', 'Dusche & Armaturen', 'WC reinigen', 'Boden wischen']
+            : ['Sink & mirror', 'Shower & taps', 'Clean toilet', 'Mop floor'],
+          stepsDone: [0],
+          active: true,
+          createdAt: nowTs,
+        },
+        {
+          id: tKitchenId,
+          title: isDe ? 'Küche, Herd & Arbeitsflächen' : 'Kitchen, stove & counters',
+          icon: 'kitchen',
+          color: FLATSHARE_ICON_COLORS.kitchen,
+          points: 3,
+          frequency: 'weekly',
+          dueDate: dayKey(addDays(todayStart, 1)),
+          assigneeId: r1,
+          rotationOrder: wgIds,
+          steps: isDe
+            ? ['Herd & Spüle', 'Arbeitsflächen abwischen', 'Mikrowelle prüfen']
+            : ['Stove & sink', 'Wipe counters', 'Check microwave'],
+          stepsDone: [],
+          active: true,
+          createdAt: nowTs + 1,
+        },
+        {
+          id: tTrashId,
+          title: isDe ? 'Müll, Bio, Papier & Pfand' : 'Trash, recycling & bottles',
+          icon: 'trash',
+          color: FLATSHARE_ICON_COLORS.trash,
+          points: 2,
+          frequency: 'every3days',
+          dueDate: dayKey(addDays(todayStart, 2)),
+          assigneeId: r2,
+          rotationOrder: wgIds,
+          steps: isDe ? ['Rest- & Biomüll raus', 'Neue Beutel einlegen'] : ['Take out trash & compost', 'Insert fresh bags'],
+          stepsDone: [],
+          active: true,
+          createdAt: nowTs + 2,
+        },
+        {
+          id: tVacuumId,
+          title: isDe ? 'Wohnzimmer & Flur saugen' : 'Vacuum living room & hallway',
+          icon: 'vacuum',
+          color: FLATSHARE_ICON_COLORS.vacuum,
+          points: 3,
+          frequency: 'weekly',
+          dueDate: dayKey(addDays(todayStart, 4)),
+          assigneeId: r0,
+          rotationOrder: wgIds,
+          steps: [],
+          stepsDone: [],
+          active: true,
+          createdAt: nowTs + 3,
+        },
+        {
+          id: tHallwayId,
+          title: isDe ? 'Treppenhaus & Briefkasten' : 'Stairwell & mailbox',
+          icon: 'hallway',
+          color: FLATSHARE_ICON_COLORS.hallway,
+          points: 2,
+          frequency: 'biweekly',
+          dueDate: dayKey(addDays(todayStart, 6)),
+          assigneeId: r1,
+          rotationOrder: wgIds,
+          steps: [],
+          stepsDone: [],
+          active: true,
+          createdAt: nowTs + 4,
+        },
+      ],
+      logs: [
+        ...cur.logs,
+        ...(r1
+          ? [
+              {
+                id: demoId(),
+                taskId: tBathId,
+                taskTitle: isDe ? 'Bad & WC putzen' : 'Clean bathroom & WC',
+                icon: 'bath' as const,
+                color: FLATSHARE_ICON_COLORS.bath,
+                memberId: r1,
+                points: 4,
+                date: dayKey(addDays(todayStart, -7)),
+                completedAt: nowTs - 7 * 86_400_000,
+              },
+            ]
+          : []),
+        ...(r2
+          ? [
+              {
+                id: demoId(),
+                taskId: tKitchenId,
+                taskTitle: isDe ? 'Küche, Herd & Arbeitsflächen' : 'Kitchen, stove & counters',
+                icon: 'kitchen' as const,
+                color: FLATSHARE_ICON_COLORS.kitchen,
+                memberId: r2,
+                points: 3,
+                date: dayKey(addDays(todayStart, -5)),
+                completedAt: nowTs - 5 * 86_400_000,
+              },
+            ]
+          : []),
+        ...(r0
+          ? [
+              {
+                id: demoId(),
+                taskId: tVacuumId,
+                taskTitle: isDe ? 'Wohnzimmer & Flur saugen' : 'Vacuum living room & hallway',
+                icon: 'vacuum' as const,
+                color: FLATSHARE_ICON_COLORS.vacuum,
+                memberId: r0,
+                points: 3,
+                date: dayKey(addDays(todayStart, -3)),
+                completedAt: nowTs - 3 * 86_400_000,
+              },
+              {
+                id: demoId(),
+                taskId: tTrashId,
+                taskTitle: isDe ? 'Müll, Bio, Papier & Pfand' : 'Trash, recycling & bottles',
+                icon: 'trash' as const,
+                color: FLATSHARE_ICON_COLORS.trash,
+                memberId: r0,
+                points: 2,
+                date: dayKey(addDays(todayStart, -1)),
+                completedAt: nowTs - 86_400_000,
+              },
+            ]
+          : []),
+      ],
+      supplies: [
+        ...cur.supplies,
+        { id: demoId(), name: isDe ? 'Toilettenpapier' : 'Toilet paper', emoji: '🧻', status: 'low' as const },
+        { id: demoId(), name: isDe ? 'Spülmittel & Schwämme' : 'Dish soap & sponges', emoji: '🧴', status: 'ok' as const },
+        { id: demoId(), name: isDe ? 'Spülmaschinen-Tabs' : 'Dishwasher tabs', emoji: '🫧', status: 'ok' as const },
+        { id: demoId(), name: isDe ? 'Müllbeutel (Rest & Bio)' : 'Trash & compost bags', emoji: '🗑️', status: 'low' as const },
+      ],
+      rules: [
+        ...cur.rules,
+        {
+          id: demoId(),
+          emoji: '🍽️',
+          title: isDe ? 'Küche abends frei' : 'Clean sink by night',
+          body: isDe
+            ? 'Geschirr direkt spülen oder in die Maschine räumen, damit morgens Platz ist.'
+            : 'Rinse or load dishes right away so the kitchen is ready every morning.',
+        },
+        {
+          id: demoId(),
+          emoji: '🎧',
+          title: isDe ? 'Ruhezeiten & Klausurenphase' : 'Quiet hours & exam focus',
+          body: isDe
+            ? 'Ab 22 Uhr Zimmerlautstärke unter der Woche – einfach kurz Bescheid geben bei Besuch.'
+            : 'Keep volume low after 10 pm on weekdays — just give a heads-up when guests come over.',
+        },
+      ],
+      presence: {
+        ...cur.presence,
+        ...(r0 ? { [r0]: 'home' as const } : {}),
+        ...(r1 ? { [r1]: 'uni' as const } : {}),
+        ...(r2 ? { [r2]: 'focus' as const } : {}),
+      },
+    }));
+  }
+
   return { members, photos: addDemoPhotos(DEMO_MOTIFS).catch(() => 0) };
 }
 
@@ -797,6 +989,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
   const dep = departuresStore.get();
   const sx = schoolExtrasStore.get();
   const prep = preppingStore.get();
+  const wg = flatshareStore.get();
   const games = gamesRecordsStore.get();
   const gameCount = Object.values(games).reduce((n, board) => n + Object.keys(board).filter(isDemoId).length, 0);
   const other =
@@ -820,6 +1013,10 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     prep.items.filter((x) => isDemoId(x.id)).length +
     prep.customChecklist.filter((x) => isDemoId(x.id)).length +
     prep.plan.contacts.filter((x) => isDemoId(x.id)).length +
+    wg.tasks.filter((x) => isDemoId(x.id)).length +
+    wg.logs.filter((x) => isDemoId(x.id)).length +
+    wg.supplies.filter((x) => isDemoId(x.id)).length +
+    wg.rules.filter((x) => isDemoId(x.id)).length +
     gameCount;
   return {
     members: configStore.get().members.filter((x) => isDemoId(x.id)).length,
@@ -851,6 +1048,7 @@ export function useDemoSummary(): DemoSummary {
   usePersisted(departuresStore);
   usePersisted(schoolExtrasStore);
   usePersisted(preppingStore);
+  usePersisted(flatshareStore);
   usePersisted(gamesRecordsStore);
   usePersisted(marks);
   const photos = usePhotos();
@@ -950,6 +1148,28 @@ export async function removeDemo(): Promise<void> {
         .map((c) => (c.memberId && isDemoId(c.memberId) ? { ...c, memberId: undefined } : c)),
       checklistAssignees: assignees,
       plan: hadDemoContacts && keptContacts.length === 0 ? defaultEmergencyPlan() : { ...cur.plan, contacts: keptContacts },
+    };
+  });
+  flatshareStore.set((cur) => {
+    const presence: typeof cur.presence = {};
+    for (const [mid, status] of Object.entries(cur.presence)) {
+      if (!isDemoId(mid)) presence[mid] = status;
+    }
+    return {
+      ...cur,
+      tasks: cur.tasks
+        .filter((task) => !isDemoId(task.id))
+        .map((task) => ({
+          ...task,
+          assigneeId: task.assigneeId && isDemoId(task.assigneeId) ? undefined : task.assigneeId,
+          rotationOrder: task.rotationOrder.filter((id) => !isDemoId(id)),
+        })),
+      logs: cur.logs.filter((log) => !isDemoId(log.id) && !isDemoId(log.memberId)),
+      supplies: cur.supplies
+        .filter((s) => !isDemoId(s.id))
+        .map((s) => (s.lastBuyerId && isDemoId(s.lastBuyerId) ? { ...s, lastBuyerId: undefined } : s)),
+      rules: cur.rules.filter((r) => !isDemoId(r.id)),
+      presence,
     };
   });
   gamesRecordsStore.set((cur) => {

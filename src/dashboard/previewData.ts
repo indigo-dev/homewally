@@ -10,6 +10,13 @@ import type { StudyState } from '../lib/study';
 import type { DepartureStop, LiveDeparture } from '../lib/departures';
 import { allowancePeriod, type FinanceData } from '../lib/finance';
 import { defaultPreppingSettings, defaultPreppingState, type PreppingSettings, type PreppingState } from '../lib/prepping';
+import {
+  defaultFlatshareSettings,
+  defaultFlatshareState,
+  FLATSHARE_ICON_COLORS,
+  type FlatshareSettings,
+  type FlatshareState,
+} from '../lib/flatshare';
 import type { BatterySample, BatteryStatus } from '../lib/battery';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
@@ -640,6 +647,117 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     },
   };
 
+  const previewFlatshare: { state: FlatshareState; settings: FlatshareSettings; members: Member[] } = {
+    settings: defaultFlatshareSettings(),
+    members: [adultA, adultB, kidA],
+    state: {
+      ...defaultFlatshareState(),
+      tasks: [
+        {
+          id: 'p-wg1',
+          title: isDe ? 'Bad & WC putzen' : 'Clean bathroom & WC',
+          icon: 'bath',
+          color: FLATSHARE_ICON_COLORS.bath,
+          points: 4,
+          frequency: 'weekly',
+          dueDate: dayKey(today),
+          assigneeId: adultA.id,
+          rotationOrder: [adultA.id, adultB.id, kidA.id],
+          steps: isDe ? ['Waschbecken & Spiegel', 'Dusche & Armaturen', 'Boden wischen'] : ['Sink & mirror', 'Shower & taps', 'Mop floor'],
+          stepsDone: [0],
+          active: true,
+          createdAt: 1,
+        },
+        {
+          id: 'p-wg2',
+          title: isDe ? 'Küche & Herd reinigen' : 'Clean kitchen & stove',
+          icon: 'kitchen',
+          color: FLATSHARE_ICON_COLORS.kitchen,
+          points: 3,
+          frequency: 'weekly',
+          dueDate: dayKey(addDays(today, 1)),
+          assigneeId: adultB.id,
+          rotationOrder: [adultA.id, adultB.id, kidA.id],
+          steps: [],
+          stepsDone: [],
+          active: true,
+          createdAt: 2,
+        },
+        {
+          id: 'p-wg3',
+          title: isDe ? 'Müll, Bio & Pfand' : 'Trash & recycling',
+          icon: 'trash',
+          color: FLATSHARE_ICON_COLORS.trash,
+          points: 2,
+          frequency: 'every3days',
+          dueDate: dayKey(addDays(today, 2)),
+          assigneeId: kidA.id,
+          rotationOrder: [adultA.id, adultB.id, kidA.id],
+          steps: [],
+          stepsDone: [],
+          active: true,
+          createdAt: 3,
+        },
+        {
+          id: 'p-wg4',
+          title: isDe ? 'Flur & Wohnzimmer saugen' : 'Vacuum hallway & living room',
+          icon: 'vacuum',
+          color: FLATSHARE_ICON_COLORS.vacuum,
+          points: 3,
+          frequency: 'weekly',
+          dueDate: dayKey(addDays(today, 4)),
+          assigneeId: adultA.id,
+          rotationOrder: [adultA.id, adultB.id, kidA.id],
+          steps: [],
+          stepsDone: [],
+          active: true,
+          createdAt: 4,
+        },
+      ],
+      logs: [
+        {
+          id: 'p-wgl1',
+          taskId: 'p-wg1',
+          taskTitle: isDe ? 'Bad & WC putzen' : 'Clean bathroom & WC',
+          icon: 'bath',
+          color: FLATSHARE_ICON_COLORS.bath,
+          memberId: adultB.id,
+          points: 4,
+          date: dayKey(addDays(today, -3)),
+          completedAt: now.getTime() - 3 * 86_400_000,
+        },
+        {
+          id: 'p-wgl2',
+          taskId: 'p-wg2',
+          taskTitle: isDe ? 'Küche & Herd reinigen' : 'Clean kitchen & stove',
+          icon: 'kitchen',
+          color: FLATSHARE_ICON_COLORS.kitchen,
+          memberId: kidA.id,
+          points: 3,
+          date: dayKey(addDays(today, -2)),
+          completedAt: now.getTime() - 2 * 86_400_000,
+        },
+        {
+          id: 'p-wgl3',
+          taskId: 'p-wg4',
+          taskTitle: isDe ? 'Flur & Wohnzimmer saugen' : 'Vacuum hallway & living room',
+          icon: 'vacuum',
+          color: FLATSHARE_ICON_COLORS.vacuum,
+          memberId: adultA.id,
+          points: 3,
+          date: dayKey(addDays(today, -1)),
+          completedAt: now.getTime() - 86_400_000,
+        },
+      ],
+      supplies: [
+        { id: 'p-wgs1', name: isDe ? 'Toilettenpapier' : 'Toilet paper', emoji: '🧻', status: 'low' },
+        { id: 'p-wgs2', name: isDe ? 'Spülmittel' : 'Dish soap', emoji: '🧴', status: 'ok' },
+      ],
+      rules: [],
+      presence: { [adultA.id]: 'home', [adultB.id]: 'uni', [kidA.id]: 'focus' },
+    },
+  };
+
   const previewGames = {
     members,
     records: {
@@ -685,6 +803,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       departures: previewDepartures,
       finance: previewFinance,
       prepping: previewPrepping,
+      flatshare: previewFlatshare,
       games: previewGames,
       battery: previewBattery,
     },
