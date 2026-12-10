@@ -920,6 +920,13 @@ describe('harmonized voice providers & OpenAI adapter', () => {
     expect(isEmpty(command)).toBe(false);
   });
 
+  it('opens the flatshare module without a spoken answer', () => {
+    const command = parseCommand({ transcript: 'Öffne den WG-Plan', show: { module: 'flatshare' } });
+    expect(command.show).toMatchObject({ module: 'flatshare' });
+    expect(isQuiet(command)).toBe(true);
+    expect(isEmpty(command)).toBe(false);
+  });
+
   it('resolves built-in games from localized names, aliases and spoken transcripts', () => {
     expect(resolveGameFromText('Starte Minigolf')).toBe('minigolf');
     expect(resolveGameFromText('Starte das Spiel Minigolf')).toBe('minigolf');

@@ -13,6 +13,7 @@ import { pruneStudyMember } from './lib/study';
 import { pruneDeparturesMember } from './lib/departures';
 import { pruneFinanceMember } from './lib/finance';
 import { prunePreppingMember } from './lib/prepping';
+import { pruneFlatshareMember } from './lib/flatshare';
 import { pruneMiniAppsMember } from './modules/miniAppsStore';
 import { pruneGamesRecordsMember } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
@@ -73,6 +74,7 @@ const actions = {
     pruneDeparturesMember(id);
     pruneFinanceMember(id);
     prunePreppingMember(id);
+    pruneFlatshareMember(id);
     pruneMiniAppsMember(id);
     pruneGamesRecordsMember(id);
     selectedStore.set((cur) => cur.filter((x) => x !== id));

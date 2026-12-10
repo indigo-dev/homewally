@@ -342,7 +342,7 @@ const quoted = (xs: string[], none: string) => (xs.length ? xs.map((x) => `"${x}
 function germanPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('de-DE', { weekday: 'long' });
   return [
-    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, Wetter, Stundenplan, Fotos, Spiele).',
+    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, WG-Plan/Putzplan, Wetter, Stundenplan, Fotos, Spiele).',
     'Du bekommst eine kurze deutsche Sprachaufnahme (oder Text) und füllst daraus die Antwort-Struktur.',
     '',
     `Heute ist ${weekday}, der ${ymd(ctx.now)}, ${pad(ctx.now.getHours())}:${pad(ctx.now.getMinutes())} Uhr.`,
@@ -410,6 +410,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- openWappStore: true bei „Öffne den Wapps Store“.',
     '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
     '  „Öffne die Notfallvorsorge“, „Zeig unsere Vorräte“, „Was tun bei Stromausfall?“ → show.module "prepping".',
+    '  „Öffne den WG-Plan“, „Zeig den Putzplan“, „Wer muss putzen?“ → show.module "flatshare".',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -419,7 +420,7 @@ function germanPrompt(ctx: VoiceContext): string {
 function englishPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('en-GB', { weekday: 'long' });
   return [
-    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, departures, expenses, emergency prep/prepping, weather, timetable, photos, games).',
+    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, departures, expenses, emergency prep/prepping, flatshare/cleaning rota, weather, timetable, photos, games).',
     'You get a short voice recording (or text), usually in English, and fill in the answer structure from it.',
     'Write all texts you produce (to-do texts, new item names, reply) in English.',
     '',
@@ -488,6 +489,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- openWappStore: true for “Open the Wapps Store”.',
     '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
     '  “Open emergency prep”, “Show emergency supplies”, “What to do in a power outage?” → show.module "prepping".',
+    '  “Open flatshare”, “Show the cleaning rota”, “Who is on cleaning duty?” → show.module "flatshare".',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',

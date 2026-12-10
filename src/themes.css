@@ -768,6 +768,8 @@
   [data-style='aurora'] .waste-hcal-day-num,
   [data-style='aurora'] .w-prep-big,
   [data-style='aurora'] .prep-kpi-big,
+  [data-style='aurora'] .w-wg-big,
+  [data-style='aurora'] .wg-kpi-big,
   [data-style='aurora'] .sx-grade-big,
   [data-style='aurora'] .sx-sub-avg,
   [data-style='aurora'] .sx-rc-avg {
@@ -1004,6 +1006,8 @@
   [data-style='minimal'] .wx-now-temp,
   [data-style='minimal'] .w-prep-big,
   [data-style='minimal'] .prep-kpi-big,
+  [data-style='minimal'] .w-wg-big,
+  [data-style='minimal'] .wg-kpi-big,
   [data-style='minimal'] .sx-grade-big,
   [data-style='minimal'] .sx-sub-avg {
     font-family: 'IBM Plex Mono', ui-monospace, monospace;
@@ -1297,6 +1301,8 @@
   [data-style='robot'] .waste-hcal-day-num,
   [data-style='robot'] .w-prep-big,
   [data-style='robot'] .prep-kpi-big,
+  [data-style='robot'] .w-wg-big,
+  [data-style='robot'] .wg-kpi-big,
   [data-style='robot'] .sx-grade-big,
   [data-style='robot'] .sx-sub-avg,
   [data-style='robot'] .sx-rc-avg {

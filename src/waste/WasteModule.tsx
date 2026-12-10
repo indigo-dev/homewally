@@ -56,14 +56,17 @@ function scheduleSummary(bin: WasteBin): string {
 
 export function WasteModule() {
   const { state, bins, upsertBin, removeBin, toggleActive, togglePutOut, shiftCollection, addQuickSet } = useWaste();
-  const { settings } = useWasteSettings();
+  const { settings, update: updateSettings } = useWasteSettings();
   const { memberById } = useStore();
   const today = useToday();
   const todayKey = dayKey(today);
   const tomorrowKey = dayKey(addDays(today, 1));
   const fileRef = useRef<HTMLInputElement>(null);
   const hcalRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const counterRef = useRef<HTMLSpanElement>(null);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
+  const centerIdxRef = useRef(0);
   const [activeIdx, setActiveIdx] = useState(0);
 
   const [tab, setTab] = useState<WasteTab>('upcoming');
@@ -89,6 +92,23 @@ export function WasteModule() {
     return [...map.entries()];
   }, [upcoming]);
 
+  /** List view omits bins already featured in the Today/Tomorrow spotlight and focuses on the next 21 days. */
+  const listGroupedUpcoming = useMemo(() => {
+    const spotKeys = new Set(spotlight.map((c) => `${c.bin.id}:${c.date}`));
+    const out: [string, WasteCollection[]][] = [];
+    for (const [ymd, list] of groupedUpcoming) {
+      if (daysUntil(today, ymd) > 21) continue;
+      const rest = list.filter((c) => !spotKeys.has(`${c.bin.id}:${c.date}`));
+      if (rest.length > 0) out.push([ymd, rest]);
+    }
+    return out;
+  }, [groupedUpcoming, spotlight, today]);
+
+  const groupedUpcomingRef = useRef(groupedUpcoming);
+  useEffect(() => {
+    groupedUpcomingRef.current = groupedUpcoming;
+  }, [groupedUpcoming]);
+
   const clampedActiveIdx = groupedUpcoming.length > 0 ? Math.min(activeIdx, groupedUpcoming.length - 1) : 0;
 
   const centerCard = useCallback((idx: number, instant = false) => {
@@ -98,6 +118,7 @@ export function WasteModule() {
     const targetLeft = card.offsetLeft + card.offsetWidth / 2 - track.clientWidth / 2;
     const reduced = instant || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     track.scrollTo({ left: Math.max(0, targetLeft), behavior: reduced ? 'auto' : 'smooth' });
+    centerIdxRef.current = idx;
     setActiveIdx(idx);
   }, []);
 
@@ -108,38 +129,112 @@ export function WasteModule() {
     haptic('tap');
   };
 
-  // Track which card sits in the center wheel selection frame (rAF-batched for smooth 60fps tablet scrolling).
+  // Continuous 60fps GPU-only wheel interpolation during fast scrolling (zero React re-renders & zero layout reads per frame).
   useEffect(() => {
     if (tab !== 'upcoming' || settings.viewMode !== 'horizontal') return;
     const track = hcalRef.current;
+    const viewport = viewportRef.current;
     if (!track) return;
+
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let centers: number[] = [];
+    let stepPx = 300;
     let raf = 0;
-    const updateCenter = () => {
+    let settleTimer: number | undefined;
+
+    const measure = () => {
+      const n = groupedUpcomingRef.current.length;
+      centers = new Array<number>(n);
+      for (let i = 0; i < n; i++) {
+        const el = cardRefs.current[i];
+        centers[i] = el ? el.offsetLeft + el.offsetWidth / 2 : 0;
+      }
+      if (n >= 2 && centers[1] > centers[0]) stepPx = centers[1] - centers[0];
+      else if (cardRefs.current[0]) stepPx = Math.max(240, cardRefs.current[0].offsetWidth + 14);
+    };
+
+    const paintFrame = () => {
       raf = 0;
+      const list = groupedUpcomingRef.current;
+      const n = list.length;
+      if (n === 0) return;
+      if (centers.length !== n) measure();
+
       const mid = track.scrollLeft + track.clientWidth / 2;
       let best = 0;
       let bestDist = Infinity;
-      for (let i = 0; i < groupedUpcoming.length; i++) {
+
+      for (let i = 0; i < n; i++) {
         const el = cardRefs.current[i];
         if (!el) continue;
-        const cardMid = el.offsetLeft + el.offsetWidth / 2;
-        const dist = Math.abs(cardMid - mid);
-        if (dist < bestDist) {
-          bestDist = dist;
+        const distPx = Math.abs(centers[i] - mid);
+        if (distPx < bestDist) {
+          bestDist = distPx;
           best = i;
         }
+        if (reducedMotion) {
+          el.style.transform = distPx < stepPx * 0.5 ? 'scale(1)' : 'scale(0.92)';
+          el.style.opacity = distPx < stepPx * 0.5 ? '1' : '0.74';
+        } else {
+          const d = Math.min(1.8, distPx / stepPx);
+          const near = Math.min(1, d);
+          const far = Math.max(0, d - 1);
+          const scale = 1 - 0.13 * near - 0.04 * far;
+          const opacity = 1 - 0.28 * near - 0.14 * far;
+          el.style.transform = `scale(${scale.toFixed(4)})`;
+          el.style.opacity = opacity.toFixed(3);
+        }
       }
-      setActiveIdx((prev) => (prev === best ? prev : best));
+
+      if (best !== centerIdxRef.current) {
+        const prevEl = cardRefs.current[centerIdxRef.current];
+        if (prevEl) prevEl.dataset.center = '0';
+        const nextEl = cardRefs.current[best];
+        if (nextEl) nextEl.dataset.center = '1';
+        centerIdxRef.current = best;
+        if (viewport) {
+          const color = list[best]?.[1]?.[0]?.bin.color ?? 'var(--accent)';
+          viewport.style.setProperty('--active-bin-c', color);
+        }
+        if (counterRef.current) {
+          counterRef.current.textContent = `${best + 1} / ${n}`;
+        }
+      }
     };
+
+    const scheduleSettle = () => {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        setActiveIdx((prev) => (prev === centerIdxRef.current ? prev : centerIdxRef.current));
+      }, 95);
+    };
+
     const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(updateCenter);
+      if (!raf) raf = requestAnimationFrame(paintFrame);
+      scheduleSettle();
     };
+
+    const onResize = () => {
+      measure();
+      paintFrame();
+    };
+
     track.addEventListener('scroll', onScroll, { passive: true });
-    const initRaf = requestAnimationFrame(() => centerCard(0, true));
+    window.addEventListener('resize', onResize, { passive: true });
+    const initRaf = requestAnimationFrame(() => {
+      measure();
+      centerCard(0, true);
+      const firstEl = cardRefs.current[0];
+      if (firstEl) firstEl.dataset.center = '1';
+      paintFrame();
+    });
+
     return () => {
       track.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       if (raf) cancelAnimationFrame(raf);
       cancelAnimationFrame(initRaf);
+      window.clearTimeout(settleTimer);
     };
   }, [tab, settings.viewMode, groupedUpcoming.length, centerCard]);
 
@@ -221,6 +316,33 @@ export function WasteModule() {
           </button>
         </div>
 
+        {tab === 'upcoming' && bins.length > 0 && (
+          <div className="segmented small waste-view-switch" role="group" aria-label={t('waste.settingsViewMode')}>
+            <button
+              type="button"
+              aria-pressed={settings.viewMode === 'list'}
+              className={settings.viewMode === 'list' ? 'active' : ''}
+              onClick={() => {
+                haptic('tap');
+                updateSettings({ viewMode: 'list' });
+              }}
+            >
+              ☰ {t('waste.viewList')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={settings.viewMode === 'horizontal'}
+              className={settings.viewMode === 'horizontal' ? 'active' : ''}
+              onClick={() => {
+                haptic('tap');
+                updateSettings({ viewMode: 'horizontal' });
+              }}
+            >
+              ↔ {t('waste.viewHorizontal')}
+            </button>
+          </div>
+        )}
+
         <div style={{ flex: 1 }} />
 
         <input ref={fileRef} type="file" accept=".ics,text/calendar" hidden onChange={onIcsFile} />
@@ -248,7 +370,7 @@ export function WasteModule() {
         </div>
       )}
 
-      <div className="waste-scroll">
+      <div className={`waste-scroll ${tab === 'upcoming' && settings.viewMode === 'horizontal' && bins.length > 0 ? 'is-hcal' : ''}`}>
         {bins.length === 0 ? (
           <div className="waste-empty">
             <div className="waste-empty-bins" aria-hidden>
@@ -277,7 +399,7 @@ export function WasteModule() {
           </div>
         ) : (
           <>
-            {/* Spotlight banner for Today / Tomorrow (list view only; horizontal view highlights them directly at the front) */}
+            {/* Spotlight banner for Today / Tomorrow (list view only; items shown here are omitted from the list below) */}
             {tab === 'upcoming' && settings.viewMode === 'list' && spotlight.length > 0 && (
               <section className="waste-spotlight" aria-label={t('waste.spotlightTitle')}>
                 <div className="waste-spot-head">
@@ -287,46 +409,75 @@ export function WasteModule() {
                   {spotlight.map((col) => {
                     const isToday = col.date === todayKey;
                     const member = col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
+                    const origDate = col.shiftedFrom ?? col.date;
                     return (
-                      <button
+                      <article
                         key={`${col.bin.id}:${col.date}`}
-                        type="button"
                         className={`waste-spot-card ${col.putOut ? 'is-out' : ''}`}
                         style={{ '--bin-c': col.bin.color } as CSSProperties}
-                        aria-pressed={col.putOut}
-                        onClick={() => {
-                          const nowOut = togglePutOut(col.bin.id, col.date);
-                          playSound(nowOut ? 'todoDone' : 'shopPop');
-                          haptic('tap');
-                        }}
                       >
                         <span className="waste-spot-bar" aria-hidden />
-                        <WasteBinSvg
-                          color={col.bin.color}
-                          bodyColor={wasteBinBodyColor(col.bin)}
-                          kind={col.bin.kind}
-                          emblem={col.bin.emblem}
-                          size={58}
-                          putOut={col.putOut}
-                        />
-                        <div className="waste-spot-info">
-                          <span className={`waste-when-badge ${isToday ? 'today' : 'tomorrow'}`}>
-                            {isToday ? t('common.today') : t('common.tomorrow')}
-                          </span>
-                          <strong>{col.bin.name}</strong>
-                          <div className="waste-spot-meta">
-                            {member && (
-                              <span className="waste-person-tag">
-                                <Avatar member={member} size={18} ring={false} />
-                                {member.name}
-                              </span>
-                            )}
-                            <span className={`waste-out-pill ${col.putOut ? 'done' : ''}`}>
-                              {col.putOut ? `✓ ${t('waste.putOutDone')}` : t('waste.markPutOut')}
-                            </span>
-                          </div>
+                        <span className="waste-list-aura" aria-hidden />
+                        <div className="waste-list-stage spot">
+                          <WasteBinSvg
+                            color={col.bin.color}
+                            bodyColor={wasteBinBodyColor(col.bin)}
+                            kind={col.bin.kind}
+                            emblem={col.bin.emblem}
+                            size={70}
+                            putOut={col.putOut}
+                          />
+                          <span className="waste-list-floor" aria-hidden />
                         </div>
-                      </button>
+                        <div className="waste-spot-info">
+                          <div className="waste-col-top">
+                            <span className={`waste-when-badge ${isToday ? 'today' : 'tomorrow'}`}>
+                              {!col.putOut && <span className="waste-hcal-live-dot" aria-hidden />}
+                              {isToday ? t('common.today') : t('common.tomorrow')}
+                            </span>
+                            {col.shiftedFrom && <span className="waste-shift-pill">{t('waste.shiftedBadge')}</span>}
+                          </div>
+                          <strong>{col.bin.name}</strong>
+                          {(member || col.bin.notes) && (
+                            <div className="waste-spot-meta">
+                              {member && (
+                                <span className="waste-person-tag">
+                                  <Avatar member={member} size={20} ring={false} />
+                                  {member.name}
+                                </span>
+                              )}
+                              {col.bin.notes && <span className="muted small">{col.bin.notes}</span>}
+                            </div>
+                          )}
+                        </div>
+                        <div className="waste-col-actions">
+                          <button
+                            type="button"
+                            className={`btn waste-list-put-btn ${col.putOut ? 'is-done' : 'primary'}`}
+                            aria-pressed={col.putOut}
+                            onClick={() => {
+                              const nowOut = togglePutOut(col.bin.id, col.date);
+                              playSound(nowOut ? 'todoDone' : 'shopPop');
+                              haptic('tap');
+                            }}
+                          >
+                            {col.putOut ? `✓ ${t('waste.putOutDone')}` : t('waste.markPutOut')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn waste-list-shift-btn"
+                            title={t('waste.shiftOneDayHint')}
+                            onClick={() => {
+                              const nextDay = dayKey(addDays(parseYmd(col.date), 1));
+                              shiftCollection(col.bin.id, origDate, nextDay);
+                              playSound('shopPop');
+                              haptic('tap');
+                            }}
+                          >
+                            +1d
+                          </button>
+                        </div>
+                      </article>
                     );
                   })}
                 </div>
@@ -349,7 +500,7 @@ export function WasteModule() {
                         )}
                       </div>
                       <div className="waste-hcal-nav">
-                        <span className="waste-hcal-counter muted small">
+                        <span ref={counterRef} className="waste-hcal-counter muted small">
                           {clampedActiveIdx + 1} / {groupedUpcoming.length}
                         </span>
                         <button
@@ -374,13 +525,15 @@ export function WasteModule() {
                     </div>
 
                     <div
+                      ref={viewportRef}
                       className="waste-hcal-viewport"
                       style={
                         { '--active-bin-c': groupedUpcoming[clampedActiveIdx]?.[1]?.[0]?.bin.color ?? 'var(--accent)' } as CSSProperties
                       }
                     >
                       <div className="waste-hcal-reticle" aria-hidden>
-                        <span className="waste-hcal-pointer" />
+                        <span className="waste-hcal-pointer waste-hcal-pointer-top" />
+                        <span className="waste-hcal-pointer waste-hcal-pointer-bot" />
                       </div>
                       <div className="waste-hcal-track" ref={hcalRef}>
                         {groupedUpcoming.map(([ymd, list], idx) => {
@@ -390,75 +543,83 @@ export function WasteModule() {
                           const allOut = list.length > 0 && list.every((c) => c.putOut);
                           const primaryColor = list[0]?.bin.color ?? 'var(--accent)';
                           const isMulti = list.length > 1;
-                          const dist = Math.abs(idx - clampedActiveIdx);
-                          const posClass = dist === 0 ? 'is-center' : dist === 1 ? 'is-near' : 'is-far';
+                          const isCenter = idx === clampedActiveIdx;
                           return (
                             <section
                               key={ymd}
                               ref={(el) => {
                                 cardRefs.current[idx] = el;
                               }}
-                              className={`waste-hcal-card ${posClass} ${urgent ? 'urgent' : ''} ${allOut ? 'all-out' : ''} ${isMulti ? 'is-multi' : ''}`}
+                              data-center={isCenter ? '1' : '0'}
+                              className={`waste-hcal-card ${urgent ? 'urgent' : ''} ${allOut ? 'all-out' : ''} ${isMulti ? 'is-multi' : ''}`}
                               style={{ '--bin-c': primaryColor } as CSSProperties}
-                              onClick={
-                                dist !== 0
-                                  ? () => {
-                                      centerCard(idx);
-                                      haptic('tap');
-                                    }
-                                  : undefined
-                              }
+                              onClick={() => {
+                                if (centerIdxRef.current !== idx) {
+                                  centerCard(idx);
+                                  haptic('tap');
+                                }
+                              }}
                             >
+                              <div className="waste-hcal-aura" aria-hidden />
                               <header className="waste-hcal-head">
                                 <div className="waste-hcal-date">
-                                  <span className="waste-hcal-wd">{fmt(date, { weekday: 'short' })}</span>
-                                  <strong className="waste-hcal-day-num">{date.getDate()}</strong>
-                                  <span className="waste-hcal-mon">{fmt(date, { month: 'short' })}</span>
+                                  <span className="waste-hcal-wd">{fmt(date, { weekday: 'long' })}</span>
+                                  <div className="waste-hcal-date-row">
+                                    <strong className="waste-hcal-day-num">{date.getDate()}.</strong>
+                                    <span className="waste-hcal-mon">{fmt(date, { month: 'short' })}</span>
+                                  </div>
                                 </div>
-                                <span className={`waste-cd-pill ${urgent || dist === 0 ? 'urgent' : ''}`}>{countdownLabel(days)}</span>
+                                <span className={`waste-hcal-cd ${urgent ? 'urgent' : ''} ${allOut ? 'done' : ''}`}>
+                                  {urgent && !allOut && <span className="waste-hcal-live-dot" aria-hidden />}
+                                  {countdownLabel(days)}
+                                </span>
                               </header>
 
                               <div className={`waste-hcal-bins ${isMulti ? 'multi' : 'single'}`}>
                                 {list.map((col) => {
                                   const member = col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
                                   const origDate = col.shiftedFrom ?? col.date;
-                                  const svgSize = isMulti ? (dist === 0 ? 72 : 54) : dist === 0 ? 104 : 74;
+                                  const svgSize = isMulti ? 78 : 132;
                                   return (
                                     <div
                                       key={`${col.bin.id}:${col.date}`}
                                       className={`waste-hcal-bin ${col.putOut ? 'is-out' : ''}`}
                                       style={{ '--bin-c': col.bin.color } as CSSProperties}
                                     >
-                                      <div className="waste-hcal-bin-stage">
-                                        <WasteBinSvg
-                                          color={col.bin.color}
-                                          bodyColor={wasteBinBodyColor(col.bin)}
-                                          kind={col.bin.kind}
-                                          emblem={col.bin.emblem}
-                                          size={svgSize}
-                                          putOut={col.putOut}
-                                        />
+                                      <div className="waste-hcal-bin-hero">
+                                        <div className="waste-hcal-bin-stage">
+                                          <WasteBinSvg
+                                            color={col.bin.color}
+                                            bodyColor={wasteBinBodyColor(col.bin)}
+                                            kind={col.bin.kind}
+                                            emblem={col.bin.emblem}
+                                            size={svgSize}
+                                            putOut={col.putOut}
+                                          />
+                                          <span className="waste-hcal-floor" aria-hidden />
+                                        </div>
+                                        <div className="waste-hcal-bin-info">
+                                          <strong>{col.bin.name}</strong>
+                                          {(col.shiftedFrom || member) && (
+                                            <div className="waste-hcal-bin-meta">
+                                              {col.shiftedFrom && <span className="waste-shift-pill">{t('waste.shiftedBadge')}</span>}
+                                              {member && (
+                                                <span className="waste-person-tag">
+                                                  <Avatar member={member} size={18} ring={false} />
+                                                  {member.name}
+                                                </span>
+                                              )}
+                                            </div>
+                                          )}
+                                          {col.bin.notes && <span className="muted small waste-hcal-note">{col.bin.notes}</span>}
+                                        </div>
                                       </div>
-                                      <div className="waste-hcal-bin-info">
-                                        <strong>{col.bin.name}</strong>
-                                        {(col.shiftedFrom || member) && (
-                                          <div className="waste-hcal-bin-meta">
-                                            {col.shiftedFrom && <span className="waste-shift-pill">{t('waste.shiftedBadge')}</span>}
-                                            {member && (
-                                              <span className="waste-person-tag">
-                                                <Avatar member={member} size={18} ring={false} />
-                                                {member.name}
-                                              </span>
-                                            )}
-                                          </div>
-                                        )}
-                                        {col.bin.notes && <span className="muted small waste-hcal-note">{col.bin.notes}</span>}
-                                      </div>
+
                                       <div className="waste-hcal-actions" onClick={(e) => e.stopPropagation()}>
-                                        {days <= 2 && (
+                                        {days <= 2 ? (
                                           <button
                                             type="button"
-                                            className={`btn small waste-hcal-put-btn ${col.putOut ? '' : 'primary'}`}
+                                            className={`btn waste-hcal-put-btn ${col.putOut ? 'is-done' : 'primary'}`}
                                             onClick={() => {
                                               const nowOut = togglePutOut(col.bin.id, col.date);
                                               playSound(nowOut ? 'todoDone' : 'shopPop');
@@ -467,10 +628,14 @@ export function WasteModule() {
                                           >
                                             {col.putOut ? `✓ ${t('waste.putOutDone')}` : t('waste.markPutOut')}
                                           </button>
+                                        ) : (
+                                          <span className="waste-hcal-future-hint muted small">
+                                            {fmt(date, { day: 'numeric', month: 'long' })}
+                                          </span>
                                         )}
                                         <button
                                           type="button"
-                                          className="btn small"
+                                          className="btn waste-hcal-shift-btn"
                                           title={t('waste.shiftOneDayHint')}
                                           onClick={() => {
                                             const nextDay = dayKey(addDays(parseYmd(col.date), 1));
@@ -498,18 +663,23 @@ export function WasteModule() {
 
             {tab === 'upcoming' && settings.viewMode === 'list' && (
               <div className="waste-timeline">
-                {groupedUpcoming.length === 0 ? (
+                {listGroupedUpcoming.length === 0 && spotlight.length === 0 ? (
                   <p className="muted waste-none">{t('waste.noneUpcoming')}</p>
                 ) : (
-                  groupedUpcoming.map(([ymd, list]) => {
+                  listGroupedUpcoming.map(([ymd, list]) => {
                     const date = parseYmd(ymd);
                     const days = daysUntil(today, ymd);
                     const urgent = days <= 1;
+                    const primaryColor = list[0]?.bin.color ?? 'var(--accent)';
                     return (
-                      <div key={ymd} className={`waste-day-group ${urgent ? 'urgent' : ''}`}>
+                      <div
+                        key={ymd}
+                        className={`waste-day-group ${urgent ? 'urgent' : ''}`}
+                        style={{ '--day-c': primaryColor } as CSSProperties}
+                      >
                         <div className="waste-cal-leaf" aria-hidden>
                           <span className="waste-cal-wd">{fmt(date, { weekday: 'short' })}</span>
-                          <strong className="waste-cal-num">{date.getDate()}</strong>
+                          <strong className="waste-cal-num">{date.getDate()}.</strong>
                           <span className="waste-cal-mon">{fmt(date, { month: 'short' })}</span>
                         </div>
                         <div className="waste-day-cards">
@@ -523,26 +693,33 @@ export function WasteModule() {
                                 style={{ '--bin-c': col.bin.color } as CSSProperties}
                               >
                                 <span className="waste-col-accent" aria-hidden />
+                                <span className="waste-list-aura" aria-hidden />
                                 <div className="waste-col-head">
-                                  <WasteBinSvg
-                                    color={col.bin.color}
-                                    bodyColor={wasteBinBodyColor(col.bin)}
-                                    kind={col.bin.kind}
-                                    emblem={col.bin.emblem}
-                                    size={46}
-                                    putOut={col.putOut}
-                                  />
+                                  <div className="waste-list-stage">
+                                    <WasteBinSvg
+                                      color={col.bin.color}
+                                      bodyColor={wasteBinBodyColor(col.bin)}
+                                      kind={col.bin.kind}
+                                      emblem={col.bin.emblem}
+                                      size={60}
+                                      putOut={col.putOut}
+                                    />
+                                    <span className="waste-list-floor" aria-hidden />
+                                  </div>
                                   <div className="waste-col-main">
                                     <div className="waste-col-top">
                                       <strong>{col.bin.name}</strong>
-                                      <span className={`waste-cd-pill ${urgent ? 'urgent' : ''}`}>{countdownLabel(days)}</span>
+                                      <span className={`waste-hcal-cd ${urgent ? 'urgent' : ''} ${col.putOut ? 'done' : ''}`}>
+                                        {urgent && !col.putOut && <span className="waste-hcal-live-dot" aria-hidden />}
+                                        {countdownLabel(days)}
+                                      </span>
                                       {col.shiftedFrom && <span className="waste-shift-pill">{t('waste.shiftedBadge')}</span>}
                                     </div>
                                     {(member || col.bin.notes) && (
                                       <div className="waste-col-sub">
                                         {member && (
                                           <span className="waste-person-tag">
-                                            <Avatar member={member} size={18} ring={false} />
+                                            <Avatar member={member} size={20} ring={false} />
                                             {member.name}
                                           </span>
                                         )}
@@ -555,7 +732,7 @@ export function WasteModule() {
                                   {days <= 2 && (
                                     <button
                                       type="button"
-                                      className={`btn small ${col.putOut ? '' : 'primary'}`}
+                                      className={`btn waste-list-put-btn ${col.putOut ? 'is-done' : 'primary'}`}
                                       onClick={() => {
                                         const nowOut = togglePutOut(col.bin.id, col.date);
                                         playSound(nowOut ? 'todoDone' : 'shopPop');
@@ -567,7 +744,7 @@ export function WasteModule() {
                                   )}
                                   <button
                                     type="button"
-                                    className="btn small"
+                                    className="btn waste-list-shift-btn"
                                     title={t('waste.shiftOneDayHint')}
                                     onClick={() => {
                                       const nextDay = dayKey(addDays(parseYmd(col.date), 1));

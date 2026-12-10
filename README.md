@@ -15,7 +15,7 @@ The app speaks German and English (Settings → Device, or the device language).
 
 - **Overview (dashboard):** the start page with widgets – clock, weather, events today & tomorrow, timetable, to-dos,
   shopping list, birthdays, photos, holiday countdown, pollen & UV, family today, family highscores, optional Wapp
-  widgets (medications, waste, cycle, meal plan, training, study, departures & commute, expenses, emergency prep), plus Android-only **app
+  widgets (medications, waste, cycle, meal plan, training, study, departures & commute, expenses, emergency prep, flatshare), plus Android-only **app
   shortcut tiles** and a **battery monitor** (1×1, 2×1 and 1×2 with colour-coded level, charging ETA and a 24-hour
   curve). Widgets come in several sizes; long-press (or the pencil) to move, resize, add or remove them, like on a
   phone's home screen. Tapping a widget opens its area; tapping the clock starts the screensaver.
@@ -89,6 +89,8 @@ The app speaks German and English (Settings → Device, or the device language).
     door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
     and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
+  - **Emergency Prep:** supply inventory with expiry tracking, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
+  - **Flatshare (WG-Plan):** fair cleaning rota with effort points (1–5 ★), smart fairness or fixed rotation, 1-tap swap & undo, transparent fairness scoreboard & activity log, live flatmate presence board, shared basics with shopping list sync, house rules and calendar integration.
   - See the [Wapp SDK guide](docs/WAPPS.md), the bundled universal [Timer Wapp](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)

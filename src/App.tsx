@@ -65,6 +65,7 @@ const StudyModule = lazyNamed(() => import('./study/StudyModule'), 'StudyModule'
 const DeparturesModule = lazyNamed(() => import('./departures/DeparturesModule'), 'DeparturesModule');
 const FinanceModule = lazyNamed(() => import('./finance/FinanceModule'), 'FinanceModule');
 const PreppingModule = lazyNamed(() => import('./prepping/PreppingModule'), 'PreppingModule');
+const FlatshareModule = lazyNamed(() => import('./flatshare/FlatshareModule'), 'FlatshareModule');
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
 const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'SettingsPanel');
@@ -88,6 +89,7 @@ const LAZY = [
   DeparturesModule,
   FinanceModule,
   PreppingModule,
+  FlatshareModule,
   WeatherModule,
   TimetableModule,
   FrameModule,
@@ -112,6 +114,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   departures: DeparturesModule,
   finance: FinanceModule,
   prepping: PreppingModule,
+  flatshare: FlatshareModule,
   frame: FrameModule,
   games: GamesModule,
   ...(isNative ? { apps: AppsModule } : {}),
@@ -615,6 +618,12 @@ export function App() {
               <>
                 <ModuleHeader title={t('titles.prepping')} onSettings={() => openSettings(settingsTabForModule('prepping', miniApps))} />
                 <PreppingModule />
+              </>
+            )}
+            {module === 'flatshare' && (
+              <>
+                <ModuleHeader title={t('titles.flatshare')} onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} />
+                <FlatshareModule />
               </>
             )}
             {module === 'apps' && isNative && (

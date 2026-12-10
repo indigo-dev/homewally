@@ -13,6 +13,7 @@ import { useDeparturesStore } from '../lib/departures';
 import { clearRoadCache, useTrafficSecrets, type TrafficProvider } from '../lib/roadRouting';
 import { useFinanceSettings } from '../lib/finance';
 import { usePrepping } from '../lib/prepping';
+import { useFlatshare } from '../lib/flatshare';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { Avatar } from '../components/Avatar';
 import { pickLocalized } from '../modules/manifest';
@@ -50,6 +51,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'departures') return <DeparturesSettingsPlugin />;
   if (pluginId === 'finance') return <FinanceSettingsPlugin />;
   if (pluginId === 'prepping') return <PreppingSettingsPlugin />;
+  if (pluginId === 'flatshare') return <FlatshareSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
@@ -712,6 +714,58 @@ function PreppingSettingsPlugin() {
               checked={settings.showInCalendar}
               onChange={(showInCalendar) => updateSettings({ showInCalendar })}
               label={t('prepping.settingsShowInCalendar')}
+            />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function FlatshareSettingsPlugin() {
+  const { settings, updateSettings } = useFlatshare();
+  return (
+    <div className="form">
+      <MiniAppMembersPicker appId="flatshare" />
+      <Group title={t('titles.flatshare')} note={t('settings.miniAppNotes.flatshare')}>
+        <div className="set-card">
+          <Row label={t('flatshare.settingsAssignMode')} hint={t('flatshare.settingsAssignModeHint')}>
+            <div className="segmented small" role="tablist" aria-label={t('flatshare.settingsAssignMode')}>
+              {(['fairness', 'rotation'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={settings.assignMode === mode}
+                  className={settings.assignMode === mode ? 'active' : ''}
+                  onClick={() => updateSettings({ assignMode: mode })}
+                >
+                  {t(`flatshare.assignModes.${mode}`)}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('flatshare.settingsFairnessWindow')} hint={t('flatshare.settingsFairnessWindowHint')}>
+            <div className="segmented small" role="tablist" aria-label={t('flatshare.settingsFairnessWindow')}>
+              {([30, 90, 0] as const).map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  role="tab"
+                  aria-selected={settings.fairnessWindowDays === days}
+                  className={settings.fairnessWindowDays === days ? 'active' : ''}
+                  onClick={() => updateSettings({ fairnessWindowDays: days })}
+                >
+                  {days === 0 ? t('flatshare.windowAll') : t('flatshare.windowDays', { n: days })}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('flatshare.settingsShowInCalendar')} hint={t('flatshare.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+              label={t('flatshare.settingsShowInCalendar')}
             />
           </Row>
         </div>

@@ -164,6 +164,19 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
+    id: 'flatshare',
+    module: 'flatshare',
+    icon: '🧽',
+    titleKey: 'titles.flatshare',
+    items: [
+      {
+        id: 'flatshare',
+        labelKey: 'settings.voice.commands.navigation.flatshare.label',
+        exampleKey: 'settings.voice.commands.navigation.flatshare.example',
+      },
+    ],
+  },
+  {
     id: 'screensaver',
     icon: '🖼️',
     titleKey: 'settings.voice.commands.screensaver.title',

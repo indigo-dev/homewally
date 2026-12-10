@@ -14,6 +14,7 @@ import { studySettingsStore, studyStore } from './study';
 import { departuresStore } from './departures';
 import { financeSettingsStore, financeStore } from './finance';
 import { preppingSettingsStore, preppingStore } from './prepping';
+import { flatshareSettingsStore, flatshareStore } from './flatshare';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
 import { powerSettings } from './power';
@@ -51,6 +52,8 @@ export interface BackupData {
   financeSettings?: unknown;
   prepping?: unknown;
   preppingSettings?: unknown;
+  flatshare?: unknown;
+  flatshareSettings?: unknown;
   shopping?: unknown;
   weather?: unknown;
   dashboard?: unknown;
@@ -110,6 +113,8 @@ export function buildBackup(cfg: AppConfig) {
       financeSettings: financeSettingsStore.get(),
       prepping: preppingStore.get(),
       preppingSettings: preppingSettingsStore.get(),
+      flatshare: flatshareStore.get(),
+      flatshareSettings: flatshareSettingsStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
       dashboard: dashboardLayout.get(),
@@ -218,6 +223,8 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('financeSettings' in d) data.financeSettings = d.financeSettings;
   if ('prepping' in d) data.prepping = d.prepping;
   if ('preppingSettings' in d) data.preppingSettings = d.preppingSettings;
+  if ('flatshare' in d) data.flatshare = d.flatshare;
+  if ('flatshareSettings' in d) data.flatshareSettings = d.flatshareSettings;
   if ('shopping' in d) data.shopping = d.shopping;
   if ('weather' in d) data.weather = d.weather;
   if ('dashboard' in d) data.dashboard = d.dashboard;
@@ -294,6 +301,8 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('financeSettings' in d) financeSettingsStore.restore(d.financeSettings);
   if ('prepping' in d) preppingStore.restore(d.prepping);
   if ('preppingSettings' in d) preppingSettingsStore.restore(d.preppingSettings);
+  if ('flatshare' in d) flatshareStore.restore(d.flatshare);
+  if ('flatshareSettings' in d) flatshareSettingsStore.restore(d.flatshareSettings);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);
   if ('dashboard' in d) dashboardLayout.restore(d.dashboard);

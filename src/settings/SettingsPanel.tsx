@@ -65,6 +65,7 @@ const BUILTIN_ICON_MAP: Record<BuiltInMiniAppSettingsId, IconName> = {
   departures: 'departures',
   finance: 'finance',
   prepping: 'prepping',
+  flatshare: 'flatshare',
   weather: 'weather',
   frame: 'frame',
   games: 'games',

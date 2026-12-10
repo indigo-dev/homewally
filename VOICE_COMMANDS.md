@@ -77,7 +77,7 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
-| Bereich wechseln (Übersicht, Kalender, Stundenplan, To-dos, Einkauf, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Abfahrtsmonitor, Ausgaben, Notfallvorsorge, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne den Abfahrtsmonitor“, „Öffne die Notfallvorsorge“, „Was tun bei Stromausfall?“, „Öffne den Essensplan“ | “Show the overview”, “Open departures”, “Open emergency prep”, “What to do in a power outage?”, “Open meal plan” |
+| Bereich wechseln (Übersicht, Kalender, Stundenplan, To-dos, Einkauf, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Abfahrtsmonitor, Ausgaben, Notfallvorsorge, WG-Plan, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne den Abfahrtsmonitor“, „Öffne die Notfallvorsorge“, „Öffne den WG-Plan“, „Wer muss putzen?“ | “Show the overview”, “Open departures”, “Open emergency prep”, “Open flatshare”, “Who is on cleaning duty?” |
 | Nächste Bus-/Bahn-Abfahrten abfragen | `askDepartures` | „Wann fährt der nächste Bus?“, „Wann kommt die nächste S-Bahn?“ | “When is the next bus?”, “When does the next train leave?” |
 | Aktuelle Fahrzeit einer gespeicherten Route abfragen | `askRoute` | „Wie lange brauche ich zur Arbeit?“, „Wann muss ich zur Schule los?“ | “How long does it take to get to work?”, “When do I need to leave for school?” |
 | Installierte HomeWally Wally App (Wapp) öffnen | `openMiniApp` | „Öffne `<Wapp>`“, „Zeig mir `<Wapp>`“ | “Open `<Wapp>`”, “Show `<Wapp>`” |
