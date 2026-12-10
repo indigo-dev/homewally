@@ -180,19 +180,37 @@
     flex-direction: column;
     gap: 8px;
   }
-  .prep-cat-strip {
+  .prep-inv-sections {
     display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 2px;
+    flex-direction: column;
+    gap: 22px;
   }
-  .prep-cat-strip::-webkit-scrollbar {
-    display: none;
+  .prep-cat-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .prep-cat-head {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.96rem;
+    font-weight: 800;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .prep-cat-count {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
   }
   .prep-inv-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
     gap: 12px;
   }
   .prep-item-card {

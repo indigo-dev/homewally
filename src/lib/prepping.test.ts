@@ -176,4 +176,42 @@ describe('prepping store & calculations', () => {
     expect(deChecks.length).toBe(BUILTIN_PREP_CHECKLIST_COUNT);
     expect(enChecks.map((c) => c.id)).toEqual(deChecks.map((c) => c.id));
   });
+
+  it('groups supply items by canonical category and keeps order stable when quantities change', async () => {
+    const p = await load();
+    const items = [
+      { id: 'f2', name: 'Nudeln', category: 'food' as const, quantity: 1, target: 4, unit: 'x', location: 'pantry' as const, createdAt: 1 },
+      {
+        id: 'w1',
+        name: 'Trinkwasser',
+        category: 'water' as const,
+        quantity: 6,
+        target: 20,
+        unit: 'L',
+        location: 'cellar' as const,
+        createdAt: 2,
+      },
+      {
+        id: 'f1',
+        name: 'Haferflocken',
+        category: 'food' as const,
+        quantity: 4,
+        target: 4,
+        unit: 'x',
+        location: 'pantry' as const,
+        createdAt: 3,
+      },
+    ];
+    const before = p.groupPrepItemsByCategory(items, 'de');
+    expect(before.map((g) => g.category)).toEqual(['water', 'food']);
+    expect(before[1].items.map((i) => i.id)).toEqual(['f1', 'f2']);
+
+    // Increasing/decreasing quantity must NOT move items around
+    const after = p.groupPrepItemsByCategory(
+      items.map((i) => (i.id === 'f2' ? { ...i, quantity: 10 } : i.id === 'f1' ? { ...i, quantity: 0 } : i)),
+      'de',
+    );
+    expect(after.map((g) => g.category)).toEqual(['water', 'food']);
+    expect(after[1].items.map((i) => i.id)).toEqual(['f1', 'f2']);
+  });
 });

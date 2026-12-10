@@ -392,26 +392,51 @@
 
   /* Detail modal */
   .bday-detail {
-    width: min(560px, calc(100vw - 24px));
-    max-height: min(88vh, 720px);
+    width: min(580px, calc(100vw - 32px));
+    max-height: min(86vh, 720px);
+    padding: 24px 26px 22px;
+    border: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 18px;
+    overflow: hidden;
     background: var(--sheet, var(--surface));
   }
   .bday-detail-head {
+    flex: none;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .bday-detail-title {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .bday-detail-head h2 {
-    margin: 0 0 3px;
-    font-size: 1.25rem;
-  }
-  .bday-detail-head p {
     margin: 0;
-    font-size: 0.88rem;
+    font-size: 1.32rem;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+  .bday-detail-sub {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+  .bday-detail-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .bday-detail-close {
+    flex: none;
   }
   .bday-detail-body {
     flex: 1;
@@ -419,16 +444,16 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
   }
   .bday-detail-box {
-    padding: 12px 14px;
+    padding: 14px 16px;
     border-radius: var(--radius);
     background: var(--surface-2);
     border: 1px solid var(--line);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .bday-detail-box.party {
     border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
@@ -443,9 +468,35 @@
   .bday-detail-notes,
   .bday-detail-party {
     margin: 0;
-    font-size: 0.9rem;
-    line-height: 1.45;
+    font-size: 0.92rem;
+    line-height: 1.5;
     white-space: pre-wrap;
+  }
+  .bday-detail-foot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .bday-detail-foot .btn {
+    min-height: 42px;
+    padding: 0 18px;
+  }
+  @media (max-width: 520px) {
+    .bday-detail {
+      padding: 18px 16px 16px;
+      gap: 14px;
+    }
+    .bday-detail-head {
+      padding-bottom: 12px;
+    }
+    .bday-detail-foot {
+      padding-top: 12px;
+    }
   }
   .bday-gifts-head {
     display: flex;

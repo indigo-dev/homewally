@@ -293,6 +293,32 @@ export function expiryStatusOf(item: Pick<PrepItem, 'expiresAt'>, today = new Da
   return 'ok';
 }
 
+export interface PrepCategoryGroup {
+  category: PrepCategory;
+  items: PrepItem[];
+}
+
+/**
+ * Groups supply items by canonical category and sorts stably by name (never by quantity/expiry),
+ * so tapping + / − or rotating an item never causes cards to jump around.
+ */
+export function groupPrepItemsByCategory(items: readonly PrepItem[], loc = 'de'): PrepCategoryGroup[] {
+  const buckets = new Map<PrepCategory, PrepItem[]>();
+  for (const item of items) {
+    const list = buckets.get(item.category);
+    if (list) list.push(item);
+    else buckets.set(item.category, [item]);
+  }
+  const result: PrepCategoryGroup[] = [];
+  for (const category of PREP_CATEGORIES) {
+    const list = buckets.get(category);
+    if (!list || list.length === 0) continue;
+    list.sort((a, b) => a.name.localeCompare(b.name, loc, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+    result.push({ category, items: list });
+  }
+  return result;
+}
+
 /** Recommended BBK litres of drinking water: 2 L per person per day. */
 export function recommendedWaterLitres(persons: number, targetDays: number): number {
   return Math.max(1, persons) * Math.max(1, targetDays) * 2;

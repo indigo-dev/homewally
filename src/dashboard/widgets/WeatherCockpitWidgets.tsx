@@ -110,10 +110,10 @@ function CockpitView({
 
   return (
     <div className={`dw-wxc dw-wxc-tile dw-wxc-${kind}`}>
-      {kind === 'wind' && <WindTile hour={hour} day={day} ringless />}
+      {kind === 'wind' && <WindTile hour={hour} day={day} />}
       {kind === 'precip' && <PrecipTile hour={hour} day={day} />}
       {kind === 'air' && <AirTile hour={hour} data={data} />}
-      {kind === 'sun' && <SunTile day={day} at={now} ringless />}
+      {kind === 'sun' && <SunTile day={day} at={now} />}
       {kind === 'uv' && <UvTile hour={hour} day={day} data={data} />}
       {kind === 'quality' && <QualityTile data={data} hour={hour} day={day} today={today} />}
     </div>

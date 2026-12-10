@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
     private boolean isResumed = false;
     private boolean inForeground = false;
     private long pausedAtMs = 0L;
+    private boolean pendingHomeEvent = false;
     private boolean renderRecoveryScheduled = false;
 
     @Override
@@ -130,6 +131,7 @@ public class MainActivity extends BridgeActivity {
     public void onExternalAppLaunched() {
         isResumed = false;
         inForeground = false;
+        pendingHomeEvent = false;
     }
 
     @Override
@@ -137,6 +139,10 @@ public class MainActivity extends BridgeActivity {
         super.onResume();
         isResumed = true;
         inForeground = true;
+        if (pendingHomeEvent) {
+            pendingHomeEvent = false;
+            dispatchHomeEvent();
+        }
     }
 
     @Override
@@ -150,6 +156,7 @@ public class MainActivity extends BridgeActivity {
     public void onStop() {
         isResumed = false;
         inForeground = false;
+        pendingHomeEvent = false;
         super.onStop();
     }
 
@@ -159,6 +166,7 @@ public class MainActivity extends BridgeActivity {
         // Keeping inForeground false here ensures returning from another app restores the last open Wapp.
         isResumed = false;
         inForeground = false;
+        pendingHomeEvent = false;
         super.onRestart();
     }
 
@@ -174,9 +182,26 @@ public class MainActivity extends BridgeActivity {
         boolean alreadyInHomeWally =
                 isResumed || (inForeground && (SystemClock.elapsedRealtime() - pausedAtMs) < HOME_PAUSE_WINDOW_MS);
         if (homeIntent && alreadyInHomeWally) {
-            if (getBridge() != null) {
-                getBridge().triggerWindowJSEvent("homewallyhome");
+            if (isResumed) {
+                dispatchHomeEvent();
+            } else {
+                // Defer until onResume() so WebView is resumed and repaints the nav bar cleanly
+                pendingHomeEvent = true;
             }
+        }
+    }
+
+    private void dispatchHomeEvent() {
+        if (getBridge() == null) return;
+        WebView webView = getBridge().getWebView();
+        if (webView != null) {
+            webView.post(() -> {
+                if (getBridge() != null && !isFinishing() && !isDestroyed()) {
+                    getBridge().triggerWindowJSEvent("homewallyhome");
+                }
+            });
+        } else {
+            getBridge().triggerWindowJSEvent("homewallyhome");
         }
     }
 

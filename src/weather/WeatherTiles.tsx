@@ -225,42 +225,20 @@ function TileIcon({ kind }: { kind: string }) {
   );
 }
 
-export function WindTile({ hour, day, when = null, ringless = false }: { hour: Hour; day: Day; when?: string | null; ringless?: boolean }) {
+export function WindTile({ hour, day, when = null }: { hour: Hour; day: Day; when?: string | null }) {
   const b = beaufort(hour.wind);
   return (
     <Tile kind="wind" title={t('weather.wind')} when={when}>
       <div className="wx-wind">
-        {ringless ? (
-          <div className="wx-wind-badge" aria-hidden>
-            <svg className="wx-wind-arrow-svg" viewBox="0 0 36 36">
-              <g transform={`rotate(${hour.windDir + 180} 18 18)`}>
-                <path d="M18 6 L24 23 L18 19.5 L12 23 Z" className="wx-compass-arrow" />
-                <line x1="18" y1="19.5" x2="18" y2="30" className="wx-compass-tail" />
-              </g>
-            </svg>
-            <span className="wx-wind-badge-dir">{compass(hour.windDir)}</span>
-          </div>
-        ) : (
-          <svg className="wx-compass" viewBox="0 0 100 100" aria-hidden>
-            <circle cx="50" cy="50" r="44" className="wx-compass-ring" />
-            {Array.from({ length: 12 }, (_, i) => (
-              <line key={i} x1="50" y1="9" x2="50" y2={i % 3 ? 13 : 16} transform={`rotate(${i * 30} 50 50)`} className="wx-compass-tick" />
-            ))}
-            {t('weather.dirs')
-              .split(',')
-              .filter((_, i) => i % 2 === 0)
-              .map((d, i) => (
-                <text key={d} x="50" y="29" transform={`rotate(${i * 90} 50 50)`} className="wx-compass-dir">
-                  {d}
-                </text>
-              ))}
-            {/* the arrow points where the wind blows to */}
-            <g transform={`rotate(${hour.windDir + 180} 50 50)`}>
-              <path d="M50 24 L58 52 L50 47 L42 52 Z" className="wx-compass-arrow" />
-              <line x1="50" y1="47" x2="50" y2="74" className="wx-compass-tail" />
+        <div className="wx-wind-badge" aria-hidden>
+          <svg className="wx-wind-arrow-svg" viewBox="0 0 36 36">
+            <g transform={`rotate(${hour.windDir + 180} 18 18)`}>
+              <path d="M18 6 L24 23 L18 19.5 L12 23 Z" className="wx-compass-arrow" />
+              <line x1="18" y1="19.5" x2="18" y2="30" className="wx-compass-tail" />
             </g>
           </svg>
-        )}
+          <span className="wx-wind-badge-dir">{compass(hour.windDir)}</span>
+        </div>
         <div className="wx-wind-read">
           <div className="wx-big">
             {Math.round(hour.wind)}
@@ -339,41 +317,24 @@ export function AirTile({ hour, data, when = null }: { hour: Hour; data: Weather
   );
 }
 
-export function SunTile({ day, at, ringless = false }: { day: Day; at: Date; ringless?: boolean }) {
+export function SunTile({ day, at }: { day: Day; at: Date }) {
   const rise = new Date(day.sunrise).getTime();
   const set = new Date(day.sunset).getTime();
   const len = Math.max(1, set - rise);
   const p = Math.min(1, Math.max(0, (at.getTime() - rise) / len));
   const up = at.getTime() > rise && at.getTime() < set && dayKey(at) === day.date;
-  // point on the quadratic curve (10,62) (80,-14) (150,62)
-  const x = (1 - p) ** 2 * 10 + 2 * (1 - p) * p * 80 + p ** 2 * 150;
-  const yy = (1 - p) ** 2 * 62 + 2 * (1 - p) * p * -14 + p ** 2 * 62;
   return (
     <Tile kind="sun" title={t('weather.sun')}>
-      {ringless ? (
-        <div
-          className="wx-sun-linear"
-          role="img"
-          aria-label={t('weather.sunLabel', { rise: fmtTime(day.sunrise), set: fmtTime(day.sunset) })}
-        >
-          <div className="wx-sun-bar">
-            <span className="wx-sun-bar-fill" style={{ width: `${up ? Math.round(p * 100) : at.getTime() >= set ? 100 : 0}%` }} />
-            {up && <span className="wx-sun-bar-dot" style={{ left: `${Math.round(p * 100)}%` }} />}
-          </div>
+      <div
+        className="wx-sun-linear"
+        role="img"
+        aria-label={t('weather.sunLabel', { rise: fmtTime(day.sunrise), set: fmtTime(day.sunset) })}
+      >
+        <div className="wx-sun-bar">
+          <span className="wx-sun-bar-fill" style={{ width: `${up ? Math.round(p * 100) : at.getTime() >= set ? 100 : 0}%` }} />
+          {up && <span className="wx-sun-bar-dot" style={{ left: `${Math.round(p * 100)}%` }} />}
         </div>
-      ) : (
-        <svg
-          className="wx-sun"
-          viewBox="0 0 160 70"
-          role="img"
-          aria-label={t('weather.sunLabel', { rise: fmtTime(day.sunrise), set: fmtTime(day.sunset) })}
-        >
-          <path d="M10 62 Q80 -14 150 62" className="wx-sun-track" />
-          {up && <path d="M10 62 Q80 -14 150 62" className="wx-sun-done" pathLength={100} strokeDasharray={`${p * 100} 200`} />}
-          <line x1="2" y1="62" x2="158" y2="62" className="wx-sun-horizon" />
-          {up && <circle cx={x} cy={yy} r="7" className="wx-sun-dot" />}
-        </svg>
-      )}
+      </div>
       <div className="wx-sun-times">
         <span>
           <small>{t('weather.sunrise')}</small>

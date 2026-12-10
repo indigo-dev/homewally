@@ -439,8 +439,10 @@
       background-color 0.2s ease,
       color 0.2s ease;
   }
-  [data-style='wally'] .module-btn:hover .module-svg {
-    color: var(--text);
+  @media (hover: hover) {
+    [data-style='wally'] .module-btn:hover .module-svg {
+      color: var(--text);
+    }
   }
   [data-style='wally'] .module-btn.active {
     background: transparent;

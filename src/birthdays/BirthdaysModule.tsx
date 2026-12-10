@@ -400,15 +400,21 @@ function BirthdayDetailModal({
     <Modal onClose={onClose} label={birthday.name}>
       <div className="modal bday-detail">
         <div className="bday-detail-head">
-          <div>
+          <div className="bday-detail-title">
             <h2>🎂 {birthday.name}</h2>
-            <p className="muted">
+            <p className="bday-detail-sub muted">
               {fmt(info.date, { weekday: 'long', day: 'numeric', month: 'long' })}
               {info.age !== undefined && ` · ${t('birthdays.turnsAge', { age: info.age })}`}
-              {` · ${countdownLabel(info.daysUntil)}`}
             </p>
+            <div className="bday-detail-badges">
+              <span className={`bday-pill ${info.isToday ? 'today' : info.daysUntil <= 7 ? 'soon' : ''}`}>
+                {countdownLabel(info.daysUntil)}
+              </span>
+              {birthday.group && <span className="bday-tag">{t(`birthdays.groups.${birthday.group}`)}</span>}
+              {info.isMilestone && <span className="bday-tag milestone">✨ {t('birthdays.milestone')}</span>}
+            </div>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+          <button type="button" className="icon-btn bday-detail-close" onClick={onClose} aria-label={t('common.close')}>
             ✕
           </button>
         </div>
@@ -526,7 +532,7 @@ function BirthdayDetailModal({
           </div>
         </div>
 
-        <div className="modal-actions">
+        <div className="bday-detail-foot">
           <button type="button" className="btn" onClick={onEdit}>
             {t('common.edit')}
           </button>
