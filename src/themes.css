@@ -772,7 +772,9 @@
   [data-style='aurora'] .wg-kpi-big,
   [data-style='aurora'] .sx-grade-big,
   [data-style='aurora'] .sx-sub-avg,
-  [data-style='aurora'] .sx-rc-avg {
+  [data-style='aurora'] .sx-rc-avg,
+  [data-style='aurora'] .tm-clock,
+  [data-style='aurora'] .w-timer-big {
     font-family: var(--display);
   }
   [data-style='aurora'] .month-wk,
@@ -1009,7 +1011,9 @@
   [data-style='minimal'] .w-wg-big,
   [data-style='minimal'] .wg-kpi-big,
   [data-style='minimal'] .sx-grade-big,
-  [data-style='minimal'] .sx-sub-avg {
+  [data-style='minimal'] .sx-sub-avg,
+  [data-style='minimal'] .tm-clock,
+  [data-style='minimal'] .w-timer-big {
     font-family: 'IBM Plex Mono', ui-monospace, monospace;
     font-weight: 400;
     letter-spacing: -0.02em;
@@ -1305,7 +1309,9 @@
   [data-style='robot'] .wg-kpi-big,
   [data-style='robot'] .sx-grade-big,
   [data-style='robot'] .sx-sub-avg,
-  [data-style='robot'] .sx-rc-avg {
+  [data-style='robot'] .sx-rc-avg,
+  [data-style='robot'] .tm-clock,
+  [data-style='robot'] .w-timer-big {
     font-family: var(--display);
     letter-spacing: -0.025em;
   }

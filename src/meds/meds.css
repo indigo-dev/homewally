@@ -292,7 +292,7 @@
   }
   .med-dose-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
     gap: 12px;
   }
   .med-dose-card {
@@ -300,7 +300,8 @@
     overflow: hidden;
     display: flex;
     align-items: center;
-    gap: 13px;
+    flex-wrap: wrap;
+    gap: 10px 13px;
     padding: 14px 16px 14px 18px;
     border-radius: calc(var(--radius) + 2px);
     background: var(--surface);
@@ -444,7 +445,7 @@
   /* Plan & stock visual pharmacy cards */
   .med-plan-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
     gap: 14px;
   }
   .med-plan-card {
@@ -547,18 +548,17 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    max-width: 680px;
   }
   .med-hist-list {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+    gap: 8px 12px;
   }
   .med-hist-row {
     display: grid;
-    grid-template-columns: 7.5rem 1fr 4.8rem;
+    grid-template-columns: minmax(5.5rem, 7.5rem) minmax(0, 1fr) 4.4rem;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     padding: 9px 14px;
     border-radius: 12px;
     background: var(--surface);
@@ -792,7 +792,17 @@
     cursor: pointer;
   }
   .med-stock-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  @media (max-width: 520px) {
+    .med-stock-grid {
+      grid-template-columns: 1fr;
+    }
+    .med-hist-row {
+      grid-template-columns: 5.5rem minmax(0, 1fr) 3.8rem;
+      gap: 8px;
+      padding: 8px 10px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .med-dose-card,

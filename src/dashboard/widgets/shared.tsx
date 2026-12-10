@@ -12,6 +12,7 @@ import type { CycleDayLog, CycleSettings } from '../../lib/cycle';
 import type { MealsSettings, MealsState } from '../../lib/meals';
 import type { TrainingState } from '../../lib/training';
 import type { StudyState } from '../../lib/study';
+import type { TimerState } from '../../timer/types';
 import type { DepartureStop, LiveDeparture } from '../../lib/departures';
 import type { FinanceData } from '../../lib/finance';
 import type { PreppingSettings, PreppingState } from '../../lib/prepping';
@@ -36,6 +37,7 @@ export interface DashPreview {
   meals: { state: MealsState; settings: MealsSettings };
   training: TrainingState;
   study: StudyState;
+  timer: { state: TimerState; members: Member[] };
   departures: { stop: DepartureStop; list: LiveDeparture[] };
   finance: { data: FinanceData; members: Member[] };
   prepping: { state: PreppingState; settings: PreppingSettings };

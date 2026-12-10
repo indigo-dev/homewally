@@ -200,10 +200,22 @@
   /* ---- Week Grid ---- */
   .trn-week-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
     gap: 12px;
+    align-items: start;
+  }
+  @media (min-width: 1180px) {
+    .trn-week-grid {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+    .trn-day-col {
+      padding: 10px;
+    }
   }
   .trn-day-col {
+    min-width: 0;
     padding: 12px;
     border-radius: calc(var(--radius) * 1.1);
     background: var(--surface);
@@ -381,29 +393,44 @@
 
   /* ---- Trends & Heatmap ---- */
   .trn-trends {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: stretch;
+  }
+  .trn-trends .trn-card {
+    padding: 18px 20px;
+    height: 100%;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
+  }
+  .trn-trends .trn-card h3 {
+    margin: 0;
   }
   .trn-heat-wrap {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
+    max-width: 440px;
+    width: 100%;
+    margin-inline: auto;
   }
   .trn-heat-grid {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 6px;
+    gap: 5px;
   }
   .trn-heat-col {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
   }
   .trn-heat-cell {
     display: block;
     aspect-ratio: 1;
     min-height: 14px;
+    max-height: 30px;
     border-radius: 5px;
     background: var(--surface-2);
     border: 1px solid var(--line);
@@ -437,7 +464,7 @@
   .trn-cat-bars {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
   }
   .trn-cat-row {
     display: grid;
@@ -445,6 +472,21 @@
     align-items: center;
     gap: 10px;
     font-size: 0.88rem;
+  }
+  @media (max-width: 860px) {
+    .trn-trends {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .trn-trends .trn-card {
+      height: auto;
+    }
+  }
+  @media (max-width: 520px) {
+    .trn-cat-row {
+      grid-template-columns: minmax(90px, 115px) minmax(0, 1fr) 44px;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
   }
 
   /* ---- Weight Chart & Entry ---- */

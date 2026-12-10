@@ -927,6 +927,59 @@ describe('harmonized voice providers & OpenAI adapter', () => {
     expect(isEmpty(command)).toBe(false);
   });
 
+  it('opens the timer module quietly and starts timers with undo', () => {
+    const open = parseCommand({ transcript: 'Öffne den Timer', show: { module: 'timer' } });
+    expect(open.show).toMatchObject({ module: 'timer' });
+    expect(isQuiet(open)).toBe(true);
+
+    const started = parseCommand({
+      transcript: 'Stell einen Timer auf 10 Minuten Nudeln für Anna',
+      startTimers: [{ minutes: 10, label: 'Nudeln', category: 'kitchen', members: ['Anna'] }],
+    });
+    expect(started.startTimers).toEqual([{ minutes: 10, label: 'Nudeln', category: 'kitchen', members: ['Anna'] }]);
+    expect(isEmpty(started)).toBe(false);
+    expect(isQuiet(started)).toBe(false);
+
+    const created: { id: string; label: string; minutes: number }[] = [];
+    const cancelled: string[] = [];
+    const applied = applyCommand(started, {
+      items: BUILTIN,
+      list: [],
+      add: () => {},
+      setQty: () => {},
+      createItem: (name, emoji, cat) => ({ id: name, name, emoji, cat }),
+      removeItem: () => {},
+      check: () => {},
+      restore: () => {},
+      members: [member('a', 'Anna')],
+      todos: [],
+      upsertTodo: () => {},
+      removeTodo: () => {},
+      startTimer: (input) => {
+        created.push({ id: 'tm-1', label: input.label, minutes: input.minutes });
+        return {
+          id: 'tm-1',
+          label: input.label,
+          icon: input.icon ?? '⏱️',
+          category: input.category ?? 'kitchen',
+          memberId: input.memberId ?? '',
+          totalSec: input.minutes * 60,
+          remainingSec: input.minutes * 60,
+          endsAt: Date.now() + input.minutes * 60_000,
+          paused: false,
+          started: true,
+          done: false,
+        };
+      },
+      cancelTimer: (id) => cancelled.push(id),
+    });
+    expect(created).toEqual([{ id: 'tm-1', label: 'Nudeln', minutes: 10 }]);
+    expect(applied.lines[0].text).toContain('Nudeln');
+    expect(applied.speech[0]).toContain('10');
+    applied.undo?.();
+    expect(cancelled).toEqual(['tm-1']);
+  });
+
   it('resolves built-in games from localized names, aliases and spoken transcripts', () => {
     expect(resolveGameFromText('Starte Minigolf')).toBe('minigolf');
     expect(resolveGameFromText('Starte das Spiel Minigolf')).toBe('minigolf');

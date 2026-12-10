@@ -221,14 +221,16 @@
   /* ------------------------------------------------------------ done list, empty */
   .todo-done-grid {
     flex: 1;
+    min-height: 0;
     overflow: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fill, 208px);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 208px), 1fr));
     gap: 14px;
     padding: 14px;
     align-content: start;
   }
   .todo-done-grid .note {
+    width: auto;
     cursor: pointer;
   }
   .todo-empty {

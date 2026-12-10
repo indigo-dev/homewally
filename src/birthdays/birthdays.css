@@ -15,8 +15,9 @@
     flex-wrap: wrap;
   }
   .bday-search-wrap {
-    flex: 1;
+    flex: 1 1 200px;
     min-width: 180px;
+    max-width: 420px;
   }
   .bday-search {
     width: 100%;
@@ -82,7 +83,9 @@
     flex: none;
     display: flex;
     align-items: center;
-    gap: 14px;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    width: min(760px, 100%);
     padding: 16px 18px;
     border-radius: calc(var(--radius) + 2px);
     background: linear-gradient(135deg, color-mix(in srgb, var(--bday, #ec4899) 16%, var(--surface)), var(--surface));
@@ -298,7 +301,15 @@
     gap: 10px;
   }
   .bday-cel-times {
-    grid-template-columns: 1.4fr 1fr 1fr;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  @media (max-width: 520px) {
+    .bday-cel-times {
+      grid-template-columns: 1fr;
+    }
+    .bday-search-wrap {
+      max-width: none;
+    }
   }
 
   /* Detail modal */

@@ -21,6 +21,7 @@ async function loadModules() {
     navMod,
     voiceMod,
     miniAppsMod,
+    timerMod,
   ] = await Promise.all([
     import('./backup'),
     import('./todos'),
@@ -36,6 +37,7 @@ async function loadModules() {
     import('../components/ModuleNav'),
     import('../voice/settings'),
     import('../modules/miniAppsStore'),
+    import('../timer/store'),
   ]);
   return {
     backup,
@@ -52,6 +54,7 @@ async function loadModules() {
     navMod,
     voiceMod,
     miniAppsMod,
+    timerMod,
   };
 }
 
@@ -342,17 +345,10 @@ describe('full backup export & import', () => {
     m.powerMod.updatePowerSettings({ sleepEnabled: true, sleepMinutes: 8, trigger: 'silence', method: 'dim', wakeOnSound: true });
     m.navMod.moduleOrderStore.set(['todos', 'shopping', 'calendar', 'timetable', 'weather', 'frame', 'games', 'apps']);
     m.miniAppsMod.setBuiltInMiniAppEnabled('weather', false);
-    m.miniAppsMod.writeMiniAppStateKey('study-timer', 'minutesToday', 45);
-    m.miniAppsMod.miniAppsStore.restore({
-      ...m.miniAppsMod.miniAppsStore.get(),
-      installed: [
-        {
-          manifest: { schemaVersion: 1, id: 'study-timer', version: '1.0.0', name: 'Study Timer' },
-          source: 'catalog',
-          grantedPermissions: ['storage'],
-        },
-      ],
-    });
+    m.miniAppsMod.setBuiltInMiniAppEnabled('timer', true);
+    m.miniAppsMod.writeMiniAppStateKey('demo-ext', 'minutesToday', 45);
+    m.timerMod.addTimer({ label: 'Nudeln', icon: '🍝', category: 'kitchen', minutes: 10, autoStart: false }, 1_700_000_000_000);
+    m.timerMod.updateTimerSettings({ defaultCategory: 'focus', autoStart: true, announceOnFinish: false });
     m.voiceMod.updateVoiceSettings({
       provider: 'openai',
       apiKey: 'SECRET-KEY-123',
@@ -428,10 +424,14 @@ describe('full backup export & import', () => {
     });
     expect(target.navMod.moduleOrderStore.get().slice(0, 2)).toEqual(['todos', 'shopping']);
     expect(target.miniAppsMod.miniAppsStore.get().builtInEnabled.weather).toBe(false);
-    expect(target.miniAppsMod.readMiniAppState('study-timer')).toEqual({ minutesToday: 45 });
-    expect(target.miniAppsMod.miniAppsStore.get().installed[0]).toMatchObject({
-      source: 'bundled',
-      grantedPermissions: ['storage'],
+    expect(target.miniAppsMod.miniAppsStore.get().builtInEnabled.timer).toBe(true);
+    expect(target.miniAppsMod.readMiniAppState('demo-ext')).toEqual({ minutesToday: 45 });
+    expect(target.timerMod.timerStore.get().activeTimers).toHaveLength(1);
+    expect(target.timerMod.timerStore.get().activeTimers[0].label).toBe('Nudeln');
+    expect(target.timerMod.timerSettingsStore.get()).toEqual({
+      defaultCategory: 'focus',
+      autoStart: true,
+      announceOnFinish: false,
     });
     expect(target.voiceMod.getVoiceSettings()).toEqual({
       provider: 'openai',
@@ -460,21 +460,18 @@ describe('full backup export & import', () => {
     expect(m.todosMod.todos.get()[0].id).toBe('existing');
   });
 
-  it('backs up content kept after uninstalling a bundled Wapp without reinstalling it on restore', async () => {
+  it('backs up mini-app storage states across backup/restore without reinstalling external apps', async () => {
     const source = await loadModules();
-    await source.miniAppsMod.installBundledWapp('study-timer', []);
-    source.miniAppsMod.writeMiniAppStateKey('study-timer', 'minutesToday', 30);
-    source.miniAppsMod.uninstallBundledWapp('study-timer');
+    source.miniAppsMod.writeMiniAppStateKey('sample-wapp', 'minutesToday', 30);
     const raw = JSON.parse(JSON.stringify(source.backup.buildBackup(defaultConfig())));
 
     const target = await loadModules();
     target.backup.applyBackup(target.backup.parseBackup(raw), () => {});
     expect(target.miniAppsMod.miniAppsStore.get().installed).toEqual([]);
-    await target.miniAppsMod.installBundledWapp('study-timer', []);
-    expect(target.miniAppsMod.readMiniAppState('study-timer')).toEqual({ minutesToday: 30 });
+    expect(target.miniAppsMod.readMiniAppState('sample-wapp')).toEqual({ minutesToday: 30 });
   });
 
-  it('stays backward-compatible with older data backups that predate power and voice.wakeWord', async () => {
+  it('stays backward-compatible with older data backups and migrates legacy study-timer installs to built-in timer', async () => {
     const m = await loadModules();
     m.voiceMod.updateVoiceSettings({ apiKey: 'KEEP-KEY', wakeWord: true });
     m.powerMod.updatePowerSettings({ sleepEnabled: true, sleepMinutes: 10 });
@@ -491,10 +488,8 @@ describe('full backup export & import', () => {
     };
     const parsed = m.backup.parseBackup(older);
     m.backup.applyBackup(parsed, () => {});
-    expect(m.miniAppsMod.miniAppsStore.get().installed[0]).toMatchObject({
-      manifest: { id: 'study-timer' },
-      grantedPermissions: ['storage'],
-    });
+    expect(m.miniAppsMod.miniAppsStore.get().builtInEnabled.timer).toBe(true);
+    expect(m.miniAppsMod.miniAppsStore.get().installed).toEqual([]);
 
     // missing fields must not crash or wipe existing device defaults/settings
     expect(m.gamesMod.gamesThemesStore.get()).toEqual({

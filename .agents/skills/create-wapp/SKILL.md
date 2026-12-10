@@ -19,8 +19,8 @@ HomeWally supports two kinds of Wapps. **Default to an external `.wapp` Wapp** u
 
 Always follow `AGENTS.md` (all 6 styles + light/dark, DE/EN i18n, touch targets ≥ 44 px, `prefers-reduced-motion`, wall-tablet performance, visual quality & centered empty states).
 
-### Mandatory 6-Pillar Check (Before Coding Any Wapp)
-Before implementing **any** Wapp (external or built-in), explicitly design and verify these six pillars:
+### Mandatory 7-Pillar Check (Before Coding Any Wapp)
+Before implementing **any** Wapp (external or built-in), explicitly design and verify these seven pillars:
 1. **Bildhafte Darstellung, Customizing & liebevolle Spielereien (Visual-First & HomeWally-DNA):**
    - Never rely on plain text lists or a single generic icon when entries represent distinct real-world items, forms, or categories.
    - Provide **clear pictorial representations** AND **delightful customization extras** that make the app uniquely personal (e.g. Medications' 16-shape SVG pack + custom Pill & Capsule Designer for shape/texture/two-tone colours; Waste's Bin Designer for full-coloured vs. black-body/coloured-lid bins; Shopping pantry symbols; Game themes; Avatar packs) — always optional with smart, ready-to-use defaults and full backward-compatible persistence.
@@ -43,6 +43,9 @@ Before implementing **any** Wapp (external or built-in), explicitly design and v
 6. **Wapps Store Cover Image (Mandatory):**
    - Every new **Built-in Wapp** MUST ship a dedicated, high-craft 3:2 cover image at `wapps/_covers/<id>.jpg` (380×252 JPEG matching existing store covers; enforced by `src/wapps/catalog.test.ts`). Never leave a Wapp without a real cover image.
    - Every **External `.wapp`** package should also include a distinct icon and matching store cover/preview artwork when listed in the catalog (`wapps/catalog.json`).
+7. **Adaptives Responsive-Layout & Raumnutzung (`AGENTS.md` §7 – Pflicht ab Zeile 1):**
+   - **Wall-Tablet Landscape (1280×800 / 16:10):** Use wide space calmly with intentional 2-column splits (e.g. main area left, history/stats/details right) or multi-column grids (`auto-fill`), never 1200 px single-column stretches or ragged 4+3 / 5+2 week rows.
+   - **Narrow / Portrait / Short Viewports (`<= 860px`, `<= 520px`, `max-height: 640px`):** Always guard wide grid tracks with `minmax(min(100%, <N>px), 1fr)` (enforced by `scripts/responsive-css.test.mjs`), pin headers above `flex: 1; min-height: 0; overflow-y: auto` scroll containers, add `flex-wrap: wrap` + `min-width: 0` on toolbars/rows, and collapse multi-column modal grids in `@layer modules` at `<= 520px`.
 
 ---
 

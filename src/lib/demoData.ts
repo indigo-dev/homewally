@@ -12,6 +12,7 @@ import { cycleStore } from './cycle';
 import { mealsStore, planKey } from './meals';
 import { trainingStore } from './training';
 import { studyStore } from './study';
+import { timerStore } from '../timer/store';
 import { departuresStore } from './departures';
 import { buildStudyPlan, schoolExtrasStore } from './schoolExtras';
 import { gamesRecordsStore } from '../games/store';
@@ -962,6 +963,62 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
+  // Demo timers: 1 ready kitchen timer + 3 completed family sessions today
+  if (!timerStore.get().activeTimers.some((x) => isDemoId(x.id)) && !timerStore.get().sessions.some((x) => isDemoId(x.id))) {
+    const nowMs = today.getTime();
+    timerStore.set((cur) => ({
+      activeTimers: [
+        ...cur.activeTimers,
+        {
+          id: demoId(),
+          label: isDe ? 'Nudeln' : 'Pasta',
+          icon: '🍝',
+          category: 'kitchen',
+          memberId: members[0]?.id ?? '',
+          totalSec: 600,
+          remainingSec: 600,
+          endsAt: null,
+          paused: true,
+          started: false,
+          done: false,
+        },
+      ],
+      sessions: [
+        ...cur.sessions,
+        {
+          id: demoId(),
+          subject: isDe ? 'Hausaufgaben' : 'Homework',
+          icon: '📖',
+          category: 'focus',
+          memberId: kid1?.id ?? '',
+          who: kid1?.name,
+          minutes: 25,
+          at: nowMs - 2 * 3_600_000,
+        },
+        {
+          id: demoId(),
+          subject: isDe ? 'Lesezeit' : 'Reading time',
+          icon: '📚',
+          category: 'family',
+          memberId: kid2?.id ?? '',
+          who: kid2?.name,
+          minutes: 15,
+          at: nowMs - 4 * 3_600_000,
+        },
+        {
+          id: demoId(),
+          subject: isDe ? 'Kuchen' : 'Cake',
+          icon: '🍰',
+          category: 'kitchen',
+          memberId: members[0]?.id ?? '',
+          who: members[0]?.name,
+          minutes: 45,
+          at: nowMs - 6 * 3_600_000,
+        },
+      ],
+    }));
+  }
+
   return { members, photos: addDemoPhotos(DEMO_MOTIFS).catch(() => 0) };
 }
 
@@ -986,6 +1043,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
   const cycle = cycleStore.get();
   const trn = trainingStore.get();
   const std = studyStore.get();
+  const tm = timerStore.get();
   const dep = departuresStore.get();
   const sx = schoolExtrasStore.get();
   const prep = preppingStore.get();
@@ -1003,6 +1061,8 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     (m.mealKeys?.length ?? 0) +
     trn.plan.filter((x) => isDemoId(x.id)).length +
     std.courses.filter((x) => isDemoId(x.id)).length +
+    tm.activeTimers.filter((x) => isDemoId(x.id)).length +
+    tm.sessions.filter((x) => isDemoId(x.id)).length +
     dep.stops.filter((x) => isDemoId(x.id)).length +
     sx.supplies.filter((x) => isDemoId(x.id)).length +
     sx.exams.filter((x) => isDemoId(x.id)).length +
@@ -1045,6 +1105,7 @@ export function useDemoSummary(): DemoSummary {
   usePersisted(mealsStore);
   usePersisted(trainingStore);
   usePersisted(studyStore);
+  usePersisted(timerStore);
   usePersisted(departuresStore);
   usePersisted(schoolExtrasStore);
   usePersisted(preppingStore);
@@ -1118,6 +1179,12 @@ export async function removeDemo(): Promise<void> {
     courses: cur.courses.filter((c) => !isDemoId(c.id)),
     deadlines: cur.deadlines.filter((d) => !isDemoId(d.id)),
     sessions: cur.sessions.filter((s) => !isDemoId(s.id)),
+  }));
+  timerStore.set((cur) => ({
+    activeTimers: cur.activeTimers
+      .filter((x) => !isDemoId(x.id))
+      .map((x) => (x.memberId && isDemoId(x.memberId) ? { ...x, memberId: '' } : x)),
+    sessions: cur.sessions.filter((x) => !isDemoId(x.id)).map((x) => (x.memberId && isDemoId(x.memberId) ? { ...x, memberId: '' } : x)),
   }));
   departuresStore.set((cur) => ({
     ...cur,

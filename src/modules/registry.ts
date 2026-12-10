@@ -14,6 +14,7 @@ export type BuiltInMiniAppSettingsId =
   | 'meals'
   | 'training'
   | 'study'
+  | 'timer'
   | 'departures'
   | 'finance'
   | 'prepping'
@@ -53,6 +54,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'meals', icon: '🍽️', core: false, widgets: ['meals'], hasSettingsPlugin: true },
   { id: 'training', icon: '🏋️', core: false, widgets: ['training'], hasSettingsPlugin: true },
   { id: 'study', icon: '🎓', core: false, widgets: ['study'], hasSettingsPlugin: true },
+  { id: 'timer', icon: '⏱️', core: false, widgets: ['timer'], hasSettingsPlugin: true },
   { id: 'departures', icon: '🚆', core: false, widgets: ['departures'], hasSettingsPlugin: true },
   { id: 'finance', icon: '💶', core: false, widgets: ['finance'], hasSettingsPlugin: true },
   { id: 'prepping', icon: '🛡️', core: false, widgets: ['prepping'], hasSettingsPlugin: true },
@@ -105,6 +107,7 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
   meals: 'meals',
   training: 'training',
   study: 'study',
+  timer: 'timer',
   departures: 'departures',
   finance: 'finance',
   prepping: 'prepping',

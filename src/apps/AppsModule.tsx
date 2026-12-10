@@ -220,51 +220,53 @@ export function AppsModule() {
         </div>
       </div>
 
-      {notice && (
-        <div className="apps-notice" role="status">
-          {notice}
-        </div>
-      )}
-      {error && <p className="empty">{error}</p>}
-      {!error && apps === null && <div className="module-loading" aria-busy="true" />}
-      {!error && apps !== null && shown.length === 0 && <p className="empty">{t('apps.none')}</p>}
+      <div className="apps-scroll">
+        {notice && (
+          <div className="apps-notice" role="status">
+            {notice}
+          </div>
+        )}
+        {error && <p className="empty">{error}</p>}
+        {!error && apps === null && <div className="module-loading" aria-busy="true" />}
+        {!error && apps !== null && shown.length === 0 && <p className="empty">{t('apps.none')}</p>}
 
-      {viewMode === 'all' ? (
-        <div className="apps-grid">
-          {shown.map((app) => (
-            <AppTile
-              key={`${app.packageName}/${app.activity}`}
-              app={app}
-              onLaunch={() => launchApp(app).catch(() => setError(t('apps.startFailed', { name: app.label })))}
-              onMenu={() => setMenuApp(app)}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="apps-cat-list">
-          {grouped.map(({ meta, apps: catApps }) => (
-            <section key={meta.id} className="apps-cat-section">
-              <header className="apps-cat-head">
-                <span className="apps-cat-icon" aria-hidden>
-                  <CategoryIcon id={meta.id} />
-                </span>
-                <h3>{t(`apps.categories.${meta.id}`)}</h3>
-                <span className="apps-cat-count">{catApps.length}</span>
-              </header>
-              <div className="apps-grid">
-                {catApps.map((app) => (
-                  <AppTile
-                    key={`${app.packageName}/${app.activity}`}
-                    app={app}
-                    onLaunch={() => launchApp(app).catch(() => setError(t('apps.startFailed', { name: app.label })))}
-                    onMenu={() => setMenuApp(app)}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
+        {viewMode === 'all' ? (
+          <div className="apps-grid">
+            {shown.map((app) => (
+              <AppTile
+                key={`${app.packageName}/${app.activity}`}
+                app={app}
+                onLaunch={() => launchApp(app).catch(() => setError(t('apps.startFailed', { name: app.label })))}
+                onMenu={() => setMenuApp(app)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="apps-cat-list">
+            {grouped.map(({ meta, apps: catApps }) => (
+              <section key={meta.id} className="apps-cat-section">
+                <header className="apps-cat-head">
+                  <span className="apps-cat-icon" aria-hidden>
+                    <CategoryIcon id={meta.id} />
+                  </span>
+                  <h3>{t(`apps.categories.${meta.id}`)}</h3>
+                  <span className="apps-cat-count">{catApps.length}</span>
+                </header>
+                <div className="apps-grid">
+                  {catApps.map((app) => (
+                    <AppTile
+                      key={`${app.packageName}/${app.activity}`}
+                      app={app}
+                      onLaunch={() => launchApp(app).catch(() => setError(t('apps.startFailed', { name: app.label })))}
+                      onMenu={() => setMenuApp(app)}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
 
       {showDeviceInfo && <DeviceInfoModal appCount={apps?.length ?? 0} onClose={() => setShowDeviceInfo(false)} />}
 

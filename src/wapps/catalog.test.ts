@@ -1,4 +1,58 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createZip } from '../modules/zip';
+
+const sampleFixture = vi.hoisted(() => {
+  const manifest = {
+    schemaVersion: 1,
+    id: 'sample-wapp',
+    version: '1.0.0',
+    name: { de: 'Beispiel-Wapp', en: 'Sample Wapp' },
+    description: { de: 'Test-Wapp', en: 'Sample Wapp' },
+    icon: '🧩',
+    author: 'HomeWally',
+    entry: 'app.html',
+    permissions: ['storage', 'family:read'],
+    widget: { title: { de: 'Beispiel', en: 'Sample' }, sizes: ['s', 'm'] },
+  };
+  return { manifest };
+});
+
+vi.mock('virtual:wapps-bundled-catalog', async () => {
+  const { createZip: zip } = await import('../modules/zip');
+  const enc = new TextEncoder();
+  const bytes = zip([
+    { name: 'manifest.json', data: enc.encode(JSON.stringify(sampleFixture.manifest)) },
+    { name: 'app.html', data: enc.encode('<!doctype html><html><body>Sample</body></html>') },
+  ]);
+  return {
+    default: [
+      {
+        manifest: sampleFixture.manifest,
+        official: true,
+        category: 'focus',
+        preview: 'previews/sample-wapp-1.0.0.jpg',
+        bytes: bytes.byteLength,
+      },
+    ],
+  };
+});
+
+vi.mock('virtual:wapps-bundled-archives', async () => {
+  const { createZip: zip } = await import('../modules/zip');
+  const enc = new TextEncoder();
+  const bytes = zip([
+    { name: 'manifest.json', data: enc.encode(JSON.stringify(sampleFixture.manifest)) },
+    { name: 'app.html', data: enc.encode('<!doctype html><html><body>Sample</body></html>') },
+  ]);
+  const b64 = btoa(String.fromCharCode(...bytes));
+  return {
+    default: {
+      'sample-wapp': async () => ({ default: b64 }),
+    },
+  };
+});
+void createZip;
+
 import {
   installBundledWapp,
   loadMiniAppFiles,
@@ -13,67 +67,73 @@ import { installProgressAt, randomInstallDurationMs } from './WappsStore';
 import { externalWappIconName } from '../components/Icon';
 
 describe('included Wapps', () => {
-  const study = bundledCatalog.find(({ manifest }) => manifest.id === 'study-timer')!;
+  const sample = bundledCatalog.find(({ manifest }) => manifest.id === 'sample-wapp')!;
 
-  it('has a real cover for every built-in Wapp', () => {
+  it('has a real cover for every built-in Wapp (including timer)', () => {
     const covers = Object.keys(import.meta.glob('/wapps/_covers/*.jpg'))
       .map((path) => path.split('/').pop()!.replace('.jpg', ''))
       .sort();
+    expect(covers).toContain('timer');
     expect(covers).toEqual([...catalogModules].sort());
   });
 
   it('rejects invalid metadata, duplicate IDs, unsafe cover paths and oversized packages', () => {
-    expect(study.manifest).toMatchObject({ id: 'study-timer' });
-    expect(() => parseWappsCatalog([{ ...study, preview: '../study-timer.jpg' }])).toThrow();
-    expect(() => parseWappsCatalog([{ ...study, bytes: 2_000_001 }])).toThrow();
-    expect(() => parseWappsCatalog([study, study])).toThrow();
+    expect(sample.manifest).toMatchObject({ id: 'sample-wapp' });
+    expect(() => parseWappsCatalog([{ ...sample, preview: '../sample-wapp.jpg' }])).toThrow();
+    expect(() => parseWappsCatalog([{ ...sample, bytes: 2_000_001 }])).toThrow();
+    expect(() => parseWappsCatalog([sample, sample])).toThrow();
   });
 
   it('installs the included package locally and does not change the install date when editing permissions', async () => {
     miniAppsStore.restore(undefined);
     await expect(loadBundledWapp('unknown')).resolves.toBeNull();
     await expect(installBundledWapp('unknown', [])).rejects.toThrow();
-    updateBundledWappPermissions('study-timer', []);
+    updateBundledWappPermissions('sample-wapp', []);
     expect(miniAppsStore.get().installed).toEqual([]);
-    await installBundledWapp('study-timer', ['storage', 'network']);
+    await installBundledWapp('sample-wapp', ['storage', 'network']);
     const installedAt = miniAppsStore.get().installed[0].installedAt;
-    await Promise.all([installBundledWapp('study-timer', []), installBundledWapp('study-timer', [])]);
-    updateBundledWappPermissions('study-timer', ['network']);
+    await Promise.all([installBundledWapp('sample-wapp', []), installBundledWapp('sample-wapp', [])]);
+    updateBundledWappPermissions('sample-wapp', ['network']);
     expect(miniAppsStore.get().installed).toHaveLength(1);
     expect(miniAppsStore.get().installed[0].installedAt).toBe(installedAt);
     expect(miniAppsStore.get().installed[0]).toMatchObject({ source: 'bundled', enabled: true, grantedPermissions: ['storage'] });
-    const files = await loadMiniAppFiles('study-timer');
-    expect(files?.has(study.manifest.entry)).toBe(true);
+    const files = await loadMiniAppFiles('sample-wapp');
+    expect(files?.has(sample.manifest.entry)).toBe(true);
   });
 
   it('combines installed, text and category filters and orders only installed Wapps', () => {
     const entries = readWappEntries();
-    const installed = new Set(['finance', 'miniapp:study-timer'] as const);
+    const installed = new Set(['finance', 'miniapp:sample-wapp'] as const);
     expect(filterWappEntries(entries, '', '')).toEqual(entries);
     expect(filterWappEntries(entries, '', '', installed, 'all')).toEqual(entries);
     expect(filterWappEntries(entries, '', '', installed, 'notInstalled')).toEqual(
-      entries.filter((entry) => !['study-timer', 'finance'].includes(entry.id)),
+      entries.filter((entry) => !['sample-wapp', 'finance'].includes(entry.id)),
     );
-    expect(filterWappEntries(entries, 'study timer', 'focus', installed, 'notInstalled')).toEqual([]);
+    expect(filterWappEntries(entries, 'sample wapp', 'focus', installed, 'notInstalled')).toEqual([]);
     expect(filterWappEntries(entries, '', '', new Set())).toEqual([]);
-    expect(filterWappEntries(entries, '', '', installed).map(({ id }) => id)).toEqual(['study-timer', 'finance']);
+    expect(filterWappEntries(entries, '', '', installed).map(({ id }) => id)).toEqual(['sample-wapp', 'finance']);
     expect(filterWappEntries(entries, ' HOMEWALLY ', 'family', installed).map(({ id }) => id)).toEqual(['finance']);
     expect(filterWappEntries(entries, 'no matching Wapp', 'family', installed)).toEqual([]);
     expect(installedWappsInOrder(entries, installed, ['dashboard', 'finance', 'calendar', 'finance']).map(({ id }) => id)).toEqual([
       'finance',
-      'study-timer',
+      'sample-wapp',
     ]);
   });
 
-  it('migrates catalog installs and leaves unrelated external code out of the app', () => {
-    const legacy = { ...study.manifest, version: '1.0.0', permissions: ['network'] };
+  it('migrates catalog installs and legacy study-timer installs while dropping unrelated external code', () => {
+    const legacy = { ...sample.manifest, version: '1.0.0', permissions: ['network'] };
     const external = { ...legacy, id: 'external-test' };
-    const { installed } = parseMiniAppsState({
-      installed: [{ manifest: legacy, source: 'catalog', grantedPermissions: ['network'] }, { manifest: external }],
+    const { installed, builtInEnabled } = parseMiniAppsState({
+      installed: [
+        { manifest: legacy, source: 'catalog', grantedPermissions: ['network'] },
+        { manifest: { schemaVersion: 1, id: 'study-timer', version: '2.0.0', name: 'Timer' }, source: 'bundled' },
+        { manifest: external },
+      ],
     });
+    expect(builtInEnabled.timer).toBe(true);
     expect(installed).toEqual([
       expect.objectContaining({
-        manifest: study.manifest,
+        manifest: sample.manifest,
         source: 'bundled',
         enabled: true,
         grantedPermissions: ['storage'],
@@ -86,9 +146,9 @@ describe('included Wapps', () => {
   });
 
   it('shares the public preview and resolves local cover URLs under the app base', () => {
-    expect(publicWappUrl('study-timer').href).toBe('https://indigo-dev.github.io/homewally/wapps/study-timer/');
-    expect(wappStoreUrl('previews/built-in/study.jpg', 'https://example.test/homewally/').href).toBe(
-      'https://example.test/homewally/wapps/previews/built-in/study.jpg',
+    expect(publicWappUrl('timer').href).toBe('https://indigo-dev.github.io/homewally/wapps/timer/');
+    expect(wappStoreUrl('previews/built-in/timer.jpg', 'https://example.test/homewally/').href).toBe(
+      'https://example.test/homewally/wapps/previews/built-in/timer.jpg',
     );
   });
 

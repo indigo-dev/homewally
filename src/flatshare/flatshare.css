@@ -263,7 +263,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
     padding: 8px 10px;
     border-radius: 14px;
     background: var(--surface-2);
@@ -278,6 +279,7 @@
   .wg-assignee-main > div {
     display: flex;
     flex-direction: column;
+    min-width: 0;
     line-height: 1.15;
   }
   .wg-next-up {
@@ -321,12 +323,13 @@
     margin-top: auto;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     padding-top: 8px;
     border-top: 1px solid var(--line);
   }
   .wg-done-btn {
-    flex: 1;
+    flex: 1 1 130px;
     min-height: 44px;
     border-radius: 999px;
     font-weight: 800;
@@ -334,6 +337,7 @@
   .wg-mini-btn {
     min-height: 44px;
     min-width: 44px;
+    padding: 0 12px;
     border-radius: 999px;
     font-weight: 700;
   }
@@ -581,11 +585,23 @@
     flex: none;
   }
 
+  .wg-board-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
   .wg-inline-add,
   .wg-rule-inputs {
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
+    max-width: 560px;
+  }
+  @media (max-width: 960px) {
+    .wg-board-split {
+      grid-template-columns: 1fr;
+    }
   }
   .wg-inline-add input,
   .wg-rule-inputs input {

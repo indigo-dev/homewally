@@ -123,6 +123,12 @@ Die strengen Layout-Regeln des Dashboards (Höhe/Länge, Raster-Stabilität, sau
 - **Raum adaptiv nutzen (Kompakt bei Enge, Ruhe & Ästhetik bei viel Platz):** Alle Layouts in HomeWally nutzen den verfügbaren Platz gezielt aus – als allgemeines Designmuster über alle Module, Dialoge und Übersichten hinweg:
   - Bei **wenig Platz** (schmale oder niedrige Viewports) wird kein Raum verschenkt: klare, kompakte Anordnung ohne unnötige Leerräume.
   - Bei **viel Raum** (z. B. Wand-Tablet im Querformat) wird der Platz bewusst genutzt, um **Ruhe, Großzügigkeit und Ästhetik** hineinzubringen – etwa durch ausgewogene mehrspaltige Aufteilungen, spürbare Sektionstrennungen, großzügigeres inneres Padding und Luft zwischen Gruppen, statt Inhalte gedrungen aufeinanderzustapeln.
+- **Verbindliche Responsive-Muster für jede neue Wapp (automatisiert mitgeprüft in `scripts/responsive-css.test.mjs`):**
+  - **Keine ungeschützten breiten Raster-Spalten:** Bei `repeat(auto-fill/auto-fit, minmax(…))` ab `280 px` **immer** `minmax(min(100%, 320px), 1fr)` nutzen, damit schmale Phones (`360 px`) nie horizontal überlaufen.
+  - **Keine 1200 px breiten Einspalter im Querformat:** Verläufe, Listen, Fokus-Ansichten und Formulare auf Wand-Tablets entweder als ruhigen **2-Spalten-Split** (`minmax(0, 1.2fr) minmax(0, 1fr)`, Umbruch unter `<= 860–1020px`) anlegen oder sinnvoll in der Breite begrenzen (`max-width`) statt Zeilen über die volle Bildschirmbreite zu strecken.
+  - **Keine Waisen-Zeilen bei Wochenansichten:** 7-Tage-Raster im Querformat (`>= 1180px`) sauber 7-spaltig (`repeat(7, minmax(0, 1fr))`) statt 4+3 oder 5+2 mit leeren Restzellen darstellen.
+  - **Gepinnte Toolbars & Umbruch auf schmalen Screens:** Modul-Toolbars stehen oberhalb eines eigenen `flex: 1; min-height: 0; overflow-y: auto`-Scroll-Containers; Header-, Navigations- und Aktionszeilen nutzen `flex-wrap: wrap` und `min-width: 0`.
+  - **Modal-Raster im `@layer modules`:** Eigene mehrspaltige Modal-Raster (z. B. `grid-template-columns: repeat(3, minmax(0, 1fr))`) müssen immer eine eigene `@media (max-width: 520px)`-Einspalter-Regel mitbringen, da `@layer modules` über `@layer app` liegt.
 - **Quer- und Hochformat:** Alle Module auf Wand-Tablets im Querformat (typisch 16:10 / 16:9) **und** auf schmaleren bzw. hochformatigen Viewports sauber nutzbar halten – ohne ungewollte horizontale Scrollbalken.
 
 ---

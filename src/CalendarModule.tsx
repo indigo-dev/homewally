@@ -36,16 +36,21 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const nDays = liveDays ?? settings.multiDays;
   const [view, setView] = useState<ViewMode>(settings.defaultView);
   const [date, setDate] = useState(() => anchorForView(settings.defaultView, new Date(), settings.weekStartsOn));
-  const [yearCols, setYearCols] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia('(max-width: 520px)').matches ? 3 : 4,
-  );
+  const pickYearCols = () => {
+    if (typeof window === 'undefined') return 4;
+    const w = window.innerWidth;
+    if (w <= 420) return 1;
+    if (w <= 640) return 2;
+    if (w <= 960) return 3;
+    return 4;
+  };
+  const [yearCols, setYearCols] = useState(pickYearCols);
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 520px)');
-    const sync = () => setYearCols(mq.matches ? 3 : 4);
+    const sync = () => setYearCols(pickYearCols());
     sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+    window.addEventListener('resize', sync);
+    return () => window.removeEventListener('resize', sync);
   }, []);
   const [selected, setSelected] = useState<CalEvent | null>(null);
   const [editingLocal, setEditingLocal] = useState<{ ev: LocalEvent; isNew: boolean } | null>(null);

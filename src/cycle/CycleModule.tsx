@@ -461,43 +461,45 @@ export function CycleModule() {
               </div>
             </div>
 
-            <section className="cyc-card">
-              <h3>{t('cycle.cycleLengthsTitle')}</h3>
-              {summary.cycleLengths.length === 0 ? (
-                <p className="muted small">{t('cycle.historyEmpty')}</p>
-              ) : (
-                <div className="cyc-bars">
-                  {summary.cycleLengths.slice(-8).map((len, idx) => (
-                    <div key={idx} className="cyc-bar-col">
-                      <span className="cyc-bar-val">{len}</span>
-                      <div className="cyc-bar-track">
-                        <i style={{ height: `${Math.round((len / maxCycleLen) * 100)}%` }} />
-                      </div>
-                      <span className="muted small">#{idx + 1}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {symptomStats.length > 0 && (
+            <div className={symptomStats.length > 0 ? 'cyc-history-grid' : undefined}>
               <section className="cyc-card">
-                <h3>{t('cycle.topSymptoms')}</h3>
-                <div className="cyc-sym-bars">
-                  {symptomStats.map(([sym, count]) => (
-                    <div key={sym} className="cyc-sym-row">
-                      <span>
-                        {SYMPTOM_EMOJI[sym]} {t(`cycle.symptoms.${sym}`)}
-                      </span>
-                      <span className="cyc-sym-track">
-                        <i style={{ width: `${Math.round((count / symptomStats[0][1]) * 100)}%` }} />
-                      </span>
-                      <strong>{count}×</strong>
-                    </div>
-                  ))}
-                </div>
+                <h3>{t('cycle.cycleLengthsTitle')}</h3>
+                {summary.cycleLengths.length === 0 ? (
+                  <p className="muted small">{t('cycle.historyEmpty')}</p>
+                ) : (
+                  <div className="cyc-bars">
+                    {summary.cycleLengths.slice(-8).map((len, idx) => (
+                      <div key={idx} className="cyc-bar-col">
+                        <span className="cyc-bar-val">{len}</span>
+                        <div className="cyc-bar-track">
+                          <i style={{ height: `${Math.round((len / maxCycleLen) * 100)}%` }} />
+                        </div>
+                        <span className="muted small">#{idx + 1}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
-            )}
+
+              {symptomStats.length > 0 && (
+                <section className="cyc-card">
+                  <h3>{t('cycle.topSymptoms')}</h3>
+                  <div className="cyc-sym-bars">
+                    {symptomStats.map(([sym, count]) => (
+                      <div key={sym} className="cyc-sym-row">
+                        <span>
+                          {SYMPTOM_EMOJI[sym]} {t(`cycle.symptoms.${sym}`)}
+                        </span>
+                        <span className="cyc-sym-track">
+                          <i style={{ width: `${Math.round((count / symptomStats[0][1]) * 100)}%` }} />
+                        </span>
+                        <strong>{count}×</strong>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
           </div>
         )}
       </div>

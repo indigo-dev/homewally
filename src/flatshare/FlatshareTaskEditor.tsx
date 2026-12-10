@@ -150,22 +150,20 @@ export function FlatshareTaskEditor({
               </div>
             </div>
 
-            <div className="field-row">
-              <div className="field" style={{ flex: 1 }}>
-                <span>{t('flatshare.pointsLabel')}</span>
-                <div className="segmented small">
-                  {[1, 2, 3, 4, 5].map((p) => (
-                    <button key={p} type="button" className={points === p ? 'active' : ''} onClick={() => setPoints(p)}>
-                      {p} ★
-                    </button>
-                  ))}
-                </div>
+            <div className="field">
+              <span>{t('flatshare.pointsLabel')}</span>
+              <div className="segmented small">
+                {[1, 2, 3, 4, 5].map((p) => (
+                  <button key={p} type="button" className={points === p ? 'active' : ''} onClick={() => setPoints(p)}>
+                    {p} ★
+                  </button>
+                ))}
               </div>
-              <label className="field" style={{ flex: 1 }}>
-                <span>{t('flatshare.nextDueLabel')}</span>
-                <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-              </label>
             </div>
+            <label className="field">
+              <span>{t('flatshare.nextDueLabel')}</span>
+              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            </label>
 
             <div className="field">
               <span>{t('flatshare.frequencyLabel')}</span>

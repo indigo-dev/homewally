@@ -48,11 +48,17 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
     gap: 14px;
     overflow-y: auto;
     align-content: start;
     padding: 2px;
+  }
+  @media (max-width: 520px) {
+    .games-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
   }
   .game-card {
     display: flex;
@@ -749,7 +755,7 @@
   }
   .games-hs-boards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
     gap: 18px;
     align-content: start;
   }
@@ -942,7 +948,9 @@
     background: var(--sheet, var(--surface));
     box-shadow: var(--shadow);
     font-weight: 700;
-    white-space: nowrap;
+    max-width: calc(100% - 24px);
+    flex-wrap: wrap;
+    justify-content: center;
   }
   .game-result {
     position: absolute;
@@ -984,18 +992,30 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 20px;
-    width: min(760px, 94vw);
+    gap: 18px;
+    width: min(820px, 94vw);
     max-height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 24px 28px 26px;
+    padding: 22px 26px 24px;
     border-radius: var(--radius);
     background: var(--sheet, var(--surface));
     border: 1.5px solid var(--line-strong);
     box-shadow: var(--shadow);
     text-align: center;
     animation: game-pop 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @media (max-height: 820px) and (min-width: 721px) {
+    .game-start-card {
+      gap: 12px;
+      padding: 16px 24px 18px;
+    }
+    .game-start-hero {
+      gap: 6px;
+    }
+    .game-start-cover {
+      width: min(176px, 40vw);
+    }
   }
   .game-start-hero {
     display: flex;
@@ -1004,37 +1024,55 @@
     gap: 10px;
     width: 100%;
   }
-  .game-start-cover-wrap {
-    position: relative;
-    display: inline-flex;
-    justify-content: center;
-    max-width: 100%;
-  }
   .game-start-cover {
-    width: min(250px, 64vw);
+    width: min(240px, 62vw);
     height: auto;
     aspect-ratio: 120 / 80;
     margin-bottom: 0;
     border-radius: calc(var(--radius) * 0.78);
     box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
   }
+  .game-start-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+  }
+  .game-start-head h3 {
+    margin: 0;
+    font-size: 1.42rem;
+    line-height: 1.2;
+  }
+  .game-start-subrow {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-width: 100%;
+  }
+  .game-start-subrow > p {
+    margin: 0;
+    font-size: 0.9rem;
+  }
   .game-start-info-btn {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 34px;
-    height: 34px;
+    position: relative;
+    flex: none;
+    width: 24px;
+    height: 24px;
     border-radius: 999px;
     border: 1.5px solid var(--line-strong);
-    background: var(--sheet, var(--surface));
-    color: var(--text);
+    background: var(--surface-2);
+    color: var(--muted);
     font: inherit;
-    font-size: 0.92rem;
+    font-size: 0.78rem;
     font-weight: 800;
     font-style: italic;
+    line-height: 1;
     display: grid;
     place-items: center;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
     cursor: pointer;
     transition:
       background-color 0.16s ease,
@@ -1042,12 +1080,18 @@
       color 0.16s ease,
       transform 0.12s ease;
   }
+  /* Generous touch target around the compact visual circle */
+  .game-start-info-btn::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
   .game-start-info-btn:hover {
     border-color: var(--accent);
     color: var(--accent);
   }
   .game-start-info-btn:active {
-    transform: scale(0.94);
+    transform: scale(0.92);
   }
   .game-start-info-btn.open {
     background: var(--accent);
@@ -1064,7 +1108,7 @@
     left: 50%;
     transform: translateX(-50%);
     z-index: 30;
-    width: min(340px, calc(90vw - 32px));
+    width: min(360px, calc(90vw - 48px));
     padding: 14px 16px;
     border-radius: calc(var(--radius) * 0.78);
     background: var(--sheet, var(--surface));
@@ -1116,38 +1160,38 @@
       transform: translateX(-50%) translateY(0) scale(1);
     }
   }
-  .game-start-head h3 {
-    margin: 0;
-    font-size: 1.42rem;
-    line-height: 1.2;
-  }
-  .game-start-head p {
-    margin: 4px 0 0;
-    font-size: 0.9rem;
-  }
   .game-start-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 20px;
+    gap: 14px 18px;
     align-items: stretch;
     width: 100%;
     text-align: left;
-  }
-  .game-start-col {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    min-width: 0;
   }
   .game-start-panel {
     display: flex;
     flex-direction: column;
     gap: 12px;
     width: 100%;
-    padding: 14px 16px;
+    min-width: 0;
+    padding: 15px 16px;
     border-radius: calc(var(--radius) * 0.72);
     background: var(--surface-2);
     border: 1px solid var(--line);
+  }
+  .game-start-area-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    height: 100%;
+  }
+  .game-start-area-controls .game-start-settings {
+    flex: 1;
+    justify-content: center;
+  }
+  .game-start-area-controls.no-controls {
+    justify-content: flex-end;
   }
   .game-start-section-label {
     font-size: 0.76rem;
@@ -1293,11 +1337,6 @@
     border: 1px solid rgba(255, 255, 255, 0.35);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14);
   }
-  .game-start-cta {
-    margin-top: auto;
-    padding-top: 4px;
-    width: 100%;
-  }
   .game-start-btn {
     width: 100%;
     min-height: 50px;
@@ -1315,10 +1354,20 @@
     }
     .game-start-body {
       grid-template-columns: minmax(0, 1fr);
-      gap: 14px;
+      gap: 12px;
     }
-    .game-start-cta {
-      margin-top: 0;
+    .game-start-area-scores {
+      order: 1;
+    }
+    .game-start-area-theme {
+      order: 2;
+    }
+    .game-start-area-player {
+      order: 3;
+    }
+    .game-start-area-controls {
+      order: 4;
+      height: auto;
     }
   }
   .game-ammo {
