@@ -75,15 +75,18 @@ export interface WasteState {
   putOut: Record<string, string>;
 }
 
-export type WasteViewMode = 'list' | 'horizontal';
+export type WasteView = 'upcoming' | 'list' | 'month' | 'bins';
+export const WASTE_VIEWS: readonly WasteView[] = ['upcoming', 'list', 'month', 'bins'];
 
 export interface WasteSettings {
   showInCalendar: boolean;
   remindEveningBefore: boolean;
   /** HH:MM local time for the evening-before reminder (default 19:00) */
   remindTime: string;
-  /** Upcoming collections layout: compact list or horizontal scrolling bin calendar */
-  viewMode: WasteViewMode;
+  /** Default tab opened when entering the Waste module (configurable in settings or via long-press). */
+  defaultView: WasteView;
+  /** Optional assignment of bins to individual family members (default false -> neutral "All" in calendar). */
+  assignMembers: boolean;
 }
 
 export const WASTE_PRESETS: Record<WasteBinKind, WastePreset> = {
@@ -118,6 +121,7 @@ const KIND_SET = new Set<string>(WASTE_KINDS);
 const STYLE_SET = new Set<string>(WASTE_BIN_STYLES);
 const EMBLEM_SET = new Set<string>(['auto', 'none', ...WASTE_KINDS]);
 const SCHED_SET = new Set<string>(['weekly', 'biweekly', 'fourweekly', 'monthly', 'dates']);
+const VIEW_SET = new Set<string>(WASTE_VIEWS);
 
 export function defaultWasteState(): WasteState {
   return { bins: [], putOut: {} };
@@ -128,7 +132,8 @@ export function defaultWasteSettings(): WasteSettings {
     showInCalendar: true,
     remindEveningBefore: true,
     remindTime: '19:00',
-    viewMode: 'list',
+    defaultView: 'upcoming',
+    assignMembers: false,
   };
 }
 
@@ -214,11 +219,20 @@ export function sanitizeWasteState(raw: unknown): WasteState {
 export function sanitizeWasteSettings(raw: unknown): WasteSettings {
   const def = defaultWasteSettings();
   if (!isRecord(raw)) return def;
+  let defaultView: WasteView = def.defaultView;
+  if (typeof raw.defaultView === 'string' && VIEW_SET.has(raw.defaultView)) {
+    defaultView = raw.defaultView as WasteView;
+  } else if (raw.viewMode === 'list') {
+    defaultView = 'list';
+  } else if (raw.viewMode === 'horizontal') {
+    defaultView = 'upcoming';
+  }
   return {
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
     remindEveningBefore: typeof raw.remindEveningBefore === 'boolean' ? raw.remindEveningBefore : def.remindEveningBefore,
     remindTime: typeof raw.remindTime === 'string' && HM_RE.test(raw.remindTime) ? raw.remindTime : def.remindTime,
-    viewMode: raw.viewMode === 'horizontal' ? 'horizontal' : 'list',
+    defaultView,
+    assignMembers: typeof raw.assignMembers === 'boolean' ? raw.assignMembers : def.assignMembers,
   };
 }
 
@@ -563,7 +577,7 @@ export function expandWasteEvents(state: WasteState, settings: WasteSettings, ra
       start: d,
       end: addDays(d, 1),
       allDay: true,
-      memberIds: col.bin.memberId ? [col.bin.memberId] : [],
+      memberIds: settings.assignMembers && col.bin.memberId ? [col.bin.memberId] : [],
       calendarName: t('titles.waste'),
       sourceModuleId: 'waste',
       notes: col.bin.notes,
@@ -578,7 +592,9 @@ export function expandWasteEvents(state: WasteState, settings: WasteSettings, ra
       const start = new Date(evDay.getFullYear(), evDay.getMonth(), evDay.getDate(), hh, mm, 0, 0);
       const end = new Date(start.getTime() + 15 * 60_000);
       const names = list.map((c) => c.bin.name).join(', ');
-      const memberIds = [...new Set(list.map((c) => c.bin.memberId).filter((id): id is string => Boolean(id)))];
+      const memberIds = settings.assignMembers
+        ? [...new Set(list.map((c) => c.bin.memberId).filter((id): id is string => Boolean(id)))]
+        : [];
       out.push({
         key: `waste-rem:${ymd}`,
         title: t('waste.eveningReminderTitle', { bins: names }),
@@ -608,7 +624,7 @@ registerCalendarProvider({
   getSnapshot: () => {
     const st = wasteStore.get();
     const cfg = wasteSettingsStore.get();
-    return `${st.bins.length}:${cfg.showInCalendar}:${cfg.remindEveningBefore}:${cfg.remindTime}:${st.bins
+    return `${st.bins.length}:${cfg.showInCalendar}:${cfg.remindEveningBefore}:${cfg.remindTime}:${cfg.assignMembers}:${st.bins
       .map((b) => `${b.id}:${b.active}:${b.schedule.kind}:${b.memberId ?? ''}:${Object.keys(b.overrides ?? {}).length}`)
       .join('|')}`;
   },

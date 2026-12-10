@@ -52,7 +52,14 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const [nonce, setNonce] = useState(0);
   const [jumpNonce, setJumpNonce] = useState(0);
   const [banner, setBanner] = useState<string | undefined>();
+  const [viewNotice, setViewNotice] = useState<string | undefined>();
   const [mountedAt] = useState(Date.now);
+
+  useEffect(() => {
+    if (!viewNotice) return;
+    const id = window.setTimeout(() => setViewNotice(undefined), 2800);
+    return () => window.clearTimeout(id);
+  }, [viewNotice]);
   const lastInteraction = useRef(mountedAt);
 
   const firstReload = useRef(true);
@@ -241,6 +248,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         title={rollingTitle(view, date, settings.weekStartsOn, nDays)}
         subscribeLiveTitle={subscribeLiveTitle}
         view={view}
+        defaultView={settings.defaultView}
         multiDays={nDays}
         onMultiDays={(n) => setDayCount(n)}
         loading={loading}
@@ -251,6 +259,17 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
             setView(v);
             setDate(anchorForView(v, base, settings.weekStartsOn));
           });
+        }}
+        onSetDefaultView={(v, label) => {
+          updateSettings({ defaultView: v });
+          if (v !== view) {
+            softly(() => {
+              const base = showsToday ? today : view === 'month' ? new Date(dominantMonth(date).year, dominantMonth(date).month, 1) : date;
+              setView(v);
+              setDate(anchorForView(v, base, settings.weekStartsOn));
+            });
+          }
+          setViewNotice(t('common.defaultViewSaved', { view: label }));
         }}
         onToday={() => {
           setDate(anchorForView(view, new Date(), settings.weekStartsOn));
@@ -264,6 +283,11 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       {banner && (
         <div className="banner error" onClick={() => setBanner(undefined)}>
           {banner} <span className="muted">{t('common.tapToClose')}</span>
+        </div>
+      )}
+      {viewNotice && (
+        <div className="banner" role="status" onClick={() => setViewNotice(undefined)}>
+          {viewNotice}
         </div>
       )}{' '}
       <main className="view" data-vt-section {...(view === 'agenda' ? swipe : {})}>

@@ -203,6 +203,17 @@ describe('Wapp stores, order, and registry helpers', () => {
     storeMod.pruneMiniAppsMember('m2');
     expect(storeMod.miniAppsStore.get().builtInMembers).toBeUndefined();
   });
+
+  it('reports optional permissions not yet granted for an installed Wapp', async () => {
+    const store = await import('./miniAppsStore');
+    await store.installBundledWapp('study-timer', []);
+    const withoutFamily = store.miniAppsStore.get().installed.find((item) => item.manifest.id === 'study-timer')!;
+    expect(store.missingWappPermissions(withoutFamily)).toEqual(['family:read']);
+
+    store.updateBundledWappPermissions('study-timer', ['family:read']);
+    const withFamily = store.miniAppsStore.get().installed.find((item) => item.manifest.id === 'study-timer')!;
+    expect(store.missingWappPermissions(withFamily)).toEqual([]);
+  });
 });
 
 it('exposes only events overlapping the local day across a daylight saving transition', async () => {

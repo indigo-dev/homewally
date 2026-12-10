@@ -178,33 +178,30 @@ export function Minefield({ player }: { player: string }) {
             recordKey={key}
             hint={t('games.mines.hint')}
             onStart={() => setStartedGame(true)}
+            theme={
+              <GameThemePicker
+                value={themes.mines}
+                onChange={(mines) => updateGamesThemes({ mines })}
+                options={MINE_THEMES.map((id) => ({ id, label: t(`games.mines.themes.${id}`), colors: MINE_THEME_SWATCHES[id] }))}
+              />
+            }
             settings={
-              <>
-                <div className="game-start-row">
-                  <span>{t('games.difficulty')}</span>
-                  <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
-                    {LEVELS.map((l) => (
-                      <button
-                        key={l.id}
-                        role="tab"
-                        aria-selected={l.id === level.id}
-                        className={l.id === level.id ? 'active' : ''}
-                        onClick={() => reset(l, false)}
-                      >
-                        {t(`games.mines.${l.id}`)}
-                      </button>
-                    ))}
-                  </div>
+              <div className="game-start-row">
+                <span>{t('games.difficulty')}</span>
+                <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
+                  {LEVELS.map((l) => (
+                    <button
+                      key={l.id}
+                      role="tab"
+                      aria-selected={l.id === level.id}
+                      className={l.id === level.id ? 'active' : ''}
+                      onClick={() => reset(l, false)}
+                    >
+                      {t(`games.mines.${l.id}`)}
+                    </button>
+                  ))}
                 </div>
-                <div className="game-start-row stacked">
-                  <span>{t('games.theme')}</span>
-                  <GameThemePicker
-                    value={themes.mines}
-                    onChange={(mines) => updateGamesThemes({ mines })}
-                    options={MINE_THEMES.map((id) => ({ id, label: t(`games.mines.themes.${id}`), colors: MINE_THEME_SWATCHES[id] }))}
-                  />
-                </div>
-              </>
+              </div>
             }
           />
         )}

@@ -288,33 +288,30 @@ export function TilePairs({ player }: { player: string }) {
               setNow(ts);
               setStartedGame(true);
             }}
+            theme={
+              <GameThemePicker
+                value={themes.tiles}
+                onChange={(tiles) => updateGamesThemes({ tiles })}
+                options={TILE_THEMES.map((id) => ({ id, label: t(`games.tiles.themes.${id}`), colors: TILE_THEME_SWATCHES[id] }))}
+              />
+            }
             settings={
-              <>
-                <div className="game-start-row">
-                  <span>{t('games.difficulty')}</span>
-                  <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
-                    {TILE_LEVELS.map((l) => (
-                      <button
-                        key={l.id}
-                        role="tab"
-                        aria-selected={l.id === level.id}
-                        className={l.id === level.id ? 'active' : ''}
-                        onClick={() => restart(l, false)}
-                      >
-                        {t(`games.mines.${l.id}`)}
-                      </button>
-                    ))}
-                  </div>
+              <div className="game-start-row">
+                <span>{t('games.difficulty')}</span>
+                <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
+                  {TILE_LEVELS.map((l) => (
+                    <button
+                      key={l.id}
+                      role="tab"
+                      aria-selected={l.id === level.id}
+                      className={l.id === level.id ? 'active' : ''}
+                      onClick={() => restart(l, false)}
+                    >
+                      {t(`games.mines.${l.id}`)}
+                    </button>
+                  ))}
                 </div>
-                <div className="game-start-row stacked">
-                  <span>{t('games.theme')}</span>
-                  <GameThemePicker
-                    value={themes.tiles}
-                    onChange={(tiles) => updateGamesThemes({ tiles })}
-                    options={TILE_THEMES.map((id) => ({ id, label: t(`games.tiles.themes.${id}`), colors: TILE_THEME_SWATCHES[id] }))}
-                  />
-                </div>
-              </>
+              </div>
             }
           />
         )}

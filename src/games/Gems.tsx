@@ -614,15 +614,12 @@ export function Gems({ player }: { player: string }) {
             recordKey="gems"
             hint={t('games.gems.hint')}
             onStart={() => setStarted(true)}
-            settings={
-              <div className="game-start-row stacked">
-                <span>{t('games.theme')}</span>
-                <GameThemePicker
-                  value={themes.gems}
-                  onChange={(gems) => updateGamesThemes({ gems })}
-                  options={GEM_THEMES.map((id) => ({ id, label: t(`games.gems.themes.${id}`), colors: GEM_THEME_SWATCHES[id] }))}
-                />
-              </div>
+            theme={
+              <GameThemePicker
+                value={themes.gems}
+                onChange={(gems) => updateGamesThemes({ gems })}
+                options={GEM_THEMES.map((id) => ({ id, label: t(`games.gems.themes.${id}`), colors: GEM_THEME_SWATCHES[id] }))}
+              />
             }
           />
         )}

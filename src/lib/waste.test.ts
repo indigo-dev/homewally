@@ -166,15 +166,23 @@ describe('waste calendar expansion & member pruning', () => {
       putOut: {},
     };
 
+    const neutralEvents = expandWasteEvents(
+      state,
+      { showInCalendar: true, remindEveningBefore: true, remindTime: '19:30', defaultView: 'upcoming', assignMembers: false },
+      { start: new Date(2026, 7, 10), end: new Date(2026, 7, 15) },
+    );
+    expect(neutralEvents.every((e) => e.memberIds.length === 0)).toBe(true);
+
     const events = expandWasteEvents(
       state,
-      { showInCalendar: true, remindEveningBefore: true, remindTime: '19:30', viewMode: 'list' },
+      { showInCalendar: true, remindEveningBefore: true, remindTime: '19:30', defaultView: 'list', assignMembers: true },
       { start: new Date(2026, 7, 10), end: new Date(2026, 7, 15) },
     );
 
     const allDay = events.filter((e) => e.allDay);
     const timed = events.filter((e) => !e.allDay);
     expect(allDay).toHaveLength(2);
+    expect(allDay.find((e) => e.key.includes('b1'))?.memberIds).toEqual(['m1']);
     expect(timed).toHaveLength(1);
     expect(timed[0].start.getDate()).toBe(11);
     expect(timed[0].start.getHours()).toBe(19);
@@ -201,15 +209,21 @@ describe('waste calendar expansion & member pruning', () => {
     expect(wasteStore.get().bins[0].memberId).toBeUndefined();
   });
 
-  it('sanitizes waste viewMode with backward-compatible list fallback', () => {
+  it('sanitizes waste defaultView and assignMembers with backward-compatible legacy viewMode migration', () => {
     expect(sanitizeWasteSettings({ showInCalendar: false, remindTime: '18:30' })).toEqual({
       showInCalendar: false,
       remindEveningBefore: true,
       remindTime: '18:30',
-      viewMode: 'list',
+      defaultView: 'upcoming',
+      assignMembers: false,
     });
-    expect(sanitizeWasteSettings({ viewMode: 'horizontal' }).viewMode).toBe('horizontal');
-    expect(sanitizeWasteSettings({ viewMode: 'unknown' }).viewMode).toBe('list');
+    expect(sanitizeWasteSettings({ viewMode: 'list' }).defaultView).toBe('list');
+    expect(sanitizeWasteSettings({ viewMode: 'horizontal' }).defaultView).toBe('upcoming');
+    expect(sanitizeWasteSettings({ defaultView: 'bins', assignMembers: true })).toMatchObject({
+      defaultView: 'bins',
+      assignMembers: true,
+    });
+    expect(sanitizeWasteSettings({ defaultView: 'unknown' }).defaultView).toBe('upcoming');
   });
 
   it('resolves bin designer variants (full, black/grey body with coloured lid, custom) and sanitizes safely', () => {

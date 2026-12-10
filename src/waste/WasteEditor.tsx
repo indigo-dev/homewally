@@ -29,12 +29,14 @@ const SCHEDULE_KINDS: WasteScheduleKind[] = ['weekly', 'biweekly', 'fourweekly',
 export function WasteEditor({
   initial,
   isNew,
+  assignMembers = false,
   onSave,
   onDelete,
   onClose,
 }: {
   initial: WasteBin;
   isNew: boolean;
+  assignMembers?: boolean;
   onSave: (b: WasteBin) => void;
   onDelete?: () => void;
   onClose: () => void;
@@ -309,8 +311,8 @@ export function WasteEditor({
             </div>
           )}
 
-          {/* Responsible person – Avatar pills only (never <select>) */}
-          {members.length > 0 && (
+          {/* Responsible person – Avatar pills only (never <select>); only shown when enabled in Waste settings */}
+          {assignMembers && members.length > 0 && (
             <div className="event-field">
               <span>{t('waste.personLabel')}</span>
               <div className="waste-member-pills" role="group" aria-label={t('waste.personLabel')}>

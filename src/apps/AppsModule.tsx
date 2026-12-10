@@ -13,7 +13,8 @@ import { addAppTile } from '../lib/dashboard';
 import { useTapOrLongPress } from '../lib/hooks';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
-import { groupAppsByCategory, useAppsSettings, type AppCategoryId, type AppsViewMode } from './categories';
+import { ViewTabs } from '../components/ViewTabs';
+import { groupAppsByCategory, updateAppsSettings, useAppsSettings, type AppCategoryId, type AppsViewMode } from './categories';
 import { DeviceInfoModal } from './DeviceInfoModal';
 import './apps.css';
 import { t, locale } from '../i18n';
@@ -171,26 +172,20 @@ export function AppsModule() {
       )}
       <div className="apps-bar">
         <div className="apps-bar-left">
-          <div className="segmented" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'all'}
-              className={viewMode === 'all' ? 'active' : ''}
-              onClick={() => setViewMode('all')}
-            >
-              {t('apps.tabAll')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'categories'}
-              className={viewMode === 'categories' ? 'active' : ''}
-              onClick={() => setViewMode('categories')}
-            >
-              {t('apps.tabCategories')}
-            </button>
-          </div>
+          <ViewTabs<AppsViewMode>
+            options={[
+              { id: 'all', label: t('apps.tabAll') },
+              { id: 'categories', label: t('apps.tabCategories') },
+            ]}
+            value={viewMode}
+            defaultValue={appsSettings.defaultView}
+            ariaLabel={t('apps.defaultViewTitle')}
+            onChange={setViewMode}
+            onSetDefault={(next, label) => {
+              updateAppsSettings({ defaultView: next });
+              setNotice(t('common.defaultViewSaved', { view: label }));
+            }}
+          />
         </div>
 
         <div className="apps-bar-center">

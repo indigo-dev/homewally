@@ -490,6 +490,13 @@ export function Paddle({ player }: { player: string }) {
             recordKey={mode === 'solo' ? 'paddle' : null}
             hint={mode === 'duo' ? t('games.paddle.hint') : t('games.paddle.hintSolo')}
             onStart={() => start()}
+            theme={
+              <GameThemePicker
+                value={themes.paddle}
+                onChange={(paddle) => updateGamesThemes({ paddle })}
+                options={PADDLE_THEMES.map((id) => ({ id, label: t(`games.paddle.themes.${id}`), colors: PADDLE_THEME_SWATCHES[id] }))}
+              />
+            }
             settings={
               <>
                 <div className="game-start-row">
@@ -526,14 +533,6 @@ export function Paddle({ player }: { player: string }) {
                     </div>
                   </div>
                 )}
-                <div className="game-start-row stacked">
-                  <span>{t('games.theme')}</span>
-                  <GameThemePicker
-                    value={themes.paddle}
-                    onChange={(paddle) => updateGamesThemes({ paddle })}
-                    options={PADDLE_THEMES.map((id) => ({ id, label: t(`games.paddle.themes.${id}`), colors: PADDLE_THEME_SWATCHES[id] }))}
-                  />
-                </div>
               </>
             }
           />

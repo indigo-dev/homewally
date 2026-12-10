@@ -571,7 +571,13 @@ describe('full backup export & import', () => {
       bins: [{ id: 'bin1', kind: 'paper', name: 'Papier', color: '#2563eb', active: true, schedule: { kind: 'weekly', weekday: 2 } }],
       putOut: {},
     });
-    wasteSettingsStore.set({ showInCalendar: false, remindEveningBefore: false, remindTime: '20:00', viewMode: 'horizontal' });
+    wasteSettingsStore.set({
+      showInCalendar: false,
+      remindEveningBefore: false,
+      remindTime: '20:00',
+      defaultView: 'month',
+      assignMembers: true,
+    });
     cycleStore.set({ logs: [{ date: '2026-12-01', flow: 'medium' }] });
     cycleSettingsStore.set({
       defaultCycleLength: 30,
@@ -627,7 +633,7 @@ describe('full backup export & import', () => {
     expect(medsStore.get().medications[0].name).toBe('Vitamin C');
     expect(schoolExtrasStore.get().supplies[0].name).toBe('Heft A4');
     expect(wasteStore.get().bins[0].name).toBe('Papier');
-    expect(wasteSettingsStore.get()).toMatchObject({ remindTime: '20:00', viewMode: 'horizontal' });
+    expect(wasteSettingsStore.get()).toMatchObject({ remindTime: '20:00', defaultView: 'month', assignMembers: true });
     expect(cycleStore.get().logs[0].date).toBe('2026-12-01');
     expect(cycleSettingsStore.get().discreetMode).toBe(true);
     expect(mealsStore.get().favoriteIds).toEqual(['cat-curry']);

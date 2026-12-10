@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { gamesSettingsStore } from '../games/store';
-import { miniAppsStore } from '../modules/miniAppsStore';
+import { TOGGLEABLE_BUILTIN_IDS, miniAppsStore } from '../modules/miniAppsStore';
+import { bundledCatalog } from '../wapps/catalog';
 import { DEFAULT_ROBOT_ACCENT } from './colors';
 import { SIZES, dashboardLayout, widgetDef } from './dashboard';
 import { PERSONAS, applyPersona, getPersona, personaAccent } from './personas';
 
 describe('persona templates', () => {
-  it('defines 6 curated personas with valid widget sizes that pack cleanly into 18 cells', () => {
-    expect(PERSONAS).toHaveLength(6);
+  it('defines 8 curated personas with valid widget sizes (18 cells, or empty for From Scratch)', () => {
+    expect(PERSONAS).toHaveLength(8);
     for (const p of PERSONAS) {
       let cells = 0;
       for (const [type, size] of p.layout) {
@@ -15,7 +16,7 @@ describe('persona templates', () => {
         expect(def.sizes, `${p.id}: ${type} should allow size ${size}`).toContain(size);
         cells += SIZES[size].w * SIZES[size].h;
       }
-      expect(cells, `${p.id} should fill 18 cells (6x3)`).toBe(18);
+      expect(cells, `${p.id} should fill 18 cells (or 0 for scratch)`).toBe(p.id === 'scratch' ? 0 : 18);
     }
   });
 
@@ -34,11 +35,36 @@ describe('persona templates', () => {
     expect(dashboardLayout.get().some((w) => w.type === 'study')).toBe(true);
   });
 
-  it('matches brand colors and inherits active robotAccent for the Sport persona', () => {
+  it('supports All In (every built-in & bundled Wapp enabled) and From Scratch (core only, zero widgets)', () => {
+    const updateSettings = vi.fn();
+    applyPersona('allIn', updateSettings);
+
+    expect(updateSettings).toHaveBeenCalledWith({ style: 'wally', schoolEnabled: true });
+    expect(gamesSettingsStore.get().enabled).toBe(true);
+    for (const id of TOGGLEABLE_BUILTIN_IDS) {
+      expect(miniAppsStore.get().builtInEnabled[id], `allIn should enable ${id}`).toBe(true);
+    }
+    expect(miniAppsStore.get().installed.map((m) => m.manifest.id)).toEqual(bundledCatalog.map((c) => c.manifest.id));
+    expect(dashboardLayout.get().length).toBeGreaterThan(0);
+
+    updateSettings.mockClear();
+    applyPersona('scratch', updateSettings);
+
+    expect(updateSettings).toHaveBeenCalledWith({ style: 'minimal', schoolEnabled: false });
+    expect(gamesSettingsStore.get().enabled).toBe(false);
+    for (const id of TOGGLEABLE_BUILTIN_IDS) {
+      expect(miniAppsStore.get().builtInEnabled[id], `scratch should disable ${id}`).toBe(false);
+    }
+    expect(miniAppsStore.get().installed).toEqual([]);
+    expect(dashboardLayout.get()).toEqual([]);
+  });
+
+  it('matches brand colors, unified family icon, and inherits active robotAccent for the Sport persona', () => {
     const family = getPersona('family');
     const focus = getPersona('focus');
     const sport = getPersona('sport');
 
+    expect(family.icon).toBe('🧸');
     expect(family.accent).toBe('#8b5cf6');
     expect(focus.accent).toBe('#9ca3af');
     expect(sport.style).toBe('robot');

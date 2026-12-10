@@ -388,7 +388,7 @@ export function App() {
   useEffect(
     () =>
       onMinute(() => {
-        if (!settings.idleResetMinutes || settingsOpen) return;
+        if (!settings.idleResetMinutes || settingsOpen || document.visibilityState !== 'visible') return;
         if (Date.now() - lastInteraction.current < settings.idleResetMinutes * 60_000) return;
         setModule('dashboard');
         setDashEditing(false);
@@ -409,12 +409,13 @@ export function App() {
     [frameCfg.screensaverMin, settingsOpen, frame, canFrame],
   );
 
-  // Android back button (the launcher itself never closes): standby, photo frame, then settings, then the overview
+  // Android Home button (only fires when already in HomeWally): close overlays and return to the overview
   useEffect(
     () =>
       onAndroidHome(() => {
         if (asleep) wakeUp();
         lastInteraction.current = Date.now();
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         if (frame) setFrame(null);
         if (settingsOpen) {
           setSettingsOpen(false);

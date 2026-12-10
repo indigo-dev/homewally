@@ -513,6 +513,13 @@ export function Pool({ player }: { player: string }) {
             recordKey={mode === 'solo' ? recordKey : null}
             hint={t('games.pool.hint')}
             onStart={() => setStarted(true)}
+            theme={
+              <GameThemePicker
+                value={themes.pool}
+                onChange={(pool) => updateGamesThemes({ pool })}
+                options={POOL_THEMES.map((id) => ({ id, label: t(`games.pool.themes.${id}`), colors: POOL_THEME_SWATCHES[id] }))}
+              />
+            }
             settings={
               <>
                 <div className="game-start-row">
@@ -546,14 +553,6 @@ export function Pool({ player }: { player: string }) {
                       </button>
                     ))}
                   </div>
-                </div>
-                <div className="game-start-row stacked">
-                  <span>{t('games.theme')}</span>
-                  <GameThemePicker
-                    value={themes.pool}
-                    onChange={(pool) => updateGamesThemes({ pool })}
-                    options={POOL_THEMES.map((id) => ({ id, label: t(`games.pool.themes.${id}`), colors: POOL_THEME_SWATCHES[id] }))}
-                  />
                 </div>
               </>
             }

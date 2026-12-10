@@ -1,11 +1,24 @@
 import { updateGamesSettings } from '../games/store';
-import { miniAppsStore, type ToggleableBuiltInId } from '../modules/miniAppsStore';
+import {
+  TOGGLEABLE_BUILTIN_IDS,
+  miniAppWidgetStore,
+  miniAppsStore,
+  type InstalledMiniApp,
+  type ToggleableBuiltInId,
+} from '../modules/miniAppsStore';
 import type { Settings, UiStyle } from '../types';
+import { bundledCatalog } from '../wapps/catalog';
 import { DEFAULT_ROBOT_ACCENT } from './colors';
 import { dashboardLayout, type WidgetSize, type WidgetType } from './dashboard';
 import { uid } from './id';
 
-export type PersonaId = 'family' | 'focus' | 'wellness' | 'study' | 'sport' | 'comfort';
+export type PersonaId = 'family' | 'focus' | 'wellness' | 'study' | 'sport' | 'comfort' | 'scratch' | 'allIn';
+
+function allBuiltIns(enabled: boolean): Record<ToggleableBuiltInId, boolean> {
+  const out = {} as Record<ToggleableBuiltInId, boolean>;
+  for (const id of TOGGLEABLE_BUILTIN_IDS) out[id] = enabled;
+  return out;
+}
 
 export interface PersonaTemplate {
   id: PersonaId;
@@ -15,16 +28,18 @@ export interface PersonaTemplate {
   schoolEnabled: boolean;
   gamesEnabled: boolean;
   builtInEnabled: Partial<Record<ToggleableBuiltInId, boolean>>;
+  /** Optional handling of bundled store Wapps ('none' removes active bundled Wapps, 'all' installs all). */
+  bundledWapps?: 'none' | 'all';
   /** Highlight badges shown on the visual Persona card */
   highlights: readonly string[];
-  /** Curated 6×3 (18-cell) wall-tablet dashboard layout */
+  /** Curated 6×3 (18-cell) wall-tablet dashboard layout (or empty for "From Scratch") */
   layout: readonly (readonly [WidgetType, WidgetSize])[];
 }
 
 export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'family',
-    icon: '👨‍👩‍👧‍👦',
+    icon: '🧸',
     accent: '#8b5cf6',
     style: 'wally',
     schoolEnabled: true,
@@ -222,6 +237,42 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       ['photos', 't'],
     ],
   },
+  {
+    id: 'scratch',
+    icon: '🌱',
+    accent: '#64748b',
+    style: 'minimal',
+    schoolEnabled: false,
+    gamesEnabled: false,
+    builtInEnabled: allBuiltIns(false),
+    bundledWapps: 'none',
+    highlights: ['🏠', '📅'],
+    layout: [],
+  },
+  {
+    id: 'allIn',
+    icon: '🚀',
+    accent: '#f97316',
+    style: 'wally',
+    schoolEnabled: true,
+    gamesEnabled: true,
+    builtInEnabled: allBuiltIns(true),
+    bundledWapps: 'all',
+    highlights: ['📅', '🎒', '🍽️', '💶', '🛡️', '🎮'],
+    layout: [
+      ['clock', 'm'],
+      ['weather', 'm'],
+      ['departures', 'm'],
+      ['events', 'l'],
+      ['todos', 's'],
+      ['shopping', 's'],
+      ['meals', 'm'],
+      ['waste', 's'],
+      ['meds', 's'],
+      ['finance', 's'],
+      ['games', 's'],
+    ],
+  },
 ];
 
 export function getPersona(id: PersonaId): PersonaTemplate {
@@ -235,7 +286,7 @@ export function personaAccent(persona: PersonaTemplate, settings?: Pick<Settings
 }
 
 /**
- * Applies a Persona Template: updates visual style, enables matching built-in Mini-Apps,
+ * Applies a Persona Template: updates visual style, enables matching built-in (and optional bundled) Wapps,
  * and replaces the dashboard widget grid — keeping light/dark mode and all personal family data intact.
  */
 export function applyPersona(id: PersonaId, updateSettings: (patch: Partial<Settings>) => void): PersonaTemplate {
@@ -244,10 +295,38 @@ export function applyPersona(id: PersonaId, updateSettings: (patch: Partial<Sett
     style: persona.style,
     schoolEnabled: persona.schoolEnabled,
   });
-  miniAppsStore.set((cur) => ({
-    ...cur,
-    builtInEnabled: { ...cur.builtInEnabled, ...persona.builtInEnabled },
-  }));
+  miniAppsStore.set((cur) => {
+    let installed = cur.installed;
+    if (persona.bundledWapps === 'none') {
+      installed = [];
+    } else if (persona.bundledWapps === 'all') {
+      const existingById = new Map(cur.installed.map((item) => [item.manifest.id, item]));
+      const next: InstalledMiniApp[] = [];
+      for (const entry of bundledCatalog) {
+        const prev = existingById.get(entry.manifest.id);
+        if (prev?.enabled) {
+          next.push(prev);
+        } else {
+          next.push({
+            manifest: entry.manifest,
+            enabled: true,
+            installedAt: prev?.installedAt || Date.now(),
+            grantedPermissions: [...entry.manifest.permissions],
+            source: 'bundled',
+          });
+        }
+      }
+      installed = next;
+    }
+    return {
+      ...cur,
+      builtInEnabled: { ...allBuiltIns(false), ...persona.builtInEnabled },
+      installed,
+    };
+  });
+  if (persona.bundledWapps === 'none') {
+    miniAppWidgetStore.set({});
+  }
   updateGamesSettings({ enabled: persona.gamesEnabled });
   dashboardLayout.set(persona.layout.map(([type, size]) => ({ id: uid(), type, size })));
   return persona;

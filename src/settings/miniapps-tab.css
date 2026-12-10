@@ -106,6 +106,83 @@
     font-size: 0.81rem;
   }
 
+  .wapp-manage-perm-alert {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    justify-self: start;
+    max-width: 100%;
+    margin-top: 0.25rem;
+    padding: 0.24rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--line));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--danger) 10%, var(--sheet, var(--surface)));
+    color: var(--danger);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      scale 160ms ease;
+  }
+
+  .wapp-manage-perm-alert > span:nth-child(2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wapp-manage-perm-arrow {
+    font-size: 1rem;
+    line-height: 1;
+  }
+
+  .wapp-manage-perm-alert:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .wapp-manage-perm-alert:active {
+    scale: 0.97;
+  }
+
+  .wapp-manage-perm-box {
+    display: grid;
+    gap: 0.45rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid color-mix(in srgb, var(--danger) 32%, var(--line));
+    border-radius: 0.85rem;
+    background: color-mix(in srgb, var(--danger) 8%, var(--surface-2));
+    font-size: 0.85rem;
+  }
+
+  .wapp-manage-perm-box strong {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--danger);
+  }
+
+  .wapp-manage-perm-box p {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .wapp-manage-perm-box ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .wapp-manage-perm-box .wapp-manage-action {
+    justify-self: start;
+    margin-top: 0.25rem;
+  }
+
   .wapp-manage-action,
   .wapp-manage-icon-button {
     --control-ink: var(--text);
@@ -261,17 +338,24 @@
       border-color: color-mix(in srgb, var(--control-ink) 45%, var(--line));
       background: color-mix(in srgb, var(--control-ink) 10%, var(--control-fill));
     }
+
+    .wapp-manage-perm-alert:hover {
+      border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+      background: color-mix(in srgb, var(--danger) 16%, var(--sheet, var(--surface)));
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .wapp-manage-row,
     .wapp-manage-list.sorting .wapp-manage-row:not(.dragging),
     .wapp-manage-action,
-    .wapp-manage-icon-button {
+    .wapp-manage-icon-button,
+    .wapp-manage-perm-alert {
       transition: none;
     }
 
-    :is(.wapp-manage-action, .wapp-manage-icon-button):active {
+    :is(.wapp-manage-action, .wapp-manage-icon-button):active,
+    .wapp-manage-perm-alert:active {
       scale: none;
     }
   }
