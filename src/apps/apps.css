@@ -158,10 +158,9 @@
 
   /* ---- Categorized app groups ---- */
   .apps-cat-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
-    gap: 16px;
-    align-items: start;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
     padding: 8px 16px 24px;
   }
   .apps-cat-section {

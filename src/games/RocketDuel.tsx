@@ -25,6 +25,7 @@ import {
 } from './logic/rockets';
 import { ROCKET_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type RocketTheme } from './store';
 import { GameStart, GameThemePicker, Result } from './shared';
+import { canvasScale, releaseCanvas } from './canvas';
 
 const ROCKET_THEME_SWATCHES: Record<RocketTheme, [string, string]> = {
   night: ['#0f172a', '#38bdf8'],
@@ -153,6 +154,8 @@ export function RocketDuel({ player }: { player: string }) {
     return () => window.clearTimeout(aiTimerRef.current);
   }, []);
 
+  useEffect(() => () => releaseCanvas(canvasRef.current), []);
+
   const geometry = () => {
     const s = Math.min(size.width / ROCKET_W, size.height / ROCKET_H);
     return { s, ox: (size.width - ROCKET_W * s) / 2, oy: (size.height - ROCKET_H * s) / 2 };
@@ -162,9 +165,7 @@ export function RocketDuel({ player }: { player: string }) {
     const c = canvasRef.current;
     const ctx = c?.getContext('2d');
     if (!c || !ctx || size.width <= 0 || size.height <= 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    const cw = Math.round(size.width * dpr);
-    const ch = Math.round(size.height * dpr);
+    const { dpr, cw, ch } = canvasScale(size.width, size.height);
     if (c.width !== cw || c.height !== ch) {
       c.width = cw;
       c.height = ch;

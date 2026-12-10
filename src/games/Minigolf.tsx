@@ -21,6 +21,7 @@ import {
 } from './logic/minigolf';
 import { MINIGOLF_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type MinigolfTheme } from './store';
 import { GameStart, GameThemePicker, Result, type ResultStat } from './shared';
+import { canvasScale, releaseCanvas } from './canvas';
 
 const MINIGOLF_THEME_SWATCHES: Record<MinigolfTheme, [string, string]> = {
   modern: ['#10b981', '#1e293b'],
@@ -150,6 +151,8 @@ export function Minigolf({ player }: { player: string }) {
     );
   };
 
+  useEffect(() => () => releaseCanvas(canvasRef.current), []);
+
   const geometry = () => {
     const s = Math.min(size.width / MG_W, size.height / MG_H);
     return { s, ox: (size.width - MG_W * s) / 2, oy: (size.height - MG_H * s) / 2 };
@@ -159,9 +162,7 @@ export function Minigolf({ player }: { player: string }) {
     const c = canvasRef.current;
     const ctx = c?.getContext('2d');
     if (!c || !ctx || size.width <= 0 || size.height <= 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    const cw = Math.round(size.width * dpr);
-    const ch = Math.round(size.height * dpr);
+    const { dpr, cw, ch } = canvasScale(size.width, size.height);
     if (c.width !== cw || c.height !== ch) {
       c.width = cw;
       c.height = ch;

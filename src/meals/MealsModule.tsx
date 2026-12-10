@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
@@ -24,6 +24,9 @@ import { RecipeEditor } from './RecipeEditor';
 import './meals.css';
 
 type MealsTab = 'week' | 'recipes';
+const CAROUSEL_ANIM_MS = 420;
+const WHEEL_THRESHOLD = 44;
+const WHEEL_COOLDOWN_MS = 320;
 
 export function MealsModule() {
   const lang = useLanguage();
@@ -60,6 +63,214 @@ export function MealsModule() {
     [weekStart, todayKey],
   );
   const weekYmds = useMemo(() => weekDays.map((d) => d.ymd), [weekDays]);
+  const todayIdxInWeek = useMemo(() => weekDays.findIndex((d) => d.isToday), [weekDays]);
+  const defaultDayIdx = weekOffset === 0 && todayIdxInWeek >= 0 ? todayIdxInWeek : 0;
+
+  // Horizontal day carousel state & refs (matches Waste carousel's calm 60fps glide & wheel pacing)
+  const [activeDayIdx, setActiveDayIdx] = useState(defaultDayIdx);
+  const hcalRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const centerIdxRef = useRef(defaultDayIdx);
+  const animRafRef = useRef(0);
+  const paintFrameRef = useRef<() => void>(() => {});
+  const weekDaysRef = useRef(weekDays);
+  useEffect(() => {
+    weekDaysRef.current = weekDays;
+  }, [weekDays]);
+
+  const cancelCarouselAnim = useCallback(() => {
+    if (animRafRef.current) {
+      cancelAnimationFrame(animRafRef.current);
+      animRafRef.current = 0;
+    }
+    const track = hcalRef.current;
+    if (track && track.style.scrollSnapType === 'none') {
+      track.style.scrollSnapType = '';
+    }
+  }, []);
+
+  const centerCard = useCallback(
+    (idx: number, instant = false) => {
+      const track = hcalRef.current;
+      const card = cardRefs.current[idx];
+      if (!track || !card) return;
+      cancelCarouselAnim();
+      const targetLeft = Math.max(0, card.offsetLeft + card.offsetWidth / 2 - track.clientWidth / 2);
+      const reduced = instant || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const startLeft = track.scrollLeft;
+      const distance = targetLeft - startLeft;
+
+      if (reduced || Math.abs(distance) < 1) {
+        track.scrollLeft = targetLeft;
+        paintFrameRef.current();
+        centerIdxRef.current = idx;
+        setActiveDayIdx(idx);
+        return;
+      }
+
+      track.style.scrollSnapType = 'none';
+      const startTime = performance.now();
+      const step = (now: number) => {
+        const elapsed = now - startTime;
+        const p = Math.min(1, elapsed / CAROUSEL_ANIM_MS);
+        const eased = 1 - Math.pow(1 - p, 3);
+        track.scrollLeft = startLeft + distance * eased;
+        paintFrameRef.current();
+        if (p < 1) {
+          animRafRef.current = requestAnimationFrame(step);
+        } else {
+          animRafRef.current = 0;
+          track.scrollLeft = targetLeft;
+          track.style.scrollSnapType = '';
+          paintFrameRef.current();
+          centerIdxRef.current = idx;
+          setActiveDayIdx(idx);
+        }
+      };
+      animRafRef.current = requestAnimationFrame(step);
+    },
+    [cancelCarouselAnim],
+  );
+
+  const stepDay = useCallback(
+    (dir: -1 | 1) => {
+      const next = Math.max(0, Math.min(6, centerIdxRef.current + dir));
+      if (next === centerIdxRef.current) return;
+      centerCard(next);
+      haptic('tap');
+    },
+    [centerCard],
+  );
+
+  useEffect(() => {
+    if (tab !== 'week') return;
+    const track = hcalRef.current;
+    const viewport = viewportRef.current;
+    if (!track) return;
+
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let centers: number[] = [];
+    let stepPx = 360;
+    let raf = 0;
+    let settleTimer: number | undefined;
+    let wheelAcc = 0;
+    let lastWheelStep = 0;
+
+    const measure = () => {
+      const n = weekDaysRef.current.length;
+      centers = new Array<number>(n);
+      for (let i = 0; i < n; i++) {
+        const el = cardRefs.current[i];
+        centers[i] = el ? el.offsetLeft + el.offsetWidth / 2 : 0;
+      }
+      if (n >= 2 && centers[1] > centers[0]) stepPx = centers[1] - centers[0];
+      else if (cardRefs.current[0]) stepPx = Math.max(280, cardRefs.current[0].offsetWidth + 16);
+    };
+
+    const paintFrame = () => {
+      raf = 0;
+      const n = weekDaysRef.current.length;
+      if (n === 0) return;
+      if (centers.length !== n) measure();
+
+      const mid = track.scrollLeft + track.clientWidth / 2;
+      let best = 0;
+      let bestDist = Infinity;
+
+      for (let i = 0; i < n; i++) {
+        const el = cardRefs.current[i];
+        if (!el) continue;
+        const distPx = Math.abs(centers[i] - mid);
+        if (distPx < bestDist) {
+          bestDist = distPx;
+          best = i;
+        }
+        if (reducedMotion) {
+          el.style.transform = distPx < stepPx * 0.5 ? 'scale(1)' : 'scale(0.92)';
+          el.style.opacity = distPx < stepPx * 0.5 ? '1' : '0.72';
+        } else {
+          const d = Math.min(1.8, distPx / stepPx);
+          const near = Math.min(1, d);
+          const far = Math.max(0, d - 1);
+          const scale = 1 - 0.11 * near - 0.04 * far;
+          const opacity = 1 - 0.26 * near - 0.16 * far;
+          el.style.transform = `scale(${scale.toFixed(4)})`;
+          el.style.opacity = opacity.toFixed(3);
+        }
+      }
+
+      if (best !== centerIdxRef.current) {
+        const prevEl = cardRefs.current[centerIdxRef.current];
+        if (prevEl) prevEl.dataset.center = '0';
+        const nextEl = cardRefs.current[best];
+        if (nextEl) nextEl.dataset.center = '1';
+        centerIdxRef.current = best;
+        if (viewport) {
+          const dayColor = nextEl?.style.getPropertyValue('--day-c') || 'var(--accent)';
+          viewport.style.setProperty('--active-day-c', dayColor);
+        }
+      }
+    };
+    paintFrameRef.current = paintFrame;
+
+    const scheduleSettle = () => {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        if (!animRafRef.current) {
+          setActiveDayIdx((prev) => (prev === centerIdxRef.current ? prev : centerIdxRef.current));
+        }
+      }, 110);
+    };
+
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(paintFrame);
+      scheduleSettle();
+    };
+
+    const onWheel = (ev: WheelEvent) => {
+      const delta = Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
+      if (Math.abs(delta) < 1) return;
+      ev.preventDefault();
+      const now = performance.now();
+      if (now - lastWheelStep < WHEEL_COOLDOWN_MS) return;
+      wheelAcc += delta;
+      if (Math.abs(wheelAcc) >= WHEEL_THRESHOLD) {
+        const dir: -1 | 1 = wheelAcc > 0 ? 1 : -1;
+        wheelAcc = 0;
+        lastWheelStep = now;
+        const next = Math.max(0, Math.min(weekDaysRef.current.length - 1, centerIdxRef.current + dir));
+        if (next !== centerIdxRef.current) centerCard(next);
+      }
+    };
+
+    const onPointerDown = () => cancelCarouselAnim();
+    const ro = new ResizeObserver(() => {
+      measure();
+      if (!raf) raf = requestAnimationFrame(paintFrame);
+    });
+    ro.observe(track);
+
+    track.addEventListener('scroll', onScroll, { passive: true });
+    track.addEventListener('wheel', onWheel, { passive: false });
+    track.addEventListener('pointerdown', onPointerDown, { passive: true });
+
+    const initRaf = requestAnimationFrame(() => {
+      measure();
+      centerCard(defaultDayIdx, true);
+    });
+
+    return () => {
+      cancelAnimationFrame(initRaf);
+      if (raf) cancelAnimationFrame(raf);
+      window.clearTimeout(settleTimer);
+      cancelCarouselAnim();
+      ro.disconnect();
+      track.removeEventListener('scroll', onScroll);
+      track.removeEventListener('wheel', onWheel);
+      track.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [tab, weekOffset, defaultDayIdx, centerCard, cancelCarouselAnim]);
 
   const weekIngredients = useMemo(
     () => collectIngredientsForDays(state, weekYmds, activeSlots, lang),
@@ -184,117 +395,225 @@ export function MealsModule() {
         </div>
       )}
 
-      <div className="meal-scroll">
+      <div className={`meal-scroll ${tab === 'week' ? 'is-hcal' : ''}`}>
         {tab === 'week' && (
-          <>
-            <div className="meal-week-nav">
-              <button type="button" className="icon-btn" aria-label={t('common.back')} onClick={() => setWeekOffset((n) => n - 1)}>
-                ‹
-              </button>
-              <h3>
-                {fmt(weekDays[0].date, { day: 'numeric', month: 'short' })} – {fmt(weekDays[6].date, { day: 'numeric', month: 'short' })}
-              </h3>
-              <button type="button" className="icon-btn" aria-label={t('common.forward')} onClick={() => setWeekOffset((n) => n + 1)}>
-                ›
-              </button>
-              {weekOffset !== 0 && (
-                <button type="button" className="btn small" onClick={() => setWeekOffset(0)}>
-                  {t('common.today')}
+          <div className="meal-hcal-stage">
+            <div className="meal-hcal-bar">
+              <div className="meal-week-nav">
+                <button type="button" className="icon-btn" aria-label={t('common.back')} onClick={() => setWeekOffset((n) => n - 1)}>
+                  ‹
                 </button>
-              )}
+                <h3>
+                  {fmt(weekDays[0].date, { day: 'numeric', month: 'short' })} – {fmt(weekDays[6].date, { day: 'numeric', month: 'short' })}
+                </h3>
+                <button type="button" className="icon-btn" aria-label={t('common.forward')} onClick={() => setWeekOffset((n) => n + 1)}>
+                  ›
+                </button>
+                {(weekOffset !== 0 || (todayIdxInWeek >= 0 && activeDayIdx !== todayIdxInWeek)) && (
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => {
+                      if (weekOffset !== 0) {
+                        setWeekOffset(0);
+                      } else if (todayIdxInWeek >= 0) {
+                        centerCard(todayIdxInWeek);
+                        haptic('tap');
+                      }
+                    }}
+                  >
+                    {t('common.today')}
+                  </button>
+                )}
+              </div>
+
+              <div className="meal-day-pills" role="tablist" aria-label={t('meals.tabWeek')}>
+                {weekDays.map((day, idx) => (
+                  <button
+                    key={day.ymd}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeDayIdx === idx}
+                    className={`meal-day-pill ${activeDayIdx === idx ? 'on' : ''} ${day.isToday ? 'today' : ''}`}
+                    onClick={() => {
+                      centerCard(idx);
+                      haptic('tap');
+                    }}
+                  >
+                    <span>{fmt(day.date, { weekday: 'short' })}</span>
+                    <small>{day.date.getDate()}</small>
+                  </button>
+                ))}
+              </div>
+
+              <div className="meal-hcal-nav">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t('common.back')}
+                  disabled={activeDayIdx <= 0}
+                  onClick={() => stepDay(-1)}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={t('common.forward')}
+                  disabled={activeDayIdx >= weekDays.length - 1}
+                  onClick={() => stepDay(1)}
+                >
+                  ›
+                </button>
+              </div>
             </div>
 
-            <div className="meal-week-grid">
-              {weekDays.map((day) => {
-                const filledSlots = activeSlots.filter((slot) => {
-                  const p = state.plan[planKey(day.ymd, slot)];
-                  return Boolean(p?.recipeId || p?.customTitle);
-                });
-                const preferredOrder: MealSlot[] = settings.showBreakfast ? ['dinner', 'lunch', 'breakfast'] : ['dinner', 'lunch'];
-                const nextFreeSlot: MealSlot | undefined = preferredOrder.find((s) => !filledSlots.includes(s));
+            <div ref={viewportRef} className="meal-hcal-viewport">
+              <div className="meal-hcal-reticle" aria-hidden>
+                <span className="meal-hcal-pointer meal-hcal-pointer-top" />
+                <span className="meal-hcal-pointer meal-hcal-pointer-bot" />
+              </div>
 
-                return (
-                  <section key={day.ymd} className={`meal-day-col ${day.isToday ? 'today' : ''}`}>
-                    <header className="meal-day-head">
-                      <span className="meal-day-wd">{fmt(day.date, { weekday: 'short' })}</span>
-                      <span className="meal-day-num">{day.date.getDate()}.</span>
-                      <span className="muted small">{fmt(day.date, { month: 'short' })}</span>
-                    </header>
+              <div className="meal-hcal-track" ref={hcalRef}>
+                {weekDays.map((day, idx) => {
+                  const isCenter = idx === activeDayIdx;
+                  const firstPlanned = activeSlots
+                    .map((slot) => state.plan[planKey(day.ymd, slot)])
+                    .find((p) => p?.recipeId || p?.customTitle);
+                  const firstRec = firstPlanned?.recipeId ? recipeById.get(firstPlanned.recipeId) : undefined;
+                  const dayColor = firstRec?.color ?? 'var(--accent)';
 
-                    <div className="meal-day-slots">
-                      {filledSlots.map((slot) => {
-                        const planned = state.plan[planKey(day.ymd, slot)];
-                        const rec = planned?.recipeId ? recipeById.get(planned.recipeId) : undefined;
-                        const cook = planned?.cookMemberId ? memberById.get(planned.cookMemberId) : undefined;
-                        const title = rec?.name ?? planned?.customTitle;
+                  return (
+                    <section
+                      key={day.ymd}
+                      ref={(el) => {
+                        cardRefs.current[idx] = el;
+                      }}
+                      data-center={isCenter ? '1' : '0'}
+                      className={`meal-hcal-card ${day.isToday ? 'today' : ''}`}
+                      style={{ '--day-c': dayColor } as CSSProperties}
+                      onClick={() => {
+                        if (idx !== centerIdxRef.current) {
+                          centerCard(idx);
+                          haptic('tap');
+                        }
+                      }}
+                    >
+                      <span className="meal-hcal-aura" aria-hidden />
+                      <header className="meal-hcal-head">
+                        <div className="meal-hcal-date-row">
+                          <span className="meal-hcal-day-num">{day.date.getDate()}.</span>
+                          <div className="meal-hcal-date-copy">
+                            <span className="meal-hcal-wd">{fmt(day.date, { weekday: 'long' })}</span>
+                            <span className="muted small">{fmt(day.date, { month: 'long', year: 'numeric' })}</span>
+                          </div>
+                        </div>
+                        {day.isToday && <span className="meal-today-badge">{t('common.today')}</span>}
+                      </header>
 
-                        return (
-                          <div
-                            key={slot}
-                            className="meal-slot-card filled"
-                            style={{ '--mc': rec?.color ?? cook?.color ?? 'var(--accent)' } as CSSProperties}
-                          >
-                            <button
-                              type="button"
-                              className="meal-slot-tap"
-                              onClick={() => {
-                                haptic('tap');
-                                setPicking({ ymd: day.ymd, slot });
-                              }}
+                      <div className="meal-hcal-slots">
+                        {activeSlots.map((slot) => {
+                          const planned = state.plan[planKey(day.ymd, slot)];
+                          const rec = planned?.recipeId ? recipeById.get(planned.recipeId) : undefined;
+                          const cook = planned?.cookMemberId ? memberById.get(planned.cookMemberId) : undefined;
+                          const title = rec?.name ?? planned?.customTitle;
+
+                          if (!title) {
+                            return (
+                              <button
+                                key={slot}
+                                type="button"
+                                className="meal-hcal-slot-empty"
+                                onClick={(ev) => {
+                                  if (idx !== centerIdxRef.current) return;
+                                  ev.stopPropagation();
+                                  haptic('tap');
+                                  setPicking({ ymd: day.ymd, slot });
+                                }}
+                              >
+                                <span className="meal-slot-kicker">{t(`meals.slots.${slot}`)}</span>
+                                <span className="meal-hcal-empty-cta">+ {t('meals.pickMeal')}</span>
+                              </button>
+                            );
+                          }
+
+                          return (
+                            <div
+                              key={slot}
+                              className="meal-hcal-slot filled"
+                              style={{ '--mc': rec?.color ?? cook?.color ?? 'var(--accent)' } as CSSProperties}
                             >
-                              <span className="meal-slot-kicker">{t(`meals.slots.${slot}`)}</span>
-                              <div className="meal-slot-body">
-                                <span className="meal-slot-orb" aria-hidden>
+                              <button
+                                type="button"
+                                className="meal-hcal-slot-tap"
+                                onClick={(ev) => {
+                                  if (idx !== centerIdxRef.current) return;
+                                  ev.stopPropagation();
+                                  haptic('tap');
+                                  setPicking({ ymd: day.ymd, slot });
+                                }}
+                              >
+                                <span className="meal-hcal-orb" aria-hidden>
                                   {rec?.emoji ?? '🍽️'}
                                 </span>
-                                <div className="meal-slot-text">
-                                  <span className="meal-slot-name">{title}</span>
+                                <div className="meal-hcal-slot-text">
+                                  <span className="meal-slot-kicker">{t(`meals.slots.${slot}`)}</span>
+                                  <strong className="meal-hcal-slot-name">{title}</strong>
                                   <div className="meal-slot-meta">
-                                    {rec && <span className="muted small">⏱ {rec.prepMin}m</span>}
+                                    {rec && <span className="muted small">⏱ {recipeTotalMin(rec)} min</span>}
                                     {cook && (
                                       <span className="meal-cook-tag">
-                                        <Avatar member={cook} size={15} ring={false} />
+                                        <Avatar member={cook} size={18} ring={false} />
                                         {cook.name}
                                       </span>
                                     )}
                                   </div>
                                 </div>
-                              </div>
-                            </button>
-
-                            {rec && hasShopping && (
-                              <button
-                                type="button"
-                                className="meal-slot-shop"
-                                title={t('meals.shopRecipeHint')}
-                                aria-label={t('meals.shopRecipeHint')}
-                                onClick={() => sendRecipeToShopping(rec)}
-                              >
-                                🛒
                               </button>
-                            )}
-                          </div>
-                        );
-                      })}
 
-                      {nextFreeSlot && (
-                        <button
-                          type="button"
-                          className="meal-add-btn"
-                          onClick={() => {
-                            haptic('tap');
-                            setPicking({ ymd: day.ymd, slot: nextFreeSlot });
-                          }}
-                        >
-                          + {t('meals.pickMeal')}
-                        </button>
-                      )}
-                    </div>
-                  </section>
-                );
-              })}
+                              <div className="meal-hcal-slot-acts">
+                                {rec && (
+                                  <button
+                                    type="button"
+                                    className="meal-hcal-slot-act"
+                                    title={t('meals.openRecipe')}
+                                    aria-label={t('meals.openRecipe')}
+                                    onClick={(ev) => {
+                                      if (idx !== centerIdxRef.current) return;
+                                      ev.stopPropagation();
+                                      haptic('tap');
+                                      setViewingId(rec.id);
+                                    }}
+                                  >
+                                    📖
+                                  </button>
+                                )}
+                                {rec && hasShopping && (
+                                  <button
+                                    type="button"
+                                    className="meal-hcal-slot-act"
+                                    title={t('meals.shopRecipeHint')}
+                                    aria-label={t('meals.shopRecipeHint')}
+                                    onClick={(ev) => {
+                                      if (idx !== centerIdxRef.current) return;
+                                      ev.stopPropagation();
+                                      sendRecipeToShopping(rec);
+                                    }}
+                                  >
+                                    🛒
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
             </div>
-          </>
+          </div>
         )}
 
         {tab === 'recipes' && (

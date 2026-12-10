@@ -20,6 +20,7 @@ import {
 } from './logic/pool';
 import { POOL_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type PoolTheme } from './store';
 import { GameStart, GameThemePicker, Result, type ResultStat } from './shared';
+import { canvasScale, releaseCanvas } from './canvas';
 
 const POOL_THEME_SWATCHES: Record<PoolTheme, [string, string]> = {
   emerald: ['#146c43', '#5c3a21'],
@@ -103,6 +104,8 @@ export function Pool({ player }: { player: string }) {
     );
   };
 
+  useEffect(() => () => releaseCanvas(canvasRef.current), []);
+
   const geometry = () => {
     const s = Math.min(size.width / POOL_W, size.height / POOL_H);
     return { s, ox: (size.width - POOL_W * s) / 2, oy: (size.height - POOL_H * s) / 2 };
@@ -112,9 +115,7 @@ export function Pool({ player }: { player: string }) {
     const c = canvasRef.current;
     const ctx = c?.getContext('2d');
     if (!c || !ctx || size.width <= 0 || size.height <= 0) return;
-    const dpr = window.devicePixelRatio || 1;
-    const cw = Math.round(size.width * dpr);
-    const ch = Math.round(size.height * dpr);
+    const { dpr, cw, ch } = canvasScale(size.width, size.height);
     if (c.width !== cw || c.height !== ch) {
       c.width = cw;
       c.height = ch;

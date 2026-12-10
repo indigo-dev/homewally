@@ -1,4 +1,5 @@
 import { flushSync } from 'react-dom';
+import { isNative } from '../native/launcher';
 /** The app always cross-fades – between the areas and inside them ("Bewegung reduzieren" switches it off). */
 
 interface VT {
@@ -37,10 +38,16 @@ interface Options {
 function run(update: () => void, { scope, dir = 1, axis = 'y' }: Options): boolean {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const doc = document as VTDocument;
+  // On Android WebView (especially 32-bit renderers on high-DPI tablets), ViewTransition
+  // allocates full-viewport GPU snapshot textures on every switch; use lightweight CSS/WAAPI fades instead.
+  if (isNative) return false;
   // hidden page (screen off, other tab): nobody sees it, and the browser would stall the transition.
   // A transition that is still running is not interrupted by a small one inside the area.
   if (reduce || document.visibilityState !== 'visible' || !doc.startViewTransition) return false;
-  if (current && scope !== 'module') return false;
+  if (current) {
+    if (scope !== 'module') return false;
+    current.skipTransition?.();
+  }
   const root = document.documentElement;
   root.dataset.vt = 'fade';
   root.dataset.vtDir = dir > 0 ? 'fwd' : 'back';
@@ -83,8 +90,8 @@ export function switchModule(update: () => void, dir: 1 | -1, opts: { ready?: bo
   update();
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const app = document.querySelector<HTMLElement>('.shell > .app');
-  app?.animate([{ opacity: 0 }, { opacity: 1 }], {
-    duration: 280,
+  app?.animate?.([{ opacity: 0 }, { opacity: 1 }], {
+    duration: 220,
     easing: 'cubic-bezier(.2,.8,.2,1)',
   });
 }
@@ -94,7 +101,14 @@ export function switchModule(update: () => void, dir: 1 | -1, opts: { ready?: bo
  * the single elements marked `vt-item` (`items: true`). Without support it simply happens.
  */
 export function softly(update: () => void, opts: { items?: boolean; dir?: 1 | -1; axis?: 'x' | 'y' } = {}) {
-  if (!run(update, { scope: opts.items ? 'items' : 'section', dir: opts.dir, axis: opts.axis })) update();
+  if (run(update, { scope: opts.items ? 'items' : 'section', dir: opts.dir, axis: opts.axis })) return;
+  update();
+  if (opts.items || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const section = document.querySelector<HTMLElement>('[data-vt-section]');
+  section?.animate?.([{ opacity: 0.72 }, { opacity: 1 }], {
+    duration: 180,
+    easing: 'cubic-bezier(.2,.8,.2,1)',
+  });
 }
 
 /** style for an element that animates on its own in `softly(…, { items: true })` (name must be unique) */

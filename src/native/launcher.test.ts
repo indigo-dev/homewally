@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => {
+  const listeners = new Map<string, Array<() => void>>();
+  return {
+    listeners,
+    getApps: vi.fn(),
+    getAppIcon: vi.fn(),
+    addListener: vi.fn(async (event: string, fn: () => void) => {
+      const list = listeners.get(event) ?? [];
+      list.push(fn);
+      listeners.set(event, list);
+      return { remove: vi.fn() };
+    }),
+  };
+});
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => true },
+  CapacitorHttp: { get: vi.fn() },
+  registerPlugin: () => ({
+    getApps: mocks.getApps,
+    getAppIcon: mocks.getAppIcon,
+    addListener: mocks.addListener,
+  }),
+}));
+
+import { getAppIcon, getApps, invalidateAppsCache } from './launcher';
+
+describe('launcher app list caching', () => {
+  beforeEach(() => {
+    invalidateAppsCache();
+    mocks.getApps.mockReset();
+    mocks.getAppIcon.mockReset();
+  });
+
+  it('caches getApps(true) across repeated calls and reuses it for getApps(false)', async () => {
+    mocks.getApps.mockResolvedValue({
+      apps: [
+        { packageName: 'b.app', activity: '.Main', label: 'Beta', icon: 'data:image/webp;base64,BBB' },
+        { packageName: 'a.app', activity: '.Main', label: 'Alpha', icon: 'data:image/webp;base64,AAA' },
+      ],
+    });
+
+    const first = await getApps(true);
+    const second = await getApps(true);
+    const noIcons = await getApps(false);
+
+    expect(mocks.getApps).toHaveBeenCalledTimes(1);
+    expect(first.map((a) => a.label)).toEqual(['Alpha', 'Beta']);
+    expect(second.map((a) => a.label)).toEqual(['Alpha', 'Beta']);
+    expect(noIcons.map((a) => a.label)).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('invalidates cached apps and high-res icons when appsChanged fires', async () => {
+    mocks.getApps.mockResolvedValue({
+      apps: [{ packageName: 'a.app', activity: '.Main', label: 'Alpha' }],
+    });
+    mocks.getAppIcon.mockResolvedValue({ icon: 'data:image/webp;base64,BIG1', size: 432 });
+
+    await getApps(true);
+    expect(await getAppIcon({ packageName: 'a.app', activity: '.Main' })).toBe('data:image/webp;base64,BIG1');
+    expect(mocks.getApps).toHaveBeenCalledTimes(1);
+    expect(mocks.getAppIcon).toHaveBeenCalledTimes(1);
+
+    // Simulate Android package change broadcast
+    for (const fn of mocks.listeners.get('appsChanged') ?? []) fn();
+
+    mocks.getApps.mockResolvedValue({
+      apps: [
+        { packageName: 'a.app', activity: '.Main', label: 'Alpha' },
+        { packageName: 'c.app', activity: '.Main', label: 'Chrome' },
+      ],
+    });
+    mocks.getAppIcon.mockResolvedValue({ icon: 'data:image/webp;base64,BIG2', size: 432 });
+
+    const refreshed = await getApps(true);
+    expect(refreshed).toHaveLength(2);
+    expect(mocks.getApps).toHaveBeenCalledTimes(2);
+    expect(await getAppIcon({ packageName: 'a.app', activity: '.Main' })).toBe('data:image/webp;base64,BIG2');
+    expect(mocks.getAppIcon).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not permanently cache rejected getApps calls', async () => {
+    mocks.getApps.mockRejectedValueOnce(new Error('bridge busy')).mockResolvedValueOnce({
+      apps: [{ packageName: 'ok.app', activity: '.Main', label: 'Recovered' }],
+    });
+
+    await expect(getApps(true)).rejects.toThrow('bridge busy');
+    const recovered = await getApps(true);
+    expect(recovered.map((a) => a.label)).toEqual(['Recovered']);
+    expect(mocks.getApps).toHaveBeenCalledTimes(2);
+  });
+});
