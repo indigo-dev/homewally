@@ -77,7 +77,8 @@ Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Eins
 
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
-| Bereich wechseln (Übersicht, Kalender, Stundenplan, To-dos, Einkauf, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Abfahrtsmonitor, Ausgaben, Notfallvorsorge, WG-Plan, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne den Abfahrtsmonitor“, „Öffne die Notfallvorsorge“, „Öffne den WG-Plan“, „Wer muss putzen?“ | “Show the overview”, “Open departures”, “Open emergency prep”, “Open flatshare”, “Who is on cleaning duty?” |
+| Bereich wechseln (Übersicht, Kalender, Stundenplan, To-dos, Einkauf, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge, WG-Plan, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne den Timer“, „Öffne den Abfahrtsmonitor“, „Öffne die Notfallvorsorge“, „Öffne den WG-Plan“, „Wer muss putzen?“ | “Show the overview”, “Open the timer”, “Open departures”, “Open emergency prep”, “Open flatshare”, “Who is on cleaning duty?” |
+| Timer direkt stellen & starten | `startTimers` | „Stell einen Timer auf 10 Minuten Nudeln“, „Starte einen 25 Minuten Pomodoro für Max“ | “Set a 10 minute pasta timer”, “Start a 25 minute Pomodoro for Max” |
 | Nächste Bus-/Bahn-Abfahrten abfragen | `askDepartures` | „Wann fährt der nächste Bus?“, „Wann kommt die nächste S-Bahn?“ | “When is the next bus?”, “When does the next train leave?” |
 | Aktuelle Fahrzeit einer gespeicherten Route abfragen | `askRoute` | „Wie lange brauche ich zur Arbeit?“, „Wann muss ich zur Schule los?“ | “How long does it take to get to work?”, “When do I need to leave for school?” |
 | Installierte HomeWally Wally App (Wapp) öffnen | `openMiniApp` | „Öffne `<Wapp>`“, „Zeig mir `<Wapp>`“ | “Open `<Wapp>`”, “Show `<Wapp>`” |

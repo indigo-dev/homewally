@@ -155,8 +155,8 @@
     color: var(--text);
   }
   .waste-spot-grid {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
     gap: 12px;
   }
   .waste-spot-card {
@@ -269,11 +269,12 @@
     transform: rotate(-10deg);
   }
 
-  /* ---- Upcoming Timeline (Always generous single-column list) ---- */
+  /* ---- Upcoming Timeline (2-col on wide tablets, 1-col on narrow screens) ---- */
   .waste-timeline {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
     gap: 16px;
+    align-items: start;
   }
   .waste-day-group {
     display: flex;
@@ -482,7 +483,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
     padding: 2px 6px;
   }
   .waste-hcal-summary {
@@ -741,9 +743,26 @@
   }
   .waste-hcal-bins.multi {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
     gap: 10px;
     align-items: stretch;
+    overflow-y: auto;
+  }
+  .waste-hcal-bins.multi .waste-hcal-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-top: 8px;
+  }
+  .waste-hcal-bins.multi .waste-hcal-put-btn {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 0.8rem;
+  }
+  .waste-hcal-bins.multi .waste-hcal-shift-btn {
+    min-height: 36px;
+    min-width: 44px;
+    padding: 0 8px;
+    font-size: 0.8rem;
   }
   .waste-hcal-bin {
     flex: 1;
@@ -899,12 +918,13 @@
   .waste-month-head {
     display: flex;
     align-items: center;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
   }
   .waste-month-head h3 {
     margin: 0;
     font-size: 1.05rem;
-    min-width: 170px;
+    min-width: 150px;
     text-align: center;
   }
   .waste-month-grid {
@@ -1206,6 +1226,7 @@
   }
   .waste-date-add {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     align-items: center;
   }
@@ -1293,6 +1314,37 @@
   }
 
   @media (max-width: 640px) {
+    .waste-day-group {
+      flex-direction: column;
+      gap: 8px;
+    }
+    .waste-cal-leaf {
+      width: auto;
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 8px 14px;
+    }
+    .waste-cal-wd {
+      width: auto;
+      padding: 3px 8px;
+      border-bottom: 0;
+      border-radius: 999px;
+    }
+    .waste-cal-num {
+      font-size: 1.25rem;
+      padding-top: 0;
+    }
+    .waste-cal-mon {
+      margin-top: 0;
+    }
+    .waste-col-card {
+      padding: 12px 14px 12px 18px;
+    }
+    .waste-month-head h3 {
+      min-width: 0;
+      flex: 1 1 120px;
+    }
     .waste-month-cell {
       min-height: 52px;
       padding: 4px;
@@ -1307,6 +1359,36 @@
     .waste-month-pill {
       padding: 2px;
       background: transparent;
+    }
+  }
+  @media (max-width: 520px) {
+    .waste-hcal-track {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+    }
+  }
+  @media (max-height: 620px) {
+    .waste-hcal-card {
+      padding: 12px 14px;
+      gap: 8px;
+    }
+    .waste-hcal-bin-stage {
+      width: 104px;
+      height: 104px;
+    }
+    .waste-hcal-bin-stage .waste-bin-svg {
+      width: 88px;
+      height: 88px;
+    }
+    .waste-hcal-bin-info strong {
+      font-size: 1.05rem;
+    }
+    .waste-hcal-actions {
+      padding-top: 8px;
+    }
+    .waste-hcal-put-btn,
+    .waste-hcal-shift-btn {
+      min-height: 38px;
     }
   }
 

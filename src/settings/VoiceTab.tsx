@@ -138,6 +138,24 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
+    id: 'timer',
+    module: 'timer',
+    icon: '⏱️',
+    titleKey: 'titles.timer',
+    items: [
+      {
+        id: 'start',
+        labelKey: 'settings.voice.commands.timer.start.label',
+        exampleKey: 'settings.voice.commands.timer.start.example',
+      },
+      {
+        id: 'open',
+        labelKey: 'settings.voice.commands.timer.open.label',
+        exampleKey: 'settings.voice.commands.timer.open.example',
+      },
+    ],
+  },
+  {
     id: 'finance',
     module: 'finance',
     icon: '💶',

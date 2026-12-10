@@ -474,6 +474,7 @@
   .wapps-store-qr {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: clamp(0.6rem, 2cqi, 1rem);
     margin: 0;
     padding: clamp(0.75rem, 2cqi, 1.15rem);

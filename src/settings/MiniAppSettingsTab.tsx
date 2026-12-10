@@ -8,6 +8,8 @@ import { useCycle } from '../lib/cycle';
 import { useMeals } from '../lib/meals';
 import { useTraining } from '../lib/training';
 import { useStudy } from '../lib/study';
+import { updateTimerSettings, useTimerSettings } from '../timer/store';
+import { TIMER_CATEGORIES, type TimerCategoryId } from '../timer/types';
 import { useBirthdaySettings } from '../lib/birthdays';
 import { useDeparturesStore } from '../lib/departures';
 import { clearRoadCache, useTrafficSecrets, type TrafficProvider } from '../lib/roadRouting';
@@ -50,6 +52,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'meals') return <MealsSettingsPlugin />;
   if (pluginId === 'training') return <TrainingSettingsPlugin />;
   if (pluginId === 'study') return <StudySettingsPlugin />;
+  if (pluginId === 'timer') return <TimerSettingsPlugin />;
   if (pluginId === 'departures') return <DeparturesSettingsPlugin />;
   if (pluginId === 'finance') return <FinanceSettingsPlugin />;
   if (pluginId === 'prepping') return <PreppingSettingsPlugin />;
@@ -846,6 +849,48 @@ function AppsSettingsPlugin() {
             <button type="button" className="btn" onClick={() => openAndroidSettings()}>
               {t('apps.systemSettings')}
             </button>
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function TimerSettingsPlugin() {
+  useLanguage();
+  const settings = useTimerSettings();
+  return (
+    <div className="form">
+      <MiniAppMembersPicker appId="timer" />
+      <Group title={t('timer.settingsTitle')} note={t('timer.settingsNote')}>
+        <div className="set-card">
+          <Row label={t('timer.settingsDefaultCat')} hint={t('timer.settingsDefaultCatHint')}>
+            <div className="segmented">
+              {TIMER_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className={settings.defaultCategory === cat.id ? 'active' : ''}
+                  onClick={() => updateTimerSettings({ defaultCategory: cat.id as TimerCategoryId })}
+                >
+                  {cat.icon} {t(`timer.categories.${cat.id}`)}
+                </button>
+              ))}
+            </div>
+          </Row>
+          <Row label={t('timer.settingsAutoStart')} hint={t('timer.settingsAutoStartHint')}>
+            <Switch
+              checked={settings.autoStart}
+              onChange={(v) => updateTimerSettings({ autoStart: v })}
+              label={t('timer.settingsAutoStart')}
+            />
+          </Row>
+          <Row label={t('timer.settingsAnnounce')} hint={t('timer.settingsAnnounceHint')}>
+            <Switch
+              checked={settings.announceOnFinish}
+              onChange={(v) => updateTimerSettings({ announceOnFinish: v })}
+              label={t('timer.settingsAnnounce')}
+            />
           </Row>
         </div>
       </Group>

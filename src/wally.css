@@ -191,7 +191,9 @@
   [data-style='wally'] .wg-kpi-big,
   [data-style='wally'] .sx-grade-big,
   [data-style='wally'] .sx-sub-avg,
-  [data-style='wally'] .sx-rc-avg {
+  [data-style='wally'] .sx-rc-avg,
+  [data-style='wally'] .tm-clock,
+  [data-style='wally'] .w-timer-big {
     font-family: var(--display);
   }
   [data-style='wally'] .clock-time,
@@ -421,7 +423,7 @@
   [data-style='wally'] .module-btn[data-module='frame'] {
     --hue: var(--pink);
   }
-  [data-style='wally'] .module-btn[data-module='miniapp:study-timer'] {
+  [data-style='wally'] .module-btn[data-module='timer'] {
     --hue: var(--amber);
   }
   [data-style='wally'] .module-svg.ui-icon {
@@ -733,7 +735,8 @@
   [data-style='wally'] .dw.dw-holidays,
   [data-style='wally'] .dw.dw-games,
   [data-style='wally'] .dw.dw-meals,
-  [data-style='wally'] .dw.dw-waste {
+  [data-style='wally'] .dw.dw-waste,
+  [data-style='wally'] .dw.dw-timer {
     --hue: var(--amber);
   }
   [data-style='wally'] .dw.dw-todos,

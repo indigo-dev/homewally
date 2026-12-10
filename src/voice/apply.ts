@@ -4,6 +4,8 @@ import { newLocalEvent, type LocalEvent } from '../lib/localEvents';
 import { newBirthday, type Birthday } from '../lib/birthdays';
 import type { Member } from '../types';
 import { EVERYONE, type CheckTodoRequest, type Command, type DeleteBirthdayRequest, type DeleteEventRequest } from './command';
+import type { ActiveTimer } from '../timer/types';
+import type { AddTimerInput } from '../timer/store';
 import { t, locale } from '../i18n';
 import { fmt } from '../lib/dates';
 
@@ -37,6 +39,8 @@ export interface ApplyDeps {
   birthdays?: Birthday[];
   upsertBirthday?: (b: Birthday) => void;
   removeBirthday?: (id: string) => void;
+  startTimer?: (input: AddTimerInput) => ActiveTimer;
+  cancelTimer?: (id: string) => void;
 }
 
 export interface Line {
@@ -208,7 +212,7 @@ export function findLocalEvent(events: LocalEvent[], req: DeleteEventRequest, me
 }
 
 type Changes = Pick<Command, 'addShopping' | 'checkShopping' | 'addTodos' | 'checkTodos'> &
-  Partial<Pick<Command, 'clearShopping' | 'addEvents' | 'deleteEvents' | 'addBirthdays' | 'deleteBirthdays'>>;
+  Partial<Pick<Command, 'clearShopping' | 'addEvents' | 'deleteEvents' | 'addBirthdays' | 'deleteBirthdays' | 'startTimers'>>;
 
 function findBirthday(list: Birthday[], req: DeleteBirthdayRequest): Birthday | undefined {
   const n = norm(req.name);
@@ -441,6 +445,32 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
     undos.push(() => upsert(found));
     lines.push({ icon: '🗑️', text: t('voice.birthdayDeletedLine', { name: found.name }) });
     speech.push(t('voice.birthdayDeletedSpeech', { name: found.name }));
+  }
+
+  /* start timers */
+  for (const req of cmd.startTimers ?? []) {
+    if (!deps.startTimer) continue;
+    const who = whoOf(deps.members, req.members);
+    const member = who.length === 1 ? who[0] : undefined;
+    const category = req.category ?? 'kitchen';
+    const icon = category === 'focus' ? '🎯' : category === 'family' ? '🏠' : '⏱️';
+    const label = req.label?.trim() || t('timer.defaultLabel');
+    const created = deps.startTimer({
+      label,
+      icon,
+      category,
+      memberId: member?.id ?? '',
+      minutes: req.minutes,
+      autoStart: true,
+      pomodoro: category === 'focus',
+    });
+    if (deps.cancelTimer) {
+      const cancel = deps.cancelTimer;
+      undos.push(() => cancel(created.id));
+    }
+    const forWho = member ? t('voice.forWhom', { names: member.name }) : '';
+    lines.push({ icon: '⏱️', text: t('voice.timerStartedLine', { label: created.label, minutes: req.minutes, who: forWho }) });
+    speech.push(t('voice.timerStartedSpeech', { label: created.label, minutes: req.minutes, who: forWho }));
   }
 
   return {

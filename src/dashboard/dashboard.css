@@ -3471,6 +3471,100 @@
     background: color-mix(in srgb, var(--danger) 18%, transparent);
     color: var(--danger);
   }
+  /* ---- Timer Widget ---- */
+  .w-timer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 100%;
+    min-height: 0;
+  }
+  .w-timer-s {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    text-align: center;
+    min-height: 0;
+  }
+  .w-timer-big {
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  .w-timer-big small {
+    font-size: 0.95rem;
+    margin-left: 2px;
+    color: var(--muted);
+  }
+  .w-timer-s strong {
+    font-size: 0.84rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .w-timer-hero {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: calc(var(--radius) * 0.8);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  }
+  .w-timer-hero-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .w-timer-hero-meta strong {
+    font-size: 0.9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .w-timer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .w-timer-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 9px;
+    border-radius: calc(var(--radius) * 0.72);
+    background: var(--surface-2);
+    border-left: 3px solid var(--t-color, var(--accent));
+    min-width: 0;
+  }
+  .w-timer-row-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .w-timer-row-time {
+    flex: none;
+    font-size: 0.8rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .trn-ring-fg,
     .w-prep-bar i,

@@ -781,6 +781,53 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     ],
   };
 
+  const previewTimer = {
+    members,
+    state: {
+      activeTimers: [
+        {
+          id: 'p-tm1',
+          label: isDe ? 'Nudeln' : 'Pasta',
+          icon: '🍝',
+          category: 'kitchen' as const,
+          memberId: adultA.id,
+          totalSec: 600,
+          remainingSec: 432,
+          endsAt: nowMs + 432_000,
+          paused: false,
+          started: true,
+          done: false,
+        },
+        {
+          id: 'p-tm2',
+          label: isDe ? 'Hausaufgaben' : 'Homework',
+          icon: '📖',
+          category: 'focus' as const,
+          memberId: kidA.id,
+          totalSec: 1800,
+          remainingSec: 1140,
+          endsAt: null,
+          paused: true,
+          started: true,
+          done: false,
+          pomodoro: true,
+        },
+      ],
+      sessions: [
+        {
+          id: 'p-ts1',
+          subject: isDe ? 'Pomodoro' : 'Pomodoro',
+          icon: '🍅',
+          category: 'focus' as const,
+          memberId: kidA.id,
+          who: kidA.name,
+          minutes: 25,
+          at: nowMs - 3_600_000,
+        },
+      ],
+    },
+  };
+
   return {
     events,
     todos,
@@ -800,6 +847,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       meals: previewMeals,
       training: previewTraining,
       study: previewStudy,
+      timer: previewTimer,
       departures: previewDepartures,
       finance: previewFinance,
       prepping: previewPrepping,

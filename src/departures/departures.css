@@ -89,7 +89,7 @@
   /* ---- Live Departure Boards ---- */
   .dep-boards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
     gap: 16px;
     align-items: start;
   }
@@ -105,7 +105,8 @@
   .dep-board-head {
     display: flex;
     align-items: center;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
     padding: 14px 16px;
     background: color-mix(in srgb, var(--accent) 7%, var(--surface-2));
     border-bottom: 1px solid var(--line);
@@ -276,10 +277,12 @@
   }
   .dep-search-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
   .dep-search-row input {
-    flex: 1;
+    flex: 1 1 180px;
+    min-width: 0;
   }
   .dep-search-results {
     display: flex;
@@ -437,7 +440,7 @@
 
   .dep-routes-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
     gap: 16px;
     align-items: start;
   }
@@ -501,7 +504,7 @@
 
   .dep-mode-pills {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr));
     gap: 8px;
   }
   .dep-mode-pill {
@@ -757,7 +760,8 @@
     flex: none;
     display: flex;
     align-items: center;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
     padding: 14px 16px;
     border-bottom: 1px solid var(--line);
   }

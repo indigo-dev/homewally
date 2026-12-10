@@ -30,6 +30,7 @@ import { DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHex
 import { t, useLanguage } from './i18n';
 import { pickLocalized } from './modules/manifest';
 import { useMiniApps } from './modules/miniAppsStore';
+import { ensureTimerWatcher, setTimerMemberNameResolver } from './timer/store';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, settingsTabForModule, toMiniAppModuleId } from './modules/registry';
 
 /** the open module, per device */
@@ -62,6 +63,7 @@ const CycleModule = lazyNamed(() => import('./cycle/CycleModule'), 'CycleModule'
 const MealsModule = lazyNamed(() => import('./meals/MealsModule'), 'MealsModule');
 const TrainingModule = lazyNamed(() => import('./training/TrainingModule'), 'TrainingModule');
 const StudyModule = lazyNamed(() => import('./study/StudyModule'), 'StudyModule');
+const TimerModule = lazyNamed(() => import('./timer/TimerModule'), 'TimerModule');
 const DeparturesModule = lazyNamed(() => import('./departures/DeparturesModule'), 'DeparturesModule');
 const FinanceModule = lazyNamed(() => import('./finance/FinanceModule'), 'FinanceModule');
 const PreppingModule = lazyNamed(() => import('./prepping/PreppingModule'), 'PreppingModule');
@@ -86,6 +88,7 @@ const LAZY = [
   MealsModule,
   TrainingModule,
   StudyModule,
+  TimerModule,
   DeparturesModule,
   FinanceModule,
   PreppingModule,
@@ -111,6 +114,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   meals: MealsModule,
   training: TrainingModule,
   study: StudyModule,
+  timer: TimerModule,
   departures: DeparturesModule,
   finance: FinanceModule,
   prepping: PreppingModule,
@@ -146,6 +150,10 @@ export function App() {
   const power = usePowerSettings();
   const [clockHour, setClockHour] = useState(() => new Date().getHours());
   useEffect(() => onMinute(() => setClockHour(new Date().getHours())), []);
+  useEffect(() => {
+    setTimerMemberNameResolver((id) => members.find((m) => m.id === id)?.name);
+    ensureTimerWatcher();
+  }, [members]);
   const quietNow = isQuietTime(sounds, new Date(2000, 0, 1, clockHour));
   const [asleep, setAsleep] = useState(false);
   const effectiveAsleep = power.sleepEnabled && asleep;
@@ -598,6 +606,12 @@ export function App() {
                 <ModuleHeader title={t('titles.study')} onSettings={() => openSettings(settingsTabForModule('study', miniApps))} />
                 <MemberFilter issues={{}} onIssue={() => {}} allowedIds={miniApps.builtInMembers?.study} />
                 <StudyModule />
+              </>
+            )}
+            {module === 'timer' && (
+              <>
+                <ModuleHeader title={t('titles.timer')} onSettings={() => openSettings(settingsTabForModule('timer', miniApps))} />
+                <TimerModule />
               </>
             )}
             {module === 'departures' && (

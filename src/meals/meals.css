@@ -43,23 +43,39 @@
   .meal-week-nav {
     display: flex;
     align-items: center;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
   }
   .meal-week-nav h3 {
     margin: 0;
     font-size: 1.05rem;
-    min-width: 170px;
+    min-width: 150px;
     text-align: center;
   }
   .meal-week-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
     gap: 12px;
+    align-items: start;
+  }
+  @media (min-width: 1180px) {
+    .meal-week-grid {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+    .meal-day-col {
+      padding: 10px;
+    }
+    .meal-slot-tap {
+      padding: 7px 8px;
+    }
   }
   .meal-day-col {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    min-width: 0;
     padding: 12px;
     border-radius: calc(var(--radius) * 1.15);
     background: var(--surface);
@@ -117,7 +133,7 @@
       border-color 0.18s;
   }
   .meal-slot-card.filled {
-    height: 78px;
+    min-height: 78px;
     border-left: 4px solid var(--mc, var(--accent));
     background: color-mix(in srgb, var(--mc, var(--accent)) 8%, var(--surface-2));
   }
@@ -236,11 +252,13 @@
   }
   .meal-repo-bar {
     display: flex;
-    flex-direction: column;
-    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
   }
   .meal-search {
-    max-width: 420px;
+    flex: 1 1 240px;
+    max-width: 380px;
   }
   .meal-tag-row {
     display: flex;
@@ -249,7 +267,7 @@
   }
   .meal-recipe-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 275px), 1fr));
     gap: 14px;
   }
   .meal-rec-card {
@@ -354,6 +372,7 @@
   }
   .meal-rec-foot {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
     margin-top: auto;
@@ -361,8 +380,7 @@
   }
 
   /* ---- Editor & Picker Modals ---- */
-  .meal-editor,
-  .meal-picker {
+  .meal-editor {
     width: min(640px, 94vw);
   }
   .meal-time-grid {
@@ -491,6 +509,15 @@
     }
     .meal-time-grid {
       grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 520px) {
+    .meal-time-grid {
+      grid-template-columns: 1fr;
+    }
+    .meal-week-nav h3 {
+      min-width: 0;
+      flex: 1 1 120px;
     }
   }
   .meal-detail-col {
@@ -718,6 +745,7 @@
   }
   .meal-ing-add {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
   .meal-ing-amt {
@@ -773,6 +801,23 @@
     gap: 10px;
     padding: 12px 20px;
     border-bottom: 1px solid var(--line);
+  }
+  @media (max-height: 640px) {
+    .meal-picker {
+      max-height: 94vh;
+    }
+    .meal-picker-head {
+      padding: 10px 16px 8px;
+    }
+    .meal-picker-controls {
+      padding: 8px 16px;
+      gap: 7px;
+      max-height: 40vh;
+      overflow-y: auto;
+    }
+    .meal-picker-foot {
+      padding: 8px 16px 10px;
+    }
   }
   .meal-cook-row {
     display: flex;

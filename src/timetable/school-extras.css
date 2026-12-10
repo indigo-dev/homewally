@@ -112,9 +112,10 @@
   }
 
   .sx-exam-stack {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: 12px;
+    align-items: start;
   }
   .sx-exam-rich {
     display: flex;
@@ -136,7 +137,8 @@
   .sx-exam-rich-top {
     display: flex;
     align-items: center;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 8px 12px;
   }
   .sx-exam-title-row {
     display: flex;
@@ -294,14 +296,9 @@
   /* Grades & Motivation Cockpit */
   .sx-grade-hero {
     display: grid;
-    grid-template-columns: minmax(260px, 1.2fr) minmax(240px, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
     gap: 18px;
     align-items: center;
-  }
-  @media (max-width: 780px) {
-    .sx-grade-hero {
-      grid-template-columns: 1fr;
-    }
   }
   .sx-grade-hero-left {
     display: flex;
@@ -506,9 +503,10 @@
   }
 
   .sx-rc-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 12px;
+    align-items: start;
   }
   .sx-rc-card {
     padding: 12px 14px;
@@ -523,7 +521,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
   }
   .sx-rc-right {
     display: flex;
@@ -562,7 +561,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px 10px;
     padding: 6px 10px;
     border-radius: 12px;
     background: var(--surface-2);

@@ -6,6 +6,56 @@ import { createZip, readZip } from './zip';
 
 const encoder = new TextEncoder();
 
+const sampleBundled = vi.hoisted(() => ({
+  manifest: {
+    schemaVersion: 1,
+    id: 'sample-wapp',
+    version: '1.0.0',
+    name: { de: 'Beispiel', en: 'Sample' },
+    description: { de: 'Test', en: 'Test' },
+    icon: '🧩',
+    author: 'HomeWally',
+    entry: 'app.html',
+    permissions: ['storage', 'family:read'],
+    widget: { title: { de: 'Beispiel', en: 'Sample' }, sizes: ['s', 'm'] },
+  },
+}));
+
+vi.mock('virtual:wapps-bundled-catalog', async () => {
+  const { createZip: zip } = await import('./zip');
+  const enc = new TextEncoder();
+  const bytes = zip([
+    { name: 'manifest.json', data: enc.encode(JSON.stringify(sampleBundled.manifest)) },
+    { name: 'app.html', data: enc.encode('<!doctype html><html><body>Sample</body></html>') },
+  ]);
+  return {
+    default: [
+      {
+        manifest: sampleBundled.manifest,
+        official: true,
+        category: 'focus',
+        preview: 'previews/sample-wapp-1.0.0.jpg',
+        bytes: bytes.byteLength,
+      },
+    ],
+  };
+});
+
+vi.mock('virtual:wapps-bundled-archives', async () => {
+  const { createZip: zip } = await import('./zip');
+  const enc = new TextEncoder();
+  const bytes = zip([
+    { name: 'manifest.json', data: enc.encode(JSON.stringify(sampleBundled.manifest)) },
+    { name: 'app.html', data: enc.encode('<!doctype html><html><body>Sample</body></html>') },
+  ]);
+  const b64 = btoa(String.fromCharCode(...bytes));
+  return {
+    default: {
+      'sample-wapp': async () => ({ default: b64 }),
+    },
+  };
+});
+
 describe('HomeWally Wapps manifest & constraints', () => {
   it('validates valid manifests and strips unsafe hosts or invalid permissions', () => {
     const manifest = parseManifest({
@@ -137,17 +187,17 @@ describe('Wapp stores, order, and registry helpers', () => {
     store.setBuiltInMiniAppMembers('meds', ['member-1']);
     lifecycle.uninstallWapp('meds');
     expect(store.miniAppsStore.get().builtInMembers?.meds).toEqual(['member-1']);
-    await store.installBundledWapp('study-timer', []);
-    store.writeMiniAppStateKey('study-timer', 'sessions', 3);
-    store.updateMiniAppWidget('study-timer', { metric: '25' });
-    lifecycle.uninstallWapp('miniapp:study-timer');
-    expect(installed('miniapp:study-timer')).toBe(false);
-    expect(store.miniAppWidgetStore.get()['study-timer']).toBeUndefined();
-    store.updateBundledWappPermissions('study-timer', []);
-    expect(installed('miniapp:study-timer')).toBe(false);
-    await store.installBundledWapp('study-timer', []);
-    expect(installed('miniapp:study-timer')).toBe(true);
-    expect(store.readMiniAppState('study-timer')).toEqual({ sessions: 3 });
+    await store.installBundledWapp('sample-wapp', []);
+    store.writeMiniAppStateKey('sample-wapp', 'sessions', 3);
+    store.updateMiniAppWidget('sample-wapp', { metric: '25' });
+    lifecycle.uninstallWapp('miniapp:sample-wapp');
+    expect(installed('miniapp:sample-wapp')).toBe(false);
+    expect(store.miniAppWidgetStore.get()['sample-wapp']).toBeUndefined();
+    store.updateBundledWappPermissions('sample-wapp', []);
+    expect(installed('miniapp:sample-wapp')).toBe(false);
+    await store.installBundledWapp('sample-wapp', []);
+    expect(installed('miniapp:sample-wapp')).toBe(true);
+    expect(store.readMiniAppState('sample-wapp')).toEqual({ sessions: 3 });
   });
 
   it('tracks built-in toggles, external widget snapshots, and module ordering safely', async () => {
@@ -206,12 +256,12 @@ describe('Wapp stores, order, and registry helpers', () => {
 
   it('reports optional permissions not yet granted for an installed Wapp', async () => {
     const store = await import('./miniAppsStore');
-    await store.installBundledWapp('study-timer', []);
-    const withoutFamily = store.miniAppsStore.get().installed.find((item) => item.manifest.id === 'study-timer')!;
+    await store.installBundledWapp('sample-wapp', []);
+    const withoutFamily = store.miniAppsStore.get().installed.find((item) => item.manifest.id === 'sample-wapp')!;
     expect(store.missingWappPermissions(withoutFamily)).toEqual(['family:read']);
 
-    store.updateBundledWappPermissions('study-timer', ['family:read']);
-    const withFamily = store.miniAppsStore.get().installed.find((item) => item.manifest.id === 'study-timer')!;
+    store.updateBundledWappPermissions('sample-wapp', ['family:read']);
+    const withFamily = store.miniAppsStore.get().installed.find((item) => item.manifest.id === 'sample-wapp')!;
     expect(store.missingWappPermissions(withFamily)).toEqual([]);
   });
 });

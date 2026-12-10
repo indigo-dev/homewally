@@ -11,6 +11,7 @@ import { cycleSettingsStore, cycleStore } from './cycle';
 import { mealsSettingsStore, mealsStore } from './meals';
 import { trainingSettingsStore, trainingStore } from './training';
 import { studySettingsStore, studyStore } from './study';
+import { timerSettingsStore, timerStore } from '../timer/store';
 import { departuresStore } from './departures';
 import { financeSettingsStore, financeStore } from './finance';
 import { preppingSettingsStore, preppingStore } from './prepping';
@@ -47,6 +48,8 @@ export interface BackupData {
   trainingSettings?: unknown;
   study?: unknown;
   studySettings?: unknown;
+  timer?: unknown;
+  timerSettings?: unknown;
   departures?: unknown;
   finance?: unknown;
   financeSettings?: unknown;
@@ -108,6 +111,8 @@ export function buildBackup(cfg: AppConfig) {
       trainingSettings: trainingSettingsStore.get(),
       study: studyStore.get(),
       studySettings: studySettingsStore.get(),
+      timer: timerStore.get(),
+      timerSettings: timerSettingsStore.get(),
       departures: departuresStore.get(),
       finance: financeStore.get(),
       financeSettings: financeSettingsStore.get(),
@@ -218,6 +223,8 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('trainingSettings' in d) data.trainingSettings = d.trainingSettings;
   if ('study' in d) data.study = d.study;
   if ('studySettings' in d) data.studySettings = d.studySettings;
+  if ('timer' in d) data.timer = d.timer;
+  if ('timerSettings' in d) data.timerSettings = d.timerSettings;
   if ('departures' in d) data.departures = d.departures;
   if ('finance' in d) data.finance = d.finance;
   if ('financeSettings' in d) data.financeSettings = d.financeSettings;
@@ -296,6 +303,8 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('trainingSettings' in d) trainingSettingsStore.restore(d.trainingSettings);
   if ('study' in d) studyStore.restore(d.study);
   if ('studySettings' in d) studySettingsStore.restore(d.studySettings);
+  if ('timer' in d) timerStore.restore(d.timer);
+  if ('timerSettings' in d) timerSettingsStore.restore(d.timerSettings);
   if ('departures' in d) departuresStore.restore(d.departures);
   if ('finance' in d) financeStore.restore(d.finance);
   if ('financeSettings' in d) financeSettingsStore.restore(d.financeSettings);

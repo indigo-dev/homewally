@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  addTimer,
+  cancelTimer,
+  checkTimerCompletions,
+  deleteTimerSession,
+  dismissTimer,
+  extendTimer,
+  finishTimer,
+  fmtTimerClock,
+  migrateLegacyStudyTimer,
+  parseTimerSettings,
+  parseTimerState,
+  pruneTimerMember,
+  remainingSecondsOf,
+  timerSettingsStore,
+  timerStore,
+  toggleTimer,
+} from './store';
+
+describe('timer store & helpers', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    timerStore.restore(undefined);
+    timerSettingsStore.restore(undefined);
+  });
+
+  it('adds, starts, pauses, extends and completes a timer', () => {
+    const t0 = 1_700_000_000_000;
+    const item = addTimer({ label: 'Nudeln', icon: '🍝', category: 'kitchen', memberId: 'm1', minutes: 10 }, t0);
+    expect(item.paused).toBe(true);
+    expect(item.started).toBe(false);
+    expect(remainingSecondsOf(item, t0)).toBe(600);
+    expect(fmtTimerClock(600)).toBe('10:00');
+    expect(fmtTimerClock(3661)).toBe('1:01:01');
+
+    // Start running
+    toggleTimer(item.id, t0);
+    const running = timerStore.get().activeTimers[0];
+    expect(running.paused).toBe(false);
+    expect(running.started).toBe(true);
+    expect(remainingSecondsOf(running, t0 + 120_000)).toBe(480);
+
+    // Extend by +5m
+    extendTimer(item.id, 300);
+    expect(remainingSecondsOf(timerStore.get().activeTimers[0], t0 + 120_000)).toBe(780);
+
+    // Pause
+    toggleTimer(item.id, t0 + 120_000);
+    const paused = timerStore.get().activeTimers[0];
+    expect(paused.paused).toBe(true);
+    expect(paused.remainingSec).toBe(780);
+
+    // Resume and let it elapse
+    toggleTimer(item.id, t0 + 200_000);
+    const finished = checkTimerCompletions(t0 + 200_000 + 780_000 + 1000, (id) => (id === 'm1' ? 'Anna' : undefined));
+    expect(finished).toHaveLength(1);
+    expect(timerStore.get().activeTimers[0].done).toBe(true);
+    expect(timerStore.get().sessions).toHaveLength(1);
+    expect(timerStore.get().sessions[0]).toMatchObject({ subject: 'Nudeln', memberId: 'm1', who: 'Anna', minutes: 15 });
+
+    // Dismiss finished timer
+    dismissTimer(item.id);
+    expect(timerStore.get().activeTimers).toHaveLength(0);
+  });
+
+  it('finishes early, cancels timers, deletes sessions and prunes deleted members', () => {
+    const t0 = 1_700_000_000_000;
+    const a = addTimer({ label: 'Mathe', icon: '📐', category: 'focus', memberId: 'kid1', minutes: 25, autoStart: true }, t0);
+    const b = addTimer({ label: 'Tee', icon: '🫖', category: 'kitchen', memberId: 'kid1', minutes: 3, autoStart: false }, t0);
+
+    finishTimer(a.id, 'Max', t0 + 10 * 60_000);
+    expect(timerStore.get().activeTimers).toHaveLength(1);
+    expect(timerStore.get().sessions[0]).toMatchObject({ subject: 'Mathe', memberId: 'kid1', minutes: 10 });
+
+    pruneTimerMember('kid1');
+    expect(timerStore.get().activeTimers[0].memberId).toBe('');
+    expect(timerStore.get().sessions[0].memberId).toBe('');
+
+    cancelTimer(b.id);
+    expect(timerStore.get().activeTimers).toHaveLength(0);
+
+    deleteTimerSession(timerStore.get().sessions[0].id);
+    expect(timerStore.get().sessions).toHaveLength(0);
+  });
+
+  it('parses invalid/legacy input safely and migrates fc.miniapp.study-timer', () => {
+    expect(parseTimerState(null)).toEqual({ activeTimers: [], sessions: [] });
+    expect(parseTimerSettings({ defaultCategory: 'invalid', autoStart: true })).toEqual({
+      defaultCategory: 'kitchen',
+      autoStart: true,
+      announceOnFinish: true,
+    });
+
+    localStorage.clear();
+    localStorage.setItem(
+      'fc.miniapp.study-timer',
+      JSON.stringify({
+        activeTimers: [{ id: 'old-1', label: 'Pizza', icon: '🍕', category: 'kitchen', totalSec: 900, remainingSec: 900, paused: true }],
+        sessions: [{ id: 'old-s1', subject: 'Pomodoro', icon: '🍅', category: 'focus', minutes: 25, at: 1_700_000_000_000 }],
+      }),
+    );
+    expect(migrateLegacyStudyTimer()).toBe(true);
+    const migrated = parseTimerState(JSON.parse(localStorage.getItem('fc.timer')!));
+    expect(migrated.activeTimers).toHaveLength(1);
+    expect(migrated.activeTimers[0].label).toBe('Pizza');
+    expect(migrated.sessions).toHaveLength(1);
+    // Second run is a no-op since fc.timer already exists
+    expect(migrateLegacyStudyTimer()).toBe(false);
+  });
+});

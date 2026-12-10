@@ -84,6 +84,14 @@ export interface DeleteBirthdayRequest {
   name: string;
 }
 
+/** "Stell einen Timer auf 10 Minuten Nudeln" */
+export interface StartTimerRequest {
+  minutes: number;
+  label?: string;
+  category?: 'kitchen' | 'focus' | 'family';
+  members: string[];
+}
+
 export interface WeatherRequest {
   /** YYYY-MM-DD */
   date: string;
@@ -142,6 +150,7 @@ export interface Command {
   deleteEvents: DeleteEventRequest[];
   addBirthdays: AddBirthdayRequest[];
   deleteBirthdays: DeleteBirthdayRequest[];
+  startTimers: StartTimerRequest[];
   askWeather: WeatherRequest[];
   askEvents: EventsRequest[];
   askShopping: boolean;
@@ -270,6 +279,19 @@ export const COMMAND_SCHEMA = {
         required: ['name'],
       },
     },
+    startTimers: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          minutes: { type: 'INTEGER' },
+          label: { type: 'STRING' },
+          category: { type: 'STRING', enum: ['kitchen', 'focus', 'family'] },
+          members: NAMES,
+        },
+        required: ['minutes'],
+      },
+    },
     askWeather: {
       type: 'ARRAY',
       items: { type: 'OBJECT', properties: { date: DATE, place: { type: 'STRING' } }, required: ['date'] },
@@ -342,7 +364,7 @@ const quoted = (xs: string[], none: string) => (xs.length ? xs.map((x) => `"${x}
 function germanPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('de-DE', { weekday: 'long' });
   return [
-    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, WG-Plan/Putzplan, Wetter, Stundenplan, Fotos, Spiele).',
+    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, WG-Plan/Putzplan, Wetter, Stundenplan, Fotos, Spiele).',
     'Du bekommst eine kurze deutsche Sprachaufnahme (oder Text) und füllst daraus die Antwort-Struktur.',
     '',
     `Heute ist ${weekday}, der ${ymd(ctx.now)}, ${pad(ctx.now.getHours())}:${pad(ctx.now.getMinutes())} Uhr.`,
@@ -356,7 +378,7 @@ function germanPrompt(ctx: VoiceContext): string {
     ...(ctx.miniApps?.length ? [`Installierte HomeWally Wally Apps (Wapps): ${list(ctx.miniApps, 'keine')}.`] : []),
     '',
     'Es gibt drei Arten von Bitten – halte sie streng auseinander:',
-    '1. ÄNDERN (Einkaufsliste, To-dos, lokaler Familienkalender, Geburtstagskalender)',
+    '1. ÄNDERN (Einkaufsliste, To-dos, lokaler Familienkalender, Geburtstagskalender, Timer starten)',
     '2. FRAGEN ("was steht …", "welche …", "wie wird …", "lies … vor", "was hat …"): Antwort wird vorgelesen, nichts geöffnet.',
     '3. ZEIGEN ("zeig …", "öffne …", "geh in …", "wechsle zu …", "starte <Spiel>", "spiel …"): nur die Anzeige wechseln, nichts vorlesen.',
     'Nur wenn ausdrücklich beides verlangt wird ("zeig mir die Einkaufsliste und lies sie vor"), FRAGEN und ZEIGEN füllen.',
@@ -383,6 +405,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- addBirthdays: Geburtstage in den eigenen Geburtstagskalender eintragen ("Oma Hilde hat am 14. Mai Geburtstag", "trag Pauls Geburtstag am 3.10.1988 ein").',
     '  Immer ganztägig und keiner Familienperson zugeordnet – NICHT addEvents verwenden! name = Name der Person, day (1–31), month (1–12), optional year (4-stellig).',
     '- deleteBirthdays: Geburtstag aus dem Geburtstagskalender löschen ("lösch den Geburtstag von Paul") – name wie bei den Geburtstagen.',
+    '- startTimers: Timer stellen/starten ("stell einen Timer auf 10 Minuten Nudeln", "starte einen 25 Minuten Pomodoro für Max", "Eieruhr auf 6 Minuten"). minutes (1–180), optional label, category (kitchen, focus, family) und members.',
     '- askWeather: Fragen zum Wetter, ein Eintrag pro Tag. place nur, wenn ein Ort genannt wird.',
     '- askEvents: Fragen zu Terminen ("was steht morgen an?"). Zeiträume als from/to, z. B. "diese Woche" = heute bis Sonntag.',
     '  members nur, wenn nach bestimmten Personen gefragt wird, sonst leer (= ganze Familie).',
@@ -411,6 +434,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
     '  „Öffne die Notfallvorsorge“, „Zeig unsere Vorräte“, „Was tun bei Stromausfall?“ → show.module "prepping".',
     '  „Öffne den WG-Plan“, „Zeig den Putzplan“, „Wer muss putzen?“ → show.module "flatshare".',
+    '  „Öffne den Timer“, „Zeig meine Timer“ → show.module "timer".',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -420,7 +444,7 @@ function germanPrompt(ctx: VoiceContext): string {
 function englishPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('en-GB', { weekday: 'long' });
   return [
-    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, departures, expenses, emergency prep/prepping, flatshare/cleaning rota, weather, timetable, photos, games).',
+    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, timer, departures, expenses, emergency prep/prepping, flatshare/cleaning rota, weather, timetable, photos, games).',
     'You get a short voice recording (or text), usually in English, and fill in the answer structure from it.',
     'Write all texts you produce (to-do texts, new item names, reply) in English.',
     '',
@@ -435,7 +459,7 @@ function englishPrompt(ctx: VoiceContext): string {
     ...(ctx.miniApps?.length ? [`Installed HomeWally Wally Apps (Wapps): ${list(ctx.miniApps, 'none')}.`] : []),
     '',
     'There are three kinds of request – keep them strictly apart:',
-    '1. CHANGE (shopping list, to-dos, local family calendar, birthdays calendar)',
+    '1. CHANGE (shopping list, to-dos, local family calendar, birthdays calendar, start timers)',
     '2. ASK ("what\'s on …", "which …", "how will …", "read … out", "what does … have"): the answer is read aloud, nothing is opened.',
     '3. SHOW ("show …", "open …", "go to …", "switch to …", "start <game>", "play …"): only change the screen, read nothing aloud.',
     'Fill both ASK and SHOW only if both are asked for explicitly ("show me the shopping list and read it out").',
@@ -462,6 +486,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- addBirthdays: add birthdays to the dedicated birthdays calendar ("Grandma\'s birthday is May 14", "add Paul\'s birthday on 3 October 1988").',
     "  Always all-day and not assigned to any family member – do NOT use addEvents! name = person's name, day (1–31), month (1–12), optional 4-digit year.",
     '- deleteBirthdays: remove a birthday ("delete Paul\'s birthday") – name close to the stored birthdays.',
+    '- startTimers: set/start a timer ("set a 10 minute pasta timer", "start a 25 minute Pomodoro for Max", "set a timer for 6 minutes"). minutes (1–180), optional label, category (kitchen, focus, family), and members.',
     '- askWeather: questions about the weather, one entry per day. place only if a place is mentioned.',
     '- askEvents: questions about events ("what\'s on tomorrow?"). Periods as from/to, e.g. "this week" = today to Sunday.',
     '  members only if the question is about certain people, otherwise empty (= whole family).',
@@ -490,6 +515,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
     '  “Open emergency prep”, “Show emergency supplies”, “What to do in a power outage?” → show.module "prepping".',
     '  “Open flatshare”, “Show the cleaning rota”, “Who is on cleaning duty?” → show.module "flatshare".',
+    '  “Open the timer”, “Show my timers” → show.module "timer".',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',
@@ -613,6 +639,19 @@ export function parseCommand(raw: unknown): Command {
   const deleteBirthdays = objs(r.deleteBirthdays)
     .map((b): DeleteBirthdayRequest => ({ name: str(b.name) }))
     .filter((b) => b.name);
+  const startTimers = objs(r.startTimers)
+    .map((tm): StartTimerRequest => {
+      const minutes = typeof tm.minutes === 'number' && Number.isFinite(tm.minutes) ? Math.round(tm.minutes) : 0;
+      const cat = str(tm.category);
+      const category = cat === 'kitchen' || cat === 'focus' || cat === 'family' ? cat : undefined;
+      return {
+        minutes: Math.min(Math.max(minutes, 0), 180),
+        label: str(tm.label) || undefined,
+        category,
+        members: strs(tm.members),
+      };
+    })
+    .filter((tm) => tm.minutes >= 1);
   const askWeather = objs(r.askWeather)
     .map((w): WeatherRequest => ({ date: str(w.date), place: str(w.place) || undefined }))
     .filter((w) => isYmd(w.date));
@@ -639,6 +678,7 @@ export function parseCommand(raw: unknown): Command {
     deleteEvents,
     addBirthdays,
     deleteBirthdays,
+    startTimers,
     askWeather,
     askEvents,
     askShopping: r.askShopping === true,
@@ -667,6 +707,7 @@ export const isEmpty = (c: Command) =>
   !c.deleteEvents.length &&
   !c.addBirthdays.length &&
   !c.deleteBirthdays.length &&
+  !c.startTimers.length &&
   !c.askWeather.length &&
   !c.askEvents.length &&
   !c.askShopping &&

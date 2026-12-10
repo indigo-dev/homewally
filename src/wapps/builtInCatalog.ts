@@ -14,6 +14,7 @@ export const builtInCategories = {
   meals: 'home',
   training: 'focus',
   study: 'focus',
+  timer: 'focus',
   departures: 'utilities',
   finance: 'family',
   prepping: 'home',

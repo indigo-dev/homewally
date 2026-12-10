@@ -174,9 +174,21 @@
   }
 
   /* ── Allowance Plan Cards ── */
+  .fin-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .fin-split-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
   .finance-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
     gap: 14px;
     list-style: none;
     padding: 0;
@@ -503,7 +515,7 @@
   /* ── Earnable Chores ── */
   .fin-bonus-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
     gap: 12px;
   }
   .fin-bonus-card {
@@ -791,12 +803,34 @@
 
   /* ── Toast & Empty & Editor ── */
   .finance-toast {
+    position: sticky;
+    bottom: 8px;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
     align-self: flex-start;
     padding: 10px 14px;
     border-radius: var(--radius);
     background: var(--sheet, var(--surface));
     border: 1px solid var(--line);
     box-shadow: var(--shadow);
+  }
+  @media (max-width: 1020px) {
+    .fin-split {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 560px) {
+    .finance-tabs button {
+      min-height: 40px;
+      padding: 0 10px;
+      font-size: 0.86rem;
+    }
+    .fin-tx-date {
+      min-width: 0;
+    }
   }
   .finance-empty {
     display: grid;

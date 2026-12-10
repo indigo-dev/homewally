@@ -260,6 +260,13 @@
     border-radius: 12px;
     padding: 3px;
     gap: 2px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .segmented::-webkit-scrollbar {
+    display: none;
   }
   .segmented > button,
   .segmented > .seg-days {
@@ -268,6 +275,8 @@
     border-radius: 9px;
     font-weight: 600;
     color: var(--muted);
+    flex-shrink: 0;
+    white-space: nowrap;
   }
   .segmented > .active {
     background: var(--surface);
@@ -1072,6 +1081,8 @@
     display: grid;
     grid-template-columns: 170px 1fr;
     gap: 12px;
+    max-width: 960px;
+    margin-inline: auto;
     padding: 14px 0;
     -webkit-touch-callout: none;
     user-select: none;
@@ -1333,6 +1344,7 @@
   .modal-actions {
     display: flex;
     justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 12px;
   }
@@ -1475,9 +1487,18 @@
   .event-editor-actions {
     margin-top: 2px;
   }
+  .event-editor-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+  }
   @media (max-width: 520px) {
     .event-editor-grid,
-    .event-editor-grid.timed {
+    .event-editor-grid.timed,
+    .event-editor-grid.bday-dates {
       grid-template-columns: 1fr;
     }
   }
@@ -2434,8 +2455,13 @@
   }
   .field-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 12px;
+  }
+  @media (max-width: 520px) {
+    .field-row {
+      grid-template-columns: 1fr;
+    }
   }
   .row-actions {
     display: flex;
@@ -2637,6 +2663,10 @@
     }
   }
   @media (max-width: 520px) {
+    .segmented > button {
+      padding: 0 11px;
+      font-size: 0.88rem;
+    }
     /* six view tabs have to fit on a phone */
     .cal-bar > .segmented {
       gap: 0;

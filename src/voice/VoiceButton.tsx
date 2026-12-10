@@ -9,6 +9,7 @@ import { requestCalendar } from '../lib/calendarNav';
 import { requestTimetable } from '../lib/timetableNav';
 import { requestGame } from '../lib/gamesNav';
 import { setPlayer, useGamesSettings } from '../games/store';
+import { addTimer, cancelTimer } from '../timer/store';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { pickLocalized } from '../modules/manifest';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
@@ -266,6 +267,8 @@ export function VoiceButton({
       birthdays: bdays.birthdays,
       upsertBirthday: bdays.upsert,
       removeBirthday: bdays.remove,
+      startTimer: addTimer,
+      cancelTimer,
     });
 
     let shown: string | undefined;

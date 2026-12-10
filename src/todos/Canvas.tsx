@@ -239,7 +239,7 @@ export function Canvas({
   let planeH = 0;
   for (const t of visible) {
     const p = live?.id === t.id ? live : posOf(t);
-    planeW = Math.max(planeW, p.x + NOTE_W * p.size);
+    planeW = Math.max(planeW, p.x + NOTE_W * p.size + PAD);
     planeH = Math.max(planeH, p.y + NOTE_H * p.size + PAD);
   }
 

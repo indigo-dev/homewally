@@ -13,6 +13,7 @@ export type ToggleableBuiltInId =
   | 'meals'
   | 'training'
   | 'study'
+  | 'timer'
   | 'departures'
   | 'finance'
   | 'prepping'
@@ -30,6 +31,7 @@ export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = [
   'meals',
   'training',
   'study',
+  'timer',
   'departures',
   'finance',
   'prepping',
@@ -46,6 +48,7 @@ const DEFAULT_DISABLED_BUILTINS: ReadonlySet<ToggleableBuiltInId> = new Set([
   'meals',
   'training',
   'study',
+  'timer',
   'departures',
   'finance',
   'prepping',
@@ -110,14 +113,21 @@ export function parseMiniAppsState(raw: unknown): MiniAppsState {
   }
   const installed: InstalledMiniApp[] = [];
   const seen = new Set<string>();
+  let hadLegacyStudyTimer = false;
   if (Array.isArray(r.installed)) {
     for (const item of r.installed) {
+      if (isRecord(item) && isRecord(item.manifest) && item.manifest.id === 'study-timer' && item.enabled !== false) {
+        hadLegacyStudyTimer = true;
+      }
       const parsed = parseInstalled(item);
       if (parsed && !seen.has(parsed.manifest.id)) {
         seen.add(parsed.manifest.id);
         installed.push(parsed);
       }
     }
+  }
+  if (hadLegacyStudyTimer && builtInEnabled.timer === undefined) {
+    builtInEnabled.timer = true;
   }
   return Object.keys(builtInMembers).length > 0 ? { builtInEnabled, builtInMembers, installed } : { builtInEnabled, installed };
 }

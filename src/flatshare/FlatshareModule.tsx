@@ -599,150 +599,152 @@ export function FlatshareModule() {
               </section>
             )}
 
-            {/* Shared WG Basics / Supplies */}
-            <section className="wg-card">
-              <div className="wg-card-head">
-                <div>
-                  <h3>🧻 {t('flatshare.suppliesTitle')}</h3>
-                  <span className="muted small">{t('flatshare.suppliesHint')}</span>
-                </div>
-              </div>
-
-              <div className="wg-supply-grid">
-                {state.supplies.map((s) => (
-                  <div key={s.id} className={`wg-supply-tile ${s.status}`}>
-                    <button
-                      type="button"
-                      className="wg-supply-main"
-                      onClick={() => {
-                        const next = toggleSupply(s.id);
-                        playSound(next === 'ok' ? 'todoDone' : 'shopPop');
-                        haptic('tap');
-                      }}
-                    >
-                      <span className="wg-supply-emoji" aria-hidden>
-                        {s.emoji}
-                      </span>
-                      <div className="wg-supply-text">
-                        <strong>{s.name}</strong>
-                        <span className={`wg-supply-status ${s.status}`}>
-                          {s.status === 'low' ? `⚠ ${t('flatshare.supplyLow')}` : `✓ ${t('flatshare.supplyOk')}`}
-                        </span>
-                      </div>
-                    </button>
-                    <div className="wg-supply-btns">
-                      {s.status === 'low' && hasShopping && (
-                        <button
-                          type="button"
-                          className="btn small"
-                          title={t('flatshare.toShoppingBtn')}
-                          onClick={() => sendSupplyToShopping(s.id, s.name)}
-                        >
-                          🛒
-                        </button>
-                      )}
-                      <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
-                        ✕
-                      </button>
-                    </div>
+            <div className="wg-board-split">
+              {/* Shared WG Basics / Supplies */}
+              <section className="wg-card">
+                <div className="wg-card-head">
+                  <div>
+                    <h3>🧻 {t('flatshare.suppliesTitle')}</h3>
+                    <span className="muted small">{t('flatshare.suppliesHint')}</span>
                   </div>
-                ))}
-              </div>
-
-              <form
-                className="wg-inline-add"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newSupplyName.trim()) return;
-                  addSupply(newSupplyName, '🧴');
-                  setNewSupplyName('');
-                  playSound('eventSaved');
-                  haptic('tap');
-                }}
-              >
-                <input
-                  type="text"
-                  value={newSupplyName}
-                  onChange={(e) => setNewSupplyName(e.target.value)}
-                  placeholder={t('flatshare.addSupplyPlaceholder')}
-                />
-                <button type="submit" className="btn" disabled={!newSupplyName.trim()}>
-                  + {t('common.add')}
-                </button>
-              </form>
-            </section>
-
-            {/* WG House Rules & Info */}
-            <section className="wg-card">
-              <div className="wg-card-head">
-                <div>
-                  <h3>📋 {t('flatshare.rulesTitle')}</h3>
-                  <span className="muted small">{t('flatshare.rulesHint')}</span>
                 </div>
-              </div>
 
-              {state.rules.length > 0 && (
-                <div className="wg-rules-grid">
-                  {state.rules.map((r) => (
-                    <article key={r.id} className="wg-rule-card">
-                      <span className="wg-rule-emoji" aria-hidden>
-                        {r.emoji}
-                      </span>
-                      <div className="wg-rule-text">
-                        <strong>{r.title}</strong>
-                        {r.body && <p className="muted small">{r.body}</p>}
-                      </div>
-                      <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeRule(r.id)}>
-                        ✕
+                <div className="wg-supply-grid">
+                  {state.supplies.map((s) => (
+                    <div key={s.id} className={`wg-supply-tile ${s.status}`}>
+                      <button
+                        type="button"
+                        className="wg-supply-main"
+                        onClick={() => {
+                          const next = toggleSupply(s.id);
+                          playSound(next === 'ok' ? 'todoDone' : 'shopPop');
+                          haptic('tap');
+                        }}
+                      >
+                        <span className="wg-supply-emoji" aria-hidden>
+                          {s.emoji}
+                        </span>
+                        <div className="wg-supply-text">
+                          <strong>{s.name}</strong>
+                          <span className={`wg-supply-status ${s.status}`}>
+                            {s.status === 'low' ? `⚠ ${t('flatshare.supplyLow')}` : `✓ ${t('flatshare.supplyOk')}`}
+                          </span>
+                        </div>
                       </button>
-                    </article>
+                      <div className="wg-supply-btns">
+                        {s.status === 'low' && hasShopping && (
+                          <button
+                            type="button"
+                            className="btn small"
+                            title={t('flatshare.toShoppingBtn')}
+                            onClick={() => sendSupplyToShopping(s.id, s.name)}
+                          >
+                            🛒
+                          </button>
+                        )}
+                        <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
+                          ✕
+                        </button>
+                      </div>
+                    </div>
                   ))}
                 </div>
-              )}
 
-              <form
-                className="wg-rule-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newRuleTitle.trim()) return;
-                  upsertRule({ title: newRuleTitle, body: newRuleBody, emoji: newRuleEmoji });
-                  setNewRuleTitle('');
-                  setNewRuleBody('');
-                  playSound('eventSaved');
-                  haptic('tap');
-                }}
-              >
-                <div className="wg-emoji-row">
-                  {RULE_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      className={`wg-emoji-btn ${newRuleEmoji === em ? 'on' : ''}`}
-                      onClick={() => setNewRuleEmoji(em)}
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
-                <div className="wg-rule-inputs">
+                <form
+                  className="wg-inline-add"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newSupplyName.trim()) return;
+                    addSupply(newSupplyName, '🧴');
+                    setNewSupplyName('');
+                    playSound('eventSaved');
+                    haptic('tap');
+                  }}
+                >
                   <input
                     type="text"
-                    value={newRuleTitle}
-                    onChange={(e) => setNewRuleTitle(e.target.value)}
-                    placeholder={t('flatshare.ruleTitlePlaceholder')}
+                    value={newSupplyName}
+                    onChange={(e) => setNewSupplyName(e.target.value)}
+                    placeholder={t('flatshare.addSupplyPlaceholder')}
                   />
-                  <input
-                    type="text"
-                    value={newRuleBody}
-                    onChange={(e) => setNewRuleBody(e.target.value)}
-                    placeholder={t('flatshare.ruleBodyPlaceholder')}
-                  />
-                  <button type="submit" className="btn" disabled={!newRuleTitle.trim()}>
-                    + {t('common.add')}
+                  <button type="submit" className="btn" disabled={!newSupplyName.trim()}>
+                    {t('common.add')}
                   </button>
+                </form>
+              </section>
+
+              {/* WG House Rules & Info */}
+              <section className="wg-card">
+                <div className="wg-card-head">
+                  <div>
+                    <h3>📋 {t('flatshare.rulesTitle')}</h3>
+                    <span className="muted small">{t('flatshare.rulesHint')}</span>
+                  </div>
                 </div>
-              </form>
-            </section>
+
+                {state.rules.length > 0 && (
+                  <div className="wg-rules-grid">
+                    {state.rules.map((r) => (
+                      <article key={r.id} className="wg-rule-card">
+                        <span className="wg-rule-emoji" aria-hidden>
+                          {r.emoji}
+                        </span>
+                        <div className="wg-rule-text">
+                          <strong>{r.title}</strong>
+                          {r.body && <p className="muted small">{r.body}</p>}
+                        </div>
+                        <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeRule(r.id)}>
+                          ✕
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                )}
+
+                <form
+                  className="wg-rule-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newRuleTitle.trim()) return;
+                    upsertRule({ title: newRuleTitle, body: newRuleBody, emoji: newRuleEmoji });
+                    setNewRuleTitle('');
+                    setNewRuleBody('');
+                    playSound('eventSaved');
+                    haptic('tap');
+                  }}
+                >
+                  <div className="wg-emoji-row">
+                    {RULE_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        className={`wg-emoji-btn ${newRuleEmoji === em ? 'on' : ''}`}
+                        onClick={() => setNewRuleEmoji(em)}
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="wg-rule-inputs">
+                    <input
+                      type="text"
+                      value={newRuleTitle}
+                      onChange={(e) => setNewRuleTitle(e.target.value)}
+                      placeholder={t('flatshare.ruleTitlePlaceholder')}
+                    />
+                    <input
+                      type="text"
+                      value={newRuleBody}
+                      onChange={(e) => setNewRuleBody(e.target.value)}
+                      placeholder={t('flatshare.ruleBodyPlaceholder')}
+                    />
+                    <button type="submit" className="btn" disabled={!newRuleTitle.trim()}>
+                      {t('common.add')}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            </div>
           </div>
         )}
       </div>

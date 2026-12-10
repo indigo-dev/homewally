@@ -377,89 +377,93 @@ export function StudyModule() {
         {/* Tab 3: Pomodoro Focus Timer */}
         {tab === 'focus' && (
           <section className="std-card std-focus-card">
-            <div className="std-focus-presets">
-              {FOCUS_PRESETS.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`chip ${!isBreak && focusMinutes === m ? 'on' : ''}`}
-                  onClick={() => selectPreset(m, false)}
-                >
-                  🎯 {m} min
-                </button>
-              ))}
-              {BREAK_PRESETS.map((m) => (
-                <button
-                  key={`b-${m}`}
-                  type="button"
-                  className={`chip ${isBreak && focusMinutes === m ? 'on' : ''}`}
-                  onClick={() => selectPreset(m, true)}
-                >
-                  ☕ {m} min
-                </button>
-              ))}
+            <div className="std-focus-ring">
+              <svg className={`std-timer-svg ${isBreak ? 'break' : ''}`} width="210" height="210" viewBox="0 0 210 210" aria-hidden>
+                <circle className="std-ring-bg" cx="105" cy="105" r="86" strokeWidth="10" />
+                <circle
+                  className="std-ring-fg"
+                  cx="105"
+                  cy="105"
+                  r="86"
+                  strokeWidth="10"
+                  strokeDasharray={timerCirc}
+                  strokeDashoffset={timerOffset}
+                />
+                <text x="105" y="114" textAnchor="middle" className="std-timer-txt">
+                  {fmtClock(remainingSec)}
+                </text>
+                <text x="105" y="138" textAnchor="middle" className="std-timer-sub">
+                  {isBreak ? t('study.breakMode') : t('study.focusMode')}
+                </text>
+              </svg>
             </div>
 
-            {scoped.courses.length > 0 && !isBreak && (
-              <div className="std-pill-row" style={{ justifyContent: 'center' }}>
-                <button type="button" className={`chip small ${focusCourseId === '' ? 'on' : ''}`} onClick={() => setFocusCourseId('')}>
-                  {t('study.focusGeneral')}
-                </button>
-                {scoped.courses.map((c) => (
+            <div className="std-focus-panel">
+              <div className="std-focus-presets">
+                {FOCUS_PRESETS.map((m) => (
                   <button
-                    key={c.id}
+                    key={m}
                     type="button"
-                    className={`chip small ${focusCourseId === c.id ? 'on' : ''}`}
-                    style={{ borderColor: focusCourseId === c.id ? c.color : undefined }}
-                    onClick={() => setFocusCourseId(c.id)}
+                    className={`chip ${!isBreak && focusMinutes === m ? 'on' : ''}`}
+                    onClick={() => selectPreset(m, false)}
                   >
-                    {c.short}
+                    🎯 {m} min
+                  </button>
+                ))}
+                {BREAK_PRESETS.map((m) => (
+                  <button
+                    key={`b-${m}`}
+                    type="button"
+                    className={`chip ${isBreak && focusMinutes === m ? 'on' : ''}`}
+                    onClick={() => selectPreset(m, true)}
+                  >
+                    ☕ {m} min
                   </button>
                 ))}
               </div>
-            )}
 
-            <svg className={`std-timer-svg ${isBreak ? 'break' : ''}`} width="210" height="210" viewBox="0 0 210 210" aria-hidden>
-              <circle className="std-ring-bg" cx="105" cy="105" r="86" strokeWidth="10" />
-              <circle
-                className="std-ring-fg"
-                cx="105"
-                cy="105"
-                r="86"
-                strokeWidth="10"
-                strokeDasharray={timerCirc}
-                strokeDashoffset={timerOffset}
-              />
-              <text x="105" y="114" textAnchor="middle" className="std-timer-txt">
-                {fmtClock(remainingSec)}
-              </text>
-              <text x="105" y="138" textAnchor="middle" className="std-timer-sub">
-                {isBreak ? t('study.breakMode') : t('study.focusMode')}
-              </text>
-            </svg>
+              {scoped.courses.length > 0 && !isBreak && (
+                <div className="std-pill-row std-focus-courses">
+                  <button type="button" className={`chip small ${focusCourseId === '' ? 'on' : ''}`} onClick={() => setFocusCourseId('')}>
+                    {t('study.focusGeneral')}
+                  </button>
+                  {scoped.courses.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`chip small ${focusCourseId === c.id ? 'on' : ''}`}
+                      style={{ borderColor: focusCourseId === c.id ? c.color : undefined }}
+                      onClick={() => setFocusCourseId(c.id)}
+                    >
+                      {c.short}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-            <div className="std-focus-actions">
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
-                  if (remainingSec === 0) setRemainingSec(focusMinutes * 60);
-                  setRunning((r) => !r);
-                  haptic('tap');
-                }}
-              >
-                {running ? `⏸ ${t('meds.pause')}` : `▶ ${t('study.startTimer')}`}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setRunning(false);
-                  setRemainingSec(focusMinutes * 60);
-                }}
-              >
-                ↺ {t('common.reset')}
-              </button>
+              <div className="std-focus-actions">
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => {
+                    if (remainingSec === 0) setRemainingSec(focusMinutes * 60);
+                    setRunning((r) => !r);
+                    haptic('tap');
+                  }}
+                >
+                  {running ? `⏸ ${t('meds.pause')}` : `▶ ${t('study.startTimer')}`}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setRunning(false);
+                    setRemainingSec(focusMinutes * 60);
+                  }}
+                >
+                  ↺ {t('common.reset')}
+                </button>
+              </div>
             </div>
           </section>
         )}
