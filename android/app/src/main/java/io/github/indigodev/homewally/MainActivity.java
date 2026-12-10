@@ -101,7 +101,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onRestart() {
+    public void onRestart() {
         // Android runs onRestart() -> onStart() -> onNewIntent() when returning from another app via Home.
         // Keeping inForeground false here ensures returning from another app restores the last open Wapp.
         isResumed = false;
