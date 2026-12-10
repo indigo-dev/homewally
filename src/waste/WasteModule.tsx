@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent } from 'react';
 import { Avatar } from '../components/Avatar';
+import { ViewTabs } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay, startOfWeek } from '../lib/dates';
@@ -18,15 +19,17 @@ import {
   type WasteBin,
   type WasteBinKind,
   type WasteCollection,
+  type WasteView,
 } from '../lib/waste';
 import { useStore } from '../store';
 import { WasteBinSvg } from './WasteBinSvg';
 import { WasteEditor } from './WasteEditor';
 import './waste.css';
 
-type WasteTab = 'upcoming' | 'month' | 'bins';
-
 const QUICK_SET: WasteBinKind[] = ['residual', 'paper', 'plastic', 'bio'];
+const CAROUSEL_ANIM_MS = 420;
+const WHEEL_THRESHOLD = 40;
+const WHEEL_COOLDOWN_MS = 280;
 
 function parseYmd(ymd: string): Date {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -66,13 +69,41 @@ export function WasteModule() {
   const viewportRef = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
+  const binCardRefs = useRef<Map<string, HTMLElement>>(new Map());
   const centerIdxRef = useRef(0);
+  const animRafRef = useRef(0);
+  const paintFrameRef = useRef<() => void>(() => {});
   const [activeIdx, setActiveIdx] = useState(0);
 
-  const [tab, setTab] = useState<WasteTab>('upcoming');
+  const [tab, setTab] = useState<WasteView>(() => settings.defaultView);
+  const [seenDefaultView, setSeenDefaultView] = useState<WasteView>(() => settings.defaultView);
+  if (seenDefaultView !== settings.defaultView) {
+    setSeenDefaultView(settings.defaultView);
+    setTab(settings.defaultView);
+  }
   const [monthOffset, setMonthOffset] = useState(0);
   const [editing, setEditing] = useState<{ bin: WasteBin; isNew: boolean } | null>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [newlyAddedBinId, setNewlyAddedBinId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!importMsg) return;
+    const id = window.setTimeout(() => setImportMsg(null), 3200);
+    return () => window.clearTimeout(id);
+  }, [importMsg]);
+
+  useEffect(() => {
+    if (!newlyAddedBinId || tab !== 'bins') return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const raf = requestAnimationFrame(() => {
+      binCardRefs.current.get(newlyAddedBinId)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+    });
+    const timer = window.setTimeout(() => setNewlyAddedBinId(null), 1700);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [newlyAddedBinId, tab]);
 
   const defaultNewMemberId = undefined;
 
@@ -111,27 +142,72 @@ export function WasteModule() {
 
   const clampedActiveIdx = groupedUpcoming.length > 0 ? Math.min(activeIdx, groupedUpcoming.length - 1) : 0;
 
-  const centerCard = useCallback((idx: number, instant = false) => {
+  const cancelCarouselAnim = useCallback(() => {
+    if (animRafRef.current) {
+      cancelAnimationFrame(animRafRef.current);
+      animRafRef.current = 0;
+    }
     const track = hcalRef.current;
-    const card = cardRefs.current[idx];
-    if (!track || !card) return;
-    const targetLeft = card.offsetLeft + card.offsetWidth / 2 - track.clientWidth / 2;
-    const reduced = instant || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    track.scrollTo({ left: Math.max(0, targetLeft), behavior: reduced ? 'auto' : 'smooth' });
-    centerIdxRef.current = idx;
-    setActiveIdx(idx);
+    if (track && track.style.scrollSnapType === 'none') {
+      track.style.scrollSnapType = '';
+    }
   }, []);
+
+  const centerCard = useCallback(
+    (idx: number, instant = false) => {
+      const track = hcalRef.current;
+      const card = cardRefs.current[idx];
+      if (!track || !card) return;
+      cancelCarouselAnim();
+      const targetLeft = Math.max(0, card.offsetLeft + card.offsetWidth / 2 - track.clientWidth / 2);
+      const reduced = instant || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const startLeft = track.scrollLeft;
+      const distance = targetLeft - startLeft;
+
+      if (reduced || Math.abs(distance) < 1) {
+        track.scrollLeft = targetLeft;
+        paintFrameRef.current();
+        centerIdxRef.current = idx;
+        setActiveIdx(idx);
+        return;
+      }
+
+      // Temporarily suspend scroll-snap while driving a smooth rAF glide so WebViews never snap abruptly
+      track.style.scrollSnapType = 'none';
+      const startTime = performance.now();
+      const step = (now: number) => {
+        const elapsed = now - startTime;
+        const p = Math.min(1, elapsed / CAROUSEL_ANIM_MS);
+        const eased = 1 - Math.pow(1 - p, 3);
+        track.scrollLeft = startLeft + distance * eased;
+        paintFrameRef.current();
+        if (p < 1) {
+          animRafRef.current = requestAnimationFrame(step);
+        } else {
+          animRafRef.current = 0;
+          track.scrollLeft = targetLeft;
+          track.style.scrollSnapType = '';
+          paintFrameRef.current();
+          centerIdxRef.current = idx;
+          setActiveIdx(idx);
+        }
+      };
+      animRafRef.current = requestAnimationFrame(step);
+    },
+    [cancelCarouselAnim],
+  );
 
   const scrollHorizontal = (dir: -1 | 1) => {
     if (groupedUpcoming.length === 0) return;
-    const next = Math.max(0, Math.min(groupedUpcoming.length - 1, clampedActiveIdx + dir));
+    const next = Math.max(0, Math.min(groupedUpcoming.length - 1, centerIdxRef.current + dir));
+    if (next === centerIdxRef.current) return;
     centerCard(next);
     haptic('tap');
   };
 
-  // Continuous 60fps GPU-only wheel interpolation during fast scrolling (zero React re-renders & zero layout reads per frame).
+  // Continuous 60fps GPU-only wheel interpolation during scrolling (zero React re-renders & zero layout reads per frame).
   useEffect(() => {
-    if (tab !== 'upcoming' || settings.viewMode !== 'horizontal') return;
+    if (tab !== 'upcoming') return;
     const track = hcalRef.current;
     const viewport = viewportRef.current;
     if (!track) return;
@@ -141,6 +217,8 @@ export function WasteModule() {
     let stepPx = 300;
     let raf = 0;
     let settleTimer: number | undefined;
+    let wheelAcc = 0;
+    let lastWheelStep = 0;
 
     const measure = () => {
       const n = groupedUpcomingRef.current.length;
@@ -201,17 +279,45 @@ export function WasteModule() {
         }
       }
     };
+    paintFrameRef.current = paintFrame;
 
     const scheduleSettle = () => {
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => {
-        setActiveIdx((prev) => (prev === centerIdxRef.current ? prev : centerIdxRef.current));
-      }, 95);
+        if (!animRafRef.current) {
+          setActiveIdx((prev) => (prev === centerIdxRef.current ? prev : centerIdxRef.current));
+        }
+      }, 110);
     };
 
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(paintFrame);
       scheduleSettle();
+    };
+
+    // Pace mouse-wheel / trackpad gestures to one calm card step at a time instead of zipping past multiple cards
+    const onWheel = (ev: WheelEvent) => {
+      const delta = Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
+      if (Math.abs(delta) < 1) return;
+      ev.preventDefault();
+      const now = performance.now();
+      if (now - lastWheelStep < WHEEL_COOLDOWN_MS) return;
+      wheelAcc += delta;
+      if (Math.abs(wheelAcc) >= WHEEL_THRESHOLD) {
+        const dir: -1 | 1 = wheelAcc > 0 ? 1 : -1;
+        wheelAcc = 0;
+        lastWheelStep = now;
+        const n = groupedUpcomingRef.current.length;
+        const next = Math.max(0, Math.min(n - 1, centerIdxRef.current + dir));
+        if (next !== centerIdxRef.current) {
+          centerCard(next);
+          haptic('tap');
+        }
+      }
+    };
+
+    const onManualTouch = () => {
+      if (animRafRef.current) cancelCarouselAnim();
     };
 
     const onResize = () => {
@@ -220,6 +326,8 @@ export function WasteModule() {
     };
 
     track.addEventListener('scroll', onScroll, { passive: true });
+    track.addEventListener('wheel', onWheel, { passive: false });
+    track.addEventListener('touchstart', onManualTouch, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
     const initRaf = requestAnimationFrame(() => {
       measure();
@@ -231,12 +339,15 @@ export function WasteModule() {
 
     return () => {
       track.removeEventListener('scroll', onScroll);
+      track.removeEventListener('wheel', onWheel);
+      track.removeEventListener('touchstart', onManualTouch);
       window.removeEventListener('resize', onResize);
       if (raf) cancelAnimationFrame(raf);
       cancelAnimationFrame(initRaf);
+      cancelCarouselAnim();
       window.clearTimeout(settleTimer);
     };
-  }, [tab, settings.viewMode, groupedUpcoming.length, centerCard]);
+  }, [tab, groupedUpcoming.length, centerCard, cancelCarouselAnim]);
 
   // Month grid data
   const monthDate = useMemo(() => new Date(today.getFullYear(), today.getMonth() + monthOffset, 1), [today, monthOffset]);
@@ -286,62 +397,22 @@ export function WasteModule() {
   return (
     <div className="waste-mod">
       <div className="waste-toolbar">
-        <div className="segmented" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'upcoming'}
-            className={tab === 'upcoming' ? 'active' : ''}
-            onClick={() => setTab('upcoming')}
-          >
-            {t('waste.tabUpcoming')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'month'}
-            className={tab === 'month' ? 'active' : ''}
-            onClick={() => setTab('month')}
-          >
-            {t('waste.tabMonth')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'bins'}
-            className={tab === 'bins' ? 'active' : ''}
-            onClick={() => setTab('bins')}
-          >
-            {t('waste.tabBins')}
-          </button>
-        </div>
-
-        {tab === 'upcoming' && bins.length > 0 && (
-          <div className="segmented small waste-view-switch" role="group" aria-label={t('waste.settingsViewMode')}>
-            <button
-              type="button"
-              aria-pressed={settings.viewMode === 'list'}
-              className={settings.viewMode === 'list' ? 'active' : ''}
-              onClick={() => {
-                haptic('tap');
-                updateSettings({ viewMode: 'list' });
-              }}
-            >
-              ☰ {t('waste.viewList')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={settings.viewMode === 'horizontal'}
-              className={settings.viewMode === 'horizontal' ? 'active' : ''}
-              onClick={() => {
-                haptic('tap');
-                updateSettings({ viewMode: 'horizontal' });
-              }}
-            >
-              ↔ {t('waste.viewHorizontal')}
-            </button>
-          </div>
-        )}
+        <ViewTabs<WasteView>
+          options={[
+            { id: 'upcoming', label: t('waste.tabUpcoming') },
+            { id: 'list', label: t('waste.tabList') },
+            { id: 'month', label: t('waste.tabMonth') },
+            { id: 'bins', label: t('waste.tabBins') },
+          ]}
+          value={tab}
+          defaultValue={settings.defaultView}
+          ariaLabel={t('waste.settingsViewMode')}
+          onChange={setTab}
+          onSetDefault={(next, label) => {
+            updateSettings({ defaultView: next });
+            setImportMsg(t('common.defaultViewSaved', { view: label }));
+          }}
+        />
 
         <div style={{ flex: 1 }} />
 
@@ -370,7 +441,7 @@ export function WasteModule() {
         </div>
       )}
 
-      <div className={`waste-scroll ${tab === 'upcoming' && settings.viewMode === 'horizontal' && bins.length > 0 ? 'is-hcal' : ''}`}>
+      <div className={`waste-scroll ${tab === 'upcoming' && bins.length > 0 ? 'is-hcal' : ''}`}>
         {bins.length === 0 ? (
           <div className="waste-empty">
             <div className="waste-empty-bins" aria-hidden>
@@ -400,7 +471,7 @@ export function WasteModule() {
         ) : (
           <>
             {/* Spotlight banner for Today / Tomorrow (list view only; items shown here are omitted from the list below) */}
-            {tab === 'upcoming' && settings.viewMode === 'list' && spotlight.length > 0 && (
+            {tab === 'list' && spotlight.length > 0 && (
               <section className="waste-spotlight" aria-label={t('waste.spotlightTitle')}>
                 <div className="waste-spot-head">
                   <span className="waste-spot-kicker">🚛 {t('waste.spotlightTitle')}</span>
@@ -408,7 +479,7 @@ export function WasteModule() {
                 <div className="waste-spot-grid">
                   {spotlight.map((col) => {
                     const isToday = col.date === todayKey;
-                    const member = col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
+                    const member = settings.assignMembers && col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
                     const origDate = col.shiftedFrom ?? col.date;
                     return (
                       <article
@@ -484,7 +555,7 @@ export function WasteModule() {
               </section>
             )}
 
-            {tab === 'upcoming' && settings.viewMode === 'horizontal' && (
+            {tab === 'upcoming' && (
               <div className="waste-hcal-stage">
                 {groupedUpcoming.length === 0 ? (
                   <p className="muted waste-none">{t('waste.noneUpcoming')}</p>
@@ -577,7 +648,7 @@ export function WasteModule() {
 
                               <div className={`waste-hcal-bins ${isMulti ? 'multi' : 'single'}`}>
                                 {list.map((col) => {
-                                  const member = col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
+                                  const member = settings.assignMembers && col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
                                   const origDate = col.shiftedFrom ?? col.date;
                                   const svgSize = isMulti ? 78 : 132;
                                   return (
@@ -661,7 +732,7 @@ export function WasteModule() {
               </div>
             )}
 
-            {tab === 'upcoming' && settings.viewMode === 'list' && (
+            {tab === 'list' && (
               <div className="waste-timeline">
                 {listGroupedUpcoming.length === 0 && spotlight.length === 0 ? (
                   <p className="muted waste-none">{t('waste.noneUpcoming')}</p>
@@ -684,7 +755,7 @@ export function WasteModule() {
                         </div>
                         <div className="waste-day-cards">
                           {list.map((col) => {
-                            const member = col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
+                            const member = settings.assignMembers && col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
                             const origDate = col.shiftedFrom ?? col.date;
                             return (
                               <article
@@ -823,11 +894,16 @@ export function WasteModule() {
               <div className="waste-bins-grid">
                 {visibleBins.map((bin) => {
                   const next = nextCollectionForBin(state, bin.id, today);
-                  const member = bin.memberId ? memberById.get(bin.memberId) : undefined;
+                  const member = settings.assignMembers && bin.memberId ? memberById.get(bin.memberId) : undefined;
+                  const isNewlyAdded = newlyAddedBinId === bin.id;
                   return (
                     <article
                       key={bin.id}
-                      className={`waste-bin-card ${bin.active ? '' : 'paused'}`}
+                      ref={(el) => {
+                        if (el) binCardRefs.current.set(bin.id, el);
+                        else binCardRefs.current.delete(bin.id);
+                      }}
+                      className={`waste-bin-card ${bin.active ? '' : 'paused'} ${isNewlyAdded ? 'is-new' : ''}`}
                       style={{ '--bin-c': bin.color } as CSSProperties}
                     >
                       <div className="waste-bin-head">
@@ -869,11 +945,17 @@ export function WasteModule() {
         <WasteEditor
           initial={editing.bin}
           isNew={editing.isNew}
+          assignMembers={settings.assignMembers}
           onSave={(b) => {
             upsertBin(b);
             playSound('eventSaved');
-            haptic('tap');
+            haptic('hit');
+            const wasNew = editing.isNew;
             setEditing(null);
+            if (wasNew) {
+              setTab('bins');
+              setNewlyAddedBinId(b.id);
+            }
           }}
           onDelete={
             editing.isNew

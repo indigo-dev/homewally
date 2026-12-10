@@ -1,10 +1,11 @@
-import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import type { ModuleId } from '../components/ModuleNav';
 import { Modal, useModalClose } from '../components/Modal';
 import type { CalendarSection } from './CalendarsTab';
 import type { WakeWordTestControls } from './WakeWordTest';
 import type { WappsSettingsSection } from './WappsSettings';
+import type { WappStoreTarget } from '../wapps/WappsStore';
 import { lazyNamed, preloadWhenIdle } from '../lib/lazy';
 import { t, useLanguage } from '../i18n';
 import { externalWappIconName, GlyphIcon, type IconName } from '../components/Icon';
@@ -77,14 +78,13 @@ interface TabGroup {
   tabs: { id: CorePanelTab; icon: string }[];
 }
 
-/** Three core groups (family & content, look & sound/voice, device & data); a 4th dynamic group lists Mini-App settings plugins. */
+/** Three core groups (content, look & sound, device & data); a 4th dynamic group lists Mini-App settings plugins. */
 const GROUPS: TabGroup[] = [
   {
     id: 'content',
     tabs: [
       { id: 'family', icon: '👨‍👩‍👧' },
       { id: 'calendars', icon: '📅' },
-      { id: 'templates', icon: '✨' },
       { id: 'miniApps', icon: '🧩' },
     ],
   },
@@ -92,14 +92,15 @@ const GROUPS: TabGroup[] = [
     id: 'experience',
     tabs: [
       { id: 'design', icon: '🎨' },
+      { id: 'templates', icon: '✨' },
       { id: 'sounds', icon: '🔔' },
-      { id: 'voice', icon: '🎙️' },
     ],
   },
   {
     id: 'system',
     tabs: [
       { id: 'device', icon: '📱' },
+      { id: 'voice', icon: '🎙️' },
       { id: 'backup', icon: '💾' },
     ],
   },
@@ -128,6 +129,8 @@ export function SettingsPanel({
   const initial = resolveInitial(initialTab);
   const [tab, setTab] = useState(initial.tab);
   const [calSection, setCalSection] = useState<CalendarSection>(initial.calSection);
+  const [wappsTarget, setWappsTarget] = useState<WappStoreTarget | undefined>(undefined);
+  const targetNonce = useRef(0);
   const { settings } = useStore();
   const games = useGamesSettings();
   const miniApps = useMiniApps();
@@ -259,7 +262,7 @@ export function SettingsPanel({
           <ErrorBoundary label={info.label} resetKey={effectiveTab} retrySec={0}>
             <Suspense fallback={null}>
               {effectiveTab === 'miniApps' ? (
-                <WappsSettings initialSection={initial.wappsSection} onOpenModule={onOpenWapp} />
+                <WappsSettings initialSection={initial.wappsSection} target={wappsTarget} onOpenModule={onOpenWapp} />
               ) : (
                 <div className="settings-body">
                   {effectiveTab === 'family' && (
@@ -279,7 +282,15 @@ export function SettingsPanel({
                   {effectiveTab === 'backup' && <BackupTab />}
                   {effectiveTab === 'about' && <AboutTab />}
                   {activePlugin && isMiniAppSettingsTab(effectiveTab) && (
-                    <MiniAppSettingsTab pluginId={miniAppSettingsPluginOf(effectiveTab)} onOpenExtSettings={onOpenExtSettings} />
+                    <MiniAppSettingsTab
+                      pluginId={miniAppSettingsPluginOf(effectiveTab)}
+                      onOpenExtSettings={onOpenExtSettings}
+                      onOpenWappPermissions={(wappId) => {
+                        targetNonce.current += 1;
+                        setWappsTarget({ id: wappId, openPermissions: true, nonce: targetNonce.current });
+                        setTab('miniApps');
+                      }}
+                    />
                   )}
                 </div>
               )}

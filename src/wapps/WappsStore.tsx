@@ -22,10 +22,17 @@ interface AppActions {
   open: (id: ModuleId) => void;
 }
 
-export function AppWappsStore({ onOpenModule }: { onOpenModule: (id: ModuleId) => void }) {
+export interface WappStoreTarget {
+  id: string;
+  openPermissions?: boolean;
+  nonce: number;
+}
+
+export function AppWappsStore({ onOpenModule, target }: { onOpenModule: (id: ModuleId) => void; target?: WappStoreTarget }) {
   const { installed, packages } = useInstalledWapps();
   return (
     <WappsStore
+      target={target}
       app={{
         installed,
         permissions: (id) => packages.find(({ manifest, enabled }) => enabled && manifest.id === id)?.grantedPermissions,
@@ -55,14 +62,19 @@ export function installProgressAt(elapsedMs: number, durationMs: number): number
   return Math.min(99, Math.max(1, Math.round(eased * 100)));
 }
 
-export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
+export function WappsStore({ page, app, target }: { page?: string; app?: AppActions; target?: WappStoreTarget }) {
   const lang = useLanguage();
   const entries = useMemo(() => readWappEntries(lang), [lang]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<WappCategory | ''>('');
   const [status, setStatus] = useState<InstallFilter>('all');
-  const [selectedId, setSelectedId] = useState(page || undefined);
-  const [pending, setPending] = useState<{ entry: StoreEntry; editPermissions: boolean } | null>(null);
+  const [selectedId, setSelectedId] = useState(target?.id || page || undefined);
+  const [pending, setPending] = useState<{ entry: StoreEntry; editPermissions: boolean } | null>(() => {
+    if (!target?.openPermissions) return null;
+    const entry = entries.find(({ id }) => id === target.id);
+    return entry?.pack && app?.installed.has(entry.module) ? { entry, editPermissions: true } : null;
+  });
+  const [prevTargetNonce, setPrevTargetNonce] = useState(target?.nonce);
   const [removing, setRemoving] = useState<StoreEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [installState, setInstallState] = useState<{ id: string; progress: number } | null>(null);
@@ -80,6 +92,18 @@ export function WappsStore({ page, app }: { page?: string; app?: AppActions }) {
   );
   const detail = entries.find(({ id }) => id === selectedId);
   const detailInstalled = Boolean(detail && installed?.has(detail.module));
+
+  if (target && target.nonce !== prevTargetNonce) {
+    setPrevTargetNonce(target.nonce);
+    setSelectedId(target.id);
+    setFeedback(undefined);
+    if (target.openPermissions) {
+      const entry = entries.find(({ id }) => id === target.id);
+      if (entry?.pack && installed?.has(entry.module)) {
+        setPending({ entry, editPermissions: true });
+      }
+    }
+  }
 
   useEffect(() => () => installCancelRef.current?.(), []);
 

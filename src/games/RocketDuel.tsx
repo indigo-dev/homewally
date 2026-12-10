@@ -737,33 +737,30 @@ export function RocketDuel({ player }: { player: string }) {
             recordKey={mode === 'solo' ? 'rockets' : null}
             hint={t('games.rockets.hint')}
             onStart={() => setStarted(true)}
+            theme={
+              <GameThemePicker
+                value={themes.rockets}
+                onChange={(rockets) => updateGamesThemes({ rockets })}
+                options={ROCKET_THEMES.map((id) => ({ id, label: t(`games.rockets.themes.${id}`), colors: ROCKET_THEME_SWATCHES[id] }))}
+              />
+            }
             settings={
-              <>
-                <div className="game-start-row">
-                  <span>{t('games.start.mode')}</span>
-                  <div className="segmented small" role="tablist">
-                    {(['duo', 'solo'] as const).map((m) => (
-                      <button
-                        key={m}
-                        role="tab"
-                        aria-selected={mode === m}
-                        className={mode === m ? 'active' : ''}
-                        onClick={() => restart(m, 1, false)}
-                      >
-                        {t(`games.paddle.${m}`)}
-                      </button>
-                    ))}
-                  </div>
+              <div className="game-start-row">
+                <span>{t('games.start.mode')}</span>
+                <div className="segmented small" role="tablist">
+                  {(['duo', 'solo'] as const).map((m) => (
+                    <button
+                      key={m}
+                      role="tab"
+                      aria-selected={mode === m}
+                      className={mode === m ? 'active' : ''}
+                      onClick={() => restart(m, 1, false)}
+                    >
+                      {t(`games.paddle.${m}`)}
+                    </button>
+                  ))}
                 </div>
-                <div className="game-start-row stacked">
-                  <span>{t('games.theme')}</span>
-                  <GameThemePicker
-                    value={themes.rockets}
-                    onChange={(rockets) => updateGamesThemes({ rockets })}
-                    options={ROCKET_THEMES.map((id) => ({ id, label: t(`games.rockets.themes.${id}`), colors: ROCKET_THEME_SWATCHES[id] }))}
-                  />
-                </div>
-              </>
+              </div>
             }
           />
         )}

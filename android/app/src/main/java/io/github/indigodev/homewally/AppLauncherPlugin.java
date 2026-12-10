@@ -184,6 +184,9 @@ public class AppLauncherPlugin extends Plugin {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).onExternalAppLaunched();
+            }
             getActivity().startActivity(intent);
             call.resolve();
         } catch (Exception e) {
@@ -205,6 +208,9 @@ public class AppLauncherPlugin extends Plugin {
             intent = new Intent(Settings.ACTION_SETTINGS);
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (getActivity() instanceof MainActivity) {
+            ((MainActivity) getActivity()).onExternalAppLaunched();
+        }
         try {
             getActivity().startActivity(intent);
         } catch (Exception e) {

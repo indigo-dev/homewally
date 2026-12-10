@@ -3,7 +3,7 @@ import { t, useLanguage } from '../i18n';
 import { updateGamesSettings, useGamesSettings } from '../games/store';
 import { useMeds } from '../lib/meds';
 import { useTodoSettings } from '../lib/todos';
-import { useWasteSettings } from '../lib/waste';
+import { WASTE_VIEWS, useWasteSettings, type WasteView } from '../lib/waste';
 import { useCycle } from '../lib/cycle';
 import { useMeals } from '../lib/meals';
 import { useTraining } from '../lib/training';
@@ -17,7 +17,7 @@ import { useFlatshare } from '../lib/flatshare';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { Avatar } from '../components/Avatar';
 import { pickLocalized } from '../modules/manifest';
-import { setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../modules/miniAppsStore';
+import { missingWappPermissions, setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../modules/miniAppsStore';
 import type { MiniAppSettingsPluginId } from '../modules/registry';
 import { isDefaultLauncher, isNative, openAndroidSettings } from '../native/launcher';
 import { SymbolPicker } from '../shopping/SymbolPicker';
@@ -34,9 +34,11 @@ const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
 export function MiniAppSettingsTab({
   pluginId,
   onOpenExtSettings,
+  onOpenWappPermissions,
 }: {
   pluginId: MiniAppSettingsPluginId;
   onOpenExtSettings?: (extId: string) => void;
+  onOpenWappPermissions?: (wappId: string) => void;
 }) {
   if (pluginId === 'timetable') return <TimetableSettingsContent />;
   if (pluginId === 'todos') return <TodosSettingsPlugin />;
@@ -56,7 +58,15 @@ export function MiniAppSettingsTab({
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
   if (pluginId === 'apps') return <AppsSettingsPlugin />;
-  if (pluginId.startsWith('ext:')) return <ExternalMiniAppSettingsPlugin extId={pluginId.slice(4)} onOpenExtSettings={onOpenExtSettings} />;
+  if (pluginId.startsWith('ext:')) {
+    return (
+      <ExternalMiniAppSettingsPlugin
+        extId={pluginId.slice(4)}
+        onOpenExtSettings={onOpenExtSettings}
+        onOpenWappPermissions={onOpenWappPermissions}
+      />
+    );
+  }
   return null;
 }
 
@@ -194,25 +204,38 @@ function MedsSettingsPlugin() {
 
 function WasteSettingsPlugin() {
   const { settings, update } = useWasteSettings();
+  const viewLabel = (view: WasteView) => {
+    if (view === 'upcoming') return t('waste.tabUpcoming');
+    if (view === 'list') return t('waste.tabList');
+    if (view === 'month') return t('waste.tabMonth');
+    return t('waste.tabBins');
+  };
   return (
     <div className="form">
       <Group title={t('waste.settingsViewTitle')} note={t('waste.settingsViewNote')}>
         <div className="set-card">
           <Row label={t('waste.settingsViewMode')} hint={t('waste.settingsViewModeHint')}>
             <div className="segmented small" role="tablist" aria-label={t('waste.settingsViewMode')}>
-              {(['list', 'horizontal'] as const).map((mode) => (
+              {WASTE_VIEWS.map((view) => (
                 <button
-                  key={mode}
+                  key={view}
                   type="button"
                   role="tab"
-                  aria-selected={settings.viewMode === mode}
-                  className={settings.viewMode === mode ? 'active' : ''}
-                  onClick={() => update({ viewMode: mode })}
+                  aria-selected={settings.defaultView === view}
+                  className={settings.defaultView === view ? 'active' : ''}
+                  onClick={() => update({ defaultView: view })}
                 >
-                  {t(mode === 'horizontal' ? 'waste.viewHorizontal' : 'waste.viewList')}
+                  {viewLabel(view)}
                 </button>
               ))}
             </div>
+          </Row>
+          <Row label={t('waste.settingsAssignMembers')} hint={t('waste.settingsAssignMembersHint')}>
+            <Switch
+              checked={settings.assignMembers}
+              onChange={(v) => update({ assignMembers: v })}
+              label={t('waste.settingsAssignMembers')}
+            />
           </Row>
         </div>
       </Group>
@@ -830,13 +853,22 @@ function AppsSettingsPlugin() {
   );
 }
 
-function ExternalMiniAppSettingsPlugin({ extId, onOpenExtSettings }: { extId: string; onOpenExtSettings?: (extId: string) => void }) {
+function ExternalMiniAppSettingsPlugin({
+  extId,
+  onOpenExtSettings,
+  onOpenWappPermissions,
+}: {
+  extId: string;
+  onOpenExtSettings?: (extId: string) => void;
+  onOpenWappPermissions?: (wappId: string) => void;
+}) {
   const miniApps = useMiniApps();
   const lang = useLanguage();
   const app = miniApps.installed.find((m) => m.manifest.id === extId);
   if (!app) return null;
   const name = pickLocalized(app.manifest.name, app.manifest.id, lang);
   const desc = pickLocalized(app.manifest.description, '', lang);
+  const missing = missingWappPermissions(app);
   return (
     <div className="form">
       <Group title={`${app.manifest.icon} ${name}`} note={desc || undefined}>
@@ -848,6 +880,28 @@ function ExternalMiniAppSettingsPlugin({ extId, onOpenExtSettings }: { extId: st
           </Row>
         </div>
       </Group>
+      {missing.length > 0 && (
+        <Group title={t('settings.miniApps.permissionsTitle')}>
+          <div className="set-card">
+            <div className="wapp-perm-notice" role="note">
+              <strong>
+                <span aria-hidden>⚠</span> {t('settings.miniApps.missingPermissions', { n: missing.length })}
+              </strong>
+              <p>{t('settings.miniApps.missingPermissionsNote')}</p>
+              <ul>
+                {missing.map((perm) => (
+                  <li key={perm}>{t(`settings.miniApps.perm.${perm}`)}</li>
+                ))}
+              </ul>
+              {onOpenWappPermissions && (
+                <button type="button" className="btn primary" onClick={() => onOpenWappPermissions(extId)}>
+                  {t('settings.miniApps.openStorePermissions')}
+                </button>
+              )}
+            </div>
+          </div>
+        </Group>
+      )}
     </div>
   );
 }

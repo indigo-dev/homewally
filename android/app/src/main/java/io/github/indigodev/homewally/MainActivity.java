@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -16,7 +17,11 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
 
-    private boolean isStarted = false;
+    private static final long HOME_PAUSE_WINDOW_MS = 400L;
+
+    private boolean isResumed = false;
+    private boolean inForeground = false;
+    private long pausedAtMs = 0L;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -68,16 +73,40 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    /** Called right before launching another Android app so returning via Home never jumps to Dashboard. */
+    public void onExternalAppLaunched() {
+        isResumed = false;
+        inForeground = false;
+    }
+
     @Override
-    public void onStart() {
-        super.onStart();
-        isStarted = true;
+    public void onResume() {
+        super.onResume();
+        isResumed = true;
+        inForeground = true;
+    }
+
+    @Override
+    public void onPause() {
+        isResumed = false;
+        pausedAtMs = SystemClock.elapsedRealtime();
+        super.onPause();
     }
 
     @Override
     public void onStop() {
-        isStarted = false;
+        isResumed = false;
+        inForeground = false;
         super.onStop();
+    }
+
+    @Override
+    protected void onRestart() {
+        // Android runs onRestart() -> onStart() -> onNewIntent() when returning from another app via Home.
+        // Keeping inForeground false here ensures returning from another app restores the last open Wapp.
+        isResumed = false;
+        inForeground = false;
+        super.onRestart();
     }
 
     @Override
@@ -85,10 +114,13 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         applyWakeIntent(intent);
-        // Only jump to the Dashboard when Home is pressed while HomeWally is ALREADY visible (started).
-        // Android calls onPause() before onNewIntent() on singleTask activities, so onStart/onStop
-        // reliably distinguishes "already in HomeWally" from "returning from another app".
-        if (isStarted && intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME)) {
+        // Only jump to the Dashboard when Home is pressed while HomeWally is ALREADY the foreground activity.
+        // Android either delivers onNewIntent while resumed or pauses immediately before it (< 400 ms);
+        // returning from another app or Recents either went through onStop()/onRestart() or paused earlier.
+        boolean homeIntent = intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_HOME);
+        boolean alreadyInHomeWally =
+                isResumed || (inForeground && (SystemClock.elapsedRealtime() - pausedAtMs) < HOME_PAUSE_WINDOW_MS);
+        if (homeIntent && alreadyInHomeWally) {
             if (getBridge() != null) {
                 getBridge().triggerWindowJSEvent("homewallyhome");
             }

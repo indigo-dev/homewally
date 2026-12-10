@@ -120,6 +120,9 @@ Die strengen Layout-Regeln des Dashboards (Höhe/Länge, Raster-Stabilität, sau
 - **Stabile Abmessungen in allen Zuständen:** Umschalten in Bearbeitungsmodi, Einblenden von Toolbars/Bannern oder Hinzufügen von Einträgen darf keine Zeilenhöhen verzerren oder das Gesamtlayout springen lassen.
 - **Sauberes Verhalten bei wenig & viel Inhalt:** Jede Ansicht muss mit 0 Einträgen, wenigen Einträgen und vielen Einträgen (durch kontrolliertes Scrollen, sinnvolle Skalierung/Kompaktstufen, Umbruch oder Ellipsis) gut aussehen.
 - **Kein ungewolltes Abschneiden (Overflow):** Badges, Warnpunkte, Tooltips, Popover und Menüs dürfen nicht durch `overflow: hidden` an Eltern-Containern abgeschnitten werden; bei horizontal scrollbaren Leisten (z. B. Personen-Filter) klare Übergänge (Edge-Fade) verwenden.
+- **Raum adaptiv nutzen (Kompakt bei Enge, Ruhe & Ästhetik bei viel Platz):** Alle Layouts in HomeWally nutzen den verfügbaren Platz gezielt aus – als allgemeines Designmuster über alle Module, Dialoge und Übersichten hinweg:
+  - Bei **wenig Platz** (schmale oder niedrige Viewports) wird kein Raum verschenkt: klare, kompakte Anordnung ohne unnötige Leerräume.
+  - Bei **viel Raum** (z. B. Wand-Tablet im Querformat) wird der Platz bewusst genutzt, um **Ruhe, Großzügigkeit und Ästhetik** hineinzubringen – etwa durch ausgewogene mehrspaltige Aufteilungen, spürbare Sektionstrennungen, großzügigeres inneres Padding und Luft zwischen Gruppen, statt Inhalte gedrungen aufeinanderzustapeln.
 - **Quer- und Hochformat:** Alle Module auf Wand-Tablets im Querformat (typisch 16:10 / 16:9) **und** auf schmaleren bzw. hochformatigen Viewports sauber nutzbar halten – ohne ungewollte horizontale Scrollbalken.
 
 ---
@@ -158,6 +161,9 @@ HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtb
 ## 10. Allgemeine Projekt-Standards
 
 - **Audio-Feedback:** Bei passenden Nutzeraktionen (z. B. Abhaken, Anlegen, Löschen) konsistent `src/lib/sounds.ts` anbinden (respektiert Stummschaltung und Ruhezeit).
+- **Standard-Ansicht (Default View) per Einstellungen & Long-Press (Designmuster):** Überall dort, wo ein Modul verschiedene **Ansichtsmodi** anbietet (z. B. *Alle / Kategorien* bei Android-Apps oder *Nächste Abholungen / Liste / Monat / Meine Tonnen* beim Müllkalender – **nicht** bei rein inhaltlichen Filterungen wie Personen-, Status- oder Kategoriefiltern):
+  - Die gewünschte Standard-Ansicht muss in den jeweiligen Modul-Einstellungen konfigurierbar (und im Backup enthalten) sein.
+  - Zusätzlich muss der Nutzer jede dieser Ansichten **direkt über Long-Press** auf den jeweiligen Ansichts-Tab als neuen Standard festlegen können (`useTapOrLongPress` aus `src/lib/hooks.ts`, inkl. Haptik, Sound und kurzer visueller Bestätigung).
 - **Spiele-Feedback (Audio, Haptik & Visuell):** Jedes Spiel und jede Spiel-Erweiterung muss die drei Feedback-Säulen konsequent berücksichtigen:
   - **Audio:** Passende Spielgeräusche über `playSound()` aus `src/lib/sounds.ts` (respektiert Stummschaltung, Spiele-Sound-Toggle und Ruhezeit).
   - **Haptik:** Taktiles Feedback bei relevanten Interaktionen (Auswahl, Treffer, Match, Combo, Fehler/Punkt) über den zentralen Helper `haptic()` aus `src/lib/haptics.ts` (automatisch aktiv, sofern das Gerät Vibration unterstützt).

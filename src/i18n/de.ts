@@ -34,6 +34,9 @@ export const de = {
     tapToClose: '(antippen zum Schließen)',
     oClock: '{time} Uhr',
     minutesShort: 'Min.',
+    defaultViewSaved: '„{view}“ als Standard-Ansicht festgelegt',
+    defaultViewCurrent: 'Aktuelle Standard-Ansicht',
+    longPressDefaultHint: 'Gedrückt halten, um als Standard-Ansicht festzulegen',
   },
   app: {
     title: 'HomeWally',
@@ -406,6 +409,9 @@ export const de = {
       play: 'Spielen',
       myRecord: 'Mein Rekord',
       topRecord: 'Familienrekord',
+      records: 'Highscores',
+      howToPlay: 'Spielanleitung',
+      duoNoRecord: 'Im 2-Spieler-Modus wird frei gespielt – ohne Einzelrekord.',
       mode: 'Modus',
       menu: 'Startscreen',
       backToStart: 'Zum Startscreen',
@@ -418,6 +424,9 @@ export const de = {
       allGames: 'Alle Spiele',
       overall: 'Gesamt-Ranking',
       overallHint: 'Wer die meisten Spitzenplätze holt, steht ganz oben',
+      byGame: 'Highscores pro Spiel',
+      byGameHint: 'Alle gespielten Bestleistungen im Überblick',
+      you: 'Du',
       leaderBadge: 'Aktueller Familien-Champion',
       tiedTop: 'Gleichauf an der Spitze',
       crownsBehind: { one: 'Noch 1 Rekord bis Platz 1', other: 'Noch {n} Rekorde bis Platz 1' },
@@ -1320,7 +1329,7 @@ export const de = {
     tabAll: 'Alle',
     tabCategories: 'Kategorien',
     defaultViewTitle: 'Standard-Ansicht',
-    defaultViewHint: 'Welche Ansicht beim Öffnen des Android-Bereichs zuerst erscheint.',
+    defaultViewHint: 'Welche Ansicht beim Öffnen des Android-Bereichs zuerst erscheint (auch per Langdruck auf einen Tab änderbar).',
     search: 'App suchen…',
     categories: {
       media: 'Medien & Streaming',
@@ -1415,7 +1424,7 @@ export const de = {
       holidays: 'Bundesland, Feiertage, Schulferien',
       school: 'Klingelzeiten und Fächer',
       templates: 'Fertige Haushalts-Profile für Design, Wapps & Dashboard',
-      miniApps: 'Wapps verwalten und im Store entdecken',
+      miniApps: 'Wally-Apps verwalten und im Store entdecken',
       design: 'Stil sowie Hell- und Dunkelmodus',
       view: 'Startansicht, Wochenbeginn, Tageszeiten',
       sounds: 'Klänge, Ruhezeit und Termin-Erinnerungen',
@@ -1808,6 +1817,13 @@ export const de = {
         apps: 'Schnellstart-Übersicht für installierte Android-Apps und Kiosk-Launcher.',
       },
       permissionsTitle: 'Angeforderte Berechtigungen',
+      permRequired: 'Erforderlich',
+      missingPermissions: {
+        one: '1 Berechtigung nicht erteilt',
+        other: '{n} Berechtigungen nicht erteilt',
+      },
+      missingPermissionsNote: 'Einzelne Funktionen dieser Wapp stehen erst nach Freigabe zur Verfügung:',
+      openStorePermissions: 'Berechtigungen im Store öffnen',
       sandboxNote: 'Läuft isoliert in einer Sandbox ohne Zugriff auf API-Keys, Kalender-Abo-Links oder andere Wapps.',
       perm: {
         storage: 'Eigener lokaler Speicher auf diesem Gerät',
@@ -2453,6 +2469,7 @@ export const de = {
   },
   waste: {
     tabUpcoming: 'Nächste Abholungen',
+    tabList: 'Liste',
     tabMonth: 'Monat',
     tabBins: 'Meine Tonnen',
     addBtn: '+ Tonne',
@@ -2505,10 +2522,14 @@ export const de = {
     icsEmpty: 'Keine passenden Abholtermine in der Datei gefunden.',
     icsError: 'Die ICS-Datei konnte nicht gelesen werden.',
     eveningReminderTitle: '🗑️ Morgen rausstellen: {bins}',
-    settingsViewTitle: 'Darstellung',
-    settingsViewNote: 'Wähle zwischen der kompakten Terminliste und einem horizontal scrollbaren Quer-Kalender mit großen Tonnen.',
-    settingsViewMode: 'Ansicht bei „Nächste“',
-    settingsViewModeHint: 'Der Quer-Kalender nutzt breite Tablet-Bildschirme im Querformat besonders gut aus.',
+    settingsViewTitle: 'Standard-Ansicht & Personen',
+    settingsViewNote:
+      'Lege fest, welche Ansicht beim Öffnen des Müllkalenders startet (auch per Langdruck auf einen Tab änderbar) und ob Tonnen Personen zugeordnet werden.',
+    settingsViewMode: 'Standard-Ansicht',
+    settingsViewModeHint: 'Diese Ansicht wird beim Öffnen des Müllkalenders zuerst angezeigt.',
+    settingsAssignMembers: 'Personen zuordnen',
+    settingsAssignMembersHint:
+      'Optional ein zuständiges Familienmitglied pro Tonne festlegen. Wenn aus, erscheinen Mülltermine im Kalender neutral unter „Alle“.',
     viewList: 'Liste',
     viewHorizontal: 'Quer-Kalender',
     scrollLeft: 'Nach links scrollen',
@@ -3098,13 +3119,14 @@ export const de = {
   personas: {
     introTitle: 'Was sind HomeWally-Vorlagen?',
     introBody:
-      'Eine Vorlage richtet HomeWally mit einem Tipp passend für deinen Alltag ein: Stil & Farben, aktive Wapps und ein abgestimmtes Dashboard. Deine eigenen Termine, Personen, Listen und Einstellungen bleiben dabei vollständig erhalten.',
+      'Eine Vorlage richtet HomeWally mit einem Tipp passend für deinen Alltag ein: Stil & Farben, aktive Wapps und ein abgestimmtes Dashboard. Jede Vorlage ist dabei nur ein Startpunkt und kann jederzeit individuell angepasst und erweitert werden – deine eigenen Termine, Personen, Listen und Einstellungen bleiben vollständig erhalten.',
     scopeDesign: 'Design & Farben',
     scopeMiniApps: 'Passende Wapps',
     scopeDashboard: 'Dashboard-Layout',
     scopeSafe: 'Deine Daten bleiben erhalten',
     sectionTitle: 'Vorlagen (Personas)',
-    sectionNote: 'Richte Design, passende Wapps und das Dashboard mit einem Tipp für deinen Alltag ein.',
+    sectionNote:
+      'Richte Design, passende Wapps und das Dashboard mit einem Tipp ein – jede Vorlage ist nur ein Startpunkt und jederzeit individuell anpassbar.',
     applyBtn: 'Vorlage anwenden',
     confirmTitle: 'Vorlage „{name}“ anwenden?',
     confirmBody:
@@ -3134,6 +3156,14 @@ export const de = {
       title: 'Komfort & Senioren',
       desc: 'Kontrastreiches Classic-Design mit Medikamenten, Geburtstagen, Abfahrten & Fotos.',
     },
+    scratch: {
+      title: 'From Scratch',
+      desc: 'Nur der Kern (Übersicht & Kalender) – ohne Wapps und ohne Widgets. Ideal zum freien Selbstaufbauen.',
+    },
+    allIn: {
+      title: 'All In',
+      desc: 'Vollausbaustufe: Alle Wapps installiert und ein prall gefülltes Dashboard mit allen Bereichen.',
+    },
   },
   onboarding: {
     title: 'Einrichtung & Einführung',
@@ -3154,7 +3184,8 @@ export const de = {
     p3Body: 'Aktiviere genau die Wapps, die du brauchst – und entdecke weitere Apps direkt im Wapps Store.',
     languageLabel: 'Sprache',
     personaTitle: 'Welche Vorlage passt zu dir?',
-    personaSub: 'Tippe eine Vorlage an – Design, Wapps und Dashboard-Raster werden direkt live angepasst.',
+    personaSub:
+      'Tippe eine Vorlage an – Design, Wapps und Dashboard-Raster werden direkt live angepasst. Jede Vorlage ist nur ein Startpunkt und lässt sich jederzeit individuell anpassen und erweitern.',
     peopleTitle: 'Wer wohnt hier?',
     peopleSub: 'Lege kurz die Personen in deinem Haushalt an – jede Person bekommt Farbe und Avatar.',
     personPlaceholder: 'Name (z. B. Anna, Tom …)',

@@ -60,8 +60,15 @@ const GAMES: {
     },
   },
   { id: 'gems', Comp: Gems, record: (r, p) => (r.gems?.[p] !== undefined ? t('games.bestScore', { n: r.gems[p] }) : null) },
+  {
+    id: 'minigolf',
+    Comp: Minigolf,
+    record: (r, p) => {
+      const v = firstDefined(r, ['minigolf:3', 'minigolf', 'minigolf:9'], p);
+      return v !== undefined ? t('games.pool.best', { n: v }) : null;
+    },
+  },
   { id: 'paddle', Comp: Paddle, record: (r, p) => (r.paddle?.[p] ? t('games.paddle.wins', { n: r.paddle[p] }) : null) },
-  { id: 'bricks', Comp: BrickBreaker, record: (r, p) => (r.bricks?.[p] !== undefined ? t('games.bestScore', { n: r.bricks[p] }) : null) },
   { id: 'rockets', Comp: RocketDuel, record: (r, p) => (r.rockets?.[p] ? t('games.paddle.wins', { n: r.rockets[p] }) : null) },
   {
     id: 'pool',
@@ -71,14 +78,7 @@ const GAMES: {
       return v !== undefined ? t('games.pool.best', { n: v }) : null;
     },
   },
-  {
-    id: 'minigolf',
-    Comp: Minigolf,
-    record: (r, p) => {
-      const v = firstDefined(r, ['minigolf:3', 'minigolf', 'minigolf:9'], p);
-      return v !== undefined ? t('games.pool.best', { n: v }) : null;
-    },
-  },
+  { id: 'bricks', Comp: BrickBreaker, record: (r, p) => (r.bricks?.[p] !== undefined ? t('games.bestScore', { n: r.bricks[p] }) : null) },
 ];
 
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -273,17 +273,20 @@ function GamesLeaderboard({
                 const gap = topCrowns - r.crowns;
                 const isMe = r.playerId === player;
                 return (
-                  <div key={r.playerId} className={`games-hs-rank-card ${idx === 0 ? 'top' : ''} ${isMe ? 'me' : ''}`}>
+                  <div key={r.playerId} className={`games-hs-rank-card ${idx === 0 ? 'top' : ''}`}>
                     <span className="games-hs-pos">{MEDALS[idx] ?? `${idx + 1}.`}</span>
                     {r.member ? (
-                      <Avatar member={r.member} size={38} ring={false} />
+                      <Avatar member={r.member} size={42} ring={false} />
                     ) : (
                       <span className="games-hs-guest" aria-hidden>
                         👤
                       </span>
                     )}
                     <div className="games-hs-rank-info">
-                      <strong>{r.name}</strong>
+                      <div className="games-hs-name-row">
+                        <strong>{r.name}</strong>
+                        {isMe && <span className="games-hs-you">{t('games.highscores.you')}</span>}
+                      </div>
                       <span className="muted small">
                         {idx === 0
                           ? t('games.highscores.leaderBadge')
@@ -317,53 +320,65 @@ function GamesLeaderboard({
             )}
           </div>
         ) : (
-          <div className="games-hs-boards">
-            {boards.map((b) => {
-              const bestVal = b.leader.value;
-              return (
-                <section key={b.spec.key} className="games-hs-board">
-                  <div className="games-hs-board-head">
-                    <span className="games-hs-board-icon" aria-hidden>
-                      {b.spec.icon}
-                    </span>
-                    <h4>{b.spec.label()}</h4>
-                    <button className="btn small games-hs-play" onClick={() => onPlay(b.spec.gameId)}>
-                      {t('games.highscores.challenge')}
-                    </button>
-                  </div>
-                  <ol className="games-hs-entries">
-                    {b.entries.map((e, i) => {
-                      const diff = Math.abs(e.value - bestVal);
-                      const isLeader = e.value === bestVal;
-                      const gapStr =
-                        !isLeader && diff > 0
-                          ? b.spec.format === 'time'
-                            ? `+${clockTime(diff)}`
-                            : b.spec.format === 'strokes'
-                              ? `+${diff}`
-                              : `−${diff.toLocaleString(locale())}`
-                          : null;
-                      return (
-                        <li key={e.playerId} className={`games-hs-entry ${isLeader ? 'lead' : ''} ${e.playerId === player ? 'me' : ''}`}>
-                          <span className="games-hs-entry-pos">{MEDALS[i] ?? `${i + 1}.`}</span>
-                          {e.member ? (
-                            <Avatar member={e.member} size={26} ring={false} />
-                          ) : (
-                            <span className="games-hs-guest sm" aria-hidden>
-                              👤
+          <section className="games-hs-games-sec">
+            {filter === 'all' && (
+              <div className="games-hs-sec-head">
+                <h3>🏅 {t('games.highscores.byGame')}</h3>
+                <span className="muted small">{t('games.highscores.byGameHint')}</span>
+              </div>
+            )}
+            <div className="games-hs-boards">
+              {boards.map((b) => {
+                const bestVal = b.leader.value;
+                return (
+                  <section key={b.spec.key} className="games-hs-board">
+                    <div className="games-hs-board-head">
+                      <span className="games-hs-board-icon" aria-hidden>
+                        {b.spec.icon}
+                      </span>
+                      <h4>{b.spec.label()}</h4>
+                      <button className="btn small games-hs-play" onClick={() => onPlay(b.spec.gameId)}>
+                        {t('games.highscores.challenge')}
+                      </button>
+                    </div>
+                    <ol className="games-hs-entries">
+                      {b.entries.map((e, i) => {
+                        const diff = Math.abs(e.value - bestVal);
+                        const isLeader = e.value === bestVal;
+                        const isMe = e.playerId === player;
+                        const gapStr =
+                          !isLeader && diff > 0
+                            ? b.spec.format === 'time'
+                              ? `+${clockTime(diff)}`
+                              : b.spec.format === 'strokes'
+                                ? `+${diff}`
+                                : `−${diff.toLocaleString(locale())}`
+                            : null;
+                        return (
+                          <li key={e.playerId} className={`games-hs-entry ${isLeader ? 'lead' : ''}`}>
+                            <span className="games-hs-entry-pos">{MEDALS[i] ?? `${i + 1}.`}</span>
+                            {e.member ? (
+                              <Avatar member={e.member} size={28} ring={false} />
+                            ) : (
+                              <span className="games-hs-guest sm" aria-hidden>
+                                👤
+                              </span>
+                            )}
+                            <span className="games-hs-entry-name">
+                              {e.name}
+                              {isMe && <span className="games-hs-you sm">{t('games.highscores.you')}</span>}
                             </span>
-                          )}
-                          <span className="games-hs-entry-name">{e.name}</span>
-                          {gapStr && <span className="games-hs-entry-gap muted">{gapStr}</span>}
-                          <strong className="games-hs-entry-val">{formatRecordValue(b.spec.format, e.value)}</strong>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </section>
-              );
-            })}
-          </div>
+                            {gapStr && <span className="games-hs-entry-gap muted">{gapStr}</span>}
+                            <strong className="games-hs-entry-val">{formatRecordValue(b.spec.format, e.value)}</strong>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </section>
+                );
+              })}
+            </div>
+          </section>
         )}
       </div>
     </div>

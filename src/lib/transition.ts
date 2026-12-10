@@ -5,9 +5,18 @@ interface VT {
   ready: Promise<void>;
   updateCallbackDone: Promise<void>;
   finished: Promise<void>;
+  skipTransition?: () => void;
 }
 type VTDocument = Document & { startViewTransition?: (cb: () => Promise<void> | void) => VT };
 let current: VT | null = null;
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' && current) {
+      current.skipTransition?.();
+    }
+  });
+}
 
 /**
  * What moves:

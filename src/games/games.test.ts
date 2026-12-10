@@ -32,7 +32,7 @@ import {
 } from './logic/rockets';
 import { POCKETS, newPoolMatch, poolRemaining, pullCueShot, stepPool } from './logic/pool';
 import { COURSES, gateRect, newGolfMatch, pullPuttShot, stepMinigolf } from './logic/minigolf';
-import { gate, parseGamesSettings, parseGamesThemes, type GamesSettings } from './store';
+import { GAME_IDS, gate, parseGamesSettings, parseGamesThemes, type GamesSettings } from './store';
 
 /** a small seeded random, so the tests are repeatable */
 function seeded(seed: number) {
@@ -521,5 +521,9 @@ describe('opening hours and play time', () => {
     expect(gate(s({ from: 20, to: 8 }), at(23), 0).open).toBe(true);
     expect(gate(s({ dailyMinutes: 30 }), at(15), 20 * 60)).toEqual({ open: true, minutesLeft: 10 });
     expect(gate(s({ dailyMinutes: 30 }), at(15), 30 * 60)).toEqual({ open: false, reason: 'time' });
+  });
+
+  it('lists built-in games in the configured showcase order', () => {
+    expect(GAME_IDS).toEqual(['mines', 'tiles', 'gems', 'minigolf', 'paddle', 'rockets', 'pool', 'bricks']);
   });
 });

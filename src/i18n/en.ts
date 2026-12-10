@@ -33,6 +33,9 @@ export const en: Messages = {
     tapToClose: '(tap to close)',
     oClock: '{time}',
     minutesShort: 'min',
+    defaultViewSaved: '“{view}” set as default view',
+    defaultViewCurrent: 'Current default view',
+    longPressDefaultHint: 'Hold to set as default view',
   },
   app: {
     title: 'HomeWally',
@@ -405,6 +408,9 @@ export const en: Messages = {
       play: 'Play',
       myRecord: 'My best',
       topRecord: 'Family best',
+      records: 'Highscores',
+      howToPlay: 'How to play',
+      duoNoRecord: 'Two-player matches are played for fun – no solo record.',
       mode: 'Mode',
       menu: 'Start screen',
       backToStart: 'Back to start',
@@ -417,6 +423,9 @@ export const en: Messages = {
       allGames: 'All games',
       overall: 'Overall ranking',
       overallHint: 'Whoever holds the most #1 spots leads the family',
+      byGame: 'Highscores by game',
+      byGameHint: 'All recorded personal bests at a glance',
+      you: 'You',
       leaderBadge: 'Current family champion',
       tiedTop: 'Tied at the top',
       crownsBehind: { one: '1 record behind #1', other: '{n} records behind #1' },
@@ -1318,7 +1327,7 @@ export const en: Messages = {
     tabAll: 'All',
     tabCategories: 'Categories',
     defaultViewTitle: 'Default view',
-    defaultViewHint: 'Which view opens first when entering the Android drawer.',
+    defaultViewHint: 'Which view opens first when entering the Android drawer (can also be set by holding a view tab).',
     search: 'Search apps…',
     categories: {
       media: 'Media & Streaming',
@@ -1413,7 +1422,7 @@ export const en: Messages = {
       holidays: 'Federal state, public and school holidays',
       school: 'Bell times and subjects',
       templates: 'Ready-made household presets for design, Wapps & dashboard',
-      miniApps: 'Manage Wapps and discover more in the Store',
+      miniApps: 'Manage Wally Apps and discover more in the Store',
       design: 'Style and light/dark appearance',
       view: 'Start view, first day of the week, hours',
       sounds: 'Chimes, quiet hours and event reminders',
@@ -1800,6 +1809,13 @@ export const en: Messages = {
         apps: 'Quick launcher for installed Android apps and home-screen kiosk mode.',
       },
       permissionsTitle: 'Requested permissions',
+      permRequired: 'Required',
+      missingPermissions: {
+        one: '1 permission not granted',
+        other: '{n} permissions not granted',
+      },
+      missingPermissionsNote: 'Some features of this Wapp require granting these permissions:',
+      openStorePermissions: 'Open permissions in Store',
       sandboxNote: 'Runs isolated inside a sandbox without access to API keys, calendar subscription links, or other Wapps.',
       perm: {
         storage: 'Own local storage on this device',
@@ -2444,6 +2460,7 @@ export const en: Messages = {
   },
   waste: {
     tabUpcoming: 'Upcoming',
+    tabList: 'List',
     tabMonth: 'Month',
     tabBins: 'My bins',
     addBtn: '+ Bin',
@@ -2496,10 +2513,14 @@ export const en: Messages = {
     icsEmpty: 'No matching collection dates found in this file.',
     icsError: 'Could not read this ICS file.',
     eveningReminderTitle: '🗑️ Put out tomorrow: {bins}',
-    settingsViewTitle: 'Display',
-    settingsViewNote: 'Choose between the compact upcoming list and a horizontally scrolling calendar with larger bins.',
-    settingsViewMode: '“Upcoming” view',
-    settingsViewModeHint: 'The horizontal calendar makes great use of wide landscape wall-tablet screens.',
+    settingsViewTitle: 'Default view & members',
+    settingsViewNote:
+      'Choose which view opens first in the waste calendar (you can also hold any view tab to set it as default) and whether bins are assigned to family members.',
+    settingsViewMode: 'Default view',
+    settingsViewModeHint: 'This view opens first whenever you enter the waste calendar.',
+    settingsAssignMembers: 'Assign family members',
+    settingsAssignMembersHint:
+      'Optionally assign a responsible family member per bin. When off, waste events appear neutrally under “All” in the calendar.',
     viewList: 'List',
     viewHorizontal: 'Horizontal calendar',
     scrollLeft: 'Scroll left',
@@ -3088,13 +3109,14 @@ export const en: Messages = {
   personas: {
     introTitle: 'What are HomeWally templates?',
     introBody:
-      'A template configures HomeWally for your everyday routine in one tap: theme & colours, matching Wapps, and a curated dashboard layout. All your personal events, family members, lists, and saved data stay completely untouched.',
+      'A template configures HomeWally for your everyday routine in one tap: theme & colours, matching Wapps, and a curated dashboard layout. Every template is just a starting point and can be individually customised and expanded at any time — all your personal events, family members, lists, and saved data stay completely untouched.',
     scopeDesign: 'Design & colours',
     scopeMiniApps: 'Matching Wapps',
     scopeDashboard: 'Dashboard layout',
     scopeSafe: 'Your data stays intact',
     sectionTitle: 'Templates (Personas)',
-    sectionNote: 'Set up design, matching Wapps, and a curated dashboard layout with a single tap.',
+    sectionNote:
+      'Set up design, matching Wapps, and a curated dashboard layout in one tap — every template is just a starting point and can be customised anytime.',
     applyBtn: 'Apply template',
     confirmTitle: 'Apply “{name}” template?',
     confirmBody:
@@ -3124,6 +3146,14 @@ export const en: Messages = {
       title: 'Comfort & Seniors',
       desc: 'High-contrast Classic theme with medications, birthdays, departures & photos.',
     },
+    scratch: {
+      title: 'From Scratch',
+      desc: 'Core only (Overview & Calendar) — no Wapps and no widgets. Ideal to build everything yourself.',
+    },
+    allIn: {
+      title: 'All In',
+      desc: 'Full setup: every Wapp installed and a packed dashboard showcasing all features.',
+    },
   },
   onboarding: {
     title: 'Setup & Walkthrough',
@@ -3144,7 +3174,8 @@ export const en: Messages = {
     p3Body: 'Enable only the Wapps you need — and browse or install more right in the Wapps Store.',
     languageLabel: 'Language',
     personaTitle: 'Which template fits your home?',
-    personaSub: 'Tap a template — style, Wapps, and dashboard layout update live right away.',
+    personaSub:
+      'Tap a template — style, Wapps, and dashboard layout update live right away. Every template is just a starting point and can be individually customised and expanded anytime.',
     peopleTitle: 'Who lives here?',
     peopleSub: 'Quickly add people in your household — everyone gets their own color and avatar.',
     personPlaceholder: 'Name (e.g. Anna, Tom …)',

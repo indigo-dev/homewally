@@ -3,26 +3,44 @@ import { GlyphIcon } from '../components/Icon';
 import type { ModuleId } from '../components/ModuleNav';
 import { t } from '../i18n';
 import { lazyNamed } from '../lib/lazy';
+import type { WappStoreTarget } from '../wapps/WappsStore';
 import { MiniAppsTab } from './MiniAppsTab';
 import './wapps-settings.css';
 
-const StoreTab = lazyNamed<'AppWappsStore', { onOpenModule: (id: ModuleId) => void }>(() => import('../wapps/WappsStore'), 'AppWappsStore');
+const StoreTab = lazyNamed<'AppWappsStore', { onOpenModule: (id: ModuleId) => void; target?: WappStoreTarget }>(
+  () => import('../wapps/WappsStore'),
+  'AppWappsStore',
+);
 const SECTIONS = ['installed', 'store'] as const;
 export type WappsSettingsSection = (typeof SECTIONS)[number];
 
 export function WappsSettings({
   initialSection = 'installed',
+  target,
   onOpenModule,
 }: {
   initialSection?: WappsSettingsSection;
+  target?: WappStoreTarget;
   onOpenModule: (id: ModuleId) => void;
 }) {
-  const [section, setSection] = useState(initialSection);
-  const [storeVisited, setStoreVisited] = useState(initialSection === 'store');
+  const [section, setSection] = useState<WappsSettingsSection>(target ? 'store' : initialSection);
+  const [storeVisited, setStoreVisited] = useState(Boolean(target) || initialSection === 'store');
+  const [storeTarget, setStoreTarget] = useState<WappStoreTarget | undefined>(target);
+  const [prevTarget, setPrevTarget] = useState<WappStoreTarget | undefined>(target);
+  const localNonce = useRef(0);
   const id = useId();
   const body = useRef<HTMLDivElement>(null);
   const tabs = useRef<Partial<Record<WappsSettingsSection, HTMLButtonElement>>>({});
   const scroll = useRef<Record<WappsSettingsSection, number>>({ installed: 0, store: 0 });
+
+  if (target !== prevTarget) {
+    setPrevTarget(target);
+    if (target) {
+      setStoreTarget(target);
+      setStoreVisited(true);
+      setSection('store');
+    }
+  }
 
   useLayoutEffect(() => {
     if (body.current) body.current.scrollTop = scroll.current[section];
@@ -97,7 +115,14 @@ export function WappsSettings({
           id={`${id}-installed-panel`}
           aria-labelledby={`${id}-installed-tab`}
         >
-          <MiniAppsTab onBrowse={() => select('store', true)} />
+          <MiniAppsTab
+            onBrowse={() => select('store', true)}
+            onOpenPermissions={(wappId) => {
+              localNonce.current -= 1;
+              setStoreTarget({ id: wappId, openPermissions: true, nonce: localNonce.current });
+              select('store');
+            }}
+          />
         </div>
         <div
           className="wapp-settings-panel"
@@ -114,7 +139,7 @@ export function WappsSettings({
                 </div>
               }
             >
-              <StoreTab onOpenModule={onOpenModule} />
+              <StoreTab onOpenModule={onOpenModule} target={storeTarget} />
             </Suspense>
           )}
         </div>

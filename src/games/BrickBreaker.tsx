@@ -647,15 +647,12 @@ export function BrickBreaker({ player }: { player: string }) {
             recordKey="bricks"
             hint={t('games.bricks.hint')}
             onStart={() => setStarted(true)}
-            settings={
-              <div className="game-start-row stacked">
-                <span>{t('games.theme')}</span>
-                <GameThemePicker
-                  value={themes.bricks}
-                  onChange={(bricks) => updateGamesThemes({ bricks })}
-                  options={BRICK_THEMES.map((id) => ({ id, label: t(`games.bricks.themes.${id}`), colors: BRICK_THEME_SWATCHES[id] }))}
-                />
-              </div>
+            theme={
+              <GameThemePicker
+                value={themes.bricks}
+                onChange={(bricks) => updateGamesThemes({ bricks })}
+                options={BRICK_THEMES.map((id) => ({ id, label: t(`games.bricks.themes.${id}`), colors: BRICK_THEME_SWATCHES[id] }))}
+              />
             }
           />
         )}

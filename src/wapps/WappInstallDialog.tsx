@@ -72,31 +72,48 @@ function PermissionForm({
       <div className="miniapp-perms-box">
         <strong>{t('settings.miniApps.permissionsTitle')}</strong>
         <ul className="wapp-permission-list">
-          {manifest.permissions.map((permission) => (
-            <li key={permission}>
-              {permission === 'storage' ? (
-                t('settings.miniApps.perm.storage')
-              ) : (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={permissions.includes(permission)}
-                    disabled={busy}
-                    onChange={(event) => {
-                      const checked = event.currentTarget.checked;
-                      setPermissions((current) => (checked ? [...current, permission] : current.filter((value) => value !== permission)));
-                    }}
-                  />
-                  <span>
-                    {t(`settings.miniApps.perm.${permission}`)}
-                    {permission === 'network' && manifest.allowedHosts.length > 0 && (
-                      <small className="muted"> ({manifest.allowedHosts.join(', ')})</small>
-                    )}
-                  </span>
-                </label>
-              )}
-            </li>
-          ))}
+          {manifest.permissions.map((permission) => {
+            const label = t(`settings.miniApps.perm.${permission}`);
+            const hosts = permission === 'network' && manifest.allowedHosts.length > 0 ? manifest.allowedHosts.join(', ') : null;
+            return (
+              <li key={permission}>
+                {permission === 'storage' ? (
+                  <div className="wapp-permission-row">
+                    <span className="wapp-permission-copy">
+                      <span>{label}</span>
+                    </span>
+                    <span className="wapp-permission-badge">{t('settings.miniApps.permRequired')}</span>
+                  </div>
+                ) : (
+                  <label className="wapp-permission-row wapp-permission-row--toggle">
+                    <span className="wapp-permission-copy">
+                      <span>{label}</span>
+                      {hosts && <small className="muted">{hosts}</small>}
+                    </span>
+                    <span className="switch">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        checked={permissions.includes(permission)}
+                        disabled={busy}
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked;
+                          setPermissions((current) =>
+                            checked
+                              ? current.includes(permission)
+                                ? current
+                                : [...current, permission]
+                              : current.filter((value) => value !== permission),
+                          );
+                        }}
+                      />
+                      <span className="switch-track" aria-hidden />
+                    </span>
+                  </label>
+                )}
+              </li>
+            );
+          })}
         </ul>
         <small className="muted">{t('settings.miniApps.sandboxNote')}</small>
       </div>

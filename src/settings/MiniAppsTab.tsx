@@ -6,6 +6,8 @@ import { locale, t, useLanguage } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
+import type { MiniAppPermission } from '../modules/manifest';
+import { missingWappPermissions } from '../modules/miniAppsStore';
 import { wappStoreUrl } from '../wapps/catalog';
 import { installedWappsInOrder, readWappEntries, type StoreEntry } from '../wapps/entries';
 import { useInstalledWapps } from '../wapps/lifecycle';
@@ -27,13 +29,22 @@ interface DragState {
   edgeBottom: number;
 }
 
-export function MiniAppsTab({ onBrowse }: { onBrowse: () => void }) {
-  const { installed } = useInstalledWapps();
+export function MiniAppsTab({ onBrowse, onOpenPermissions }: { onBrowse: () => void; onOpenPermissions: (wappId: string) => void }) {
+  const { installed, packages } = useInstalledWapps();
   const order = usePersisted(moduleOrderStore);
   const lang = useLanguage();
   const catalog = useMemo(() => readWappEntries(lang), [lang]);
   const entries = useMemo(() => installedWappsInOrder(catalog, installed, order), [catalog, installed, order]);
   const ids = useMemo(() => entries.map(({ module }) => module), [entries]);
+  const missingById = useMemo(() => {
+    const map = new Map<string, MiniAppPermission[]>();
+    for (const pkg of packages) {
+      if (!pkg.enabled) continue;
+      const missing = missingWappPermissions(pkg);
+      if (missing.length > 0) map.set(pkg.manifest.id, missing);
+    }
+    return map;
+  }, [packages]);
   const rowRefs = useRef(new Map<ModuleId, HTMLLIElement>());
   const heading = useRef<HTMLHeadingElement>(null);
   const drag = useRef<DragState | null>(null);
@@ -210,6 +221,15 @@ export function MiniAppsTab({ onBrowse }: { onBrowse: () => void }) {
                   <div className="wapp-manage-name">
                     <strong>{name}</strong>
                     <small>{t(`wappsStore.categories.${category}`)}</small>
+                    {(missingById.get(entry.id)?.length ?? 0) > 0 && (
+                      <button type="button" className="wapp-manage-perm-alert" onClick={() => onOpenPermissions(entry.id)}>
+                        <span aria-hidden>⚠</span>
+                        <span>{t('settings.miniApps.missingPermissions', { n: missingById.get(entry.id)!.length })}</span>
+                        <span className="wapp-manage-perm-arrow" aria-hidden>
+                          ›
+                        </span>
+                      </button>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -243,6 +263,12 @@ export function MiniAppsTab({ onBrowse }: { onBrowse: () => void }) {
             entry={managing}
             index={manageIndex}
             count={ids.length}
+            missingPermissions={missingById.get(managing.id) ?? []}
+            onOpenPermissions={() => {
+              const id = managing.id;
+              setManaging(null);
+              onOpenPermissions(id);
+            }}
             onMove={(by) => move(managing.module, manageIndex, by)}
             onRemove={() => {
               setManaging(null);
@@ -270,6 +296,8 @@ function ManageActions({
   entry,
   index,
   count,
+  missingPermissions,
+  onOpenPermissions,
   onMove,
   onRemove,
   onClose,
@@ -277,6 +305,8 @@ function ManageActions({
   entry: StoreEntry;
   index: number;
   count: number;
+  missingPermissions: MiniAppPermission[];
+  onOpenPermissions: () => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
   onClose: () => void;
@@ -293,6 +323,22 @@ function ManageActions({
           </p>
         </div>
       </div>
+      {missingPermissions.length > 0 && (
+        <div className="wapp-manage-perm-box" role="note">
+          <strong>
+            <span aria-hidden>⚠</span> {t('settings.miniApps.missingPermissions', { n: missingPermissions.length })}
+          </strong>
+          <p>{t('settings.miniApps.missingPermissionsNote')}</p>
+          <ul>
+            {missingPermissions.map((perm) => (
+              <li key={perm}>{t(`settings.miniApps.perm.${perm}`)}</li>
+            ))}
+          </ul>
+          <button type="button" className="wapp-manage-action wapp-manage-browse" onClick={onOpenPermissions}>
+            {t('settings.miniApps.openStorePermissions')}
+          </button>
+        </div>
+      )}
       {count > 1 && (
         <div className="wapp-manage-sheet-move">
           <button type="button" className="wapp-manage-action" disabled={index === 0} onClick={() => onMove(-1)}>

@@ -2078,9 +2078,12 @@
     -webkit-appearance: none;
   }
   .stepper-unit {
+    min-width: 3.4em;
     padding: 0 6px 0 4px;
     color: var(--muted);
     font-size: 0.85rem;
+    text-align: left;
+    white-space: nowrap;
   }
   .switch {
     position: relative;
@@ -3767,7 +3770,9 @@
   html[data-vt-scope='items'] .vt-item {
     view-transition-name: var(--vtn);
   }
-  html[data-vt]::view-transition-old(root),
+  html[data-vt]::view-transition-old(root) {
+    display: none;
+  }
   html[data-vt]::view-transition-new(root) {
     animation: none;
   }
@@ -3999,6 +4004,32 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
+  }
+  .wapp-perm-notice {
+    display: grid;
+    gap: 8px;
+    padding: 12px 0;
+    font-size: 0.88rem;
+  }
+  .wapp-perm-notice strong {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--danger);
+  }
+  .wapp-perm-notice p {
+    margin: 0;
+    color: var(--muted);
+  }
+  .wapp-perm-notice ul {
+    margin: 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 3px;
+  }
+  .wapp-perm-notice .btn {
+    justify-self: start;
+    margin-top: 4px;
   }
 
   /* Local Mini-App settings modal (Shopping, Weather, Timetable, Games) */

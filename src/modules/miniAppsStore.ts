@@ -314,6 +314,11 @@ function wappPermissions(manifest: MiniAppManifest, grantedPermissions: readonly
   return ['storage', ...manifest.permissions.filter((perm) => perm !== 'storage' && grantedPermissions.includes(perm))];
 }
 
+/** Optional permissions declared in the Wapp manifest that have not been granted yet. */
+export function missingWappPermissions(app: Pick<InstalledMiniApp, 'manifest' | 'grantedPermissions'>): MiniAppPermission[] {
+  return app.manifest.permissions.filter((perm) => perm !== 'storage' && !app.grantedPermissions.includes(perm));
+}
+
 export async function installBundledWapp(id: string, grantedPermissions: MiniAppPermission[]): Promise<void> {
   const pkg = await loadBundledWapp(id);
   if (!pkg) throw new Error('This Wapp is not included in the app bundle.');

@@ -745,6 +745,17 @@ export function Minigolf({ player }: { player: string }) {
             recordKey={mode === 'solo' ? recordKey : null}
             hint={t('games.minigolf.hint')}
             onStart={() => setStarted(true)}
+            theme={
+              <GameThemePicker
+                value={themes.minigolf}
+                onChange={(minigolf) => updateGamesThemes({ minigolf })}
+                options={MINIGOLF_THEMES.map((id) => ({
+                  id,
+                  label: t(`games.minigolf.themes.${id}`),
+                  colors: MINIGOLF_THEME_SWATCHES[id],
+                }))}
+              />
+            }
             settings={
               <>
                 <div className="game-start-row">
@@ -778,18 +789,6 @@ export function Minigolf({ player }: { player: string }) {
                       </button>
                     ))}
                   </div>
-                </div>
-                <div className="game-start-row stacked">
-                  <span>{t('games.theme')}</span>
-                  <GameThemePicker
-                    value={themes.minigolf}
-                    onChange={(minigolf) => updateGamesThemes({ minigolf })}
-                    options={MINIGOLF_THEMES.map((id) => ({
-                      id,
-                      label: t(`games.minigolf.themes.${id}`),
-                      colors: MINIGOLF_THEME_SWATCHES[id],
-                    }))}
-                  />
                 </div>
               </>
             }
