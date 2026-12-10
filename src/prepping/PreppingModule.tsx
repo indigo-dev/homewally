@@ -1,18 +1,18 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
-import { t, useLanguage } from '../i18n';
+import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { uid } from '../lib/id';
 import {
-  PREP_CATEGORIES,
   PREP_CATEGORY_COLORS,
   PREP_LOCATIONS,
   addStarterSupplyKit,
   computeReadiness,
   daysUntilExpiry,
   expiryStatusOf,
+  groupPrepItemsByCategory,
   newPrepItem,
   parseYmd,
   prepShoppingItemId,
@@ -57,7 +57,6 @@ export function PreppingModule() {
 
   const [tab, setTab] = useState<PrepTab>('inventory');
   const [invFilter, setInvFilter] = useState<InventoryFilter>('all');
-  const [catFilter, setCatFilter] = useState<PrepCategory | 'all'>('all');
   const [editing, setEditing] = useState<{ item: PrepItem; isNew: boolean } | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState<PrepScenarioId>('blackout');
   const [customTitle, setCustomTitle] = useState('');
@@ -77,31 +76,18 @@ export function PreppingModule() {
     [state, settings, members.length, today],
   );
 
-  const filteredItems = useMemo(() => {
-    return state.items
-      .filter((item) => {
-        if (catFilter !== 'all' && item.category !== catFilter) return false;
-        if (invFilter === 'expiring') {
-          const st = expiryStatusOf(item, today, settings.expiryWarnDays);
-          return st === 'expired' || st === 'soon';
-        }
-        if (invFilter === 'low') return item.quantity < item.target;
-        if (invFilter !== 'all') return item.location === invFilter;
-        return true;
-      })
-      .sort((a, b) => {
-        // Expired & soon-expiring first, then lowest fill ratio
-        const rank = (x: PrepItem) => {
-          const st = expiryStatusOf(x, today, settings.expiryWarnDays);
-          if (st === 'expired') return 0;
-          if (st === 'soon') return 1;
-          return 2;
-        };
-        const dr = rank(a) - rank(b);
-        if (dr !== 0) return dr;
-        return a.quantity / Math.max(0.1, a.target) - b.quantity / Math.max(0.1, b.target);
-      });
-  }, [state.items, catFilter, invFilter, today, settings.expiryWarnDays]);
+  const groupedItems = useMemo(() => {
+    const filtered = state.items.filter((item) => {
+      if (invFilter === 'expiring') {
+        const st = expiryStatusOf(item, today, settings.expiryWarnDays);
+        return st === 'expired' || st === 'soon';
+      }
+      if (invFilter === 'low') return item.quantity < item.target;
+      if (invFilter !== 'all') return item.location === invFilter;
+      return true;
+    });
+    return groupPrepItemsByCategory(filtered, locale());
+  }, [state.items, invFilter, today, settings.expiryWarnDays]);
 
   const activeScenario = scenarios.find((s) => s.id === activeScenarioId) ?? scenarios[0];
 
@@ -295,133 +281,129 @@ export function PreppingModule() {
                     </button>
                   ))}
                 </div>
-                <div className="prep-cat-strip" role="group" aria-label={t('prepping.categoryLabel')}>
-                  <button type="button" className={`chip small ${catFilter === 'all' ? 'on' : ''}`} onClick={() => setCatFilter('all')}>
-                    {t('common.all')}
-                  </button>
-                  {PREP_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      className={`chip small ${catFilter === cat ? 'on' : ''}`}
-                      onClick={() => setCatFilter(cat)}
-                    >
-                      {t(`prepping.categories.${cat}`)}
-                    </button>
-                  ))}
-                </div>
               </div>
 
-              {filteredItems.length === 0 ? (
+              {groupedItems.length === 0 ? (
                 <p className="muted prep-none">{t('prepping.noMatchingItems')}</p>
               ) : (
-                <div className="prep-inv-grid">
-                  {filteredItems.map((item) => {
-                    const color = item.color ?? PREP_CATEGORY_COLORS[item.category];
-                    const ratio = Math.min(1, item.quantity / Math.max(0.1, item.target));
-                    const expStatus = expiryStatusOf(item, today, settings.expiryWarnDays);
-                    const expDays = item.expiresAt ? daysUntilExpiry(item.expiresAt, today) : null;
-                    const step = item.unit === 'L' && item.target >= 20 ? 6 : 1;
-                    return (
-                      <article key={item.id} className={`prep-item-card exp-${expStatus}`} style={{ '--pc': color } as CSSProperties}>
-                        <div
-                          className="prep-item-main"
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => setEditing({ item, isNew: false })}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setEditing({ item, isNew: false });
-                            }
-                          }}
-                        >
-                          <span className="prep-item-orb" aria-hidden>
-                            <PrepIcon category={item.category} color={color} size={32} />
-                          </span>
-                          <div className="prep-item-info">
-                            <strong>{item.name}</strong>
-                            <div className="prep-item-tags">
-                              <span className="prep-loc-tag">{t(`prepping.locations.${item.location}`)}</span>
-                              {item.expiresAt && expDays !== null && (
-                                <span className={`prep-exp-tag ${expStatus}`}>
-                                  {expStatus === 'expired'
-                                    ? t('prepping.expiredAgo', { n: Math.abs(expDays) })
-                                    : expStatus === 'soon'
-                                      ? t('prepping.expiresIn', { n: expDays })
-                                      : fmt(parseYmd(item.expiresAt), { month: 'short', year: 'numeric' })}
+                <div className="prep-inv-sections">
+                  {groupedItems.map((group) => (
+                    <section key={group.category} className="prep-cat-sec">
+                      <h3 className="prep-cat-head">
+                        <PrepIcon category={group.category} color={PREP_CATEGORY_COLORS[group.category]} size={20} />
+                        <span>{t(`prepping.categories.${group.category}`)}</span>
+                        <span className="prep-cat-count">{group.items.length}</span>
+                      </h3>
+                      <div className="prep-inv-grid">
+                        {group.items.map((item) => {
+                          const color = item.color ?? PREP_CATEGORY_COLORS[item.category];
+                          const ratio = Math.min(1, item.quantity / Math.max(0.1, item.target));
+                          const expStatus = expiryStatusOf(item, today, settings.expiryWarnDays);
+                          const expDays = item.expiresAt ? daysUntilExpiry(item.expiresAt, today) : null;
+                          const step = item.unit === 'L' && item.target >= 20 ? 6 : 1;
+                          return (
+                            <article key={item.id} className={`prep-item-card exp-${expStatus}`} style={{ '--pc': color } as CSSProperties}>
+                              <div
+                                className="prep-item-main"
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => setEditing({ item, isNew: false })}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    setEditing({ item, isNew: false });
+                                  }
+                                }}
+                              >
+                                <span className="prep-item-orb" aria-hidden>
+                                  <PrepIcon category={item.category} color={color} size={32} />
                                 </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
+                                <div className="prep-item-info">
+                                  <strong>{item.name}</strong>
+                                  <div className="prep-item-tags">
+                                    <span className="prep-loc-tag">{t(`prepping.locations.${item.location}`)}</span>
+                                    {item.expiresAt && expDays !== null && (
+                                      <span className={`prep-exp-tag ${expStatus}`}>
+                                        {expStatus === 'expired'
+                                          ? t('prepping.expiredAgo', { n: Math.abs(expDays) })
+                                          : expStatus === 'soon'
+                                            ? t('prepping.expiresIn', { n: expDays })
+                                            : fmt(parseYmd(item.expiresAt), { month: 'short', year: 'numeric' })}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
 
-                        <div className="prep-qty-row">
-                          <div className="prep-qty-bar-wrap">
-                            <span className="prep-qty-num">
-                              <strong>{item.quantity}</strong> / {item.target} {item.unit}
-                            </span>
-                            <div className="prep-meter thin" aria-hidden>
-                              <i style={{ width: `${Math.round(ratio * 100)}%`, background: ratio >= 1 ? 'var(--ok)' : color }} />
-                            </div>
-                          </div>
-                          <div className="prep-stepper">
-                            <button
-                              type="button"
-                              className="icon-btn small"
-                              aria-label={t('prepping.decrease')}
-                              onClick={() => {
-                                adjustQty(item.id, -step);
-                                playSound('shopPop');
-                                haptic('tap');
-                              }}
-                            >
-                              −
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn small"
-                              aria-label={t('prepping.increase')}
-                              onClick={() => {
-                                adjustQty(item.id, step);
-                                playSound('todoDone');
-                                haptic('tap');
-                              }}
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
+                              <div className="prep-qty-row">
+                                <div className="prep-qty-bar-wrap">
+                                  <span className="prep-qty-num">
+                                    <strong>{item.quantity}</strong> / {item.target} {item.unit}
+                                  </span>
+                                  <div className="prep-meter thin" aria-hidden>
+                                    <i style={{ width: `${Math.round(ratio * 100)}%`, background: ratio >= 1 ? 'var(--ok)' : color }} />
+                                  </div>
+                                </div>
+                                <div className="prep-stepper">
+                                  <button
+                                    type="button"
+                                    className="icon-btn small"
+                                    aria-label={t('prepping.decrease')}
+                                    onClick={() => {
+                                      adjustQty(item.id, -step);
+                                      playSound('shopPop');
+                                      haptic('tap');
+                                    }}
+                                  >
+                                    −
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="icon-btn small"
+                                    aria-label={t('prepping.increase')}
+                                    onClick={() => {
+                                      adjustQty(item.id, step);
+                                      playSound('todoDone');
+                                      haptic('tap');
+                                    }}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </div>
 
-                        {item.notes && <p className="prep-item-note muted small">{item.notes}</p>}
+                              {item.notes && <p className="prep-item-note muted small">{item.notes}</p>}
 
-                        <div className="prep-item-foot">
-                          {(expStatus === 'expired' || expStatus === 'soon') && (
-                            <button
-                              type="button"
-                              className="btn small primary"
-                              onClick={() => {
-                                rotateItem(item.id, today);
-                                playSound('eventSaved');
-                                haptic('tap');
-                                showToast(t('prepping.rotatedToast', { name: item.name }));
-                              }}
-                            >
-                              ↻ {t('prepping.rotateBtn')}
-                            </button>
-                          )}
-                          {hasShopping && (item.quantity < item.target || expStatus === 'expired' || expStatus === 'soon') && (
-                            <button type="button" className="btn small" onClick={() => sendToShopping(item)}>
-                              🛒 {t('prepping.shopBtn')}
-                            </button>
-                          )}
-                          <button type="button" className="btn small" onClick={() => setEditing({ item, isNew: false })}>
-                            {t('common.edit')}
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
+                              <div className="prep-item-foot">
+                                {(expStatus === 'expired' || expStatus === 'soon') && (
+                                  <button
+                                    type="button"
+                                    className="btn small primary"
+                                    onClick={() => {
+                                      rotateItem(item.id, today);
+                                      playSound('eventSaved');
+                                      haptic('tap');
+                                      showToast(t('prepping.rotatedToast', { name: item.name }));
+                                    }}
+                                  >
+                                    ↻ {t('prepping.rotateBtn')}
+                                  </button>
+                                )}
+                                {hasShopping && (item.quantity < item.target || expStatus === 'expired' || expStatus === 'soon') && (
+                                  <button type="button" className="btn small" onClick={() => sendToShopping(item)}>
+                                    🛒 {t('prepping.shopBtn')}
+                                  </button>
+                                )}
+                                <button type="button" className="btn small" onClick={() => setEditing({ item, isNew: false })}>
+                                  {t('common.edit')}
+                                </button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
                 </div>
               )}
             </>

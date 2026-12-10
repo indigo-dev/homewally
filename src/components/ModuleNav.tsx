@@ -281,11 +281,21 @@ export function ModuleNav({
 
   const compact = list.length > 9;
 
-  // Whenever returning to the Dashboard (e.g. via Android Home button), scroll the main nav back to top
+  // Keep nav bar visual state in sync when the active module changes programmatically (e.g. Android Home / Back / Voice):
+  // clear stale focus on the previously tapped nav button (WebView can restore focus after onResume) and scroll back to top for Dashboard.
   useEffect(() => {
+    const clearStaleFocus = () => {
+      const focused = document.activeElement;
+      if (focused instanceof HTMLButtonElement && navRef.current?.contains(focused) && focused.dataset.module !== active) {
+        focused.blur();
+      }
+    };
+    clearStaleFocus();
+    const raf = window.requestAnimationFrame(clearStaleFocus);
     if (active === 'dashboard') {
       navRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     }
+    return () => window.cancelAnimationFrame(raf);
   }, [active]);
 
   useEffect(() => {
