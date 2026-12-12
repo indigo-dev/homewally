@@ -141,7 +141,10 @@ export function BrickBreaker({ player }: { player: string }) {
   const records = useRecords();
   const best = records.bricks?.[player];
 
-  useEffect(() => () => releaseCanvas(canvasRef.current), []);
+  useEffect(() => {
+    const element = canvasRef.current;
+    return () => releaseCanvas(element);
+  }, []);
 
   useEffect(() => {
     const c = canvasRef.current;

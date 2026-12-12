@@ -53,6 +53,7 @@ export interface BatteryStatus {
 }
 
 interface AppLauncherPlugin {
+  consumeRecoveryStart(): Promise<{ dashboard: boolean }>;
   getApps(opts?: { icons?: boolean }): Promise<{ apps: InstalledApp[] }>;
   getAppIcon(opts: { packageName: string; activity?: string }): Promise<{ icon: string; size: number }>;
   launch(opts: { packageName: string; activity?: string }): Promise<void>;
@@ -71,6 +72,15 @@ interface AppLauncherPlugin {
 
 /** native part: android/app/src/main/java/io/github/indigodev/homewally/AppLauncherPlugin.java */
 const AppLauncher = registerPlugin<AppLauncherPlugin>('AppLauncher');
+
+export async function shouldRecoverDashboard(): Promise<boolean> {
+  if (!isNative) return false;
+  try {
+    return (await AppLauncher.consumeRecoveryStart()).dashboard === true;
+  } catch {
+    return false;
+  }
+}
 
 const bigIcons = new Map<string, Promise<string>>();
 let appsCacheWithIcons: Promise<InstalledApp[]> | null = null;

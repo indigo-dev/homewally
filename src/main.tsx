@@ -6,7 +6,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { configStore } from './lib/config';
 import { resolveLanguage, setLanguage, t } from './i18n';
 import { lazyNamed } from './lib/lazy';
-import { isNative } from './native/launcher';
+import { storage } from './lib/persisted';
+import { isNative, shouldRecoverDashboard } from './native/launcher';
 import './styles.css';
 // self-hosted fonts for the Flow and Aurora styles (only downloaded when a style uses them)
 import '@fontsource-variable/geist/wght.css';
@@ -41,23 +42,34 @@ if (storePage) {
   document.getElementById('hw-boot')?.remove();
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary label={t('app.wholeApp')}>
-      {storePage ? (
-        <main className="wapps-page">
-          <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
-            <PublicWapps page={storePage.content} />
-          </Suspense>
-        </main>
-      ) : (
-        <StoreProvider>
-          <App />
-        </StoreProvider>
-      )}
-    </ErrorBoundary>
-  </StrictMode>,
-);
+function mount() {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <ErrorBoundary label={t('app.wholeApp')}>
+        {storePage ? (
+          <main className="wapps-page">
+            <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
+              <PublicWapps page={storePage.content} />
+            </Suspense>
+          </main>
+        ) : (
+          <StoreProvider>
+            <App />
+          </StoreProvider>
+        )}
+      </ErrorBoundary>
+    </StrictMode>,
+  );
+}
+
+if (isNative) {
+  void shouldRecoverDashboard().then((recover) => {
+    if (recover) storage.remove('fc.module');
+    mount();
+  });
+} else {
+  mount();
+}
 
 // the Android app has all files on the device already: no service worker (it would only cache twice)
 if (import.meta.env.PROD && !isNative && 'serviceWorker' in navigator) {

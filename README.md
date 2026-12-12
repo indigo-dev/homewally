@@ -55,8 +55,7 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Sounds & event reminders:** soft, locally synthesized Web Audio chimes for actions, games and reminders, with
   in-app volume control and quiet hours (Settings → Sounds & reminders). Upcoming timed events (subscribed and local)
   show a top reminder banner – even over the screensaver – with optional chime and spoken announcement.
-- **Voice control (optional):** a microphone button; the spoken request goes to **Google Gemini** or **OpenAI** with
-  your own API key (Settings → Voice control). It adds/checks to-dos and shopping items, creates/deletes local events
+- **Voice control (optional):** start a live conversation with **Gemini 4 Live** or **OpenAI Realtime** using your own API key. Interrupt, type a correction, or confirm a meal and its shopping list together. Choose the provider, conversation language and provider voice in Settings → Voice control. It adds/checks to-dos and shopping items, creates/deletes local events
   and birthdays (with Undo), answers questions about events, weather, shopping, to-dos, timetables, family highscores,
   live public transit departures (“When is the next bus?”) and commute times (“How long does it take to get to work?”),
   opens any area or directly launches built-in games (e.g. “Start Mini Golf”), starts or wakes from the

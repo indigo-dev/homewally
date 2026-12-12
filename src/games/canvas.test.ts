@@ -23,6 +23,11 @@ describe('canvas helpers', () => {
     expect(res.cw * res.ch).toBeLessThanOrEqual(MAX_CANVAS_PIXELS + 4000);
   });
 
+  it('also limits large CSS viewports at device scale one', () => {
+    const { cw, ch } = canvasScale(2960, 1848, 1);
+    expect(cw * ch).toBeLessThanOrEqual(MAX_CANVAS_PIXELS);
+  });
+
   it('releases backing store memory cleanly and ignores null', () => {
     const fake = { width: 1920, height: 1080 } as HTMLCanvasElement;
     releaseCanvas(fake);

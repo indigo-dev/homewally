@@ -26,8 +26,8 @@ import { appsSettingsStore } from '../apps/categories';
 import { gamesRecordsStore, gamesSettingsStore, gamesThemesStore } from '../games/store';
 import { moduleOrderStore } from '../components/ModuleNav';
 import { exportAllMiniAppStates, miniAppsStore, restoreAllMiniAppStates } from '../modules/miniAppsStore';
-import { getVoiceSettings, isVoiceProvider, updateVoiceSettings, type VoiceProviderId } from '../voice/settings';
-import { t } from '../i18n';
+import { isLiveVoice, getVoiceSettings, isVoiceProvider, updateVoiceSettings, type VoiceProviderId } from '../voice/settings';
+import { t, isLanguageSetting, type LanguageSetting } from '../i18n';
 import { isNative, saveTextFile } from '../native/launcher';
 
 export interface BackupData {
@@ -72,12 +72,13 @@ export interface BackupData {
   moduleOrder?: unknown;
   miniApps?: unknown;
   miniAppStates?: unknown;
-  /** provider, model, read-aloud, TTS voice and wake-word preference only; API keys are never exported */
+  /** provider, read-aloud, TTS voice and wake-word preference only; API keys are never exported */
   voice?: {
     provider?: unknown;
-    model?: unknown;
-    openaiModel?: unknown;
     speak?: unknown;
+    conversationLanguage?: unknown;
+    geminiVoice?: unknown;
+    openaiVoice?: unknown;
     ttsVoice?: unknown;
     wakeWord?: unknown;
   };
@@ -137,9 +138,10 @@ export function buildBackup(cfg: AppConfig) {
       miniAppStates: exportAllMiniAppStates(),
       voice: {
         provider: voice.provider,
-        model: voice.model,
-        openaiModel: voice.openaiModel,
         speak: voice.speak,
+        conversationLanguage: voice.conversationLanguage,
+        geminiVoice: voice.geminiVoice,
+        openaiVoice: voice.openaiVoice,
         ttsVoice: voice.ttsVoice,
         wakeWord: voice.wakeWord,
       },
@@ -252,9 +254,10 @@ export function parseBackup(raw: unknown): BackupPayload {
   if (isRecord(d.voice)) {
     data.voice = {
       ...('provider' in d.voice ? { provider: d.voice.provider } : {}),
-      ...('model' in d.voice ? { model: d.voice.model } : {}),
-      ...('openaiModel' in d.voice ? { openaiModel: d.voice.openaiModel } : {}),
       ...('speak' in d.voice ? { speak: d.voice.speak } : {}),
+      ...(isLanguageSetting(d.voice.conversationLanguage) ? { conversationLanguage: d.voice.conversationLanguage } : {}),
+      ...(isLiveVoice('gemini', d.voice.geminiVoice) ? { geminiVoice: d.voice.geminiVoice } : {}),
+      ...(isLiveVoice('openai', d.voice.openaiVoice) ? { openaiVoice: d.voice.openaiVoice } : {}),
       ...('ttsVoice' in d.voice ? { ttsVoice: d.voice.ttsVoice } : {}),
       ...('wakeWord' in d.voice ? { wakeWord: d.voice.wakeWord } : {}),
     };
@@ -330,16 +333,18 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if (d.voice) {
     const patch: {
       provider?: VoiceProviderId;
-      model?: string;
-      openaiModel?: string;
       speak?: boolean;
+      conversationLanguage?: LanguageSetting;
+      geminiVoice?: string;
+      openaiVoice?: string;
       ttsVoice?: string;
       wakeWord?: boolean;
     } = {};
     if (isVoiceProvider(d.voice.provider)) patch.provider = d.voice.provider;
-    if (typeof d.voice.model === 'string' && d.voice.model.trim()) patch.model = d.voice.model.trim();
-    if (typeof d.voice.openaiModel === 'string' && d.voice.openaiModel.trim()) patch.openaiModel = d.voice.openaiModel.trim();
     if (typeof d.voice.speak === 'boolean') patch.speak = d.voice.speak;
+    if (isLanguageSetting(d.voice.conversationLanguage)) patch.conversationLanguage = d.voice.conversationLanguage;
+    if (isLiveVoice('gemini', d.voice.geminiVoice)) patch.geminiVoice = d.voice.geminiVoice;
+    if (isLiveVoice('openai', d.voice.openaiVoice)) patch.openaiVoice = d.voice.openaiVoice;
     if (typeof d.voice.ttsVoice === 'string') patch.ttsVoice = d.voice.ttsVoice.trim();
     if (typeof d.voice.wakeWord === 'boolean') patch.wakeWord = d.voice.wakeWord;
     if (Object.keys(patch).length > 0) updateVoiceSettings(patch);

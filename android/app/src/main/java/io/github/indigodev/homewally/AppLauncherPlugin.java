@@ -70,6 +70,16 @@ public class AppLauncherPlugin extends Plugin {
     private Boolean appliedHideStatusBar = null;
     private final AtomicBoolean saveInProgress = new AtomicBoolean();
 
+    @PluginMethod
+    public void consumeRecoveryStart(PluginCall call) {
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences(MainActivity.RECOVERY_PREFS, Context.MODE_PRIVATE);
+        boolean pending = prefs.getBoolean(MainActivity.START_ON_DASHBOARD, false);
+        if (pending) prefs.edit().remove(MainActivity.START_ON_DASHBOARD).apply();
+        JSObject result = new JSObject();
+        result.put("dashboard", pending);
+        call.resolve(result);
+    }
+
     @Override
     public void load() {
         // tell the web app when apps are installed or removed, so its list stays current

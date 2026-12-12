@@ -154,7 +154,10 @@ export function RocketDuel({ player }: { player: string }) {
     return () => window.clearTimeout(aiTimerRef.current);
   }, []);
 
-  useEffect(() => () => releaseCanvas(canvasRef.current), []);
+  useEffect(() => {
+    const element = canvasRef.current;
+    return () => releaseCanvas(element);
+  }, []);
 
   const geometry = () => {
     const s = Math.min(size.width / ROCKET_W, size.height / ROCKET_H);

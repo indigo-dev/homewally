@@ -20,11 +20,11 @@ export function canvasScale(
   const baseDpr = Math.max(1, Math.min(MAX_CANVAS_DPR, Number.isFinite(rawDpr) && rawDpr > 0 ? rawDpr : 1));
   const area = width * height;
   const maxDprForArea = area > 0 && maxPixels > 0 ? Math.sqrt(maxPixels / area) : baseDpr;
-  const dpr = Math.max(1, Math.min(baseDpr, maxDprForArea));
+  const dpr = Math.min(baseDpr, maxDprForArea);
   return {
     dpr,
-    cw: Math.max(1, Math.round(width * dpr)),
-    ch: Math.max(1, Math.round(height * dpr)),
+    cw: Math.max(1, Math.floor(width * dpr)),
+    ch: Math.max(1, Math.floor(height * dpr)),
   };
 }
 

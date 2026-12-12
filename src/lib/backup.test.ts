@@ -353,9 +353,10 @@ describe('full backup export & import', () => {
       provider: 'openai',
       apiKey: 'SECRET-KEY-123',
       openaiApiKey: 'sk-SECRET-OPENAI-999',
-      model: 'gemini-3.5-flash',
-      openaiModel: 'gpt-4o-mini',
       speak: false,
+      conversationLanguage: 'en',
+      geminiVoice: 'Kore',
+      openaiVoice: 'cedar',
       ttsVoice: 'de-de-x-deb-local',
       wakeWord: true,
     });
@@ -367,9 +368,10 @@ describe('full backup export & import', () => {
     expect(JSON.stringify(raw)).not.toContain('sk-SECRET-OPENAI-999');
     expect(raw.data.voice).toEqual({
       provider: 'openai',
-      model: 'gemini-3.5-flash',
-      openaiModel: 'gpt-4o-mini',
       speak: false,
+      conversationLanguage: 'en',
+      geminiVoice: 'Kore',
+      openaiVoice: 'cedar',
       ttsVoice: 'de-de-x-deb-local',
       wakeWord: true,
     });
@@ -437,9 +439,10 @@ describe('full backup export & import', () => {
       provider: 'openai',
       apiKey: 'LOCAL-DEVICE-KEY',
       openaiApiKey: 'sk-LOCAL-OPENAI',
-      model: 'gemini-3.5-flash',
-      openaiModel: 'gpt-4o-mini',
       speak: false,
+      conversationLanguage: 'en',
+      geminiVoice: 'Kore',
+      openaiVoice: 'cedar',
       ttsVoice: 'de-de-x-deb-local',
       wakeWord: true,
     });
@@ -506,9 +509,10 @@ describe('full backup export & import', () => {
       provider: 'gemini',
       apiKey: 'KEEP-KEY',
       openaiApiKey: '',
-      model: 'gemini-3.5-flash',
-      openaiModel: 'gpt-4.1-mini',
       speak: false,
+      conversationLanguage: 'auto',
+      geminiVoice: '',
+      openaiVoice: '',
       ttsVoice: '',
       wakeWord: true,
     });

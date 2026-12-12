@@ -1,6 +1,6 @@
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { computeClockDrift, deletePhotoDatabase, readPhoto, readPhotoAlbum, resolveFramePresentation } from './frame';
+import { computeClockDrift, deletePhotoDatabase, readPhoto, readPhotoAlbum, retainLatestSlide, resolveFramePresentation } from './frame';
 
 describe('photo album indexes', () => {
   beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
@@ -120,4 +120,17 @@ describe('computeClockDrift', () => {
       expect(d!.y).toBeLessThanOrEqual(3);
     }
   });
+});
+
+it('releases displaced slides even when swipes interrupt consecutive fades', () => {
+  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  try {
+    let slides: { url: string }[] = [];
+    for (const url of ['a', 'b', 'c', 'd']) slides = [...retainLatestSlide(slides), { url }];
+    expect(slides.map((s) => s.url)).toEqual(['c', 'd']);
+    expect(retainLatestSlide(slides)).toEqual([{ url: 'd' }]);
+    expect(revoke.mock.calls.flat()).toEqual(['a', 'b', 'c']);
+  } finally {
+    revoke.mockRestore();
+  }
 });

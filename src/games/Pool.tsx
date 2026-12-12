@@ -104,7 +104,10 @@ export function Pool({ player }: { player: string }) {
     );
   };
 
-  useEffect(() => () => releaseCanvas(canvasRef.current), []);
+  useEffect(() => {
+    const element = canvasRef.current;
+    return () => releaseCanvas(element);
+  }, []);
 
   const geometry = () => {
     const s = Math.min(size.width / POOL_W, size.height / POOL_H);

@@ -174,3 +174,7 @@ Halte dich strikt an das HomeWally Wally App (Wapp)-Format (Schema v1) und alle 
    - Vollständig zweisprachig (`HomeWally.language` -> `'de'` / `'en'`, Live-Update über `HomeWally.onThemeChange`).
    - Klicks/Erfolge mit `HomeWally.feedback.sound('select' | 'done' | 'saved' | 'ok' | 'win' | 'error')` und `HomeWally.feedback.haptic('tap' | 'match')` bestätigen.
 ```
+
+## Sprachaktionen für Wapps
+
+Aktivierte Wapps lassen sich über die gemeinsame Navigation öffnen. Eigene Datenabfragen und Änderungen einer Built-in-Wapp brauchen eine explizite Aktion in HomeWally. Beide Live-Anbieter verwenden denselben Katalog in `src/voice/liveTools.ts`. Die Ausführung verwendet die lokale Fachlogik der Wapp und gibt deren Ergebnis an den Anbieter zurück. Der Essensplan nutzt dafür Rezeptsuche, einen korrigierbaren Entwurf und gemeinsames Speichern mit der Einkaufsliste. Neue Aktionen in beiden Sprachen in der Befehlsübersicht und in `VOICE_COMMANDS.md` dokumentieren und ihre Ausführung testen. Externe Pakete können im aktuellen SDK keine eigenen Live-Tools registrieren.

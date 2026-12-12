@@ -15,10 +15,10 @@ import { pickLocalized } from '../modules/manifest';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
 import { fmt } from '../lib/dates';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
-import { EVERYONE, isEmpty, isQuiet, resolveGameFromText, type Command } from './command';
-import { understand, VoiceError, type VoiceInput } from './provider';
-import { MicError, micSupported, startRecording, toModelAudio, type Recording } from './recorder';
-import { applyCommand, fillWho, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
+import { buildPrompt, parseCommand, isEmpty, resolveGameFromText, type Command } from './command';
+import { connectLive } from './liveSession';
+import { searchRecipes, draftMeal, commitMeal } from './liveMeals';
+import { applyCommand, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
 import {
   DeparturesAnswer,
   EventsAnswer,
@@ -29,10 +29,10 @@ import {
   TodosAnswer,
   WeatherAnswer,
 } from './answers';
-import { activeApiKey, activeModel, defaultModelFor, updateVoiceSettings, useVoiceSettings } from './settings';
+import { activeApiKey, updateVoiceSettings, useVoiceSettings } from './settings';
 import './voice.css';
-import { t, useLanguage } from '../i18n';
-import { speak as speakAloud, stopSpeaking } from '../native/speech';
+import { locale, t, useLanguage } from '../i18n';
+
 import { getApps, isNative, launchApp, onAppsChanged, openAndroidSettings, type InstalledApp } from '../native/launcher';
 import { onWakeWord, setWakeWordPaused } from '../native/wakeword';
 import { useTapOrLongPress } from '../lib/hooks';
@@ -44,17 +44,9 @@ type Phase =
   | { s: 'listening' }
   | { s: 'typing' }
   | { s: 'thinking' }
-  /** a request about people named nobody: "Für wen?" – by voice or by tapping a name */
-  | { s: 'who'; cmd: Command; inputs: VoiceInput[]; listening: boolean }
   | { s: 'result'; cmd: Command; applied: Applied; undone?: boolean; shown?: string }
   | { s: 'error'; message: string; canType?: boolean; settings?: boolean; appSettings?: boolean };
 
-/** how long a result stays open after speaking finishes without being touched */
-const RESULT_MS = 6_000;
-/** "zeig …" only switches the screen: the card is just a short confirmation */
-const SHOWN_MS = 2_500;
-/** how long an error card stays open without being touched */
-const ERROR_MS = 6_000;
 /** how long the "Hey Wally on/off" confirmation pill stays visible above the FAB */
 const WAKE_TOAST_MS = 2_500;
 
@@ -118,7 +110,7 @@ export function VoiceButton({
 }) {
   const voice = useVoiceSettings();
   const voiceKey = activeApiKey(voice);
-  const voiceModel = activeModel(voice);
+
   const { members, settings, selectMembers } = useStore();
   const shop = useShopping();
   const todos = useTodos();
@@ -128,14 +120,25 @@ export function VoiceButton({
   const miniApps = useMiniApps();
   const { places } = useWeatherSettings();
   const [phase, setPhase] = useState<Phase>({ s: 'idle' });
-  const [level, setLevel] = useState(0);
   const [typed, setTyped] = useState('');
-  const rec = useRef<Recording | null>(null);
-  const abort = useRef<AbortController | null>(null);
-  /** counts every new step; an older async step that finishes late sees it changed and gives up */
-  const step = useRef(0);
-  const [touched, setTouched] = useState(0);
-  const [speaking, setSpeaking] = useState(0);
+  const [transcript, setTranscript] = useState('');
+  const [summary, setSummary] = useState('');
+  const [speaking, setSpeaking] = useState(false);
+  const [mic, setMic] = useState(false);
+  const session = useRef<AbortController | null>(null);
+  const sendText = useRef<((text: string) => void) | null>(null);
+  const keepAlive = useRef<() => void>(() => {});
+  const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const draft = useRef<ReturnType<typeof draftMeal> | null>(null);
+  const undo = useRef<(() => void) | undefined>(undefined);
+  const answers = useRef<((text: string) => void) | null>(null);
+  const [answerKey, nextAnswer] = useState(0);
+  const [canUndo, setCanUndo] = useState(false);
+  const revision = useRef(0);
+  const userTurn = useRef(0);
+  const draftTurn = useRef(0);
+  const [denied, setDenied] = useState(false);
+  const [preview, setPreview] = useState<ReturnType<typeof draftMeal> | null>(null);
   const [wakeToast, setWakeToast] = useState<string | null>(null);
   const wakeToastTimer = useRef<number | undefined>(undefined);
   const installedAppsRef = useRef<InstalledApp[]>([]);
@@ -168,12 +171,20 @@ export function VoiceButton({
   useEffect(() => () => window.clearTimeout(wakeToastTimer.current), []);
 
   const close = useCallback(() => {
-    step.current++;
-    rec.current?.cancel();
-    rec.current = null;
-    abort.current?.abort();
-    stopSpeaking();
-    setSpeaking(0);
+    session.current?.abort();
+    session.current = null;
+    sendText.current = null;
+    clearTimeout(timeout.current);
+    answers.current?.('Conversation closed');
+    answers.current = null;
+    draft.current = null;
+    undo.current = undefined;
+    setCanUndo(false);
+    setPreview(null);
+    setTranscript('');
+    setSummary('');
+    setMic(false);
+    setSpeaking(false);
     setPhase({ s: 'idle' });
     setTyped('');
     onDismissWakeError?.();
@@ -194,26 +205,16 @@ export function VoiceButton({
 
   // report active voice session to App so auto-sleep never fires mid-command
   useEffect(() => {
-    onActiveChange?.(effectivePhase.s !== 'idle' || speaking > 0);
-  }, [effectivePhase.s, speaking, onActiveChange]);
+    onActiveChange?.(effectivePhase.s !== 'idle');
+  }, [effectivePhase.s, onActiveChange]);
 
   // pause native wake-word audio capture while WebView records a command or TTS is speaking
-  const micBusy = effectivePhase.s === 'listening' || (effectivePhase.s === 'who' && effectivePhase.listening) || speaking > 0;
+  const micBusy = effectivePhase.s !== 'idle' && effectivePhase.s !== 'error';
   useEffect(() => {
     if (!isNative) return;
     setWakeWordPaused(micBusy);
   }, [micBusy]);
   useEffect(() => () => setWakeWordPaused(false), []);
-
-  // results and errors close by themselves after a short while (waiting for TTS to finish first)
-  useEffect(() => {
-    if (effectivePhase.s !== 'result' && effectivePhase.s !== 'error') return;
-    if (speaking > 0) return;
-    const quiet = effectivePhase.s === 'result' && isQuiet(effectivePhase.cmd) && !effectivePhase.applied.speech.length;
-    const ms = effectivePhase.s === 'error' ? ERROR_MS : quiet ? SHOWN_MS : RESULT_MS;
-    const t = setTimeout(close, ms);
-    return () => clearTimeout(t);
-  }, [effectivePhase, speaking, touched, close]);
 
   // Escape closes the card
   useEffect(() => {
@@ -223,16 +224,26 @@ export function VoiceButton({
     return () => window.removeEventListener('keydown', onKey);
   }, [effectivePhase.s, close]);
 
-  const speak = useCallback(
-    (text: string) => {
-      if (!voice.speak || !text) return;
-      setSpeaking((n) => n + 1);
-      void speakAloud(text).finally(() => setSpeaking((n) => Math.max(0, n - 1)));
+  const speak = useCallback((text: string) => {
+    answers.current?.(text);
+  }, []);
+  useEffect(
+    () => () => {
+      session.current?.abort();
+      clearTimeout(timeout.current);
+      answers.current?.('Conversation closed');
     },
-    [voice.speak],
+    [],
   );
-
+  useEffect(() => {
+    const hide = () => {
+      if (document.hidden) close();
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => document.removeEventListener('visibilitychange', hide);
+  }, [close]);
   const lang = useLanguage();
+  const conversationLanguage = voice.conversationLanguage === 'auto' ? lang : voice.conversationLanguage;
   const moduleLabel = (id: ModuleId) => {
     if (isMiniAppModuleId(id)) {
       const extId = miniAppIdOf(id);
@@ -243,7 +254,8 @@ export function VoiceButton({
   };
 
   /** carries out a complete command: changes, screen, answers */
-  const finish = (cmd: Command) => {
+  const finish = async (cmd: Command) => {
+    const origin = session.current;
     const applied = applyCommand(cmd, {
       items: [...BUILTIN, ...shop.custom],
       list: shop.list,
@@ -335,11 +347,7 @@ export function VoiceButton({
 
     if (cmd.screensaver === 'start') {
       const started = onStartScreensaver?.() ?? false;
-      if (started && isQuiet(cmd)) {
-        playSound('voiceOk');
-        close();
-        return;
-      }
+
       shown = started ? t('voice.screensaverStarted') : t('voice.screensaverSetup');
     } else if (cmd.screensaver === 'stop') {
       onStopScreensaver?.();
@@ -373,11 +381,11 @@ export function VoiceButton({
         launched = true;
         onStopScreensaver?.();
         shown = t('voice.appLaunched', { name: nativeMatch.label });
-        void launchApp(nativeMatch).catch(() => {
-          const msg = t('apps.startFailed', { name: nativeMatch.label });
-          setPhase({ s: 'error', message: msg });
-          speak(msg);
-        });
+        try {
+          await launchApp(nativeMatch);
+        } catch {
+          shown = t('apps.startFailed', { name: nativeMatch.label });
+        }
       } else {
         const msg = t('voice.appNotFound', { name: cmd.launchApp });
         applied.lines.push({ icon: '📱', text: msg });
@@ -385,135 +393,183 @@ export function VoiceButton({
       }
     }
 
+    if (!origin || origin !== session.current || origin.signal.aborted) return { error: 'Closed' };
+    if (applied.undo) {
+      undo.current = applied.undo;
+      setCanUndo(true);
+    }
+    const message = [...applied.lines.map((l) => l.text), shown].filter(Boolean).join(' · ');
+    if (message) setSummary((prev) => [prev, message].filter(Boolean).join(' · '));
+    if (applied.lines.length || launched) playSound('voiceOk');
+    nextAnswer((k) => k + 1);
     setPhase({ s: 'result', cmd, applied, shown });
-    if (applied.lines.length > 0 || cmd.screensaver || launched) playSound('voiceOk');
-    // "zeig …", screensaver and app launch stay quiet; questions & errors speak
-    const said = [...applied.speech];
-    if (cmd.reply) said.push(cmd.reply);
-    else if (isEmpty(cmd)) said.push(t('voice.notUnderstood'));
-    if (said.length) speak(said.join(' '));
-  };
-
-  const run = async (inputs: VoiceInput[], followUp = false) => {
-    const my = ++step.current;
-    setPhase({ s: 'thinking' });
-    const ctrl = new AbortController();
-    abort.current = ctrl;
-    const hidden = new Set(shop.hidden);
-    try {
-      const { cmd, model } = await understand(
-        inputs,
-        {
-          now: new Date(),
-          members: members.map((m) => m.name),
-          places: places.map((p) => p.name),
-          pantry: [...BUILTIN.filter((i) => !hidden.has(i.id)), ...shop.custom].map((i) => i.name),
-          todos: todos.todos
-            .filter((x) => !x.done)
-            .slice(0, 40)
-            .map((x) => x.text),
-          localEvents: settings.localCalendarEnabled ? localCal.events.slice(0, 40).map((e) => `${e.title} (${e.date})`) : [],
-          localCalendarEnabled: settings.localCalendarEnabled,
-          birthdays: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps)
-            ? bdays.birthdays.slice(0, 40).map((b) => `${b.name} (${b.day}.${b.month}.)`)
-            : [],
-          birthdaysCalendarEnabled: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps),
-          apps: isNative ? installedAppsRef.current.map((a) => a.label) : undefined,
-          miniApps: miniApps.installed.filter((m) => m.enabled).map((m) => pickLocalized(m.manifest.name, m.manifest.id, lang)),
-        },
-        { provider: voice.provider, apiKey: voiceKey, model: voiceModel, fallbackModel: defaultModelFor(voice.provider) },
-        ctrl.signal,
-      );
-      // the chosen model was gone and the default answered: keep using that
-      if (model !== voiceModel) updateVoiceSettings(voice.provider === 'openai' ? { openaiModel: model } : { model });
-      if (ctrl.signal.aborted || step.current !== my) return;
-      if (!cmd.transcript && isEmpty(cmd)) {
-        setPhase({ s: 'error', message: t('voice.nothingUnderstood'), canType: true });
-        return;
-      }
-      if (missingWho(cmd, members)) {
-        if (followUp) setPhase({ s: 'error', message: t('voice.needName'), canType: true });
-        else void askWho(cmd, inputs);
-        return;
-      }
-      finish(cmd);
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return;
-      playSound('voiceError');
-      setPhase({
-        s: 'error',
-        message: e instanceof VoiceError ? e.message : t('voice.wentWrong'),
-        canType: true,
-        settings: e instanceof VoiceError && e.settings,
+    const count =
+      cmd.askWeather.length +
+      cmd.askEvents.length +
+      cmd.askTodos.length +
+      cmd.askTimetable.length +
+      [cmd.askShopping, cmd.askHighscores, cmd.askDepartures, cmd.askRoute].filter(Boolean).length;
+    if (count) {
+      return new Promise<string>((resolve) => {
+        const parts: string[] = [];
+        answers.current = (text) => {
+          parts.push(text);
+          if (parts.length >= count || origin.signal.aborted) {
+            answers.current = null;
+            resolve(parts.join(' '));
+          }
+        };
       });
-    } finally {
-      if (abort.current === ctrl) abort.current = null;
     }
+    return { result: message || applied.speech.join(' ') };
   };
-
-  /** records once; null = nothing said (or cancelled), errors are shown */
-  const record = async (my: number): Promise<VoiceInput | null> => {
-    setLevel(0);
-    try {
-      const r = await startRecording(setLevel);
-      rec.current = r;
-      const blob = await r.done;
-      if (rec.current !== r || step.current !== my) return null; // cancelled
-      rec.current = null;
-      return blob ? { kind: 'audio', ...(await toModelAudio(blob)) } : null;
-    } catch (e) {
-      if (step.current === my) setPhase({ s: 'error', message: e instanceof MicError ? e.message : t('voice.micFailed'), canType: true });
-      return null;
+  const handleTool = async (name: string, args: Record<string, unknown>) => {
+    if (name === 'endConversation') {
+      close();
+      return { closed: true };
     }
+    if (name === 'undo') {
+      if (!undo.current) return { error: 'No change to undo' };
+      undo.current();
+      undo.current = undefined;
+      setCanUndo(false);
+      setSummary(t('voice.undone'));
+      return { undone: true };
+    }
+    if (['recipes', 'draftMeal', 'commitMeal'].includes(name)) {
+      if (!isAnyModuleEnabled('meals', settings.schoolEnabled, games.enabled, miniApps)) return { error: 'Meal plan disabled' };
+      if (name === 'recipes') return searchRecipes(String(args.query ?? ''));
+      if (name === 'draftMeal') {
+        draft.current = null;
+        setPreview(null);
+        const d = draftMeal(args);
+        draft.current = d;
+        setPreview(d);
+        draftTurn.current = userTurn.current;
+        revision.current++;
+        return {
+          name: d.name,
+          date: d.date,
+          slot: d.slot,
+          ingredients: d.ingredients.map((i) => i.name),
+          replaces: d.replaces,
+          revision: revision.current,
+        };
+      }
+      const d = draft.current;
+      if (!d) return { error: 'No pending draft' };
+      if (args.revision !== revision.current || userTurn.current <= draftTurn.current)
+        return { error: 'Ask for confirmation of the latest draft' };
+      undo.current = commitMeal(d);
+      setCanUndo(true);
+      draft.current = null;
+      setPreview(null);
+      setSummary(t('voice.mealSaved', { name: d.name }));
+      return { saved: d.name, date: d.date };
+    }
+    const cmd = parseCommand({ [name]: args.value });
+    if (isEmpty(cmd)) return { error: 'Invalid action or arguments' };
+    if (missingWho(cmd, members)) return { clarify: t('voice.whoQuestion') };
+    return finish(cmd);
   };
-
+  const latest = useRef(handleTool);
+  useEffect(() => {
+    latest.current = handleTool;
+  });
   const listen = async () => {
-    stopSpeaking();
-    const my = ++step.current;
-    if (!micSupported()) {
-      setPhase({ s: 'typing' });
-      return;
+    if (session.current) return;
+    const ctrl = new AbortController();
+    session.current = ctrl;
+    setPhase({ s: 'thinking' });
+    setTranscript('');
+    setSummary('');
+    setDenied(false);
+    undo.current = undefined;
+    setCanUndo(false);
+    setWakeWordPaused(true);
+    const activity = () => {
+      if (ctrl.signal.aborted) return;
+      clearTimeout(timeout.current);
+      timeout.current = setTimeout(close, 30000);
+    };
+    keepAlive.current = activity;
+    activity();
+    const hidden = new Set(shop.hidden);
+    const error = (message: string) => {
+      if (ctrl.signal.aborted) return;
+      ctrl.abort();
+      clearTimeout(timeout.current);
+      session.current = null;
+      sendText.current = null;
+      setMic(false);
+      setSpeaking(false);
+      draft.current = null;
+      setPreview(null);
+      answers.current?.('Disconnected');
+      answers.current = null;
+      setPhase({ s: 'error', message, settings: true });
+    };
+    try {
+      if (isNative) {
+        await new Promise((resolve) => window.setTimeout(resolve, 80));
+        ctrl.signal.throwIfAborted();
+      }
+      const sender = await connectLive({
+        provider: voice.provider,
+        key: voiceKey,
+        speak: voice.speak,
+        signal: ctrl.signal,
+        languageCode: conversationLanguage === lang ? locale() : conversationLanguage === 'de' ? 'de-DE' : 'en-GB',
+        voiceName: voice.provider === 'gemini' ? voice.geminiVoice : voice.openaiVoice,
+        instructions:
+          buildPrompt(
+            {
+              now: new Date(),
+              members: members.map((m) => m.name),
+              places: places.map((p) => p.name),
+              pantry: [...BUILTIN.filter((i) => !hidden.has(i.id)), ...shop.custom].map((i) => i.name),
+              todos: todos.todos
+                .filter((x) => !x.done)
+                .slice(0, 40)
+                .map((x) => x.text),
+              localEvents: settings.localCalendarEnabled ? localCal.events.slice(0, 40).map((e) => `${e.title} (${e.date})`) : [],
+              localCalendarEnabled: settings.localCalendarEnabled,
+              birthdays: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps)
+                ? bdays.birthdays.slice(0, 40).map((b) => `${b.name} (${b.day}.${b.month}.)`)
+                : [],
+              birthdaysCalendarEnabled: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps),
+              apps: isNative ? installedAppsRef.current.map((a) => a.label) : undefined,
+              miniApps: miniApps.installed.filter((m) => m.enabled).map((m) => pickLocalized(m.manifest.name, m.manifest.id, lang)),
+            },
+            conversationLanguage,
+          ) +
+          '\nUse the named tools for every app action and data lookup. Report their actual results. If a requested action has no tool, explain what is available and offer to open the Wapp. Use the requested conversation language even when tool results or recipe titles are in the app language. For meals search recipes then draftMeal; show the draft and ask for confirmation, explicitly mentioning any existing meal being replaced. Change the draft on corrections. Only commitMeal after explicit confirmation. Use undo on request and endConversation on goodbye. Speak briefly in ' +
+          conversationLanguage,
+        activity,
+        speaking: setSpeaking,
+        userInput: () => {
+          userTurn.current++;
+        },
+        ready: (microphone) => {
+          if (!ctrl.signal.aborted) {
+            setMic(microphone);
+            setDenied(!microphone);
+            setPhase({ s: microphone ? 'listening' : 'typing' });
+          }
+        },
+        transcript: (text, fresh) => {
+          if (!ctrl.signal.aborted) setTranscript((prev) => (fresh ? text : prev + text));
+        },
+        error,
+        run: (n, a) => latest.current(n, a),
+      });
+      if (!ctrl.signal.aborted) sendText.current = sender;
+    } catch (e) {
+      error(e instanceof Error ? e.message : t('voice.wentWrong'));
     }
-    setPhase({ s: 'listening' });
-    playSound('voiceStart');
-    const input = await record(my);
-    if (step.current !== my) return;
-    if (!input) {
-      setPhase((p) => (p.s === 'listening' ? { s: 'error', message: t('voice.nothingHeard'), canType: true } : p));
-      return;
-    }
-    await run([input]);
   };
-
-  /** "Für wen?": ask (aloud if wanted), then listen for the answer – a tapped name works as well */
-  const askWho = async (cmd: Command, inputs: VoiceInput[]) => {
-    const my = ++step.current;
-    setPhase({ s: 'who', cmd, inputs, listening: false });
-    if (voice.speak) await speakAloud(t('voice.whoQuestion'));
-    // typed requests get the buttons only
-    if (step.current !== my || inputs[0]?.kind !== 'audio' || !micSupported()) return;
-    setPhase({ s: 'who', cmd, inputs, listening: true });
-    const answer = await record(my);
-    if (step.current !== my) return;
-    if (!answer) {
-      setPhase({ s: 'who', cmd, inputs, listening: false });
-      return;
-    }
-    await run([...inputs, { kind: 'text', text: t('voice.followUpNote') }, answer], true);
-  };
-
-  /** a name tapped on the "Für wen?" card */
-  const pick = (cmd: Command, names: string[]) => {
-    step.current++;
-    rec.current?.cancel();
-    rec.current = null;
-    stopSpeaking();
-    finish(fillWho(cmd, members, names));
-  };
-
   const onFab = () => {
-    if (phase.s === 'listening' || (phase.s === 'who' && phase.listening)) rec.current?.stop();
-    else if (phase.s === 'thinking') return;
+    if (session.current) close();
     else void listen();
   };
 
@@ -545,7 +601,7 @@ export function VoiceButton({
       const cur = wakeRef.current;
       if (cur.wakeTestActive) return;
       cur.onWakeActivity?.();
-      if (cur.phase.s === 'listening' || cur.phase.s === 'thinking') return;
+      if (session.current) return;
       // brief settle so Android AudioFlinger finishes releasing the native AudioRecord before getUserMedia opens it
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => {
@@ -562,11 +618,11 @@ export function VoiceButton({
 
   if (!voiceKey && effectivePhase.s === 'idle') return null;
 
-  const fabListening = effectivePhase.s === 'listening' || (effectivePhase.s === 'who' && effectivePhase.listening);
+  const fabListening = mic;
   const fabWakeOn = isNative && voice.wakeWord && !wakeQuiet;
   const fabWakeQuiet = isNative && voice.wakeWord && wakeQuiet;
-  const fabLabel = fabListening
-    ? t('voice.stop')
+  const fabLabel = micBusy
+    ? t('voice.endLabel')
     : fabWakeOn
       ? t('voice.wakeActiveLabel')
       : fabWakeQuiet
@@ -578,86 +634,76 @@ export function VoiceButton({
   return (
     <>
       {effectivePhase.s !== 'idle' && (
-        <div
-          className="voice-card"
-          role="dialog"
-          aria-label={t('voice.title')}
-          aria-live="polite"
-          onPointerDown={() => setTouched((n) => n + 1)}
-        >
+        <div className="voice-card" role="dialog" aria-label={t('voice.title')} aria-live="polite">
           <button className="voice-close" onClick={close} aria-label={t('common.close')}>
             ×
           </button>
 
-          {effectivePhase.s === 'listening' && (
-            <div className="voice-status">
-              <strong>{t('voice.listening')}</strong>
-              <span className="muted">{t('voice.example')}</span>
-              <button
-                className="voice-link"
-                onClick={() => {
-                  step.current++;
-                  rec.current?.cancel();
-                  rec.current = null;
-                  setPhase({ s: 'typing' });
+          {effectivePhase.s === 'thinking' && <strong>{t('voice.moment')}</strong>}
+          {effectivePhase.s !== 'thinking' && effectivePhase.s !== 'error' && (
+            <>
+              <strong className="voice-session-state">
+                {speaking ? t('voice.liveSpeaking') : mic ? t('voice.listening') : t('voice.type')}
+              </strong>
+              {transcript && <p>{transcript}</p>}
+              {preview && (
+                <section className="voice-meal-draft">
+                  <strong>{preview.name}</strong> · {fmt(fromYmd(preview.date), { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
+                  {t(`meals.slots.${preview.slot}`)}
+                  {preview.ingredients.length > 0 && <p>🛒 {preview.ingredients.map((i) => i.name).join(', ')}</p>}
+                  {preview.replaces && <p>{t('voice.mealReplaces', { name: preview.replaces })}</p>}
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      userTurn.current++;
+                      void handleTool('commitMeal', { revision: revision.current }).catch(() => setTranscript(t('voice.wentWrong')));
+                    }}
+                  >
+                    {t('common.done')}
+                  </button>
+                </section>
+              )}
+              <form
+                className="voice-type"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (typed.trim()) {
+                    sendText.current?.(typed.trim());
+                    setTyped('');
+                  }
                 }}
               >
-                {t('voice.rather')}
-              </button>
-            </div>
-          )}
-
-          {effectivePhase.s === 'thinking' && (
-            <div className="voice-status">
-              <span className="voice-dots" aria-hidden>
-                <i />
-                <i />
-                <i />
-              </span>
-              <strong>{t('voice.moment')}</strong>
-            </div>
-          )}
-
-          {effectivePhase.s === 'typing' && (
-            <form
-              className="voice-type"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (typed.trim()) void run([{ kind: 'text', text: typed.trim() }]);
-              }}
-            >
-              <input
-                autoFocus
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                placeholder={t('voice.typePlaceholder')}
-                aria-label={t('voice.typeLabel')}
-                enterKeyHint="send"
-              />
-              <button className="btn primary" type="submit" disabled={!typed.trim()}>
-                {t('voice.go')}
-              </button>
-            </form>
-          )}
-
-          {effectivePhase.s === 'who' && (
-            <div className="voice-status">
-              {effectivePhase.cmd.transcript && <p className="voice-transcript">„{effectivePhase.cmd.transcript}“</p>}
-              <strong>{t('voice.whoQuestion')}</strong>
-              <div className="voice-who">
-                {members.map((m) => (
-                  <button key={m.id} className="btn" style={{ borderColor: m.color }} onClick={() => pick(effectivePhase.cmd, [m.name])}>
-                    {m.name}
-                  </button>
-                ))}
-                <button className="btn" onClick={() => pick(effectivePhase.cmd, [EVERYONE])}>
-                  {t('voice.everyone')}
+                <input
+                  value={typed}
+                  onChange={(e) => {
+                    setTyped(e.target.value);
+                    keepAlive.current();
+                  }}
+                  aria-label={t('voice.typeLabel')}
+                  placeholder={t('voice.typePlaceholder')}
+                />
+                <button className="btn" disabled={!typed.trim()}>
+                  {t('voice.go')}
                 </button>
-              </div>
-              {effectivePhase.listening && <span className="muted">{t('voice.whoListening')}</span>}
-            </div>
+              </form>
+            </>
           )}
-
+          {denied && mic === false && (
+            <p>
+              {t('voice.micFailed')}{' '}
+              {isNative && (
+                <button className="btn" onClick={() => void openAndroidSettings('app')}>
+                  {t('voice.openAppSettings')}
+                </button>
+              )}
+            </p>
+          )}
+          {summary && <p>{summary}</p>}
+          {canUndo && (
+            <button className="btn" onClick={() => void handleTool('undo', {}).catch(() => setTranscript(t('voice.wentWrong')))}>
+              {t('dashboard.undo')}
+            </button>
+          )}
           {effectivePhase.s === 'error' && (
             <div className="voice-status">
               <strong>{effectivePhase.message}</strong>
@@ -671,18 +717,6 @@ export function VoiceButton({
                     }}
                   >
                     {t('voice.again')}
-                  </button>
-                )}
-                {effectivePhase.canType && (
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      step.current++;
-                      onDismissWakeError?.();
-                      setPhase({ s: 'typing' });
-                    }}
-                  >
-                    {t('voice.type')}
                   </button>
                 )}
                 {effectivePhase.settings && (
@@ -712,16 +746,8 @@ export function VoiceButton({
           )}
 
           {effectivePhase.s === 'result' && (
-            <div className="voice-result">
+            <div className="voice-result" key={answerKey}>
               {effectivePhase.cmd.transcript && <p className="voice-transcript">„{effectivePhase.cmd.transcript}“</p>}
-              {effectivePhase.applied.lines.map((l, i) => (
-                <div key={i} className={`voice-line ${effectivePhase.undone ? 'undone' : ''}`}>
-                  <span className="voice-line-icon" aria-hidden>
-                    {l.icon}
-                  </span>
-                  <span>{l.text}</span>
-                </div>
-              ))}
               {effectivePhase.cmd.askShopping && <ShoppingAnswer speak={speak} />}
               {effectivePhase.cmd.askTodos.map((q, i) => (
                 <TodosAnswer key={`t${i}`} req={q} speak={speak} />
@@ -738,39 +764,6 @@ export function VoiceButton({
               {effectivePhase.cmd.askHighscores && <HighscoresAnswer speak={speak} />}
               {effectivePhase.cmd.askDepartures && <DeparturesAnswer speak={speak} />}
               {effectivePhase.cmd.askRoute && <RouteAnswer query={effectivePhase.cmd.askRoute} speak={speak} />}
-              {effectivePhase.shown && (
-                <div className="voice-line">
-                  <span className="voice-line-icon" aria-hidden>
-                    {effectivePhase.cmd.show
-                      ? MODULES.find((m) => m.id === effectivePhase.cmd.show!.module)?.icon
-                      : effectivePhase.cmd.launchApp
-                        ? '📱'
-                        : effectivePhase.cmd.screensaver === 'stop'
-                          ? '☀️'
-                          : '🖼️'}
-                  </span>
-                  <span>{effectivePhase.shown}</span>
-                </div>
-              )}
-              {effectivePhase.cmd.reply && <p className="voice-reply">{effectivePhase.cmd.reply}</p>}
-              {isEmpty(effectivePhase.cmd) && <p className="voice-reply">{t('voice.notUnderstood')}</p>}
-              <div className="voice-actions">
-                {effectivePhase.applied.undo && !effectivePhase.undone && (
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      effectivePhase.applied.undo!();
-                      setPhase({ ...effectivePhase, undone: true });
-                    }}
-                  >
-                    {t('dashboard.undo')}
-                  </button>
-                )}
-                {effectivePhase.undone && <span className="muted">{t('voice.undone')}</span>}
-                <button className="btn primary" onClick={() => void listen()}>
-                  {t('voice.more')}
-                </button>
-              </div>
             </div>
           )}
         </div>
@@ -785,7 +778,7 @@ export function VoiceButton({
       {voiceKey && (
         <button
           className={`voice-fab ${fabListening ? 'listening' : ''} ${effectivePhase.s === 'thinking' ? 'thinking' : ''} ${fabWakeOn ? 'wake-on' : ''} ${fabWakeQuiet ? 'wake-quiet' : ''}`}
-          style={{ ['--lvl' as string]: level }}
+
           {...(isNative ? fabPress : { onClick: onFab })}
           aria-label={fabLabel}
           title={fabLabel}
