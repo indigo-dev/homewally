@@ -27,6 +27,9 @@ public class MainActivity extends BridgeActivity {
     private static final long RAPID_CRASH_WINDOW_MS = 15_000L;
     private static final int MAX_RAPID_RECOVERIES = 3;
 
+    static final String RECOVERY_PREFS = "homewally_recovery";
+    static final String START_ON_DASHBOARD = "start_on_dashboard";
+
     private static long lastRenderRecoveryMs = 0L;
     private static int rapidRecoveryCount = 0;
 
@@ -78,6 +81,8 @@ public class MainActivity extends BridgeActivity {
             getBridge().addWebViewListener(new WebViewListener() {
                 @Override
                 public boolean onRenderProcessGone(WebView webView, RenderProcessGoneDetail detail) {
+                    if (renderRecoveryScheduled) return true;
+                    renderRecoveryScheduled = true;
                     boolean didCrash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail != null && detail.didCrash();
                     long now = SystemClock.elapsedRealtime();
                     if (now - lastRenderRecoveryMs < RAPID_CRASH_WINDOW_MS) {
@@ -87,26 +92,25 @@ public class MainActivity extends BridgeActivity {
                     }
                     lastRenderRecoveryMs = now;
 
-                    if (rapidRecoveryCount > MAX_RAPID_RECOVERIES) {
-                        Log.e(TAG, "Repeated WebView render process crashes (" + rapidRecoveryCount + "); letting system restart");
-                        return false;
+                    getSharedPreferences(RECOVERY_PREFS, MODE_PRIVATE).edit().putBoolean(START_ON_DASHBOARD, true).commit();
+                    Log.w(TAG, "WebView renderer lost (didCrash=" + didCrash + ", consecutive=" + rapidRecoveryCount + ")");
+                    if (webView != null) {
+                        ViewParent parent = webView.getParent();
+                        if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(webView);
+                        webView.destroy();
                     }
-
-                    Log.w(TAG, "WebView render process gone (didCrash=" + didCrash + "); recreating activity");
-                    if (!renderRecoveryScheduled) {
-                        renderRecoveryScheduled = true;
-                        runOnUiThread(() -> {
-                            if (webView != null) {
-                                ViewParent parent = webView.getParent();
-                                if (parent instanceof ViewGroup) {
-                                    ((ViewGroup) parent).removeView(webView);
-                                }
-                                webView.destroy();
-                            }
-                            if (!isFinishing() && !isDestroyed()) {
+                    if (!isFinishing() && !isDestroyed()) {
+                        if (rapidRecoveryCount > MAX_RAPID_RECOVERIES) {
+                            android.widget.Button retry = new android.widget.Button(MainActivity.this);
+                            retry.setText(R.string.recovery_retry);
+                            retry.setOnClickListener(v -> {
+                                rapidRecoveryCount = 0;
                                 recreate();
-                            }
-                        });
+                            });
+                            setContentView(retry);
+                        } else {
+                            recreate();
+                        }
                     }
                     return true;
                 }

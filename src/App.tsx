@@ -75,32 +75,8 @@ const AppsModule = lazyNamed(() => import('./apps/AppsModule'), 'AppsModule');
 const GamesModule = lazyNamed(() => import('./games/GamesModule'), 'GamesModule');
 const MiniAppHost = lazyNamed(() => import('./modules/MiniAppHost'), 'MiniAppHost');
 const OnboardingWizard = lazyNamed(() => import('./components/OnboardingWizard'), 'OnboardingWizard');
-// Most-visited modules & Settings preload first so opening panels never stalls after boot.
-const LAZY = [
-  CalendarModule,
-  SettingsPanel,
-  TodoBoard,
-  ShoppingModule,
-  BirthdaysModule,
-  MedsModule,
-  WasteModule,
-  CycleModule,
-  MealsModule,
-  TrainingModule,
-  StudyModule,
-  TimerModule,
-  DeparturesModule,
-  FinanceModule,
-  PreppingModule,
-  FlatshareModule,
-  WeatherModule,
-  TimetableModule,
-  FrameModule,
-  PhotoFrame,
-  GamesModule,
-  ...(isNative ? [AppsModule] : []),
-  MiniAppHost,
-];
+// Warm the core calendar and settings. Optional Wapps preload on navigation intent.
+const LAZY = [CalendarModule, SettingsPanel];
 const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLoaded: () => boolean }>> = {
   calendar: CalendarModule,
   weather: WeatherModule,

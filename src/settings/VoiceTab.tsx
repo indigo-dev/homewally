@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Group, Row, Switch } from './controls';
-import { activeApiKey, activeModel, defaultModelFor, updateVoiceSettings, useVoiceSettings, type VoiceProviderId } from '../voice/settings';
-import { listModels, VoiceError, type ModelInfo } from '../voice/provider';
-import { isNative } from '../native/launcher';
+import { liveVoices, activeApiKey, updateVoiceSettings, useVoiceSettings, type VoiceProviderId } from '../voice/settings';
 import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
+import { liveModels } from '../voice/liveTypes';
+import { isNative } from '../native/launcher';
 import { useStore } from '../store';
 import { useGamesSettings } from '../games/store';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled } from '../modules/registry';
 import type { BuiltInModuleId } from '../components/ModuleNav';
-import { t, locale, type MessageKey } from '../i18n';
+import { locale, LANGUAGES, isLanguageSetting, t, type MessageKey } from '../i18n';
 import { WakeWordTest, type WakeWordTestControls } from './WakeWordTest';
 
 type Test = { busy: true } | { busy: false; ok: boolean; text: string };
@@ -27,6 +27,22 @@ interface CommandGroupDef {
 
 /** Complete user-facing catalogue of all voice commands (keep in sync with VOICE_COMMANDS.md and src/voice/command.ts). */
 export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
+  {
+    id: 'meals',
+    module: 'meals',
+    icon: '🍽️',
+    titleKey: 'titles.meals',
+    items: [{ id: 'draftMeal', labelKey: 'voice.mealLabel', exampleKey: 'voice.mealExample' }],
+  },
+  {
+    id: 'conversation',
+    icon: '🎙️',
+    titleKey: 'voice.title',
+    items: [
+      { id: 'endConversation', labelKey: 'voice.endLabel', exampleKey: 'voice.endExample' },
+      { id: 'undo', labelKey: 'dashboard.undo', exampleKey: 'voice.undoExample' },
+    ],
+  },
   {
     id: 'shopping',
     icon: '🛒',
@@ -274,13 +290,9 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
   const [showCommands, setShowCommands] = useState(false);
   const [key, setKey] = useState(() => activeApiKey(voice));
   const [test, setTest] = useState<Test | null>(null);
-  const [models, setModels] = useState<ModelInfo[]>([]);
+  const provider = voice.provider;
   const [voices, setVoices] = useState<SpeechVoice[]>([]);
   const lang = locale();
-  const provider = voice.provider;
-  const currentModel = activeModel(voice);
-  const defaultModel = defaultModelFor(provider);
-
   useEffect(() => {
     let cancelled = false;
     void listVoices(lang).then((list) => {
@@ -296,11 +308,6 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
     updateVoiceSettings({ provider: next });
     setKey(next === 'openai' ? voice.openaiApiKey : voice.apiKey);
     setTest(null);
-    setModels([]);
-  };
-
-  const setSelectedModel = (model: string) => {
-    updateVoiceSettings(provider === 'openai' ? { openaiModel: model } : { model });
   };
 
   const save = async () => {
@@ -310,27 +317,17 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
     if (!apiKey) return setTest(null);
     setTest({ busy: true });
     try {
-      const list = await listModels(provider, apiKey);
-      setModels(list);
-      const known = list.some((m) => m.id === currentModel);
-      // the chosen model is gone, but the recommended one is there: switch silently
-      const switched = !known && list.some((m) => m.id === defaultModel);
-      if (switched) setSelectedModel(defaultModel);
-      setTest({
-        busy: false,
-        ok: true,
-        text: switched
-          ? t('settings.voice.connectedSwitched', { model: defaultModel })
-          : known
-            ? t('settings.voice.connected')
-            : t('settings.voice.unknownModel', { model: currentModel }),
-      });
-    } catch (e) {
-      setTest({ busy: false, ok: false, text: e instanceof VoiceError ? e.message : t('settings.voice.testFailed') });
+      const model = liveModels[provider];
+      const res =
+        provider === 'openai'
+          ? await fetch('https://api.openai.com/v1/models/' + model, { headers: { Authorization: 'Bearer ' + apiKey } })
+          : await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model, { headers: { 'x-goog-api-key': apiKey } });
+      setTest({ busy: false, ok: res.ok, text: res.ok ? t('settings.voice.connected') : t('settings.voice.testFailed') });
+    } catch {
+      setTest({ busy: false, ok: false, text: t('settings.voice.testFailed') });
     }
   };
 
-  const options = models.length ? models : [{ id: currentModel, label: currentModel }];
   const keyLabel = provider === 'openai' ? t('settings.voice.openaiApiKey') : t('settings.voice.apiKey');
   const privacyNote = provider === 'openai' ? t('settings.voice.privacyOpenai') : t('settings.voice.privacy');
 
@@ -392,58 +389,68 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
 
       <Group note={privacyNote}>
         <div className="set-card">
-          <Row
-            label={t('settings.voice.model')}
-            hint={models.length ? t('settings.voice.modelsOfKey') : t('settings.voice.modelsAfterTest')}
-          >
-            <select value={currentModel} onChange={(e) => setSelectedModel(e.target.value)}>
-              {!options.some((m) => m.id === currentModel) && <option value={currentModel}>{currentModel}</option>}
-              {options.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
+          <Row label={t('settings.voice.model')}>{liveModels[provider]}</Row>
+          <Row label={t('settings.voice.conversationLanguage')} hint={t('settings.voice.nextSession')}>
+            <select
+              aria-label={t('settings.voice.conversationLanguage')}
+              value={voice.conversationLanguage}
+              onChange={(e) => {
+                if (isLanguageSetting(e.target.value)) updateVoiceSettings({ conversationLanguage: e.target.value });
+              }}
+            >
+              <option value="auto">{t('settings.voice.appLanguage')}</option>
+              {LANGUAGES.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
                 </option>
               ))}
             </select>
           </Row>
-          {currentModel !== defaultModel && (
-            <Row label={t('settings.voice.defaultModel')} hint={defaultModel}>
-              <button className="btn" onClick={() => setSelectedModel(defaultModel)}>
-                {t('common.reset')}
-              </button>
-            </Row>
-          )}
+          <Row label={t('settings.voice.liveVoice')}>
+            <select
+              aria-label={t('settings.voice.liveVoice')}
+              value={provider === 'gemini' ? voice.geminiVoice : voice.openaiVoice}
+              onChange={(e) =>
+                updateVoiceSettings(provider === 'gemini' ? { geminiVoice: e.target.value } : { openaiVoice: e.target.value })
+              }
+            >
+              <option value="">{t('settings.voice.providerDefault')}</option>
+              {liveVoices[provider].map((v) => (
+                <option value={v} key={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </Row>
           <Row label={t('settings.voice.speak')} hint={t('settings.voice.speakHint')}>
             <Switch checked={voice.speak} onChange={(speak) => updateVoiceSettings({ speak })} label={t('settings.voice.speak')} />
           </Row>
-          {voice.speak && (
-            <Row label={t('settings.voice.ttsVoice')} hint={t('settings.voice.ttsVoiceHint')}>
-              <select
-                aria-label={t('settings.voice.ttsVoice')}
-                value={voice.ttsVoice}
-                onChange={(e) => updateVoiceSettings({ ttsVoice: e.target.value })}
-              >
-                <option value="">{t('settings.voice.ttsVoiceAuto')}</option>
-                {voice.ttsVoice && !voices.some((v) => v.name === voice.ttsVoice) && (
-                  <option value={voice.ttsVoice}>{voice.ttsVoice}</option>
-                )}
-                {voices.map((v) => (
-                  <option key={v.name} value={v.name}>
-                    {v.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  stopSpeaking();
-                  void speak(t('settings.voice.ttsTestSample'), { voice: voice.ttsVoice });
-                }}
-              >
-                {t('settings.device.soundsTest')}
-              </button>
-            </Row>
-          )}
+          <Row label={t('settings.voice.deviceVoice')} hint={t('settings.voice.ttsVoiceHint')}>
+            <select
+              aria-label={t('settings.voice.deviceVoice')}
+              value={voice.ttsVoice}
+              onChange={(e) => updateVoiceSettings({ ttsVoice: e.target.value })}
+            >
+              <option value="">{t('settings.voice.ttsVoiceAuto')}</option>
+              {voice.ttsVoice && !voices.some((v) => v.name === voice.ttsVoice) && <option value={voice.ttsVoice}>{voice.ttsVoice}</option>}
+              {voices.map((v) => (
+                <option key={v.name} value={v.name}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                stopSpeaking();
+                void speak(t('settings.voice.ttsTestSample'), { voice: voice.ttsVoice });
+              }}
+            >
+              {t('settings.device.soundsTest')}
+            </button>
+          </Row>
+
           {isNative && (
             <Row label={t('settings.voice.wakeWord')} hint={t('settings.voice.wakeWordHint')}>
               <Switch

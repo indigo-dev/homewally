@@ -138,7 +138,10 @@ export function Paddle({ player }: { player: string }) {
     };
   }, [themes.paddle, size.width, size.height, phase, mode]);
 
-  useEffect(() => () => releaseCanvas(canvas.current), []);
+  useEffect(() => {
+    const element = canvas.current;
+    return () => releaseCanvas(element);
+  }, []);
 
   /** field → screen: uniform scale, centred */
   const geometry = () => {

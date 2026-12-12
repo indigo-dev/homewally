@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useSize, useSwipe, useWakeLock } from '../lib/hooks';
 import { useMinute } from '../lib/clock';
-import { computeClockDrift, isAnalog, readPhoto, resolveFramePresentation, shuffle, useFrameSettings, type Photo } from '../lib/frame';
+import {
+  computeClockDrift,
+  isAnalog,
+  readPhoto,
+  retainLatestSlide,
+  resolveFramePresentation,
+  shuffle,
+  useFrameSettings,
+  type Photo,
+} from '../lib/frame';
 import { FrameWeather } from '../weather/WeatherChip';
 import { Clock, FrameEvents } from './Clocks';
 import './frame.css';
@@ -66,6 +75,7 @@ export function PhotoFrame({
 
   const [index, setIndex] = useState(0);
   const [slides, setSlides] = useState<Slide[]>([]);
+  const slidesRef = useRef<Slide[]>([]);
   const [controls, setControls] = useState(false);
   const keyRef = useRef(0);
   const controlsTimer = useRef<number | undefined>(undefined);
@@ -80,20 +90,25 @@ export function PhotoFrame({
     const id = playlist[index];
     if (!id) return;
     let cancelled = false;
+    let decodingUrl: string | undefined;
     void readPhoto(id)
       .then(async (photo) => {
         if (cancelled || !photo) return;
         const url = URL.createObjectURL(photo.full);
+        decodingUrl = url;
         const img = new Image();
         img.src = url;
         await img.decode().catch(() => undefined);
-        if (cancelled) return URL.revokeObjectURL(url);
+        if (cancelled) return;
+        decodingUrl = undefined;
         const key = ++keyRef.current;
-        setSlides((s) => [...s.slice(-1), { key, url, photo }]);
+        slidesRef.current = [...retainLatestSlide(slidesRef.current), { key, url, photo }];
+        setSlides(slidesRef.current);
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
+      if (decodingUrl) URL.revokeObjectURL(decodingUrl);
     };
   }, [index, playlist]);
 
@@ -101,18 +116,13 @@ export function PhotoFrame({
   useEffect(() => {
     if (slides.length < 2) return;
     const t = window.setTimeout(() => {
-      setSlides((s) => {
-        s.slice(0, -1).forEach((x) => URL.revokeObjectURL(x.url));
-        return s.slice(-1);
-      });
+      if (slidesRef.current !== slides) return;
+      slidesRef.current = retainLatestSlide(slides);
+      setSlides(slidesRef.current);
     }, FADE_MS + 100);
     return () => window.clearTimeout(t);
   }, [slides]);
 
-  const slidesRef = useRef(slides);
-  useEffect(() => {
-    slidesRef.current = slides;
-  });
   useEffect(() => () => slidesRef.current.forEach((x) => URL.revokeObjectURL(x.url)), []);
 
   // next photo after the interval (a single photo just stays)

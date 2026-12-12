@@ -151,7 +151,10 @@ export function Minigolf({ player }: { player: string }) {
     );
   };
 
-  useEffect(() => () => releaseCanvas(canvasRef.current), []);
+  useEffect(() => {
+    const element = canvasRef.current;
+    return () => releaseCanvas(element);
+  }, []);
 
   const geometry = () => {
     const s = Math.min(size.width / MG_W, size.height / MG_H);

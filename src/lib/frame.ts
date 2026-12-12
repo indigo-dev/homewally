@@ -290,6 +290,12 @@ export function usePhotos(): AlbumEntry[] | null {
   return loaded ? list : null;
 }
 
+/** Keep the current picture for the next fade and release any superseded blob URLs. */
+export function retainLatestSlide<T extends { url: string }>(slides: T[]): T[] {
+  slides.slice(0, -1).forEach(({ url }) => URL.revokeObjectURL(url));
+  return slides.slice(-1);
+}
+
 export function readPhoto(id: string): Promise<Photo | undefined> {
   return tx('readonly', (s) => s.get(id));
 }

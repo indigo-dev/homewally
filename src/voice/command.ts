@@ -204,147 +204,140 @@ const NAMES = { type: 'ARRAY', items: { type: 'STRING' } } as const;
 const DATE = { type: 'STRING', description: 'YYYY-MM-DD' } as const;
 const TIME = { type: 'STRING', description: 'HH:MM' } as const;
 
-/** Response schema in the OpenAPI subset Gemini understands. */
-export const COMMAND_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    transcript: { type: 'STRING', description: 'Verbatim transcript of what was said' },
-    addShopping: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: { name: { type: 'STRING' }, qty: { type: 'INTEGER' }, category: { type: 'STRING', enum: CAT_IDS } },
-        required: ['name', 'qty'],
-      },
+/** Argument schemas for individual live tools. */
+export const ACTION_ARGUMENTS = {
+  addShopping: {
+    type: 'ARRAY',
+    items: {
+      type: 'OBJECT',
+      properties: { name: { type: 'STRING' }, qty: { type: 'INTEGER' }, category: { type: 'STRING', enum: CAT_IDS } },
+      required: ['name', 'qty'],
     },
-    checkShopping: { type: 'ARRAY', items: { type: 'STRING' } },
-    clearShopping: { type: 'BOOLEAN' },
-    addTodos: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: { text: { type: 'STRING' }, members: NAMES, due: DATE },
-        required: ['text'],
-      },
+  },
+  checkShopping: { type: 'ARRAY', items: { type: 'STRING' } },
+  clearShopping: { type: 'BOOLEAN' },
+  addTodos: {
+    type: 'ARRAY',
+    items: {
+      type: 'OBJECT',
+      properties: { text: { type: 'STRING' }, members: NAMES, due: DATE },
+      required: ['text'],
     },
-    checkTodos: {
-      type: 'ARRAY',
-      items: { type: 'OBJECT', properties: { text: { type: 'STRING' }, members: NAMES }, required: ['text'] },
-    },
-    addEvents: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          title: { type: 'STRING' },
-          date: DATE,
-          endDate: DATE,
-          allDay: { type: 'BOOLEAN' },
-          startTime: TIME,
-          endTime: TIME,
-          repeat: { type: 'STRING', enum: [...RECURRENCES] },
-          members: NAMES,
-          schoolFree: { type: 'BOOLEAN' },
-          location: { type: 'STRING' },
-        },
-        required: ['title', 'date'],
-      },
-    },
-    deleteEvents: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: { title: { type: 'STRING' }, date: DATE, members: NAMES },
-        required: ['title'],
-      },
-    },
-    addBirthdays: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          name: { type: 'STRING' },
-          day: { type: 'INTEGER' },
-          month: { type: 'INTEGER' },
-          year: { type: 'INTEGER' },
-        },
-        required: ['name', 'day', 'month'],
-      },
-    },
-    deleteBirthdays: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: { name: { type: 'STRING' } },
-        required: ['name'],
-      },
-    },
-    startTimers: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          minutes: { type: 'INTEGER' },
-          label: { type: 'STRING' },
-          category: { type: 'STRING', enum: ['kitchen', 'focus', 'family'] },
-          members: NAMES,
-        },
-        required: ['minutes'],
-      },
-    },
-    askWeather: {
-      type: 'ARRAY',
-      items: { type: 'OBJECT', properties: { date: DATE, place: { type: 'STRING' } }, required: ['date'] },
-    },
-    askEvents: {
-      type: 'ARRAY',
-      items: { type: 'OBJECT', properties: { from: DATE, to: DATE, members: NAMES }, required: ['from', 'to'] },
-    },
-    askShopping: { type: 'BOOLEAN' },
-    askTodos: { type: 'ARRAY', items: { type: 'OBJECT', properties: { members: NAMES } } },
-    askTimetable: {
-      type: 'ARRAY',
-      items: { type: 'OBJECT', properties: { date: DATE, members: NAMES }, required: ['date'] },
-    },
-    askHighscores: { type: 'BOOLEAN' },
-    askDepartures: { type: 'BOOLEAN' },
-    askRoute: { type: 'STRING' },
-    show: {
+  },
+  checkTodos: {
+    type: 'ARRAY',
+    items: { type: 'OBJECT', properties: { text: { type: 'STRING' }, members: NAMES }, required: ['text'] },
+  },
+  addEvents: {
+    type: 'ARRAY',
+    items: {
       type: 'OBJECT',
       properties: {
-        module: { type: 'STRING', enum: [...MODULE_IDS, 'none'] },
-        financeTab: { type: 'STRING', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
-        members: {
-          ...NAMES,
-          description:
-            'Family member names to filter by when a specific person is named (e.g. timetable, calendar or to-dos of one person)',
-        },
-        view: { type: 'STRING', enum: VIEW_IDS },
+        title: { type: 'STRING' },
         date: DATE,
-        game: {
-          type: 'STRING',
-          enum: [...GAME_IDS, 'none'],
-          description: 'Games only: specific built-in game to launch directly ("none" to show the game list)',
-        },
+        endDate: DATE,
+        allDay: { type: 'BOOLEAN' },
+        startTime: TIME,
+        endTime: TIME,
+        repeat: { type: 'STRING', enum: [...RECURRENCES] },
+        members: NAMES,
+        schoolFree: { type: 'BOOLEAN' },
+        location: { type: 'STRING' },
+      },
+      required: ['title', 'date'],
+    },
+  },
+  deleteEvents: {
+    type: 'ARRAY',
+    items: {
+      type: 'OBJECT',
+      properties: { title: { type: 'STRING' }, date: DATE, members: NAMES },
+      required: ['title'],
+    },
+  },
+  addBirthdays: {
+    type: 'ARRAY',
+    items: {
+      type: 'OBJECT',
+      properties: {
+        name: { type: 'STRING' },
+        day: { type: 'INTEGER' },
+        month: { type: 'INTEGER' },
+        year: { type: 'INTEGER' },
+      },
+      required: ['name', 'day', 'month'],
+    },
+  },
+  deleteBirthdays: {
+    type: 'ARRAY',
+    items: {
+      type: 'OBJECT',
+      properties: { name: { type: 'STRING' } },
+      required: ['name'],
+    },
+  },
+  startTimers: {
+    type: 'ARRAY',
+    items: {
+      type: 'OBJECT',
+      properties: {
+        minutes: { type: 'INTEGER' },
+        label: { type: 'STRING' },
+        category: { type: 'STRING', enum: ['kitchen', 'focus', 'family'] },
+        members: NAMES,
+      },
+      required: ['minutes'],
+    },
+  },
+  askWeather: {
+    type: 'ARRAY',
+    items: { type: 'OBJECT', properties: { date: DATE, place: { type: 'STRING' } }, required: ['date'] },
+  },
+  askEvents: {
+    type: 'ARRAY',
+    items: { type: 'OBJECT', properties: { from: DATE, to: DATE, members: NAMES }, required: ['from', 'to'] },
+  },
+  askShopping: { type: 'BOOLEAN' },
+  askTodos: { type: 'ARRAY', items: { type: 'OBJECT', properties: { members: NAMES } } },
+  askTimetable: {
+    type: 'ARRAY',
+    items: { type: 'OBJECT', properties: { date: DATE, members: NAMES }, required: ['date'] },
+  },
+  askHighscores: { type: 'BOOLEAN' },
+  askDepartures: { type: 'BOOLEAN' },
+  askRoute: { type: 'STRING' },
+  show: {
+    type: 'OBJECT',
+    properties: {
+      module: { type: 'STRING', enum: [...MODULE_IDS, 'none'] },
+      financeTab: { type: 'STRING', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
+      members: {
+        ...NAMES,
+        description: 'Family member names to filter by when a specific person is named (e.g. timetable, calendar or to-dos of one person)',
+      },
+      view: { type: 'STRING', enum: VIEW_IDS },
+      date: DATE,
+      game: {
+        type: 'STRING',
+        enum: [...GAME_IDS, 'none'],
+        description: 'Games only: specific built-in game to launch directly ("none" to show the game list)',
       },
     },
-    screensaver: {
-      type: 'STRING',
-      enum: ['start', 'stop', 'none'],
-      description: 'Start or stop/wake from the screensaver / photo frame slideshow ("none" otherwise)',
-    },
-    launchApp: {
-      type: 'STRING',
-      description: 'Name of an installed Android app to launch (e.g. "Netflix", "Spotify"). Empty if none.',
-    },
-    openMiniApp: {
-      type: 'STRING',
-      description: 'Name of an installed HomeWally Wally App (Wapp) to open. Empty if none.',
-    },
-    openWappStore: { type: 'BOOLEAN', description: 'Open the HomeWally Wapps Store.' },
-    reply: { type: 'STRING' },
   },
-  required: ['transcript'],
+  screensaver: {
+    type: 'STRING',
+    enum: ['start', 'stop', 'none'],
+    description: 'Start or stop/wake from the screensaver / photo frame slideshow ("none" otherwise)',
+  },
+  launchApp: {
+    type: 'STRING',
+    description: 'Name of an installed Android app to launch (e.g. "Netflix", "Spotify"). Empty if none.',
+  },
+  openMiniApp: {
+    type: 'STRING',
+    description: 'Name of an installed HomeWally Wally App (Wapp) to open. Empty if none.',
+  },
+  openWappStore: { type: 'BOOLEAN', description: 'Open the HomeWally Wapps Store.' },
 } as const;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -365,7 +358,7 @@ function germanPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('de-DE', { weekday: 'long' });
   return [
     'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, WG-Plan/Putzplan, Wetter, Stundenplan, Fotos, Spiele).',
-    'Du bekommst eine kurze deutsche Sprachaufnahme (oder Text) und füllst daraus die Antwort-Struktur.',
+    'Führe ein natürliches Live-Gespräch. Nutze die passenden Funktionen und warte auf ihre Ergebnisse.',
     '',
     `Heute ist ${weekday}, der ${ymd(ctx.now)}, ${pad(ctx.now.getHours())}:${pad(ctx.now.getMinutes())} Uhr.`,
     `Familienmitglieder: ${list(ctx.members, 'keine')}.`,
@@ -388,7 +381,6 @@ function germanPrompt(ctx: VoiceContext): string {
     'Wurde bei addTodos, addEvents, askTodos oder askTimetable niemand genannt, members leer lassen – die App fragt dann nach.',
     '',
     'Regeln:',
-    '- transcript: wörtlich, was gesagt wurde. Bei Stille oder Rauschen leer lassen und sonst nichts füllen.',
     '- addShopping: Dinge auf die Einkaufsliste setzen. Passt ein Artikel aus dem Vorrat, nimm genau dessen Schreibweise',
     '  (auch bei Singular/Plural oder Umgangssprache, z. B. "ne Milch" → "Milch", "Apfel" → "Äpfel").',
     '  qty ist die Anzahl (ohne Angabe 1). Nur für neue Artikel category setzen.',
@@ -436,7 +428,6 @@ function germanPrompt(ctx: VoiceContext): string {
     '  „Öffne den WG-Plan“, „Zeig den Putzplan“, „Wer muss putzen?“ → show.module "flatshare".',
     '  „Öffne den Timer“, „Zeig meine Timer“ → show.module "timer".',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
-    '- reply: nur wenn die Bitte nicht zu den Bereichen passt oder unklar ist – ein kurzer, freundlicher Satz.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
   ].join('\n');
 }
@@ -445,7 +436,7 @@ function englishPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('en-GB', { weekday: 'long' });
   return [
     'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, timer, departures, expenses, emergency prep/prepping, flatshare/cleaning rota, weather, timetable, photos, games).',
-    'You get a short voice recording (or text), usually in English, and fill in the answer structure from it.',
+    'Hold a natural live conversation. Call tools and wait for their results.',
     'Write all texts you produce (to-do texts, new item names, reply) in English.',
     '',
     `Today is ${weekday}, ${ymd(ctx.now)}, ${pad(ctx.now.getHours())}:${pad(ctx.now.getMinutes())}.`,
@@ -469,7 +460,6 @@ function englishPrompt(ctx: VoiceContext): string {
     'If nobody is named for addTodos, addEvents, askTodos or askTimetable, leave members empty – the app will ask.',
     '',
     'Rules:',
-    '- transcript: verbatim what was said. On silence or noise leave it empty and fill in nothing else.',
     '- addShopping: things to put on the shopping list. If an item from the pantry fits, use exactly its spelling',
     '  (also for singular/plural or casual speech, e.g. "a milk" → "Milk", "an apple" → "Apples").',
     '  qty is the number (1 if none is said). Set category only for new items.',
@@ -517,7 +507,6 @@ function englishPrompt(ctx: VoiceContext): string {
     '  “Open flatshare”, “Show the cleaning rota”, “Who is on cleaning duty?” → show.module "flatshare".',
     '  “Open the timer”, “Show my timers” → show.module "timer".',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
-    '- reply: only if the request does not fit the sections or is unclear – one short, friendly sentence.',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',
   ].join('\n');
 }

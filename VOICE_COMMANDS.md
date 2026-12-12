@@ -3,6 +3,17 @@
 Vollständige Übersicht aller unterstützten Sprachbefehle von HomeWally (Deutsch & Englisch).  
 Dieselbe Übersicht steht Nutzerinnen und Nutzern direkt in der App unter **Einstellungen → Sprachsteuerung → Alle Befehle** zur Verfügung.
 
+## Live-Gespräche / Live conversations
+
+Gemini 4 Live und OpenAI Realtime unterstützen Sprache, Unterbrechungen und Texteingabe.
+
+| Aktion | Deutsch | English |
+|---|---|---|
+| Rezept suchen und Mahlzeit entwerfen (`recipes`, `draftMeal`) | Plane Freitagabend Gemüse-Lasagne und pack die Zutaten auf die Liste. | Plan vegetable lasagna for Friday dinner and add the ingredients. |
+| Entwurf korrigieren und bestätigen (`commitMeal`) | Lieber Samstag. Tomaten haben wir schon. Passt. | Make that Saturday. We already have tomatoes. Looks good. |
+| Rückgängig (`undo`) | Mach das rückgängig. | Undo that. |
+| Gespräch beenden (`endConversation`) | Danke, das war’s. | Thanks, that’s all. |
+
 > **Grundprinzipien**
 > - **Ändern:** Legt Einträge an, hakt ab oder löscht – mit kurzer Rückmeldung und **Rückgängig**-Knopf auf der Antwortkarte.
 > - **Fragen** (*„Was …“*, *„Wie …“*, *„Welche …“*, *„Wann …“*): Antwort wird angezeigt und vorgelesen (sofern *Antworten vorlesen* aktiv ist), der aktuelle Bildschirm bleibt unverändert.

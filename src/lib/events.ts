@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CalEvent, CalendarSource, DateRange, Member } from '../types';
 import { addDays, overlaps } from './dates';
 import { parseIcs, icsCalendarName } from './ics';
@@ -78,6 +78,8 @@ export function writeCache(key: string, events: CalEvent[]): void {
 
 const textCache = new Map<string, { text: string; at: number }>();
 
+const requests = new Map<string, { force: boolean; request: Promise<string> }>();
+
 export function normalizeIcsUrl(url: string): string {
   return url.trim().replace(/^webcals?:\/\//i, 'https://');
 }
@@ -99,8 +101,24 @@ const proxyBase = (proxy: Proxy) => proxy.url.trim().replace(/\/+$/, '');
  */
 export async function fetchIcs(proxy: Proxy, url: string, force = false): Promise<string> {
   const target = normalizeIcsUrl(url);
-  const hit = textCache.get(target);
+  const source = JSON.stringify(isNative ? [target] : [proxyBase(proxy), proxy.key.trim(), target]);
+  const hit = textCache.get(source);
   if (!force && hit && Date.now() - hit.at < TEXT_TTL_MS) return hit.text;
+  const pending = requests.get(source);
+  if (pending && (!force || pending.force)) return pending.request;
+  const request = loadIcs(proxy, target, force)
+    .then((text) => {
+      if (requests.get(source)?.request === request) textCache.set(source, { text, at: Date.now() });
+      return text;
+    })
+    .finally(() => {
+      if (requests.get(source)?.request === request) requests.delete(source);
+    });
+  requests.set(source, { force, request });
+  return request;
+}
+
+async function loadIcs(proxy: Proxy, target: string, force: boolean): Promise<string> {
   // the Android app may load the link itself: no worker needed, the secret link stays on the device
   if (isNative) {
     let res: { status: number; text: string };
@@ -111,7 +129,6 @@ export async function fetchIcs(proxy: Proxy, url: string, force = false): Promis
     }
     if (res.status < 200 || res.status >= 300) throw new Error(t('events.serverError', { status: res.status }));
     if (!res.text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error(t('events.notCalendar'));
-    textCache.set(target, { text: res.text, at: Date.now() });
     return res.text;
   }
   const base = proxyBase(proxy);
@@ -132,7 +149,6 @@ export async function fetchIcs(proxy: Proxy, url: string, force = false): Promis
   const text = await res.text();
   if (!res.ok) throw new Error(proxyError(text, res.status));
   if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error(t('events.notCalendar'));
-  textCache.set(target, { text, at: Date.now() });
   return text;
 }
 
@@ -201,8 +217,7 @@ export async function testCalendarLink(proxy: Proxy, url: string): Promise<{ nam
   return { name: icsCalendarName(text), upcoming: parseIcs(text, from, to).length };
 }
 
-async function fetchCalendar(proxy: Proxy, cal: CalendarSource, range: DateRange, force: boolean): Promise<CalEvent[]> {
-  const text = await fetchIcs(proxy, cal.url, force);
+function calendarEvents(text: string, cal: CalendarSource, range: DateRange): CalEvent[] {
   return parseIcs(text, range.start, range.end).map((e) => ({
     key: `${e.uid}|${e.start.getTime()}`,
     title: e.title,
@@ -292,7 +307,6 @@ export function useEvents(
   const miniAppEvents = useMiniAppCalendarEvents(range);
   const cfgSettings = usePersisted(configStore).settings;
   const localEnabled = cfgSettings.localCalendarEnabled;
-  const runId = useRef(0);
   const active = calendars.filter((c) => c.enabled && c.url && c.memberIds.length > 0);
   const key = cacheKey(range, active);
   const sig = JSON.stringify([
@@ -308,7 +322,7 @@ export function useEvents(
   const slabHit = memSlab && memSlab.startMs <= startMs && memSlab.endMs >= endMs ? memSlab : null;
 
   useEffect(() => {
-    const id = ++runId.current;
+    let cancelled = false;
     const prev = slabCache.get(sig);
     const force = prev !== undefined && prev.nonce !== refreshNonce;
     if (prev && !force && prev.startMs <= startMs && prev.endMs >= endMs && Date.now() - prev.at < TEXT_TTL_MS) {
@@ -353,10 +367,13 @@ export function useEvents(
       const results = await Promise.all(
         active.map(async (cal) => {
           try {
-            const evs = await fetchCalendar(proxy, cal, fetchRange, force);
+            const text = await fetchIcs(proxy, cal.url, force);
+            if (cancelled) return [];
+            const evs = calendarEvents(text, cal, fetchRange);
             status[cal.id] = { state: 'ok' };
             return evs;
           } catch (e) {
+            if (cancelled) return [];
             status[cal.id] = { state: 'error', message: e instanceof Error ? e.message : String(e) };
             const latest = slabCache.get(sig);
             const retained = latest === prev ? fallback : calendarRefreshFallback(fetchRange, fallback, latest);
@@ -364,7 +381,7 @@ export function useEvents(
           }
         }),
       );
-      if (id !== runId.current) return;
+      if (cancelled) return;
       const real = merge(results);
       const updatedAt = new Date();
       slabCache.set(sig, {
@@ -384,6 +401,7 @@ export function useEvents(
       setState({ events: merge([demo, visibleReal]), loading: false, status, lastUpdated: updatedAt });
     })();
     return () => {
+      cancelled = true;
       if (writeTimer !== undefined) window.clearTimeout(writeTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

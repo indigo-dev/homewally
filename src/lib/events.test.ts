@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CalEvent, CalendarSource } from '../types';
-import { cachedEventsOf, calendarRefreshFallback, merge, readOverlappingCache, writeCache } from './events';
+import { fetchIcs, cachedEventsOf, calendarRefreshFallback, merge, readOverlappingCache, writeCache } from './events';
 
 const cal = (id: string, name: string, memberIds: string[]): CalendarSource => ({
   id,
@@ -104,4 +104,31 @@ describe('cachedEventsOf', () => {
     const threeDays = readOverlappingCache({ start: new Date('2026-05-04T00:00:00Z'), end: new Date('2026-05-07T00:00:00Z') }, [c]);
     expect(threeDays?.map((e) => e.key)).toEqual(['day1', 'day3']);
   });
+});
+
+it('shares overlapping feed loads, preserving a newer forced refresh', async () => {
+  const fetcher = vi.fn<typeof fetch>();
+  vi.stubGlobal('fetch', fetcher);
+  const target = 'https://test.invalid/shared-feed';
+  const proxy = { url: 'https://proxy.invalid', key: '' };
+  try {
+    let finish!: (r: Response) => void;
+    fetcher.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const first = fetchIcs(proxy, target);
+    const second = fetchIcs(proxy, target);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    fetcher.mockResolvedValueOnce(new Response('BEGIN:VCALENDAR new'));
+    await expect(fetchIcs(proxy, target, true)).resolves.toBe('BEGIN:VCALENDAR new');
+    finish(new Response('BEGIN:VCALENDAR old'));
+    await Promise.all([first, second]);
+    expect(await fetchIcs(proxy, target)).toBe('BEGIN:VCALENDAR new');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => {
   const listeners = new Map<string, Array<() => void>>();
   return {
     listeners,
+    recovery: vi.fn(),
     getApps: vi.fn(),
     getAppIcon: vi.fn(),
     addListener: vi.fn(async (event: string, fn: () => void) => {
@@ -19,13 +20,14 @@ vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => true },
   CapacitorHttp: { get: vi.fn() },
   registerPlugin: () => ({
+    consumeRecoveryStart: mocks.recovery,
     getApps: mocks.getApps,
     getAppIcon: mocks.getAppIcon,
     addListener: mocks.addListener,
   }),
 }));
 
-import { getAppIcon, getApps, invalidateAppsCache } from './launcher';
+import { getAppIcon, getApps, invalidateAppsCache, shouldRecoverDashboard } from './launcher';
 
 describe('launcher app list caching', () => {
   beforeEach(() => {
@@ -91,4 +93,14 @@ describe('launcher app list caching', () => {
     expect(recovered.map((a) => a.label)).toEqual(['Recovered']);
     expect(mocks.getApps).toHaveBeenCalledTimes(2);
   });
+});
+
+it('opens the recovery dashboard only for a native recovery request', async () => {
+  mocks.recovery
+    .mockResolvedValueOnce({ dashboard: true })
+    .mockResolvedValueOnce({ dashboard: false })
+    .mockRejectedValueOnce(new Error('older bridge'));
+  expect(await shouldRecoverDashboard()).toBe(true);
+  expect(await shouldRecoverDashboard()).toBe(false);
+  expect(await shouldRecoverDashboard()).toBe(false);
 });

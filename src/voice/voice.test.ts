@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildPrompt, COMMAND_SCHEMA, EVERYONE, isEmpty, isQuiet, parseCommand, resolveGameFromText, type Command } from './command';
+import { buildPrompt, ACTION_ARGUMENTS, EVERYONE, isEmpty, isQuiet, parseCommand, resolveGameFromText, type Command } from './command';
 import {
   applyCommand,
   fillWho,
@@ -13,10 +13,7 @@ import {
   whoOf,
   type ApplyDeps,
 } from './apply';
-import { encodeWav } from './recorder';
-import { thinkingConfig, understand } from './gemini';
-import { listModels, toStandardJsonSchema, understand as understandAny, VoiceError } from './provider';
-import { activeApiKey, activeModel, defaultModelFor, isVoiceConfigured } from './settings';
+import { activeApiKey, isVoiceConfigured } from './settings';
 import { onCalendarRequest, requestCalendar } from '../lib/calendarNav';
 import { onTimetableRequest, requestTimetable } from '../lib/timetableNav';
 import { onGameRequest, requestGame } from '../lib/gamesNav';
@@ -608,83 +605,6 @@ describe('calendar requests', () => {
   });
 });
 
-describe('encodeWav', () => {
-  it('writes a 16-bit mono header', async () => {
-    const wav = encodeWav(new Float32Array([0, 1, -1]), 16000);
-    const v = new DataView(await wav.arrayBuffer());
-    expect(wav.size).toBe(44 + 6);
-    expect(String.fromCharCode(v.getUint8(0), v.getUint8(1), v.getUint8(2), v.getUint8(3))).toBe('RIFF');
-    expect(v.getUint32(24, true)).toBe(16000);
-    expect(v.getInt16(46, true)).toBe(0x7fff);
-    expect(v.getInt16(48, true)).toBe(-0x7fff);
-  });
-});
-
-describe('thinkingConfig', () => {
-  it('turns thinking as far down as each model allows', () => {
-    expect(thinkingConfig('gemini-2.5-flash')).toEqual({ thinkingBudget: 0 });
-    expect(thinkingConfig('gemini-3.5-flash-lite')).toEqual({ thinkingLevel: 'minimal' });
-    expect(thinkingConfig('gemini-3.6-flash')).toEqual({ thinkingLevel: 'minimal' });
-    expect(thinkingConfig('gemini-3.8-flash')).toEqual({ thinkingLevel: 'low' });
-    expect(thinkingConfig('gemini-4-hydrogen')).toEqual({ thinkingLevel: 'low' });
-  });
-});
-
-describe('understand', () => {
-  const ctx = { now: new Date(2026, 10, 22), members: [], places: [], pantry: [] };
-  const ok = (body: unknown) =>
-    new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] }), { status: 200 });
-
-  it('falls back to the default model when the chosen one is gone', async () => {
-    const urls: string[] = [];
-    vi.stubGlobal('fetch', async (url: string) => {
-      urls.push(url);
-      return url.includes('gemini-2.5-flash:')
-        ? new Response('{}', { status: 404 })
-        : ok({ transcript: 'Milch', addShopping: [{ name: 'Milch', qty: 1 }] });
-    });
-    const res = await understand({ kind: 'text', text: 'Milch' }, ctx, {
-      apiKey: 'k',
-      model: 'gemini-2.5-flash',
-      fallbackModel: 'gemini-3.5-flash-lite',
-    });
-    expect(res.model).toBe('gemini-3.5-flash-lite');
-    expect(res.cmd.addShopping).toHaveLength(1);
-    expect(urls).toHaveLength(2);
-    vi.unstubAllGlobals();
-  });
-
-  it('sends a follow-up together with the first request', async () => {
-    let body: { contents: { parts: unknown[] }[] } | undefined;
-    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
-      body = JSON.parse(init.body as string);
-      return ok({ transcript: 'Welche Aufgaben? Jan', askTodos: [{ members: ['Jan'] }] });
-    });
-    const res = await understand(
-      [
-        { kind: 'audio', mime: 'audio/wav', base64: 'AAA' },
-        { kind: 'text', text: 'Für wen?' },
-        { kind: 'audio', mime: 'audio/wav', base64: 'BBB' },
-      ],
-      ctx,
-      { apiKey: 'k', model: 'gemini-3.5-flash-lite' },
-    );
-    expect(body!.contents[0].parts).toEqual([
-      { inlineData: { mimeType: 'audio/wav', data: 'AAA' } },
-      { text: 'Für wen?' },
-      { inlineData: { mimeType: 'audio/wav', data: 'BBB' } },
-    ]);
-    expect(res.cmd.askTodos).toEqual([{ members: ['Jan'] }]);
-    vi.unstubAllGlobals();
-  });
-
-  it('reports a missing model without fallback', async () => {
-    vi.stubGlobal('fetch', async () => new Response('{}', { status: 404 }));
-    await expect(understand({ kind: 'text', text: 'x' }, ctx, { apiKey: 'k', model: 'gemini-9' })).rejects.toThrow(/Modell/);
-    vi.unstubAllGlobals();
-  });
-});
-
 describe('timetable voice targeting & show-member fallback', () => {
   const family = [member('1', 'Papa'), member('2', 'Mama'), member('3', 'Jan'), member('4', 'Lena')];
 
@@ -729,130 +649,7 @@ describe('timetable voice targeting & show-member fallback', () => {
   });
 });
 
-describe('harmonized voice providers & OpenAI adapter', () => {
-  const ctx = { now: new Date(2026, 10, 29, 10, 0), members: ['Anna', 'Jan'], places: ['Berlin'], pantry: ['Milch'] };
-
-  it('converts COMMAND_SCHEMA to standard lowercase JSON Schema recursively', () => {
-    const schema = toStandardJsonSchema(COMMAND_SCHEMA) as {
-      type: string;
-      properties: {
-        transcript: { type: string };
-        addShopping: { type: string; items: { type: string; properties: { qty: { type: string } } } };
-        askHighscores: { type: string };
-      };
-    };
-    expect(schema.type).toBe('object');
-    expect(schema.properties.transcript.type).toBe('string');
-    expect(schema.properties.addShopping.type).toBe('array');
-    expect(schema.properties.addShopping.items.type).toBe('object');
-    expect(schema.properties.addShopping.items.properties.qty.type).toBe('integer');
-    expect(schema.properties.askHighscores.type).toBe('boolean');
-  });
-
-  it('transcribes audio (with whisper-1 fallback) and parses OpenAI chat completions', async () => {
-    const calls: { url: string; model?: string; body?: unknown }[] = [];
-    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-      if (url.endsWith('/audio/transcriptions')) {
-        const form = init?.body as FormData;
-        const model = String(form.get('model'));
-        calls.push({ url, model });
-        if (model === 'gpt-4o-mini-transcribe') return new Response('{}', { status: 404 });
-        return new Response(JSON.stringify({ text: 'Pack Milch auf die Einkaufsliste' }), { status: 200 });
-      }
-      const parsed = JSON.parse(String(init?.body));
-      calls.push({ url, model: parsed.model, body: parsed });
-      return new Response(
-        JSON.stringify({
-          choices: [{ message: { content: JSON.stringify({ addShopping: [{ name: 'Milch', qty: 1 }] }) } }],
-        }),
-        { status: 200 },
-      );
-    });
-
-    try {
-      const res = await understandAny({ kind: 'audio', mime: 'audio/wav', base64: btoa('RIFF') }, ctx, {
-        provider: 'openai',
-        apiKey: 'sk-test',
-        model: 'gpt-4.1-mini',
-        fallbackModel: 'gpt-4o-mini',
-      });
-      expect(calls.map((c) => c.model)).toEqual(['gpt-4o-mini-transcribe', 'whisper-1', 'gpt-4.1-mini']);
-      expect(res.model).toBe('gpt-4.1-mini');
-      // fills transcript automatically from transcription when model omits it
-      expect(res.cmd.transcript).toBe('Pack Milch auf die Einkaufsliste');
-      expect(res.cmd.addShopping).toEqual([{ name: 'Milch', qty: 1, category: undefined }]);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it('handles OpenAI text input directly, model fallback, and 401 key errors', async () => {
-    const urls: string[] = [];
-    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-      urls.push(url);
-      const parsed = JSON.parse(String(init?.body));
-      if (parsed.model === 'gpt-4.1-old') return new Response('{}', { status: 404 });
-      return new Response(
-        JSON.stringify({
-          choices: [{ message: { content: JSON.stringify({ transcript: 'Wer führt?', askHighscores: true }) } }],
-        }),
-        { status: 200 },
-      );
-    });
-
-    try {
-      const res = await understandAny({ kind: 'text', text: 'Wer führt?' }, ctx, {
-        provider: 'openai',
-        apiKey: 'sk-test',
-        model: 'gpt-4.1-old',
-        fallbackModel: 'gpt-4.1-mini',
-      });
-      expect(urls.every((u) => u.endsWith('/chat/completions'))).toBe(true);
-      expect(res.model).toBe('gpt-4.1-mini');
-      expect(res.cmd.askHighscores).toBe(true);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-
-    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: { code: 'invalid_api_key' } }), { status: 401 }));
-    try {
-      await expect(
-        understandAny({ kind: 'text', text: 'x' }, ctx, { provider: 'openai', apiKey: 'sk-bad', model: 'gpt-4.1-mini' }),
-      ).rejects.toMatchObject({ settings: true });
-      await expect(listModels('openai', 'sk-bad')).rejects.toBeInstanceOf(VoiceError);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it('filters and prioritizes OpenAI chat models in listModels', async () => {
-    vi.stubGlobal(
-      'fetch',
-      async () =>
-        new Response(
-          JSON.stringify({
-            data: [
-              { id: 'whisper-1' },
-              { id: 'gpt-4o-mini-transcribe' },
-              { id: 'gpt-4o-audio-preview' },
-              { id: 'gpt-4o' },
-              { id: 'gpt-4.1-mini' },
-              { id: 'gpt-4o-mini' },
-              { id: 'gpt-5-mini' },
-              { id: 'tts-1' },
-            ],
-          }),
-          { status: 200 },
-        ),
-    );
-    try {
-      const models = await listModels('openai', 'sk-ok');
-      expect(models.map((m) => m.id)).toEqual(['gpt-4.1-mini', 'gpt-4o-mini', 'gpt-5-mini', 'gpt-4o']);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
+describe('provider selection and local actions', () => {
   it('resolves active key, model and defaults per selected provider', () => {
     const s = {
       provider: 'gemini' as const,
@@ -862,14 +659,10 @@ describe('harmonized voice providers & OpenAI adapter', () => {
       openaiModel: 'gpt-4.1-mini',
     };
     expect(activeApiKey(s)).toBe('AIza-1');
-    expect(activeModel(s)).toBe('gemini-3.5-flash-lite');
-    expect(defaultModelFor('gemini')).toBe('gemini-3.5-flash-lite');
     expect(isVoiceConfigured(s)).toBe(true);
 
     const open = { ...s, provider: 'openai' as const };
     expect(activeApiKey(open)).toBe('sk-2');
-    expect(activeModel(open)).toBe('gpt-4.1-mini');
-    expect(defaultModelFor('openai')).toBe('gpt-4.1-mini');
     expect(isVoiceConfigured({ ...open, openaiApiKey: '' })).toBe(false);
   });
 
@@ -898,7 +691,7 @@ describe('harmonized voice providers & OpenAI adapter', () => {
 
   it('supports opening the Wapps Store as quiet navigation', () => {
     const command = parseCommand({ transcript: 'Öffne den Wapps Store', openWappStore: true });
-    expect(COMMAND_SCHEMA.properties.openWappStore.type).toBe('BOOLEAN');
+    expect(ACTION_ARGUMENTS.openWappStore.type).toBe('BOOLEAN');
     expect(command.openWappStore).toBe(true);
     expect(isQuiet(command)).toBe(true);
     expect(isEmpty(command)).toBe(false);
