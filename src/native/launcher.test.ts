@@ -7,6 +7,9 @@ const mocks = vi.hoisted(() => {
     recovery: vi.fn(),
     getApps: vi.fn(),
     getAppIcon: vi.fn(),
+    openAppInfo: vi.fn(),
+    uninstall: vi.fn(),
+    isDefaultLauncher: vi.fn(),
     addListener: vi.fn(async (event: string, fn: () => void) => {
       const list = listeners.get(event) ?? [];
       list.push(fn);
@@ -23,11 +26,14 @@ vi.mock('@capacitor/core', () => ({
     consumeRecoveryStart: mocks.recovery,
     getApps: mocks.getApps,
     getAppIcon: mocks.getAppIcon,
+    openAppInfo: mocks.openAppInfo,
+    uninstall: mocks.uninstall,
+    isDefaultLauncher: mocks.isDefaultLauncher,
     addListener: mocks.addListener,
   }),
 }));
 
-import { getAppIcon, getApps, invalidateAppsCache, shouldRecoverDashboard } from './launcher';
+import { getAppIcon, getApps, invalidateAppsCache, isDefaultLauncher, openAppInfo, shouldRecoverDashboard, uninstallApp } from './launcher';
 
 describe('launcher app list caching', () => {
   beforeEach(() => {
@@ -103,4 +109,19 @@ it('opens the recovery dashboard only for a native recovery request', async () =
   expect(await shouldRecoverDashboard()).toBe(true);
   expect(await shouldRecoverDashboard()).toBe(false);
   expect(await shouldRecoverDashboard()).toBe(false);
+});
+
+describe('launcher app info, uninstall, and default launcher wrappers', () => {
+  it('forwards packageName for PWAs/WebAPKs to openAppInfo and uninstall and reads isDefaultLauncher', async () => {
+    mocks.openAppInfo.mockResolvedValueOnce(undefined);
+    mocks.uninstall.mockResolvedValueOnce(undefined);
+    mocks.isDefaultLauncher.mockResolvedValueOnce({ value: true });
+
+    await openAppInfo('org.chromium.webapk.a1234567890');
+    await uninstallApp('org.chromium.webapk.a1234567890');
+    expect(await isDefaultLauncher()).toBe(true);
+
+    expect(mocks.openAppInfo).toHaveBeenCalledWith({ packageName: 'org.chromium.webapk.a1234567890' });
+    expect(mocks.uninstall).toHaveBeenCalledWith({ packageName: 'org.chromium.webapk.a1234567890' });
+  });
 });

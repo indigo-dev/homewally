@@ -422,7 +422,7 @@
     padding-right: 16px;
   }
   .chip.all.on,
-  .chip.on:not(:has(> .avatar)) {
+  .chip.on:not(:has(> .avatar)):not(.tinted):not([style*='background']) {
     background: var(--accent);
     color: var(--accent-text);
     border-color: var(--accent);
@@ -434,7 +434,10 @@
     border-color: var(--text);
     box-shadow: none;
   }
-  .chip.on:has(> .avatar) {
+  .chip.on:has(> .avatar),
+  .chip.tinted.on,
+  .chip.on[style*='background'] {
+    color: var(--text);
     border-width: 2px;
     box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--text) 22%, transparent);
   }
@@ -763,32 +766,34 @@
     padding: 4px 6px 4px 4px;
     border-radius: 8px;
     overflow: hidden;
+    min-width: 0;
     text-align: left;
     font-size: 0.85rem;
     line-height: 1.2;
     box-shadow: 0 0 0 1px var(--surface);
   }
-  .tg-school-layer {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
+  .tg-event.narrow {
+    gap: 4px;
+    padding: 3px 4px 3px 3px;
   }
   .tg-school-band {
     position: absolute;
     z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
+    min-width: 0;
     border-radius: 9px;
     background: color-mix(in srgb, var(--kid) 9%, transparent);
     border: 1px dashed color-mix(in srgb, var(--kid) 34%, transparent);
     border-left: 3px solid color-mix(in srgb, var(--kid) 55%, transparent);
-  }
-  .tg-school-band.tag-elevated {
-    z-index: 3;
   }
   .tg-school-tag {
     position: absolute;
     top: 3px;
     left: 4px;
     max-width: calc(100% - 8px);
+    min-width: 0;
+    overflow: hidden;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -803,12 +808,15 @@
     pointer-events: auto;
     z-index: 1;
     transition:
-      top 0.16s ease,
       background-color 0.16s ease,
       transform 0.14s ease;
   }
-  .tg-school-tag.elevated {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  .tg-school-band.narrow .tg-school-tag {
+    left: 2px;
+    max-width: calc(100% - 4px);
+    gap: 2px;
+    padding: 2px 4px;
+    font-size: 0.66rem;
   }
   .tg-school-tag:hover {
     background: color-mix(in srgb, var(--kid) 26%, var(--tint-base, var(--surface)));
@@ -817,6 +825,7 @@
     transform: scale(0.96);
   }
   .tg-school-who {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -827,7 +836,16 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    .tg-event,
+    .tg-school-band {
+      transition:
+        left 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        width 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
   .timegrid.tg-pinching .tg-school-tag,
+  .timegrid.tg-pinching .tg-school-band,
   .timegrid.tg-pinching .tg-event {
     transition: none;
   }
@@ -835,7 +853,9 @@
     visibility: hidden;
   }
   @media (prefers-reduced-motion: reduce) {
-    .tg-school-tag {
+    .tg-school-tag,
+    .tg-school-band,
+    .tg-event {
       transition: none;
     }
   }
@@ -1568,6 +1588,92 @@
     from {
       opacity: 0;
       transform: translateY(-14px) scale(0.97);
+    }
+  }
+  .app-toast-layer {
+    position: fixed;
+    top: max(14px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1060;
+    width: min(520px, calc(100vw - 24px));
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .app-toast {
+    --toast-tone: var(--ok);
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    max-width: 100%;
+    padding: 11px 14px 11px 12px;
+    border-radius: 18px;
+    border: 1px solid color-mix(in srgb, var(--toast-tone) 34%, var(--panel-border, var(--line)));
+    background: color-mix(in srgb, var(--toast-tone) 8%, var(--sheet, var(--surface)));
+    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    backdrop-filter: blur(26px) saturate(160%);
+    color: var(--text);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.24);
+    animation: reminder-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .app-toast.tone-info {
+    --toast-tone: var(--accent);
+  }
+  .app-toast.tone-warn {
+    --toast-tone: #f59e0b;
+  }
+  .app-toast.tone-danger {
+    --toast-tone: var(--danger);
+  }
+  .app-toast-bar {
+    width: 4px;
+    align-self: stretch;
+    min-height: 22px;
+    border-radius: 999px;
+    background: var(--toast-tone);
+    flex: none;
+  }
+  .app-toast-icon {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--toast-tone);
+    background: color-mix(in srgb, var(--toast-tone) 16%, transparent);
+  }
+  .app-toast-msg {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .app-toast-action {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+  }
+  .app-toast-action .btn {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 0.84rem;
+  }
+  .app-toast-close {
+    flex: none;
+    min-width: 32px;
+    min-height: 32px;
+    font-size: 0.85rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-toast {
+      animation: none;
     }
   }
   .reminder-bar {
@@ -3328,6 +3434,28 @@
     letter-spacing: -0.01em;
     overflow-wrap: anywhere;
   }
+  .tt-code {
+    position: relative;
+    z-index: 1;
+    margin: auto 0;
+    align-self: center;
+    font-size: clamp(1.15rem, 24cqi, 1.85rem);
+    font-weight: 850;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: color-mix(in srgb, var(--c) 82%, var(--text));
+    text-align: center;
+  }
+  .tt-sheet[data-subject-display='short'] .tt-cell.filled {
+    align-items: center;
+    text-align: center;
+  }
+  .tt-sheet[data-subject-display='short'] .tt-teacher {
+    text-align: center;
+  }
+  .tt-cell.now.filled .tt-code {
+    color: var(--c-ink, #fff);
+  }
   .tt-short {
     position: relative;
     z-index: 1;
@@ -3422,6 +3550,9 @@
     }
     .tt-short {
       display: inline;
+    }
+    .tt-code {
+      font-size: clamp(0.95rem, 22cqi, 1.25rem);
     }
   }
   .tt-sheet.editing .tt-cell {

@@ -19,7 +19,7 @@ import { gamesRecordsStore } from '../games/store';
 import { removePlace, weatherSettings, type Place } from './weather';
 import { addDemoPhotos, deletePhotoDatabase, removeDemoPhotos, usePhotos } from './frame';
 import { demoId, isDemoId } from './id';
-import { addDays, dayKey, startOfDay } from './dates';
+import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
 import { isRecord, persisted, storage, usePersisted } from './persisted';
 import { t, type Messages } from '../i18n';
 import { deleteMiniAppsDatabase } from '../modules/miniAppsStore';
@@ -248,13 +248,26 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         ...cur.choreLogs,
       ],
+      groups: [
+        ...(cur.groups ?? []),
+        ...(parent1 && parent2
+          ? [
+              {
+                id: demoId(),
+                name: isDe ? 'Haushalt' : 'Household',
+                icon: '🏠',
+                memberIds: [parent1.id, parent2.id],
+              },
+            ]
+          : []),
+      ],
       expenses: [
         ...cur.expenses,
         ...(parent1 && parent2
           ? [
               {
                 id: demoId(),
-                group: '',
+                group: isDe ? 'Haushalt' : 'Household',
                 title: isDe ? 'Wocheneinkauf' : 'Weekly groceries',
                 date: dayKey(addDays(today, -2)),
                 cents: 7850,
@@ -267,7 +280,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
               },
               {
                 id: demoId(),
-                group: '',
+                group: isDe ? 'Haushalt' : 'Household',
                 title: isDe ? 'Eisdiele am Sonntag' : 'Sunday ice cream',
                 date: dayKey(addDays(today, -1)),
                 cents: 1800,
@@ -443,13 +456,19 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           loggedAt: Date.now() - 172_800_000,
         },
       ],
-      weights: [...cur.weights, { date: todayStr, kg: 76.4, memberId: parent1.id }],
+      weights: [
+        ...cur.weights,
+        { date: dayKey(addDays(todayStart, -14)), kg: 77.2, bodyFatPct: 19.1, memberId: parent1.id },
+        { date: todayStr, kg: 76.4, bodyFatPct: 18.4, memberId: parent1.id },
+      ],
     }));
   }
 
-  // Demo study course, deadline & session
+  // Demo study courses (weekly + sporadic block date), deadline & session
   if (kid1 && !studyStore.get().courses.some((c) => isDemoId(c.id))) {
     const courseId = demoId();
+    const weekMon = startOfWeek(todayStart, 1);
+    const thuDate = dayKey(addDays(weekMon, 3));
     studyStore.set((cur) => ({
       ...cur,
       courses: [
@@ -460,11 +479,27 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           short: 'AuD',
           kind: 'lecture',
           color: '#2563eb',
+          scheduleMode: 'weekly',
           weekday: Math.min(5, Math.max(1, todayStart.getDay())),
           start: '10:00',
           end: '11:30',
           room: 'H14',
           credits: 6,
+          memberId: kid1.id,
+        },
+        {
+          id: demoId(),
+          title: isDe ? 'Blockseminar KI-Ethik' : 'AI Ethics Block Seminar',
+          short: 'KI',
+          kind: 'seminar',
+          color: '#7c3aed',
+          scheduleMode: 'dates',
+          weekday: 4,
+          dates: [thuDate, dayKey(addDays(weekMon, 17))],
+          start: '14:00',
+          end: '16:30',
+          room: 'S04',
+          credits: 3,
           memberId: kid1.id,
         },
       ],
@@ -954,6 +989,25 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
             : 'Keep volume low after 10 pm on weekdays — just give a heads-up when guests come over.',
         },
       ],
+      notes: [
+        ...cur.notes,
+        {
+          id: demoId(),
+          text: isDe ? 'Paket für Zimmer 2 liegt im Flur beim Schuhregal 📦' : 'Parcel for Room 2 is by the hallway shoe rack 📦',
+          color: 'amber' as const,
+          authorId: r0,
+          pinned: true,
+          createdAt: nowTs - 1800_000,
+        },
+        {
+          id: demoId(),
+          text: isDe ? 'Freitag Pasta-Abend in der WG – wer kocht mit? 🍝' : 'Friday pasta night in the flat — who is joining? 🍝',
+          color: 'sky' as const,
+          authorId: r1,
+          pinned: false,
+          createdAt: nowTs - 7200_000,
+        },
+      ],
       presence: {
         ...cur.presence,
         ...(r0 ? { [r0]: 'home' as const } : {}),
@@ -1141,6 +1195,7 @@ export async function removeDemo(): Promise<void> {
     ...cur,
     plans: cur.plans.filter((p) => !isDemoId(p.memberId)),
     paid: cur.paid.filter((p) => !isDemoId(p.memberId)),
+    groups: (cur.groups ?? []).filter((g) => !isDemoId(g.id)),
     chores: cur.chores.filter((c) => !isDemoId(c.id)),
     choreLogs: cur.choreLogs.filter((l) => !isDemoId(l.id) && !isDemoId(l.memberId)),
     expenses: cur.expenses.filter((e) => !isDemoId(e.id)),
@@ -1236,6 +1291,7 @@ export async function removeDemo(): Promise<void> {
         .filter((s) => !isDemoId(s.id))
         .map((s) => (s.lastBuyerId && isDemoId(s.lastBuyerId) ? { ...s, lastBuyerId: undefined } : s)),
       rules: cur.rules.filter((r) => !isDemoId(r.id)),
+      notes: cur.notes.filter((n) => !isDemoId(n.id)).map((n) => (n.authorId && isDemoId(n.authorId) ? { ...n, authorId: undefined } : n)),
       presence,
     };
   });

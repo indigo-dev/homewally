@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bucketDayHours } from '../weather/WeatherTiles';
 import {
   activeAlerts,
   airAt,
@@ -118,5 +119,32 @@ describe('weather cockpit values', () => {
     expect(isGenericPlaceName('Home')).toBe(true);
     expect(isGenericPlaceName('Mein Standort')).toBe(true);
     expect(isGenericPlaceName('München')).toBe(false);
+  });
+
+  it('buckets hourly day data into fixed slots with max wind/gusts, summed rain and active slot marker', () => {
+    const mk = (hh: number, wind: number, gusts: number, rain: number, rainProb: number, uv: number) =>
+      ({
+        time: `2026-12-13T${String(hh).padStart(2, '0')}:00`,
+        wind,
+        gusts,
+        rain,
+        snow: 0,
+        rainProb,
+        uv,
+      }) as Hour;
+    const hours = [mk(9, 10, 20, 0.4, 40, 2), mk(10, 18, 34, 1.2, 80, 5), mk(11, 12, 24, 0.0, 20, 4), mk(12, 8, 16, 0, 10, 6)];
+    const buckets = bucketDayHours(hours, '2026-12-13T10:00', [9, 12], 3);
+    expect(buckets).toHaveLength(2);
+    expect(buckets[0]).toMatchObject({
+      startHour: 9,
+      label: '09',
+      windMax: 18,
+      gustsMax: 34,
+      rainProbMax: 80,
+      uvMax: 5,
+      active: true,
+    });
+    expect(buckets[0].rainSum).toBeCloseTo(1.6, 5);
+    expect(buckets[1]).toMatchObject({ startHour: 12, label: '12', windMax: 8, uvMax: 6, active: false });
   });
 });

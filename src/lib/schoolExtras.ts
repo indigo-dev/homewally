@@ -12,6 +12,170 @@ import {
 import { t } from '../i18n';
 
 const KEY = 'fc.schoolExtras';
+const SETTINGS_KEY = 'fc.school.settings';
+
+/** All modular features of the School Wapp. */
+export const SCHOOL_FEATURES = ['timetable', 'teachers', 'tasks', 'grades', 'supplies', 'pack'] as const;
+export type SchoolFeatureId = (typeof SCHOOL_FEATURES)[number];
+
+/** Basic features that are always active and can never be disabled. */
+export const BASIC_SCHOOL_FEATURES: readonly SchoolFeatureId[] = ['timetable'];
+
+export function isBasicSchoolFeature(id: SchoolFeatureId): boolean {
+  return BASIC_SCHOOL_FEATURES.includes(id);
+}
+
+/** Subject label mode inside the timetable grid: full text or stylish colored short code (never both). */
+export type SubjectDisplayMode = 'name' | 'short';
+
+export interface SchoolSettings {
+  /** Ordered list of all school features; the first enabled feature becomes the start view. */
+  featureOrder: SchoolFeatureId[];
+  /** Per-feature enabled toggles. Basic features are always forced to `true`. */
+  enabledFeatures: Record<SchoolFeatureId, boolean>;
+  /** How subjects render inside timetable cells (`name` = full name, `short` = centered styled short code). */
+  subjectDisplay: SubjectDisplayMode;
+}
+
+export const DEFAULT_SCHOOL_ENABLED_FEATURES: Record<SchoolFeatureId, boolean> = {
+  timetable: true,
+  teachers: true,
+  tasks: false,
+  grades: false,
+  supplies: false,
+  pack: false,
+};
+
+export const DEFAULT_SCHOOL_SETTINGS: SchoolSettings = {
+  featureOrder: [...SCHOOL_FEATURES],
+  enabledFeatures: { ...DEFAULT_SCHOOL_ENABLED_FEATURES },
+  subjectDisplay: 'name',
+};
+
+const SCHOOL_FEATURE_SET = new Set<string>(SCHOOL_FEATURES);
+
+function normalizeFeatureOrder(raw: unknown): SchoolFeatureId[] {
+  const seen = new Set<SchoolFeatureId>();
+  const out: SchoolFeatureId[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string' && SCHOOL_FEATURE_SET.has(item)) {
+        const id = item as SchoolFeatureId;
+        if (!seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+  }
+  for (const id of SCHOOL_FEATURES) {
+    if (!seen.has(id)) out.push(id);
+  }
+  return out;
+}
+
+function normalizeEnabledFeatures(raw: unknown): Record<SchoolFeatureId, boolean> {
+  const rec = isRecord(raw) ? raw : {};
+  const next: Record<SchoolFeatureId, boolean> = { ...DEFAULT_SCHOOL_ENABLED_FEATURES };
+  for (const id of SCHOOL_FEATURES) {
+    if (isBasicSchoolFeature(id)) {
+      next[id] = true;
+    } else if (typeof rec[id] === 'boolean') {
+      next[id] = rec[id];
+    }
+  }
+  return next;
+}
+
+export function parseSchoolSettings(raw: unknown): SchoolSettings {
+  if (!isRecord(raw)) {
+    return {
+      featureOrder: [...DEFAULT_SCHOOL_SETTINGS.featureOrder],
+      enabledFeatures: { ...DEFAULT_SCHOOL_ENABLED_FEATURES },
+      subjectDisplay: DEFAULT_SCHOOL_SETTINGS.subjectDisplay,
+    };
+  }
+  return {
+    featureOrder: normalizeFeatureOrder(raw.featureOrder),
+    enabledFeatures: normalizeEnabledFeatures(raw.enabledFeatures),
+    subjectDisplay: raw.subjectDisplay === 'short' ? 'short' : 'name',
+  };
+}
+
+export const schoolSettingsStore = persisted<SchoolSettings>(SETTINGS_KEY, parseSchoolSettings);
+
+export function isSchoolFeatureEnabled(settings: SchoolSettings, id: SchoolFeatureId): boolean {
+  return isBasicSchoolFeature(id) || settings.enabledFeatures[id] === true;
+}
+
+/** Ordered list of currently enabled School features (always contains at least `'timetable'`). */
+export function visibleSchoolFeatures(settings: SchoolSettings): SchoolFeatureId[] {
+  const list = settings.featureOrder.filter((id) => isSchoolFeatureEnabled(settings, id));
+  return list.length > 0 ? list : ['timetable'];
+}
+
+/** Start view of the School Wapp: always the first enabled feature in `featureOrder`. */
+export function defaultSchoolFeature(settings: SchoolSettings): SchoolFeatureId {
+  return visibleSchoolFeatures(settings)[0];
+}
+
+export function updateSchoolSettings(patch: Partial<SchoolSettings>): void {
+  schoolSettingsStore.set((cur) =>
+    parseSchoolSettings({
+      ...cur,
+      ...patch,
+      enabledFeatures: patch.enabledFeatures ? { ...cur.enabledFeatures, ...patch.enabledFeatures } : cur.enabledFeatures,
+    }),
+  );
+}
+
+export function setSchoolFeatureEnabled(id: SchoolFeatureId, enabled: boolean): void {
+  if (isBasicSchoolFeature(id)) return;
+  schoolSettingsStore.set((cur) => ({
+    ...cur,
+    enabledFeatures: {
+      ...cur.enabledFeatures,
+      [id]: enabled,
+    },
+  }));
+}
+
+export function moveSchoolFeatureInOrder(id: SchoolFeatureId, by: -1 | 1): void {
+  schoolSettingsStore.set((cur) => {
+    const order = normalizeFeatureOrder(cur.featureOrder);
+    const from = order.indexOf(id);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= order.length) return cur;
+    const next = [...order];
+    next.splice(from, 1);
+    next.splice(to, 0, id);
+    return { ...cur, featureOrder: next };
+  });
+}
+
+export function moveSchoolFeatureToIndex(id: SchoolFeatureId, toIndex: number): void {
+  schoolSettingsStore.set((cur) => {
+    const order = normalizeFeatureOrder(cur.featureOrder);
+    const from = order.indexOf(id);
+    const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
+    if (from < 0 || from === clamped) return cur;
+    const next = [...order];
+    next.splice(from, 1);
+    next.splice(clamped, 0, id);
+    return { ...cur, featureOrder: next };
+  });
+}
+
+export function useSchoolSettings() {
+  const settings = usePersisted(schoolSettingsStore);
+  return {
+    settings,
+    update: updateSchoolSettings,
+    setFeatureEnabled: setSchoolFeatureEnabled,
+    moveFeatureInOrder: moveSchoolFeatureInOrder,
+    moveFeatureToIndex: moveSchoolFeatureToIndex,
+  };
+}
 
 export const SUPPLY_PRESETS = [
   'gridA4',

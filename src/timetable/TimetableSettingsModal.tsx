@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { Member, Period, Subject } from '../types';
 import { useStore } from '../store';
 import {
@@ -12,16 +12,40 @@ import {
   SUBJECT_COLORS,
 } from '../lib/school';
 import { Avatar } from '../components/Avatar';
-import { useSchoolExtras } from '../lib/schoolExtras';
+import {
+  isBasicSchoolFeature,
+  isSchoolFeatureEnabled,
+  useSchoolExtras,
+  useSchoolSettings,
+  type SchoolFeatureId,
+  type SubjectDisplayMode,
+} from '../lib/schoolExtras';
 import { Group, Row, Switch } from '../settings/controls';
+import { FeatureOrderList, type FeatureOrderItem } from '../settings/FeatureOrderList';
 import { t } from '../i18n';
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
-/** Embeddable settings body for the Timetable Mini-App settings plugin (calendar band, bell times, subjects & colours). */
+const FEATURE_ICONS: Record<SchoolFeatureId, string> = {
+  timetable: '📅',
+  teachers: '👩‍🏫',
+  tasks: '📝',
+  grades: '📊',
+  supplies: '✏️',
+  pack: '🎒',
+};
+
+/** Embeddable settings body for the School Wapp: member selection, general modular settings, and per-person tabs. */
 export function TimetableSettingsContent() {
   const { members, settings, updateSettings, patchMember } = useStore();
   const { syncSuppliesToShopping, setSyncSuppliesToShopping } = useSchoolExtras();
+  const {
+    settings: schoolSettings,
+    update: updateSchoolSettings,
+    setFeatureEnabled,
+    moveFeatureInOrder,
+    moveFeatureToIndex,
+  } = useSchoolSettings();
   const kids = members.filter((m) => m.timetable);
   const [kidId, setKidId] = useState<string | undefined>(kids[0]?.id);
   const kid = kids.find((k) => k.id === kidId) ?? kids[0];
@@ -36,6 +60,37 @@ export function TimetableSettingsContent() {
       setKidId(m.id);
     }
   };
+
+  const featureMeta = (id: SchoolFeatureId): { label: string; hint: string } => {
+    switch (id) {
+      case 'timetable':
+        return { label: t('schoolExtras.tabTimetable'), hint: t('settings.school.featureHints.timetable') };
+      case 'teachers':
+        return { label: t('schoolExtras.tabTeachers'), hint: t('settings.school.featureHints.teachers') };
+      case 'tasks':
+        return { label: t('schoolExtras.tabTasks'), hint: t('settings.school.featureHints.tasks') };
+      case 'grades':
+        return { label: t('schoolExtras.tabGrades'), hint: t('settings.school.featureHints.grades') };
+      case 'supplies':
+        return { label: t('schoolExtras.tabSupplies'), hint: t('settings.school.featureHints.supplies') };
+      case 'pack':
+        return { label: t('schoolExtras.tabPack'), hint: t('settings.school.featureHints.pack') };
+    }
+  };
+
+  const featureItems: FeatureOrderItem<SchoolFeatureId>[] = schoolSettings.featureOrder.map((id) => {
+    const meta = featureMeta(id);
+    return {
+      id,
+      label: meta.label,
+      hint: meta.hint,
+      icon: FEATURE_ICONS[id],
+      basic: isBasicSchoolFeature(id),
+      enabled: isSchoolFeatureEnabled(schoolSettings, id),
+    };
+  });
+
+  const suppliesEnabled = isSchoolFeatureEnabled(schoolSettings, 'supplies');
 
   return (
     <div className="form">
@@ -59,74 +114,135 @@ export function TimetableSettingsContent() {
               );
             })}
           </div>
-          {kid?.timetable && (
-            <div className="field" style={{ marginTop: 10 }}>
-              <span>{t('settings.school.schoolTypeFor', { name: kid.name })}</span>
-              <div className="segmented small">
-                {(Object.keys(SCHOOL_TYPES) as (keyof typeof SCHOOL_TYPES)[]).map((type) => (
+        </Group>
+      )}
+
+      {/* General settings for all school members */}
+      <section className="set-section-split" aria-label={t('settings.school.generalSectionTitle')}>
+        <div className="set-section-banner">
+          <h3>{t('settings.school.generalSectionTitle')}</h3>
+          <p>{t('settings.school.generalSectionNote')}</p>
+        </div>
+
+        <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
+          <FeatureOrderList
+            items={featureItems}
+            ariaLabel={t('settings.features.sectionTitle')}
+            onToggle={setFeatureEnabled}
+            onMoveBy={moveFeatureInOrder}
+            onMoveTo={moveFeatureToIndex}
+          />
+        </Group>
+
+        {/* Modular feature settings: Timetable (Basic – always active) */}
+        <Group title={t('schoolExtras.tabTimetable')}>
+          <div className="set-card">
+            <Row label={t('settings.school.subjectDisplayTitle')} hint={t('settings.school.subjectDisplayHint')}>
+              <div className="segmented small" role="tablist" aria-label={t('settings.school.subjectDisplayTitle')}>
+                {(
+                  [
+                    ['name', t('settings.school.subjectDisplayName')],
+                    ['short', t('settings.school.subjectDisplayShort')],
+                  ] as [SubjectDisplayMode, string][]
+                ).map(([mode, label]) => (
                   <button
-                    key={type}
+                    key={mode}
                     type="button"
-                    className={kid.timetable?.schoolType === type ? 'active' : ''}
-                    onClick={() => patchMember(kid.id, { timetable: { ...kid.timetable!, schoolType: type } })}
+                    role="tab"
+                    aria-selected={schoolSettings.subjectDisplay === mode}
+                    className={schoolSettings.subjectDisplay === mode ? 'active' : ''}
+                    onClick={() => updateSchoolSettings({ subjectDisplay: mode })}
                   >
-                    {SCHOOL_TYPES[type]}
+                    {label}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
+            </Row>
+            <Row label={t('settings.view.showSchool')} hint={t('settings.view.showSchoolHint')}>
+              <Switch
+                checked={settings.showSchoolInCalendar}
+                onChange={(v) => updateSettings({ showSchoolInCalendar: v })}
+                label={t('settings.view.showSchool')}
+              />
+            </Row>
+          </div>
+          <SubjectEditor />
         </Group>
-      )}
-      <Group title={t('nav.calendar')}>
-        <div className="set-card">
-          <Row label={t('settings.view.showSchool')} hint={t('settings.view.showSchoolHint')}>
-            <Switch
-              checked={settings.showSchoolInCalendar}
-              onChange={(v) => updateSettings({ showSchoolInCalendar: v })}
-              label={t('settings.view.showSchool')}
-            />
-          </Row>
+
+        {/* Modular feature settings: Supplies (shown only when enabled) */}
+        {suppliesEnabled && (
+          <Group title={t('schoolExtras.tabSupplies')}>
+            <div className="set-card">
+              <Row label={t('settings.school.syncSuppliesTitle')} hint={t('settings.school.syncSuppliesHint')}>
+                <Switch
+                  checked={Boolean(syncSuppliesToShopping)}
+                  onChange={(v) => setSyncSuppliesToShopping(v)}
+                  label={t('settings.school.syncSuppliesTitle')}
+                />
+              </Row>
+            </div>
+          </Group>
+        )}
+      </section>
+
+      {/* Per-person settings grouped in person tabs */}
+      <section className="set-section-split" aria-label={t('settings.school.perPersonSectionTitle')}>
+        <div className="set-section-banner">
+          <h3>{t('settings.school.perPersonSectionTitle')}</h3>
+          <p>{t('settings.school.perPersonSectionNote')}</p>
         </div>
-      </Group>
-      <Group title={t('nav.shopping')}>
-        <div className="set-card">
-          <Row label={t('settings.school.syncSuppliesTitle')} hint={t('settings.school.syncSuppliesHint')}>
-            <Switch
-              checked={Boolean(syncSuppliesToShopping)}
-              onChange={(v) => setSyncSuppliesToShopping(v)}
-              label={t('settings.school.syncSuppliesTitle')}
-            />
-          </Row>
-        </div>
-      </Group>
-      <div className="field">
-        <span>{t('settings.school.bellTimes')}</span>
+
         {kids.length === 0 ? (
           <p className="hint muted">{t('settings.school.noKid')}</p>
         ) : (
           <>
-            {kids.length > 1 && (
-              <div className="segmented small">
-                {kids.map((k) => (
+            <div className="set-person-tabs" role="tablist" aria-label={t('settings.school.perPersonSectionTitle')}>
+              {kids.map((k) => {
+                const active = k.id === kid?.id;
+                return (
                   <button
                     key={k.id}
                     type="button"
-                    className={k.id === kid.id ? 'active' : ''}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    role="tab"
+                    aria-selected={active}
+                    className={`set-person-tab${active ? ' active' : ''}`}
+                    style={{ '--person-c': k.color } as CSSProperties}
                     onClick={() => setKidId(k.id)}
                   >
-                    <Avatar member={k} size={20} ring={false} />
+                    <Avatar member={k} size={22} ring={false} />
                     <span>{k.name}</span>
                   </button>
-                ))}
+                );
+              })}
+            </div>
+
+            {kid?.timetable && (
+              <div className="set-person-panel" role="tabpanel" aria-label={kid.name}>
+                <div className="set-card">
+                  <Row label={t('settings.school.schoolTypeFor', { name: kid.name })}>
+                    <div className="segmented small">
+                      {(Object.keys(SCHOOL_TYPES) as (keyof typeof SCHOOL_TYPES)[]).map((type) => (
+                        <button
+                          key={type}
+                          type="button"
+                          className={kid.timetable?.schoolType === type ? 'active' : ''}
+                          onClick={() => patchMember(kid.id, { timetable: { ...kid.timetable!, schoolType: type } })}
+                        >
+                          {SCHOOL_TYPES[type]}
+                        </button>
+                      ))}
+                    </div>
+                  </Row>
+                </div>
+                <div className="field">
+                  <span>{t('settings.school.bellTimes')}</span>
+                  <PeriodEditor key={kid.id} kid={kid} others={kids.filter((k) => k.id !== kid.id)} />
+                </div>
               </div>
             )}
-            <PeriodEditor key={kid.id} kid={kid} others={kids.filter((k) => k.id !== kid.id)} />
           </>
         )}
-      </div>
-      <SubjectEditor />
+      </section>
     </div>
   );
 }

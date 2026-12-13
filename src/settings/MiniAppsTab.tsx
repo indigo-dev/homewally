@@ -10,7 +10,7 @@ import type { MiniAppPermission } from '../modules/manifest';
 import { missingWappPermissions } from '../modules/miniAppsStore';
 import { wappStoreUrl } from '../wapps/catalog';
 import { installedWappsInOrder, readWappEntries, type StoreEntry } from '../wapps/entries';
-import { useInstalledWapps } from '../wapps/lifecycle';
+import { isWappRequired, useInstalledWapps } from '../wapps/lifecycle';
 import { WappUninstallDialog } from '../wapps/WappUninstallDialog';
 import './miniapps-tab.css';
 
@@ -270,10 +270,14 @@ export function MiniAppsTab({ onBrowse, onOpenPermissions }: { onBrowse: () => v
               onOpenPermissions(id);
             }}
             onMove={(by) => move(managing.module, manageIndex, by)}
-            onRemove={() => {
-              setManaging(null);
-              setRemoving(managing);
-            }}
+            onRemove={
+              isWappRequired(managing.module)
+                ? undefined
+                : () => {
+                    setManaging(null);
+                    setRemoving(managing);
+                  }
+            }
             onClose={() => setManaging(null)}
           />
         </Modal>
@@ -308,7 +312,7 @@ function ManageActions({
   missingPermissions: MiniAppPermission[];
   onOpenPermissions: () => void;
   onMove: (by: -1 | 1) => void;
-  onRemove: () => void;
+  onRemove?: () => void;
   onClose: () => void;
 }) {
   const close = useModalClose(onClose);
@@ -350,9 +354,13 @@ function ManageActions({
         </div>
       )}
       <div className="wapp-manage-sheet-footer">
-        <button type="button" className="wapp-manage-action wapp-manage-danger" onClick={onRemove}>
-          <GlyphIcon glyph="−" name="wappRemove" /> {t('wappsStore.uninstall')}
-        </button>
+        {onRemove ? (
+          <button type="button" className="wapp-manage-action wapp-manage-danger" onClick={onRemove}>
+            <GlyphIcon glyph="−" name="wappRemove" /> {t('wappsStore.uninstall')}
+          </button>
+        ) : (
+          <span className="wapp-manage-required">{t('wappsStore.requiredOnAndroid')}</span>
+        )}
         <button type="button" className="wapp-manage-action" onClick={close} autoFocus>
           {t('common.done')}
         </button>

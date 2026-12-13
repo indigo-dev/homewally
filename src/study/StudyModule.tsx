@@ -2,39 +2,43 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { GlyphIcon } from '../components/Icon';
 import { t } from '../i18n';
-import { useToday } from '../lib/clock';
-import { fmt, startOfDay } from '../lib/dates';
+import { useMinute, useToday } from '../lib/clock';
+import { addDays, dayKey, fmt, startOfDay, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import {
   DEADLINE_META,
+  computeLiveCourseStatus,
+  computeTermProgress,
+  computeWeeklySws,
+  courseOccursOnDate,
+  defaultStudyFeature,
   filterStudyState,
+  isoWeekNumber,
   newCourse,
   newDeadline,
+  parseStudyYmd,
   totalCredits,
   upcomingDeadlines,
   useStudy,
+  visibleStudyFeatures,
   weeklyStudyMinutes,
   type StudyCourse,
   type StudyDeadline,
+  type StudyFeatureId,
+  type StudySettings,
 } from '../lib/study';
+import type { Member } from '../types';
 import { useStore } from '../store';
 import { effectiveMiniAppMemberIds, useMiniApps } from '../modules/miniAppsStore';
 import { CourseEditor, DeadlineEditor } from './StudyEditors';
 import './study.css';
 
-type StudyTab = 'schedule' | 'deadlines' | 'focus' | 'courses';
-const SCHEDULE_DAYS = [1, 2, 3, 4, 5] as const;
 const FOCUS_PRESETS = [25, 45, 60] as const;
 const BREAK_PRESETS = [5, 15] as const;
 
-function parseYmd(ymd: string): Date {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
 function daysUntil(today: Date, ymd: string): number {
-  return Math.round((startOfDay(parseYmd(ymd)).getTime() - startOfDay(today).getTime()) / 86_400_000);
+  return Math.round((startOfDay(parseStudyYmd(ymd)).getTime() - startOfDay(today).getTime()) / 86_400_000);
 }
 
 function fmtMinutes(mins: number): string {
@@ -49,17 +53,367 @@ function fmtClock(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function fmtHm(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function fmtTermDate(ymd: string): string {
+  return fmt(parseStudyYmd(ymd), { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function fmtDurationShort(mins: number): string {
+  if (mins < 60) return t('study.inMin', { n: mins });
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m > 0 ? t('study.inHoursMin', { h, m }) : t('study.inHours', { h });
+}
+
+/**
+ * Plan-only view that subscribes narrowly to `useMinute()` so live time,
+ * active/next course highlighting, and semester progress stay up to date
+ * without re-rendering sibling tabs.
+ */
+function StudyPlanView({
+  courses,
+  settings,
+  memberById,
+  onEditCourse,
+  onAddCourseForDay,
+}: {
+  courses: StudyCourse[];
+  settings: StudySettings;
+  memberById: Map<string, Member>;
+  onEditCourse: (c: StudyCourse) => void;
+  onAddCourseForDay: (weekday: number, ymd: string) => void;
+}) {
+  const now = useMinute();
+  const today = useMemo(() => startOfDay(now), [now]);
+  const todayYmd = dayKey(today);
+  const todayWeekStart = useMemo(() => startOfWeek(today, 1), [today]);
+
+  const termStartWeek = useMemo(() => startOfWeek(parseStudyYmd(settings.termStart), 1), [settings.termStart]);
+  const termEndWeek = useMemo(() => startOfWeek(parseStudyYmd(settings.termEnd), 1), [settings.termEnd]);
+
+  const minWeekStart = termStartWeek.getTime() < todayWeekStart.getTime() ? termStartWeek : todayWeekStart;
+  const maxWeekStart = termEndWeek.getTime() > todayWeekStart.getTime() ? termEndWeek : todayWeekStart;
+
+  const [weekOffset, setWeekOffset] = useState(0);
+
+  const displayedWeekStart = useMemo(() => {
+    const candidate = addDays(todayWeekStart, weekOffset * 7);
+    if (candidate.getTime() < minWeekStart.getTime()) return minWeekStart;
+    if (candidate.getTime() > maxWeekStart.getTime()) return maxWeekStart;
+    return candidate;
+  }, [todayWeekStart, weekOffset, minWeekStart, maxWeekStart]);
+
+  const isCurrentWeek = displayedWeekStart.getTime() === todayWeekStart.getTime();
+  const canPrev = displayedWeekStart.getTime() > minWeekStart.getTime();
+  const canNext = displayedWeekStart.getTime() < maxWeekStart.getTime();
+
+  const bounds = useMemo(() => ({ termStart: settings.termStart, termEnd: settings.termEnd }), [settings.termStart, settings.termEnd]);
+
+  const termProg = useMemo(() => computeTermProgress(settings, today), [settings, today]);
+  const ects = useMemo(() => totalCredits(courses), [courses]);
+  const weekSws = useMemo(() => computeWeeklySws(courses, displayedWeekStart, bounds), [courses, displayedWeekStart, bounds]);
+
+  // Courses occurring on today's exact calendar date for live status
+  const todayCourses = useMemo(
+    () => courses.filter((c) => courseOccursOnDate(c, todayYmd, today.getDay(), bounds)).sort((a, b) => a.start.localeCompare(b.start)),
+    [courses, todayYmd, today, bounds],
+  );
+  const live = useMemo(() => computeLiveCourseStatus(todayCourses, now), [todayCourses, now]);
+
+  // Build displayed Mon..Sun days, showing Mon-Fri by default and adding Sat/Sun when needed
+  const allWeekDays = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) => {
+        const date = addDays(displayedWeekStart, i);
+        const ymd = dayKey(date);
+        const wd = date.getDay();
+        const items = courses.filter((c) => courseOccursOnDate(c, ymd, wd, bounds)).sort((a, b) => a.start.localeCompare(b.start));
+        return { date, ymd, wd, isToday: ymd === todayYmd, items };
+      }),
+    [displayedWeekStart, courses, bounds, todayYmd],
+  );
+
+  const showSat = useMemo(
+    () => allWeekDays[5].items.length > 0 || courses.some((c) => c.scheduleMode !== 'dates' && c.weekday === 6),
+    [allWeekDays, courses],
+  );
+  const showSun = useMemo(() => allWeekDays[6].items.length > 0, [allWeekDays]);
+
+  const visibleDays = useMemo(
+    () => allWeekDays.filter((_, idx) => idx < 5 || (idx === 5 && showSat) || (idx === 6 && showSun)),
+    [allWeekDays, showSat, showSun],
+  );
+
+  const ringCirc = 2 * Math.PI * 30;
+  const ectsRatio = Math.min(1, settings.targetCredits > 0 ? ects / settings.targetCredits : 0);
+  const termRatio = termProg.pct / 100;
+
+  const weekEnd = addDays(displayedWeekStart, visibleDays.length - 1);
+  const kw = isoWeekNumber(displayedWeekStart);
+
+  return (
+    <>
+      {/* Plan-only Info Tiles: Term Progress, ECTS, SWS */}
+      <div className="std-cockpit">
+        {/* 1. Semester Progress (Start, End & % Ring Chart) */}
+        <div className="std-kpi-card std-ring-card">
+          <svg className="std-ring" width="74" height="74" viewBox="0 0 74 74" aria-hidden>
+            <circle className="std-ring-bg" cx="37" cy="37" r="30" />
+            <circle
+              className={`std-ring-fg ${termProg.status === 'after' ? 'done' : ''}`}
+              cx="37"
+              cy="37"
+              r="30"
+              strokeDasharray={ringCirc}
+              strokeDashoffset={ringCirc * (1 - termRatio)}
+            />
+            <text x="37" y="42" textAnchor="middle" className="std-ring-txt">
+              {termProg.pct}%
+            </text>
+          </svg>
+          <div className="std-kpi-meta">
+            <span className="std-kicker">{settings.termName}</span>
+            <strong className="std-term-dates">
+              {fmtTermDate(settings.termStart)} – {fmtTermDate(settings.termEnd)}
+            </strong>
+            <span className="muted small">
+              {termProg.status === 'active'
+                ? t('study.termActiveMeta', { week: termProg.currentWeek, total: termProg.totalWeeks, days: termProg.remainingDays })
+                : termProg.status === 'before'
+                  ? t('study.termBeforeMeta', { days: termProg.daysUntilStart })
+                  : t('study.termAfterMeta')}
+            </span>
+          </div>
+        </div>
+
+        {/* 2. ECTS */}
+        <div className="std-kpi-card std-ring-card">
+          <svg className="std-ring" width="74" height="74" viewBox="0 0 74 74" aria-hidden>
+            <circle className="std-ring-bg" cx="37" cy="37" r="30" />
+            <circle
+              className="std-ring-fg"
+              cx="37"
+              cy="37"
+              r="30"
+              strokeDasharray={ringCirc}
+              strokeDashoffset={ringCirc * (1 - ectsRatio)}
+            />
+            <text x="37" y="42" textAnchor="middle" className="std-ring-txt">
+              {ects}
+            </text>
+          </svg>
+          <div className="std-kpi-meta">
+            <span className="std-kicker">{t(`study.termTypes.${settings.termType}`)}</span>
+            <strong>
+              {ects} / {settings.targetCredits} ECTS
+            </strong>
+            <span className="muted small">{t('study.coursesCount', { n: courses.length })}</span>
+          </div>
+        </div>
+
+        {/* 3. Semesterwochenstunden (SWS) */}
+        <div className="std-kpi-card">
+          <span className="std-kicker">{t('study.swsTitle')}</span>
+          <div className="std-sws-row">
+            <strong className="std-kpi-big">{weekSws.sws}</strong>
+            <span className="std-sws-unit">SWS</span>
+          </div>
+          <span className="muted small">
+            {t('study.swsWeekSummary', {
+              count: weekSws.count,
+              hours: (weekSws.minutes / 60).toFixed(1).replace(/\.0$/, ''),
+            })}
+          </span>
+        </div>
+      </div>
+
+      {/* Live Now / Next Status Strip */}
+      <div className={`std-live-bar ${live.current ? 'is-active' : live.next ? 'is-upcoming' : ''}`}>
+        <div className="std-live-clock">
+          <span className="std-live-time">🕒 {fmtHm(now)}</span>
+          <span className="std-live-date">{fmt(today, { weekday: 'long', day: 'numeric', month: 'short' })}</span>
+        </div>
+
+        <div className="std-live-status">
+          {live.current ? (
+            <>
+              <span className="std-live-badge now">● {t('study.nowActive')}</span>
+              <strong>{live.current.course.title}</strong>
+              <span className="muted small">
+                {live.current.course.start}–{live.current.course.end}
+                {live.current.course.room ? ` · 📍 ${live.current.course.room}` : ''} ·{' '}
+                {t('study.remainingMin', { n: live.current.remainingMin })}
+              </span>
+            </>
+          ) : live.next ? (
+            <>
+              <span className="std-live-badge next">→ {t('study.upNext')}</span>
+              <strong>{live.next.course.title}</strong>
+              <span className="muted small">
+                {live.next.course.start} ({fmtDurationShort(live.next.startsInMin)})
+                {live.next.course.room ? ` · 📍 ${live.next.course.room}` : ''}
+              </span>
+            </>
+          ) : (
+            <span className="muted small">{todayCourses.length > 0 ? t('study.doneForToday') : t('study.noClassesToday')}</span>
+          )}
+        </div>
+      </div>
+
+      {/* Week Navigation within Term Bounds */}
+      <div className="std-week-nav">
+        <button
+          type="button"
+          className="btn small std-nav-btn"
+          disabled={!canPrev}
+          aria-label={t('study.prevWeek')}
+          onClick={() => {
+            haptic('tap');
+            setWeekOffset((o) => o - 1);
+          }}
+        >
+          ‹
+        </button>
+
+        <div className="std-week-label">
+          <strong>
+            {t('study.weekShort', { n: kw })} · {fmt(displayedWeekStart, { day: 'numeric', month: 'short' })} –{' '}
+            {fmt(weekEnd, { day: 'numeric', month: 'short', year: 'numeric' })}
+          </strong>
+          {isCurrentWeek && <span className="std-today-pill">{t('study.currentWeek')}</span>}
+        </div>
+
+        <div className="std-week-nav-right">
+          {!isCurrentWeek && (
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => {
+                haptic('tap');
+                setWeekOffset(0);
+              }}
+            >
+              {t('common.today')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn small std-nav-btn"
+            disabled={!canNext}
+            aria-label={t('study.nextWeek')}
+            onClick={() => {
+              haptic('tap');
+              setWeekOffset((o) => o + 1);
+            }}
+          >
+            ›
+          </button>
+        </div>
+      </div>
+
+      {/* Central Date-Aware Weekly Plan Grid */}
+      <div className={`std-week-grid cols-${visibleDays.length}`}>
+        {visibleDays.map((day) => (
+          <section key={day.ymd} className={`std-day-col ${day.isToday ? 'today' : ''}`}>
+            <header className="std-day-head">
+              <div className="std-day-head-left">
+                <span className="std-day-wd">{fmt(day.date, { weekday: 'short' })}</span>
+                <span className="std-day-date">{fmt(day.date, { day: 'numeric', month: 'short' })}</span>
+              </div>
+              {day.isToday ? (
+                <span className="std-today-pill">{t('common.today')}</span>
+              ) : (
+                day.items.length > 0 && <span className="muted small">{day.items.length}</span>
+              )}
+            </header>
+
+            <div className="std-day-list">
+              {day.items.length === 0 ? (
+                <span className="muted small std-free">{t('study.freeDay')}</span>
+              ) : (
+                day.items.map((c) => {
+                  const member = c.memberId ? memberById.get(c.memberId) : undefined;
+                  const isNow = day.isToday && live.current?.course.id === c.id;
+                  const isNext = day.isToday && !isNow && live.next?.course.id === c.id;
+                  const isPast = day.isToday && live.pastIds.has(c.id);
+                  const isDated = c.scheduleMode === 'dates' || Boolean(c.startDate || c.endDate);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`std-course-tile ${isNow ? 'is-now' : ''} ${isNext ? 'is-next' : ''} ${isPast ? 'is-past' : ''}`}
+                      style={{ '--c-col': c.color } as CSSProperties}
+                      onClick={() => onEditCourse(c)}
+                    >
+                      <div className="std-course-top">
+                        <span className="std-time-pill">
+                          {c.start}–{c.end}
+                        </span>
+                        <div className="std-course-tags">
+                          {isNow && <span className="std-live-badge now">● {t('study.nowShort')}</span>}
+                          {isNext && <span className="std-live-badge next">{t('study.nextShort')}</span>}
+                          {isDated && (
+                            <span className="std-dated-ico" title={t('study.datedCourseHint')} aria-hidden>
+                              📅
+                            </span>
+                          )}
+                          <span className="std-kind-tag">{t(`study.courseShort.${c.kind}`)}</span>
+                        </div>
+                      </div>
+                      <strong>{c.title}</strong>
+                      <div className="std-course-meta">
+                        {c.room && <span className="muted small">📍 {c.room}</span>}
+                        {c.credits && <span className="muted small">{c.credits} ECTS</span>}
+                        {c.lecturer && <span className="muted small std-lecturer">{c.lecturer}</span>}
+                        {member && <Avatar member={member} size={18} ring={false} />}
+                      </div>
+                      {isNow && live.current && (
+                        <span className="std-now-prog" aria-hidden>
+                          <i style={{ width: `${live.current.progressPct}%` }} />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="std-day-add"
+              title={t('study.addForDayTitle', { day: fmt(day.date, { weekday: 'short', day: 'numeric', month: 'short' }) })}
+              aria-label={t('study.addForDayTitle', { day: fmt(day.date, { weekday: 'short', day: 'numeric', month: 'short' }) })}
+              onClick={() => {
+                haptic('tap');
+                onAddCourseForDay(day.wd, day.ymd);
+              }}
+            >
+              +
+            </button>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function StudyModule() {
   const { state, settings, upsertCourse, removeCourse, upsertDeadline, removeDeadline, stepDeadlineProgress, logSession } = useStudy();
   const { memberById, selectedIds } = useStore();
   const miniApps = useMiniApps();
   const today = useToday();
 
-  const [tab, setTab] = useState<StudyTab>('schedule');
+  const visibleTabs = useMemo(() => visibleStudyFeatures(settings), [settings]);
+  const [tab, setTab] = useState<StudyFeatureId>(() => defaultStudyFeature(settings));
+  const activeTab: StudyFeatureId = visibleTabs.includes(tab) ? tab : visibleTabs[0];
+
   const [editingCourse, setEditingCourse] = useState<{ course: StudyCourse; isNew: boolean } | null>(null);
   const [editingDl, setEditingDl] = useState<{ dl: StudyDeadline; isNew: boolean } | null>(null);
 
-  // Pomodoro Focus Timer state
+  // Optional Pomodoro Focus Timer state
   const [focusMinutes, setFocusMinutes] = useState<number>(25);
   const [isBreak, setIsBreak] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number>(25 * 60);
@@ -73,12 +427,8 @@ export function StudyModule() {
 
   const upcoming = useMemo(() => upcomingDeadlines(scoped.deadlines, today), [scoped.deadlines, today]);
   const completedDl = useMemo(() => scoped.deadlines.filter((d) => d.done), [scoped.deadlines]);
-  const ects = useMemo(() => totalCredits(scoped.courses), [scoped.courses]);
   const weekMins = useMemo(() => weeklyStudyMinutes(scoped.sessions, today), [scoped.sessions, today]);
-  const hasSaturday = useMemo(() => scoped.courses.some((c) => c.weekday === 6), [scoped.courses]);
-  const visibleDays = hasSaturday ? ([1, 2, 3, 4, 5, 6] as const) : SCHEDULE_DAYS;
 
-  // Countdown tick
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => {
@@ -103,9 +453,6 @@ export function StudyModule() {
     setRemainingSec(mins * 60);
   };
 
-  const nextDl = upcoming[0] ?? null;
-  const ectsRatio = Math.min(1, settings.targetCredits > 0 ? ects / settings.targetCredits : 0);
-  const ectsCirc = 2 * Math.PI * 30;
   const timerTotal = Math.max(1, focusMinutes * 60);
   const timerCirc = 2 * Math.PI * 86;
   const timerOffset = timerCirc * (1 - remainingSec / timerTotal);
@@ -113,172 +460,69 @@ export function StudyModule() {
   return (
     <div className="std-mod">
       <div className="std-toolbar">
-        <div className="segmented" role="tablist">
-          {(['schedule', 'deadlines', 'focus', 'courses'] as const).map((tb) => (
-            <button
-              key={tb}
-              type="button"
-              role="tab"
-              aria-selected={tab === tb}
-              className={tab === tb ? 'active' : ''}
-              onClick={() => setTab(tb)}
-            >
-              {t(`study.tabs.${tb}`)}
-            </button>
-          ))}
-        </div>
+        {visibleTabs.length > 1 && (
+          <div className="segmented" role="tablist">
+            {visibleTabs.map((tb) => (
+              <button
+                key={tb}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tb}
+                className={activeTab === tb ? 'active' : ''}
+                onClick={() => setTab(tb)}
+              >
+                {t(`study.tabs.${tb}`)}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div style={{ flex: 1 }} />
 
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            haptic('tap');
-            setEditingDl({ dl: newDeadline(today, defaultMemberId), isNew: true });
-          }}
-        >
-          {t('study.addDeadlineBtn')}
-        </button>
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => {
-            haptic('tap');
-            setEditingCourse({ course: newCourse(Math.min(5, Math.max(1, today.getDay())), defaultMemberId), isNew: true });
-          }}
-        >
-          {t('study.addCourseBtn')}
-        </button>
+        {activeTab === 'schedule' && (
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              haptic('tap');
+              setEditingCourse({
+                course: newCourse(Math.min(5, Math.max(1, today.getDay())), defaultMemberId, dayKey(today)),
+                isNew: true,
+              });
+            }}
+          >
+            {t('study.addCourseBtn')}
+          </button>
+        )}
+
+        {activeTab === 'deadlines' && (
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              haptic('tap');
+              setEditingDl({ dl: newDeadline(today, defaultMemberId), isNew: true });
+            }}
+          >
+            {t('study.addDeadlineBtn')}
+          </button>
+        )}
       </div>
 
       <div className="std-scroll">
-        {/* Top Study Cockpit */}
-        <div className="std-cockpit">
-          <div className="std-kpi-card std-ects-card">
-            <svg className="std-ring" width="74" height="74" viewBox="0 0 74 74" aria-hidden>
-              <circle className="std-ring-bg" cx="37" cy="37" r="30" />
-              <circle
-                className="std-ring-fg"
-                cx="37"
-                cy="37"
-                r="30"
-                strokeDasharray={ectsCirc}
-                strokeDashoffset={ectsCirc * (1 - ectsRatio)}
-              />
-              <text x="37" y="41" textAnchor="middle" className="std-ring-txt">
-                {ects}
-              </text>
-            </svg>
-            <div className="std-kpi-meta">
-              <span className="std-kicker">{settings.termName}</span>
-              <strong>
-                {ects} / {settings.targetCredits} ECTS
-              </strong>
-              <span className="muted small">{t(`study.termTypes.${settings.termType}`)}</span>
-            </div>
-          </div>
-
-          <div className="std-kpi-card">
-            <span className="std-kicker">{t('study.nextDeadline')}</span>
-            {nextDl ? (
-              <>
-                <strong className="std-kpi-title">
-                  {DEADLINE_META[nextDl.kind].icon} {nextDl.title}
-                </strong>
-                <span className="muted small">
-                  {fmt(parseYmd(nextDl.date), { weekday: 'short', day: 'numeric', month: 'short' })} ·{' '}
-                  {daysUntil(today, nextDl.date) === 0
-                    ? t('common.today')
-                    : daysUntil(today, nextDl.date) === 1
-                      ? t('common.tomorrow')
-                      : t('dashboard.inDays', { n: daysUntil(today, nextDl.date) })}
-                </span>
-              </>
-            ) : (
-              <span className="muted small">{t('study.noDeadlines')}</span>
-            )}
-          </div>
-
-          <div className="std-kpi-card">
-            <span className="std-kicker">{t('study.focusWeek')}</span>
-            <strong className="std-kpi-big">{fmtMinutes(weekMins)}</strong>
-            <button type="button" className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setTab('focus')}>
-              ⏱ {t('study.openFocusBtn')}
-            </button>
-          </div>
-        </div>
-
-        {/* Tab 1: Semester / Trimester Schedule */}
-        {tab === 'schedule' && (
-          <>
-            {scoped.courses.length === 0 ? (
-              <div className="std-empty">
-                <div className="std-empty-orb" aria-hidden>
-                  🎓
-                </div>
-                <h3>{t('study.emptyTitle')}</h3>
-                <p className="muted">{t('study.emptyHint')}</p>
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => setEditingCourse({ course: newCourse(1, defaultMemberId), isNew: true })}
-                >
-                  {t('study.addCourseBtn')}
-                </button>
-              </div>
-            ) : (
-              <div className="std-week-grid">
-                {visibleDays.map((wd) => {
-                  const dayCourses = scoped.courses.filter((c) => c.weekday === wd).sort((a, b) => a.start.localeCompare(b.start));
-                  const isToday = today.getDay() === wd;
-                  return (
-                    <section key={wd} className={`std-day-col ${isToday ? 'today' : ''}`}>
-                      <header className="std-day-head">
-                        <span>{t(`meds.weekdays.d${wd}`)}</span>
-                        <span className="muted small">{dayCourses.length}</span>
-                      </header>
-                      <div className="std-day-list">
-                        {dayCourses.length === 0 ? (
-                          <span className="muted small std-free">{t('study.freeDay')}</span>
-                        ) : (
-                          dayCourses.map((c) => {
-                            const member = c.memberId ? memberById.get(c.memberId) : undefined;
-                            return (
-                              <button
-                                key={c.id}
-                                type="button"
-                                className="std-course-tile"
-                                style={{ '--c-col': c.color } as CSSProperties}
-                                onClick={() => setEditingCourse({ course: c, isNew: false })}
-                              >
-                                <div className="std-course-top">
-                                  <span className="std-time-pill">
-                                    {c.start}–{c.end}
-                                  </span>
-                                  <span className="std-kind-tag">{t(`study.courseShort.${c.kind}`)}</span>
-                                </div>
-                                <strong>{c.title}</strong>
-                                <div className="std-course-meta">
-                                  {c.room && <span className="muted small">📍 {c.room}</span>}
-                                  {c.credits && <span className="muted small">{c.credits} ECTS</span>}
-                                  {member && <Avatar member={member} size={18} ring={false} />}
-                                </div>
-                              </button>
-                            );
-                          })
-                        )}
-                      </div>
-                    </section>
-                  );
-                })}
-              </div>
-            )}
-          </>
+        {/* Tab 1 (Basic): Central Date-Aware Weekly Plan + Term KPIs */}
+        {activeTab === 'schedule' && (
+          <StudyPlanView
+            courses={scoped.courses}
+            settings={settings}
+            memberById={memberById}
+            onEditCourse={(c) => setEditingCourse({ course: c, isNew: false })}
+            onAddCourseForDay={(wd, ymd) => setEditingCourse({ course: newCourse(wd === 0 ? 1 : wd, defaultMemberId, ymd), isNew: true })}
+          />
         )}
 
         {/* Tab 2: Exams & Papers */}
-        {tab === 'deadlines' && (
+        {activeTab === 'deadlines' && (
           <div className="std-dl-wrap">
             {upcoming.length === 0 ? (
               <div className="std-empty">
@@ -286,18 +530,11 @@ export function StudyModule() {
                   📝
                 </div>
                 <h3>{t('study.noDeadlines')}</h3>
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => setEditingDl({ dl: newDeadline(today, defaultMemberId), isNew: true })}
-                >
-                  {t('study.addDeadlineBtn')}
-                </button>
               </div>
             ) : (
               <div className="std-dl-grid">
                 {upcoming.map((dl) => {
-                  const date = parseYmd(dl.date);
+                  const date = parseStudyYmd(dl.date);
                   const days = daysUntil(today, dl.date);
                   const course = dl.courseId ? courseById.get(dl.courseId) : undefined;
                   const member = dl.memberId ? memberById.get(dl.memberId) : undefined;
@@ -374,8 +611,8 @@ export function StudyModule() {
           </div>
         )}
 
-        {/* Tab 3: Pomodoro Focus Timer */}
-        {tab === 'focus' && (
+        {/* Tab 3 (Optional, off by default): Pomodoro Focus Timer */}
+        {activeTab === 'focus' && (
           <section className="std-card std-focus-card">
             <div className="std-focus-ring">
               <svg className={`std-timer-svg ${isBreak ? 'break' : ''}`} width="210" height="210" viewBox="0 0 210 210" aria-hidden>
@@ -399,6 +636,9 @@ export function StudyModule() {
             </div>
 
             <div className="std-focus-panel">
+              <div className="muted small">
+                {t('study.focusWeek')}: <strong>{fmtMinutes(weekMins)}</strong>
+              </div>
               <div className="std-focus-presets">
                 {FOCUS_PRESETS.map((m) => (
                   <button
@@ -467,58 +707,6 @@ export function StudyModule() {
             </div>
           </section>
         )}
-
-        {/* Tab 4: Courses & ECTS */}
-        {tab === 'courses' &&
-          (scoped.courses.length === 0 ? (
-            <div className="std-empty">
-              <div className="std-empty-orb" aria-hidden>
-                🎓
-              </div>
-              <h3>{t('study.emptyTitle')}</h3>
-              <p className="muted">{t('study.emptyHint')}</p>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() =>
-                  setEditingCourse({ course: newCourse(Math.min(5, Math.max(1, today.getDay())), defaultMemberId), isNew: true })
-                }
-              >
-                {t('study.addCourseBtn')}
-              </button>
-            </div>
-          ) : (
-            <div className="std-courses-grid">
-              {scoped.courses.map((c) => {
-                const member = c.memberId ? memberById.get(c.memberId) : undefined;
-                const wdKey = (['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6'] as const)[c.weekday] ?? 'd1';
-                return (
-                  <article key={c.id} className="std-course-card" style={{ '--c-col': c.color } as CSSProperties}>
-                    <div className="std-cc-head">
-                      <span className="std-cc-badge">{c.short}</span>
-                      <div className="std-cc-title">
-                        <strong>{c.title}</strong>
-                        <span className="muted small">
-                          {t(`study.courseKinds.${c.kind}`)} · {t(`meds.weekdays.${wdKey}`)} {c.start}–{c.end}
-                        </span>
-                      </div>
-                      {member && <Avatar member={member} size={26} ring={false} />}
-                    </div>
-                    <div className="std-cc-meta">
-                      {c.room && <span className="std-badge">📍 {c.room}</span>}
-                      {c.credits && <span className="std-badge">{c.credits} ECTS</span>}
-                      {c.lecturer && <span className="muted small">{c.lecturer}</span>}
-                    </div>
-                    <div className="std-cc-foot">
-                      <button type="button" className="btn small" onClick={() => setEditingCourse({ course: c, isNew: false })}>
-                        {t('common.edit')}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ))}
       </div>
 
       {editingCourse && (

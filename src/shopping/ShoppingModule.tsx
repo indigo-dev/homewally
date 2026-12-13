@@ -5,6 +5,7 @@ import { useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { OverlayToast } from '../components/OverlayToast';
 import { pickListDensity, planFullscreenLayout, PANTRY_SIZES, stepPantrySize, type PantrySize } from './layout';
 import type { Paint } from '../lib/colors';
 import { useStore } from '../store';
@@ -59,7 +60,7 @@ function CategoryChip({
   const color = paint(cat.color);
   return (
     <button
-      className={`chip shop-cat-chip ${active ? 'on' : ''} ${dimmed ? 'off' : ''}`}
+      className={`chip tinted shop-cat-chip ${active ? 'on' : ''} ${dimmed ? 'off' : ''}`}
       style={{
         borderColor: dimmed ? undefined : color,
         background: active ? `color-mix(in srgb, ${color} 22%, var(--surface))` : undefined,
@@ -450,28 +451,31 @@ export function ShoppingModule() {
             )}
           </div>
           {undo && (
-            <div className="shop-toast" role="status">
-              <span>
-                {undo.kind === 'one' ? (
-                  <>
-                    <strong>{undo.name}</strong> {t('shopping.checked')}
-                  </>
-                ) : (
-                  t('shopping.cleared')
-                )}
-              </span>
-              <button
-                className="btn"
-                onClick={() => {
-                  if (undo.kind === 'one') shop.restore(undo.entry);
-                  else shop.restoreList(undo.entries);
-                  window.clearTimeout(undoTimer.current);
-                  setUndo(null);
-                }}
-              >
-                {t('dashboard.undo')}
-              </button>
-            </div>
+            <OverlayToast
+              tone="ok"
+              action={
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    if (undo.kind === 'one') shop.restore(undo.entry);
+                    else shop.restoreList(undo.entries);
+                    window.clearTimeout(undoTimer.current);
+                    setUndo(null);
+                  }}
+                >
+                  {t('dashboard.undo')}
+                </button>
+              }
+            >
+              {undo.kind === 'one' ? (
+                <>
+                  <strong>{undo.name}</strong> {t('shopping.checked')}
+                </>
+              ) : (
+                t('shopping.cleared')
+              )}
+            </OverlayToast>
           )}
         </section>
 

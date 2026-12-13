@@ -2,8 +2,16 @@ import type { CSSProperties } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
-import { startOfDay } from '../../lib/dates';
-import { DEADLINE_META, upcomingDeadlines, useStudy, weeklyStudyMinutes, type StudyState } from '../../lib/study';
+import { dayKey, startOfDay } from '../../lib/dates';
+import {
+  DEADLINE_META,
+  courseOccursOnDate,
+  upcomingDeadlines,
+  useStudy,
+  weeklyStudyMinutes,
+  type StudySettings,
+  type StudyState,
+} from '../../lib/study';
 import { useStore } from '../../store';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
 
@@ -26,22 +34,40 @@ export function StudyWidget({ size }: WidgetProps) {
 
 function StudyLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
-  const { state } = useStudy();
+  const { state, settings } = useStudy();
   const now = useToday();
-  return <StudyView size={size} state={state} now={now} onOpen={() => openModule('study')} />;
+  return <StudyView size={size} state={state} settings={settings} now={now} onOpen={() => openModule('study')} />;
 }
 
-function StudyView({ size, state, now, onOpen }: { size: WidgetProps['size']; state: StudyState; now: Date; onOpen: () => void }) {
+function StudyView({
+  size,
+  state,
+  settings,
+  now,
+  onOpen,
+}: {
+  size: WidgetProps['size'];
+  state: StudyState;
+  settings?: Pick<StudySettings, 'termStart' | 'termEnd'>;
+  now: Date;
+  onOpen: () => void;
+}) {
   const { memberById } = useStore();
   const upcoming = upcomingDeadlines(state.deadlines, now);
-  const todayCourses = state.courses.filter((c) => c.weekday === now.getDay()).sort((a, b) => a.start.localeCompare(b.start));
+  const todayYmd = dayKey(now);
+  const todayCourses = state.courses
+    .filter((c) => courseOccursOnDate(c, todayYmd, now.getDay(), settings))
+    .sort((a, b) => a.start.localeCompare(b.start));
   const weekMins = weeklyStudyMinutes(state.sessions, now);
 
   if (state.courses.length === 0 && upcoming.length === 0) {
     return (
-      <Empty action={t('study.addCourseBtn')} onAction={onOpen}>
-        {t('study.widgetEmpty')}
-      </Empty>
+      <div className="w-std">
+        <Head icon="🎓" iconName="study" title={t('nav.study')} />
+        <Empty action={t('study.addCourseBtn')} onAction={onOpen}>
+          {t('study.widgetEmpty')}
+        </Empty>
+      </div>
     );
   }
 
@@ -52,7 +78,7 @@ function StudyView({ size, state, now, onOpen }: { size: WidgetProps['size']; st
       const days = daysUntil(now, nextDl.date);
       return (
         <div className="w-std">
-          <Head icon="🎓" title={t('nav.study')} />
+          <Head icon="🎓" iconName="study" title={t('nav.study')} />
           <div className="w-std-s">
             <span className="w-std-num">{days === 0 ? '!' : `${days}d`}</span>
             <strong>{nextDl.title}</strong>
@@ -63,7 +89,7 @@ function StudyView({ size, state, now, onOpen }: { size: WidgetProps['size']; st
     const firstCourse = todayCourses[0];
     return (
       <div className="w-std">
-        <Head icon="🎓" title={t('nav.study')} />
+        <Head icon="🎓" iconName="study" title={t('nav.study')} />
         <div className="w-std-s">
           <strong>{firstCourse ? firstCourse.short : t('study.freeDay')}</strong>
           <span className="muted small">
@@ -99,7 +125,7 @@ function StudyView({ size, state, now, onOpen }: { size: WidgetProps['size']; st
 
   return (
     <div className="w-std">
-      <Head icon="🎓" title={t('nav.study')} meta={weekMins > 0 ? `⏱ ${weekMins}m` : undefined} />
+      <Head icon="🎓" iconName="study" title={t('nav.study')} meta={weekMins > 0 ? `⏱ ${weekMins}m` : undefined} />
       <div className="w-std-list">
         {rows.slice(0, size === 'm' ? 2 : 4).map((r) => (
           <div key={r.key} className="w-std-row" style={{ '--c-col': r.color } as CSSProperties}>

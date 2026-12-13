@@ -14,8 +14,9 @@ import { addAppTile } from '../lib/dashboard';
 import { useTapOrLongPress } from '../lib/hooks';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
+import { OverlayToast } from '../components/OverlayToast';
 import { ViewTabs } from '../components/ViewTabs';
-import { groupAppsByCategory, updateAppsSettings, useAppsSettings, type AppCategoryId, type AppsViewMode } from './categories';
+import { groupAppsByCategory, useAppsSettings, type AppCategoryId, type AppsViewMode } from './categories';
 import { DeviceInfoModal } from './DeviceInfoModal';
 import './apps.css';
 import { t, locale } from '../i18n';
@@ -186,13 +187,8 @@ export function AppsModule() {
               { id: 'categories', label: t('apps.tabCategories') },
             ]}
             value={viewMode}
-            defaultValue={appsSettings.defaultView}
             ariaLabel={t('apps.defaultViewTitle')}
             onChange={setViewMode}
-            onSetDefault={(next, label) => {
-              updateAppsSettings({ defaultView: next });
-              setNotice(t('common.defaultViewSaved', { view: label }));
-            }}
           />
         </div>
 
@@ -228,12 +224,9 @@ export function AppsModule() {
         </div>
       </div>
 
+      {notice && <OverlayToast tone="info">{notice}</OverlayToast>}
+
       <div className="apps-scroll">
-        {notice && (
-          <div className="apps-notice" role="status">
-            {notice}
-          </div>
-        )}
         {error && <p className="empty">{error}</p>}
         {!error && apps === null && <div className="module-loading" aria-busy="true" />}
         {!error && apps !== null && shown.length === 0 && <p className="empty">{t('apps.none')}</p>}

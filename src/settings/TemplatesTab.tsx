@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { OverlayToast } from '../components/OverlayToast';
 import { PersonaPicker } from '../components/PersonaPicker';
 import { t } from '../i18n';
 import { haptic } from '../lib/haptics';
@@ -12,6 +13,12 @@ export function TemplatesTab() {
   const { updateSettings } = useStore();
   const [pendingPersona, setPendingPersona] = useState<PersonaTemplate | null>(null);
   const [appliedLabel, setAppliedLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!appliedLabel) return;
+    const id = window.setTimeout(() => setAppliedLabel(null), 3400);
+    return () => window.clearTimeout(id);
+  }, [appliedLabel]);
 
   return (
     <div className="form templates-tab">
@@ -33,7 +40,11 @@ export function TemplatesTab() {
         </div>
       </section>
 
-      {appliedLabel && <div className="persona-toast">✓ {t('personas.appliedToast', { name: appliedLabel })}</div>}
+      {appliedLabel && (
+        <OverlayToast tone="ok" onClose={() => setAppliedLabel(null)}>
+          {t('personas.appliedToast', { name: appliedLabel })}
+        </OverlayToast>
+      )}
 
       <PersonaPicker
         onSelect={(p) => {

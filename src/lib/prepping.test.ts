@@ -71,6 +71,8 @@ describe('prepping store & calculations', () => {
     expect(summary.expiredCount).toBe(1);
     expect(summary.soonCount).toBe(1);
     expect(summary.itemsFullCount).toBe(2);
+    expect(summary.lowCount).toBe(1);
+    expect(summary.stockPct).toBe(83);
     expect(summary.scorePct).toBeGreaterThan(40);
     expect(summary.scorePct).toBeLessThan(80);
 
@@ -154,10 +156,22 @@ describe('prepping store & calculations', () => {
       householdOverride: 0,
       expiryWarnDays: 7,
       showInCalendar: true,
+      features: { inventory: true, checklist: true },
+      featureOrder: ['dashboard', 'inventory', 'checklist'],
     });
 
     p.preppingSettingsStore.restore({ targetDays: 'bad', householdOverride: 'bad', expiryWarnDays: null });
     expect(p.preppingSettingsStore.get()).toEqual(p.defaultPreppingSettings());
+
+    // Feature order & toggles sanitize cleanly and dashboard stays Basic
+    p.preppingSettingsStore.restore({
+      features: { inventory: false, checklist: true },
+      featureOrder: ['inventory', 'checklist', 'bogus'],
+    });
+    const custom = p.preppingSettingsStore.get();
+    expect(custom.featureOrder).toEqual(['inventory', 'checklist', 'dashboard']);
+    expect(p.enabledPreppingFeatures(custom)).toEqual(['checklist', 'dashboard']);
+    expect(p.defaultPreppingFeature(custom)).toBe('checklist');
   });
 
   it('provides complete bilingual scenarios and BBK checklist items', () => {
@@ -213,5 +227,100 @@ describe('prepping store & calculations', () => {
     );
     expect(after.map((g) => g.category)).toEqual(['water', 'food']);
     expect(after[1].items.map((i) => i.id)).toEqual(['f1', 'f2']);
+  });
+
+  it('consolidates supply categories into 4 type groups and groups by room and status', async () => {
+    const p = await load();
+    expect(p.typeGroupOfCategory('water')).toBe('foodWater');
+    expect(p.typeGroupOfCategory('food')).toBe('foodWater');
+    expect(p.typeGroupOfCategory('power')).toBe('techTools');
+    expect(p.typeGroupOfCategory('light')).toBe('techTools');
+    expect(p.typeGroupOfCategory('radio')).toBe('techTools');
+    expect(p.typeGroupOfCategory('cooking')).toBe('techTools');
+    expect(p.typeGroupOfCategory('tools')).toBe('techTools');
+    expect(p.typeGroupOfCategory('firstAid')).toBe('careHealth');
+    expect(p.typeGroupOfCategory('familyCare')).toBe('careHealth');
+    expect(p.typeGroupOfCategory('hygiene')).toBe('careHealth');
+    expect(p.typeGroupOfCategory('documents')).toBe('docsGrab');
+    expect(p.typeGroupOfCategory('grabBag')).toBe('docsGrab');
+
+    const items = [
+      {
+        id: '1',
+        name: 'Wasser',
+        category: 'water' as const,
+        quantity: 20,
+        target: 40,
+        unit: 'L',
+        location: 'cellar' as const,
+        createdAt: 1,
+      },
+      {
+        id: '2',
+        name: 'Konserven',
+        category: 'food' as const,
+        quantity: 8,
+        target: 8,
+        unit: 'x',
+        location: 'pantry' as const,
+        expiresAt: '2026-12-15',
+        createdAt: 2,
+      },
+      {
+        id: '3',
+        name: 'Powerbank',
+        category: 'power' as const,
+        quantity: 2,
+        target: 2,
+        unit: 'x',
+        location: 'kitchen' as const,
+        createdAt: 3,
+      },
+      {
+        id: '4',
+        name: 'Gaskocher',
+        category: 'cooking' as const,
+        quantity: 1,
+        target: 1,
+        unit: 'x',
+        location: 'cellar' as const,
+        createdAt: 4,
+      },
+      {
+        id: '5',
+        name: 'Verbandkasten',
+        category: 'firstAid' as const,
+        quantity: 1,
+        target: 1,
+        unit: 'x',
+        location: 'backpack' as const,
+        createdAt: 5,
+      },
+      {
+        id: '6',
+        name: 'Seife',
+        category: 'hygiene' as const,
+        quantity: 1,
+        target: 2,
+        unit: 'x',
+        location: 'pantry' as const,
+        createdAt: 6,
+      },
+    ];
+
+    const byType = p.groupPrepItemsByTypeGroup(items, 'de');
+    expect(byType.map((g) => g.group)).toEqual(['foodWater', 'techTools', 'careHealth']);
+    expect(byType[0].items.map((i) => i.id)).toEqual(['2', '1']);
+    expect(byType[1].items.map((i) => i.id)).toEqual(['4', '3']);
+    expect(byType[2].items.map((i) => i.id)).toEqual(['6', '5']);
+
+    const byLoc = p.groupPrepItemsByLocation(items, 'de');
+    expect(byLoc.map((g) => g.location)).toEqual(['pantry', 'cellar', 'kitchen', 'backpack']);
+
+    const byStatus = p.groupPrepItemsByStatus(items, TODAY, 30, 'de');
+    expect(byStatus.map((g) => g.status)).toEqual(['expiring', 'low', 'ok']);
+    expect(byStatus[0].items.map((i) => i.id)).toEqual(['2']);
+    expect(byStatus[1].items.map((i) => i.id)).toEqual(['6', '1']);
+    expect(byStatus[2].items.map((i) => i.id)).toEqual(['4', '3', '5']);
   });
 });

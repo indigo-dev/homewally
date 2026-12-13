@@ -63,9 +63,12 @@ function CycleView({
 
   if (!summary.currentDay) {
     return (
-      <Empty action={t('cycle.checkInTitle')} onAction={onOpen}>
-        {t('cycle.widgetEmpty')}
-      </Empty>
+      <div className={`w-cyc ${size}`}>
+        <Head icon="🌸" iconName="cycle" title={t('nav.cycle')} />
+        <Empty action={t('cycle.checkInTitle')} onAction={onOpen}>
+          {t('cycle.widgetEmpty')}
+        </Empty>
+      </div>
     );
   }
 
@@ -90,7 +93,7 @@ function CycleView({
   if (size === 's') {
     return (
       <div className="w-cyc s" style={{ '--cyc-c': phaseColor } as CSSProperties}>
-        <Head icon="🌸" title={t('nav.cycle')} />
+        <Head icon="🌸" iconName="cycle" title={t('nav.cycle')} />
         <div className="w-cyc-body w-cyc-linear">
           <strong className="w-cyc-day-num">
             {summary.currentDay}
@@ -111,6 +114,7 @@ function CycleView({
     <div className={`w-cyc ${size}`} style={{ '--cyc-c': phaseColor } as CSSProperties}>
       <Head
         icon="🌸"
+        iconName="cycle"
         title={t('nav.cycle')}
         meta={settings.discreetMode ? `🌸 ${summary.currentDay}` : `${t('cycle.cycleDayLabel')} ${summary.currentDay}`}
       />

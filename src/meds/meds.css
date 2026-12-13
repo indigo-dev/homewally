@@ -243,6 +243,314 @@
     gap: 6px;
   }
 
+  /* ---- Horizontal Day Carousel (3 past days ← Today → next 7 days) ---- */
+  .med-carousel-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .med-carousel-bar,
+  .med-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .med-sec-head {
+    justify-content: flex-start;
+  }
+  .med-sec-title {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .med-carousel-ctrl {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .med-nav-arrow {
+    width: 36px;
+    height: 36px;
+    font-size: 1.2rem;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .med-hcal-viewport {
+    --med-card-w: clamp(300px, 58vw, 540px);
+    position: relative;
+    margin: 0 -2px;
+  }
+  .med-hcal-track {
+    display: flex;
+    align-items: stretch;
+    gap: 16px;
+    overflow-x: auto;
+    overflow-y: visible;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    padding: 8px calc(50% - var(--med-card-w) / 2) 14px;
+    overscroll-behavior-x: contain;
+  }
+  .med-hcal-track::-webkit-scrollbar {
+    display: none;
+  }
+  .med-day-card {
+    position: relative;
+    overflow: hidden;
+    flex: 0 0 var(--med-card-w);
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 18px 16px;
+    border-radius: calc(var(--radius) * 1.28);
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+    transform-origin: center center;
+    will-change: transform, opacity;
+    cursor: pointer;
+    transition:
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .med-day-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 4px;
+    background: var(--line-strong);
+  }
+  .med-day-card.is-today::before {
+    background: var(--accent);
+  }
+  .med-day-card.all-done::before {
+    background: var(--ok);
+  }
+  .med-day-card[data-center='1'] {
+    cursor: default;
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+    box-shadow:
+      0 14px 32px -16px color-mix(in srgb, var(--accent) 30%, rgba(0, 0, 0, 0.2)),
+      var(--shadow);
+  }
+  .med-day-card.all-done[data-center='1'] {
+    border-color: color-mix(in srgb, var(--ok) 52%, var(--line));
+  }
+  .med-day-card.is-past {
+    background: var(--surface-2);
+    border-color: var(--line);
+  }
+  .med-day-card.is-past:not([data-center='1']) {
+    filter: grayscale(0.7);
+    box-shadow: none;
+  }
+  .med-day-card.is-past .med-day-wd {
+    color: var(--muted);
+  }
+  .med-day-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .med-day-title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .med-day-wd {
+    font-family: var(--display, inherit);
+    font-size: 1.42rem;
+    font-weight: 850;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .med-day-date {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px;
+    font-size: 0.9rem;
+    font-weight: 650;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .med-day-rel.today {
+    color: var(--accent);
+    font-weight: 800;
+  }
+  .med-day-badge {
+    flex: none;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .med-day-badge.today {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+    color: var(--accent);
+  }
+  .med-day-badge.done {
+    background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 44%, var(--line));
+    color: var(--ok);
+  }
+  /* 4 evenly divided time-of-day rows from top to bottom */
+  .med-day-slots {
+    flex: 1;
+    display: grid;
+    grid-template-rows: repeat(4, minmax(66px, 1fr));
+    gap: 8px;
+  }
+  .med-slot-band {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 13px;
+    background: color-mix(in srgb, var(--slot-c) 7%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--slot-c) 22%, var(--line));
+    min-height: 0;
+  }
+  .med-slot-band.empty {
+    background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+    border-color: color-mix(in srgb, var(--line) 65%, transparent);
+  }
+  .med-slot-band.done {
+    background: color-mix(in srgb, var(--ok) 9%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
+  }
+  .med-slot-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.82rem;
+    font-weight: 780;
+    color: var(--text);
+    min-width: 0;
+  }
+  .med-slot-band.empty .med-slot-label {
+    color: var(--muted);
+    opacity: 0.72;
+  }
+  .med-slot-mini-orb {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-size: 0.92rem;
+    flex: none;
+    background: color-mix(in srgb, var(--slot-c) 16%, var(--surface));
+  }
+  .med-slot-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .med-slot-dash {
+    color: var(--muted);
+    opacity: 0.45;
+    font-weight: 700;
+    padding-left: 4px;
+  }
+  .med-chip-dose {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 6px 10px 6px 7px;
+    border-radius: 11px;
+    background: var(--surface);
+    border: 1.5px solid color-mix(in srgb, var(--card-c) 34%, var(--line));
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      transform 0.14s ease,
+      border-color 0.16s ease,
+      background-color 0.16s ease;
+  }
+  .med-chip-dose:not(:disabled):active {
+    transform: scale(0.97);
+  }
+  .med-chip-dose.taken {
+    background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 48%, var(--line));
+  }
+  .med-chip-dose.preview {
+    cursor: default;
+    opacity: 0.88;
+  }
+  .med-chip-check {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    font-size: 0.9rem;
+    font-weight: 850;
+    background: color-mix(in srgb, var(--card-c) 14%, var(--surface-2));
+  }
+  .med-chip-check.on {
+    background: var(--ok);
+    color: #fff;
+  }
+  .med-chip-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.18;
+  }
+  .med-chip-text strong {
+    font-size: 0.84rem;
+    font-weight: 800;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .med-chip-text small {
+    font-size: 0.71rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .med-day-foot {
+    text-align: center;
+    padding-top: 2px;
+    font-weight: 700;
+  }
+  .med-plan-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 6px;
+  }
+
   /* Time-of-day sections & tactile dose cards */
   .med-today {
     display: flex;
@@ -793,6 +1101,27 @@
   }
   .med-stock-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    transition: opacity 0.16s ease;
+  }
+  .med-stock-grid.is-disabled {
+    opacity: 0.45;
+  }
+  .med-stock-grid.is-disabled input {
+    cursor: not-allowed;
+  }
+  .med-appearance-sec {
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 560px) {
+    .med-hcal-viewport {
+      --med-card-w: min(92vw, 380px);
+    }
+    .med-slot-band {
+      grid-template-columns: 88px minmax(0, 1fr);
+      gap: 8px;
+      padding: 7px 8px;
+    }
   }
   @media (max-width: 520px) {
     .med-stock-grid {
@@ -806,6 +1135,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .med-dose-card,
+    .med-day-card,
+    .med-chip-dose,
+    .med-stock-grid,
     .med-ring-fg,
     .med-check {
       transition: none;

@@ -1,7 +1,8 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { MemberChip } from '../components/Header';
-import { t } from '../i18n';
+import { Modal } from '../components/Modal';
+import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import {
@@ -24,8 +25,6 @@ import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import { CycleWheelSvg } from './CycleWheelSvg';
 import './cycle.css';
-
-type CycleTab = 'overview' | 'calendar' | 'history';
 
 const MONTH_WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 
@@ -62,7 +61,8 @@ function parseYmd(ymd: string): Date {
 }
 
 export function CycleModule() {
-  const { logs, settings, upsertDay, updateSettings } = useCycle();
+  useLanguage();
+  const { logs, settings, upsertDay } = useCycle();
   const { members } = useStore();
   const miniApps = useMiniApps();
   const today = useToday();
@@ -74,9 +74,8 @@ export function CycleModule() {
     [members, allowedCycleIds],
   );
 
-  const [tab, setTab] = useState<CycleTab>('overview');
   const [activeProfile, setActiveProfile] = useState<string>('');
-  const [selectedDay, setSelectedDay] = useState<string>(todayKey);
+  const [checkInDay, setCheckInDay] = useState<string | null>(null);
   const [monthOffset, setMonthOffset] = useState(0);
 
   const effectiveMemberId = activeProfile && profileMembers.some((m) => m.id === activeProfile) ? activeProfile : profileMembers[0]?.id;
@@ -91,16 +90,17 @@ export function CycleModule() {
     return map;
   }, [memberLogs]);
 
-  const currentLog = logByDate.get(selectedDay);
+  const activeCheckInLog = checkInDay ? logByDate.get(checkInDay) : undefined;
 
-  const patchDay = (patch: Partial<CycleDayLog>) => {
+  const patchDay = (ymd: string, patch: Partial<CycleDayLog>) => {
+    const cur = logByDate.get(ymd);
     const next: CycleDayLog = {
-      date: selectedDay,
+      date: ymd,
       memberId: effectiveMemberId,
-      flow: currentLog?.flow,
-      mood: currentLog?.mood,
-      symptoms: currentLog?.symptoms,
-      notes: currentLog?.notes,
+      flow: cur?.flow,
+      mood: cur?.mood,
+      symptoms: cur?.symptoms,
+      notes: cur?.notes,
       ...patch,
     };
     upsertDay(next);
@@ -108,13 +108,13 @@ export function CycleModule() {
     haptic('tap');
   };
 
-  const toggleSymptom = (sym: CycleSymptom) => {
-    const cur = currentLog?.symptoms ?? [];
+  const toggleSymptom = (ymd: string, sym: CycleSymptom) => {
+    const cur = logByDate.get(ymd)?.symptoms ?? [];
     const next = cur.includes(sym) ? cur.filter((x) => x !== sym) : [...cur, sym];
-    patchDay({ symptoms: next });
+    patchDay(ymd, { symptoms: next });
   };
 
-  // Month grid
+  // Month calendar grid
   const monthDate = useMemo(() => new Date(today.getFullYear(), today.getMonth() + monthOffset, 1), [today, monthOffset]);
   const monthCells = useMemo(() => {
     const first = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
@@ -135,139 +135,9 @@ export function CycleModule() {
     });
   }, [monthDate, logByDate, memberLogs, summary, settings, todayKey]);
 
-  // Symptom frequency stats
-  const symptomStats = useMemo(() => {
-    const counts = new Map<CycleSymptom, number>();
-    for (const l of memberLogs) {
-      for (const s of l.symptoms ?? []) counts.set(s, (counts.get(s) ?? 0) + 1);
-    }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [memberLogs]);
-
-  const maxCycleLen = Math.max(35, ...summary.cycleLengths);
-
-  const renderCheckIn = () => (
-    <section className="cyc-card cyc-checkin">
-      <div className="cyc-checkin-head">
-        <div>
-          <span className="cyc-kicker">
-            {selectedDay === todayKey ? t('common.today') : fmt(parseYmd(selectedDay), { weekday: 'long', day: 'numeric', month: 'long' })}
-          </span>
-          <h3>{t('cycle.checkInTitle')}</h3>
-        </div>
-        {selectedDay !== todayKey && (
-          <button type="button" className="btn small" onClick={() => setSelectedDay(todayKey)}>
-            {t('common.today')}
-          </button>
-        )}
-      </div>
-
-      {/* Flow level tiles */}
-      <div className="cyc-group">
-        <span className="cyc-label">{t('cycle.flowLabel')}</span>
-        <div className="cyc-flow-grid" role="radiogroup" aria-label={t('cycle.flowLabel')}>
-          {FLOW_LEVELS.map((fl) => {
-            const active = (currentLog?.flow ?? 'none') === fl;
-            return (
-              <button
-                key={fl}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`cyc-flow-btn ${active ? 'on' : ''}`}
-                style={{ '--fl-a': FLOW_META[fl].alpha } as CSSProperties}
-                onClick={() => patchDay({ flow: fl === 'none' ? undefined : fl })}
-              >
-                <span className="cyc-flow-icon" aria-hidden>
-                  {FLOW_META[fl].drops}
-                </span>
-                <span>{t(`cycle.flows.${fl}`)}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Mood pills */}
-      <div className="cyc-group">
-        <span className="cyc-label">{t('cycle.moodLabel')}</span>
-        <div className="cyc-pill-row" role="radiogroup" aria-label={t('cycle.moodLabel')}>
-          {CYCLE_MOODS.map((m) => {
-            const active = currentLog?.mood === m;
-            return (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`chip ${active ? 'on' : ''}`}
-                onClick={() => patchDay({ mood: active ? undefined : m })}
-              >
-                <span aria-hidden>{MOOD_EMOJI[m]}</span>
-                {t(`cycle.moods.${m}`)}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Symptom multi-select chips */}
-      <div className="cyc-group">
-        <span className="cyc-label">{t('cycle.symptomsLabel')}</span>
-        <div className="cyc-pill-row">
-          {CYCLE_SYMPTOMS.map((sym) => {
-            const active = currentLog?.symptoms?.includes(sym) ?? false;
-            return (
-              <button
-                key={sym}
-                type="button"
-                className={`chip ${active ? 'on' : ''}`}
-                aria-pressed={active}
-                onClick={() => toggleSymptom(sym)}
-              >
-                <span aria-hidden>{SYMPTOM_EMOJI[sym]}</span>
-                {t(`cycle.symptoms.${sym}`)}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-
   return (
     <div className="cyc-mod">
       <div className="cyc-toolbar">
-        <div className="segmented" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'overview'}
-            className={tab === 'overview' ? 'active' : ''}
-            onClick={() => setTab('overview')}
-          >
-            {t('cycle.tabOverview')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'calendar'}
-            className={tab === 'calendar' ? 'active' : ''}
-            onClick={() => setTab('calendar')}
-          >
-            {t('cycle.tabCalendar')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'history'}
-            className={tab === 'history' ? 'active' : ''}
-            onClick={() => setTab('history')}
-          >
-            {t('cycle.tabHistory')}
-          </button>
-        </div>
-
         {profileMembers.length > 1 && (
           <nav className="filterbar" aria-label={t('cycle.profileLabel')}>
             {profileMembers.map((m) => {
@@ -294,30 +164,31 @@ export function CycleModule() {
 
         <button
           type="button"
-          className={`btn small ${settings.discreetMode ? 'primary' : ''}`}
-          aria-pressed={settings.discreetMode}
+          className="btn primary"
           onClick={() => {
-            updateSettings({ discreetMode: !settings.discreetMode });
             haptic('tap');
+            setCheckInDay(todayKey);
           }}
         >
-          {settings.discreetMode ? `🙈 ${t('cycle.discreetOn')}` : `👁️ ${t('cycle.discreetOff')}`}
+          {t('cycle.checkInTitle')}
         </button>
       </div>
 
       <div className="cyc-scroll">
-        {tab === 'overview' && (
-          <div className="cyc-overview-grid">
-            {/* Left: Organic 4-Phase Cycle Wheel + Forecast Cards */}
-            <section className="cyc-card cyc-wheel-card">
+        <div className="cyc-unified">
+          {/* 1. Cycle Wheel + Phase Details */}
+          <section className="cyc-card cyc-hero-card">
+            <div className="cyc-hero-wheel">
+              <CycleWheelSvg summary={summary} showFertile={settings.showFertileWindow} discreet={settings.discreetMode} />
+            </div>
+
+            <div className="cyc-hero-details">
               {activeMember && (
                 <div className="cyc-member-badge">
                   <Avatar member={activeMember} size={24} ring={false} />
                   <strong>{activeMember.name}</strong>
                 </div>
               )}
-
-              <CycleWheelSvg summary={summary} showFertile={settings.showFertileWindow} discreet={settings.discreetMode} />
 
               {summary.phase && !settings.discreetMode && <p className="cyc-phase-desc muted">{t(`cycle.phaseHints.${summary.phase}`)}</p>}
 
@@ -354,7 +225,15 @@ export function CycleModule() {
                 )}
               </div>
 
-              {/* Phase legend */}
+              <div className="cyc-meta-strip">
+                <span className="cyc-meta-pill">
+                  {t('cycle.avgCycle')}: <strong>{summary.avgCycleLength} d</strong>
+                </span>
+                <span className="cyc-meta-pill">
+                  {t('cycle.avgPeriod')}: <strong>{summary.avgPeriodLength} d</strong>
+                </span>
+              </div>
+
               {!settings.discreetMode && (
                 <div className="cyc-legend">
                   {(['menstruation', 'follicular', 'ovulation', 'luteal'] as const).map((p) => (
@@ -365,144 +244,193 @@ export function CycleModule() {
                   ))}
                 </div>
               )}
-            </section>
+            </div>
+          </section>
 
-            {/* Right: 1-Tap Daily Check-in */}
-            {renderCheckIn()}
-          </div>
-        )}
+          {/* 2. Month Calendar (tap any day to open the Daily Check-in dialog for that date) */}
+          <section className="cyc-card cyc-month-wrap">
+            <div className="cyc-month-head">
+              <button type="button" className="icon-btn" aria-label={t('common.back')} onClick={() => setMonthOffset((n) => n - 1)}>
+                ‹
+              </button>
+              <h3>{fmt(monthDate, { month: 'long', year: 'numeric' })}</h3>
+              <button type="button" className="icon-btn" aria-label={t('common.forward')} onClick={() => setMonthOffset((n) => n + 1)}>
+                ›
+              </button>
+              {monthOffset !== 0 && (
+                <button type="button" className="btn small" onClick={() => setMonthOffset(0)}>
+                  {t('common.today')}
+                </button>
+              )}
+            </div>
 
-        {tab === 'calendar' && (
-          <div className="cyc-cal-layout">
-            <section className="cyc-card cyc-month-wrap">
-              <div className="cyc-month-head">
-                <button type="button" className="icon-btn" aria-label={t('common.back')} onClick={() => setMonthOffset((n) => n - 1)}>
-                  ‹
-                </button>
-                <h3>{fmt(monthDate, { month: 'long', year: 'numeric' })}</h3>
-                <button type="button" className="icon-btn" aria-label={t('common.forward')} onClick={() => setMonthOffset((n) => n + 1)}>
-                  ›
-                </button>
-                {monthOffset !== 0 && (
-                  <button type="button" className="btn small" onClick={() => setMonthOffset(0)}>
+            <div className="cyc-month-grid">
+              {MONTH_WEEKDAYS.map((d) => (
+                <div key={d} className="cyc-month-wd">
+                  {t(`meds.weekdays.d${d}`)}
+                </div>
+              ))}
+              {monthCells.map((cell) => {
+                const selected = cell.ymd === checkInDay;
+                return (
+                  <button
+                    key={cell.ymd}
+                    type="button"
+                    className={`cyc-day-cell ${cell.inMonth ? '' : 'out'} ${cell.isToday ? 'today' : ''} ${
+                      selected ? 'selected' : ''
+                    } ${cell.pred ? `pred-${cell.pred}` : ''}`}
+                    onClick={() => {
+                      haptic('tap');
+                      setCheckInDay(cell.ymd);
+                    }}
+                  >
+                    <span className="cyc-day-num">{cell.date.getDate()}</span>
+                    <span className="cyc-day-marks" aria-hidden>
+                      {cell.pred === 'ovulation' && !settings.discreetMode && <span>✨</span>}
+                      {cell.log?.mood && <span>{MOOD_EMOJI[cell.log.mood]}</span>}
+                      {!cell.log?.mood && (cell.log?.symptoms?.length ?? 0) > 0 && <span>•</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {!settings.discreetMode && (
+              <div className="cyc-legend">
+                <span className="cyc-leg-item">
+                  <i style={{ background: PHASE_COLORS.menstruation }} />
+                  {t('cycle.phases.menstruation')}
+                </span>
+                <span className="cyc-leg-item">
+                  <i className="dashed" style={{ borderColor: PHASE_COLORS.menstruation }} />
+                  {t('cycle.predictedPeriod')}
+                </span>
+                {settings.showFertileWindow && (
+                  <span className="cyc-leg-item">
+                    <i style={{ background: PHASE_COLORS.ovulation }} />
+                    {t('cycle.ovulationLabel')}
+                  </span>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {/* Daily Check-in Dialog */}
+      {checkInDay && (
+        <Modal onClose={() => setCheckInDay(null)} label={t('cycle.checkInTitle')}>
+          <div className="modal event-editor cyc-checkin-modal">
+            <div className="event-editor-head">
+              <div className="cyc-checkin-title">
+                <span className="cyc-kicker">
+                  {checkInDay === todayKey
+                    ? t('common.today')
+                    : fmt(parseYmd(checkInDay), { weekday: 'long', day: 'numeric', month: 'long' })}
+                </span>
+                <h2>{t('cycle.checkInTitle')}</h2>
+              </div>
+              <div className="cyc-checkin-head-actions">
+                {checkInDay !== todayKey && (
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => {
+                      haptic('tap');
+                      setCheckInDay(todayKey);
+                    }}
+                  >
                     {t('common.today')}
                   </button>
                 )}
+                <button type="button" className="icon-btn" onClick={() => setCheckInDay(null)} aria-label={t('common.close')}>
+                  ✕
+                </button>
               </div>
+            </div>
 
-              <div className="cyc-month-grid">
-                {MONTH_WEEKDAYS.map((d) => (
-                  <div key={d} className="cyc-month-wd">
-                    {t(`meds.weekdays.d${d}`)}
-                  </div>
-                ))}
-                {monthCells.map((cell) => {
-                  const selected = cell.ymd === selectedDay;
-                  return (
-                    <button
-                      key={cell.ymd}
-                      type="button"
-                      className={`cyc-day-cell ${cell.inMonth ? '' : 'out'} ${cell.isToday ? 'today' : ''} ${
-                        selected ? 'selected' : ''
-                      } ${cell.pred ? `pred-${cell.pred}` : ''}`}
-                      onClick={() => {
-                        setSelectedDay(cell.ymd);
-                        haptic('tap');
-                      }}
-                    >
-                      <span className="cyc-day-num">{cell.date.getDate()}</span>
-                      <span className="cyc-day-marks" aria-hidden>
-                        {cell.pred === 'ovulation' && !settings.discreetMode && <span>✨</span>}
-                        {cell.log?.mood && <span>{MOOD_EMOJI[cell.log.mood]}</span>}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {!settings.discreetMode && (
-                <div className="cyc-legend">
-                  <span className="cyc-leg-item">
-                    <i style={{ background: PHASE_COLORS.menstruation }} />
-                    {t('cycle.phases.menstruation')}
-                  </span>
-                  <span className="cyc-leg-item">
-                    <i className="dashed" style={{ borderColor: PHASE_COLORS.menstruation }} />
-                    {t('cycle.predictedPeriod')}
-                  </span>
-                  {settings.showFertileWindow && (
-                    <span className="cyc-leg-item">
-                      <i style={{ background: PHASE_COLORS.ovulation }} />
-                      {t('cycle.ovulationLabel')}
-                    </span>
-                  )}
+            <div className="event-editor-body">
+              {/* Flow level tiles */}
+              <div className="cyc-group">
+                <span className="cyc-label">{t('cycle.flowLabel')}</span>
+                <div className="cyc-flow-grid" role="radiogroup" aria-label={t('cycle.flowLabel')}>
+                  {FLOW_LEVELS.map((fl) => {
+                    const active = (activeCheckInLog?.flow ?? 'none') === fl;
+                    return (
+                      <button
+                        key={fl}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`cyc-flow-btn ${active ? 'on' : ''}`}
+                        style={{ '--fl-a': FLOW_META[fl].alpha } as CSSProperties}
+                        onClick={() => patchDay(checkInDay, { flow: fl === 'none' ? undefined : fl })}
+                      >
+                        <span className="cyc-flow-icon" aria-hidden>
+                          {FLOW_META[fl].drops}
+                        </span>
+                        <span>{t(`cycle.flows.${fl}`)}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-            </section>
-
-            {renderCheckIn()}
-          </div>
-        )}
-
-        {tab === 'history' && (
-          <div className="cyc-history">
-            <div className="cyc-kpi-grid">
-              <div className="cyc-card cyc-kpi">
-                <span className="cyc-kicker">{t('cycle.avgCycle')}</span>
-                <strong>{summary.avgCycleLength} d</strong>
               </div>
-              <div className="cyc-card cyc-kpi">
-                <span className="cyc-kicker">{t('cycle.avgPeriod')}</span>
-                <strong>{summary.avgPeriodLength} d</strong>
+
+              {/* Mood pills */}
+              <div className="cyc-group">
+                <span className="cyc-label">{t('cycle.moodLabel')}</span>
+                <div className="cyc-pill-row" role="radiogroup" aria-label={t('cycle.moodLabel')}>
+                  {CYCLE_MOODS.map((m) => {
+                    const active = activeCheckInLog?.mood === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`chip ${active ? 'on' : ''}`}
+                        onClick={() => patchDay(checkInDay, { mood: active ? undefined : m })}
+                      >
+                        <span aria-hidden>{MOOD_EMOJI[m]}</span>
+                        {t(`cycle.moods.${m}`)}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="cyc-card cyc-kpi">
-                <span className="cyc-kicker">{t('cycle.loggedPeriods')}</span>
-                <strong>{summary.periods.length}</strong>
+
+              {/* Symptom multi-select chips */}
+              <div className="cyc-group">
+                <span className="cyc-label">{t('cycle.symptomsLabel')}</span>
+                <div className="cyc-pill-row">
+                  {CYCLE_SYMPTOMS.map((sym) => {
+                    const active = activeCheckInLog?.symptoms?.includes(sym) ?? false;
+                    return (
+                      <button
+                        key={sym}
+                        type="button"
+                        className={`chip ${active ? 'on' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => toggleSymptom(checkInDay, sym)}
+                      >
+                        <span aria-hidden>{SYMPTOM_EMOJI[sym]}</span>
+                        {t(`cycle.symptoms.${sym}`)}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            <div className={symptomStats.length > 0 ? 'cyc-history-grid' : undefined}>
-              <section className="cyc-card">
-                <h3>{t('cycle.cycleLengthsTitle')}</h3>
-                {summary.cycleLengths.length === 0 ? (
-                  <p className="muted small">{t('cycle.historyEmpty')}</p>
-                ) : (
-                  <div className="cyc-bars">
-                    {summary.cycleLengths.slice(-8).map((len, idx) => (
-                      <div key={idx} className="cyc-bar-col">
-                        <span className="cyc-bar-val">{len}</span>
-                        <div className="cyc-bar-track">
-                          <i style={{ height: `${Math.round((len / maxCycleLen) * 100)}%` }} />
-                        </div>
-                        <span className="muted small">#{idx + 1}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {symptomStats.length > 0 && (
-                <section className="cyc-card">
-                  <h3>{t('cycle.topSymptoms')}</h3>
-                  <div className="cyc-sym-bars">
-                    {symptomStats.map(([sym, count]) => (
-                      <div key={sym} className="cyc-sym-row">
-                        <span>
-                          {SYMPTOM_EMOJI[sym]} {t(`cycle.symptoms.${sym}`)}
-                        </span>
-                        <span className="cyc-sym-track">
-                          <i style={{ width: `${Math.round((count / symptomStats[0][1]) * 100)}%` }} />
-                        </span>
-                        <strong>{count}×</strong>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
+            <div className="event-editor-foot">
+              <div style={{ flex: 1 }} />
+              <button type="button" className="btn primary" onClick={() => setCheckInDay(null)}>
+                {t('common.done')}
+              </button>
             </div>
           </div>
-        )}
-      </div>
+        </Modal>
+      )}
     </div>
   );
 }

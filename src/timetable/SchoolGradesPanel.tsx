@@ -290,14 +290,6 @@ export function SchoolGradesPanel({ kids, selectedKidId }: { kids: Member[]; sel
             </span>
             <strong>{t('schoolExtras.noGradesYet')}</strong>
             <p className="muted small">{t('schoolExtras.noGradesHint')}</p>
-            <div className="sx-task-actions" style={{ marginTop: 8 }}>
-              <button type="button" className="btn primary" onClick={() => openGradeModal()}>
-                + ★ {t('schoolExtras.addGradeBtn')}
-              </button>
-              <button type="button" className="btn" onClick={() => openReportCardModal()}>
-                + 📜 {t('schoolExtras.addReportCardBtn')}
-              </button>
-            </div>
           </div>
         ) : (
           <div className="sx-subject-grade-grid">
@@ -375,9 +367,6 @@ export function SchoolGradesPanel({ kids, selectedKidId }: { kids: Member[]; sel
             </span>
             {t('schoolExtras.reportCardsTitle')}
           </h3>
-          <button type="button" className="btn small" onClick={() => openReportCardModal()}>
-            + {t('schoolExtras.addReportCardBtn')}
-          </button>
         </div>
 
         {kidReports.length === 0 ? (
@@ -468,7 +457,7 @@ export function SchoolGradesPanel({ kids, selectedKidId }: { kids: Member[]; sel
                       <button
                         key={sub.id}
                         type="button"
-                        className={`chip ${on ? 'on' : 'off'}`}
+                        className={`chip tinted ${on ? 'on' : 'off'}`}
                         style={{
                           borderColor: on ? sub.color : undefined,
                           background: on ? `color-mix(in srgb, ${sub.color} 22%, var(--surface))` : undefined,

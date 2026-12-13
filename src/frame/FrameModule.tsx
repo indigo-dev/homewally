@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Modal } from '../components/Modal';
+import { haptic } from '../lib/haptics';
+import { playSound } from '../lib/sounds';
 import {
   INTERVALS,
   SCREENSAVER,
@@ -7,8 +10,10 @@ import {
   addMotif,
   fetchMotifs,
   motifThumb,
+  orderPhotoAlbum,
   patchFrameSettings,
   removePhotos,
+  reorderPhotos,
   shuffledPages,
   usePhotoImage,
   toggleSelected,
@@ -24,6 +29,25 @@ import {
 import { Clock } from './Clocks';
 import './frame.css';
 import { t } from '../i18n';
+
+const LONG_PRESS_MS = 460;
+const MOVE_CANCEL_PX = 10;
+
+function PlusGlyph() {
+  return (
+    <svg className="fr-check-svg" viewBox="0 0 12 12" aria-hidden>
+      <path d="M6 2v8M2 6h8" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CheckGlyph() {
+  return (
+    <svg className="fr-check-svg" viewBox="0 0 12 12" aria-hidden>
+      <path d="M2.2 6.3 4.8 9l5-5.8" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 function AlbumThumbnail({ id }: { id: string }) {
   const ref = useRef<HTMLImageElement>(null);
@@ -49,18 +73,117 @@ const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
 
 /** Album + settings; the slideshow itself is the full-screen `PhotoFrame` opened by the shell. */
 export function FrameModule({ onStart }: { onStart: (startId?: string) => void }) {
-  const photos = usePhotos();
+  const rawPhotos = usePhotos();
   const cfg = useFrameSettings();
   const [tab, setTab] = useState<Tab>('mine');
-  const [editing, setEditing] = useState(false);
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState('');
+  const [menuPhotoId, setMenuPhotoId] = useState<string | null>(null);
   const [confirmPhotoId, setConfirmPhotoId] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dropId, setDropId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Long-press state refs (no re-renders while holding)
+  const holdTimer = useRef<number | null>(null);
+  const holdStart = useRef<{ x: number; y: number } | null>(null);
+  const suppressClick = useRef(false);
+
+  // Pointer-based drag state for touch devices on the grip handle
+  const touchDrag = useRef<{ fromId: string; targetId: string | null; pointerId: number } | null>(null);
+
+  useEffect(
+    () => () => {
+      if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    },
+    [],
+  );
+
+  const photos = useMemo(() => (rawPhotos === null ? null : orderPhotoAlbum(rawPhotos, cfg.photoOrder)), [rawPhotos, cfg.photoOrder]);
 
   const selected = new Set(cfg.selected);
   const count = photos?.filter((p) => selected.has(p.id)).length ?? 0;
   const clockOnly = cfg.clockFace !== 'none' && (count === 0 || cfg.clockLayout === 'solo');
+
+  const clearHold = () => {
+    if (holdTimer.current !== null) {
+      window.clearTimeout(holdTimer.current);
+      holdTimer.current = null;
+    }
+    holdStart.current = null;
+  };
+
+  const onTilePointerDown = (e: ReactPointerEvent<HTMLButtonElement>, id: string) => {
+    if (e.button !== 0) return;
+    clearHold();
+    suppressClick.current = false;
+    holdStart.current = { x: e.clientX, y: e.clientY };
+    holdTimer.current = window.setTimeout(() => {
+      holdTimer.current = null;
+      suppressClick.current = true;
+      haptic('tap');
+      setMenuPhotoId(id);
+    }, LONG_PRESS_MS);
+  };
+
+  const onTilePointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const start = holdStart.current;
+    if (!start) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > MOVE_CANCEL_PX) {
+      clearHold();
+    }
+  };
+
+  const onTileClick = (id: string) => {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    toggleSelected(id);
+    haptic('tap');
+  };
+
+  const commitReorder = (fromId: string, toId: string) => {
+    if (!photos || fromId === toId) return;
+    reorderPhotos(photos, fromId, toId);
+    haptic('tap');
+    playSound('shopPop');
+  };
+
+  const onGripPointerDown = (e: ReactPointerEvent<HTMLButtonElement>, id: string) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearHold();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    touchDrag.current = { fromId: id, targetId: id, pointerId: e.pointerId };
+    setDragId(id);
+    setDropId(id);
+    haptic('tap');
+  };
+
+  const onGripPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const cur = touchDrag.current;
+    if (!cur || cur.pointerId !== e.pointerId) return;
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-photo-id]');
+    const target = hit?.dataset.photoId ?? null;
+    if (target && target !== cur.targetId) {
+      cur.targetId = target;
+      setDropId(target);
+      haptic('tap');
+    }
+  };
+
+  const finishGripDrag = (e: ReactPointerEvent<HTMLButtonElement>, commit: boolean) => {
+    const cur = touchDrag.current;
+    if (!cur || cur.pointerId !== e.pointerId) return;
+    touchDrag.current = null;
+    setDragId(null);
+    setDropId(null);
+    if (commit && cur.targetId && cur.targetId !== cur.fromId) {
+      commitReorder(cur.fromId, cur.targetId);
+    }
+  };
 
   const onFiles = async (list: FileList | null) => {
     const files = [...(list ?? [])];
@@ -73,9 +196,7 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
     if (ok < files.length) setNotice(t('frame.unreadable', { n: files.length - ok }));
   };
 
-  const removeOne = (id: string) => {
-    setConfirmPhotoId(id);
-  };
+  const menuPhotoActive = menuPhotoId ? selected.has(menuPhotoId) : false;
 
   return (
     <div className="fr">
@@ -90,23 +211,18 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
             <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>
               {t('frame.mine')}
             </button>
-            <button className={tab === 'motifs' ? 'active' : ''} onClick={() => (setTab('motifs'), setEditing(false))}>
+            <button className={tab === 'motifs' ? 'active' : ''} onClick={() => setTab('motifs')}>
               {t('frame.discover')}
             </button>
           </div>
           {tab === 'mine' && !!photos?.length && (
             <>
               <span className="fr-head-info">{t('frame.inShow', { n: count, total: photos.length })}</span>
-              {!editing && (
-                <button
-                  className="btn"
-                  onClick={() => patchFrameSettings({ selected: count === photos.length ? [] : photos.map((p) => p.id) })}
-                >
-                  {count === photos.length ? t('frame.none') : t('frame.all')}
-                </button>
-              )}
-              <button className={`btn ${editing ? 'primary' : ''}`} onClick={() => setEditing((e) => !e)}>
-                {editing ? t('common.done') : t('common.edit')}
+              <button
+                className="btn"
+                onClick={() => patchFrameSettings({ selected: count === photos.length ? [] : photos.map((p) => p.id) })}
+              >
+                {count === photos.length ? t('frame.none') : t('frame.all')}
               </button>
             </>
           )}
@@ -128,8 +244,9 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
                 </button>
               </div>
             ) : (
-              <div className="fr-grid">
-                {!editing && (
+              <>
+                <p className="fr-note">{t('frame.selectionHint')}</p>
+                <div className="fr-grid fr-grid-selection">
                   <button className="fr-add" onClick={() => fileRef.current?.click()} disabled={!!importing}>
                     {importing ? (
                       <span>
@@ -142,30 +259,95 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
                       </>
                     )}
                   </button>
-                )}
-                {photos.map((p) => {
-                  const on = selected.has(p.id);
-                  return (
-                    <div key={p.id} className={`fr-tile ${editing ? 'del' : on ? 'on' : 'off'}`}>
-                      <button
-                        className="fr-tile-hit"
-                        onClick={() => (editing ? removeOne(p.id) : toggleSelected(p.id))}
-                        aria-label={editing ? t('frame.deletePhoto') : on ? t('frame.removeFromShow') : t('frame.addToShow')}
+                  {photos.map((p) => {
+                    const on = selected.has(p.id);
+                    const isDragging = dragId === p.id;
+                    const isDrop = dropId === p.id && dragId !== null && dragId !== p.id;
+                    return (
+                      <div
+                        key={p.id}
+                        data-photo-id={p.id}
+                        draggable={photos.length > 1}
+                        className={`fr-tile ${on ? 'on' : 'off'}${isDragging ? ' is-dragging' : ''}${isDrop ? ' is-drop' : ''}`}
+                        onDragStart={(e) => {
+                          clearHold();
+                          setDragId(p.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', p.id);
+                        }}
+                        onDragOver={(e) => {
+                          if (!dragId || dragId === p.id) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (dropId !== p.id) setDropId(p.id);
+                        }}
+                        onDragLeave={() => {
+                          if (dropId === p.id) setDropId(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const from = dragId ?? e.dataTransfer.getData('text/plain');
+                          setDragId(null);
+                          setDropId(null);
+                          if (from && from !== p.id) commitReorder(from, p.id);
+                        }}
+                        onDragEnd={() => {
+                          setDragId(null);
+                          setDropId(null);
+                        }}
                       >
-                        <AlbumThumbnail id={p.id} />
-                        <span className="fr-check" aria-hidden>
-                          {editing ? '✕' : on ? '✓' : ''}
-                        </span>
-                      </button>
-                      {!editing && (
-                        <button className="fr-play" onClick={() => onStart(p.id)} aria-label={t('frame.startHere')}>
+                        <button
+                          type="button"
+                          className="fr-tile-hit"
+                          onPointerDown={(e) => onTilePointerDown(e, p.id)}
+                          onPointerMove={onTilePointerMove}
+                          onPointerUp={clearHold}
+                          onPointerCancel={clearHold}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            clearHold();
+                            haptic('tap');
+                            setMenuPhotoId(p.id);
+                          }}
+                          onClick={() => onTileClick(p.id)}
+                          aria-label={on ? t('frame.removeFromShow') : t('frame.addToShow')}
+                        >
+                          <AlbumThumbnail id={p.id} />
+                          <span className="fr-check" aria-hidden>
+                            {on ? <CheckGlyph /> : null}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="fr-play"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onStart(p.id);
+                          }}
+                          aria-label={t('frame.startHere')}
+                        >
                           ▶
                         </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                        {photos.length > 1 && (
+                          <button
+                            type="button"
+                            className="fr-grip"
+                            aria-label={t('frame.dragReorder')}
+                            title={t('frame.dragReorder')}
+                            onPointerDown={(e) => onGripPointerDown(e, p.id)}
+                            onPointerMove={onGripPointerMove}
+                            onPointerUp={(e) => finishGripDrag(e, true)}
+                            onPointerCancel={(e) => finishGripDrag(e, false)}
+                            onLostPointerCapture={(e) => finishGripDrag(e, false)}
+                          >
+                            ⠿
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )
           ) : (
             <MotifBrowser />
@@ -182,6 +364,28 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
         </div>
 
         <div className="fr-side-scroll">
+          {/* 1. Screensaver right at the top */}
+          <div className="fr-section">
+            <div className="fr-section-head">{t('frame.screensaver')}</div>
+            <div className="fr-field">
+              <div className="fr-chips">
+                {SCREENSAVER.map((m) => (
+                  <button
+                    key={m}
+                    className={cfg.screensaverMin === m ? 'on' : ''}
+                    onClick={() => patchFrameSettings({ screensaverMin: m })}
+                  >
+                    {m === 0 ? t('frame.off') : t('frame.minutes', { n: m })}
+                  </button>
+                ))}
+              </div>
+              <p className="fr-hint">
+                {cfg.screensaverMin ? t('frame.screensaverOn', { n: cfg.screensaverMin }) : t('frame.screensaverOff')}
+              </p>
+            </div>
+          </div>
+
+          {/* 2. Slideshow */}
           <div className="fr-section">
             <div className="fr-section-head">{t('frame.sectionSlideshow')}</div>
             <div className="fr-field">
@@ -242,31 +446,73 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
             </div>
           </div>
 
+          {/* 3. Date, Weather & Events as own section above Clocks */}
+          <div className="fr-section">
+            <div className="fr-section-head">{t('frame.sectionInfo')}</div>
+            <div className="fr-field fr-toggles-list">
+              <label className="fr-toggle">
+                {t('frame.date')}
+                <input type="checkbox" checked={cfg.date} onChange={(e) => patchFrameSettings({ date: e.target.checked })} />
+              </label>
+              <label className="fr-toggle">
+                {t('frame.weather')}
+                <input type="checkbox" checked={cfg.weather} onChange={(e) => patchFrameSettings({ weather: e.target.checked })} />
+              </label>
+              <label className="fr-toggle">
+                {t('frame.events')}
+                <input type="checkbox" checked={cfg.events} onChange={(e) => patchFrameSettings({ events: e.target.checked })} />
+              </label>
+            </div>
+          </div>
+
+          {/* 4. Clocks */}
           <div className="fr-section">
             <ClockSettings />
           </div>
-
-          <div className="fr-section">
-            <div className="fr-field">
-              <span>{t('frame.screensaver')}</span>
-              <div className="fr-chips">
-                {SCREENSAVER.map((m) => (
-                  <button
-                    key={m}
-                    className={cfg.screensaverMin === m ? 'on' : ''}
-                    onClick={() => patchFrameSettings({ screensaverMin: m })}
-                  >
-                    {m === 0 ? t('frame.off') : t('frame.minutes', { n: m })}
-                  </button>
-                ))}
-              </div>
-              <p className="fr-hint">
-                {cfg.screensaverMin ? t('frame.screensaverOn', { n: cfg.screensaverMin }) : t('frame.screensaverOff')}
-              </p>
-            </div>
-          </div>
         </div>
       </aside>
+
+      {/* Long-press photo options menu */}
+      {menuPhotoId && (
+        <Modal onClose={() => setMenuPhotoId(null)} label={t('frame.photoOptionsTitle')}>
+          <div className="modal fr-action-modal">
+            <div className="fr-action-preview">
+              <AlbumThumbnail id={menuPhotoId} />
+              <span className={`fr-action-status ${menuPhotoActive ? 'on' : 'off'}`}>
+                {menuPhotoActive ? t('frame.statusActive') : t('frame.statusInactive')}
+              </span>
+            </div>
+            <div className="fr-action-btns">
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  toggleSelected(menuPhotoId);
+                  haptic('tap');
+                  setMenuPhotoId(null);
+                }}
+              >
+                {menuPhotoActive ? t('frame.deactivate') : t('frame.activate')}
+              </button>
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => {
+                  const id = menuPhotoId;
+                  setMenuPhotoId(null);
+                  setConfirmPhotoId(id);
+                }}
+              >
+                {t('frame.removePhoto')}
+              </button>
+              <button type="button" className="btn" onClick={() => setMenuPhotoId(null)}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {confirmPhotoId && (
         <ConfirmDialog
           title={t('common.delete')}
@@ -287,7 +533,7 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
 /** 10:09 – the classic watch pose, so the previews show both hands nicely */
 const PREVIEW_TIME = new Date(2026, 0, 1, 10, 9);
 
-/** Clock face, its place and what is shown next to it – each choice with a small preview. */
+/** Clock face and its placement – each choice with a small preview. */
 function ClockSettings() {
   const cfg = useFrameSettings();
   const on = cfg.clockFace !== 'none';
@@ -306,56 +552,46 @@ function ClockSettings() {
     </button>
   );
   return (
-    <div className="fr-field">
-      <span>{t('frame.clock')}</span>
-      <div className="fr-cks" role="radiogroup" aria-label={t('frame.clock')}>
-        {faceCard('none', t('frame.noClock'))}
-        {CLOCK_FACES.filter((f) => f.kind === 'digital').map((f) => faceCard(f.id, f.label))}
-      </div>
-      <div className="fr-cks" role="radiogroup" aria-label={t('frame.analog')}>
-        {CLOCK_FACES.filter((f) => f.kind === 'analog').map((f) => faceCard(f.id, f.label))}
-      </div>
+    <>
+      <div className="fr-section-head">{t('frame.clock')}</div>
+      <div className="fr-field">
+        <div className="fr-cks" role="radiogroup" aria-label={t('frame.clock')}>
+          {faceCard('none', t('frame.noClock'))}
+          {CLOCK_FACES.filter((f) => f.kind === 'digital').map((f) => faceCard(f.id, f.label))}
+        </div>
+        <div className="fr-cks" role="radiogroup" aria-label={t('frame.analog')}>
+          {CLOCK_FACES.filter((f) => f.kind === 'analog').map((f) => faceCard(f.id, f.label))}
+        </div>
 
-      {on && (
-        <>
-          <div className="fr-fits" role="radiogroup" aria-label={t('frame.clockPlace')}>
-            {CLOCK_LAYOUTS.map((l) => (
-              <button
-                key={l.id}
-                role="radio"
-                aria-checked={cfg.clockLayout === l.id}
-                className={`fr-fit ${cfg.clockLayout === l.id ? 'on' : ''}`}
-                onClick={() => patchFrameSettings({ clockLayout: l.id })}
-              >
-                <span className={`fr-fit-thumb fr-lay-${l.id}`} aria-hidden>
-                  {l.id !== 'solo' && <i />}
-                  <b />
-                </span>
-                <span>{l.label}</span>
-              </button>
-            ))}
-          </div>
-          <label className="fr-toggle">
-            {t('frame.date')}
-            <input type="checkbox" checked={cfg.date} onChange={(e) => patchFrameSettings({ date: e.target.checked })} />
-          </label>
-          <label className="fr-toggle">
-            {t('frame.weather')}
-            <input type="checkbox" checked={cfg.weather} onChange={(e) => patchFrameSettings({ weather: e.target.checked })} />
-          </label>
-          <label className="fr-toggle">
-            {t('frame.events')}
-            <input type="checkbox" checked={cfg.events} onChange={(e) => patchFrameSettings({ events: e.target.checked })} />
-          </label>
-          {isAnalog(cfg.clockFace) && (
-            <label className="fr-toggle">
-              {t('frame.seconds')}
-              <input type="checkbox" checked={cfg.seconds} onChange={(e) => patchFrameSettings({ seconds: e.target.checked })} />
-            </label>
-          )}
-        </>
-      )}
-    </div>
+        {on && (
+          <>
+            <div className="fr-fits" role="radiogroup" aria-label={t('frame.clockPlace')}>
+              {CLOCK_LAYOUTS.map((l) => (
+                <button
+                  key={l.id}
+                  role="radio"
+                  aria-checked={cfg.clockLayout === l.id}
+                  className={`fr-fit ${cfg.clockLayout === l.id ? 'on' : ''}`}
+                  onClick={() => patchFrameSettings({ clockLayout: l.id })}
+                >
+                  <span className={`fr-fit-thumb fr-lay-${l.id}`} aria-hidden>
+                    {l.id !== 'solo' && <i />}
+                    <b />
+                  </span>
+                  <span>{l.label}</span>
+                </button>
+              ))}
+            </div>
+            {isAnalog(cfg.clockFace) && (
+              <label className="fr-toggle">
+                {t('frame.seconds')}
+                <input type="checkbox" checked={cfg.seconds} onChange={(e) => patchFrameSettings({ seconds: e.target.checked })} />
+              </label>
+            )}
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -429,7 +665,7 @@ function MotifBrowser() {
               >
                 <img src={motifThumb(m)} alt="" loading="lazy" draggable={false} />
                 <span className="fr-check" aria-hidden>
-                  {has ? '✓' : '+'}
+                  {has ? <CheckGlyph /> : <PlusGlyph />}
                 </span>
                 <span className="fr-tile-cap">{m.author}</span>
                 {busy.has(m.id) && (

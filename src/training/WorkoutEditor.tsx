@@ -30,6 +30,7 @@ export function WorkoutEditor({
   const [category, setCategory] = useState<WorkoutCategory>(initial.category);
   const [weekday, setWeekday] = useState(initial.weekday);
   const [durationMin, setDurationMin] = useState(String(initial.durationMin));
+  const [active, setActive] = useState(initial.active);
   const [memberId, setMemberId] = useState(initial.memberId ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [askDelete, setAskDelete] = useState(false);
@@ -44,6 +45,7 @@ export function WorkoutEditor({
       category,
       weekday,
       durationMin: Math.max(5, Math.min(300, Math.round(Number(durationMin) || 45))),
+      active,
       memberId: memberId || undefined,
       notes: notes.trim() || undefined,
     });
@@ -177,6 +179,20 @@ export function WorkoutEditor({
             <span>{t('calendar.local.notesLabel')}</span>
             <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('training.notesPlaceholder')} />
           </label>
+
+          {!isNew && (
+            <div className="event-field">
+              <span>{t('training.statusLabel')}</span>
+              <div className="trn-dur-row">
+                <button type="button" className={`chip ${active ? 'on' : ''}`} aria-pressed={active} onClick={() => setActive(true)}>
+                  {t('training.statusActive')}
+                </button>
+                <button type="button" className={`chip ${!active ? 'on' : ''}`} aria-pressed={!active} onClick={() => setActive(false)}>
+                  {t('meds.pause')}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="event-editor-foot">

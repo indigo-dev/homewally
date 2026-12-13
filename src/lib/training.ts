@@ -51,6 +51,8 @@ export interface WeightEntry {
   /** YYYY-MM-DD */
   date: string;
   kg: number;
+  /** Optional body fat percentage (3..65 %) */
+  bodyFatPct?: number;
   memberId?: string;
 }
 
@@ -60,21 +62,95 @@ export interface TrainingState {
   weights: WeightEntry[];
 }
 
+export const TRAINING_FEATURES = ['plan', 'weight'] as const;
+export type TrainingFeatureId = (typeof TRAINING_FEATURES)[number];
+
+export const BASIC_TRAINING_FEATURES: readonly TrainingFeatureId[] = ['plan'];
+
+export const DEFAULT_TRAINING_ENABLED_FEATURES: Record<TrainingFeatureId, boolean> = {
+  plan: true,
+  weight: false,
+};
+
+export function isBasicTrainingFeature(id: TrainingFeatureId): boolean {
+  return id === 'plan';
+}
+
 export interface TrainingSettings {
   showInCalendar: boolean;
   goalWeightKg?: number;
+  /** Optional body fat tracking inside Weight feature (off by default) */
+  trackBodyFat: boolean;
+  goalBodyFatPct?: number;
+  featureOrder?: TrainingFeatureId[];
+  enabledFeatures?: Record<TrainingFeatureId, boolean>;
 }
 
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CAT_SET = new Set<string>(WORKOUT_CATEGORIES);
 const FEEL_SET = new Set<string>(WORKOUT_FEELINGS);
+const FEATURE_SET = new Set<string>(TRAINING_FEATURES);
+
+function normalizeTrainingFeatureOrder(raw: unknown): TrainingFeatureId[] {
+  const seen = new Set<TrainingFeatureId>();
+  const out: TrainingFeatureId[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string' && FEATURE_SET.has(item)) {
+        const id = item as TrainingFeatureId;
+        if (!seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+  }
+  for (const id of TRAINING_FEATURES) {
+    if (!seen.has(id)) out.push(id);
+  }
+  return out;
+}
+
+function normalizeTrainingEnabledFeatures(raw: unknown): Record<TrainingFeatureId, boolean> {
+  const rec = isRecord(raw) ? raw : {};
+  const next: Record<TrainingFeatureId, boolean> = { ...DEFAULT_TRAINING_ENABLED_FEATURES };
+  for (const id of TRAINING_FEATURES) {
+    if (isBasicTrainingFeature(id)) next[id] = true;
+    else if (typeof rec[id] === 'boolean') next[id] = rec[id];
+  }
+  return next;
+}
+
+export function trainingFeatureOrderOf(settings: TrainingSettings): TrainingFeatureId[] {
+  return normalizeTrainingFeatureOrder(settings.featureOrder);
+}
+
+export function isTrainingFeatureEnabled(settings: TrainingSettings, id: TrainingFeatureId): boolean {
+  if (isBasicTrainingFeature(id)) return true;
+  if (!settings.enabledFeatures) return DEFAULT_TRAINING_ENABLED_FEATURES[id];
+  return settings.enabledFeatures[id] === true;
+}
+
+export function visibleTrainingFeatures(settings: TrainingSettings): TrainingFeatureId[] {
+  const list = trainingFeatureOrderOf(settings).filter((id) => isTrainingFeatureEnabled(settings, id));
+  return list.length > 0 ? list : ['plan'];
+}
+
+export function defaultTrainingFeature(settings: TrainingSettings): TrainingFeatureId {
+  return visibleTrainingFeatures(settings)[0];
+}
 
 export function defaultTrainingState(): TrainingState {
   return { plan: [], logs: [], weights: [] };
 }
 
 export function defaultTrainingSettings(): TrainingSettings {
-  return { showInCalendar: true };
+  return {
+    showInCalendar: true,
+    trackBodyFat: false,
+    featureOrder: [...TRAINING_FEATURES],
+    enabledFeatures: { ...DEFAULT_TRAINING_ENABLED_FEATURES },
+  };
 }
 
 function sanitizePlanItem(v: unknown): WorkoutPlanItem | null {
@@ -128,9 +204,14 @@ function sanitizeWeight(v: unknown): WeightEntry | null {
     return null;
   }
   const kg = Math.round(Math.max(20, Math.min(300, v.kg)) * 10) / 10;
+  const bodyFatPct =
+    typeof v.bodyFatPct === 'number' && Number.isFinite(v.bodyFatPct) && v.bodyFatPct >= 3 && v.bodyFatPct <= 65
+      ? Math.round(v.bodyFatPct * 10) / 10
+      : undefined;
   return {
     date: v.date,
     kg,
+    ...(bodyFatPct !== undefined ? { bodyFatPct } : {}),
     memberId: typeof v.memberId === 'string' && v.memberId ? v.memberId : undefined,
   };
 }
@@ -155,9 +236,17 @@ export function sanitizeTrainingSettings(raw: unknown): TrainingSettings {
     typeof raw.goalWeightKg === 'number' && Number.isFinite(raw.goalWeightKg) && raw.goalWeightKg >= 20 && raw.goalWeightKg <= 300
       ? Math.round(raw.goalWeightKg * 10) / 10
       : undefined;
+  const goalBf =
+    typeof raw.goalBodyFatPct === 'number' && Number.isFinite(raw.goalBodyFatPct) && raw.goalBodyFatPct >= 3 && raw.goalBodyFatPct <= 65
+      ? Math.round(raw.goalBodyFatPct * 10) / 10
+      : undefined;
   return {
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
     goalWeightKg: goal,
+    trackBodyFat: typeof raw.trackBodyFat === 'boolean' ? raw.trackBodyFat : def.trackBodyFat,
+    goalBodyFatPct: goalBf,
+    featureOrder: normalizeTrainingFeatureOrder(raw.featureOrder),
+    enabledFeatures: normalizeTrainingEnabledFeatures(raw.enabledFeatures),
   };
 }
 
@@ -232,6 +321,9 @@ export interface TrainingStats {
   /** Latest weight & 30-day delta */
   latestWeight: WeightEntry | null;
   weightDelta30d: number | null;
+  /** Latest body fat % & 30-day delta */
+  latestBodyFat: { date: string; pct: number } | null;
+  bodyFatDelta30d: number | null;
 }
 
 export function computeTrainingStats(state: TrainingState, today: Date): TrainingStats {
@@ -300,15 +392,26 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
   }
   const byCategory = [...catMap.entries()].map(([category, v]) => ({ category, ...v })).sort((a, b) => b.minutes - a.minutes);
 
-  // Weight trend
+  // Weight & optional body-fat trends
   const sortedWeights = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
   const latestWeight = sortedWeights[sortedWeights.length - 1] ?? null;
   let weightDelta30d: number | null = null;
+  const cutoff30 = dayKey(addDays(todayStart, -30));
   if (latestWeight && sortedWeights.length >= 2) {
-    const cutoff30 = dayKey(addDays(todayStart, -30));
     const baseline = sortedWeights.find((w) => w.date >= cutoff30 && w.date < latestWeight.date) ?? sortedWeights[0];
     if (baseline && baseline !== latestWeight) {
       weightDelta30d = Math.round((latestWeight.kg - baseline.kg) * 10) / 10;
+    }
+  }
+
+  const bfEntries = sortedWeights.filter((w): w is WeightEntry & { bodyFatPct: number } => typeof w.bodyFatPct === 'number');
+  const lastBf = bfEntries[bfEntries.length - 1];
+  const latestBodyFat = lastBf ? { date: lastBf.date, pct: lastBf.bodyFatPct } : null;
+  let bodyFatDelta30d: number | null = null;
+  if (lastBf && bfEntries.length >= 2) {
+    const baseline = bfEntries.find((w) => w.date >= cutoff30 && w.date < lastBf.date) ?? bfEntries[0];
+    if (baseline && baseline !== lastBf) {
+      bodyFatDelta30d = Math.round((lastBf.bodyFatPct - baseline.bodyFatPct) * 10) / 10;
     }
   }
 
@@ -324,6 +427,8 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
     byCategory,
     latestWeight,
     weightDelta30d,
+    latestBodyFat,
+    bodyFatDelta30d,
   };
 }
 
@@ -432,6 +537,41 @@ export function useTraining() {
     trainingSettingsStore.set((cur) => sanitizeTrainingSettings({ ...cur, ...patch }));
   }, []);
 
+  const setFeatureEnabled = useCallback((id: TrainingFeatureId, enabled: boolean) => {
+    if (isBasicTrainingFeature(id)) return;
+    trainingSettingsStore.set((cur) =>
+      sanitizeTrainingSettings({
+        ...cur,
+        enabledFeatures: { ...normalizeTrainingEnabledFeatures(cur.enabledFeatures), [id]: enabled },
+      }),
+    );
+  }, []);
+
+  const moveFeatureInOrder = useCallback((id: TrainingFeatureId, by: -1 | 1) => {
+    trainingSettingsStore.set((cur) => {
+      const order = [...trainingFeatureOrderOf(cur)];
+      const idx = order.indexOf(id);
+      const target = idx + by;
+      if (idx < 0 || target < 0 || target >= order.length) return cur;
+      const [moved] = order.splice(idx, 1);
+      order.splice(target, 0, moved);
+      return sanitizeTrainingSettings({ ...cur, featureOrder: order });
+    });
+  }, []);
+
+  const moveFeatureToIndex = useCallback((id: TrainingFeatureId, toIndex: number) => {
+    trainingSettingsStore.set((cur) => {
+      const order = [...trainingFeatureOrderOf(cur)];
+      const from = order.indexOf(id);
+      if (from < 0) return cur;
+      const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
+      if (from === clamped) return cur;
+      const [moved] = order.splice(from, 1);
+      order.splice(clamped, 0, moved);
+      return sanitizeTrainingSettings({ ...cur, featureOrder: order });
+    });
+  }, []);
+
   return {
     state,
     settings,
@@ -445,6 +585,9 @@ export function useTraining() {
     upsertWeight,
     removeWeight,
     updateSettings,
+    setFeatureEnabled,
+    moveFeatureInOrder,
+    moveFeatureToIndex,
   };
 }
 

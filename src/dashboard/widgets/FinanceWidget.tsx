@@ -73,9 +73,12 @@ function FinanceView({
 
   if (planRows.length === 0 && data.expenses.length === 0 && totalOpenBonus === 0) {
     return (
-      <Empty action={t('finance.addPlan')} onAction={onOpen}>
-        {t('finance.widgetEmpty')}
-      </Empty>
+      <div className="w-std">
+        <Head icon="💶" iconName="finance" title={t('nav.finance')} />
+        <Empty action={t('finance.addPlan')} onAction={onOpen}>
+          {t('finance.widgetEmpty')}
+        </Empty>
+      </div>
     );
   }
 
@@ -85,7 +88,7 @@ function FinanceView({
     if (soonest) {
       return (
         <div className="w-std">
-          <Head icon="💶" title={t('nav.finance')} />
+          <Head icon="💶" iconName="finance" title={t('nav.finance')} />
           <div className="w-std-s">
             <span className="w-std-num">{soonest.daysUntilNext <= 0 ? '!' : `${soonest.daysUntilNext}d`}</span>
             <strong>
@@ -97,7 +100,7 @@ function FinanceView({
     }
     return (
       <div className="w-std">
-        <Head icon="💶" title={t('nav.finance')} />
+        <Head icon="💶" iconName="finance" title={t('nav.finance')} />
         <div className="w-std-s">
           <span className="w-std-num">{money(totalExpenses)}</span>
           <strong>{t('finance.expenseTotal')}</strong>
@@ -146,6 +149,7 @@ function FinanceView({
     <div className="w-std">
       <Head
         icon="💶"
+        iconName="finance"
         title={t('nav.finance')}
         meta={totalOpenBonus > 0 ? `+${money(totalOpenBonus)}` : totalExpenses > 0 ? money(totalExpenses) : undefined}
       />

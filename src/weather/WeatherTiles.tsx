@@ -69,6 +69,7 @@ export function Timeline({
   day,
   interactive = true,
   showHint = true,
+  showHead = true,
   autoScroll = true,
 }: {
   hours: Hour[];
@@ -79,6 +80,7 @@ export function Timeline({
   day: Day;
   interactive?: boolean;
   showHint?: boolean;
+  showHead?: boolean;
   autoScroll?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -107,10 +109,12 @@ export function Timeline({
 
   return (
     <section className="wx-tl">
-      <header className="wx-tl-head">
-        <h3 className="wx-h">{isToday ? t('weather.hourly') : t('weather.hourlyDay', { day: dayLabel(day.date, today, true) })}</h3>
-        {showHint && <span className="wx-tl-hint">{t('weather.tapHint')}</span>}
-      </header>
+      {showHead && (
+        <header className="wx-tl-head">
+          <h3 className="wx-h">{isToday ? t('weather.hourly') : t('weather.hourlyDay', { day: dayLabel(day.date, today, true) })}</h3>
+          {showHint && <span className="wx-tl-hint">{t('weather.tapHint')}</span>}
+        </header>
+      )}
       <div className="wx-tl-scroll" ref={scroller}>
         <div className="wx-tl-grid" style={{ '--n': hours.length } as CSSProperties}>
           <svg className="wx-tl-curve" viewBox={`0 0 ${Math.max(1, hours.length)} 100`} preserveAspectRatio="none" aria-hidden>
@@ -225,8 +229,76 @@ function TileIcon({ kind }: { kind: string }) {
   );
 }
 
-export function WindTile({ hour, day, when = null }: { hour: Hour; day: Day; when?: string | null }) {
+interface DayBucket {
+  startHour: number;
+  label: string;
+  windMax: number;
+  gustsMax: number;
+  rainSum: number;
+  snowSum: number;
+  rainProbMax: number;
+  uvMax: number;
+  active: boolean;
+}
+
+/** Groups a day's hourly points into fixed hour slots (e.g. 8×3 h or 8×2 h daytime) for compact tile charts. */
+export function bucketDayHours(hours: Hour[], selectedTime: string, slots: number[], step: number): DayBucket[] {
+  const selHour = hourOf(selectedTime);
+  const byHour = new Map<number, Hour>();
+  for (const h of hours) byHour.set(hourOf(h.time), h);
+  return slots.map((start) => {
+    let windMax = 0;
+    let gustsMax = 0;
+    let rainSum = 0;
+    let snowSum = 0;
+    let rainProbMax = 0;
+    let uvMax = 0;
+    let active = false;
+    for (let h = start; h < start + step; h++) {
+      const pt = byHour.get(h);
+      if (!pt) continue;
+      if (pt.wind > windMax) windMax = pt.wind;
+      if (pt.gusts > gustsMax) gustsMax = pt.gusts;
+      rainSum += pt.rain;
+      snowSum += pt.snow;
+      if (pt.rainProb > rainProbMax) rainProbMax = pt.rainProb;
+      if (pt.uv > uvMax) uvMax = pt.uv;
+      if (h === selHour) active = true;
+    }
+    return {
+      startHour: start,
+      label: String(start).padStart(2, '0'),
+      windMax,
+      gustsMax,
+      rainSum,
+      snowSum,
+      rainProbMax,
+      uvMax,
+      active,
+    };
+  });
+}
+
+const SLOTS_3H = [0, 3, 6, 9, 12, 15, 18, 21];
+const SLOTS_UV = [6, 8, 10, 12, 14, 16, 18, 20];
+
+function airFeelKey(humidity: number, dewPoint: number): 'dry' | 'pleasant' | 'humid' | 'muggy' {
+  if (dewPoint >= 17) return 'muggy';
+  if (humidity < 35) return 'dry';
+  if (humidity >= 75 || dewPoint >= 14) return 'humid';
+  return 'pleasant';
+}
+
+function pressureStateKey(hpa: number): 'low' | 'normal' | 'high' {
+  if (hpa < 1005) return 'low';
+  if (hpa > 1022) return 'high';
+  return 'normal';
+}
+
+export function WindTile({ hour, day, hours, when = null }: { hour: Hour; day: Day; hours?: Hour[]; when?: string | null }) {
   const b = beaufort(hour.wind);
+  const buckets = hours && hours.length > 0 ? bucketDayHours(hours, hour.time, SLOTS_3H, 3) : [];
+  const scaleMax = Math.max(25, day.gustsMax, ...buckets.map((x) => x.gustsMax));
   return (
     <Tile kind="wind" title={t('weather.wind')} when={when}>
       <div className="wx-wind">
@@ -252,24 +324,83 @@ export function WindTile({ hour, day, when = null }: { hour: Hour; day: Day; whe
           </div>
         </div>
       </div>
-      <p className="wx-tile-foot">{t('weather.dayMaxWind', { v: Math.round(day.windMax), g: Math.round(day.gustsMax) })}</p>
+      {buckets.length > 0 && (
+        <div className="wx-tile-viz" aria-hidden>
+          <div className="wx-viz-head">
+            <span>{t('weather.dayTrend')}</span>
+            <span>{Math.round(scaleMax)} km/h</span>
+          </div>
+          <div className="wx-mini-bars wx-mini-bars-wind">
+            {buckets.map((bk) => {
+              const windPct = Math.max(6, Math.round((bk.windMax / scaleMax) * 100));
+              const gustPct = Math.max(windPct, Math.round((bk.gustsMax / scaleMax) * 100));
+              return (
+                <div key={bk.startHour} className={`wx-mini-col ${bk.active ? 'on' : ''}`}>
+                  <span className="wx-mini-track">
+                    <i className="wx-mini-gust" style={{ height: `${gustPct}%` }} />
+                    <i className="wx-mini-bar" style={{ height: `${windPct}%` }} />
+                  </span>
+                  <span className="wx-mini-lbl">{bk.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <p className="wx-tile-foot">
+        {t('weather.dayMaxWind', { v: Math.round(day.windMax), g: Math.round(day.gustsMax) })} ·{' '}
+        {t('weather.dominantDir', { dir: compass(day.windDir) })}
+      </p>
     </Tile>
   );
 }
 
-export function PrecipTile({ hour, day, when = null }: { hour: Hour; day: Day; when?: string | null }) {
+export function PrecipTile({ hour, day, hours, when = null }: { hour: Hour; day: Day; hours?: Hour[]; when?: string | null }) {
   const n = Math.round(day.rainHours);
+  const buckets = hours && hours.length > 0 ? bucketDayHours(hours, hour.time, SLOTS_3H, 3) : [];
+  const maxSlot = Math.max(1, ...buckets.map((bk) => bk.rainSum + bk.snowSum));
+  const peakHour = hours?.reduce<Hour | null>((best, h) => {
+    const amt = h.rain + h.snow;
+    if (amt <= 0) return best;
+    return !best || amt > best.rain + best.snow ? h : best;
+  }, null);
   return (
     <Tile kind="precip" title={t('weather.precipitation')} when={when}>
       <div className="wx-big">
         {num(day.rainSum)}
         <small> mm</small>
+        <span className={`wx-lvl ${day.rainProb >= 60 ? 'wx-lvl-rain' : ''}`}>{day.rainProb} %</span>
       </div>
-      <div className="wx-tile-line">{t('weather.rainProb', { p: day.rainProb })}</div>
       <div className="wx-tile-line muted">
         {t('weather.rainHours', { n })}
         {day.snowSum > 0 && ` · ${t('weather.snowSum', { cm: num(day.snowSum) })}`}
       </div>
+      {buckets.length > 0 && (
+        <div className="wx-tile-viz" aria-hidden>
+          <div className="wx-viz-head">
+            <span>{t('weather.dayTrend')}</span>
+            <span>{peakHour ? t('weather.peakHour', { time: fmtTime(peakHour.time) }) : t('weather.rainProb', { p: day.rainProb })}</span>
+          </div>
+          <div className="wx-mini-bars wx-mini-bars-precip">
+            {buckets.map((bk) => {
+              const total = bk.rainSum + bk.snowSum;
+              const pct = total > 0 ? Math.max(14, Math.round((total / maxSlot) * 100)) : bk.rainProbMax >= 20 ? 10 : 4;
+              return (
+                <div key={bk.startHour} className={`wx-mini-col ${bk.active ? 'on' : ''}`}>
+                  <span className="wx-mini-val">{bk.rainProbMax >= 20 ? `${bk.rainProbMax}%` : ''}</span>
+                  <span className="wx-mini-track">
+                    <i
+                      className={`wx-mini-bar ${bk.snowSum > 0 ? 'snow' : ''} ${total <= 0 ? 'hint' : ''}`}
+                      style={{ height: `${pct}%` }}
+                    />
+                  </span>
+                  <span className="wx-mini-lbl">{bk.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <p className="wx-tile-foot">{t('weather.hourRain', { time: fmtTime(hour.time), p: hour.rainProb, mm: mm(hour.rain + hour.snow) })}</p>
     </Tile>
   );
@@ -278,18 +409,25 @@ export function PrecipTile({ hour, day, when = null }: { hour: Hour; day: Day; w
 export function AirTile({ hour, data, when = null }: { hour: Hour; data: WeatherData; when?: string | null }) {
   const trend = pressureTrend(data.hours, hour.time);
   const km = hour.visibility / 1000;
+  const feel = airFeelKey(hour.humidity, hour.dewPoint);
+  const pState = pressureStateKey(hour.pressure);
+  const visPct = Math.min(100, Math.round((km / 24) * 100));
   return (
     <Tile kind="air" title={t('weather.atmosphere')} when={when}>
-      <dl className="wx-stats">
-        <div>
+      <dl className="wx-stats wx-stats-cards">
+        <div className="wx-stat-card">
           <dt>{t('weather.humidity')}</dt>
           <dd>{Math.round(hour.humidity)} %</dd>
+          <span className="wx-meter" aria-hidden>
+            <i style={{ width: `${Math.min(100, Math.round(hour.humidity))}%` }} />
+          </span>
         </div>
-        <div>
+        <div className="wx-stat-card">
           <dt>{t('weather.dewPoint')}</dt>
           <dd>{deg(hour.dewPoint)}</dd>
+          <span className="wx-stat-sub">{t(`weather.airFeel.${feel}`)}</span>
         </div>
-        <div>
+        <div className="wx-stat-card">
           <dt>{t('weather.pressure')}</dt>
           <dd>
             {Math.round(hour.pressure)}
@@ -300,15 +438,28 @@ export function AirTile({ hour, data, when = null }: { hour: Hour; data: Weather
               </span>
             )}
           </dd>
+          <span className="wx-stat-sub">{t(`weather.pressureState.${pState}`)}</span>
         </div>
-        <div>
+        <div className="wx-stat-card">
           <dt>{t('weather.visibility')}</dt>
           <dd>
             {km >= 10 ? Math.round(km) : num(km)}
             <small> km</small>
           </dd>
+          <span className="wx-meter" aria-hidden>
+            <i style={{ width: `${visPct}%` }} />
+          </span>
         </div>
       </dl>
+      <div className="wx-tile-viz wx-air-cloud" aria-hidden>
+        <div className="wx-viz-head">
+          <span>{t('weather.clouds')}</span>
+          <span>{Math.round(hour.cloud)} %</span>
+        </div>
+        <span className="wx-meter wx-meter-lg">
+          <i style={{ width: `${Math.min(100, Math.round(hour.cloud))}%` }} />
+        </span>
+      </div>
       <p className="wx-tile-foot">
         {km < 1 ? t('weather.fogHint') : `${t('weather.clouds')} ${Math.round(hour.cloud)} %`}
         {trend && ` · ${t('weather.pressure')} ${t(`weather.trend.${trend}`)}`}
@@ -322,35 +473,69 @@ export function SunTile({ day, at }: { day: Day; at: Date }) {
   const set = new Date(day.sunset).getTime();
   const len = Math.max(1, set - rise);
   const p = Math.min(1, Math.max(0, (at.getTime() - rise) / len));
-  const up = at.getTime() > rise && at.getTime() < set && dayKey(at) === day.date;
+  const isSameDay = dayKey(at) === day.date;
+  const up = at.getTime() > rise && at.getTime() < set && isSameDay;
+  const noonDate = new Date(rise + len / 2);
+  const noonIso = `${day.date}T${String(noonDate.getHours()).padStart(2, '0')}:${String(noonDate.getMinutes()).padStart(2, '0')}`;
+  const dayH = Math.floor(day.daylight / 3600);
+  const dayM = String(Math.round((day.daylight % 3600) / 60)).padStart(2, '0');
+  const sunShare = day.daylight > 0 ? Math.min(100, Math.round((day.sunshine / day.daylight) * 100)) : 0;
+  const remSec = up ? Math.max(0, Math.round((set - at.getTime()) / 1000)) : 0;
+  const remH = Math.floor(remSec / 3600);
+  const remM = String(Math.floor((remSec % 3600) / 60)).padStart(2, '0');
+  const statusPill = up
+    ? t('weather.daylightLeft', { h: remH, m: remM })
+    : isSameDay
+      ? at.getTime() < rise
+        ? t('weather.beforeSunrise')
+        : t('weather.afterSunset')
+      : t('weather.sunshine', { h: hours1(day.sunshine) });
   return (
     <Tile kind="sun" title={t('weather.sun')}>
-      <div
-        className="wx-sun-linear"
-        role="img"
-        aria-label={t('weather.sunLabel', { rise: fmtTime(day.sunrise), set: fmtTime(day.sunset) })}
-      >
-        <div className="wx-sun-bar">
-          <span className="wx-sun-bar-fill" style={{ width: `${up ? Math.round(p * 100) : at.getTime() >= set ? 100 : 0}%` }} />
-          {up && <span className="wx-sun-bar-dot" style={{ left: `${Math.round(p * 100)}%` }} />}
+      <div className="wx-big">
+        {dayH}:{dayM}
+        <small> h</small>
+        <span className="wx-lvl wx-lvl-sun">{statusPill}</span>
+      </div>
+      <div className="wx-tile-viz wx-sun-viz">
+        <div
+          className="wx-sun-linear"
+          role="img"
+          aria-label={t('weather.sunLabel', { rise: fmtTime(day.sunrise), set: fmtTime(day.sunset) })}
+        >
+          <div className="wx-sun-bar">
+            <span className="wx-sun-bar-fill" style={{ width: `${up ? Math.round(p * 100) : at.getTime() >= set ? 100 : 0}%` }} />
+            {up && <span className="wx-sun-bar-dot" style={{ left: `${Math.round(p * 100)}%` }} />}
+          </div>
+        </div>
+        <div className="wx-sun-times">
+          <span>
+            <small>{t('weather.sunrise')}</small>
+            {fmtTime(day.sunrise)}
+          </span>
+          <span className="wx-sun-noon">
+            <small>{t('weather.solarNoon')}</small>
+            {fmtTime(noonIso)}
+          </span>
+          <span>
+            <small>{t('weather.sunset')}</small>
+            {fmtTime(day.sunset)}
+          </span>
+        </div>
+        <div className="wx-sun-share" aria-hidden>
+          <div className="wx-viz-head">
+            <span>{t('weather.sunShare')}</span>
+            <span>
+              {hours1(day.sunshine)} h · {sunShare} %
+            </span>
+          </div>
+          <span className="wx-meter wx-meter-sun">
+            <i style={{ width: `${sunShare}%` }} />
+          </span>
         </div>
       </div>
-      <div className="wx-sun-times">
-        <span>
-          <small>{t('weather.sunrise')}</small>
-          {fmtTime(day.sunrise)}
-        </span>
-        <span>
-          <small>{t('weather.sunset')}</small>
-          {fmtTime(day.sunset)}
-        </span>
-      </div>
       <p className="wx-tile-foot">
-        {t('weather.sunshine', { h: hours1(day.sunshine) })} ·{' '}
-        {t('weather.daylightShort', {
-          h: Math.floor(day.daylight / 3600),
-          m: String(Math.round((day.daylight % 3600) / 60)).padStart(2, '0'),
-        })}
+        {t('weather.sunshine', { h: hours1(day.sunshine) })} · {t('weather.daylightShort', { h: dayH, m: dayM })}
       </p>
     </Tile>
   );
@@ -360,6 +545,10 @@ export function UvTile({ hour, day, data, when = null }: { hour: Hour; day: Day;
   const lvl = uvLevel(hour.uv);
   const dayLvl = uvLevel(day.uvMax);
   const protect = protectionWindow(data.hours, day.date);
+  const dayHours = data.hours.filter((h) => h.time.startsWith(day.date));
+  const buckets = bucketDayHours(dayHours, hour.time, SLOTS_UV, 2);
+  const peak = dayHours.reduce<Hour | null>((best, h) => (h.uv > (best?.uv ?? 0) ? h : best), null);
+  const uvScale = Math.max(6, day.uvMax);
   return (
     <Tile kind="uv" title={t('weather.uvIndex')} when={when}>
       <div className="wx-big">
@@ -369,7 +558,34 @@ export function UvTile({ hour, day, data, when = null }: { hour: Hour; day: Day;
         <span style={{ left: `${Math.min(100, (hour.uv / 11) * 100)}%` }} />
         <span className="max" style={{ left: `${Math.min(100, (day.uvMax / 11) * 100)}%` }} />
       </div>
-      <div className="wx-tile-line muted">{t('weather.uvMax', { v: Math.round(day.uvMax) })}</div>
+      <div className="wx-tile-line muted">
+        {peak && peak.uv >= 1
+          ? t('weather.uvPeakAt', { v: Math.round(day.uvMax), time: fmtTime(peak.time) })
+          : t('weather.uvMax', { v: Math.round(day.uvMax) })}
+      </div>
+      {buckets.length > 0 && (
+        <div className="wx-tile-viz" aria-hidden>
+          <div className="wx-viz-head">
+            <span>{t('weather.dayTrend')}</span>
+            <span>UV {Math.round(day.uvMax)}</span>
+          </div>
+          <div className="wx-mini-bars wx-mini-bars-uv">
+            {buckets.map((bk) => {
+              const bkLvl = uvLevel(bk.uvMax).level;
+              const pct = bk.uvMax >= 0.3 ? Math.max(14, Math.round((bk.uvMax / uvScale) * 100)) : 5;
+              return (
+                <div key={bk.startHour} className={`wx-mini-col ${bk.active ? 'on' : ''}`}>
+                  <span className="wx-mini-val">{bk.uvMax >= 1 ? Math.round(bk.uvMax) : ''}</span>
+                  <span className="wx-mini-track">
+                    <i className={`wx-mini-bar uv-lvl-${bkLvl}`} style={{ height: `${pct}%` }} />
+                  </span>
+                  <span className="wx-mini-lbl">{bk.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <p className="wx-tile-foot">
         {protect
           ? dayLvl.level >= 3
@@ -380,6 +596,13 @@ export function UvTile({ hour, day, data, when = null }: { hour: Hour; day: Day;
     </Tile>
   );
 }
+
+const POLLUTANT_LIMITS = [
+  { key: 'pm25', label: 'PM2.5', max: 50 },
+  { key: 'pm10', label: 'PM10', max: 100 },
+  { key: 'no2', label: 'NO₂', max: 120 },
+  { key: 'o3', label: 'O₃', max: 180 },
+] as const;
 
 export function QualityTile({
   data,
@@ -412,11 +635,23 @@ export function QualityTile({
           <div className="wx-aqi-bar" aria-hidden>
             <span style={{ left: `${Math.min(100, air.aqi)}%` }} />
           </div>
-          <div className="wx-tile-line muted wx-pollutants">
-            <span>PM2.5 {Math.round(air.pm25)}</span>
-            <span>PM10 {Math.round(air.pm10)}</span>
-            <span>NO₂ {Math.round(air.no2)}</span>
-            <span>O₃ {Math.round(air.o3)}</span>
+          <div className="wx-tile-viz wx-pollutant-grid" title={t('weather.unitMicro')}>
+            {POLLUTANT_LIMITS.map((p) => {
+              const val = Math.round(air[p.key]);
+              const ratio = Math.min(1, val / p.max);
+              const tone = ratio >= 0.75 ? 'lvl-4' : ratio >= 0.5 ? 'lvl-3' : ratio >= 0.28 ? 'lvl-2' : 'lvl-1';
+              return (
+                <div key={p.key} className="wx-pollutant-cell">
+                  <div className="wx-pollutant-head">
+                    <span>{p.label}</span>
+                    <b>{val}</b>
+                  </div>
+                  <span className={`wx-meter ${tone}`} aria-hidden>
+                    <i style={{ width: `${Math.max(6, Math.round(ratio * 100))}%` }} />
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </>
       ) : (
@@ -448,19 +683,21 @@ export function Week({
   active,
   onPick,
   interactive = true,
+  showHead = true,
 }: {
   days: Day[];
   today: string;
   active?: number;
   onPick?: (i: number) => void;
   interactive?: boolean;
+  showHead?: boolean;
 }) {
   const lo = days.length ? Math.min(...days.map((d) => d.min)) : 0;
   const hi = days.length ? Math.max(...days.map((d) => d.max)) : 10;
   const span = Math.max(1, hi - lo);
   return (
     <section className="wx-week" aria-label={t('weather.weekTitle')}>
-      <h3 className="wx-h wx-week-head">{t('weather.sevenDays')}</h3>
+      {showHead && <h3 className="wx-h wx-week-head">{t('weather.sevenDays')}</h3>}
       {days.map((d, i) => {
         const isActive = active !== undefined && i === active;
         const style = { '--from': (d.min - lo) / span, '--to': (hi - d.max) / span } as CSSProperties;

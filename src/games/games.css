@@ -45,12 +45,9 @@
 
   /* picker */
   .games-grid {
-    flex: 1;
-    min-height: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
     gap: 14px;
-    overflow-y: auto;
     align-content: start;
     padding: 2px;
   }
@@ -610,42 +607,34 @@
     fill: #f472b6;
   }
 
-  /* ---------------------------------------------------------------- highscore board */
-  .games-hs-wrap {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .games-hs-filters {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding: 2px;
-    flex: none;
-  }
-  .games-hs-filters .chip {
-    min-height: 38px;
-    padding: 0 14px;
-    font-size: 0.86rem;
-  }
-  .games-hs-filters .chip.on:not(.all) {
-    background: var(--accent);
-    border-color: transparent;
-    color: var(--accent-text);
-  }
+  /* ---------------------------------------------------------------- unified games & highscores */
   .games-hs-scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    transform: translateZ(0);
     display: flex;
     flex-direction: column;
     gap: 28px;
-    padding: 6px 6px 24px;
+    padding: 4px 4px 28px;
+  }
+  .games-hs-picker-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .games-hs-picker-sec.has-scores {
+    padding-bottom: 26px;
+    border-bottom: 1px solid var(--line);
+  }
+  .games-sec-head-main h2 {
+    margin: 0;
+    font-size: 1.24rem;
+    font-weight: 800;
+  }
+  .games-time-left {
+    margin-left: auto;
   }
   .games-hs-overall {
     display: flex;
@@ -673,7 +662,7 @@
   }
   .games-hs-podium {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
     gap: 14px;
   }
   .games-hs-rank-card {

@@ -26,10 +26,10 @@
     padding: 2px 2px 28px;
   }
 
-  /* ---- Performance Cockpit ---- */
+  /* ---- Performance Summary ---- */
   .trn-cockpit {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
     gap: 12px;
   }
   .trn-kpi-card,
@@ -42,6 +42,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+    min-width: 0;
   }
   .trn-card h3 {
     margin: 0;
@@ -56,6 +57,7 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
+    min-width: 0;
   }
   .trn-kicker {
     font-size: 0.72rem;
@@ -168,7 +170,7 @@
   }
   .trn-starter-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
     gap: 12px;
   }
   .trn-starter-card {
@@ -197,7 +199,7 @@
     font-size: 1.8rem;
   }
 
-  /* ---- Week Grid ---- */
+  /* ---- Central Weekly Plan Grid ---- */
   .trn-week-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
@@ -250,36 +252,63 @@
   .trn-wo-card {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px;
+    gap: 4px;
+    padding: 4px 4px 4px 8px;
     border-radius: calc(var(--radius) * 0.9);
     background: color-mix(in srgb, var(--wo-c, var(--accent)) 10%, var(--surface-2));
     border: 1px solid var(--line);
     border-left: 4px solid var(--wo-c, var(--accent));
-    text-align: left;
     color: var(--text);
-    cursor: pointer;
     transition:
-      transform 0.15s,
-      background 0.16s,
-      border-color 0.16s;
-  }
-  .trn-wo-card:active {
-    transform: scale(0.98);
+      background 0.16s ease,
+      border-color 0.16s ease;
   }
   .trn-wo-card.done {
     background: color-mix(in srgb, var(--ok) 12%, var(--surface));
     border-left-color: var(--ok);
   }
+  .trn-wo-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 2px;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: transform 0.14s ease;
+  }
+  div.trn-wo-main {
+    cursor: default;
+  }
+  button.trn-wo-main:active {
+    transform: scale(0.98);
+  }
+  .trn-wo-edit {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    font-size: 0.85rem;
+    opacity: 0.65;
+    transition: opacity 0.15s ease;
+  }
+  .trn-wo-card:hover .trn-wo-edit,
+  .trn-wo-edit:focus-visible {
+    opacity: 1;
+  }
   .trn-wo-check {
     flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
     display: grid;
     place-items: center;
     background: var(--surface);
-    font-size: 1rem;
+    font-size: 0.96rem;
   }
   .trn-wo-check.on {
     background: var(--ok);
@@ -294,108 +323,54 @@
     gap: 2px;
   }
   .trn-wo-info strong {
-    font-size: 0.88rem;
+    font-size: 0.86rem;
     line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .trn-rest-day {
     padding: 10px 4px;
     text-align: center;
   }
 
-  /* ---- Plan Cards ---- */
-  .trn-empty-center {
-    margin: auto;
-    text-align: center;
-    max-width: 420px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+  /* ---- Paused Plan Strip ---- */
+  .trn-paused-section {
     gap: 10px;
-    padding: 36px 20px;
+    padding: 14px 16px;
   }
-  .trn-empty-orb {
-    width: 80px;
-    height: 80px;
-    border-radius: 24px;
-    display: grid;
-    place-items: center;
-    font-size: 2.5rem;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    border: 1px solid var(--line);
-  }
-  .trn-empty-actions {
+  .trn-paused-head {
     display: flex;
-    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .trn-paused-list {
+    display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    margin-top: 4px;
-  }
-
-  .trn-plan-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 12px;
-  }
-  .trn-plan-card {
-    position: relative;
-    overflow: hidden;
-    padding: 15px;
-    border-radius: calc(var(--radius) * 1.1);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .trn-plan-card::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 4px;
-    background: var(--wo-c, var(--accent));
-  }
-  .trn-plan-card.paused {
-    opacity: 0.56;
-  }
-  .trn-plan-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .trn-plan-orb {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    display: grid;
-    place-items: center;
-    font-size: 1.35rem;
-    background: color-mix(in srgb, var(--wo-c, var(--accent)) 18%, var(--surface-2));
-  }
-  .trn-plan-title {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .trn-plan-note {
-    margin: 0;
-  }
-  .trn-plan-foot {
-    display: flex;
     gap: 8px;
-    justify-content: flex-end;
-    margin-top: auto;
+  }
+  .trn-paused-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: calc(var(--radius) * 0.85);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--wo-c, var(--accent));
+    opacity: 0.84;
+  }
+  .trn-paused-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 0.86rem;
   }
 
-  /* ---- Trends & Heatmap ---- */
+  /* ---- Integrated Trends & Heatmap ---- */
   .trn-trends {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: 18px;
+    gap: 16px;
     align-items: stretch;
   }
   .trn-trends .trn-card {
@@ -489,12 +464,18 @@
     }
   }
 
-  /* ---- Weight Chart & Entry ---- */
+  /* ---- Optional Weight & Body Fat View ---- */
   .trn-weight-layout {
     display: grid;
-    grid-template-columns: minmax(300px, 1.3fr) minmax(260px, 1fr);
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     gap: 16px;
     align-items: start;
+  }
+  .trn-weight-charts {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
   }
   .trn-weight-svg {
     width: 100%;
@@ -521,8 +502,8 @@
     flex-wrap: wrap;
   }
   .trn-weight-inputs input {
-    flex: 1;
-    min-width: 110px;
+    flex: 1 1 110px;
+    min-width: 105px;
   }
   .trn-weight-list {
     display: flex;
@@ -539,8 +520,20 @@
     background: var(--surface-2);
     font-size: 0.88rem;
   }
-  .trn-weight-row strong {
+  .trn-weight-vals {
     margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .trn-bf-tag {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, #f59e0b 16%, var(--surface));
+    border: 1px solid color-mix(in srgb, #f59e0b 35%, var(--line));
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text);
   }
 
   /* ---- Editor ---- */
@@ -641,7 +634,9 @@
     .trn-ring-fg,
     .trn-bar-track i,
     .trn-starter-card,
-    .trn-wo-card {
+    .trn-wo-card,
+    .trn-wo-main,
+    .trn-wo-edit {
       transition: none;
     }
   }

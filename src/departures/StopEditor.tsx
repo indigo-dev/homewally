@@ -247,7 +247,7 @@ export function StopEditor({
                   <button
                     key={p}
                     type="button"
-                    className={`chip small ${on ? 'on' : 'off'}`}
+                    className={`chip small tinted ${on ? 'on' : 'off'}`}
                     style={{
                       borderColor: on ? PRODUCT_META[p].color : undefined,
                       background: on ? `color-mix(in srgb, ${PRODUCT_META[p].color} 20%, var(--surface))` : undefined,

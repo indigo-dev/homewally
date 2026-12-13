@@ -71,9 +71,12 @@ function MealsView({
 
   if (upcoming.length === 0) {
     return (
-      <Empty action={t('meals.fillWeekBtn')} onAction={onOpen}>
-        {t('meals.widgetEmpty')}
-      </Empty>
+      <div className="w-meal">
+        <Head icon="🍽️" iconName="meals" title={t('nav.meals')} />
+        <Empty action={t('meals.fillWeekBtn')} onAction={onOpen}>
+          {t('meals.widgetEmpty')}
+        </Empty>
+      </div>
     );
   }
 
@@ -84,7 +87,7 @@ function MealsView({
     const cook = first.cookId ? memberById.get(first.cookId) : undefined;
     return (
       <div className="w-meal">
-        <Head icon="🍽️" title={t('nav.meals')} />
+        <Head icon="🍽️" iconName="meals" title={t('nav.meals')} />
         <div className="w-meal-s">
           <span className="w-meal-emoji" aria-hidden>
             {first.emoji}
@@ -102,7 +105,7 @@ function MealsView({
   const limit = size === 'm' ? 2 : 4;
   return (
     <div className="w-meal">
-      <Head icon="🍽️" title={t('nav.meals')} />
+      <Head icon="🍽️" iconName="meals" title={t('nav.meals')} />
       <div className="w-meal-list">
         {upcoming.slice(0, limit).map((item) => {
           const cook = item.cookId ? memberById.get(item.cookId) : undefined;

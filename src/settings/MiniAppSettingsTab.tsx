@@ -1,21 +1,33 @@
 import { useEffect, useState } from 'react';
 import { t, useLanguage } from '../i18n';
 import { updateGamesSettings, useGamesSettings } from '../games/store';
-import { useMeds } from '../lib/meds';
+import { isBasicMedFeature, isMedFeatureEnabled, medFeatureOrderOf, useMeds, type MedFeatureId } from '../lib/meds';
 import { useTodoSettings } from '../lib/todos';
-import { WASTE_VIEWS, useWasteSettings, type WasteView } from '../lib/waste';
+import { useWasteSettings } from '../lib/waste';
 import { useCycle } from '../lib/cycle';
 import { useMeals } from '../lib/meals';
-import { useTraining } from '../lib/training';
-import { useStudy } from '../lib/study';
+import {
+  isBasicTrainingFeature,
+  isTrainingFeatureEnabled,
+  trainingFeatureOrderOf,
+  useTraining,
+  type TrainingFeatureId,
+} from '../lib/training';
+import { isBasicStudyFeature, isStudyFeatureEnabled, studyFeatureOrderOf, useStudy, type StudyFeatureId } from '../lib/study';
 import { updateTimerSettings, useTimerSettings } from '../timer/store';
 import { TIMER_CATEGORIES, type TimerCategoryId } from '../timer/types';
-import { BIRTHDAY_VIEWS, useBirthdaySettings, type BirthdayView } from '../lib/birthdays';
+import { isBasicBirthdayFeature, isBirthdayFeatureEnabled, useBirthdaySettings, type BirthdayFeatureId } from '../lib/birthdays';
 import { useDeparturesStore } from '../lib/departures';
 import { clearRoadCache, useTrafficSecrets, type TrafficProvider } from '../lib/roadRouting';
-import { useFinanceSettings } from '../lib/finance';
-import { usePrepping } from '../lib/prepping';
-import { useFlatshare } from '../lib/flatshare';
+import {
+  financeFeatureOrderOf,
+  isBasicFinanceFeature,
+  isFinanceFeatureEnabled,
+  useFinanceSettings,
+  type FinanceFeatureId,
+} from '../lib/finance';
+import { isPreppingFeatureEnabled, usePrepping, type PreppingFeatureId } from '../lib/prepping';
+import { isFlatshareFeatureEnabled, useFlatshare, type FlatshareFeatureId } from '../lib/flatshare';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { Avatar } from '../components/Avatar';
 import { pickLocalized } from '../modules/manifest';
@@ -27,8 +39,8 @@ import { useStore } from '../store';
 import { TimetableSettingsContent } from '../timetable/TimetableSettingsModal';
 import { PlacesSheet } from '../weather/Places';
 import { WeatherIconPicker } from '../weather/WeatherIconPicker';
-import { updateAppsSettings, useAppsSettings } from '../apps/categories';
 import { Group, Row, Stepper, Switch } from './controls';
+import { FeatureOrderList, type FeatureOrderItem } from './FeatureOrderList';
 
 const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
 
@@ -166,10 +178,27 @@ function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) {
 }
 
 function MedsSettingsPlugin() {
-  const { settings, updateSettings } = useMeds();
+  const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useMeds();
+  const featureItems: FeatureOrderItem<MedFeatureId>[] = medFeatureOrderOf(settings).map((id) => ({
+    id,
+    label: id === 'today' ? t('meds.tabOverview') : t('meds.tabHistory'),
+    hint: id === 'today' ? t('meds.featureHints.today') : t('meds.featureHints.history'),
+    icon: id === 'today' ? '💊' : '📊',
+    basic: isBasicMedFeature(id),
+    enabled: isMedFeatureEnabled(settings, id),
+  }));
   return (
     <div className="form">
       <MiniAppMembersPicker appId="meds" />
+      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
+        <FeatureOrderList
+          items={featureItems}
+          ariaLabel={t('settings.features.sectionTitle')}
+          onToggle={setFeatureEnabled}
+          onMoveBy={moveFeatureInOrder}
+          onMoveTo={moveFeatureToIndex}
+        />
+      </Group>
       <Group title={t('meds.settingsCalendarTitle')} note={t('meds.settingsCalendarNote')}>
         <div className="set-card">
           <Row label={t('meds.settingsShowInCalendar')} hint={t('meds.settingsShowInCalendarHint')}>
@@ -207,32 +236,10 @@ function MedsSettingsPlugin() {
 
 function WasteSettingsPlugin() {
   const { settings, update } = useWasteSettings();
-  const viewLabel = (view: WasteView) => {
-    if (view === 'upcoming') return t('waste.tabUpcoming');
-    if (view === 'list') return t('waste.tabList');
-    if (view === 'month') return t('waste.tabMonth');
-    return t('waste.tabBins');
-  };
   return (
     <div className="form">
       <Group title={t('waste.settingsViewTitle')} note={t('waste.settingsViewNote')}>
         <div className="set-card">
-          <Row label={t('waste.settingsViewMode')} hint={t('waste.settingsViewModeHint')}>
-            <div className="segmented small" role="tablist" aria-label={t('waste.settingsViewMode')}>
-              {WASTE_VIEWS.map((view) => (
-                <button
-                  key={view}
-                  type="button"
-                  role="tab"
-                  aria-selected={settings.defaultView === view}
-                  className={settings.defaultView === view ? 'active' : ''}
-                  onClick={() => update({ defaultView: view })}
-                >
-                  {viewLabel(view)}
-                </button>
-              ))}
-            </div>
-          </Row>
           <Row label={t('waste.settingsAssignMembers')} hint={t('waste.settingsAssignMembersHint')}>
             <Switch
               checked={settings.assignMembers}
@@ -357,11 +364,29 @@ function MealsSettingsPlugin() {
 }
 
 function TrainingSettingsPlugin() {
-  const { settings, updateSettings } = useTraining();
+  const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useTraining();
+  const weightEnabled = isTrainingFeatureEnabled(settings, 'weight');
+  const featureItems: FeatureOrderItem<TrainingFeatureId>[] = trainingFeatureOrderOf(settings).map((id) => ({
+    id,
+    label: t(`training.tabs.${id}`),
+    hint: t(`training.featureHints.${id}`),
+    icon: id === 'plan' ? '🏋️' : '⚖️',
+    basic: isBasicTrainingFeature(id),
+    enabled: isTrainingFeatureEnabled(settings, id),
+  }));
   return (
     <div className="form">
       <MiniAppMembersPicker appId="training" />
-      <Group title={t('training.settingsTitle')} note={t('training.settingsNote')}>
+      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
+        <FeatureOrderList
+          items={featureItems}
+          ariaLabel={t('settings.features.sectionTitle')}
+          onToggle={setFeatureEnabled}
+          onMoveBy={moveFeatureInOrder}
+          onMoveTo={moveFeatureToIndex}
+        />
+      </Group>
+      <Group title={t('training.settingsPlanTitle')} note={t('training.settingsPlanNote')}>
         <div className="set-card">
           <Row label={t('training.settingsShowInCalendar')} hint={t('training.settingsShowInCalendarHint')}>
             <Switch
@@ -370,33 +395,81 @@ function TrainingSettingsPlugin() {
               label={t('training.settingsShowInCalendar')}
             />
           </Row>
-          <Row label={t('training.settingsGoalWeight')} hint={t('training.settingsGoalWeightHint')}>
-            <input
-              type="number"
-              step="0.5"
-              min="20"
-              max="300"
-              style={{ width: 96 }}
-              value={settings.goalWeightKg ?? ''}
-              placeholder="–"
-              onChange={(e) => {
-                const v = e.target.value.trim();
-                updateSettings({ goalWeightKg: v ? Number(v) : undefined });
-              }}
-            />
-          </Row>
         </div>
       </Group>
+      {weightEnabled && (
+        <Group title={t('training.settingsWeightTitle')} note={t('training.settingsWeightNote')}>
+          <div className="set-card">
+            <Row label={t('training.settingsGoalWeight')} hint={t('training.settingsGoalWeightHint')}>
+              <input
+                type="number"
+                step="0.5"
+                min="20"
+                max="300"
+                style={{ width: 96 }}
+                value={settings.goalWeightKg ?? ''}
+                placeholder="–"
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  updateSettings({ goalWeightKg: v ? Number(v) : undefined });
+                }}
+              />
+            </Row>
+            <Row label={t('training.settingsTrackBodyFat')} hint={t('training.settingsTrackBodyFatHint')}>
+              <Switch
+                checked={settings.trackBodyFat}
+                onChange={(v) => updateSettings({ trackBodyFat: v })}
+                label={t('training.settingsTrackBodyFat')}
+              />
+            </Row>
+            {settings.trackBodyFat && (
+              <Row label={t('training.settingsGoalBodyFat')} hint={t('training.settingsGoalBodyFatHint')}>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="3"
+                  max="65"
+                  style={{ width: 96 }}
+                  value={settings.goalBodyFatPct ?? ''}
+                  placeholder="–"
+                  onChange={(e) => {
+                    const v = e.target.value.trim();
+                    updateSettings({ goalBodyFatPct: v ? Number(v) : undefined });
+                  }}
+                />
+              </Row>
+            )}
+          </div>
+        </Group>
+      )}
     </div>
   );
 }
 
 function StudySettingsPlugin() {
-  const { settings, updateSettings } = useStudy();
+  const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useStudy();
+  const deadlinesEnabled = isStudyFeatureEnabled(settings, 'deadlines');
+  const featureItems: FeatureOrderItem<StudyFeatureId>[] = studyFeatureOrderOf(settings).map((id) => ({
+    id,
+    label: t(`study.tabs.${id}`),
+    hint: t(`study.featureHints.${id}`),
+    icon: id === 'schedule' ? '🗓️' : id === 'deadlines' ? '📝' : '⏱️',
+    basic: isBasicStudyFeature(id),
+    enabled: isStudyFeatureEnabled(settings, id),
+  }));
   return (
     <div className="form">
       <MiniAppMembersPicker appId="study" />
-      <Group title={t('study.settingsTitle')} note={t('study.settingsNote')}>
+      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
+        <FeatureOrderList
+          items={featureItems}
+          ariaLabel={t('settings.features.sectionTitle')}
+          onToggle={setFeatureEnabled}
+          onMoveBy={moveFeatureInOrder}
+          onMoveTo={moveFeatureToIndex}
+        />
+      </Group>
+      <Group title={t('study.settingsTermTitle')} note={t('study.settingsTermNote')}>
         <div className="set-card">
           <Row label={t('study.settingsTermType')}>
             <div className="segmented small">
@@ -424,18 +497,34 @@ function StudySettingsPlugin() {
               onChange={(e) => updateSettings({ termName: e.target.value })}
             />
           </Row>
+          <Row label={t('study.settingsTermStart')}>
+            <input
+              type="date"
+              value={settings.termStart}
+              onChange={(e) => e.target.value && updateSettings({ termStart: e.target.value })}
+            />
+          </Row>
+          <Row label={t('study.settingsTermEnd')}>
+            <input type="date" value={settings.termEnd} onChange={(e) => e.target.value && updateSettings({ termEnd: e.target.value })} />
+          </Row>
           <Row label={t('study.settingsTargetCredits')}>
             <Stepper value={settings.targetCredits} min={5} max={90} unit="ECTS" onChange={(v) => updateSettings({ targetCredits: v })} />
           </Row>
-          <Row label={t('study.settingsShowInCalendar')} hint={t('study.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(v) => updateSettings({ showInCalendar: v })}
-              label={t('study.settingsShowInCalendar')}
-            />
-          </Row>
         </div>
       </Group>
+      {deadlinesEnabled && (
+        <Group title={t('study.settingsDeadlinesTitle')} note={t('study.settingsDeadlinesNote')}>
+          <div className="set-card">
+            <Row label={t('study.settingsShowInCalendar')} hint={t('study.settingsShowInCalendarHint')}>
+              <Switch
+                checked={settings.showInCalendar}
+                onChange={(v) => updateSettings({ showInCalendar: v })}
+                label={t('study.settingsShowInCalendar')}
+              />
+            </Row>
+          </div>
+        </Group>
+      )}
     </div>
   );
 }
@@ -572,28 +661,42 @@ function GamesSettingsPlugin() {
 }
 
 function BirthdaysSettingsPlugin() {
-  const { settings, update } = useBirthdaySettings();
+  const { settings, update, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useBirthdaySettings();
+  const featureMeta = (id: BirthdayFeatureId): { label: string; hint: string; icon: string } => {
+    if (id === 'upcoming') {
+      return {
+        label: t('birthdays.viewUpcoming'),
+        hint: t('birthdays.featureHints.upcoming'),
+        icon: '🎂',
+      };
+    }
+    return {
+      label: t('birthdays.viewYear'),
+      hint: t('birthdays.featureHints.year'),
+      icon: '📅',
+    };
+  };
+  const featureItems: FeatureOrderItem<BirthdayFeatureId>[] = settings.featureOrder.map((id) => {
+    const meta = featureMeta(id);
+    return {
+      id,
+      label: meta.label,
+      hint: meta.hint,
+      icon: meta.icon,
+      basic: isBasicBirthdayFeature(id),
+      enabled: isBirthdayFeatureEnabled(settings, id),
+    };
+  });
   return (
     <div className="form">
-      <Group title={t('birthdays.defaultViewTitle')} note={t('birthdays.defaultViewNote')}>
-        <div className="set-card">
-          <Row label={t('birthdays.defaultViewLabel')} hint={t('birthdays.defaultViewHint')}>
-            <div className="segmented small" role="tablist" aria-label={t('birthdays.defaultViewLabel')}>
-              {BIRTHDAY_VIEWS.map((v: BirthdayView) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={settings.defaultView === v}
-                  className={settings.defaultView === v ? 'active' : ''}
-                  onClick={() => update({ defaultView: v })}
-                >
-                  {v === 'upcoming' ? t('birthdays.viewUpcoming') : t('birthdays.viewMonths')}
-                </button>
-              ))}
-            </div>
-          </Row>
-        </div>
+      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
+        <FeatureOrderList
+          items={featureItems}
+          ariaLabel={t('settings.features.sectionTitle')}
+          onToggle={setFeatureEnabled}
+          onMoveBy={moveFeatureInOrder}
+          onMoveTo={moveFeatureToIndex}
+        />
       </Group>
       <Group title={t('birthdays.settingsTitle')} note={t('birthdays.settingsNote')}>
         <div className="set-card">
@@ -672,37 +775,43 @@ function DeparturesSettingsPlugin() {
 }
 
 function FinanceSettingsPlugin() {
-  const { settings, updateSettings } = useFinanceSettings();
+  const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useFinanceSettings();
+  const allowanceEnabled = isFinanceFeatureEnabled(settings, 'allowance');
+  const featureItems: FeatureOrderItem<FinanceFeatureId>[] = financeFeatureOrderOf(settings).map((id) => ({
+    id,
+    label: t(`finance.${id}`),
+    hint: t(`finance.featureHints.${id}`),
+    icon: id === 'expenses' ? '🧾' : '🪙',
+    basic: isBasicFinanceFeature(id),
+    enabled: isFinanceFeatureEnabled(settings, id),
+  }));
   return (
     <div className="form">
-      <MiniAppMembersPicker appId="finance" />
-      <Group title={t('finance.settingsTitle')} note={t('finance.settingsNote')}>
-        <div className="set-card">
-          <Row label={t('finance.settingsDefaultTab')} hint={t('finance.settingsDefaultTabHint')}>
-            <div className="segmented small" role="tablist" aria-label={t('finance.settingsDefaultTab')}>
-              {(['expenses', 'allowance', 'chores'] as const).map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={settings.defaultTab === id}
-                  className={settings.defaultTab === id ? 'active' : ''}
-                  onClick={() => updateSettings({ defaultTab: id })}
-                >
-                  {t(`finance.${id}`)}
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Row label={t('finance.settingsShowInCalendar')} hint={t('finance.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-              label={t('finance.settingsShowInCalendar')}
-            />
-          </Row>
-        </div>
+      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
+        <FeatureOrderList
+          items={featureItems}
+          ariaLabel={t('settings.features.sectionTitle')}
+          onToggle={setFeatureEnabled}
+          onMoveBy={moveFeatureInOrder}
+          onMoveTo={moveFeatureToIndex}
+        />
       </Group>
+      {allowanceEnabled && (
+        <>
+          <MiniAppMembersPicker appId="finance" />
+          <Group title={t('finance.settingsAllowanceTitle')} note={t('finance.settingsAllowanceNote')}>
+            <div className="set-card">
+              <Row label={t('finance.settingsShowInCalendar')} hint={t('finance.settingsShowInCalendarHint')}>
+                <Switch
+                  checked={settings.showInCalendar}
+                  onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+                  label={t('finance.settingsShowInCalendar')}
+                />
+              </Row>
+            </div>
+          </Group>
+        </>
+      )}
     </div>
   );
 }
@@ -710,8 +819,47 @@ function FinanceSettingsPlugin() {
 function PreppingSettingsPlugin() {
   const { settings, updateSettings } = usePrepping();
   const { members } = useStore();
+  const moveFeatureInOrder = (id: PreppingFeatureId, delta: -1 | 1) => {
+    const order = [...settings.featureOrder];
+    const i = order.indexOf(id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    updateSettings({ featureOrder: order });
+  };
+  const moveFeatureToIndex = (id: PreppingFeatureId, targetIndex: number) => {
+    const order = [...settings.featureOrder];
+    const from = order.indexOf(id);
+    if (from < 0 || from === targetIndex || targetIndex < 0 || targetIndex >= order.length) return;
+    order.splice(from, 1);
+    order.splice(targetIndex, 0, id);
+    updateSettings({ featureOrder: order });
+  };
+  const featureItems: FeatureOrderItem<PreppingFeatureId>[] = settings.featureOrder.map((id) => ({
+    id,
+    label: t(`prepping.features.${id}.title`),
+    hint: t(`prepping.features.${id}.hint`),
+    icon: id === 'dashboard' ? '🛡️' : id === 'inventory' ? '📦' : '☑️',
+    basic: id === 'dashboard',
+    enabled: isPreppingFeatureEnabled(settings, id),
+  }));
+  const inventoryEnabled = isPreppingFeatureEnabled(settings, 'inventory');
+
   return (
     <div className="form">
+      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
+        <FeatureOrderList
+          items={featureItems}
+          ariaLabel={t('settings.features.sectionTitle')}
+          onToggle={(id, on) => {
+            if (id === 'dashboard') return;
+            updateSettings({ features: { ...settings.features, [id]: on } });
+          }}
+          onMoveBy={moveFeatureInOrder}
+          onMoveTo={moveFeatureToIndex}
+        />
+      </Group>
+
       <Group title={t('titles.prepping')} note={t('settings.miniAppNotes.prepping')}>
         <div className="set-card">
           <Row label={t('prepping.settingsTargetDays')} hint={t('prepping.settingsTargetDaysHint')}>
@@ -739,29 +887,33 @@ function PreppingSettingsPlugin() {
               onChange={(householdOverride) => updateSettings({ householdOverride })}
             />
           </Row>
-          <Row label={t('prepping.settingsExpiryWarn')} hint={t('prepping.settingsExpiryWarnHint')}>
-            <div className="segmented small" role="tablist" aria-label={t('prepping.settingsExpiryWarn')}>
-              {([14, 30, 60] as const).map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  role="tab"
-                  aria-selected={settings.expiryWarnDays === days}
-                  className={settings.expiryWarnDays === days ? 'active' : ''}
-                  onClick={() => updateSettings({ expiryWarnDays: days })}
-                >
-                  {days}d
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Row label={t('prepping.settingsShowInCalendar')} hint={t('prepping.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-              label={t('prepping.settingsShowInCalendar')}
-            />
-          </Row>
+          {inventoryEnabled && (
+            <>
+              <Row label={t('prepping.settingsExpiryWarn')} hint={t('prepping.settingsExpiryWarnHint')}>
+                <div className="segmented small" role="tablist" aria-label={t('prepping.settingsExpiryWarn')}>
+                  {([14, 30, 60] as const).map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      role="tab"
+                      aria-selected={settings.expiryWarnDays === days}
+                      className={settings.expiryWarnDays === days ? 'active' : ''}
+                      onClick={() => updateSettings({ expiryWarnDays: days })}
+                    >
+                      {days}d
+                    </button>
+                  ))}
+                </div>
+              </Row>
+              <Row label={t('prepping.settingsShowInCalendar')} hint={t('prepping.settingsShowInCalendarHint')}>
+                <Switch
+                  checked={settings.showInCalendar}
+                  onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+                  label={t('prepping.settingsShowInCalendar')}
+                />
+              </Row>
+            </>
+          )}
         </div>
       </Group>
     </div>
@@ -770,64 +922,115 @@ function PreppingSettingsPlugin() {
 
 function FlatshareSettingsPlugin() {
   const { settings, updateSettings } = useFlatshare();
+  const moveFeatureInOrder = (id: FlatshareFeatureId, delta: -1 | 1) => {
+    const order = [...settings.featureOrder];
+    const i = order.indexOf(id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    updateSettings({ featureOrder: order });
+  };
+  const moveFeatureToIndex = (id: FlatshareFeatureId, targetIndex: number) => {
+    const order = [...settings.featureOrder];
+    const from = order.indexOf(id);
+    if (from < 0 || from === targetIndex || targetIndex < 0 || targetIndex >= order.length) return;
+    order.splice(from, 1);
+    order.splice(targetIndex, 0, id);
+    updateSettings({ featureOrder: order });
+  };
+  const featureItems: FeatureOrderItem<FlatshareFeatureId>[] = settings.featureOrder.map((id) => ({
+    id,
+    label: t(`flatshare.features.${id}.title`),
+    hint: t(`flatshare.features.${id}.hint`),
+    icon: id === 'board' ? '📌' : '🧽',
+    basic: id === 'board',
+    enabled: isFlatshareFeatureEnabled(settings, id),
+  }));
+  const cleaningEnabled = isFlatshareFeatureEnabled(settings, 'cleaning');
+
   return (
     <div className="form">
       <MiniAppMembersPicker appId="flatshare" />
-      <Group title={t('titles.flatshare')} note={t('settings.miniAppNotes.flatshare')}>
-        <div className="set-card">
-          <Row label={t('flatshare.settingsAssignMode')} hint={t('flatshare.settingsAssignModeHint')}>
-            <div className="segmented small" role="tablist" aria-label={t('flatshare.settingsAssignMode')}>
-              {(['fairness', 'rotation'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  role="tab"
-                  aria-selected={settings.assignMode === mode}
-                  className={settings.assignMode === mode ? 'active' : ''}
-                  onClick={() => updateSettings({ assignMode: mode })}
-                >
-                  {t(`flatshare.assignModes.${mode}`)}
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Row label={t('flatshare.settingsFairnessWindow')} hint={t('flatshare.settingsFairnessWindowHint')}>
-            <div className="segmented small" role="tablist" aria-label={t('flatshare.settingsFairnessWindow')}>
-              {([30, 90, 0] as const).map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  role="tab"
-                  aria-selected={settings.fairnessWindowDays === days}
-                  className={settings.fairnessWindowDays === days ? 'active' : ''}
-                  onClick={() => updateSettings({ fairnessWindowDays: days })}
-                >
-                  {days === 0 ? t('flatshare.windowAll') : t('flatshare.windowDays', { n: days })}
-                </button>
-              ))}
-            </div>
-          </Row>
-          <Row label={t('flatshare.settingsShowInCalendar')} hint={t('flatshare.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-              label={t('flatshare.settingsShowInCalendar')}
-            />
-          </Row>
-        </div>
+      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
+        <FeatureOrderList
+          items={featureItems}
+          ariaLabel={t('settings.features.sectionTitle')}
+          onToggle={(id, on) => {
+            if (id === 'board') return;
+            updateSettings({ features: { ...settings.features, [id]: on } });
+          }}
+          onMoveBy={moveFeatureInOrder}
+          onMoveTo={moveFeatureToIndex}
+        />
       </Group>
+      {cleaningEnabled && (
+        <Group title={t('flatshare.tabs.cleaning')} note={t('settings.miniAppNotes.flatshare')}>
+          <div className="set-card">
+            <Row label={t('flatshare.settingsAssignMode')} hint={t('flatshare.settingsAssignModeHint')}>
+              <div className="segmented small" role="tablist" aria-label={t('flatshare.settingsAssignMode')}>
+                {(['fairness', 'rotation'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="tab"
+                    aria-selected={settings.assignMode === mode}
+                    className={settings.assignMode === mode ? 'active' : ''}
+                    onClick={() => updateSettings({ assignMode: mode })}
+                  >
+                    {t(`flatshare.assignModes.${mode}`)}
+                  </button>
+                ))}
+              </div>
+            </Row>
+            <Row label={t('flatshare.settingsFairnessWindow')} hint={t('flatshare.settingsFairnessWindowHint')}>
+              <div className="segmented small" role="tablist" aria-label={t('flatshare.settingsFairnessWindow')}>
+                {([30, 90, 0] as const).map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    role="tab"
+                    aria-selected={settings.fairnessWindowDays === days}
+                    className={settings.fairnessWindowDays === days ? 'active' : ''}
+                    onClick={() => updateSettings({ fairnessWindowDays: days })}
+                  >
+                    {days === 0 ? t('flatshare.windowAll') : t('flatshare.windowDays', { n: days })}
+                  </button>
+                ))}
+              </div>
+            </Row>
+            <Row label={t('flatshare.settingsShowInCalendar')} hint={t('flatshare.settingsShowInCalendarHint')}>
+              <Switch
+                checked={settings.showInCalendar}
+                onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+                label={t('flatshare.settingsShowInCalendar')}
+              />
+            </Row>
+          </div>
+        </Group>
+      )}
     </div>
   );
 }
 
 function AppsSettingsPlugin() {
-  const [isHome, setIsHome] = useState(true);
-  const appsSettings = useAppsSettings();
+  const [isHome, setIsHome] = useState<boolean | null>(null);
   useEffect(() => {
     if (!isNative) return;
-    isDefaultLauncher()
-      .then(setIsHome)
-      .catch(() => {});
+    const check = () => {
+      isDefaultLauncher()
+        .then(setIsHome)
+        .catch(() => {});
+    };
+    check();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', check);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', check);
+    };
   }, []);
 
   if (!isNative) return null;
@@ -836,37 +1039,17 @@ function AppsSettingsPlugin() {
     <div className="form">
       <Group title={t('titles.apps')}>
         <div className="set-card">
-          <Row label={t('apps.defaultViewTitle')} hint={t('apps.defaultViewHint')}>
-            <div className="segmented small" role="tablist" aria-label={t('apps.defaultViewTitle')}>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={appsSettings.defaultView === 'all'}
-                className={appsSettings.defaultView === 'all' ? 'active' : ''}
-                onClick={() => updateAppsSettings({ defaultView: 'all' })}
-              >
-                {t('apps.tabAll')}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={appsSettings.defaultView === 'categories'}
-                className={appsSettings.defaultView === 'categories' ? 'active' : ''}
-                onClick={() => updateAppsSettings({ defaultView: 'categories' })}
-              >
-                {t('apps.tabCategories')}
-              </button>
-            </div>
+          <Row label={t('apps.defaultLauncherTitle')} hint={isHome ? t('apps.isHomeHint') : t('apps.notHome')}>
+            <button
+              type="button"
+              className={isHome ? 'btn' : 'btn primary'}
+              onClick={() => void openAndroidSettings('home').catch(() => {})}
+            >
+              {isHome ? t('apps.changeHome') : t('apps.setHome')}
+            </button>
           </Row>
-          {isNative && !isHome && (
-            <Row label={t('apps.setHome')} hint={t('apps.notHome')}>
-              <button type="button" className="btn primary" onClick={() => openAndroidSettings('home')}>
-                {t('apps.setHome')}
-              </button>
-            </Row>
-          )}
           <Row label={t('apps.systemSettings')}>
-            <button type="button" className="btn" onClick={() => openAndroidSettings()}>
+            <button type="button" className="btn" onClick={() => void openAndroidSettings().catch(() => {})}>
               {t('apps.systemSettings')}
             </button>
           </Row>
@@ -881,7 +1064,6 @@ function TimerSettingsPlugin() {
   const settings = useTimerSettings();
   return (
     <div className="form">
-      <MiniAppMembersPicker appId="timer" />
       <Group title={t('timer.settingsTitle')} note={t('timer.settingsNote')}>
         <div className="set-card">
           <Row label={t('timer.settingsDefaultCat')} hint={t('timer.settingsDefaultCatHint')}>

@@ -68,9 +68,12 @@ export function TimetableWidget({ size }: WidgetProps) {
   );
   if (kids.length === 0)
     return (
-      <Empty action={t('dashboard.setUp')} onAction={() => openSettings('miniapp:timetable')}>
-        {t('dashboard.noTimetable')}
-      </Empty>
+      <div className={`dw-tt ${size}`}>
+        <Head icon="🎒" iconName="timetable" title={t('dashboard.school')} />
+        <Empty action={t('dashboard.setUp')} onAction={() => openSettings('miniapp:timetable')}>
+          {t('dashboard.noTimetable')}
+        </Empty>
+      </div>
     );
   const { day, offToday } = nextSchoolDay(now, marks, freeByDay, kids);
   const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -80,6 +83,7 @@ export function TimetableWidget({ size }: WidgetProps) {
     <div className={`dw-tt ${size}`}>
       <Head
         icon="🎒"
+        iconName="timetable"
         title={size === 's' ? (day?.label ?? t('dashboard.school')) : t('dashboard.timetableDay', { day: day?.label ?? '–' })}
       />
       {offToday && size !== 's' && <div className="dw-note">🏖️ {t('dashboard.offToday', { name: offToday })}</div>}

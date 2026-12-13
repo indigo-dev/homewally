@@ -14,9 +14,8 @@ interface Props {
   onClose: () => void;
 }
 
-const LIGHT_TILES = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-const DARK_TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>';
+const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 const TRAFFIC_COLORS: Record<TrafficLevel, string> = {
   free: '#16a34a',
@@ -37,23 +36,10 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
       attributionControl: true,
     });
 
-    const isDark = () => document.documentElement.dataset.mode === 'dark';
-    let tileLayer = L.tileLayer(isDark() ? DARK_TILES : LIGHT_TILES, {
+    L.tileLayer(OSM_TILES, {
       attribution: TILE_ATTR,
-      subdomains: 'abcd',
       maxZoom: 19,
     }).addTo(map);
-
-    const obs = new MutationObserver(() => {
-      const nextUrl = isDark() ? DARK_TILES : LIGHT_TILES;
-      tileLayer.remove();
-      tileLayer = L.tileLayer(nextUrl, {
-        attribution: TILE_ATTR,
-        subdomains: 'abcd',
-        maxZoom: 19,
-      }).addTo(map);
-    });
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mode'] });
 
     const allPoints: L.LatLngExpression[] = [];
 
@@ -178,7 +164,6 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
 
     return () => {
       window.clearTimeout(resizeTimer);
-      obs.disconnect();
       map.remove();
     };
   }, [journey, road, route]);

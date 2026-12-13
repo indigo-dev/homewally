@@ -5,9 +5,11 @@ import {
   allowanceEntries,
   allowanceTimeline,
   centsFromInput,
+  completeAdHocChore,
   completeChore,
   currentAllowance,
   daysBetweenYmd,
+  defaultFinanceFeature,
   expandAllowanceCalendar,
   expenseBalances,
   expenseGroupKey,
@@ -15,15 +17,19 @@ import {
   firstOpenSettlement,
   financeSettingsStore,
   financeStore,
+  isBasicFinanceFeature,
+  isFinanceFeatureEnabled,
   nextAllowanceForPlan,
   openChoreBonusByMember,
   paidThisMonthCents,
   payAllChoresForMember,
   pruneFinanceMember,
+  resolvedExpenseGroups,
   setAllowancePaid,
   setChoreLogPaid,
   suggestedSettlements,
   undoPayChores,
+  visibleFinanceFeatures,
   type AllowancePlan,
   type Expense,
   type FinancePerson,
@@ -200,4 +206,33 @@ it('keeps opposite debts in identically named groups visible in the dashboard', 
   const paid = { ...expense(sam, [anna], 300, true), splidGroupId: 'a', group: 'Trip' };
   expect(firstOpenSettlement([a, paid, b], [])).toEqual({ from: anna, to: sam, cents: 300, group: 'Trip · b' });
   expect(firstOpenSettlement([a, paid], [])).toBeUndefined();
+});
+
+it('resolves first-class expense groups, logs sporadic chores, and supports modular finance features', () => {
+  const grp = { id: 'g-home', name: 'Haushalt', icon: '🏠', memberIds: ['a', 's'] };
+  financeStore.restore({
+    groups: [grp],
+    expenses: [{ ...expense(anna, [anna, sam], 2000), group: 'Haushalt' }],
+    splidGroups: [{ inviteCode: 'ABC123DEF', groupId: 'sp1', groupName: 'Urlaub' }],
+  });
+  const resolved = resolvedExpenseGroups(financeStore.get());
+  expect(resolved).toHaveLength(2);
+  expect(resolved.find((g) => g.name === 'Haushalt')).toMatchObject({ icon: '🏠', memberIds: ['a', 's'], splidId: null });
+  expect(resolved.find((g) => g.splidId === 'sp1')).toMatchObject({ name: 'Urlaub', icon: '✈️', inviteCode: 'ABC123DEF' });
+
+  // Pruning a member removes them from group participants
+  pruneFinanceMember('a');
+  expect(financeStore.get().groups?.[0].memberIds).toEqual(['s']);
+
+  // Sporadic one-off chore logging
+  const adhoc = completeAdHocChore('Auto waschen', 500, '🚗', 's', '2026-12-13');
+  expect(adhoc).toMatchObject({ title: 'Auto waschen', cents: 500, icon: '🚗', memberId: 's' });
+  expect(openChoreBonusByMember(financeStore.get().choreLogs).get('s')).toEqual({ cents: 500, count: 1 });
+
+  // Modular feature order & legacy defaultTab migration
+  financeSettingsStore.restore({ defaultTab: 'allowance', showInCalendar: true });
+  expect(isBasicFinanceFeature('expenses')).toBe(true);
+  expect(isFinanceFeatureEnabled(financeSettingsStore.get(), 'allowance')).toBe(true);
+  expect(visibleFinanceFeatures(financeSettingsStore.get())).toEqual(['allowance', 'expenses']);
+  expect(defaultFinanceFeature(financeSettingsStore.get())).toBe('allowance');
 });

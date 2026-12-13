@@ -56,6 +56,8 @@ export function Forecast({ data, now }: { data: WeatherData; now: Date }) {
     );
   };
 
+  const dayHours = useMemo(() => data.hours.filter((h) => h.time.startsWith(day.date)), [data.hours, day.date]);
+
   if (!day || !hour) return null;
   const when = isNow
     ? t('weather.now')
@@ -66,8 +68,8 @@ export function Forecast({ data, now }: { data: WeatherData; now: Date }) {
       <NowCard data={data} now={now} today={days[0]} />
       <Timeline hours={hours} selected={hour.time} onSelect={setHourSel} isToday={dayIdx === 0} today={today} day={day} />
       <div className="wx-tiles" aria-label={t('weather.valuesFor', { when })}>
-        <WindTile hour={hour} day={day} when={isNow ? null : when} />
-        <PrecipTile hour={hour} day={day} when={isNow ? null : when} />
+        <WindTile hour={hour} day={day} hours={dayHours} when={isNow ? null : when} />
+        <PrecipTile hour={hour} day={day} hours={dayHours} when={isNow ? null : when} />
         <AirTile hour={hour} data={data} when={isNow ? null : when} />
         <SunTile day={day} at={isNow ? now : new Date(hour.time)} />
         <UvTile hour={hour} day={day} data={data} when={isNow ? null : when} />

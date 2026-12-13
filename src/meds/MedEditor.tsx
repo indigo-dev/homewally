@@ -126,6 +126,7 @@ export function MedEditor({
         </div>
 
         <div className="event-editor-body">
+          {/* 1. Priority: Name & Dosage */}
           <div className="event-editor-grid">
             <label className="event-field">
               <span>{t('meds.nameLabel')}</span>
@@ -137,7 +138,155 @@ export function MedEditor({
             </label>
           </div>
 
+          {/* 2. Priority: Person */}
+          {members.length > 0 && (
+            <div className="event-field">
+              <span>{t('meds.personLabel')}</span>
+              <div className="med-member-pills" role="group" aria-label={t('meds.personLabel')}>
+                <button
+                  type="button"
+                  className={`chip ${memberId === '' ? 'on' : 'off'}`}
+                  aria-pressed={memberId === ''}
+                  onClick={() => setMemberId('')}
+                >
+                  {t('meds.personNone')}
+                </button>
+                {members.map((m) => {
+                  const on = memberId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`chip ${on ? 'on' : 'off'}`}
+                      style={{
+                        borderColor: on ? m.color : undefined,
+                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
+                      }}
+                      aria-pressed={on}
+                      onClick={() => setMemberId(m.id)}
+                    >
+                      <Avatar member={m} size={26} ring={false} />
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 3. Priority: Schedule & Time of day */}
           <div className="event-field">
+            <span>{t('meds.scheduleKind')}</span>
+            <div className="segmented">
+              <button type="button" className={kind === 'daily' ? 'active' : ''} onClick={() => setKind('daily')}>
+                {t('meds.kindRegular')}
+              </button>
+              <button type="button" className={kind === 'prn' ? 'active' : ''} onClick={() => setKind('prn')}>
+                {t('meds.kindPrn')}
+              </button>
+            </div>
+          </div>
+
+          {kind === 'daily' && (
+            <>
+              <div className="event-field">
+                <span>{t('meds.slotsLabel')}</span>
+                <div className="med-slot-grid">
+                  {MED_SLOTS.map((s) => {
+                    const on = slots.includes(s);
+                    return (
+                      <div key={s} className={`med-slot-pick ${on ? 'on' : ''}`}>
+                        <button type="button" className="med-slot-btn" aria-pressed={on} onClick={() => toggleSlot(s)}>
+                          {t(`meds.slots.${s}`)}
+                        </button>
+                        {on && (
+                          <input
+                            type="time"
+                            className="med-slot-time"
+                            value={times[s] ?? DEFAULT_SLOT_TIMES[s]}
+                            onChange={(e) => setTimes((cur) => ({ ...cur, [s]: e.target.value }))}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="event-field">
+                <span>{t('meds.weekdaysLabel')}</span>
+                <div className="med-days-row">
+                  {WEEKDAYS.map((d) => {
+                    const active = days.length === 0 || days.includes(d);
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        className={`chip ${active ? 'on' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => toggleDay(d)}
+                      >
+                        {t(`meds.weekdays.d${d}`)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <small className="muted">{days.length === 0 ? t('meds.everyDay') : t('meds.selectedDays')}</small>
+              </div>
+            </>
+          )}
+
+          {/* 4. Priority: Stock tracking (fields always visible, inactive when unchecked) */}
+          <div className="med-stock-box">
+            <label className="med-stock-toggle">
+              <input type="checkbox" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} />
+              <span>📦 {t('meds.trackStock')}</span>
+            </label>
+            <div className={`event-editor-grid med-stock-grid ${trackStock ? '' : 'is-disabled'}`}>
+              <label className="event-field">
+                <span>{t('meds.stockRemaining')}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={0.5}
+                  disabled={!trackStock}
+                  value={remaining}
+                  onChange={(e) => setRemaining(e.target.value)}
+                />
+              </label>
+              <label className="event-field">
+                <span>{t('meds.stockPerDose')}</span>
+                <input
+                  type="number"
+                  min={0.5}
+                  step={0.5}
+                  disabled={!trackStock}
+                  value={perDose}
+                  onChange={(e) => setPerDose(e.target.value)}
+                />
+              </label>
+              <label className="event-field">
+                <span>{t('meds.stockLowAt')}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  disabled={!trackStock}
+                  value={lowThreshold}
+                  onChange={(e) => setLowThreshold(e.target.value)}
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* 5. Priority: Notes */}
+          <label className="event-field">
+            <span>{t('calendar.local.notesLabel')}</span>
+            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('meds.notesPlaceholder')} />
+          </label>
+
+          {/* 6. Lowest priority: Appearance (icon / pill designer & color) */}
+          <div className="event-field med-appearance-sec">
             <div className="med-visual-head">
               <span>{t('meds.iconAndColor')}</span>
               <div className="segmented small" role="tablist" aria-label={t('meds.iconAndColor')}>
@@ -359,130 +508,6 @@ export function MedEditor({
               </div>
             )}
           </div>
-
-          {members.length > 0 && (
-            <div className="event-field">
-              <span>{t('meds.personLabel')}</span>
-              <div className="med-member-pills" role="group" aria-label={t('meds.personLabel')}>
-                <button
-                  type="button"
-                  className={`chip ${memberId === '' ? 'on' : 'off'}`}
-                  aria-pressed={memberId === ''}
-                  onClick={() => setMemberId('')}
-                >
-                  {t('meds.personNone')}
-                </button>
-                {members.map((m) => {
-                  const on = memberId === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`chip ${on ? 'on' : 'off'}`}
-                      style={{
-                        borderColor: on ? m.color : undefined,
-                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
-                      }}
-                      aria-pressed={on}
-                      onClick={() => setMemberId(m.id)}
-                    >
-                      <Avatar member={m} size={26} ring={false} />
-                      {m.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <div className="event-field">
-            <span>{t('meds.scheduleKind')}</span>
-            <div className="segmented">
-              <button type="button" className={kind === 'daily' ? 'active' : ''} onClick={() => setKind('daily')}>
-                {t('meds.kindRegular')}
-              </button>
-              <button type="button" className={kind === 'prn' ? 'active' : ''} onClick={() => setKind('prn')}>
-                {t('meds.kindPrn')}
-              </button>
-            </div>
-          </div>
-
-          {kind === 'daily' && (
-            <>
-              <div className="event-field">
-                <span>{t('meds.slotsLabel')}</span>
-                <div className="med-slot-grid">
-                  {MED_SLOTS.map((s) => {
-                    const on = slots.includes(s);
-                    return (
-                      <div key={s} className={`med-slot-pick ${on ? 'on' : ''}`}>
-                        <button type="button" className="med-slot-btn" aria-pressed={on} onClick={() => toggleSlot(s)}>
-                          {t(`meds.slots.${s}`)}
-                        </button>
-                        {on && (
-                          <input
-                            type="time"
-                            className="med-slot-time"
-                            value={times[s] ?? DEFAULT_SLOT_TIMES[s]}
-                            onChange={(e) => setTimes((cur) => ({ ...cur, [s]: e.target.value }))}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="event-field">
-                <span>{t('meds.weekdaysLabel')}</span>
-                <div className="med-days-row">
-                  {WEEKDAYS.map((d) => {
-                    const active = days.length === 0 || days.includes(d);
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        className={`chip ${active ? 'on' : ''}`}
-                        aria-pressed={active}
-                        onClick={() => toggleDay(d)}
-                      >
-                        {t(`meds.weekdays.d${d}`)}
-                      </button>
-                    );
-                  })}
-                </div>
-                <small className="muted">{days.length === 0 ? t('meds.everyDay') : t('meds.selectedDays')}</small>
-              </div>
-            </>
-          )}
-
-          <div className="med-stock-box">
-            <label className="med-stock-toggle">
-              <input type="checkbox" checked={trackStock} onChange={(e) => setTrackStock(e.target.checked)} />
-              <span>📦 {t('meds.trackStock')}</span>
-            </label>
-            {trackStock && (
-              <div className="event-editor-grid med-stock-grid">
-                <label className="event-field">
-                  <span>{t('meds.stockRemaining')}</span>
-                  <input type="number" min={0} step={0.5} value={remaining} onChange={(e) => setRemaining(e.target.value)} />
-                </label>
-                <label className="event-field">
-                  <span>{t('meds.stockPerDose')}</span>
-                  <input type="number" min={0.5} step={0.5} value={perDose} onChange={(e) => setPerDose(e.target.value)} />
-                </label>
-                <label className="event-field">
-                  <span>{t('meds.stockLowAt')}</span>
-                  <input type="number" min={0} step={1} value={lowThreshold} onChange={(e) => setLowThreshold(e.target.value)} />
-                </label>
-              </div>
-            )}
-          </div>
-
-          <label className="event-field">
-            <span>{t('calendar.local.notesLabel')}</span>
-            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('meds.notesPlaceholder')} />
-          </label>
         </div>
 
         <div className="event-editor-foot">

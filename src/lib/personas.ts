@@ -58,7 +58,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       departures: true,
       weather: true,
       frame: true,
-      apps: true,
     },
     highlights: ['🎒', '🍽️', '🗑️', '🚆', '🎮'],
     layout: [
@@ -92,7 +91,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       departures: true,
       weather: true,
       frame: true,
-      apps: true,
     },
     highlights: ['📅', '📌', '🚆', '🍽️', '🛒'],
     layout: [
@@ -125,7 +123,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       departures: false,
       weather: true,
       frame: true,
-      apps: true,
     },
     highlights: ['🌸', '💊', '🍽️', '🖼️', '⛅'],
     layout: [
@@ -159,7 +156,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       departures: true,
       weather: true,
       frame: true,
-      apps: true,
     },
     highlights: ['🎓', '🚆', '📌', '🍽️', '📅'],
     layout: [
@@ -192,7 +188,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       departures: false,
       weather: true,
       frame: true,
-      apps: true,
     },
     highlights: ['🏋️', '🍽️', '🌿', '☀️', '📌'],
     layout: [
@@ -226,7 +221,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       departures: true,
       weather: true,
       frame: true,
-      apps: true,
     },
     highlights: ['💊', '🎂', '🚆', '🖼️', '🎮'],
     layout: [

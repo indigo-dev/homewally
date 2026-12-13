@@ -1,4 +1,5 @@
 import { isRecord, persisted, storage, usePersisted } from '../lib/persisted';
+import { isNative } from '../native/launcher';
 import { bundledWapp, loadBundledWapp } from '../wapps/catalog';
 import type { MiniAppManifest, MiniAppPermission } from './manifest';
 import type { WidgetSnapshot } from './sdk';
@@ -19,8 +20,7 @@ export type ToggleableBuiltInId =
   | 'prepping'
   | 'flatshare'
   | 'weather'
-  | 'frame'
-  | 'apps';
+  | 'frame';
 export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = [
   'todos',
   'shopping',
@@ -38,7 +38,6 @@ export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = [
   'flatshare',
   'weather',
   'frame',
-  'apps',
 ];
 /** Specialized Mini-Apps that start disabled on fresh installs until enabled or activated via a Persona Template. */
 const DEFAULT_DISABLED_BUILTINS: ReadonlySet<ToggleableBuiltInId> = new Set([
@@ -197,6 +196,7 @@ export function pruneMiniAppsMember(memberId: string) {
 
 export function isBuiltInMiniAppEnabled(id: string, state: MiniAppsState, schoolEnabled: boolean, gamesEnabled: boolean): boolean {
   if (id === 'dashboard' || id === 'calendar') return true;
+  if (id === 'apps') return isNative;
   if (id === 'timetable') return schoolEnabled;
   if (id === 'games') return gamesEnabled;
   if ((TOGGLEABLE_BUILTIN_IDS as readonly string[]).includes(id)) {

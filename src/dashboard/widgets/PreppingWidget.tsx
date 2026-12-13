@@ -90,7 +90,7 @@ function PreppingView({
   if (!hasData) {
     return (
       <div className="w-prep">
-        <Head icon="🛡️" title={t('nav.prepping')} />
+        <Head icon="🛡️" iconName="prepping" title={t('nav.prepping')} />
         <Empty action={t('prepping.loadStarterBtn')} onAction={onOpen}>
           {t('prepping.widgetEmpty')}
         </Empty>
@@ -104,7 +104,7 @@ function PreppingView({
   if (size === 's') {
     return (
       <div className="w-prep w-prep-s">
-        <Head icon="🛡️" title={t('nav.prepping')} />
+        <Head icon="🛡️" iconName="prepping" title={t('nav.prepping')} />
         <div className="w-prep-body">
           <div className="w-prep-hero">
             <span className={`w-prep-big ${scoreTone}`}>{readiness.scorePct}%</span>
@@ -127,6 +127,7 @@ function PreppingView({
       <div className="w-prep w-prep-m">
         <Head
           icon="🛡️"
+          iconName="prepping"
           title={t('nav.prepping')}
           meta={alertCount > 0 ? <span className="w-prep-alert-pill">⚠ {alertCount}</span> : undefined}
         />
@@ -165,6 +166,7 @@ function PreppingView({
     <div className={`w-prep w-prep-${size}`}>
       <Head
         icon="🛡️"
+        iconName="prepping"
         title={t('nav.prepping')}
         meta={
           <span className={`w-prep-score-pill ${scoreTone}`}>

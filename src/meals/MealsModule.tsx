@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { OverlayToast } from '../components/OverlayToast';
 import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
@@ -44,6 +45,12 @@ export function MealsModule() {
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState<MealTag | 'all' | 'fav' | 'mine'>('all');
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3400);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
   const recipes = useMemo(() => allRecipes(state, lang), [state, lang]);
   const recipeById = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
@@ -387,12 +394,9 @@ export function MealsModule() {
       </div>
 
       {toast && (
-        <div className="meal-toast" role="status">
-          <span>{toast}</span>
-          <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={() => setToast(null)}>
-            ✕
-          </button>
-        </div>
+        <OverlayToast tone="ok" onClose={() => setToast(null)}>
+          {toast}
+        </OverlayToast>
       )}
 
       <div className={`meal-scroll ${tab === 'week' ? 'is-hcal' : ''}`}>
@@ -425,25 +429,6 @@ export function MealsModule() {
                     {t('common.today')}
                   </button>
                 )}
-              </div>
-
-              <div className="meal-day-pills" role="tablist" aria-label={t('meals.tabWeek')}>
-                {weekDays.map((day, idx) => (
-                  <button
-                    key={day.ymd}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeDayIdx === idx}
-                    className={`meal-day-pill ${activeDayIdx === idx ? 'on' : ''} ${day.isToday ? 'today' : ''}`}
-                    onClick={() => {
-                      centerCard(idx);
-                      haptic('tap');
-                    }}
-                  >
-                    <span>{fmt(day.date, { weekday: 'short' })}</span>
-                    <small>{day.date.getDate()}</small>
-                  </button>
-                ))}
               </div>
 
               <div className="meal-hcal-nav">

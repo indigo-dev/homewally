@@ -44,6 +44,25 @@ export type FlatshareAssignMode = 'rotation' | 'fairness';
 export type FlatsharePresence = 'home' | 'uni' | 'focus' | 'away' | 'guests';
 export const FLATSHARE_PRESENCES: readonly FlatsharePresence[] = ['home', 'uni', 'focus', 'away', 'guests'];
 
+export const FLATSHARE_NOTE_COLORS = ['amber', 'rose', 'sky', 'emerald', 'violet'] as const;
+export type FlatshareNoteColor = (typeof FLATSHARE_NOTE_COLORS)[number];
+
+export type FlatshareFeatureId = 'board' | 'cleaning';
+export const FLATSHARE_FEATURE_ORDER: readonly FlatshareFeatureId[] = ['board', 'cleaning'];
+
+export interface FlatshareFeatures {
+  cleaning: boolean;
+}
+
+export interface FlatshareNote {
+  id: string;
+  text: string;
+  color: FlatshareNoteColor;
+  authorId?: string;
+  pinned?: boolean;
+  createdAt: number;
+}
+
 export interface FlatshareTask {
   id: string;
   title: string;
@@ -104,6 +123,8 @@ export interface FlatshareState {
   logs: FlatshareLog[];
   supplies: FlatshareSupply[];
   rules: FlatshareRule[];
+  /** Post-it notes pinned on the central WG board */
+  notes: FlatshareNote[];
   /** memberId -> current flat presence status */
   presence: Record<string, FlatsharePresence>;
 }
@@ -113,11 +134,16 @@ export interface FlatshareSettings {
   showInCalendar: boolean;
   /** Window in days used to calculate fairness leaderboard (30 or 90, 0 = all time) */
   fairnessWindowDays: 30 | 90 | 0;
+  /** Modular Wapp features (`board` is Basic and always on) */
+  features: FlatshareFeatures;
+  /** Order of enabled views; first enabled entry is the start view */
+  featureOrder: FlatshareFeatureId[];
 }
 
 const ICON_SET = new Set<string>(FLATSHARE_ICONS);
 const FREQ_SET = new Set<string>(FLATSHARE_FREQUENCIES);
 const PRESENCE_SET = new Set<string>(FLATSHARE_PRESENCES);
+const NOTE_COLOR_SET = new Set<string>(FLATSHARE_NOTE_COLORS);
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -127,6 +153,7 @@ export function defaultFlatshareState(): FlatshareState {
     logs: [],
     supplies: [],
     rules: [],
+    notes: [],
     presence: {},
   };
 }
@@ -136,7 +163,22 @@ export function defaultFlatshareSettings(): FlatshareSettings {
     assignMode: 'fairness',
     showInCalendar: true,
     fairnessWindowDays: 30,
+    features: { cleaning: true },
+    featureOrder: [...FLATSHARE_FEATURE_ORDER],
   };
+}
+
+export function isFlatshareFeatureEnabled(settings: FlatshareSettings, id: FlatshareFeatureId): boolean {
+  if (id === 'board') return true;
+  return settings.features[id];
+}
+
+export function enabledFlatshareFeatures(settings: FlatshareSettings): FlatshareFeatureId[] {
+  return settings.featureOrder.filter((id) => isFlatshareFeatureEnabled(settings, id));
+}
+
+export function defaultFlatshareFeature(settings: FlatshareSettings): FlatshareFeatureId {
+  return enabledFlatshareFeatures(settings)[0] ?? 'board';
 }
 
 export function frequencyDays(freq: FlatshareFrequency): number {
@@ -244,19 +286,36 @@ function sanitizeRule(raw: unknown): FlatshareRule | null {
   };
 }
 
+function sanitizeNote(raw: unknown): FlatshareNote | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
+  const text = typeof raw.text === 'string' ? raw.text.trim() : '';
+  if (!text) return null;
+  const color: FlatshareNoteColor =
+    typeof raw.color === 'string' && NOTE_COLOR_SET.has(raw.color) ? (raw.color as FlatshareNoteColor) : 'amber';
+  return {
+    id: raw.id,
+    text,
+    color,
+    authorId: typeof raw.authorId === 'string' && raw.authorId ? raw.authorId : undefined,
+    pinned: raw.pinned === true,
+    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+  };
+}
+
 function parseState(raw: unknown): FlatshareState {
   if (!isRecord(raw)) return defaultFlatshareState();
   const tasks = Array.isArray(raw.tasks) ? raw.tasks.map(sanitizeTask).filter((x): x is FlatshareTask => !!x) : [];
   const logs = Array.isArray(raw.logs) ? raw.logs.map(sanitizeLog).filter((x): x is FlatshareLog => !!x) : [];
   const supplies = Array.isArray(raw.supplies) ? raw.supplies.map(sanitizeSupply).filter((x): x is FlatshareSupply => !!x) : [];
   const rules = Array.isArray(raw.rules) ? raw.rules.map(sanitizeRule).filter((x): x is FlatshareRule => !!x) : [];
+  const notes = Array.isArray(raw.notes) ? raw.notes.map(sanitizeNote).filter((x): x is FlatshareNote => !!x) : [];
   const presence: Record<string, FlatsharePresence> = {};
   if (isRecord(raw.presence)) {
     for (const [k, v] of Object.entries(raw.presence)) {
       if (k && typeof v === 'string' && PRESENCE_SET.has(v)) presence[k] = v as FlatsharePresence;
     }
   }
-  return { tasks, logs, supplies, rules, presence };
+  return { tasks, logs, supplies, rules, notes, presence };
 }
 
 function parseSettings(raw: unknown): FlatshareSettings {
@@ -265,7 +324,25 @@ function parseSettings(raw: unknown): FlatshareSettings {
   const assignMode: FlatshareAssignMode = raw.assignMode === 'rotation' ? 'rotation' : 'fairness';
   const showInCalendar = typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar;
   const fairnessWindowDays: 30 | 90 | 0 = raw.fairnessWindowDays === 90 ? 90 : raw.fairnessWindowDays === 0 ? 0 : 30;
-  return { assignMode, showInCalendar, fairnessWindowDays };
+  const rawFeatures = isRecord(raw.features) ? raw.features : {};
+  const features: FlatshareFeatures = {
+    cleaning: typeof rawFeatures.cleaning === 'boolean' ? rawFeatures.cleaning : def.features.cleaning,
+  };
+  const validOrder = new Set<string>(FLATSHARE_FEATURE_ORDER);
+  const seen = new Set<FlatshareFeatureId>();
+  const featureOrder: FlatshareFeatureId[] = [];
+  if (Array.isArray(raw.featureOrder)) {
+    for (const id of raw.featureOrder) {
+      if (typeof id === 'string' && validOrder.has(id) && !seen.has(id as FlatshareFeatureId)) {
+        seen.add(id as FlatshareFeatureId);
+        featureOrder.push(id as FlatshareFeatureId);
+      }
+    }
+  }
+  for (const id of FLATSHARE_FEATURE_ORDER) {
+    if (!seen.has(id)) featureOrder.push(id);
+  }
+  return { assignMode, showInCalendar, fairnessWindowDays, features, featureOrder };
 }
 
 export const flatshareStore = persisted<FlatshareState>(KEY, parseState);
@@ -397,6 +474,38 @@ export function pickNextAssignee(
 
 export function daysUntilDue(dueDate: string, today = new Date()): number {
   return Math.round((startOfDay(parseYmd(dueDate)).getTime() - startOfDay(today).getTime()) / 86_400_000);
+}
+
+export interface CleaningMetrics {
+  total: number;
+  overdueCount: number;
+  dueSoonCount: number;
+  onTrackCount: number;
+  openCount: number;
+  /** 0..100 share of active chores that are currently on schedule (not overdue) */
+  fulfillmentPct: number;
+}
+
+/** Computes KPI metrics for the cleaning rota dashboard (fulfillment rate, overdue, due soon, unassigned). */
+export function computeCleaningMetrics(
+  tasks: readonly FlatshareTask[],
+  residentIds: readonly string[],
+  today = new Date(),
+): CleaningMetrics {
+  const active = tasks.filter((t) => t.active);
+  const resSet = new Set(residentIds);
+  let overdueCount = 0;
+  let dueSoonCount = 0;
+  let openCount = 0;
+  for (const task of active) {
+    const days = daysUntilDue(task.dueDate, today);
+    if (days < 0) overdueCount++;
+    else if (days <= 1) dueSoonCount++;
+    if (!task.assigneeId || !resSet.has(task.assigneeId)) openCount++;
+  }
+  const onTrackCount = active.length - overdueCount;
+  const fulfillmentPct = active.length === 0 ? 100 : Math.round((onTrackCount / active.length) * 100);
+  return { total: active.length, overdueCount, dueSoonCount, onTrackCount, openCount, fulfillmentPct };
 }
 
 /* ------------------------------------------------------------------ Starter Kit & Mutations */
@@ -557,11 +666,31 @@ export function seedFlatshareStarter(memberIds: readonly string[], lang = getLan
     },
   ];
 
+  const starterNotes: FlatshareNote[] = [
+    {
+      id: uid(),
+      text: isDe ? 'Paket für Zimmer 2 liegt im Flur beim Schuhregal 📦' : 'Package for Room 2 is in the hallway by the shoe rack 📦',
+      color: 'amber',
+      authorId: pick(0),
+      pinned: true,
+      createdAt: Date.now(),
+    },
+    {
+      id: uid(),
+      text: isDe ? 'Am Freitag kochen wir zusammen Pasta – wer ist dabei? 🍝' : 'Cooking pasta together on Friday — who is in? 🍝',
+      color: 'sky',
+      authorId: pick(1),
+      pinned: false,
+      createdAt: Date.now() - 3600_000,
+    },
+  ];
+
   flatshareStore.set((cur) => ({
     ...cur,
     tasks: cur.tasks.length > 0 ? cur.tasks : starterTasks,
     supplies: cur.supplies.length > 0 ? cur.supplies : starterSupplies,
     rules: cur.rules.length > 0 ? cur.rules : starterRules,
+    notes: cur.notes.length > 0 ? cur.notes : starterNotes,
   }));
 }
 
@@ -668,11 +797,11 @@ export function undoFlatshareLog(logId: string): void {
   });
 }
 
-/** Swaps or reassigns the current resident responsible for a task without affecting fairness history. */
-export function reassignFlatshareTask(taskId: string, nextMemberId: string): void {
+/** Swaps or reassigns the current resident responsible for a task (or `undefined` for "Open" lane) without affecting fairness history. */
+export function reassignFlatshareTask(taskId: string, nextMemberId?: string): void {
   flatshareStore.set((cur) => ({
     ...cur,
-    tasks: cur.tasks.map((t) => (t.id === taskId ? { ...t, assigneeId: nextMemberId } : t)),
+    tasks: cur.tasks.map((t) => (t.id === taskId ? { ...t, assigneeId: nextMemberId || undefined } : t)),
   }));
 }
 
@@ -735,6 +864,34 @@ export function removeFlatshareRule(id: string): void {
   flatshareStore.set((cur) => ({ ...cur, rules: cur.rules.filter((r) => r.id !== id) }));
 }
 
+export function upsertFlatshareNote(note: Omit<FlatshareNote, 'id' | 'createdAt'> & { id?: string; createdAt?: number }): void {
+  const cleanText = note.text.trim();
+  if (!cleanText) return;
+  const entry: FlatshareNote = {
+    id: note.id || uid(),
+    text: cleanText,
+    color: NOTE_COLOR_SET.has(note.color) ? note.color : 'amber',
+    authorId: note.authorId || undefined,
+    pinned: note.pinned === true,
+    createdAt: note.createdAt ?? Date.now(),
+  };
+  flatshareStore.set((cur) => ({
+    ...cur,
+    notes: cur.notes.some((n) => n.id === entry.id) ? cur.notes.map((n) => (n.id === entry.id ? entry : n)) : [entry, ...cur.notes],
+  }));
+}
+
+export function toggleFlatshareNotePin(id: string): void {
+  flatshareStore.set((cur) => ({
+    ...cur,
+    notes: cur.notes.map((n) => (n.id === id ? { ...n, pinned: !n.pinned } : n)),
+  }));
+}
+
+export function removeFlatshareNote(id: string): void {
+  flatshareStore.set((cur) => ({ ...cur, notes: cur.notes.filter((n) => n.id !== id) }));
+}
+
 export function updateFlatshareSettings(patch: Partial<FlatshareSettings>): void {
   flatshareSettingsStore.set((cur) => ({ ...cur, ...patch }));
 }
@@ -753,6 +910,7 @@ export function pruneFlatshareMember(memberId: string): void {
       })),
       logs: cur.logs.filter((l) => l.memberId !== memberId),
       supplies: cur.supplies.map((s) => (s.lastBuyerId === memberId ? { ...s, lastBuyerId: undefined } : s)),
+      notes: cur.notes.map((n) => (n.authorId === memberId ? { ...n, authorId: undefined } : n)),
     };
   });
 }
@@ -776,6 +934,9 @@ export function useFlatshare() {
     removeSupply: removeFlatshareSupply,
     upsertRule: upsertFlatshareRule,
     removeRule: removeFlatshareRule,
+    upsertNote: upsertFlatshareNote,
+    toggleNotePin: toggleFlatshareNotePin,
+    removeNote: removeFlatshareNote,
     updateSettings: updateFlatshareSettings,
   };
 }

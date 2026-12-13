@@ -70,9 +70,12 @@ function WasteView({
 
   if (state.bins.filter((b) => b.active).length === 0) {
     return (
-      <Empty action={t('waste.addBtn')} onAction={onOpen}>
-        {t('waste.widgetEmpty')}
-      </Empty>
+      <div className="w-waste">
+        <Head icon="🗑️" iconName="waste" title={t('nav.waste')} />
+        <Empty action={t('waste.addBtn')} onAction={onOpen}>
+          {t('waste.widgetEmpty')}
+        </Empty>
+      </div>
     );
   }
 
@@ -80,12 +83,17 @@ function WasteView({
 
   if (size === 's') {
     if (!next) {
-      return <Empty>{t('waste.noneUpcoming')}</Empty>;
+      return (
+        <div className="w-waste">
+          <Head icon="🗑️" iconName="waste" title={t('nav.waste')} />
+          <Empty>{t('waste.noneUpcoming')}</Empty>
+        </div>
+      );
     }
     const days = daysUntil(now, next.date);
     return (
       <div className="w-waste">
-        <Head icon="🗑️" title={t('nav.waste')} />
+        <Head icon="🗑️" iconName="waste" title={t('nav.waste')} />
         <div className="w-waste-s">
           <WasteBinSvg
             color={next.bin.color}
@@ -107,7 +115,7 @@ function WasteView({
 
   return (
     <div className="w-waste">
-      <Head icon="🗑️" title={t('nav.waste')} meta={next ? countdownLabel(daysUntil(now, next.date)) : undefined} />
+      <Head icon="🗑️" iconName="waste" title={t('nav.waste')} meta={next ? countdownLabel(daysUntil(now, next.date)) : undefined} />
       <div className="w-waste-list">
         {shown.map((col) => {
           const days = daysUntil(now, col.date);

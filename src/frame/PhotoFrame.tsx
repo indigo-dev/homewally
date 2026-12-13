@@ -177,8 +177,8 @@ export function PhotoFrame({
   };
 
   const date = fmt(now, { weekday: 'long', day: 'numeric', month: 'long' });
-  const cornerClock = face !== 'none' && layout === 'corner';
   const meta = cfg.date || cfg.weather || cfg.events;
+  const cornerClock = (face !== 'none' || meta) && layout === 'corner';
   // without photos the clock wanders a little every minute so nothing stands still on the screen for hours
   const m = now.getHours() * 60 + now.getMinutes();
   const d = computeClockDrift(layout, noPhotos, m);
@@ -198,11 +198,11 @@ export function PhotoFrame({
       {slides.map((s) => (
         <SlideView key={s.key} slide={s} fit={cfg.fit} motion={cfg.motion} clock={cornerClock} durationSec={cfg.intervalSec} size={size} />
       ))}
-      {!noPhotos && layout === 'center' && face !== 'none' && <div className="pf-scrim" />}
+      {!noPhotos && layout === 'center' && (face !== 'none' || meta) && <div className="pf-scrim" />}
 
-      {face !== 'none' && (
-        <div className={`pf-clock ${isAnalog(face) ? 'pf-analog' : 'pf-digital'}`} style={drift} aria-hidden>
-          <Clock face={face} now={now} seconds={cfg.seconds} />
+      {(face !== 'none' || meta) && (
+        <div className={`pf-clock ${face !== 'none' && isAnalog(face) ? 'pf-analog' : 'pf-digital'}`} style={drift} aria-hidden>
+          {face !== 'none' && <Clock face={face} now={now} seconds={cfg.seconds} />}
           {meta && (
             <div className="pf-meta">
               {cfg.date && <div className="pf-date">{date}</div>}

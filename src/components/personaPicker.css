@@ -110,15 +110,6 @@
     background: var(--surface-2);
     border: 1px solid var(--line);
   }
-  .persona-toast {
-    padding: 9px 14px;
-    border-radius: calc(var(--radius) * 0.85);
-    background: color-mix(in srgb, var(--ok) 15%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line));
-    font-size: 0.86rem;
-    font-weight: 700;
-    color: var(--text);
-  }
   .templates-tab {
     display: flex;
     flex-direction: column;

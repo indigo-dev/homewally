@@ -4,7 +4,7 @@ import { useToday } from '../../lib/clock';
 import { addDays, dayKey, startOfWeek } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { playSound } from '../../lib/sounds';
-import { computeTrainingStats, useTraining, type TrainingState, type WorkoutPlanItem } from '../../lib/training';
+import { computeTrainingStats, isTrainingFeatureEnabled, useTraining, type TrainingState, type WorkoutPlanItem } from '../../lib/training';
 import { useStore } from '../../store';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
@@ -18,13 +18,15 @@ export function TrainingWidget({ size }: WidgetProps) {
 
 function TrainingLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
-  const { state, togglePlannedDone } = useTraining();
+  const { state, settings, togglePlannedDone } = useTraining();
   const now = useToday();
   return (
     <TrainingView
       size={size}
       state={state}
       now={now}
+      showWeight={isTrainingFeatureEnabled(settings, 'weight')}
+      showBodyFat={settings.trackBodyFat}
       onOpen={() => openModule('training')}
       onToggle={(item) => {
         const done = togglePlannedDone(item, dayKey(now));
@@ -39,12 +41,16 @@ function TrainingView({
   size,
   state,
   now,
+  showWeight = false,
+  showBodyFat = false,
   onOpen,
   onToggle,
 }: {
   size: WidgetProps['size'];
   state: TrainingState;
   now: Date;
+  showWeight?: boolean;
+  showBodyFat?: boolean;
   onOpen: () => void;
   onToggle?: (item: WorkoutPlanItem) => void;
 }) {
@@ -57,9 +63,12 @@ function TrainingView({
 
   if (state.plan.length === 0 && state.logs.length === 0) {
     return (
-      <Empty action={t('training.addPlanBtn')} onAction={onOpen}>
-        {t('training.widgetEmpty')}
-      </Empty>
+      <div className={`w-trn ${size}`}>
+        <Head icon="🏋️" iconName="training" title={t('nav.training')} />
+        <Empty action={t('training.addPlanBtn')} onAction={onOpen}>
+          {t('training.widgetEmpty')}
+        </Empty>
+      </div>
     );
   }
 
@@ -69,7 +78,7 @@ function TrainingView({
   if (size === 's') {
     return (
       <div className="w-trn s">
-        <Head icon="🏋️" title={t('nav.training')} meta={stats.weekStreak > 0 ? `🔥 ${stats.weekStreak}` : undefined} />
+        <Head icon="🏋️" iconName="training" title={t('nav.training')} meta={stats.weekStreak > 0 ? `🔥 ${stats.weekStreak}` : undefined} />
         <div className="w-trn-body w-trn-linear">
           <strong className="w-trn-big">
             {stats.weekDone}
@@ -95,7 +104,12 @@ function TrainingView({
 
   return (
     <div className={`w-trn ${size}`}>
-      <Head icon="🏋️" title={t('nav.training')} meta={stats.adherencePlanned > 0 ? `${stats.adherencePct} %` : `🔥 ${stats.weekStreak}`} />
+      <Head
+        icon="🏋️"
+        iconName="training"
+        title={t('nav.training')}
+        meta={stats.adherencePlanned > 0 ? `${stats.adherencePct} %` : `🔥 ${stats.weekStreak}`}
+      />
       <div className="w-trn-body">
         <div className="w-trn-stat-box">
           <strong className="w-trn-big">
@@ -119,7 +133,9 @@ function TrainingView({
             <strong>{firstToday ? firstToday.title : t('training.restDay')}</strong>
           </div>
           <span className="muted small">
-            {stats.latestWeight ? `⚖️ ${stats.latestWeight.kg.toFixed(1)} kg` : `🔥 ${t('training.streakWeeks', { n: stats.weekStreak })}`}
+            {showWeight && stats.latestWeight
+              ? `⚖️ ${stats.latestWeight.kg.toFixed(1)} kg${showBodyFat && stats.latestBodyFat ? ` · ${stats.latestBodyFat.pct.toFixed(1)} %` : ''}`
+              : `🔥 ${t('training.streakWeeks', { n: stats.weekStreak })}`}
           </span>
           {firstToday && onToggle && (
             <button

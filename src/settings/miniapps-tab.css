@@ -329,6 +329,12 @@
     border-top: 1px solid var(--line);
   }
 
+  .wapp-manage-required {
+    color: var(--muted);
+    font-size: 0.85rem;
+    line-height: 1.35;
+  }
+
   @media (hover: hover) and (pointer: fine) {
     .wapp-manage-row:not(.dragging):hover {
       border-color: var(--line-strong);

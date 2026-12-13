@@ -363,8 +363,18 @@
     color: var(--muted);
   }
   .dw-head-icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 1rem;
+    line-height: 1;
     text-transform: none;
+    color: var(--accent);
+  }
+  .dw-head-icon .ui-icon {
+    width: 16px;
+    height: 16px;
   }
   /* titles may take two lines (they wrap between words, never inside one) */
   .dw-head-title {
@@ -377,16 +387,21 @@
     overflow: hidden;
     line-height: 1.15;
   }
-  /* narrow widgets: the title needs the room more than its icon */
+  /* narrow widgets: keep the Wapp icon visible top-left, just slightly more compact */
   .dw-inner {
     container: dw / size;
   }
   @container dw (max-width: 200px) {
-    .dw-head-icon {
-      display: none !important;
-    }
     .dw-head {
       gap: 6px;
+      padding: 10px 12px 4px;
+    }
+    .dw-head-icon {
+      font-size: 0.9rem;
+    }
+    .dw-head-icon .ui-icon {
+      width: 14px;
+      height: 14px;
     }
   }
   .dw-head-meta {
@@ -969,19 +984,12 @@
     flex: 1;
     min-height: 0;
     height: 100%;
-    padding: 11px 13px 9px;
-    gap: 3px;
+    padding: 12px 14px 12px;
+    gap: 5px;
     overflow: hidden;
   }
   .dw-wxc-tile .wx-big {
     font-size: clamp(1.3rem, 9cqmin, 1.75rem);
-  }
-  .dw-wxc-tile .wx-compass {
-    width: clamp(50px, 28cqmin, 70px);
-    height: clamp(50px, 28cqmin, 70px);
-  }
-  .dw-wxc-tile .wx-sun {
-    max-height: clamp(42px, 28cqh, 66px);
   }
   .dw-wxc-tile .wx-tile-foot {
     overflow: hidden;
@@ -989,10 +997,33 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
   }
-  @container dw (max-height: 185px) {
+  @container dw (max-height: 220px) {
     .dw-wxc-tile > .wx-tile {
-      padding: 8px 10px 7px;
-      gap: 2px;
+      padding: 10px 12px 9px;
+      gap: 4px;
+    }
+    .dw-wxc-tile .wx-tile-viz:not(.wx-sun-viz):not(.wx-pollutant-grid) {
+      display: none;
+    }
+    .dw-wxc-tile .wx-sun-share,
+    .dw-wxc-tile .wx-sun-noon,
+    .dw-wxc-tile .wx-stat-sub,
+    .dw-wxc-tile .wx-stat-card .wx-meter {
+      display: none;
+    }
+    .dw-wxc-tile .wx-sun-viz {
+      padding: 4px 6px;
+      gap: 4px;
+    }
+    .dw-wxc-tile .wx-sun-times {
+      grid-template-columns: 1fr 1fr;
+    }
+    .dw-wxc-tile .wx-pollutant-grid {
+      padding: 5px 8px;
+      gap: 4px 8px;
+    }
+    .dw-wxc-tile .wx-stat-card {
+      padding: 4px 6px;
     }
     .dw-wxc-tile .wx-tile-foot {
       padding-top: 4px;
@@ -1003,7 +1034,7 @@
       font-size: 0.72rem;
     }
     .dw-wxc-tile .wx-stats {
-      gap: 3px 8px;
+      gap: 4px 6px;
     }
     .dw-wxc-tile .wx-stats dd {
       font-size: 0.9rem;
@@ -1014,7 +1045,7 @@
     flex: 1;
     min-height: 0;
     height: 100%;
-    padding: 10px 0 6px;
+    padding: 0 6px 10px;
   }
   .dw-wxc-hourly .wx-tl-head {
     padding: 0 14px 2px;
@@ -1058,7 +1089,7 @@
     flex: 1;
     min-height: 0;
     height: 100%;
-    padding: 10px 8px 6px;
+    padding: 0 8px 10px;
   }
   .dw-wxc-week .wx-week-head {
     padding: 0 8px 4px;
@@ -1245,6 +1276,7 @@
   .dw-count {
     display: flex;
     flex-direction: column;
+    padding-bottom: 12px;
   }
   .dw-count-num {
     padding: 0 14px;
@@ -1414,10 +1446,20 @@
   /* ---------------- Ferien-Countdown */
   .dw-countdown {
     display: flex;
-    gap: 16px;
-    padding: 14px 16px;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+  }
+  .dw-cd-split {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 14px;
+    padding: 2px 14px 12px;
   }
   .dw-cd-main {
+    flex: 1;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -1428,7 +1470,7 @@
     width: 40%;
   }
   .dw-cd-kicker {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 700;
     color: var(--muted);
     white-space: nowrap;
@@ -1436,7 +1478,7 @@
     text-overflow: ellipsis;
   }
   .dw-cd-num {
-    font-size: clamp(3rem, 34cqmin, 6.5rem);
+    font-size: clamp(2.2rem, 28cqmin, 4.6rem);
     font-weight: 800;
     line-height: 1;
     letter-spacing: -0.03em;
@@ -2259,13 +2301,10 @@
   /* ---------------- Geburtstage Widgets & Person Picker */
   .dw-bday {
     display: flex;
+    flex-direction: column;
     height: 100%;
     min-height: 0;
     min-width: 0;
-  }
-  .dw-bday.t,
-  .dw-bday.l {
-    flex-direction: column;
   }
   .dw-bday.s .dw-cd-main,
   .dw-bday.m .dw-cd-main {
@@ -2274,14 +2313,19 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 10px 12px;
+    padding: 2px 14px 12px;
     gap: 2px;
   }
   .dw-bday.s .dw-cd-main {
     flex: 1;
   }
+  .dw-bday.m .dw-cd-split {
+    padding: 2px 14px 12px;
+    gap: 0;
+  }
   .dw-bday.m .dw-cd-main {
     flex: 0 0 42%;
+    padding: 0 12px 0 0;
     border-right: 1px solid var(--line);
   }
   .dw-bday.m .dw-cd-side {
@@ -2291,7 +2335,8 @@
     flex-direction: column;
     justify-content: center;
     gap: 4px;
-    padding: 10px 12px;
+    padding: 0 0 0 12px;
+    border-left: 0;
   }
   .dw-bday.today .dw-cd-num {
     color: var(--bday, #ec4899);
@@ -2421,13 +2466,16 @@
   /* ---------------- Medikamente Widget */
   .dw-meds {
     display: flex;
+    flex-direction: column;
     height: 100%;
     min-height: 0;
     min-width: 0;
   }
-  .dw-meds.t,
-  .dw-meds.l {
-    flex-direction: column;
+  .dw-meds-split {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    padding: 2px 14px 12px;
   }
   .dw-meds.m .dw-meds-sum {
     flex: 0 0 38%;
@@ -2437,7 +2485,7 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 8px 10px;
+    padding: 0 10px 0 0;
     gap: 2px;
   }
   .dw-meds.m .dw-meds-side {
@@ -2447,7 +2495,7 @@
     flex-direction: column;
     justify-content: center;
     gap: 5px;
-    padding: 8px 10px;
+    padding: 0 0 0 10px;
   }
   .dw-meds-list {
     display: flex;
@@ -2527,6 +2575,7 @@
     flex-direction: column;
     justify-content: center;
     gap: 4px;
+    padding: 2px 14px 12px;
     overflow: hidden;
   }
   .dw-miniapp-metric {
@@ -2589,11 +2638,13 @@
   }
   .w-meal-s {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 4px;
+    padding: 2px 14px 12px;
     text-align: center;
   }
   .w-meal-emoji {
@@ -2610,6 +2661,7 @@
     gap: 6px;
     flex: 1;
     min-height: 0;
+    padding: 2px 14px 12px;
     overflow: hidden;
   }
   .w-meal-row {
@@ -2648,11 +2700,13 @@
   }
   .w-waste-s {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 4px;
+    padding: 2px 14px 12px;
     text-align: center;
   }
   .w-waste-s strong {
@@ -2665,6 +2719,7 @@
     gap: 6px;
     flex: 1;
     min-height: 0;
+    padding: 2px 14px 12px;
     overflow: hidden;
   }
   .w-waste-row {
@@ -2733,6 +2788,7 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
+    padding: 2px 14px 12px;
   }
   .w-cyc.s .w-cyc-body {
     flex-direction: column;
@@ -2789,6 +2845,7 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
+    padding: 2px 14px 12px;
   }
   .w-trn.s .w-trn-body {
     flex-direction: column;
@@ -2836,11 +2893,13 @@
   }
   .w-std-s {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 3px;
+    padding: 2px 14px 12px;
     text-align: center;
   }
   .w-std-num {
@@ -2856,6 +2915,7 @@
     gap: 6px;
     flex: 1;
     min-height: 0;
+    padding: 2px 14px 12px;
     overflow: hidden;
   }
   .w-std-row {
@@ -2894,11 +2954,13 @@
   }
   .w-dep-s {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 5px;
+    padding: 2px 14px 12px;
     text-align: center;
   }
   .w-dep-cd {
@@ -2913,6 +2975,7 @@
     gap: 6px;
     flex: 1;
     min-height: 0;
+    padding: 2px 14px 12px;
     overflow: hidden;
   }
   .w-dep-row {
@@ -3488,6 +3551,7 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
+    padding: 2px 14px 12px;
     text-align: center;
     min-height: 0;
   }
@@ -3515,6 +3579,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    margin: 0 14px;
     padding: 8px 10px;
     border-radius: calc(var(--radius) * 0.8);
     background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
@@ -3538,6 +3603,7 @@
     gap: 6px;
     flex: 1;
     min-height: 0;
+    padding: 2px 14px 12px;
     overflow: hidden;
   }
   .w-timer-row {

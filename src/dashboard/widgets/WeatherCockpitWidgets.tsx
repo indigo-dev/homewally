@@ -4,7 +4,7 @@ import { useHomeWeather, type WeatherData } from '../../lib/weather';
 import { useMinute } from '../../lib/clock';
 import { t } from '../../i18n';
 import { AirTile, PrecipTile, QualityTile, SunTile, Timeline, UvTile, Week, WindTile } from '../../weather/WeatherTiles';
-import { Empty, useDash, type WidgetProps } from './shared';
+import { Empty, Head, useDash, type WidgetProps } from './shared';
 
 type CockpitKind = 'wind' | 'precip' | 'air' | 'sun' | 'uv' | 'quality' | 'hourly' | 'week';
 
@@ -85,6 +85,7 @@ function CockpitView({
     const hours = data.hours.slice(startIdx, startIdx + count);
     return (
       <div className={`dw-wxc dw-wxc-hourly ${size}`}>
+        <Head icon="⛅" iconName="weather" title={t('weather.hourly')} />
         <Timeline
           hours={hours}
           selected={hours[0]?.time ?? null}
@@ -93,6 +94,7 @@ function CockpitView({
           day={day}
           interactive={false}
           showHint={false}
+          showHead={false}
           autoScroll={false}
         />
       </div>
@@ -103,15 +105,18 @@ function CockpitView({
     const visible = size === 'm' ? days.slice(0, 3) : days;
     return (
       <div className={`dw-wxc dw-wxc-week ${size}`}>
-        <Week days={visible} today={today} interactive={false} />
+        <Head icon="⛅" iconName="weather" title={t('weather.sevenDays')} />
+        <Week days={visible} today={today} interactive={false} showHead={false} />
       </div>
     );
   }
 
+  const dayHours = data.hours.filter((h) => h.time.startsWith(day.date));
+
   return (
     <div className={`dw-wxc dw-wxc-tile dw-wxc-${kind}`}>
-      {kind === 'wind' && <WindTile hour={hour} day={day} />}
-      {kind === 'precip' && <PrecipTile hour={hour} day={day} />}
+      {kind === 'wind' && <WindTile hour={hour} day={day} hours={dayHours} />}
+      {kind === 'precip' && <PrecipTile hour={hour} day={day} hours={dayHours} />}
       {kind === 'air' && <AirTile hour={hour} data={data} />}
       {kind === 'sun' && <SunTile day={day} at={now} />}
       {kind === 'uv' && <UvTile hour={hour} day={day} data={data} />}

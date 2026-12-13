@@ -163,6 +163,10 @@
   [data-style='wally'] .tt-wd,
   [data-style='wally'] .tt-name,
   [data-style='wally'] .tt-wm,
+  [data-style='wally'] .tt-code,
+  [data-style='wally'] .bday-hero-name,
+  [data-style='wally'] .bday-ycal-year,
+  [data-style='wally'] .med-day-wd,
   [data-style='wally'] .dw-cd-num,
   [data-style='wally'] .dw-sky-temp,
   [data-style='wally'] .dw-sky-text,
@@ -372,19 +376,22 @@
   }
   /* "Alle" and selected toggle pills */
   [data-style='wally'] .chip.all.on,
-  [data-style='wally'] .chip.on:not(:has(> .avatar)) {
+  [data-style='wally'] .chip.on:not(:has(> .avatar)):not(.tinted):not([style*='background']) {
     background: var(--ink);
     border-color: transparent;
     color: #fff;
     box-shadow: 0 4px 12px -4px rgba(26, 24, 70, 0.45);
   }
   [data-style='wally'][data-mode='dark'] .chip.all.on,
-  [data-style='wally'][data-mode='dark'] .chip.on:not(:has(> .avatar)) {
+  [data-style='wally'][data-mode='dark'] .chip.on:not(:has(> .avatar)):not(.tinted):not([style*='background']) {
     background: #fff;
     color: var(--ink);
     box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.5);
   }
-  [data-style='wally'] .chip.on:has(> .avatar) {
+  [data-style='wally'] .chip.on:has(> .avatar),
+  [data-style='wally'] .chip.tinted.on,
+  [data-style='wally'] .chip.on[style*='background'] {
+    color: var(--text);
     border-width: 2px;
   }
   [data-style='wally'] .badge {
@@ -439,7 +446,7 @@
       background-color 0.2s ease,
       color 0.2s ease;
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     [data-style='wally'] .module-btn:hover .module-svg {
       color: var(--text);
     }
@@ -595,6 +602,9 @@
   [data-style='wally'] .tg-event {
     border-radius: 12px;
     box-shadow: 0 0 0 1.5px var(--tint-base);
+  }
+  [data-style='wally'] .tg-event.narrow {
+    box-shadow: 0 0 0 1px var(--tint-base);
   }
   [data-style='wally'] .tg-event .ev-title {
     font-weight: 700;
@@ -788,12 +798,34 @@
   [data-style='wally'] .dw-head-icon {
     display: inline-grid;
     place-items: center;
+    flex: none;
     width: 28px;
     height: 28px;
     border-radius: 9px;
     font-size: 0.95rem;
+    color: var(--hue);
     background: color-mix(in srgb, var(--hue) 18%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 28%, transparent);
+  }
+  [data-style='wally'] .dw-head-icon .ui-icon {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.1;
+  }
+  @container dw (max-width: 200px) {
+    [data-style='wally'] .dw-head {
+      padding: 10px 12px 6px;
+      gap: 7px;
+    }
+    [data-style='wally'] .dw-head-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+    }
+    [data-style='wally'] .dw-head-icon .ui-icon {
+      width: 13px;
+      height: 13px;
+    }
   }
   [data-style='wally'] .dw-head-meta {
     border-radius: 999px;
@@ -891,24 +923,13 @@
   }
 
   /* ------------------------------------------------------------ weather cockpit */
-  /* the sky keeps its meaning (clear, clouds, rain …) but is tuned to the brand: blue into violet,
-     indigo greys instead of plain greys, plus the halo rings of the logo */
+  /* the sky keeps its meaning (clear, clouds, rain …) tuned to the brand: blue into violet,
+     indigo greys instead of plain greys, without decorative rings */
   [data-style='wally'] .wx-now {
     --sky-a: #2f7cf6;
     --sky-b: #7c6cff;
     border-radius: 26px;
-    background:
-      radial-gradient(
-        circle at 100% 0%,
-        transparent 0 109px,
-        rgba(255, 255, 255, 0.12) 110px 111px,
-        transparent 112px 199px,
-        rgba(255, 255, 255, 0.09) 200px 201px,
-        transparent 202px 299px,
-        rgba(255, 255, 255, 0.06) 300px 301px,
-        transparent 302px
-      ),
-      linear-gradient(140deg, var(--sky-a), var(--sky-b));
+    background: linear-gradient(140deg, var(--sky-a), var(--sky-b));
     box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--sky-b) 70%, transparent);
   }
   [data-style='wally'] .wx-now.sky-cloudy {

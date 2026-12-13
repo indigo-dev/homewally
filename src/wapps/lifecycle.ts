@@ -4,6 +4,7 @@ import { configStore } from '../lib/config';
 import { usePersisted } from '../lib/persisted';
 import { setBuiltInMiniAppEnabled, uninstallBundledWapp, useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf } from '../modules/registry';
+import { isNative } from '../native/launcher';
 import { catalogModules, type CatalogModule } from './builtInCatalog';
 import type { WappModuleId } from './entries';
 
@@ -24,8 +25,14 @@ export function useInstalledWapps() {
   return { installed, packages: miniApps.installed };
 }
 
+/** Built-in Wapps that are mandatory on the current platform and cannot be uninstalled. */
+export function isWappRequired(id: WappModuleId): boolean {
+  return id === 'apps' && isNative;
+}
+
 // Keep the existing per-module settings as the backing state, including in older backups.
 export function setBuiltInWappInstalled(id: CatalogModule, installed: boolean): void {
+  if (id === 'apps') return;
   if (id === 'timetable') {
     configStore.set((current) => ({ ...current, settings: { ...current.settings, schoolEnabled: installed } }));
   } else if (id === 'games') {
@@ -36,6 +43,7 @@ export function setBuiltInWappInstalled(id: CatalogModule, installed: boolean): 
 }
 
 export function uninstallWapp(id: WappModuleId): void {
+  if (id === 'apps' || isWappRequired(id)) return;
   if (isMiniAppModuleId(id)) uninstallBundledWapp(miniAppIdOf(id));
   else setBuiltInWappInstalled(id, false);
 }

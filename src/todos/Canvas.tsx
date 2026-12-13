@@ -13,7 +13,6 @@ export function Canvas({
   today,
   onOpen,
   onToggle,
-  onNew,
   patchMany,
 }: {
   all: Todo[];
@@ -22,7 +21,6 @@ export function Canvas({
   today: Date;
   onOpen: (t: Todo) => void;
   onToggle: (t: Todo) => void;
-  onNew: () => void;
   patchMany: (p: Record<string, Partial<Todo>>) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -277,9 +275,6 @@ export function Canvas({
           <div className="todo-empty-card">
             <strong>{tr('todos.allDone')}</strong>
             <span className="muted">{tr('todos.noneOpen')}</span>
-            <button className="btn primary" onClick={onNew}>
-              {tr('todos.newNote')}
-            </button>
           </div>
         </div>
       )}

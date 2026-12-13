@@ -270,9 +270,6 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
                 {openHwCount > 0 && <span className="sx-count">{openHwCount}</span>}
               </h3>
             </div>
-            <button type="button" className="btn small" onClick={openHwCreator}>
-              + {t('common.add')}
-            </button>
           </div>
 
           {filteredHw.length === 0 ? (
@@ -357,9 +354,6 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
               </h3>
               <span className="muted small">{t('schoolExtras.examsCalendarNote')}</span>
             </div>
-            <button type="button" className="btn primary small" onClick={() => openExamCreator('exam')}>
-              + {t('schoolExtras.addExamOrPresBtn')}
-            </button>
           </div>
 
           {filteredExams.length === 0 ? (
@@ -369,9 +363,6 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
               </span>
               <strong>{t('schoolExtras.noExams')}</strong>
               <p className="muted small">{t('schoolExtras.studyPlanEmptyHint')}</p>
-              <button type="button" className="btn primary" style={{ marginTop: 8 }} onClick={() => openExamCreator('exam')}>
-                + {t('schoolExtras.addExamOrPresBtn')}
-              </button>
             </div>
           ) : (
             <div className="sx-exam-stack">
@@ -569,7 +560,7 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
                       <button
                         key={sub.id}
                         type="button"
-                        className={`chip ${on ? 'on' : 'off'}`}
+                        className={`chip tinted ${on ? 'on' : 'off'}`}
                         style={{
                           borderColor: on ? sub.color : undefined,
                           background: on ? `color-mix(in srgb, ${sub.color} 22%, var(--surface))` : undefined,
@@ -701,7 +692,7 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
                       <button
                         key={sub.id}
                         type="button"
-                        className={`chip ${on ? 'on' : 'off'}`}
+                        className={`chip tinted ${on ? 'on' : 'off'}`}
                         style={{
                           borderColor: on ? sub.color : undefined,
                           background: on ? `color-mix(in srgb, ${sub.color} 22%, var(--surface))` : undefined,

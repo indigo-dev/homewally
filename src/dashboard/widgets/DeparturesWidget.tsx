@@ -90,7 +90,7 @@ function DeparturesView({
       if (!road) {
         return (
           <div className="w-dep">
-            <Head icon={route.icon} title={route.label} />
+            <Head icon={route.icon} iconName="departures" title={route.label} />
             <Empty>{t('departures.noJourneys')}</Empty>
           </div>
         );
@@ -99,7 +99,7 @@ function DeparturesView({
       if (size === 's') {
         return (
           <div className="w-dep">
-            <Head icon={route.icon} title={route.label} />
+            <Head icon={route.icon} iconName="departures" title={route.label} />
             <div className="w-dep-s">
               <span className="w-dep-cd">{road.durationMin} min</span>
               <span className="muted small">
@@ -112,7 +112,7 @@ function DeparturesView({
       }
       return (
         <div className="w-dep">
-          <Head icon={route.icon} title={route.label} meta={formatDistanceKm(road.distanceM)} />
+          <Head icon={route.icon} iconName="departures" title={route.label} meta={formatDistanceKm(road.distanceM)} />
           <div className="w-dep-list">
             <div className="w-dep-row goNow">
               <span className="w-dep-line" style={{ background: 'var(--accent)' }}>
@@ -132,7 +132,7 @@ function DeparturesView({
     if (!first) {
       return (
         <div className="w-dep">
-          <Head icon={route.icon} title={route.label} />
+          <Head icon={route.icon} iconName="departures" title={route.label} />
           <Empty>{t('departures.noJourneys')}</Empty>
         </div>
       );
@@ -140,7 +140,7 @@ function DeparturesView({
     if (size === 's') {
       return (
         <div className="w-dep">
-          <Head icon={route.icon} title={route.label} />
+          <Head icon={route.icon} iconName="departures" title={route.label} />
           <div className="w-dep-s">
             <span className="w-dep-cd">{first.durationMin} min</span>
             <span className="muted small">
@@ -152,7 +152,7 @@ function DeparturesView({
     }
     return (
       <div className="w-dep">
-        <Head icon={route.icon} title={route.label} meta={`${first.durationMin} min`} />
+        <Head icon={route.icon} iconName="departures" title={route.label} meta={`${first.durationMin} min`} />
         <div className="w-dep-list">
           {journeys.slice(0, size === 'm' ? 2 : 4).map((j) => {
             const firstTransit = j.legs.find((l) => !l.walking);
@@ -178,9 +178,12 @@ function DeparturesView({
 
   if (!stop) {
     return (
-      <Empty action={t('departures.addStopBtn')} onAction={onOpen}>
-        {t('departures.widgetEmpty')}
-      </Empty>
+      <div className="w-dep">
+        <Head icon="🚆" iconName="departures" title={t('nav.departures')} />
+        <Empty action={t('departures.addStopBtn')} onAction={onOpen}>
+          {t('departures.widgetEmpty')}
+        </Empty>
+      </div>
     );
   }
 
@@ -190,7 +193,12 @@ function DeparturesView({
   const shown = reachable.length > 0 ? reachable : enriched;
 
   if (shown.length === 0) {
-    return <Empty>{t('departures.noDepartures')}</Empty>;
+    return (
+      <div className="w-dep">
+        <Head icon="🚆" iconName="departures" title={stop.label || stop.name} />
+        <Empty>{t('departures.noDepartures')}</Empty>
+      </div>
+    );
   }
 
   if (size === 's') {
@@ -198,7 +206,7 @@ function DeparturesView({
     const meta = PRODUCT_META[first.dep.product];
     return (
       <div className="w-dep">
-        <Head icon="🚆" title={stop.label || stop.name} />
+        <Head icon="🚆" iconName="departures" title={stop.label || stop.name} />
         <div className="w-dep-s">
           <span className="w-dep-line" style={{ background: meta.color }}>
             {first.dep.line}
@@ -219,7 +227,7 @@ function DeparturesView({
 
   return (
     <div className="w-dep">
-      <Head icon="🚆" title={stop.label || stop.name} meta={`🚶 ${stop.walkMin}m`} />
+      <Head icon="🚆" iconName="departures" title={stop.label || stop.name} meta={`🚶 ${stop.walkMin}m`} />
       <div className="w-dep-list">
         {shown.slice(0, limit).map(({ dep, mins, status }) => {
           const meta = PRODUCT_META[dep.product];

@@ -1,6 +1,17 @@
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { computeClockDrift, deletePhotoDatabase, readPhoto, readPhotoAlbum, retainLatestSlide, resolveFramePresentation } from './frame';
+import {
+  computeClockDrift,
+  deletePhotoDatabase,
+  frameSettings,
+  orderPhotoAlbum,
+  orderedSelectedIds,
+  readPhoto,
+  readPhotoAlbum,
+  reorderPhotos,
+  retainLatestSlide,
+  resolveFramePresentation,
+} from './frame';
 
 describe('photo album indexes', () => {
   beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
@@ -133,4 +144,24 @@ it('releases displaced slides even when swipes interrupt consecutive fades', () 
   } finally {
     revoke.mockRestore();
   }
+});
+
+describe('photo ordering & drag-and-drop reorder', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    frameSettings.restore(undefined);
+  });
+
+  it('orders album & selected IDs by custom photoOrder and appends new photos', () => {
+    const album = [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }, { id: 'p4' }];
+    expect(orderPhotoAlbum(album, ['p3', 'p1']).map((p) => p.id)).toEqual(['p3', 'p1', 'p2', 'p4']);
+    expect(orderedSelectedIds(album, { selected: ['p1', 'p3', 'p4'], photoOrder: ['p3', 'p1'] })).toEqual(['p3', 'p1', 'p4']);
+  });
+
+  it('persists reordered positions via reorderPhotos', () => {
+    const album = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    const next = reorderPhotos(album, 'c', 'a');
+    expect(next).toEqual(['c', 'a', 'b']);
+    expect(frameSettings.get().photoOrder).toEqual(['c', 'a', 'b']);
+  });
 });

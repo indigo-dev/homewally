@@ -264,6 +264,41 @@ describe('Wapp stores, order, and registry helpers', () => {
     const withFamily = store.miniAppsStore.get().installed.find((item) => item.manifest.id === 'sample-wapp')!;
     expect(store.missingWappPermissions(withFamily)).toEqual([]);
   });
+
+  it('keeps the Android (apps) Wapp disabled on web and mandatory (non-uninstallable) on Android', async () => {
+    // Web (default: isNative = false)
+    const [webStore, webLifecycle, webRegistry] = await Promise.all([
+      import('./miniAppsStore'),
+      import('../wapps/lifecycle'),
+      import('./registry'),
+    ]);
+    expect(webLifecycle.isWappRequired('apps')).toBe(false);
+    expect(webRegistry.isAnyModuleEnabled('apps', true, true, webStore.miniAppsStore.get())).toBe(false);
+    expect(webStore.isBuiltInMiniAppEnabled('apps', webStore.miniAppsStore.get(), true, true)).toBe(false);
+
+    // Native Android (isNative = true)
+    vi.resetModules();
+    vi.doMock('../native/launcher', () => ({ isNative: true }));
+    try {
+      const [nativeStore, nativeLifecycle, nativeRegistry] = await Promise.all([
+        import('./miniAppsStore'),
+        import('../wapps/lifecycle'),
+        import('./registry'),
+      ]);
+      // Even if a legacy backup or stored state tried to disable `apps`, it stays enabled on Android
+      nativeStore.miniAppsStore.restore({ builtInEnabled: { apps: false } as never, installed: [] });
+      expect(nativeLifecycle.isWappRequired('apps')).toBe(true);
+      expect(nativeStore.isBuiltInMiniAppEnabled('apps', nativeStore.miniAppsStore.get(), false, false)).toBe(true);
+      expect(nativeRegistry.isAnyModuleEnabled('apps', false, false, nativeStore.miniAppsStore.get())).toBe(true);
+
+      // Uninstall / disable attempts must be no-ops on Android
+      nativeLifecycle.setBuiltInWappInstalled('apps', false);
+      nativeLifecycle.uninstallWapp('apps');
+      expect(nativeRegistry.isAnyModuleEnabled('apps', false, false, nativeStore.miniAppsStore.get())).toBe(true);
+    } finally {
+      vi.doUnmock('../native/launcher');
+    }
+  });
 });
 
 it('exposes only events overlapping the local day across a daylight saving transition', async () => {

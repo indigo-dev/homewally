@@ -248,6 +248,10 @@ export function deleteTimerSession(id: string): void {
   }));
 }
 
+export function clearTimerSessions(): void {
+  timerStore.set((cur) => (cur.sessions.length === 0 ? cur : { ...cur, sessions: [] }));
+}
+
 /** Removes references to a deleted family member without deleting the timer/history entry itself. */
 export function pruneTimerMember(memberId: string): void {
   timerStore.set((cur) => {

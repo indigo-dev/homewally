@@ -403,39 +403,53 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* ---- Tabs & Routes ---- */
-  .dep-tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--line);
+  /* ---- Unified Focused Overview (Stops + Routes) ---- */
+  .dep-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
   }
-  .dep-tab {
-    display: inline-flex;
+  .dep-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .dep-section-head {
+    display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 14px;
+    gap: 8px;
+    padding: 0 2px;
+  }
+  .dep-section-head h2 {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: var(--muted);
+    letter-spacing: 0.01em;
+  }
+  .dep-section-count {
+    padding: 2px 8px;
     border-radius: 999px;
-    font-size: 0.86rem;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.74rem;
     font-weight: 700;
     color: var(--muted);
-    cursor: pointer;
-    transition:
-      background 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
-      color 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+    font-variant-numeric: tabular-nums;
   }
-  .dep-tab.active {
-    background: var(--accent);
-    color: var(--accent-text);
+  .dep-col-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
   }
-  .dep-tab-count {
-    padding: 1px 6px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    background: color-mix(in srgb, currentColor 16%, transparent);
+  @media (max-width: 1040px) {
+    .dep-split {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 22px;
+    }
   }
 
   .dep-routes-grid {
@@ -788,6 +802,21 @@
     width: 100%;
     background: var(--surface-2);
   }
+  [data-mode='dark'] .dep-map-canvas .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92);
+  }
+  [data-mode='dark'] .dep-map-canvas .leaflet-control-zoom a {
+    background: var(--sheet, var(--surface));
+    color: var(--text);
+    border-color: var(--line);
+  }
+  [data-mode='dark'] .dep-map-canvas .leaflet-control-attribution {
+    background: color-mix(in srgb, var(--sheet, var(--surface)) 86%, transparent);
+    color: var(--muted);
+  }
+  [data-mode='dark'] .dep-map-canvas .leaflet-control-attribution a {
+    color: var(--accent);
+  }
   .dep-map-legs {
     overflow-y: auto;
     overscroll-behavior: none;
@@ -867,7 +896,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dep-tab,
     .dep-row,
     .dep-journey-hero,
     .dep-j-alt,

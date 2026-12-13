@@ -1,31 +1,19 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import { Avatar } from '../../components/Avatar';
+import { useEffect, useState } from 'react';
 import { t } from '../../i18n';
 import { fmtTimerClock, localYmdOf, remainingSecondsOf, useTimer } from '../../timer/store';
 import type { TimerState } from '../../timer/types';
-import type { Member } from '../../types';
-import { useStore } from '../../store';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
 
 export function TimerWidget({ size }: WidgetProps) {
   const { preview, openModule } = useDash();
   if (preview) {
-    return (
-      <TimerWidgetView
-        size={size}
-        state={preview.timer.state}
-        members={preview.timer.members}
-        nowMs={preview.now.getTime()}
-        onOpen={() => openModule('timer')}
-      />
-    );
+    return <TimerWidgetView size={size} state={preview.timer.state} nowMs={preview.now.getTime()} onOpen={() => openModule('timer')} />;
   }
   return <TimerWidgetLive size={size} />;
 }
 
 function TimerWidgetLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
-  const { members } = useStore();
   const state = useTimer();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const hasRunning = state.activeTimers.some((item) => !item.done && !item.paused);
@@ -36,23 +24,20 @@ function TimerWidgetLive({ size }: { size: WidgetProps['size'] }) {
     return () => window.clearInterval(id);
   }, [hasRunning]);
 
-  return <TimerWidgetView size={size} state={state} members={members} nowMs={nowMs} onOpen={() => openModule('timer')} />;
+  return <TimerWidgetView size={size} state={state} nowMs={nowMs} onOpen={() => openModule('timer')} />;
 }
 
 function TimerWidgetView({
   size,
   state,
-  members,
   nowMs,
   onOpen,
 }: {
   size: WidgetProps['size'];
   state: TimerState;
-  members: Member[];
   nowMs: number;
   onOpen: () => void;
 }) {
-  const memberById = new Map(members.map((m) => [m.id, m]));
   const active = [...state.activeTimers]
     .filter((item) => !item.done)
     .sort((a, b) => remainingSecondsOf(a, nowMs) - remainingSecondsOf(b, nowMs));
@@ -64,7 +49,7 @@ function TimerWidgetView({
   if (active.length === 0 && doneCount === 0 && state.sessions.length === 0) {
     return (
       <div className="w-timer">
-        <Head icon="⏱️" title={t('nav.timer')} />
+        <Head icon="⏱️" iconName="timer" title={t('nav.timer')} />
         <Empty action={t('timer.widgetStart')} onAction={onOpen}>
           {t('timer.widgetEmpty')}
         </Empty>
@@ -92,7 +77,7 @@ function TimerWidgetView({
       const rem = remainingSecondsOf(primary, nowMs);
       return (
         <div className="w-timer">
-          <Head icon="⏱️" title={t('nav.timer')} meta={badgeText} />
+          <Head icon="⏱️" iconName="timer" title={t('nav.timer')} meta={badgeText} />
           <div className="w-timer-s">
             <span className="w-timer-big">{fmtTimerClock(rem)}</span>
             <strong>
@@ -104,7 +89,7 @@ function TimerWidgetView({
     }
     return (
       <div className="w-timer">
-        <Head icon="⏱️" title={t('nav.timer')} />
+        <Head icon="⏱️" iconName="timer" title={t('nav.timer')} />
         <div className="w-timer-s">
           <span className="w-timer-big">
             {doneCount > 0 ? '✓' : todayMin}
@@ -121,7 +106,7 @@ function TimerWidgetView({
 
   return (
     <div className="w-timer">
-      <Head icon="⏱️" title={t('nav.timer')} meta={badgeText} />
+      <Head icon="⏱️" iconName="timer" title={t('nav.timer')} meta={badgeText} />
       {primary && size === 'l' && (
         <div className="w-timer-hero">
           <span className="w-timer-big">{fmtTimerClock(remainingSecondsOf(primary, nowMs))}</span>
@@ -129,36 +114,26 @@ function TimerWidgetView({
             <strong>
               {primary.icon} {primary.label}
             </strong>
-            <span className="muted small">
-              {primary.memberId && memberById.get(primary.memberId) ? memberById.get(primary.memberId)!.name : t('timer.family')}
-            </span>
+            <span className="muted small">{t(`timer.categories.${primary.category}`)}</span>
           </div>
         </div>
       )}
       <div className="w-timer-list">
         {rows
-          ? rows.map((item) => {
-              const mem = item.memberId ? memberById.get(item.memberId) : undefined;
-              return (
-                <div key={item.id} className="w-timer-row" style={mem ? ({ '--t-color': mem.color } as CSSProperties) : undefined}>
-                  <span aria-hidden>{item.icon}</span>
-                  <span className="w-timer-row-name">{item.label}</span>
-                  {mem && <Avatar member={mem} size={18} ring={false} />}
-                  <span className="w-timer-row-time">{fmtTimerClock(remainingSecondsOf(item, nowMs))}</span>
-                </div>
-              );
-            })
-          : recent.map((s) => {
-              const mem = s.memberId ? memberById.get(s.memberId) : undefined;
-              return (
-                <div key={s.id} className="w-timer-row" style={mem ? ({ '--t-color': mem.color } as CSSProperties) : undefined}>
-                  <span aria-hidden>{s.icon || '⏱️'}</span>
-                  <span className="w-timer-row-name">{s.subject}</span>
-                  {mem && <Avatar member={mem} size={18} ring={false} />}
-                  <span className="w-timer-row-time">{s.minutes}m</span>
-                </div>
-              );
-            })}
+          ? rows.map((item) => (
+              <div key={item.id} className="w-timer-row">
+                <span aria-hidden>{item.icon}</span>
+                <span className="w-timer-row-name">{item.label}</span>
+                <span className="w-timer-row-time">{fmtTimerClock(remainingSecondsOf(item, nowMs))}</span>
+              </div>
+            ))
+          : recent.map((s) => (
+              <div key={s.id} className="w-timer-row">
+                <span aria-hidden>{s.icon || '⏱️'}</span>
+                <span className="w-timer-row-name">{s.subject}</span>
+                <span className="w-timer-row-time">{s.minutes}m</span>
+              </div>
+            ))}
       </div>
     </div>
   );

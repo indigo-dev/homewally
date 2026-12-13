@@ -1,14 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import {
+  BASIC_BIRTHDAY_FEATURES,
   addGiftIdea,
   archiveGiftIdea,
   birthdaySettingsStore,
   birthdays,
+  birthdaysInYearByDay,
   cycleGiftStatus,
+  defaultBirthdayFeature,
   expandBirthdays,
+  groupUpcomingByMonth,
+  isBirthdayFeatureEnabled,
+  moveBirthdayFeatureToIndex,
   nextBirthdayInfo,
+  parseBirthdaySettings,
+  setBirthdayFeatureEnabled,
   sortBirthdaysUpcoming,
+  visibleBirthdayFeatures,
   type Birthday,
 } from './birthdays';
 import { getCalendarProviders } from '../modules/calendarProviders';
@@ -112,14 +121,54 @@ describe('birthdays Mini-App logic', () => {
     expect(getCalendarProviders().some((p) => p.moduleId === 'birthdays')).toBe(true);
   });
 
-  it('persists defaultView safely and falls back to upcoming for older or invalid payloads', () => {
+  it('persists modular feature order safely, locks basic upcoming, and migrates legacy defaultView', () => {
     birthdaySettingsStore.restore({ showInCalendar: false });
-    expect(birthdaySettingsStore.get()).toEqual({ showInCalendar: false, defaultView: 'upcoming' });
+    expect(BASIC_BIRTHDAY_FEATURES).toEqual(['upcoming']);
+    expect(birthdaySettingsStore.get()).toEqual({
+      showInCalendar: false,
+      featureOrder: ['upcoming', 'year'],
+      enabledFeatures: { upcoming: true, year: true },
+    });
+    expect(defaultBirthdayFeature(birthdaySettingsStore.get())).toBe('upcoming');
 
+    // Legacy backup with defaultView: 'months' smoothly maps to year view first
     birthdaySettingsStore.restore({ showInCalendar: true, defaultView: 'months' });
-    expect(birthdaySettingsStore.get()).toEqual({ showInCalendar: true, defaultView: 'months' });
+    expect(birthdaySettingsStore.get().featureOrder).toEqual(['year', 'upcoming']);
+    expect(defaultBirthdayFeature(birthdaySettingsStore.get())).toBe('year');
 
-    birthdaySettingsStore.restore({ showInCalendar: true, defaultView: 'invalid' });
-    expect(birthdaySettingsStore.get().defaultView).toBe('upcoming');
+    // Basic feature 'upcoming' can never be disabled
+    setBirthdayFeatureEnabled('upcoming', false);
+    expect(isBirthdayFeatureEnabled(birthdaySettingsStore.get(), 'upcoming')).toBe(true);
+    expect(parseBirthdaySettings({ enabledFeatures: { upcoming: false, year: false } }).enabledFeatures.upcoming).toBe(true);
+
+    // Disabling year falls back to upcoming; reordering changes start view
+    setBirthdayFeatureEnabled('year', false);
+    expect(visibleBirthdayFeatures(birthdaySettingsStore.get())).toEqual(['upcoming']);
+    expect(defaultBirthdayFeature(birthdaySettingsStore.get())).toBe('upcoming');
+
+    setBirthdayFeatureEnabled('year', true);
+    moveBirthdayFeatureToIndex('year', 0);
+    expect(defaultBirthdayFeature(birthdaySettingsStore.get())).toBe('year');
+  });
+
+  it('groups upcoming birthdays across the next 12 months in chronological order and maps year calendar days', () => {
+    const now = new Date(2026, 11, 13); // Dec 13, 2026
+    const items: Birthday[] = [
+      { id: '1', name: 'Oma', month: 12, day: 20, year: 1950, createdAt: 1 },
+      { id: '2', name: 'Leo', month: 1, day: 5, year: 2019, createdAt: 2 },
+      { id: '3', name: 'Mia', month: 2, day: 29, year: 2020, createdAt: 3 },
+      { id: '4', name: 'Tim', month: 1, day: 5, year: 1995, createdAt: 4 },
+      { id: '5', name: 'Ben', month: 12, day: 5, year: 2010, createdAt: 5 },
+    ];
+    const sorted = sortBirthdaysUpcoming(items, now);
+    const groups = groupUpcomingByMonth(sorted);
+    expect(groups.map((g) => `${g.year}-${g.monthIndex}`)).toEqual(['2026-11', '2027-0', '2027-1', '2027-11']);
+    expect(groups[1].items.map((x) => x.birthday.name)).toEqual(['Leo', 'Tim']);
+
+    // Year calendar maps Feb 29 -> Feb 28 in non-leap year 2026 and groups same-day birthdays
+    const byDay = birthdaysInYearByDay(items, 2026);
+    expect(byDay.get('2026-2-28')?.map((e) => e.birthday.name)).toEqual(['Mia']);
+    expect(byDay.get('2026-1-5')?.map((e) => e.birthday.name)).toEqual(['Leo', 'Tim']);
+    expect(byDay.get('2026-12-20')?.[0].age).toBe(76);
   });
 });

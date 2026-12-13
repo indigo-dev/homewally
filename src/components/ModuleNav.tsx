@@ -282,8 +282,12 @@ export function ModuleNav({
   const compact = list.length > 9;
 
   // Keep nav bar visual state in sync when the active module changes programmatically (e.g. Android Home / Back / Voice):
-  // clear stale focus on the previously tapped nav button (WebView can restore focus after onResume) and scroll back to top for Dashboard.
+  // clear stale focus & sticky WebView :hover on the previously tapped nav button and scroll back to top for Dashboard.
+  const prevActiveRef = useRef<ModuleId>(active);
   useEffect(() => {
+    const prev = prevActiveRef.current;
+    prevActiveRef.current = active;
+    const prevBtn = prev !== active ? btns.current.get(prev) : undefined;
     const clearStaleFocus = () => {
       const focused = document.activeElement;
       if (focused instanceof HTMLButtonElement && navRef.current?.contains(focused) && focused.dataset.module !== active) {
@@ -291,11 +295,32 @@ export function ModuleNav({
       }
     };
     clearStaleFocus();
+    let releaseHoverRaf = 0;
+    if (prevBtn) {
+      prevBtn.blur();
+      // Force Chromium / Android WebView to drop sticky :hover and repaint the deactivated icon immediately.
+      prevBtn.style.pointerEvents = 'none';
+      releaseHoverRaf = window.requestAnimationFrame(() => {
+        prevBtn.style.pointerEvents = '';
+      });
+    }
     const raf = window.requestAnimationFrame(clearStaleFocus);
+    const onWinFocus = () => clearStaleFocus();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') clearStaleFocus();
+    };
+    window.addEventListener('focus', onWinFocus);
+    document.addEventListener('visibilitychange', onVis);
     if (active === 'dashboard') {
       navRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     }
-    return () => window.cancelAnimationFrame(raf);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      if (releaseHoverRaf) window.cancelAnimationFrame(releaseHoverRaf);
+      if (prevBtn) prevBtn.style.pointerEvents = '';
+      window.removeEventListener('focus', onWinFocus);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [active]);
 
   useEffect(() => {

@@ -226,29 +226,155 @@ export function archiveGiftIdea(birthdayId: string, giftId: string, year = new D
   );
 }
 
-export const BIRTHDAY_VIEWS = ['upcoming', 'months'] as const;
-export type BirthdayView = (typeof BIRTHDAY_VIEWS)[number];
+export const BIRTHDAY_FEATURES = ['upcoming', 'year'] as const;
+export type BirthdayFeatureId = (typeof BIRTHDAY_FEATURES)[number];
+export const BIRTHDAY_VIEWS = BIRTHDAY_FEATURES;
+export type BirthdayView = BirthdayFeatureId;
+
+/** Basic features that are always active and can never be disabled. */
+export const BASIC_BIRTHDAY_FEATURES: readonly BirthdayFeatureId[] = ['upcoming'];
+
+export function isBasicBirthdayFeature(id: BirthdayFeatureId): boolean {
+  return BASIC_BIRTHDAY_FEATURES.includes(id);
+}
 
 export interface BirthdaySettings {
   showInCalendar: boolean;
-  defaultView: BirthdayView;
+  /** Ordered list of birthday features; the first enabled feature becomes the start view. */
+  featureOrder: BirthdayFeatureId[];
+  /** Per-feature enabled toggles. Basic features (`upcoming`) are always forced `true`. */
+  enabledFeatures: Record<BirthdayFeatureId, boolean>;
 }
 
-function parseBirthdaySettings(raw: unknown): BirthdaySettings {
+export const DEFAULT_BIRTHDAY_ENABLED_FEATURES: Record<BirthdayFeatureId, boolean> = {
+  upcoming: true,
+  year: true,
+};
+
+export const DEFAULT_BIRTHDAY_SETTINGS: BirthdaySettings = {
+  showInCalendar: true,
+  featureOrder: [...BIRTHDAY_FEATURES],
+  enabledFeatures: { ...DEFAULT_BIRTHDAY_ENABLED_FEATURES },
+};
+
+const normalizeBirthdayFeatureId = (raw: unknown): BirthdayFeatureId | null => {
+  if (raw === 'upcoming') return 'upcoming';
+  if (raw === 'year' || raw === 'months') return 'year';
+  return null;
+};
+
+function normalizeBirthdayOrder(raw: unknown, legacyDefaultView?: unknown): BirthdayFeatureId[] {
+  const seen = new Set<BirthdayFeatureId>();
+  const out: BirthdayFeatureId[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const id = normalizeBirthdayFeatureId(item);
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+  } else if (legacyDefaultView === 'months' || legacyDefaultView === 'year') {
+    seen.add('year');
+    out.push('year');
+  }
+  for (const id of BIRTHDAY_FEATURES) {
+    if (!seen.has(id)) out.push(id);
+  }
+  return out;
+}
+
+function normalizeBirthdayEnabled(raw: unknown): Record<BirthdayFeatureId, boolean> {
+  const rec = isRecord(raw) ? raw : {};
+  const next: Record<BirthdayFeatureId, boolean> = { ...DEFAULT_BIRTHDAY_ENABLED_FEATURES };
+  for (const id of BIRTHDAY_FEATURES) {
+    if (isBasicBirthdayFeature(id)) {
+      next[id] = true;
+    } else if (typeof rec[id] === 'boolean') {
+      next[id] = rec[id];
+    }
+  }
+  return next;
+}
+
+export function parseBirthdaySettings(raw: unknown): BirthdaySettings {
   const obj = isRecord(raw) ? raw : {};
-  const defaultView = BIRTHDAY_VIEWS.includes(obj.defaultView as BirthdayView) ? (obj.defaultView as BirthdayView) : 'upcoming';
   return {
     showInCalendar: typeof obj.showInCalendar === 'boolean' ? obj.showInCalendar : true,
-    defaultView,
+    featureOrder: normalizeBirthdayOrder(obj.featureOrder, obj.defaultView),
+    enabledFeatures: normalizeBirthdayEnabled(obj.enabledFeatures),
   };
 }
 
 export const birthdaySettingsStore = persisted<BirthdaySettings>('fc.birthdays.settings', parseBirthdaySettings);
 
+export function isBirthdayFeatureEnabled(settings: BirthdaySettings, id: BirthdayFeatureId): boolean {
+  return isBasicBirthdayFeature(id) || settings.enabledFeatures[id] === true;
+}
+
+export function visibleBirthdayFeatures(settings: BirthdaySettings): BirthdayFeatureId[] {
+  const list = settings.featureOrder.filter((id) => isBirthdayFeatureEnabled(settings, id));
+  return list.length > 0 ? list : ['upcoming'];
+}
+
+export function defaultBirthdayFeature(settings: BirthdaySettings): BirthdayFeatureId {
+  return visibleBirthdayFeatures(settings)[0];
+}
+
+export function setBirthdayFeatureEnabled(id: BirthdayFeatureId, enabled: boolean): void {
+  if (isBasicBirthdayFeature(id)) return;
+  birthdaySettingsStore.set((cur) => ({
+    ...cur,
+    enabledFeatures: {
+      ...cur.enabledFeatures,
+      [id]: enabled,
+    },
+  }));
+}
+
+export function moveBirthdayFeatureInOrder(id: BirthdayFeatureId, by: -1 | 1): void {
+  birthdaySettingsStore.set((cur) => {
+    const order = normalizeBirthdayOrder(cur.featureOrder);
+    const from = order.indexOf(id);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= order.length) return cur;
+    const next = [...order];
+    next.splice(from, 1);
+    next.splice(to, 0, id);
+    return { ...cur, featureOrder: next };
+  });
+}
+
+export function moveBirthdayFeatureToIndex(id: BirthdayFeatureId, toIndex: number): void {
+  birthdaySettingsStore.set((cur) => {
+    const order = normalizeBirthdayOrder(cur.featureOrder);
+    const from = order.indexOf(id);
+    const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
+    if (from < 0 || from === clamped) return cur;
+    const next = [...order];
+    next.splice(from, 1);
+    next.splice(clamped, 0, id);
+    return { ...cur, featureOrder: next };
+  });
+}
+
 export function useBirthdaySettings() {
   const settings = usePersisted(birthdaySettingsStore);
-  const update = (patch: Partial<BirthdaySettings>) => birthdaySettingsStore.set((cur) => ({ ...cur, ...patch }));
-  return { settings, update };
+  const update = (patch: Partial<BirthdaySettings>) =>
+    birthdaySettingsStore.set((cur) =>
+      parseBirthdaySettings({
+        ...cur,
+        ...patch,
+        enabledFeatures: patch.enabledFeatures ? { ...cur.enabledFeatures, ...patch.enabledFeatures } : cur.enabledFeatures,
+      }),
+    );
+  return {
+    settings,
+    update,
+    setFeatureEnabled: setBirthdayFeatureEnabled,
+    moveFeatureInOrder: moveBirthdayFeatureInOrder,
+    moveFeatureToIndex: moveBirthdayFeatureToIndex,
+  };
 }
 
 export function useBirthdays() {
@@ -298,6 +424,59 @@ export function sortBirthdaysUpcoming(items: Birthday[], now = new Date()): Upco
   return items
     .map((b) => nextBirthdayInfo(b, now))
     .sort((a, b) => a.daysUntil - b.daysUntil || a.birthday.name.localeCompare(b.birthday.name));
+}
+
+export interface UpcomingMonthGroup {
+  key: string;
+  year: number;
+  /** 0..11 */
+  monthIndex: number;
+  items: UpcomingBirthday[];
+}
+
+/**
+ * Groups already-sorted upcoming birthdays chronologically across the next 12 months
+ * (preserving order from the current month rolling forward through the next year).
+ */
+export function groupUpcomingByMonth(sorted: readonly UpcomingBirthday[]): UpcomingMonthGroup[] {
+  const out: UpcomingMonthGroup[] = [];
+  const byKey = new Map<string, UpcomingMonthGroup>();
+  for (const item of sorted) {
+    const year = item.date.getFullYear();
+    const monthIndex = item.date.getMonth();
+    const key = `${year}-${monthIndex}`;
+    let group = byKey.get(key);
+    if (!group) {
+      group = { key, year, monthIndex, items: [] };
+      byKey.set(key, group);
+      out.push(group);
+    }
+    group.items.push(item);
+  }
+  return out;
+}
+
+export interface YearDayBirthday {
+  birthday: Birthday;
+  age?: number;
+}
+
+/** Maps `YYYY-M-D` (1-based month & day, clamped for Feb 29 in non-leap years) to birthdays occurring on that day in `year`. */
+export function birthdaysInYearByDay(items: readonly Birthday[], year: number): Map<string, YearDayBirthday[]> {
+  const map = new Map<string, YearDayBirthday[]>();
+  for (const b of items) {
+    const d = birthdayDateInYear(b, year);
+    const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    const age = b.year !== undefined && year - b.year > 0 ? year - b.year : undefined;
+    const entry: YearDayBirthday = { birthday: b, age };
+    const list = map.get(key);
+    if (list) list.push(entry);
+    else map.set(key, [entry]);
+  }
+  for (const list of map.values()) {
+    list.sort((a, b) => a.birthday.name.localeCompare(b.birthday.name));
+  }
+  return map;
 }
 
 /** Expands birthdays and enabled celebrations into CalEvents overlapping `range`. */

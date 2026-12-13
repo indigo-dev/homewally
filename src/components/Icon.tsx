@@ -211,6 +211,12 @@ const PATHS = {
       <path d="M10.5 18.5h3" />
     </>
   ),
+  battery: (
+    <>
+      <rect x="3" y="7" width="16" height="10" rx="2.5" />
+      <path d="M21 10v4M7 10.5v3M10.5 10.5v3M14 10.5v3" />
+    </>
+  ),
   voice: (
     <>
       <rect x="9" y="3" width="6" height="11" rx="3" />

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import {
+  BASIC_SCHOOL_FEATURES,
+  DEFAULT_SCHOOL_SETTINGS,
   SUPPLY_PRESETS,
   addSchoolExam,
   addSchoolGrade,
@@ -9,14 +11,21 @@ import {
   buildStudyPlan,
   classTeachersForMember,
   computeMemberGrades,
+  defaultSchoolFeature,
   expandSchoolEvents,
   expandSchoolExams,
+  isSchoolFeatureEnabled,
+  moveSchoolFeatureInOrder,
+  moveSchoolFeatureToIndex,
   packHintsForSubjects,
+  parseSchoolSettings,
   pruneSchoolExtrasMember,
   schoolExtrasStore,
+  schoolSettingsStore,
   schoolShoppingItemId,
   setExamGrade,
   setPackHint,
+  setSchoolFeatureEnabled,
   setSyncSuppliesToShopping,
   teachersForSubject,
   toggleClassTeacher,
@@ -24,8 +33,10 @@ import {
   toggleSchoolHomework,
   toggleSchoolSupply,
   toggleStudySession,
+  updateSchoolSettings,
   upsertReportCard,
   upsertSchoolTeacher,
+  visibleSchoolFeatures,
 } from './schoolExtras';
 import { shopping } from './shopping';
 import { getCalendarProviders } from '../modules/calendarProviders';
@@ -153,5 +164,34 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
       'Geodreieck',
       'Hallenschuhe & Trinkflasche',
     ]);
+  });
+
+  it('defaults School to basic timetable + teachers enabled, locks basic features, and derives start view from feature order', () => {
+    schoolSettingsStore.restore({});
+    const initial = schoolSettingsStore.get();
+    expect(BASIC_SCHOOL_FEATURES).toEqual(['timetable']);
+    expect(initial.subjectDisplay).toBe('name');
+    expect(visibleSchoolFeatures(initial)).toEqual(['timetable', 'teachers']);
+    expect(defaultSchoolFeature(initial)).toBe('timetable');
+
+    // Basic feature 'timetable' can never be disabled (neither via setter nor via corrupted input)
+    setSchoolFeatureEnabled('timetable', false);
+    expect(isSchoolFeatureEnabled(schoolSettingsStore.get(), 'timetable')).toBe(true);
+    expect(parseSchoolSettings({ enabledFeatures: { timetable: false, teachers: false } }).enabledFeatures.timetable).toBe(true);
+
+    // Enabling advanced features & reordering changes the start view to the first enabled feature
+    setSchoolFeatureEnabled('grades', true);
+    moveSchoolFeatureToIndex('grades', 0);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['grades', 'timetable', 'teachers']);
+    expect(defaultSchoolFeature(schoolSettingsStore.get())).toBe('grades');
+
+    // Moving by +1 shifts grades back after timetable
+    moveSchoolFeatureInOrder('grades', 1);
+    expect(defaultSchoolFeature(schoolSettingsStore.get())).toBe('timetable');
+
+    // Subject display mode switches cleanly between 'name' and 'short'
+    updateSchoolSettings({ subjectDisplay: 'short' });
+    expect(schoolSettingsStore.get().subjectDisplay).toBe('short');
+    expect(parseSchoolSettings({ subjectDisplay: 'invalid' }).subjectDisplay).toBe(DEFAULT_SCHOOL_SETTINGS.subjectDisplay);
   });
 });

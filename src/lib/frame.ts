@@ -14,6 +14,8 @@ export type FrameOrder = 'seq' | 'shuffle';
 export interface FrameSettings {
   /** photo ids that take part in the slideshow */
   selected: string[];
+  /** custom display/playback order of photo ids (set via drag-and-drop) */
+  photoOrder: string[];
   intervalSec: number;
   order: FrameOrder;
   fit: FrameFit;
@@ -129,6 +131,7 @@ export function computeClockDrift(layout: ClockLayout, noPhotos: boolean, minute
 const KEY = 'fc.frame';
 const DEFAULTS: FrameSettings = {
   selected: [],
+  photoOrder: [],
   intervalSec: 60,
   order: 'seq',
   fit: 'cover',
@@ -152,6 +155,7 @@ function parseSettings(raw: unknown): FrameSettings {
   const v = isRecord(raw) ? raw : {};
   return {
     selected: arrayOf(v.selected, isString),
+    photoOrder: arrayOf(v.photoOrder, isString),
     intervalSec: oneOf(
       v.intervalSec,
       INTERVALS.map((i) => i.sec),
@@ -184,6 +188,44 @@ export function useFrameSettings(): FrameSettings {
 export function toggleSelected(id: string) {
   const sel = frameSettings.get().selected;
   patchFrameSettings({ selected: sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id] });
+}
+
+/** Returns album photos sorted by the user's custom `photoOrder`, appending new photos in chronological order. */
+export function orderPhotoAlbum<T extends { id: string }>(album: readonly T[], photoOrder?: readonly string[]): T[] {
+  if (!photoOrder || photoOrder.length === 0) return [...album];
+  const rank = new Map<string, number>();
+  photoOrder.forEach((id, idx) => {
+    if (!rank.has(id)) rank.set(id, idx);
+  });
+  return [...album].sort((a, b) => {
+    const ra = rank.get(a.id);
+    const rb = rank.get(b.id);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
+}
+
+/** Returns selected photo IDs that still exist, in the user's custom album order. */
+export function orderedSelectedIds(album: readonly { id: string }[], cfg: Pick<FrameSettings, 'selected' | 'photoOrder'>): string[] {
+  const selected = new Set(cfg.selected);
+  return orderPhotoAlbum(album, cfg.photoOrder)
+    .filter((p) => selected.has(p.id))
+    .map((p) => p.id);
+}
+
+/** Moves `fromId` to the position of `toId` in the photo order and persists it. */
+export function reorderPhotos(album: readonly { id: string }[], fromId: string, toId: string): string[] {
+  const ids = orderPhotoAlbum(album, frameSettings.get().photoOrder).map((p) => p.id);
+  const from = ids.indexOf(fromId);
+  const to = ids.indexOf(toId);
+  if (from < 0 || to < 0 || from === to) return ids;
+  const next = [...ids];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  patchFrameSettings({ photoOrder: next });
+  return next;
 }
 
 /* ------------------------------------------------------------------ IndexedDB */
@@ -265,10 +307,14 @@ function ensureLoaded() {
     .then((all) => {
       loaded = true;
       emitPhotos(all);
-      // drop selections of photos that no longer exist
+      // drop selections & order entries of photos that no longer exist
       const ids = new Set(all.map((p) => p.id));
-      const { selected } = frameSettings.get();
-      if (selected.some((id) => !ids.has(id))) patchFrameSettings({ selected: selected.filter((id) => ids.has(id)) });
+      const { selected, photoOrder } = frameSettings.get();
+      const nextSelected = selected.some((id) => !ids.has(id)) ? selected.filter((id) => ids.has(id)) : selected;
+      const nextOrder = photoOrder.some((id) => !ids.has(id)) ? photoOrder.filter((id) => ids.has(id)) : photoOrder;
+      if (nextSelected !== selected || nextOrder !== photoOrder) {
+        patchFrameSettings({ selected: nextSelected, photoOrder: nextOrder });
+      }
     })
     .catch(() => {
       loaded = true;
@@ -331,7 +377,11 @@ export async function removePhotos(ids: string[]) {
   });
   const gone = new Set(ids);
   emitPhotos(photos.filter((p) => !gone.has(p.id)));
-  frameSettings.set((s) => ({ ...s, selected: s.selected.filter((id) => !gone.has(id)) }));
+  frameSettings.set((s) => ({
+    ...s,
+    selected: s.selected.filter((id) => !gone.has(id)),
+    photoOrder: s.photoOrder.filter((id) => !gone.has(id)),
+  }));
 }
 
 async function scale(blob: Blob, edge: number, quality: number): Promise<{ blob: Blob; width: number; height: number }> {

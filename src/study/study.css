@@ -22,19 +22,19 @@
     transform: translateZ(0);
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
     padding: 2px 2px 28px;
   }
 
-  /* ---- Cockpit ---- */
+  /* ---- Plan-only Info Cockpit (Term Progress, ECTS, SWS) ---- */
   .std-cockpit {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
     gap: 12px;
   }
   .std-kpi-card,
   .std-card {
-    padding: 16px;
+    padding: 15px 16px;
     border-radius: calc(var(--radius) * 1.15);
     background: var(--surface);
     border: 1px solid var(--line);
@@ -42,12 +42,13 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+    min-width: 0;
   }
   .std-card h3 {
     margin: 0;
     font-size: 1rem;
   }
-  .std-ects-card {
+  .std-ring-card {
     flex-direction: row;
     align-items: center;
     gap: 14px;
@@ -56,6 +57,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
   }
   .std-kicker {
     font-size: 0.72rem;
@@ -64,12 +66,25 @@
     letter-spacing: 0.06em;
     color: var(--muted);
   }
-  .std-kpi-title {
-    font-size: 0.98rem;
+  .std-term-dates {
+    font-size: 0.94rem;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
   }
   .std-kpi-big {
-    font-size: 1.5rem;
-    line-height: 1.1;
+    font-size: 1.65rem;
+    line-height: 1.08;
+    font-variant-numeric: tabular-nums;
+  }
+  .std-sws-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .std-sws-unit {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--accent);
   }
 
   .std-ring {
@@ -89,10 +104,111 @@
     transform-origin: center;
     transition: stroke-dashoffset 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
+  .std-ring-fg.done {
+    stroke: var(--ok);
+  }
   .std-ring-txt {
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
     fill: var(--text);
+  }
+
+  /* ---- Live Status Strip (Clock + Now / Next) ---- */
+  .std-live-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 11px 16px;
+    border-radius: calc(var(--radius) * 1.05);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .std-live-bar.is-active {
+    border-color: color-mix(in srgb, var(--ok) 50%, var(--line));
+    background: color-mix(in srgb, var(--ok) 8%, var(--surface));
+  }
+  .std-live-bar.is-upcoming {
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  }
+  .std-live-clock {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .std-live-time {
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .std-live-date {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .std-live-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .std-live-badge {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  .std-live-badge.now {
+    background: var(--ok);
+    color: #ffffff;
+  }
+  .std-live-badge.next {
+    background: var(--accent);
+    color: var(--accent-text, #ffffff);
+  }
+
+  /* ---- Week Navigation Bar ---- */
+  .std-week-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .std-week-label {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.94rem;
+  }
+  .std-week-nav-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .std-nav-btn {
+    min-width: 38px;
+    min-height: 36px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    padding: 0 10px;
+  }
+  .std-today-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    background: var(--today, var(--accent));
+    color: var(--today-text, var(--accent-text, #ffffff));
   }
 
   /* ---- Empty ---- */
@@ -117,17 +233,23 @@
     border: 1px solid var(--line);
   }
 
-  /* ---- Weekly Schedule ---- */
+  /* ---- Date-Aware Weekly Schedule ---- */
   .std-week-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
     gap: 12px;
-    align-items: start;
+    align-items: stretch;
   }
   @media (min-width: 1120px) {
-    .std-week-grid {
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      align-items: stretch;
+    .std-week-grid.cols-5 {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+    .std-week-grid.cols-6 {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    .std-week-grid.cols-7 {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
     }
   }
   .std-day-col {
@@ -143,26 +265,50 @@
   }
   .std-day-col.today {
     border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent),
+      var(--shadow);
   }
   .std-day-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-weight: 800;
-    padding-bottom: 6px;
+    gap: 6px;
+    padding-bottom: 7px;
     border-bottom: 1px solid var(--line);
+  }
+  .std-day-head-left {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+  }
+  .std-day-wd {
+    font-weight: 800;
+    font-size: 0.92rem;
+    color: var(--accent);
+  }
+  .std-day-date {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
   .std-day-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    flex: 1;
   }
   .std-free {
     text-align: center;
-    padding: 14px 4px;
+    padding: 18px 4px;
+    margin: auto 0;
   }
   .std-course-tile {
+    position: relative;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -174,20 +320,47 @@
     text-align: left;
     color: var(--text);
     cursor: pointer;
-    transition: transform 0.15s;
+    transition:
+      transform 0.15s ease,
+      border-color 0.16s ease,
+      opacity 0.16s ease;
   }
   .std-course-tile:active {
     transform: scale(0.98);
+  }
+  .std-course-tile.is-now {
+    border-color: color-mix(in srgb, var(--ok) 65%, var(--line));
+    border-left-color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 25%, transparent);
+  }
+  .std-course-tile.is-next {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    background: color-mix(in srgb, var(--c-col, var(--accent)) 16%, var(--surface));
+  }
+  .std-course-tile.is-past {
+    opacity: 0.58;
   }
   .std-course-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+  .std-course-tags {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .std-dated-ico {
+    font-size: 0.72rem;
+    line-height: 1;
   }
   .std-time-pill {
     font-size: 0.74rem;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--muted);
   }
   .std-kind-tag {
@@ -200,8 +373,57 @@
   .std-course-meta {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
     flex-wrap: wrap;
+  }
+  .std-lecturer {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .std-now-prog {
+    display: block;
+    height: 4px;
+    margin-top: 3px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ok) 22%, var(--surface-2));
+    overflow: hidden;
+  }
+  .std-now-prog i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--ok);
+    transition: width 0.4s ease;
+  }
+
+  /* Bottom-of-day quick add button */
+  .std-day-add {
+    margin-top: auto;
+    width: 100%;
+    min-height: 36px;
+    border-radius: calc(var(--radius) * 0.8);
+    border: 1.5px dashed var(--line-strong);
+    background: transparent;
+    color: var(--muted);
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition:
+      border-color 0.16s ease,
+      color 0.16s ease,
+      background 0.16s ease;
+  }
+  .std-day-add:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+  .std-day-add:active {
+    transform: scale(0.98);
   }
 
   /* ---- Deadlines ---- */
@@ -318,7 +540,7 @@
     gap: 8px;
   }
 
-  /* ---- Focus Timer ---- */
+  /* ---- Optional Focus Timer ---- */
   .std-focus-card {
     display: grid;
     grid-template-columns: minmax(210px, 0.85fr) minmax(0, 1.35fr);
@@ -384,72 +606,6 @@
     }
   }
 
-  /* ---- Courses Grid ---- */
-  .std-courses-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
-    gap: 12px;
-  }
-  .std-course-card {
-    position: relative;
-    overflow: hidden;
-    padding: 15px;
-    border-radius: calc(var(--radius) * 1.1);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .std-course-card::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 4px;
-    background: var(--c-col, var(--accent));
-  }
-  .std-cc-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .std-cc-badge {
-    flex: none;
-    padding: 6px 9px;
-    border-radius: 10px;
-    font-size: 0.78rem;
-    font-weight: 800;
-    background: color-mix(in srgb, var(--c-col, var(--accent)) 18%, var(--surface-2));
-  }
-  .std-cc-title {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .std-cc-meta {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .std-badge {
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    font-size: 0.74rem;
-    font-weight: 700;
-  }
-  .std-cc-foot {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: auto;
-  }
-
   /* ---- Editors ---- */
   .std-editor {
     width: min(600px, 94vw);
@@ -458,6 +614,48 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  .std-field-hint {
+    margin: -4px 0 0;
+  }
+  .std-date-add-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .std-date-add-row input[type='date'] {
+    flex: 1 1 170px;
+  }
+  .std-date-chips {
+    margin-top: 6px;
+  }
+  .std-date-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px 5px 11px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .std-date-chip-del {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    font-size: 0.78rem;
+  }
+  .std-date-chip-del:hover {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
   }
   .std-swatches {
     display: flex;
@@ -559,7 +757,9 @@
   @media (prefers-reduced-motion: reduce) {
     .std-ring-fg,
     .std-course-tile,
-    .std-prog-track i {
+    .std-prog-track i,
+    .std-now-prog i,
+    .std-day-add {
       transition: none;
     }
   }

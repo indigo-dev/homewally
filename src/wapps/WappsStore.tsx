@@ -11,7 +11,7 @@ import { isMiniAppModuleId } from '../modules/registry';
 import { isNative } from '../native/launcher';
 import { publicWappUrl, WAPP_CATEGORIES, wappStoreUrl, type WappCategory } from './catalog';
 import { filterWappEntries, INSTALL_STATES, type InstallFilter, readWappEntries, type StoreEntry, type WappModuleId } from './entries';
-import { setBuiltInWappInstalled, useInstalledWapps } from './lifecycle';
+import { isWappRequired, setBuiltInWappInstalled, useInstalledWapps } from './lifecycle';
 import { WappInstallDialog } from './WappInstallDialog';
 import { WappUninstallDialog } from './WappUninstallDialog';
 import './wapps-store.css';
@@ -92,6 +92,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
   );
   const detail = entries.find(({ id }) => id === selectedId);
   const detailInstalled = Boolean(detail && installed?.has(detail.module));
+  const detailRequired = Boolean(detail && isWappRequired(detail.module));
 
   if (target && target.nonce !== prevTargetNonce) {
     setPrevTargetNonce(target.nonce);
@@ -214,6 +215,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
           onBack={() => pick()}
           available={Boolean(app && (!detail.androidOnly || isNative))}
           installed={detailInstalled}
+          required={detailRequired}
           installProgress={installState?.id === detail.id ? installState.progress : undefined}
           feedback={feedback}
           onAction={() => {
@@ -232,7 +234,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
           onPermissions={
             detail.pack && detailInstalled && !installState ? () => setPending({ entry: detail, editPermissions: true }) : undefined
           }
-          onUninstall={detailInstalled && !installState ? () => setRemoving(detail) : undefined}
+          onUninstall={detailInstalled && !detailRequired && !installState ? () => setRemoving(detail) : undefined}
         />
       ) : (
         <>
@@ -431,6 +433,7 @@ function WappDetail({
   backHref,
   onBack,
   installed,
+  required,
   available,
   installProgress,
   feedback,
@@ -442,6 +445,7 @@ function WappDetail({
   backHref?: string;
   onBack: () => void;
   installed: boolean;
+  required?: boolean;
   available: boolean;
   installProgress?: number;
   feedback?: Feedback;
@@ -533,6 +537,7 @@ function WappDetail({
               <GlyphIcon glyph="−" name="wappRemove" /> {t('wappsStore.uninstall')}
             </button>
           )}
+          {available && installed && required && <p>{t('wappsStore.requiredOnAndroid')}</p>}
           {feedback && (
             <p className={`wapps-store-feedback wapps-store-feedback--${feedback === 'installFailed' ? 'error' : 'success'}`} role="status">
               {feedback !== 'installFailed' && <GlyphIcon glyph="✓" name="wappCheck" />}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../../store';
 import { dayKey, startOfDay } from '../../lib/dates';
 import { loadHolidays, type Holiday } from '../../lib/holidays';
-import { Empty, useDash, type WidgetProps } from './shared';
+import { Empty, Head, useDash, type WidgetProps } from './shared';
 import { useToday } from '../../lib/clock';
 import { t, useLanguage } from '../../i18n';
 
@@ -35,11 +35,20 @@ export function HolidaysWidget({ size }: WidgetProps) {
 
   if (!region)
     return (
-      <Empty action={t('dashboard.chooseRegion')} onAction={() => openSettings('holidays')}>
-        {t('dashboard.widgets.holidays.title')}
-      </Empty>
+      <div className={`dw-countdown ${size}`}>
+        <Head icon="🏖️" iconName="holidays" title={t('dashboard.widgets.holidays.title')} />
+        <Empty action={t('dashboard.chooseRegion')} onAction={() => openSettings('holidays')}>
+          {t('dashboard.widgets.holidays.title')}
+        </Empty>
+      </div>
     );
-  if (!list) return <Empty>{t('dashboard.loading')}</Empty>;
+  if (!list)
+    return (
+      <div className={`dw-countdown ${size}`}>
+        <Head icon="🏖️" iconName="holidays" title={t('dashboard.widgets.holidays.title')} />
+        <Empty>{t('dashboard.loading')}</Empty>
+      </div>
+    );
 
   const today = dayKey(now);
   const school = list.filter((h) => h.type === 'school');
@@ -49,47 +58,50 @@ export function HolidaysWidget({ size }: WidgetProps) {
 
   return (
     <div className={`dw-countdown ${size}`}>
-      <div className="dw-cd-main">
-        {current ? (
-          <>
-            <div className="dw-cd-kicker">🏖️ {current.name}</div>
-            <div className="dw-cd-num">{daysBetween(now, parseDay(current.end)) + 1}</div>
-            <div className="dw-cd-label">{t('dashboard.holidaysLeft', { n: daysBetween(now, parseDay(current.end)) + 1 })}</div>
-          </>
-        ) : next ? (
-          <>
-            <div className="dw-cd-kicker">{t('dashboard.still')}</div>
-            <div className="dw-cd-num">{daysBetween(now, parseDay(next.start))}</div>
-            <div className="dw-cd-label">
-              {t('dashboard.daysUntil', { n: daysBetween(now, parseDay(next.start)), name: next.name.replace(/ \d{4}$/, '') })}
-            </div>
-          </>
-        ) : (
-          <div className="dw-cd-label">{t('dashboard.noHolidays')}</div>
-        )}
-      </div>
-      {size === 'm' && (
-        <div className="dw-cd-side">
-          <div className="dw-group-label">{t('dashboard.publicHolidays')}</div>
-          {pub.slice(0, 3).map((h) => {
-            const d = daysBetween(now, parseDay(h.start));
-            return (
-              <div key={h.id} className="dw-cd-row">
-                <span className="dw-cd-name">{h.name}</span>
-                <span className="dw-cd-when">
-                  {d === 0 ? t('dashboard.today') : d === 1 ? t('dashboard.tomorrow') : t('dashboard.inDays', { n: d })}
-                </span>
+      <Head icon="🏖️" iconName="holidays" title={t('dashboard.widgets.holidays.title')} />
+      <div className="dw-cd-split">
+        <div className="dw-cd-main">
+          {current ? (
+            <>
+              <div className="dw-cd-kicker">{current.name}</div>
+              <div className="dw-cd-num">{daysBetween(now, parseDay(current.end)) + 1}</div>
+              <div className="dw-cd-label">{t('dashboard.holidaysLeft', { n: daysBetween(now, parseDay(current.end)) + 1 })}</div>
+            </>
+          ) : next ? (
+            <>
+              <div className="dw-cd-kicker">{t('dashboard.still')}</div>
+              <div className="dw-cd-num">{daysBetween(now, parseDay(next.start))}</div>
+              <div className="dw-cd-label">
+                {t('dashboard.daysUntil', { n: daysBetween(now, parseDay(next.start)), name: next.name.replace(/ \d{4}$/, '') })}
               </div>
-            );
-          })}
-          {current && next && (
-            <div className="dw-cd-row muted">
-              <span className="dw-cd-name">{next.name}</span>
-              <span className="dw-cd-when">{t('dashboard.inDays', { n: daysBetween(now, parseDay(next.start)) })}</span>
-            </div>
+            </>
+          ) : (
+            <div className="dw-cd-label">{t('dashboard.noHolidays')}</div>
           )}
         </div>
-      )}
+        {size === 'm' && (
+          <div className="dw-cd-side">
+            <div className="dw-group-label">{t('dashboard.publicHolidays')}</div>
+            {pub.slice(0, 3).map((h) => {
+              const d = daysBetween(now, parseDay(h.start));
+              return (
+                <div key={h.id} className="dw-cd-row">
+                  <span className="dw-cd-name">{h.name}</span>
+                  <span className="dw-cd-when">
+                    {d === 0 ? t('dashboard.today') : d === 1 ? t('dashboard.tomorrow') : t('dashboard.inDays', { n: d })}
+                  </span>
+                </div>
+              );
+            })}
+            {current && next && (
+              <div className="dw-cd-row muted">
+                <span className="dw-cd-name">{next.name}</span>
+                <span className="dw-cd-when">{t('dashboard.inDays', { n: daysBetween(now, parseDay(next.start)) })}</span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

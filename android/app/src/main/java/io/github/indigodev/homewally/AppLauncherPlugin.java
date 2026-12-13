@@ -92,6 +92,7 @@ public class AppLauncherPlugin extends Plugin {
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_PACKAGE_ADDED);
         filter.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        filter.addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED);
         filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
         filter.addDataScheme("package");
         ContextCompat.registerReceiver(getContext(), packageReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
@@ -200,8 +201,85 @@ public class AppLauncherPlugin extends Plugin {
             getActivity().startActivity(intent);
             call.resolve();
         } catch (Exception e) {
-            call.reject("App lÃ¤sst sich nicht starten", e);
+            call.reject("App lässt sich nicht starten", e);
         }
+    }
+
+    /** Opens Android's app info page for a specific package (including browser-installed PWAs / WebAPKs). */
+    @PluginMethod
+    public void openAppInfo(PluginCall call) {
+        String pkg = call.getString("packageName");
+        if (pkg == null || pkg.isEmpty()) {
+            call.reject("packageName fehlt");
+            return;
+        }
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Activity nicht verfügbar");
+            return;
+        }
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.fromParts("package", pkg, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).onExternalAppLaunched();
+            }
+            activity.startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("App-Info lässt sich nicht öffnen", e);
+        }
+    }
+
+    /** Opens Android's uninstall confirmation dialog for a package (including browser-installed PWAs / WebAPKs). */
+    @PluginMethod
+    public void uninstall(PluginCall call) {
+        String pkg = call.getString("packageName");
+        if (pkg == null || pkg.isEmpty()) {
+            call.reject("packageName fehlt");
+            return;
+        }
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Activity nicht verfügbar");
+            return;
+        }
+        Uri pkgUri = Uri.fromParts("package", pkg, null);
+        if (activity instanceof MainActivity) {
+            ((MainActivity) activity).onExternalAppLaunched();
+        }
+        Intent deleteIntent = new Intent(Intent.ACTION_DELETE, pkgUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            activity.startActivity(deleteIntent);
+            call.resolve();
+            return;
+        } catch (ActivityNotFoundException ignored) {
+            // fall through to ACTION_UNINSTALL_PACKAGE
+        } catch (Exception e) {
+            call.reject("Deinstallation lässt sich nicht starten", e);
+            return;
+        }
+        try {
+            @SuppressWarnings("deprecation")
+            Intent uninstallIntent = new Intent(Intent.ACTION_UNINSTALL_PACKAGE, pkgUri)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(uninstallIntent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Deinstallation lässt sich nicht starten", e);
+        }
+    }
+
+    /** Is HomeWally the current home app? */
+    @PluginMethod
+    public void isDefaultLauncher(PluginCall call) {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo ri = getContext().getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        boolean isDefault = ri != null && ri.activityInfo != null && getContext().getPackageName().equals(ri.activityInfo.packageName);
+        JSObject ret = new JSObject();
+        ret.put("value", isDefault);
+        call.resolve(ret);
     }
 
     /** Opens the Android settings: `page` = "home" (choose the home app), "app" (HomeWally's app info) or the main page. */
@@ -247,7 +325,7 @@ public class AppLauncherPlugin extends Plugin {
         Intent intent = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         JSObject info = readBattery(intent);
         if (info == null) {
-            call.reject("Akkustatus nicht verfÃ¼gbar");
+            call.reject("Akkustatus nicht verfügbar");
             return;
         }
         call.resolve(info);

@@ -164,9 +164,28 @@ export interface MedLog {
   stockDeducted?: number;
 }
 
+export const MED_FEATURES = ['today', 'history'] as const;
+export type MedFeatureId = (typeof MED_FEATURES)[number];
+
+/** Basic features that are always active and can never be disabled. */
+export const BASIC_MED_FEATURES: readonly MedFeatureId[] = ['today'];
+
+export function isBasicMedFeature(id: MedFeatureId): boolean {
+  return BASIC_MED_FEATURES.includes(id);
+}
+
+export const DEFAULT_MED_ENABLED_FEATURES: Record<MedFeatureId, boolean> = {
+  today: true,
+  history: true,
+};
+
 export interface MedSettings {
   showInCalendar: boolean;
   calendarMode: 'grouped' | 'individual';
+  /** Ordered list of Meds views; the first enabled view becomes the start view. */
+  featureOrder?: MedFeatureId[];
+  /** Per-feature enabled toggles. Basic feature (`today`) is always forced `true`. */
+  enabledFeatures?: Record<MedFeatureId, boolean>;
 }
 
 export interface MedsState {
@@ -178,7 +197,60 @@ export interface MedsState {
 const DEFAULT_MED_SETTINGS: MedSettings = {
   showInCalendar: true,
   calendarMode: 'grouped',
+  featureOrder: [...MED_FEATURES],
+  enabledFeatures: { ...DEFAULT_MED_ENABLED_FEATURES },
 };
+
+const MED_FEATURE_SET = new Set<string>(MED_FEATURES);
+
+function normalizeMedFeatureOrder(raw: unknown): MedFeatureId[] {
+  const seen = new Set<MedFeatureId>();
+  const out: MedFeatureId[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string' && MED_FEATURE_SET.has(item)) {
+        const id = item as MedFeatureId;
+        if (!seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+  }
+  for (const id of MED_FEATURES) {
+    if (!seen.has(id)) out.push(id);
+  }
+  return out;
+}
+
+function normalizeMedEnabledFeatures(raw: unknown): Record<MedFeatureId, boolean> {
+  const rec = isRecord(raw) ? raw : {};
+  const next: Record<MedFeatureId, boolean> = { ...DEFAULT_MED_ENABLED_FEATURES };
+  for (const id of MED_FEATURES) {
+    if (isBasicMedFeature(id)) next[id] = true;
+    else if (typeof rec[id] === 'boolean') next[id] = rec[id];
+  }
+  return next;
+}
+
+export function medFeatureOrderOf(settings: MedSettings): MedFeatureId[] {
+  return normalizeMedFeatureOrder(settings.featureOrder);
+}
+
+export function isMedFeatureEnabled(settings: MedSettings, id: MedFeatureId): boolean {
+  if (isBasicMedFeature(id)) return true;
+  if (!settings.enabledFeatures) return DEFAULT_MED_ENABLED_FEATURES[id];
+  return settings.enabledFeatures[id] === true;
+}
+
+export function visibleMedFeatures(settings: MedSettings): MedFeatureId[] {
+  const list = medFeatureOrderOf(settings).filter((id) => isMedFeatureEnabled(settings, id));
+  return list.length > 0 ? list : ['today'];
+}
+
+export function defaultMedFeature(settings: MedSettings): MedFeatureId {
+  return visibleMedFeatures(settings)[0];
+}
 
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^\d{2}:\d{2}$/;
@@ -279,6 +351,8 @@ function parseState(raw: unknown): MedsState {
   const settings: MedSettings = {
     showInCalendar: typeof rawSet.showInCalendar === 'boolean' ? rawSet.showInCalendar : DEFAULT_MED_SETTINGS.showInCalendar,
     calendarMode: rawSet.calendarMode === 'individual' ? 'individual' : 'grouped',
+    featureOrder: normalizeMedFeatureOrder(rawSet.featureOrder),
+    enabledFeatures: normalizeMedEnabledFeatures(rawSet.enabledFeatures),
   };
   return { medications, logs, settings };
 }
@@ -401,7 +475,49 @@ export function refillMedication(medId: string, amount: number): void {
 }
 
 export function updateMedSettings(patch: Partial<MedSettings>): void {
-  medsStore.set((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+  medsStore.set((s) => ({
+    ...s,
+    settings: {
+      ...s.settings,
+      ...patch,
+      featureOrder: patch.featureOrder ? normalizeMedFeatureOrder(patch.featureOrder) : medFeatureOrderOf(s.settings),
+      enabledFeatures: patch.enabledFeatures
+        ? normalizeMedEnabledFeatures({ ...s.settings.enabledFeatures, ...patch.enabledFeatures })
+        : normalizeMedEnabledFeatures(s.settings.enabledFeatures),
+    },
+  }));
+}
+
+export function setMedFeatureEnabled(id: MedFeatureId, enabled: boolean): void {
+  if (isBasicMedFeature(id)) return;
+  updateMedSettings({
+    enabledFeatures: {
+      ...normalizeMedEnabledFeatures(medsStore.get().settings.enabledFeatures),
+      [id]: enabled,
+    },
+  });
+}
+
+export function moveMedFeatureInOrder(id: MedFeatureId, by: -1 | 1): void {
+  const order = medFeatureOrderOf(medsStore.get().settings);
+  const from = order.indexOf(id);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= order.length) return;
+  const next = [...order];
+  next.splice(from, 1);
+  next.splice(to, 0, id);
+  updateMedSettings({ featureOrder: next });
+}
+
+export function moveMedFeatureToIndex(id: MedFeatureId, toIndex: number): void {
+  const order = medFeatureOrderOf(medsStore.get().settings);
+  const from = order.indexOf(id);
+  const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
+  if (from < 0 || from === clamped) return;
+  const next = [...order];
+  next.splice(from, 1);
+  next.splice(clamped, 0, id);
+  updateMedSettings({ featureOrder: next });
 }
 
 export function pruneMedsMember(memberId: string): void {
@@ -422,12 +538,59 @@ export function useMeds() {
     logPrn: logPrnDose,
     refill: refillMedication,
     updateSettings: updateMedSettings,
+    setFeatureEnabled: setMedFeatureEnabled,
+    moveFeatureInOrder: moveMedFeatureInOrder,
+    moveFeatureToIndex: moveMedFeatureToIndex,
   };
 }
 
 /* ------------------------------------------------------------------ pure helpers */
 
 export const medShoppingItemId = (medId: string) => `ext:meds:${medId}`;
+
+export interface MedCarouselDay {
+  date: Date;
+  ymd: string;
+  offset: number;
+  kind: 'past' | 'today' | 'future';
+  bySlot: Record<MedSlot, ScheduledDose[]>;
+  total: number;
+  taken: number;
+}
+
+/** Builds a horizontal day carousel centered on `today` with `pastDays` (default 3) to the left and `futureDays` (default 7) to the right. */
+export function medCarouselDays(
+  medications: Medication[],
+  logs: MedLog[],
+  today = new Date(),
+  pastDays = 3,
+  futureDays = 7,
+): MedCarouselDay[] {
+  const base = startOfDay(today);
+  const out: MedCarouselDay[] = [];
+  for (let offset = -pastDays; offset <= futureDays; offset++) {
+    const date = addDays(base, offset);
+    const doses = dueDosesForDay(medications, logs, date);
+    const bySlot: Record<MedSlot, ScheduledDose[]> = {
+      morning: [],
+      noon: [],
+      evening: [],
+      night: [],
+    };
+    for (const d of doses) bySlot[d.slot].push(d);
+    const taken = doses.filter((d) => Boolean(d.log)).length;
+    out.push({
+      date,
+      ymd: dayKey(date),
+      offset,
+      kind: offset < 0 ? 'past' : offset === 0 ? 'today' : 'future',
+      bySlot,
+      total: doses.length,
+      taken,
+    });
+  }
+  return out;
+}
 
 export function slotTimeOf(med: Medication, slot: MedSlot): string {
   return med.schedule.times?.[slot] ?? DEFAULT_SLOT_TIMES[slot];

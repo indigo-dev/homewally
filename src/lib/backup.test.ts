@@ -182,8 +182,21 @@ describe('full backup export & import', () => {
     const chore = { id: 'c1', title: 'Müll rausbringen', cents: 100, icon: '🗑️' };
     const choreLog = { id: 'l1', choreId: 'c1', title: 'Müll rausbringen', icon: '🗑️', memberId: 'child', cents: 100, date: '2026-12-06' };
     const splidGroup = { inviteCode: 'PWJE2BP7A', groupId: 'g1', groupName: 'Urlaub', lastSync: '2026-12-06T10:00:00.000Z' };
-    financeStore.set({ plans: [plan], paid: [paid], expenses: [], chores: [chore], choreLogs: [choreLog], splidGroups: [splidGroup] });
-    financeSettingsStore.set({ defaultTab: 'expenses', showInCalendar: false });
+    const group = { id: 'grp-1', name: 'Haushalt', icon: '🏠', memberIds: ['child'] };
+    financeStore.set({
+      plans: [plan],
+      paid: [paid],
+      expenses: [],
+      groups: [group],
+      chores: [chore],
+      choreLogs: [choreLog],
+      splidGroups: [splidGroup],
+    });
+    financeSettingsStore.set({
+      showInCalendar: false,
+      featureOrder: ['expenses', 'allowance'],
+      enabledFeatures: { expenses: true, allowance: true },
+    });
     const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
     financeStore.restore({});
     financeSettingsStore.restore({});
@@ -192,11 +205,16 @@ describe('full backup export & import', () => {
       plans: [plan],
       paid: [paid],
       expenses: [],
+      groups: [group],
       chores: [chore],
       choreLogs: [choreLog],
       splidGroups: [splidGroup],
     });
-    expect(financeSettingsStore.get()).toEqual({ defaultTab: 'expenses', showInCalendar: false });
+    expect(financeSettingsStore.get()).toEqual({
+      showInCalendar: false,
+      featureOrder: ['expenses', 'allowance'],
+      enabledFeatures: { expenses: true, allowance: true },
+    });
     backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
     expect(financeStore.get().paid).toEqual([paid]);
   });
@@ -221,15 +239,23 @@ describe('full backup export & import', () => {
       checkedIds: ['chk-water'],
       plan: { ...defaultPreppingState().plan, meetingPointNear: 'Park', radioStation: '94,3 MHz' },
     };
+    const nextSettings = {
+      targetDays: 14,
+      householdOverride: 3,
+      expiryWarnDays: 60,
+      showInCalendar: false,
+      features: { inventory: true, checklist: false },
+      featureOrder: ['inventory' as const, 'dashboard' as const, 'checklist' as const],
+    };
     preppingStore.set(nextState);
-    preppingSettingsStore.set({ targetDays: 14, householdOverride: 3, expiryWarnDays: 60, showInCalendar: false });
+    preppingSettingsStore.set(nextSettings);
 
     const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
     preppingStore.restore({});
     preppingSettingsStore.restore({});
     backup.applyBackup(payload, vi.fn());
     expect(preppingStore.get()).toEqual(nextState);
-    expect(preppingSettingsStore.get()).toEqual({ targetDays: 14, householdOverride: 3, expiryWarnDays: 60, showInCalendar: false });
+    expect(preppingSettingsStore.get()).toEqual(nextSettings);
 
     // Older backup without prepping leaves existing prepping state intact
     backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
@@ -258,17 +284,25 @@ describe('full backup export & import', () => {
       ...defaultFlatshareState(),
       tasks: [task],
       supplies: [{ id: 'wg-s1', name: 'Toilettenpapier', emoji: '🧻', status: 'low' as const }],
+      notes: [{ id: 'wg-n1', text: 'Paket im Flur', color: 'amber' as const, authorId: 'm1', pinned: true, createdAt: 100 }],
       presence: { m1: 'home' as const },
     };
+    const nextSettings = {
+      assignMode: 'rotation' as const,
+      showInCalendar: false,
+      fairnessWindowDays: 90 as const,
+      features: { cleaning: true },
+      featureOrder: ['cleaning' as const, 'board' as const],
+    };
     flatshareStore.set(nextState);
-    flatshareSettingsStore.set({ assignMode: 'rotation', showInCalendar: false, fairnessWindowDays: 90 });
+    flatshareSettingsStore.set(nextSettings);
 
     const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
     flatshareStore.restore({});
     flatshareSettingsStore.restore({});
     backup.applyBackup(payload, vi.fn());
     expect(flatshareStore.get()).toEqual(nextState);
-    expect(flatshareSettingsStore.get()).toEqual({ assignMode: 'rotation', showInCalendar: false, fairnessWindowDays: 90 });
+    expect(flatshareSettingsStore.get()).toEqual(nextSettings);
 
     // Older backup without flatshare leaves existing flatshare state intact
     backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
@@ -525,7 +559,7 @@ describe('full backup export & import', () => {
       { todoSettingsStore },
       { birthdaySettingsStore },
       { medsStore },
-      { schoolExtrasStore },
+      { schoolExtrasStore, schoolSettingsStore },
       { wasteStore, wasteSettingsStore },
       { cycleStore, cycleSettingsStore },
       { mealsStore, mealsSettingsStore },
@@ -548,7 +582,11 @@ describe('full backup export & import', () => {
     ]);
 
     todoSettingsStore.set({ showInCalendar: false, remindMorning: false, remindTime: '08:00' });
-    birthdaySettingsStore.set({ showInCalendar: false, defaultView: 'months' });
+    birthdaySettingsStore.set({
+      showInCalendar: false,
+      featureOrder: ['year', 'upcoming'],
+      enabledFeatures: { upcoming: true, year: true },
+    });
     medsStore.set({
       medications: [
         { id: 'med1', name: 'Vitamin C', dosage: '500 mg', active: true, schedule: { kind: 'daily', slots: ['morning'] }, createdAt: 1 },
@@ -565,6 +603,11 @@ describe('full backup export & import', () => {
       reportCards: [{ id: 'rc1', memberId: 'm1', title: '2025/26 Halbjahr', date: '2026-01-30', grades: { ma: 2 } }],
       packHints: { sp: 'Hallenschuhe' },
       syncSuppliesToShopping: false,
+    });
+    schoolSettingsStore.set({
+      featureOrder: ['teachers', 'timetable', 'tasks', 'grades', 'supplies', 'pack'],
+      enabledFeatures: { timetable: true, teachers: true, tasks: true, grades: false, supplies: true, pack: false },
+      subjectDisplay: 'short',
     });
     wasteStore.set({
       bins: [{ id: 'bin1', kind: 'paper', name: 'Papier', color: '#2563eb', active: true, schedule: { kind: 'weekly', weekday: 2 } }],
@@ -590,15 +633,44 @@ describe('full backup export & import', () => {
     trainingStore.set({
       plan: [{ id: 'tp1', title: 'Lauf', category: 'cardio', weekday: 1, durationMin: 30, active: true }],
       logs: [],
-      weights: [{ date: '2026-12-06', kg: 72.5 }],
+      weights: [{ date: '2026-12-06', kg: 72.5, bodyFatPct: 17.8 }],
     });
-    trainingSettingsStore.set({ showInCalendar: false, goalWeightKg: 70 });
+    trainingSettingsStore.set({
+      showInCalendar: false,
+      goalWeightKg: 70,
+      trackBodyFat: true,
+      goalBodyFatPct: 15.5,
+      featureOrder: ['weight', 'plan'],
+      enabledFeatures: { plan: true, weight: true },
+    });
     studyStore.set({
-      courses: [{ id: 'sc1', title: 'Info', short: 'INF', kind: 'lecture', color: '#2563eb', weekday: 2, start: '10:00', end: '11:30' }],
+      courses: [
+        {
+          id: 'sc1',
+          title: 'Info',
+          short: 'INF',
+          kind: 'lecture',
+          color: '#2563eb',
+          scheduleMode: 'dates',
+          weekday: 2,
+          dates: ['2026-11-10', '2026-11-24'],
+          start: '10:00',
+          end: '11:30',
+        },
+      ],
       deadlines: [],
       sessions: [],
     });
-    studySettingsStore.set({ termType: 'trimester', termName: 'HT 26', targetCredits: 25, showInCalendar: false });
+    studySettingsStore.set({
+      termType: 'trimester',
+      termName: 'HT 26',
+      termStart: '2026-09-01',
+      termEnd: '2026-12-31',
+      targetCredits: 25,
+      showInCalendar: false,
+      featureOrder: ['deadlines', 'schedule', 'focus'],
+      enabledFeatures: { schedule: true, deadlines: true, focus: true },
+    });
     departuresStore.set({
       stops: [{ id: 'st1', name: 'Hbf', walkMin: 5, products: ['bus'], memberIds: [] }],
       routes: [],
@@ -612,6 +684,7 @@ describe('full backup export & import', () => {
     birthdaySettingsStore.restore({});
     medsStore.restore({});
     schoolExtrasStore.restore({});
+    schoolSettingsStore.restore({});
     wasteStore.restore({});
     wasteSettingsStore.restore({});
     cycleStore.restore({});
@@ -628,19 +701,39 @@ describe('full backup export & import', () => {
     backup.applyBackup(backup.parseBackup(raw), vi.fn());
 
     expect(todoSettingsStore.get()).toMatchObject({ showInCalendar: false });
-    expect(birthdaySettingsStore.get()).toEqual({ showInCalendar: false, defaultView: 'months' });
+    expect(birthdaySettingsStore.get()).toEqual({
+      showInCalendar: false,
+      featureOrder: ['year', 'upcoming'],
+      enabledFeatures: { upcoming: true, year: true },
+    });
     expect(medsStore.get().medications[0].name).toBe('Vitamin C');
     expect(schoolExtrasStore.get().supplies[0].name).toBe('Heft A4');
+    expect(schoolSettingsStore.get().subjectDisplay).toBe('short');
+    expect(schoolSettingsStore.get().featureOrder[0]).toBe('teachers');
+    expect(schoolSettingsStore.get().enabledFeatures.tasks).toBe(true);
     expect(wasteStore.get().bins[0].name).toBe('Papier');
     expect(wasteSettingsStore.get()).toMatchObject({ remindTime: '20:00', defaultView: 'month', assignMembers: true });
     expect(cycleStore.get().logs[0].date).toBe('2026-12-01');
     expect(cycleSettingsStore.get().discreetMode).toBe(true);
     expect(mealsStore.get().favoriteIds).toEqual(['cat-curry']);
     expect(mealsSettingsStore.get().showBreakfast).toBe(true);
-    expect(trainingStore.get().weights[0].kg).toBe(72.5);
-    expect(trainingSettingsStore.get().goalWeightKg).toBe(70);
-    expect(studyStore.get().courses[0].short).toBe('INF');
-    expect(studySettingsStore.get().termType).toBe('trimester');
+    expect(trainingStore.get().weights[0]).toMatchObject({ kg: 72.5, bodyFatPct: 17.8 });
+    expect(trainingSettingsStore.get()).toMatchObject({
+      showInCalendar: false,
+      goalWeightKg: 70,
+      trackBodyFat: true,
+      goalBodyFatPct: 15.5,
+      featureOrder: ['weight', 'plan'],
+      enabledFeatures: { plan: true, weight: true },
+    });
+    expect(studyStore.get().courses[0]).toMatchObject({ short: 'INF', scheduleMode: 'dates', dates: ['2026-11-10', '2026-11-24'] });
+    expect(studySettingsStore.get()).toMatchObject({
+      termType: 'trimester',
+      termStart: '2026-09-01',
+      termEnd: '2026-12-31',
+      featureOrder: ['deadlines', 'schedule', 'focus'],
+      enabledFeatures: { schedule: true, deadlines: true, focus: true },
+    });
     expect(departuresStore.get().stops[0].name).toBe('Hbf');
     expect(appsSettingsStore.get()).toEqual({ defaultView: 'categories' });
   });

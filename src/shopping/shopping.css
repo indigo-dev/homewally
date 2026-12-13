@@ -732,36 +732,6 @@
     margin-top: 8px;
   }
 
-  /* undo toast */
-  .shop-toast {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 8px 8px 16px;
-    border-radius: 14px;
-    background: var(--text);
-    color: var(--bg);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-    animation: shop-toast-in 0.2s ease-out;
-  }
-  .shop-toast span {
-    flex: 1;
-    min-width: 0;
-  }
-  .shop-toast .btn {
-    color: var(--text);
-  }
-  @keyframes shop-toast-in {
-    from {
-      transform: translateY(12px);
-      opacity: 0;
-    }
-  }
-
   /* new item */
   .shop-editor-section {
     display: flex;
@@ -778,8 +748,7 @@
     margin-top: 0;
   }
   @media (prefers-reduced-motion: reduce) {
-    .shop-tile.removable,
-    .shop-toast {
+    .shop-tile.removable {
       animation: none;
     }
   }

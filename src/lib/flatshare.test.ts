@@ -2,24 +2,30 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addFlatshareSupply,
   completeFlatshareTask,
+  computeCleaningMetrics,
   computeFairness,
+  defaultFlatshareFeature,
   defaultFlatshareSettings,
   defaultFlatshareState,
+  enabledFlatshareFeatures,
   flatshareSettingsStore,
   flatshareStore,
   newFlatshareTask,
   pickNextAssignee,
   pruneFlatshareMember,
   reassignFlatshareTask,
+  removeFlatshareNote,
   removeFlatshareRule,
   removeFlatshareSupply,
   removeFlatshareTask,
   seedFlatshareStarter,
   setMemberPresence,
   snoozeFlatshareTask,
+  toggleFlatshareNotePin,
   toggleFlatshareSupply,
   toggleFlatshareTaskStep,
   undoFlatshareLog,
+  upsertFlatshareNote,
   upsertFlatshareRule,
   upsertFlatshareTask,
   type FlatshareLog,
@@ -231,6 +237,61 @@ describe('flatshare (WG-Plan)', () => {
     expect(st.presence).toEqual({ m1: 'home' });
 
     flatshareSettingsStore.restore({ assignMode: 'bogus', fairnessWindowDays: 42, showInCalendar: 'nope' });
-    expect(flatshareSettingsStore.get()).toEqual({ assignMode: 'fairness', fairnessWindowDays: 30, showInCalendar: true });
+    expect(flatshareSettingsStore.get()).toEqual({
+      assignMode: 'fairness',
+      fairnessWindowDays: 30,
+      showInCalendar: true,
+      features: { cleaning: true },
+      featureOrder: ['board', 'cleaning'],
+    });
+
+    flatshareSettingsStore.restore({ features: { cleaning: false }, featureOrder: ['cleaning', 'bogus'] });
+    const cfg = flatshareSettingsStore.get();
+    expect(cfg.featureOrder).toEqual(['cleaning', 'board']);
+    expect(enabledFlatshareFeatures(cfg)).toEqual(['board']);
+    expect(defaultFlatshareFeature(cfg)).toBe('board');
+  });
+
+  it('manages Post-it notes on the WG board, unassigned Open lane & cleaning KPI metrics', () => {
+    const today = new Date(2026, 4, 20);
+    upsertFlatshareNote({ text: 'Paket im Flur', color: 'amber', authorId: 'm1', pinned: false });
+    const n1 = flatshareStore.get().notes[0];
+    expect(n1.text).toBe('Paket im Flur');
+    expect(n1.pinned).toBe(false);
+
+    toggleFlatshareNotePin(n1.id);
+    expect(flatshareStore.get().notes[0].pinned).toBe(true);
+
+    pruneFlatshareMember('m1');
+    expect(flatshareStore.get().notes[0].authorId).toBeUndefined();
+
+    removeFlatshareNote(n1.id);
+    expect(flatshareStore.get().notes).toHaveLength(0);
+
+    // Reassign to Open (undefined) + computeCleaningMetrics
+    upsertFlatshareTask({
+      ...newFlatshareTask('m1', today),
+      id: 't-late',
+      title: 'Bad',
+      dueDate: '2026-05-18',
+    });
+    upsertFlatshareTask({
+      ...newFlatshareTask('m2', today),
+      id: 't-ok',
+      title: 'Küche',
+      dueDate: '2026-05-23',
+    });
+    reassignFlatshareTask('t-late', undefined);
+    expect(flatshareStore.get().tasks.find((x) => x.id === 't-late')?.assigneeId).toBeUndefined();
+
+    const m = computeCleaningMetrics(flatshareStore.get().tasks, ['m1', 'm2'], today);
+    expect(m).toEqual({
+      total: 2,
+      overdueCount: 1,
+      dueSoonCount: 0,
+      onTrackCount: 1,
+      openCount: 1,
+      fulfillmentPct: 50,
+    });
   });
 });

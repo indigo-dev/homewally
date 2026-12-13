@@ -68,9 +68,12 @@ function MedsView({
 
   if (medications.filter((m) => m.active).length === 0) {
     return (
-      <Empty action={t('meds.addBtn')} onAction={onOpen}>
-        {t('meds.widgetEmpty')}
-      </Empty>
+      <div className={`dw-meds ${size}`}>
+        <Head icon="💊" iconName="meds" title={t('nav.meds')} />
+        <Empty action={t('meds.addBtn')} onAction={onOpen}>
+          {t('meds.widgetEmpty')}
+        </Empty>
+      </div>
     );
   }
 
@@ -78,7 +81,7 @@ function MedsView({
     const next = pending[0];
     return (
       <div className="dw-count dw-meds s">
-        <Head icon="💊" title={t('nav.meds')} meta={low.length > 0 ? `⚠️ ${low.length}` : undefined} />
+        <Head icon="💊" iconName="meds" title={t('nav.meds')} meta={low.length > 0 ? `⚠️ ${low.length}` : undefined} />
         <div className="dw-count-num">
           {takenCount}/{doses.length}
         </div>
@@ -91,37 +94,44 @@ function MedsView({
     const list = (pending.length ? pending : doses).slice(0, 3);
     return (
       <div className="dw-meds m">
-        <div className="dw-meds-sum">
-          <div className="dw-cd-kicker">💊 {t('nav.meds')}</div>
-          <div className="dw-cd-num">
-            {takenCount}/{doses.length}
+        <Head
+          icon="💊"
+          iconName="meds"
+          title={t('nav.meds')}
+          meta={low.length > 0 ? `⚠️ ${low.length}` : `${takenCount}/${doses.length}`}
+        />
+        <div className="dw-meds-split">
+          <div className="dw-meds-sum">
+            <div className="dw-cd-num">
+              {takenCount}/{doses.length}
+            </div>
+            <div className="dw-cd-label">
+              {pending.length === 0 ? t('meds.allTakenToday') : t('meds.pendingCount', { n: pending.length })}
+            </div>
           </div>
-          <div className="dw-cd-label">
-            {pending.length === 0 ? t('meds.allTakenToday') : t('meds.pendingCount', { n: pending.length })}
+          <div className="dw-meds-side">
+            {list.map((d) => (
+              <button
+                key={`${d.med.id}:${d.slot}`}
+                type="button"
+                className={`dw-med-row ${d.log ? 'taken' : ''}`}
+                onClick={(e) => {
+                  stop(e);
+                  onToggle?.(d.med.id, d.slot);
+                }}
+              >
+                <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
+                  {d.log ? '✓' : ''}
+                </span>
+                <MedIcon icon={medIconOf(d.med)} color={medColorOf(d.med)} design={d.med.pillDesign} size={20} className="dw-med-ico" />
+                {d.med.memberId && memberById.get(d.med.memberId) && (
+                  <Avatar member={memberById.get(d.med.memberId)!} size={20} ring={false} />
+                )}
+                <span className="dw-med-name">{d.med.name}</span>
+                <span className="dw-med-time muted">{d.log ? fmtTime(new Date(d.log.takenAt)) : d.time}</span>
+              </button>
+            ))}
           </div>
-        </div>
-        <div className="dw-meds-side">
-          {list.map((d) => (
-            <button
-              key={`${d.med.id}:${d.slot}`}
-              type="button"
-              className={`dw-med-row ${d.log ? 'taken' : ''}`}
-              onClick={(e) => {
-                stop(e);
-                onToggle?.(d.med.id, d.slot);
-              }}
-            >
-              <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
-                {d.log ? '✓' : ''}
-              </span>
-              <MedIcon icon={medIconOf(d.med)} color={medColorOf(d.med)} design={d.med.pillDesign} size={20} className="dw-med-ico" />
-              {d.med.memberId && memberById.get(d.med.memberId) && (
-                <Avatar member={memberById.get(d.med.memberId)!} size={20} ring={false} />
-              )}
-              <span className="dw-med-name">{d.med.name}</span>
-              <span className="dw-med-time muted">{d.log ? fmtTime(new Date(d.log.takenAt)) : d.time}</span>
-            </button>
-          ))}
         </div>
       </div>
     );
@@ -132,6 +142,7 @@ function MedsView({
     <div className={`dw-meds ${size}`}>
       <Head
         icon="💊"
+        iconName="meds"
         title={t('nav.meds')}
         meta={low.length > 0 ? `⚠️ ${low.length} · ${takenCount}/${doses.length}` : `${takenCount}/${doses.length}`}
       />

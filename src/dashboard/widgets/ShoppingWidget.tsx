@@ -47,7 +47,7 @@ export function ShoppingWidget({ size }: WidgetProps) {
   if (size === 's') {
     return (
       <div className="dw-count">
-        <Head icon="🛒" title={t('dashboard.shopping')} />
+        <Head icon="🛒" iconName="shopping" title={t('dashboard.shopping')} />
         <div className="dw-count-num">{list.length}</div>
         <div className="dw-count-label">{t('dashboard.onList', { n: list.length })}</div>
         <div className="dw-count-emoji">
@@ -64,7 +64,7 @@ export function ShoppingWidget({ size }: WidgetProps) {
 
   return (
     <div className={`dw-shop ${size}`}>
-      <Head icon="🛒" title={t('dashboard.widgets.shopping.title')} meta={list.length || undefined} />
+      <Head icon="🛒" iconName="shopping" title={t('dashboard.widgets.shopping.title')} meta={list.length || undefined} />
       <div className={`dw-body dw-scroll ${size === 'm' || size === 'l' ? 'tiles' : ''}`}>
         {list.length === 0 && <div className="dw-none">{t('dashboard.listEmpty')}</div>}
         {list.map(({ e, item }) => {

@@ -55,6 +55,7 @@ describe('persona templates', () => {
     for (const id of TOGGLEABLE_BUILTIN_IDS) {
       expect(miniAppsStore.get().builtInEnabled[id], `scratch should disable ${id}`).toBe(false);
     }
+    expect(TOGGLEABLE_BUILTIN_IDS).not.toContain('apps');
     expect(miniAppsStore.get().installed).toEqual([]);
     expect(dashboardLayout.get()).toEqual([]);
   });

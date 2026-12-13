@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTapOrLongPress } from '../lib/hooks';
-import { haptic } from '../lib/haptics';
-import { playSound } from '../lib/sounds';
 import type { Member, ViewMode } from '../types';
 import { fmt, fmtTime } from '../lib/dates';
 import { useMinute } from '../lib/clock';
@@ -20,13 +18,11 @@ interface Props {
   title: string;
   subscribeLiveTitle?: (fn: (text: string | null) => void) => () => void;
   view: ViewMode;
-  defaultView?: ViewMode;
   loading: boolean;
   /** day count of the 'days' view */
   multiDays: number;
   onMultiDays: (n: number) => void;
   onView: (v: ViewMode) => void;
-  onSetDefaultView?: (v: ViewMode, label: string) => void;
   onToday: () => void;
   onRefresh: () => void;
   onSettings: () => void;
@@ -40,12 +36,10 @@ export function Header({
   title,
   subscribeLiveTitle,
   view,
-  defaultView,
   loading,
   multiDays,
   onMultiDays,
   onView,
-  onSetDefaultView,
   onToday,
   onRefresh,
   onSettings,
@@ -54,17 +48,7 @@ export function Header({
 }: Props) {
   const isDaysActive = view === 'day' || view === 'days';
   const activeDays = view === 'day' ? 1 : multiDays;
-  const activeDaysTarget: ViewMode = activeDays === 1 ? 'day' : 'days';
   const activeDaysLabel = t('calendar.nDays', { n: activeDays });
-  const activeDaysLongPress = useTapOrLongPress(
-    () => {},
-    () => {
-      if (!onSetDefaultView) return;
-      playSound('eventSaved');
-      haptic('hit');
-      onSetDefaultView(activeDaysTarget, activeDaysLabel);
-    },
-  );
 
   return (
     <>
@@ -108,12 +92,7 @@ export function Header({
                 >
                   −
                 </button>
-                <span
-                  title={defaultView === activeDaysTarget ? t('common.defaultViewCurrent') : t('common.longPressDefaultHint')}
-                  {...activeDaysLongPress}
-                >
-                  {activeDaysLabel}
-                </span>
+                <span>{activeDaysLabel}</span>
                 <button
                   className="seg-step"
                   onClick={() => onMultiDays(activeDays + 1)}
@@ -124,63 +103,21 @@ export function Header({
                 </button>
               </span>
             ) : (
-              <CalendarViewTab
+              <button
                 key={v}
-                viewId={v}
-                active={v === 'days' ? isDaysActive : view === v}
-                isDefault={v === 'days' ? defaultView === 'days' || defaultView === 'day' : defaultView === v}
-                label={v === 'days' ? t('calendar.nDays', { n: multiDays }) : t(`calendar.views.${v}`)}
-                onSelect={() => onView(v)}
-                onSetDefault={
-                  onSetDefaultView
-                    ? () => onSetDefaultView(v, v === 'days' ? t('calendar.nDays', { n: multiDays }) : t(`calendar.views.${v}`))
-                    : undefined
-                }
-              />
+                type="button"
+                role="tab"
+                aria-selected={v === 'days' ? isDaysActive : view === v}
+                className={(v === 'days' ? isDaysActive : view === v) ? 'active' : ''}
+                onClick={() => onView(v)}
+              >
+                {v === 'days' ? t('calendar.nDays', { n: multiDays }) : t(`calendar.views.${v}`)}
+              </button>
             ),
           )}
         </div>
       </div>
     </>
-  );
-}
-
-function CalendarViewTab({
-  viewId,
-  active,
-  isDefault,
-  label,
-  onSelect,
-  onSetDefault,
-}: {
-  viewId: ViewMode;
-  active: boolean;
-  isDefault: boolean;
-  label: string;
-  onSelect: () => void;
-  onSetDefault?: () => void;
-}) {
-  const press = useTapOrLongPress(
-    () => onSelect(),
-    () => {
-      if (!onSetDefault) return;
-      playSound('eventSaved');
-      haptic('hit');
-      onSetDefault();
-    },
-  );
-  return (
-    <button
-      key={viewId}
-      type="button"
-      role="tab"
-      aria-selected={active}
-      className={active ? 'active' : ''}
-      title={onSetDefault ? (isDefault ? t('common.defaultViewCurrent') : t('common.longPressDefaultHint')) : undefined}
-      {...press}
-    >
-      {label}
-    </button>
   );
 }
 

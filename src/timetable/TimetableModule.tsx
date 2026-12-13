@@ -22,7 +22,18 @@ import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { MemberChip } from '../components/Header';
 import { useMinute, useToday } from '../lib/clock';
-import { classTeachersForMember, teachersForSubject, useSchoolExtras, type SchoolTeacher } from '../lib/schoolExtras';
+import {
+  classTeachersForMember,
+  defaultSchoolFeature,
+  isSchoolFeatureEnabled,
+  teachersForSubject,
+  useSchoolExtras,
+  useSchoolSettings,
+  visibleSchoolFeatures,
+  type SchoolFeatureId,
+  type SchoolTeacher,
+  type SubjectDisplayMode,
+} from '../lib/schoolExtras';
 import { SchoolPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
 import { SchoolGradesPanel } from './SchoolGradesPanel';
 import { SchoolTasksPanel } from './SchoolTasksPanel';
@@ -67,7 +78,11 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     setSeenFilter(filterKey);
     setChosen(fromFilter());
   }
-  const [schoolTab, setSchoolTab] = useState<'timetable' | 'tasks' | 'grades' | 'teachers' | 'supplies' | 'pack'>('timetable');
+  const { settings: schoolSettings } = useSchoolSettings();
+  const visibleFeatures = useMemo(() => visibleSchoolFeatures(schoolSettings), [schoolSettings]);
+  const teachersEnabled = isSchoolFeatureEnabled(schoolSettings, 'teachers');
+  const [schoolTab, setSchoolTab] = useState<SchoolFeatureId>(() => defaultSchoolFeature(schoolSettings));
+  const activeTab: SchoolFeatureId = visibleFeatures.includes(schoolTab) ? schoolTab : visibleFeatures[0];
   const { teachers } = useSchoolExtras();
   const [editing, setEditing] = useState(false);
   const [brush, setBrush] = useState<string | null>(null);
@@ -82,6 +97,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
       onTimetableRequest(({ memberIds }) => {
         const valid = memberIds.filter((id) => kidIdsRef.current.has(id));
         setChosen(valid);
+        setSchoolTab('timetable');
         setEditing(false);
       }),
     [],
@@ -154,80 +170,45 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     );
   }
 
+  const featureLabel = (id: SchoolFeatureId) => {
+    switch (id) {
+      case 'timetable':
+        return t('schoolExtras.tabTimetable');
+      case 'teachers':
+        return t('schoolExtras.tabTeachers');
+      case 'tasks':
+        return t('schoolExtras.tabTasks');
+      case 'grades':
+        return t('schoolExtras.tabGrades');
+      case 'supplies':
+        return t('schoolExtras.tabSupplies');
+      case 'pack':
+        return t('schoolExtras.tabPack');
+    }
+  };
+
   return (
     <>
       <div className="board-toolbar">
-        <div className="segmented" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={schoolTab === 'timetable'}
-            className={schoolTab === 'timetable' ? 'active' : ''}
-            onClick={() => setSchoolTab('timetable')}
-          >
-            {t('schoolExtras.tabTimetable')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={schoolTab === 'tasks'}
-            className={schoolTab === 'tasks' ? 'active' : ''}
-            onClick={() => {
-              setEditing(false);
-              setSchoolTab('tasks');
-            }}
-          >
-            {t('schoolExtras.tabTasks')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={schoolTab === 'grades'}
-            className={schoolTab === 'grades' ? 'active' : ''}
-            onClick={() => {
-              setEditing(false);
-              setSchoolTab('grades');
-            }}
-          >
-            {t('schoolExtras.tabGrades')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={schoolTab === 'teachers'}
-            className={schoolTab === 'teachers' ? 'active' : ''}
-            onClick={() => {
-              setEditing(false);
-              setSchoolTab('teachers');
-            }}
-          >
-            {t('schoolExtras.tabTeachers')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={schoolTab === 'supplies'}
-            className={schoolTab === 'supplies' ? 'active' : ''}
-            onClick={() => {
-              setEditing(false);
-              setSchoolTab('supplies');
-            }}
-          >
-            {t('schoolExtras.tabSupplies')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={schoolTab === 'pack'}
-            className={schoolTab === 'pack' ? 'active' : ''}
-            onClick={() => {
-              setEditing(false);
-              setSchoolTab('pack');
-            }}
-          >
-            {t('schoolExtras.tabPack')}
-          </button>
-        </div>
+        {visibleFeatures.length > 1 && (
+          <div className="segmented" role="tablist">
+            {visibleFeatures.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === id}
+                className={activeTab === id ? 'active' : ''}
+                onClick={() => {
+                  if (id !== 'timetable') setEditing(false);
+                  setSchoolTab(id);
+                }}
+              >
+                {featureLabel(id)}
+              </button>
+            ))}
+          </div>
+        )}
         {kids.length > 1 && (
           <nav className="filterbar" aria-label={t('timetable.kids')}>
             <button className={`chip all ${all ? 'on' : ''}`} aria-pressed={all} onClick={() => setChosen([])} disabled={editing}>
@@ -250,7 +231,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           </nav>
         )}
         <span className="board-spacer" />
-        {schoolTab === 'timetable' &&
+        {activeTab === 'timetable' &&
           active &&
           (editing ? (
             <button className="btn primary" onClick={() => setEditing(false)}>
@@ -268,23 +249,23 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
             </button>
           ))}
       </div>{' '}
-      {schoolTab === 'supplies' ? (
+      {activeTab === 'supplies' ? (
         <main className="sx-supplies-stage" data-vt-section>
           <SchoolSuppliesPanel kids={kids} selectedKidId={active?.id} />
         </main>
-      ) : schoolTab === 'tasks' ? (
+      ) : activeTab === 'tasks' ? (
         <main className="view sx-view" data-vt-section>
           <SchoolTasksPanel kids={kids} selectedKidId={active?.id} />
         </main>
-      ) : schoolTab === 'grades' ? (
+      ) : activeTab === 'grades' ? (
         <main className="view sx-view" data-vt-section>
           <SchoolGradesPanel kids={kids} selectedKidId={active?.id} />
         </main>
-      ) : schoolTab === 'teachers' ? (
+      ) : activeTab === 'teachers' ? (
         <main className="view sx-view" data-vt-section>
           <SchoolTeachersPanel kids={kids} selectedKidId={active?.id} />
         </main>
-      ) : schoolTab === 'pack' ? (
+      ) : activeTab === 'pack' ? (
         <main className="view sx-view" data-vt-section>
           <SchoolPackPanel kids={kids} />
         </main>
@@ -297,7 +278,8 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
                 member={k}
                 timetable={k.timetable!}
                 subjects={subjects}
-                teachers={teachers}
+                teachers={teachersEnabled ? teachers : []}
+                subjectDisplay={schoolSettings.subjectDisplay}
                 days={days.map((d) => ({ ...d, off: d.off ?? freeByDay.get(dayKey(d.date))?.get(k.id) }))}
                 titled={shown.length > 1}
                 editing={editing && active?.id === k.id}
@@ -308,7 +290,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           </div>
         </main>
       )}
-      {schoolTab === 'timetable' && editing && active && (
+      {activeTab === 'timetable' && editing && active && (
         <Palette
           subjects={subjectsFor(active.timetable!.schoolType, school, paintColor)}
           schoolLabel={SCHOOL_TYPES[active.timetable!.schoolType]}
@@ -331,6 +313,7 @@ function TimetableGrid({
   timetable,
   subjects,
   teachers,
+  subjectDisplay,
   days,
   titled,
   editing,
@@ -341,6 +324,7 @@ function TimetableGrid({
   timetable: Timetable;
   subjects: Map<string, Subject>;
   teachers: readonly SchoolTeacher[];
+  subjectDisplay: SubjectDisplayMode;
   days: DayInfo[];
   titled: boolean;
   editing: boolean;
@@ -440,15 +424,20 @@ function TimetableGrid({
         >
           {s ? (
             <>
-              <span className="tt-wm" aria-hidden>
-                {s.short}
-              </span>
               <span className="tt-cell-top">
                 <span className="tt-dot" aria-hidden />
                 {span > 1 && <span className="tt-double">×{span}</span>}
               </span>
-              <span className="tt-name">{s.name}</span>
-              <span className="tt-short">{s.short}</span>
+              {subjectDisplay === 'short' ? (
+                <span className="tt-code" title={s.name}>
+                  {s.short}
+                </span>
+              ) : (
+                <>
+                  <span className="tt-name">{s.name}</span>
+                  <span className="tt-short">{s.short}</span>
+                </>
+              )}
               {teacherLabel && <span className="tt-teacher">{teacherLabel}</span>}
               {isNow && (
                 <span className="tt-progress" aria-hidden style={{ '--p': `${Math.round(nowProgress * 100)}%` } as CSSProperties} />
@@ -466,7 +455,7 @@ function TimetableGrid({
   const template = ['auto', ...rows.map((r) => (r.kind === 'break' ? '22px' : 'minmax(44px, 1fr)'))].join(' ');
 
   return (
-    <section className={`tt-sheet ${editing ? 'editing' : ''}`}>
+    <section className={`tt-sheet ${editing ? 'editing' : ''}`} data-subject-display={subjectDisplay}>
       {(titled || classTeachers.length > 0) && (
         <div className="tt-sheet-head">
           {titled && (

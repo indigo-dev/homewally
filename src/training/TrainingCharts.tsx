@@ -157,3 +157,86 @@ export function WeightTrendSvg({ weights, goalKg }: { weights: WeightEntry[]; go
     </svg>
   );
 }
+
+/** Smooth SVG line & area chart for optional body fat % history with optional dashed goal line. */
+export function BodyFatTrendSvg({ weights, goalPct }: { weights: WeightEntry[]; goalPct?: number }) {
+  const recent = weights.filter((w): w is WeightEntry & { bodyFatPct: number } => typeof w.bodyFatPct === 'number').slice(-30);
+  if (recent.length === 0) {
+    return <p className="muted small">{t('training.bodyFatEmpty')}</p>;
+  }
+
+  const W = 520;
+  const H = 190;
+  const padL = 44;
+  const padR = 16;
+  const padT = 16;
+  const padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const vals = recent.map((w) => w.bodyFatPct);
+  if (goalPct !== undefined) vals.push(goalPct);
+  const rawMin = Math.min(...vals);
+  const rawMax = Math.max(...vals);
+  const span = Math.max(2, rawMax - rawMin);
+  const minY = Math.max(0, Math.floor((rawMin - span * 0.15) * 10) / 10);
+  const maxY = Math.ceil((rawMax + span * 0.15) * 10) / 10;
+
+  const xOf = (i: number) => (recent.length === 1 ? padL + plotW / 2 : padL + (i / (recent.length - 1)) * plotW);
+  const yOf = (pct: number) => padT + plotH - ((pct - minY) / (maxY - minY)) * plotH;
+
+  const pts = recent.map((w, i) => ({ x: xOf(i), y: yOf(w.bodyFatPct), ...w }));
+  const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  const areaPath =
+    pts.length > 1
+      ? `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+      : '';
+
+  const goalY = goalPct !== undefined ? yOf(goalPct) : null;
+
+  return (
+    <svg className="trn-weight-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('training.bodyFatChartTitle')}>
+      <defs>
+        <linearGradient id="trnBodyFatGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+
+      {[minY, (minY + maxY) / 2, maxY].map((val, idx) => {
+        const y = yOf(val);
+        return (
+          <g key={idx}>
+            <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="currentColor" opacity="0.1" />
+            <text x={padL - 8} y={y + 4} textAnchor="end" className="trn-axis-txt">
+              {val.toFixed(1)}%
+            </text>
+          </g>
+        );
+      })}
+
+      {goalY !== null && (
+        <g>
+          <line x1={padL} y1={goalY} x2={W - padR} y2={goalY} stroke="#10b981" strokeWidth="1.5" strokeDasharray="5 4" />
+          <text x={W - padR} y={goalY - 5} textAnchor="end" className="trn-goal-txt">
+            🎯 {goalPct} %
+          </text>
+        </g>
+      )}
+
+      {areaPath && <path d={areaPath} fill="url(#trnBodyFatGrad)" />}
+      {pts.length > 1 && <path d={linePath} fill="none" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
+
+      {pts.map((p, i) => (
+        <g key={`${p.date}-${i}`}>
+          <circle cx={p.x} cy={p.y} r="4.5" fill="#f59e0b" stroke="var(--surface)" strokeWidth="2" />
+          {(i === 0 || i === pts.length - 1) && (
+            <text x={p.x} y={H - 8} textAnchor={i === 0 ? 'start' : 'end'} className="trn-axis-txt">
+              {p.date.slice(5)}
+            </text>
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}

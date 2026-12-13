@@ -3,12 +3,15 @@ import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
+import { dayKey, fmt } from '../lib/dates';
 import {
   COURSE_KINDS,
   DEADLINE_KINDS,
   DEADLINE_META,
   STUDY_COLORS,
+  parseStudyYmd,
   type CourseKind,
+  type CourseScheduleMode,
   type DeadlineKind,
   type StudyCourse,
   type StudyDeadline,
@@ -39,7 +42,12 @@ export function CourseEditor({
   const [short, setShort] = useState(initial.short);
   const [kind, setKind] = useState<CourseKind>(initial.kind);
   const [color, setColor] = useState(initial.color);
+  const [scheduleMode, setScheduleMode] = useState<CourseScheduleMode>(initial.scheduleMode === 'dates' ? 'dates' : 'weekly');
   const [weekday, setWeekday] = useState(initial.weekday);
+  const [startDate, setStartDate] = useState(initial.startDate ?? '');
+  const [endDate, setEndDate] = useState(initial.endDate ?? '');
+  const [dates, setDates] = useState<string[]>(() => (initial.dates && initial.dates.length > 0 ? [...initial.dates].sort() : []));
+  const [dateInput, setDateInput] = useState(() => initial.dates?.[0] ?? dayKey(new Date()));
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
   const [room, setRoom] = useState(initial.room ?? '');
@@ -48,18 +56,32 @@ export function CourseEditor({
   const [memberId, setMemberId] = useState(initial.memberId ?? '');
   const [askDelete, setAskDelete] = useState(false);
 
-  const canSave = title.trim().length > 0;
+  const canSave = title.trim().length > 0 && (scheduleMode === 'weekly' || dates.length > 0);
+
+  const addSpecificDate = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput)) return;
+    setDates((cur) => (cur.includes(dateInput) ? cur : [...cur, dateInput].sort()));
+  };
+
+  const removeSpecificDate = (d: string) => {
+    setDates((cur) => cur.filter((x) => x !== d));
+  };
 
   const save = () => {
     if (!canSave) return;
     const ects = credits.trim() ? Number(credits.replace(',', '.')) : undefined;
+    const derivedWd = scheduleMode === 'dates' && dates[0] ? parseStudyYmd(dates[0]).getDay() : weekday;
     onSave({
       ...initial,
       title: title.trim(),
       short: short.trim() || title.trim().slice(0, 4).toUpperCase(),
       kind,
       color,
-      weekday,
+      scheduleMode,
+      weekday: derivedWd,
+      startDate: scheduleMode === 'weekly' && startDate ? startDate : undefined,
+      endDate: scheduleMode === 'weekly' && endDate ? endDate : undefined,
+      dates: scheduleMode === 'dates' ? dates : undefined,
       start,
       end,
       room: room.trim() || undefined,
@@ -126,21 +148,87 @@ export function CourseEditor({
           </div>
 
           <div className="event-field">
-            <span>{t('training.weekdayLabel')}</span>
-            <div className="std-pill-row">
-              {STUDY_DAYS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`chip ${weekday === d ? 'on' : ''}`}
-                  aria-pressed={weekday === d}
-                  onClick={() => setWeekday(d)}
-                >
-                  {t(`meds.weekdays.d${d}`)}
-                </button>
-              ))}
+            <span>{t('study.scheduleModeLabel')}</span>
+            <div className="segmented">
+              <button type="button" className={scheduleMode === 'weekly' ? 'active' : ''} onClick={() => setScheduleMode('weekly')}>
+                {t('study.scheduleModes.weekly')}
+              </button>
+              <button
+                type="button"
+                className={scheduleMode === 'dates' ? 'active' : ''}
+                onClick={() => {
+                  setScheduleMode('dates');
+                  if (dates.length === 0 && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+                    setDates([dateInput]);
+                  }
+                }}
+              >
+                {t('study.scheduleModes.dates')}
+              </button>
             </div>
           </div>
+
+          {scheduleMode === 'weekly' ? (
+            <>
+              <div className="event-field">
+                <span>{t('training.weekdayLabel')}</span>
+                <div className="std-pill-row">
+                  {STUDY_DAYS.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`chip ${weekday === d ? 'on' : ''}`}
+                      aria-pressed={weekday === d}
+                      onClick={() => setWeekday(d)}
+                    >
+                      {t(`meds.weekdays.d${d}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="event-editor-grid">
+                <label className="event-field">
+                  <span>{t('study.dateFromLabel')}</span>
+                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                </label>
+                <label className="event-field">
+                  <span>{t('study.dateToLabel')}</span>
+                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                </label>
+              </div>
+              <p className="muted small std-field-hint">{t('study.dateRangeHint')}</p>
+            </>
+          ) : (
+            <div className="event-field">
+              <span>{t('study.specificDatesLabel')}</span>
+              <div className="std-date-add-row">
+                <input type="date" value={dateInput} onChange={(e) => setDateInput(e.target.value)} />
+                <button type="button" className="btn" onClick={addSpecificDate}>
+                  {t('common.add')}
+                </button>
+              </div>
+              {dates.length > 0 ? (
+                <div className="std-pill-row std-date-chips">
+                  {dates.map((d) => (
+                    <span key={d} className="std-date-chip">
+                      <span>{fmt(parseStudyYmd(d), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                      <button
+                        type="button"
+                        className="std-date-chip-del"
+                        aria-label={t('common.delete')}
+                        onClick={() => removeSpecificDate(d)}
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted small std-field-hint">{t('study.specificDatesHint')}</p>
+              )}
+            </div>
+          )}
 
           <div className="event-editor-grid">
             <label className="event-field">

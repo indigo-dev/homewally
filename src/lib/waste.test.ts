@@ -7,6 +7,7 @@ import {
   expandWasteEvents,
   importWasteFromIcs,
   pruneWasteMember,
+  recentPastCollectionDays,
   sanitizeWasteSettings,
   sanitizeWasteState,
   WASTE_DARK_BODY,
@@ -99,6 +100,34 @@ describe('waste schedules & overrides', () => {
       { d: '2026-06-01', from: undefined, out: false },
       { d: '2026-06-09', from: '2026-06-08', out: true },
     ]);
+  });
+
+  it('returns up to the last 3 past collection days strictly before today in chronological order', () => {
+    const state: WasteState = {
+      bins: [
+        {
+          id: 'b-week',
+          kind: 'bio',
+          name: 'Biomüll',
+          color: '#16a34a',
+          active: true,
+          schedule: { kind: 'weekly', weekday: 1 }, // Mondays: Jun 1, 8, 15, 22, 29
+        },
+        {
+          id: 'b-bi',
+          kind: 'paper',
+          name: 'Papier',
+          color: '#2563eb',
+          active: true,
+          schedule: { kind: 'dates', customDates: ['2026-06-18', '2026-06-29'] },
+        },
+      ],
+      putOut: {},
+    };
+
+    const past = recentPastCollectionDays(state, new Date(2026, 5, 29), 3);
+    expect(past.map(([ymd]) => ymd)).toEqual(['2026-06-15', '2026-06-18', '2026-06-22']);
+    expect(past.every(([ymd]) => ymd < '2026-06-29')).toBe(true);
   });
 });
 

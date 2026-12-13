@@ -2,12 +2,17 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   buildStarterPlan,
   computeTrainingStats,
+  defaultTrainingFeature,
   defaultTrainingSettings,
   defaultTrainingState,
   expandTrainingEvents,
+  isBasicTrainingFeature,
+  isTrainingFeatureEnabled,
   pruneTrainingMember,
+  sanitizeTrainingSettings,
   trainingSettingsStore,
   trainingStore,
+  visibleTrainingFeatures,
   type TrainingState,
 } from './training';
 
@@ -32,8 +37,8 @@ describe('training analytics & adherence', () => {
         { id: 'l4', date: '2026-06-10', planId: 'p-wed', title: 'Lauf', category: 'cardio', durationMin: 30, loggedAt: 4 },
       ],
       weights: [
-        { date: '2026-05-25', kg: 78.5 },
-        { date: '2026-06-17', kg: 77.1 },
+        { date: '2026-05-25', kg: 78.5, bodyFatPct: 19.6 },
+        { date: '2026-06-17', kg: 77.1, bodyFatPct: 18.4 },
       ],
     };
 
@@ -47,6 +52,33 @@ describe('training analytics & adherence', () => {
     expect(stats.minutes28d).toBe(150);
     expect(stats.latestWeight?.kg).toBe(77.1);
     expect(stats.weightDelta30d).toBe(-1.4);
+    expect(stats.latestBodyFat).toEqual({ date: '2026-06-17', pct: 18.4 });
+    expect(stats.bodyFatDelta30d).toBe(-1.2);
+  });
+
+  it('defaults weight & body fat off and enforces basic plan feature', () => {
+    const def = defaultTrainingSettings();
+    expect(isBasicTrainingFeature('plan')).toBe(true);
+    expect(isBasicTrainingFeature('weight')).toBe(false);
+    expect(isTrainingFeatureEnabled(def, 'plan')).toBe(true);
+    expect(isTrainingFeatureEnabled(def, 'weight')).toBe(false);
+    expect(def.trackBodyFat).toBe(false);
+    expect(visibleTrainingFeatures(def)).toEqual(['plan']);
+    expect(defaultTrainingFeature(def)).toBe('plan');
+
+    // Plan cannot be turned off, weight can be enabled and moved first
+    const custom = sanitizeTrainingSettings({
+      enabledFeatures: { plan: false, weight: true },
+      featureOrder: ['weight', 'plan'],
+      trackBodyFat: true,
+      goalBodyFatPct: 16.5,
+    });
+    expect(isTrainingFeatureEnabled(custom, 'plan')).toBe(true);
+    expect(isTrainingFeatureEnabled(custom, 'weight')).toBe(true);
+    expect(visibleTrainingFeatures(custom)).toEqual(['weight', 'plan']);
+    expect(defaultTrainingFeature(custom)).toBe('weight');
+    expect(custom.trackBodyFat).toBe(true);
+    expect(custom.goalBodyFatPct).toBe(16.5);
   });
 
   it('builds starter templates cleanly', () => {
@@ -66,7 +98,7 @@ describe('training calendar expansion & member pruning', () => {
 
     const events = expandTrainingEvents(
       trainingStore.get(),
-      { showInCalendar: true },
+      { ...defaultTrainingSettings(), showInCalendar: true },
       { start: new Date(2026, 5, 1), end: new Date(2026, 5, 15) }, // 2 Mondays: Jun 1, Jun 8
     );
     expect(events).toHaveLength(2);

@@ -28,6 +28,34 @@ export type PrepCategory = (typeof PREP_CATEGORIES)[number];
 export const PREP_LOCATIONS = ['pantry', 'cellar', 'kitchen', 'backpack', 'garage', 'car'] as const;
 export type PrepLocation = (typeof PREP_LOCATIONS)[number];
 
+export const PREP_TYPE_GROUP_IDS = ['foodWater', 'techTools', 'careHealth', 'docsGrab'] as const;
+export type PrepTypeGroupId = (typeof PREP_TYPE_GROUP_IDS)[number];
+
+export const PREP_TYPE_GROUP_CATEGORIES: Record<PrepTypeGroupId, readonly PrepCategory[]> = {
+  foodWater: ['water', 'food'],
+  techTools: ['power', 'light', 'radio', 'cooking', 'tools'],
+  careHealth: ['firstAid', 'familyCare', 'hygiene'],
+  docsGrab: ['documents', 'grabBag'],
+};
+
+export const PREP_TYPE_GROUP_ICON: Record<PrepTypeGroupId, PrepCategory> = {
+  foodWater: 'water',
+  techTools: 'power',
+  careHealth: 'firstAid',
+  docsGrab: 'grabBag',
+};
+
+export type PrepStatusBucket = 'expiring' | 'low' | 'ok';
+export const PREP_STATUS_BUCKETS: readonly PrepStatusBucket[] = ['expiring', 'low', 'ok'];
+
+export type PreppingFeatureId = 'dashboard' | 'inventory' | 'checklist';
+export const PREPPING_FEATURE_ORDER: readonly PreppingFeatureId[] = ['dashboard', 'inventory', 'checklist'];
+
+export interface PreppingFeatures {
+  inventory: boolean;
+  checklist: boolean;
+}
+
 export const PREP_CATEGORY_COLORS: Record<PrepCategory, string> = {
   water: '#0ea5e9',
   food: '#f59e0b',
@@ -111,6 +139,10 @@ export interface PreppingSettings {
   expiryWarnDays: number;
   /** Emit calendar reminders for soon-expiring supplies */
   showInCalendar: boolean;
+  /** Modular Wapp features (`dashboard` is Basic and always on) */
+  features: PreppingFeatures;
+  /** Order of enabled views; the first enabled entry is the default view */
+  featureOrder: PreppingFeatureId[];
 }
 
 export type ExpiryStatus = 'none' | 'ok' | 'soon' | 'expired';
@@ -152,7 +184,25 @@ export function defaultPreppingSettings(): PreppingSettings {
     householdOverride: 0,
     expiryWarnDays: 30,
     showInCalendar: true,
+    features: {
+      inventory: true,
+      checklist: true,
+    },
+    featureOrder: [...PREPPING_FEATURE_ORDER],
   };
+}
+
+export function isPreppingFeatureEnabled(settings: PreppingSettings, id: PreppingFeatureId): boolean {
+  if (id === 'dashboard') return true;
+  return settings.features[id];
+}
+
+export function enabledPreppingFeatures(settings: PreppingSettings): PreppingFeatureId[] {
+  return settings.featureOrder.filter((id) => isPreppingFeatureEnabled(settings, id));
+}
+
+export function defaultPreppingFeature(settings: PreppingSettings): PreppingFeatureId {
+  return enabledPreppingFeatures(settings)[0] ?? 'dashboard';
 }
 
 function sanitizeItem(raw: unknown): PrepItem | null {
@@ -260,11 +310,32 @@ export function sanitizePreppingSettings(raw: unknown): PreppingSettings {
     typeof raw.expiryWarnDays === 'number' && Number.isFinite(raw.expiryWarnDays)
       ? Math.max(7, Math.min(180, Math.round(raw.expiryWarnDays)))
       : def.expiryWarnDays;
+  const rawFeatures = isRecord(raw.features) ? raw.features : {};
+  const features: PreppingFeatures = {
+    inventory: typeof rawFeatures.inventory === 'boolean' ? rawFeatures.inventory : def.features.inventory,
+    checklist: typeof rawFeatures.checklist === 'boolean' ? rawFeatures.checklist : def.features.checklist,
+  };
+  const validOrder = new Set<string>(PREPPING_FEATURE_ORDER);
+  const seen = new Set<PreppingFeatureId>();
+  const featureOrder: PreppingFeatureId[] = [];
+  if (Array.isArray(raw.featureOrder)) {
+    for (const id of raw.featureOrder) {
+      if (typeof id === 'string' && validOrder.has(id) && !seen.has(id as PreppingFeatureId)) {
+        seen.add(id as PreppingFeatureId);
+        featureOrder.push(id as PreppingFeatureId);
+      }
+    }
+  }
+  for (const id of PREPPING_FEATURE_ORDER) {
+    if (!seen.has(id)) featureOrder.push(id);
+  }
   return {
     targetDays,
     householdOverride,
     expiryWarnDays,
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
+    features,
+    featureOrder,
   };
 }
 
@@ -298,6 +369,40 @@ export interface PrepCategoryGroup {
   items: PrepItem[];
 }
 
+export interface PrepTypeGroup {
+  group: PrepTypeGroupId;
+  items: PrepItem[];
+}
+
+export interface PrepLocationGroup {
+  location: PrepLocation;
+  items: PrepItem[];
+}
+
+export interface PrepStatusGroup {
+  status: PrepStatusBucket;
+  items: PrepItem[];
+}
+
+const sortItemsStable = (list: PrepItem[], loc: string) =>
+  list.sort((a, b) => a.name.localeCompare(b.name, loc, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+
+/** Maps any granular item category to its consolidated overview type group. */
+export function typeGroupOfCategory(cat: PrepCategory): PrepTypeGroupId {
+  for (const group of PREP_TYPE_GROUP_IDS) {
+    if (PREP_TYPE_GROUP_CATEGORIES[group].includes(cat)) return group;
+  }
+  return 'docsGrab';
+}
+
+/** Classifies a supply item into a primary status bucket for status filtering/grouping. */
+export function statusBucketOfItem(item: PrepItem, today = new Date(), warnDays = 30): PrepStatusBucket {
+  const exp = expiryStatusOf(item, today, warnDays);
+  if (exp === 'expired' || exp === 'soon') return 'expiring';
+  if (item.quantity < item.target) return 'low';
+  return 'ok';
+}
+
 /**
  * Groups supply items by canonical category and sorts stably by name (never by quantity/expiry),
  * so tapping + / − or rotating an item never causes cards to jump around.
@@ -313,8 +418,64 @@ export function groupPrepItemsByCategory(items: readonly PrepItem[], loc = 'de')
   for (const category of PREP_CATEGORIES) {
     const list = buckets.get(category);
     if (!list || list.length === 0) continue;
-    list.sort((a, b) => a.name.localeCompare(b.name, loc, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+    sortItemsStable(list, loc);
     result.push({ category, items: list });
+  }
+  return result;
+}
+
+/** Groups supply items into the 4 consolidated type sections (Water/Food, Tech/Warmth/Tools, First Aid/Meds/Hygiene, Docs/Grab Bag). */
+export function groupPrepItemsByTypeGroup(items: readonly PrepItem[], loc = 'de'): PrepTypeGroup[] {
+  const buckets = new Map<PrepTypeGroupId, PrepItem[]>();
+  for (const item of items) {
+    const group = typeGroupOfCategory(item.category);
+    const list = buckets.get(group);
+    if (list) list.push(item);
+    else buckets.set(group, [item]);
+  }
+  const result: PrepTypeGroup[] = [];
+  for (const group of PREP_TYPE_GROUP_IDS) {
+    const list = buckets.get(group);
+    if (!list || list.length === 0) continue;
+    sortItemsStable(list, loc);
+    result.push({ group, items: list });
+  }
+  return result;
+}
+
+/** Groups supply items by storage room in canonical order. */
+export function groupPrepItemsByLocation(items: readonly PrepItem[], loc = 'de'): PrepLocationGroup[] {
+  const buckets = new Map<PrepLocation, PrepItem[]>();
+  for (const item of items) {
+    const list = buckets.get(item.location);
+    if (list) list.push(item);
+    else buckets.set(item.location, [item]);
+  }
+  const result: PrepLocationGroup[] = [];
+  for (const location of PREP_LOCATIONS) {
+    const list = buckets.get(location);
+    if (!list || list.length === 0) continue;
+    sortItemsStable(list, loc);
+    result.push({ location, items: list });
+  }
+  return result;
+}
+
+/** Groups supply items by primary status (expiring/expired, restock needed, ok). */
+export function groupPrepItemsByStatus(items: readonly PrepItem[], today = new Date(), warnDays = 30, loc = 'de'): PrepStatusGroup[] {
+  const buckets = new Map<PrepStatusBucket, PrepItem[]>();
+  for (const item of items) {
+    const status = statusBucketOfItem(item, today, warnDays);
+    const list = buckets.get(status);
+    if (list) list.push(item);
+    else buckets.set(status, [item]);
+  }
+  const result: PrepStatusGroup[] = [];
+  for (const status of PREP_STATUS_BUCKETS) {
+    const list = buckets.get(status);
+    if (!list || list.length === 0) continue;
+    sortItemsStable(list, loc);
+    result.push({ status, items: list });
   }
   return result;
 }
@@ -339,8 +500,11 @@ export function stockedWaterLitres(items: readonly PrepItem[]): number {
 export interface ReadinessSummary {
   /** Overall readiness percentage 0..100 combining stocked supply ratios + preparation checklist */
   scorePct: number;
+  /** Average stock fill ratio across tracked supplies (0..100) */
+  stockPct: number;
   itemsCount: number;
   itemsFullCount: number;
+  lowCount: number;
   expiredCount: number;
   soonCount: number;
   waterLitres: number;
@@ -364,17 +528,20 @@ export function computeReadiness(
 
   let ratioSum = 0;
   let itemsFullCount = 0;
+  let lowCount = 0;
   let expiredCount = 0;
   let soonCount = 0;
   for (const item of state.items) {
     const r = Math.min(1, item.quantity / Math.max(0.1, item.target));
     ratioSum += r;
     if (item.quantity >= item.target) itemsFullCount++;
+    else lowCount++;
     const st = expiryStatusOf(item, today, settings.expiryWarnDays);
     if (st === 'expired') expiredCount++;
     else if (st === 'soon') soonCount++;
   }
-  const stockPct = state.items.length > 0 ? ratioSum / state.items.length : 0;
+  const stockRatio = state.items.length > 0 ? ratioSum / state.items.length : 0;
+  const stockPct = Math.round(stockRatio * 100);
 
   const checklistTotal = builtInChecklistCount + state.customChecklist.length;
   const checklistDone = state.checkedIds.length + state.customChecklist.filter((c) => c.done).length;
@@ -383,12 +550,14 @@ export function computeReadiness(
   const scorePct =
     state.items.length === 0 && checklistDone === 0
       ? 0
-      : Math.round((state.items.length > 0 ? stockPct * 0.6 + checkPct * 0.4 : checkPct * 0.4) * 100);
+      : Math.round((state.items.length > 0 ? stockRatio * 0.6 + checkPct * 0.4 : checkPct * 0.4) * 100);
 
   return {
     scorePct,
+    stockPct,
     itemsCount: state.items.length,
     itemsFullCount,
+    lowCount,
     expiredCount,
     soonCount,
     waterLitres,

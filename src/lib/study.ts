@@ -7,11 +7,25 @@ import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 
 export type CourseKind = 'lecture' | 'seminar' | 'exercise' | 'lab';
+export type CourseScheduleMode = 'weekly' | 'dates';
 export type DeadlineKind = 'exam' | 'paper' | 'presentation' | 'project';
 export type TermType = 'semester' | 'trimester';
 
 export const COURSE_KINDS: readonly CourseKind[] = ['lecture', 'seminar', 'exercise', 'lab'];
 export const DEADLINE_KINDS: readonly DeadlineKind[] = ['exam', 'paper', 'presentation', 'project'];
+
+export const STUDY_FEATURES = ['schedule', 'deadlines', 'focus'] as const;
+export type StudyFeatureId = (typeof STUDY_FEATURES)[number];
+
+export const DEFAULT_STUDY_ENABLED_FEATURES: Record<StudyFeatureId, boolean> = {
+  schedule: true,
+  deadlines: true,
+  focus: false,
+};
+
+export function isBasicStudyFeature(id: StudyFeatureId): boolean {
+  return id === 'schedule';
+}
 
 export const STUDY_COLORS = ['#2563eb', '#7c3aed', '#0d9488', '#ea580c', '#db2777', '#16a34a', '#ca8a04', '#4f46e5'];
 
@@ -28,8 +42,16 @@ export interface StudyCourse {
   short: string;
   kind: CourseKind;
   color: string;
-  /** 1 = Mon .. 6 = Sat */
+  /** 'weekly' (recurring weekday, optionally bounded by startDate/endDate) or 'dates' (explicit sporadic/block dates) */
+  scheduleMode?: CourseScheduleMode;
+  /** 0 = Sun .. 6 = Sat (used for weekly courses) */
   weekday: number;
+  /** Optional YYYY-MM-DD start bound for weekly courses */
+  startDate?: string;
+  /** Optional YYYY-MM-DD end bound for weekly courses */
+  endDate?: string;
+  /** Explicit YYYY-MM-DD dates for sporadic or block courses (sorted, unique) */
+  dates?: string[];
   /** HH:MM */
   start: string;
   /** HH:MM */
@@ -73,26 +95,111 @@ export interface StudyState {
 export interface StudySettings {
   termType: TermType;
   termName: string;
+  /** YYYY-MM-DD start of the current semester/trimester */
+  termStart: string;
+  /** YYYY-MM-DD end of the current semester/trimester */
+  termEnd: string;
   targetCredits: number;
   showInCalendar: boolean;
+  featureOrder?: StudyFeatureId[];
+  enabledFeatures?: Record<StudyFeatureId, boolean>;
 }
 
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^\d{2}:\d{2}$/;
 const COURSE_SET = new Set<string>(COURSE_KINDS);
 const DEADLINE_SET = new Set<string>(DEADLINE_KINDS);
+const FEATURE_SET = new Set<string>(STUDY_FEATURES);
+
+function normalizeStudyFeatureOrder(raw: unknown): StudyFeatureId[] {
+  const seen = new Set<StudyFeatureId>();
+  const out: StudyFeatureId[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string' && FEATURE_SET.has(item)) {
+        const id = item as StudyFeatureId;
+        if (!seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+  }
+  for (const id of STUDY_FEATURES) {
+    if (!seen.has(id)) out.push(id);
+  }
+  return out;
+}
+
+function normalizeStudyEnabledFeatures(raw: unknown): Record<StudyFeatureId, boolean> {
+  const rec = isRecord(raw) ? raw : {};
+  const next: Record<StudyFeatureId, boolean> = { ...DEFAULT_STUDY_ENABLED_FEATURES };
+  for (const id of STUDY_FEATURES) {
+    if (isBasicStudyFeature(id)) next[id] = true;
+    else if (typeof rec[id] === 'boolean') next[id] = rec[id];
+  }
+  return next;
+}
+
+export function studyFeatureOrderOf(settings: StudySettings): StudyFeatureId[] {
+  return normalizeStudyFeatureOrder(settings.featureOrder);
+}
+
+export function isStudyFeatureEnabled(settings: StudySettings, id: StudyFeatureId): boolean {
+  if (isBasicStudyFeature(id)) return true;
+  if (!settings.enabledFeatures) return DEFAULT_STUDY_ENABLED_FEATURES[id];
+  return settings.enabledFeatures[id] === true;
+}
+
+export function visibleStudyFeatures(settings: StudySettings): StudyFeatureId[] {
+  const list = studyFeatureOrderOf(settings).filter((id) => isStudyFeatureEnabled(settings, id));
+  return list.length > 0 ? list : ['schedule'];
+}
+
+export function defaultStudyFeature(settings: StudySettings): StudyFeatureId {
+  return visibleStudyFeatures(settings)[0];
+}
+
+export function defaultTermBounds(now = new Date()): { termName: string; termStart: string; termEnd: string } {
+  const y = now.getFullYear();
+  const m = now.getMonth(); // 0..11
+  if (m >= 3 && m <= 8) {
+    return { termName: `SS ${y}`, termStart: `${y}-04-01`, termEnd: `${y}-09-30` };
+  }
+  if (m >= 9) {
+    const nextShort = String(y + 1).slice(-2);
+    return { termName: `WS ${y}/${nextShort}`, termStart: `${y}-10-01`, termEnd: `${y + 1}-03-31` };
+  }
+  const curShort = String(y).slice(-2);
+  return { termName: `WS ${y - 1}/${curShort}`, termStart: `${y - 1}-10-01`, termEnd: `${y}-03-31` };
+}
 
 export function defaultStudyState(): StudyState {
   return { courses: [], deadlines: [], sessions: [] };
 }
 
-export function defaultStudySettings(): StudySettings {
+export function defaultStudySettings(now = new Date()): StudySettings {
+  const bounds = defaultTermBounds(now);
   return {
     termType: 'semester',
-    termName: 'WS 2026/27',
+    termName: bounds.termName,
+    termStart: bounds.termStart,
+    termEnd: bounds.termEnd,
     targetCredits: 30,
     showInCalendar: true,
+    featureOrder: [...STUDY_FEATURES],
+    enabledFeatures: { ...DEFAULT_STUDY_ENABLED_FEATURES },
   };
+}
+
+function sanitizeDatesList(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const set = new Set<string>();
+  for (const d of raw) {
+    if (typeof d === 'string' && YMD_RE.test(d)) set.add(d);
+  }
+  if (set.size === 0) return undefined;
+  return [...set].sort();
 }
 
 function sanitizeCourse(v: unknown): StudyCourse | null {
@@ -102,17 +209,29 @@ function sanitizeCourse(v: unknown): StudyCourse | null {
   const short = typeof v.short === 'string' && v.short.trim() ? v.short.trim().slice(0, 6) : title.slice(0, 4).toUpperCase();
   const kind: CourseKind = typeof v.kind === 'string' && COURSE_SET.has(v.kind) ? (v.kind as CourseKind) : 'lecture';
   const color = typeof v.color === 'string' && v.color.trim() ? v.color.trim() : STUDY_COLORS[0];
-  const weekday = typeof v.weekday === 'number' && Number.isInteger(v.weekday) && v.weekday >= 1 && v.weekday <= 6 ? v.weekday : 1;
+  const weekday = typeof v.weekday === 'number' && Number.isInteger(v.weekday) && v.weekday >= 0 && v.weekday <= 6 ? v.weekday : 1;
   const start = typeof v.start === 'string' && HM_RE.test(v.start) ? v.start : '10:00';
   const end = typeof v.end === 'string' && HM_RE.test(v.end) ? v.end : '11:30';
   const credits =
     typeof v.credits === 'number' && Number.isFinite(v.credits) && v.credits > 0 ? Math.min(30, Math.round(v.credits * 2) / 2) : undefined;
+  const dates = sanitizeDatesList(v.dates);
+  const scheduleMode: CourseScheduleMode = v.scheduleMode === 'dates' && dates && dates.length > 0 ? 'dates' : 'weekly';
+  let startDate = typeof v.startDate === 'string' && YMD_RE.test(v.startDate) ? v.startDate : undefined;
+  let endDate = typeof v.endDate === 'string' && YMD_RE.test(v.endDate) ? v.endDate : undefined;
+  if (startDate && endDate && endDate < startDate) {
+    const tmp = startDate;
+    startDate = endDate;
+    endDate = tmp;
+  }
   return {
     id: v.id,
     title,
     short,
     kind,
     color,
+    ...(scheduleMode === 'dates' ? { scheduleMode: 'dates' as const, dates } : {}),
+    ...(scheduleMode === 'weekly' && startDate ? { startDate } : {}),
+    ...(scheduleMode === 'weekly' && endDate ? { endDate } : {}),
     weekday,
     start,
     end,
@@ -173,25 +292,38 @@ export function sanitizeStudySettings(raw: unknown): StudySettings {
     typeof raw.targetCredits === 'number' && Number.isFinite(raw.targetCredits)
       ? Math.max(5, Math.min(90, Math.round(raw.targetCredits)))
       : def.targetCredits;
+  let termStart = typeof raw.termStart === 'string' && YMD_RE.test(raw.termStart) ? raw.termStart : def.termStart;
+  let termEnd = typeof raw.termEnd === 'string' && YMD_RE.test(raw.termEnd) ? raw.termEnd : def.termEnd;
+  if (termEnd < termStart) {
+    const tmp = termStart;
+    termStart = termEnd;
+    termEnd = tmp;
+  }
   return {
     termType: raw.termType === 'trimester' ? 'trimester' : 'semester',
     termName: typeof raw.termName === 'string' && raw.termName.trim() ? raw.termName.trim() : def.termName,
+    termStart,
+    termEnd,
     targetCredits: tc,
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
+    featureOrder: normalizeStudyFeatureOrder(raw.featureOrder),
+    enabledFeatures: normalizeStudyEnabledFeatures(raw.enabledFeatures),
   };
 }
 
 export const studyStore = persisted<StudyState>('fc.study', sanitizeStudyState);
 export const studySettingsStore = persisted<StudySettings>('fc.study.settings', sanitizeStudySettings);
 
-export function newCourse(weekday = 1, memberId?: string): StudyCourse {
+export function newCourse(weekday = 1, memberId?: string, initialDate?: string): StudyCourse {
   return {
     id: uid(),
     title: '',
     short: '',
     kind: 'lecture',
     color: STUDY_COLORS[0],
+    scheduleMode: 'weekly',
     weekday,
+    ...(initialDate ? { dates: [initialDate] } : {}),
     start: '10:00',
     end: '11:30',
     credits: 5,
@@ -211,7 +343,149 @@ export function newDeadline(today = new Date(), memberId?: string): StudyDeadlin
   };
 }
 
-/* ----------------------------------------------------------- Analytics */
+/* ----------------------------------------------------------- Date-aware Schedule & Analytics */
+
+export function parseStudyYmd(ymd: string): Date {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+export function parseHmMinutes(hm: string): number {
+  const [h, m] = hm.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+export function courseDurationMinutes(course: Pick<StudyCourse, 'start' | 'end'>): number {
+  const diff = parseHmMinutes(course.end) - parseHmMinutes(course.start);
+  return diff > 0 ? diff : 90;
+}
+
+/** Returns true if a course occurs on a specific calendar date (YYYY-MM-DD + JS weekday 0..6). */
+export function courseOccursOnDate(
+  course: StudyCourse,
+  ymd: string,
+  weekday: number,
+  bounds?: { termStart?: string; termEnd?: string },
+): boolean {
+  if (course.scheduleMode === 'dates') {
+    return Boolean(course.dates?.includes(ymd));
+  }
+  if (course.weekday !== weekday) return false;
+  const effStart = course.startDate ?? bounds?.termStart;
+  const effEnd = course.endDate ?? bounds?.termEnd;
+  if (effStart && ymd < effStart) return false;
+  if (effEnd && ymd > effEnd) return false;
+  return true;
+}
+
+export function computeWeeklySws(
+  courses: StudyCourse[],
+  weekStart: Date,
+  bounds?: { termStart?: string; termEnd?: string },
+): { sws: number; minutes: number; count: number } {
+  let minutes = 0;
+  let count = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(weekStart, i);
+    const ymd = dayKey(d);
+    const wd = d.getDay();
+    for (const c of courses) {
+      if (courseOccursOnDate(c, ymd, wd, bounds)) {
+        minutes += courseDurationMinutes(c);
+        count += 1;
+      }
+    }
+  }
+  const sws = Math.round((minutes / 45) * 10) / 10;
+  return { sws, minutes, count };
+}
+
+export interface TermProgress {
+  pct: number;
+  elapsedDays: number;
+  totalDays: number;
+  remainingDays: number;
+  daysUntilStart: number;
+  currentWeek: number;
+  totalWeeks: number;
+  status: 'before' | 'active' | 'after';
+}
+
+export function computeTermProgress(settings: Pick<StudySettings, 'termStart' | 'termEnd'>, today: Date): TermProgress {
+  const start = startOfDay(parseStudyYmd(settings.termStart));
+  const end = startOfDay(parseStudyYmd(settings.termEnd));
+  const cur = startOfDay(today);
+  const msPerDay = 86_400_000;
+  const totalDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / msPerDay) + 1);
+  const totalWeeks = Math.max(1, Math.ceil(totalDays / 7));
+
+  if (cur.getTime() < start.getTime()) {
+    const daysUntilStart = Math.max(1, Math.round((start.getTime() - cur.getTime()) / msPerDay));
+    return {
+      pct: 0,
+      elapsedDays: 0,
+      totalDays,
+      remainingDays: totalDays,
+      daysUntilStart,
+      currentWeek: 0,
+      totalWeeks,
+      status: 'before',
+    };
+  }
+  if (cur.getTime() > end.getTime()) {
+    return {
+      pct: 100,
+      elapsedDays: totalDays,
+      totalDays,
+      remainingDays: 0,
+      daysUntilStart: 0,
+      currentWeek: totalWeeks,
+      totalWeeks,
+      status: 'after',
+    };
+  }
+  const elapsedDays = Math.round((cur.getTime() - start.getTime()) / msPerDay) + 1;
+  const remainingDays = Math.max(0, totalDays - elapsedDays);
+  const pct = Math.max(0, Math.min(100, Math.round((elapsedDays / totalDays) * 100)));
+  const currentWeek = Math.min(totalWeeks, Math.floor((elapsedDays - 1) / 7) + 1);
+  return { pct, elapsedDays, totalDays, remainingDays, daysUntilStart: 0, currentWeek, totalWeeks, status: 'active' };
+}
+
+export interface LiveCourseStatus {
+  current: { course: StudyCourse; progressPct: number; remainingMin: number } | null;
+  next: { course: StudyCourse; startsInMin: number } | null;
+  pastIds: Set<string>;
+}
+
+export function computeLiveCourseStatus(coursesToday: StudyCourse[], now: Date): LiveCourseStatus {
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const sorted = [...coursesToday].sort((a, b) => a.start.localeCompare(b.start));
+  let current: LiveCourseStatus['current'] = null;
+  let next: LiveCourseStatus['next'] = null;
+  const pastIds = new Set<string>();
+
+  for (const c of sorted) {
+    const s = parseHmMinutes(c.start);
+    const e = Math.max(s + 1, parseHmMinutes(c.end));
+    if (nowMin >= e) {
+      pastIds.add(c.id);
+    } else if (nowMin >= s && nowMin < e && !current) {
+      const progressPct = Math.max(0, Math.min(100, Math.round(((nowMin - s) / (e - s)) * 100)));
+      current = { course: c, progressPct, remainingMin: e - nowMin };
+    } else if (nowMin < s && !next) {
+      next = { course: c, startsInMin: s - nowMin };
+    }
+  }
+  return { current, next, pastIds };
+}
+
+export function isoWeekNumber(date: Date): number {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+}
 
 export function filterStudyState(state: StudyState, memberIds?: Set<string>): StudyState {
   if (!memberIds || memberIds.size === 0) return state;
@@ -223,7 +497,6 @@ export function filterStudyState(state: StudyState, memberIds?: Set<string>): St
 }
 
 export function totalCredits(courses: StudyCourse[]): number {
-  // Deduplicate by course title so lecture + exercise of the same module don't double-count unless user sets credits on each
   return Math.round(courses.reduce((sum, c) => sum + (c.credits ?? 0), 0) * 10) / 10;
 }
 
@@ -312,6 +585,41 @@ export function useStudy() {
     studySettingsStore.set((cur) => sanitizeStudySettings({ ...cur, ...patch }));
   }, []);
 
+  const setFeatureEnabled = useCallback((id: StudyFeatureId, enabled: boolean) => {
+    if (isBasicStudyFeature(id)) return;
+    studySettingsStore.set((cur) =>
+      sanitizeStudySettings({
+        ...cur,
+        enabledFeatures: { ...normalizeStudyEnabledFeatures(cur.enabledFeatures), [id]: enabled },
+      }),
+    );
+  }, []);
+
+  const moveFeatureInOrder = useCallback((id: StudyFeatureId, by: -1 | 1) => {
+    studySettingsStore.set((cur) => {
+      const order = [...studyFeatureOrderOf(cur)];
+      const idx = order.indexOf(id);
+      const target = idx + by;
+      if (idx < 0 || target < 0 || target >= order.length) return cur;
+      const [moved] = order.splice(idx, 1);
+      order.splice(target, 0, moved);
+      return sanitizeStudySettings({ ...cur, featureOrder: order });
+    });
+  }, []);
+
+  const moveFeatureToIndex = useCallback((id: StudyFeatureId, toIndex: number) => {
+    studySettingsStore.set((cur) => {
+      const order = [...studyFeatureOrderOf(cur)];
+      const from = order.indexOf(id);
+      if (from < 0) return cur;
+      const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
+      if (from === clamped) return cur;
+      const [moved] = order.splice(from, 1);
+      order.splice(clamped, 0, moved);
+      return sanitizeStudySettings({ ...cur, featureOrder: order });
+    });
+  }, []);
+
   return {
     state,
     settings,
@@ -322,6 +630,9 @@ export function useStudy() {
     stepDeadlineProgress,
     logSession,
     updateSettings,
+    setFeatureEnabled,
+    moveFeatureInOrder,
+    moveFeatureToIndex,
   };
 }
 

@@ -1,3 +1,4 @@
+import { externalWappIconName } from '../../components/Icon';
 import { useLanguage } from '../../i18n';
 import { pickLocalized } from '../../modules/manifest';
 import { useMiniApps, useMiniAppWidgets } from '../../modules/miniAppsStore';
@@ -23,7 +24,7 @@ export function MiniAppWidget({ size, widget }: WidgetProps) {
 
   return (
     <div className="dw-miniapp" onClick={() => openModule(toMiniAppModuleId(id))}>
-      <Head icon={app.manifest.icon} title={title} meta={snap?.badge} />
+      <Head icon={app.manifest.icon} iconName={externalWappIconName(app.manifest.id)} title={title} meta={snap?.badge} />
       {!snap ? (
         <Empty>{t('miniApps.widgetEmpty')}</Empty>
       ) : (

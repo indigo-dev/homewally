@@ -32,7 +32,7 @@ export function GamesWidget({ size }: WidgetProps) {
   if (lb.boards.length === 0) {
     return (
       <div className={`dw-hs ${size}`}>
-        <Head icon="🏆" title={title} />
+        <Head icon="🎲" iconName="games" title={title} />
         <Empty action={t('dashboard.highscores.play')} onAction={() => openModule('games')}>
           {t('dashboard.highscores.empty')}
         </Empty>
@@ -46,7 +46,7 @@ export function GamesWidget({ size }: WidgetProps) {
   if (size === 's') {
     return (
       <div className="dw-hs s">
-        <Head icon="🏆" title={title} />
+        <Head icon="🎲" iconName="games" title={title} />
         <div className="dw-hs-hero">
           <div className="dw-hs-avatars">
             {lb.champions.slice(0, 3).map((c) => (
@@ -63,7 +63,7 @@ export function GamesWidget({ size }: WidgetProps) {
   if (size === 'm') {
     return (
       <div className="dw-hs m">
-        <Head icon="🏆" title={title} meta={meta} />
+        <Head icon="🎲" iconName="games" title={title} meta={meta} />
         <div className="dw-hs-mid">
           <div className="dw-hs-podium-col">
             {lb.ranking.slice(0, 3).map((r, i) => (
@@ -90,7 +90,7 @@ export function GamesWidget({ size }: WidgetProps) {
   if (size === 't') {
     return (
       <div className="dw-hs t">
-        <Head icon="🏆" title={title} meta={meta} />
+        <Head icon="🎲" iconName="games" title={title} meta={meta} />
         <div className="dw-hs-banner">
           <PlayerBadge player={champ} size={28} />
           <div className="dw-hs-banner-text">
@@ -110,7 +110,7 @@ export function GamesWidget({ size }: WidgetProps) {
   // l (2×2): Podium strip + full game record board
   return (
     <div className="dw-hs l">
-      <Head icon="🏆" title={title} meta={meta} />
+      <Head icon="🎲" iconName="games" title={title} meta={meta} />
       <div className="dw-hs-podium-strip">
         {lb.ranking.slice(0, 3).map((r, i) => (
           <div key={r.playerId} className={`dw-hs-pill ${i === 0 ? 'top' : ''}`}>

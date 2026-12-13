@@ -469,9 +469,6 @@ export function SchoolExamsPanel({ kids, selectedKidId }: { kids: Member[]; sele
               📝
             </span>
             <strong>{t('schoolExtras.noExams')}</strong>
-            <button type="button" className="btn primary" style={{ marginTop: 8 }} onClick={openCreator}>
-              + {t('schoolExtras.addExamBtn')}
-            </button>
           </div>
         ) : (
           <div className="sx-exam-grid">

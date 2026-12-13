@@ -81,7 +81,14 @@ export function BatteryWidget({ size }: WidgetProps) {
   const history = preview?.battery.history ?? live.history;
   const now = preview?.now ?? liveNow;
 
-  if (!status) return <Empty>{t('dashboard.loading')}</Empty>;
+  if (!status) {
+    return (
+      <div className={`dw-battery ${size}`}>
+        <Head icon="🔋" iconName="battery" title={t('dashboard.widgets.battery.title')} />
+        <Empty>{t('dashboard.loading')}</Empty>
+      </div>
+    );
+  }
 
   const tone = batteryTone(status.level);
   const stateText = status.full
@@ -97,7 +104,8 @@ export function BatteryWidget({ size }: WidgetProps) {
   return (
     <div className={`dw-battery ${size} tone-${tone} ${status.charging ? 'charging' : ''}`}>
       <Head
-        icon={size === 's' ? '🔋' : undefined}
+        icon="🔋"
+        iconName="battery"
         title={t('dashboard.widgets.battery.title')}
         meta={size !== 's' && status.tempC !== undefined ? `${Math.round(status.tempC)} °C` : undefined}
       />

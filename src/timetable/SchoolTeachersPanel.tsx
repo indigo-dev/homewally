@@ -183,9 +183,6 @@ export function SchoolTeachersPanel({ kids, selectedKidId }: { kids: Member[]; s
             </span>
             <strong>{t('schoolExtras.noTeachersYet')}</strong>
             <p className="muted small">{t('schoolExtras.noTeachersHint')}</p>
-            <button type="button" className="btn primary" style={{ marginTop: 8 }} onClick={() => openEditor()}>
-              + {t('schoolExtras.addTeacherBtn')}
-            </button>
           </div>
         ) : (
           <div className="sx-teacher-grid">
@@ -291,7 +288,7 @@ export function SchoolTeachersPanel({ kids, selectedKidId }: { kids: Member[]; s
                       <button
                         key={sub.id}
                         type="button"
-                        className={`chip ${on ? 'on' : 'off'}`}
+                        className={`chip tinted ${on ? 'on' : 'off'}`}
                         style={{
                           borderColor: on ? sub.color : undefined,
                           background: on ? `color-mix(in srgb, ${sub.color} 22%, var(--surface))` : undefined,

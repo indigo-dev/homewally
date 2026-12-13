@@ -354,6 +354,31 @@ export function upcomingCollections(state: WasteState, today: Date, horizonDays 
   return collectionsInRange(state, { start, end: addDays(start, horizonDays) }, memberIds);
 }
 
+/**
+ * Returns the most recent past collection days (strictly before `today`, oldest-to-newest),
+ * capped to `maxGroups` days so the horizontal carousel can preview recently collected bins on the left.
+ */
+export function recentPastCollectionDays(
+  state: WasteState,
+  today: Date,
+  maxGroups = 3,
+  lookbackDays = 60,
+  memberIds?: Set<string>,
+): [string, WasteCollection[]][] {
+  if (maxGroups <= 0) return [];
+  const end = startOfDay(today);
+  const start = addDays(end, -lookbackDays);
+  const past = collectionsInRange(state, { start, end }, memberIds);
+  const byDay = new Map<string, WasteCollection[]>();
+  for (const col of past) {
+    const list = byDay.get(col.date);
+    if (list) list.push(col);
+    else byDay.set(col.date, [col]);
+  }
+  const entries = [...byDay.entries()];
+  return entries.slice(-maxGroups);
+}
+
 export function nextCollectionForBin(state: WasteState, binId: string, today: Date, horizonDays = 90): WasteCollection | null {
   const bin = state.bins.find((b) => b.id === binId && b.active);
   if (!bin) return null;

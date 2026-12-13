@@ -1,0 +1,185 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+function listTsxFiles(dir, relBase = 'src') {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    const rel = join(relBase, entry.name);
+    if (entry.isDirectory()) out.push(...listTsxFiles(full, rel));
+    else if (entry.isFile() && entry.name.endsWith('.tsx')) out.push(rel);
+  }
+  return out;
+}
+
+describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
+  it('ensures every dashboard widget <Head> passes a Wapp iconName', () => {
+    const dir = join(process.cwd(), 'src', 'dashboard', 'widgets');
+    const files = readdirSync(dir).filter((f) => f.endsWith('Widget.tsx') || f.endsWith('Widgets.tsx'));
+    expect(files.length).toBeGreaterThan(15);
+
+    const violations = [];
+    for (const file of files) {
+      const src = readFileSync(join(dir, file), 'utf8');
+      for (const match of src.matchAll(/<Head\b[^>]*>/g)) {
+        if (!match[0].includes('iconName=')) {
+          violations.push(`${file}: ${match[0]} is missing iconName=`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('never hides .dw-head-icon on narrow dashboard tiles and enforces inner padding on widget bodies', () => {
+    const css = readFileSync(join(process.cwd(), 'src', 'dashboard', 'dashboard.css'), 'utf8');
+    expect(css).not.toMatch(/\.dw-head-icon\s*\{[^}]*display:\s*none/);
+
+    for (const selector of [
+      '.dw-miniapp-body',
+      '.w-meal-s',
+      '.w-meal-list',
+      '.w-waste-s',
+      '.w-waste-list',
+      '.w-cyc-body',
+      '.w-trn-body',
+      '.w-std-s',
+      '.w-std-list',
+      '.w-dep-s',
+      '.w-dep-list',
+      '.w-timer-s',
+      '.w-timer-list',
+    ]) {
+      const esc = selector.replace('.', '\\.');
+      expect(css, `Missing inner padding on ${selector} in dashboard.css`).toMatch(new RegExp(`${esc}\\s*\\{[^}]*padding:`));
+    }
+  });
+
+  it('marks tinted non-avatar .chip.on buttons with .tinted so text contrast stays readable in all themes', () => {
+    const files = listTsxFiles(join(process.cwd(), 'src'));
+    const violations = [];
+    for (const rel of files) {
+      const src = readFileSync(join(process.cwd(), rel), 'utf8');
+      for (const match of src.matchAll(/<button[^>]*className=\{`chip[^`]*`\}[^>]*>[\s\S]*?<\/button>/g)) {
+        const snippet = match[0];
+        if (snippet.includes('color-mix') && !snippet.includes('<Avatar') && !snippet.includes('tinted')) {
+          violations.push(`${rel}: tinted non-avatar chip missing .tinted class`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('exposes every AppLauncherPlugin method declared in launcher.ts as a @PluginMethod in Java', () => {
+    const javaSrc = readFileSync(
+      join(process.cwd(), 'android', 'app', 'src', 'main', 'java', 'io', 'github', 'indigodev', 'homewally', 'AppLauncherPlugin.java'),
+      'utf8',
+    );
+    for (const method of [
+      'consumeRecoveryStart',
+      'getApps',
+      'getAppIcon',
+      'launch',
+      'openSettings',
+      'openAppInfo',
+      'uninstall',
+      'isDefaultLauncher',
+      'setKeepAwake',
+      'setSystemBars',
+      'getBattery',
+      'getDeviceInfo',
+      'saveTextFile',
+    ]) {
+      expect(javaSrc, `Missing @PluginMethod ${method} in AppLauncherPlugin.java`).toMatch(
+        new RegExp(`@PluginMethod\\s+public\\s+void\\s+${method}\\s*\\(`),
+      );
+    }
+  });
+
+  it('never renders double-plus (++ or + +) labels on Add buttons across TSX and i18n', () => {
+    const plusKeys = new Set();
+    for (const langFile of ['src/i18n/de.ts', 'src/i18n/en.ts']) {
+      const lines = readFileSync(join(process.cwd(), langFile), 'utf8').split(/\r?\n/);
+      const stack = [];
+      for (const line of lines) {
+        const singleObj = line.match(/^\s*([a-zA-Z0-9_]+)\s*:\s*\{(.+)\},?\s*$/);
+        if (singleObj) {
+          for (const m of singleObj[2].matchAll(/([a-zA-Z0-9_]+)\s*:\s*(['"])([^'"]*)\2/g)) {
+            if (m[3].trimStart().startsWith('+')) plusKeys.add([...stack, singleObj[1], m[1]].join('.'));
+          }
+          continue;
+        }
+        const open = line.match(/^\s*(?:export\s+const\s+\w+\s*=\s*|([a-zA-Z0-9_]+)\s*:\s*)\{\s*$/);
+        if (open) {
+          if (open[1]) stack.push(open[1]);
+          continue;
+        }
+        if (/^\s*\}(?:\s+as\s+const)?[;,]?\s*$/.test(line)) {
+          if (stack.length > 0) stack.pop();
+          continue;
+        }
+        const kv = line.match(/^\s*([a-zA-Z0-9_]+)\s*:\s*(['"])((?:\\.|(?!\2).)*)\2/);
+        if (kv && kv[3].trimStart().startsWith('+')) {
+          plusKeys.add([...stack, kv[1]].join('.'));
+        }
+      }
+    }
+
+    const files = listTsxFiles(join(process.cwd(), 'src'));
+    const violations = [];
+    for (const rel of files) {
+      const lines = readFileSync(join(process.cwd(), rel), 'utf8').split(/\r?\n/);
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/(?:>|['"`])\s*\+\s*\+/.test(line)) {
+          violations.push(`${rel}:${i + 1}: literal double plus (${line.trim()})`);
+        }
+        const m = line.match(/\+[^\n<]*\{t\(['"]([^'"]+)['"]/);
+        if (m && plusKeys.has(m[1])) {
+          violations.push(`${rel}:${i + 1}: prefix '+' combined with i18n key '${m[1]}' that already starts with '+'`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('does not reintroduce long-press default-view selection in ViewTabs or Calendar Header', () => {
+    const viewTabs = readFileSync(join(process.cwd(), 'src', 'components', 'ViewTabs.tsx'), 'utf8');
+    const header = readFileSync(join(process.cwd(), 'src', 'components', 'Header.tsx'), 'utf8');
+    expect(viewTabs).not.toContain('onSetDefault');
+    expect(viewTabs).not.toContain('useTapOrLongPress');
+    expect(header).not.toContain('onSetDefaultView');
+  });
+
+  it('guards wally nav hover rules with pointer: fine so touch/Home-button switches never leave sticky bold icons', () => {
+    const wallyCss = readFileSync(join(process.cwd(), 'src', 'wally.css'), 'utf8');
+    expect(wallyCss).not.toMatch(/@media\s*\(\s*hover:\s*hover\s*\)\s*\{\s*\[data-style='wally'\]\s*\.module-btn:hover/);
+  });
+
+  it('keeps the Weather top-left hero card (.wx-now) free of decorative circles', () => {
+    const wallyCss = readFileSync(join(process.cwd(), 'src', 'wally.css'), 'utf8');
+    const wxCss = readFileSync(join(process.cwd(), 'src', 'weather', 'weather.css'), 'utf8');
+    const wallyWxNow = wallyCss.match(/\[data-style='wally'\]\s*\.wx-now\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(wallyWxNow).not.toContain('radial-gradient');
+    expect(wxCss).not.toMatch(/\.wx-now::after/);
+  });
+
+  it('renders transient Wapp feedback toasts via the floating top-center OverlayToast instead of inline flow boxes', () => {
+    const stylesCss = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8');
+    expect(stylesCss).toMatch(/\.app-toast-layer\s*\{[^}]*position:\s*fixed/);
+    const legacy = [
+      ['src/flatshare/flatshare.css', '.wg-toast'],
+      ['src/meals/meals.css', '.meal-toast'],
+      ['src/prepping/prepping.css', '.prep-toast'],
+      ['src/waste/waste.css', '.waste-toast'],
+      ['src/finance/finance.css', '.finance-toast'],
+      ['src/shopping/shopping.css', '.shop-toast'],
+      ['src/apps/apps.css', '.apps-notice'],
+      ['src/components/personaPicker.css', '.persona-toast'],
+    ];
+    for (const [rel, selector] of legacy) {
+      const css = readFileSync(join(process.cwd(), rel), 'utf8');
+      expect(css, `${rel} must not define layout-shifting ${selector}`).not.toContain(selector);
+    }
+  });
+});

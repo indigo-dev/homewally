@@ -92,7 +92,6 @@ export function TodoBoard() {
             today={today}
             onOpen={setEditing}
             onToggle={(x) => softly(() => toggleDone(x.id), { items: true })}
-            onNew={startNew}
             patchMany={patchMany}
           />
         ) : done.length === 0 ? (

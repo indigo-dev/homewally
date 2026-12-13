@@ -9,7 +9,7 @@ import { MODULES, ModuleNav, navIndex, type ModuleId } from './components/Module
 import { switchModule } from './lib/transition';
 import type { SettingsTab } from './settings/SettingsPanel';
 import type { FrameMode } from './frame/PhotoFrame';
-import { useFrameSettings, usePhotos } from './lib/frame';
+import { orderedSelectedIds, useFrameSettings, usePhotos } from './lib/frame';
 import { lazyNamed, preloadWhenIdle } from './lib/lazy';
 import { Dashboard } from './dashboard/Dashboard';
 import { GlyphIcon } from './components/Icon';
@@ -117,8 +117,8 @@ export function App() {
   const frameCfg = useFrameSettings();
   const photos = usePhotos();
   const [frame, setFrame] = useState<{ mode: FrameMode; startId?: string } | null>(null);
-  // selected photos that still exist, in album order
-  const frameIds = (photos ?? []).filter((p) => frameCfg.selected.includes(p.id)).map((p) => p.id);
+  // selected photos that still exist, in the user's custom album order
+  const frameIds = orderedSelectedIds(photos ?? [], frameCfg);
 
   // Android wake-word ("Hey Wally") & screen power saving
   const voice = useVoiceSettings();

@@ -14,14 +14,11 @@
     gap: 10px;
     flex-wrap: wrap;
   }
-  .wg-toast {
-    flex: none;
-    padding: 9px 14px;
-    border-radius: calc(var(--radius) * 0.9);
-    background: color-mix(in srgb, var(--ok) 15%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--ok) 42%, var(--line));
-    font-weight: 700;
-    font-size: 0.9rem;
+  .wg-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
   }
   .wg-scroll {
     flex: 1;
@@ -35,11 +32,21 @@
     padding: 2px 2px 28px;
   }
 
-  /* Cockpit Banner (ring-free) */
+  /* Cockpit Banner (4-column KPI row on Cleaning tab) */
   .wg-cockpit {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
+  }
+  @media (max-width: 1080px) {
+    .wg-cockpit {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 560px) {
+    .wg-cockpit {
+      grid-template-columns: 1fr;
+    }
   }
   .wg-kpi-card {
     display: flex;
@@ -50,6 +57,15 @@
     background: var(--surface);
     border: 1.5px solid var(--line);
     box-shadow: var(--shadow);
+    text-align: left;
+    color: var(--text);
+  }
+  .wg-kpi-btn {
+    cursor: pointer;
+    transition: border-color 0.16s ease;
+  }
+  .wg-kpi-btn:hover {
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
   }
   .wg-kpi-card.warn-red {
     border-color: color-mix(in srgb, var(--danger) 46%, var(--line));
@@ -147,6 +163,259 @@
     flex-wrap: wrap;
     justify-content: center;
     margin-top: 6px;
+  }
+
+  /* ---- Swimlanes (Persons vertical + "Offen" lane, recurring chores horizontal) ---- */
+  .wg-swimlanes {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .wg-lane {
+    display: grid;
+    grid-template-columns: 205px minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+    padding: 12px 14px;
+    border-radius: calc(var(--radius) * 1.15);
+    background: var(--surface);
+    border: 1.5px solid color-mix(in srgb, var(--lane-c, var(--line)) 28%, var(--line));
+    box-shadow: var(--shadow);
+    transition:
+      border-color 0.16s ease,
+      background-color 0.16s ease;
+  }
+  .wg-lane.is-open {
+    border-style: dashed;
+    background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+  }
+  .wg-lane.drop-over {
+    border-color: var(--accent);
+    border-style: solid;
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  }
+  @media (max-width: 780px) {
+    .wg-lane {
+      grid-template-columns: 1fr;
+    }
+  }
+  .wg-lane-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-right: 12px;
+    border-right: 1px solid var(--line);
+    min-width: 0;
+  }
+  @media (max-width: 780px) {
+    .wg-lane-head {
+      padding-right: 0;
+      padding-bottom: 10px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+  }
+  .wg-lane-open-orb {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    flex: none;
+    display: grid;
+    place-items: center;
+    font-size: 1.15rem;
+    background: var(--surface-2);
+    border: 1px dashed var(--line-strong);
+  }
+  .wg-lane-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .wg-lane-meta strong {
+    font-size: 0.96rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wg-lane-count {
+    flex: none;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    font-size: 0.78rem;
+    font-weight: 800;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .wg-lane-track {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: stretch;
+    min-width: 0;
+  }
+  .wg-lane-empty {
+    display: flex;
+    align-items: center;
+    padding: 6px 4px;
+  }
+  .wg-lane-card {
+    position: relative;
+    overflow: hidden;
+    flex: 1 1 260px;
+    max-width: 380px;
+    min-width: min(100%, 245px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 13px 11px 17px;
+    border-radius: calc(var(--radius) * 0.98);
+    background: var(--surface-2);
+    border: 1.5px solid color-mix(in srgb, var(--task-c, var(--accent)) 28%, var(--line));
+    cursor: grab;
+  }
+  .wg-lane-card:active {
+    cursor: grabbing;
+  }
+  .wg-lane-card.overdue {
+    border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+    background: color-mix(in srgb, var(--danger) 5%, var(--surface-2));
+  }
+  .wg-lane-card.overdue .wg-task-bar {
+    background: var(--danger);
+  }
+  .wg-lane-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .wg-task-ico.sm {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+  .wg-lane-card-actions {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .wg-lane-card-actions .wg-done-btn {
+    flex: 1 1 105px;
+    min-height: 36px;
+  }
+  .wg-lane-card-actions .wg-mini-btn {
+    min-height: 36px;
+    min-width: 36px;
+    padding: 0 10px;
+  }
+  .wg-dialog-wide {
+    width: min(560px, 95vw);
+  }
+
+  /* ---- Post-it Pinboard ---- */
+  .wg-pinboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 14px;
+    padding: 14px;
+    border-radius: calc(var(--radius) * 1.05);
+    background: var(--surface-2);
+    border: 1.5px dashed var(--line-strong);
+  }
+  .wg-postit {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 152px;
+    padding: 12px 14px 13px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--note-c, #f59e0b) 18%, var(--surface));
+    border: 1.5px solid color-mix(in srgb, var(--note-c, #f59e0b) 42%, var(--line));
+    box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.35);
+    transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .wg-postit.tilt-0 {
+    transform: rotate(-0.55deg);
+  }
+  .wg-postit.tilt-1 {
+    transform: rotate(0.55deg);
+  }
+  .wg-postit:hover {
+    transform: rotate(0deg) translateY(-2px);
+  }
+  .wg-postit.pinned {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--note-c, #f59e0b) 40%, transparent),
+      0 12px 26px -16px rgba(0, 0, 0, 0.38);
+  }
+  .wg-postit-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .wg-postit-pin {
+    border: 0;
+    background: transparent;
+    padding: 2px 4px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    opacity: 0.42;
+    transition: opacity 0.14s ease;
+  }
+  .wg-postit-pin.on,
+  .wg-postit-pin:hover {
+    opacity: 1;
+  }
+  .wg-postit-date {
+    margin-left: auto;
+  }
+  .wg-postit-del {
+    opacity: 0.72;
+  }
+  .wg-postit-body {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.96rem;
+    font-weight: 700;
+    line-height: 1.42;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .wg-postit-author {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--muted);
+    padding-top: 6px;
+    border-top: 1px solid color-mix(in srgb, var(--note-c, #f59e0b) 24%, var(--line));
+  }
+  .wg-pin-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
   }
 
   /* Chore Cards Grid */
@@ -739,8 +1008,13 @@
 
   @media (prefers-reduced-motion: reduce) {
     .wg-meter i,
-    .wg-fair-bar-track i {
+    .wg-fair-bar-track i,
+    .wg-kpi-btn,
+    .wg-lane,
+    .wg-postit,
+    .wg-postit-pin {
       transition: none;
+      transform: none;
     }
   }
 }

@@ -19,11 +19,18 @@ export function FamilyWidget({ size }: WidgetProps) {
   const m = marks.get(dayKey(now));
   const schoolFree = now.getDay() === 0 || now.getDay() === 6 || !!(m && (m.publicNames.length || m.schoolNames.length));
 
-  if (members.length === 0) return <Empty>{t('dashboard.noMembers')}</Empty>;
+  if (members.length === 0) {
+    return (
+      <div className={`dw-family ${size}`}>
+        <Head icon="👨‍👩‍👧" iconName="family" title={t('dashboard.widgets.family.title')} />
+        <Empty>{t('dashboard.noMembers')}</Empty>
+      </div>
+    );
+  }
 
   return (
     <div className={`dw-family ${size}`}>
-      <Head icon="👨‍👩‍👧" title={t('dashboard.widgets.family.title')} />
+      <Head icon="👨‍👩‍👧" iconName="family" title={t('dashboard.widgets.family.title')} />
       <div className={`dw-body dw-scroll ${size === 'xl' || size === 'l' ? 'cards' : ''}`}>
         {members.map((mem) => {
           const mine = events.filter((e) => e.memberIds.includes(mem.id) && e.end > now && e.start < tomorrow);

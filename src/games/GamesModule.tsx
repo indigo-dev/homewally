@@ -17,7 +17,6 @@ import { Minigolf } from './Minigolf';
 import { GameArt } from './GameArt';
 import { buildLeaderboard, formatRecordValue, type BoardStanding } from './leaderboard';
 import {
-  GAME_IDS,
   GUEST,
   addPlaySeconds,
   clockTime,
@@ -88,7 +87,7 @@ const ActiveGameSlot = memo(function ActiveGameSlot({ Comp, player }: { Comp: Co
   return <Comp player={player} />;
 });
 
-/** The games corner: pick a game, who plays, browse family highscores, play – within the limits set for this device. */
+/** The games corner: unified Games spotlight followed by family Highscores – within the limits set for this device. */
 export function GamesModule({ onOpenSettings }: { onOpenSettings?: () => void }) {
   const now = useMinute();
   const cfg = useGamesSettings();
@@ -100,8 +99,6 @@ export function GamesModule({ onOpenSettings }: { onOpenSettings?: () => void })
   const player = stored === GUEST || members.some((m) => m.id === stored) ? stored : GUEST;
   const records = useRecords();
   const [game, setGame] = useState<GameId | null>(null);
-  const [tab, setTab] = useState<'games' | 'scores'>('games');
-  const [scoreFilter, setScoreFilter] = useState<GameId | 'all'>('all');
 
   const lb = useMemo(() => buildLeaderboard(records, members), [records, members]);
   const leaderByGame = useMemo(() => {
@@ -159,110 +156,52 @@ export function GamesModule({ onOpenSettings }: { onOpenSettings?: () => void })
   }
 
   const startGame = (id: GameId) => softly(() => setGame(id), { dir: 1, axis: 'x' });
-
-  return (
-    <main className="view games-view" data-vt-section>
-      <div className="games-pick-head">
-        <h2>{tab === 'games' ? t('games.pick') : t('games.highscores.title')}</h2>
-        <div className="segmented small" role="tablist" aria-label={t('games.highscores.tabs')}>
-          <button
-            role="tab"
-            aria-selected={tab === 'games'}
-            className={tab === 'games' ? 'active' : ''}
-            onClick={() => softly(() => setTab('games'), { dir: -1, axis: 'x' })}
-          >
-            🎮 {t('nav.games')}
-          </button>
-          <button
-            role="tab"
-            aria-selected={tab === 'scores'}
-            className={tab === 'scores' ? 'active' : ''}
-            onClick={() => softly(() => setTab('scores'), { dir: 1, axis: 'x' })}
-          >
-            🏆 {t('games.highscores.tab')}
-          </button>
-        </div>
-        <span className="game-spacer" />
-        {open.minutesLeft !== null && <span className="game-stat muted">{t('games.left', { n: open.minutesLeft })}</span>}
-      </div>
-
-      {tab === 'games' ? (
-        <div className="games-grid">
-          {GAMES.map((g) => {
-            const standing = leaderByGame.get(g.id);
-            const myBest = g.record(records, player);
-            const isLeading = standing?.leaders.some((l) => l.playerId === player);
-            return (
-              <button key={g.id} className={`game-card game-card-${g.id}`} onClick={() => startGame(g.id)}>
-                <span className={`game-art art-${g.id}`} aria-hidden>
-                  <GameArt id={g.id} />
-                </span>
-                <span className="game-card-name">{t(`games.${g.id}.name`)}</span>
-                <span className="game-card-note">{t(`games.${g.id}.note`)}</span>
-                <div className="game-card-foot">
-                  <span className="game-card-best">{myBest ?? t('games.noBest')}</span>
-                  {standing && (
-                    <span className={`game-card-crown ${isLeading ? 'me' : ''}`}>
-                      👑{' '}
-                      {isLeading
-                        ? t('games.highscores.youLead')
-                        : `${standing.leader.name} · ${formatRecordValue(standing.spec.format, standing.leader.value)}`}
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <GamesLeaderboard lb={lb} player={player} filter={scoreFilter} onFilter={setScoreFilter} onPlay={startGame} />
-      )}
-    </main>
-  );
-}
-
-function GamesLeaderboard({
-  lb,
-  player,
-  filter,
-  onFilter,
-  onPlay,
-}: {
-  lb: ReturnType<typeof buildLeaderboard>;
-  player: string;
-  filter: GameId | 'all';
-  onFilter: (f: GameId | 'all') => void;
-  onPlay: (id: GameId) => void;
-}) {
-  const boards = filter === 'all' ? lb.boards : lb.boards.filter((b) => b.spec.gameId === filter);
   const topCrowns = lb.ranking[0]?.crowns ?? 0;
 
   return (
-    <div className="games-hs-wrap">
-      <div className="games-hs-filters" role="tablist" aria-label={t('games.highscores.filter')}>
-        <button
-          role="tab"
-          aria-selected={filter === 'all'}
-          className={`chip all ${filter === 'all' ? 'on' : ''}`}
-          onClick={() => onFilter('all')}
-        >
-          🏆 {t('games.highscores.allGames')}
-        </button>
-        {GAME_IDS.map((id) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={filter === id}
-            className={`chip ${filter === id ? 'on' : ''}`}
-            onClick={() => onFilter(id)}
-          >
-            {t(`games.${id}.name`)}
-          </button>
-        ))}
-      </div>
-
+    <main className="view games-view" data-vt-section>
       <div className="games-hs-scroll">
-        {filter === 'all' && lb.ranking.length > 0 && (
+        {/* Section 1: Games in absolute focus */}
+        <section className={`games-hs-picker-sec ${lb.boards.length > 0 ? 'has-scores' : ''}`}>
+          <div className="games-hs-sec-head games-sec-head-main">
+            <h2>🎮 {t('nav.games')}</h2>
+            <span className="muted small">{t('games.pick')}</span>
+            {open.minutesLeft !== null && (
+              <span className="game-stat muted games-time-left">{t('games.left', { n: open.minutesLeft })}</span>
+            )}
+          </div>
+
+          <div className="games-grid">
+            {GAMES.map((g) => {
+              const standing = leaderByGame.get(g.id);
+              const myBest = g.record(records, player);
+              const isLeading = standing?.leaders.some((l) => l.playerId === player);
+              return (
+                <button key={g.id} className={`game-card game-card-${g.id}`} onClick={() => startGame(g.id)}>
+                  <span className={`game-art art-${g.id}`} aria-hidden>
+                    <GameArt id={g.id} />
+                  </span>
+                  <span className="game-card-name">{t(`games.${g.id}.name`)}</span>
+                  <span className="game-card-note">{t(`games.${g.id}.note`)}</span>
+                  <div className="game-card-foot">
+                    <span className="game-card-best">{myBest ?? t('games.noBest')}</span>
+                    {standing && (
+                      <span className={`game-card-crown ${isLeading ? 'me' : ''}`}>
+                        👑{' '}
+                        {isLeading
+                          ? t('games.highscores.youLead')
+                          : `${standing.leader.name} · ${formatRecordValue(standing.spec.format, standing.leader.value)}`}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Section 2: Overall Family Ranking */}
+        {lb.ranking.length > 0 && (
           <section className="games-hs-overall">
             <div className="games-hs-sec-head">
               <h3>👑 {t('games.highscores.overall')}</h3>
@@ -306,29 +245,15 @@ function GamesLeaderboard({
           </section>
         )}
 
-        {boards.length === 0 ? (
-          <div className="games-hs-empty">
-            <span className="games-hs-empty-icon" aria-hidden>
-              🏆
-            </span>
-            <strong>{t('games.highscores.emptyTitle')}</strong>
-            <p className="muted">{t('games.highscores.emptyNote')}</p>
-            {filter !== 'all' && (
-              <button className="btn primary" onClick={() => onPlay(filter)}>
-                {t('games.highscores.challenge')}
-              </button>
-            )}
-          </div>
-        ) : (
+        {/* Section 3: Highscores by Game (no filter bar) */}
+        {lb.boards.length > 0 && (
           <section className="games-hs-games-sec">
-            {filter === 'all' && (
-              <div className="games-hs-sec-head">
-                <h3>🏅 {t('games.highscores.byGame')}</h3>
-                <span className="muted small">{t('games.highscores.byGameHint')}</span>
-              </div>
-            )}
+            <div className="games-hs-sec-head">
+              <h3>🏅 {t('games.highscores.byGame')}</h3>
+              <span className="muted small">{t('games.highscores.byGameHint')}</span>
+            </div>
             <div className="games-hs-boards">
-              {boards.map((b) => {
+              {lb.boards.map((b) => {
                 const bestVal = b.leader.value;
                 return (
                   <section key={b.spec.key} className="games-hs-board">
@@ -337,7 +262,7 @@ function GamesLeaderboard({
                         {b.spec.icon}
                       </span>
                       <h4>{b.spec.label()}</h4>
-                      <button className="btn small games-hs-play" onClick={() => onPlay(b.spec.gameId)}>
+                      <button className="btn small games-hs-play" onClick={() => startGame(b.spec.gameId)}>
                         {t('games.highscores.challenge')}
                       </button>
                     </div>
@@ -381,6 +306,6 @@ function GamesLeaderboard({
           </section>
         )}
       </div>
-    </div>
+    </main>
   );
 }

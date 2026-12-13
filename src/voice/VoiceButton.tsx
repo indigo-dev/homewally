@@ -15,6 +15,7 @@ import { pickLocalized } from '../modules/manifest';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
 import { fmt } from '../lib/dates';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
+import { OverlayToast } from '../components/OverlayToast';
 import { buildPrompt, parseCommand, isEmpty, resolveGameFromText, type Command } from './command';
 import { connectLive } from './liveSession';
 import { searchRecipes, draftMeal, commitMeal } from './liveMeals';
@@ -769,11 +770,7 @@ export function VoiceButton({
         </div>
       )}
 
-      {wakeToast && effectivePhase.s === 'idle' && (
-        <div className="voice-wake-toast" role="status" aria-live="polite">
-          {wakeToast}
-        </div>
-      )}
+      {wakeToast && effectivePhase.s === 'idle' && <OverlayToast tone="info">{wakeToast}</OverlayToast>}
 
       {voiceKey && (
         <button

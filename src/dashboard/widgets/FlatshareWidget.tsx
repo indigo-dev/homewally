@@ -95,7 +95,7 @@ function FlatshareView({
   if (activeTasks.length === 0) {
     return (
       <div className="w-wg">
-        <Head icon="🧽" title={t('nav.flatshare')} />
+        <Head icon="🧽" iconName="flatshare" title={t('nav.flatshare')} />
         <Empty action={t('flatshare.starterBtn')} onAction={onOpen}>
           {t('flatshare.widgetEmpty')}
         </Empty>
@@ -118,7 +118,7 @@ function FlatshareView({
     const nextMember = nextItem?.task.assigneeId ? memberById.get(nextItem.task.assigneeId) : undefined;
     return (
       <div className="w-wg w-wg-s">
-        <Head icon="🧽" title={t('nav.flatshare')} />
+        <Head icon="🧽" iconName="flatshare" title={t('nav.flatshare')} />
         <div className="w-wg-body">
           <div className="w-wg-hero">
             <span className={`w-wg-big ${overdueCount > 0 ? 'danger' : dueNowCount > 0 ? 'warn' : 'ok'}`}>
@@ -148,6 +148,7 @@ function FlatshareView({
       <div className="w-wg w-wg-m">
         <Head
           icon="🧽"
+          iconName="flatshare"
           title={t('nav.flatshare')}
           meta={
             overdueCount > 0 ? (
@@ -190,6 +191,7 @@ function FlatshareView({
     <div className={`w-wg w-wg-${size}`}>
       <Head
         icon="🧽"
+        iconName="flatshare"
         title={t('nav.flatshare')}
         meta={
           <span className={`w-wg-pill ${tone}`}>

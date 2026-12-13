@@ -5,7 +5,7 @@ import { todoSettingsStore, todos } from './todos';
 import { localEvents } from './localEvents';
 import { birthdaySettingsStore, birthdays } from './birthdays';
 import { medsStore } from './meds';
-import { schoolExtrasStore } from './schoolExtras';
+import { schoolExtrasStore, schoolSettingsStore } from './schoolExtras';
 import { wasteSettingsStore, wasteStore } from './waste';
 import { cycleSettingsStore, cycleStore } from './cycle';
 import { mealsSettingsStore, mealsStore } from './meals';
@@ -38,6 +38,7 @@ export interface BackupData {
   birthdaySettings?: unknown;
   meds?: unknown;
   schoolExtras?: unknown;
+  schoolSettings?: unknown;
   waste?: unknown;
   wasteSettings?: unknown;
   cycle?: unknown;
@@ -102,6 +103,7 @@ export function buildBackup(cfg: AppConfig) {
       birthdaySettings: birthdaySettingsStore.get(),
       meds: medsStore.get(),
       schoolExtras: schoolExtrasStore.get(),
+      schoolSettings: schoolSettingsStore.get(),
       waste: wasteStore.get(),
       wasteSettings: wasteSettingsStore.get(),
       cycle: cycleStore.get(),
@@ -215,6 +217,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('birthdaySettings' in d) data.birthdaySettings = d.birthdaySettings;
   if ('meds' in d) data.meds = d.meds;
   if ('schoolExtras' in d) data.schoolExtras = d.schoolExtras;
+  if ('schoolSettings' in d) data.schoolSettings = d.schoolSettings;
   if ('waste' in d) data.waste = d.waste;
   if ('wasteSettings' in d) data.wasteSettings = d.wasteSettings;
   if ('cycle' in d) data.cycle = d.cycle;
@@ -296,6 +299,7 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('birthdaySettings' in d) birthdaySettingsStore.restore(d.birthdaySettings);
   if ('meds' in d) medsStore.restore(d.meds);
   if ('schoolExtras' in d) schoolExtrasStore.restore(d.schoolExtras);
+  if ('schoolSettings' in d) schoolSettingsStore.restore(d.schoolSettings);
   if ('waste' in d) wasteStore.restore(d.waste);
   if ('wasteSettings' in d) wasteSettingsStore.restore(d.wasteSettings);
   if ('cycle' in d) cycleStore.restore(d.cycle);

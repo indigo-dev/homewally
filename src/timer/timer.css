@@ -7,26 +7,24 @@
     flex-direction: column;
   }
 
-  .tm-shell {
+  .tm-scroll {
     flex: 1;
-    min-width: 0;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr);
-    gap: 18px;
-    padding: 4px 2px 6px;
-  }
-
-  .tm-main {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
     min-width: 0;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0 2px 14px;
+    padding: 10px 14px 28px;
     transform: translateZ(0);
+  }
+
+  .tm-stack {
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
   }
 
   .tm-card {
@@ -34,54 +32,73 @@
     border: 1px solid var(--line);
     border-radius: calc(var(--radius) * 1.15);
     box-shadow: var(--shadow);
-    padding: 18px 20px;
+    padding: 20px 22px;
     min-width: 0;
   }
 
-  /* ---- Active Timers Stage ---- */
+  /* ---- 1. Centered Timer Spotlight ---- */
   .tm-stage {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
     align-items: stretch;
+    justify-content: center;
   }
   .tm-stage.is-single {
-    grid-template-columns: minmax(0, 480px);
+    display: flex;
+    justify-content: center;
+  }
+  .tm-stage.is-single .tm-timer-card {
+    width: min(100%, 480px);
+    padding: 22px 24px 24px;
+    gap: 16px;
+  }
+  .tm-stage.is-single .tm-ring-wrap {
+    width: 196px;
+    height: 196px;
+  }
+  .tm-stage.is-single .tm-clock {
+    font-size: 2.5rem;
   }
   .tm-stage.is-empty {
-    display: block;
+    display: flex;
+    justify-content: center;
   }
 
   .tm-hero-empty {
+    width: min(100%, 520px);
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 18px;
-    padding: 20px 24px;
-    border-radius: calc(var(--radius) * 1.15);
-    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+    text-align: center;
+    gap: 10px;
+    padding: 28px 26px;
+    border-radius: calc(var(--radius) * 1.25);
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
     box-shadow: var(--shadow);
   }
   .tm-hero-orb {
-    width: 60px;
-    height: 60px;
+    width: 72px;
+    height: 72px;
     border-radius: 50%;
     flex: none;
     display: grid;
     place-items: center;
-    font-size: 1.9rem;
-    background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+    font-size: 2.2rem;
+    background: color-mix(in srgb, var(--accent) 15%, var(--surface-2));
     border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
   }
   .tm-hero-empty h2 {
-    margin: 0 0 4px;
-    font-size: 1.15rem;
+    margin: 2px 0 0;
+    font-size: 1.25rem;
   }
   .tm-hero-empty p {
     margin: 0;
-    font-size: 0.9rem;
+    max-width: 38ch;
+    font-size: 0.92rem;
     color: var(--muted);
-    line-height: 1.4;
+    line-height: 1.45;
   }
 
   .tm-timer-card {
@@ -91,15 +108,18 @@
     flex-direction: column;
     align-items: center;
     gap: 12px;
-    padding: 16px 18px 18px;
-    border-color: color-mix(in srgb, var(--t-color, var(--accent)) 32%, var(--line));
+    padding: 18px 20px 20px;
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+    transition:
+      border-color 0.22s ease,
+      background 0.22s ease;
   }
   .tm-timer-card::before {
     content: '';
     position: absolute;
     inset: 0 0 auto 0;
     height: 4px;
-    background: var(--t-color, var(--accent));
+    background: var(--accent);
   }
   .tm-timer-card.is-done {
     border-color: color-mix(in srgb, var(--ok) 55%, var(--line));
@@ -119,28 +139,30 @@
   }
   .tm-timer-title {
     font-weight: 800;
-    font-size: 1rem;
+    font-size: 1.05rem;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 7px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .tm-who-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.82rem;
-    font-weight: 600;
+  .tm-cat-tag {
+    flex: none;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.76rem;
+    font-weight: 700;
     color: var(--muted);
   }
 
   .tm-ring-wrap {
     position: relative;
-    width: 156px;
-    height: 156px;
+    width: 164px;
+    height: 164px;
     display: grid;
     place-items: center;
   }
@@ -156,7 +178,7 @@
   }
   .tm-ring-fg {
     fill: none;
-    stroke: var(--t-color, var(--accent));
+    stroke: var(--accent);
     stroke-width: 10;
     stroke-linecap: round;
     transition: stroke-dashoffset 0.35s ease;
@@ -175,14 +197,14 @@
     text-align: center;
   }
   .tm-clock {
-    font-size: 2rem;
+    font-size: 2.1rem;
     font-weight: 800;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
   }
   .tm-ends {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--muted);
   }
@@ -197,9 +219,9 @@
     margin-top: auto;
   }
   .tm-ctrl-btn {
-    min-height: 40px;
-    padding: 0 13px;
-    font-size: 0.86rem;
+    min-height: 42px;
+    padding: 0 14px;
+    font-size: 0.88rem;
     font-weight: 700;
   }
   .tm-ctrl-btn.ok {
@@ -208,37 +230,18 @@
     color: #fff;
   }
 
-  /* ---- Quick-Start Builder ---- */
+  /* ---- 2. Categories & Quick-Start Builder ---- */
   .tm-builder {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
-  .tm-builder-head {
+  .tm-cats {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     flex-wrap: wrap;
-    gap: 10px 14px;
-  }
-  .tm-cats,
-  .tm-who,
-  .tm-member-stats,
-  .tm-filter {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 7px;
-  }
-  .tm-who-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .tm-who-chip.on {
-    border-color: color-mix(in srgb, var(--m-color, var(--accent)) 60%, var(--line));
-    background: color-mix(in srgb, var(--m-color, var(--accent)) 18%, var(--surface));
-    color: var(--text);
+    gap: 8px;
   }
 
   .tm-presets {
@@ -303,11 +306,11 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
-    padding-top: 4px;
+    padding-top: 12px;
     border-top: 1px solid var(--line);
   }
   .tm-custom-input {
-    flex: 1 1 180px;
+    flex: 1 1 200px;
     min-width: 0;
     min-height: 44px;
     padding: 0 14px;
@@ -363,31 +366,33 @@
     margin-right: 4px;
   }
 
-  /* ---- Right Side: Stats & History ---- */
-  .tm-side {
+  /* ---- 3. History & Statistics ---- */
+  .tm-history {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
+    gap: 14px;
   }
-  .tm-side-head {
-    flex: none;
+  .tm-history-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px 12px;
+    gap: 10px 14px;
   }
-  .tm-side-head h2 {
+  .tm-history-head h2 {
     margin: 0;
-    font-size: 1.06rem;
+    font-size: 1.08rem;
   }
   .tm-sub {
-    margin: 2px 0 0;
-    font-size: 0.82rem;
+    margin: 3px 0 0;
+    font-size: 0.84rem;
     color: var(--muted);
+  }
+  .tm-history-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .tm-badge {
     flex: none;
@@ -401,34 +406,34 @@
     font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
-  .tm-stat-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px 4px 5px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--m-color, var(--accent)) 12%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--m-color, var(--accent)) 28%, var(--line));
-    font-size: 0.8rem;
+  .tm-clear-btn {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 0.82rem;
     font-weight: 700;
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+    background: color-mix(in srgb, var(--danger) 7%, var(--surface-2));
+    transition:
+      background 0.16s ease,
+      border-color 0.16s ease;
+  }
+  .tm-clear-btn:hover {
+    background: color-mix(in srgb, var(--danger) 15%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
   }
 
   .tm-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
     list-style: none;
     margin: 0;
-    padding: 0 2px 6px 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 10px;
   }
   .tm-list-empty {
-    margin: auto;
     text-align: center;
-    padding: 24px 12px;
+    padding: 20px 12px;
     color: var(--muted);
     font-size: 0.88rem;
   }
@@ -440,7 +445,8 @@
     border-radius: calc(var(--radius) * 0.85);
     background: var(--surface-2);
     border: 1px solid var(--line);
-    border-left: 3px solid var(--m-color, var(--accent));
+    border-left: 3px solid var(--accent);
+    min-width: 0;
   }
   .tm-row-ico {
     font-size: 1.25rem;
@@ -487,57 +493,58 @@
   }
 
   /* ---- Responsive Adaptation ---- */
-  @media (max-width: 860px) {
-    .tm-shell {
-      grid-template-columns: 1fr;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      align-content: start;
-      padding-bottom: 24px;
-    }
-    .tm-main {
-      overflow: visible;
-      padding-bottom: 0;
-    }
-    .tm-side {
-      overflow: visible;
-    }
-    .tm-list {
-      max-height: 380px;
-    }
-  }
-
   @media (max-width: 520px) {
+    .tm-scroll {
+      padding: 6px 6px 24px;
+    }
+    .tm-stack {
+      gap: 14px;
+    }
     .tm-card {
       padding: 14px;
     }
+    .tm-stage.is-single .tm-timer-card {
+      padding: 16px;
+    }
+    .tm-stage.is-single .tm-ring-wrap {
+      width: 164px;
+      height: 164px;
+    }
+    .tm-stage.is-single .tm-clock {
+      font-size: 2.05rem;
+    }
     .tm-hero-empty {
-      padding: 14px 16px;
-      gap: 12px;
+      padding: 20px 16px;
+      gap: 8px;
     }
     .tm-hero-orb {
-      width: 48px;
-      height: 48px;
-      font-size: 1.5rem;
+      width: 56px;
+      height: 56px;
+      font-size: 1.75rem;
     }
   }
 
   @media (max-height: 660px) and (min-width: 861px) {
-    .tm-ring-wrap {
-      width: 128px;
-      height: 128px;
+    .tm-stage.is-single .tm-ring-wrap {
+      width: 156px;
+      height: 156px;
     }
-    .tm-clock {
-      font-size: 1.65rem;
+    .tm-stage.is-single .tm-clock {
+      font-size: 1.95rem;
+    }
+    .tm-hero-empty {
+      padding: 20px 22px;
     }
     .tm-card {
-      padding: 14px 16px;
+      padding: 16px 18px;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .tm-ring-fg,
-    .tm-preset {
+    .tm-preset,
+    .tm-timer-card,
+    .tm-clear-btn {
       transition: none;
     }
   }

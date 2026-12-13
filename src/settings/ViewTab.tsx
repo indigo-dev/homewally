@@ -1,4 +1,3 @@
-import type { ViewMode } from '../types';
 import { useStore } from '../store';
 import { Group, Row, Switch } from './controls';
 import { fmtHour } from '../lib/dates';
@@ -7,27 +6,10 @@ import { t } from '../i18n';
 export function ViewTab() {
   const { settings, updateSettings } = useStore();
   const hours = Array.from({ length: 25 }, (_, i) => i);
-  const views: [ViewMode, string][] = [
-    ['day', t('calendar.views.day')],
-    ['days', t('calendar.nDays', { n: settings.multiDays })],
-    ['week', t('calendar.views.week')],
-    ['month', t('calendar.views.month')],
-    ['year', t('calendar.views.year')],
-    ['agenda', t('calendar.views.agenda')],
-  ];
   return (
     <div className="form">
       <Group>
         <div className="set-card">
-          <Row label={t('settings.view.startView')} hint={t('settings.view.startViewHint')}>
-            <select value={settings.defaultView} onChange={(e) => updateSettings({ defaultView: e.target.value as ViewMode })}>
-              {views.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </Row>
           <Row label={t('settings.view.weekStarts')}>
             <div className="segmented">
               {(

@@ -1,12 +1,53 @@
 import { describe, expect, it } from 'vitest';
-import type { CalEvent } from '../types';
+import type { CalEvent, Member } from '../types';
 import { bucketEventsByDay, rebasedScrollPos, snapDelta } from './common';
-import { computeSchoolTagPlacement, initialDraftRange, minutesToHm, updateDraftRange } from './TimeGridView';
+import {
+  initialDraftRange,
+  layoutDay,
+  MIN_EVENT_PX,
+  MIN_SCHOOL_PX,
+  minutesToHm,
+  updateDraftRange,
+  type DayBlock,
+  type SchoolBand,
+} from './TimeGridView';
 import { onCalendarRequest, requestCalendar } from '../lib/calendarNav';
 import { FIVE_MIN_STEPS, formatHm, minuteOptionsFor, splitHm } from '../components/EventEditor';
 
-function ev(key: string, start: Date, end: Date, allDay = false): CalEvent {
-  return { key, calendarIds: ['c1'], memberIds: ['m1'], title: key, start, end, allDay };
+function ev(key: string, start: Date, end: Date, allDay = false, extra: Partial<CalEvent> = {}): CalEvent {
+  return { key, calendarIds: ['c1'], memberIds: ['m1'], title: key, start, end, allDay, ...extra };
+}
+
+function schoolBand(id: string, name: string, start: string, end: string): SchoolBand {
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  const member: Member = { id, name, color: '#3b82f6', avatar: { type: 'initials' } };
+  return { member, startMin: sh * 60 + sm, endMin: eh * 60 + em, start, end };
+}
+
+/** Verifies that NO two blocks overlap in rendered pixels (both horizontally and vertically). */
+function assertNoRenderedOverlap(blocks: readonly DayBlock[], pxPerMin: number) {
+  const boxes = blocks.map((b) => {
+    const minPx = b.kind === 'school' ? MIN_SCHOOL_PX : MIN_EVENT_PX;
+    const topPx = b.top * pxPerMin + 1;
+    const heightPx = Math.max(minPx, (b.bottom - b.top) * pxPerMin - 2);
+    return {
+      id: b.kind === 'school' ? `school:${b.band.member.id}` : b.e.key,
+      topPx,
+      bottomPx: topPx + heightPx,
+      leftFrac: b.col / b.cols,
+      rightFrac: (b.col + b.span) / b.cols,
+    };
+  });
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i];
+      const b = boxes[j];
+      const vOverlap = a.topPx < b.bottomPx - 0.001 && b.topPx < a.bottomPx - 0.001;
+      const hOverlap = a.leftFrac < b.rightFrac - 0.001 && b.leftFrac < a.rightFrac - 0.001;
+      expect(vOverlap && hOverlap, `Rendered overlap between ${a.id} and ${b.id} at pxPerMin=${pxPerMin}`).toBe(false);
+    }
+  }
 }
 
 describe('bucketEventsByDay', () => {
@@ -101,20 +142,80 @@ describe('time-grid long-press draft helpers', () => {
   });
 });
 
-describe('computeSchoolTagPlacement & calendarNav event deep-link', () => {
-  it('keeps school tag at top when unobstructed and slides below an overlapping morning medication event', () => {
-    expect(computeSchoolTagPlacement(120, 300, 0, 1, [])).toEqual({ top: 3, elevated: false });
-    // Medication at 08:00 (topPx=121..151) overlaps the top of school band (120..420)
-    const shifted = computeSchoolTagPlacement(120, 300, 0, 1, [{ topPx: 121, bottomPx: 151, leftFrac: 0, rightFrac: 1 }]);
-    expect(shifted).toEqual({ top: 35, elevated: false });
-    // Non-overlapping horizontal column leaves tag at top
-    expect(computeSchoolTagPlacement(120, 300, 0, 0.5, [{ topPx: 121, bottomPx: 151, leftFrac: 0.5, rightFrac: 1 }])).toEqual({
-      top: 3,
-      elevated: false,
-    });
-    // Entire band covered -> docks neatly above the band as an elevated tag
-    const fullCover = computeSchoolTagPlacement(120, 60, 0, 1, [{ topPx: 120, bottomPx: 185, leftFrac: 0, rightFrac: 1 }]);
-    expect(fullCover).toEqual({ top: -27, elevated: true });
+describe('layoutDay & calendarNav event deep-link', () => {
+  const winStart = new Date(2026, 10, 2, 6, 0);
+  const winEnd = new Date(2026, 10, 2, 22, 0);
+
+  it('places school bands and timed events from all sources side by side without overlapping', () => {
+    const schools = [schoolBand('kid-mia', 'Mia', '08:00', '13:15'), schoolBand('kid-leo', 'Leo', '08:00', '12:30')];
+    const events: CalEvent[] = [
+      ev('med:2026-11-02|m1|08:00', new Date(2026, 10, 2, 8, 0), new Date(2026, 10, 2, 8, 30), false, { sourceModuleId: 'meds' }),
+      ev('ics-meeting|1', new Date(2026, 10, 2, 9, 0), new Date(2026, 10, 2, 10, 30)),
+      ev('local:doc:2026-11-02', new Date(2026, 10, 2, 10, 0), new Date(2026, 10, 2, 11, 0), false, { localId: 'doc' }),
+      ev('todo-rem:1', new Date(2026, 10, 2, 11, 30), new Date(2026, 10, 2, 12, 0), false, { sourceModuleId: 'todos' }),
+      ev('waste-rem:2026-11-02', new Date(2026, 10, 2, 18, 0), new Date(2026, 10, 2, 18, 30), false, { sourceModuleId: 'waste' }),
+    ];
+
+    const placed = layoutDay(events, winStart, winEnd, schools, 1);
+    expect(placed).toHaveLength(7);
+
+    // Every overlapping block (including school bands + meds + ICS + local + todo) must sit side by side
+    assertNoRenderedOverlap(placed, 1);
+
+    const mia = placed.find((b) => b.kind === 'school' && b.band.member.id === 'kid-mia')!;
+    const leo = placed.find((b) => b.kind === 'school' && b.band.member.id === 'kid-leo')!;
+    const meds = placed.find((b) => b.kind === 'event' && b.e.sourceModuleId === 'meds')!;
+    const waste = placed.find((b) => b.kind === 'event' && b.e.sourceModuleId === 'waste')!;
+
+    // School bands and morning meds share a cluster of 4 columns (2 schools + 2 overlapping appointments at 10:00),
+    // and morning meds cleanly expands across the two free right-hand columns (span = 2)
+    expect(mia.cols).toBe(4);
+    expect(leo.cols).toBe(4);
+    expect(new Set([mia.col, leo.col, meds.col]).size).toBe(3);
+    expect(meds.span).toBe(2);
+
+    // Separate evening reminder gets full width (cols = 1, span = 1)
+    expect(waste.cols).toBe(1);
+    expect(waste.span).toBe(1);
+  });
+
+  it('prevents visual pixel overlap for short back-to-back events even when zoomed far out', () => {
+    const events: CalEvent[] = [
+      ev('med-1', new Date(2026, 10, 2, 8, 0), new Date(2026, 10, 2, 8, 15), false, { sourceModuleId: 'meds' }),
+      ev('todo-1', new Date(2026, 10, 2, 8, 25), new Date(2026, 10, 2, 8, 40), false, { sourceModuleId: 'todos' }),
+      ev('study-1', new Date(2026, 10, 2, 8, 45), new Date(2026, 10, 2, 9, 0), false, { sourceModuleId: 'study' }),
+      ev('local-1', new Date(2026, 10, 2, 9, 5), new Date(2026, 10, 2, 9, 20), false, { localId: 'l1' }),
+    ];
+
+    // At hourHeight = 24px (pxPerMin = 0.4), MIN_EVENT_PX = 16px occupies 45 visual minutes -> must split side by side!
+    const zoomedOut = layoutDay(events, winStart, winEnd, [], 24 / 60);
+    assertNoRenderedOverlap(zoomedOut, 24 / 60);
+    expect(zoomedOut[0].cols).toBeGreaterThan(1);
+
+    // Across all realistic zoom heights (20px/h to 240px/h), zero pixel overlap holds
+    for (const hourHeight of [20, 24, 30, 40, 52, 60, 120, 240]) {
+      const ppm = hourHeight / 60;
+      const blocks = layoutDay(events, winStart, winEnd, [schoolBand('k1', 'Mia', '08:00', '13:00')], ppm);
+      assertNoRenderedOverlap(blocks, ppm);
+    }
+  });
+
+  it('handles out-of-window, zero-duration, and simultaneous multi-source events without overlapping', () => {
+    const events: CalEvent[] = [
+      ev('early-ics', new Date(2026, 10, 2, 4, 0), new Date(2026, 10, 2, 5, 0)),
+      ev('start-local', new Date(2026, 10, 2, 6, 0), new Date(2026, 10, 2, 6, 0), false, { localId: 'z0' }),
+      ev('late-a', new Date(2026, 10, 2, 22, 30), new Date(2026, 10, 2, 23, 0)),
+      ev('late-b', new Date(2026, 10, 2, 21, 50), new Date(2026, 10, 2, 22, 15), false, { sourceModuleId: 'birthdays' }),
+    ];
+
+    const placed = layoutDay(events, winStart, winEnd, [], 48 / 60);
+    expect(placed).toHaveLength(4);
+    assertNoRenderedOverlap(placed, 48 / 60);
+
+    const early = placed.find((b) => b.kind === 'event' && b.e.key === 'early-ics')!;
+    const startLocal = placed.find((b) => b.kind === 'event' && b.e.key === 'start-local')!;
+    expect(early.cols).toBe(2);
+    expect(early.col).not.toBe(startLocal.col);
   });
 
   it('delivers event requests through calendarNav for clickable reminder banners', () => {

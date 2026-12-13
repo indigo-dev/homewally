@@ -47,7 +47,7 @@ export function TodosWidget({ size }: WidgetProps) {
   if (size === 's') {
     return (
       <div className="dw-count">
-        <Head icon="📌" title={t('dashboard.widgets.todos.title')} />
+        <Head icon="📌" iconName="todos" title={t('dashboard.widgets.todos.title')} />
         <div className="dw-count-num">{open.length}</div>
         <div className="dw-count-label">{t('dashboard.openTasks', { n: open.length })}</div>
         {dueToday > 0 && <div className="dw-count-hint">{t('dashboard.dueCount', { n: dueToday })}</div>}
@@ -58,7 +58,7 @@ export function TodosWidget({ size }: WidgetProps) {
 
   return (
     <div className={`dw-todos ${size}`}>
-      <Head icon="📌" title={t('dashboard.widgets.todos.title')} meta={open.length || undefined} />
+      <Head icon="📌" iconName="todos" title={t('dashboard.widgets.todos.title')} meta={open.length || undefined} />
       <div className={`dw-body dw-scroll ${size === 'm' ? 'two-col' : ''}`}>
         {open.length === 0 && <div className="dw-none">{t('dashboard.allDone')}</div>}
         {open.map((todo) => {

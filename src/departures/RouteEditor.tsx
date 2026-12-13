@@ -296,8 +296,8 @@ export function RouteEditor({ initial, defaultHome, isNew, onSave, onDelete, onC
                     <button
                       key={m.id}
                       type="button"
-                      className={`chip ${on ? 'active' : ''}`}
-                      style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 16%, transparent)` } : undefined}
+                      className={`chip ${on ? 'on' : 'off'}`}
+                      style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined}
                       onClick={() => toggleMember(m.id)}
                       aria-pressed={on}
                     >

@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
-import { Avatar } from '../components/Avatar';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { t, useLanguage } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
-import { scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
-import { useStore } from '../store';
 import {
   addTimer,
   cancelTimer,
   checkTimerCompletions,
+  clearTimerSessions,
   deleteTimerSession,
   dismissTimer,
   extendTimer,
@@ -29,19 +28,13 @@ const RING_C = 2 * Math.PI * RING_R;
 
 export function TimerModule() {
   useLanguage();
-  const { members } = useStore();
-  const miniApps = useMiniApps();
-  const scopedMembers = useMemo(() => scopedMiniAppMembers(miniApps, 'timer', members), [members, miniApps]);
-  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
-
   const { activeTimers, sessions } = useTimer();
   const settings = useTimerSettings();
 
   const [activeCategory, setActiveCategory] = useState<TimerCategoryId>(settings.defaultCategory);
-  const [selectedMemberId, setSelectedMemberId] = useState('');
-  const [filterMemberId, setFilterMemberId] = useState('');
   const [customLabel, setCustomLabel] = useState('');
   const [customMinutes, setCustomMinutes] = useState(15);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   const hasRunning = activeTimers.some((item) => !item.done && !item.paused);
@@ -51,30 +44,17 @@ export function TimerModule() {
     const id = window.setInterval(() => {
       const ts = Date.now();
       setNow(ts);
-      checkTimerCompletions(ts, (mId) => memberById.get(mId)?.name);
+      checkTimerCompletions(ts);
     }, 500);
     return () => window.clearInterval(id);
-  }, [hasRunning, memberById]);
+  }, [hasRunning]);
 
   const currentCategory = useMemo(() => TIMER_CATEGORIES.find((c) => c.id === activeCategory) ?? TIMER_CATEGORIES[0], [activeCategory]);
 
   const todayKey = localYmdOf(now);
   const todaySessions = useMemo(() => sessions.filter((s) => localYmdOf(s.at) === todayKey), [sessions, todayKey]);
   const todayMinutes = useMemo(() => todaySessions.reduce((sum, s) => sum + s.minutes, 0), [todaySessions]);
-
-  const minsByMember = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const s of todaySessions) {
-      if (!s.memberId) continue;
-      map.set(s.memberId, (map.get(s.memberId) ?? 0) + s.minutes);
-    }
-    return map;
-  }, [todaySessions]);
-
-  const filteredSessions = useMemo(
-    () => (filterMemberId ? sessions.filter((s) => s.memberId === filterMemberId) : sessions),
-    [sessions, filterMemberId],
-  );
+  const totalMinutes = useMemo(() => sessions.reduce((sum, s) => sum + s.minutes, 0), [sessions]);
 
   const handleCustomSubmit = (ev: FormEvent) => {
     ev.preventDefault();
@@ -83,7 +63,6 @@ export function TimerModule() {
       label,
       icon: currentCategory.icon,
       category: currentCategory.id,
-      memberId: selectedMemberId,
       minutes: customMinutes,
       pomodoro: currentCategory.id === 'focus',
     });
@@ -94,43 +73,31 @@ export function TimerModule() {
 
   return (
     <div className="tm-mod">
-      <div className="tm-shell">
-        <section className="tm-main">
-          {/* Running / ready / finished timers stage */}
-          <div className={`tm-stage ${activeTimers.length === 0 ? 'is-empty' : activeTimers.length === 1 ? 'is-single' : ''}`}>
+      <div className="tm-scroll">
+        <div className="tm-stack">
+          {/* 1. Centered Timer Spotlight */}
+          <section className={`tm-stage ${activeTimers.length === 0 ? 'is-empty' : activeTimers.length === 1 ? 'is-single' : ''}`}>
             {activeTimers.length === 0 ? (
               <div className="tm-hero-empty">
                 <span className="tm-hero-orb" aria-hidden>
                   ⏱️
                 </span>
-                <div>
-                  <h2>{t('timer.emptyTitle')}</h2>
-                  <p>{t('timer.emptyHint')}</p>
-                </div>
+                <h2>{t('timer.emptyTitle')}</h2>
+                <p>{t('timer.emptyHint')}</p>
               </div>
             ) : (
               activeTimers.map((timer) => {
-                const member = timer.memberId ? memberById.get(timer.memberId) : undefined;
                 const rem = remainingSecondsOf(timer, now);
                 const frac = timer.totalSec > 0 ? Math.max(0, Math.min(1, rem / timer.totalSec)) : 0;
                 const offset = timer.done ? 0 : RING_C * (1 - frac);
                 return (
-                  <article
-                    key={timer.id}
-                    className={`tm-card tm-timer-card ${timer.done ? 'is-done' : ''}`}
-                    style={member ? ({ '--t-color': member.color } as CSSProperties) : undefined}
-                  >
+                  <article key={timer.id} className={`tm-card tm-timer-card ${timer.done ? 'is-done' : ''}`}>
                     <div className="tm-timer-top">
                       <div className="tm-timer-title">
                         <span aria-hidden>{timer.icon}</span>
                         <span>{timer.label}</span>
                       </div>
-                      {member && (
-                        <span className="tm-who-tag">
-                          <Avatar member={member} size={20} ring={false} />
-                          <span>{member.name}</span>
-                        </span>
-                      )}
+                      <span className="tm-cat-tag">{t(`timer.categories.${timer.category}`)}</span>
                     </div>
 
                     <div className="tm-ring-wrap">
@@ -165,7 +132,6 @@ export function TimerModule() {
                                   label: t('timer.presets.shortBreak'),
                                   icon: '☕',
                                   category: 'focus',
-                                  memberId: timer.memberId,
                                   minutes: 5,
                                   autoStart: true,
                                 });
@@ -220,7 +186,7 @@ export function TimerModule() {
                             title={t('timer.finishNow')}
                             aria-label={t('timer.finishNow')}
                             onClick={() => {
-                              finishTimer(timer.id, member?.name);
+                              finishTimer(timer.id);
                               playSound('todoDone');
                               haptic('match');
                             }}
@@ -246,60 +212,27 @@ export function TimerModule() {
                 );
               })
             )}
-          </div>
+          </section>
 
-          {/* Quick-Start Builder */}
+          {/* 2. Categories & Quick-Start Builder */}
           <section className="tm-card tm-builder">
-            <div className="tm-builder-head">
-              <div className="tm-cats" role="tablist" aria-label={t('timer.categoriesLabel')}>
-                {TIMER_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeCategory === cat.id}
-                    className={`chip ${activeCategory === cat.id ? 'on' : ''}`}
-                    onClick={() => {
-                      setActiveCategory(cat.id);
-                      playSound('shopPop');
-                    }}
-                  >
-                    <span aria-hidden>{cat.icon}</span>
-                    <span>{t(`timer.categories.${cat.id}`)}</span>
-                  </button>
-                ))}
-              </div>
-
-              {scopedMembers.length > 0 && (
-                <div className="tm-who">
-                  <button
-                    type="button"
-                    className={`chip tm-who-chip ${selectedMemberId === '' ? 'on' : ''}`}
-                    onClick={() => {
-                      setSelectedMemberId('');
-                      playSound('shopPop');
-                    }}
-                  >
-                    <span aria-hidden>👨‍👩‍👧</span>
-                    <span>{t('timer.family')}</span>
-                  </button>
-                  {scopedMembers.map((mem) => (
-                    <button
-                      key={mem.id}
-                      type="button"
-                      className={`chip tm-who-chip ${selectedMemberId === mem.id ? 'on' : ''}`}
-                      style={{ '--m-color': mem.color } as CSSProperties}
-                      onClick={() => {
-                        setSelectedMemberId((cur) => (cur === mem.id ? '' : mem.id));
-                        playSound('shopPop');
-                      }}
-                    >
-                      <Avatar member={mem} size={22} ring={false} />
-                      <span>{mem.name}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div className="tm-cats" role="tablist" aria-label={t('timer.categoriesLabel')}>
+              {TIMER_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeCategory === cat.id}
+                  className={`chip ${activeCategory === cat.id ? 'on' : ''}`}
+                  onClick={() => {
+                    setActiveCategory(cat.id);
+                    playSound('shopPop');
+                  }}
+                >
+                  <span aria-hidden>{cat.icon}</span>
+                  <span>{t(`timer.categories.${cat.id}`)}</span>
+                </button>
+              ))}
             </div>
 
             <div className="tm-presets">
@@ -313,7 +246,6 @@ export function TimerModule() {
                       label: t(`timer.presets.${preset.id}`),
                       icon: preset.icon,
                       category: currentCategory.id,
-                      memberId: selectedMemberId,
                       minutes: preset.min,
                       pomodoro: preset.pomodoro,
                     });
@@ -366,84 +298,54 @@ export function TimerModule() {
               </button>
             </form>
           </section>
-        </section>
 
-        {/* Family Stats & History */}
-        <aside className="tm-card tm-side">
-          <div className="tm-side-head">
-            <div>
-              <h2>{t('timer.historyTitle')}</h2>
-              <p className="tm-sub">{t('timer.completedToday')}</p>
-            </div>
-            <span className="tm-badge">
-              {todayMinutes} {t('timer.minShort')}
-            </span>
-          </div>
+          {/* 3. History & Statistics */}
+          <section className="tm-card tm-history">
+            <div className="tm-history-head">
+              <div>
+                <h2>{t('timer.historyTitle')}</h2>
+                <p className="tm-sub">
+                  {t('timer.completedToday')}: {todayMinutes} {t('timer.minShort')}
+                  {sessions.length > 0 && (
+                    <>
+                      {' · '}
+                      {t('timer.totalStats', { count: sessions.length, minutes: totalMinutes })}
+                    </>
+                  )}
+                </p>
+              </div>
 
-          {minsByMember.size > 0 && (
-            <div className="tm-member-stats">
-              {scopedMembers.map((mem) => {
-                const mins = minsByMember.get(mem.id);
-                if (!mins) return null;
-                return (
-                  <span key={mem.id} className="tm-stat-pill" style={{ '--m-color': mem.color } as CSSProperties}>
-                    <Avatar member={mem} size={20} ring={false} />
-                    <span>
-                      {mem.name} · {mins}m
-                    </span>
-                  </span>
-                );
-              })}
-            </div>
-          )}
-
-          {scopedMembers.length > 0 && sessions.length > 0 && (
-            <div className="tm-filter">
-              <button type="button" className={`chip ${filterMemberId === '' ? 'on' : ''}`} onClick={() => setFilterMemberId('')}>
-                {t('common.all')}
-              </button>
-              {scopedMembers
-                .filter((mem) => sessions.some((s) => s.memberId === mem.id))
-                .map((mem) => (
-                  <button
-                    key={mem.id}
-                    type="button"
-                    className={`chip tm-who-chip ${filterMemberId === mem.id ? 'on' : ''}`}
-                    style={{ '--m-color': mem.color } as CSSProperties}
-                    onClick={() => setFilterMemberId((cur) => (cur === mem.id ? '' : mem.id))}
-                  >
-                    <Avatar member={mem} size={20} ring={false} />
-                    <span>{mem.name}</span>
+              <div className="tm-history-actions">
+                <span className="tm-badge">
+                  {todayMinutes} {t('timer.minShort')}
+                </span>
+                {sessions.length > 0 && (
+                  <button type="button" className="btn tm-clear-btn" onClick={() => setConfirmClear(true)}>
+                    {t('timer.clearHistoryBtn')}
                   </button>
-                ))}
+                )}
+              </div>
             </div>
-          )}
 
-          {filteredSessions.length === 0 ? (
-            <div className="tm-list-empty">{t('timer.historyEmpty')}</div>
-          ) : (
-            <ul className="tm-list">
-              {filteredSessions.slice(0, 25).map((s) => {
-                const mem = s.memberId ? memberById.get(s.memberId) : undefined;
-                return (
-                  <li key={s.id} className="tm-row" style={mem ? ({ '--m-color': mem.color } as CSSProperties) : undefined}>
+            {sessions.length === 0 ? (
+              <div className="tm-list-empty">{t('timer.historyEmpty')}</div>
+            ) : (
+              <ul className="tm-list">
+                {sessions.slice(0, 30).map((s) => (
+                  <li key={s.id} className="tm-row">
                     <span className="tm-row-ico" aria-hidden>
                       {s.icon || '⏱️'}
                     </span>
                     <div className="tm-row-main">
                       <div className="tm-row-title">{s.subject}</div>
                       <div className="tm-meta">
-                        {mem ? (
-                          <>
-                            <Avatar member={mem} size={18} ring={false} />
-                            <span>{mem.name} ·</span>
-                          </>
-                        ) : s.who ? (
-                          <span>{s.who} ·</span>
-                        ) : null}
+                        <span>{t(`timer.categories.${s.category}`)}</span>
+                        <span aria-hidden>·</span>
                         <span>
-                          {s.minutes} {t('timer.minShort')} · {fmtTimeOfDay(s.at)}
+                          {s.minutes} {t('timer.minShort')}
                         </span>
+                        <span aria-hidden>·</span>
+                        <span>{fmtTimeOfDay(s.at)}</span>
                       </div>
                     </div>
                     <div className="tm-row-actions">
@@ -457,7 +359,6 @@ export function TimerModule() {
                             label: s.subject,
                             icon: s.icon || '⏱️',
                             category: s.category,
-                            memberId: s.memberId,
                             minutes: s.minutes,
                           });
                           playSound('shopPop');
@@ -480,12 +381,27 @@ export function TimerModule() {
                       </button>
                     </div>
                   </li>
-                );
-              })}
-            </ul>
-          )}
-        </aside>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
+
+      {confirmClear && (
+        <ConfirmDialog
+          title={t('timer.clearHistoryTitle')}
+          confirmLabel={t('timer.clearHistoryBtn')}
+          onConfirm={() => {
+            clearTimerSessions();
+            haptic('tap');
+            setConfirmClear(false);
+          }}
+          onClose={() => setConfirmClear(false)}
+        >
+          <p>{t('timer.clearHistoryConfirm', { n: sessions.length })}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

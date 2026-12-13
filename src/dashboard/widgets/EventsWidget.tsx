@@ -50,7 +50,12 @@ export function EventsWidget({ size }: WidgetProps) {
 
   return (
     <div className={`dw-events ${size}`}>
-      <Head icon="📅" title={t('dashboard.widgets.events.title')} meta={fmt(now, { weekday: 'short', day: 'numeric', month: 'short' })} />
+      <Head
+        icon="📅"
+        iconName="calendar"
+        title={t('dashboard.widgets.events.title')}
+        meta={fmt(now, { weekday: 'short', day: 'numeric', month: 'short' })}
+      />
       <div className={`dw-body dw-scroll ${size === 'xl' ? 'two-col' : ''}`}>
         {group(t('common.today'), todays, t('dashboard.nothingPlanned'))}
         {group(t('dashboard.tomorrowDay', { day: fmt(tomorrow, { weekday: 'long' }) }), tomorrows, t('dashboard.stillFree'))}

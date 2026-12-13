@@ -67,10 +67,23 @@ export interface SplidGroupLink {
   lastSync?: string;
 }
 
+export const GROUP_ICONS = ['🏠', '✈️', '🍽️', '🛒', '🚗', '🎉', '🏕️', '🏔️', '🎁', '⚽', '🐾', '💶'] as const;
+
+export interface ExpenseGroup {
+  id: string;
+  name: string;
+  icon: string;
+  memberIds: string[];
+  splidGroupId?: string;
+  splidInviteCode?: string;
+  lastSync?: string;
+}
+
 export interface FinanceData {
   plans: AllowancePlan[];
   paid: AllowanceDue[];
   expenses: Expense[];
+  groups?: ExpenseGroup[];
   chores: ChoreTask[];
   choreLogs: ChoreCompletion[];
   splidGroups: SplidGroupLink[];
@@ -175,6 +188,26 @@ function parseFinance(raw: unknown): FinanceData {
       ...(lastSync ? { lastSync } : {}),
     };
   });
+  const groups = parseList(obj.groups, (row): ExpenseGroup | null => {
+    if (!isRecord(row) || typeof row.id !== 'string' || !row.id.trim() || typeof row.name !== 'string') return null;
+    const icon = typeof row.icon === 'string' && row.icon.trim() ? row.icon.trim().slice(0, 8) : defaultGroupIcon(row.name);
+    const memberIds = Array.isArray(row.memberIds)
+      ? [...new Set(row.memberIds.filter((id): id is string => typeof id === 'string' && !!id.trim()))]
+      : [];
+    const splidGroupId = typeof row.splidGroupId === 'string' && row.splidGroupId.trim() ? row.splidGroupId.trim() : undefined;
+    const splidInviteCode =
+      typeof row.splidInviteCode === 'string' && row.splidInviteCode.trim() ? row.splidInviteCode.trim().toUpperCase() : undefined;
+    const lastSync = typeof row.lastSync === 'string' && row.lastSync.trim() ? row.lastSync.trim() : undefined;
+    return {
+      id: row.id.trim(),
+      name: row.name.trim(),
+      icon,
+      memberIds,
+      ...(splidGroupId ? { splidGroupId } : {}),
+      ...(splidInviteCode ? { splidInviteCode } : {}),
+      ...(lastSync ? { lastSync } : {}),
+    };
+  });
   // Old manual settlements only recorded the display name. Associate them only when unambiguous.
   const legacyGroups = expenseGroups(expenses, splidGroups);
   for (const item of expenses) {
@@ -186,23 +219,92 @@ function parseFinance(raw: unknown): FinanceData {
     plans: [...new Map(plans.map((plan) => [plan.memberId, plan])).values()],
     paid: [...new Map(paid.map((item) => [allowanceKey(item), item])).values()],
     expenses: [...new Map(expenses.map((expense) => [expense.id, expense])).values()],
+    groups: [...new Map(groups.map((g) => [g.id, g])).values()],
     chores: [...new Map(chores.map((chore) => [chore.id, chore])).values()],
     choreLogs: [...new Map(choreLogs.map((log) => [log.id, log])).values()],
     splidGroups: [...new Map(splidGroups.map((g) => [g.groupId, g])).values()],
   };
 }
 
+export const FINANCE_FEATURES = ['expenses', 'allowance'] as const;
+export type FinanceFeatureId = (typeof FINANCE_FEATURES)[number];
+
+export const DEFAULT_FINANCE_ENABLED_FEATURES: Record<FinanceFeatureId, boolean> = {
+  expenses: true,
+  allowance: true,
+};
+
+export function isBasicFinanceFeature(id: FinanceFeatureId): boolean {
+  return id === 'expenses';
+}
+
+const FINANCE_FEATURE_SET = new Set<string>(FINANCE_FEATURES);
+
+function normalizeFinanceFeatureOrder(raw: unknown, legacyDefault?: unknown): FinanceFeatureId[] {
+  const seen = new Set<FinanceFeatureId>();
+  const out: FinanceFeatureId[] = [];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string' && FINANCE_FEATURE_SET.has(item)) {
+        const id = item as FinanceFeatureId;
+        if (!seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      }
+    }
+  } else if (legacyDefault === 'allowance' || legacyDefault === 'chores') {
+    return ['allowance', 'expenses'];
+  }
+  for (const id of FINANCE_FEATURES) {
+    if (!seen.has(id)) out.push(id);
+  }
+  return out;
+}
+
+function normalizeFinanceEnabledFeatures(raw: unknown): Record<FinanceFeatureId, boolean> {
+  const rec = isRecord(raw) ? raw : {};
+  const next: Record<FinanceFeatureId, boolean> = { ...DEFAULT_FINANCE_ENABLED_FEATURES };
+  for (const id of FINANCE_FEATURES) {
+    if (isBasicFinanceFeature(id)) next[id] = true;
+    else if (typeof rec[id] === 'boolean') next[id] = rec[id];
+  }
+  return next;
+}
+
 export interface FinanceSettings {
-  defaultTab: FinanceTab;
+  /** Legacy field kept for backward compatibility; start tab is derived from `featureOrder`. */
+  defaultTab?: FinanceTab;
   showInCalendar: boolean;
+  featureOrder?: FinanceFeatureId[];
+  enabledFeatures?: Record<FinanceFeatureId, boolean>;
+}
+
+export function financeFeatureOrderOf(settings: FinanceSettings): FinanceFeatureId[] {
+  return normalizeFinanceFeatureOrder(settings.featureOrder, settings.defaultTab);
+}
+
+export function isFinanceFeatureEnabled(settings: FinanceSettings, id: FinanceFeatureId): boolean {
+  if (isBasicFinanceFeature(id)) return true;
+  if (!settings.enabledFeatures) return DEFAULT_FINANCE_ENABLED_FEATURES[id];
+  return settings.enabledFeatures[id] === true;
+}
+
+export function visibleFinanceFeatures(settings: FinanceSettings): FinanceFeatureId[] {
+  const list = financeFeatureOrderOf(settings).filter((id) => isFinanceFeatureEnabled(settings, id));
+  return list.length > 0 ? list : ['expenses'];
+}
+
+export function defaultFinanceFeature(settings: FinanceSettings): FinanceFeatureId {
+  return visibleFinanceFeatures(settings)[0];
 }
 
 function parseFinanceSettings(raw: unknown): FinanceSettings {
   const obj = isRecord(raw) ? raw : {};
-  const defaultTab: FinanceTab =
-    obj.defaultTab === 'chores' || obj.defaultTab === 'expenses' || obj.defaultTab === 'allowance' ? obj.defaultTab : 'allowance';
   const showInCalendar = typeof obj.showInCalendar === 'boolean' ? obj.showInCalendar : true;
-  return { defaultTab, showInCalendar };
+  const featureOrder = normalizeFinanceFeatureOrder(obj.featureOrder, obj.defaultTab);
+  const enabledFeatures = normalizeFinanceEnabledFeatures(obj.enabledFeatures);
+  return { showInCalendar, featureOrder, enabledFeatures };
 }
 
 export const financeStore = persisted<FinanceData>('fc.finance', parseFinance);
@@ -210,8 +312,40 @@ export const financeSettingsStore = persisted<FinanceSettings>('fc.financeSettin
 
 export function useFinanceSettings() {
   const settings = usePersisted(financeSettingsStore);
-  const updateSettings = (patch: Partial<FinanceSettings>) => financeSettingsStore.set((cur) => ({ ...cur, ...patch }));
-  return { settings, updateSettings };
+  const updateSettings = (patch: Partial<FinanceSettings>) => financeSettingsStore.set((cur) => parseFinanceSettings({ ...cur, ...patch }));
+  const setFeatureEnabled = (id: FinanceFeatureId, enabled: boolean) => {
+    if (isBasicFinanceFeature(id)) return;
+    financeSettingsStore.set((cur) =>
+      parseFinanceSettings({
+        ...cur,
+        enabledFeatures: { ...normalizeFinanceEnabledFeatures(cur.enabledFeatures), [id]: enabled },
+      }),
+    );
+  };
+  const moveFeatureInOrder = (id: FinanceFeatureId, by: -1 | 1) => {
+    financeSettingsStore.set((cur) => {
+      const order = [...financeFeatureOrderOf(cur)];
+      const idx = order.indexOf(id);
+      const target = idx + by;
+      if (idx < 0 || target < 0 || target >= order.length) return cur;
+      const [moved] = order.splice(idx, 1);
+      order.splice(target, 0, moved);
+      return parseFinanceSettings({ ...cur, featureOrder: order });
+    });
+  };
+  const moveFeatureToIndex = (id: FinanceFeatureId, toIndex: number) => {
+    financeSettingsStore.set((cur) => {
+      const order = [...financeFeatureOrderOf(cur)];
+      const from = order.indexOf(id);
+      if (from < 0) return cur;
+      const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
+      if (from === clamped) return cur;
+      const [moved] = order.splice(from, 1);
+      order.splice(clamped, 0, moved);
+      return parseFinanceSettings({ ...cur, featureOrder: order });
+    });
+  };
+  return { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex };
 }
 
 export function centsFromInput(text: string): number | undefined {
@@ -342,6 +476,27 @@ export function completeChore(chore: ChoreTask, memberId: string, date = dayKey(
   return entry;
 }
 
+/** Logs a sporadic one-off chore/bonus directly without requiring a recurring chore template. */
+export function completeAdHocChore(
+  title: string,
+  cents: number,
+  icon: string,
+  memberId: string,
+  date = dayKey(new Date()),
+): ChoreCompletion {
+  const entry: ChoreCompletion = {
+    id: uid(),
+    choreId: `adhoc:${uid()}`,
+    title: title.trim(),
+    icon: icon.trim() || '✨',
+    memberId,
+    cents,
+    date,
+  };
+  financeStore.set((cur) => ({ ...cur, choreLogs: [entry, ...cur.choreLogs] }));
+  return entry;
+}
+
 export function setChoreLogPaid(logId: string, paid: boolean): void {
   const today = dayKey(new Date());
   financeStore.set((cur) => ({
@@ -446,6 +601,91 @@ export function expenseGroupKey(item: Expense): string {
   return splidId ? 'splid:' + splidId : 'local:' + item.group;
 }
 
+export function defaultGroupIcon(name: string): string {
+  const n = name.toLowerCase();
+  if (/urlaub|trip|reise|ferien|holiday|flight/.test(n)) return '✈️';
+  if (/haushalt|home|wohn|wg|haus|miete|house/.test(n)) return '🏠';
+  if (/essen|dinner|restaurant|küche|food/.test(n)) return '🍽️';
+  if (/einkauf|supermarkt|grocer|shop/.test(n)) return '🛒';
+  if (/auto|sprit|tank|car|road/.test(n)) return '🚗';
+  if (/party|feier|geburtstag|event|fest/.test(n)) return '🎉';
+  if (/camp|zelt|outdoor/.test(n)) return '🏕️';
+  return '💶';
+}
+
+export interface ResolvedExpenseGroup {
+  key: string;
+  id: string;
+  name: string;
+  icon: string;
+  memberIds: string[];
+  splidId: string | null;
+  inviteCode?: string;
+  lastSync?: string;
+  stored?: ExpenseGroup;
+}
+
+export function resolvedExpenseGroups(data: Pick<FinanceData, 'groups' | 'expenses' | 'splidGroups'>): ResolvedExpenseGroup[] {
+  const map = new Map<string, ResolvedExpenseGroup>();
+
+  // 1. Explicitly saved groups (carry custom icon & participant memberIds)
+  for (const g of data.groups ?? []) {
+    const key = g.splidGroupId ? 'splid:' + g.splidGroupId : 'local:' + g.name;
+    map.set(key, {
+      key,
+      id: g.id,
+      name: g.name,
+      icon: g.icon || defaultGroupIcon(g.name),
+      memberIds: [...g.memberIds],
+      splidId: g.splidGroupId ?? null,
+      inviteCode: g.splidInviteCode,
+      lastSync: g.lastSync,
+      stored: g,
+    });
+  }
+
+  // 2. Splid links (merge sync metadata or create group entry)
+  for (const link of data.splidGroups) {
+    const key = 'splid:' + link.groupId;
+    const existing = map.get(key);
+    if (existing) {
+      existing.name = existing.name || link.groupName;
+      existing.splidId = link.groupId;
+      existing.inviteCode = link.inviteCode;
+      existing.lastSync = link.lastSync ?? existing.lastSync;
+    } else {
+      map.set(key, {
+        key,
+        id: key,
+        name: link.groupName,
+        icon: defaultGroupIcon(link.groupName),
+        memberIds: [],
+        splidId: link.groupId,
+        inviteCode: link.inviteCode,
+        lastSync: link.lastSync,
+      });
+    }
+  }
+
+  // 3. Any legacy expenses whose group is not yet listed
+  for (const item of data.expenses) {
+    const key = expenseGroupKey(item);
+    const existing = map.get(key);
+    if (!existing) {
+      map.set(key, {
+        key,
+        id: key,
+        name: item.group,
+        icon: defaultGroupIcon(item.group),
+        memberIds: [],
+        splidId: expenseSplidId(item),
+      });
+    }
+  }
+
+  return [...map.values()];
+}
+
 export function expenseGroups(expenses: Expense[], links: SplidGroupLink[]) {
   const groups = new Map<string, { key: string; name: string; splidId: string | null }>();
   for (const item of expenses) {
@@ -525,6 +765,7 @@ export function pruneFinanceMember(memberId: string): void {
     plans: cur.plans.filter((plan) => plan.memberId !== memberId),
     paid: cur.paid.filter((item) => item.memberId !== memberId),
     expenses: cur.expenses.map((expense) => ({ ...expense, payer: detach(expense.payer), participants: expense.participants.map(detach) })),
+    groups: (cur.groups ?? []).map((g) => ({ ...g, memberIds: g.memberIds.filter((id) => id !== memberId) })),
     chores: cur.chores,
     choreLogs: cur.choreLogs.filter((log) => log.memberId !== memberId),
     splidGroups: cur.splidGroups,

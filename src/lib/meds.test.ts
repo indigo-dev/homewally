@@ -1,21 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import {
+  BASIC_MED_FEATURES,
   MED_ICON_IDS,
   adherenceSummary,
+  defaultMedFeature,
   dueDosesForDay,
   expandMedEvents,
+  isMedFeatureEnabled,
   logPrnDose,
   lowStockMeds,
+  medCarouselDays,
   medColorOf,
   medIconOf,
   medShoppingItemId,
   medsStore,
+  moveMedFeatureToIndex,
   pillUsesSecondColor,
   pruneMedsMember,
   refillMedication,
+  setMedFeatureEnabled,
   toggleDoseTaken,
   upsertMedication,
+  visibleMedFeatures,
   type Medication,
 } from './meds';
 import { getCalendarProviders } from '../modules/calendarProviders';
@@ -224,5 +231,45 @@ describe('medications Mini-App logic', () => {
       color1: '#f8fafc',
       color2: '#ef4444',
     });
+  });
+
+  it('builds a day carousel with 3 past days, today as start card, and upcoming days split evenly across all 4 slots', () => {
+    const today = new Date(2026, 4, 10);
+    upsertMedication({
+      id: 'm1',
+      name: 'Vitamin D',
+      dosage: '1000 IE',
+      active: true,
+      schedule: { kind: 'daily', slots: ['morning', 'evening'] },
+      createdAt: 1,
+    });
+    toggleDoseTaken('m1', '2026-05-10', 'morning', today.getTime());
+
+    const days = medCarouselDays(medsStore.get().medications, medsStore.get().logs, today, 3, 5);
+    expect(days).toHaveLength(9);
+    expect(days[0]).toMatchObject({ ymd: '2026-05-07', offset: -3, kind: 'past' });
+    expect(days[3]).toMatchObject({ ymd: '2026-05-10', offset: 0, kind: 'today', total: 2, taken: 1 });
+    expect(days[3].bySlot.morning).toHaveLength(1);
+    expect(days[3].bySlot.noon).toHaveLength(0);
+    expect(days[3].bySlot.evening).toHaveLength(1);
+    expect(days[3].bySlot.night).toHaveLength(0);
+    expect(days[4]).toMatchObject({ ymd: '2026-05-11', offset: 1, kind: 'future', total: 2, taken: 0 });
+  });
+
+  it('locks basic today view and derives start view from modular feature order', () => {
+    expect(BASIC_MED_FEATURES).toEqual(['today']);
+    medsStore.restore({ medications: [], logs: [], settings: { showInCalendar: true, calendarMode: 'grouped' } });
+    expect(visibleMedFeatures(medsStore.get().settings)).toEqual(['today', 'history']);
+    expect(defaultMedFeature(medsStore.get().settings)).toBe('today');
+
+    setMedFeatureEnabled('today', false);
+    expect(isMedFeatureEnabled(medsStore.get().settings, 'today')).toBe(true);
+
+    moveMedFeatureToIndex('history', 0);
+    expect(defaultMedFeature(medsStore.get().settings)).toBe('history');
+
+    setMedFeatureEnabled('history', false);
+    expect(visibleMedFeatures(medsStore.get().settings)).toEqual(['today']);
+    expect(defaultMedFeature(medsStore.get().settings)).toBe('today');
   });
 });

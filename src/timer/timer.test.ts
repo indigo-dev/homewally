@@ -3,6 +3,7 @@ import {
   addTimer,
   cancelTimer,
   checkTimerCompletions,
+  clearTimerSessions,
   deleteTimerSession,
   dismissTimer,
   extendTimer,
@@ -82,6 +83,23 @@ describe('timer store & helpers', () => {
 
     deleteTimerSession(timerStore.get().sessions[0].id);
     expect(timerStore.get().sessions).toHaveLength(0);
+  });
+
+  it('clears all timer history sessions while preserving active timers', () => {
+    const t0 = 1_700_000_000_000;
+    const active = addTimer({ label: 'Pizza', icon: '🍕', category: 'kitchen', minutes: 12, autoStart: true }, t0);
+    const done1 = addTimer({ label: 'Tee', icon: '🫖', category: 'kitchen', minutes: 3, autoStart: true }, t0);
+    const done2 = addTimer({ label: 'Fokus', icon: '🍅', category: 'focus', minutes: 25, autoStart: true }, t0);
+
+    finishTimer(done1.id, undefined, t0 + 3 * 60_000);
+    finishTimer(done2.id, undefined, t0 + 25 * 60_000);
+    expect(timerStore.get().sessions).toHaveLength(2);
+    expect(timerStore.get().activeTimers).toHaveLength(1);
+
+    clearTimerSessions();
+    expect(timerStore.get().sessions).toHaveLength(0);
+    expect(timerStore.get().activeTimers).toHaveLength(1);
+    expect(timerStore.get().activeTimers[0].id).toBe(active.id);
   });
 
   it('parses invalid/legacy input safely and migrates fc.miniapp.study-timer', () => {
