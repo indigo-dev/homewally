@@ -123,5 +123,5 @@ Gemini 4 Live und OpenAI Realtime unterstützen Sprache, Unterbrechungen und Tex
 
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
-| Spiel direkt starten (Minenfeld, Steinpaare, Juwelenreihe, Paddel-Duell, Steinebrecher, Raketen-Duell, Billard, Minigolf) | `show` (`games`, `game`) | „Starte Minigolf“, „Öffne Billard“, „Ich will Steinebrecher spielen“, „Starte Raketen-Duell für Max“ | “Start Mini golf”, “Open Billiards”, “Play Brick breaker”, “Launch Rocket duel for Max” |
+| Spiel direkt starten (Minenfeld, Steinpaare, Juwelenreihe, Paddel-Duell, Steinebrecher, Raketen-Duell, Billard, Minigolf, Flipper, Wolkenhüpfer, Flatterflug, Kleine Dinge) | `show` (`games`, `game`) | „Starte Kleine Dinge“, „Starte Wolkenhüpfer“, „Flatterflug spielen“, „Starte Flipper“, „Öffne Billard“ | “Start Little things”, “Start Sky hopper”, “Play Flappy wing”, “Start Pinball”, “Open Billiards” |
 | Familien-Highscores & Spitzenreiter abfragen | `askHighscores` | „Wer führt bei den Spielen?“, „Wie stehen die Highscores?“, „Wer hat den Rekord bei Juwelenreihe?“ | “Who leads in the games?”, “What are the family highscores?”, “Who holds the record in Gem row?” |

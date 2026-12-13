@@ -515,6 +515,416 @@
     fill: #fbbf24;
   }
 
+  /* Pinball cover art & themes */
+  .art-pinball .a-field {
+    fill: #121831;
+  }
+  .art-pinball .a-pb-rail {
+    stroke: #94a3b8;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+  .art-pinball .a-pb-flip {
+    stroke: #f97316;
+    stroke-width: 5.2;
+    stroke-linecap: round;
+  }
+  .art-pinball[data-game-theme='neon'] .a-field {
+    fill: #050816;
+  }
+  .art-pinball[data-game-theme='neon'] .a-pb-rail,
+  .art-pinball[data-game-theme='neon'] .a-pb-flip {
+    stroke: #22d3ee;
+  }
+  .art-pinball[data-game-theme='neon'] .d0 {
+    fill: #ec4899;
+  }
+  .art-pinball[data-game-theme='neon'] .d1 {
+    fill: #22d3ee;
+  }
+  .art-pinball[data-game-theme='neon'] .d2 {
+    fill: #a855f7;
+  }
+  .art-pinball[data-game-theme='cosmic'] .a-field {
+    fill: #170c36;
+  }
+  .art-pinball[data-game-theme='cosmic'] .a-pb-rail {
+    stroke: #c4b5fd;
+  }
+  .art-pinball[data-game-theme='cosmic'] .a-pb-flip {
+    stroke: #facc15;
+  }
+  .art-pinball[data-game-theme='cosmic'] .d0 {
+    fill: #facc15;
+  }
+  .art-pinball[data-game-theme='cosmic'] .d1 {
+    fill: #38bdf8;
+  }
+  .art-pinball[data-game-theme='cosmic'] .d2 {
+    fill: #f472b6;
+  }
+  .art-pinball[data-game-theme='sunset'] .a-field {
+    fill: #2c102e;
+  }
+  .art-pinball[data-game-theme='sunset'] .a-pb-rail {
+    stroke: #fde68a;
+  }
+  .art-pinball[data-game-theme='sunset'] .a-pb-flip {
+    stroke: #fb7185;
+  }
+  .art-pinball[data-game-theme='sunset'] .d0 {
+    fill: #fb7185;
+  }
+  .art-pinball[data-game-theme='sunset'] .d1 {
+    fill: #fbbf24;
+  }
+  .art-pinball[data-game-theme='sunset'] .d2 {
+    fill: #f97316;
+  }
+
+  /* Pinball layout & tactile touch buttons */
+  .pinball-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pinball-stage {
+    flex: 1;
+    min-height: 0;
+    touch-action: none;
+    user-select: none;
+  }
+  .pinball-controls {
+    flex: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 10px;
+    max-width: 560px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 4px 2px;
+  }
+  .pinball-flip-btn {
+    min-height: 54px;
+    font-size: 1rem;
+    font-weight: 800;
+    touch-action: none;
+    user-select: none;
+  }
+  .pinball-launch-btn,
+  .pinball-nudge-btn {
+    min-height: 54px;
+    padding: 0 18px;
+    font-weight: 800;
+    touch-action: none;
+    user-select: none;
+  }
+
+  /* Sky Hopper (Wolkenhüpfer) cover art & themes */
+  .art-hopper .a-hp-sky {
+    fill: #7dd3fc;
+  }
+  .art-hopper .a-hp-cloud {
+    fill: rgba(255, 255, 255, 0.72);
+  }
+  .art-hopper .a-hp-plat {
+    fill: #22c55e;
+  }
+  .art-hopper .a-hp-move {
+    fill: #0ea5e9;
+  }
+  .art-hopper .a-hp-spring {
+    fill: #facc15;
+  }
+  .art-hopper .a-hp-star {
+    fill: #fbbf24;
+  }
+  .art-hopper .a-hp-hero {
+    fill: #f97316;
+  }
+  .art-hopper[data-game-theme='notebook'] .a-hp-sky {
+    fill: #fef9c3;
+  }
+  .art-hopper[data-game-theme='notebook'] .a-hp-cloud {
+    fill: rgba(59, 130, 246, 0.16);
+  }
+  .art-hopper[data-game-theme='notebook'] .a-hp-plat {
+    fill: #4ade80;
+  }
+  .art-hopper[data-game-theme='notebook'] .a-hp-move {
+    fill: #60a5fa;
+  }
+  .art-hopper[data-game-theme='notebook'] .a-hp-spring {
+    fill: #f43f5e;
+  }
+  .art-hopper[data-game-theme='notebook'] .a-hp-hero {
+    fill: #84cc16;
+  }
+  .art-hopper[data-game-theme='space'] .a-hp-sky {
+    fill: #0f172a;
+  }
+  .art-hopper[data-game-theme='space'] .a-hp-cloud {
+    fill: rgba(196, 181, 253, 0.25);
+  }
+  .art-hopper[data-game-theme='space'] .a-hp-plat {
+    fill: #8b5cf6;
+  }
+  .art-hopper[data-game-theme='space'] .a-hp-move {
+    fill: #22d3ee;
+  }
+  .art-hopper[data-game-theme='space'] .a-hp-hero {
+    fill: #38bdf8;
+  }
+  .art-hopper[data-game-theme='candy'] .a-hp-sky {
+    fill: #fbcfe8;
+  }
+  .art-hopper[data-game-theme='candy'] .a-hp-plat {
+    fill: #ec4899;
+  }
+  .art-hopper[data-game-theme='candy'] .a-hp-move {
+    fill: #a855f7;
+  }
+  .art-hopper[data-game-theme='candy'] .a-hp-hero {
+    fill: #14b8a6;
+  }
+
+  /* Flappy Wing (Flatterflug) cover art & themes */
+  .art-flappy .a-fl-sky {
+    fill: #38bdf8;
+  }
+  .art-flappy .a-fl-sun {
+    fill: #fde047;
+  }
+  .art-flappy .a-fl-cloud {
+    fill: rgba(255, 255, 255, 0.78);
+  }
+  .art-flappy .a-fl-pipe {
+    fill: #22c55e;
+    stroke: #14532d;
+    stroke-width: 1;
+  }
+  .art-flappy .a-fl-ground {
+    fill: #d6a468;
+  }
+  .art-flappy .a-fl-star {
+    fill: #fde047;
+  }
+  .art-flappy .a-fl-bird {
+    fill: #f59e0b;
+  }
+  .art-flappy .a-fl-wing {
+    fill: #fde68a;
+  }
+  .art-flappy .a-fl-beak {
+    fill: #ef4444;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-sky {
+    fill: #6d28d9;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-sun {
+    fill: #fb923c;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-pipe {
+    fill: #e11d48;
+    stroke: #4c0519;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-ground {
+    fill: #f97316;
+  }
+  .art-flappy[data-game-theme='sunset'] .a-fl-bird {
+    fill: #fbbf24;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-sky {
+    fill: #0f172a;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-sun {
+    fill: #f8fafc;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-cloud {
+    fill: rgba(148, 163, 184, 0.25);
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-pipe {
+    fill: #0ea5e9;
+    stroke: #0c4a6e;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-ground {
+    fill: #334155;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-bird {
+    fill: #38bdf8;
+  }
+  .art-flappy[data-game-theme='night'] .a-fl-wing {
+    fill: #bae6fd;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-sky {
+    fill: #090418;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-sun {
+    fill: #ec4899;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-pipe {
+    fill: #06b6d4;
+    stroke: #ec4899;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-ground {
+    fill: #ec4899;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-bird {
+    fill: #facc15;
+  }
+  .art-flappy[data-game-theme='neon'] .a-fl-beak {
+    fill: #ec4899;
+  }
+
+  /* Sky Hopper & Flappy Wing layout & controls */
+  .hopper-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hopper-stage,
+  .flappy-stage {
+    flex: 1;
+    min-height: 0;
+    touch-action: none;
+    user-select: none;
+  }
+  .hopper-controls {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    max-width: 480px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 4px 2px;
+  }
+  .flappy-tap-cue {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: end center;
+    padding-bottom: 16%;
+    pointer-events: none;
+  }
+  .flappy-tap-cue span {
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: var(--sheet, var(--surface));
+    color: var(--text);
+    border: 1.5px solid var(--line-strong);
+    box-shadow: var(--shadow);
+    font-weight: 800;
+    font-size: 0.96rem;
+    animation: flappy-cue-bob 1.5s ease-in-out infinite;
+  }
+  @keyframes flappy-cue-bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-5px);
+    }
+  }
+
+  /* Little Things (Kleine Dinge) cover art & themes */
+  .art-things .a-th-bg {
+    fill: #faf4e8;
+  }
+  .art-things .a-th-sil {
+    fill: rgba(120, 113, 108, 0.14);
+  }
+  .art-things .a-th-lens {
+    fill: rgba(255, 255, 255, 0.55);
+    stroke: #334155;
+    stroke-width: 2.6;
+  }
+  .art-things .a-th-handle {
+    stroke: #334155;
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+  .art-things[data-game-theme='linen'] .a-th-bg {
+    fill: #ece0cc;
+  }
+  .art-things[data-game-theme='linen'] .a-th-sil {
+    fill: rgba(120, 53, 15, 0.12);
+  }
+  .art-things[data-game-theme='midnight'] .a-th-bg {
+    fill: #0f172a;
+  }
+  .art-things[data-game-theme='midnight'] .a-th-sil {
+    fill: rgba(148, 163, 184, 0.18);
+  }
+  .art-things[data-game-theme='midnight'] .a-th-lens,
+  .art-things[data-game-theme='midnight'] .a-th-handle {
+    stroke: #38bdf8;
+  }
+  .art-things[data-game-theme='pastel'] .a-th-bg {
+    fill: #fdf2f8;
+  }
+  .art-things[data-game-theme='pastel'] .a-th-sil {
+    fill: rgba(168, 85, 247, 0.12);
+  }
+
+  /* Little Things search list & stage */
+  .things-targets {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 2px 4px 4px;
+  }
+  .things-target-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px 5px 8px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1.5px solid var(--line-strong);
+    box-shadow: var(--shadow);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .things-badge-canvas {
+    display: block;
+    flex: none;
+  }
+  .things-target-name {
+    white-space: nowrap;
+  }
+  .things-target-count {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-size: 0.78rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .things-stage {
+    flex: 1;
+    min-height: 0;
+    touch-action: none;
+    user-select: none;
+    cursor: pointer;
+  }
+  .things-stage.is-zoomed {
+    cursor: grab;
+  }
+  .things-stage.is-zoomed:active {
+    cursor: grabbing;
+  }
+
   /* Rockets */
   .art-rockets[data-game-theme='desert'] .a-field {
     fill: #fed7aa;
@@ -1981,7 +2391,8 @@
     .gem-bolt-glow,
     .gem-bolt-core,
     .gem-burst,
-    .gem-pop-score {
+    .gem-pop-score,
+    .flappy-tap-cue span {
       animation: none;
     }
   }

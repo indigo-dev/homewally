@@ -1,0 +1,676 @@
+import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { t } from '../i18n';
+import { useSize } from '../lib/hooks';
+import { playSound } from '../lib/sounds';
+import { haptic } from '../lib/haptics';
+import {
+  THINGS_H,
+  THINGS_W,
+  advanceThingsStage,
+  newThingsGame,
+  requestHint,
+  tapThing,
+  visibleTargets,
+  type SearchTarget,
+  type ThingKind,
+  type ThingsGame,
+} from './logic/things';
+import { drawSilhouetteBackdrop, drawThing, type ThingPalette } from './thingsArt';
+import { THINGS_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type ThingsTheme } from './store';
+import { GameStart, GameThemePicker, Result } from './shared';
+import { canvasScale, releaseCanvas } from './canvas';
+
+const THINGS_THEME_SWATCHES: Record<ThingsTheme, [string, string]> = {
+  paper: ['#fbf7ef', '#ef4444'],
+  linen: ['#ece2d0', '#d97706'],
+  midnight: ['#0f172a', '#38bdf8'],
+  pastel: ['#fce7f3', '#a855f7'],
+};
+
+interface ThingsVisual {
+  bgTop: string;
+  bgBot: string;
+  silhouette: string;
+  frame: string;
+  foundFill: string;
+  palette: ThingPalette;
+}
+
+const THINGS_VISUALS: Record<ThingsTheme, ThingsVisual> = {
+  paper: {
+    bgTop: '#fffdf8',
+    bgBot: '#f5ede0',
+    silhouette: 'rgba(120, 113, 108, 0.11)',
+    frame: 'rgba(120, 113, 108, 0.22)',
+    foundFill: 'rgba(34, 197, 94, 0.18)',
+    palette: { stroke: '#1e293b', highlight: '#fffdf8', shadow: 'rgba(15, 23, 42, 0.12)' },
+  },
+  linen: {
+    bgTop: '#f5ede0',
+    bgBot: '#e7d9c4',
+    silhouette: 'rgba(120, 53, 15, 0.1)',
+    frame: 'rgba(120, 53, 15, 0.2)',
+    foundFill: 'rgba(16, 185, 129, 0.2)',
+    palette: { stroke: '#451a03', highlight: '#f5ede0', shadow: 'rgba(69, 26, 3, 0.14)' },
+  },
+  midnight: {
+    bgTop: '#0f172a',
+    bgBot: '#1e1b4b',
+    silhouette: 'rgba(148, 163, 184, 0.14)',
+    frame: 'rgba(148, 163, 184, 0.28)',
+    foundFill: 'rgba(56, 189, 248, 0.22)',
+    palette: { stroke: '#020617', highlight: '#1e293b', shadow: 'rgba(0, 0, 0, 0.36)' },
+  },
+  pastel: {
+    bgTop: '#fdf2f8',
+    bgBot: '#ecfeff',
+    silhouette: 'rgba(168, 85, 247, 0.1)',
+    frame: 'rgba(168, 85, 247, 0.2)',
+    foundFill: 'rgba(168, 85, 247, 0.18)',
+    palette: { stroke: '#334155', highlight: '#fdf2f8', shadow: 'rgba(51, 65, 85, 0.11)' },
+  },
+};
+
+interface Spark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  r: number;
+  age: number;
+  dur: number;
+}
+
+interface Ring {
+  x: number;
+  y: number;
+  color: string;
+  age: number;
+  dur: number;
+  maxR: number;
+}
+
+interface PopText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  age: number;
+  dur: number;
+  big?: boolean;
+}
+
+/** Tiny HiDPI badge canvas drawing the exact same vector illustration as the main collage. */
+const ThingBadge = memo(function ThingBadge({ kind, palette }: { kind: ThingKind; palette: ThingPalette }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const { dpr, cw, ch } = canvasScale(30, 30);
+    if (el.width !== cw || el.height !== ch) {
+      el.width = cw;
+      el.height = ch;
+    }
+    const ctx = el.getContext('2d');
+    if (!ctx) return;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, 30, 30);
+    ctx.translate(15, 15);
+    drawThing(ctx, kind, 13.2, palette);
+    ctx.restore();
+  }, [kind, palette]);
+
+  useEffect(() => {
+    const el = ref.current;
+    return () => {
+      if (el) releaseCanvas(el);
+    };
+  }, []);
+
+  return <canvas ref={ref} className="things-badge-canvas" style={{ width: 30, height: 30 }} aria-hidden />;
+});
+
+/** Cozy Little-Things-Forever-style silhouette hidden-object puzzle with 4 visual themes, zoom/pan & endless progression. */
+export function LittleThings({ player }: { player: string }) {
+  const [started, setStarted] = useState(false);
+  const gameRef = useRef<ThingsGame>(newThingsGame(1));
+  const [hud, setHud] = useState<{
+    stage: number;
+    silhouette: ThingsGame['silhouette'];
+    score: number;
+    combo: number;
+    bestCombo: number;
+    stageFound: number;
+    stageGoal: number;
+    totalFound: number;
+    stageComplete: boolean;
+    record: boolean;
+    targets: SearchTarget[];
+    zoomed: boolean;
+  }>({
+    stage: 1,
+    silhouette: 'heart',
+    score: 0,
+    combo: 0,
+    bestCombo: 0,
+    stageFound: 0,
+    stageGoal: 0,
+    totalFound: 0,
+    stageComplete: false,
+    record: false,
+    targets: [],
+    zoomed: false,
+  });
+
+  const themes = useGamesThemes();
+  const records = useRecords();
+  const best = records.things?.[player];
+
+  const [wrapRef, size] = useSize<HTMLDivElement>();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Smooth zoom & pan camera state (in world coordinates)
+  const camRef = useRef({ zoom: 1, targetZoom: 1, cx: THINGS_W / 2, cy: THINGS_H / 2, targetCx: THINGS_W / 2, targetCy: THINGS_H / 2 });
+  const dragRef = useRef<{ id: number | null; startX: number; startY: number; lastX: number; lastY: number; moved: boolean }>({
+    id: null,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    moved: false,
+  });
+
+  const fxRef = useRef<{ sparks: Spark[]; rings: Ring[]; pops: PopText[]; time: number }>({
+    sparks: [],
+    rings: [],
+    pops: [],
+    time: 0,
+  });
+
+  const themeRef = useRef<{ vis: ThingsVisual; font: string }>({
+    vis: THINGS_VISUALS[themes.things],
+    font: 'system-ui, sans-serif',
+  });
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
+    themeRef.current = { vis: THINGS_VISUALS[themes.things], font };
+  }, [themes.things, wrapRef]);
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    return () => {
+      if (el) releaseCanvas(el);
+    };
+  }, []);
+
+  const syncHud = useCallback((g: ThingsGame, record = false, zoomed = camRef.current.targetZoom > 1.05) => {
+    setHud({
+      stage: g.stage,
+      silhouette: g.silhouette,
+      score: g.score,
+      combo: g.combo,
+      bestCombo: g.bestCombo,
+      stageFound: g.stageFound,
+      stageGoal: g.stageGoal,
+      totalFound: g.totalFound,
+      stageComplete: g.stageComplete,
+      record,
+      targets: visibleTargets(g),
+      zoomed,
+    });
+  }, []);
+
+  const baseScale = useCallback(() => {
+    const s = Math.min(size.width / THINGS_W, size.height / THINGS_H);
+    return Math.max(0.1, s);
+  }, [size.width, size.height]);
+
+  const clampCamera = useCallback((cx: number, cy: number, zoom: number) => {
+    const maxPanX = ((zoom - 1) / zoom) * (THINGS_W * 0.48);
+    const maxPanY = ((zoom - 1) / zoom) * (THINGS_H * 0.48);
+    return {
+      cx: Math.max(THINGS_W / 2 - maxPanX, Math.min(THINGS_W / 2 + maxPanX, cx)),
+      cy: Math.max(THINGS_H / 2 - maxPanY, Math.min(THINGS_H / 2 + maxPanY, cy)),
+    };
+  }, []);
+
+  const screenToWorld = useCallback(
+    (clientX: number, clientY: number) => {
+      const el = wrapRef.current;
+      if (!el) return { x: THINGS_W / 2, y: THINGS_H / 2 };
+      const rect = el.getBoundingClientRect();
+      const s = baseScale() * camRef.current.zoom;
+      const sx = clientX - rect.left - size.width / 2;
+      const sy = clientY - rect.top - size.height / 2;
+      return {
+        x: camRef.current.cx + sx / s,
+        y: camRef.current.cy + sy / s,
+      };
+    },
+    [baseScale, size.width, size.height, wrapRef],
+  );
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || size.width <= 0 || size.height <= 0) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const { dpr, cw, ch } = canvasScale(size.width, size.height);
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+
+    const g = gameRef.current;
+    const { vis, font } = themeRef.current;
+    const fx = fxRef.current;
+    const cam = camRef.current;
+    const s = baseScale() * cam.zoom;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    // Full canvas warm backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, size.height);
+    bg.addColorStop(0, vis.bgTop);
+    bg.addColorStop(1, vis.bgBot);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size.width, size.height);
+
+    // World camera transform centered in canvas
+    ctx.translate(size.width / 2, size.height / 2);
+    ctx.scale(s, s);
+    ctx.translate(-cam.cx, -cam.cy);
+
+    // Soft silhouette backdrop so the big iconic shape shines through
+    drawSilhouetteBackdrop(ctx, g.silhouette, vis.silhouette);
+
+    // Draw all collage items
+    for (const item of g.items) {
+      ctx.save();
+      ctx.translate(item.x, item.y);
+
+      if (item.found) {
+        // Gently muted + subtle green check badge so silhouette stays whole and artistic
+        ctx.globalAlpha = 0.22;
+        ctx.rotate(item.rot);
+        drawThing(ctx, item.kind, item.r, vis.palette);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(item.x, item.y);
+        ctx.fillStyle = vis.foundFill;
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(2.6, item.r * 0.42), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#16a34a';
+        ctx.lineWidth = 0.7;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-1.4, 0.1);
+        ctx.lineTo(-0.3, 1.3);
+        ctx.lineTo(1.7, -1.2);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
+      // Hint golden pulsing halo if requested
+      if (g.hintItemId === item.id) {
+        const pulse = 1 + Math.sin(fx.time * 6) * 0.16;
+        ctx.save();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.3;
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.26)';
+        ctx.beginPath();
+        ctx.arc(0, 0, (item.r + 2.2) * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Soft drop shadow beneath each paper cutout
+      ctx.save();
+      ctx.translate(0.55, 0.8);
+      ctx.fillStyle = vis.palette.shadow;
+      ctx.beginPath();
+      ctx.arc(0, 0, item.r * 0.86, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.rotate(item.rot);
+      drawThing(ctx, item.kind, item.r, vis.palette);
+      ctx.restore();
+    }
+
+    // Expanding rings (found & wrong-tap feedback)
+    for (const r of fx.rings) {
+      const p = r.age / r.dur;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 1.15 * (1 - p * 0.5);
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 1.5 + r.maxR * p, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Sparkles
+    for (const sp of fx.sparks) {
+      const a = Math.max(0, 1 - sp.age / sp.dur);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r * a, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Floating score popups
+    for (const pop of fx.pops) {
+      const p = pop.age / pop.dur;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p * p);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 ${pop.big ? 6.4 : 4.4}px ${font}`;
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.strokeText(pop.text, pop.x, pop.y - p * 7);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y - p * 7);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }, [baseScale, size.width, size.height]);
+
+  useEffect(() => {
+    draw();
+  }, [draw, themes.things, started, hud.stage, hud.stageFound]);
+
+  // Smooth animation loop (camera lerp, hint pulse, sparkles, popups)
+  useEffect(() => {
+    if (!started) return;
+    let raf = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
+      last = now;
+
+      const fx = fxRef.current;
+      fx.time += dt;
+
+      const cam = camRef.current;
+      const lerp = 1 - Math.exp(-11 * dt);
+      cam.zoom += (cam.targetZoom - cam.zoom) * lerp;
+      cam.cx += (cam.targetCx - cam.cx) * lerp;
+      cam.cy += (cam.targetCy - cam.cy) * lerp;
+
+      for (const sp of fx.sparks) {
+        sp.age += dt;
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vy += 28 * dt;
+      }
+      fx.sparks = fx.sparks.filter((sp) => sp.age < sp.dur);
+      for (const r of fx.rings) r.age += dt;
+      fx.rings = fx.rings.filter((r) => r.age < r.dur);
+      for (const pop of fx.pops) pop.age += dt;
+      fx.pops = fx.pops.filter((pop) => pop.age < pop.dur);
+
+      draw();
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [started, draw]);
+
+  const toggleZoom = () => {
+    const cam = camRef.current;
+    const nextZoom = cam.targetZoom > 1.1 ? 1 : 1.85;
+    cam.targetZoom = nextZoom;
+    if (nextZoom === 1) {
+      cam.targetCx = THINGS_W / 2;
+      cam.targetCy = THINGS_H / 2;
+    }
+    playSound('gameSelect', { pitch: nextZoom > 1 ? 1.15 : 0.92 });
+    haptic('tap');
+    syncHud(gameRef.current, hud.record, nextZoom > 1.05);
+  };
+
+  const triggerHint = () => {
+    if (!started || gameRef.current.stageComplete) return;
+    const res = requestHint(gameRef.current);
+    gameRef.current = res.game;
+    if (res.item) {
+      playSound('gameOrb', { pitch: 1.05 });
+      haptic('tap');
+      if (camRef.current.targetZoom > 1.1) {
+        const clamped = clampCamera(res.item.x, res.item.y, camRef.current.targetZoom);
+        camRef.current.targetCx = clamped.cx;
+        camRef.current.targetCy = clamped.cy;
+      }
+      fxRef.current.rings.push({ x: res.item.x, y: res.item.y, color: '#f59e0b', age: 0, dur: 0.6, maxR: 12 });
+      syncHud(res.game, hud.record);
+    }
+  };
+
+  const onStageDown = (e: RPointerEvent<HTMLDivElement>) => {
+    if (!started || gameRef.current.stageComplete) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
+  };
+
+  const onStageMove = (e: RPointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.id !== e.pointerId) return;
+    const dx = e.clientX - d.lastX;
+    const dy = e.clientY - d.lastY;
+    if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 9) {
+      d.moved = true;
+    }
+    if (d.moved && camRef.current.targetZoom > 1.05) {
+      const s = baseScale() * camRef.current.zoom;
+      const clamped = clampCamera(camRef.current.targetCx - dx / s, camRef.current.targetCy - dy / s, camRef.current.targetZoom);
+      camRef.current.targetCx = clamped.cx;
+      camRef.current.targetCy = clamped.cy;
+    }
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
+  };
+
+  const onStageUp = (e: RPointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (d.id !== e.pointerId) return;
+    dragRef.current.id = null;
+    if (d.moved || !started || gameRef.current.stageComplete) return;
+
+    const pt = screenToWorld(e.clientX, e.clientY);
+    const res = tapThing(gameRef.current, pt.x, pt.y);
+    gameRef.current = res.game;
+    const fx = fxRef.current;
+
+    if (res.kind === 'found') {
+      playSound(res.stageComplete ? 'gameWin' : 'gameMatch', { pitch: 1.05 + Math.min(0.4, res.game.combo * 0.05) });
+      haptic('match');
+      const colors = ['#facc15', '#22c55e', '#38bdf8', '#f472b6'];
+      for (let i = 0; i < 12; i++) {
+        const a = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+        const sp = 14 + Math.random() * 18;
+        fx.sparks.push({
+          x: res.item.x,
+          y: res.item.y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - 6,
+          color: colors[i % colors.length],
+          r: 1.15,
+          age: 0,
+          dur: 0.42 + Math.random() * 0.18,
+        });
+      }
+      fx.rings.push({ x: res.item.x, y: res.item.y, color: '#22c55e', age: 0, dur: 0.38, maxR: res.item.r + 5 });
+      fx.pops.push({
+        x: res.item.x,
+        y: res.item.y - res.item.r * 0.6,
+        text: res.game.combo >= 3 ? `+${res.points} · ${res.game.combo}×` : `+${res.points}`,
+        color: '#fde047',
+        age: 0,
+        dur: 0.78,
+      });
+
+      let isRecord = false;
+      if (res.stageComplete) {
+        isRecord = submitResult('things', player, res.game.score, false);
+        camRef.current.targetZoom = 1;
+        camRef.current.targetCx = THINGS_W / 2;
+        camRef.current.targetCy = THINGS_H / 2;
+      }
+      syncHud(res.game, isRecord);
+    } else {
+      playSound('gameError', { pitch: 0.92 });
+      haptic('tap');
+      fx.rings.push({ x: pt.x, y: pt.y, color: '#f43f5e', age: 0, dur: 0.3, maxR: 5.5 });
+      syncHud(res.game, hud.record);
+    }
+  };
+
+  const nextPicture = () => {
+    const next = advanceThingsStage(gameRef.current);
+    gameRef.current = next;
+    fxRef.current = { sparks: [], rings: [], pops: [], time: 0 };
+    camRef.current = { zoom: 1, targetZoom: 1, cx: THINGS_W / 2, cy: THINGS_H / 2, targetCx: THINGS_W / 2, targetCy: THINGS_H / 2 };
+    playSound('gameStart');
+    haptic('tap');
+    syncHud(next, false, false);
+  };
+
+  const restart = (keepStarted: boolean) => {
+    const fresh = newThingsGame(1);
+    gameRef.current = fresh;
+    fxRef.current = { sparks: [], rings: [], pops: [], time: 0 };
+    camRef.current = { zoom: 1, targetZoom: 1, cx: THINGS_W / 2, cy: THINGS_H / 2, targetCx: THINGS_W / 2, targetCy: THINGS_H / 2 };
+    setStarted(keepStarted);
+    syncHud(fresh, false, false);
+    playSound('gameSelect');
+    haptic('tap');
+  };
+
+  const activeVis = THINGS_VISUALS[themes.things];
+
+  return (
+    <div className={`game things ${started ? 'is-playing' : 'is-start'}`}>
+      {started && (
+        <>
+          <div className="game-bar">
+            <span className="game-stat big">
+              {t('games.bricks.level', { n: hud.stage })} · {t(`games.things.shapes.${hud.silhouette}`)}
+            </span>
+            <span className="game-stat">{t('games.gems.score', { n: hud.score })}</span>
+            <span className="game-stat muted">
+              {hud.stageFound}/{hud.stageGoal}
+            </span>
+            {hud.combo >= 2 && <span className="game-power p-pierce">{hud.combo}×</span>}
+            <span className="game-spacer" />
+            <button type="button" className={`btn small ${hud.zoomed ? 'primary' : ''}`} onClick={toggleZoom}>
+              🔍 {hud.zoomed ? '2×' : '1×'}
+            </button>
+            <button type="button" className="btn small" onClick={triggerHint} disabled={hud.stageComplete}>
+              💡 {t('games.things.hintBtn')}
+            </button>
+            <button className="btn small" onClick={() => restart(false)}>
+              ⚙ {t('games.start.menu')}
+            </button>
+          </div>
+
+          <div className="things-targets" role="list" aria-label={t('games.things.findList')}>
+            {hud.targets.map((tg) => {
+              const left = tg.total - tg.found;
+              return (
+                <div key={tg.kind} className="things-target-chip" role="listitem">
+                  <ThingBadge kind={tg.kind} palette={activeVis.palette} />
+                  <span className="things-target-name">{t(`games.things.items.${tg.kind}`)}</span>
+                  {left > 1 && <span className="things-target-count">×{left}</span>}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <div
+        className={`game-stage paddle-stage things-stage ${hud.zoomed ? 'is-zoomed' : ''}`}
+        ref={wrapRef}
+        onPointerDown={onStageDown}
+        onPointerMove={onStageMove}
+        onPointerUp={onStageUp}
+        onPointerCancel={() => {
+          dragRef.current.id = null;
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          className="paddle-canvas"
+          style={{ width: size.width, height: size.height }}
+          aria-label={t('games.things.name')}
+        />
+
+        {!started && (
+          <GameStart
+            gameId="things"
+            player={player}
+            recordKey="things"
+            hint={t('games.things.hint')}
+            onStart={() => {
+              const fresh = newThingsGame(1);
+              gameRef.current = fresh;
+              syncHud(fresh, false, false);
+              setStarted(true);
+            }}
+            theme={
+              <GameThemePicker
+                value={themes.things}
+                onChange={(things) => updateGamesThemes({ things })}
+                options={THINGS_THEMES.map((id) => ({
+                  id,
+                  label: t(`games.things.themes.${id}`),
+                  colors: THINGS_THEME_SWATCHES[id],
+                }))}
+              />
+            }
+          />
+        )}
+
+        {hud.stageComplete && started && (
+          <Result
+            won
+            icon="✨"
+            title={t('games.things.stageClear', { shape: t(`games.things.shapes.${hud.silhouette}`) })}
+            text={hud.record ? t('games.newBest') : t('games.things.stageBonus', { n: 250 * hud.stage })}
+            stats={[
+              { label: t('games.stats.level'), value: String(hud.stage) },
+              { label: t('games.stats.score'), value: String(hud.score), highlight: true },
+              { label: t('games.things.foundTotal'), value: String(hud.totalFound) },
+              ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
+            ]}
+            record={hud.record}
+            nextLabel={`${t('games.things.nextPicture')} →`}
+            onNext={nextPicture}
+            onAgain={() => restart(false)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

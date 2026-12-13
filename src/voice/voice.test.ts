@@ -781,6 +781,15 @@ describe('provider selection and local actions', () => {
     expect(resolveGameFromText('Ich will Minesweeper spielen')).toBe('mines');
     expect(resolveGameFromText('Starte Steinbrecher')).toBe('bricks');
     expect(resolveGameFromText('Spiele Raketenduell')).toBe('rockets');
+    expect(resolveGameFromText('Starte Flipper')).toBe('pinball');
+    expect(resolveGameFromText('Open Pinball')).toBe('pinball');
+    expect(resolveGameFromText('Starte Wolkenhüpfer')).toBe('hopper');
+    expect(resolveGameFromText('Doodle Jump spielen')).toBe('hopper');
+    expect(resolveGameFromText('Starte Flatterflug')).toBe('flappy');
+    expect(resolveGameFromText('Open Flappy Bird')).toBe('flappy');
+    expect(resolveGameFromText('Starte Kleine Dinge')).toBe('things');
+    expect(resolveGameFromText('Play Little Things Forever')).toBe('things');
+    expect(resolveGameFromText('Wimmelbild spielen')).toBe('things');
     expect(resolveGameFromText('Zeig die Spielecke')).toBeUndefined();
 
     // Also normalizes capitalized/localized game names in parseShow

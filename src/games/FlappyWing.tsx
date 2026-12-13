@@ -1,0 +1,786 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
+import { useSize } from '../lib/hooks';
+import { playSound } from '../lib/sounds';
+import { haptic } from '../lib/haptics';
+import {
+  BIRD_R,
+  BIRD_X,
+  FLAPPY_H,
+  FLAPPY_W,
+  GROUND_Y,
+  PIPE_W,
+  flapBird,
+  newFlappyGame,
+  stepFlappy,
+  type FlappyEvent,
+  type FlappyGame,
+} from './logic/flappy';
+import { FLAPPY_THEMES, submitResult, updateGamesThemes, useGamesThemes, useRecords, type FlappyTheme } from './store';
+import { GameStart, GameThemePicker, Result } from './shared';
+import { canvasScale, releaseCanvas } from './canvas';
+
+const FLAPPY_THEME_SWATCHES: Record<FlappyTheme, [string, string]> = {
+  day: ['#38bdf8', '#22c55e'],
+  sunset: ['#7c3aed', '#fb923c'],
+  night: ['#0f172a', '#38bdf8'],
+  neon: ['#090418', '#ec4899'],
+};
+
+interface FlappyVisual {
+  skyTop: string;
+  skyBot: string;
+  sunOrMoon: string;
+  hillBack: string;
+  hillFront: string;
+  cloud: string;
+  pipeBody: string;
+  pipeLight: string;
+  pipeDark: string;
+  pipeRim: string;
+  groundTop: string;
+  groundStripe: string;
+  groundDirt: string;
+  birdBody: string;
+  birdWing: string;
+  birdBelly: string;
+  birdBeak: string;
+  birdStroke: string;
+  star: string;
+  isNight?: boolean;
+  isNeon?: boolean;
+}
+
+const FLAPPY_VISUALS: Record<FlappyTheme, FlappyVisual> = {
+  day: {
+    skyTop: '#0284c7',
+    skyBot: '#bae6fd',
+    sunOrMoon: '#fde047',
+    hillBack: '#86efac',
+    hillFront: '#4ade80',
+    cloud: 'rgba(255,255,255,0.82)',
+    pipeBody: '#22c55e',
+    pipeLight: '#86efac',
+    pipeDark: '#15803d',
+    pipeRim: '#14532d',
+    groundTop: '#22c55e',
+    groundStripe: '#16a34a',
+    groundDirt: '#d6a468',
+    birdBody: '#f59e0b',
+    birdWing: '#fde68a',
+    birdBelly: '#fffbeb',
+    birdBeak: '#ef4444',
+    birdStroke: '#78350f',
+    star: '#fde047',
+  },
+  sunset: {
+    skyTop: '#4c1d95',
+    skyBot: '#fb923c',
+    sunOrMoon: '#fde68a',
+    hillBack: '#7e22ce',
+    hillFront: '#581c87',
+    cloud: 'rgba(254, 215, 170, 0.48)',
+    pipeBody: '#e11d48',
+    pipeLight: '#fda4af',
+    pipeDark: '#9f1239',
+    pipeRim: '#4c0519',
+    groundTop: '#f97316',
+    groundStripe: '#ea580c',
+    groundDirt: '#451a03',
+    birdBody: '#fbbf24',
+    birdWing: '#fef3c7',
+    birdBelly: '#fffbeb',
+    birdBeak: '#f97316',
+    birdStroke: '#451a03',
+    star: '#fef08a',
+  },
+  night: {
+    skyTop: '#020617',
+    skyBot: '#1e293b',
+    sunOrMoon: '#f8fafc',
+    hillBack: '#1e293b',
+    hillFront: '#0f172a',
+    cloud: 'rgba(148, 163, 184, 0.2)',
+    pipeBody: '#0ea5e9',
+    pipeLight: '#7dd3fc',
+    pipeDark: '#0369a1',
+    pipeRim: '#0c4a6e',
+    groundTop: '#334155',
+    groundStripe: '#1e293b',
+    groundDirt: '#0f172a',
+    birdBody: '#38bdf8',
+    birdWing: '#bae6fd',
+    birdBelly: '#f0f9ff',
+    birdBeak: '#fbbf24',
+    birdStroke: '#082f49',
+    star: '#fde047',
+    isNight: true,
+  },
+  neon: {
+    skyTop: '#05020f',
+    skyBot: '#1b0b38',
+    sunOrMoon: '#ec4899',
+    hillBack: '#2e1065',
+    hillFront: '#170733',
+    cloud: 'rgba(34, 211, 238, 0.25)',
+    pipeBody: '#06b6d4',
+    pipeLight: '#a5f3fc',
+    pipeDark: '#0e7490',
+    pipeRim: '#ec4899',
+    groundTop: '#ec4899',
+    groundStripe: '#a855f7',
+    groundDirt: '#090418',
+    birdBody: '#facc15',
+    birdWing: '#fef08a',
+    birdBelly: '#ffffff',
+    birdBeak: '#ec4899',
+    birdStroke: '#0f172a',
+    star: '#fde047',
+    isNight: true,
+    isNeon: true,
+  },
+};
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  r: number;
+  age: number;
+  dur: number;
+}
+
+interface PopText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  age: number;
+  dur: number;
+  big?: boolean;
+}
+
+function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, spin: number, fill: string) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(spin);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? r : r * 0.46;
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = '#92400e';
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Flappy-Bird-style widescreen arcade flyer with 4 themes, progressive stages & oscillating gates. */
+export function FlappyWing({ player }: { player: string }) {
+  const [started, setStarted] = useState(false);
+  const gameRef = useRef<FlappyGame>(newFlappyGame());
+  const [hud, setHud] = useState({
+    stage: 1,
+    score: 0,
+    stars: 0,
+    launched: false,
+    over: false,
+    record: false,
+  });
+
+  const themes = useGamesThemes();
+  const records = useRecords();
+  const best = records.flappy?.[player];
+
+  const [wrapRef, size] = useSize<HTMLDivElement>();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const fxRef = useRef<{ particles: Particle[]; pops: PopText[]; flash: number }>({
+    particles: [],
+    pops: [],
+    flash: 0,
+  });
+
+  const themeRef = useRef<{ vis: FlappyVisual; font: string }>({
+    vis: FLAPPY_VISUALS[themes.flappy],
+    font: 'system-ui, sans-serif',
+  });
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
+    themeRef.current = { vis: FLAPPY_VISUALS[themes.flappy], font };
+  }, [themes.flappy, wrapRef]);
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    return () => {
+      if (el) releaseCanvas(el);
+    };
+  }, []);
+
+  const geometry = useCallback(() => {
+    const s = Math.min(size.width / FLAPPY_W, size.height / FLAPPY_H);
+    const ox = (size.width - FLAPPY_W * s) / 2;
+    const oy = (size.height - FLAPPY_H * s) / 2;
+    return { s: Math.max(0.1, s), ox, oy };
+  }, [size.width, size.height]);
+
+  const syncHud = useCallback((g: FlappyGame, record = false) => {
+    setHud((prev) => {
+      if (
+        prev.stage === g.stage &&
+        prev.score === g.score &&
+        prev.stars === g.stars &&
+        prev.launched === g.launched &&
+        prev.over === g.over &&
+        prev.record === record
+      ) {
+        return prev;
+      }
+      return { stage: g.stage, score: g.score, stars: g.stars, launched: g.launched, over: g.over, record };
+    });
+  }, []);
+
+  const triggerFlap = useCallback(() => {
+    if (!started || gameRef.current.over) return;
+    const res = flapBird(gameRef.current);
+    gameRef.current = res.game;
+    if (res.flapped) {
+      playSound('gameSelect', { pitch: 1.28 });
+      haptic('tap');
+      const fx = fxRef.current;
+      const vis = themeRef.current.vis;
+      for (let i = 0; i < 4; i++) {
+        fx.particles.push({
+          x: BIRD_X - 3.5,
+          y: res.game.y + 1.5,
+          vx: -14 - Math.random() * 14,
+          vy: 6 + (Math.random() - 0.5) * 14,
+          color: vis.birdWing,
+          r: 1.0 + Math.random() * 0.8,
+          age: 0,
+          dur: 0.28 + Math.random() * 0.14,
+        });
+      }
+      syncHud(res.game);
+    }
+  }, [started, syncHud]);
+
+  const handleEvents = useCallback((events: FlappyEvent[]) => {
+    const fx = fxRef.current;
+    const vis = themeRef.current.vis;
+
+    for (const ev of events) {
+      switch (ev.kind) {
+        case 'pass':
+          playSound('gameMatch', { pitch: 1.06 + Math.min(0.35, ev.score * 0.015) });
+          haptic('tap');
+          fx.pops.push({ x: ev.x + 2, y: ev.y - 7, text: '+1', color: '#ffffff', age: 0, dur: 0.6 });
+          break;
+        case 'star':
+          playSound('gamePowerup', { pitch: 1.25 });
+          haptic('match');
+          for (let i = 0; i < 10; i++) {
+            const a = (Math.PI * 2 * i) / 10;
+            fx.particles.push({
+              x: ev.x,
+              y: ev.y,
+              vx: Math.cos(a) * 24,
+              vy: Math.sin(a) * 24,
+              color: vis.star,
+              r: 1.3,
+              age: 0,
+              dur: 0.38,
+            });
+          }
+          fx.pops.push({ x: ev.x, y: ev.y - 5, text: '★', color: vis.star, age: 0, dur: 0.65 });
+          break;
+        case 'stageUp':
+          playSound('gameWin', { pitch: 1.08 });
+          haptic('match');
+          fx.pops.push({
+            x: FLAPPY_W / 2,
+            y: 34,
+            text: `${t('games.bricks.level', { n: ev.stage })}!`,
+            color: '#fde047',
+            age: 0,
+            dur: 1.15,
+            big: true,
+          });
+          break;
+        case 'crash':
+          playSound('gameLose');
+          haptic('error');
+          fx.flash = 1;
+          for (let i = 0; i < 14; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const sp = 14 + Math.random() * 28;
+            fx.particles.push({
+              x: ev.x,
+              y: ev.y,
+              vx: Math.cos(a) * sp,
+              vy: Math.sin(a) * sp - 8,
+              color: i % 2 === 0 ? vis.birdBody : vis.birdWing,
+              r: 1.4,
+              age: 0,
+              dur: 0.45,
+            });
+          }
+          break;
+      }
+    }
+  }, []);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || size.width <= 0 || size.height <= 0) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const { dpr, cw, ch } = canvasScale(size.width, size.height);
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+
+    const { s, ox, oy } = geometry();
+    const g = gameRef.current;
+    const { vis, font } = themeRef.current;
+    const fx = fxRef.current;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, size.width, size.height);
+    ctx.translate(ox, oy);
+    ctx.scale(s, s);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(0.6, 0.6, FLAPPY_W - 1.2, FLAPPY_H - 1.2, 6);
+    ctx.clip();
+
+    // Sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, vis.skyTop);
+    sky.addColorStop(1, vis.skyBot);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, FLAPPY_W, GROUND_Y);
+
+    // Sun / moon
+    ctx.save();
+    ctx.fillStyle = vis.sunOrMoon;
+    ctx.globalAlpha = vis.isNeon ? 0.6 : 0.88;
+    ctx.beginPath();
+    ctx.arc(128, 22, vis.isNeon ? 12 : 9, 0, Math.PI * 2);
+    ctx.fill();
+    if (vis.isNight && !vis.isNeon) {
+      // Crescent cutout
+      ctx.fillStyle = vis.skyTop;
+      ctx.beginPath();
+      ctx.arc(131.5, 20, 7.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Stars at night / neon
+    if (vis.isNight) {
+      for (let i = 0; i < 24; i++) {
+        const sx = (i * 23 + 7) % FLAPPY_W;
+        const sy = (i * 17 + 5) % 52;
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.35 + 0.55 * Math.sin(g.time * 2.4 + i);
+        ctx.beginPath();
+        ctx.arc(sx, sy, i % 3 === 0 ? 0.8 : 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Parallax clouds
+    ctx.fillStyle = vis.cloud;
+    for (let i = 0; i < 5; i++) {
+      const cx = ((((i * 42 - g.scroll * 0.12) % (FLAPPY_W + 30)) + (FLAPPY_W + 30)) % (FLAPPY_W + 30)) - 15;
+      const cy = 14 + (i % 3) * 12;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
+      ctx.arc(cx + 4.8, cy - 1, 4.4, 0, Math.PI * 2);
+      ctx.arc(cx - 4.4, cy + 0.6, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant parallax hills
+    const hillShiftBack = (g.scroll * 0.2) % 48;
+    ctx.fillStyle = vis.hillBack;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    for (let x = -48; x <= FLAPPY_W + 48; x += 24) {
+      ctx.quadraticCurveTo(x - hillShiftBack + 12, GROUND_Y - 19, x - hillShiftBack + 24, GROUND_Y - 4);
+    }
+    ctx.lineTo(FLAPPY_W, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    const hillShiftFront = (g.scroll * 0.36) % 36;
+    ctx.fillStyle = vis.hillFront;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    for (let x = -36; x <= FLAPPY_W + 36; x += 18) {
+      ctx.quadraticCurveTo(x - hillShiftFront + 9, GROUND_Y - 12, x - hillShiftFront + 18, GROUND_Y - 2);
+    }
+    ctx.lineTo(FLAPPY_W, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Neon synthwave grid lines on sky horizon
+    if (vis.isNeon) {
+      ctx.strokeStyle = 'rgba(236, 72, 153, 0.22)';
+      ctx.lineWidth = 0.4;
+      for (let y = 62; y < GROUND_Y; y += 6) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(FLAPPY_W, y);
+        ctx.stroke();
+      }
+    }
+
+    // Pipes
+    const drawPipeColumn = (x: number, y: number, w: number, h: number, capAtBottom: boolean) => {
+      if (h <= 0) return;
+      const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+      grad.addColorStop(0, vis.pipeDark);
+      grad.addColorStop(0.28, vis.pipeLight);
+      grad.addColorStop(0.55, vis.pipeBody);
+      grad.addColorStop(1, vis.pipeDark);
+
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = vis.pipeRim;
+      ctx.lineWidth = 0.6;
+      ctx.strokeRect(x, y, w, h);
+
+      // Lip cap
+      const capH = Math.min(4.8, h);
+      const capY = capAtBottom ? y + h - capH : y;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x - 1.2, capY, w + 2.4, capH, 1.2);
+      ctx.fill();
+      ctx.strokeStyle = vis.pipeRim;
+      ctx.lineWidth = 0.65;
+      ctx.stroke();
+    };
+
+    for (const p of g.pipes) {
+      const topH = Math.max(0, p.gapY - p.gapH / 2);
+      const botY = p.gapY + p.gapH / 2;
+      const botH = Math.max(0, GROUND_Y - botY);
+      drawPipeColumn(p.x, 0, PIPE_W, topH, true);
+      drawPipeColumn(p.x, botY, PIPE_W, botH, false);
+
+      // Visual indicator for oscillating Stage 3+ gates
+      if (p.oscAmp > 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        ctx.font = `800 3.2px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (topH > 7) ctx.fillText('↕', p.x + PIPE_W / 2, topH - 2.4);
+        if (botH > 7) ctx.fillText('↕', p.x + PIPE_W / 2, botY + 2.4);
+      }
+
+      // Collectible golden star in the gap
+      if (p.hasStar && !p.starCollected) {
+        const bob = Math.sin(g.time * 5 + p.id) * 1.3;
+        drawStar(ctx, p.x + PIPE_W / 2, p.gapY + bob, 3.1, Math.sin(g.time * 2.5 + p.id) * 0.25, vis.star);
+      }
+    }
+
+    // Scrolling ground strip
+    ctx.fillStyle = vis.groundDirt;
+    ctx.fillRect(0, GROUND_Y, FLAPPY_W, FLAPPY_H - GROUND_Y);
+
+    ctx.fillStyle = vis.groundTop;
+    ctx.fillRect(0, GROUND_Y, FLAPPY_W, 3.2);
+
+    const stripeOff = g.scroll % 10;
+    ctx.fillStyle = vis.groundStripe;
+    for (let x = -10; x < FLAPPY_W + 10; x += 10) {
+      ctx.beginPath();
+      ctx.moveTo(x - stripeOff, GROUND_Y);
+      ctx.lineTo(x - stripeOff + 5, GROUND_Y);
+      ctx.lineTo(x - stripeOff + 3, GROUND_Y + 3.2);
+      ctx.lineTo(x - stripeOff - 2, GROUND_Y + 3.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Particles
+    for (const pt of fx.particles) {
+      const a = Math.max(0, 1 - pt.age / pt.dur);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Bird with smooth pitch tilt & flapping wing
+    ctx.save();
+    ctx.translate(BIRD_X, g.y);
+    const tilt = g.launched ? Math.max(-0.5, Math.min(0.9, g.vy * 0.011)) : Math.sin(g.time * 4.2) * 0.08;
+    ctx.rotate(tilt);
+
+    // Body
+    ctx.fillStyle = vis.birdBody;
+    ctx.strokeStyle = vis.birdStroke;
+    ctx.lineWidth = 0.65;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, BIRD_R * 1.12, BIRD_R * 0.94, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Belly highlight
+    ctx.fillStyle = vis.birdBelly;
+    ctx.beginPath();
+    ctx.ellipse(0.6, 1.3, BIRD_R * 0.68, BIRD_R * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Beak
+    ctx.fillStyle = vis.birdBeak;
+    ctx.beginPath();
+    ctx.moveTo(BIRD_R * 0.9, -0.7);
+    ctx.lineTo(BIRD_R * 1.62, 0.35);
+    ctx.lineTo(BIRD_R * 0.85, 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Eye
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(1.7, -1.25, 1.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(2.15, -1.25, 0.68, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated wing
+    const wingY = Math.sin(g.wingPhase) * 1.4;
+    ctx.fillStyle = vis.birdWing;
+    ctx.strokeStyle = vis.birdStroke;
+    ctx.lineWidth = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(-1.4, 0.4 + wingY * 0.5, 2.35, 1.45, wingY * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Big crisp live score watermark at top center while playing
+    if (started && !g.over) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.font = `900 12px ${font}`;
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.strokeText(String(g.score), FLAPPY_W / 2, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(String(g.score), FLAPPY_W / 2, 6);
+      ctx.restore();
+    }
+
+    // Floating score / stage popups
+    for (const pop of fx.pops) {
+      const p = pop.age / pop.dur;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p * p);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 ${pop.big ? 7.2 : 5}px ${font}`;
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.strokeText(pop.text, pop.x, pop.y - p * 8);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y - p * 8);
+      ctx.restore();
+    }
+
+    // Brief white crash flash
+    if (fx.flash > 0) {
+      ctx.fillStyle = `rgba(255,255,255,${fx.flash * 0.45})`;
+      ctx.fillRect(0, 0, FLAPPY_W, FLAPPY_H);
+    }
+
+    ctx.restore(); // end clip
+    ctx.restore();
+  }, [geometry, size.width, size.height, started]);
+
+  useEffect(() => {
+    draw();
+  }, [draw, themes.flappy, started]);
+
+  // Keyboard flap
+  useEffect(() => {
+    if (!started) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === 'Enter') {
+        e.preventDefault();
+        triggerFlap();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [started, triggerFlap]);
+
+  // Main 60fps loop
+  useEffect(() => {
+    if (!started) return;
+    let raf = 0;
+    let last = performance.now();
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.032, Math.max(0.001, (now - last) / 1000));
+      last = now;
+
+      const fx = fxRef.current;
+      fx.flash = Math.max(0, fx.flash - dt * 3.2);
+
+      if (!gameRef.current.over) {
+        const prevOver = gameRef.current.over;
+        const { game: next, events } = stepFlappy(gameRef.current, dt);
+        gameRef.current = next;
+
+        if (events.length > 0) handleEvents(events);
+
+        let isNewRecord = false;
+        if (next.over && !prevOver) {
+          isNewRecord = next.score > 0 && submitResult('flappy', player, next.score, false);
+          if (isNewRecord) playSound('gameRecord');
+        }
+        syncHud(next, isNewRecord);
+      }
+
+      for (const pt of fx.particles) {
+        pt.age += dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 40 * dt;
+      }
+      fx.particles = fx.particles.filter((pt) => pt.age < pt.dur);
+      for (const pop of fx.pops) pop.age += dt;
+      fx.pops = fx.pops.filter((pop) => pop.age < pop.dur);
+
+      draw();
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [started, player, draw, handleEvents, syncHud]);
+
+  const restart = (keepStarted: boolean) => {
+    fxRef.current = { particles: [], pops: [], flash: 0 };
+    gameRef.current = newFlappyGame();
+    setStarted(keepStarted);
+    syncHud(gameRef.current, false);
+    playSound('gameSelect');
+    haptic('tap');
+    draw();
+  };
+
+  return (
+    <div className={`game flappy ${started ? 'is-playing' : 'is-start'}`}>
+      {started && (
+        <div className="game-bar">
+          <span className="game-stat big">{t('games.bricks.level', { n: hud.stage })}</span>
+          <span className="game-stat">{t('games.gems.score', { n: hud.score })}</span>
+          <span className="game-stat">★ {hud.stars}</span>
+          <span className="game-spacer" />
+          {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
+          <button className="btn" onClick={() => restart(false)}>
+            ⚙ {t('games.start.menu')}
+          </button>
+        </div>
+      )}
+
+      <div
+        className="game-stage paddle-stage flappy-stage"
+        ref={wrapRef}
+        onPointerDown={(e) => {
+          if (!started || gameRef.current.over) return;
+          e.preventDefault();
+          triggerFlap();
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          className="paddle-canvas"
+          style={{ width: size.width, height: size.height }}
+          aria-label={t('games.flappy.name')}
+        />
+
+        {started && !hud.launched && !hud.over && (
+          <div className="flappy-tap-cue" aria-hidden>
+            <span>👆 {t('games.flappy.tapToFlap')}</span>
+          </div>
+        )}
+
+        {!started && (
+          <GameStart
+            gameId="flappy"
+            player={player}
+            recordKey="flappy"
+            hint={t('games.flappy.hint')}
+            onStart={() => {
+              gameRef.current = newFlappyGame();
+              syncHud(gameRef.current, false);
+              setStarted(true);
+            }}
+            theme={
+              <GameThemePicker
+                value={themes.flappy}
+                onChange={(flappy) => updateGamesThemes({ flappy })}
+                options={FLAPPY_THEMES.map((id) => ({
+                  id,
+                  label: t(`games.flappy.themes.${id}`),
+                  colors: FLAPPY_THEME_SWATCHES[id],
+                }))}
+              />
+            }
+          />
+        )}
+
+        {hud.over && started && (
+          <Result
+            won={hud.record || hud.stage >= 2}
+            title={t('games.flappy.over')}
+            text={hud.record ? t('games.newBest') : t('games.gems.score', { n: hud.score })}
+            stats={[
+              { label: t('games.stats.level'), value: String(hud.stage) },
+              { label: t('games.stats.score'), value: String(hud.score), highlight: true },
+              { label: t('games.hopper.stars'), value: `★ ${hud.stars}` },
+              ...(best !== undefined ? [{ label: t('games.stats.best'), value: String(best) }] : []),
+            ]}
+            record={hud.record}
+            onAgain={() => restart(true)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

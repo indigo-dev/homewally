@@ -14,6 +14,10 @@ import { BrickBreaker } from './BrickBreaker';
 import { RocketDuel } from './RocketDuel';
 import { Pool } from './Pool';
 import { Minigolf } from './Minigolf';
+import { Pinball } from './Pinball';
+import { SkyHopper } from './SkyHopper';
+import { FlappyWing } from './FlappyWing';
+import { LittleThings } from './LittleThings';
 import { GameArt } from './GameArt';
 import { buildLeaderboard, formatRecordValue, type BoardStanding } from './leaderboard';
 import {
@@ -78,6 +82,10 @@ const GAMES: {
     },
   },
   { id: 'bricks', Comp: BrickBreaker, record: (r, p) => (r.bricks?.[p] !== undefined ? t('games.bestScore', { n: r.bricks[p] }) : null) },
+  { id: 'pinball', Comp: Pinball, record: (r, p) => (r.pinball?.[p] !== undefined ? t('games.bestScore', { n: r.pinball[p] }) : null) },
+  { id: 'hopper', Comp: SkyHopper, record: (r, p) => (r.hopper?.[p] !== undefined ? t('games.bestScore', { n: r.hopper[p] }) : null) },
+  { id: 'flappy', Comp: FlappyWing, record: (r, p) => (r.flappy?.[p] !== undefined ? t('games.bestScore', { n: r.flappy[p] }) : null) },
+  { id: 'things', Comp: LittleThings, record: (r, p) => (r.things?.[p] !== undefined ? t('games.bestScore', { n: r.things[p] }) : null) },
 ];
 
 const MEDALS = ['🥇', '🥈', '🥉'];

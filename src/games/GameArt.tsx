@@ -102,6 +102,98 @@ export function GameArt({ id }: { id: GameId }) {
         <circle cx="60" cy="24" r="2.8" className="a-ball" />
       </svg>
     );
+  if (id === 'pinball')
+    return (
+      <svg viewBox="0 0 120 80">
+        <rect x="2" y="2" width="116" height="76" rx="10" className="a-field" />
+        {/* Top arch & right launch lane */}
+        <path d="M12,72 L12,26 Q12,8 58,8 Q106,8 106,26 L106,72" fill="none" className="a-pb-rail" />
+        <line x1="97" y1="26" x2="97" y2="72" className="a-pb-rail" />
+        {/* Bumpers */}
+        <circle cx="42" cy="28" r="7.5" className="a-dot d0" />
+        <circle cx="68" cy="28" r="7.5" className="a-dot d2" />
+        <circle cx="55" cy="43" r="8" className="a-dot d1" />
+        {/* Drop targets */}
+        <rect x="17" y="32" width="3.5" height="10" rx="1.5" className="a-dot d3" />
+        <rect x="89" y="32" width="3.5" height="10" rx="1.5" className="a-dot d4" />
+        {/* Flippers */}
+        <line x1="30" y1="62" x2="49" y2="69" className="a-pb-flip" />
+        <line x1="80" y1="62" x2="61" y2="69" className="a-pb-flip" />
+        {/* Chrome pinball */}
+        <circle cx="77" cy="48" r="4" className="a-ball" />
+      </svg>
+    );
+  if (id === 'hopper')
+    return (
+      <svg viewBox="0 0 120 80">
+        <rect x="2" y="2" width="116" height="76" rx="10" className="a-hp-sky" />
+        {/* Soft clouds */}
+        <circle cx="24" cy="20" r="7" className="a-hp-cloud" />
+        <circle cx="31" cy="19" r="5.5" className="a-hp-cloud" />
+        <circle cx="94" cy="24" r="6.5" className="a-hp-cloud" />
+        <circle cx="101" cy="23" r="5" className="a-hp-cloud" />
+        {/* Platforms */}
+        <rect x="16" y="61" width="28" height="6" rx="3" className="a-hp-plat" />
+        <rect x="66" y="51" width="28" height="6" rx="3" className="a-hp-move" />
+        <rect x="38" y="34" width="28" height="6" rx="3" className="a-hp-plat" />
+        <rect x="74" y="18" width="24" height="6" rx="3" className="a-hp-plat" />
+        {/* Spring pad */}
+        <rect x="46" y="30" width="12" height="3.5" rx="1.5" className="a-hp-spring" />
+        {/* Star pickup */}
+        <circle cx="86" cy="11" r="3.6" className="a-hp-star" />
+        {/* Bouncing hero */}
+        <circle cx="52" cy="19" r="7.2" className="a-hp-hero" />
+        <circle cx="50" cy="17.5" r="1.5" fill="#fff" />
+        <circle cx="54.5" cy="17.5" r="1.5" fill="#fff" />
+        <circle cx="50.4" cy="17.5" r="0.8" fill="#0f172a" />
+        <circle cx="54.9" cy="17.5" r="0.8" fill="#0f172a" />
+      </svg>
+    );
+  if (id === 'flappy')
+    return (
+      <svg viewBox="0 0 120 80">
+        <rect x="2" y="2" width="116" height="76" rx="10" className="a-fl-sky" />
+        <circle cx="98" cy="18" r="8" className="a-fl-sun" />
+        <circle cx="24" cy="19" r="6" className="a-fl-cloud" />
+        <circle cx="31" cy="18" r="4.8" className="a-fl-cloud" />
+        {/* Pipes */}
+        <rect x="66" y="2" width="15" height="23" className="a-fl-pipe" />
+        <rect x="63.5" y="21" width="20" height="5.5" rx="2" className="a-fl-pipe" />
+        <rect x="66" y="51" width="15" height="20" className="a-fl-pipe" />
+        <rect x="63.5" y="49" width="20" height="5.5" rx="2" className="a-fl-pipe" />
+        {/* Ground */}
+        <rect x="2" y="68" width="116" height="10" rx="3" className="a-fl-ground" />
+        {/* Golden star in gap */}
+        <circle cx="73.5" cy="38" r="3.5" className="a-fl-star" />
+        {/* Bird */}
+        <ellipse cx="38" cy="38" rx="9" ry="7.2" className="a-fl-bird" />
+        <ellipse cx="35" cy="39.5" rx="4.5" ry="2.8" className="a-fl-wing" />
+        <polygon points="46,36.5 52,38.5 46,41" className="a-fl-beak" />
+        <circle cx="42" cy="35.8" r="2.1" fill="#fff" />
+        <circle cx="42.6" cy="35.8" r="1.05" fill="#0f172a" />
+      </svg>
+    );
+  if (id === 'things')
+    return (
+      <svg viewBox="0 0 120 80">
+        <rect x="2" y="2" width="116" height="76" rx="10" className="a-th-bg" />
+        {/* Heart silhouette made of colorful tiny things */}
+        <path d="M60,68 C34,54 24,33 34,20 C42,10 54,14 60,24 C66,14 78,10 86,20 C96,33 86,54 60,68 Z" className="a-th-sil" />
+        <circle cx="42" cy="24" r="6" className="a-dot d0" />
+        <circle cx="53" cy="31" r="5.2" className="a-dot d1" />
+        <circle cx="77" cy="24" r="6" className="a-dot d2" />
+        <circle cx="67" cy="33" r="5.5" className="a-dot d3" />
+        <circle cx="38" cy="38" r="5.4" className="a-dot d4" />
+        <circle cx="49" cy="46" r="5.6" className="a-dot d2" />
+        <circle cx="60" cy="44" r="5" className="a-dot d0" />
+        <circle cx="71" cy="46" r="5.6" className="a-dot d1" />
+        <circle cx="82" cy="37" r="5.2" className="a-dot d4" />
+        <circle cx="60" cy="57" r="5.5" className="a-dot d3" />
+        {/* Magnifying glass */}
+        <circle cx="88" cy="53" r="10.5" className="a-th-lens" />
+        <line x1="95.5" y1="60.5" x2="104" y2="69" className="a-th-handle" />
+      </svg>
+    );
   if (id === 'pool')
     return (
       <svg viewBox="0 0 120 80">

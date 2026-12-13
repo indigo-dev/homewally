@@ -32,6 +32,29 @@ import {
 } from './logic/rockets';
 import { POCKETS, newPoolMatch, poolRemaining, pullCueShot, stepPool } from './logic/pool';
 import { COURSES, gateRect, newGolfMatch, pullPuttShot, stepMinigolf } from './logic/minigolf';
+import {
+  FLIPPER_LEFT_PIVOT,
+  PINBALL_H,
+  buildBumpers,
+  buildTargets,
+  hasWaitingBall,
+  launchPlunger,
+  newPinballGame,
+  nudgeTable,
+  stepPinball,
+} from './logic/pinball';
+import { HERO_R, HOPPER_H, HOPPER_W, hopperStageForScore, newHopperGame, platformWidthForStage, stepHopper } from './logic/hopper';
+import { BIRD_X, GROUND_Y, PIPE_W, flapBird, flappyStageForScore, flappyStageSpec, newFlappyGame, stepFlappy } from './logic/flappy';
+import {
+  SILHOUETTE_ORDER,
+  advanceThingsStage,
+  insideSilhouette,
+  newThingsGame,
+  requestHint,
+  tapThing,
+  thingsStageSpec,
+  visibleTargets,
+} from './logic/things';
 import { GAME_IDS, gate, parseGamesSettings, parseGamesThemes, type GamesSettings } from './store';
 
 /** a small seeded random, so the tests are repeatable */
@@ -485,6 +508,10 @@ describe('games settings', () => {
       rockets: 'night',
       pool: 'emerald',
       minigolf: 'modern',
+      pinball: 'arcade',
+      hopper: 'meadow',
+      flappy: 'day',
+      things: 'paper',
     });
     expect(
       parseGamesThemes({
@@ -496,6 +523,10 @@ describe('games settings', () => {
         rockets: 'cyber',
         pool: 'neon',
         minigolf: 'night',
+        pinball: 'cosmic',
+        hopper: 'space',
+        flappy: 'neon',
+        things: 'midnight',
       }),
     ).toEqual({
       mines: 'volcano',
@@ -506,6 +537,10 @@ describe('games settings', () => {
       rockets: 'cyber',
       pool: 'neon',
       minigolf: 'night',
+      pinball: 'cosmic',
+      hopper: 'space',
+      flappy: 'neon',
+      things: 'midnight',
     });
     expect(parseGamesThemes({ pool: 'burgundy' }).pool).toBe('emerald');
   });
@@ -524,6 +559,326 @@ describe('opening hours and play time', () => {
   });
 
   it('lists built-in games in the configured showcase order', () => {
-    expect(GAME_IDS).toEqual(['mines', 'tiles', 'gems', 'minigolf', 'paddle', 'rockets', 'pool', 'bricks']);
+    expect(GAME_IDS).toEqual([
+      'mines',
+      'tiles',
+      'gems',
+      'minigolf',
+      'paddle',
+      'rockets',
+      'pool',
+      'bricks',
+      'pinball',
+      'hopper',
+      'flappy',
+      'things',
+    ]);
+  });
+});
+
+describe('pinball (Flipper)', () => {
+  it('launches a ball from the shooter lane and enters the main playfield', () => {
+    const g0 = newPinballGame();
+    expect(hasWaitingBall(g0)).toBe(true);
+    const { game: launched, launched: ok } = launchPlunger(g0, 0.9, seeded(7));
+    expect(ok).toBe(true);
+    expect(launched.balls[0].vy).toBeLessThan(-130);
+
+    let cur = launched;
+    for (let i = 0; i < 65; i++) {
+      cur = stepPinball(cur, 0.016, { left: false, right: false }, seeded(i + 1)).game;
+    }
+    expect(cur.balls.some((b) => !b.inLane)).toBe(true);
+  });
+
+  it('strikes the ball upward with an active flipper and awards bumper & combo points', () => {
+    const base = newPinballGame();
+    // Place ball right over the left flipper blade and trigger left flipper
+    let cur = {
+      ...base,
+      balls: [
+        {
+          id: 1,
+          x: FLIPPER_LEFT_PIVOT.x + 10,
+          y: FLIPPER_LEFT_PIVOT.y + 1,
+          vx: 0,
+          vy: 28,
+          inLane: false,
+          trail: [] as { x: number; y: number }[],
+        },
+      ],
+    };
+    for (let i = 0; i < 5; i++) {
+      cur = stepPinball(cur, 0.016, { left: true, right: false }, seeded(2)).game;
+    }
+    expect(cur.balls[0].vy).toBeLessThan(0);
+
+    // Place ball flying directly into bumper #1
+    const bm = base.bumpers[0];
+    const hitBumper = {
+      ...base,
+      balls: [{ id: 1, x: bm.x - bm.r - 1.5, y: bm.y, vx: 40, vy: 0, inLane: false, trail: [] }],
+    };
+    const res = stepPinball(hitBumper, 0.02, { left: false, right: false }, seeded(5));
+    expect(res.events.some((e) => e.kind === 'bumper')).toBe(true);
+    expect(res.game.score).toBeGreaterThanOrEqual(bm.points);
+    expect(res.game.combo).toBeGreaterThanOrEqual(1);
+  });
+
+  it('clears all drop targets to advance stage, scale difficulty, and trigger Multiball', () => {
+    expect(buildTargets(1).length).toBe(4);
+    expect(buildTargets(2).length).toBe(6);
+    expect(buildTargets(4).length).toBe(8);
+    expect(buildBumpers(3).length).toBeGreaterThan(buildBumpers(1).length);
+
+    const g0 = newPinballGame();
+    const lastTarget = g0.targets[0];
+    const almostCleared = {
+      ...g0,
+      targets: g0.targets.map((tg, i) => (i === 0 ? { ...tg, hit: false } : { ...tg, hit: true })),
+      balls: [
+        { id: 1, x: lastTarget.x + lastTarget.w + 1.4, y: lastTarget.y + lastTarget.h / 2, vx: -45, vy: 0, inLane: false, trail: [] },
+      ],
+    };
+    const res = stepPinball(almostCleared, 0.02, { left: false, right: false }, seeded(9));
+    expect(res.events.some((e) => e.kind === 'stageClear')).toBe(true);
+    expect(res.game.level).toBe(2);
+    expect(res.game.balls.length).toBe(2); // Multiball!
+    expect(res.game.targets.length).toBe(6);
+    expect(res.game.score).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('rescues a drained ball while ball saver is active, then ends the game when all 3 balls drain', () => {
+    const g0 = newPinballGame();
+    // With ballSaver > 0, draining rescues the ball without losing a life
+    const savedRes = stepPinball(
+      { ...g0, ballSaver: 5, balls: [{ id: 1, x: 45, y: PINBALL_H + 10, vx: 0, vy: 40, inLane: false, trail: [] }] },
+      0.016,
+      { left: false, right: false },
+    );
+    expect(savedRes.events.some((e) => e.kind === 'ballSaved')).toBe(true);
+    expect(savedRes.game.ballsLeft).toBe(3);
+    expect(savedRes.game.over).toBe(false);
+
+    // Without ballSaver on the final ball, draining finishes the game
+    const overRes = stepPinball(
+      { ...g0, ballsLeft: 1, ballSaver: 0, balls: [{ id: 1, x: 45, y: PINBALL_H + 10, vx: 0, vy: 40, inLane: false, trail: [] }] },
+      0.016,
+      { left: false, right: false },
+    );
+    expect(overRes.events.some((e) => e.kind === 'drain')).toBe(true);
+    expect(overRes.game.ballsLeft).toBe(0);
+    expect(overRes.game.over).toBe(true);
+
+    // Nudge applies impulse and starts cooldown
+    const nudged = nudgeTable({ ...g0, balls: [{ id: 1, x: 45, y: 80, vx: 0, vy: 10, inLane: false, trail: [] }] }, 1);
+    expect(nudged.nudged).toBe(true);
+    expect(nudged.game.balls[0].vy).toBeLessThan(0);
+    expect(nudgeTable(nudged.game, 1).nudged).toBe(false);
+  });
+});
+
+describe('sky hopper (Wolkenhüpfer)', () => {
+  it('climbs upward, wraps horizontally, and bounces off solid, spring, and fragile platforms', () => {
+    const g0 = newHopperGame(seeded(11));
+    expect(g0.stage).toBe(1);
+    expect(g0.vy).toBeLessThan(0);
+
+    // Step upward -> score climbs with altitude
+    const climb = stepHopper(g0, 0.03, { axis: 0 }, seeded(12));
+    expect(climb.game.y).toBeLessThan(g0.y);
+    expect(climb.game.score).toBeGreaterThan(0);
+
+    // Horizontal wrap-around from left edge to right edge
+    const wrapped = stepHopper({ ...g0, x: -HERO_R + 0.1 }, 0.03, { axis: -1 }, seeded(13));
+    expect(wrapped.game.x).toBeGreaterThan(HOPPER_W - 5);
+
+    // Spring super-bounce emits 'spring' and awards +30 bonus
+    const springPlat = { id: 99, x: 40, y: 100, w: 22, kind: 'spring' as const, vx: 0, broken: false, springPop: 0 };
+    const springRes = stepHopper({ ...g0, x: 50, y: 100 - HERO_R - 0.5, vy: 45, platforms: [springPlat] }, 0.02, { axis: 0 }, seeded(14));
+    expect(springRes.events.some((e) => e.kind === 'spring')).toBe(true);
+    expect(springRes.game.vy).toBeLessThan(-180);
+    expect(springRes.game.bonusScore).toBe(30);
+
+    // Fragile platform bounces hero and breaks away
+    const fragilePlat = { id: 100, x: 40, y: 100, w: 22, kind: 'fragile' as const, vx: 0, broken: false, springPop: 0 };
+    const breakRes = stepHopper({ ...g0, x: 50, y: 100 - HERO_R - 0.5, vy: 45, platforms: [fragilePlat] }, 0.02, { axis: 0 }, seeded(15));
+    expect(breakRes.events.some((e) => e.kind === 'break')).toBe(true);
+    expect(breakRes.game.vy).toBeLessThan(-100);
+    expect(breakRes.game.platforms.find((p) => p.id === 100)).toBeUndefined();
+  });
+
+  it('collects stars & jetpacks, advances stages progressively, and ends on falling below the viewport', () => {
+    expect(hopperStageForScore(0)).toBe(1);
+    expect(hopperStageForScore(500)).toBe(2);
+    expect(hopperStageForScore(1200)).toBe(3);
+    expect(platformWidthForStage(4)).toBeLessThan(platformWidthForStage(1));
+
+    const g0 = newHopperGame(seeded(21));
+    const bonusPlat = {
+      id: 200,
+      x: 40,
+      y: 100,
+      w: 22,
+      kind: 'solid' as const,
+      vx: 0,
+      broken: false,
+      springPop: 0,
+      hasStar: true,
+      hasJetpack: true,
+    };
+    const pick = stepHopper({ ...g0, x: 51, y: 92.5, vy: 0, bonusScore: 460, platforms: [bonusPlat] }, 0.016, { axis: 0 }, seeded(22));
+    expect(pick.events.some((e) => e.kind === 'star')).toBe(true);
+    expect(pick.events.some((e) => e.kind === 'jetpack')).toBe(true);
+    expect(pick.events.some((e) => e.kind === 'stageUp' && e.stage === 2)).toBe(true);
+    expect(pick.game.stars).toBe(1);
+    expect(pick.game.jetpack).toBeGreaterThan(1);
+
+    // Falling below camera bottom ends game
+    const fell = stepHopper({ ...g0, y: g0.camY + HOPPER_H + HERO_R + 10, vy: 80 }, 0.02, { axis: 0 }, seeded(23));
+    expect(fell.game.over).toBe(true);
+    expect(fell.events.some((e) => e.kind === 'fall')).toBe(true);
+  });
+});
+
+describe('flappy wing (Flatterflug)', () => {
+  it('hovers gently until the first flap, then launches pipes and scores gates with progressive stages', () => {
+    const g0 = newFlappyGame();
+    expect(g0.launched).toBe(false);
+    expect(g0.pipes).toHaveLength(0);
+
+    // Idle hover before first tap does not crash or launch
+    const idle = stepFlappy(g0, 0.02, seeded(31));
+    expect(idle.game.launched).toBe(false);
+    expect(idle.game.over).toBe(false);
+
+    // First flap launches flight and spawns initial pipes
+    const { game: launched, flapped } = flapBird(idle.game, seeded(32));
+    expect(flapped).toBe(true);
+    expect(launched.launched).toBe(true);
+    expect(launched.vy).toBeLessThan(0);
+    expect(launched.pipes.length).toBeGreaterThanOrEqual(3);
+
+    // Progressive stage thresholds & difficulty scaling
+    expect(flappyStageForScore(0)).toBe(1);
+    expect(flappyStageForScore(5)).toBe(2);
+    expect(flappyStageForScore(12)).toBe(3);
+    expect(flappyStageSpec(3).speed).toBeGreaterThan(flappyStageSpec(1).speed);
+    expect(flappyStageSpec(3).gapH).toBeLessThan(flappyStageSpec(1).gapH);
+    expect(flappyStageSpec(3).oscChance).toBeGreaterThan(0);
+
+    // Passing the 5th gate scores +1, picks up star, and triggers Stage 2
+    const gatePipe = {
+      id: 7,
+      x: BIRD_X - PIPE_W / 2 + 0.2,
+      gapY: 46,
+      baseGapY: 46,
+      gapH: 31,
+      passed: false,
+      oscAmp: 0,
+      oscSpeed: 1.5,
+      oscPhase: 0,
+      hasStar: true,
+      starCollected: false,
+    };
+    const passRes = stepFlappy({ ...launched, y: 46, vy: 0, score: 4, stage: 1, pipes: [gatePipe] }, 0.02, seeded(33));
+    expect(passRes.events.some((e) => e.kind === 'star')).toBe(true);
+    expect(passRes.events.some((e) => e.kind === 'pass')).toBe(true);
+    expect(passRes.events.some((e) => e.kind === 'stageUp' && e.stage === 2)).toBe(true);
+    expect(passRes.game.score).toBe(5);
+    expect(passRes.game.stage).toBe(2);
+    expect(passRes.game.stars).toBe(1);
+  });
+
+  it('crashes on pipe impact and on touching the ground', () => {
+    const { game: launched } = flapBird(newFlappyGame(), seeded(41));
+
+    // Pipe collision (bird flies straight into top pipe body)
+    const wallPipe = {
+      id: 8,
+      x: BIRD_X - 2,
+      gapY: 65,
+      baseGapY: 65,
+      gapH: 26,
+      passed: false,
+      oscAmp: 0,
+      oscSpeed: 1,
+      oscPhase: 0,
+    };
+    const hitPipe = stepFlappy({ ...launched, y: 20, vy: 0, pipes: [wallPipe] }, 0.016, seeded(42));
+    expect(hitPipe.game.over).toBe(true);
+    expect(hitPipe.events.some((e) => e.kind === 'crash')).toBe(true);
+
+    // Ground collision
+    const hitGround = stepFlappy({ ...launched, y: GROUND_Y - 1, vy: 50, pipes: [] }, 0.02, seeded(43));
+    expect(hitGround.game.over).toBe(true);
+    expect(hitGround.events.some((e) => e.kind === 'crash')).toBe(true);
+  });
+});
+
+describe('little things (Kleine Dinge)', () => {
+  it('packs non-overlapping items inside every silhouette and guarantees all requested targets exist', () => {
+    for (let s = 1; s <= SILHOUETTE_ORDER.length; s++) {
+      const spec = thingsStageSpec(s);
+      expect(insideSilhouette(spec.silhouette, 0, 0)).toBe(true);
+      const g = newThingsGame(s, seeded(100 + s));
+      expect(g.items.length).toBeGreaterThanOrEqual(18);
+      expect(g.stageGoal).toBeGreaterThanOrEqual(3);
+
+      // Every requested target kind has at least `total` instances in the collage
+      for (const tg of g.targets) {
+        const count = g.items.filter((it) => it.kind === tg.kind).length;
+        expect(count).toBeGreaterThanOrEqual(tg.total);
+      }
+
+      // No two items overlap noticeably
+      for (let i = 0; i < g.items.length; i++) {
+        for (let j = i + 1; j < g.items.length; j++) {
+          const a = g.items[i];
+          const b = g.items[j];
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.r + b.r);
+        }
+      }
+    }
+  });
+
+  it('scores matches with combo, supports hints, completes a silhouette, and advances forever', () => {
+    let g = newThingsGame(1, seeded(201));
+    expect(g.silhouette).toBe('heart');
+
+    // Hint points directly to an active unfound target
+    const hinted = requestHint(g);
+    expect(hinted.item).not.toBeNull();
+    expect(hinted.game.hintsUsed).toBe(1);
+    expect(hinted.game.hintItemId).toBe(hinted.item?.id);
+    g = hinted.game;
+
+    // Tapping empty margin misses and resets combo without ending game
+    const miss = tapThing(g, 1, 1);
+    expect(miss.kind).toBe('miss');
+    expect(miss.game.combo).toBe(0);
+
+    // Find every visible target until the silhouette completes
+    let guard = 0;
+    while (!g.stageComplete && guard < 40) {
+      guard++;
+      const active = visibleTargets(g);
+      const targetItem = g.items.find((it) => !it.found && it.kind === active[0].kind)!;
+      const res = tapThing(g, targetItem.x, targetItem.y);
+      expect(res.kind).toBe('found');
+      g = res.game;
+    }
+
+    expect(g.stageComplete).toBe(true);
+    expect(g.stageFound).toBe(g.stageGoal);
+    expect(g.score).toBeGreaterThanOrEqual(g.stageGoal * 100 + 250);
+
+    // Advancing moves to Level 2 (Cat) while keeping total score & denser collage
+    const g2 = advanceThingsStage(g, seeded(202));
+    expect(g2.stage).toBe(2);
+    expect(g2.silhouette).toBe('cat');
+    expect(g2.score).toBe(g.score);
+    expect(g2.stageComplete).toBe(false);
+    expect(thingsStageSpec(4).itemCount).toBeGreaterThan(thingsStageSpec(1).itemCount);
   });
 });

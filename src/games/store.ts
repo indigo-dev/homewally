@@ -7,8 +7,22 @@ import { dayKey } from '../lib/dates';
  * player, and who played last.
  */
 
-export type GameId = 'mines' | 'tiles' | 'gems' | 'minigolf' | 'paddle' | 'rockets' | 'pool' | 'bricks';
-export const GAME_IDS: GameId[] = ['mines', 'tiles', 'gems', 'minigolf', 'paddle', 'rockets', 'pool', 'bricks'];
+export type GameId =
+  'mines' | 'tiles' | 'gems' | 'minigolf' | 'paddle' | 'rockets' | 'pool' | 'bricks' | 'pinball' | 'hopper' | 'flappy' | 'things';
+export const GAME_IDS: GameId[] = [
+  'mines',
+  'tiles',
+  'gems',
+  'minigolf',
+  'paddle',
+  'rockets',
+  'pool',
+  'bricks',
+  'pinball',
+  'hopper',
+  'flappy',
+  'things',
+];
 
 export interface GamesSettings {
   enabled: boolean;
@@ -48,6 +62,10 @@ export type BrickTheme = 'arcade' | 'neon' | 'pastel' | 'sunset';
 export type RocketTheme = 'night' | 'desert' | 'arctic' | 'cyber';
 export type PoolTheme = 'emerald' | 'tournament' | 'neon' | 'slate';
 export type MinigolfTheme = 'modern' | 'club' | 'dune' | 'night';
+export type PinballTheme = 'arcade' | 'neon' | 'cosmic' | 'sunset';
+export type HopperTheme = 'meadow' | 'notebook' | 'space' | 'candy';
+export type FlappyTheme = 'day' | 'sunset' | 'night' | 'neon';
+export type ThingsTheme = 'paper' | 'linen' | 'midnight' | 'pastel';
 
 export const MINE_THEMES: readonly MineTheme[] = ['classic', 'meadow', 'ocean', 'volcano'];
 export const TILE_THEMES: readonly TileTheme[] = ['classic', 'night', 'nature', 'ocean'];
@@ -57,6 +75,10 @@ export const BRICK_THEMES: readonly BrickTheme[] = ['arcade', 'neon', 'pastel', 
 export const ROCKET_THEMES: readonly RocketTheme[] = ['night', 'desert', 'arctic', 'cyber'];
 export const POOL_THEMES: readonly PoolTheme[] = ['emerald', 'tournament', 'neon', 'slate'];
 export const MINIGOLF_THEMES: readonly MinigolfTheme[] = ['modern', 'club', 'dune', 'night'];
+export const PINBALL_THEMES: readonly PinballTheme[] = ['arcade', 'neon', 'cosmic', 'sunset'];
+export const HOPPER_THEMES: readonly HopperTheme[] = ['meadow', 'notebook', 'space', 'candy'];
+export const FLAPPY_THEMES: readonly FlappyTheme[] = ['day', 'sunset', 'night', 'neon'];
+export const THINGS_THEMES: readonly ThingsTheme[] = ['paper', 'linen', 'midnight', 'pastel'];
 
 export interface GamesThemes {
   mines: MineTheme;
@@ -67,6 +89,10 @@ export interface GamesThemes {
   rockets: RocketTheme;
   pool: PoolTheme;
   minigolf: MinigolfTheme;
+  pinball: PinballTheme;
+  hopper: HopperTheme;
+  flappy: FlappyTheme;
+  things: ThingsTheme;
 }
 
 const pickTheme = <T extends string>(v: unknown, list: readonly T[], fallback: T): T =>
@@ -83,6 +109,10 @@ export function parseGamesThemes(raw: unknown): GamesThemes {
     rockets: pickTheme(v.rockets, ROCKET_THEMES, 'night'),
     pool: v.pool === 'burgundy' ? 'emerald' : pickTheme(v.pool, POOL_THEMES, 'emerald'),
     minigolf: pickTheme(v.minigolf, MINIGOLF_THEMES, 'modern'),
+    pinball: pickTheme(v.pinball, PINBALL_THEMES, 'arcade'),
+    hopper: pickTheme(v.hopper, HOPPER_THEMES, 'meadow'),
+    flappy: pickTheme(v.flappy, FLAPPY_THEMES, 'day'),
+    things: pickTheme(v.things, THINGS_THEMES, 'paper'),
   };
 }
 

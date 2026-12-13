@@ -374,6 +374,10 @@ describe('full backup export & import', () => {
       rockets: 'desert',
       pool: 'slate',
       minigolf: 'night',
+      pinball: 'neon',
+      hopper: 'space',
+      flappy: 'sunset',
+      things: 'midnight',
     });
     m.soundsMod.updateSoundSettings({ volume: 0.75, reminderMinutes: 10, reminderSpeak: true, quietFrom: 22 });
     m.powerMod.updatePowerSettings({ sleepEnabled: true, sleepMinutes: 8, trigger: 'silence', method: 'dim', wakeOnSound: true });
@@ -449,6 +453,10 @@ describe('full backup export & import', () => {
       rockets: 'desert',
       pool: 'slate',
       minigolf: 'night',
+      pinball: 'neon',
+      hopper: 'space',
+      flappy: 'sunset',
+      things: 'midnight',
     });
     expect(target.soundsMod.soundSettings.get()).toMatchObject({ volume: 0.75, reminderMinutes: 10, reminderSpeak: true, quietFrom: 22 });
     expect(target.powerMod.powerSettings.get()).toMatchObject({
@@ -538,6 +546,10 @@ describe('full backup export & import', () => {
       rockets: 'night',
       pool: 'emerald',
       minigolf: 'modern',
+      pinball: 'arcade',
+      hopper: 'meadow',
+      flappy: 'day',
+      things: 'paper',
     });
     expect(m.voiceMod.getVoiceSettings()).toEqual({
       provider: 'gemini',
