@@ -3,7 +3,7 @@ import { useGamesSettings } from '../games/store';
 import { useStore } from '../store';
 import { externalWappIconName, Icon } from './Icon';
 import { arrayOf, persisted, usePersisted } from '../lib/persisted';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import { t, useLanguage } from '../i18n';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -58,7 +58,7 @@ const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['weather', '⛅'],
   ['frame', '🖼️'],
   ['games', '🎲'],
-  ...(isNative ? [['apps', '📱'] as [BuiltInModuleId, string]] : []),
+  ...(capabilities.appLauncher ? [['apps', '📱'] as [BuiltInModuleId, string]] : []),
 ];
 
 export const MODULES: { id: BuiltInModuleId; label: string; icon: string }[] = MODULE_ICONS.map(([id, icon]) => ({

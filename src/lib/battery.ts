@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { getBattery, isNative, onBatteryChanged, type BatteryStatus } from '../native/launcher';
+import { capabilities } from '../native/platform';
+import { getBattery, onBatteryChanged, type BatteryStatus } from '../native/launcher';
 export type { BatteryStatus };
 import { arrayOf, isRecord, persisted, usePersisted } from './persisted';
 
@@ -77,7 +78,7 @@ const getLiveStatus = () => currentStatus;
  */
 export function useBatteryMonitor(): void {
   useEffect(() => {
-    if (!isNative) return;
+    if (!capabilities.battery) return;
     const poll = () => {
       void getBattery().then((s) => {
         if (s) setLiveStatus(s);

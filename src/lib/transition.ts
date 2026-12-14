@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom';
-import { isNative } from '../native/launcher';
+import { platform } from '../native/platform';
 /** The app always cross-fades – between the areas and inside them ("Bewegung reduzieren" switches it off). */
 
 interface VT {
@@ -40,7 +40,7 @@ function run(update: () => void, { scope, dir = 1, axis = 'y' }: Options): boole
   const doc = document as VTDocument;
   // On Android WebView (especially 32-bit renderers on high-DPI tablets), ViewTransition
   // allocates full-viewport GPU snapshot textures on every switch; use lightweight CSS/WAAPI fades instead.
-  if (isNative) return false;
+  if (platform === 'android') return false;
   // hidden page (screen off, other tab): nobody sees it, and the browser would stall the transition.
   // A transition that is still running is not interrupted by a small one inside the area.
   if (reduce || document.visibilityState !== 'visible' || !doc.startViewTransition) return false;

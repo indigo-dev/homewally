@@ -1,6 +1,6 @@
-import { CapacitorHttp } from '@capacitor/core';
+import { nativeRequest } from '../native/http';
 import pkg from '../../package.json';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import type { JourneyLeg, LiveDeparture, LiveJourney, PlaceSearchResult, TransitProduct } from './departures';
 import { isRecord } from './persisted';
 import { decodeGooglePolyline } from './roadRouting';
@@ -44,11 +44,11 @@ function timestamp(value: unknown): string | undefined {
 
 export async function transitRequest(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
   const url = `${TRANSIT_API}/${path}?${new URLSearchParams(params)}`;
-  if (isNative) {
+  if (capabilities.nativeHttp) {
     signal?.throwIfAborted();
-    const res = await CapacitorHttp.get({
+    const res = await nativeRequest('get', {
       url,
-      headers: { Accept: 'application/json', 'User-Agent': `HomeWally/${pkg.version} (+https://github.com/indigo-dev/homewally)` },
+      headers: { Accept: 'application/json', 'User-Agent': `HomeWally/${pkg.version} (+https://homewally-privacy.web.app/)` },
       responseType: 'json',
       connectTimeout: 10_000,
       readTimeout: 10_000,

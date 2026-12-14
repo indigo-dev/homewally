@@ -38,7 +38,7 @@ describe('speech voice selection & native bridge', () => {
     vi.doMock('@capacitor/core', () => ({
       registerPlugin: () => pluginMock,
     }));
-    vi.doMock('./launcher', () => ({ isNative: true }));
+    vi.doMock('./platform', () => ({ capabilities: { nativeSpeech: true } }));
 
     const { updateVoiceSettings } = await import('../voice/settings');
     updateVoiceSettings({ ttsVoice: 'de-de-x-deb-local' });

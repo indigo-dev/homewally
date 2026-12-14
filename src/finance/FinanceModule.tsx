@@ -15,6 +15,7 @@ import {
   completeChore,
   defaultFinanceFeature,
   expenseBalances,
+  suggestedSettlements,
   expenseGroupKey,
   financeStore,
   nextAllowanceForPlan,
@@ -36,8 +37,6 @@ import {
   type FinancePerson,
   type ResolvedExpenseGroup,
 } from '../lib/finance';
-import { proxyOf } from '../lib/events';
-import { formatSplidCode, SplidSyncError, syncSplidGroup, type SplidErrorCode } from '../lib/splid';
 import { onFinanceTabRequest } from '../lib/financeNav';
 import { haptic } from '../lib/haptics';
 import { uid } from '../lib/id';
@@ -46,7 +45,6 @@ import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
 import { softly } from '../lib/transition';
 import { useMiniApps } from '../modules/miniAppsStore';
-import { isNative } from '../native/launcher';
 import { useStore } from '../store';
 import type { Member } from '../types';
 import './finance.css';
@@ -1138,7 +1136,7 @@ function Expenses({
   groupModal: ResolvedExpenseGroup | 'new' | null;
   setGroupModal: (val: ResolvedExpenseGroup | 'new' | null) => void;
 }) {
-  const { members, memberById, config } = useStore();
+  const { members, memberById } = useStore();
   const data = usePersisted(financeStore);
   const { expenses } = data;
 
@@ -1148,10 +1146,6 @@ function Expenses({
     settlement: boolean;
   } | null>(null);
   const [historyGroupKey, setHistoryGroupKey] = useState<string | null>(null);
-  const [syncingGroupId, setSyncingGroupId] = useState<string | null>(null);
-  const [syncMessage, setSyncMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-
-  const proxy = useMemo(() => proxyOf(config.settings), [config.settings]);
   const filterSet = useMemo(() => (filterMemberIds.length > 0 ? new Set(filterMemberIds) : null), [filterMemberIds]);
 
   const person = (ref: FinancePerson): Member =>
@@ -1161,64 +1155,6 @@ function Expenses({
       avatar: { type: 'initials' },
       color: 'var(--accent)',
     };
-
-  const splidErrorText = (code: SplidErrorCode): string => t(`finance.splidErrors.${code}`);
-
-  const runSplidSync = async (inviteCode: string, icon?: string, customMemberIds?: string[], existingGroupId?: string) => {
-    setSyncMessage(null);
-    setSyncingGroupId(existingGroupId ?? '__new__');
-    try {
-      const result = await syncSplidGroup(inviteCode, proxy, members, t('finance.settlement'));
-      const prefix = `splid:${result.link.groupId}:`;
-      // Auto-collect matched family member IDs from synced expenses if none explicitly provided
-      const matchedIds = new Set<string>(customMemberIds ?? []);
-      if (matchedIds.size === 0) {
-        for (const exp of result.expenses) {
-          if (exp.payer.memberId) matchedIds.add(exp.payer.memberId);
-          for (const p of exp.participants) if (p.memberId) matchedIds.add(p.memberId);
-        }
-      }
-      financeStore.set((cur) => {
-        const curGroups = cur.groups ?? [];
-        const prev = curGroups.find((g) => g.splidGroupId === result.link.groupId);
-        const mergedGroup: ExpenseGroup = {
-          id: prev?.id ?? 'splid:' + result.link.groupId,
-          name: prev?.name || result.link.groupName,
-          icon: icon || prev?.icon || '💶',
-          memberIds:
-            customMemberIds && customMemberIds.length > 0 ? customMemberIds : prev?.memberIds.length ? prev.memberIds : [...matchedIds],
-          splidGroupId: result.link.groupId,
-          splidInviteCode: result.link.inviteCode,
-          lastSync: result.link.lastSync,
-        };
-        return {
-          ...cur,
-          expenses: [...cur.expenses.filter((item) => !item.id.startsWith(prefix)), ...result.expenses],
-          splidGroups: [...cur.splidGroups.filter((g) => g.groupId !== result.link.groupId), result.link],
-          groups: [...curGroups.filter((g) => g.splidGroupId !== result.link.groupId && g.id !== mergedGroup.id), mergedGroup],
-        };
-      });
-      saved();
-      setSyncMessage({
-        kind: 'ok',
-        text:
-          result.skipped > 0
-            ? t('finance.splidSyncedSkipped', {
-                n: result.expenses.length,
-                group: result.link.groupName,
-                skipped: result.skipped,
-              })
-            : t('finance.splidSynced', { n: result.expenses.length, group: result.link.groupName }),
-      });
-      return true;
-    } catch (err) {
-      const code: SplidErrorCode = err instanceof SplidSyncError ? err.code : 'unknown';
-      setSyncMessage({ kind: 'err', text: splidErrorText(code) });
-      return false;
-    } finally {
-      setSyncingGroupId(null);
-    }
-  };
 
   // Build rich group cards with entries, full participant lists, and balances
   const groupCards = useMemo(() => {
@@ -1292,24 +1228,13 @@ function Expenses({
 
   return (
     <>
-      {syncMessage && !groupModal && (
-        <div className={`fin-splid-banner ${syncMessage.kind === 'err' ? 'is-err' : 'is-ok'}`} role="status">
-          <span>{syncMessage.text}</span>
-          <button type="button" className="btn fin-btn-sm" onClick={() => setSyncMessage(null)}>
-            ×
-          </button>
-        </div>
-      )}
-
       {visibleCards.length > 0 ? (
         <div className="fin-groups-stack">
           {visibleCards.map(({ group, allBalances, participantMembers, total, expenseCount, maxAbsBalance }) => {
             const displayBalances = filterSet
               ? allBalances.filter((b) => b.person.memberId && filterSet.has(b.person.memberId))
               : allBalances;
-            const isSplid = Boolean(group.splidId && group.inviteCode);
-            const isSyncing = Boolean(group.splidId && syncingGroupId === group.splidId);
-            const canSettle = participantMembers.length >= 2 || members.length >= 2;
+            const canSettle = participantMembers.length >= 2 || (!group.memberIds.length && members.length >= 2);
 
             return (
               <section key={group.key} className="fin-group-card">
@@ -1321,7 +1246,6 @@ function Expenses({
                     <div className="fin-group-title-wrap">
                       <div className="fin-group-title-row">
                         <h3>{group.name || t('finance.household')}</h3>
-                        {isSplid && <span className="fin-pill accent">Splid · {formatSplidCode(group.inviteCode!)}</span>}
                       </div>
                       <div className="fin-group-meta">
                         {participantMembers.length > 0 && <AvatarStack members={participantMembers} size={24} />}
@@ -1333,25 +1257,6 @@ function Expenses({
 
                   {/* In-Group Actions */}
                   <div className="fin-group-actions">
-                    {isSplid && (
-                      <button
-                        type="button"
-                        className={`btn fin-icon-btn ${isSyncing ? 'is-spinning' : ''}`}
-                        disabled={syncingGroupId !== null}
-                        title={
-                          group.lastSync
-                            ? t('finance.splidLastSync', {
-                                time: fmt(new Date(group.lastSync), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-                              })
-                            : t('finance.splidRefreshNow')
-                        }
-                        aria-label={t('finance.splidRefreshNow')}
-                        onClick={() => void runSplidSync(group.inviteCode!, group.icon, group.memberIds, group.splidId!)}
-                      >
-                        <GlyphIcon name="refresh" glyph="↻" />
-                      </button>
-                    )}
-
                     <button
                       type="button"
                       className="btn fin-btn-sm"
@@ -1372,7 +1277,7 @@ function Expenses({
                           setEditor({ group, settlement: true });
                         }}
                       >
-                        {t('finance.paymentShort')}
+                        {t('finance.settleNow')}
                       </button>
                     )}
 
@@ -1441,21 +1346,10 @@ function Expenses({
         />
       )}
 
-      {/* Create / Edit Group Dialog (Local vs. Splid + Icon + Participants) */}
       {groupModal && (
         <GroupEditorModal
           initial={groupModal === 'new' ? undefined : groupModal}
           members={members}
-          busy={syncingGroupId !== null}
-          message={syncMessage}
-          hasProxy={!!proxy.url.trim()}
-          onSyncSplid={async (code, icon, memberIds) => {
-            const ok = await runSplidSync(code, icon, memberIds);
-            if (ok) {
-              setGroupModal(null);
-              setSyncMessage(null);
-            }
-          }}
           onSaveLocal={(draft, previousName) => {
             financeStore.set((cur) => {
               const curGroups = cur.groups ?? [];
@@ -1464,7 +1358,9 @@ function Expenses({
               const nextExpenses =
                 previousName !== undefined && previousName !== draft.name
                   ? cur.expenses.map((e) =>
-                      !e.splidGroupId && !e.id.startsWith('splid:') && e.group === previousName ? { ...e, group: draft.name } : e,
+                      expenseGroupKey(e) === (draft.groupId ? 'group:' + draft.groupId : 'local:' + previousName)
+                        ? { ...e, group: draft.name }
+                        : e,
                     )
                   : cur.expenses;
               return { ...cur, groups: nextGroups, expenses: nextExpenses };
@@ -1475,8 +1371,7 @@ function Expenses({
           onDelete={(grp) => {
             financeStore.set((cur) => ({
               ...cur,
-              groups: (cur.groups ?? []).filter((g) => g.id !== grp.id && (grp.splidId ? g.splidGroupId !== grp.splidId : true)),
-              splidGroups: grp.splidId ? cur.splidGroups.filter((l) => l.groupId !== grp.splidId) : cur.splidGroups,
+              groups: (cur.groups ?? []).filter((g) => g.id !== grp.id),
               expenses: cur.expenses.filter((e) => expenseGroupKey(e) !== grp.key),
             }));
             saved();
@@ -1484,7 +1379,6 @@ function Expenses({
           }}
           onClose={() => {
             setGroupModal(null);
-            setSyncMessage(null);
           }}
         />
       )}
@@ -1515,7 +1409,7 @@ function Expenses({
             const entry: Expense = {
               ...draft,
               group: editor.group.name,
-              splidGroupId: editor.group.splidId ?? null,
+              groupId: editor.group.groupId,
             };
             financeStore.set((cur) => ({ ...cur, expenses: [...cur.expenses.filter((item) => item.id !== entry.id), entry] }));
             saved();
@@ -1531,53 +1425,37 @@ function Expenses({
 function GroupEditorModal({
   initial,
   members,
-  busy,
-  message,
-  hasProxy,
-  onSyncSplid,
   onSaveLocal,
   onDelete,
   onClose,
 }: {
   initial?: ResolvedExpenseGroup;
   members: readonly Member[];
-  busy: boolean;
-  message: { kind: 'ok' | 'err'; text: string } | null;
-  hasProxy: boolean;
-  onSyncSplid: (inviteCode: string, icon: string, memberIds: string[]) => Promise<void>;
   onSaveLocal: (group: ExpenseGroup, previousName?: string) => void;
   onDelete: (group: ResolvedExpenseGroup) => void;
   onClose: () => void;
 }) {
   const isNew = !initial;
-  const isExistingSplid = Boolean(initial?.splidId);
-  const [kind, setKind] = useState<'local' | 'splid'>(isExistingSplid ? 'splid' : 'local');
   const [icon, setIcon] = useState(initial?.icon ?? '🏠');
   const [name, setName] = useState(initial?.name ?? '');
-  const [inviteCode, setInviteCode] = useState(initial?.inviteCode ?? '');
   const [memberIds, setMemberIds] = useState<string[]>(() => (initial ? [...initial.memberIds] : members.map((m) => m.id)));
   const [askDelete, setAskDelete] = useState(false);
 
   const toggleMember = (id: string) => setMemberIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   const title = t(isNew ? 'finance.createGroupTitle' : 'finance.editGroupTitle');
-  const canSave = kind === 'splid' ? (isExistingSplid ? true : inviteCode.trim().length >= 6) : name.trim().length > 0;
+  const canSave = name.trim().length > 0;
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!canSave || busy) return;
-    if (kind === 'splid' && !isExistingSplid) {
-      await onSyncSplid(inviteCode, icon, memberIds);
-      return;
-    }
+    if (!canSave) return;
+    const id = initial?.stored?.id ?? uid();
     const groupObj: ExpenseGroup = {
-      id: initial?.stored?.id ?? (initial?.splidId ? 'splid:' + initial.splidId : uid()),
+      id,
       name: name.trim() || initial?.name || '',
       icon,
       memberIds,
-      ...(initial?.splidId ? { splidGroupId: initial.splidId } : {}),
-      ...(initial?.inviteCode ? { splidInviteCode: initial.inviteCode } : {}),
-      ...(initial?.lastSync ? { lastSync: initial.lastSync } : {}),
+      groupId: initial ? (initial.groupId ?? undefined) : id,
     };
     onSaveLocal(groupObj, initial?.name);
   };
@@ -1586,29 +1464,6 @@ function GroupEditorModal({
     <Modal onClose={onClose} label={title}>
       <form className="modal finance-editor" onSubmit={(e) => void submit(e)}>
         <h2>{title}</h2>
-
-        {isNew && (
-          <div className="segmented" role="tablist" aria-label={t('finance.groupTypeLabel')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={kind === 'local'}
-              className={kind === 'local' ? 'active' : ''}
-              onClick={() => setKind('local')}
-            >
-              {t('finance.groupTypeLocal')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={kind === 'splid'}
-              className={kind === 'splid' ? 'active' : ''}
-              onClick={() => setKind('splid')}
-            >
-              {t('finance.groupTypeSplid')}
-            </button>
-          </div>
-        )}
 
         <fieldset>
           <legend>{t('finance.groupIconLabel')}</legend>
@@ -1627,46 +1482,18 @@ function GroupEditorModal({
           </div>
         </fieldset>
 
-        {kind === 'local' || isExistingSplid ? (
-          <div className="finance-fields">
-            <label>
-              {t('finance.groupNameLabel')}
-              <input
-                type="text"
-                value={name}
-                placeholder={t('finance.groupNamePlaceholder')}
-                onChange={(e) => setName(e.target.value)}
-                required={!isExistingSplid}
-              />
-            </label>
-          </div>
-        ) : (
-          <div className="fin-splid-connect-box">
-            <div className="fin-tl-title-row">
-              <span className="muted small">{t('finance.splidModalHint')}</span>
-              <span className={`fin-pill ${isNative || hasProxy ? 'ok' : 'danger'}`}>
-                {t(isNative ? 'finance.splidModeNative' : hasProxy ? 'finance.splidModeProxy' : 'finance.splidModeNoProxy')}
-              </span>
-            </div>
+        <div className="finance-fields">
+          <label>
+            {t('finance.groupNameLabel')}
             <input
               type="text"
-              value={inviteCode}
-              placeholder={t('finance.splidCodePlaceholder')}
-              aria-label={t('finance.splidCodeLabel')}
-              autoComplete="off"
-              spellCheck={false}
-              className="fin-splid-code-input"
-              onChange={(e) => setInviteCode(e.target.value)}
+              value={name}
+              placeholder={t('finance.groupNamePlaceholder')}
+              onChange={(e) => setName(e.target.value)}
               required
             />
-            {message && (
-              <div className={`fin-splid-banner ${message.kind === 'err' ? 'is-err' : 'is-ok'}`} role="status">
-                <span>{message.text}</span>
-              </div>
-            )}
-          </div>
-        )}
-
+          </label>
+        </div>
         {members.length > 0 && (
           <fieldset>
             <legend>{t('finance.groupMembersLabel')}</legend>
@@ -1676,7 +1503,7 @@ function GroupEditorModal({
 
         <FormButtons
           onClose={onClose}
-          disabled={!canSave || busy}
+          disabled={!canSave}
           extra={
             initial && (
               <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>
@@ -1797,7 +1624,7 @@ function ExpenseEditor({
     return map;
   }, [entry, groupEntries]);
 
-  // Prioritize this group's configured members (plus any external Splid participants in this group)
+  // Keep historical participants available even after a member was removed.
   const people = useMemo(() => {
     const all = new Map<string, Member>();
     const groupMemberList = group.memberIds.length > 0 ? members.filter((m) => group.memberIds.includes(m.id)) : members;
@@ -1813,12 +1640,16 @@ function ExpenseEditor({
     return [...all.values()];
   }, [group.memberIds, knownRefs, members]);
 
-  const [amount, setAmount] = useState(entry ? String(entry.cents / 100) : '');
+  const [proposal] = useState(() => (!entry && settlement ? suggestedSettlements(expenseBalances(groupEntries))[0] : undefined));
+  const [amount, setAmount] = useState(entry ? String(entry.cents / 100) : proposal ? String(proposal.cents / 100) : '');
   const [label, setLabel] = useState(entry?.title ?? (settlement ? t('finance.paymentShort') : ''));
   const [date, setDate] = useState(entry?.date ?? todayDate);
-  const [payer, setPayer] = useState(entry?.payer.memberId ?? entry?.payer.id ?? people[0]?.id ?? '');
+  const [payer, setPayer] = useState(
+    entry?.payer.memberId ?? entry?.payer.id ?? proposal?.from.memberId ?? proposal?.from.id ?? people[0]?.id ?? '',
+  );
   const [splits, setSplits] = useState(
-    entry?.participants.map((p) => p.memberId ?? p.id) ?? (settlement ? [] : people.map((member) => member.id)),
+    entry?.participants.map((p) => p.memberId ?? p.id) ??
+      (proposal ? [proposal.to.memberId ?? proposal.to.id] : settlement ? [] : people.map((m) => m.id)),
   );
   const [remove, setRemove] = useState(false);
 

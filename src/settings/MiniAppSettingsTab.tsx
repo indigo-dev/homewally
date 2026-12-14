@@ -33,7 +33,8 @@ import { Avatar } from '../components/Avatar';
 import { pickLocalized } from '../modules/manifest';
 import { missingWappPermissions, setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../modules/miniAppsStore';
 import type { MiniAppSettingsPluginId } from '../modules/registry';
-import { isDefaultLauncher, isNative, openAndroidSettings } from '../native/launcher';
+import { capabilities } from '../native/platform';
+import { isDefaultLauncher, openAndroidSettings } from '../native/launcher';
 import { SymbolPicker } from '../shopping/SymbolPicker';
 import { useStore } from '../store';
 import { TimetableSettingsContent } from '../timetable/TimetableSettingsModal';
@@ -1015,7 +1016,7 @@ function FlatshareSettingsPlugin() {
 function AppsSettingsPlugin() {
   const [isHome, setIsHome] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!isNative) return;
+    if (!capabilities.appLauncher) return;
     const check = () => {
       isDefaultLauncher()
         .then(setIsHome)
@@ -1033,7 +1034,7 @@ function AppsSettingsPlugin() {
     };
   }, []);
 
-  if (!isNative) return null;
+  if (!capabilities.appLauncher) return null;
 
   return (
     <div className="form">

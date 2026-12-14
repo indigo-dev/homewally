@@ -71,62 +71,6 @@
     transform: translateZ(0);
   }
 
-  /* Anchor buttons (e.g. Splid link) must match <button class="btn"> pixel-for-pixel */
-  .finance-module a.btn,
-  .fin-splid-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    text-decoration: none;
-    color: var(--text);
-    box-sizing: border-box;
-    line-height: 1;
-    cursor: pointer;
-  }
-  .fin-splid-btn .ui-icon {
-    width: 16px;
-    height: 16px;
-  }
-  .fin-splid-banner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 12px 16px;
-    border-radius: var(--radius);
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-    border: 1px solid var(--line);
-  }
-  .fin-splid-banner.is-ok {
-    background: color-mix(in srgb, var(--ok) 12%, var(--surface));
-    border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
-  }
-  .fin-splid-banner.is-err {
-    background: color-mix(in srgb, var(--danger) 12%, var(--surface));
-    border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
-  }
-  .fin-splid-meta {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    font-size: 0.88rem;
-  }
-  .fin-splid-input-row {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .fin-splid-input-row input {
-    flex: 1;
-    min-width: 180px;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-weight: 700;
-  }
-
   /* ── Allowance Spotlight Hero ── */
   .fin-allowance-hero {
     display: flex;
@@ -412,23 +356,6 @@
     margin: 0;
     font-size: 0.98rem;
   }
-  .fin-splid-connect-box {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .fin-splid-code-input {
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-weight: 700;
-  }
-
-  @keyframes fin-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
   /* ── Hero KPI Strip ── */
   .fin-kpi-grid {
     display: grid;
@@ -1235,10 +1162,6 @@
         border-color 180ms ease,
         color 180ms ease,
         width 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    .fin-icon-btn.is-spinning .ui-icon,
-    .fin-icon-btn.is-spinning .ui-glyph {
-      animation: fin-spin 0.9s linear infinite;
     }
   }
 }

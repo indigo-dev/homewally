@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => true },
+  Capacitor: { getPlatform: () => 'android' },
   CapacitorHttp: { get: vi.fn() },
   registerPlugin: () => ({
     consumeRecoveryStart: mocks.recovery,

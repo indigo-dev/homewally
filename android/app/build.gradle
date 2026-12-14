@@ -51,6 +51,8 @@ repositories {
 }
 
 dependencies {
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-appcheck-playintegrity'
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation files('libs/sherpa-onnx-2.0.3.aar')
     implementation "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"

@@ -24,6 +24,8 @@ export function parseWappsCatalog(raw: unknown): CatalogWapp[] {
     const name = `${manifest.id}-${manifest.version}`;
     const category = WAPP_CATEGORIES.find((key) => key === row.category);
     if (
+      row.official !== true ||
+      manifest.permissions.includes('network') ||
       !VERSION.test(manifest.version) ||
       typeof row.bytes !== 'number' ||
       !Number.isInteger(row.bytes) ||
@@ -41,7 +43,7 @@ export function parseWappsCatalog(raw: unknown): CatalogWapp[] {
       bytes: row.bytes,
       preview: row.preview,
       category,
-      official: row.official === true,
+      official: true,
     };
   });
 }
@@ -51,10 +53,6 @@ export const bundledWapp = (id: string) => bundledCatalog.find(({ manifest }) =>
 
 export function wappStoreUrl(path = '', base = document.baseURI): URL {
   return new URL(path, new URL('wapps/', base));
-}
-
-export function publicWappUrl(id: string): URL {
-  return new URL(`${encodeURIComponent(id)}/`, 'https://indigo-dev.github.io/homewally/wapps/');
 }
 
 async function parseCatalogPackage(entry: CatalogWapp, bytes: Uint8Array) {

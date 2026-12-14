@@ -2,15 +2,12 @@ import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 're
 import { dayKey, fmt, hourLabel } from '../lib/dates';
 import { locale, t } from '../i18n';
 import {
-  POLLEN_TYPES,
   airAt,
   aqiLevel,
   beaufort,
   deg,
   describe,
   fmtTime,
-  pollenLabel,
-  pollenLevel,
   pressureTrend,
   protectionWindow,
   uvLevel,
@@ -469,6 +466,12 @@ export function AirTile({ hour, data, when = null }: { hour: Hour; data: Weather
 }
 
 export function SunTile({ day, at }: { day: Day; at: Date }) {
+  if (!day.sunrise || !day.sunset)
+    return (
+      <Tile kind="sun" title={t('weather.sun')}>
+        <p>{t('weather.noSunTimes')}</p>
+      </Tile>
+    );
   const rise = new Date(day.sunrise).getTime();
   const set = new Date(day.sunset).getTime();
   const len = Math.max(1, set - rise);
@@ -479,7 +482,7 @@ export function SunTile({ day, at }: { day: Day; at: Date }) {
   const noonIso = `${day.date}T${String(noonDate.getHours()).padStart(2, '0')}:${String(noonDate.getMinutes()).padStart(2, '0')}`;
   const dayH = Math.floor(day.daylight / 3600);
   const dayM = String(Math.round((day.daylight % 3600) / 60)).padStart(2, '0');
-  const sunShare = day.daylight > 0 ? Math.min(100, Math.round((day.sunshine / day.daylight) * 100)) : 0;
+  const sunShare = day.sunshine !== null && day.daylight > 0 ? Math.min(100, Math.round((day.sunshine / day.daylight) * 100)) : 0;
   const remSec = up ? Math.max(0, Math.round((set - at.getTime()) / 1000)) : 0;
   const remH = Math.floor(remSec / 3600);
   const remM = String(Math.floor((remSec % 3600) / 60)).padStart(2, '0');
@@ -489,7 +492,9 @@ export function SunTile({ day, at }: { day: Day; at: Date }) {
       ? at.getTime() < rise
         ? t('weather.beforeSunrise')
         : t('weather.afterSunset')
-      : t('weather.sunshine', { h: hours1(day.sunshine) });
+      : day.sunshine === null
+        ? t('weather.daylightShort', { h: dayH, m: dayM })
+        : t('weather.sunshine', { h: hours1(day.sunshine) });
   return (
     <Tile kind="sun" title={t('weather.sun')}>
       <div className="wx-big">
@@ -522,20 +527,23 @@ export function SunTile({ day, at }: { day: Day; at: Date }) {
             {fmtTime(day.sunset)}
           </span>
         </div>
-        <div className="wx-sun-share" aria-hidden>
-          <div className="wx-viz-head">
-            <span>{t('weather.sunShare')}</span>
-            <span>
-              {hours1(day.sunshine)} h · {sunShare} %
+        {day.sunshine !== null && (
+          <div className="wx-sun-share" aria-hidden>
+            <div className="wx-viz-head">
+              <span>{t('weather.sunShare')}</span>
+              <span>
+                {hours1(day.sunshine)} h · {sunShare} %
+              </span>
+            </div>
+            <span className="wx-meter wx-meter-sun">
+              <i style={{ width: `${sunShare}%` }} />
             </span>
           </div>
-          <span className="wx-meter wx-meter-sun">
-            <i style={{ width: `${sunShare}%` }} />
-          </span>
-        </div>
+        )}
       </div>
       <p className="wx-tile-foot">
-        {t('weather.sunshine', { h: hours1(day.sunshine) })} · {t('weather.daylightShort', { h: dayH, m: dayM })}
+        {day.sunshine !== null && <>{t('weather.sunshine', { h: hours1(day.sunshine) })} · </>}
+        {t('weather.daylightShort', { h: dayH, m: dayM })}
       </p>
     </Tile>
   );
@@ -604,26 +612,8 @@ const POLLUTANT_LIMITS = [
   { key: 'o3', label: 'O₃', max: 180 },
 ] as const;
 
-export function QualityTile({
-  data,
-  hour,
-  day,
-  today,
-  when = null,
-}: {
-  data: WeatherData;
-  hour: Hour;
-  day: Day;
-  today: string;
-  when?: string | null;
-}) {
+export function QualityTile({ data, hour, when = null }: { data: WeatherData; hour: Hour; when?: string | null }) {
   const air = airAt(data.air, hour.time);
-  const pollenDay = data.pollen?.find((d) => d.date === day.date) ?? (day.date === today ? data.pollen?.[0] : undefined);
-  const flying = pollenDay
-    ? POLLEN_TYPES.map((x) => ({ ...x, level: pollenLevel(x.id, pollenDay.values[x.id]) }))
-        .filter((x) => x.level > 0)
-        .sort((a, b) => b.level - a.level)
-    : [];
   const q = air ? aqiLevel(air.aqi) : null;
   return (
     <Tile kind="quality" title={t('weather.aqi.title')} when={air && when ? when : null}>
@@ -657,20 +647,6 @@ export function QualityTile({
       ) : (
         <p className="wx-tile-line muted">{t('weather.aqi.unavailable')}</p>
       )}
-      <div className="wx-tile-foot wx-pollen-line">
-        <b>{t('weather.pollen')}:</b>{' '}
-        {!data.pollen
-          ? t('weather.pollenUnavailable')
-          : !pollenDay
-            ? '–'
-            : flying.length === 0
-              ? t('weather.noPollen')
-              : flying.map((x) => (
-                  <span key={x.id} className={`wx-pollen-tag pl-${x.level}`}>
-                    {x.label} {pollenLabel(x.level)}
-                  </span>
-                ))}
-      </div>
     </Tile>
   );
 }
@@ -705,7 +681,7 @@ export function Week({
           <>
             <span className="wx-wd-name">
               {dayLabel(d.date, today)}
-              <small>☀ {hours1(d.sunshine)} h</small>
+              {d.sunshine !== null && <small>☀ {hours1(d.sunshine)} h</small>}
             </span>
             <WxIcon code={d.code} className="wx-wd-icon" title={describe(d.code).text} />
             <span className={`wx-wd-rain ${d.rainProb >= 30 ? 'on' : ''}`}>

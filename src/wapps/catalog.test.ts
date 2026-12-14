@@ -61,7 +61,7 @@ import {
   updateBundledWappPermissions,
 } from '../modules/miniAppsStore';
 import { catalogModules } from './builtInCatalog';
-import { bundledCatalog, loadBundledWapp, parseWappsCatalog, publicWappUrl, wappStoreUrl } from './catalog';
+import { bundledCatalog, loadBundledWapp, parseWappsCatalog, wappStoreUrl } from './catalog';
 import { filterWappEntries, installedWappsInOrder, readWappEntries } from './entries';
 import { installProgressAt, randomInstallDurationMs } from './WappsStore';
 import { externalWappIconName } from '../components/Icon';
@@ -78,6 +78,8 @@ describe('included Wapps', () => {
   });
 
   it('rejects invalid metadata, duplicate IDs, unsafe cover paths and oversized packages', () => {
+    expect(() => parseWappsCatalog([{ ...sample, official: false }])).toThrow();
+    expect(() => parseWappsCatalog([{ ...sample, manifest: { ...sample.manifest, permissions: ['network'] } }])).toThrow();
     expect(sample.manifest).toMatchObject({ id: 'sample-wapp' });
     expect(() => parseWappsCatalog([{ ...sample, preview: '../sample-wapp.jpg' }])).toThrow();
     expect(() => parseWappsCatalog([{ ...sample, bytes: 2_000_001 }])).toThrow();
@@ -145,8 +147,7 @@ describe('included Wapps', () => {
     });
   });
 
-  it('shares the public preview and resolves local cover URLs under the app base', () => {
-    expect(publicWappUrl('timer').href).toBe('https://indigo-dev.github.io/homewally/wapps/timer/');
+  it('resolves local cover URLs under the app base', () => {
     expect(wappStoreUrl('previews/built-in/timer.jpg', 'https://example.test/homewally/').href).toBe(
       'https://example.test/homewally/wapps/previews/built-in/timer.jpg',
     );

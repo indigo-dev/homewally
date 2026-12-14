@@ -78,10 +78,10 @@ export function shouldKeepScreenAwake(opts: {
   power: PowerSettings;
   quietNow: boolean;
   asleep: boolean;
-  isNative: boolean;
+  powerSaving: boolean;
 }): boolean {
   if (!opts.keepAwake) return false;
-  if (!opts.isNative) return true;
+  if (!opts.powerSaving) return true;
   if (opts.quietNow && opts.power.sleepInQuietHours) return false;
   if (opts.power.sleepEnabled && opts.asleep && opts.power.method === 'screenOff') return false;
   return true;
@@ -92,7 +92,7 @@ export function shouldKeepScreenAwake(opts: {
  * Automatically pauses wake-word detection during quiet hours and releases the CPU wake lock at night.
  */
 export function computeWakeServiceConfig(opts: {
-  isNative: boolean;
+  wakeService: boolean;
   hasApiKey: boolean;
   wakeWord: boolean;
   keepAwake: boolean;
@@ -100,7 +100,7 @@ export function computeWakeServiceConfig(opts: {
   quietNow: boolean;
   testSessionId?: string | null;
 }): WakeWordOptions | null {
-  if (!opts.isNative) return null;
+  if (!opts.wakeService) return null;
   if (opts.testSessionId && !opts.quietNow) {
     return {
       wakeWord: true,

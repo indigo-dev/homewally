@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "my-Wapp",
+  "id": "my-wapp",
   "version": "1.0.0",
   "name": {
     "de": "Meine Wapp",
@@ -15,7 +15,8 @@
   "entry": "app.html",
   "hasSettings": true,
   "permissions": ["storage"],
-  "allowedHosts": [],
+  "category": "utilities",
+  "preview": "preview.jpg",
   "widget": {
     "title": {
       "de": "Meine Wapp",

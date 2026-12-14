@@ -19,7 +19,7 @@ import { playSound } from '../lib/sounds';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps, type InstalledMiniApp, type MiniAppsState } from '../modules/miniAppsStore';
 import { BUILTIN_MINI_APP_DEFS, isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import { useStore } from '../store';
 import { buildPreviewDashData } from './previewData';
 import { DashCtx, WIDGET_COMPONENTS } from './widgets';
@@ -54,6 +54,7 @@ function frameDims(size: WidgetSize): { w: number; h: number } {
 function cardsForBuiltIn(types: readonly WidgetType[]): GalleryCardItem[] {
   const items: GalleryCardItem[] = [];
   for (const type of types) {
+    if (type === 'wxQuality') continue;
     const def = WIDGETS.find((w) => w.type === type);
     if (!def) continue;
     for (const size of def.sizes) {
@@ -97,12 +98,12 @@ export function buildGallerySections(opts: {
   gamesEnabled: boolean;
   miniApps: MiniAppsState;
   lang: 'de' | 'en';
-  native?: boolean;
+  hasBattery?: boolean;
 }): GallerySection[] {
-  const { order, schoolEnabled, gamesEnabled, miniApps, lang, native = isNative } = opts;
+  const { order, schoolEnabled, gamesEnabled, miniApps, lang, hasBattery = capabilities.battery } = opts;
   const sections: GallerySection[] = [];
 
-  const generalTypes: WidgetType[] = native ? ['clock', 'holidays', 'battery'] : ['clock', 'holidays'];
+  const generalTypes: WidgetType[] = hasBattery ? ['clock', 'holidays', 'battery'] : ['clock', 'holidays'];
   const generalItems = cardsForBuiltIn(generalTypes);
   if (generalItems.length) {
     sections.push({

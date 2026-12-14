@@ -1,3 +1,4 @@
+import { WeatherNotice } from './weather/WeatherNotice';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useGamesSettings } from './games/store';
 import { useStore } from './store';
@@ -24,7 +25,8 @@ import { useOnboardingOpen, useOnboardingRequest } from './lib/onboarding';
 import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
 import { startBootDismiss } from './lib/boot';
-import { isNative, onAndroidBack, onAndroidHome, setSystemBars } from './native/launcher';
+import { capabilities } from './native/platform';
+import { onAndroidBack, onAndroidHome, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
 import { DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
 import { t, useLanguage } from './i18n';
@@ -97,7 +99,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   flatshare: FlatshareModule,
   frame: FrameModule,
   games: GamesModule,
-  ...(isNative ? { apps: AppsModule } : {}),
+  ...(capabilities.appLauncher ? { apps: AppsModule } : {}),
 };
 
 export function App() {
@@ -150,7 +152,7 @@ export function App() {
     power,
     quietNow,
     asleep: effectiveAsleep,
-    isNative,
+    powerSaving: capabilities.powerSaving,
   });
 
   // keep the screen bright while a voice session (listening, thinking, answering) is active
@@ -159,7 +161,7 @@ export function App() {
 
   // coordinate native foreground microphone service for "OK Wally" and/or silence-based auto-sleep
   const wakeCfg = computeWakeServiceConfig({
-    isNative,
+    wakeService: capabilities.wakeWord,
     hasApiKey: isVoiceConfigured(voice),
     wakeWord: voice.wakeWord,
     keepAwake: settings.keepAwake,
@@ -172,7 +174,7 @@ export function App() {
     : 'off';
 
   useEffect(() => {
-    if (!isNative) return;
+    if (!capabilities.wakeWord) return;
     if (!wakeCfg) {
       void stopWakeWord();
       return;
@@ -203,7 +205,7 @@ export function App() {
 
   // reset sleep when waking the tablet physically (power button / double-tap)
   useEffect(() => {
-    if (!isNative) return;
+    if (!capabilities.powerSaving) return;
     const onVis = () => {
       if (document.visibilityState === 'visible') wakeUp();
     };
@@ -213,7 +215,7 @@ export function App() {
 
   // room sound keeps the tablet awake in "silence" trigger mode (and wakes it if wakeOnSound is enabled)
   useEffect(() => {
-    if (!isNative || !power.sleepEnabled || power.trigger !== 'silence') return;
+    if (!capabilities.powerSaving || !power.sleepEnabled || power.trigger !== 'silence') return;
     return onSoundActivity(() => {
       lastInteraction.current = Date.now();
       if (power.wakeOnSound) {
@@ -225,7 +227,7 @@ export function App() {
 
   // auto-sleep check every 15s (Android only, never while Settings or an active voice command is open)
   useEffect(() => {
-    if (!isNative || !power.sleepEnabled || settingsOpen || effectiveAsleep) return;
+    if (!capabilities.powerSaving || !power.sleepEnabled || settingsOpen || effectiveAsleep) return;
     const id = window.setInterval(() => {
       if (voiceActiveRef.current) {
         lastInteraction.current = Date.now();
@@ -238,9 +240,9 @@ export function App() {
     return () => window.clearInterval(id);
   }, [power.sleepEnabled, power.sleepMinutes, settingsOpen, effectiveAsleep]);
 
-  const dimStandby = isNative && effectiveAsleep && power.method === 'dim' && !(quietNow && power.sleepInQuietHours);
+  const dimStandby = capabilities.powerSaving && effectiveAsleep && power.method === 'dim' && !(quietNow && power.sleepInQuietHours);
   useEffect(() => {
-    if (!isNative) return;
+    if (!capabilities.powerSaving) return;
     setScreenDim(dimStandby);
     return () => setScreenDim(false);
   }, [dimStandby]);
@@ -617,7 +619,7 @@ export function App() {
                 <FlatshareModule />
               </>
             )}
-            {module === 'apps' && isNative && (
+            {module === 'apps' && capabilities.appLauncher && (
               <>
                 <ModuleHeader title={t('titles.apps')} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
                 <AppsModule />
@@ -646,6 +648,7 @@ export function App() {
             )}
           </Suspense>
         </ErrorBoundary>
+        {(module === 'dashboard' || module === 'calendar') && <WeatherNotice />}
       </div>
       <ErrorBoundary label={t('titles.voice')} fallback={null} retrySec={0}>
         <VoiceButton

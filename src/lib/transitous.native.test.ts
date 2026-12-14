@@ -2,7 +2,7 @@ import { CapacitorHttp } from '@capacitor/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { transitRequest } from './transitous';
 
-vi.mock('../native/launcher', () => ({ isNative: true }));
+vi.mock('../native/platform', () => ({ capabilities: { nativeHttp: true } }));
 vi.mock('@capacitor/core', () => ({ CapacitorHttp: { get: vi.fn() } }));
 
 const get = vi.mocked(CapacitorHttp.get);

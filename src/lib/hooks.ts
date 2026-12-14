@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
-import { isNative, setKeepAwake } from '../native/launcher';
+import { capabilities } from '../native/platform';
+import { setKeepAwake } from '../native/launcher';
 
 /** Observes an element's size. Pass `'width'` to ignore vertical height animations (e.g. expanding toolbars). */
 export function useSize<T extends HTMLElement>(mode: 'both' | 'width' = 'both') {
@@ -51,7 +52,7 @@ const nativeWakeLock = createWakeLockCounter(setKeepAwake);
 export function useWakeLock(enabled: boolean) {
   useEffect(() => {
     // in the Android app the window flag keeps the screen on (reliable, also after app switches)
-    if (isNative) {
+    if (capabilities.keepAwake) {
       if (!enabled) {
         nativeWakeLock.sync();
         return;

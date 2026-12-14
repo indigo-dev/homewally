@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { expensesFromSheet } from '../finance/readExpenseWorkbook';
 import { configStore, defaultConfig } from './config';
 import {
   allowanceEntries,
@@ -13,10 +12,10 @@ import {
   expandAllowanceCalendar,
   expenseBalances,
   expenseGroupKey,
-  expenseGroups,
   firstOpenSettlement,
   financeSettingsStore,
   financeStore,
+  clearLegacyFinanceCodes,
   isBasicFinanceFeature,
   isFinanceFeatureEnabled,
   nextAllowanceForPlan,
@@ -65,7 +64,7 @@ describe('family finances', () => {
   });
 
   it('puts the payout status on the due date and retains it across schedule changes until reopened', () => {
-    financeStore.set({ plans: [plan], paid: [], expenses: [], chores: [], choreLogs: [], splidGroups: [] });
+    financeStore.set({ plans: [plan], paid: [], expenses: [], chores: [], choreLogs: [] });
     const period = dates('2026-02-01', '2026-03-01');
     const [due] = allowanceEntries(financeStore.get(), period);
     const [open] = expandAllowanceCalendar(period);
@@ -89,7 +88,6 @@ describe('family finances', () => {
       expenses: [expense(anna, [sam], 501)],
       chores: [],
       choreLogs: [],
-      splidGroups: [],
     });
     expect(allowanceEntries(financeStore.get(), dates('2026-12-20', '2027-01-02')).map((item) => item.date)).toEqual([
       '2026-12-25',
@@ -109,21 +107,6 @@ describe('family finances', () => {
     expect(centsFromInput('12,30')).toBe(1230);
     expect(centsFromInput('0.009')).toBeUndefined();
     expect(centsFromInput('-1')).toBeUndefined();
-  });
-
-  it('imports identifiable euro expense rows and drops unsupported currencies or splits', () => {
-    const rows = [
-      ['Beschreibung', 'Datum', 'Betrag', 'Bezahlt von', 'Teilnehmer', 'Währung'],
-      ['Diner', '05.12.2026', '15,50', 'Anna', 'Anna; Sam', 'EUR'],
-      ['Rail', '2026-12-05', '40', 'Sam', 'Anna; Sam', 'USD'],
-      ['Hotel', '2026-12-05', '120', 'Anna', 'Everyone', 'EUR'],
-    ];
-    const result = expensesFromSheet(rows, 'Urlaub', configStore.get().members);
-    expect(result.skipped).toBe(2);
-    expect(result.expenses).toMatchObject([
-      { title: 'Diner', date: '2026-12-05', cents: 1550, payer: anna, participants: [anna, { name: 'Sam' }] },
-    ]);
-    expect(expensesFromSheet(rows, 'Urlaub', []).expenses[0].id).toBe(result.expenses[0].id);
   });
 
   it('builds an allowance timeline with past, next countdown and upcoming dates', () => {
@@ -191,19 +174,19 @@ it('separates colliding group names and migrates older settlements only for an u
   const b = { ...row, id: 'splid:b:e2' };
   const links = ['a', 'b'].map((groupId) => ({ groupId, groupName: 'Trip', inviteCode: groupId }));
   financeStore.restore({ expenses: [a, b, row], splidGroups: links });
-  expect(financeStore.get().expenses.map(expenseGroupKey)).toEqual(['splid:a', 'splid:b', 'local:Trip']);
-  expect(expenseGroups(financeStore.get().expenses, links)).toHaveLength(3);
+  expect(financeStore.get().expenses.map(expenseGroupKey)).toEqual(['group:a', 'group:b', 'local:Trip']);
+  expect(resolvedExpenseGroups(financeStore.get())).toHaveLength(3);
   financeStore.restore({ expenses: [a, row, { ...row, id: 'manual', splidGroupId: null }], splidGroups: links.slice(0, 1) });
-  expect(financeStore.get().expenses.map(expenseGroupKey)).toEqual(['splid:a', 'splid:a', 'local:Trip']);
+  expect(financeStore.get().expenses.map(expenseGroupKey)).toEqual(['group:a', 'group:a', 'local:Trip']);
   financeStore.reload();
-  expect(financeStore.get().expenses[1].splidGroupId).toBe('a');
+  expect(financeStore.get().expenses[1].groupId).toBe('a');
 });
 
 it('keeps opposite debts in identically named groups visible in the dashboard', () => {
-  const a = { ...expense(anna, [sam], 300), id: 'splid:a:e1', group: 'Trip' };
-  const b = { ...expense(sam, [anna], 300), id: 'splid:b:e2', group: 'Trip' };
+  const a = { ...expense(anna, [sam], 300), id: 'e1', groupId: 'a', group: 'Trip' };
+  const b = { ...expense(sam, [anna], 300), id: 'e2', groupId: 'b', group: 'Trip' };
   expect(firstOpenSettlement([a, b], [])).toEqual({ from: sam, to: anna, cents: 300, group: 'Trip · a' });
-  const paid = { ...expense(sam, [anna], 300, true), splidGroupId: 'a', group: 'Trip' };
+  const paid = { ...expense(sam, [anna], 300, true), groupId: 'a', group: 'Trip' };
   expect(firstOpenSettlement([a, paid, b], [])).toEqual({ from: anna, to: sam, cents: 300, group: 'Trip · b' });
   expect(firstOpenSettlement([a, paid], [])).toBeUndefined();
 });
@@ -217,8 +200,9 @@ it('resolves first-class expense groups, logs sporadic chores, and supports modu
   });
   const resolved = resolvedExpenseGroups(financeStore.get());
   expect(resolved).toHaveLength(2);
-  expect(resolved.find((g) => g.name === 'Haushalt')).toMatchObject({ icon: '🏠', memberIds: ['a', 's'], splidId: null });
-  expect(resolved.find((g) => g.splidId === 'sp1')).toMatchObject({ name: 'Urlaub', icon: '✈️', inviteCode: 'ABC123DEF' });
+  expect(resolved.find((g) => g.name === 'Haushalt')).toMatchObject({ icon: '🏠', memberIds: ['a', 's'], groupId: null });
+  expect(resolved.find((g) => g.groupId === 'sp1')).toMatchObject({ name: 'Urlaub', icon: '✈️' });
+  expect(JSON.stringify(financeStore.get())).not.toContain('ABC123DEF');
 
   // Pruning a member removes them from group participants
   pruneFinanceMember('a');
@@ -235,4 +219,27 @@ it('resolves first-class expense groups, logs sporadic chores, and supports modu
   expect(isFinanceFeatureEnabled(financeSettingsStore.get(), 'allowance')).toBe(true);
   expect(visibleFinanceFeatures(financeSettingsStore.get())).toEqual(['allowance', 'expenses']);
   expect(defaultFinanceFeature(financeSettingsStore.get())).toBe('allowance');
+});
+
+it('removes old access codes on disk without erasing unrecognized data', () => {
+  const raw = {
+    groups: [{ splidInviteCode: 'PRIVATE', custom: 1 }],
+    splidGroups: [{ inviteCode: 'PRIVATE', groupId: 'g' }],
+    expenses: [null],
+  };
+  localStorage.setItem('fc.finance', JSON.stringify(raw));
+  try {
+    clearLegacyFinanceCodes();
+    expect(JSON.parse(localStorage.getItem('fc.finance')!)).toEqual({
+      groups: [{ custom: 1 }],
+      splidGroups: [{ groupId: 'g' }],
+      expenses: [null],
+    });
+  } finally {
+    financeStore.restore({});
+  }
+});
+it('settles a historical participant against the linked family member', () => {
+  const debt = expense({ ...anna, id: 'old' }, [sam], 300);
+  expect(suggestedSettlements(expenseBalances([debt, expense(sam, [anna], 300, true)]))).toEqual([]);
 });

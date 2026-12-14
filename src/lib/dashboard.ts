@@ -1,7 +1,7 @@
 import { uid } from './id';
 import { arrayOf, isRecord, persisted, usePersisted } from './persisted';
 import { t } from '../i18n';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import type { ModuleId } from '../components/ModuleNav';
 
 /**
@@ -107,12 +107,8 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'holidays', icon: '🏖️', sizes: ['s', 'm'] },
   { type: 'games', icon: '🏆', sizes: ['s', 'm', 't', 'l'], module: 'games' },
   // Android-only widgets: app shortcut tiles and live tablet battery monitor
-  ...(isNative
-    ? [
-        { type: 'battery' as const, icon: '🔋', sizes: ['s' as const, 'm' as const, 't' as const] },
-        { type: 'app' as const, icon: '📱', sizes: ['s' as const] },
-      ]
-    : []),
+  ...(capabilities.battery ? [{ type: 'battery' as const, icon: '🔋', sizes: ['s' as const, 'm' as const, 't' as const] }] : []),
+  ...(capabilities.appLauncher ? [{ type: 'app' as const, icon: '📱', sizes: ['s' as const] }] : []),
   { type: 'miniapp', icon: '🧩', sizes: ['s', 'm', 't', 'l'] },
 ];
 
@@ -168,8 +164,8 @@ const isAppLink = (a: unknown): a is AppLink =>
 const DEFAULT_LAYOUT: [WidgetType, WidgetSize][] = [
   ['clock', 'm'],
   ['weather', 'm'],
+  ['wxUv', 's'],
   ['holidays', 's'],
-  ['wxQuality', 's'],
   ['events', 'l'],
   ['timetable', 't'],
   ['todos', 't'],

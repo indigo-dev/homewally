@@ -120,7 +120,7 @@ function CockpitView({
       {kind === 'air' && <AirTile hour={hour} data={data} />}
       {kind === 'sun' && <SunTile day={day} at={now} />}
       {kind === 'uv' && <UvTile hour={hour} day={day} data={data} />}
-      {kind === 'quality' && <QualityTile data={data} hour={hour} day={day} today={today} />}
+      {kind === 'quality' && <QualityTile data={data} hour={hour} />}
     </div>
   );
 }

@@ -11,7 +11,6 @@ import {
   localIso,
   nowcast,
   pressureTrend,
-  pollenLevel,
   protectionWindow,
   uvLevel,
   type Alert,
@@ -38,11 +37,6 @@ describe('weather helpers', () => {
       'sehr hoch',
       'extrem',
     ]);
-  });
-
-  it('pollenLevel uses the thresholds per pollen type', () => {
-    expect([0, 1, 10, 50].map((v) => pollenLevel('grass', v))).toEqual([0, 1, 2, 3]);
-    expect(pollenLevel('ragweed', 6)).toBe(2);
   });
 
   it('protectionWindow spans the hours with UV ≥ 3 of that day', () => {

@@ -1,5 +1,5 @@
 import type { BuiltInModuleId, ModuleId } from '../components/ModuleNav';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import type { WidgetType } from '../lib/dashboard';
 import { isBuiltInMiniAppEnabled, miniAppsStore, type MiniAppsState } from './miniAppsStore';
 
@@ -68,7 +68,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   },
   { id: 'frame', icon: '🖼️', core: false, widgets: ['photos'], hasSettingsPlugin: true },
   { id: 'games', icon: '🎲', core: false, widgets: ['games'], hasSettingsPlugin: true },
-  ...(isNative
+  ...(capabilities.appLauncher
     ? [{ id: 'apps' as const, icon: '📱', core: false, widgets: ['app'] as const, nativeOnly: true, hasSettingsPlugin: true }]
     : []),
 ];
@@ -141,6 +141,6 @@ export function isAnyModuleEnabled(
     const ext = miniApps.installed.find((m) => m.manifest.id === miniAppIdOf(id));
     return Boolean(ext && ext.enabled);
   }
-  if (id === 'apps' && !isNative) return false;
+  if (id === 'apps' && !capabilities.appLauncher) return false;
   return isBuiltInMiniAppEnabled(id, miniApps, schoolEnabled, gamesEnabled);
 }

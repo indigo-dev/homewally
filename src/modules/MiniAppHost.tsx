@@ -5,7 +5,7 @@ import { useToday } from '../lib/clock';
 import { proxyOf, useEvents } from '../lib/events';
 import { haptic, type HapticPattern } from '../lib/haptics';
 import { playSound, type SoundName } from '../lib/sounds';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import { useStore } from '../store';
 import type { CalEvent } from '../types';
 import { isAllowedMiniAppUrl, pickLocalized } from './manifest';
@@ -221,7 +221,7 @@ export function MiniAppHost({
             return;
           }
           case 'net.fetch': {
-            if (isNative || !perms.includes('network')) throw new Error('Permission denied: network');
+            if (!capabilities.wappNetwork || !perms.includes('network')) throw new Error('Permission denied: network');
             const url = typeof params.url === 'string' ? params.url : '';
             if (!isAllowedMiniAppUrl(url, hostsRef.current)) {
               throw new Error(`Host not allowed by mini-app manifest: ${url}`);

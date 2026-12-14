@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // as in the Android app: calendar links are loaded directly, without the Cloudflare worker
 const nativeGetText = vi.fn();
-vi.mock('../native/launcher', () => ({ isNative: true, nativeGetText: (url: string) => nativeGetText(url) }));
+vi.mock('../native/platform', () => ({ capabilities: { nativeHttp: true } }));
+vi.mock('../native/http', () => ({ nativeGetText: (url: string) => nativeGetText(url) }));
 
 const { fetchIcs } = await import('./events');
 const ICS = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n';

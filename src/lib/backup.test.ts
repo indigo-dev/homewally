@@ -61,6 +61,7 @@ async function loadModules() {
 describe('backup destination', () => {
   afterEach(() => {
     vi.doUnmock('../native/launcher');
+    vi.doUnmock('../native/platform');
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.useRealTimers();
@@ -120,9 +121,10 @@ describe('backup destination', () => {
 
   it('passes the JSON to the Android document picker and preserves cancellation and errors', async () => {
     const saveTextFile = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('Write failed'));
+    vi.doMock('../native/platform', () => ({ capabilities: { nativeFilePicker: true } }));
     vi.doMock('../native/launcher', async (importOriginal) => ({
       ...(await importOriginal<typeof import('../native/launcher')>()),
-      isNative: true,
+
       saveTextFile,
     }));
     const { backup } = await loadModules();
@@ -183,11 +185,11 @@ describe('full backup export & import', () => {
     const choreLog = { id: 'l1', choreId: 'c1', title: 'Müll rausbringen', icon: '🗑️', memberId: 'child', cents: 100, date: '2026-12-06' };
     const splidGroup = { inviteCode: 'PWJE2BP7A', groupId: 'g1', groupName: 'Urlaub', lastSync: '2026-12-06T10:00:00.000Z' };
     const group = { id: 'grp-1', name: 'Haushalt', icon: '🏠', memberIds: ['child'] };
-    financeStore.set({
+    financeStore.restore({
       plans: [plan],
       paid: [paid],
       expenses: [],
-      groups: [group],
+      groups: [{ ...group, splidInviteCode: splidGroup.inviteCode }],
       chores: [chore],
       choreLogs: [choreLog],
       splidGroups: [splidGroup],
@@ -197,7 +199,9 @@ describe('full backup export & import', () => {
       featureOrder: ['expenses', 'allowance'],
       enabledFeatures: { expenses: true, allowance: true },
     });
-    const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
+    const exported = backup.buildBackup(defaultConfig());
+    expect(JSON.stringify(exported)).not.toContain(splidGroup.inviteCode);
+    const payload = backup.parseBackup(exported);
     financeStore.restore({});
     financeSettingsStore.restore({});
     backup.applyBackup(payload, vi.fn());
@@ -205,10 +209,9 @@ describe('full backup export & import', () => {
       plans: [plan],
       paid: [paid],
       expenses: [],
-      groups: [group],
+      groups: [group, { id: 'legacy:g1', groupId: 'g1', name: 'Urlaub', icon: '✈️', memberIds: [] }],
       chores: [chore],
       choreLogs: [choreLog],
-      splidGroups: [splidGroup],
     });
     expect(financeSettingsStore.get()).toEqual({
       showInCalendar: false,

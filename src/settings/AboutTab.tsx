@@ -2,21 +2,28 @@ import pkg from '../../package.json';
 import { t } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { requestOnboardingOpen } from '../lib/onboarding';
-import { isNative } from '../native/launcher';
+import { platform } from '../native/platform';
 import { Group } from './controls';
 
 export const ABOUT_LINKS = {
-  repo: 'https://github.com/indigo-dev/homewally',
-  issues: 'https://github.com/indigo-dev/homewally/issues',
-  miniApps: 'https://github.com/indigo-dev/homewally/blob/main/docs/WAPPS.md',
+  support: 'mailto:dj.lenz@gmail.com',
   privacy: './privacy.html',
 } as const;
 
 export const APP_VERSION = pkg.version;
 
-/** Settings -> About HomeWally: app vision, developer story, open platform & community links. */
+/** Settings -> About HomeWally: app vision, developer story, support & privacy. */
 export function AboutTab() {
-  const platformLabel = isNative ? t('settings.about.platformAndroid') : t('settings.about.platformWeb');
+  const platformLabel = t(
+    (
+      {
+        android: 'settings.about.platformAndroid',
+        ios: 'settings.about.platformIOS',
+        windows: 'settings.about.platformWindows',
+        web: 'settings.about.platformWeb',
+      } as const
+    )[platform],
+  );
 
   return (
     <div className="about-tab">
@@ -28,7 +35,6 @@ export function AboutTab() {
             <div className="about-badges">
               <span className="about-badge">v{APP_VERSION}</span>
               <span className="about-badge">{platformLabel}</span>
-              <span className="about-badge accent">{t('settings.about.openSource')}</span>
             </div>
           </div>
           <p className="about-tagline">{t('app.tagline')}</p>
@@ -95,39 +101,13 @@ export function AboutTab() {
 
       <Group title={t('settings.about.contributeTitle')} note={t('settings.about.contributeNote')}>
         <div className="about-links">
-          <a className="about-link-card" href={ABOUT_LINKS.repo} target="_blank" rel="noreferrer">
-            <span className="about-link-icon" aria-hidden>
-              💻
-            </span>
-            <span className="about-link-body">
-              <strong>{t('settings.about.links.repoTitle')}</strong>
-              <small>{t('settings.about.links.repoHint')}</small>
-            </span>
-            <span className="about-link-arrow" aria-hidden>
-              ↗
-            </span>
-          </a>
-
-          <a className="about-link-card" href={ABOUT_LINKS.issues} target="_blank" rel="noreferrer">
+          <a className="about-link-card" href={ABOUT_LINKS.support} target="_blank" rel="noreferrer">
             <span className="about-link-icon" aria-hidden>
               💡
             </span>
             <span className="about-link-body">
               <strong>{t('settings.about.links.issuesTitle')}</strong>
               <small>{t('settings.about.links.issuesHint')}</small>
-            </span>
-            <span className="about-link-arrow" aria-hidden>
-              ↗
-            </span>
-          </a>
-
-          <a className="about-link-card" href={ABOUT_LINKS.miniApps} target="_blank" rel="noreferrer">
-            <span className="about-link-icon" aria-hidden>
-              🧩
-            </span>
-            <span className="about-link-body">
-              <strong>{t('settings.about.links.miniAppsTitle')}</strong>
-              <small>{t('settings.about.links.miniAppsHint')}</small>
             </span>
             <span className="about-link-arrow" aria-hidden>
               ↗

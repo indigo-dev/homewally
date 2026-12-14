@@ -193,7 +193,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     layout: [
       ['clock', 'm'],
       ['weather', 'm'],
-      ['wxQuality', 's'],
+      ['wxWind', 's'],
       ['wxUv', 's'],
       ['training', 'l'],
       ['meals', 'l'],

@@ -1,11 +1,6 @@
-import { Capacitor, CapacitorHttp, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { locale } from '../i18n';
-
-/**
- * Bridge to the Android shell (HomeWally, see android/ and capacitor.config.ts).
- * On the website everything here is inactive: `isNative` is false and the module "Apps" is hidden.
- */
-export const isNative = Capacitor.isNativePlatform();
+import { capabilities, platform } from './platform';
 
 export interface InstalledApp {
   packageName: string;
@@ -74,7 +69,7 @@ interface AppLauncherPlugin {
 const AppLauncher = registerPlugin<AppLauncherPlugin>('AppLauncher');
 
 export async function shouldRecoverDashboard(): Promise<boolean> {
-  if (!isNative) return false;
+  if (!capabilities.appLauncher) return false;
   try {
     return (await AppLauncher.consumeRecoveryStart()).dashboard === true;
   } catch {
@@ -95,7 +90,7 @@ export function invalidateAppsCache(): void {
 }
 
 function ensureAppsCacheInvalidation(): void {
-  if (!isNative || appsCacheListenerAttached) return;
+  if (!capabilities.appLauncher || appsCacheListenerAttached) return;
   appsCacheListenerAttached = true;
   AppLauncher.addListener('appsChanged', invalidateAppsCache).catch(() => {
     appsCacheListenerAttached = false;
@@ -107,7 +102,7 @@ function sortApps(apps: InstalledApp[]): InstalledApp[] {
 }
 
 export async function getApps(icons = true): Promise<InstalledApp[]> {
-  if (!isNative) return [];
+  if (!capabilities.appLauncher) return [];
   ensureAppsCacheInvalidation();
   if (icons) {
     if (!appsCacheWithIcons) {
@@ -134,6 +129,7 @@ export async function getApps(icons = true): Promise<InstalledApp[]> {
 
 /** An app's icon in the highest resolution it ships (up to 512 px), for the dashboard's app tiles. Kept in memory. */
 export function getAppIcon(app: Pick<InstalledApp, 'packageName' | 'activity'>): Promise<string> {
+  if (!capabilities.appLauncher) return Promise.resolve('');
   ensureAppsCacheInvalidation();
   const key = `${app.packageName}/${app.activity}`;
   let p = bigIcons.get(key);
@@ -146,36 +142,41 @@ export function getAppIcon(app: Pick<InstalledApp, 'packageName' | 'activity'>):
 }
 
 export const launchApp = (app: Pick<InstalledApp, 'packageName' | 'activity'>) =>
-  AppLauncher.launch({ packageName: app.packageName, activity: app.activity });
+  capabilities.appLauncher
+    ? AppLauncher.launch({ packageName: app.packageName, activity: app.activity })
+    : Promise.reject(new Error('Android launcher unavailable'));
 
-export const openAndroidSettings = (page?: 'home' | 'app') => AppLauncher.openSettings({ page });
+export const openAndroidSettings = (page?: 'home' | 'app') =>
+  capabilities.appLauncher ? AppLauncher.openSettings({ page }) : Promise.reject(new Error('Android launcher unavailable'));
 
-export const openAppInfo = (packageName: string) => AppLauncher.openAppInfo({ packageName });
+export const openAppInfo = (packageName: string) =>
+  capabilities.appLauncher ? AppLauncher.openAppInfo({ packageName }) : Promise.reject(new Error('Android launcher unavailable'));
 
-export const uninstallApp = (packageName: string) => AppLauncher.uninstall({ packageName });
+export const uninstallApp = (packageName: string) =>
+  capabilities.appLauncher ? AppLauncher.uninstall({ packageName }) : Promise.reject(new Error('Android launcher unavailable'));
 
 export async function isDefaultLauncher(): Promise<boolean> {
-  if (!isNative) return false;
+  if (!capabilities.appLauncher) return false;
   return (await AppLauncher.isDefaultLauncher()).value;
 }
 
 export function setKeepAwake(enabled: boolean) {
-  if (isNative) AppLauncher.setKeepAwake({ enabled }).catch(() => {});
+  if (capabilities.keepAwake) AppLauncher.setKeepAwake({ enabled }).catch(() => {});
 }
 
 export function setSystemBars(dark: boolean, hideStatusBar = false) {
-  if (isNative) AppLauncher.setSystemBars({ dark, hideStatusBar }).catch(() => {});
+  if (capabilities.systemBars) AppLauncher.setSystemBars({ dark, hideStatusBar }).catch(() => {});
 }
 
 /** Called when apps are installed or removed; returns the unsubscribe function. */
 export function onAppsChanged(fn: () => void): () => void {
-  if (!isNative) return () => {};
-  const handle = AppLauncher.addListener('appsChanged', fn);
-  return () => void handle.then((h) => h.remove());
+  if (!capabilities.appLauncher) return () => {};
+  const handle = AppLauncher.addListener('appsChanged', fn).catch(() => null);
+  return () => void handle.then((h) => h?.remove()).catch(() => {});
 }
 
 export async function getBattery(): Promise<BatteryStatus | null> {
-  if (!isNative) return null;
+  if (!capabilities.battery) return null;
   try {
     return await AppLauncher.getBattery();
   } catch {
@@ -184,7 +185,7 @@ export async function getBattery(): Promise<BatteryStatus | null> {
 }
 
 export async function getDeviceInfo(): Promise<DeviceInfo | null> {
-  if (!isNative) return null;
+  if (platform !== 'android') return null;
   try {
     return await AppLauncher.getDeviceInfo();
   } catch {
@@ -193,38 +194,28 @@ export async function getDeviceInfo(): Promise<DeviceInfo | null> {
 }
 
 export async function saveTextFile(filename: string, content: string, mimeType = 'application/json'): Promise<boolean> {
-  if (!isNative) return false;
+  if (!capabilities.nativeFilePicker) return false;
   const res = await AppLauncher.saveTextFile({ filename, content, mimeType });
   return Boolean(res.saved);
 }
 
 /** Called whenever the Android battery level or charging state changes. */
 export function onBatteryChanged(fn: (status: BatteryStatus) => void): () => void {
-  if (!isNative) return () => {};
-  const handle = AppLauncher.addListener('batteryChanged', fn);
-  return () => void handle.then((h) => h.remove());
+  if (!capabilities.battery) return () => {};
+  const handle = AppLauncher.addListener('batteryChanged', fn).catch(() => null);
+  return () => void handle.then((h) => h?.remove()).catch(() => {});
 }
 
 /** The Android back button (MainActivity sends it to the web app instead of closing the launcher). */
 export function onAndroidBack(fn: () => void): () => void {
-  if (!isNative) return () => {};
+  if (platform !== 'android') return () => {};
   window.addEventListener('homewallyback', fn);
   return () => window.removeEventListener('homewallyback', fn);
 }
 
 /** Fires when the Android Home button is pressed while HomeWally (as default launcher) is already in the foreground. */
 export function onAndroidHome(fn: () => void): () => void {
-  if (!isNative) return () => {};
+  if (platform !== 'android') return () => {};
   window.addEventListener('homewallyhome', fn);
   return () => window.removeEventListener('homewallyhome', fn);
-}
-
-/**
- * Loads a URL as text directly from the device, past the browser's CORS rules.
- * Only in the app: on the website calendar links still need the Cloudflare worker.
- */
-export async function nativeGetText(url: string): Promise<{ status: number; text: string }> {
-  const res = await CapacitorHttp.get({ url, responseType: 'text', headers: { Accept: 'text/calendar, text/plain, */*' } });
-  const text = typeof res.data === 'string' ? res.data : JSON.stringify(res.data);
-  return { status: res.status, text };
 }

@@ -1,3 +1,4 @@
+import { WeatherNotice } from '../weather/WeatherNotice';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useSize, useSwipe, useWakeLock } from '../lib/hooks';
 import { useMinute } from '../lib/clock';
@@ -206,7 +207,12 @@ export function PhotoFrame({
           {meta && (
             <div className="pf-meta">
               {cfg.date && <div className="pf-date">{date}</div>}
-              {cfg.weather && <FrameWeather />}
+              {cfg.weather && (
+                <>
+                  <FrameWeather />
+                  <WeatherNotice />
+                </>
+              )}
               {cfg.events && <FrameEvents />}
             </div>
           )}

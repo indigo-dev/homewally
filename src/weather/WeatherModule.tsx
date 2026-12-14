@@ -1,3 +1,4 @@
+import { hourlyWeather } from '../lib/weatherApi';
 import { useEffect, useRef, useState } from 'react';
 import { softly } from '../lib/transition';
 
@@ -100,14 +101,17 @@ export function WeatherModule() {
         )}
         <p className="wx-credit">
           {t('weather.credit1')}{' '}
-          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-            Open-Meteo
-          </a>{' '}
+          {hourlyWeather ? (
+            t('weather.providerNotice')
+          ) : (
+            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+              Open-Meteo (CC BY 4.0)
+            </a>
+          )}{' '}
           {t('weather.credit2')}{' '}
           <a href="https://brightsky.dev/" target="_blank" rel="noreferrer">
             Bright Sky
           </a>{' '}
-          {t('weather.credit3')}
         </p>
       </div>
       {sheet && <PlacesSheet onClose={() => setSheet(false)} />}

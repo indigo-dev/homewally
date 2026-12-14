@@ -13,7 +13,7 @@ import { trainingSettingsStore, trainingStore } from './training';
 import { studySettingsStore, studyStore } from './study';
 import { timerSettingsStore, timerStore } from '../timer/store';
 import { departuresStore } from './departures';
-import { financeSettingsStore, financeStore } from './finance';
+import { financeSettingsStore, financeStore, parseFinance } from './finance';
 import { preppingSettingsStore, preppingStore } from './prepping';
 import { flatshareSettingsStore, flatshareStore } from './flatshare';
 import { shopping } from './shopping';
@@ -28,7 +28,7 @@ import { moduleOrderStore } from '../components/ModuleNav';
 import { exportAllMiniAppStates, miniAppsStore, restoreAllMiniAppStates } from '../modules/miniAppsStore';
 import { isLiveVoice, getVoiceSettings, isVoiceProvider, updateVoiceSettings, type VoiceProviderId } from '../voice/settings';
 import { t, isLanguageSetting, type LanguageSetting } from '../i18n';
-import { isNative, saveTextFile } from '../native/launcher';
+import { saveTextDocument } from '../native/files';
 
 export interface BackupData {
   todos?: unknown;
@@ -155,53 +155,13 @@ export function buildBackup(cfg: AppConfig) {
 
 const BACKUP_MIME_TYPE = 'application/json';
 
-type BackupSavePicker = (options: {
-  suggestedName: string;
-  types: { accept: Record<string, string[]> }[];
-}) => Promise<FileSystemFileHandle>;
-
 /** Saves the backup in a system picker when available, with a browser download as fallback. */
 export async function exportBackup(cfg: AppConfig): Promise<boolean> {
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const fileName = `${t('settings.backup.fileName')}-${stamp}.json`;
 
-  if (isNative) {
-    return saveTextFile(fileName, JSON.stringify(buildBackup(cfg), null, 2), BACKUP_MIME_TYPE);
-  }
-
-  const fileWindow = window as Window & { showSaveFilePicker?: BackupSavePicker };
-  if (typeof fileWindow.showSaveFilePicker === 'function') {
-    let handle: FileSystemFileHandle;
-    try {
-      handle = await fileWindow.showSaveFilePicker({ suggestedName: fileName, types: [{ accept: { [BACKUP_MIME_TYPE]: ['.json'] } }] });
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return false;
-      throw error;
-    }
-    const json = JSON.stringify(buildBackup(cfg), null, 2);
-    const stream = await handle.createWritable();
-    try {
-      await stream.write(json);
-      await stream.close();
-    } catch (error) {
-      await stream.abort().catch(() => undefined);
-      throw error;
-    }
-    return true;
-  }
-
-  const blob = new Blob([JSON.stringify(buildBackup(cfg), null, 2)], { type: BACKUP_MIME_TYPE });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return true;
+  return saveTextDocument(fileName, BACKUP_MIME_TYPE, () => JSON.stringify(buildBackup(cfg), null, 2));
 }
 
 /** Parses a backup object. Older config-only backups (without `data`) remain fully supported. */
@@ -231,7 +191,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('timer' in d) data.timer = d.timer;
   if ('timerSettings' in d) data.timerSettings = d.timerSettings;
   if ('departures' in d) data.departures = d.departures;
-  if ('finance' in d) data.finance = d.finance;
+  if ('finance' in d) data.finance = parseFinance(d.finance);
   if ('financeSettings' in d) data.financeSettings = d.financeSettings;
   if ('prepping' in d) data.prepping = d.prepping;
   if ('preppingSettings' in d) data.preppingSettings = d.preppingSettings;
@@ -282,7 +242,7 @@ export async function readBackupFile(file: File): Promise<BackupPayload> {
 /** Applies a parsed backup to the app config and every included module store. */
 export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) => void): void {
   try {
-    withStorageBatch(() => restoreBackup(backup, replaceConfig));
+    withStorageBatch(() => restoreBackup(backup, replaceConfig), 'restore');
   } catch {
     throw new Error(t('settings.backup.importFailed'));
   }

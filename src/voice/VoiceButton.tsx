@@ -34,7 +34,8 @@ import { activeApiKey, updateVoiceSettings, useVoiceSettings } from './settings'
 import './voice.css';
 import { locale, t, useLanguage } from '../i18n';
 
-import { getApps, isNative, launchApp, onAppsChanged, openAndroidSettings, type InstalledApp } from '../native/launcher';
+import { capabilities } from '../native/platform';
+import { getApps, launchApp, onAppsChanged, openAndroidSettings, type InstalledApp } from '../native/launcher';
 import { onWakeWord, setWakeWordPaused } from '../native/wakeword';
 import { useTapOrLongPress } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
@@ -146,7 +147,7 @@ export function VoiceButton({
 
   // keep lightweight list of installed Android apps (without icons) ready for voice launching
   useEffect(() => {
-    if (!isNative || !voiceKey) return;
+    if (!capabilities.appLauncher || !voiceKey) return;
     let cancelled = false;
     const load = () => {
       void getApps(false)
@@ -198,7 +199,7 @@ export function VoiceButton({
             s: 'error',
             message: wakeError === 'permission' ? t('voice.wakePermDenied') : t('voice.wakeStartFailed'),
             canType: Boolean(voiceKey),
-            appSettings: wakeError === 'permission' && isNative,
+            appSettings: wakeError === 'permission' && capabilities.wakeWord,
           }
         : phase,
     [phase, wakeError, voiceKey],
@@ -212,7 +213,7 @@ export function VoiceButton({
   // pause native wake-word audio capture while WebView records a command or TTS is speaking
   const micBusy = effectivePhase.s !== 'idle' && effectivePhase.s !== 'error';
   useEffect(() => {
-    if (!isNative) return;
+    if (!capabilities.wakeWord) return;
     setWakeWordPaused(micBusy);
   }, [micBusy]);
   useEffect(() => () => setWakeWordPaused(false), []);
@@ -357,7 +358,7 @@ export function VoiceButton({
 
     let launched = false;
     if (cmd.launchApp) {
-      const nativeMatch = isNative ? findInstalledApp(installedAppsRef.current, cmd.launchApp) : undefined;
+      const nativeMatch = capabilities.appLauncher ? findInstalledApp(installedAppsRef.current, cmd.launchApp) : undefined;
       const fallbackGame = !nativeMatch ? resolveGameFromText(cmd.launchApp) : undefined;
       if (fallbackGame) {
         if (!games.enabled || !isAnyModuleEnabled('games', settings.schoolEnabled, games.enabled, miniApps)) {
@@ -374,7 +375,7 @@ export function VoiceButton({
           onOpenModule('games');
           shown = t('voice.opened', { module: t(`games.${fallbackGame}.name`) });
         }
-      } else if (!isNative) {
+      } else if (!capabilities.appLauncher) {
         const msg = t('voice.appWebOnly');
         applied.lines.push({ icon: '📱', text: msg });
         applied.speech.push(msg);
@@ -511,7 +512,7 @@ export function VoiceButton({
       setPhase({ s: 'error', message, settings: true });
     };
     try {
-      if (isNative) {
+      if (capabilities.wakeWord) {
         await new Promise((resolve) => window.setTimeout(resolve, 80));
         ctrl.signal.throwIfAborted();
       }
@@ -539,7 +540,7 @@ export function VoiceButton({
                 ? bdays.birthdays.slice(0, 40).map((b) => `${b.name} (${b.day}.${b.month}.)`)
                 : [],
               birthdaysCalendarEnabled: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps),
-              apps: isNative ? installedAppsRef.current.map((a) => a.label) : undefined,
+              apps: capabilities.appLauncher ? installedAppsRef.current.map((a) => a.label) : undefined,
               miniApps: miniApps.installed.filter((m) => m.enabled).map((m) => pickLocalized(m.manifest.name, m.manifest.id, lang)),
             },
             conversationLanguage,
@@ -575,7 +576,7 @@ export function VoiceButton({
   };
 
   const toggleWakeWord = () => {
-    if (!isNative) return;
+    if (!capabilities.wakeWord) return;
     const next = !voice.wakeWord;
     updateVoiceSettings({ wakeWord: next });
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
@@ -596,7 +597,7 @@ export function VoiceButton({
   });
 
   useEffect(() => {
-    if (!isNative || !voiceKey) return;
+    if (!capabilities.wakeWord || !voiceKey) return;
     let settleTimer: number | undefined;
     const unsub = onWakeWord(() => {
       const cur = wakeRef.current;
@@ -620,15 +621,15 @@ export function VoiceButton({
   if (!voiceKey && effectivePhase.s === 'idle') return null;
 
   const fabListening = mic;
-  const fabWakeOn = isNative && voice.wakeWord && !wakeQuiet;
-  const fabWakeQuiet = isNative && voice.wakeWord && wakeQuiet;
+  const fabWakeOn = capabilities.wakeWord && voice.wakeWord && !wakeQuiet;
+  const fabWakeQuiet = capabilities.wakeWord && voice.wakeWord && wakeQuiet;
   const fabLabel = micBusy
     ? t('voice.endLabel')
     : fabWakeOn
       ? t('voice.wakeActiveLabel')
       : fabWakeQuiet
         ? t('voice.wakeQuietLabel')
-        : isNative
+        : capabilities.wakeWord
           ? t('voice.wakeHoldHint')
           : t('voice.command');
 
@@ -692,7 +693,7 @@ export function VoiceButton({
           {denied && mic === false && (
             <p>
               {t('voice.micFailed')}{' '}
-              {isNative && (
+              {capabilities.wakeWord && (
                 <button className="btn" onClick={() => void openAndroidSettings('app')}>
                   {t('voice.openAppSettings')}
                 </button>
@@ -731,7 +732,7 @@ export function VoiceButton({
                     {t('common.settings')}
                   </button>
                 )}
-                {effectivePhase.appSettings && isNative && (
+                {effectivePhase.appSettings && capabilities.wakeWord && (
                   <button
                     className="btn"
                     onClick={() => {
@@ -776,7 +777,7 @@ export function VoiceButton({
         <button
           className={`voice-fab ${fabListening ? 'listening' : ''} ${effectivePhase.s === 'thinking' ? 'thinking' : ''} ${fabWakeOn ? 'wake-on' : ''} ${fabWakeQuiet ? 'wake-quiet' : ''}`}
 
-          {...(isNative ? fabPress : { onClick: onFab })}
+          {...(capabilities.wakeWord ? fabPress : { onClick: onFab })}
           aria-label={fabLabel}
           title={fabLabel}
         >

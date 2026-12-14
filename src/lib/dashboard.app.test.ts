@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 
 // as in the Android app: app tiles exist
-vi.mock('../native/launcher', () => ({ isNative: true }));
+vi.mock('../native/platform', () => ({ capabilities: { appLauncher: true, battery: true } }));
 
 async function load(stored?: unknown) {
   vi.stubGlobal('localStorage', fakeStorage());

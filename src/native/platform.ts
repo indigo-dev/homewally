@@ -1,0 +1,29 @@
+import { Capacitor } from '@capacitor/core';
+
+export type Platform = 'web' | 'android' | 'ios' | 'windows';
+
+/** Identify the host, never the operating system of a browser in local development. */
+export function resolvePlatform(capacitorHost: string, mode: string): Platform {
+  if (capacitorHost === 'android' || capacitorHost === 'ios') return capacitorHost;
+  return mode === 'windows' ? 'windows' : 'web';
+}
+
+/** Only advertise implemented integrations. Permission checks still belong to each adapter. */
+export function capabilitiesFor(host: Platform) {
+  const android = host === 'android';
+  return Object.freeze({
+    appLauncher: android,
+    battery: android,
+    keepAwake: android,
+    systemBars: android,
+    powerSaving: android,
+    wakeWord: android,
+    nativeSpeech: android,
+    nativeFilePicker: android,
+    nativeHttp: android || host === 'ios',
+    wappNetwork: false,
+  });
+}
+
+export const platform = resolvePlatform(Capacitor.getPlatform(), import.meta.env.MODE);
+export const capabilities = capabilitiesFor(platform);

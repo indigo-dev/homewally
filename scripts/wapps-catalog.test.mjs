@@ -60,3 +60,13 @@ it('ignores existing package files and rejects an oversized catalog submission',
     rmSync(root, { force: true, recursive: true });
   }
 });
+
+it('refuses to bundle an unapproved package even when its manifest is valid', () => {
+  const { root } = makeTempCatalog();
+  try {
+    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ official: [] }));
+    expect(() => readWapps(root)).toThrow(/not approved/);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});

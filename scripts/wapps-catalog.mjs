@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { packWapp } from './pack-wapp.mjs';
 
 const ID = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
@@ -21,6 +21,7 @@ export function readWapps(root) {
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== '_covers')
     .sort((a, b) => a.name.localeCompare(b.name))
     .map(({ name: id }) => {
+      if (!official.includes(id)) throw new Error(`Wapp is not approved by HomeWally: ${id}`);
       const { files, archive } = packWapp(join(root, id));
       const get = (name) => files.find((file) => file.name === name)?.data;
       const manifest = JSON.parse(get('manifest.json')?.toString('utf8') ?? 'null');
@@ -73,11 +74,7 @@ export function readWapps(root) {
   return wapps;
 }
 
-function storePage(html, base, id) {
-  return html.replace('<head>', `<head><base href="${base}"><meta name="homewally-wapps-store" content="${id}">`);
-}
-
-export function wappsCatalog(root, native = false) {
+export function wappsCatalog(root) {
   const coversDir = join(root, 'wapps', '_covers');
   const coverNames = readdirSync(coversDir)
     .filter((name) => /^[a-z-]+\.jpg$/.test(name))
@@ -87,7 +84,6 @@ export function wappsCatalog(root, native = false) {
   const archivePrefix = 'virtual:wapps-archive:';
   const read = () => readWapps(join(root, 'wapps'));
   let built;
-  let out = 'dist';
   const assets = (wapps) => {
     const files = new Map();
     for (const name of coverNames) files.set(`wapps/previews/built-in/${name}`, readFileSync(join(coversDir, name)));
@@ -99,7 +95,6 @@ export function wappsCatalog(root, native = false) {
   return {
     name: 'homewally-wapps-catalog',
     configResolved(config) {
-      out = resolve(config.root, config.build.outDir);
       if (config.command === 'build') built = read();
     },
     resolveId(id) {
@@ -124,23 +119,16 @@ export function wappsCatalog(root, native = false) {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?')[0] ?? '';
-        const page = /^\/wapps(?:\/([a-z0-9-]+))?\/?$/.exec(path);
-        if (!page && !/^\/wapps\/previews\/(?:built-in\/)?[^/]+$/.test(path)) return next();
+        if (!/^\/wapps\/previews\/(?:built-in\/)?[^/]+$/.test(path)) return next();
         try {
-          if (page) {
-            const html = await server.transformIndexHtml(path, readFileSync(join(root, 'index.html'), 'utf8'));
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            res.end(storePage(html, '/', page[1] ?? ''));
-          } else {
-            const body = assets(read()).get(path.slice(1));
-            if (body === undefined) {
-              res.statusCode = 404;
-              res.end();
-              return;
-            }
-            res.setHeader('Content-Type', path.endsWith('.png') ? 'image/png' : 'image/jpeg');
-            res.end(body);
+          const body = assets(read()).get(path.slice(1));
+          if (body === undefined) {
+            res.statusCode = 404;
+            res.end();
+            return;
           }
+          res.setHeader('Content-Type', path.endsWith('.png') ? 'image/png' : 'image/jpeg');
+          res.end(body);
         } catch (error) {
           next(error);
         }
@@ -148,16 +136,6 @@ export function wappsCatalog(root, native = false) {
     },
     generateBundle() {
       for (const [fileName, source] of assets(built)) this.emitFile({ type: 'asset', fileName, source });
-    },
-    closeBundle() {
-      if (native) return;
-      const html = readFileSync(join(out, 'index.html'), 'utf8');
-      for (const id of ['', ...built.map(({ entry }) => entry.manifest.id), ...coverNames.map((file) => file.slice(0, -4))]) {
-        const file = join(out, 'wapps', id, 'index.html');
-        mkdirSync(dirname(file), { recursive: true });
-        const base = relative(dirname(file), out).replaceAll('\\', '/');
-        writeFileSync(file, storePage(html, `${base}/`, id));
-      }
     },
   };
 }

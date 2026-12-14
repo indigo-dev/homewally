@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { notifyFamilyWrites, type FamilyChange } from './familyChanges';
 
 interface StorageBatch {
   writes: Map<string, string | null>;
@@ -13,7 +14,7 @@ function writeRaw(key: string, value: string | null) {
 }
 
 /** Apply a synchronous multi-store import, notifying listeners only after all writes succeed. */
-export function withStorageBatch(change: () => void): void {
+export function withStorageBatch(change: () => void, source: FamilyChange['source'] = 'local'): void {
   if (batch) throw new Error('Nested storage batch');
   const current: StorageBatch = { writes: new Map(), revertMemory: [], notify: new Set() };
   const applied: { key: string; before: string | null }[] = [];
@@ -35,6 +36,7 @@ export function withStorageBatch(change: () => void): void {
   } finally {
     batch = undefined;
   }
+  notifyFamilyWrites(current.writes.keys(), source);
   current.notify.forEach((notify) => notify());
 }
 
@@ -153,8 +155,11 @@ export function persisted<T>(key: string, parse: (raw: unknown) => T, { syncTabs
     }
     value = next;
     loaded = true;
-    storage.write(key, next);
-    if (!batch) emit();
+    const saved = storage.write(key, next);
+    if (!batch) {
+      if (saved) notifyFamilyWrites([key], 'local');
+      emit();
+    }
   }
 
   const store: Persisted<T> = {

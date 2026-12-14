@@ -5,7 +5,7 @@ import { hasDemoData, loadDemo, removeDemo, resetApp, useDemoSummary, type DemoS
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Group } from './controls';
 import { t } from '../i18n';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 
 /** what "remove demo data" deletes, one line per area */
 function demoParts(s: DemoSummary): string[] {
@@ -62,7 +62,9 @@ export function BackupTab() {
     <div className="form narrow">
       <p>{t('settings.backup.intro')}</p>
       <p className="warn">{t('settings.backup.warn')}</p>
-      <p className="muted">{t(isNative ? 'settings.backup.exportTargetAndroid' : 'settings.backup.exportTargetWeb')}</p>
+      <p className="muted">
+        {t(capabilities.nativeFilePicker ? 'settings.backup.exportTargetAndroid' : 'settings.backup.exportTargetWeb')}
+      </p>
       <div className="row-actions">
         <button
           className="btn primary"

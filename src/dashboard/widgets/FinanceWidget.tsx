@@ -68,7 +68,7 @@ function FinanceView({
     .sort((a, b) => a.daysUntilNext - b.daysUntilNext);
 
   const totalExpenses = data.expenses.reduce((sum, e) => sum + (e.settlement ? 0 : e.cents), 0);
-  const firstTransfer = useMemo(() => firstOpenSettlement(data.expenses, data.splidGroups), [data.expenses, data.splidGroups]);
+  const firstTransfer = useMemo(() => firstOpenSettlement(data.expenses, data.groups), [data.expenses, data.groups]);
   const totalOpenBonus = [...bonusMap.values()].reduce((sum, b) => sum + b.cents, 0);
 
   if (planRows.length === 0 && data.expenses.length === 0 && totalOpenBonus === 0) {

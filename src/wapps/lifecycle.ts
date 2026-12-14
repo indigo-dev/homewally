@@ -4,7 +4,7 @@ import { configStore } from '../lib/config';
 import { usePersisted } from '../lib/persisted';
 import { setBuiltInMiniAppEnabled, uninstallBundledWapp, useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf } from '../modules/registry';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import { catalogModules, type CatalogModule } from './builtInCatalog';
 import type { WappModuleId } from './entries';
 
@@ -27,7 +27,7 @@ export function useInstalledWapps() {
 
 /** Built-in Wapps that are mandatory on the current platform and cannot be uninstalled. */
 export function isWappRequired(id: WappModuleId): boolean {
-  return id === 'apps' && isNative;
+  return id === 'apps' && capabilities.appLauncher;
 }
 
 // Keep the existing per-module settings as the backing state, including in older backups.

@@ -3,7 +3,7 @@ import { Group, Row, Switch } from './controls';
 import { liveVoices, activeApiKey, updateVoiceSettings, useVoiceSettings, type VoiceProviderId } from '../voice/settings';
 import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
 import { liveModels } from '../voice/liveTypes';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import { useStore } from '../store';
 import { useGamesSettings } from '../games/store';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -20,7 +20,7 @@ interface CommandGroupDef {
   titleKey: MessageKey;
   items: readonly { id: string; labelKey: MessageKey; exampleKey: MessageKey }[];
   module?: BuiltInModuleId;
-  nativeOnly?: boolean;
+  launcherOnly?: boolean;
   schoolOnly?: boolean;
   gamesOnly?: boolean;
 }
@@ -267,7 +267,7 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     id: 'apps',
     icon: '📱',
     titleKey: 'settings.voice.commands.apps.title',
-    nativeOnly: true,
+    launcherOnly: true,
     items: [
       {
         id: 'launch',
@@ -451,7 +451,7 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
             </button>
           </Row>
 
-          {isNative && (
+          {capabilities.wakeWord && (
             <Row label={t('settings.voice.wakeWord')} hint={t('settings.voice.wakeWordHint')}>
               <Switch
                 checked={voice.wakeWord}
@@ -460,7 +460,7 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
               />
             </Row>
           )}
-          {isNative && <WakeWordTest controls={wakeWordTest} />}
+          {capabilities.wakeWord && <WakeWordTest controls={wakeWordTest} />}
         </div>
       </Group>
 
@@ -497,7 +497,7 @@ function VoiceCommandsOverview() {
   const miniApps = useMiniApps();
   const visible = VOICE_COMMAND_GROUPS.filter(
     (g) =>
-      (!g.nativeOnly || isNative) &&
+      (!g.launcherOnly || capabilities.appLauncher) &&
       (!g.schoolOnly || settings.schoolEnabled) &&
       (!g.gamesOnly || games.enabled) &&
       (!g.module || isAnyModuleEnabled(g.module, settings.schoolEnabled, games.enabled, miniApps)),

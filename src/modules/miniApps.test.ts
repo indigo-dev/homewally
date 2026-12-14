@@ -266,7 +266,7 @@ describe('Wapp stores, order, and registry helpers', () => {
   });
 
   it('keeps the Android (apps) Wapp disabled on web and mandatory (non-uninstallable) on Android', async () => {
-    // Web (default: isNative = false)
+    // Web (no launcher)
     const [webStore, webLifecycle, webRegistry] = await Promise.all([
       import('./miniAppsStore'),
       import('../wapps/lifecycle'),
@@ -276,9 +276,9 @@ describe('Wapp stores, order, and registry helpers', () => {
     expect(webRegistry.isAnyModuleEnabled('apps', true, true, webStore.miniAppsStore.get())).toBe(false);
     expect(webStore.isBuiltInMiniAppEnabled('apps', webStore.miniAppsStore.get(), true, true)).toBe(false);
 
-    // Native Android (isNative = true)
+    // Android launcher
     vi.resetModules();
-    vi.doMock('../native/launcher', () => ({ isNative: true }));
+    vi.doMock('../native/platform', () => ({ capabilities: { appLauncher: true } }));
     try {
       const [nativeStore, nativeLifecycle, nativeRegistry] = await Promise.all([
         import('./miniAppsStore'),
@@ -296,7 +296,7 @@ describe('Wapp stores, order, and registry helpers', () => {
       nativeLifecycle.uninstallWapp('apps');
       expect(nativeRegistry.isAnyModuleEnabled('apps', false, false, nativeStore.miniAppsStore.get())).toBe(true);
     } finally {
-      vi.doUnmock('../native/launcher');
+      vi.doUnmock('../native/platform');
     }
   });
 });

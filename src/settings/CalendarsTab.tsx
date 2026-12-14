@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Group, Row, Switch } from './controls';
 import { ViewTab } from './ViewTab';
 import { HolidaysTab } from './HolidaysTab';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import { t } from '../i18n';
 
 export type CalendarSection = 'sources' | 'view' | 'holidays';
@@ -96,7 +96,7 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
             </ConfirmDialog>
           )}
 
-          {isNative ? (
+          {capabilities.nativeHttp ? (
             <p className="help">{t('settings.calendars.nativeNote')}</p>
           ) : (
             <div className="field">

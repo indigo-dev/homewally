@@ -1,3 +1,4 @@
+import { WeatherNotice } from '../weather/WeatherNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { proxyOf, useEvents } from '../lib/events';
@@ -83,7 +84,10 @@ export function WeatherAnswer({ req, speak }: { req: WeatherRequest; speak: (t: 
       <span className="voice-line-icon" aria-hidden>
         {day ? describe(day.code).icon : '⛅'}
       </span>
-      <span>{text ?? t('voice.weatherLoading')}</span>
+      <span>
+        {text ?? t('voice.weatherLoading')}
+        {day && <WeatherNotice />}
+      </span>
     </div>
   );
 }

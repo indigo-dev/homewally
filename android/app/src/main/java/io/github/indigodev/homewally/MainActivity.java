@@ -43,6 +43,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppLauncherPlugin.class);
         registerPlugin(SpeechPlugin.class);
+        registerPlugin(WeatherAccessPlugin.class);
         registerPlugin(WakeWordPlugin.class);
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({ isNative: false }));
+const state = vi.hoisted(() => ({ android: false }));
 
-vi.mock('../native/launcher', () => ({
-  get isNative() {
-    return state.isNative;
+vi.mock('../native/platform', () => ({
+  get platform() {
+    return state.android ? 'android' : 'web';
   },
 }));
 
@@ -17,7 +17,7 @@ describe('transition', () => {
   const querySelector = vi.fn();
 
   beforeEach(() => {
-    state.isNative = false;
+    state.android = false;
     startViewTransition.mockReset();
     skipTransition.mockReset();
     animate.mockReset();
@@ -50,7 +50,7 @@ describe('transition', () => {
   });
 
   it('skips document.startViewTransition on native Android WebView and uses WAAPI fade', () => {
-    state.isNative = true;
+    state.android = true;
     querySelector.mockReturnValue({ animate });
 
     const update = vi.fn();
@@ -63,7 +63,7 @@ describe('transition', () => {
   });
 
   it('skips startViewTransition in softly() on native Android and fades [data-vt-section]', () => {
-    state.isNative = true;
+    state.android = true;
     querySelector.mockReturnValue({ animate });
 
     const update = vi.fn();
@@ -76,7 +76,7 @@ describe('transition', () => {
   });
 
   it('uses startViewTransition on web and skips an in-flight module transition on rapid taps', () => {
-    state.isNative = false;
+    state.android = false;
     const update1 = vi.fn();
     const update2 = vi.fn();
 

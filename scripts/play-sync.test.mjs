@@ -25,7 +25,7 @@ describe('Play Store metadata & privacy policy', () => {
     const details = JSON.parse(readFileSync(resolve(ROOT, 'play/details.json'), 'utf8'));
     expect(details.packageName).toBe('io.github.indigodev.homewally');
     expect(details.contactEmail).toContain('@');
-    expect(details.contactWebsite).toMatch(/^https:\/\//);
+    expect(details.contactWebsite).toBe('https://homewally-privacy.web.app/');
 
     expect(existsSync(resolve(ROOT, 'play/graphics/icon.png'))).toBe(true);
     expect(existsSync(resolve(ROOT, 'play/graphics/featureGraphic.png'))).toBe(true);
@@ -37,6 +37,16 @@ describe('Play Store metadata & privacy policy', () => {
     expect(html).toContain('id="en"');
     expect(html).toContain('io.github.indigodev.homewally');
     expect(html).toContain('FOREGROUND_SERVICE_MICROPHONE');
+    expect(html).not.toContain('github.com/indigo-dev/homewally');
+    expect(html).toContain('OpenAI');
+    expect(html).toContain('Splid');
+  });
+
+  it('targets a dedicated privacy site outside the app distribution', () => {
+    const { hosting } = JSON.parse(readFileSync(resolve(ROOT, 'firebase.json'), 'utf8'));
+    const { targets } = JSON.parse(readFileSync(resolve(ROOT, '.firebaserc'), 'utf8'));
+    expect(hosting.public).toBe('hosting/privacy');
+    expect(targets['gen-lang-client-0651970875'].hosting[hosting.target]).toEqual(['homewally-privacy']);
   });
 
   it('enables R8 mapping and native debug symbols in Android release builds with JNI keep rules', () => {

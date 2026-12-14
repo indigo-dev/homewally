@@ -6,8 +6,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
 export default tseslint.config(
   { ignores: ['dist', 'node_modules', 'android', 'public/symbols', 'public/weather-icons'] },
   {
-    // Cloudflare worker and service worker run in a worker scope
-    files: ['worker/**/*.js', 'public/sw.js'],
+    // Legacy relay fixtures still run in a worker scope.
+    files: ['worker/**/*.js'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.serviceworker },
   },
@@ -28,7 +28,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'eslint.config.js'],
+    files: ['scripts/**/*.mjs', 'services/**/*.mjs', 'eslint.config.js'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
   },

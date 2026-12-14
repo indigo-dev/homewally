@@ -15,7 +15,7 @@ describe('native wakeword bridge', () => {
     vi.restoreAllMocks();
   });
 
-  it('acts as safe no-op in Web/PWA mode (isNative === false)', async () => {
+  it('acts as safe no-op in Web/PWA mode', async () => {
     const pluginMock = {
       start: vi.fn(),
       stop: vi.fn(),
@@ -27,7 +27,7 @@ describe('native wakeword bridge', () => {
     vi.doMock('@capacitor/core', () => ({
       registerPlugin: () => pluginMock,
     }));
-    vi.doMock('./launcher', () => ({ isNative: false }));
+    vi.doMock('./platform', () => ({ capabilities: { wakeWord: false } }));
 
     const mod = await import('./wakeword');
 
@@ -63,7 +63,7 @@ describe('native wakeword bridge', () => {
         }),
       }),
     }));
-    vi.doMock('./launcher', () => ({ isNative: true }));
+    vi.doMock('./platform', () => ({ capabilities: { wakeWord: true } }));
     const mod = await import('./wakeword');
     const onStatus = vi.fn();
     const unsubscribe = await mod.onWakeWordTest('test-1', onStatus);
@@ -83,7 +83,7 @@ describe('native wakeword bridge', () => {
     expect(remove).toHaveBeenCalledOnce();
   });
 
-  it('forwards commands, maps permission/start errors, and manages listeners on Android (isNative === true)', async () => {
+  it('forwards commands, maps permission/start errors, and manages listeners on Android', async () => {
     const listeners = new Map<string, (data: Record<string, unknown>) => void>();
     const removeSpy = vi.fn();
     const pluginMock = {
@@ -100,7 +100,7 @@ describe('native wakeword bridge', () => {
     vi.doMock('@capacitor/core', () => ({
       registerPlugin: () => pluginMock,
     }));
-    vi.doMock('./launcher', () => ({ isNative: true }));
+    vi.doMock('./platform', () => ({ capabilities: { wakeWord: true } }));
 
     const mod = await import('./wakeword');
 

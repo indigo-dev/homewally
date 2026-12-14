@@ -8,7 +8,8 @@ import { expandLocalEvents, localEvents } from './localEvents';
 import '../modules/registerCalendarProviders';
 import { useMiniAppCalendarEvents } from '../modules/calendarProviders';
 import { arrayOf, isString, storage, usePersisted } from './persisted';
-import { isNative, nativeGetText } from '../native/launcher';
+import { capabilities } from '../native/platform';
+import { nativeGetText } from '../native/http';
 import { t } from '../i18n';
 
 export type CalStatus = { state: 'ok' } | { state: 'error'; message: string };
@@ -101,7 +102,7 @@ const proxyBase = (proxy: Proxy) => proxy.url.trim().replace(/\/+$/, '');
  */
 export async function fetchIcs(proxy: Proxy, url: string, force = false): Promise<string> {
   const target = normalizeIcsUrl(url);
-  const source = JSON.stringify(isNative ? [target] : [proxyBase(proxy), proxy.key.trim(), target]);
+  const source = JSON.stringify(capabilities.nativeHttp ? [target] : [proxyBase(proxy), proxy.key.trim(), target]);
   const hit = textCache.get(source);
   if (!force && hit && Date.now() - hit.at < TEXT_TTL_MS) return hit.text;
   const pending = requests.get(source);
@@ -119,8 +120,8 @@ export async function fetchIcs(proxy: Proxy, url: string, force = false): Promis
 }
 
 async function loadIcs(proxy: Proxy, target: string, force: boolean): Promise<string> {
-  // the Android app may load the link itself: no worker needed, the secret link stays on the device
-  if (isNative) {
+  // the host may load the link itself: no worker needed, the secret link stays on the device
+  if (capabilities.nativeHttp) {
     let res: { status: number; text: string };
     try {
       res = await nativeGetText(target);

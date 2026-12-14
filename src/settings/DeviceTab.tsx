@@ -10,7 +10,7 @@ import {
   type SleepTrigger,
   type SoundSensitivity,
 } from '../lib/power';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import { Group, Row, Stepper, Switch } from './controls';
 import { LANGUAGES, resolveLanguage, t, withLanguage, type LanguageSetting } from '../i18n';
 import { useMinute } from '../lib/clock';
@@ -85,7 +85,7 @@ export function DeviceTab() {
               label={t('settings.device.keepAwake')}
             />
           </Row>
-          {isNative && (
+          {capabilities.systemBars && (
             <Row label={t('settings.device.hideStatusBar')} hint={t('settings.device.hideStatusBarHint')}>
               <Switch
                 checked={settings.hideStatusBar}
@@ -96,7 +96,7 @@ export function DeviceTab() {
           )}
         </div>
       </Group>
-      {isNative && <PowerSavingGroup />}
+      {capabilities.powerSaving && <PowerSavingGroup />}
     </div>
   );
 }

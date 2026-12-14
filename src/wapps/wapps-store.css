@@ -305,8 +305,7 @@
 
   .wapps-store-card,
   .wapps-store-detail-hero,
-  .wapps-store-facts,
-  .wapps-store-qr {
+  .wapps-store-facts {
     border: 1px solid var(--store-edge);
     border-radius: clamp(1rem, 2.4cqi, 1.5rem);
     background: var(--store-panel);
@@ -441,7 +440,7 @@
 
   .wapps-store-detail-columns {
     display: grid;
-    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.8rem;
     align-items: stretch;
     margin-top: 1rem;
@@ -469,36 +468,6 @@
     margin: 0.2rem 0 0;
     overflow-wrap: anywhere;
     font-weight: 700;
-  }
-
-  .wapps-store-qr {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: clamp(0.6rem, 2cqi, 1rem);
-    margin: 0;
-    padding: clamp(0.75rem, 2cqi, 1.15rem);
-  }
-
-  .wapps-store-qr img {
-    display: block;
-    flex: none;
-    width: clamp(96px, 16cqi, 148px);
-    height: auto;
-    border-radius: 0.65rem;
-  }
-
-  .wapps-store-qr figcaption {
-    min-width: 0;
-    display: grid;
-    gap: 0.4rem;
-    overflow-wrap: anywhere;
-  }
-
-  .wapps-store-qr figcaption span {
-    color: var(--muted);
-    font-size: 0.86rem;
-    line-height: 1.45;
   }
 
   .wapps-store-empty {

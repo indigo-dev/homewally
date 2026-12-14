@@ -115,7 +115,7 @@
     <main>
       <header>
         <div class="brand">
-          <img src="./icon-192.png" alt="HomeWally" />
+          <img src="./icon.svg" alt="HomeWally" />
           <div>
             <h1>HomeWally</h1>
             <div class="muted">Datenschutzerklärung &amp; Privacy Policy</div>
@@ -124,20 +124,18 @@
         <nav class="lang-nav" aria-label="Language">
           <a href="#de">Deutsch</a>
           <a href="#en">English</a>
-          <a href="./">Zur App</a>
         </nav>
       </header>
 
       <section id="de">
         <h2>Datenschutzerklärung (Deutsch)</h2>
         <p class="muted">
-          Stand: November 2026 · Gilt für die Android-App <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>) und die
-          Web-App.
+          Stand: Dezember 2026 · Gilt für die Android-App <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>).
         </p>
 
-        <h3>1. Grundsatz: Alles bleibt auf deinem Gerät</h3>
+        <h3>1. Lokale Speicherung</h3>
         <p>
-          HomeWally benötigt kein Benutzerkonto, betreibt keinen eigenen Server und verwendet weder Werbung noch Tracking- oder
+          HomeWally benötigt kein Benutzerkonto, nutzt keinen zentralen Familienspeicher und verwendet weder Werbung noch Tracking- oder
           Analyse-SDKs. Alle von dir eingegebenen Daten – Familienmitglieder, Kalender-Links, lokale Termine, Geburtstage, Stundenpläne,
           To-dos, Einkaufsliste, Wetter-Orte, Einstellungen, Spielstände und lokale Fotos – werden ausschließlich lokal auf deinem Gerät
           gespeichert (<code>localStorage</code> und <code>IndexedDB</code>).
@@ -148,13 +146,16 @@
         <ul>
           <li>
             <strong>Kalender-Abonnements (ICS):</strong> Wenn du eigene Kalender-Links (z. B. Google, Outlook, iCloud) hinterlegst, lädt die
-            Android-App diese direkt vom jeweiligen Anbieter. In der Web-App erfolgt der Abruf optional über deinen selbst eingerichteten
-            Proxy (z. B. Cloudflare Worker).
+            Android-App diese direkt vom jeweiligen Anbieter.
           </li>
           <li>
-            <strong>Wetter &amp; Unwetterwarnungen:</strong> Für gewählte Orte werden Vorhersagen, Pollen- und UV-Daten bei
-            <a href="https://open-meteo.com" rel="noopener noreferrer">Open-Meteo</a> sowie amtliche DWD-Warnungen bei
-            <a href="https://brightsky.dev" rel="noopener noreferrer">Bright Sky</a> abgerufen.
+            <strong>Wetter &amp; Unwetterwarnungen:</strong> Bei eingerichtetem HomeWally-Wetterdienst verarbeitet Google Cloud Suchbegriffe
+            oder auf zwei Nachkommastellen gerundete Koordinaten und leitet sie an WeatherAPI.com weiter. Wetterdaten bleiben dann höchstens
+            eine Stunde im Arbeitsspeicher. Für den geschützten Zugriff prüft Google unter Android über Firebase App Check und Play
+            Integrity die installierte App, die Play-Lizenz und die Geräteintegrität. HomeWally zählt die monatlichen Abrufe ohne Orts- oder
+            Nutzerkennung. Andere Versionen verwenden Open-Meteo direkt für Suchbegriffe und Koordinaten, ältere auch für Luftqualität und
+            Pollen. Bright Sky erhält die Koordinaten für DWD-Warnungen. Für die Ortsbestimmung können Koordinaten an BigDataCloud und
+            Transitous gesendet werden.
           </li>
           <li>
             <strong>Feiertage &amp; Schulferien:</strong> Abruf über die
@@ -163,13 +164,22 @@
           <li>
             <strong>Abfahrten und Routen:</strong> Für Haltestellensuchen und ÖPNV-Routen erhält
             <a href="https://transitous.org/sources/" rel="noopener noreferrer">Transitous</a> die Suchbegriffe, ausgewählten Haltestellen
-            oder Koordinaten. Bei der Umgebungssuche wird der ermittelte oder hinterlegte Standort verwendet.
+            oder Koordinaten. Bei der Umgebungssuche wird der ermittelte oder hinterlegte Standort verwendet. Für Straßenrouten erhalten
+            OSRM oder je nach Auswahl TomTom oder Google Routes die Routenpunkte. Beim Öffnen der Karte erhält OpenStreetMap den angefragten
+            Kartenausschnitt.
           </li>
           <li>
-            <strong>Sprachsteuerung (optional, standardmäßig aus):</strong> Erst wenn du einen eigenen
-            <strong>Google-Gemini-API-Key</strong> hinterlegst und einen Sprachbefehl startest, wird die kurze Sprachaufnahme zusammen mit
-            notwendigem Kontext (Familiennamen, Wetter-Orte, Vorratsliste, offene To-dos und ggf. lokale Termine/Geburtstage) direkt an die
-            Google Gemini API gesendet, um deinen Befehl auszuführen. Der API-Key wird niemals in Sicherungsdateien exportiert.
+            <strong>Sprachsteuerung:</strong> Beim Start einer Sprachsitzung erhält der ausgewählte Anbieter (Google Gemini oder OpenAI)
+            Audio und Kontext. Dazu können Namen von Familienmitgliedern, Wetterorte, Vorratsartikel, offene Aufgaben, lokale Termine,
+            Geburtstage, Namen installierter Apps und Wapps sowie Ergebnisse von Sprachaktionen gehören. Sprach-API-Schlüssel sind vom
+            Backup ausgeschlossen.
+          </li>
+          <li>
+            <strong>Gemeinsame Ausgaben:</strong> Die Gruppen werden lokal verwaltet. Nur in Versionen mit Splid-Anbindung gilt Folgendes.
+            Beim Verbinden und Aktualisieren einer Gruppe erhält Splid den Einladungscode und technische Clientdaten. Gruppennamen, Personen
+            und Ausgaben werden abgerufen. JSON-Sicherungen können Einladungscodes enthalten. Bewahre sie vertraulich auf. Ein eventuell
+            vorhandener Excel-Import verarbeitet Dateien lokal. In Versionen ohne diese Anbindung enthalten neue Finanzexporte keine
+            Einladungscodes.
           </li>
           <li>
             <strong>Demodaten (optional):</strong> Wenn du die Demo-Familie lädst, werden Beispielbilder von
@@ -181,33 +191,34 @@
         <ul>
           <li>
             <strong>Mikrofon (<code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code>):</strong> Optional für Sprachbefehle,
-            das komplett offline laufende Aktivierungswort „Hey Wally“ (lokale Erkennung per <code>sherpa-onnx</code>) sowie die optionale
+            das komplett offline laufende Aktivierungswort „OK Wally“ (lokale Erkennung per <code>sherpa-onnx</code>) sowie die optionale
             Stille-Erkennung zum automatischen Bildschirm-Abschalten. Die lokale Erkennung verarbeitet Audio ausschließlich im
             Arbeitsspeicher des Geräts – es wird nichts gespeichert oder übertragen.
           </li>
           <li>
             <strong>Standort (<code>ACCESS_COARSE_LOCATION</code> / <code>ACCESS_FINE_LOCATION</code>):</strong>
-            Optional und nur auf ausdrückliches Tippen auf „Meinen Standort verwenden“ im Wetter-Bereich, um den nächstgelegenen Ort über
-            Open-Meteo zu ermitteln. Der Standort wird nicht dauerhaft getrackt.
+            Optional für Wetter und Abfahrten bei Nutzung der Standortfunktion. Keine laufende Ortung im Hintergrund.
           </li>
           <li>
-            <strong>Installierte Apps &amp; Deinstallation (<code>REQUEST_DELETE_PACKAGES</code>):</strong> Ausschließlich lokal auf dem
-            Gerät, damit HomeWally optional als Android-Startbildschirm (Launcher) genutzt werden kann. Es werden keine App-Listen
-            übertragen.
+            <strong>Installierte Apps &amp; Deinstallation (<code>REQUEST_DELETE_PACKAGES</code>):</strong> HomeWally listet Apps für den
+            Launcher auf. Die optionale Sprachsteuerung kann deren Anzeigenamen an den ausgewählten Anbieter übermitteln.
           </li>
         </ul>
 
         <h3>4. Sicherung (Export/Import) &amp; Löschung</h3>
         <p>
-          Über <em>Einstellungen → Sicherung</em> kannst du deine lokalen Daten als JSON-Datei exportieren, importieren oder das Gerät
-          vollständig zurücksetzen. Durch das Zurücksetzen oder Deinstallieren der App werden sämtliche lokalen Daten sofort gelöscht.
+          Über <em>Einstellungen → Sicherung</em> kannst du deine lokalen Daten als JSON-Datei exportieren, importieren oder die App
+          zurücksetzen. Das Zurücksetzen löscht die lokalen App-Daten. Exportierte Dateien musst du separat löschen.
         </p>
 
         <h3>5. Kontakt</h3>
         <p>
+          Die Online-Fassung liegt auf Google Firebase Hosting. Beim Abruf verarbeitet Google technische Verbindungsdaten wie die IP-Adresse
+          zur Auslieferung der Seite. Die lokale Fassung in der App benötigt dafür keine Verbindung.
+        </p>
+        <p>
           Verantwortlicher Entwickler: <strong>indigo-dev</strong><br />
           E-Mail: <a href="mailto:dj.lenz@gmail.com">dj.lenz@gmail.com</a><br />
-          Projektseite: <a href="https://github.com/indigo-dev/homewally" rel="noopener noreferrer">github.com/indigo-dev/homewally</a>
         </p>
       </section>
 
@@ -216,16 +227,14 @@
       <section id="en" lang="en">
         <h2>Privacy Policy (English)</h2>
         <p class="muted">
-          Last updated: November 2026 · Applies to the Android app <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>)
-          and the web app.
+          Last updated: December 2026 · Applies to the Android app <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>).
         </p>
 
         <h3>1. Local-First by Design</h3>
         <p>
-          HomeWally requires no user account, operates no developer backend server, and contains no ads, analytics, or tracking SDKs. All
-          data you enter – family members, calendar links, local events, birthdays, timetables, to-dos, shopping list, weather places,
-          settings, game scores, and local photos – is stored exclusively on your device (<code>localStorage</code> and
-          <code>IndexedDB</code>).
+          HomeWally requires no user account, uses no central family data store, and contains no ads, analytics, or tracking SDKs. All data
+          you enter – family members, calendar links, local events, birthdays, timetables, to-dos, shopping list, weather places, settings,
+          game scores, and local photos – is stored exclusively on your device (<code>localStorage</code> and <code>IndexedDB</code>).
         </p>
 
         <h3>2. Optional Third-Party Connections</h3>
@@ -233,12 +242,15 @@
         <ul>
           <li>
             <strong>Calendar Subscriptions (ICS):</strong> The Android app fetches your configured calendar links (e.g. Google, Outlook,
-            iCloud) directly from your calendar provider. The web app optionally uses your own private CORS proxy (e.g. Cloudflare Worker).
+            iCloud) directly from your calendar provider.
           </li>
           <li>
-            <strong>Weather &amp; Warnings:</strong> Forecasts, pollen, and UV data are fetched from
-            <a href="https://open-meteo.com" rel="noopener noreferrer">Open-Meteo</a>; official German DWD warnings from
-            <a href="https://brightsky.dev" rel="noopener noreferrer">Bright Sky</a>.
+            <strong>Weather &amp; Warnings:</strong> When the HomeWally weather service is configured, Google Cloud processes search terms
+            or coordinates rounded to two decimal places and forwards them to WeatherAPI.com. Weather data is then held in memory for up to
+            one hour. For protected access on Android, Google verifies the installed app, Play licence and device integrity using Firebase
+            App Check and Play Integrity. HomeWally counts monthly requests without location or user identifiers. Other versions use
+            Open-Meteo directly for searches and coordinates, older versions also for air quality and pollen. Bright Sky receives
+            coordinates for DWD warnings. BigDataCloud and Transitous may receive coordinates for place lookup.
           </li>
           <li>
             <strong>Public &amp; School Holidays:</strong> Fetched from
@@ -247,13 +259,19 @@
           <li>
             <strong>Departures and Routes:</strong> For stop searches and transit routes,
             <a href="https://transitous.org/sources/" rel="noopener noreferrer">Transitous</a> receives search terms, selected stops, or
-            coordinates. Nearby searches use the device location or the saved location.
+            coordinates. Nearby searches use the device location or the saved location. OSRM, TomTom or Google Routes receives route
+            coordinates depending on your selection. OpenStreetMap receives requests for the displayed map area.
           </li>
           <li>
-            <strong>Voice Control (optional, off by default):</strong> Only if you enter your own <strong>Google Gemini API key</strong> and
-            trigger a voice command is your short audio recording sent directly to the Google Gemini API together with the context needed to
-            fulfill the command (family member names, weather places, pantry list, open to-dos, and optional local events/birthdays). Your
-            API key is never included in backup exports.
+            <strong>Voice control:</strong> When you start a voice session, the selected provider (Google Gemini or OpenAI) receives audio
+            and context. This can include family members’ names, weather locations, pantry items, open tasks, local events, birthdays, names
+            of installed apps and Wapps, and voice action results. Voice API keys are excluded from backups.
+          </li>
+          <li>
+            <strong>Shared expenses:</strong> Groups are managed locally. The following applies only to versions with Splid integration.
+            Connecting or refreshing a group sends the invitation code and technical client data to Splid. HomeWally retrieves group names,
+            people and expenses. JSON backups may contain invitation codes. Keep them private. Where available, Excel files are processed
+            locally. Versions without this integration omit invitation codes from new finance exports.
           </li>
           <li>
             <strong>Demo Data (optional):</strong> Loading the optional demo family fetches sample photos from <code>picsum.photos</code>.
@@ -264,31 +282,33 @@
         <ul>
           <li>
             <strong>Microphone (<code>RECORD_AUDIO</code>, <code>FOREGROUND_SERVICE_MICROPHONE</code>):</strong> Optional, used for voice
-            commands, completely offline on-device “Hey Wally” wake-word detection (<code>sherpa-onnx</code>), and optional room-silence
-            auto-sleep. On-device audio processing happens strictly in memory and is never stored or uploaded.
+            commands, completely offline on-device “OK Wally” wake-word detection (<code>sherpa-onnx</code>), and optional room-silence
+            auto-sleep. Wake-word and silence detection happen strictly in memory without storing or uploading audio for detection.
           </li>
           <li>
-            <strong>Location (<code>ACCESS_COARSE_LOCATION</code> / <code>ACCESS_FINE_LOCATION</code>):</strong> Optional, requested only
-            when you explicitly tap “Use my location” in Weather to look up local forecasts via Open-Meteo. Location is never tracked in the
-            background.
+            <strong>Location (<code>ACCESS_COARSE_LOCATION</code> / <code>ACCESS_FINE_LOCATION</code>):</strong> Optional for weather and
+            departures when using location features. No continuous background tracking.
           </li>
           <li>
-            <strong>Installed Apps &amp; Uninstall (<code>REQUEST_DELETE_PACKAGES</code>):</strong> Used strictly locally on-device so
-            HomeWally can operate as an Android home-screen launcher. No list of installed apps ever leaves your device.
+            <strong>Installed Apps &amp; Uninstall (<code>REQUEST_DELETE_PACKAGES</code>):</strong> HomeWally lists apps for the launcher.
+            Voice control may send their display names to the selected provider.
           </li>
         </ul>
 
         <h3>4. Backup &amp; Data Deletion</h3>
         <p>
           In <em>Settings → Backup</em> you can export your local data as a JSON file, import a backup, or reset the app completely.
-          Resetting or uninstalling HomeWally immediately deletes all locally stored data.
+          Resetting clears local app data. Delete exported files separately.
         </p>
 
         <h3>5. Contact</h3>
         <p>
+          Google Firebase Hosting serves the online copy and processes connection data such as your IP address to deliver it. The offline
+          copy in the app requires no such connection.
+        </p>
+        <p>
           Developer: <strong>indigo-dev</strong><br />
           Email: <a href="mailto:dj.lenz@gmail.com">dj.lenz@gmail.com</a><br />
-          Project page: <a href="https://github.com/indigo-dev/homewally" rel="noopener noreferrer">github.com/indigo-dev/homewally</a>
         </p>
       </section>
     </main>

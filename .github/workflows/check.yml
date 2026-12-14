@@ -1,6 +1,8 @@
 name: Check HomeWally and Wapps
 
 on:
+  push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -21,3 +23,4 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: npm run build:native
+      - run: npm run build:windows

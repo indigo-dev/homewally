@@ -32,6 +32,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
+      VITE_WEATHER_ENDPOINT: ${{ vars.VITE_WEATHER_ENDPOINT }}
       HOMEWALLY_VERSION_CODE: ${{ github.run_number }}
       # only to check in "if:" whether the secrets exist (secrets cannot be used there directly)
       HAS_PLAY_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
@@ -52,8 +53,16 @@ jobs:
       - run: npm run build:native
       - run: npx cap sync android
 
+      - name: Configure Firebase for Play Integrity
+        if: env.VITE_WEATHER_ENDPOINT != ''
+        env:
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+        run: |
+          test -n "$FIREBASE_ANDROID_CONFIG"
+          printf '%s' "$FIREBASE_ANDROID_CONFIG" | base64 --decode > android/app/google-services.json
+
       - name: Version name
-        run: echo "HOMEWALLY_VERSION_NAME=$(node -p "require('./package.json').version").${{ github.run_number }}" >> "$GITHUB_ENV"
+        run: echo "HOMEWALLY_VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
 
       - name: Provide upload key
         env:

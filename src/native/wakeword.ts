@@ -1,5 +1,5 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import { isNative } from './launcher';
+import { capabilities } from './platform';
 
 export interface WakeWordOptions {
   /** run offline "Hey Wally" keyword spotting */
@@ -34,7 +34,7 @@ interface WakeWordPlugin {
 const WakeWord = registerPlugin<WakeWordPlugin>('WakeWord');
 
 export async function startWakeWord(opts: WakeWordOptions): Promise<WakeWordStartResult> {
-  if (!isNative) return { ok: false, code: 'UNSUPPORTED' };
+  if (!capabilities.wakeWord) return { ok: false, code: 'UNSUPPORTED' };
   try {
     await WakeWord.start(opts);
     return { ok: true };
@@ -46,7 +46,7 @@ export async function startWakeWord(opts: WakeWordOptions): Promise<WakeWordStar
 }
 
 export async function stopWakeWord(): Promise<void> {
-  if (!isNative) return;
+  if (!capabilities.wakeWord) return;
   try {
     await WakeWord.stop();
   } catch {
@@ -55,22 +55,22 @@ export async function stopWakeWord(): Promise<void> {
 }
 
 export function setWakeWordPaused(paused: boolean): void {
-  if (!isNative) return;
+  if (!capabilities.wakeWord) return;
   WakeWord.setPaused({ paused }).catch(() => {});
 }
 
 export function setScreenDim(dim: boolean): void {
-  if (!isNative) return;
+  if (!capabilities.wakeWord) return;
   WakeWord.setScreenDim({ dim }).catch(() => {});
 }
 
 export function wakeScreen(): void {
-  if (!isNative) return;
+  if (!capabilities.wakeWord) return;
   WakeWord.wakeScreen().catch(() => {});
 }
 
 export function onWakeWord(fn: (keyword: string) => void): () => void {
-  if (!isNative) return () => {};
+  if (!capabilities.wakeWord) return () => {};
   const handle = WakeWord.addListener('wakeword', (data) => fn(data?.keyword ?? ''));
   return () => void handle.then((h) => h.remove());
 }
@@ -78,7 +78,7 @@ export function onWakeWord(fn: (keyword: string) => void): () => void {
 export type WakeWordTestStatus = 'ready' | 'detected' | 'failed';
 
 export async function onWakeWordTest(sessionId: string, fn: (status: WakeWordTestStatus) => void): Promise<() => void> {
-  if (!isNative) throw new Error('Wake word test is only available on Android');
+  if (!capabilities.wakeWord) throw new Error('Wake word test is only available on Android');
   const handle = await WakeWord.addListener('wakewordTest', (data) => {
     if (data?.sessionId !== sessionId) return;
     const status = data.status;
@@ -88,7 +88,7 @@ export async function onWakeWordTest(sessionId: string, fn: (status: WakeWordTes
 }
 
 export function onSoundActivity(fn: (level: number) => void): () => void {
-  if (!isNative) return () => {};
+  if (!capabilities.wakeWord) return () => {};
   const handle = WakeWord.addListener('soundActivity', (data) => fn(data?.level ?? 0));
   return () => void handle.then((h) => h.remove());
 }

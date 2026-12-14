@@ -16,7 +16,7 @@ describe('buildGallerySections', () => {
       gamesEnabled: true,
       miniApps: EMPTY_MINI_APPS,
       lang: 'de',
-      native: false,
+      hasBattery: false,
     });
 
     expect(sections.map((s) => s.id)).toEqual([
@@ -39,7 +39,7 @@ describe('buildGallerySections', () => {
       gamesEnabled: true,
       miniApps: EMPTY_MINI_APPS,
       lang: 'de',
-      native: false,
+      hasBattery: false,
     });
 
     const weatherSec = sections.find((s) => s.id === 'mod-weather');
@@ -60,7 +60,6 @@ describe('buildGallerySections', () => {
       'wxAir:s',
       'wxSun:s',
       'wxUv:s',
-      'wxQuality:s',
     ]);
     expect(WIDGETS.some((w) => (w.type as string) === 'pollen')).toBe(false);
   });
@@ -99,7 +98,7 @@ describe('buildGallerySections', () => {
       gamesEnabled: false,
       miniApps,
       lang: 'de',
-      native: false,
+      hasBattery: false,
     });
 
     expect(sections.map((s) => s.id)).toEqual(['core-general', 'core-calendar', 'mod-demo-app', 'mod-weather', 'mod-shopping']);

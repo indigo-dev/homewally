@@ -1,8 +1,8 @@
-# HomeWally Wally Apps (Wapps) – Entwickler- & Bauanleitung
+# Interne Wapp-Entwicklung bei HomeWally
 
 HomeWally besteht aus einem festen **Kern** (**Übersicht** & **Kalender** inkl. Personenfilter, Themes, Sounds, Sprachsteuerung und Backup) und modularen **Wapps**.
 
-In der Web-App und unter Android findest du den **Wapps Store** unter **Einstellungen → Wapps → Store**. Beide Builds bringen den Katalog und die Wapp-Pakete mit. Im Store kannst du Wapps installieren, filtern und deinstallieren. Im Reiter **Installiert** sortierst du die Wapps für die Hauptnavigation und kannst sie über **Verwalten** deinstallieren. Deine gespeicherten Inhalte sind bei einer Neuinstallation wieder verfügbar. Ein QR-Code zur Wapp führt zu ihrer öffentlichen Web-Vorschau.
+HomeWally entwickelt und liefert alle Wapps intern aus. Unter Einstellungen → Wapps → Store werden nur mit der App ausgelieferte Funktionen aktiviert. Interne Pakete benötigen einen Eintrag in der Liste official in wapps/catalog.json. Fremdimporte und Netzwerkzugriff sind gesperrt.
 
 ---
 
@@ -39,11 +39,12 @@ node scripts/pack-wapp.mjs wapps/study-timer
   "name": { "de": "Lernzeit", "en": "Study Timer" },
   "description": { "de": "Fokus-Timer & Lerntagebuch", "en": "Focus timer & log" },
   "icon": "⏱️",
-  "author": "Dein Name",
+  "author": "HomeWally",
   "entry": "app.html",
   "hasSettings": true,
   "permissions": ["storage", "family:read"],
-  "allowedHosts": [],
+  "category": "focus",
+  "preview": "preview.jpg",
   "widget": {
     "title": { "de": "Lernzeit", "en": "Study Timer" },
     "sizes": ["s", "m", "l"]
@@ -63,7 +64,7 @@ node scripts/pack-wapp.mjs wapps/study-timer
 
 ## 3. Berechtigungen & Constraints (Sicherheitsgrenzen)
 
-Jede externe Wapp läuft isoliert in einer `<iframe sandbox="allow-scripts allow-forms">`-Umgebung (**kein** `allow-same-origin`, `connect-src 'none'`). Beim Installieren sieht der Nutzer alle angeforderten Berechtigungen:
+Jede interne Paket-Wapp läuft isoliert in einer `<iframe sandbox="allow-scripts allow-forms">`-Umgebung (**kein** `allow-same-origin`, `connect-src 'none'`). Beim Installieren sieht der Nutzer alle angeforderten Berechtigungen:
 
 | Permission | Bedeutung |
 |---|---|
@@ -71,7 +72,8 @@ Jede externe Wapp läuft isoliert in einer `<iframe sandbox="allow-scripts allow
 | `family:read` | Liest Liste der Familienmitglieder (`id`, `name`, `color`, `avatar`). Keine privaten Kalender-Links. |
 | `calendar:read` | Liest heutige/morgige Termine (Titel, Uhrzeit, Personen-IDs). Nie ICS-Abo-URLs. |
 | `voice` | Reserviert für eigene Sprachbefehls-Trigger. Kein Zugriff auf Audio oder API-Keys. |
-| `network` | Ermöglicht `HomeWally.fetch(url)` **nur** an Hosts aus `allowedHosts` (z. B. `["homeassistant.local:8123"]`). Platzhalter `*` für alle Domains ist verboten. |
+
+Netzwerkzugriff ist gesperrt.
 
 **Was grundsätzlich nicht erlaubt ist:**
 - Kein Zugriff auf Gemini-/OpenAI-API-Keys, Kalender-Abo-Links oder Daten anderer Wapps.
@@ -115,66 +117,14 @@ const members = await HomeWally.family.list();
 // Heutige Termine (erfordert "calendar:read")
 const events = await HomeWally.calendar.today();
 
-// Freigegebene Netzwerkanfrage (erfordert "network" + Host in allowedHosts)
-const res = await HomeWally.fetch('https://example.org/data.json');
 ```
 
 ---
 
 ## 5. Beispiel-Wapp
 
-Unter [`wapps/study-timer`](../wapps/study-timer/) liegt eine vollständige, lauffähige Beispiel-Wapp (**Timer** – universelle Multi-Timer-, Küchen-, Fokus- & Familien-Wapp). Mit folgendem Befehl packst du sie direkt als `study-timer.wapp`:
-
-```bash
-npm run pack:wapp -- wapps/study-timer
-```
-
-Zum Testen `npm run dev` starten und die Wapp unter **Einstellungen → Wapps → Store** installieren. Der Build erzeugt das benötigte Paket selbst.
-
-Der Katalog-Build erwartet eine englische Beschreibung und einen englischen Namen (`description.en` und `name.en`), einen Autor, eine Version im Format `x.y.z`, ein Vorschaubild (`preview.png` oder `preview.jpg`) und eine Kategorie (`focus`, `family`, `home` oder `utilities`). Die Website unter `/wapps/` und die Wapp-Detailseiten werden zusammen mit dem Web-Build veröffentlicht. Die [Anleitung für Einreichungen](../CONTRIBUTING.md) beschreibt den Pull-Request-Ablauf.
-
-`npm run build` und `npm run build:native` bündeln dieselben Wapps. Der Android-Workflow nutzt den nativen Build vor `cap sync android`. Der Web-Build veröffentlicht zusätzlich die Vorschauseiten.
-
----
-
-## 6. KI-Hilfsprompt für neue HomeWally Wally Apps (Wapps)
-
-Diesen Prompt kannst du direkt kopieren, um mit einer KI neue Wapps für HomeWally zu erstellen:
-
-```text
-Erstelle eine vollständige HomeWally Wally App (Wapp) als eigenständigen Ordner (`manifest.json`, `app.html`, `app.css`, `app.js`) für mein Wand-Tablet / Familienhub.
-
-Zweck der Wapp: [HIER DEINE IDEE BESCHREIBEN, z. B. "Vokabel-Trainer für Englisch mit Tagesziel" oder "Pflanzen-Gießplan"]
-
-Halte dich strikt an das HomeWally Wally App (Wapp)-Format (Schema v1) und alle Qualitätsstandards:
-1. `manifest.json`:
-   - `schemaVersion`: 1
-   - `id`: eindeutiger kleingeschriebener Slug (3-40 Zeichen, a-z, 0-9, -)
-   - `version`: Semver (z. B. `"1.0.0"`), `author`
-   - `name` & `description` zweisprachig `{ "de": "...", "en": "..." }`
-   - `icon`: passendes Emoji, `entry`: `"app.html"`, `hasSettings`: `true` (falls eigene Einstellungen sinnvoll sind)
-   - `permissions`: nur wirklich benötigte aus `["storage", "family:read", "calendar:read", "network"]` (`storage` immer enthalten; `family:read` sobald Personenbezug sinnvoll ist)
-   - Dashboard-Widget: `"widget": { "title": { "de": "...", "en": "..." }, "sizes": ["s", "m", "l"] }` (sinnvolle Größenstufen aus `s`, `m`, `t`, `l` wählen)
-2. Offline & Sicherheit:
-   - Keine externen CDNs, keine inline `<script>`-Blöcke mit externen URLs, kein direktes `fetch()` (nur `await window.HomeWally.fetch(url)` falls `"network"` + `allowedHosts` angegeben sind). Alle Assets lokal im Ordner referenzieren (`app.css`, `app.js`).
-3. Familienbezug & Personen-Zuordnung:
-   - Prüfe vorab explizit: Gilt die Wapp für den ganzen Haushalt (neutral, kein unnötiger Personenfilter) oder für einzelne/ausgewählte Familienmitglieder?
-   - Bei Personenbezug `"family:read"` nutzen (`await HomeWally.family.list()`) und Personen IMMER als taktile Avatar-Pills mit Personenfarbe und Avatar/Initialen darstellen – niemals als `<select>`-Dropdown. Gelöschte oder fehlende Mitglieder sauber abfangen.
-4. Export, Backup & Persistenz:
-   - Sämtliche Daten und Einstellungen ausschließlich über `await HomeWally.storage.get(...)` / `.set(...)` / `.remove(...)` speichern (kein `localStorage`!). Dadurch sind alle Wapp-Daten automatisch im HomeWally-Export/-Import und Werksreset enthalten.
-   - Klare, abwärtskompatible JSON-Struktur ohne geheime Schlüssel; bei umfangreichen Einstellungen ein eigenes Einstellungs-Panel per `HomeWally.onOpenSettings(...)` inkl. sauberer Reset-Option anbieten.
-5. Dashboard-Widget:
-   - Beim Start und nach jeder relevanten Datenänderung `await HomeWally.widget.update({ metric, unit, label, badge, items: [{ text, meta, done }], updatedAt: Date.now() })` aufrufen, damit das Widget in allen freigegebenen Größenstufen aussagekräftig und aktuell bleibt.
-6. Demo- & Starter-Daten:
-   - Die Wapp darf nach der Installation nicht wie eine nackte leere Seite wirken: Liefere sinnvolle, zweisprachige (`de`/`en`) Starter-Presets bzw. Beispiel-Vorlagen mit (und falls die Wapp eigene Einträge verwaltet, zusätzlich einen ruhigen zentrierten Empty State mit direktem Knopf für „Beispieldaten laden“ / „Ersten Eintrag anlegen“ sowie eine Möglichkeit, Beispieldaten wieder sauber zu entfernen).
-7. UI, Design & Barrierefreiheit:
-   - Visuell klar und hochwertig (Karten, Ringe/Balken, klare Hierarchie) statt schlichter Textlisten.
-   - Ausschließlich HomeWally CSS-Custom-Properties nutzen: `var(--bg)`, `var(--surface)`, `var(--surface-2)`, `var(--sheet)`, `var(--text)`, `var(--muted)`, `var(--accent)`, `var(--accent-text)`, `var(--line)`, `var(--line-strong)`, `var(--ok)`, `var(--danger)`, `var(--radius)`, `var(--shadow)`, `var(--display)`, `var(--mono)`. Dialoge/Sheets immer mit deckendem `var(--sheet, var(--surface))` für Glas-Themes (`aurora`, `clear`, `flow`).
-   - Touch-optimiert für Querformat-Tablets (große Buttons >= 44px, keine horizontalen Scrollbalken), responsive auf schmaleren Screens, `prefers-reduced-motion: reduce` respektieren.
-   - Vollständig zweisprachig (`HomeWally.language` -> `'de'` / `'en'`, Live-Update über `HomeWally.onThemeChange`).
-   - Klicks/Erfolge mit `HomeWally.feedback.sound('select' | 'done' | 'saved' | 'ok' | 'win' | 'error')` und `HomeWally.feedback.haptic('tap' | 'match')` bestätigen.
-```
+Für eigene Pakete die Vorlage in .agents/skills/create-wapp/templates/ verwenden. DE und EN, Autor, Semver, Kategorie und Vorschau (preview.jpg oder preview.png) eintragen. Das Paket in wapps/catalog.json unter official freigeben. Alle Builds enthalten denselben lokalen Katalog. Im Entwicklungsmodus unter Einstellungen → Wapps testen.
 
 ## Sprachaktionen für Wapps
 
-Aktivierte Wapps lassen sich über die gemeinsame Navigation öffnen. Eigene Datenabfragen und Änderungen einer Built-in-Wapp brauchen eine explizite Aktion in HomeWally. Beide Live-Anbieter verwenden denselben Katalog in `src/voice/liveTools.ts`. Die Ausführung verwendet die lokale Fachlogik der Wapp und gibt deren Ergebnis an den Anbieter zurück. Der Essensplan nutzt dafür Rezeptsuche, einen korrigierbaren Entwurf und gemeinsames Speichern mit der Einkaufsliste. Neue Aktionen in beiden Sprachen in der Befehlsübersicht und in `VOICE_COMMANDS.md` dokumentieren und ihre Ausführung testen. Externe Pakete können im aktuellen SDK keine eigenen Live-Tools registrieren.
+Aktivierte Wapps lassen sich über die gemeinsame Navigation öffnen. Eigene Datenabfragen und Änderungen einer Built-in-Wapp brauchen eine explizite Aktion in HomeWally. Beide Live-Anbieter verwenden denselben Katalog in `src/voice/liveTools.ts`. Die Ausführung verwendet die lokale Fachlogik der Wapp und gibt deren Ergebnis an den Anbieter zurück. Der Essensplan nutzt dafür Rezeptsuche, einen korrigierbaren Entwurf und gemeinsames Speichern mit der Einkaufsliste. Neue Aktionen in beiden Sprachen in der Befehlsübersicht und in `VOICE_COMMANDS.md` dokumentieren und ihre Ausführung testen. Interne Pakete können im aktuellen SDK keine eigenen Live-Tools registrieren.

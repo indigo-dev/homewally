@@ -1,5 +1,5 @@
 import { isRecord, persisted, storage, usePersisted } from '../lib/persisted';
-import { isNative } from '../native/launcher';
+import { capabilities } from '../native/platform';
 import { bundledWapp, loadBundledWapp } from '../wapps/catalog';
 import type { MiniAppManifest, MiniAppPermission } from './manifest';
 import type { WidgetSnapshot } from './sdk';
@@ -196,7 +196,7 @@ export function pruneMiniAppsMember(memberId: string) {
 
 export function isBuiltInMiniAppEnabled(id: string, state: MiniAppsState, schoolEnabled: boolean, gamesEnabled: boolean): boolean {
   if (id === 'dashboard' || id === 'calendar') return true;
-  if (id === 'apps') return isNative;
+  if (id === 'apps') return capabilities.appLauncher;
   if (id === 'timetable') return schoolEnabled;
   if (id === 'games') return gamesEnabled;
   if ((TOGGLEABLE_BUILTIN_IDS as readonly string[]).includes(id)) {

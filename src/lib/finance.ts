@@ -5,7 +5,7 @@ import { addDays, dayKey, overlaps, startOfMonth, startOfWeek } from './dates';
 import { configStore } from './config';
 import { uid } from './id';
 import { parseYmd as fromYmd } from './localEvents';
-import { isRecord, persisted, usePersisted } from './persisted';
+import { isRecord, persisted, storage, usePersisted } from './persisted';
 import type { FinanceTab } from './financeNav';
 
 export type AllowanceFrequency = 'weekly' | 'monthly';
@@ -30,8 +30,8 @@ export interface FinancePerson {
 export interface Expense {
   id: string;
   group: string;
-  /** Group of a locally recorded expense or settlement. Synced rows carry it in their ID. */
-  splidGroupId?: string | null;
+  /** Stable ledger ID, null for older name-based groups. */
+  groupId?: string | null;
   title: string;
   date: string;
   cents: number;
@@ -60,13 +60,6 @@ export interface AllowanceTimelineItem extends AllowanceDue {
   phase: 'past' | 'current' | 'upcoming';
 }
 
-export interface SplidGroupLink {
-  inviteCode: string;
-  groupId: string;
-  groupName: string;
-  lastSync?: string;
-}
-
 export const GROUP_ICONS = ['🏠', '✈️', '🍽️', '🛒', '🚗', '🎉', '🏕️', '🏔️', '🎁', '⚽', '🐾', '💶'] as const;
 
 export interface ExpenseGroup {
@@ -74,9 +67,7 @@ export interface ExpenseGroup {
   name: string;
   icon: string;
   memberIds: string[];
-  splidGroupId?: string;
-  splidInviteCode?: string;
-  lastSync?: string;
+  groupId?: string;
 }
 
 export interface FinanceData {
@@ -86,7 +77,6 @@ export interface FinanceData {
   groups?: ExpenseGroup[];
   chores: ChoreTask[];
   choreLogs: ChoreCompletion[];
-  splidGroups: SplidGroupLink[];
 }
 
 const validCents = (value: unknown): value is number =>
@@ -103,7 +93,7 @@ function parsePerson(raw: unknown): FinancePerson | null {
   return { id: raw.id, name: raw.name, ...(typeof raw.memberId === 'string' ? { memberId: raw.memberId } : {}) };
 }
 
-function parseFinance(raw: unknown): FinanceData {
+export function parseFinance(raw: unknown): FinanceData {
   const obj = isRecord(raw) ? raw : {};
   const plans = parseList(obj.plans, (row): AllowancePlan | null => {
     if (!isRecord(row) || typeof row.memberId !== 'string' || !validCents(row.cents) || !isYmd(row.firstDate)) return null;
@@ -128,7 +118,13 @@ function parseFinance(raw: unknown): FinanceData {
     return {
       id: row.id,
       group: row.group,
-      ...(row.splidGroupId === null || typeof row.splidGroupId === 'string' ? { splidGroupId: row.splidGroupId } : {}),
+      groupId:
+        typeof row.groupId === 'string'
+          ? row.groupId
+          : typeof row.splidGroupId === 'string'
+            ? row.splidGroupId
+            : (/^splid:([^:]+):/.exec(row.id)?.[1] ??
+              (row.groupId === null || row.splidGroupId === null || row.id.startsWith('excel:') ? null : undefined)),
       title: row.title,
       date: row.date,
       cents: row.cents,
@@ -169,51 +165,44 @@ function parseFinance(raw: unknown): FinanceData {
       ...(paidOn ? { paidOn } : {}),
     };
   });
-  const splidGroups = parseList(obj.splidGroups, (row): SplidGroupLink | null => {
-    if (
-      !isRecord(row) ||
-      typeof row.inviteCode !== 'string' ||
-      !row.inviteCode.trim() ||
-      typeof row.groupId !== 'string' ||
-      !row.groupId.trim() ||
-      typeof row.groupName !== 'string' ||
-      !row.groupName.trim()
-    )
-      return null;
-    const lastSync = typeof row.lastSync === 'string' && row.lastSync.trim() ? row.lastSync.trim() : undefined;
-    return {
-      inviteCode: row.inviteCode.trim().toUpperCase(),
-      groupId: row.groupId.trim(),
-      groupName: row.groupName.trim(),
-      ...(lastSync ? { lastSync } : {}),
-    };
-  });
   const groups = parseList(obj.groups, (row): ExpenseGroup | null => {
     if (!isRecord(row) || typeof row.id !== 'string' || !row.id.trim() || typeof row.name !== 'string') return null;
     const icon = typeof row.icon === 'string' && row.icon.trim() ? row.icon.trim().slice(0, 8) : defaultGroupIcon(row.name);
     const memberIds = Array.isArray(row.memberIds)
       ? [...new Set(row.memberIds.filter((id): id is string => typeof id === 'string' && !!id.trim()))]
       : [];
-    const splidGroupId = typeof row.splidGroupId === 'string' && row.splidGroupId.trim() ? row.splidGroupId.trim() : undefined;
-    const splidInviteCode =
-      typeof row.splidInviteCode === 'string' && row.splidInviteCode.trim() ? row.splidInviteCode.trim().toUpperCase() : undefined;
-    const lastSync = typeof row.lastSync === 'string' && row.lastSync.trim() ? row.lastSync.trim() : undefined;
+    const groupId =
+      typeof row.groupId === 'string' ? row.groupId.trim() : typeof row.splidGroupId === 'string' ? row.splidGroupId.trim() : undefined;
     return {
       id: row.id.trim(),
       name: row.name.trim(),
       icon,
       memberIds,
-      ...(splidGroupId ? { splidGroupId } : {}),
-      ...(splidInviteCode ? { splidInviteCode } : {}),
-      ...(lastSync ? { lastSync } : {}),
+      ...(groupId ? { groupId } : {}),
     };
   });
-  // Old manual settlements only recorded the display name. Associate them only when unambiguous.
-  const legacyGroups = expenseGroups(expenses, splidGroups);
+  // Retain legacy ledgers without copying access codes or sync metadata.
+  const legacy = new Map(expenses.filter((e) => e.groupId).map((e) => [e.groupId!, e.group]));
+  if (Array.isArray(obj.splidGroups))
+    for (const link of obj.splidGroups) {
+      if (
+        !isRecord(link) ||
+        typeof link.groupId !== 'string' ||
+        !link.groupId.trim() ||
+        typeof link.groupName !== 'string' ||
+        !link.groupName.trim()
+      )
+        continue;
+      const groupId = link.groupId.trim(),
+        name = link.groupName.trim();
+      legacy.set(groupId, name);
+      if (!groups.some((g) => g.groupId === groupId))
+        groups.push({ id: 'legacy:' + groupId, groupId, name, icon: defaultGroupIcon(name), memberIds: [] });
+    }
   for (const item of expenses) {
-    if (item.splidGroupId !== undefined || item.id.startsWith('splid:') || item.id.startsWith('excel:')) continue;
-    const matches = legacyGroups.filter((group) => group.splidId && group.name === item.group);
-    item.splidGroupId = matches.length === 1 ? matches[0].splidId : null;
+    if (item.groupId !== undefined) continue;
+    const matches = [...legacy].filter(([, name]) => name === item.group);
+    item.groupId = matches.length === 1 && !groups.some((g) => !g.groupId && g.name === item.group) ? matches[0][0] : null;
   }
   return {
     plans: [...new Map(plans.map((plan) => [plan.memberId, plan])).values()],
@@ -222,7 +211,6 @@ function parseFinance(raw: unknown): FinanceData {
     groups: [...new Map(groups.map((g) => [g.id, g])).values()],
     chores: [...new Map(chores.map((chore) => [chore.id, chore])).values()],
     choreLogs: [...new Map(choreLogs.map((log) => [log.id, log])).values()],
-    splidGroups: [...new Map(splidGroups.map((g) => [g.groupId, g])).values()],
   };
 }
 
@@ -307,6 +295,25 @@ function parseFinanceSettings(raw: unknown): FinanceSettings {
   return { showInCalendar, featureOrder, enabledFeatures };
 }
 
+// Remove obsolete credentials in place while preserving even unknown or invalid historical fields.
+export function clearLegacyFinanceCodes() {
+  const raw = storage.read('fc.finance');
+  if (!isRecord(raw)) return;
+  let changed = false;
+  for (const list of [raw.groups, raw.splidGroups]) {
+    if (!Array.isArray(list)) continue;
+    for (const row of list) {
+      if (!isRecord(row)) continue;
+      for (const key of ['inviteCode', 'splidInviteCode'])
+        if (key in row) {
+          delete row[key];
+          changed = true;
+        }
+    }
+  }
+  if (changed) storage.write('fc.finance', raw);
+}
+clearLegacyFinanceCodes();
 export const financeStore = persisted<FinanceData>('fc.finance', parseFinance);
 export const financeSettingsStore = persisted<FinanceSettings>('fc.financeSettings', parseFinanceSettings);
 
@@ -592,13 +599,8 @@ export function setAllowancePaid(due: AllowanceDue, paid: boolean): void {
   });
 }
 
-function expenseSplidId(item: Expense): string | null {
-  return item.splidGroupId ?? /^splid:([^:]+):/.exec(item.id)?.[1] ?? null;
-}
-
 export function expenseGroupKey(item: Expense): string {
-  const splidId = expenseSplidId(item);
-  return splidId ? 'splid:' + splidId : 'local:' + item.group;
+  return item.groupId ? 'group:' + item.groupId : 'local:' + item.group;
 }
 
 export function defaultGroupIcon(name: string): string {
@@ -619,55 +621,28 @@ export interface ResolvedExpenseGroup {
   name: string;
   icon: string;
   memberIds: string[];
-  splidId: string | null;
-  inviteCode?: string;
-  lastSync?: string;
+  groupId: string | null;
   stored?: ExpenseGroup;
 }
 
-export function resolvedExpenseGroups(data: Pick<FinanceData, 'groups' | 'expenses' | 'splidGroups'>): ResolvedExpenseGroup[] {
+export function resolvedExpenseGroups(data: Pick<FinanceData, 'groups' | 'expenses'>): ResolvedExpenseGroup[] {
   const map = new Map<string, ResolvedExpenseGroup>();
 
   // 1. Explicitly saved groups (carry custom icon & participant memberIds)
   for (const g of data.groups ?? []) {
-    const key = g.splidGroupId ? 'splid:' + g.splidGroupId : 'local:' + g.name;
+    const key = g.groupId ? 'group:' + g.groupId : 'local:' + g.name;
     map.set(key, {
       key,
       id: g.id,
       name: g.name,
       icon: g.icon || defaultGroupIcon(g.name),
       memberIds: [...g.memberIds],
-      splidId: g.splidGroupId ?? null,
-      inviteCode: g.splidInviteCode,
-      lastSync: g.lastSync,
+      groupId: g.groupId ?? null,
       stored: g,
     });
   }
 
-  // 2. Splid links (merge sync metadata or create group entry)
-  for (const link of data.splidGroups) {
-    const key = 'splid:' + link.groupId;
-    const existing = map.get(key);
-    if (existing) {
-      existing.name = existing.name || link.groupName;
-      existing.splidId = link.groupId;
-      existing.inviteCode = link.inviteCode;
-      existing.lastSync = link.lastSync ?? existing.lastSync;
-    } else {
-      map.set(key, {
-        key,
-        id: key,
-        name: link.groupName,
-        icon: defaultGroupIcon(link.groupName),
-        memberIds: [],
-        splidId: link.groupId,
-        inviteCode: link.inviteCode,
-        lastSync: link.lastSync,
-      });
-    }
-  }
-
-  // 3. Any legacy expenses whose group is not yet listed
+  // Include groups represented only by historical transactions.
   for (const item of data.expenses) {
     const key = expenseGroupKey(item);
     const existing = map.get(key);
@@ -678,7 +653,7 @@ export function resolvedExpenseGroups(data: Pick<FinanceData, 'groups' | 'expens
         name: item.group,
         icon: defaultGroupIcon(item.group),
         memberIds: [],
-        splidId: expenseSplidId(item),
+        groupId: item.groupId ?? null,
       });
     }
   }
@@ -686,23 +661,11 @@ export function resolvedExpenseGroups(data: Pick<FinanceData, 'groups' | 'expens
   return [...map.values()];
 }
 
-export function expenseGroups(expenses: Expense[], links: SplidGroupLink[]) {
-  const groups = new Map<string, { key: string; name: string; splidId: string | null }>();
-  for (const item of expenses) {
-    const key = expenseGroupKey(item);
-    groups.set(key, { key, name: item.group, splidId: expenseSplidId(item) });
-  }
-  for (const link of links) {
-    const key = 'splid:' + link.groupId;
-    groups.set(key, { key, name: link.groupName, splidId: link.groupId });
-  }
-  return [...groups.values()];
-}
-
 export function expenseBalances(expenses: readonly Expense[]) {
   const balances = new Map<string, { person: FinancePerson; cents: number }>();
   const credit = (person: FinancePerson, cents: number) => {
-    balances.set(person.id, { person, cents: (balances.get(person.id)?.cents ?? 0) + cents });
+    const id = person.memberId ?? person.id;
+    balances.set(id, { person, cents: (balances.get(id)?.cents ?? 0) + cents });
   };
   for (const expense of expenses) {
     const share = Math.floor(expense.cents / expense.participants.length);
@@ -739,7 +702,7 @@ export function suggestedSettlements(balances: ReturnType<typeof expenseBalances
 }
 
 /** The dashboard shows one payment from a single group's ledger. */
-export function firstOpenSettlement(expenses: Expense[], links: SplidGroupLink[]) {
+export function firstOpenSettlement(expenses: Expense[], groupsData?: ExpenseGroup[]) {
   const ledgers = new Map<string, Expense[]>();
   for (const expense of expenses) {
     const key = expenseGroupKey(expense);
@@ -747,14 +710,14 @@ export function firstOpenSettlement(expenses: Expense[], links: SplidGroupLink[]
     if (ledger) ledger.push(expense);
     else ledgers.set(key, [expense]);
   }
-  const groups = expenseGroups(expenses, links);
+  const groups = resolvedExpenseGroups({ expenses, groups: groupsData });
   for (const group of groups) {
     const ledger = ledgers.get(group.key);
     if (!ledger) continue;
     const [payment] = suggestedSettlements(expenseBalances(ledger));
     if (!payment) continue;
     const sameName = groups.some((other) => other.key !== group.key && other.name === group.name);
-    const label = sameName && group.splidId ? `${group.name} · ${group.splidId}` : group.name;
+    const label = sameName && group.groupId ? group.name + ' · ' + group.groupId : group.name;
     return { ...payment, group: label };
   }
 }
@@ -768,7 +731,6 @@ export function pruneFinanceMember(memberId: string): void {
     groups: (cur.groups ?? []).map((g) => ({ ...g, memberIds: g.memberIds.filter((id) => id !== memberId) })),
     chores: cur.chores,
     choreLogs: cur.choreLogs.filter((log) => log.memberId !== memberId),
-    splidGroups: cur.splidGroups,
   }));
 }
 

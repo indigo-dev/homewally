@@ -1,5 +1,5 @@
 import { registerPlugin } from '@capacitor/core';
-import { isNative } from './launcher';
+import { capabilities } from './platform';
 import { getLanguage, locale } from '../i18n';
 import { getVoiceSettings } from '../voice/settings';
 
@@ -57,7 +57,7 @@ export function pickBestBrowserVoice<T extends Pick<SpeechSynthesisVoice, 'name'
 
 /** Lists available TTS voices for the active language on Android or in the browser. */
 export async function listVoices(targetLocale = locale()): Promise<SpeechVoice[]> {
-  if (isNative) {
+  if (capabilities.nativeSpeech) {
     try {
       const { voices } = await Speech.getVoices({ lang: targetLocale });
       return Array.isArray(voices) ? voices : [];
@@ -98,7 +98,7 @@ export function speak(text: string, opts?: { voice?: string }): Promise<void> {
   if (!text) return Promise.resolve();
   const preferredVoice = opts?.voice ?? getVoiceSettings().ttsVoice;
   const targetLocale = locale();
-  if (isNative) {
+  if (capabilities.nativeSpeech) {
     // no voice installed for the language etc.: stay silent, the card shows the answer anyway
     return Speech.speak({ text, lang: targetLocale, ...(preferredVoice ? { voice: preferredVoice } : {}) }).catch(() => {});
   }
@@ -118,6 +118,6 @@ export function speak(text: string, opts?: { voice?: string }): Promise<void> {
 }
 
 export function stopSpeaking() {
-  if (isNative) Speech.stop().catch(() => {});
+  if (capabilities.nativeSpeech) Speech.stop().catch(() => {});
   else browser()?.cancel();
 }
