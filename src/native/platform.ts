@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 
 export type Platform = 'web' | 'android' | 'ios' | 'windows';
 
-/** Identify the host, never the operating system of a browser in local development. */
+/** Identify the host, never the operating system of a browser. */
 export function resolvePlatform(capacitorHost: string, mode: string): Platform {
   if (capacitorHost === 'android' || capacitorHost === 'ios') return capacitorHost;
   return mode === 'windows' ? 'windows' : 'web';
@@ -21,7 +21,7 @@ export function capabilitiesFor(host: Platform) {
     nativeSpeech: android,
     nativeFilePicker: android,
     nativeHttp: android || host === 'ios',
-    wappNetwork: false,
+    wappNetwork: host === 'web',
   });
 }
 

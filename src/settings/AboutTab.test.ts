@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { ABOUT_LINKS, APP_VERSION } from './AboutTab';
 
 describe('AboutTab metadata', () => {
-  it('offers email support and the offline privacy policy without private repository links', () => {
-    expect(ABOUT_LINKS).toEqual({ support: 'mailto:dj.lenz@gmail.com', privacy: './privacy.html' });
+  it('exposes the GitHub repo, issues, Wapp docs and privacy links without discussions', () => {
+    expect(ABOUT_LINKS.repo).toBe('https://github.com/indigo-dev/homewally');
+    expect(ABOUT_LINKS.issues).toBe('https://github.com/indigo-dev/homewally/issues');
+    expect(ABOUT_LINKS.privacy).toBe('./privacy.html');
+    expect(Object.values(ABOUT_LINKS).some((u) => u.includes('discussions'))).toBe(false);
   });
 
   it('exposes a non-empty semantic version string from package.json', () => {

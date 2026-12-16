@@ -1,19 +1,7 @@
-import { hourlyWeather } from '../lib/weatherApi';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { softly } from '../lib/transition';
 
-import {
-  activeAlerts,
-  deg,
-  isGenericPlaceName,
-  refresh,
-  reverseGeocodePlace,
-  setActivePlace,
-  updatePlaceMeta,
-  useWeather,
-  useWeatherSettings,
-  type Place,
-} from '../lib/weather';
+import { activeAlerts, deg, refresh, setActivePlace, useWeather, useWeatherSettings, type Place } from '../lib/weather';
 import { WxIcon } from './WxIcon';
 import { GlyphIcon } from '../components/Icon';
 import './weather.css';
@@ -32,21 +20,6 @@ export function WeatherModule() {
   const place = places.find((p) => p.id === activeId) ?? places[0];
   const { data, loading, error } = useWeather(place);
   const [sheet, setSheet] = useState(false);
-  const resolvedGenericRef = useRef<Set<string>>(new Set());
-
-  // Automatically upgrade legacy GPS places named "Zuhause"/"Home" to the real city name once.
-  useEffect(() => {
-    const targets = places.filter((p) => !p.region && isGenericPlaceName(p.name) && !resolvedGenericRef.current.has(p.id));
-    if (targets.length === 0) return;
-    const ctrl = new AbortController();
-    for (const p of targets) {
-      resolvedGenericRef.current.add(p.id);
-      void reverseGeocodePlace(p.lat, p.lon, ctrl.signal).then((hit) => {
-        if (hit?.name) updatePlaceMeta(p.id, hit.name, hit.region);
-      });
-    }
-    return () => ctrl.abort();
-  }, [places]);
 
   if (!place) {
     return (
@@ -101,17 +74,14 @@ export function WeatherModule() {
         )}
         <p className="wx-credit">
           {t('weather.credit1')}{' '}
-          {hourlyWeather ? (
-            t('weather.providerNotice')
-          ) : (
-            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-              Open-Meteo (CC BY 4.0)
-            </a>
-          )}{' '}
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+            Open-Meteo
+          </a>{' '}
           {t('weather.credit2')}{' '}
           <a href="https://brightsky.dev/" target="_blank" rel="noreferrer">
             Bright Sky
           </a>{' '}
+          {t('weather.credit3')}
         </p>
       </div>
       {sheet && <PlacesSheet onClose={() => setSheet(false)} />}

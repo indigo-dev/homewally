@@ -18,7 +18,7 @@ import {
   type FlatshareState,
 } from '../lib/flatshare';
 import type { BatterySample, BatteryStatus } from '../lib/battery';
-import type { Day, Hour, Place, Quarter, WeatherData } from '../lib/weather';
+import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
 
@@ -130,6 +130,11 @@ function buildPreviewWeather(now: Date, lang: string): { place: Place; data: Wea
     snow: 0,
   }));
 
+  const pollen: PollenDay[] = days.slice(0, 3).map((d) => ({
+    date: d.date,
+    values: { alder: 0, birch: 18, grass: 42, mugwort: 0, olive: 0, ragweed: 0 },
+  }));
+
   const air = hours.map((h) => ({
     time: h.time,
     aqi: 26,
@@ -161,6 +166,7 @@ function buildPreviewWeather(now: Date, lang: string): { place: Place; data: Wea
     nowcast,
     hours,
     days,
+    pollen,
     air,
     alerts: [],
   };

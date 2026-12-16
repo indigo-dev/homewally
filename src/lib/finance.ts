@@ -68,6 +68,7 @@ export interface ExpenseGroup {
   icon: string;
   memberIds: string[];
   groupId?: string;
+  splid?: { lastSync: string; skipped: number };
 }
 
 export interface FinanceData {
@@ -179,6 +180,20 @@ export function parseFinance(raw: unknown): FinanceData {
       icon,
       memberIds,
       ...(groupId ? { groupId } : {}),
+      ...(groupId?.startsWith('splid:') &&
+      isRecord(row.splid) &&
+      typeof row.splid.lastSync === 'string' &&
+      Number.isFinite(Date.parse(row.splid.lastSync))
+        ? {
+            splid: {
+              lastSync: row.splid.lastSync,
+              skipped:
+                typeof row.splid.skipped === 'number' && Number.isSafeInteger(row.splid.skipped) && row.splid.skipped >= 0
+                  ? row.splid.skipped
+                  : 1,
+            },
+          }
+        : {}),
     };
   });
   // Retain legacy ledgers without copying access codes or sync metadata.
@@ -712,12 +727,18 @@ export function firstOpenSettlement(expenses: Expense[], groupsData?: ExpenseGro
   }
   const groups = resolvedExpenseGroups({ expenses, groups: groupsData });
   for (const group of groups) {
+    if (group.stored?.splid?.skipped) continue;
     const ledger = ledgers.get(group.key);
     if (!ledger) continue;
     const [payment] = suggestedSettlements(expenseBalances(ledger));
     if (!payment) continue;
     const sameName = groups.some((other) => other.key !== group.key && other.name === group.name);
-    const label = sameName && group.groupId ? group.name + ' · ' + group.groupId : group.name;
+    const label =
+      sameName && group.stored?.splid
+        ? group.name + ' · Splid'
+        : sameName && group.groupId
+          ? group.name + ' · ' + group.groupId
+          : group.name;
     return { ...payment, group: label };
   }
 }

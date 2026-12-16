@@ -130,7 +130,7 @@
       <section id="de">
         <h2>Datenschutzerklärung (Deutsch)</h2>
         <p class="muted">
-          Stand: Dezember 2026 · Gilt für die Android-App <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>).
+          Stand: Dezember 2026 · Gilt für die Web- und Android-App <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>).
         </p>
 
         <h3>1. Lokale Speicherung</h3>
@@ -146,16 +146,13 @@
         <ul>
           <li>
             <strong>Kalender-Abonnements (ICS):</strong> Wenn du eigene Kalender-Links (z. B. Google, Outlook, iCloud) hinterlegst, lädt die
-            Android-App diese direkt vom jeweiligen Anbieter.
+            Android-App diese direkt vom jeweiligen Anbieter. Die Web-App sendet die Kalender-Links über den von dir eingerichteten
+            Cloudflare Worker.
           </li>
           <li>
-            <strong>Wetter &amp; Unwetterwarnungen:</strong> Bei eingerichtetem HomeWally-Wetterdienst verarbeitet Google Cloud Suchbegriffe
-            oder auf zwei Nachkommastellen gerundete Koordinaten und leitet sie an WeatherAPI.com weiter. Wetterdaten bleiben dann höchstens
-            eine Stunde im Arbeitsspeicher. Für den geschützten Zugriff prüft Google unter Android über Firebase App Check und Play
-            Integrity die installierte App, die Play-Lizenz und die Geräteintegrität. HomeWally zählt die monatlichen Abrufe ohne Orts- oder
-            Nutzerkennung. Andere Versionen verwenden Open-Meteo direkt für Suchbegriffe und Koordinaten, ältere auch für Luftqualität und
-            Pollen. Bright Sky erhält die Koordinaten für DWD-Warnungen. Für die Ortsbestimmung können Koordinaten an BigDataCloud und
-            Transitous gesendet werden.
+            <strong>Wetter &amp; Unwetterwarnungen:</strong> Für die Suche erhält Open-Meteo Ortsnamen, für Vorhersagen, Luftqualität und
+            Pollen Koordinaten. Bright Sky erhält die Koordinaten für DWD-Warnungen. Bei der Standortsuche kann BigDataCloud die aktuelle
+            Position und IP-Adresse zur Ortsauflösung und Verbesserung seiner Geodaten verarbeiten.
           </li>
           <li>
             <strong>Feiertage &amp; Schulferien:</strong> Abruf über die
@@ -175,11 +172,10 @@
             Backup ausgeschlossen.
           </li>
           <li>
-            <strong>Gemeinsame Ausgaben:</strong> Die Gruppen werden lokal verwaltet. Nur in Versionen mit Splid-Anbindung gilt Folgendes.
-            Beim Verbinden und Aktualisieren einer Gruppe erhält Splid den Einladungscode und technische Clientdaten. Gruppennamen, Personen
-            und Ausgaben werden abgerufen. JSON-Sicherungen können Einladungscodes enthalten. Bewahre sie vertraulich auf. Ein eventuell
-            vorhandener Excel-Import verarbeitet Dateien lokal. In Versionen ohne diese Anbindung enthalten neue Finanzexporte keine
-            Einladungscodes.
+            <strong>Gemeinsame Ausgaben:</strong> Lokale Gruppen bleiben auf dem Gerät. Wenn du eine Splid-Gruppe verbindest oder
+            aktualisierst, erhält Splid deinen Einladungscode und technische Clientdaten. HomeWally liest Gruppennamen, Personen und
+            Buchungen. Die Web-App nutzt dafür deinen Cloudflare Worker. Der Code bleibt für Aktualisierungen auf dem Gerät und fehlt in
+            neuen JSON-Sicherungen. Ältere Sicherungen können Codes enthalten.
           </li>
           <li>
             <strong>Demodaten (optional):</strong> Wenn du die Demo-Familie lädst, werden Beispielbilder von
@@ -213,8 +209,8 @@
 
         <h3>5. Kontakt</h3>
         <p>
-          Die Online-Fassung liegt auf Google Firebase Hosting. Beim Abruf verarbeitet Google technische Verbindungsdaten wie die IP-Adresse
-          zur Auslieferung der Seite. Die lokale Fassung in der App benötigt dafür keine Verbindung.
+          GitHub Pages stellt die Web-App und diese Online-Fassung bereit. GitHub verarbeitet bei Aufrufen technische Verbindungsdaten wie
+          die IP-Adresse. Die lokale Fassung in der Android-App benötigt keine Verbindung.
         </p>
         <p>
           Verantwortlicher Entwickler: <strong>indigo-dev</strong><br />
@@ -227,7 +223,8 @@
       <section id="en" lang="en">
         <h2>Privacy Policy (English)</h2>
         <p class="muted">
-          Last updated: December 2026 · Applies to the Android app <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>).
+          Last updated: December 2026 · Applies to the web and Android app
+          <strong>HomeWally</strong> (<code>io.github.indigodev.homewally</code>).
         </p>
 
         <h3>1. Local-First by Design</h3>
@@ -242,15 +239,12 @@
         <ul>
           <li>
             <strong>Calendar Subscriptions (ICS):</strong> The Android app fetches your configured calendar links (e.g. Google, Outlook,
-            iCloud) directly from your calendar provider.
+            iCloud) directly from your calendar provider. The web app sends calendar links through your configured Cloudflare Worker.
           </li>
           <li>
-            <strong>Weather &amp; Warnings:</strong> When the HomeWally weather service is configured, Google Cloud processes search terms
-            or coordinates rounded to two decimal places and forwards them to WeatherAPI.com. Weather data is then held in memory for up to
-            one hour. For protected access on Android, Google verifies the installed app, Play licence and device integrity using Firebase
-            App Check and Play Integrity. HomeWally counts monthly requests without location or user identifiers. Other versions use
-            Open-Meteo directly for searches and coordinates, older versions also for air quality and pollen. Bright Sky receives
-            coordinates for DWD warnings. BigDataCloud and Transitous may receive coordinates for place lookup.
+            <strong>Weather &amp; Warnings:</strong> Open-Meteo receives place names for search and coordinates for forecasts, air quality
+            and pollen. Bright Sky receives coordinates for DWD warnings. When you request your location, BigDataCloud may process your
+            current coordinates and IP address to look up the place and improve geolocation.
           </li>
           <li>
             <strong>Public &amp; School Holidays:</strong> Fetched from
@@ -268,10 +262,10 @@
             of installed apps and Wapps, and voice action results. Voice API keys are excluded from backups.
           </li>
           <li>
-            <strong>Shared expenses:</strong> Groups are managed locally. The following applies only to versions with Splid integration.
-            Connecting or refreshing a group sends the invitation code and technical client data to Splid. HomeWally retrieves group names,
-            people and expenses. JSON backups may contain invitation codes. Keep them private. Where available, Excel files are processed
-            locally. Versions without this integration omit invitation codes from new finance exports.
+            <strong>Shared expenses:</strong> Local groups stay on this device. When you connect or refresh a Splid group, Splid receives
+            your invitation code and technical client data. HomeWally reads group names, people and transactions. The web app uses your
+            Cloudflare Worker. Codes are stored on your device for refresh and excluded from new JSON backups. Older backups may contain
+            codes.
           </li>
           <li>
             <strong>Demo Data (optional):</strong> Loading the optional demo family fetches sample photos from <code>picsum.photos</code>.
@@ -303,8 +297,8 @@
 
         <h3>5. Contact</h3>
         <p>
-          Google Firebase Hosting serves the online copy and processes connection data such as your IP address to deliver it. The offline
-          copy in the app requires no such connection.
+          GitHub Pages hosts the web app and this online notice. GitHub processes connection data such as your IP address. The offline copy
+          in the Android app needs no connection.
         </p>
         <p>
           Developer: <strong>indigo-dev</strong><br />

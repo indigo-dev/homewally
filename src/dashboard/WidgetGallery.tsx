@@ -54,7 +54,6 @@ function frameDims(size: WidgetSize): { w: number; h: number } {
 function cardsForBuiltIn(types: readonly WidgetType[]): GalleryCardItem[] {
   const items: GalleryCardItem[] = [];
   for (const type of types) {
-    if (type === 'wxQuality') continue;
     const def = WIDGETS.find((w) => w.type === type);
     if (!def) continue;
     for (const size of def.sizes) {

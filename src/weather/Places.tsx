@@ -3,11 +3,10 @@ import { Modal } from '../components/Modal';
 import {
   LocateError,
   addPlace,
-  locate,
+  locateWeatherPlace,
   makeHome,
   removePlace,
   renamePlace,
-  reverseGeocodePlace,
   searchPlaces,
   setActivePlace,
   useWeatherSettings,
@@ -118,8 +117,7 @@ export function AddPlace({ first = false, onAdded }: { first?: boolean; onAdded?
     setBusy(true);
     setError(null);
     try {
-      const pos = await locate();
-      const resolved = await reverseGeocodePlace(pos.lat, pos.lon);
+      const { pos, resolved } = await locateWeatherPlace();
       addPlace({
         name: resolved?.name ?? (first ? t('weather.home') : t('weather.myLocation')),
         region: resolved?.region,

@@ -24,7 +24,7 @@
 
   /* ---------------------------------------------------------------- Wetter: Modulseite */
   .wx {
-    /* level colours (UV), mixed with the theme so they work light and dark */
+    /* level colours (UV + pollen), mixed with the theme so they work light and dark */
     --lvl-1: #3ba55c;
     --lvl-2: #e0a800;
     --lvl-3: #ec6a1c;
@@ -967,8 +967,9 @@
     color: var(--text);
   }
 
-  /* levels (UV, air quality), mixed with the theme so they work light and dark */
-  .wx-lvl {
+  /* levels (UV, pollen, air quality), mixed with the theme so they work light and dark */
+  .wx-lvl,
+  .wx-pollen-tag {
     display: inline-block;
     padding: 2px 9px;
     border-radius: 999px;
@@ -980,16 +981,19 @@
     color: color-mix(in srgb, var(--c) 78%, var(--text));
     background: color-mix(in srgb, var(--c) 18%, transparent);
   }
-  .lvl-1 {
+  .lvl-1,
+  .pl-1 {
     --c: var(--lvl-1);
   }
-  .lvl-2 {
+  .lvl-2,
+  .pl-2 {
     --c: var(--lvl-2);
   }
   .lvl-3 {
     --c: var(--lvl-3);
   }
-  .lvl-4 {
+  .lvl-4,
+  .pl-3 {
     --c: var(--lvl-4);
   }
   .aqi-1 {
@@ -1045,6 +1049,14 @@
     gap: 0 10px;
     font-variant-numeric: tabular-nums;
   }
+  .wx-pollen-line b {
+    color: var(--text);
+  }
+  .wx-pollen-tag {
+    margin: 2px 4px 0 0;
+    font-size: 0.66rem;
+  }
+
   /* ---------------------------------------------------------------- seven days: a compact list */
   .wx-week {
     min-width: 0;
@@ -1462,19 +1474,5 @@
   .pf-mat .pf-weather {
     margin-top: 0;
     font-size: clamp(0.85rem, 1.8vmin, 1.2rem);
-  }
-}
-
-@layer modules {
-  .wx-provider-note {
-    display: block;
-    flex: none;
-    padding: 4px 12px;
-    font-size: 0.78rem;
-    line-height: 1.35;
-    text-align: center;
-    color: var(--text);
-    background: var(--sheet, var(--surface));
-    overflow-wrap: anywhere;
   }
 }

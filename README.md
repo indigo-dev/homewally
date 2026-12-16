@@ -3,10 +3,10 @@
 > **HomeWally — The OS made for your wall.**  
 > *If walls could choose their OS, they'd run HomeWally.*
 
-Private development repository for HomeWally, a family dashboard and Android home-screen launcher.
-The public PWA is retired. Browser builds are for internal development only.
-HomeWally develops and distributes all Wapps. See [LICENSE](LICENSE) and [internal development](CONTRIBUTING.md).
+Your shared living wall calendar: a digital family hub for a tablet on the wall. It runs entirely in the browser, with
+no sign-in and no server of your own. Website: <https://indigo-dev.github.io/homewally/>
 
+The same code also ships as the Android app and home-screen launcher **HomeWally** (see [Android app](#android-app)).
 The app speaks German and English (Settings → Device, or the device language).
 
 <img width="1501" height="892" alt="image" src="https://github.com/user-attachments/assets/bc3116d1-fa53-48ef-b988-11b33ce20410" />
@@ -14,7 +14,7 @@ The app speaks German and English (Settings → Device, or the device language).
 ## What's inside
 
 - **Overview (dashboard):** the start page with widgets – clock, weather, events today & tomorrow, timetable, to-dos,
-  shopping list, birthdays, photos, holiday countdown, UV, family today, family highscores, optional Wapp
+  shopping list, birthdays, photos, holiday countdown, pollen & UV, family today, family highscores, optional Wapp
   widgets (medications, waste, cycle, meal plan, training, study, departures & commute, expenses, emergency prep, flatshare), plus Android-only **app
   shortcut tiles** and a **battery monitor** (1×1, 2×1 and 1×2 with colour-coded level, charging ETA and a 24-hour
   curve). Widgets come in several sizes; long-press (or the pencil) to move, resize, add or remove them, like on a
@@ -46,7 +46,7 @@ The app speaks German and English (Settings → Device, or the device language).
   dynamically picks the best tile density for the available vertical space, and offers a balanced multi-column **fullscreen**
   view for taking a quick phone photo.
 - **Weather:** several places as tabs (search or current location), the next hours (tap an hour for details), the coming
-  days, official DWD warnings, UV index.
+  days, official DWD warnings, pollen and UV index.
 - **Photos & screensaver:** an album on the device and a slideshow with clock faces (also a word clock) and today's
   events. After a set idle time – or with a tap on the clock – it runs as the screensaver.
 - **Games corner (optional):** small family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
@@ -70,7 +70,9 @@ The app speaks German and English (Settings → Device, or the device language).
   Android settings.
 - **HomeWally Wally Apps (Wapps) & Wapps Store:** Overview and Calendar form the fixed core; every other area is a
   modular **Wapp** that you can discover, install, uninstall and reorder in the integrated **Wapps Store**
-  (**Settings → Wapps → Store** and **Installed**). The catalog and all code ship with the application.
+  (**Settings → Wapps → Store** and **Installed**). Both the Web/PWA and Android builds bundle the catalog and packages
+  locally (uninstalling preserves your saved content for later reinstalls), you can also install custom `.wapp` files,
+  and QR codes on detail pages link to the public browse-only [Wapps Store](https://indigo-dev.github.io/homewally/wapps/).
   Built-in optional Wapps include:
   - **Medications:** daily medication cockpit with check-offs, stock tracking and reminders.
   - **Waste Calendar:** pickup schedule with SVG wheelie bins, choice between compact multi-column list and a
@@ -80,14 +82,15 @@ The app speaks German and English (Settings → Device, or the device language).
   - **Training:** workout plans, 12-week consistency heatmap and weight trend chart.
   - **Study:** semester timetable, ECTS progress ring, exam countdowns and Pomodoro focus timer.
   - **Expenses:** track allowances (weekly/monthly plans with payout timeline), earnable household chores with bonus
-    payouts, and shared euro expenses per group — including local balances, editable settlement suggestions and a Dashboard widget.
+    payouts, and shared euro expenses per group — including live **Splid** group sync (native on Android, via the
+    Cloudflare Worker in PWA), local groups with settlement suggestions, and a Dashboard widget.
   - **Departure & Commute Monitor:** live public transit boards with walk-time traffic light ([Transitous](https://transitous.org/sources/)),
     door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
     and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
   - **Emergency Prep:** supply inventory with expiry tracking, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
   - **Flatshare (WG-Plan):** fair cleaning rota with effort points (1–5 ★), smart fairness or fixed rotation, 1-tap swap & undo, transparent fairness scoreboard & activity log, live flatmate presence board, shared basics with shopping list sync, house rules and calendar integration.
-  - [Internal Wapp reference](docs/WAPPS.md)
+  - See the [Wapp SDK guide](docs/WAPPS.md), the bundled universal [Timer Wapp](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
   can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
@@ -138,17 +141,75 @@ npm run check      # typecheck, ESLint, Prettier and tests (also runs before eve
 npm run format     # format the code with Prettier
 ```
 
-### Platform builds and specifications
+## Proxy (Cloudflare Worker, one-time, free)
 
-Use `npm run build:native` for Capacitor and `npm run build:windows` for Windows web assets.
-Each build replaces `dist/`. The iOS and Windows hosts are still planned. Never publish this directory.
-A push to main runs checks. Android release tags retain their existing workflow.
+### Why is Cloudflare needed?
 
-- [Roadmap](specs/roadmap.md)
-- [Commercialization and provider review](specs/commercialization.md)
-- [Platforms and CI](specs/multiplatform.md)
-- [Google Cloud and Firebase](specs/backend.md)
-- [Frontend](specs/frontend.md)
+HomeWally has no backend server and no user accounts – everything runs directly on your device. When you run HomeWally
+as a **website or PWA in the browser** and subscribe to external `.ics` calendars (Google, Outlook.com, Microsoft 365,
+iCloud), browsers block direct requests to those calendar servers because of **CORS** (the providers do not send
+`Access-Control-Allow-Origin` headers on calendar subscription feeds).
+
+The tiny Cloudflare Worker in `worker/worker.js` solves this as your **own private, free CORS relay** (Cloudflare's
+free tier includes 100,000 requests/day – far more than a family calendar will ever use):
+
+- **When you don't need it:** The **Android app** loads `.ics` feeds natively without browser CORS and does not need
+  Cloudflare at all. You also don't need it if you only use the local family calendar and birthdays calendar.
+- **Why everyone deploys their own:** `ALLOWED_ORIGINS` restricts browser access to your own hosted URL (e.g. your own
+  GitHub Pages fork), and running your own worker ensures your secret calendar links never pass through anyone else's
+  proxy.
+- **Privacy & safety by design:**
+  - The app sends the secret calendar link in the body of a `POST` request – it is not part of the URL and therefore
+    doesn't show up in logs or analytics (`[observability] enabled = false` in `worker/wrangler.toml`).
+  - It stores nothing and writes no logs.
+  - Only real iCal files (`BEGIN:VCALENDAR`) up to 5 MB are passed on; IP addresses, `localhost` and local network names
+    are blocked, also as the target of a redirect from the calendar provider.
+  - Cloudflare caches a calendar for 5 minutes; “Reload” in the app bypasses the cache and fetches it fresh.
+
+### Set up with an AI agent (fastest)
+
+If you use an AI coding agent (Antigravity, Claude Code, Codex, Cursor, GitHub Copilot, …), use the ready-made setup
+prompt in **[`docs/prompts/cloudflare-worker.md`](docs/prompts/cloudflare-worker.md)** — or just ask your agent to
+follow that file. It guides the agent through configuring `ALLOWED_ORIGINS`, logging into Cloudflare, deploying the
+worker, setting a random `ACCESS_KEY` secret and verifying the deployment.
+
+### Set up manually with wrangler (recommended)
+
+```bash
+npx wrangler@4 login
+```
+
+```bash
+npm run worker:deploy
+```
+
+The settings live in `worker/wrangler.toml`: `ALLOWED_HOSTS` (allowed calendar servers, default `*` = all; stricter
+e.g. `calendar.google.com, outlook.live.com, outlook.office365.com, *.icloud.com`) and `ALLOWED_ORIGINS` (sites allowed
+to use the worker from the browser – localhost and the local network are always allowed). Test locally:
+`npm run worker:dev`.
+
+### Or in the Cloudflare dashboard
+
+1. <https://dash.cloudflare.com> → Workers & Pages → Create → “Start with Hello World”, name `homewally-ics-proxy`,
+   Deploy.
+2. “Edit code”, replace everything with the contents of `worker/worker.js`, Deploy.
+3. Optionally set `ALLOWED_HOSTS` / `ALLOWED_ORIGINS` under Settings → Variables.
+
+Then enter the address (`https://homewally-ics-proxy.<name>.workers.dev`) in the app under
+**Settings → Calendars → Proxy** and click “Save & test”.
+
+### Access key (recommended)
+
+Without a key, anyone who knows the worker address can use it as an ICS proxy. With a key, the worker only serves your
+own app:
+
+1. Set a long random value as the secret `ACCESS_KEY` – `npx wrangler@4 secret put ACCESS_KEY --config worker/wrangler.toml`
+   or in the dashboard under Settings → Variables and Secrets (type “Secret”).
+2. Enter the same value in the app under **Settings → Calendars → Proxy** in the “Key” field and click “Save & test”.
+   Needed on every device (or transfer it via backup).
+
+Errors come back as English codes (e.g. `{"error": "host_not_allowed", "detail": "example.com"}`); the app shows them
+in its own language.
 
 ## Finding subscription links
 
@@ -162,11 +223,17 @@ A push to main runs checks. Android release tags retain their existing workflow.
 The links are secret: anyone who knows them can read the events. Depending on the provider, changes arrive with some
 delay (Google sometimes several hours, Outlook usually faster).
 
+## Publish on GitHub Pages
+
+1. In the repo: **Settings → Pages → Source: GitHub Actions**.
+2. The workflow `.github/workflows/deploy.yml` builds and publishes on every push.
+   Address afterwards: `https://<your-github-name>.github.io/homewally/`
+
 ## Android app
 
 The Android app **HomeWally** wraps the same web code with [Capacitor](https://capacitorjs.com) and can be set as the
 tablet's home screen (launcher), including the “Apps” area (with long-press app management: add to overview, App Info,
-uninstall) and a live battery widget with 24-hour history. It loads calendar links directly on the device, adapts
+uninstall) and a live battery widget with 24-hour history. It loads calendar links directly without the worker, adapts
 the system status/navigation bar contrast to light/dark mode (with an option in Settings → Device to hide the status
 bar), supports native location access for weather and reads voice answers and optional event reminders aloud.
 
@@ -179,25 +246,39 @@ bar), supports native location access for weather and reads voice answers and op
 - The workflow `.github/workflows/android.yml` builds a signed AAB for a release tag or a manual run and can upload it
   to Google Play internal testing. The bundle includes the Wapps from the repository. Required repository
   secrets are listed at the top of the workflow file.
-- The Play workflow syncs listing metadata, graphics and contact details from play/. Manage the separate privacy URL
-  in Play Console. The [live policy](https://homewally-privacy.web.app/) is published from public/privacy.html
-  via the [dedicated Firebase target](specs/backend.md).
+- Store listing metadata, graphics and privacy policy live in `play/` and `public/privacy.html` and can be synced to
+  Google Play via `.github/workflows/play-store.yml` (`node scripts/play-sync.mjs`).
+
+## Set up a tablet or computer
+
+- **iPad:** open the page in Safari → Share → **Add to Home Screen**.
+- **Edge / Chrome (Windows, Android):** open the page → menu → **Install app**; it then runs in its own window.
+- Transfer the configuration from another device: there Settings → Backup → Export, move the file over (e.g.
+  AirDrop/iCloud) and import it.
+- iPad for wall use: Settings → Accessibility → enable **Guided Access**, open the app, triple-click the side button →
+  Start.
+- Auto-lock is prevented via the Wake Lock API (iPadOS ≥ 16.4); on older devices set Auto-Lock to “Never”.
+
+## Platform development
+
+See [platform support](specs/multiplatform.md) and the [technical roadmap](specs/roadmap.md). Use `npm run build:windows` for the WebView2 assets.
 
 ## Configuration & privacy
 
 - Everything (people, calendar links, local events, birthdays, settings, event cache, to-dos, shopping list, weather
   places, games, Wapp data, sounds, battery history) is stored only on the device, in `localStorage`. Photos are stored
-  in IndexedDB. Wapp packages are included with the app. The current app has no HomeWally family backend.
-- The JSON backup may contain secret calendar links and a legacy proxy key – don't share it. Voice API keys and optional
+  in IndexedDB. Wapp packages are included with the app. There is no server of ours.
+- The JSON backup contains the secret calendar links and proxy key – don't share it. Voice API keys and optional
   live-traffic API keys (TomTom / Google Routes) stay strictly on this device and are never exported.
 - Services the app talks to directly:
   - Public/school holidays: [OpenHolidays API](https://www.openholidaysapi.org), licence ODbL.
-  - Weather, places, UV: [WeatherAPI](https://www.weatherapi.com) via the HomeWally Cloud Run endpoint when configured, otherwise [Open-Meteo](https://open-meteo.com); weather warnings of the DWD via
+  - Weather, places, pollen and UV: [Open-Meteo](https://open-meteo.com); weather warnings of the DWD via
     [Bright Sky](https://brightsky.dev).
   - Departure & commute monitor (only when used): [Transitous](https://transitous.org/sources/) (stop searches by name or
-    coordinates, public transit departures and journeys), [OSRM](https://project-osrm.org) (base car/bike routes), OpenStreetMap tiles
+    coordinates, public transit departures and journeys), [OSRM](https://project-osrm.org) (base car/bike routes), CARTO / OpenStreetMap tiles
     (interactive route map), and optionally TomTom Routing API or Google Routes API (live traffic with your own key).
   - Voice control (only when switched on with your own key): Google Gemini API or OpenAI API.
+  - Splid groups are read-only. Android fetches them directly and the PWA uses your configured Cloudflare Worker. Invitation codes stay on this device. Reconnect after restoring a backup on a different device. Groups with unsupported transactions show a warning instead of partial balances.
   - Demo photos: picsum.photos (only when the demo family is loaded).
 
 ## Project structure
@@ -231,12 +312,10 @@ src/
   i18n/                 German (source) and English texts
   native/               bridge to the Android app (launcher, app management, battery, system bars, direct fetch, speech, wake word)
 public/                 icons, manifest, service worker, bundled symbols and weather icons
+worker/                 Cloudflare Worker (ICS proxy), wrangler.toml, tests
 docs/WAPPS.md      Wapp developer guide, manifest/SDK spec and AI helper prompt
+docs/prompts/           ready-made AI agent setup prompts (e.g. Cloudflare Worker)
 examples/Wapps/     example HomeWally Wally Apps (Wapps) (e.g. study-timer)
 android/                Android project (Capacitor, HomeWally)
 scripts/                fetch symbols/icons and pack .wapp Wapps (`pack-wapp.mjs`)
 ```
-
-### Weather service
-
-Set the public build variable `VITE_WEATHER_ENDPOINT` to the HTTPS URL ending in `/weather` for the three-day WeatherAPI forecast. Android Actions reads the repository variable of the same name and decodes the FIREBASE_ANDROID_CONFIG secret into the ignored android/app/google-services.json file. Use a Play-installed build to test App Check. The protected endpoint currently accepts HomeWally Android only. The provider key belongs only in Google Secret Manager for the server in `services/weather`. Without this URL, non-commercial transition builds still use Open-Meteo. See [deployment and quota checks](specs/backend.md).

@@ -4,18 +4,6 @@ Diese Datei definiert verbindliche Qualitäts- und Architektur-Anforderungen fü
 
 ---
 
-## Verbindlicher Projektkontext
-
-Ein privates Repository, ausschließlich intern entwickelte Wapps und Google Cloud/Firebase für eigene Backend-Dienste. Keine öffentliche PWA, kein öffentlicher Wapps Store, keine externen Pakete. Android bleibt produktiv. iOS und Windows sind in Vorbereitung.
-Vor fachlichen Änderungen `specs/roadmap.md` und die relevanten Dateien unter `specs/` lesen. Änderungen an Produktentscheidungen, Architektur, Anbieterbedingungen, Tests und offenen Risiken im selben Arbeitsstand nachführen. Entscheidungen, Vorschläge und nachgewiesenen Betrieb unterscheiden. Keine Secrets oder personenbezogenen Testdaten dokumentieren.
-
-Projektskills unter `.agents/skills/` je nach Aufgabe verwenden:
-- `create-wapp` für interne Wapps, Integration und Tests.
-- `create-design` für neue Stile und Änderungen am Designsystem.
-- `add-paid-feature` für Käufe, Abos und Berechtigungen.
-- `google-backend` für Firebase, Google Cloud und Familienabgleich.
-- `review-provider` für kommerzielle Nutzungsrechte, Datenflüsse und Anbieterwechsel.
-
 ## 0. Leitprinzip: Einfachheit (Simplicity)
 
 Unser oberstes Produkt- und Design-Credo für HomeWally und jede neue oder überarbeitete Wapp ist **Einfachheit**:
@@ -39,7 +27,7 @@ HomeWally unterstützt **6 Stile** (`<html data-style="...">`: `wally`, `classic
 - **Schriftarten & Typografie-Tokens durchgängig einhalten:** Jedes Design definiert eine eigene Grundschrift sowie ggf. `--display`- und `--mono`-Schriftarten (`src/themes.css` / `src/wally.css`). In Modulen, Widgets (insbesondere Uhr, Countdown, Wetter, Akku) und Formular-Controls niemals starre Fremd-Schriftarten hartcodieren; neue große Zahlen-, Zeit-, Temperatur- oder Überschrift-Klassen müssen in den jeweiligen Display-/Mono-Selektoren aller Stile eingetragen werden.
 - **Icons & Glyphen:** In Nicht-`classic`-Stilen werden `.ui-glyph` ausgeblendet und `.ui-icon` (SVG mit `stroke: currentColor`) eingeblendet. Neue Icons über `src/components/Icon.tsx` bereitstellen, damit sie sich automatisch an Stil und Modus anpassen.
 - **Aktive Filter-Pillen & getönte Chips (Kontrast-Pflicht):** Solide aktive `.chip.on`-Pillen nutzen `var(--accent)` + `var(--accent-text)`. Sobald eine `.chip.on`-Pille jedoch einen **getönten** Hintergrund (`color-mix(..., var(--surface))`) ohne `<Avatar>` erhält (z. B. Verkehrsmittel-, Fach- oder Kategorie-Auswahl), **muss** sie die Klasse `.tinted` tragen, damit sie in allen Stilen sowie im Hell- und Dunkelmodus deckenden Textkontrast (`color: var(--text)`) behält und niemals invertierten Text auf hellem Grund erbt.
-- **Systemleisten & Vollbild:** Bei Änderungen an Vollbild-Overlays, Hintergründen oder Theme-Wechseln sicherstellen, dass `meta[name="theme-color"]` (Browser) und `setSystemBars` (Android in `src/App.tsx` / `AppLauncherPlugin.java`) farblich und beim Icon-Kontrast konsistent bleiben.
+- **Systemleisten & Vollbild:** Bei Änderungen an Vollbild-Overlays, Hintergründen oder Theme-Wechseln sicherstellen, dass `meta[name="theme-color"]` (PWA) und `setSystemBars` (Android in `src/App.tsx` / `AppLauncherPlugin.java`) farblich und beim Icon-Kontrast konsistent bleiben.
 - **Wand-Tablet-Ergonomie (Landscape & Touch):** Großzügige Touch-Ziele, gute Lesbarkeit aus Armeslänge und konsistente Abstände (siehe auch Abschnitt 7 zu modulübergreifenden Layout-Richtlinien).
 
 ---
@@ -58,7 +46,7 @@ Jedes neue Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchg�
   - Jede neue Built-in-Wapp (Ausnahme: reine Android-Hardware-/Launcher-Wapps wie `apps`/`battery`) **muss** in `src/lib/demoData.ts` realistische, sprachabhängige (`de`/`en`) Beispieldaten mit `demoId()`-Markierung in `loadDemo()` anlegen.
   - `removeDemo()` muss sämtliche Demo-Einträge (inkl. Referenzen auf Demo-Mitglieder) rückstandslos entfernen, ohne eigene Daten der Familie zu verändern.
   - `demoSummary()` / `useDemoSummary()` müssen den neuen Demo-Bereich berücksichtigen, und `src/lib/demoData.test.ts` muss echte inhaltliche Assertions (keine pauschalen `true`-Platzhalter) prüfen.
-  - Interne `.wapp`-Pakete starten direkt nach Installation mit sinnvollen, zweisprachigen Starter-Presets/Beispieldaten (oder einem klaren „Beispieldaten laden“-Weg) und speichern ausschließlich über `HomeWally.storage` (dadurch automatisch im HomeWally-Export/-Import enthalten).
+  - Externe `.wapp`-Pakete starten direkt nach Installation mit sinnvollen, zweisprachigen Starter-Presets/Beispieldaten (oder einem klaren „Beispieldaten laden“-Weg) und speichern ausschließlich über `HomeWally.storage` (dadurch automatisch im HomeWally-Export/-Import enthalten).
 - **Tests & Beschreibung:**
   - Round-Trip- und Abwärtskompatibilitäts-Test in `src/lib/backup.test.ts` ergänzen.
   - Bei größeren neuen Datenbereichen den Hinweistext `settings.backup.intro` in `src/i18n/de.ts` und `src/i18n/en.ts` aktuell halten.
@@ -76,7 +64,7 @@ Jedes neue benutzerrelevante Feature (Datenbereich, Kalenderart, Aktion, abfragb
 
 - **Sprachausgabe (TTS) ausschließlich über `src/native/speech.ts`:**
   - Immer `speak()` / `stopSpeaking()` aus `src/native/speech.ts` nutzen – **niemals** `window.speechSynthesis` direkt aufrufen.
-  - Hintergrund: Android WebView besitzt kein `speechSynthesis`; `speech.ts` nutzt unter Android automatisch das native `SpeechPlugin.java` und in der Browserentwicklung die Web Speech API in der jeweiligen App-Sprache (`de` / `en`).
+  - Hintergrund: Android WebView besitzt kein `speechSynthesis`; `speech.ts` nutzt unter Android automatisch das native `SpeechPlugin.java` und in der PWA die Web Speech API in der jeweiligen App-Sprache (`de` / `en`).
 - **Einstellungen & Ruhezeit respektieren:**
   - Bei Sprachantworten die Nutzer-Einstellung `voice.speak` („Antworten vorlesen“) beachten.
   - Bei automatischen Ansagen/Erinnerungen `soundSettings` (inkl. Ruhezeit / Quiet Hours in `src/lib/sounds.ts`) respektieren.
@@ -88,25 +76,24 @@ Jedes neue benutzerrelevante Feature (Datenbereich, Kalenderart, Aktion, abfragb
   - `src/voice/voice.test.ts`: Tests für Parsing (inkl. aller `GAME_IDS` / Prompt-Abdeckung), Ausführung und Sprachausgabe ergänzen.
 - **Vollständige Dokumentation & Nutzer-Übersicht (Pflicht):**
   - **Repository-Dokumentation (`VOICE_COMMANDS.md`):** Im Repository existiert eine vollständige Übersicht aller Sprachbefehle (`VOICE_COMMANDS.md`). Jede neue, geänderte oder entfernte Sprachfunktion muss dort unmittelbar nachgepflegt werden.
-  - **Übersicht in den Einstellungen (`src/settings/VoiceTab.tsx`):** Unter **Einstellungen → Sprachsteuerung → Alle Befehle** muss der Nutzer jederzeit eine vollständige, nach Kategorien gegliederte Übersicht aller verfügbaren Sprachbefehle in allen App-Sprachen finden. Plattformbefehle nur bei passender Fähigkeit anzeigen (z. B. `capabilities.appLauncher`). Jede Erweiterung der Sprachsteuerung muss auch dort eingetragen werden.
+  - **Übersicht in den Einstellungen (`src/settings/VoiceTab.tsx`):** Unter **Einstellungen → Sprachsteuerung → Alle Befehle** muss der Nutzer jederzeit eine vollständige, nach Kategorien gegliederte Übersicht aller verfügbaren Sprachbefehle (in allen App-Sprachen und plattformgerecht – Android-exklusive Befehle nur unter `isNative`) finden. Jede Erweiterung der Sprachsteuerung muss auch dort eingetragen werden.
 - **Lokalisierung:** Alle gesprochenen Texte über `src/i18n/de.ts` und `src/i18n/en.ts` formulieren – natürlich klingend (keine Roh-IDs, ISO-Strings oder Sonderzeichen vorlesen lassen).
 
 ---
 
-## 4. Plattformen und Gerätefunktionen
+## 4. Dual-Plattform: PWA (Browser) & Android-App (Capacitor)
 
-Android (Capacitor 8) ist der produktive Host. Browser nur zur Entwicklung nutzen. Für alle vier Hostprofile die Fähigkeitsgrenzen testen.
+HomeWally läuft sowohl als **Web-App / installierte PWA** im Browser als auch als **native Android-App** (Capacitor 8, auch als Launcher/Kiosk). Beide Plattformen müssen immer gemeinsam mitgedacht werden.
 
-- **Plattform-Erkennung** über `platform` und `capabilities` aus `src/native/platform.ts`. Funktionen und ihre UI nach Fähigkeit freischalten. Den Host nur für tatsächlich plattformspezifische Details nutzen. Native Aufrufe in `src/native/` kapseln und ohne Unterstützung sicher abfangen. Ein Browser auf Windows oder iOS bleibt eine Web-App.
-- **Familiendaten** bleiben lokal. Bei neuen Stores gemeinsame Inhalte, sensible Daten und Geräteeinstellungen trennen. Die Änderungshinweise in `src/lib/familyChanges.ts` sind eine explizite Auswahl. Backups dürfen nicht pauschal als Synchronisationsdaten dienen.
+- **Saubere Plattform-Erkennung:** Plattformabhängiges Verhalten über `isNative` aus `src/native/launcher.ts` steuern.
 - **Android-exklusive Funktionen sauber kapseln:**
-  - Features, die native Android-APIs voraussetzen (z. B. App-Launcher, Akku-Widget, App-Info/Deinstallation, native Systemleisten), dürfen in der Browserentwicklung **nicht** als defekte/leere UI erscheinen – sie müssen im Web ausgeblendet oder sauber als nicht verfügbar behandelt werden.
+  - Features, die native Android-APIs voraussetzen (z. B. App-Launcher, Akku-Widget, App-Info/Deinstallation, native Systemleisten), dürfen in der PWA **nicht** als defekte/leere UI erscheinen – sie müssen im Web ausgeblendet oder sauber als nicht verfügbar behandelt werden.
   - Wenn ein neues Dashboard-Widget hinzukommt (auch Android-only), alle exhaustiven Typ-Mappings aktualisieren (`WidgetType` in `src/lib/dashboard.ts`, `src/dashboard/widgets/index.tsx`, `src/lib/demoData.test.ts`).
 - **Web-APIs vs. Android WebView:**
   - **Berechtigungen (Android):** Für Standort, Mikrofon, Paket-Deinstallation usw. immer die nötigen `<uses-permission>`-Einträge und nicht-zwingende `<uses-feature android:required="false" />` in `android/app/src/main/AndroidManifest.xml` prüfen/ergänzen.
   - **Berechtigungs-Ablehnung:** Verständliche Fehlermeldungen für beide Plattformen (unter Android nach Möglichkeit mit direktem Knopf zu den App-Einstellungen über `openAppInfo()`).
   - **Native Plugins (`android/app/src/main/java/io/github/indigodev/homewally/`):** TypeScript-Wrapper unter `src/native/` defensiv typisieren und gegen Web-Aufrufe oder fehlende native Methoden absichern (`.catch(...)` / sinnvolle Fallbacks).
-  - **Browserentwicklung:** Datei-Export (Blob-Download), Safe-Areas, Offline-Verhalten, `index.html` und `theme-color` im Blick behalten.
+  - **PWA-Besonderheiten:** Datei-Export (Blob-Download), Safe-Areas, Offline-Verhalten, `manifest.webmanifest`, `index.html` und `theme-color` im Blick behalten.
 
 ---
 
@@ -183,10 +170,10 @@ HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtb
   - Wichtige, benutzerrelevante neue Features, geänderte Workflows oder neue Build-/Setup-Schritte prägnant in `README.md` dokumentieren.
   - Nicht jedes kleine interne Detail aufführen – die `README.md` soll übersichtlich, aktuell und gut lesbar bleiben.
 - **Releases & Versionierung (Pflicht bei „Release erstellen“):**
-  - Ein normales *„commit und push“* pusht ausschließlich den Branch (`main` → Qualitätsprüfungen) und setzt **niemals** ungefragt ein Release-Tag (`v*`).
+  - Ein normales *„commit und push“* pusht ausschließlich den Branch (`main` → PWA-Deploy) und setzt **niemals** ungefragt ein Release-Tag (`v*`).
   - Bei einem ausdrücklichen Release-Auftrag (*„mach ein release“*) immer:
     1. Bisherige Tags (`git tag` / `git ls-remote --tags origin`) und `package.json` prüfen.
-    2. Falls die aktuelle `package.json`-Version bereits getaggt ist, zuerst die nächste passende Semver-Version wählen (**Patch** `x.y.(z+1)` bei Bugfixes/Feinschliff, **Minor** `x.(y+1).0` bei neuen Features/Wapps, oder ausdrücklich gewünschte Version) und `package.json` sowie `package-lock.json` konsistent hochzählen und committen (damit „Über HomeWally“, Git-Tag und Android-`versionName` exakt übereinstimmen).
+    2. Falls die aktuelle `package.json`-Version bereits getaggt ist, zuerst die nächste passende Semver-Version wählen (**Patch** `x.y.(z+1)` bei Bugfixes/Feinschliff, **Minor** `x.(y+1).0` bei neuen Features/Wapps, oder ausdrücklich gewünschte Version) und `package.json` sowie `package-lock.json` konsistent hochzählen und committen (damit „Über HomeWally“, PWA, Git-Tag und Android-`versionName` exakt übereinstimmen).
     3. Ein annotiertes Git-Tag `v<version>` erstellen und `main` + Tag `v<version>` pushen (löst `Android (HomeWally)` inkl. automatischem `versionCode = github.run_number` und Google-Play-Upload aus).
     4. Den ausgelösten GitHub-Actions-Lauf prüfen und das Ergebnis melden.
 
@@ -232,7 +219,7 @@ HomeWally läuft oft dauerhaft auf **günstigeren Android-Wand-Tablets** mit beg
   - Auf teure Flächeneffekte wie großflächiges/verschachteltes `backdrop-filter: blur(...)`, `background-attachment: fixed` auf Scroll-Flächen sowie unnötige DOM-Explosionen (z. B. dutzende dynamisch montierte Detail-Kacheln bei jedem Render/Zoom) achten und kompakte Alternativen bevorzugen.
 - **Schnelle Modulwechsel, Caching & Boot:**
   - Lazy-Module gestaffelt in Leerlaufphasen vorladen (`preloadWhenIdle` in `src/lib/lazy.ts`), niemals alle Chunks ungebremst gleichzeitig abfeuern.
-  - View Transitions (`src/lib/transition.ts`) niemals über Polling-Schleifen einfrieren, wenn ein Chunk noch lädt – die Navigation muss auf dem ersten Frame reagieren.
+  - Gehashte Build-Assets (`/assets/*`) im Service Worker (`public/sw.js`) Cache-First ausliefern; View Transitions (`src/lib/transition.ts`) niemals über Polling-Schleifen einfrieren, wenn ein Chunk noch lädt – die Navigation muss auf dem ersten Frame reagieren.
   - Beim App-Start keine großen Binärdaten (z. B. volle Foto-Blobs aus IndexedDB) vorab komplett einlesen und größere synchrone Parse-/Cache-Arbeit (`localStorage`, ICS) vom Render-Pfad entkoppeln.
 
 ---
@@ -245,7 +232,7 @@ HomeWally ist ein sichtbares Wand-Tablet-Dashboard – jede neue Wapp, Unteransi
   - **Bildhafte Repräsentationen & domänenspezifische Icon-Packs:** Einträge, Objekte und Kategorien dürfen nicht nur aus nacktem Text oder einem einzigen pauschalen Standard-Symbol bestehen – sie brauchen eine **aussagekräftige, bildhafte Darstellung**, die Bedeutung und Unterschied sofort auf einen Blick vermittelt (z. B. das SVG-Icon-Pack für Medikamente mit Kapseln, Gelkapseln, Tabletten, Brause, Tropfen, Spray, Inhalator, Salbe, Pflaster usw. inkl. individueller Farbe; illustrierte Mülltonnen in Tonnenfarbe; Wetter-Symbole; Lebensmittel-Symbole; farbige Fach-/Kategorie-Embleme).
   - **Visuell zuerst erfassbar:** Klare Hierarchie, aussagekräftige Icons/Embleme, dezente Farbcodierung (`color-mix(...)` auf Design-Tokens), taktile Karten mit Akzentbalken, Fortschrittsringe/-balken, SVG-Charts/Heatmaps, Kalenderblätter oder illustrierte Schnell-Kacheln.
   - **Aus Armeslänge intuitiv:** Status, Typ, Dringlichkeit, Fortschritt und Kategorien auf einen Blick (am Wand-Tablet auch für Kinder und ältere Familienmitglieder) erkennbar machen – Text unterstützt das Bild, ersetzt es nicht. Wo sinnvoll, sollen Nutzer aus einem kuratierten Icon-/Farb-Pack das passende Symbol selbst zuordnen können (mit intelligentem, automatischem Standard-Symbol als Fallback).
-  - **Wapps-Store-Cover-Bild (Pflicht für jede Wapp):** Jede neue Built-in-Wapp **muss** ein eigenes, hochwertiges 3:2-Cover-Bild unter `wapps/_covers/<id>.jpg` (typisch 380×252 px, sauber komprimiertes JPEG im Stil der bestehenden Cover, automatisch abgesichert durch `src/wapps/catalog.test.ts`) besitzen – niemals fehlende oder Platzhalter-Grafiken. Interne `.wapp`-Pakete definieren ebenfalls ein aussagekräftiges Icon bzw. Vorschau-Cover für den Store.
+  - **Wapps-Store-Cover-Bild (Pflicht für jede Wapp):** Jede neue Built-in-Wapp **muss** ein eigenes, hochwertiges 3:2-Cover-Bild unter `wapps/_covers/<id>.jpg` (typisch 380×252 px, sauber komprimiertes JPEG im Stil der bestehenden Cover, automatisch abgesichert durch `src/wapps/catalog.test.ts`) besitzen – niemals fehlende oder Platzhalter-Grafiken. Externe `.wapp`-Pakete definieren ebenfalls ein aussagekräftiges Icon bzw. Vorschau-Cover für den Store.
   - **Customizing, Individualisierung & liebevolle Spielereien (HomeWally-DNA):** HomeWally lebt ausdrücklich von durchdachten, vermeintlich „unnützen“ Detail-Spielereien, die ein hohes Maß an Individualisierung, Wiedererkennung und Freude am Wand-Tablet schaffen (z. B. der **Tonnen-Designer** im Müllkalender für komplett farbige vs. schwarze Tonnen mit farbigem Deckel, der **Tabletten- & Kapsel-Designer** bei Medikamenten mit Form/Struktur/Zweifarbigkeit, individuelle Avatar-Packs, Spiel-Themes, eigene Akzentfarben). Solche visuellen Personalisierungs-Extras sind aktiv erwünscht – immer **optional mit sofort gut aussehendem Standard**, abwärtskompatibel im Backup und sauber in alle Designs integriert.
   - Moderne, ruhige UI-Techniken (CSS Grid/Subgrid, Container-Anpassung, `color-mix`, SVG-Grafiken, sanfte Hover-/Active-Zustände) nutzen und konsequent über alle Designs sowie Hell-/Dunkelmodus absichern.
 - **Personen-Darstellung & Avatare (ausnahmslos Pflicht):**

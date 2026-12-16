@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bucketDayHours } from '../weather/WeatherTiles';
 import {
   activeAlerts,
@@ -7,10 +7,10 @@ import {
   beaufort,
   describe as describeCode,
   extractPlaceFromReverseGeocode,
-  isGenericPlaceName,
   localIso,
   nowcast,
   pressureTrend,
+  pollenLevel,
   protectionWindow,
   uvLevel,
   type Alert,
@@ -37,6 +37,11 @@ describe('weather helpers', () => {
       'sehr hoch',
       'extrem',
     ]);
+  });
+
+  it('pollenLevel uses the thresholds per pollen type', () => {
+    expect([0, 1, 10, 50].map((v) => pollenLevel('grass', v))).toEqual([0, 1, 2, 3]);
+    expect(pollenLevel('ragweed', 6)).toBe(2);
   });
 
   it('protectionWindow spans the hours with UV ≥ 3 of that day', () => {
@@ -95,7 +100,7 @@ describe('weather cockpit values', () => {
     expect(airAt(null, '2026-11-23T15:00')).toBeNull();
   });
 
-  it('extracts city name from reverse geocoding and detects legacy generic labels', () => {
+  it('extracts city name from reverse geocoding', () => {
     expect(
       extractPlaceFromReverseGeocode({
         city: 'München',
@@ -109,10 +114,6 @@ describe('weather cockpit values', () => {
       region: 'Bayern',
     });
     expect(extractPlaceFromReverseGeocode({})).toBeNull();
-    expect(isGenericPlaceName('Zuhause')).toBe(true);
-    expect(isGenericPlaceName('Home')).toBe(true);
-    expect(isGenericPlaceName('Mein Standort')).toBe(true);
-    expect(isGenericPlaceName('München')).toBe(false);
   });
 
   it('buckets hourly day data into fixed slots with max wind/gusts, summed rain and active slot marker', () => {
@@ -141,4 +142,21 @@ describe('weather cockpit values', () => {
     expect(buckets[0].rainSum).toBeCloseTo(1.6, 5);
     expect(buckets[1]).toMatchObject({ startHour: 12, label: '12', windMax: 8, uvMax: 6, active: false });
   });
+});
+
+it('keeps the local GPS label when the direct lookup fails without sharing coordinates again', async () => {
+  try {
+    const request = vi.fn().mockResolvedValue(new Response(null, { status: 402 }));
+    vi.stubGlobal('fetch', request);
+    vi.stubGlobal('window', { isSecureContext: true });
+    const getCurrentPosition = vi.fn((success) => success({ coords: { latitude: 51, longitude: 7 } }));
+    vi.stubGlobal('navigator', { geolocation: { getCurrentPosition } });
+    const { locateWeatherPlace } = await import('./weather');
+    await expect(locateWeatherPlace()).resolves.toEqual({ pos: { lat: 51, lon: 7 }, resolved: null });
+    expect(getCurrentPosition).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), expect.objectContaining({ maximumAge: 0 }));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(new URL(request.mock.calls[0][0]).hostname).toBe('api.bigdatacloud.net');
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

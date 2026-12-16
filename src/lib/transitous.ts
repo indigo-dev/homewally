@@ -48,7 +48,7 @@ export async function transitRequest(path: string, params: Record<string, string
     signal?.throwIfAborted();
     const res = await nativeRequest('get', {
       url,
-      headers: { Accept: 'application/json', 'User-Agent': `HomeWally/${pkg.version} (+https://homewally-privacy.web.app/)` },
+      headers: { Accept: 'application/json', 'User-Agent': `HomeWally/${pkg.version} (+https://github.com/indigo-dev/homewally)` },
       responseType: 'json',
       connectTimeout: 10_000,
       readTimeout: 10_000,

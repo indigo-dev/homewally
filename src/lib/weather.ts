@@ -1,4 +1,3 @@
-import { hourlyWeather, WEATHER_TTL, weatherApiForecast, searchWeatherApi } from './weatherApi';
 import { useEffect, useSyncExternalStore } from 'react';
 import { uid } from './id';
 import { arrayOf, isRecord, persisted, storage, usePersisted } from './persisted';
@@ -6,7 +5,12 @@ import { platform } from '../native/platform';
 import { getLanguage, t, type Messages } from '../i18n';
 import { dayKey, fmtClock, fmtHHMM, uses12h } from './dates';
 
-/** WeatherAPI via Cloud Run when configured. Existing builds retain Open-Meteo until cutover. */
+/**
+ * Weather: forecast, 15-minute precipitation nowcast, air quality, pollen and UV from Open-Meteo,
+ * official warnings of the DWD via Bright Sky.
+ * All free, no API key, CORS enabled. Places and the last fetched data live in localStorage
+ * (per device, like the photo frame), so the wall display still shows the last state offline.
+ */
 
 export interface Place {
   id: string;
@@ -84,7 +88,7 @@ export interface Day {
   feelsMax: number;
   feelsMin: number;
   /** seconds of sunshine */
-  sunshine: number | null;
+  sunshine: number;
   /** seconds between sunrise and sunset */
   daylight: number;
   /** hours with precipitation */
@@ -118,6 +122,14 @@ export interface AirHour {
   o3: number;
 }
 
+export type PollenType = 'alder' | 'birch' | 'grass' | 'mugwort' | 'ragweed';
+
+export interface PollenDay {
+  date: string;
+  /** daily maximum in grains/m³ */
+  values: Record<PollenType, number>;
+}
+
 export interface Alert {
   id: number;
   severity: 'minor' | 'moderate' | 'severe' | 'extreme';
@@ -138,6 +150,8 @@ export interface WeatherData {
   days: Day[];
   /** null outside the nowcast area */
   nowcast: Quarter[] | null;
+  /** null when the pollen service failed – the rest still works */
+  pollen: PollenDay[] | null;
   /** null when the air quality service failed */
   air: AirHour[] | null;
   /** null when the warning service failed */
@@ -152,7 +166,7 @@ const KEY = 'fc.weather';
 /** cached data per place; the version changes with the data shape */
 const DATA_KEY = 'fc.weather.v3.';
 /** data older than this is fetched again */
-const STALE_MS = hourlyWeather ? WEATHER_TTL : 20 * 60_000;
+const STALE_MS = 20 * 60_000;
 /** don't hammer the services after an error */
 const RETRY_MS = 3 * 60_000;
 
@@ -204,15 +218,6 @@ export function renamePlace(id: string, name: string) {
   weatherSettings.set((s) => ({ ...s, places: s.places.map((p) => (p.id === id ? { ...p, name } : p)) }));
 }
 
-export function updatePlaceMeta(id: string, name: string, region?: string) {
-  const clean = name.trim();
-  if (!clean) return;
-  weatherSettings.set((s) => ({
-    ...s,
-    places: s.places.map((p) => (p.id === id ? { ...p, name: clean, region: region || p.region } : p)),
-  }));
-}
-
 /** Moves a place to the top – it becomes "home". */
 export function makeHome(id: string) {
   weatherSettings.set((s) => {
@@ -236,7 +241,6 @@ export interface SearchHit {
 
 /** Place search (Open-Meteo geocoding, worldwide). */
 export async function searchPlaces(query: string, signal?: AbortSignal): Promise<SearchHit[]> {
-  if (hourlyWeather) return searchWeatherApi(query, signal);
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=${getLanguage()}`;
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -270,47 +274,23 @@ export function extractPlaceFromReverseGeocode(data: ReverseGeoResponse | null |
   return { name, region };
 }
 
-const GENERIC_PLACE_NAMES = new Set(['zuhause', 'home', 'mein standort', 'my location']);
-
-export function isGenericPlaceName(name: string): boolean {
-  return GENERIC_PLACE_NAMES.has(name.trim().toLowerCase());
-}
-
-/**
- * Resolves coordinates to a human-readable city name (BigDataCloud free client API with Transitous fallback).
- * Returns null silently when offline or lookup fails so callers can keep a safe fallback label.
- */
-export async function reverseGeocodePlace(
-  lat: number,
-  lon: number,
-  signal?: AbortSignal,
-): Promise<{ name: string; region?: string } | null> {
+/** Never forward previously stored places to the free client geocoder. */
+export async function locateWeatherPlace() {
+  const pos = await locate(0);
+  const { lat, lon } = pos;
   const lang = getLanguage();
   try {
     const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=${encodeURIComponent(lang)}`;
-    const res = await fetch(url, { signal });
+    const res = await fetch(url, { cache: 'no-store' });
     if (res.ok) {
       const json = (await res.json()) as ReverseGeoResponse;
       const hit = extractPlaceFromReverseGeocode(json);
-      if (hit) return hit;
-    }
-  } catch (e) {
-    if ((e as Error)?.name === 'AbortError') return null;
-  }
-  try {
-    const url = `https://api.transitous.org/api/v1/reverse-geocode?place=${encodeURIComponent(`${lat},${lon}`)}`;
-    const res = await fetch(url, { signal });
-    if (res.ok) {
-      const items = (await res.json()) as { areas?: { name?: string; adminLevel?: number }[]; name?: string }[];
-      const first = items?.[0];
-      const cityArea = first?.areas?.find((a) => a.adminLevel === 8)?.name ?? first?.areas?.find((a) => a.adminLevel === 6)?.name;
-      const name = (cityArea || first?.name || '').trim();
-      if (name) return { name };
+      if (hit) return { pos, resolved: hit };
     }
   } catch {
-    // ignore fallback failure
+    // Keep the local label instead of forwarding coordinates to another provider.
   }
-  return null;
+  return { pos, resolved: null };
 }
 
 export const isApple = () => /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
@@ -334,14 +314,14 @@ function position(options: PositionOptions): Promise<GeolocationPosition> {
  * Asks the browser for the device position once. Tablets without GPS often fail the first, quick
  * attempt (Wi-Fi positioning still warming up) – then it tries again more patiently.
  */
-export async function locate(): Promise<{ lat: number; lon: number }> {
+export async function locate(maximumAge = 60 * 60_000): Promise<{ lat: number; lon: number }> {
   if (!window.isSecureContext) {
     throw new LocateError(t('weather.locate.https'));
   }
   if (!('geolocation' in navigator)) throw new LocateError(t('weather.locate.unsupported'));
   let pos: GeolocationPosition;
   try {
-    pos = await position({ enableHighAccuracy: false, timeout: 12_000, maximumAge: 60 * 60_000 });
+    pos = await position({ enableHighAccuracy: false, timeout: 12_000, maximumAge });
   } catch (e) {
     const err = e as GeolocationPositionError;
     if (err.code === err.PERMISSION_DENIED) throw denied();
@@ -374,6 +354,8 @@ function denied() {
 }
 
 /* ------------------------------------------------------------------ fetching */
+
+const POLLEN: PollenType[] = ['alder', 'birch', 'grass', 'mugwort', 'ragweed'];
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
@@ -523,6 +505,30 @@ async function fetchForecast(p: Place) {
   };
 }
 
+/** pollen per day and air quality per hour – one request to the air quality service */
+async function fetchAir(p: Place): Promise<{ pollen: PollenDay[]; air: AirHour[] }> {
+  const url =
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${p.lat}&longitude=${p.lon}` +
+    `&hourly=${POLLEN.map((t) => `${t}_pollen`).join(',')},european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone` +
+    '&timezone=auto&forecast_days=4';
+  const j = await getJson<{ hourly: Record<string, (number | null)[]> & { time: string[] } }>(url);
+  const v = (key: string, i: number) => j.hourly[key]?.[i] ?? null;
+  const air: AirHour[] = [];
+  j.hourly.time.forEach((time, i) => {
+    const aqi = v('european_aqi', i);
+    if (aqi === null) return;
+    air.push({ time, aqi, pm25: v('pm2_5', i) ?? 0, pm10: v('pm10', i) ?? 0, no2: v('nitrogen_dioxide', i) ?? 0, o3: v('ozone', i) ?? 0 });
+  });
+  const byDay = new Map<string, Record<PollenType, number>>();
+  j.hourly.time.forEach((t, i) => {
+    const date = t.slice(0, 10);
+    const rec = byDay.get(date) ?? { alder: 0, birch: 0, grass: 0, mugwort: 0, ragweed: 0 };
+    for (const type of POLLEN) rec[type] = Math.max(rec[type], j.hourly[`${type}_pollen`]?.[i] ?? 0);
+    byDay.set(date, rec);
+  });
+  return { pollen: [...byDay].map(([date, values]) => ({ date, values })), air };
+}
+
 interface AlertsJson {
   alerts: {
     id: number;
@@ -570,7 +576,6 @@ async function fetchAlerts(p: Place): Promise<{ alerts: Alert[]; warnCell?: stri
 /* ------------------------------------------------------------------ data store */
 
 interface Entry {
-  alertTry?: number;
   data: WeatherData | null;
   loading: boolean;
   error?: string;
@@ -588,13 +593,9 @@ const subscribe = (l: () => void) => {
 function entry(id: string): Entry {
   let e = cache.get(id);
   if (!e) {
-    const data = hourlyWeather ? null : storage.read(DATA_KEY + id);
+    const data = storage.read(DATA_KEY + id);
     // only data of this version is ever stored under DATA_KEY
     e = { data: isRecord(data) ? (data as unknown as WeatherData) : null, loading: false, lastTry: 0 };
-    cache.set(id, e);
-  }
-  if (hourlyWeather && e.data && Date.now() - e.data.fetchedAt >= WEATHER_TTL) {
-    e = { ...e, data: null };
     cache.set(id, e);
   }
   return e;
@@ -605,52 +606,36 @@ function put(id: string, patch: Partial<Entry>) {
   emit();
 }
 
-// Forecast quota is independent of the warning refresh interval.
+/** Fetches a place if its data is stale (or `force`). Errors keep the last data. */
 export async function refresh(place: Place, force = false) {
-  const id = place.id,
-    e = entry(id),
-    now = Date.now();
+  const e = entry(place.id);
   if (e.loading) return;
-  if (hourlyWeather && e.data && now - e.data.fetchedAt < WEATHER_TTL) {
-    if (now - (e.alertTry ?? 0) < (force ? 60000 : 20 * 60000)) return;
-    put(id, { alertTry: now });
-    const alerts = await fetchAlerts(place).catch(() => null);
-    const latest = cache.get(id);
-    if (latest?.data === e.data && Date.now() - e.data.fetchedAt < WEATHER_TTL)
-      put(id, { data: { ...e.data, alerts: alerts?.alerts ?? null, warnCell: alerts?.warnCell } });
-    return;
+  const now = Date.now();
+  if (!force) {
+    if (e.data && now - e.data.fetchedAt < STALE_MS) return;
+    if (e.error && now - e.lastTry < RETRY_MS) return;
   }
-  if (!force && e.data && now - e.data.fetchedAt < STALE_MS) return;
-  if (e.error && (!force || hourlyWeather) && now - e.lastTry < RETRY_MS) return;
-  put(id, { loading: true, lastTry: now, alertTry: now });
-  const [forecast, alerts] = await Promise.allSettled([
-    hourlyWeather ? weatherApiForecast(place) : fetchForecast(place),
-    fetchAlerts(place),
-  ]);
-  if (cache.get(id)?.lastTry !== now) return;
+  put(place.id, { loading: true, lastTry: now });
+  const [forecast, air, alerts] = await Promise.allSettled([fetchForecast(place), fetchAir(place), fetchAlerts(place)]);
   if (forecast.status === 'rejected') {
-    put(id, { loading: false, error: navigator.onLine ? t('weather.loadError') : t('weather.offline') });
+    put(place.id, {
+      loading: false,
+      error: navigator.onLine ? t('weather.loadError') : t('weather.offline'),
+    });
     return;
   }
   const data: WeatherData = {
-    fetchedAt: now,
+    fetchedAt: Date.now(),
     ...forecast.value,
-    air: null,
+    pollen: air.status === 'fulfilled' ? air.value.pollen : (e.data?.pollen ?? null),
+    air: air.status === 'fulfilled' && air.value.air.length ? air.value.air : (e.data?.air ?? null),
     alerts: alerts.status === 'fulfilled' ? alerts.value.alerts : null,
     warnCell: alerts.status === 'fulfilled' ? alerts.value.warnCell : e.data?.warnCell,
   };
-  if (!hourlyWeather) storage.write(DATA_KEY + id, data);
-  else
-    setTimeout(
-      () => {
-        if (cache.get(id)?.data?.fetchedAt === now) {
-          put(id, { data: null });
-        }
-      },
-      Math.max(0, now + WEATHER_TTL - Date.now()),
-    );
-  put(id, { data, loading: false, error: undefined });
+  storage.write(DATA_KEY + place.id, data); // full storage: memory only
+  put(place.id, { data, loading: false, error: undefined });
 }
+
 const EMPTY: Entry = { data: null, loading: false, lastTry: 0 };
 
 /**
@@ -664,7 +649,7 @@ export function useWeather(place: Place | undefined): Entry {
     refresh(place);
     const t = setInterval(() => refresh(place), 5 * 60_000);
     const onVis = () => document.visibilityState === 'visible' && refresh(place);
-    const onOnline = () => refresh(place, !hourlyWeather);
+    const onOnline = () => refresh(place, true);
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('online', onOnline);
     return () => {
@@ -675,10 +660,6 @@ export function useWeather(place: Place | undefined): Entry {
     // the coordinates identify the request; a rename must not refetch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place?.id, place?.lat, place?.lon]);
-  const expired = hourlyWeather && !e.data && !e.loading && !e.error;
-  useEffect(() => {
-    if (expired && place) void refresh(place);
-  }, [place, expired]);
   return e;
 }
 
@@ -783,6 +764,36 @@ export function protectionWindow(hours: Hour[], date: string): string | null {
   const from = Math.min(...hs);
   const to = Math.max(...hs) + 1;
   return uses12h() ? `${fmtClock(from)}–${fmtClock(to % 24)}` : t('weather.hoursRange', { from, to });
+}
+
+// grains/m³ for low / moderate / high (rough thresholds used by European pollen services)
+const POLLEN_LIMITS: [PollenType, [number, number, number]][] = [
+  ['alder', [1, 10, 100]],
+  ['birch', [1, 10, 100]],
+  ['grass', [1, 10, 50]],
+  ['mugwort', [1, 10, 50]],
+  ['ragweed', [1, 5, 20]],
+];
+
+export const POLLEN_TYPES: { id: PollenType; label: string; limits: [number, number, number] }[] = POLLEN_LIMITS.map(([id, limits]) => ({
+  id,
+  limits,
+  get label() {
+    return t(`weather.pollenTypes.${id}`);
+  },
+}));
+
+const POLLEN_LEVEL_KEYS = ['none', 'low', 'moderate', 'high'] as const;
+
+/** pollen level 0..3 → name in the active language */
+export const pollenLabel = (level: number): string => t(`weather.pollenLevels.${POLLEN_LEVEL_KEYS[level] ?? 'none'}`);
+
+export function pollenLevel(type: PollenType, value: number): 0 | 1 | 2 | 3 {
+  const l = POLLEN_TYPES.find((t) => t.id === type)!.limits;
+  if (value < l[0]) return 0;
+  if (value < l[1]) return 1;
+  if (value < l[2]) return 2;
+  return 3;
 }
 
 export const SEVERITY_LABEL: Record<Alert['severity'], string> = {

@@ -6,13 +6,13 @@ import { Modal } from '../components/Modal';
 import { SEVERITY_LABEL, activeAlerts, deg, describe, fmtTime, nowcast, type Alert, type Day, type WeatherData } from '../lib/weather';
 import { skyOf, weatherKey } from '../lib/weatherIcons';
 import { WxIcon } from './WxIcon';
-import { AirTile, PrecipTile, SunTile, Timeline, UvTile, Week, WindTile, dayLabel } from './WeatherTiles';
+import { AirTile, PrecipTile, QualityTile, SunTile, Timeline, UvTile, Week, WindTile, dayLabel } from './WeatherTiles';
 
 /*
  * The weather module as a cockpit: everything important on one landscape screen.
  *   now      – the sky right now, the next two hours of precipitation (15-minute nowcast), warnings
  *   timeline – hour by hour: temperature curve, precipitation bars, wind; tap an hour to select it
- *   tiles    – wind, precipitation, air, sun, UV, air quality for the selected hour / day
+ *   tiles    – wind, precipitation, air, sun, UV, air quality & pollen for the selected hour / day
  *   week     – seven days as columns; tap a day to select it
  */
 
@@ -26,7 +26,7 @@ export function Forecast({ data, now }: { data: WeatherData; now: Date }) {
   const days = data.days.filter((d) => d.date >= today).slice(0, 7);
   const [dayIdx, setDayIdx] = useState(0);
   const [hourSel, setHourSel] = useState<string | null>(null);
-  const day = days[dayIdx] ?? days[0] ?? data.days[0];
+  const day = days[dayIdx] ?? days[0];
 
   // today: the next 24 hours from now; another day: that whole day
   const hourKey = `${today}T${String(now.getHours()).padStart(2, '0')}`;
@@ -65,7 +65,7 @@ export function Forecast({ data, now }: { data: WeatherData; now: Date }) {
 
   return (
     <div className="wx-board">
-      <NowCard data={data} now={now} today={days[0] ?? day} />
+      <NowCard data={data} now={now} today={days[0]} />
       <Timeline hours={hours} selected={hour.time} onSelect={setHourSel} isToday={dayIdx === 0} today={today} day={day} />
       <div className="wx-tiles" aria-label={t('weather.valuesFor', { when })}>
         <WindTile hour={hour} day={day} hours={dayHours} when={isNow ? null : when} />
@@ -73,6 +73,7 @@ export function Forecast({ data, now }: { data: WeatherData; now: Date }) {
         <AirTile hour={hour} data={data} when={isNow ? null : when} />
         <SunTile day={day} at={isNow ? now : new Date(hour.time)} />
         <UvTile hour={hour} day={day} data={data} when={isNow ? null : when} />
+        <QualityTile data={data} hour={hour} day={day} today={today} when={isNow ? null : when} />
       </div>
       <Week days={days} today={today} active={dayIdx} onPick={pickDay} />
     </div>

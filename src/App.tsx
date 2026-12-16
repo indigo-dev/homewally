@@ -1,4 +1,3 @@
-import { WeatherNotice } from './weather/WeatherNotice';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useGamesSettings } from './games/store';
 import { useStore } from './store';
@@ -648,7 +647,6 @@ export function App() {
             )}
           </Suspense>
         </ErrorBoundary>
-        {(module === 'dashboard' || module === 'calendar') && <WeatherNotice />}
       </div>
       <ErrorBoundary label={t('titles.voice')} fallback={null} retrySec={0}>
         <VoiceButton

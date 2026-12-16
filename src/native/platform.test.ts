@@ -22,7 +22,7 @@ describe('host selection', () => {
   it('keeps packaged Wapps offline and separates device capabilities', () => {
     for (const host of ['web', 'ios', 'windows', 'android'] as const) {
       const flags = capabilitiesFor(host);
-      expect(flags.wappNetwork).toBe(false);
+      expect(flags.wappNetwork).toBe(host === 'web');
       expect(flags.nativeHttp).toBe(host === 'android' || host === 'ios');
       for (const key of [
         'battery',

@@ -67,7 +67,6 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const layout = useMemo(
     () =>
       stored.filter((w) => {
-        if (w.type === 'wxQuality') return false;
         if (w.type === 'miniapp') {
           return Boolean(
             w.miniAppId && isAnyModuleEnabled(toMiniAppModuleId(w.miniAppId), settings.schoolEnabled, gamesSettings.enabled, miniApps),

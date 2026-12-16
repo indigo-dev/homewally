@@ -60,6 +60,7 @@ describe('buildGallerySections', () => {
       'wxAir:s',
       'wxSun:s',
       'wxUv:s',
+      'wxQuality:s',
     ]);
     expect(WIDGETS.some((w) => (w.type as string) === 'pollen')).toBe(false);
   });

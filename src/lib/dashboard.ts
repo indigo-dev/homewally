@@ -164,8 +164,8 @@ const isAppLink = (a: unknown): a is AppLink =>
 const DEFAULT_LAYOUT: [WidgetType, WidgetSize][] = [
   ['clock', 'm'],
   ['weather', 'm'],
-  ['wxUv', 's'],
   ['holidays', 's'],
+  ['wxQuality', 's'],
   ['events', 'l'],
   ['timetable', 't'],
   ['todos', 't'],

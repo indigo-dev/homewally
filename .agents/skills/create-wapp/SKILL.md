@@ -1,30 +1,109 @@
 ---
 name: create-wapp
-description: Erstellt und erweitert interne HomeWally-Wapps einschließlich Katalog, Mitgliederbezug, Widgets, Daten, Sprache und Tests. Auch für die interne Paketvorlage.
+description: >-
+  Step-by-step guide and starter templates for creating new HomeWally Wally Apps (Wapps)
+  — either installable external `.wapp` packages (sandboxed iframe + `window.HomeWally`
+  SDK) or built-in Core Wapps with settings plugins, dashboard widgets, backup,
+  i18n, and voice control. Use whenever the user asks to create, scaffold, or package
+  a new Wapp for HomeWally.
 ---
 
-# Interne Wapp entwickeln
+# Creating a HomeWally Wally App (Wapp)
 
-Lies specs/frontend.md und AGENTS.md. Standard ist ein eingebautes React-Modul. Verwende ein internes Paket nur für isolierte Funktionen ohne direkten Core-, Netzwerk- oder Hardwarezugriff. Kein externer Installationsweg und keine öffentlichen Einreichungen.
+HomeWally supports two kinds of Wapps. **Default to an external `.wapp` Wapp** unless the feature requires deep Core store mutations or native Capacitor Android APIs.
 
-## Vor dem ersten Entwurf
+| Kind | Best For | Location |
+| --- | --- | --- |
+| **External `.wapp` Wapp** *(default)* | Self-contained tools, trackers, timers, smart-home panels, family utilities | `wapps/<id>/` (packed to `<id>.wapp`) |
+| **Built-in Wapp** | Features needing direct Core stores, Android plugins, or custom calendar/weather hooks | `src/<id>/` + `src/modules/registry.ts` |
 
-- Bestimme Hauptaufgabe, kleinste nutzbare Basis und optionale Erweiterungen. Lege fest, ob Haushalt, alle Mitglieder oder eine konfigurierbare Auswahl betroffen sind. Vermeide doppelte Filter und Hinzufügen-Buttons. Nutze Avatar-Pills und bereinige gelöschte Referenzen.
-- Entwirf Leerzustand, bildhafte Kategorien, Starterdaten, ruhiges Tablet-Layout und eine schmale Ansicht. Wähle sinnvolle Widgetgrößen, Preview-Daten und ein eigenes 380 × 252 Cover. Prüfe alle Stile und Modi sowie reduzierte Bewegung.
-- Trenne gemeinsam nutzbare Inhalte, Gerätezustand und sensible Felder. Keine automatische Aufnahme in die Familiensynchronisation. Bei Diensten kommerzielle Nutzung prüfen. Preise und Freischaltungen nur nach Produktentscheidung.
+Always follow `AGENTS.md` (all 6 styles + light/dark, DE/EN i18n, touch targets ≥ 44 px, `prefers-reduced-motion`, wall-tablet performance, visual quality & centered empty states).
 
-## Internes Paket
+### Mandatory 7-Pillar Check (Before Coding Any Wapp)
+Before implementing **any** Wapp (external or built-in), explicitly design and verify these seven pillars:
+1. **Bildhafte Darstellung, Customizing & liebevolle Spielereien (Visual-First & HomeWally-DNA):**
+   - Never rely on plain text lists or a single generic icon when entries represent distinct real-world items, forms, or categories.
+   - Provide **clear pictorial representations** AND **delightful customization extras** that make the app uniquely personal (e.g. Medications' 16-shape SVG pack + custom Pill & Capsule Designer for shape/texture/two-tone colours; Waste's Bin Designer for full-coloured vs. black-body/coloured-lid bins; Shopping pantry symbols; Game themes; Avatar packs) — always optional with smart, ready-to-use defaults and full backward-compatible persistence.
+2. **Familienbezug & Personen-Scoping:**
+   - Decide explicitly who the Wapp is for:
+     - **Household / Neutral (shared by everyone, NO top `<MemberFilter />`):** e.g. Departure monitor, Meal plan, Waste calendar, Shopping, Weather, Photo frame.
+     - **All household members (global `<MemberFilter />` at top):** e.g. Calendar, To-dos.
+     - **Selected members only (configurable via Avatar Pills in the Wapp's own settings):** e.g. Cycle, School/Timetable, Medications, Training, Study, Finance. Only show configured members inside the Wapp — never duplicate a top `<MemberFilter />` with a second inner profile switcher, and never place Wapp-specific member toggles inside core `FamilyTab.tsx`.
+   - Always render people with **Avatars** (`<Avatar />` / `<AvatarStack />` in built-in Wapps; avatar badge + person color via `HomeWally.family.list()` in `.wapp` Wapps) and **tactile Avatar Pills** instead of `<select>` dropdowns. Clean up orphan references when a member is removed (`prune*Member` in `src/store.tsx`).
+3. **Export, Import, Backup & Reset:**
+   - External `.wapp`: persist **exclusively** via `HomeWally.storage` (`fc.miniapp.<id>` — automatically included in HomeWally backup export/import & reset; never store API secrets in storage).
+   - Built-in Wapp: use `fc.`-prefixed `persisted()` stores (data + settings), wire all stores into `src/lib/backup.ts` (`BackupData`, `buildBackup`, `parseBackup`, `applyBackup`), and add round-trip + backward-compatibility tests in `src/lib/backup.test.ts`.
+4. **Dashboard Widget:**
+   - Design a meaningful widget with appropriate size tiers (`s`, `m`, `t`, `l` — plus `xl` for built-in when useful) where every tier adapts its layout/content to the space.
+   - External `.wapp`: declare `"widget"` in `manifest.json` and call `HomeWally.widget.update(...)` on startup and on every state change.
+   - Built-in Wapp: register `WidgetType` & `DEFS` in `src/lib/dashboard.ts`, place all widget CSS directly in `src/dashboard/dashboard.css` (not lazy module CSS), add static DE/EN preview data in `src/dashboard/previewData.ts`, add `--hue` in `src/wally.css`, and add display-font selectors in `src/wally.css` & `src/themes.css`.
+5. **Demo & Starter Data:**
+   - Built-in Wapp (except Android-only hardware/launcher Wapps): seed realistic, localized (`de`/`en`) `demoId()`-tagged demo records in `src/lib/demoData.ts` (`loadDemo()`), remove them cleanly in `removeDemo()` without touching user data, count them in `demoSummary()` / `useDemoSummary()`, and verify with real assertions (no `true` placeholders) in `src/lib/demoData.test.ts`.
+   - External `.wapp`: ship directly usable, localized starter presets/examples (plus a clear empty state or optional "load/clear sample data" control in settings) so the Wapp feels alive right after installation.
+6. **Wapps Store Cover Image (Mandatory):**
+   - Every new **Built-in Wapp** MUST ship a dedicated, high-craft 3:2 cover image at `wapps/_covers/<id>.jpg` (380×252 JPEG matching existing store covers; enforced by `src/wapps/catalog.test.ts`). Never leave a Wapp without a real cover image.
+   - Every **External `.wapp`** package should also include a distinct icon and matching store cover/preview artwork when listed in the catalog (`wapps/catalog.json`).
+7. **Adaptives Responsive-Layout & Raumnutzung (`AGENTS.md` §7 – Pflicht ab Zeile 1):**
+   - **Wall-Tablet Landscape (1280×800 / 16:10):** Use wide space calmly with intentional 2-column splits (e.g. main area left, history/stats/details right) or multi-column grids (`auto-fill`), never 1200 px single-column stretches or ragged 4+3 / 5+2 week rows.
+   - **Narrow / Portrait / Short Viewports (`<= 860px`, `<= 520px`, `max-height: 640px`):** Always guard wide grid tracks with `minmax(min(100%, <N>px), 1fr)` (enforced by `scripts/responsive-css.test.mjs`), pin headers above `flex: 1; min-height: 0; overflow-y: auto` scroll containers, add `flex-wrap: wrap` + `min-width: 0` on toolbars/rows, and collapse multi-column modal grids in `@layer modules` at `<= 520px`.
 
-Lies bei Bedarf die [interne Referenz](../../../docs/WAPPS.md). Kopiere templates/wapp-starter nach wapps/<id>, passe ID, Texte und Kategorie an. Lege eine eigene preview.jpg an. Trage die ID in wapps/catalog.json unter official ein. Der Build bündelt das Paket. Teste Installation, Berechtigungsentzug, Daten nach Neuinstallation und Ablehnung unbekannter IDs.
+---
 
-Nutze ausschließlich HomeWally.storage für Inhalte, HomeWally.widget.update für Widget-Snapshots und HomeWally.onThemeChange für Stilwechsel. Alle Assets lokal halten. Nur benötigte Freigaben anfordern. Keine Netzwerkberechtigung. Pflege README und betroffene specs/ im selben Arbeitsstand. Prüfe fachliche Tests sowie Check und Build auch bei reinen Paketänderungen.
+## Option A: External `.wapp` Wapp (Recommended)
 
-## Eingebautes Modul
+### 1. Scaffold from the starter template
+Copy `.agents/skills/create-wapp/templates/wapp-starter/` into `wapps/<id>/`.
+- `id` must match `/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/` (lowercase kebab-case, 3–40 chars).
 
+### 2. Configure `manifest.json` (`schemaVersion: 1`)
+Required & supported fields (validated by `src/modules/manifest.ts`):
+- `schemaVersion`: `1`
+- `id`: unique kebab-case identifier
+- `version`: semver string (e.g. `"1.0.0"`)
+- `name` & `description`: `{ "de": "...", "en": "..." }`
+- `icon`: single emoji (e.g. `"🪴"`)
+- `author`: author/team name
+- `entry`: `"app.html"` (relative HTML entry file; relative CSS/JS files are inlined by `buildSrcDocHtml`)
+- `hasSettings`: `true` if the Wapp provides its own in-app settings panel via `HomeWally.onOpenSettings(cb)`
+- `permissions`: subset of `["storage", "family:read", "calendar:read", "voice", "network"]` (`storage` is always granted)
+- `allowedHosts`: `["https://api.example.com"]` (required when `"network"` is requested; enforced by `MiniAppHost`)
+- `widget`: optional `{ "title": { "de": "...", "en": "..." }, "sizes": ["s", "m", "t", "l"] }` (`xl` is not valid for external widgets)
+
+### 3. Use the `window.HomeWally` SDK (`src/modules/sdk.ts`)
+Never access `localStorage` directly inside the sandboxed iframe (no `allow-same-origin`). Use:
+- **Theme & language:** `HomeWally.theme` (`{ style, mode, language, fontFamily, tokens }`), `HomeWally.language`, `HomeWally.onThemeChange(cb)`
+- **Storage (backed up automatically in `fc.miniapp.<id>`):** `await HomeWally.storage.get(key?)`, `await HomeWally.storage.set(key, val)`, `await HomeWally.storage.remove(key)`
+- **Dashboard widget snapshot:** `await HomeWally.widget.update({ metric, unit, label, badge, items: [{ text, done, meta }], updatedAt: Date.now() })`
+- **Feedback:** `HomeWally.feedback.sound('select' | 'done' | 'saved' | 'ok' | 'win' | 'error')`, `HomeWally.feedback.haptic('tap' | 'hit' | 'match' | 'combo' | 'score' | 'error')`
+- **Settings deep-link:** `HomeWally.onOpenSettings(() => openMySettingsSheet())` (when `hasSettings: true`; buffered by SDK if triggered during initial load)
+- **Optional permissioned APIs:** `HomeWally.family.list()` (`family:read`), `HomeWally.calendar.today()` (`calendar:read`), `HomeWally.fetch(url, opts)` (`network` + `allowedHosts`)
+
+### 4. Style strictly with HomeWally Design Tokens
+The host injects all core tokens into `:root` (`--bg`, `--surface`, `--surface-2`, `--sheet`, `--tint-base`, `--line`, `--line-strong`, `--text`, `--muted`, `--accent`, `--accent-text`, `--today`, `--today-text`, `--ok`, `--danger`, `--radius`, `--shadow`, `--display`, `--mono`) plus `font-family`.
+- Never hardcode `#fff`/`#000` backgrounds or foreign font families.
+- For modals/sheets/overlays, always use `background: var(--sheet, var(--surface))` so glass themes (`aurora`, `clear`, `flow`) stay opaque and readable.
+- Respect `@media (prefers-reduced-motion: reduce)`.
+- Support both `de` and `en` UI strings based on `HomeWally.language` (and re-render on `HomeWally.onThemeChange`).
+- Include localized starter presets/examples and family avatar pills when `"family:read"` is used.
+
+### 5. Pack & Verify `.wapp`
+Run from repo root:
+```powershell
+node scripts/pack-wapp.mjs wapps/<id>
+```
+This creates `wapps/<id>/<id>.wapp` (installable via **Settings → Wapps → Install `.wapp`**).
+- Voice control automatically supports opening installed Wapps by name (`openMiniApp` in `src/voice/command.ts`).
+- Add/run unit tests (`npm.cmd run check` & `npm.cmd run build`) if you touched any host files.
+
+---
+
+## Option B: Built-in Wapp Checklist
+
+Only use this when the Wapp needs direct access to Core React stores or Capacitor Android plugins:
 1. **Registry, Navigation & Store Cover:** Add module metadata to `BUILTIN_MODULE_DEFS` in `src/modules/registry.ts` (`core: false`, `hasSettingsPlugin: true` if it has settings), `MODULES` in `src/components/ModuleNav.tsx`, `builtInCategories` in `src/wapps/builtInCatalog.ts`, add a 380×252 cover image at `wapps/_covers/<id>.jpg`, and lazy-load + idle-preload it in `src/App.tsx`.
 2. **Settings Plugin & Family Scoping:** Register its settings body in `src/settings/MiniAppSettingsTab.tsx` (with `<MiniAppMembersPicker />` if member-scoped), add `settings.miniAppNotes.<id>` in `src/i18n/de.ts` & `src/i18n/en.ts`, use `<Avatar />` / Avatar Pills everywhere, and prune member references in `src/store.tsx`. Do **not** add a second local settings gear button inside the module.
 3. **Persistence & Backup:** Use `persisted('fc.<id>', ...)` (`fc.` prefix for `resetApp()`), wire data + settings export/import/restore in `src/lib/backup.ts`, and add a round-trip + backward-compatibility test in `src/lib/backup.test.ts`.
 4. **Demo Data & Cleanup:** Seed localized `demoId()`-tagged demo records in `src/lib/demoData.ts` (`loadDemo()`), clean them up in `removeDemo()` without touching user records, reflect them in `demoSummary()` / `useDemoSummary()`, and assert both load & remove in `src/lib/demoData.test.ts`.
 5. **Dashboard Widget & Gallery Preview:** Register `WidgetType` & sizes (`s`/`m`/`t`/`l`/`xl`) in `src/lib/dashboard.ts`, add memoized component in `src/dashboard/widgets/index.tsx`, place all widget CSS in `src/dashboard/dashboard.css`, add static DE/EN preview data in `src/dashboard/previewData.ts`, and update `--hue` / `--display` in `src/wally.css` & `src/themes.css`.
 6. **Voice Control:** Update `src/voice/command.ts`, `src/voice/apply.ts`, `src/voice/VoiceButton.tsx`, `src/voice/voice.test.ts`, `src/settings/VoiceTab.tsx`, and `VOICE_COMMANDS.md`.
-7. **Verify:** Format changed files, then run `npm.cmd run check`, `npm.cmd run build`, and `npm.cmd run build:native`.
+7. **Verify:** Run `npm.cmd run format`, `npm.cmd run check`, `npm.cmd run build`, and `npm.cmd run build:native`.
