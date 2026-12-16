@@ -1,0 +1,11 @@
+{
+  "targets": {
+    "gen-lang-client-0651970875": {
+      "hosting": {
+        "privacy": [
+          "homewally-privacy"
+        ]
+      }
+    }
+  }
+}

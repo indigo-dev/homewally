@@ -44,7 +44,10 @@ async function rawSplidPost(
   proxy: Proxy,
   installationId: string,
 ): Promise<{ status: number; data: unknown }> {
-  if (capabilities.nativeHttp) {
+  if (
+    (import.meta.env.MODE === 'native' || import.meta.env.MODE === 'windows' || import.meta.env.MODE === 'test') &&
+    capabilities.nativeHttp
+  ) {
     // Android app calls Splid's Parse Server directly — no Cloudflare Worker needed
     try {
       const res = await nativeRequest('post', {

@@ -226,7 +226,8 @@ delay (Google sometimes several hours, Outlook usually faster).
 ## Publish on GitHub Pages
 
 1. In the repo: **Settings → Pages → Source: GitHub Actions**.
-2. The workflow `.github/workflows/deploy.yml` builds and publishes on every push.
+2. For a private repository with Pages enabled, set the Actions variable `ENABLE_PRIVATE_PAGES` to `true`.
+3. The workflow `.github/workflows/deploy.yml` builds and publishes on every push.
    Address afterwards: `https://<your-github-name>.github.io/homewally/`
 
 ## Android app
