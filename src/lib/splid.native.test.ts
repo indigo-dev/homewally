@@ -7,10 +7,21 @@ vi.mock('../native/platform', () => ({ capabilities: { nativeHttp: true } }));
 const post = vi.mocked(CapacitorHttp.post);
 const { syncSplidGroup } = await import('./splid');
 
-afterEach(() => post.mockReset());
+afterEach(() => {
+  post.mockReset();
+  vi.unstubAllEnvs();
+});
 
 describe('Splid client in the Android app (native direct, no Cloudflare Worker)', () => {
+  it('never sends an incomplete pair to Splid', async () => {
+    vi.stubEnv('VITE_SPLID_APP_ID', 'fake-app');
+    vi.stubEnv('VITE_SPLID_CLIENT_KEY', ' ');
+    await expect(syncSplidGroup('PWJE2BP7A', { url: '', key: '' }, [], 'Ausgleich')).rejects.toMatchObject({ code: 'proxy_missing' });
+    expect(post).not.toHaveBeenCalled();
+  });
   it('calls Splid Parse endpoints directly via CapacitorHttp even without a proxy URL', async () => {
+    vi.stubEnv('VITE_SPLID_APP_ID', 'fake-app');
+    vi.stubEnv('VITE_SPLID_CLIENT_KEY', 'fake-client');
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     post.mockImplementation(async ({ url, data }) => {
       if (url.endsWith('/joinGroupWithAnyCode')) {
@@ -40,7 +51,7 @@ describe('Splid client in the Android app (native direct, no Cloudflare Worker)'
     expect(post).toHaveBeenCalledWith(
       expect.objectContaining({
         url: 'https://splid.herokuapp.com/parse/functions/joinGroupWithAnyCode',
-        headers: expect.objectContaining({ 'x-parse-application-id': expect.any(String) }),
+        headers: expect.objectContaining({ 'x-parse-application-id': 'fake-app', 'x-parse-client-key': 'fake-client' }),
       }),
     );
     expect(fetchSpy).not.toHaveBeenCalled();

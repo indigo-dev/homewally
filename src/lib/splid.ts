@@ -6,8 +6,6 @@ import type { Expense, FinancePerson, FinanceData, ExpenseGroup } from './financ
 import { isRecord } from './persisted';
 
 const SPLID_BASE = 'https://splid.herokuapp.com/parse/functions/';
-const SPLID_APP_ID = 'REDACTED________________________________';
-const SPLID_CLIENT_KEY = 'REDACTED________________________________';
 const PAGE_LIMIT = 100;
 const MAX_ROWS_PER_CLASS = 20_000;
 
@@ -44,8 +42,12 @@ async function rawSplidPost(
   proxy: Proxy,
   installationId: string,
 ): Promise<{ status: number; data: unknown }> {
+  const SPLID_APP_ID = import.meta.env.VITE_SPLID_APP_ID?.trim();
+  const SPLID_CLIENT_KEY = import.meta.env.VITE_SPLID_CLIENT_KEY?.trim();
   if (
-    (import.meta.env.MODE === 'native' || import.meta.env.MODE === 'windows' || import.meta.env.MODE === 'test') &&
+    SPLID_APP_ID &&
+    SPLID_CLIENT_KEY &&
+    (import.meta.env.MODE === 'native' || import.meta.env.MODE === 'test') &&
     capabilities.nativeHttp
   ) {
     // Android app calls Splid's Parse Server directly — no Cloudflare Worker needed

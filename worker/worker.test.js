@@ -138,15 +138,29 @@ describe('POST /splid', () => {
   it('forwards whitelisted read-only Splid Parse functions with Parse headers and CORS', async () => {
     upstream['https://splid.herokuapp.com/parse/functions/joinGroupWithAnyCode'] = () =>
       new Response(JSON.stringify({ result: { objectId: 'g1', shortCode: 'ABC123DEF' } }));
-    const res = await run(splidPost({ fn: 'joinGroupWithAnyCode', payload: { code: 'ABC123DEF' }, installationId: 'inst-1' }));
+    const res = await run(
+      splidPost({ fn: 'joinGroupWithAnyCode', payload: { code: 'ABC123DEF' }, installationId: 'inst-1' }, { key: 'test-access' }),
+      { ACCESS_KEY: 'test-access', SPLID_APP_ID: 'fake-app', SPLID_CLIENT_KEY: 'fake-client' },
+    );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ result: { objectId: 'g1', shortCode: 'ABC123DEF' } });
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe(APP);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
-    expect(calls[0].init.headers['x-parse-application-id']).toBeTruthy();
+    expect(calls[0].init.headers['x-parse-application-id']).toBe('fake-app');
+    expect(calls[0].init.headers['x-parse-client-key']).toBe('fake-client');
     expect(calls[0].init.headers['x-parse-installation-id']).toBe('inst-1');
   });
 
+  it('requires both Worker secrets and proxy protection', async () => {
+    for (const env of [
+      { SPLID_APP_ID: 'test', SPLID_CLIENT_KEY: 'test' },
+      { ACCESS_KEY: 'test', SPLID_APP_ID: 'test' },
+      { ACCESS_KEY: 'test', SPLID_CLIENT_KEY: 'test' },
+    ]) {
+      expect((await run(splidPost({ fn: 'joinGroupWithAnyCode', payload: { code: 'ABC123DEF' } }, { key: 'test' }), env)).status).toBe(404);
+    }
+    expect(calls).toHaveLength(0);
+  });
   it('blocks non-whitelisted Splid functions, write classes, and invalid access keys', async () => {
     expect((await run(splidPost({ fn: 'createEntry', payload: {} }))).status).toBe(400);
     expect((await run(splidPost({ fn: 'findObjects', payload: { className: '_User' } }))).status).toBe(403);

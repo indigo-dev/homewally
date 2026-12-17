@@ -1,4 +1,10 @@
-# Contributing Wapps
+# Contributing to HomeWally
+
+Use the [Wapp guide](docs/WAPPS.md) to create a Wapp. Read [AGENTS.md](AGENTS.md) before changing the core. Work on a branch and submit a pull request with tests and a short description. Run npm ci, npm run check and npm run build first. Use synthetic data for tests and screenshots.
+
+Only submit code and assets that you can contribute under the [project license](LICENSE). By submitting original work you offer it under those terms. Identify any third-party components and preserve their license notices. Do not include real credentials, invitation codes or private calendar links.
+
+## Contributing Wapps
 
 1. Fork HomeWally, create a branch, and add your Wapp under `wapps/<id>/`. Use the [Study Timer](wapps/study-timer/) as a starting point.
 2. Provide a `manifest.json` with a unique ID, version, author, English name and description, a category, and the permissions your Wapp needs. Add a `preview.png` or `preview.jpg` you have permission to publish and set the matching filename in the manifest. Keep executable files and other assets self-contained.

@@ -1,5 +1,7 @@
 # HomeWally
 
+HomeWally is source-available under [PolyForm Noncommercial 1.0.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).
+
 > **HomeWally — The OS made for your wall.**  
 > *If walls could choose their OS, they'd run HomeWally.*
 
@@ -222,6 +224,15 @@ in its own language.
 
 The links are secret: anyone who knows them can read the events. Depending on the provider, changes arrive with some
 delay (Google sometimes several hours, Outlook usually faster).
+
+## Splid configuration
+
+Group members only enter their invitation code. Use authorized client credentials for your own deployment. These identify a client and do not replace the group code.
+
+- Android releases require Actions secrets SPLID_APP_ID and SPLID_CLIENT_KEY. Only the native build step receives them. They are extractable from the installed app. Public repositories do not upload Android bundles as Actions artifacts.
+- Local native builds can use VITE_SPLID_APP_ID and VITE_SPLID_CLIENT_KEY in .env.native.local. With no complete pair the app uses the configured proxy. Never use an administrator key.
+- For the PWA, set ACCESS_KEY, SPLID_APP_ID and SPLID_CLIENT_KEY as secrets on your private Cloudflare Worker before updating it. Use the same ACCESS_KEY in HomeWally. The calendar-only proxy still works without Splid credentials. Never serve a Worker with unrestricted Splid access.
+- The web build needs no Splid secrets. Never paste client credentials into issues, pull requests, or the browser UI.
 
 ## Publish on GitHub Pages
 

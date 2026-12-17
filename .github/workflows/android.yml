@@ -1,11 +1,12 @@
 name: Android (HomeWally)
 
 # Builds the Android app from the same web code as the website.
-# - release tags: signed AAB as a download (Actions > run > Artifacts) and, once the Play service
+# - release tags: signed AAB (artifact only in private repositories) and, once the Play service
 #   account is stored, automatically uploaded to Google Play (internal testing) – the tablets update themselves
 # - "Run workflow": the same by hand; untick "Play" for a build without upload
 #
 # Repository secrets (Settings > Secrets and variables > Actions):
+#   SPLID_APP_ID and SPLID_CLIENT_KEY    required native client configuration
 #   HOMEWALLY_KEYSTORE_BASE64    upload key (upload.p12) as base64 text
 #   HOMEWALLY_KEYSTORE_PASSWORD  its password
 #   PLAY_SERVICE_ACCOUNT_JSON    service account of the Play Console (only for the upload)
@@ -49,7 +50,16 @@ jobs:
           cache: gradle
       - run: npm ci
       - run: npm run wakeword:fetch
-      - run: npm run build:native
+      - name: Build native app with Splid
+        env:
+          VITE_SPLID_APP_ID: ${{ secrets.SPLID_APP_ID }}
+          VITE_SPLID_CLIENT_KEY: ${{ secrets.SPLID_CLIENT_KEY }}
+        run: |
+          if [[ -z "${VITE_SPLID_APP_ID//[[:space:]]/}" || -z "${VITE_SPLID_CLIENT_KEY//[[:space:]]/}" ]]; then
+            echo "::error::Configure both Splid Actions secrets before releasing."
+            exit 1
+          fi
+          npm run build:native
       - run: npx cap sync android
 
       - name: Version name
@@ -77,6 +87,7 @@ jobs:
         run: rm -f "$RUNNER_TEMP/upload.p12"
 
       - uses: actions/upload-artifact@v7
+        if: github.event.repository.private
         with:
           name: homewally-${{ env.HOMEWALLY_VERSION_NAME }}
           path: android/app/build/outputs/bundle/release/app-release.aab

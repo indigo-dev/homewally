@@ -27,8 +27,6 @@ const EDGE_CACHE_S = 300;
 const SPLID_BASE = 'https://splid.herokuapp.com/parse/functions/';
 const SPLID_FUNCTIONS = new Set(['joinGroupWithAnyCode', 'findObjects']);
 const SPLID_CLASSES = new Set(['GroupInfo', 'Person', 'Entry']);
-const SPLID_APP_ID = 'REDACTED________________________________';
-const SPLID_CLIENT_KEY = 'REDACTED________________________________';
 
 const DEFAULT_ORIGINS = 'https://indigo-dev.github.io';
 // local development: localhost and the home network
@@ -160,6 +158,8 @@ async function handleSplid(request, env) {
   if (fn === 'findObjects' && !SPLID_CLASSES.has(payload.className)) {
     return fail(403, 'splid_class_not_allowed', request, env);
   }
+  const { SPLID_APP_ID, SPLID_CLIENT_KEY } = env;
+  if (!env.ACCESS_KEY || !SPLID_APP_ID?.trim() || !SPLID_CLIENT_KEY?.trim()) return fail(404, 'splid_not_configured', request, env);
   const installationId =
     typeof input?.installationId === 'string' && input.installationId.length <= 64 ? input.installationId : crypto.randomUUID();
   let upstream;
