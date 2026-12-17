@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Avatar, AvatarStack } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -1572,7 +1573,7 @@ function GroupEditorModal({
       <form className="modal finance-editor" onSubmit={(e) => void submit(e)}>
         <h2>{title}</h2>
 
-        {isNew && (
+        {isNew && !publicDemo && (
           <div className="segmented" role="tablist" aria-label={t('finance.groupTypeLabel')}>
             <button
               type="button"

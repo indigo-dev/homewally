@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import type { Member } from '../types';
 import { configStore, demoMembers } from './config';
 import { todos, type Todo } from './todos';
@@ -1073,7 +1074,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  return { members, photos: addDemoPhotos(DEMO_MOTIFS).catch(() => 0) };
+  return { members, photos: publicDemo ? Promise.resolve(0) : addDemoPhotos(DEMO_MOTIFS).catch(() => 0) };
 }
 
 /** How many demo records there are, per area (to say what "remove demo data" deletes). */

@@ -3009,6 +3009,59 @@
   }
 
   /* ---------------------------------------------------------------- Module shell */
+  #root:has(.demo-bar) {
+    display: flex;
+    flex-direction: column;
+  }
+  .demo-bar + .shell {
+    flex: 1;
+  }
+  .demo-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    padding: max(4px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left));
+    background: var(--sheet, var(--surface));
+    color: var(--text);
+    border-bottom: 1px solid var(--line);
+    font-size: 0.875rem;
+  }
+  .demo-bar strong {
+    margin-right: auto;
+  }
+  .demo-bar span {
+    flex: 1 1 270px;
+    line-height: 1.3;
+  }
+  .demo-bar :is(button, a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .demo-bar a {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  @media (max-width: 600px) {
+    .demo-bar span {
+      order: 1;
+      flex-basis: 100%;
+      font-size: 0.78rem;
+    }
+    .demo-bar {
+      gap: 4px;
+    }
+    .demo-bar :is(button, a) {
+      padding: 0 8px;
+    }
+  }
   .shell {
     height: 100%;
     min-height: 0;

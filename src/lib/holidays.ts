@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { useEffect, useMemo, useState } from 'react';
 import type { DateRange, DayMarks, HolidaySettings } from '../types';
 import { addDays, dayKey } from './dates';
@@ -82,6 +83,7 @@ async function loadYear(region: string, year: number): Promise<Holiday[]> {
 
 /** All holidays of the given years (deduplicated – school holidays around new year appear in both years). */
 export async function loadHolidays(region: string, years: number[]): Promise<Holiday[]> {
+  if (publicDemo) return [];
   const lists = await Promise.all(years.map((y) => loadYear(region, y)));
   const map = new Map<string, Holiday>();
   for (const h of lists.flat()) map.set(h.id, h);

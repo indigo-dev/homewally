@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { t, useLanguage } from '../i18n';
 import { rangeFor } from '../lib/dates';
@@ -221,7 +222,7 @@ export function MiniAppHost({
             return;
           }
           case 'net.fetch': {
-            if (!capabilities.wappNetwork || !perms.includes('network')) throw new Error('Permission denied: network');
+            if (publicDemo || !capabilities.wappNetwork || !perms.includes('network')) throw new Error('Permission denied: network');
             const url = typeof params.url === 'string' ? params.url : '';
             if (!isAllowedMiniAppUrl(url, hostsRef.current)) {
               throw new Error(`Host not allowed by mini-app manifest: ${url}`);

@@ -5,6 +5,8 @@ HomeWally is source-available under [PolyForm Noncommercial 1.0.0](LICENSE). See
 > **HomeWally — The OS made for your wall.**  
 > *If walls could choose their OS, they'd run HomeWally.*
 
+[Try the demo](https://indigo-dev.github.io/homewally/demo/) with a sample family. Edits and photos live in memory until reload. The demo has no family sync, external accounts, backup or voice controls. Open the regular app to keep your own data.
+
 Your shared living wall calendar: a digital family hub for a tablet on the wall. It runs entirely in the browser, with
 no sign-in and no server of your own. Website: <https://indigo-dev.github.io/homewally/>
 

@@ -1,0 +1,28 @@
+/** Selected before any stores are constructed. A reload always creates a fresh session. */
+export function isDemoPath(path: string) {
+  return /\/demo(?:\/index\.html|\/)?$/.test(path);
+}
+export const publicDemo =
+  typeof document !== 'undefined' &&
+  typeof location !== 'undefined' &&
+  (!!document.querySelector('meta[name=homewally-demo]') ||
+    (isDemoPath(location.pathname) && !document.querySelector('meta[name=homewally-wapps-store]')));
+export function memoryStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+
+const temporary = publicDemo ? memoryStorage() : undefined;
+const reminders = publicDemo ? memoryStorage() : undefined;
+// Resolve browser storage lazily: accessing it can throw in restricted contexts.
+export const appStorage = () => temporary ?? localStorage;
+export const reminderStorage = () => reminders ?? sessionStorage;

@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { useEffect, useSyncExternalStore } from 'react';
 import { uid } from './id';
 import { arrayOf, isRecord, persisted, storage, usePersisted } from './persisted';
@@ -241,6 +242,7 @@ export interface SearchHit {
 
 /** Place search (Open-Meteo geocoding, worldwide). */
 export async function searchPlaces(query: string, signal?: AbortSignal): Promise<SearchHit[]> {
+  if (publicDemo) return [];
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=8&language=${getLanguage()}`;
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -276,6 +278,7 @@ export function extractPlaceFromReverseGeocode(data: ReverseGeoResponse | null |
 
 /** Never forward previously stored places to the free client geocoder. */
 export async function locateWeatherPlace() {
+  if (publicDemo) return { pos: { lat: 52.52, lon: 13.41 }, resolved: { name: 'Berlin', region: 'Berlin' } };
   const pos = await locate(0);
   const { lat, lon } = pos;
   const lang = getLanguage();
@@ -315,6 +318,7 @@ function position(options: PositionOptions): Promise<GeolocationPosition> {
  * attempt (Wi-Fi positioning still warming up) – then it tries again more patiently.
  */
 export async function locate(maximumAge = 60 * 60_000): Promise<{ lat: number; lon: number }> {
+  if (publicDemo) return { lat: 52.52, lon: 13.41 };
   if (!window.isSecureContext) {
     throw new LocateError(t('weather.locate.https'));
   }
@@ -609,6 +613,13 @@ function put(id: string, patch: Partial<Entry>) {
 /** Fetches a place if its data is stale (or `force`). Errors keep the last data. */
 export async function refresh(place: Place, force = false) {
   const e = entry(place.id);
+  if (publicDemo) {
+    if (!e.data || force) {
+      const { buildPreviewWeather } = await import('../dashboard/previewData');
+      put(place.id, { data: buildPreviewWeather(new Date(), getLanguage()).data });
+    }
+    return;
+  }
   if (e.loading) return;
   const now = Date.now();
   if (!force) {

@@ -1,3 +1,4 @@
+import { appStorage, publicDemo } from './publicDemo';
 import { useSyncExternalStore } from 'react';
 import { notifyFamilyWrites, type FamilyChange } from './familyChanges';
 
@@ -9,8 +10,8 @@ interface StorageBatch {
 let batch: StorageBatch | undefined;
 
 function writeRaw(key: string, value: string | null) {
-  if (value === null) localStorage.removeItem(key);
-  else localStorage.setItem(key, value);
+  if (value === null) appStorage().removeItem(key);
+  else appStorage().setItem(key, value);
 }
 
 /** Apply a synchronous multi-store import, notifying listeners only after all writes succeed. */
@@ -21,7 +22,7 @@ export function withStorageBatch(change: () => void, source: FamilyChange['sourc
   batch = current;
   try {
     change();
-    const writes = [...current.writes].map(([key, after]) => ({ key, after, before: localStorage.getItem(key) }));
+    const writes = [...current.writes].map(([key, after]) => ({ key, after, before: appStorage().getItem(key) }));
     const growth = (write: (typeof writes)[number]) => (write.after?.length ?? 0) - (write.before?.length ?? 0);
     // Free space before growing other keys. Reverse order also frees space first on rollback.
     for (const write of writes.sort((a, b) => growth(a) - growth(b))) {
@@ -36,7 +37,7 @@ export function withStorageBatch(change: () => void, source: FamilyChange['sourc
   } finally {
     batch = undefined;
   }
-  notifyFamilyWrites(current.writes.keys(), source);
+  if (!publicDemo) notifyFamilyWrites(current.writes.keys(), source);
   current.notify.forEach((notify) => notify());
 }
 
@@ -48,7 +49,7 @@ export const storage = {
   /** parsed JSON value, `undefined` if missing or unreadable */
   read(key: string): unknown {
     try {
-      const s = batch?.writes.has(key) ? (batch.writes.get(key) ?? null) : localStorage.getItem(key);
+      const s = batch?.writes.has(key) ? (batch.writes.get(key) ?? null) : appStorage().getItem(key);
       return s === null ? undefined : JSON.parse(s);
     } catch {
       return undefined;
@@ -61,7 +62,7 @@ export const storage = {
       return true;
     }
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      appStorage().setItem(key, JSON.stringify(value));
       return true;
     } catch {
       return false;
@@ -73,7 +74,7 @@ export const storage = {
       return;
     }
     try {
-      localStorage.removeItem(key);
+      appStorage().removeItem(key);
     } catch {
       /* ignore */
     }
@@ -82,7 +83,7 @@ export const storage = {
     try {
       // via key(i): works for the real Storage and the in-memory one of the tests
       const keys = new Set(
-        Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null),
+        Array.from({ length: appStorage().length }, (_, i) => appStorage().key(i)).filter((k): k is string => k !== null),
       );
       if (batch)
         for (const [key, value] of batch.writes) {
@@ -113,7 +114,7 @@ const registry = new Map<string, () => void>();
 let listening = false;
 
 function listenToOtherTabs() {
-  if (listening || typeof window === 'undefined') return;
+  if (publicDemo || listening || typeof window === 'undefined') return;
   listening = true;
   window.addEventListener('storage', (e) => {
     // key null = the whole storage was cleared
@@ -157,7 +158,7 @@ export function persisted<T>(key: string, parse: (raw: unknown) => T, { syncTabs
     loaded = true;
     const saved = storage.write(key, next);
     if (!batch) {
-      if (saved) notifyFamilyWrites([key], 'local');
+      if (saved && !publicDemo) notifyFamilyWrites([key], 'local');
       emit();
     }
   }

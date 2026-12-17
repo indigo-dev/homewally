@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { uid } from './id';
 import { arrayOf, isRecord, persisted, usePersisted } from './persisted';
 import { t } from '../i18n';
@@ -176,7 +177,18 @@ const DEFAULT_LAYOUT: [WidgetType, WidgetSize][] = [
 const KEY = 'fc.dashboard';
 
 function defaults(): WidgetInstance[] {
-  return DEFAULT_LAYOUT.map(([type, size]) => ({ id: uid(), type, size }));
+  const layout: [WidgetType, WidgetSize][] = publicDemo
+    ? [
+        ['clock', 'm'],
+        ['weather', 'm'],
+        ['birthdays', 'm'],
+        ['events', 'l'],
+        ['todos', 'l'],
+        ['timetable', 'm'],
+        ['shopping', 'm'],
+      ]
+    : DEFAULT_LAYOUT;
+  return layout.map(([type, size]) => ({ id: uid(), type, size }));
 }
 
 const isWidget = (w: unknown): w is WidgetInstance =>

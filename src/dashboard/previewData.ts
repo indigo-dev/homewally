@@ -43,7 +43,7 @@ function isoMinute(base: Date, minOffset: number): string {
   return `${y}-${m}-${day}T${h}:${min}`;
 }
 
-function buildPreviewWeather(now: Date, lang: string): { place: Place; data: WeatherData } {
+export function buildPreviewWeather(now: Date, lang: string): { place: Place; data: WeatherData } {
   const place: Place = { id: 'preview-place', name: lang === 'de' ? 'Zuhause' : 'Home', lat: 48.14, lon: 11.58 };
   const todayStart = startOfDay(now);
   const currentHourStart = new Date(todayStart.getTime() + now.getHours() * 3600_000);

@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { demoId, isDemoId, uid } from './id';
 import { arrayOf, isRecord, isString, oneOf, persisted, usePersisted } from './persisted';
@@ -230,6 +231,7 @@ export function reorderPhotos(album: readonly { id: string }[], fromId: string, 
 
 /* ------------------------------------------------------------------ IndexedDB */
 
+const demoAlbum = publicDemo ? new Map<string, Photo>() : undefined;
 const DB = 'fc-frame';
 const STORE = 'photos';
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -273,6 +275,7 @@ type AlbumEntry = Pick<Photo, 'id' | 'motifId'>;
 
 /** Read the chronological IDs and motif references using indexes only, including for version-one albums. */
 export async function readPhotoAlbum(): Promise<AlbumEntry[]> {
+  if (demoAlbum) return [...demoAlbum.values()].map(({ id, motifId }) => ({ id, motifId }));
   const d = await db();
   return new Promise((resolve, reject) => {
     const transaction = d.transaction(STORE, 'readonly');
@@ -343,6 +346,7 @@ export function retainLatestSlide<T extends { url: string }>(slides: T[]): T[] {
 }
 
 export function readPhoto(id: string): Promise<Photo | undefined> {
+  if (demoAlbum) return Promise.resolve(demoAlbum.get(id));
   return tx('readonly', (s) => s.get(id));
 }
 
@@ -368,13 +372,16 @@ export function usePhotoImage(id: string | undefined, size: 'thumb' | 'full') {
 }
 
 export async function removePhotos(ids: string[]) {
-  const d = await db();
-  await new Promise<void>((resolve, reject) => {
-    const t = d.transaction(STORE, 'readwrite');
-    ids.forEach((id) => t.objectStore(STORE).delete(id));
-    t.oncomplete = () => resolve();
-    t.onerror = () => reject(t.error);
-  });
+  if (demoAlbum) ids.forEach((id) => demoAlbum.delete(id));
+  else {
+    const d = await db();
+    await new Promise<void>((resolve, reject) => {
+      const t = d.transaction(STORE, 'readwrite');
+      ids.forEach((id) => t.objectStore(STORE).delete(id));
+      t.oncomplete = () => resolve();
+      t.onerror = () => reject(t.error);
+    });
+  }
   const gone = new Set(ids);
   emitPhotos(photos.filter((p) => !gone.has(p.id)));
   frameSettings.set((s) => ({
@@ -413,11 +420,12 @@ async function store(source: Blob, meta: Pick<Photo, 'source' | 'credit' | 'moti
     full: full.blob,
     thumb: thumb.blob,
   };
-  await tx('readwrite', (s) => s.put(photo));
+  if (demoAlbum) demoAlbum.set(photo.id, photo);
+  else await tx('readwrite', (s) => s.put(photo));
   emitPhotos([...photos, { id: photo.id, motifId: photo.motifId }]);
   if (select) frameSettings.set((s) => ({ ...s, selected: [...s.selected, photo.id] }));
   // ask the browser not to evict the photos when space gets low
-  navigator.storage?.persist?.().catch(() => {});
+  if (!publicDemo) navigator.storage?.persist?.().catch(() => {});
   return photo;
 }
 
@@ -504,6 +512,11 @@ export async function removeDemoPhotos(): Promise<void> {
 
 /** Deletes the whole photo database of this device (factory reset). */
 export async function deletePhotoDatabase(): Promise<void> {
+  if (demoAlbum) {
+    demoAlbum.clear();
+    emitPhotos([]);
+    return;
+  }
   const open = dbPromise && (await dbPromise.catch(() => null));
   open?.close();
   dbPromise = null;

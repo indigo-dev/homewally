@@ -1,10 +1,12 @@
+import { publicDemo } from './lib/publicDemo';
+import { markOnboardingDone } from './lib/onboarding';
 import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { StoreProvider } from './store';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { configStore } from './lib/config';
-import { resolveLanguage, setLanguage, t } from './i18n';
+import { resolveLanguage, setLanguage, t, useLanguage } from './i18n';
 import { lazyNamed } from './lib/lazy';
 import { storage } from './lib/persisted';
 import { capabilities, platform } from './native/platform';
@@ -43,6 +45,20 @@ if (storePage) {
   document.getElementById('hw-boot')?.remove();
 }
 
+function DemoBar() {
+  useLanguage();
+  return (
+    <aside className="demo-bar" aria-label={t('demoSession.title')}>
+      <strong>{t('demoSession.title')}</strong>
+      <span>{t('demoSession.notice')}</span>
+      <button type="button" onClick={() => location.reload()}>
+        {t('demoSession.reset')}
+      </button>
+      <a href="./">{t('demoSession.exit')}</a>
+    </aside>
+  );
+}
+
 function mount() {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
@@ -55,6 +71,7 @@ function mount() {
           </main>
         ) : (
           <StoreProvider>
+            {publicDemo && <DemoBar />}
             <App />
           </StoreProvider>
         )}
@@ -63,7 +80,23 @@ function mount() {
   );
 }
 
-if (capabilities.appLauncher) {
+if (publicDemo) {
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) location.reload();
+  });
+  void import('./lib/demoData')
+    .then(({ loadDemo }) => {
+      markOnboardingDone();
+      loadDemo();
+      document.title = 'HomeWally · ' + t('demoSession.title');
+      mount();
+    })
+    .catch(() => {
+      document.getElementById('hw-boot')?.remove();
+      const root = document.getElementById('root')!;
+      root.textContent = t('demoSession.failed');
+    });
+} else if (capabilities.appLauncher) {
   void shouldRecoverDashboard().then((recover) => {
     if (recover) storage.remove('fc.module');
     mount();
@@ -73,6 +106,6 @@ if (capabilities.appLauncher) {
 }
 
 // the Android app has all files on the device already: no service worker (it would only cache twice)
-if (import.meta.env.PROD && platform === 'web' && 'serviceWorker' in navigator) {
+if (!publicDemo && import.meta.env.PROD && platform === 'web' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }

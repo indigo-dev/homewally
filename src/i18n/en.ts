@@ -2,6 +2,13 @@ import type { Messages } from './index';
 
 /** English texts, typed against the German source (de.ts): a missing key is a compile error. */
 export const en: Messages = {
+  demoSession: {
+    title: 'Demo',
+    notice: 'Try it out. Reloading discards all changes.',
+    reset: 'Restart',
+    exit: 'Open app',
+    failed: 'The demo could not load. Please reload this page.',
+  },
   common: {
     done: 'Done',
     close: 'Close',

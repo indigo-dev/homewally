@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { useRef, useState } from 'react';
 import type { Member } from '../types';
 import { useStore } from '../store';
@@ -264,25 +265,27 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
         {error && <p className="error">{error}</p>}
       </div>
 
-      <div className="field">
-        <span>{t('settings.family.calendarsField')}</span>
-        {mine.length === 0 ? (
-          <p className="hint muted">{t('settings.family.noCalendar')}</p>
-        ) : (
-          <div className="chip-list">
-            {mine.map((c) => (
-              <span key={c.id} className="chip static">
-                {c.name}
-              </span>
-            ))}
+      {!publicDemo && (
+        <div className="field">
+          <span>{t('settings.family.calendarsField')}</span>
+          {mine.length === 0 ? (
+            <p className="hint muted">{t('settings.family.noCalendar')}</p>
+          ) : (
+            <div className="chip-list">
+              {mine.map((c) => (
+                <span key={c.id} className="chip static">
+                  {c.name}
+                </span>
+              ))}
+            </div>
+          )}
+          <div>
+            <button className="btn" onClick={onGoCalendars}>
+              {t('settings.family.assignCalendars')}
+            </button>
           </div>
-        )}
-        <div>
-          <button className="btn" onClick={onGoCalendars}>
-            {t('settings.family.assignCalendars')}
-          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }

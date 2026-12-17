@@ -3,6 +3,13 @@
  * `{name}` = placeholder; objects with `one` / `other` = plural forms chosen by `n`.
  */
 export const de = {
+  demoSession: {
+    title: 'Demo',
+    notice: 'Nur zum Ausprobieren. Beim Neuladen werden alle Änderungen verworfen.',
+    reset: 'Neu starten',
+    exit: 'Zur App',
+    failed: 'Die Demo konnte nicht geladen werden. Bitte lade die Seite erneut.',
+  },
   common: {
     done: 'Fertig',
     close: 'Schließen',

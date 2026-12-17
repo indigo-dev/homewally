@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { uid } from '../lib/id';
 import { arrayOf, isRecord, oneOf, persisted, usePersisted } from '../lib/persisted';
 import { isQuietTime, playSound, soundSettings } from '../lib/sounds';
@@ -93,6 +94,7 @@ export function parseTimerSettings(raw: unknown): TimerSettings {
 
 /** One-time migration from the former external `study-timer` `.wapp` storage into `fc.timer`. */
 export function migrateLegacyStudyTimer(): boolean {
+  if (publicDemo) return false;
   try {
     if (localStorage.getItem(STATE_KEY)) return false;
     const raw = localStorage.getItem(LEGACY_MINIAPP_KEY);

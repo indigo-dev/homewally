@@ -77,6 +77,18 @@ function storePage(html, base, id) {
   return html.replace('<head>', `<head><base href="${base}"><meta name="homewally-wapps-store" content="${id}">`);
 }
 
+export function demoPage(html, base) {
+  return html
+    .replace(/<link[^>]*rel="manifest"[^>]*>/g, '')
+    .replace(
+      '<head>',
+      '<head><base href="' +
+        base +
+        '"><meta name="homewally-demo" content="temporary"><meta name="robots" content="noindex">' +
+        "<meta http-equiv=\"Content-Security-Policy\" content=\"connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; form-action 'none'; object-src 'none'\">",
+    );
+}
+
 export function wappsCatalog(root, native = false) {
   const coversDir = join(root, 'wapps', '_covers');
   const coverNames = readdirSync(coversDir)
@@ -124,6 +136,12 @@ export function wappsCatalog(root, native = false) {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const path = req.url?.split('?')[0] ?? '';
+        if (!native && /^\/demo\/(?:index\.html)?$/.test(path)) {
+          const html = await server.transformIndexHtml(path, readFileSync(join(root, 'index.html'), 'utf8'));
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.end(demoPage(html, '/'));
+          return;
+        }
         const page = /^\/wapps(?:\/([a-z0-9-]+))?\/?$/.exec(path);
         if (!page && !/^\/wapps\/previews\/(?:built-in\/)?[^/]+$/.test(path)) return next();
         try {
@@ -152,6 +170,8 @@ export function wappsCatalog(root, native = false) {
     closeBundle() {
       if (native) return;
       const html = readFileSync(join(out, 'index.html'), 'utf8');
+      mkdirSync(join(out, 'demo'), { recursive: true });
+      writeFileSync(join(out, 'demo', 'index.html'), demoPage(html, '../'));
       for (const id of ['', ...built.map(({ entry }) => entry.manifest.id), ...coverNames.map((file) => file.slice(0, -4))]) {
         const file = join(out, 'wapps', id, 'index.html');
         mkdirSync(dirname(file), { recursive: true });

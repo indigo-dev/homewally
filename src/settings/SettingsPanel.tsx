@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import type { ModuleId } from '../components/ModuleNav';
@@ -107,6 +108,7 @@ const GROUPS: TabGroup[] = [
   },
 ];
 
+const hiddenInDemo = (tab: string) => publicDemo && ['calendars', 'voice', 'backup'].includes(tab);
 function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab; calSection: CalendarSection; wappsSection?: WappsSettingsSection } {
   if (initialTab === 'holidays') return { tab: 'calendars', calSection: 'holidays' };
   if (initialTab === 'view') return { tab: 'calendars', calSection: 'view' };
@@ -128,7 +130,7 @@ export function SettingsPanel({
   onOpenWapp: (id: ModuleId) => void;
 }) {
   const initial = resolveInitial(initialTab);
-  const [tab, setTab] = useState(initial.tab);
+  const [tab, setTab] = useState<PanelTab>(hiddenInDemo(initial.tab) ? 'family' : initial.tab);
   const [calSection, setCalSection] = useState<CalendarSection>(initial.calSection);
   const [wappsTarget, setWappsTarget] = useState<WappStoreTarget | undefined>(undefined);
   const targetNonce = useRef(0);
@@ -192,27 +194,29 @@ export function SettingsPanel({
           {GROUPS.map((g, gi) => (
             <Fragment key={g.id}>
               <div className={`settings-nav-group ${gi === 0 ? 'first' : ''}`}>{t(`settings.groups.${g.id}`)}</div>
-              {g.tabs.map((x) => (
-                <button
-                  key={x.id}
-                  className={`settings-nav-item ${effectiveTab === x.id ? 'active' : ''}`}
-                  data-tab={x.id}
-                  onPointerEnter={() => void TAB_LOADERS[x.id].preload()}
-                  onClick={() => {
-                    if (x.id === 'calendars' && effectiveTab !== 'calendars') setCalSection('sources');
-                    setTab(x.id);
-                  }}
-                  aria-current={effectiveTab === x.id}
-                >
-                  <span className="settings-nav-icon" aria-hidden>
-                    <GlyphIcon
-                      glyph={x.icon}
-                      name={(x.id === 'calendars' ? 'calendar' : x.id === 'templates' ? 'design' : x.id) as IconName}
-                    />
-                  </span>
-                  <span className="settings-nav-label">{t(`settings.tabs.${x.id}`)}</span>
-                </button>
-              ))}
+              {g.tabs
+                .filter((x) => !hiddenInDemo(x.id))
+                .map((x) => (
+                  <button
+                    key={x.id}
+                    className={`settings-nav-item ${effectiveTab === x.id ? 'active' : ''}`}
+                    data-tab={x.id}
+                    onPointerEnter={() => void TAB_LOADERS[x.id].preload()}
+                    onClick={() => {
+                      if (x.id === 'calendars' && effectiveTab !== 'calendars') setCalSection('sources');
+                      setTab(x.id);
+                    }}
+                    aria-current={effectiveTab === x.id}
+                  >
+                    <span className="settings-nav-icon" aria-hidden>
+                      <GlyphIcon
+                        glyph={x.icon}
+                        name={(x.id === 'calendars' ? 'calendar' : x.id === 'templates' ? 'design' : x.id) as IconName}
+                      />
+                    </span>
+                    <span className="settings-nav-label">{t(`settings.tabs.${x.id}`)}</span>
+                  </button>
+                ))}
             </Fragment>
           ))}
           {miniAppPlugins.length > 0 && (

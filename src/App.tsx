@@ -1,3 +1,4 @@
+import { publicDemo } from './lib/publicDemo';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useGamesSettings } from './games/store';
 import { useStore } from './store';
@@ -648,37 +649,39 @@ export function App() {
           </Suspense>
         </ErrorBoundary>
       </div>
-      <ErrorBoundary label={t('titles.voice')} fallback={null} retrySec={0}>
-        <VoiceButton
-          onOpenModule={(id) => {
-            setFrame(null);
-            goModule(id);
-          }}
-          onOpenWappStore={() => {
-            setFrame(null);
-            openSettings('wappStore');
-          }}
-          onStartScreensaver={startScreensaver}
-          onStopScreensaver={stopScreensaver}
-          onSettings={() => {
-            setFrame(null);
-            openSettings('voice');
-          }}
-          onWakeActivity={() => {
-            wakeUp();
-            wakeScreen();
-          }}
-          onActiveChange={(active) => {
-            voiceActiveRef.current = active;
-            setVoiceActive(active);
-            lastInteraction.current = Date.now();
-          }}
-          wakeQuiet={quietNow}
-          wakeTestActive={!!wakeTestId}
-          wakeError={wakeError}
-          onDismissWakeError={() => setWakeError(null)}
-        />
-      </ErrorBoundary>
+      {!publicDemo && (
+        <ErrorBoundary label={t('titles.voice')} fallback={null} retrySec={0}>
+          <VoiceButton
+            onOpenModule={(id) => {
+              setFrame(null);
+              goModule(id);
+            }}
+            onOpenWappStore={() => {
+              setFrame(null);
+              openSettings('wappStore');
+            }}
+            onStartScreensaver={startScreensaver}
+            onStopScreensaver={stopScreensaver}
+            onSettings={() => {
+              setFrame(null);
+              openSettings('voice');
+            }}
+            onWakeActivity={() => {
+              wakeUp();
+              wakeScreen();
+            }}
+            onActiveChange={(active) => {
+              voiceActiveRef.current = active;
+              setVoiceActive(active);
+              lastInteraction.current = Date.now();
+            }}
+            wakeQuiet={quietNow}
+            wakeTestActive={!!wakeTestId}
+            wakeError={wakeError}
+            onDismissWakeError={() => setWakeError(null)}
+          />
+        </ErrorBoundary>
+      )}
       {dimStandby && (
         <button
           type="button"

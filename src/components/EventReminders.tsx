@@ -1,3 +1,4 @@
+import { reminderStorage } from '../lib/publicDemo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CalEvent, Member } from '../types';
 import { useStore } from '../store';
@@ -16,7 +17,7 @@ const AUTO_DISMISS_MS = 120_000;
 
 function readSeen(): Set<string> {
   try {
-    const raw = sessionStorage.getItem(SEEN_KEY);
+    const raw = reminderStorage().getItem(SEEN_KEY);
     const arr = raw ? JSON.parse(raw) : [];
     return new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : []);
   } catch {
@@ -26,7 +27,7 @@ function readSeen(): Set<string> {
 
 function writeSeen(set: Set<string>) {
   try {
-    sessionStorage.setItem(SEEN_KEY, JSON.stringify([...set].slice(-80)));
+    reminderStorage().setItem(SEEN_KEY, JSON.stringify([...set].slice(-80)));
   } catch {
     /* ignore */
   }

@@ -1,3 +1,4 @@
+import { publicDemo } from '../lib/publicDemo';
 import { isRecord, persisted, storage, usePersisted } from '../lib/persisted';
 import { capabilities } from '../native/platform';
 import { bundledWapp, loadBundledWapp } from '../wapps/catalog';
@@ -374,7 +375,7 @@ export function uninstallBundledWapp(id: string): void {
 }
 
 export async function deleteMiniAppsDatabase(): Promise<void> {
-  if (typeof indexedDB === 'undefined') return;
+  if (publicDemo || typeof indexedDB === 'undefined') return;
   await new Promise<void>((resolve) => {
     const req = indexedDB.deleteDatabase(DB_NAME);
     req.onsuccess = () => resolve();
