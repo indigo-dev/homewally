@@ -55,6 +55,13 @@ Jedes neue Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchg�
   - Große binäre Daten in IndexedDB (lokale Fotos).
   - Gerätespezifische Hardware-Telemetrie (z. B. `fc.batteryHistory`).
   - Flüchtige UI-/Sitzungszustände (aktiver Tab, Filterchips, Zoomstufen, Caches).
+- **Familien-Synchronisierung (Pflicht für jede neue Built-in-Wapp):**
+  - Jede neue Built-in-Wapp muss ausdrücklich festlegen, ob ihre Daten automatisch im Familien-Backend synchronisieren (Standard für alle Haushalts- und Familien-Wapps) oder bewusst rein lokal bleiben (nur für große Binärdaten wie Fotos, Hardware-/Gerätefunktionen, geheime API-/ICS-Links oder streng persönliche Bereiche wie `cycle`).
+  - Synchronisierte Built-in-Wapps müssen vollständig angebunden sein:
+    1. Domain in `backends/firebase/firestore.rules` (`validDomain`) ergänzen, neue Regelversion mit SHA-256 in `backends/firebase/template.v1.json` und `backends/firebase/template.mjs` (inkl. Vorgänger-Hash in `knownPreviousRules` für `--cloud-upgrade`) pinnen.
+    2. Domain in `backends/firebase/domain-sync.mjs` (`EXTENDED_DOMAINS`) und `src/lib/familyDomains.ts` (`SYNC_DOMAINS`, `EXTENDED_SYNC_DOMAINS`, `DOMAIN_PREREQUISITES`, `DomainPayloadMap`) registrieren.
+    3. Adapter (`read`, `apply`, `subscribe`) und Modulzuordnung (`DOMAIN_TO_MODULE` für automatischen Sync nur bei aktiver Wapp) in `src/lib/familyDomainBridge.ts` umsetzen – niemals `demo`-Einträge, Foto-Data-URLs, API-Schlüssel oder rein lokale UI-Koordinaten hochladen.
+    4. Tests in `src/lib/familyDomains.test.ts` und `scripts/family-domain-live.test.mjs` ergänzen sowie `public/privacy.html` (DE & EN) + `node scripts/prepare-privacy.mjs` aktualisieren.
 
 ---
 

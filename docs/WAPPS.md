@@ -160,9 +160,9 @@ Halte dich strikt an das HomeWally Wally App (Wapp)-Format (Schema v1) und alle 
 3. Familienbezug & Personen-Zuordnung:
    - Prüfe vorab explizit: Gilt die Wapp für den ganzen Haushalt (neutral, kein unnötiger Personenfilter) oder für einzelne/ausgewählte Familienmitglieder?
    - Bei Personenbezug `"family:read"` nutzen (`await HomeWally.family.list()`) und Personen IMMER als taktile Avatar-Pills mit Personenfarbe und Avatar/Initialen darstellen – niemals als `<select>`-Dropdown. Gelöschte oder fehlende Mitglieder sauber abfangen.
-4. Export, Backup & Persistenz:
+4. Export, Backup, Persistenz & Sync-Vorbereitung:
    - Sämtliche Daten und Einstellungen ausschließlich über `await HomeWally.storage.get(...)` / `.set(...)` / `.remove(...)` speichern (kein `localStorage`!). Dadurch sind alle Wapp-Daten automatisch im HomeWally-Export/-Import und Werksreset enthalten.
-   - Klare, abwärtskompatible JSON-Struktur ohne geheime Schlüssel; bei umfangreichen Einstellungen ein eigenes Einstellungs-Panel per `HomeWally.onOpenSettings(...)` inkl. sauberer Reset-Option anbieten.
+   - Klare, abwärtskompatible JSON-Struktur mit stabilen Eintrags-IDs (keine geheimen Schlüssel, keine großen Base64-Bilder, Demo-/Beispieleinträge klar unterscheidbar), damit Daten sauber gesichert und künftig synchronisiert werden können; bei umfangreichen Einstellungen ein eigenes Einstellungs-Panel per `HomeWally.onOpenSettings(...)` inkl. sauberer Reset-Option anbieten.
 5. Dashboard-Widget:
    - Beim Start und nach jeder relevanten Datenänderung `await HomeWally.widget.update({ metric, unit, label, badge, items: [{ text, meta, done }], updatedAt: Date.now() })` aufrufen, damit das Widget in allen freigegebenen Größenstufen aussagekräftig und aktuell bleibt.
 6. Demo- & Starter-Daten:
@@ -178,3 +178,14 @@ Halte dich strikt an das HomeWally Wally App (Wapp)-Format (Schema v1) und alle 
 ## Sprachaktionen für Wapps
 
 Aktivierte Wapps lassen sich über die gemeinsame Navigation öffnen. Eigene Datenabfragen und Änderungen einer Built-in-Wapp brauchen eine explizite Aktion in HomeWally. Beide Live-Anbieter verwenden denselben Katalog in `src/voice/liveTools.ts`. Die Ausführung verwendet die lokale Fachlogik der Wapp und gibt deren Ergebnis an den Anbieter zurück. Der Essensplan nutzt dafür Rezeptsuche, einen korrigierbaren Entwurf und gemeinsames Speichern mit der Einkaufsliste. Neue Aktionen in beiden Sprachen in der Befehlsübersicht und in `VOICE_COMMANDS.md` dokumentieren und ihre Ausführung testen. Externe Pakete können im aktuellen SDK keine eigenen Live-Tools registrieren.
+
+---
+
+## Familien-Synchronisierung bei Wapps
+
+Wenn ein Haushalt die optionale [Familienverbindung](BACKENDS.md) über ein eigenes Firebase-Projekt nutzt, synchronisieren **alle aktiven Built-in-Familien-Wapps automatisch** denselben Datenstand – ohne manuelle Bereichs-Schalter:
+
+- **Aktiv pro Gerät, gemeinsam im Datenstand:** Jedes Gerät entscheidet lokal, welche Wapps eingeblendet sind. Nur auf dem Gerät aktive Wapps öffnen Firestore-Verbindungen; wird eine Wapp später auf einem weiteren Gerät aktiviert, übernimmt sie sofort den aktuellen Familienstand.
+- **Bewusst lokal bleiben:** Zyklus (`cycle`), Fotorahmen & Foto-Avatare (`frame`), App-Launcher (`apps`), gerätespezifische UI-Einstellungen (Dashboard-Layout, Design, Pinnwand-Positionen), externe ICS-Kalenderlinks und API-Schlüssel.
+- **Neue Built-in-Wapp anbinden:** Domain in `backends/firebase/firestore.rules` (inkl. neuem Regel-Hash in `template.v1.json` / `template.mjs`), `backends/firebase/domain-sync.mjs`, `src/lib/familyDomains.ts`, `src/lib/familyDomainBridge.ts` sowie in `public/privacy.html` und den Tests (`src/lib/familyDomains.test.ts`, `scripts/family-domain-live.test.mjs`) ergänzen.
+- **Externe `.wapp`-Pakete:** Speichern gekapselt und lokal über `HomeWally.storage` (`fc.miniapp.<id>`). Verwende stabile Eintrags-IDs, kompaktes JSON ohne Geheimnisse/Binärdaten und Mitglieds-IDs aus `HomeWally.family.list()`, damit Pakete abwärtskompatibel und sync-bereit bleiben.

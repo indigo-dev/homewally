@@ -4,11 +4,23 @@ import { createDomainSyncCoordinator } from '../backends/firebase/domain-bridge.
 import { planDomainChange } from '../backends/firebase/domain-sync.mjs';
 import { birthdays } from '../src/lib/birthdays';
 import { configStore, defaultConfig } from '../src/lib/config';
-import { createDomainStoreAdapters } from '../src/lib/familyDomainBridge';
+import { createActiveDomainsSource, createDomainStoreAdapters, getActiveSyncDomains } from '../src/lib/familyDomainBridge';
+import { financeStore } from '../src/lib/finance';
+import { flatshareStore } from '../src/lib/flatshare';
 import { localEvents } from '../src/lib/localEvents';
 import { defaultMealsState, mealsStore } from '../src/lib/meals';
+import { medsStore } from '../src/lib/meds';
+import { preppingStore } from '../src/lib/prepping';
 import { schoolExtrasStore } from '../src/lib/schoolExtras';
+import { studyStore } from '../src/lib/study';
 import { todos } from '../src/lib/todos';
+import { trainingStore } from '../src/lib/training';
+import { wasteStore } from '../src/lib/waste';
+import { weatherSettings } from '../src/lib/weather';
+import { departuresStore } from '../src/lib/departures';
+import { gamesRecordsStore } from '../src/games/store';
+import { timerStore } from '../src/timer/store';
+import { setBuiltInMiniAppEnabled } from '../src/modules/miniAppsStore';
 
 const emptySchoolExtras = () => ({
   supplies: [],
@@ -28,10 +40,21 @@ function makeMockFirestore() {
     meals: {},
     birthdays: {},
     school: {},
+    waste: {},
+    prepping: {},
+    flatshare: {},
+    games: {},
+    weather: {},
+    departures: {},
+    study: {},
+    timer: {},
+    finance: {},
+    meds: {},
+    training: {},
   };
   const cursors = {};
   const watchers = new Map();
-  let enabledDomains = ['shopping', 'members', 'todos', 'localEvents', 'meals', 'birthdays', 'school'];
+  let enabledDomains = ['shopping', ...Object.keys(rowsByDomain)];
   let offline = false;
 
   const notify = (domain) => {
@@ -193,10 +216,14 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     expect(Object.keys(cloud.rowsByDomain.meals).sort()).toEqual(['recipe:r-chili', 'slot:2026-12-21:dinner']);
     expect(Object.keys(cloud.rowsByDomain.birthdays)).toEqual(['b-oma']);
 
-    expect(Object.keys(cloud.rowsByDomain.school).sort()).toEqual(['exam:ex-1', 'pack:sport', 'subjects', 'teacher:teach-1']);
-    // Strictly verify achieved grades and report cards NEVER leave the device
-    expect(JSON.stringify(cloud.rowsByDomain.school)).not.toContain('1.3');
-    expect(JSON.stringify(cloud.rowsByDomain.school)).not.toContain('Halbjahr');
+    expect(Object.keys(cloud.rowsByDomain.school).sort()).toEqual([
+      'exam:ex-1',
+      'grade:gr-1',
+      'pack:sport',
+      'report:rc-1',
+      'subjects',
+      'teacher:teach-1',
+    ]);
 
     // Local-only data remained completely intact after sync
     expect(configStore.get().members.find((m) => m.id === 'm-anna')?.avatar).toEqual({
@@ -268,5 +295,138 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     expect(cloud.rowsByDomain.todos['t-local-kid']).toBeUndefined();
 
     readerCoord.stop();
+  });
+
+  it('syncs all 11 additional Wapps (waste, prepping, flatshare, games, weather, departures, study, timer, finance, meds, training) and activates lazily per device', async () => {
+    const cloud = makeMockFirestore();
+    const storage = new IDBFactory();
+
+    wasteStore.set({
+      bins: [{ id: 'bin-1', kind: 'paper', name: 'Papier', color: '#2563eb', schedule: { kind: 'biweekly', weekday: 2 } }],
+      putOut: {},
+    });
+    preppingStore.set({
+      items: [{ id: 'prep-1', name: 'Wasser', category: 'water', qty: 12, unit: 'L', minQty: 20, location: 'Keller' }],
+      checkedIds: ['flashlight'],
+      customChecklist: [],
+      checklistAssignees: {},
+      scenarioChecked: [],
+      plan: {
+        meetingPointNear: 'Park',
+        meetingPointFar: '',
+        radioStation: '',
+        waterShutoff: '',
+        fuseBox: '',
+        gasShutoff: '',
+        fireExtinguisher: '',
+        firstAidLocation: '',
+        documentsLocation: '',
+        contacts: [],
+      },
+    });
+    flatshareStore.set({
+      tasks: [{ id: 'fs-1', title: 'Bad putzen', emoji: '🧽', intervalDays: 7, weight: 2, memberIds: [] }],
+      logs: [],
+      supplies: [],
+      rules: [],
+      notes: [],
+      presence: {},
+    });
+    gamesRecordsStore.set({ gems: { 'm-anna': 4200 } });
+    weatherSettings.set({ places: [{ id: 'pl-1', name: 'Frankfurt', lat: 50.11, lon: 8.68 }] });
+    departuresStore.set({
+      stops: [{ id: 'de:06412:10/A', name: 'Hauptwache', walkMin: 4, products: ['suburban'], memberIds: [] }],
+      routes: [],
+    });
+    studyStore.set({
+      courses: [{ id: 'c-1', name: 'Mathe I', short: 'MA1', color: '#2563eb', credits: 6, slots: [] }],
+      deadlines: [],
+      sessions: [],
+    });
+    timerStore.set({
+      activeTimers: [],
+      sessions: [{ id: 'ts-1', subject: 'Lesen', icon: '📚', category: 'family', memberId: '', minutes: 15, at: 100 }],
+    });
+    financeStore.set({
+      plans: [],
+      paid: [],
+      expenses: [
+        { id: 'exp-1', title: 'Bäcker', amountCents: 650, date: '2026-12-18', paidBy: 'm-anna', splitWith: ['m-anna'], category: 'food' },
+      ],
+      groups: [],
+      chores: [],
+      choreLogs: [],
+    });
+    medsStore.set({
+      medications: [
+        {
+          id: 'med-1',
+          name: 'Vitamin D',
+          dosage: '1000 IE',
+          memberId: 'm-anna',
+          color: '#f59e0b',
+          schedule: { kind: 'daily', slots: ['morning'] },
+          design: { shape: 'round', colorA: '#f59e0b' },
+        },
+      ],
+      logs: [],
+      settings: { showInCalendar: true, calendarMode: 'grouped' },
+    });
+    trainingStore.set({
+      plan: [{ id: 'wp-1', title: 'Laufen', category: 'cardio', weekday: 2, durationMin: 30 }],
+      logs: [],
+      weights: [{ date: '2026-12-18', kg: 72.5 }],
+    });
+
+    const extraDomains = [
+      'waste',
+      'prepping',
+      'flatshare',
+      'games',
+      'weather',
+      'departures',
+      'study',
+      'timer',
+      'finance',
+      'meds',
+      'training',
+    ];
+    const coord = createDomainSyncCoordinator({
+      device: cloud.makeDevice('dev-all', 'admin'),
+      domains: createDomainStoreAdapters(),
+      storage,
+      debounceMs: 0,
+    });
+    await coord.reconcile(extraDomains, 'admin');
+
+    expect(Object.keys(cloud.rowsByDomain.waste)).toEqual(['bin:bin-1']);
+    expect(Object.keys(cloud.rowsByDomain.prepping).sort()).toEqual(['item:prep-1', 'state:meta']);
+    expect(Object.keys(cloud.rowsByDomain.flatshare)).toEqual(['task:fs-1']);
+    expect(Object.keys(cloud.rowsByDomain.games)).toEqual(['rec:gems']);
+    expect(Object.keys(cloud.rowsByDomain.weather)).toEqual(['place:pl-1']);
+    // Stop ID with slash is sanitized into a Firestore-safe record key while preserving full stop.id in payload
+    const depKeys = Object.keys(cloud.rowsByDomain.departures);
+    expect(depKeys).toHaveLength(1);
+    expect(depKeys[0]).toMatch(/^stop:[a-zA-Z0-9:_-]+$/);
+    expect(cloud.rowsByDomain.departures[depKeys[0]].payload.id).toBe('de:06412:10/A');
+    expect(Object.keys(cloud.rowsByDomain.study)).toEqual(['course:c-1']);
+    expect(Object.keys(cloud.rowsByDomain.timer)).toEqual(['session:ts-1']);
+    expect(Object.keys(cloud.rowsByDomain.finance)).toEqual(['expense:exp-1']);
+    expect(Object.keys(cloud.rowsByDomain.meds)).toEqual(['med:med-1']);
+    expect(Object.keys(cloud.rowsByDomain.training).sort()).toEqual(['plan:wp-1', 'weight:2026-12-18:all']);
+
+    // Verify lazy per-device domain discovery tracks enabled Wapps automatically
+    const src = createActiveDomainsSource();
+    let notified = 0;
+    const off = src.subscribe(() => {
+      notified++;
+    });
+    expect(getActiveSyncDomains()).toContain('members');
+    expect(getActiveSyncDomains()).not.toContain('prepping');
+    setBuiltInMiniAppEnabled('prepping', true);
+    expect(getActiveSyncDomains()).toContain('prepping');
+    expect(notified).toBe(1);
+    off();
+    coord.stop();
   });
 });

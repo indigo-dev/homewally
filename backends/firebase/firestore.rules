@@ -113,10 +113,25 @@ service cloud.firestore {
             && request.resource.data.active == false));
     }
     function validDomain(d) {
-      return d in ['members', 'todos', 'localEvents', 'meals', 'birthdays', 'school'];
-    }
-    function domainEnabled(d) {
-      return 'enabledDomains' in family() && family().enabledDomains is list && d in family().enabledDomains;
+      return d in [
+        'members',
+        'todos',
+        'localEvents',
+        'meals',
+        'birthdays',
+        'school',
+        'waste',
+        'prepping',
+        'flatshare',
+        'games',
+        'weather',
+        'departures',
+        'study',
+        'timer',
+        'finance',
+        'meds',
+        'training'
+      ];
     }
     function validRecordId(id) {
       return id.matches('^[a-zA-Z0-9:_-]{1,96}$') && !id.matches('^demo-.*');
@@ -147,11 +162,6 @@ service cloud.firestore {
     }
     match /config/family {
       allow get: if active();
-      allow update: if admin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabledDomains'])
-        && request.resource.data.enabledDomains is list
-        && request.resource.data.enabledDomains.size() <= 7
-        && request.resource.data.enabledDomains.hasOnly(['shopping','members','todos','localEvents','meals','birthdays','school']);
     }
     match /epochs/{ep}/shopping/{id} {
       allow list: if active() && currentEpoch(ep);
@@ -167,11 +177,11 @@ service cloud.firestore {
       allow create, update: if own(uid) && editor() && currentEpoch(ep) && validCursor(ep, uid, request.resource.data);
     }
     match /epochs/{ep}/domains/{domain}/records/{id} {
-      allow list, get: if active() && currentEpoch(ep) && validDomain(domain) && domainEnabled(domain);
-      allow create: if editor() && currentEpoch(ep) && validDomain(domain) && domainEnabled(domain)
+      allow list, get: if active() && currentEpoch(ep) && validDomain(domain);
+      allow create: if editor() && currentEpoch(ep) && validDomain(domain)
         && validRecordId(id) && validDomainRow(ep, domain, request.resource.data, id)
         && request.resource.data.state == 'active' && request.resource.data.revision == 1;
-      allow update: if editor() && currentEpoch(ep) && validDomain(domain) && domainEnabled(domain)
+      allow update: if editor() && currentEpoch(ep) && validDomain(domain)
         && validRecordId(id) && validDomainRow(ep, domain, request.resource.data, id)
         && request.resource.data.revision == resource.data.revision + 1;
     }

@@ -34,13 +34,24 @@ async function pixels(file) {
   }
 }
 
-export function createPilot({ regularFamily = false, guestPilot = false, cloudPilot = false, connect, readPrivate, domains, update }) {
-  let staged, device, session, preview, exit, restore, invitation, view, release, saving, snapshot, domainCoordinator;
+export function createPilot({
+  regularFamily = false,
+  guestPilot = false,
+  cloudPilot = false,
+  connect,
+  readPrivate,
+  domains,
+  activeDomains,
+  update,
+}) {
+  let staged, device, session, preview, exit, restore, invitation, view, release, saving, snapshot, domainCoordinator, offActiveDomains;
   let status = 'idle',
     version = 0,
     busy = false;
   const listeners = new Set();
   const privateMode = () => {
+    offActiveDomains?.();
+    offActiveDomains = undefined;
     domainCoordinator?.stop();
     domainCoordinator = undefined;
     release?.();
@@ -59,13 +70,13 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
     const current = await session.view();
     if (token !== version || stopped() || saving) return;
     view = current;
-    const enabledDomains = device?.readEnabledDomains ? await device.readEnabledDomains().catch(() => ['shopping']) : ['shopping'];
+    const currentDomains = activeDomains ? ['shopping', ...activeDomains.read()] : ALL_SYNC_DOMAINS;
     update({
       role: view.role,
       joined: view.joined,
       pending: view.pending,
       diagnostics: view.diagnostics,
-      enabledDomains,
+      enabledDomains: currentDomains,
       conflicts: view.conflicts.map((id) => ({
         id,
         label: view.rows[id]?.label,
@@ -87,7 +98,16 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
     if (!release) activate();
     if (domains && device) {
       domainCoordinator ??= createDomainSyncCoordinator({ device, domains });
-      void domainCoordinator.reconcile(enabledDomains, view.role);
+      const syncList = activeDomains ? activeDomains.read() : EXTENDED_DOMAINS;
+      void domainCoordinator.reconcile(syncList, view.role);
+      if (activeDomains && !offActiveDomains) {
+        offActiveDomains = activeDomains.subscribe(() => {
+          if (!device || !view?.joined || stopped()) return;
+          const nextActive = activeDomains.read();
+          update({ enabledDomains: ['shopping', ...nextActive] });
+          void domainCoordinator?.reconcile(nextActive, view.role);
+        });
+      }
     }
   }
   function report(value) {

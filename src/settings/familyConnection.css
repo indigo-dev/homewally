@@ -443,29 +443,6 @@
     border-top: 1px solid var(--line);
   }
 
-  /* ── Domain toggle pill ──────────────────────────────────────────────── */
-  .fs-toggle-pill {
-    min-width: 72px;
-    min-height: 36px;
-    padding: 6px 14px;
-    border-radius: 999px;
-    font-size: 0.84rem;
-    font-weight: 700;
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    color: var(--muted);
-    transition:
-      background 160ms ease,
-      color 160ms ease,
-      border-color 160ms ease;
-  }
-
-  .fs-toggle-pill.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
-  }
-
   /* ── First-sync merge & simple list ──────────────────────────────────── */
   .fs-merge-list,
   .fs-simple-list {

@@ -110,7 +110,7 @@ describe('stable person mapping decoupled from device permissions', () => {
     });
   });
 
-  it('strictly excludes photos, health, finance, calendars, voice and launcher from sync', () => {
+  it('strictly excludes cycle, photos, calendars, voice and launcher from sync', () => {
     for (const excluded of EXCLUDED_LOCAL_DOMAINS) {
       expect(isExcludedLocalDomain(excluded)).toBe(true);
       expect(isSyncDomain(excluded)).toBe(false);
@@ -253,6 +253,50 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
     school: [
       { kind: 'timetable', memberId: 'm1', ...sampleTimetable },
       { kind: 'timetable', memberId: 'm1', ...sampleTimetable, schoolType: 'gymnasium' },
+    ],
+    waste: [
+      { name: 'Papier', color: '#2563eb' },
+      { name: 'Altpapier', color: '#1d4ed8' },
+    ],
+    prepping: [
+      { kind: 'item', name: 'Wasser', qty: 12 },
+      { kind: 'item', name: 'Wasser', qty: 24 },
+    ],
+    flatshare: [
+      { kind: 'task', title: 'Küche', intervalDays: 7 },
+      { kind: 'task', title: 'Küche & Flur', intervalDays: 7 },
+    ],
+    games: [
+      { kind: 'record', key: 'gems', scores: { m1: 1200 } },
+      { kind: 'record', key: 'gems', scores: { m1: 2400 } },
+    ],
+    weather: [
+      { kind: 'place', name: 'Frankfurt', lat: 50.11, lon: 8.68 },
+      { kind: 'place', name: 'Frankfurt am Main', lat: 50.11, lon: 8.68 },
+    ],
+    departures: [
+      { kind: 'stop', id: 'stop-1', name: 'Hauptwache', walkMin: 5 },
+      { kind: 'stop', id: 'stop-1', name: 'Hauptwache', walkMin: 7 },
+    ],
+    study: [
+      { name: 'Mathe I', credits: 6 },
+      { name: 'Mathe I (VL)', credits: 6 },
+    ],
+    timer: [
+      { kind: 'session', subject: 'Lesen', minutes: 15 },
+      { kind: 'session', subject: 'Lesen', minutes: 20 },
+    ],
+    finance: [
+      { title: 'Bäcker', amountCents: 650 },
+      { title: 'Bäcker & Kaffee', amountCents: 950 },
+    ],
+    meds: [
+      { name: 'Vitamin D', dosage: '1000 IE' },
+      { name: 'Vitamin D', dosage: '2000 IE' },
+    ],
+    training: [
+      { kind: 'plan', title: 'Laufen', durationMin: 30 },
+      { kind: 'plan', title: 'Laufen', durationMin: 45 },
     ],
   };
 

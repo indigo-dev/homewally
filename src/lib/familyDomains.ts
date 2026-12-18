@@ -8,14 +8,51 @@ import { isDemoId } from './id';
 import type { ShoppingRole } from './familyShopping';
 import { writable } from './familyShopping';
 
-export const SYNC_DOMAINS = ['shopping', 'members', 'todos', 'localEvents', 'meals', 'birthdays', 'school'] as const;
+export const SYNC_DOMAINS = [
+  'shopping',
+  'members',
+  'todos',
+  'localEvents',
+  'meals',
+  'birthdays',
+  'school',
+  'waste',
+  'prepping',
+  'flatshare',
+  'games',
+  'weather',
+  'departures',
+  'study',
+  'timer',
+  'finance',
+  'meds',
+  'training',
+] as const;
 export type SyncDomain = (typeof SYNC_DOMAINS)[number];
 
-export const EXTENDED_SYNC_DOMAINS = ['members', 'todos', 'localEvents', 'meals', 'birthdays', 'school'] as const;
+export const EXTENDED_SYNC_DOMAINS = [
+  'members',
+  'todos',
+  'localEvents',
+  'meals',
+  'birthdays',
+  'school',
+  'waste',
+  'prepping',
+  'flatshare',
+  'games',
+  'weather',
+  'departures',
+  'study',
+  'timer',
+  'finance',
+  'meds',
+  'training',
+] as const;
 export type ExtendedSyncDomain = (typeof EXTENDED_SYNC_DOMAINS)[number];
 
-/** Explicitly kept local-only until a separate privacy & security decision is made. */
-export const EXCLUDED_LOCAL_DOMAINS = ['photos', 'meds', 'cycle', 'training', 'finance', 'calendars', 'voice', 'launcher'] as const;
+/** Strictly local-only domains: personal cycle tracking, binary photos, device launcher, external calendar secrets, AI/API keys. */
+export const EXCLUDED_LOCAL_DOMAINS = ['cycle', 'photos', 'calendars', 'voice', 'launcher'] as const;
 export type ExcludedLocalDomain = (typeof EXCLUDED_LOCAL_DOMAINS)[number];
 
 export const DOMAIN_PREREQUISITES: Readonly<Record<SyncDomain, readonly SyncDomain[]>> = Object.freeze({
@@ -26,6 +63,17 @@ export const DOMAIN_PREREQUISITES: Readonly<Record<SyncDomain, readonly SyncDoma
   meals: ['members'],
   birthdays: [],
   school: ['members'],
+  waste: ['members'],
+  prepping: ['members'],
+  flatshare: ['members'],
+  games: ['members'],
+  weather: [],
+  departures: ['members'],
+  study: ['members'],
+  timer: ['members'],
+  finance: ['members'],
+  meds: ['members'],
+  training: ['members'],
 });
 
 export function isSyncDomain(value: string): value is SyncDomain {
@@ -94,6 +142,17 @@ export type DomainPayloadMap = {
   meals: SharedMealRecord;
   birthdays: SharedBirthday;
   school: SharedSchoolRecord;
+  waste: Record<string, unknown>;
+  prepping: Record<string, unknown>;
+  flatshare: Record<string, unknown>;
+  games: Record<string, unknown>;
+  weather: Record<string, unknown>;
+  departures: Record<string, unknown>;
+  study: Record<string, unknown>;
+  timer: Record<string, unknown>;
+  finance: Record<string, unknown>;
+  meds: Record<string, unknown>;
+  training: Record<string, unknown>;
 };
 
 export interface DomainRecord<D extends ExtendedSyncDomain = ExtendedSyncDomain> {

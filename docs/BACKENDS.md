@@ -1,6 +1,6 @@
 # Eigenes Familien-Backend einrichten & betreiben
 
-Mit HomeWally bleibt dein Haushalt standardmäßig **100 % lokal**. Wenn du die gemeinsame Einkaufsliste zwischen mehreren Geräten (Wand-Tablet, Smartphone, PWA, Android) abgleichen möchtest, verbindest du die App direkt mit einem **eigenen Firebase-Projekt im kostenlosen Spark-Tarif**. Es gibt keine zentrale HomeWally-Datenbank und kein HomeWally-Konto.
+Mit HomeWally bleibt dein Haushalt standardmäßig **100 % lokal**. Wenn du deine aktiven Familien-Wapps zwischen mehreren Geräten (Wand-Tablet, Smartphone, PWA, Android) abgleichen möchtest, verbindest du die App direkt mit einem **eigenen Firebase-Projekt im kostenlosen Spark-Tarif**. Es gibt keine zentrale HomeWally-Datenbank und kein HomeWally-Konto.
 
 Diese Anleitung führt dich **vom komplett leeren Firebase-Projekt bis zur Kopplung von zwei Geräten**, inklusive **Geräteverwaltung**, **Admin-Wiederherstellung**, **Regel-Upgrade**, **Bereinigung alter Löschmarkierungen (Epochen-Verdichtung)**, **Kosten- und Datenschutzhinweisen**, **Umzug** und **vollständigem Rückbau**.
 
@@ -123,7 +123,7 @@ npm.cmd run backend:setup -- --cloud-recover --project PROJEKT_ID --number PROJE
 
 HomeWally prüft jede Regelquelle per SHA-256-Prüfsumme. Unbekannte oder manuell geänderte Regeln werden **niemals** überschrieben.
 
-Wenn eine neue HomeWally-Version eine aktualisierte, geprüfte Regelvorlage mitbringt (z. B. Upgrade von `v1.0` auf `v1.1` mit dynamischer Epochen-Unterstützung):
+Wenn eine neue HomeWally-Version eine aktualisierte, geprüfte Regelvorlage mitbringt (z. B. Upgrade von `v1.2` auf `v1.3` für den automatischen Abgleich aller Familien-Wapps):
 
 ```powershell
 # Vorschau (verändert nichts)
@@ -178,8 +178,8 @@ Ablauf:
 
 ### Datenschutz & Sicherheitsgrenzen
 
-- **Keine Ende-zu-Ende-Verschlüsselung:** Der Google-Projektinhaber und berechtigte Serverkonten können geteilte Einkaufsartikel im eigenen Projekt lesen.
-- **Datenumfang:** Synchronisiert werden ausschließlich die gemeinsame Einkaufsliste (Katalog-IDs, Mengen, ausdrücklich geteilte eigene Artikelnamen) sowie anonyme Geräte-IDs und Rollen. Private Einkaufsliste, Kaufhäufigkeit, Fotos, Kalender, To-dos, Gesundheit und Finanzen bleiben lokal.
+- **Keine Ende-zu-Ende-Verschlüsselung:** Der Google-Projektinhaber und aktive Familiengeräte können alle synchronisierten Wapp-Daten im eigenen Projekt lesen.
+- **Datenumfang:** Alle auf einem verbundenen Gerät aktiven Familien-Wapps synchronisieren automatisch denselben Familienstand (Einkaufsliste, Familienmitglieder ohne Foto-Avatare, Aufgaben, eigene Termine inkl. Serien/Zeitzonen, Essensplan & eigene Rezepte, Geburtstage, Schule, Müllkalender, Vorrat, WG/Putzplan, Spiele-Bestenlisten, Wetter-Orte, Abfahrten-Haltestellen, Studium, Timer-Sitzungen, Finanzen, Medikamente und Training) sowie anonyme Geräte-IDs und Rollen. **Immer lokal** bleiben Zyklus, Fotos & Foto-Avatare, App-Launcher, Geräteeinstellungen, externe Kalenderlinks, Kaufhäufigkeiten und API-Schlüssel.
 - **Gemeinsame Geräte & Kopien:** Auf einem entsperrten Wand-Tablet schützt die App nicht vor anderen Personen im Raum. Beim Entzug verliert ein Gerät den Serverzugriff; bereits geladene oder exportierte JSON-Kopien müssen lokal entfernt werden.
 - **Datenschutzerklärung:** Die vollständige zweisprachige Erklärung liegt in [`public/privacy.html`](../public/privacy.html) (identisch zur gehosteten Fassung unter <https://homewally-privacy.web.app/>).
 
@@ -195,7 +195,7 @@ Ablauf:
 
 ### Kontrollierter Rückbau (`--cloud-teardown`)
 
-Der Rückbau sperrt **zuerst** alle Zugriffe (Deploy einer Alles-Verweigern-Regel), löscht dann gezielt nur bekannte HomeWally-Dokumente und Unterkollektionen (`epochs/{e}/shopping`, `epochs/{e}/cursors`, `invites`, `devices`, `config/family`) und entfernt anschließend ausschließlich verifizierte anonyme Auth-Konten. **Das Firebase-/Google-Cloud-Projekt selbst wird niemals automatisch gelöscht.**
+Der Rückbau sperrt **zuerst** alle Zugriffe (Deploy einer Alles-Verweigern-Regel), löscht dann gezielt nur bekannte HomeWally-Dokumente und Unterkollektionen (`epochs/{e}/shopping`, `epochs/{e}/cursors`, `epochs/{e}/domains/*/records`, `epochs/{e}/domainCursors`, `invites`, `devices`, `config/family`) und entfernt anschließend ausschließlich verifizierte anonyme Auth-Konten. **Das Firebase-/Google-Cloud-Projekt selbst wird niemals automatisch gelöscht.**
 
 ```powershell
 # Vorschau (verändert nichts)

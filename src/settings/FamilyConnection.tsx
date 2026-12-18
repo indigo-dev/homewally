@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../components/Icon';
 import { t } from '../i18n';
-import { SYNC_DOMAINS } from '../lib/familyDomains';
 import { cloudPilot, guestPilot, pilot, regularFamily, usePilot } from '../lib/familyPilot';
 import { BUILTIN } from '../lib/shopping';
 import { Group, Row } from './controls';
@@ -678,33 +677,15 @@ export function FamilyConnection() {
               </Group>
             )}
 
-            {/* Shared family areas */}
+            {/* Automatic unified Wapp sync summary (no per-area switches) */}
             {s.role && (
               <Group title={t('familyPilot.areasTitle')} note={t('familyPilot.areasExcluded')}>
                 <div className="set-card">
-                  {SYNC_DOMAINS.map((dom) => {
-                    const enabled = dom === 'shopping' || (s.enabledDomains ?? ['shopping']).includes(dom);
-                    const canToggle = s.role === 'admin' && dom !== 'shopping';
-                    return (
-                      <Row key={dom} label={t(`familyPilot.areas.${dom}`)}>
-                        {canToggle ? (
-                          <button
-                            type="button"
-                            className={`fs-toggle-pill ${enabled ? 'on' : ''}`}
-                            aria-pressed={enabled}
-                            data-pilot={`domain-${dom}`}
-                            onClick={() => void pilot('toggleDomain', dom)}
-                          >
-                            {t(enabled ? 'familyPilot.areaOn' : 'familyPilot.areaOff')}
-                          </button>
-                        ) : (
-                          <span className={`fs-pill ${enabled ? 'accent' : ''}`}>
-                            {t(enabled ? 'familyPilot.areaOn' : 'familyPilot.areaOff')}
-                          </span>
-                        )}
-                      </Row>
-                    );
-                  })}
+                  <Row label={t('familyPilot.areasAutoTitle')} hint={t('familyPilot.areasAutoHint')}>
+                    <span className="fs-pill accent">
+                      {t('familyPilot.areasActiveCount', { count: (s.enabledDomains ?? ['shopping']).length })}
+                    </span>
+                  </Row>
                 </div>
               </Group>
             )}

@@ -501,13 +501,10 @@ export async function compactEpoch(
     else if (state === 'removed') tombstoneDocs.push(d);
     else return { status: 'blocked', section: 'collections', reason: 'incomplete' };
   }
-  const enabledExtended = (configDoc?.fields?.enabledDomains?.arrayValue?.values ?? [])
-    .map((v) => v?.stringValue)
-    .filter((d) => EXTENDED_DOMAINS.includes(d));
   const domainActive = [];
   const domainTombstones = [];
   const allDomainOldDocs = [];
-  for (const dom of enabledExtended) {
+  for (const dom of EXTENDED_DOMAINS) {
     const domRows = await listFirestoreDocs(client, baseUrl, 'epochs/' + currentEpoch + '/domains/' + dom + '/records');
     for (const d of domRows) {
       allDomainOldDocs.push(d);
@@ -584,9 +581,7 @@ export async function compactEpoch(
   let prunedOldDocs = 0;
   if (pruneOldEpoch) {
     const oldCursors = await listFirestoreDocs(client, baseUrl, 'epochs/' + currentEpoch + '/cursors');
-    const oldDomainCursors = enabledExtended.length
-      ? await listFirestoreDocs(client, baseUrl, 'epochs/' + currentEpoch + '/domainCursors')
-      : [];
+    const oldDomainCursors = await listFirestoreDocs(client, baseUrl, 'epochs/' + currentEpoch + '/domainCursors');
     const deletes = [...rows, ...oldCursors, ...allDomainOldDocs, ...oldDomainCursors].map((d) => ({ delete: d.name }));
     await commitBatches(client, baseUrl, deletes);
     prunedOldDocs = deletes.length;
@@ -674,31 +669,20 @@ export async function teardownCloud(target, { token = cliToken, transport = fetc
         docsToDelete.push(ed.name);
       }
     }
-    let teardownDomains = [];
-    if (d.collections.includes('config')) {
-      const cfgRes = await client.request(baseUrl + '/config/family', { acceptStatus: [200, 404] });
-      if (cfgRes.status === 200) {
-        teardownDomains = (cfgRes.body?.fields?.enabledDomains?.arrayValue?.values ?? [])
-          .map((v) => v?.stringValue)
-          .filter((dom) => EXTENDED_DOMAINS.includes(dom));
-      }
-    }
     for (const ep of epochIds) {
       const shopDocs = await listFirestoreDocs(client, baseUrl, 'epochs/' + ep + '/shopping');
       const cursorDocs = await listFirestoreDocs(client, baseUrl, 'epochs/' + ep + '/cursors');
+      const dcDocs = await listFirestoreDocs(client, baseUrl, 'epochs/' + ep + '/domainCursors');
       if (shopDocs.length) subcollections.push('epochs/' + ep + '/shopping');
       if (cursorDocs.length) subcollections.push('epochs/' + ep + '/cursors');
+      if (dcDocs.length) subcollections.push('epochs/' + ep + '/domainCursors');
       for (const s of shopDocs) docsToDelete.push(s.name);
       for (const c of cursorDocs) docsToDelete.push(c.name);
-      if (teardownDomains.length) {
-        const dcDocs = await listFirestoreDocs(client, baseUrl, 'epochs/' + ep + '/domainCursors');
-        if (dcDocs.length) subcollections.push('epochs/' + ep + '/domainCursors');
-        for (const dc of dcDocs) docsToDelete.push(dc.name);
-        for (const dom of teardownDomains) {
-          const recDocs = await listFirestoreDocs(client, baseUrl, 'epochs/' + ep + '/domains/' + dom + '/records');
-          if (recDocs.length) subcollections.push('epochs/' + ep + '/domains/' + dom + '/records');
-          for (const rd of recDocs) docsToDelete.push(rd.name);
-        }
+      for (const dc of dcDocs) docsToDelete.push(dc.name);
+      for (const dom of EXTENDED_DOMAINS) {
+        const recDocs = await listFirestoreDocs(client, baseUrl, 'epochs/' + ep + '/domains/' + dom + '/records');
+        if (recDocs.length) subcollections.push('epochs/' + ep + '/domains/' + dom + '/records');
+        for (const rd of recDocs) docsToDelete.push(rd.name);
       }
     }
     for (const col of ['invites', 'devices', 'config']) {

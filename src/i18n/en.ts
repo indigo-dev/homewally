@@ -38,11 +38,11 @@ export const en: Messages = {
     restoreTitle: 'Open saved list',
     moreInfoTitle: 'Privacy, costs & backup',
     privacyTitle: 'Privacy & costs',
-    privacyShort: 'Connects directly to your own Firebase project (no end-to-end encryption).',
-    costShort: 'Free Spark plan with no automatic upgrade; private data & other Wapps stay local.',
+    privacyShort: 'All active family Wapps sync directly through your own Firebase project (no end-to-end encryption).',
+    costShort: 'Free Spark plan with no automatic upgrade; cycle tracking, photos, device settings & API keys stay local.',
     privacyMore: 'Show full privacy & quota details',
     privacyNote:
-      'Data is sent directly to your own Firebase project (Google Cloud Firestore & Auth). No end-to-end encryption: the project owner and active devices can read shared shopping items. Your private list, purchase history and other Wapps stay local. Already downloaded or exported copies must be deleted separately on each device.',
+      'Data is sent directly to your own Firebase project (Google Cloud Firestore & Auth). No end-to-end encryption: the project owner and active family devices can read all synced Wapp data (including shopping, members, to-dos, local events, meal plan, birthdays, school, waste, prepping, flatshare, game scores, weather places, departures, study, timer sessions, finances, medications and training). Cycle tracking, photos & photo avatars, app launcher, device settings, external calendar links and API keys stay strictly local.',
     costNote:
       'The free Firebase Spark plan includes daily quotas (reference: 50,000 reads and 20,000 writes/day). HomeWally never triggers an automatic billing upgrade.',
     copyId: 'Copy ID',
@@ -68,9 +68,13 @@ export const en: Messages = {
     listBackupHint: 'Export or view a confirmed family list file',
     exitShortHint: 'Your private list stays untouched on this device',
     techDetailsTitle: 'Device ID, diagnostics & privacy',
-    areasTitle: 'Shared areas',
-    areasHint: 'Each area is enabled individually. Family members are decoupled from device permissions; photo avatars stay local.',
-    areasExcluded: 'Photos, health (medications, cycle, training), finances, external calendar links and API keys stay strictly local.',
+    areasTitle: 'Synced Wapps',
+    areasAutoTitle: 'Automatic family sync',
+    areasAutoHint: 'All family Wapps enabled on this device automatically share the same data.',
+    areasActiveCount: '{count} active',
+    areasHint: 'All active family Wapps sync automatically; family members remain decoupled from device permissions.',
+    areasExcluded:
+      'Cycle tracking, photos & photo avatars, app launcher, device settings, external calendar links and API keys always stay local.',
     areaOn: 'Active',
     areaOff: 'Off',
     areas: {

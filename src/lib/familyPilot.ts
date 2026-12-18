@@ -3,7 +3,7 @@ import { platform } from '../native/platform';
 import { useSyncExternalStore } from 'react';
 import { publicDemo } from './publicDemo';
 import { connectShopping, shopping } from './shopping';
-import { createDomainStoreAdapters } from './familyDomainBridge';
+import { createActiveDomainsSource, createDomainStoreAdapters } from './familyDomainBridge';
 import type { ShoppingRole } from './familyShopping';
 type Row = { label?: string; itemId: string; qty: number };
 type Status =
@@ -123,6 +123,7 @@ export async function pilot(action: Action, arg?: unknown) {
         connect: connectShopping,
         readPrivate: shopping.get,
         domains: createDomainStoreAdapters(),
+        activeDomains: createActiveDomainsSource(),
         update,
       });
     }

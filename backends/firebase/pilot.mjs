@@ -209,9 +209,6 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
         if (!member?.active) return { revoked: true };
         const config = (await tx.get(doc(db, 'config/family'))).data();
         if (config?.epoch !== epoch) throw Object.assign(Error('Wrong epoch'), { code: 'epoch-changed', serverEpoch: config?.epoch });
-        const enabled = normalizeDomains(config?.enabledDomains);
-        enabledDomainsCache = enabled;
-        if (!enabled.includes(domain)) return { disabled: true, role: member.role };
         return { role: member.role, cursor: (await tx.get(domainCursor)).data() };
       });
       if (state.revoked || state.disabled) return state;

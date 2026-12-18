@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ALL_SYNC_DOMAINS, EXCLUDED_DOMAINS, EXTENDED_DOMAINS } from '../backends/firebase/domain-sync.mjs';
+import { EXCLUDED_LOCAL_DOMAINS, EXTENDED_SYNC_DOMAINS, SYNC_DOMAINS } from '../src/lib/familyDomains';
+import { BUILTIN_MINI_APP_DEFS } from '../src/modules/registry';
 
 function listTsxFiles(dir, relBase = 'src') {
   const out = [];
@@ -181,5 +184,25 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       const css = readFileSync(join(process.cwd(), rel), 'utf8');
       expect(css, `${rel} must not define layout-shifting ${selector}`).not.toContain(selector);
     }
+  });
+
+  it('classifies every built-in Wapp for Family Sync and keeps rules, backend and app domain lists in lockstep (AGENTS.md §2)', () => {
+    expect([...SYNC_DOMAINS]).toEqual([...ALL_SYNC_DOMAINS]);
+    expect([...EXTENDED_SYNC_DOMAINS]).toEqual([...EXTENDED_DOMAINS]);
+    expect([...EXCLUDED_LOCAL_DOMAINS]).toEqual([...EXCLUDED_DOMAINS]);
+
+    const rules = readFileSync(join(process.cwd(), 'backends', 'firebase', 'firestore.rules'), 'utf8');
+    for (const dom of EXTENDED_DOMAINS) {
+      expect(rules, `firestore.rules missing validDomain entry for '${dom}'`).toContain(`'${dom}'`);
+    }
+
+    const moduleToDomain = { timetable: 'school', frame: 'photos', apps: 'launcher' };
+    const classified = new Set([...SYNC_DOMAINS, ...EXCLUDED_LOCAL_DOMAINS]);
+    const unclassified = [];
+    for (const mod of BUILTIN_MINI_APP_DEFS) {
+      const key = moduleToDomain[mod.id] ?? mod.id;
+      if (!classified.has(key)) unclassified.push(`${mod.id} (mapped: ${key})`);
+    }
+    expect(unclassified, 'Every new built-in Wapp must be classified in SYNC_DOMAINS or EXCLUDED_LOCAL_DOMAINS').toEqual([]);
   });
 });

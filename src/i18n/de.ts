@@ -39,11 +39,12 @@ export const de = {
     restoreTitle: 'Gesicherte Liste öffnen',
     moreInfoTitle: 'Datenschutz, Kosten & Sicherung',
     privacyTitle: 'Datenschutz & Kosten',
-    privacyShort: 'Direkte Verbindung zu deinem eigenen Firebase-Projekt (keine Ende-zu-Ende-Verschlüsselung).',
-    costShort: 'Kostenloser Spark-Tarif ohne automatisches Upgrade; private Daten & andere Wapps bleiben lokal.',
+    privacyShort:
+      'Alle aktiven Familien-Wapps synchronisieren direkt über dein eigenes Firebase-Projekt (keine Ende-zu-Ende-Verschlüsselung).',
+    costShort: 'Kostenloser Spark-Tarif ohne automatisches Upgrade; Zyklus, Fotos, Geräteeinstellungen & API-Schlüssel bleiben lokal.',
     privacyMore: 'Alle Hinweise zu Datenschutz & Kontingenten anzeigen',
     privacyNote:
-      'Daten gehen direkt an dein eigenes Firebase-Projekt (Google Cloud Firestore & Auth). Keine Ende-zu-Ende-Verschlüsselung: Projektinhaber und aktive Geräte sehen geteilte Einkaufsartikel. Private Liste, Kaufhäufigkeit und andere Wapps bleiben lokal. Bereits geladene oder exportierte Kopien müssen auf jedem Gerät separat gelöscht werden.',
+      'Daten gehen direkt an dein eigenes Firebase-Projekt (Google Cloud Firestore & Auth). Keine Ende-zu-Ende-Verschlüsselung: Projektinhaber und aktive Familiengeräte sehen alle synchronisierten Wapp-Daten (u. a. Einkauf, Mitglieder, Aufgaben, eigene Termine, Essensplan, Geburtstage, Schule, Müll, Vorrat, WG, Spiele-Highscores, Wetter-Orte, Abfahrten, Studium, Timer-Sitzungen, Finanzen, Medikamente und Training). Zyklus, Fotos & Foto-Avatare, App-Launcher, Geräteeinstellungen, externe Kalenderlinks und API-Schlüssel bleiben dauerhaft lokal.',
     costNote:
       'Im kostenlosen Firebase-Spark-Tarif gelten Tageskontingente (Richtwert: 50.000 Lese- und 20.000 Schreibzugriffe/Tag). HomeWally führt keinen automatischen Tarifwechsel durch.',
     copyId: 'ID kopieren',
@@ -69,10 +70,13 @@ export const de = {
     listBackupHint: 'Bestätigte Familienliste als Datei sichern oder ansehen',
     exitShortHint: 'Private Liste bleibt unverändert auf diesem Gerät',
     techDetailsTitle: 'Geräte-ID, Diagnose & Datenschutz',
-    areasTitle: 'Geteilte Bereiche',
-    areasHint: 'Jeder Bereich wird einzeln freigegeben. Familienmitglieder sind getrennt von Geräterechten; Foto-Avatare bleiben lokal.',
+    areasTitle: 'Synchronisierte Wapps',
+    areasAutoTitle: 'Automatischer Familien-Abgleich',
+    areasAutoHint: 'Alle auf diesem Gerät aktiven Familien-Wapps teilen automatisch denselben Datenstand.',
+    areasActiveCount: '{count} aktiv',
+    areasHint: 'Alle aktiven Familien-Wapps synchronisieren automatisch; Familienmitglieder bleiben getrennt von Geräterechten.',
     areasExcluded:
-      'Dauerhaft lokal bleiben Fotos, Gesundheit (Medikamente, Zyklus, Training), Finanzen, externe Kalenderlinks und API-Schlüssel.',
+      'Immer lokal bleiben Zyklus, Fotos & Foto-Avatare, App-Launcher, Geräteeinstellungen, externe Kalenderlinks und API-Schlüssel.',
     areaOn: 'Aktiv',
     areaOff: 'Aus',
     areas: {

@@ -19,8 +19,8 @@ HomeWally supports two kinds of Wapps. **Default to an external `.wapp` Wapp** u
 
 Always follow `AGENTS.md` (all 6 styles + light/dark, DE/EN i18n, touch targets ≥ 44 px, `prefers-reduced-motion`, wall-tablet performance, visual quality & centered empty states).
 
-### Mandatory 7-Pillar Check (Before Coding Any Wapp)
-Before implementing **any** Wapp (external or built-in), explicitly design and verify these seven pillars:
+### Mandatory 8-Pillar Check (Before Coding Any Wapp)
+Before implementing **any** Wapp (external or built-in), explicitly design and verify these eight pillars:
 1. **Bildhafte Darstellung, Customizing & liebevolle Spielereien (Visual-First & HomeWally-DNA):**
    - Never rely on plain text lists or a single generic icon when entries represent distinct real-world items, forms, or categories.
    - Provide **clear pictorial representations** AND **delightful customization extras** that make the app uniquely personal (e.g. Medications' 16-shape SVG pack + custom Pill & Capsule Designer for shape/texture/two-tone colours; Waste's Bin Designer for full-coloured vs. black-body/coloured-lid bins; Shopping pantry symbols; Game themes; Avatar packs) — always optional with smart, ready-to-use defaults and full backward-compatible persistence.
@@ -46,6 +46,9 @@ Before implementing **any** Wapp (external or built-in), explicitly design and v
 7. **Adaptives Responsive-Layout & Raumnutzung (`AGENTS.md` §7 – Pflicht ab Zeile 1):**
    - **Wall-Tablet Landscape (1280×800 / 16:10):** Use wide space calmly with intentional 2-column splits (e.g. main area left, history/stats/details right) or multi-column grids (`auto-fill`), never 1200 px single-column stretches or ragged 4+3 / 5+2 week rows.
    - **Narrow / Portrait / Short Viewports (`<= 860px`, `<= 520px`, `max-height: 640px`):** Always guard wide grid tracks with `minmax(min(100%, <N>px), 1fr)` (enforced by `scripts/responsive-css.test.mjs`), pin headers above `flex: 1; min-height: 0; overflow-y: auto` scroll containers, add `flex-wrap: wrap` + `min-width: 0` on toolbars/rows, and collapse multi-column modal grids in `@layer modules` at `<= 520px`.
+8. **Familien-Synchronisierung (Family Sync):**
+   - **Built-in Wapp:** Decide explicitly whether the Wapp syncs automatically across connected family devices (default for all household/family Wapps — lazy per device, only active when the Wapp is enabled on that device) or stays strictly local (only for binary photos, hardware/launcher features, secrets/API keys, or strictly personal data like `cycle`). Wire sync end-to-end (see Option B Step 4) and strip demo entries, binary blobs, secrets, and per-device UI coordinates before syncing.
+   - **External `.wapp`:** Persist clean, flat, ID-keyed JSON via `HomeWally.storage` (no secrets, no base64 photo blobs, stable record IDs, and `HomeWally.family.list()` member IDs) so data remains backup-safe and ready for future SDK sync.
 
 ---
 
@@ -103,7 +106,12 @@ Only use this when the Wapp needs direct access to Core React stores or Capacito
 1. **Registry, Navigation & Store Cover:** Add module metadata to `BUILTIN_MODULE_DEFS` in `src/modules/registry.ts` (`core: false`, `hasSettingsPlugin: true` if it has settings), `MODULES` in `src/components/ModuleNav.tsx`, `builtInCategories` in `src/wapps/builtInCatalog.ts`, add a 380×252 cover image at `wapps/_covers/<id>.jpg`, and lazy-load + idle-preload it in `src/App.tsx`.
 2. **Settings Plugin & Family Scoping:** Register its settings body in `src/settings/MiniAppSettingsTab.tsx` (with `<MiniAppMembersPicker />` if member-scoped), add `settings.miniAppNotes.<id>` in `src/i18n/de.ts` & `src/i18n/en.ts`, use `<Avatar />` / Avatar Pills everywhere, and prune member references in `src/store.tsx`. Do **not** add a second local settings gear button inside the module.
 3. **Persistence & Backup:** Use `persisted('fc.<id>', ...)` (`fc.` prefix for `resetApp()`), wire data + settings export/import/restore in `src/lib/backup.ts`, and add a round-trip + backward-compatibility test in `src/lib/backup.test.ts`.
-4. **Demo Data & Cleanup:** Seed localized `demoId()`-tagged demo records in `src/lib/demoData.ts` (`loadDemo()`), clean them up in `removeDemo()` without touching user records, reflect them in `demoSummary()` / `useDemoSummary()`, and assert both load & remove in `src/lib/demoData.test.ts`.
-5. **Dashboard Widget & Gallery Preview:** Register `WidgetType` & sizes (`s`/`m`/`t`/`l`/`xl`) in `src/lib/dashboard.ts`, add memoized component in `src/dashboard/widgets/index.tsx`, place all widget CSS in `src/dashboard/dashboard.css`, add static DE/EN preview data in `src/dashboard/previewData.ts`, and update `--hue` / `--display` in `src/wally.css` & `src/themes.css`.
-6. **Voice Control:** Update `src/voice/command.ts`, `src/voice/apply.ts`, `src/voice/VoiceButton.tsx`, `src/voice/voice.test.ts`, `src/settings/VoiceTab.tsx`, and `VOICE_COMMANDS.md`.
-7. **Verify:** Run `npm.cmd run format`, `npm.cmd run check`, `npm.cmd run build`, and `npm.cmd run build:native`.
+4. **Family Sync Integration:** Unless the Wapp is strictly local-only (binary photos, Android hardware, secrets, or strictly personal like `cycle`), wire it into automatic family sync:
+   - Add the domain to `backends/firebase/firestore.rules` (`validDomain`), bump `currentRulesVersion`, pin the previous rules hash in `knownPreviousRules` (`backends/firebase/template.mjs`), and update SHA-256 hashes in `backends/firebase/template.v1.json` & `template.mjs`.
+   - Register the domain in `backends/firebase/domain-sync.mjs` (`EXTENDED_DOMAINS`) and `src/lib/familyDomains.ts` (`SYNC_DOMAINS`, `EXTENDED_SYNC_DOMAINS`, `DOMAIN_PREREQUISITES`, `DomainPayloadMap`).
+   - Add the store adapter (`read`, `apply`, `subscribe`) and `DOMAIN_TO_MODULE` entry in `src/lib/familyDomainBridge.ts` (never upload demo IDs, secrets, photo data URLs, or per-device UI state).
+   - Add tests in `src/lib/familyDomains.test.ts` and `scripts/family-domain-live.test.mjs`, and update `public/privacy.html` (DE/EN) + run `node scripts/prepare-privacy.mjs`.
+5. **Demo Data & Cleanup:** Seed localized `demoId()`-tagged demo records in `src/lib/demoData.ts` (`loadDemo()`), clean them up in `removeDemo()` without touching user records, reflect them in `demoSummary()` / `useDemoSummary()`, and assert both load & remove in `src/lib/demoData.test.ts`.
+6. **Dashboard Widget & Gallery Preview:** Register `WidgetType` & sizes (`s`/`m`/`t`/`l`/`xl`) in `src/lib/dashboard.ts`, add memoized component in `src/dashboard/widgets/index.tsx`, place all widget CSS in `src/dashboard/dashboard.css`, add static DE/EN preview data in `src/dashboard/previewData.ts`, and update `--hue` / `--display` in `src/wally.css` & `src/themes.css`.
+7. **Voice Control:** Update `src/voice/command.ts`, `src/voice/apply.ts`, `src/voice/VoiceButton.tsx`, `src/voice/voice.test.ts`, `src/settings/VoiceTab.tsx`, and `VOICE_COMMANDS.md`.
+8. **Verify:** Run `npm.cmd run format`, `npm.cmd run check`, `npm.cmd run build`, and `npm.cmd run build:native`.

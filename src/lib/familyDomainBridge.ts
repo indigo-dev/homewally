@@ -1,6 +1,12 @@
+import { gamesRecordsStore, gamesSettingsStore, type Records } from '../games/store';
+import { miniAppsStore } from '../modules/miniAppsStore';
+import { isAnyModuleEnabled } from '../modules/registry';
+import { timerStore } from '../timer/store';
+import type { TimerSession } from '../timer/types';
 import type { Member, SchoolConfig, Timetable } from '../types';
 import { birthdays, type Birthday } from './birthdays';
 import { configStore } from './config';
+import { departuresStore, type DepartureStop, type DeparturesState, type RoutePlace, type SavedRoute } from './departures';
 import {
   EXTENDED_SYNC_DOMAINS,
   toSharedBirthday,
@@ -19,26 +25,54 @@ import {
   type SharedMember,
   type SharedTodo,
 } from './familyDomains';
+import {
+  financeStore,
+  type AllowanceDue,
+  type AllowancePlan,
+  type ChoreCompletion,
+  type ChoreTask,
+  type Expense,
+  type ExpenseGroup,
+  type FinanceData,
+} from './finance';
+import {
+  flatshareStore,
+  type FlatshareLog,
+  type FlatshareNote,
+  type FlatsharePresence,
+  type FlatshareRule,
+  type FlatshareState,
+  type FlatshareSupply,
+  type FlatshareTask,
+} from './flatshare';
 import { isDemoId } from './id';
 import { localEvents, type LocalEvent } from './localEvents';
 import { mealsStore, type MealsState, type PlannedMeal } from './meals';
 import type { Recipe } from './mealsCatalog';
+import { medsStore, type MedLog, type Medication, type MedsState } from './meds';
+import { preppingStore, type PrepChecklistItem, type PrepEmergencyPlan, type PrepItem, type PreppingState } from './prepping';
 import {
   schoolExtrasStore,
   type SchoolExam,
   type SchoolExtrasState,
+  type SchoolGrade,
   type SchoolHomework,
+  type SchoolReportCard,
   type SchoolSupply,
   type SchoolTeacher,
 } from './schoolExtras';
+import { studyStore, type StudyCourse, type StudyDeadline, type StudySession, type StudyState } from './study';
 import { todos, type Todo } from './todos';
+import { trainingStore, type TrainingState, type WeightEntry, type WorkoutLog, type WorkoutPlanItem } from './training';
+import { wasteStore, type WasteBin, type WasteState } from './waste';
+import { weatherSettings, type Place } from './weather';
 
 export interface DomainStoreAdapter {
   /** Returns current local non-demo sanitized records keyed by record ID. */
   read(): Record<string, Record<string, unknown>>;
   /**
    * Merges confirmed remote records into the local store while preserving strictly local-only fields
-   * (photo avatars, todo pinboard coordinates, grades, report cards, demo items, calendars, settings).
+   * (photo avatars, todo pinboard coordinates, demo items, calendars, API keys, per-device settings).
    */
   apply(activeRecords: Record<string, Record<string, unknown>>, removedIds: readonly string[]): void;
   /** Subscribes to local store changes; callback is NOT fired while `apply()` is executing. */
@@ -46,6 +80,11 @@ export interface DomainStoreAdapter {
 }
 
 export type DomainStoreAdapters = Record<ExtendedSyncDomain, DomainStoreAdapter>;
+
+export interface ActiveDomainsSource {
+  read(): ExtendedSyncDomain[];
+  subscribe(listener: () => void): () => void;
+}
 
 function stripUndefined<T>(value: T): T {
   if (Array.isArray(value)) return value.filter((v) => v !== undefined).map(stripUndefined) as T;
@@ -61,6 +100,79 @@ function stripUndefined<T>(value: T): T {
 
 function asRecord(v: unknown): Record<string, unknown> | null {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+/** Deterministically maps arbitrary strings (e.g. Transitous stop IDs) into Firestore-safe `^[a-zA-Z0-9:_-]{1,96}$` keys. */
+function safeRecordKey(prefix: string, raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9:_-]/g, '_');
+  const candidate = `${prefix}:${cleaned}`;
+  if (candidate.length <= 96 && validRecordId(candidate)) return candidate;
+  let hash = 2166136261;
+  for (let i = 0; i < raw.length; i++) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const hex = (hash >>> 0).toString(16).padStart(8, '0');
+  return `${prefix}:${cleaned.slice(0, 80 - prefix.length)}_${hex}`;
+}
+
+/* ── Active-Wapp discovery per device (only active Wapps open listeners) ── */
+
+const DOMAIN_TO_MODULE = {
+  meals: 'meals',
+  birthdays: 'birthdays',
+  school: 'timetable',
+  waste: 'waste',
+  prepping: 'prepping',
+  flatshare: 'flatshare',
+  games: 'games',
+  weather: 'weather',
+  departures: 'departures',
+  study: 'study',
+  timer: 'timer',
+  finance: 'finance',
+  meds: 'meds',
+  training: 'training',
+} as const;
+
+export function getActiveSyncDomains(): ExtendedSyncDomain[] {
+  const schoolEnabled = configStore.get().settings.schoolEnabled;
+  const gamesEnabled = gamesSettingsStore.get().enabled;
+  const miniApps = miniAppsStore.get();
+  const out: ExtendedSyncDomain[] = ['members', 'todos', 'localEvents'];
+  for (const [dom, modId] of Object.entries(DOMAIN_TO_MODULE) as [
+    keyof typeof DOMAIN_TO_MODULE,
+    (typeof DOMAIN_TO_MODULE)[keyof typeof DOMAIN_TO_MODULE],
+  ][]) {
+    if (isAnyModuleEnabled(modId, schoolEnabled, gamesEnabled, miniApps)) {
+      out.push(dom);
+    }
+  }
+  return out;
+}
+
+export function createActiveDomainsSource(): ActiveDomainsSource {
+  return {
+    read: getActiveSyncDomains,
+    subscribe(listener) {
+      let lastKey = getActiveSyncDomains().join(',');
+      const check = () => {
+        const nextKey = getActiveSyncDomains().join(',');
+        if (nextKey !== lastKey) {
+          lastKey = nextKey;
+          listener();
+        }
+      };
+      const offMini = miniAppsStore.subscribe(check);
+      const offCfg = configStore.subscribe(check);
+      const offGames = gamesSettingsStore.subscribe(check);
+      return () => {
+        offMini();
+        offCfg();
+        offGames();
+      };
+    },
+  };
 }
 
 /* ── 1. Members (photo avatars & timetables preserved locally) ──────────── */
@@ -85,7 +197,6 @@ function createMembersAdapter(): DomainStoreAdapter {
           const next: Member[] = [];
           const seen = new Set<string>();
 
-          // Preserve local order for surviving members while updating synced fields
           for (const m of cur.members) {
             if (m.demo) {
               next.push(m);
@@ -99,7 +210,6 @@ function createMembersAdapter(): DomainStoreAdapter {
                 ...m,
                 name: remote.name,
                 color: typeof remote.color === 'string' ? remote.color : m.color,
-                // Keep local photo avatar untouched; otherwise apply synced avatar
                 avatar: m.avatar.type === 'image' ? m.avatar : (remote.avatar ?? m.avatar),
               });
             } else {
@@ -107,7 +217,6 @@ function createMembersAdapter(): DomainStoreAdapter {
             }
           }
 
-          // Append newly synced remote members
           for (const [id, raw] of Object.entries(activeRecords)) {
             if (seen.has(id) || existingById.has(id) || !validRecordId(id)) continue;
             const remote = raw as unknown as SharedMember;
@@ -207,7 +316,7 @@ function createTodosAdapter(): DomainStoreAdapter {
   };
 }
 
-/* ── 3. Local Family Calendar Events (series, exdates, overrides, TZ) ───── */
+/* ── 3. Local Family Calendar Events ────────────────────────────────────── */
 
 function createLocalEventsAdapter(): DomainStoreAdapter {
   let applying = false;
@@ -238,11 +347,7 @@ function createLocalEventsAdapter(): DomainStoreAdapter {
             const remote = activeRecords[ev.id] as unknown as SharedLocalEvent | undefined;
             if (remote && typeof remote.title === 'string' && typeof remote.date === 'string') {
               seen.add(ev.id);
-              next.push({
-                id: ev.id,
-                createdAt: ev.createdAt,
-                ...remote,
-              });
+              next.push({ id: ev.id, createdAt: ev.createdAt, ...remote });
             } else {
               next.push(ev);
             }
@@ -252,11 +357,7 @@ function createLocalEventsAdapter(): DomainStoreAdapter {
             if (seen.has(id) || byId.has(id) || !validRecordId(id)) continue;
             const remote = raw as unknown as SharedLocalEvent;
             if (typeof remote?.title !== 'string' || typeof remote?.date !== 'string') continue;
-            next.push({
-              id,
-              createdAt: Date.now(),
-              ...remote,
-            });
+            next.push({ id, createdAt: Date.now(), ...remote });
           }
 
           return next;
@@ -273,7 +374,7 @@ function createLocalEventsAdapter(): DomainStoreAdapter {
   };
 }
 
-/* ── 4. Meals (plan slots + custom recipes; favoriteIds preserved locally) ─ */
+/* ── 4. Meals ───────────────────────────────────────────────────────────── */
 
 function createMealsAdapter(): DomainStoreAdapter {
   let applying = false;
@@ -294,9 +395,8 @@ function createMealsAdapter(): DomainStoreAdapter {
           const recipesById = new Map(cur.recipes.map((r) => [r.id, r]));
 
           for (const id of removedSet) {
-            if (id.startsWith('slot:')) {
-              delete plan[id.slice(5)];
-            } else if (id.startsWith('recipe:')) {
+            if (id.startsWith('slot:')) delete plan[id.slice(5)];
+            else if (id.startsWith('recipe:')) {
               const rid = id.slice(7);
               if (!isDemoId(rid)) recipesById.delete(rid);
             }
@@ -336,7 +436,7 @@ function createMealsAdapter(): DomainStoreAdapter {
   };
 }
 
-/* ── 5. Birthdays (demo birthdays preserved locally) ────────────────────── */
+/* ── 5. Birthdays ───────────────────────────────────────────────────────── */
 
 function createBirthdaysAdapter(): DomainStoreAdapter {
   let applying = false;
@@ -367,11 +467,7 @@ function createBirthdaysAdapter(): DomainStoreAdapter {
             const remote = activeRecords[b.id] as unknown as SharedBirthday | undefined;
             if (remote && typeof remote.name === 'string') {
               seen.add(b.id);
-              next.push({
-                id: b.id,
-                createdAt: b.createdAt,
-                ...remote,
-              });
+              next.push({ id: b.id, createdAt: b.createdAt, ...remote });
             } else {
               next.push(b);
             }
@@ -381,11 +477,7 @@ function createBirthdaysAdapter(): DomainStoreAdapter {
             if (seen.has(id) || byId.has(id) || !validRecordId(id)) continue;
             const remote = raw as unknown as SharedBirthday;
             if (typeof remote?.name !== 'string') continue;
-            next.push({
-              id,
-              createdAt: Date.now(),
-              ...remote,
-            });
+            next.push({ id, createdAt: Date.now(), ...remote });
           }
 
           return next;
@@ -402,7 +494,7 @@ function createBirthdaysAdapter(): DomainStoreAdapter {
   };
 }
 
-/* ── 6. School (timetables, subjects, teachers, homework, exams w/o grades, supplies, packHints) ─ */
+/* ── 6. School (full school data: timetables, subjects, teachers, homework, exams, supplies, packHints, grades, reportCards) ─ */
 
 function createSchoolAdapter(): DomainStoreAdapter {
   let applying = false;
@@ -431,16 +523,24 @@ function createSchoolAdapter(): DomainStoreAdapter {
       }
       for (const ex of extras.exams) {
         if (!validRecordId(ex.id)) continue;
-        // Strictly strip achieved `grade` — grades remain strictly local!
-        const { id, createdAt: _c, grade: _grade, ...rest } = ex;
+        const { id, createdAt: _c, ...rest } = ex;
         void _c;
-        void _grade;
-        out[`exam:${id}`] = stripUndefined({ kind: 'exam', ...rest });
+        out[`exam:${id}`] = stripUndefined({ ...rest });
       }
       for (const sup of extras.supplies) {
         if (!validRecordId(sup.id)) continue;
         const { id, ...rest } = sup;
-        out[`supply:${id}`] = stripUndefined({ kind: 'supply', ...rest });
+        out[`supply:${id}`] = stripUndefined({ ...rest });
+      }
+      for (const gr of extras.grades) {
+        if (!validRecordId(gr.id)) continue;
+        const { id, ...rest } = gr;
+        out[`grade:${id}`] = stripUndefined({ ...rest });
+      }
+      for (const rc of extras.reportCards) {
+        if (!validRecordId(rc.id)) continue;
+        const { id, ...rest } = rc;
+        out[`report:${id}`] = stripUndefined({ kind: 'report', ...rest });
       }
       for (const [subjectId, hint] of Object.entries(extras.packHints)) {
         if (!validRecordId(subjectId) || !hint.trim()) continue;
@@ -453,7 +553,6 @@ function createSchoolAdapter(): DomainStoreAdapter {
       try {
         const removedSet = new Set(removedIds);
 
-        // 1. Apply subjects & member timetables into configStore
         const hasConfigChange =
           Boolean(activeRecords.subjects) ||
           Object.keys(activeRecords).some((k) => k.startsWith('tt:')) ||
@@ -490,13 +589,13 @@ function createSchoolAdapter(): DomainStoreAdapter {
           });
         }
 
-        // 2. Apply teachers, homework, exams (preserving local grade!), supplies, packHints into schoolExtrasStore
-        //    Grades and reportCards are NEVER touched!
         schoolExtrasStore.set((cur): SchoolExtrasState => {
           const teachers = new Map(cur.teachers.map((x) => [x.id, x]));
           const homework = new Map(cur.homework.map((x) => [x.id, x]));
           const exams = new Map(cur.exams.map((x) => [x.id, x]));
           const supplies = new Map(cur.supplies.map((x) => [x.id, x]));
+          const grades = new Map(cur.grades.map((x) => [x.id, x]));
+          const reportCards = new Map(cur.reportCards.map((x) => [x.id, x]));
           const packHints: Record<string, string> = { ...cur.packHints };
 
           for (const id of removedSet) {
@@ -504,6 +603,8 @@ function createSchoolAdapter(): DomainStoreAdapter {
             else if (id.startsWith('homework:')) homework.delete(id.slice(9));
             else if (id.startsWith('exam:')) exams.delete(id.slice(5));
             else if (id.startsWith('supply:')) supplies.delete(id.slice(7));
+            else if (id.startsWith('grade:')) grades.delete(id.slice(6));
+            else if (id.startsWith('report:')) reportCards.delete(id.slice(7));
             else if (id.startsWith('pack:')) delete packHints[id.slice(5)];
           }
 
@@ -525,24 +626,25 @@ function createSchoolAdapter(): DomainStoreAdapter {
                 id: hid,
                 createdAt: existing?.createdAt ?? Date.now(),
               });
-            } else if (rec.kind === 'exam' && id.startsWith('exam:')) {
+            } else if (id.startsWith('exam:')) {
               const eid = id.slice(5);
               const existing = exams.get(eid);
-              const { kind: _k, grade: _ignoreGrade, ...rest } = rec;
-              void _k;
-              void _ignoreGrade;
               exams.set(eid, {
-                ...(rest as unknown as Omit<SchoolExam, 'id' | 'createdAt'>),
+                ...(rec as unknown as Omit<SchoolExam, 'id' | 'createdAt'>),
                 id: eid,
                 createdAt: existing?.createdAt ?? Date.now(),
-                // Preserve local achieved grade if present
-                ...(existing?.grade !== undefined ? { grade: existing.grade } : {}),
               });
-            } else if (rec.kind === 'supply' && id.startsWith('supply:')) {
+            } else if (id.startsWith('supply:')) {
               const sid = id.slice(7);
+              supplies.set(sid, { ...(rec as unknown as Omit<SchoolSupply, 'id'>), id: sid });
+            } else if (id.startsWith('grade:')) {
+              const gid = id.slice(6);
+              grades.set(gid, { ...(rec as unknown as Omit<SchoolGrade, 'id'>), id: gid });
+            } else if (rec.kind === 'report' && id.startsWith('report:')) {
+              const rid = id.slice(7);
               const { kind: _k, ...rest } = rec;
               void _k;
-              supplies.set(sid, { ...(rest as unknown as Omit<SchoolSupply, 'id'>), id: sid });
+              reportCards.set(rid, { ...(rest as unknown as Omit<SchoolReportCard, 'id'>), id: rid });
             } else if (rec.kind === 'pack' && id.startsWith('pack:') && typeof rec.hint === 'string') {
               packHints[id.slice(5)] = rec.hint;
             }
@@ -554,8 +656,9 @@ function createSchoolAdapter(): DomainStoreAdapter {
             homework: [...homework.values()],
             exams: [...exams.values()],
             supplies: [...supplies.values()],
+            grades: [...grades.values()],
+            reportCards: [...reportCards.values()],
             packHints,
-            // grades & reportCards strictly preserved locally
           };
         });
       } finally {
@@ -577,6 +680,820 @@ function createSchoolAdapter(): DomainStoreAdapter {
   };
 }
 
+/* ── 7. Waste (Müllkalender) ────────────────────────────────────────────── */
+
+function createWasteAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = wasteStore.get();
+      for (const bin of state.bins) {
+        if (isDemoId(bin.id) || !validRecordId(bin.id)) continue;
+        const { id, ...rest } = bin;
+        out[`bin:${id}`] = stripUndefined({ ...rest });
+      }
+      for (const [key, ts] of Object.entries(state.putOut)) {
+        const binId = key.split(':')[0];
+        if (!binId || isDemoId(binId)) continue;
+        const recKey = safeRecordKey('putout', key);
+        out[recKey] = { key, ts };
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        wasteStore.set((cur): WasteState => {
+          const bins = new Map(cur.bins.map((b) => [b.id, b]));
+          const putOut: Record<string, string> = { ...cur.putOut };
+
+          for (const id of removedSet) {
+            if (id.startsWith('bin:')) {
+              const bid = id.slice(4);
+              if (!isDemoId(bid)) bins.delete(bid);
+            } else if (id.startsWith('putout:')) {
+              delete putOut[id.slice(7)];
+            }
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (id.startsWith('bin:')) {
+              const bid = id.slice(4);
+              bins.set(bid, { ...(rec as unknown as Omit<WasteBin, 'id'>), id: bid });
+            } else if (id.startsWith('putout:') && typeof rec.key === 'string' && typeof rec.ts === 'string') {
+              putOut[rec.key] = rec.ts;
+            }
+          }
+
+          return { bins: [...bins.values()], putOut };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return wasteStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 8. Prepping (Vorrat & Notfallplan) ─────────────────────────────────── */
+
+function createPreppingAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = preppingStore.get();
+      for (const item of state.items) {
+        if (isDemoId(item.id) || !validRecordId(item.id)) continue;
+        const { id, ...rest } = item;
+        out[`item:${id}`] = stripUndefined({ kind: 'item', ...rest });
+      }
+      for (const chk of state.customChecklist) {
+        if (isDemoId(chk.id) || !validRecordId(chk.id)) continue;
+        const { id, ...rest } = chk;
+        out[`check:${id}`] = stripUndefined({ kind: 'check', ...rest });
+      }
+      const hasMeta =
+        state.checkedIds.length > 0 ||
+        Object.keys(state.checklistAssignees).length > 0 ||
+        state.scenarioChecked.length > 0 ||
+        state.plan.contacts.length > 0 ||
+        Object.entries(state.plan).some(([k, v]) => k !== 'contacts' && typeof v === 'string' && v.trim() !== '');
+      if (hasMeta) {
+        out['state:meta'] = stripUndefined({
+          kind: 'meta',
+          checkedIds: state.checkedIds,
+          checklistAssignees: state.checklistAssignees,
+          scenarioChecked: state.scenarioChecked,
+          plan: state.plan,
+        });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        preppingStore.set((cur): PreppingState => {
+          const items = new Map(cur.items.map((x) => [x.id, x]));
+          const customChecklist = new Map(cur.customChecklist.map((x) => [x.id, x]));
+          let checkedIds = cur.checkedIds;
+          let checklistAssignees = cur.checklistAssignees;
+          let scenarioChecked = cur.scenarioChecked;
+          let plan: PrepEmergencyPlan = cur.plan;
+
+          for (const id of removedSet) {
+            if (id.startsWith('item:') && !isDemoId(id.slice(5))) items.delete(id.slice(5));
+            else if (id.startsWith('check:') && !isDemoId(id.slice(6))) customChecklist.delete(id.slice(6));
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (rec.kind === 'item' && id.startsWith('item:')) {
+              const iid = id.slice(5);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              items.set(iid, { ...(rest as unknown as Omit<PrepItem, 'id'>), id: iid });
+            } else if (rec.kind === 'check' && id.startsWith('check:')) {
+              const cid = id.slice(6);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              customChecklist.set(cid, { ...(rest as unknown as Omit<PrepChecklistItem, 'id'>), id: cid });
+            } else if (rec.kind === 'meta' && id === 'state:meta') {
+              if (Array.isArray(rec.checkedIds)) checkedIds = rec.checkedIds as string[];
+              if (asRecord(rec.checklistAssignees)) checklistAssignees = rec.checklistAssignees as Record<string, string>;
+              if (Array.isArray(rec.scenarioChecked)) scenarioChecked = rec.scenarioChecked as string[];
+              if (asRecord(rec.plan)) plan = rec.plan as unknown as PrepEmergencyPlan;
+            }
+          }
+
+          return {
+            items: [...items.values()],
+            checkedIds,
+            customChecklist: [...customChecklist.values()],
+            checklistAssignees,
+            scenarioChecked,
+            plan,
+          };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return preppingStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 9. Flatshare (WG & Putzplan) ───────────────────────────────────────── */
+
+function createFlatshareAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = flatshareStore.get();
+      for (const t of state.tasks) {
+        if (isDemoId(t.id) || !validRecordId(t.id)) continue;
+        const { id, ...rest } = t;
+        out[`task:${id}`] = stripUndefined({ kind: 'task', ...rest });
+      }
+      for (const l of state.logs) {
+        if (isDemoId(l.id) || !validRecordId(l.id)) continue;
+        const { id, ...rest } = l;
+        out[`log:${id}`] = stripUndefined({ kind: 'log', ...rest });
+      }
+      for (const s of state.supplies) {
+        if (isDemoId(s.id) || !validRecordId(s.id)) continue;
+        const { id, ...rest } = s;
+        out[`supply:${id}`] = stripUndefined({ kind: 'supply', ...rest });
+      }
+      for (const r of state.rules) {
+        if (isDemoId(r.id) || !validRecordId(r.id)) continue;
+        const { id, ...rest } = r;
+        out[`rule:${id}`] = stripUndefined({ kind: 'rule', ...rest });
+      }
+      for (const n of state.notes) {
+        if (isDemoId(n.id) || !validRecordId(n.id)) continue;
+        const { id, ...rest } = n;
+        out[`note:${id}`] = stripUndefined({ kind: 'note', ...rest });
+      }
+      for (const [memberId, status] of Object.entries(state.presence)) {
+        if (isDemoId(memberId) || !validRecordId(memberId)) continue;
+        out[`presence:${memberId}`] = { kind: 'presence', memberId, status };
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        flatshareStore.set((cur): FlatshareState => {
+          const tasks = new Map(cur.tasks.map((x) => [x.id, x]));
+          const logs = new Map(cur.logs.map((x) => [x.id, x]));
+          const supplies = new Map(cur.supplies.map((x) => [x.id, x]));
+          const rules = new Map(cur.rules.map((x) => [x.id, x]));
+          const notes = new Map(cur.notes.map((x) => [x.id, x]));
+          const presence: Record<string, FlatsharePresence> = { ...cur.presence };
+
+          for (const id of removedSet) {
+            if (id.startsWith('task:') && !isDemoId(id.slice(5))) tasks.delete(id.slice(5));
+            else if (id.startsWith('log:') && !isDemoId(id.slice(4))) logs.delete(id.slice(4));
+            else if (id.startsWith('supply:') && !isDemoId(id.slice(7))) supplies.delete(id.slice(7));
+            else if (id.startsWith('rule:') && !isDemoId(id.slice(5))) rules.delete(id.slice(5));
+            else if (id.startsWith('note:') && !isDemoId(id.slice(5))) notes.delete(id.slice(5));
+            else if (id.startsWith('presence:')) delete presence[id.slice(9)];
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (rec.kind === 'task' && id.startsWith('task:')) {
+              const tid = id.slice(5);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              tasks.set(tid, { ...(rest as unknown as Omit<FlatshareTask, 'id'>), id: tid });
+            } else if (rec.kind === 'log' && id.startsWith('log:')) {
+              const lid = id.slice(4);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              logs.set(lid, { ...(rest as unknown as Omit<FlatshareLog, 'id'>), id: lid });
+            } else if (rec.kind === 'supply' && id.startsWith('supply:')) {
+              const sid = id.slice(7);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              supplies.set(sid, { ...(rest as unknown as Omit<FlatshareSupply, 'id'>), id: sid });
+            } else if (rec.kind === 'rule' && id.startsWith('rule:')) {
+              const rid = id.slice(5);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              rules.set(rid, { ...(rest as unknown as Omit<FlatshareRule, 'id'>), id: rid });
+            } else if (rec.kind === 'note' && id.startsWith('note:')) {
+              const nid = id.slice(5);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              notes.set(nid, { ...(rest as unknown as Omit<FlatshareNote, 'id'>), id: nid });
+            } else if (rec.kind === 'presence' && id.startsWith('presence:') && typeof rec.status === 'string') {
+              presence[id.slice(9)] = rec.status as FlatsharePresence;
+            }
+          }
+
+          return {
+            tasks: [...tasks.values()],
+            logs: [...logs.values()],
+            supplies: [...supplies.values()],
+            rules: [...rules.values()],
+            notes: [...notes.values()],
+            presence,
+          };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return flatshareStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 10. Games (Spielecke-Highscores / Bestenliste) ─────────────────────── */
+
+function createGamesAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      for (const [key, byPlayer] of Object.entries(gamesRecordsStore.get())) {
+        const cleanScores: Record<string, number> = {};
+        for (const [player, val] of Object.entries(byPlayer)) {
+          if (!isDemoId(player) && typeof val === 'number' && Number.isFinite(val)) cleanScores[player] = val;
+        }
+        if (Object.keys(cleanScores).length > 0) {
+          out[safeRecordKey('rec', key)] = { kind: 'record', key, scores: cleanScores };
+        }
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        gamesRecordsStore.set((cur): Records => {
+          const next: Records = {};
+          for (const [k, v] of Object.entries(cur)) {
+            if (!removedSet.has(safeRecordKey('rec', k))) next[k] = { ...v };
+          }
+          for (const raw of Object.values(activeRecords)) {
+            const rec = asRecord(raw);
+            if (rec?.kind === 'record' && typeof rec.key === 'string' && asRecord(rec.scores)) {
+              const merged: Record<string, number> = { ...(next[rec.key] ?? {}) };
+              for (const [p, val] of Object.entries(rec.scores as Record<string, unknown>)) {
+                if (typeof val === 'number' && Number.isFinite(val)) merged[p] = val;
+              }
+              next[rec.key] = merged;
+            }
+          }
+          return next;
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return gamesRecordsStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 11. Weather (Gespeicherte Orte; aktive Ansicht bleibt lokal) ───────── */
+
+function createWeatherAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      for (const p of weatherSettings.get().places) {
+        if (isDemoId(p.id) || !validRecordId(p.id)) continue;
+        const { id, ...rest } = p;
+        out[`place:${id}`] = stripUndefined({ kind: 'place', ...rest });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        weatherSettings.set((cur) => {
+          const byId = new Map(cur.places.map((p) => [p.id, p]));
+          const next: Place[] = [];
+          const seen = new Set<string>();
+          for (const p of cur.places) {
+            if (isDemoId(p.id)) {
+              next.push(p);
+              continue;
+            }
+            if (removedSet.has(`place:${p.id}`)) continue;
+            const rec = asRecord(activeRecords[`place:${p.id}`]);
+            if (rec?.kind === 'place' && typeof rec.name === 'string') {
+              seen.add(p.id);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              next.push({ ...(rest as unknown as Omit<Place, 'id'>), id: p.id });
+            } else {
+              next.push(p);
+            }
+          }
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            if (!id.startsWith('place:')) continue;
+            const pid = id.slice(6);
+            if (seen.has(pid) || byId.has(pid) || !validRecordId(pid)) continue;
+            const rec = asRecord(raw);
+            if (rec?.kind !== 'place' || typeof rec.name !== 'string') continue;
+            const { kind: _k, ...rest } = rec;
+            void _k;
+            next.push({ ...(rest as unknown as Omit<Place, 'id'>), id: pid });
+          }
+          return { ...cur, places: next };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return weatherSettings.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 12. Departures (Haltestellen, Routen & Heimatort; API-Keys bleiben lokal) ─ */
+
+function createDeparturesAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = departuresStore.get();
+      for (const stop of state.stops) {
+        if (isDemoId(stop.id)) continue;
+        out[safeRecordKey('stop', stop.id)] = stripUndefined({ kind: 'stop', ...stop });
+      }
+      for (const route of state.routes) {
+        if (isDemoId(route.id) || !validRecordId(route.id)) continue;
+        const { id, ...rest } = route;
+        out[`route:${id}`] = stripUndefined({ kind: 'route', ...rest });
+      }
+      if (state.home) {
+        out.home = stripUndefined({ kind: 'home', ...state.home });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        departuresStore.set((cur): DeparturesState => {
+          const stops = new Map(cur.stops.map((s) => [s.id, s]));
+          const routes = new Map(cur.routes.map((r) => [r.id, r]));
+          let home = cur.home;
+
+          for (const s of cur.stops) {
+            if (!isDemoId(s.id) && removedSet.has(safeRecordKey('stop', s.id))) stops.delete(s.id);
+          }
+          for (const id of removedSet) {
+            if (id.startsWith('route:') && !isDemoId(id.slice(6))) routes.delete(id.slice(6));
+            else if (id === 'home') home = undefined;
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (rec.kind === 'stop' && typeof rec.id === 'string') {
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              stops.set(rec.id, rest as unknown as DepartureStop);
+            } else if (rec.kind === 'route' && id.startsWith('route:')) {
+              const rid = id.slice(6);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              routes.set(rid, { ...(rest as unknown as Omit<SavedRoute, 'id'>), id: rid });
+            } else if (rec.kind === 'home' && id === 'home') {
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              home = rest as unknown as RoutePlace;
+            }
+          }
+
+          return { ...cur, stops: [...stops.values()], routes: [...routes.values()], home };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return departuresStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 13. Study (Studium) ────────────────────────────────────────────────── */
+
+function createStudyAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = studyStore.get();
+      for (const c of state.courses) {
+        if (isDemoId(c.id) || !validRecordId(c.id)) continue;
+        const { id, ...rest } = c;
+        out[`course:${id}`] = stripUndefined({ ...rest });
+      }
+      for (const d of state.deadlines) {
+        if (isDemoId(d.id) || !validRecordId(d.id)) continue;
+        const { id, ...rest } = d;
+        out[`deadline:${id}`] = stripUndefined({ ...rest });
+      }
+      for (const s of state.sessions) {
+        if (isDemoId(s.id) || !validRecordId(s.id)) continue;
+        const { id, ...rest } = s;
+        out[`session:${id}`] = stripUndefined({ ...rest });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        studyStore.set((cur): StudyState => {
+          const courses = new Map(cur.courses.map((x) => [x.id, x]));
+          const deadlines = new Map(cur.deadlines.map((x) => [x.id, x]));
+          const sessions = new Map(cur.sessions.map((x) => [x.id, x]));
+
+          for (const id of removedSet) {
+            if (id.startsWith('course:') && !isDemoId(id.slice(7))) courses.delete(id.slice(7));
+            else if (id.startsWith('deadline:') && !isDemoId(id.slice(9))) deadlines.delete(id.slice(9));
+            else if (id.startsWith('session:') && !isDemoId(id.slice(8))) sessions.delete(id.slice(8));
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (id.startsWith('course:')) {
+              const cid = id.slice(7);
+              courses.set(cid, { ...(rec as unknown as Omit<StudyCourse, 'id'>), id: cid });
+            } else if (id.startsWith('deadline:')) {
+              const did = id.slice(9);
+              deadlines.set(did, { ...(rec as unknown as Omit<StudyDeadline, 'id'>), id: did });
+            } else if (id.startsWith('session:')) {
+              const sid = id.slice(8);
+              sessions.set(sid, { ...(rec as unknown as Omit<StudySession, 'id'>), id: sid });
+            }
+          }
+
+          return { courses: [...courses.values()], deadlines: [...deadlines.values()], sessions: [...sessions.values()] };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return studyStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 14. Timer (abgeschlossene Fokus- & Familien-Sitzungen; laufende Timer bleiben lokal) ─ */
+
+function createTimerAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      for (const s of timerStore.get().sessions) {
+        if (isDemoId(s.id) || !validRecordId(s.id)) continue;
+        const { id, ...rest } = s;
+        out[`session:${id}`] = stripUndefined({ kind: 'session', ...rest });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        timerStore.set((cur) => {
+          const sessions = new Map(cur.sessions.map((x) => [x.id, x]));
+          for (const id of removedSet) {
+            if (id.startsWith('session:') && !isDemoId(id.slice(8))) sessions.delete(id.slice(8));
+          }
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (rec?.kind === 'session' && id.startsWith('session:')) {
+              const sid = id.slice(8);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              sessions.set(sid, { ...(rest as unknown as Omit<TimerSession, 'id'>), id: sid });
+            }
+          }
+          return { ...cur, sessions: [...sessions.values()] };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return timerStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 15. Finance (Ausgaben, Taschengeld, Gruppen, Aufgaben) ─────────────── */
+
+function createFinanceAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = financeStore.get();
+      for (const p of state.plans) {
+        if (isDemoId(p.memberId) || !validRecordId(p.memberId)) continue;
+        out[`plan:${p.memberId}`] = stripUndefined({ ...p });
+      }
+      for (const paid of state.paid) {
+        if (isDemoId(paid.memberId)) continue;
+        out[safeRecordKey('paid', `${paid.memberId}:${paid.period}`)] = stripUndefined({ ...paid });
+      }
+      for (const e of state.expenses) {
+        if (isDemoId(e.id) || !validRecordId(e.id)) continue;
+        const { id, ...rest } = e;
+        out[`expense:${id}`] = stripUndefined({ ...rest });
+      }
+      for (const g of state.groups ?? []) {
+        if (isDemoId(g.id) || !validRecordId(g.id)) continue;
+        const { id, ...rest } = g;
+        out[`group:${id}`] = stripUndefined({ ...rest });
+      }
+      for (const c of state.chores) {
+        if (isDemoId(c.id) || !validRecordId(c.id)) continue;
+        const { id, ...rest } = c;
+        out[`chore:${id}`] = stripUndefined({ ...rest });
+      }
+      for (const cl of state.choreLogs) {
+        if (isDemoId(cl.id) || !validRecordId(cl.id)) continue;
+        const { id, ...rest } = cl;
+        out[`chorelog:${id}`] = stripUndefined({ ...rest });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        financeStore.set((cur): FinanceData => {
+          const plans = new Map(cur.plans.map((x) => [x.memberId, x]));
+          const paid = new Map(cur.paid.map((x) => [`${x.memberId}:${x.period}`, x]));
+          const expenses = new Map(cur.expenses.map((x) => [x.id, x]));
+          const groups = new Map((cur.groups ?? []).map((x) => [x.id, x]));
+          const chores = new Map(cur.chores.map((x) => [x.id, x]));
+          const choreLogs = new Map(cur.choreLogs.map((x) => [x.id, x]));
+
+          for (const p of cur.paid) {
+            if (!isDemoId(p.memberId) && removedSet.has(safeRecordKey('paid', `${p.memberId}:${p.period}`))) {
+              paid.delete(`${p.memberId}:${p.period}`);
+            }
+          }
+          for (const id of removedSet) {
+            if (id.startsWith('plan:') && !isDemoId(id.slice(5))) plans.delete(id.slice(5));
+            else if (id.startsWith('expense:') && !isDemoId(id.slice(8))) expenses.delete(id.slice(8));
+            else if (id.startsWith('group:') && !isDemoId(id.slice(6))) groups.delete(id.slice(6));
+            else if (id.startsWith('chore:') && !isDemoId(id.slice(6))) chores.delete(id.slice(6));
+            else if (id.startsWith('chorelog:') && !isDemoId(id.slice(9))) choreLogs.delete(id.slice(9));
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (id.startsWith('plan:') && typeof rec.memberId === 'string') {
+              plans.set(rec.memberId, rec as unknown as AllowancePlan);
+            } else if (id.startsWith('paid:') && typeof rec.memberId === 'string' && typeof rec.period === 'string') {
+              paid.set(`${rec.memberId}:${rec.period}`, rec as unknown as AllowanceDue);
+            } else if (id.startsWith('expense:')) {
+              const eid = id.slice(8);
+              expenses.set(eid, { ...(rec as unknown as Omit<Expense, 'id'>), id: eid });
+            } else if (id.startsWith('group:')) {
+              const gid = id.slice(6);
+              groups.set(gid, { ...(rec as unknown as Omit<ExpenseGroup, 'id'>), id: gid });
+            } else if (id.startsWith('chore:')) {
+              const cid = id.slice(6);
+              chores.set(cid, { ...(rec as unknown as Omit<ChoreTask, 'id'>), id: cid });
+            } else if (id.startsWith('chorelog:')) {
+              const clid = id.slice(9);
+              choreLogs.set(clid, { ...(rec as unknown as Omit<ChoreCompletion, 'id'>), id: clid });
+            }
+          }
+
+          return {
+            plans: [...plans.values()],
+            paid: [...paid.values()],
+            expenses: [...expenses.values()],
+            groups: [...groups.values()],
+            chores: [...chores.values()],
+            choreLogs: [...choreLogs.values()],
+          };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return financeStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 16. Meds (Medikamente & Einnahmen; Anzeige-Einstellungen bleiben lokal) ─ */
+
+function createMedsAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = medsStore.get();
+      for (const m of state.medications) {
+        if (isDemoId(m.id) || !validRecordId(m.id)) continue;
+        const { id, ...rest } = m;
+        out[`med:${id}`] = stripUndefined({ ...rest });
+      }
+      for (const l of state.logs) {
+        if (isDemoId(l.id) || isDemoId(l.medId) || !validRecordId(l.id)) continue;
+        const { id, ...rest } = l;
+        out[`log:${id}`] = stripUndefined({ ...rest });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        medsStore.set((cur): MedsState => {
+          const medications = new Map(cur.medications.map((x) => [x.id, x]));
+          const logs = new Map(cur.logs.map((x) => [x.id, x]));
+
+          for (const id of removedSet) {
+            if (id.startsWith('med:') && !isDemoId(id.slice(4))) medications.delete(id.slice(4));
+            else if (id.startsWith('log:') && !isDemoId(id.slice(4))) logs.delete(id.slice(4));
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (id.startsWith('med:')) {
+              const mid = id.slice(4);
+              medications.set(mid, { ...(rec as unknown as Omit<Medication, 'id'>), id: mid });
+            } else if (id.startsWith('log:')) {
+              const lid = id.slice(4);
+              logs.set(lid, { ...(rec as unknown as Omit<MedLog, 'id'>), id: lid });
+            }
+          }
+
+          return { ...cur, medications: [...medications.values()], logs: [...logs.values()] };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return medsStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 17. Training (Trainingsplan, Workouts & Gewicht) ───────────────────── */
+
+function createTrainingAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = trainingStore.get();
+      for (const p of state.plan) {
+        if (isDemoId(p.id) || !validRecordId(p.id)) continue;
+        const { id, ...rest } = p;
+        out[`plan:${id}`] = stripUndefined({ kind: 'plan', ...rest });
+      }
+      for (const l of state.logs) {
+        if (isDemoId(l.id) || !validRecordId(l.id)) continue;
+        const { id, ...rest } = l;
+        out[`log:${id}`] = stripUndefined({ kind: 'log', ...rest });
+      }
+      for (const w of state.weights) {
+        if (w.memberId && isDemoId(w.memberId)) continue;
+        out[safeRecordKey('weight', `${w.date}:${w.memberId ?? 'all'}`)] = stripUndefined({ kind: 'weight', ...w });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        trainingStore.set((cur): TrainingState => {
+          const plan = new Map(cur.plan.map((x) => [x.id, x]));
+          const logs = new Map(cur.logs.map((x) => [x.id, x]));
+          const weights = new Map(cur.weights.map((x) => [`${x.date}:${x.memberId ?? 'all'}`, x]));
+
+          for (const w of cur.weights) {
+            if (removedSet.has(safeRecordKey('weight', `${w.date}:${w.memberId ?? 'all'}`))) {
+              weights.delete(`${w.date}:${w.memberId ?? 'all'}`);
+            }
+          }
+          for (const id of removedSet) {
+            if (id.startsWith('plan:') && !isDemoId(id.slice(5))) plan.delete(id.slice(5));
+            else if (id.startsWith('log:') && !isDemoId(id.slice(4))) logs.delete(id.slice(4));
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (rec.kind === 'plan' && id.startsWith('plan:')) {
+              const pid = id.slice(5);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              plan.set(pid, { ...(rest as unknown as Omit<WorkoutPlanItem, 'id'>), id: pid });
+            } else if (rec.kind === 'log' && id.startsWith('log:')) {
+              const lid = id.slice(4);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              logs.set(lid, { ...(rest as unknown as Omit<WorkoutLog, 'id'>), id: lid });
+            } else if (rec.kind === 'weight' && typeof rec.date === 'string') {
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              const entry = rest as unknown as WeightEntry;
+              weights.set(`${entry.date}:${entry.memberId ?? 'all'}`, entry);
+            }
+          }
+
+          return { plan: [...plan.values()], logs: [...logs.values()], weights: [...weights.values()] };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return trainingStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
 export function createDomainStoreAdapters(): DomainStoreAdapters {
   const adapters: DomainStoreAdapters = {
     members: createMembersAdapter(),
@@ -585,8 +1502,18 @@ export function createDomainStoreAdapters(): DomainStoreAdapters {
     meals: createMealsAdapter(),
     birthdays: createBirthdaysAdapter(),
     school: createSchoolAdapter(),
+    waste: createWasteAdapter(),
+    prepping: createPreppingAdapter(),
+    flatshare: createFlatshareAdapter(),
+    games: createGamesAdapter(),
+    weather: createWeatherAdapter(),
+    departures: createDeparturesAdapter(),
+    study: createStudyAdapter(),
+    timer: createTimerAdapter(),
+    finance: createFinanceAdapter(),
+    meds: createMedsAdapter(),
+    training: createTrainingAdapter(),
   };
-  // Sanity assertion that every extended domain has an adapter
   for (const d of EXTENDED_SYNC_DOMAINS) {
     if (!adapters[d]) throw Error(`Missing domain adapter for ${d}`);
   }

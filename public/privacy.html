@@ -180,12 +180,13 @@
           <li>
             <strong>Familienverbindung (optional, eigenes Firebase-Projekt):</strong> Wenn du die Familienverbindung mit einem eigenen
             Firebase-Projekt aktivierst, kommuniziert HomeWally direkt mit Google Firebase Authentication (anonyme Geräte-ID) und Cloud
-            Firestore in deinem Projekt. Standardmäßig wird nur die gemeinsame Einkaufsliste synchronisiert; optional kann der Admin
-            einzelne weitere Bereiche freigeben (Familienmitglieder ohne Fotos, Aufgaben, eigene Termine inkl. Serien/Zeitzonen, Essensplan,
-            Geburtstage, Schule). Es gibt keine zentrale HomeWally-Datenbank und keine Ende-zu-Ende-Verschlüsselung: Projektinhaber und
-            freigegebene Familiengeräte können geteilte Inhalte lesen. Fotos, Gesundheitsdaten (Medikamente, Zyklus, Training), Finanzdaten,
-            externe Kalenderlinks, Kaufhäufigkeiten und API-Schlüssel bleiben dauerhaft lokal. Bereits lokal geladene oder exportierte
-            Kopien müssen auf jedem Gerät separat entfernt werden.
+            Firestore in deinem Projekt. Alle auf einem verbundenen Gerät aktiven Familien-Wapps synchronisieren automatisch denselben
+            Familienstand (Einkaufsliste, Familienmitglieder ohne Fotos, Aufgaben, eigene Termine inkl. Serien/Zeitzonen, Essensplan,
+            Geburtstage, Schule, Müllkalender, Vorrat, WG, Spiele-Bestenlisten, Wetter-Orte, Abfahrten, Studium, Timer-Sitzungen, Finanzen,
+            Medikamente und Training). Es gibt keine zentrale HomeWally-Datenbank und keine Ende-zu-Ende-Verschlüsselung: Projektinhaber und
+            freigegebene Familiengeräte können geteilte Inhalte lesen. Zyklus-Daten, Fotos &amp; Foto-Avatare, App-Launcher,
+            Geräteeinstellungen, externe Kalenderlinks, Kaufhäufigkeiten und API-Schlüssel bleiben dauerhaft lokal. Bereits lokal geladene
+            oder exportierte Kopien müssen auf jedem Gerät separat entfernt werden.
           </li>
           <li>
             <strong>Demodaten (optional):</strong> Wenn du die Demo-Familie lädst, werden Beispielbilder von
@@ -285,11 +286,12 @@
           <li>
             <strong>Family connection (optional, own Firebase project):</strong> If you enable the family connection with your family’s own
             Firebase project, HomeWally communicates directly with Google Firebase Authentication (anonymous device ID) and Cloud Firestore
-            in your project. By default only the shared shopping list syncs; the admin may individually enable additional areas (family
-            members without photos, to-dos, local events including series/time zones, meal plan, birthdays, school). There is no central
-            HomeWally server and no end-to-end encryption: the project owner and approved family devices can read shared records. Photos,
-            health data (medications, cycle, training), finances, external calendar links, purchase history, and API keys remain strictly
-            local. Already downloaded or exported copies must be deleted separately on each device.
+            in your project. All family Wapps enabled on a connected device automatically share the same household state (shopping list,
+            family members without photos, to-dos, local events including series/time zones, meal plan, birthdays, school, waste, prepping,
+            flatshare, game scores, weather places, departures, study, timer sessions, finances, medications, and training). There is no
+            central HomeWally server and no end-to-end encryption: the project owner and approved family devices can read shared records.
+            Cycle data, photos &amp; photo avatars, app launcher, device settings, external calendar links, purchase history, and API keys
+            remain strictly local. Already downloaded or exported copies must be deleted separately on each device.
           </li>
           <li>
             <strong>Demo Data (optional):</strong> Loading the optional demo family fetches sample photos from <code>picsum.photos</code>.

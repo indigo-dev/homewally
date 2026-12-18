@@ -1,9 +1,27 @@
 // Multi-domain offline journal & conflict engine for HomeWally Milestone 3 family domains.
 // Zero React dependencies; works identically in Node tests, browsers, and Capacitor WebViews.
 
-export const EXTENDED_DOMAINS = Object.freeze(['members', 'todos', 'localEvents', 'meals', 'birthdays', 'school']);
+export const EXTENDED_DOMAINS = Object.freeze([
+  'members',
+  'todos',
+  'localEvents',
+  'meals',
+  'birthdays',
+  'school',
+  'waste',
+  'prepping',
+  'flatshare',
+  'games',
+  'weather',
+  'departures',
+  'study',
+  'timer',
+  'finance',
+  'meds',
+  'training',
+]);
 export const ALL_SYNC_DOMAINS = Object.freeze(['shopping', ...EXTENDED_DOMAINS]);
-export const EXCLUDED_DOMAINS = Object.freeze(['photos', 'meds', 'cycle', 'training', 'finance', 'calendars', 'voice', 'launcher']);
+export const EXCLUDED_DOMAINS = Object.freeze(['cycle', 'photos', 'calendars', 'voice', 'launcher']);
 
 const RECORD_ID_RE = /^[a-zA-Z0-9:_-]{1,96}$/;
 const leaseMs = 30000;
