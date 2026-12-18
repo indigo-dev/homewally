@@ -16,4 +16,10 @@ it('restricts private builds to their own host and excludes demos and regular re
   }
   expect(familyHost('family', true, 'web', 'http://127.0.0.1:5197', false)).toBe('emulator');
   expect(familyHost('family-guest', true, 'web', 'http://127.0.0.1:5199', false)).toBe('guest');
+  expect(familyHost('native', false, 'ios', 'capacitor://localhost', false)).toBe('regular');
+  expect(familyHost('native', false, 'ios', 'https://localhost', false)).toBe('regular');
+  expect(familyHost('native', false, 'ios', 'capacitor://localhost', true)).toBe('off');
+  expect(familyHost('windows', false, 'windows', 'https://homewally.local', false)).toBe('regular');
+  expect(familyHost('windows', false, 'windows', 'https://homewally.local', true)).toBe('off');
+  expect(familyHost('windows', false, 'windows', 'http://homewally.local', false)).toBe('off');
 });

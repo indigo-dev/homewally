@@ -92,7 +92,8 @@ export async function startSync(
     } catch (error) {
       if (signal.aborted) return;
       if (!online()) return emit('offline');
-      if (transient.has(error.code)) later(error.code);
+      if (error.code === 'epoch-changed') stop('epoch-changed');
+      else if (transient.has(error.code)) later(error.code);
       else stop(bound() ? 'blocked' : 'binding-changed');
     }
   }

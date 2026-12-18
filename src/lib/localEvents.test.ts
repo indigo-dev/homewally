@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
-import { expandLocalEvents, parseYmd, schoolFreeMap, schoolFreeReason, toYmd, type LocalEvent } from './localEvents';
+import {
+  expandLocalEvents,
+  isValidTimeZone,
+  parseLocalEvent,
+  parseYmd,
+  schoolFreeMap,
+  schoolFreeReason,
+  toYmd,
+  zonedInstant,
+  type LocalEvent,
+} from './localEvents';
 
 const ev = (over: Partial<LocalEvent>): LocalEvent => ({
   id: 'e1',
@@ -53,6 +63,79 @@ describe('expandLocalEvents', () => {
     const out = expandLocalEvents(items, { start: parseYmd('2026-11-01'), end: parseYmd('2026-11-20') }, new Set(['m1']));
     expect(out).toHaveLength(1);
     expect(out[0].memberIds).toEqual(['m1']);
+  });
+
+  it('supports series end date (until), skipped exdates, and single-occurrence overrides', () => {
+    const series = ev({
+      id: 'w1',
+      title: 'Klavier',
+      date: '2026-11-03',
+      allDay: false,
+      startTime: '15:00',
+      endTime: '15:45',
+      repeat: 'weekly',
+      until: '2026-11-24',
+      exdates: ['2026-11-10'],
+      overrides: {
+        '2026-11-17': { title: 'Klavier (verschoben)', date: '2026-11-18', startTime: '17:00', endTime: '17:45' },
+      },
+    });
+    const out = expandLocalEvents([series], { start: new Date(2026, 10, 1), end: new Date(2026, 11, 5) });
+    expect(out.map((e) => [e.occurrenceDate, toYmd(e.start), e.title, e.start.getHours()])).toEqual([
+      ['2026-11-03', '2026-11-03', 'Klavier', 15],
+      ['2026-11-17', '2026-11-18', 'Klavier (verschoben)', 17],
+      ['2026-11-24', '2026-11-24', 'Klavier', 15],
+    ]);
+  });
+
+  it('computes exact UTC instants across DST transitions and different IANA time zones', () => {
+    expect(isValidTimeZone('Europe/Berlin')).toBe(true);
+    expect(isValidTimeZone('Invalid/Zone')).toBe(false);
+
+    // Europe/Berlin: 2026-03-28 15:00 is CET (UTC+1 -> 14:00Z); 2026-03-29 15:00 is CEST (UTC+2 -> 13:00Z)
+    expect(zonedInstant(2026, 3, 28, 15, 0, 'Europe/Berlin').toISOString()).toBe('2026-03-28T14:00:00.000Z');
+    expect(zonedInstant(2026, 3, 29, 15, 0, 'Europe/Berlin').toISOString()).toBe('2026-03-29T13:00:00.000Z');
+    // America/New_York: 2026-07-15 10:00 is EDT (UTC-4 -> 14:00Z)
+    expect(zonedInstant(2026, 7, 15, 10, 0, 'America/New_York').toISOString()).toBe('2026-07-15T14:00:00.000Z');
+
+    const weeklyAcrossDst = ev({
+      id: 'dst',
+      title: 'Musikschule',
+      date: '2026-03-22',
+      allDay: false,
+      startTime: '15:00',
+      endTime: '16:00',
+      timeZone: 'Europe/Berlin',
+      repeat: 'weekly',
+    });
+    const out = expandLocalEvents([weeklyAcrossDst], { start: new Date('2026-03-20T00:00:00Z'), end: new Date('2026-04-02T00:00:00Z') });
+    expect(out.map((e) => e.start.toISOString())).toEqual(['2026-03-22T14:00:00.000Z', '2026-03-29T13:00:00.000Z']);
+  });
+
+  it('parses and mutates exceptions and overrides while remaining backward-compatible with older records', async () => {
+    const legacy = parseLocalEvent({
+      id: 'old',
+      title: 'Alt',
+      date: '2026-11-01',
+      allDay: false,
+      startTime: '09:00',
+      repeat: 'weekly',
+      memberIds: ['m1'],
+    });
+    expect(legacy).toMatchObject({ id: 'old', repeat: 'weekly' });
+    expect(legacy?.timeZone).toBeUndefined();
+    expect(legacy?.until).toBeUndefined();
+    expect(legacy?.exdates).toBeUndefined();
+
+    vi.resetModules();
+    vi.stubGlobal('localStorage', fakeStorage());
+    const mod = await import('./localEvents');
+    mod.upsertLocalEvent(ev({ id: 'ser', repeat: 'weekly', date: '2026-11-03' }));
+    mod.addLocalEventException('ser', '2026-11-10');
+    expect(mod.localEvents.get()[0].exdates).toEqual(['2026-11-10']);
+    mod.upsertLocalEventOverride('ser', '2026-11-10', { title: 'Sondertermin' });
+    expect(mod.localEvents.get()[0].exdates).toBeUndefined();
+    expect(mod.localEvents.get()[0].overrides).toEqual({ '2026-11-10': { title: 'Sondertermin' } });
   });
 });
 

@@ -482,3 +482,16 @@ it('keeps large restocks private without blocking the other pilot items', async 
   expect((await journal.view()).rows.bread.qty).toBe(2);
   journal.close();
 });
+
+it('reports epoch, active count and tombstone count in journal diagnostics', async () => {
+  const { open } = fixture();
+  const journal = await open({ epoch: 2 });
+  await journal.sync();
+  await journal.enqueue('add', 'milk');
+  await journal.enqueue('add', 'bread');
+  await journal.sync();
+  await journal.enqueue('check', 'bread');
+  await journal.sync();
+  expect((await journal.view()).diagnostics).toEqual({ epoch: 2, active: 1, tombstones: 1, totalRows: 2 });
+  journal.close();
+});

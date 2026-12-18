@@ -1,5 +1,6 @@
 import { capabilities } from './platform';
 import { saveTextFile } from './launcher';
+import { hasWindowsBridge, windowsSaveTextFile } from './windowsBridge';
 
 type TextSavePicker = (options: { suggestedName: string; types: { accept: Record<string, string[]> }[] }) => Promise<FileSystemFileHandle>;
 
@@ -7,6 +8,9 @@ type TextSavePicker = (options: { suggestedName: string; types: { accept: Record
 export async function saveTextDocument(fileName: string, mimeType: string, content: () => string): Promise<boolean> {
   if (capabilities.nativeFilePicker) {
     return saveTextFile(fileName, content(), mimeType);
+  }
+  if (hasWindowsBridge()) {
+    return windowsSaveTextFile(fileName, content(), mimeType);
   }
 
   const fileWindow = window as Window & { showSaveFilePicker?: TextSavePicker };

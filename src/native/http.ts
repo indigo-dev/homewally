@@ -1,5 +1,6 @@
 import { CapacitorHttp } from '@capacitor/core';
 import { capabilities } from './platform';
+import { hasWindowsBridge, windowsNativeRequest } from './windowsBridge';
 
 interface RequestOptions {
   url: string;
@@ -12,9 +13,14 @@ interface RequestOptions {
 
 /** Host transport only. Browser relay selection and service-specific errors stay with callers. */
 export async function nativeRequest(method: 'get' | 'post', options: RequestOptions): Promise<{ status: number; data: unknown }> {
-  if (!capabilities.nativeHttp) throw new Error('Native HTTP unavailable');
-  const { status, data } = await CapacitorHttp[method](options);
-  return { status, data };
+  if (capabilities.nativeHttp) {
+    const { status, data } = await CapacitorHttp[method](options);
+    return { status, data };
+  }
+  if (hasWindowsBridge()) {
+    return windowsNativeRequest(method, options);
+  }
+  throw new Error('Native HTTP unavailable');
 }
 
 /**

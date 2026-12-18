@@ -45,9 +45,13 @@ export async function inspectEmulator(directory) {
   if (config.nextPageToken || config.documents?.length !== 1 || !config.documents[0].name.endsWith('/config/family')) throw Error('data');
   const fields = config.documents[0].fields;
   const admin = fields.adminUid?.stringValue;
+  const rawEpoch = fields.epoch?.integerValue;
+  const parsedEpoch = typeof rawEpoch === 'string' && /^[1-9][0-9]*$/.test(rawEpoch) ? Number(rawEpoch) : NaN;
+  const allowedConfigKeys = new Set(['adminUid', 'epoch', 'schema', 'minProtocol', 'templateVersion', 'enabledDomains']);
   if (
-    Object.keys(fields).length !== 5 ||
-    fields.epoch?.integerValue !== String(spec.epoch) ||
+    !Object.keys(fields).every((k) => allowedConfigKeys.has(k)) ||
+    !Number.isSafeInteger(parsedEpoch) ||
+    parsedEpoch < spec.epoch ||
     fields.schema?.integerValue !== String(spec.schema) ||
     fields.minProtocol?.integerValue !== String(spec.minProtocol) ||
     fields.templateVersion?.integerValue !== String(spec.version)

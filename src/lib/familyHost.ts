@@ -4,7 +4,9 @@ export function familyHost(mode: string, dev: boolean, host: Platform, origin: s
   if (
     !dev &&
     ((host === 'web' && mode === 'production' && origin.startsWith('https://')) ||
-      (host === 'android' && mode === 'native' && origin === 'https://localhost'))
+      (host === 'android' && mode === 'native' && origin === 'https://localhost') ||
+      (host === 'ios' && mode === 'native' && (origin === 'capacitor://localhost' || origin === 'https://localhost')) ||
+      (host === 'windows' && mode === 'windows' && origin === 'https://homewally.local'))
   )
     return 'regular';
   if (host === 'android') return mode === 'family-android' && origin === 'https://localhost' ? 'guest' : 'off';

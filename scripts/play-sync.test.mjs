@@ -37,6 +37,9 @@ describe('Play Store metadata & privacy policy', () => {
     expect(html).toContain('id="en"');
     expect(html).toContain('io.github.indigodev.homewally');
     expect(html).toContain('FOREGROUND_SERVICE_MICROPHONE');
+    expect(html).toContain('CAMERA');
+    expect(html).toContain('Familienverbindung');
+    expect(html).toContain('Family connection');
   });
 
   it('enables R8 mapping and native debug symbols in Android release builds with JNI keep rules', () => {

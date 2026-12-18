@@ -304,6 +304,9 @@ export async function openJournal(device, { storage = globalThis.indexedDB, now 
             draft(state, id),
           ]),
         );
+        const confirmedValues = Object.values(state.rows);
+        const active = confirmedValues.filter((r) => r?.state === 'active').length;
+        const tombstones = confirmedValues.filter((r) => r?.state === 'removed').length;
         return {
           joined: state.joined === true,
           row: rows[itemId],
@@ -315,6 +318,7 @@ export async function openJournal(device, { storage = globalThis.indexedDB, now 
           conflicts,
           role: state.role,
           seq: state.seq,
+          diagnostics: { epoch, active, tombstones, totalRows: confirmedValues.length },
         };
       }, 'readonly'),
     enqueue: (type, itemId = 'milk', qty) =>

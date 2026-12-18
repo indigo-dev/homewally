@@ -66,7 +66,7 @@ export default defineConfig(({ mode }) => {
         name: 'family-test-runtime',
         resolveId(id) {
           if (id === 'virtual:family-runtime')
-            return family || mode === 'production' || mode === 'native'
+            return family || mode === 'production' || mode === 'native' || mode === 'windows'
               ? join(process.cwd(), 'backends/firebase/browser.mjs')
               : '\0family-disabled';
         },

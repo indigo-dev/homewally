@@ -18,8 +18,8 @@ function write(path, fields, currentDocument) {
   return { update: { name: root + '/' + path, fields }, currentDocument };
 }
 const admin = (active) => ({ active: { booleanValue: active }, role: { stringValue: 'admin' } });
-const config = (uid) => ({
-  epoch: { integerValue: '1' },
+const config = (uid, epoch = 1) => ({
+  epoch: { integerValue: String(epoch) },
   adminUid: { stringValue: uid },
   schema: { integerValue: '1' },
   minProtocol: { integerValue: '1' },
@@ -29,13 +29,18 @@ export async function provision(image, previousUid = null) {
   const uid = scanCode(image, 'owner');
   const writes = [write('devices/' + uid, admin(true), { exists: false })];
   let guard = { exists: false };
+  let epoch = 1;
   if (previousUid !== null) {
     const current = await ownerRequest('/config/family');
     const old = current.fields.adminUid.stringValue;
-    if (old !== previousUid || old === uid || current.fields.epoch.integerValue !== '1') throw Error('Unexpected admin or epoch');
+    const rawEpoch = current.fields.epoch?.integerValue;
+    const parsedEpoch = typeof rawEpoch === 'string' && /^[1-9][0-9]*$/.test(rawEpoch) ? Number(rawEpoch) : NaN;
+    if (old !== previousUid || old === uid || !Number.isSafeInteger(parsedEpoch) || parsedEpoch < 1)
+      throw Error('Unexpected admin or epoch');
+    epoch = parsedEpoch;
     guard = { updateTime: current.updateTime };
     writes.push(write('devices/' + old, admin(false), { exists: true }));
   }
-  writes.push(write('config/family', config(uid), guard));
+  writes.push(write('config/family', config(uid, epoch), guard));
   await ownerRequest(':commit', { writes });
 }

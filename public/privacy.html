@@ -178,6 +178,16 @@
             neuen JSON-Sicherungen. Ältere Sicherungen können Codes enthalten.
           </li>
           <li>
+            <strong>Familienverbindung (optional, eigenes Firebase-Projekt):</strong> Wenn du die Familienverbindung mit einem eigenen
+            Firebase-Projekt aktivierst, kommuniziert HomeWally direkt mit Google Firebase Authentication (anonyme Geräte-ID) und Cloud
+            Firestore in deinem Projekt. Standardmäßig wird nur die gemeinsame Einkaufsliste synchronisiert; optional kann der Admin
+            einzelne weitere Bereiche freigeben (Familienmitglieder ohne Fotos, Aufgaben, eigene Termine inkl. Serien/Zeitzonen, Essensplan,
+            Geburtstage, Schule). Es gibt keine zentrale HomeWally-Datenbank und keine Ende-zu-Ende-Verschlüsselung: Projektinhaber und
+            freigegebene Familiengeräte können geteilte Inhalte lesen. Fotos, Gesundheitsdaten (Medikamente, Zyklus, Training), Finanzdaten,
+            externe Kalenderlinks, Kaufhäufigkeiten und API-Schlüssel bleiben dauerhaft lokal. Bereits lokal geladene oder exportierte
+            Kopien müssen auf jedem Gerät separat entfernt werden.
+          </li>
+          <li>
             <strong>Demodaten (optional):</strong> Wenn du die Demo-Familie lädst, werden Beispielbilder von
             <code>picsum.photos</code> geladen.
           </li>
@@ -194,6 +204,10 @@
           <li>
             <strong>Standort (<code>ACCESS_COARSE_LOCATION</code> / <code>ACCESS_FINE_LOCATION</code>):</strong>
             Optional für Wetter und Abfahrten bei Nutzung der Standortfunktion. Keine laufende Ortung im Hintergrund.
+          </li>
+          <li>
+            <strong>Kamera (<code>CAMERA</code>, optional):</strong> Ausschließlich beim Scannen eines Familien-Einladungs-QR-Codes. Die
+            Kamerabilder werden nur im Arbeitsspeicher des Geräts ausgewertet und weder gespeichert noch übertragen.
           </li>
           <li>
             <strong>Installierte Apps &amp; Deinstallation (<code>REQUEST_DELETE_PACKAGES</code>):</strong> HomeWally listet Apps für den
@@ -269,6 +283,15 @@
             codes.
           </li>
           <li>
+            <strong>Family connection (optional, own Firebase project):</strong> If you enable the family connection with your family’s own
+            Firebase project, HomeWally communicates directly with Google Firebase Authentication (anonymous device ID) and Cloud Firestore
+            in your project. By default only the shared shopping list syncs; the admin may individually enable additional areas (family
+            members without photos, to-dos, local events including series/time zones, meal plan, birthdays, school). There is no central
+            HomeWally server and no end-to-end encryption: the project owner and approved family devices can read shared records. Photos,
+            health data (medications, cycle, training), finances, external calendar links, purchase history, and API keys remain strictly
+            local. Already downloaded or exported copies must be deleted separately on each device.
+          </li>
+          <li>
             <strong>Demo Data (optional):</strong> Loading the optional demo family fetches sample photos from <code>picsum.photos</code>.
           </li>
         </ul>
@@ -283,6 +306,10 @@
           <li>
             <strong>Location (<code>ACCESS_COARSE_LOCATION</code> / <code>ACCESS_FINE_LOCATION</code>):</strong> Optional for weather and
             departures when using location features. No continuous background tracking.
+          </li>
+          <li>
+            <strong>Camera (<code>CAMERA</code>, optional):</strong> Used solely to scan a family invitation QR code. Camera frames are
+            processed exclusively in memory on your device and are never stored or uploaded.
           </li>
           <li>
             <strong>Installed Apps &amp; Uninstall (<code>REQUEST_DELETE_PACKAGES</code>):</strong> HomeWally lists apps for the launcher.

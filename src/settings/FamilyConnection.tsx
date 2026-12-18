@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Modal, useModalClose } from '../components/Modal';
 import { t } from '../i18n';
 import { BUILTIN } from '../lib/shopping';
+import { SYNC_DOMAINS } from '../lib/familyDomains';
 import { regularFamily, guestPilot, cloudPilot, pilot, usePilot } from '../lib/familyPilot';
 import './familyConnection.css';
 
@@ -22,6 +23,13 @@ export function FamilyConnection() {
   const [rescan, setRescan] = useState(false);
   const [camera, setCamera] = useState(false);
   const [project, setProject] = useState('');
+  const [copiedUid, setCopiedUid] = useState(false);
+  const copyUid = (uid: string) => {
+    void navigator.clipboard?.writeText(uid).then(() => {
+      setCopiedUid(true);
+      setTimeout(() => setCopiedUid(false), 1800);
+    });
+  };
   const close = () => {
     if (s.preview || s.exit || s.restore) void pilot('cancel');
     setCamera(false);
@@ -34,8 +42,23 @@ export function FamilyConnection() {
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [role, setRole] = useState('reader');
   const status = s.status === 'binding-changed' || s.status === 'sequence-conflict' ? 'blocked' : s.status;
+  const privacyNotice = (
+    <section className="family-note">
+      <strong>{t('familyPilot.privacyTitle')}</strong>
+      <p className="muted">{t('familyPilot.privacyNote')}</p>
+      <p className="muted">{t('familyPilot.costNote')}</p>
+    </section>
+  );
+  const uidDisplay = (uid: string) => (
+    <div className="family-id-row">
+      <code>{uid}</code>
+      <button type="button" className="btn small" onClick={() => copyUid(uid)}>
+        {t(copiedUid ? 'familyPilot.copiedId' : 'familyPilot.copyId')}
+      </button>
+    </div>
+  );
   const button = (
-    action: Exclude<Parameters<typeof pilot>[0], 'boot' | 'changeRole' | 'reset' | 'cancel' | 'request' | 'restore'>,
+    action: Exclude<Parameters<typeof pilot>[0], 'boot' | 'changeRole' | 'reset' | 'cancel' | 'request' | 'restore' | 'toggleDomain'>,
     arg?: unknown,
     primary = false,
   ) => (
@@ -110,7 +133,11 @@ export function FamilyConnection() {
               {guestPilot && s.project && <p>{t('familyPilot.destination', { project: s.project })}</p>}
               {cloudPilot && s.project && <p>{t('familyPilot.verified', { project: s.project })}</p>}
               <strong role="status" data-status={status} data-pending={s.pending}>
-                {status === 'synced' && (s.pending || s.saving) ? t('familyPilot.transferring') : t(`familyPilot.${status}`)}{' '}
+                {status === 'synced' && (s.pending || s.saving)
+                  ? t('familyPilot.transferring')
+                  : status === 'epoch-changed'
+                    ? t('familyPilot.epochChanged')
+                    : t(`familyPilot.${status}`)}{' '}
                 {s.role && s.role !== status && ' · ' + t(`familyPilot.${s.role}`)}
               </strong>
               {s.saving && <p>{t('familyPilot.saving')}</p>}
@@ -166,6 +193,7 @@ export function FamilyConnection() {
                       <>
                         {regularFamily && s.ownerSetup && !s.uid ? (
                           <section>
+                            {privacyNotice}
                             {button('enroll', undefined, true)}
                             {button('clearProject')}
                           </section>
@@ -174,6 +202,7 @@ export function FamilyConnection() {
                         ) : s.scanned ? (
                           <section>
                             <p>{t('familyPilot.consent')}</p>
+                            {privacyNotice}
                             {button('join', undefined, true)}
                             {button('dropScan')}
                           </section>
@@ -189,7 +218,7 @@ export function FamilyConnection() {
                             {regularFamily && s.ownerSetup && s.uid && !s.code && (
                               <section>
                                 <p>{t('familyPilot.cloudOwner')}</p>
-                                <code>{s.uid}</code>
+                                {uidDisplay(s.uid)}
                               </section>
                             )}
                             {s.code && (
@@ -270,10 +299,55 @@ export function FamilyConnection() {
                             {button('backup')}
                           </>
                         )}
+                        {status === 'epoch-changed' && button('reconnectEpoch', undefined, true)}
                         {s.role && (
                           <details>
                             <summary>{t('familyPilot.identifier')}</summary>
-                            <code>{s.uid}</code>
+                            {uidDisplay(s.uid)}
+                          </details>
+                        )}
+                        {s.role && s.diagnostics && (
+                          <details>
+                            <summary>{t('familyPilot.diagnostics')}</summary>
+                            <p className="family-diag">
+                              {t('familyPilot.diagEpoch', {
+                                epoch: s.diagnostics.epoch,
+                                active: s.diagnostics.active,
+                                tombstones: s.diagnostics.tombstones,
+                              })}
+                            </p>
+                            <p className="muted">{t('familyPilot.tombstoneHint')}</p>
+                          </details>
+                        )}
+                        {s.role && (
+                          <details>
+                            <summary>{t('familyPilot.areasTitle')}</summary>
+                            <p className="muted">{t('familyPilot.areasHint')}</p>
+                            <div className="family-areas">
+                              {SYNC_DOMAINS.map((dom) => {
+                                const enabled = dom === 'shopping' || (s.enabledDomains ?? ['shopping']).includes(dom);
+                                const canToggle = s.role === 'admin' && dom !== 'shopping';
+                                return (
+                                  <div key={dom} className="family-area-row">
+                                    <span>{t(`familyPilot.areas.${dom}`)}</span>
+                                    {canToggle ? (
+                                      <button
+                                        type="button"
+                                        className={`btn small${enabled ? ' primary' : ''}`}
+                                        aria-pressed={enabled}
+                                        data-pilot={`domain-${dom}`}
+                                        onClick={() => void pilot('toggleDomain', dom)}
+                                      >
+                                        {t(enabled ? 'familyPilot.areaOn' : 'familyPilot.areaOff')}
+                                      </button>
+                                    ) : (
+                                      <strong className="muted">{t(enabled ? 'familyPilot.areaOn' : 'familyPilot.areaOff')}</strong>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <p className="muted">{t('familyPilot.areasExcluded')}</p>
                           </details>
                         )}
                         {s.role === 'admin' && !s.qr && (

@@ -84,6 +84,17 @@ const reasons = {
   unknown: ['Unvollständiger oder widersprüchlicher Zustand. Einrichtung prüfen.', 'Incomplete or inconsistent state. Review setup.'],
 };
 
+const cloudModes = [
+  'cloud-read',
+  'cloud-plan',
+  'cloud-apply',
+  'cloud-upgrade',
+  'cloud-compact',
+  'cloud-teardown',
+  'cloud-admin',
+  'cloud-recover',
+];
+
 async function main() {
   let lang = 0;
   const t = (pair) => pair[lang];
@@ -110,11 +121,26 @@ async function main() {
         cloudCases.join(' | ') +
         '\nnpm run backend:setup -- --cloud-read --project PROJECT_ID --number PROJECT_NUMBER --region ' +
         region +
-        ' [--app-id APP_ID] [--lang de|en]',
+        ' [--app-id APP_ID] [--lang de|en]' +
+        '\nnpm run backend:setup -- --cloud-plan|--cloud-apply|--cloud-upgrade|--cloud-compact|--cloud-teardown --project PROJECT_ID --number PROJECT_NUMBER --region ' +
+        region +
+        ' [--app-id APP_ID] [--config-out FILE] [--dry-run] [--lang de|en]' +
+        '\nnpm run backend:setup -- --cloud-admin|--cloud-recover --project PROJECT_ID --number PROJECT_NUMBER --app-id APP_ID --region ' +
+        region +
+        ' [--lang de|en]',
     );
   try {
     const options = {
       'cloud-read': { type: 'boolean' },
+      'cloud-plan': { type: 'boolean' },
+      'cloud-apply': { type: 'boolean' },
+      'cloud-upgrade': { type: 'boolean' },
+      'cloud-compact': { type: 'boolean' },
+      'cloud-teardown': { type: 'boolean' },
+      'cloud-admin': { type: 'boolean' },
+      'cloud-recover': { type: 'boolean' },
+      'dry-run': { type: 'boolean' },
+      'config-out': { type: 'string' },
       number: { type: 'string' },
       'app-id': { type: 'string' },
       'cloud-sim': { type: 'string' },
@@ -127,28 +153,54 @@ async function main() {
     };
     const { values, tokens } = parseArgs({ options, tokens: true });
     lang = values.lang === 'en' ? 1 : 0;
-    console.log(
-      t(
-        values['cloud-read']
-          ? ['Firebase · Lesende Cloud-Prüfung', 'Firebase · Read-only cloud check']
-          : values.local
-            ? messages.local
-            : messages.title,
-      ),
-    );
+    const activeCloudModes = cloudModes.filter((m) => values[m]);
+    const banner =
+      activeCloudModes.length === 1
+        ? {
+            'cloud-read': ['Firebase · Lesende Cloud-Prüfung', 'Firebase · Read-only cloud check'],
+            'cloud-plan': ['Firebase · Einrichtungsvorschau (lesend)', 'Firebase · Setup preview (read-only)'],
+            'cloud-apply': ['Firebase · Geprüfte Einrichtung', 'Firebase · Verified cloud setup'],
+            'cloud-upgrade': ['Firebase · Versioniertes Regel-Upgrade', 'Firebase · Versioned rules upgrade'],
+            'cloud-compact': ['Firebase · Epochen-Verdichtung (Löschmarkierungen)', 'Firebase · Epoch compaction (tombstones)'],
+            'cloud-teardown': ['Firebase · Kontrollierter Rückbau', 'Firebase · Controlled teardown'],
+            'cloud-admin': ['Firebase · Erstes Admin-Gerät freigeben', 'Firebase · Approve first admin device'],
+            'cloud-recover': ['Firebase · Admin-Wiederherstellung', 'Firebase · Admin recovery'],
+          }[activeCloudModes[0]]
+        : values.local
+          ? messages.local
+          : messages.title;
+    console.log(t(banner));
     if (!['de', 'en'].includes(values.lang) || new Set(tokens.map((token) => token.name)).size !== tokens.length) throw Error();
     if (values.help) {
       usage();
       return 0;
     }
     let { scenario = 'empty', project: target, region: location } = values;
-    if (values['cloud-read']) {
+    if (activeCloudModes.length > 1) throw Error();
+    if (activeCloudModes.length === 1) {
+      const mode = activeCloudModes[0];
       if (values.local !== undefined || values.scenario !== undefined || values['cloud-sim'] !== undefined || location !== region)
         throw Error();
-      const { liveReport } = await import('./cloud-report.mjs');
-      return await liveReport({ project: target, number: values.number, region: location, appId: values['app-id'] }, lang);
+      if (values['config-out'] !== undefined && mode !== 'cloud-apply') throw Error();
+      if (values['dry-run'] && !['cloud-apply', 'cloud-upgrade', 'cloud-compact', 'cloud-teardown'].includes(mode)) throw Error();
+      const cloudTarget = { project: target, number: values.number, region: location, appId: values['app-id'] };
+      const { validCloudTarget } = await import('./cloud-rest.mjs');
+      if (!validCloudTarget(cloudTarget)) throw Error();
+      const report = await import('./cloud-report.mjs');
+      if (mode === 'cloud-read') return await report.liveReport(cloudTarget, lang);
+      if (mode === 'cloud-plan') return await report.planReport(cloudTarget, lang);
+      if (mode === 'cloud-apply')
+        return await report.applyReport(cloudTarget, { configOut: values['config-out'], dryRun: Boolean(values['dry-run']) }, lang);
+      if (mode === 'cloud-upgrade') return await report.upgradeReport(cloudTarget, { dryRun: Boolean(values['dry-run']) }, lang);
+      if (mode === 'cloud-compact') return await report.compactReport(cloudTarget, { dryRun: Boolean(values['dry-run']) }, lang);
+      if (mode === 'cloud-teardown') return await report.teardownReport(cloudTarget, { dryRun: Boolean(values['dry-run']) }, lang);
+      if (mode === 'cloud-admin' || mode === 'cloud-recover') {
+        if (!values['app-id']) throw Error();
+        return await report.adminActionReport(cloudTarget, mode === 'cloud-recover', lang);
+      }
     }
-    if (values.number !== undefined || values['app-id'] !== undefined) throw Error();
+    if (values.number !== undefined || values['app-id'] !== undefined || values['config-out'] !== undefined || values['dry-run'])
+      throw Error();
     if (values['cloud-sim'] !== undefined) {
       if (values.local !== undefined || values.scenario !== undefined || !cloudCases.includes(values['cloud-sim'])) throw Error();
       const { cloudReport } = await import('./cloud-report.mjs');

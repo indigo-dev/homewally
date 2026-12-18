@@ -49,6 +49,73 @@
     white-space: normal;
     height: auto;
   }
+  .family-body :is(input:not([type='file']), select) {
+    padding: 10px 14px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .family-body :is(input:not([type='file']), select):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-color: var(--accent);
+  }
+  .family-note {
+    background: var(--surface-2);
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+  .family-id-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .family-id-row code {
+    flex: 1 1 180px;
+    min-width: 0;
+    word-break: break-all;
+    padding: 8px 10px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+  }
+  .family-diag {
+    font-weight: 600;
+  }
+  .family-areas {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .family-area-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+  }
+  .family-body details {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .family-body details summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .family-body * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
   .family-body video {
     width: 100%;
     max-height: 42dvh;

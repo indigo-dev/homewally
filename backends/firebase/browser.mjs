@@ -1,3 +1,4 @@
+import { ALL_SYNC_DOMAINS, EXTENDED_DOMAINS } from './domain-sync.mjs';
 import { decodeInvitation, webConfig } from './invitation.mjs';
 import { approvedCode, readImage, renderInvitation, submitRequest } from './pairing.mjs';
 import { connectBrowserDevice } from './pilot.mjs';
@@ -43,7 +44,8 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
     release = undefined;
     update({ active: false });
   };
-  const stopped = () => ['blocked', 'binding-changed', 'revoked', 'sequence-conflict', 'disconnect', 'stopped'].includes(status);
+  const stopped = () =>
+    ['blocked', 'binding-changed', 'revoked', 'sequence-conflict', 'epoch-changed', 'disconnect', 'stopped'].includes(status);
   function publish(next) {
     snapshot = next;
     listeners.forEach((fn) => fn());
@@ -54,10 +56,13 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
     const current = await session.view();
     if (token !== version || stopped() || saving) return;
     view = current;
+    const enabledDomains = device?.readEnabledDomains ? await device.readEnabledDomains().catch(() => ['shopping']) : ['shopping'];
     update({
       role: view.role,
       joined: view.joined,
       pending: view.pending,
+      diagnostics: view.diagnostics,
+      enabledDomains,
       conflicts: view.conflicts.map((id) => ({
         id,
         label: view.rows[id]?.label,
@@ -193,6 +198,8 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
       status,
       uid: null,
       devices: null,
+      diagnostics: null,
+      enabledDomains: null,
       joined: false,
       blocked: false,
       role: null,
@@ -247,6 +254,24 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
       await revoke(device, uid);
       await actions.devices();
     },
+    async toggleDomain(domain) {
+      if (view?.role !== 'admin' || !EXTENDED_DOMAINS.includes(domain) || !device?.setEnabledDomains) throw Error('Not allowed');
+      const current = await device.readEnabledDomains();
+      const set = new Set(current.filter((d) => ALL_SYNC_DOMAINS.includes(d)));
+      set.add('shopping');
+      const needsMembers = ['todos', 'localEvents', 'meals', 'school'];
+      if (set.has(domain)) {
+        set.delete(domain);
+        if (domain === 'members') {
+          for (const dep of needsMembers) set.delete(dep);
+        }
+      } else {
+        set.add(domain);
+        if (needsMembers.includes(domain)) set.add('members');
+      }
+      const next = await device.setEnabledDomains([...set]);
+      update({ enabledDomains: next });
+    },
     async scan(input) {
       if (!guestPilot || session) throw Error('Unexpected invitation');
       const text = typeof input === 'string' ? input : readImage(await pixels(input));
@@ -282,10 +307,33 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
           if (code !== expected) throw Error('Invitation changed');
         }
       }
+      if (device.readConfigEpoch) {
+        const serverEpoch = await device.readConfigEpoch();
+        if (serverEpoch !== device.epoch) {
+          device.rebindEpoch(serverEpoch);
+          await device.disconnect();
+          device = await connectBrowserDevice({ enroll: false, config, epoch: serverEpoch });
+        }
+      }
       if ((await device.shoppingSnapshot()).revoked) throw Error('Not approved');
       await start();
       localStorage.setItem('fc.family.pilot.ready', device.uid);
       update({ code: null });
+    },
+    async reconnectEpoch() {
+      if (!device?.readConfigEpoch) throw Error('Unavailable');
+      const serverEpoch = await device.readConfigEpoch();
+      if (session) {
+        await session.close();
+        session = undefined;
+      } else {
+        await device.disconnect();
+      }
+      device.rebindEpoch(serverEpoch);
+      device = await connectBrowserDevice({ enroll: false, config, epoch: serverEpoch });
+      status = 'loading';
+      update({ blocked: false, status: 'loading', diagnostics: null });
+      await start();
     },
     async invite() {
       invitation = await invite(device);

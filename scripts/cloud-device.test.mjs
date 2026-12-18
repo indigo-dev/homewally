@@ -66,6 +66,7 @@ it('resumes only the bound project, web app and epoch and never silently re-enro
   expect(() => open(null)).toThrow();
   for (const patch of [{ appId: undefined }, { appId: 'other' }, { projectId: 'other' }, { epoch: 2 }, { uid: null }, { uid: '' }])
     expect(() => open({ ...original, ...patch })).toThrow();
+  expect(expectedDevice({ ...original, epoch: 2 }, false, target.project, target.appId, 2)).toBe(uid);
   expect(expectedDevice({ ...original, appId: undefined }, false, target.project, undefined)).toBe(uid);
 });
 

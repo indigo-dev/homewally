@@ -1,15 +1,21 @@
 rules_version = '2';
-// One household, protocol 1, catalog and explicitly shared named items.
+// One household, protocol 1, dynamic epoch, shopping + explicitly enabled Milestone 3 domains.
 service cloud.firestore {
   match /databases/{database}/documents {
     function device() {
       return get(/databases/$(database)/documents/devices/$(request.auth.uid)).data;
     }
+    function family() {
+      return get(/databases/$(database)/documents/config/family).data;
+    }
     function active() {
       return request.auth != null && exists(/databases/$(database)/documents/devices/$(request.auth.uid))
         && device().active == true
         && device().role in ['reader', 'editor', 'admin']
-        && get(/databases/$(database)/documents/config/family).data.epoch == 1;
+        && family().epoch is int && family().epoch >= 1;
+    }
+    function currentEpoch(ep) {
+      return ep == string(family().epoch);
     }
     function editor() {
       return active() && device().role in ['editor', 'admin'];
@@ -17,16 +23,16 @@ service cloud.firestore {
     function own(uid) {
       return request.auth != null && uid == request.auth.uid;
     }
-    function nextSeq(uid, seq) {
-      let path = /databases/$(database)/documents/epochs/1/cursors/$(uid);
+    function nextSeq(ep, uid, seq) {
+      let path = /databases/$(database)/documents/epochs/$(ep)/cursors/$(uid);
       return seq is int && (exists(path) ? seq == get(path).data.seq + 1 : seq == 1);
     }
     function catalog(id) {
       return id in ['milk','apples','bread','bananas','pears','grapes','strawberries','blueberries','oranges','mandarins','lemons','kiwis','melon','pineapple','avocado','tomatoes','cucumber','peppers','lettuce','potatoes','sweetpotatoes','onions','garlic','carrots','kohlrabi','cauliflower','broccoli','zucchini','mushrooms','corn','herbs','toast','rolls','chocrolls','croissants','pretzels','crispbread','wraps','lfmilk','yogurt','quark','butter','saltbutter','cheeseslices','gouda','creamcheese','mozzarella','parmesan','cream','eggs','pudding','salami','mortadella','liverwurst','teewurst','ham','mince','chicken','schnitzel','sausages','salmon','pasta','rice','flour','sugar','salt','pepper','oil','vinegar','bakingpowder','tomatosauce','broth','ketchup','mustard','oats','lentils','muesli','cornflakes','honey','jam','nutella','cocoa','corny','chocolate','cookies','gummies','chips','popcorn','espresso','coffee','tea','water','smallwater','applespritzer','applejuice','orangejuice','cola','sprite','fanta','sodastream','beer','wine','pizza','fries','fishsticks','frozenveg','icecream','toothpaste','kidstoothpaste','toothbrushes','shampoo','showergel','conditioner','soap','deo','cottonbuds','cottonpads','sunscreen','plasters','razor','toiletpaper','tissues','kitchenroll','dishsoap','dishtabs','detergent','softener','bins','foil','bakingpaper','sponges','cleaner','batteries'] || id.matches('f-[a-f0-9]{32}');
     }
-    function validRow(row,id) {
+    function validRow(ep, row, id) {
       let uid = request.auth.uid;
-      let cursor = getAfter(/databases/$(database)/documents/epochs/1/cursors/$(uid));
+      let cursor = getAfter(/databases/$(database)/documents/epochs/$(ep)/cursors/$(uid));
       return row.keys().hasOnly(['kind','generation','revision','createdRevision','state','qty','addedAt','updatedAt','writer','seq','label'])
         && (id.matches('f-[a-f0-9]{32}')
           ? (row.kind == 'named' && (row.state == 'removed' ? !('label' in row) : (row.label is string && row.label.size() >= 1 && row.label.size() <= 80)))
@@ -34,7 +40,7 @@ service cloud.firestore {
         && row.generation is string && row.generation.size() == 36
         && row.writer == uid && row.updatedAt == request.time && row.qty is int
         && row.revision is int && row.createdRevision is int
-        && nextSeq(uid, row.seq) && cursor != null
+        && nextSeq(ep, uid, row.seq) && cursor != null
         && cursor.data.itemId == id && cursor.data.seq == row.seq && cursor.data.revision == row.revision;
     }
     function fresh(row, rev) {
@@ -49,15 +55,12 @@ service cloud.firestore {
         && ((row.state == 'removed' && row.qty == 0)
           || (row.state == 'active' && row.qty != old.qty && row.qty >= 1 && row.qty <= 99));
     }
-    function validCursor(uid, c) {
-      let row = getAfter(/databases/$(database)/documents/epochs/1/shopping/$(c.itemId)).data;
+    function validCursor(ep, uid, c) {
+      let row = getAfter(/databases/$(database)/documents/epochs/$(ep)/shopping/$(c.itemId)).data;
       return c.keys().hasOnly(['seq','actionId','itemId','revision'])
         && catalog(c.itemId) && c.actionId is string && c.actionId.size() == 36
-        && c.revision is int && nextSeq(uid,c.seq)
+        && c.revision is int && nextSeq(ep, uid, c.seq)
         && row.writer == uid && row.seq == c.seq && row.revision == c.revision;
-    }
-    function family() {
-      return get(/databases/$(database)/documents/config/family).data;
     }
     function admin() {
       return active() && device().role == 'admin' && family().adminUid == request.auth.uid;
@@ -109,21 +112,72 @@ service cloud.firestore {
           || ((admin() || own(uid)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
             && request.resource.data.active == false));
     }
+    function validDomain(d) {
+      return d in ['members', 'todos', 'localEvents', 'meals', 'birthdays', 'school'];
+    }
+    function domainEnabled(d) {
+      return 'enabledDomains' in family() && family().enabledDomains is list && d in family().enabledDomains;
+    }
+    function validRecordId(id) {
+      return id.matches('^[a-zA-Z0-9:_-]{1,96}$') && !id.matches('^demo-.*');
+    }
+    function nextDomainSeq(ep, uid, seq) {
+      let path = /databases/$(database)/documents/epochs/$(ep)/domainCursors/$(uid);
+      return seq is int && (exists(path) ? seq == get(path).data.seq + 1 : seq == 1);
+    }
+    function validDomainRow(ep, d, row, id) {
+      let uid = request.auth.uid;
+      let cursor = getAfter(/databases/$(database)/documents/epochs/$(ep)/domainCursors/$(uid));
+      return row.keys().hasOnly(['generation','revision','state','payload','updatedAt','writer','seq'])
+        && row.generation is string && row.generation.size() == 36
+        && row.writer == uid && row.updatedAt == request.time
+        && row.revision is int && row.revision >= 1
+        && ((row.state == 'active' && row.payload is map && row.payload.size() <= 40)
+          || (row.state == 'removed' && !('payload' in row)))
+        && nextDomainSeq(ep, uid, row.seq) && cursor != null
+        && cursor.data.domain == d && cursor.data.recordId == id && cursor.data.seq == row.seq && cursor.data.revision == row.revision;
+    }
+    function validDomainCursor(ep, uid, c) {
+      let row = getAfter(/databases/$(database)/documents/epochs/$(ep)/domains/$(c.domain)/records/$(c.recordId)).data;
+      return c.keys().hasOnly(['seq','actionId','domain','recordId','revision'])
+        && validDomain(c.domain) && validRecordId(c.recordId)
+        && c.actionId is string && c.actionId.size() == 36
+        && c.revision is int && nextDomainSeq(ep, uid, c.seq)
+        && row.writer == uid && row.seq == c.seq && row.revision == c.revision;
+    }
     match /config/family {
       allow get: if active();
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabledDomains'])
+        && request.resource.data.enabledDomains is list
+        && request.resource.data.enabledDomains.size() <= 7
+        && request.resource.data.enabledDomains.hasOnly(['shopping','members','todos','localEvents','meals','birthdays','school']);
     }
-    match /epochs/1/shopping/{id} {
-      allow list: if active();
-      allow get: if catalog(id) && active();
-      allow create: if catalog(id) && editor() && validRow(request.resource.data,id) && fresh(request.resource.data, 1);
-      allow update: if catalog(id) && editor() && validRow(request.resource.data,id)
+    match /epochs/{ep}/shopping/{id} {
+      allow list: if active() && currentEpoch(ep);
+      allow get: if catalog(id) && active() && currentEpoch(ep);
+      allow create: if catalog(id) && editor() && currentEpoch(ep) && validRow(ep, request.resource.data, id) && fresh(request.resource.data, 1);
+      allow update: if catalog(id) && editor() && currentEpoch(ep) && validRow(ep, request.resource.data, id)
         && (change(resource.data, request.resource.data)
           || (resource.data.state == 'removed' && request.resource.data.generation != resource.data.generation
-            && fresh(request.resource.data,resource.data.revision + 1)));
+            && fresh(request.resource.data, resource.data.revision + 1)));
     }
-    match /epochs/1/cursors/{uid} {
-      allow get: if own(uid) && active();
-      allow create, update: if own(uid) && editor() && validCursor(uid,request.resource.data);
+    match /epochs/{ep}/cursors/{uid} {
+      allow get: if own(uid) && active() && currentEpoch(ep);
+      allow create, update: if own(uid) && editor() && currentEpoch(ep) && validCursor(ep, uid, request.resource.data);
+    }
+    match /epochs/{ep}/domains/{domain}/records/{id} {
+      allow list, get: if active() && currentEpoch(ep) && validDomain(domain) && domainEnabled(domain);
+      allow create: if editor() && currentEpoch(ep) && validDomain(domain) && domainEnabled(domain)
+        && validRecordId(id) && validDomainRow(ep, domain, request.resource.data, id)
+        && request.resource.data.state == 'active' && request.resource.data.revision == 1;
+      allow update: if editor() && currentEpoch(ep) && validDomain(domain) && domainEnabled(domain)
+        && validRecordId(id) && validDomainRow(ep, domain, request.resource.data, id)
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+    match /epochs/{ep}/domainCursors/{uid} {
+      allow get: if own(uid) && active() && currentEpoch(ep);
+      allow create, update: if own(uid) && editor() && currentEpoch(ep) && validDomainCursor(ep, uid, request.resource.data);
     }
   }
 }

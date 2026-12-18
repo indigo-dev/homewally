@@ -18,9 +18,12 @@ type Status =
   | 'revoked'
   | 'conflict'
   | 'binding-changed'
-  | 'sequence-conflict';
+  | 'sequence-conflict'
+  | 'epoch-changed';
 interface State {
   devices?: { uid: string; role: ShoppingRole; active: boolean }[];
+  diagnostics?: { epoch: number; active: number; tombstones: number; totalRows: number } | null;
+  enabledDomains?: string[] | null;
   ownerSetup?: boolean;
   scanned?: boolean;
   project?: string;
@@ -94,6 +97,8 @@ type Action =
   | 'acceptCopy'
   | 'exit'
   | 'disconnect'
+  | 'reconnectEpoch'
+  | 'toggleDomain'
   | 'cancel'
   | 'boot';
 let run: ((action: Action, arg?: unknown) => Promise<void>) | undefined;

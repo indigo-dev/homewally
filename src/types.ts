@@ -130,6 +130,10 @@ export interface CalEvent {
   calendarIds?: string[];
   /** id of the LocalEvent when this event comes from the local family calendar */
   localId?: string;
+  /** original occurrence date (YYYY-MM-DD) for repeating local events */
+  occurrenceDate?: string;
+  /** optional IANA timezone identifier for timed local events (e.g. 'Europe/Berlin') */
+  timeZone?: string;
   /** local all-day event marking a school-free day (e.g. movable holiday, teacher outing) for its members */
   schoolFree?: boolean;
   /** id of the Birthday when this event comes from the Birthdays Mini-App */

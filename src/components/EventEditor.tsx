@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RECURRENCES, type LocalEvent, type Recurrence } from '../lib/localEvents';
+import { localTimeZone, RECURRENCES, type LocalEvent, type Recurrence } from '../lib/localEvents';
 import { newBirthday, type Birthday } from '../lib/birthdays';
 import { fmt } from '../lib/dates';
 import { useStore } from '../store';
@@ -112,7 +112,11 @@ export function EventEditor({
   const [allDay, setAllDay] = useState(initial.allDay);
   const [startTime, setStartTime] = useState(initial.startTime ?? '15:00');
   const [endTime, setEndTime] = useState(initial.endTime ?? plusOneHour(initial.startTime ?? '15:00'));
+  const [timeZone, setTimeZone] = useState(initial.timeZone ?? localTimeZone());
   const [repeat, setRepeat] = useState<Recurrence>(initial.repeat);
+  const [until, setUntil] = useState(initial.until ?? '');
+  const [exdates, setExdates] = useState<string[]>(initial.exdates ?? []);
+  const [newExdate, setNewExdate] = useState('');
   const [memberIds, setMemberIds] = useState<string[]>(() => {
     const valid = initial.memberIds.filter((id) => members.some((m) => m.id === id));
     return valid.length ? valid : members.map((m) => m.id);
@@ -234,7 +238,11 @@ export function EventEditor({
       allDay,
       startTime: allDay ? undefined : startTime,
       endTime: allDay ? undefined : endTime > startTime ? endTime : plusOneHour(startTime),
+      timeZone: allDay ? undefined : timeZone || localTimeZone(),
       repeat,
+      until: repeat !== 'none' && until && until >= date ? until : undefined,
+      exdates: repeat !== 'none' && exdates.length ? [...new Set(exdates)].sort() : undefined,
+      overrides: repeat !== 'none' ? initial.overrides : undefined,
       memberIds,
       schoolFree: undefined,
       location: trimmedLoc || undefined,
@@ -508,6 +516,74 @@ export function EventEditor({
                 ))}
               </div>
             </div>
+
+            {repeat !== 'none' && (
+              <div className="event-editor-grid">
+                <label className="event-field">
+                  <span>{t('calendar.local.untilLabel')}</span>
+                  <input type="date" value={until} min={date} onChange={(e) => setUntil(e.target.value)} />
+                </label>
+                <div className="event-field">
+                  <span>{t('calendar.local.skipDateLabel')}</span>
+                  <div className="event-time-select">
+                    <input type="date" value={newExdate} min={date} onChange={(e) => setNewExdate(e.target.value)} />
+                    <button
+                      type="button"
+                      className="btn small"
+                      disabled={!newExdate || exdates.includes(newExdate)}
+                      onClick={() => {
+                        if (newExdate && !exdates.includes(newExdate)) {
+                          setExdates([...exdates, newExdate].sort());
+                          setNewExdate('');
+                        }
+                      }}
+                    >
+                      {t('calendar.local.skipDateAdd')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {repeat !== 'none' && exdates.length > 0 && (
+              <div className="event-editor-members">
+                {exdates.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className="chip"
+                    title={t('calendar.local.skipDateRemove')}
+                    onClick={() => setExdates(exdates.filter((x) => x !== d))}
+                  >
+                    {d} ✕
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {!allDay && (
+              <label className="event-field">
+                <span>{t('calendar.local.timeZoneLabel')}</span>
+                <select value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+                  {[
+                    ...new Set([
+                      localTimeZone(),
+                      timeZone,
+                      'Europe/Berlin',
+                      'Europe/Vienna',
+                      'Europe/Zurich',
+                      'Europe/London',
+                      'America/New_York',
+                      'UTC',
+                    ]),
+                  ].map((tz) => (
+                    <option key={tz} value={tz}>
+                      {tz}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <label className="event-field">
               <span>{t('calendar.local.locationLabel')}</span>

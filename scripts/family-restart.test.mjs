@@ -125,3 +125,12 @@ it('keeps offline changes until membership is checked on reconnect and clears th
   expect(device.applyShopping).not.toHaveBeenCalled();
   await session.close();
 });
+
+it('stops cleanly with epoch-changed when the backend advances the data epoch', async () => {
+  const { start, device, wait } = fixture();
+  device.shoppingSnapshot.mockRejectedValueOnce(error('epoch-changed'));
+  const session = await start();
+  await wait('epoch-changed');
+  expect(device.applyShopping).not.toHaveBeenCalled();
+  await session.close();
+});

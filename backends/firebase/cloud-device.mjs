@@ -16,7 +16,7 @@ export async function verifiedProject(target) {
   const result = await inspectCloud(
     target,
     restReader(target, async () => token),
-    { live: true, timeout: 60000 },
+    { live: true, timeout: 60000, allowHigherEpoch: true },
   );
   if (!['partial', 'match'].includes(result.status) || !result.checked.includes('collections')) throw Error('inventory');
   const root = 'projects/' + target.project;

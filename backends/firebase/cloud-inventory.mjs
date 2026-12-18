@@ -1,4 +1,4 @@
-import { template } from './template.mjs';
+import { classifyRules, template } from './template.mjs';
 
 // This module only consumes projected metadata. No SDK, transport, credentials or write operations.
 export const readPermissions = Object.freeze([
@@ -19,9 +19,27 @@ function requireCheck(ok, code = 'incomplete') {
   if (!ok) throw new Block(code);
 }
 
-export async function inspectCloud(target, read, { timeout = 5000, live = false } = {}) {
+export async function inspectCloud(
+  target,
+  read,
+  { timeout = 5000, live = false, allowUpgradeableRules = false, allowHigherEpoch = false, detailed = false } = {},
+) {
   const checked = [];
   const notes = [];
+  const details = {
+    hasApp: false,
+    appId: null,
+    authConfigured: false,
+    anonymousEnabled: false,
+    hasDatabase: false,
+    releaseName: null,
+    rulesetName: null,
+    rulesState: 'none',
+    rulesVersion: null,
+    rulesHash: null,
+    collections: [],
+    config: null,
+  };
   let section = 'project';
   const controller = new AbortController();
   let timer;
@@ -104,21 +122,23 @@ export async function inspectCloud(target, read, { timeout = 5000, live = false 
     );
     next('apps');
     const apps = await list('apps');
-    requireCheck(
-      apps.length === 0 ||
-        (apps.length === 1 &&
-          target.appId !== undefined &&
-          apps[0]?.name === parent + '/webApps/' + target.appId &&
-          apps[0].appId === target.appId &&
-          apps[0].platform === 'WEB' &&
-          apps[0].state === 'ACTIVE'),
-      'foreign',
-    );
+    const singleWebApp =
+      apps.length === 1 &&
+      apps[0]?.platform === 'WEB' &&
+      apps[0].state === 'ACTIVE' &&
+      typeof apps[0].appId === 'string' &&
+      apps[0].name === parent + '/webApps/' + apps[0].appId;
+    requireCheck(apps.length === 0 || (singleWebApp && target.appId !== undefined && apps[0].appId === target.appId), 'foreign');
+    if (apps.length === 1) {
+      details.hasApp = true;
+      details.appId = apps[0].appId;
+    }
     next('auth');
     const auth = await get('auth');
     const noAuth = live && auth.notConfigured === true && auth.name === parent + '/config' && Object.keys(auth).length === 2;
     if (noAuth) notes.push('noAuth');
     else {
+      details.authConfigured = true;
       requireCheck(
         auth.name === parent + '/config' &&
           typeof auth.signIn?.anonymous?.enabled === 'boolean' &&
@@ -134,6 +154,7 @@ export async function inspectCloud(target, read, { timeout = 5000, live = false 
       }
     }
     const anonymous = !noAuth && auth.signIn.anonymous.enabled;
+    details.anonymousEnabled = anonymous;
     next('database');
     const db = parent + '/databases/' + spec.database.id;
     const databases = await list('databases');
@@ -146,31 +167,54 @@ export async function inspectCloud(target, read, { timeout = 5000, live = false 
           !databases[0].deleteTime),
       'database',
     );
+    details.hasDatabase = databases.length === 1;
     next('rules');
     const releases = await list('releases');
-    requireCheck(releases.length === databases.length, 'rules');
+    const firestoreReleases = releases.filter((r) => r?.name === parent + '/releases/cloud.firestore');
+    requireCheck(
+      allowUpgradeableRules
+        ? releases.length <= databases.length && firestoreReleases.length === releases.length
+        : releases.length === databases.length,
+      'rules',
+    );
     let configured = false;
     if (databases.length) {
-      const release = releases[0];
-      const name = release?.rulesetName;
-      requireCheck(
-        release?.name === parent + '/releases/cloud.firestore' &&
-          typeof name === 'string' &&
-          name.startsWith(parent + '/rulesets/') &&
-          /^[a-zA-Z0-9_-]+$/.test(name.slice((parent + '/rulesets/').length)),
-        'rules',
-      );
-      const rules = await get('ruleset', { name });
-      const files = rules.source?.files;
-      requireCheck(
-        rules.name === name &&
-          Array.isArray(files) &&
-          files.length === 1 &&
-          files[0]?.name === 'firestore.rules' &&
-          typeof files[0].content === 'string' &&
-          files[0].content.replaceAll('\r\n', '\n') === contents[1],
-        'rules',
-      );
+      if (releases.length) {
+        const release = releases[0];
+        const name = release?.rulesetName;
+        requireCheck(
+          release?.name === parent + '/releases/cloud.firestore' &&
+            typeof name === 'string' &&
+            name.startsWith(parent + '/rulesets/') &&
+            /^[a-zA-Z0-9_-]+$/.test(name.slice((parent + '/rulesets/').length)),
+          'rules',
+        );
+        details.releaseName = release.name;
+        details.rulesetName = name;
+        const rules = await get('ruleset', { name });
+        const files = rules.source?.files;
+        requireCheck(
+          rules.name === name &&
+            Array.isArray(files) &&
+            files.length === 1 &&
+            files[0]?.name === 'firestore.rules' &&
+            typeof files[0].content === 'string',
+          'rules',
+        );
+        const classification = classifyRules(files[0].content, contents[1]);
+        details.rulesState = classification.state;
+        details.rulesHash = classification.hash;
+        details.rulesVersion = classification.version ?? null;
+        requireCheck(
+          classification.state === 'current' ||
+            (allowUpgradeableRules && (classification.state === 'upgradeable' || classification.state === 'locked')),
+          'rules',
+        );
+        if (classification.state === 'upgradeable') notes.push('rulesUpgrade');
+        if (classification.state === 'locked') notes.push('rulesLocked');
+      } else {
+        details.rulesState = 'none';
+      }
       next('indexes');
       const desired = JSON.parse(contents[2]);
       requireCheck(!desired.indexes.length && !desired.fieldOverrides.length, 'indexes');
@@ -185,32 +229,50 @@ export async function inspectCloud(target, read, { timeout = 5000, live = false 
           collections.every((id) => ['config', 'devices', 'epochs', 'invites'].includes(id)),
         'foreign',
       );
+      details.collections = collections;
       if (collections.length) {
         requireCheck(collections.includes('config') && collections.includes('devices'), 'foreign');
         next('version');
         const name = db + '/documents/config/family';
         const expected = { schema: spec.schema, epoch: spec.epoch, minProtocol: spec.minProtocol, templateVersion: spec.version };
         const doc = await get('config', { name, mask: Object.keys(expected) });
+        const validInt = (raw) => typeof raw === 'string' && /^[1-9][0-9]*$/.test(raw);
+        const parsedEpoch = validInt(doc.fields?.epoch?.integerValue) ? Number(doc.fields.epoch.integerValue) : NaN;
         requireCheck(
           doc.name === name &&
             object(doc.fields) &&
             Object.keys(doc.fields).length === Object.keys(expected).length &&
-            Object.entries(expected).every(([key, v]) => doc.fields[key]?.integerValue === String(v)),
+            doc.fields.schema?.integerValue === String(expected.schema) &&
+            doc.fields.minProtocol?.integerValue === String(expected.minProtocol) &&
+            doc.fields.templateVersion?.integerValue === String(expected.templateVersion) &&
+            (allowHigherEpoch ? Number.isSafeInteger(parsedEpoch) && parsedEpoch >= expected.epoch : parsedEpoch === expected.epoch),
           'version',
         );
+        details.config = {
+          schema: spec.schema,
+          minProtocol: spec.minProtocol,
+          templateVersion: spec.version,
+          epoch: parsedEpoch,
+        };
         configured = true;
       }
     }
     next('consistency');
-    requireCheck((!anonymous || apps.length === 1) && (!databases.length || anonymous), 'inconsistent');
+    requireCheck((!anonymous || apps.length === 1) && (!databases.length || anonymous || allowUpgradeableRules), 'inconsistent');
     checked.push(section);
-    return { status: !apps.length ? 'empty' : configured ? 'match' : 'partial', checked, ...(notes.length ? { notes } : {}) };
+    return {
+      status: !apps.length ? 'empty' : configured && details.rulesState === 'current' ? 'match' : 'partial',
+      checked,
+      ...(notes.length ? { notes } : {}),
+      ...(detailed ? { details } : {}),
+    };
   } catch (error) {
     return {
       status: 'blocked',
       checked,
       section,
       ...(notes.length ? { notes } : {}),
+      ...(detailed ? { details } : {}),
       reason: error instanceof Block ? error.message : 'unavailable',
     };
   } finally {

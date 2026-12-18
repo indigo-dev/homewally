@@ -1,6 +1,15 @@
 # HomeWally · Familiensynchronisation
 
-Stand 18.12.2026 · Privater Plattformtest mit PWA und Android · [Backend und Gerätefreigabe](backend.md) · [Roadmap](roadmap.md)
+Stand 18.12.2026 · Meilenstein 3 umgesetzt · [Backend und Gerätefreigabe](backend.md) · [Roadmap](roadmap.md)
+
+## Meilenstein 3 · Weitere Familienbereiche
+
+Stand 18.12.2026 · [Domänenmodell & Personenbindung](../src/lib/familyDomains.ts) · [Multi-Bereichs-Journal](../backends/firebase/domain-sync.mjs) · [Termin-Serien & Zeitzonen](../src/lib/localEvents.ts) · [Tests](../src/lib/familyDomains.test.ts) · [Journaltests](../scripts/family-domains-journal.test.mjs)
+
+- **Stabile Personenzuordnung getrennt vom Geräterecht:** Familienmitglieder (`members`) tragen stabile `personId`s ohne Bezug zu Firebase-Auth-UIDs oder Geräterollen (`reader`/`editor`/`admin`). Foto-Avatare (`avatar.type === 'image'`) werden beim Abgleich entfernt und bleiben ausschließlich lokal. Das Entfernen einer Person bereinigt Referenzen bereichsspezifisch (Aufgaben bleiben unzugeordnet, Termine streichen die Person inkl. Ausnahmen, Essensplan leert `cookMemberId`, kindbezogene Stundenpläne erhalten eine Löschmarkierung), ohne jemals eine Geräteberechtigung zu entziehen.
+- **Eigene Termine mit Serien, Ausnahmen und Zeitzonen:** `LocalEvent` unterstützt Serien-Enddatum (`until`), ausgelassene Termine (`exdates`), Einzeltermin-Überschreibungen (`overrides`) sowie IANA-Zeitzonen (`timeZone`) mit exakter Sommer-/Winterzeit-Berechnung über `Intl.DateTimeFormat`. Externe ICS-Kalender bleiben strikt ausgeschlossen.
+- **Gesonderte Bereichsfreigabe:** Standardmäßig ist nur `shopping` aktiv. Der Admin schaltet `members`, `todos`, `localEvents`, `meals`, `birthdays` und `school` in **Einstellungen → Familie → Familienverbindung → Freigegebene Familienbereiche** einzeln frei (personenabhängige Bereiche aktivieren automatisch `members`). Firestore-Regeln `v1.2` erzwingen serverseitig die Allowlist (`config/family.enabledDomains`) und lehnen ausgeschlossene Bereiche (Fotos, Medikamente, Zyklus, Training, Finanzen, externe Kalender) ab.
+- **Konflikte, Löschung, Export & Offlinebetrieb je Bereich:** Jeder Bereich führt ein eigenes IndexedDB-Journal (`fc.family.domains`, Schlüssel `[projectId, epoch, uid, domain]`), atomare Cursor-Fortschreibung (`epochs/{ep}/domainCursors/{uid}`), Löschmarkierungen (`state: 'removed'` ohne verbleibende Nutzdaten), konfliktfreie Parallelbearbeitung anderer Einträge, wahlweise Übernahme des Familienstands oder Re-Base des lokalen Entwurfs sowie separaten Export/Import (`homewally-family-domain` v1) ausschließlich bestätigter Einträge. Epochen-Verdichtung (`--cloud-compact`) und Rückbau (`--cloud-teardown`) umfassen auch alle aktivierten Bereichs-Unterkollektionen.
 
 ## Meilenstein 1 · Einkauf im Alltag
 
@@ -349,7 +358,7 @@ Kein Last-Write-Wins für die gesamte Liste. [Firestore behandelt konkurrierende
 5. **Konflikt.** Bei sicher festgestelltem Konflikt ohne Commit die Aktion samt abhängigen Änderungen dieses Artikels zur Entscheidung parken. Die Nummer wird erst nach bestätigtem unverändertem Cursor für den nächsten Vorgang freigegeben. Bei unklarer Netzantwort ausschließlich dieselbe Aktion erneut prüfen. Ein fachlich identischer Stand benötigt keinen weiteren Write. Spätere lokale Aktionen auf bereits bestätigte Vorgänger derselben Zeile beziehen.
 6. **Wiederaufnahme.** Bei Netzfehlern mit wachsendem Abstand und Zufallsanteil erneut versuchen, bei Rückkehr in den Vordergrund Verbindung und Rechte prüfen. Bei Quotenfehlern längere Pause mit sichtbarem Hinweis. Bei fehlender Berechtigung keine Endlosschleife. Neue Projektbindung darf nie ein altes Journal senden.
 
-**Löschungen:** Löschmarkierungen bleiben für den Piloten bestehen. Ein alter Client kann sonst eine verschwundene Zeile als erstmaliges Hinzufügen interpretieren. Die App zeigt Speicherverbrauch und Markierungen in der Diagnose. Spätere Bereinigung nur über geprüften Epochenwechsel mit neuem vollständigem Stand, gesperrten alten Schreibpfaden und bewusster Prüfung ausstehender Aktionen. Kein zeitgesteuertes Löschen allein nach Geräteuhr.
+**Löschungen:** Löschmarkierungen bleiben im regulären Betrieb bestehen, damit Offline-Clients eine verschwundene Zeile nicht als erstmaliges Hinzufügen interpretieren. Die App zeigt Epoche, aktive Artikel und Löschmarkierungen unter **Familienverbindung → Diagnose & Speicher** an. Zur Bereinigung bietet der Assistent (`--cloud-compact`) einen geprüften Epochenwechsel mit Übernahme aller aktiven Artikel in `epochs/{epoche+1}/shopping`, atomarer Epochen-Erhöhung in `config/family` (alte Schreibpfade werden durch die dynamischen Regeln sofort gesperrt) und anschließender Bereinigung der alten Epoche. Verbundene Geräte melden `epoch-changed` und verbinden sich gezielt neu. Kein zeitgesteuertes Löschen allein nach Geräteuhr.
 
 ## Sicherung, Wiederherstellung und Datenschutz
 

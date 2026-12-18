@@ -16,6 +16,10 @@ const config: CapacitorConfig = {
     // the app shows its own content behind the system bars' colours; no zoom gestures of the WebView
     allowMixedContent: false,
   },
+  ios: {
+    contentInset: 'automatic',
+    limitsNavigationsToAppBoundDomains: true,
+  },
 };
 
 export default config;

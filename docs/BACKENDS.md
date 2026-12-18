@@ -1,33 +1,239 @@
-# Eigenes Familienbackend ausprobieren
+# Eigenes Familien-Backend einrichten & betreiben
 
-Mit dem Assistenten kannst du vorab sehen, welche Schritte für ein eigenes Familienprojekt nötig wären. Die Vorschau läuft lokal und verwendet ausschließlich Beispieldaten. Sie verbindet keine Geräte und legt kein Firebase-Projekt an.
+Mit HomeWally bleibt dein Haushalt standardmäßig **100 % lokal**. Wenn du die gemeinsame Einkaufsliste zwischen mehreren Geräten (Wand-Tablet, Smartphone, PWA, Android) abgleichen möchtest, verbindest du die App direkt mit einem **eigenen Firebase-Projekt im kostenlosen Spark-Tarif**. Es gibt keine zentrale HomeWally-Datenbank und kein HomeWally-Konto.
 
-Für ein freigegebenes Projekt gibt es eine [lesende Live-Prüfung](#firebase-projekt-lesend-prüfen). Die [simulierte Cloud-Prüfung](#cloud-bestand-lokal-prüfen) zeigt, wie der Assistent Projektmetadaten und unvollständige Antworten bewertet.
+Diese Anleitung führt dich **vom komplett leeren Firebase-Projekt bis zur Kopplung von zwei Geräten**, inklusive **Geräteverwaltung**, **Admin-Wiederherstellung**, **Regel-Upgrade**, **Bereinigung alter Löschmarkierungen (Epochen-Verdichtung)**, **Kosten- und Datenschutzhinweisen**, **Umzug** und **vollständigem Rückbau**.
 
-Für den ausführbaren lokalen Test mit Vorlagendateien und Emulatoren siehe [Lokale Vorlage und geprüfte Einrichtung](#lokale-vorlage-und-geprüfte-einrichtung).
+---
+
+## Schnellstart: Vom leeren Projekt zu zwei gekoppelten Geräten
+
+### Voraussetzungen
+
+- **Node.js ab Version 22** mit `npm` (für die lokale Einrichtung über die Kommandozeile; im Alltag auf den Familiengeräten nicht nötig).
+- Ein **Google-Konto** als Projektinhaber (nur für Einrichtung, Upgrades, Wiederherstellung und Rückbau).
+- Ein **eigenes, leeres Firebase-Projekt** im kostenlosen **Spark-Tarif** (niemals ein bestehendes Projekt mit anderen Apps oder Daten verwenden; kein Abrechnungskonto verknüpfen).
+- **HTTPS** für die Web-App / PWA oder die reguläre Android-App. Die öffentliche Demo bleibt immer getrennt.
+- **Keine Dienstkontodateien (`serviceAccountKey.json`)** erzeugen oder weitergeben.
+
+### Schritt 1 · Leeres Spark-Projekt anlegen
+
+1. Öffne die [Firebase Console](https://console.firebase.google.com/) und wähle **Projekt hinzufügen**.
+2. Vergib einen Namen (z. B. `familie-einkauf`), deaktiviere optional Google Analytics und erstelle das Projekt im kostenlosen **Spark-Tarif** (kein Abrechnungskonto verknüpfen).
+3. Öffne **Projekteinstellungen → Allgemein** und notiere die **Projekt-ID** (z. B. `familie-einkauf-12345`) und die numerische **Projektnummer** (z. B. `987654321012`). Der Anzeigename genügt nicht.
+
+### Schritt 2 · Backend-Werkzeuge installieren & anmelden
+
+Im HomeWally-Verzeichnis in PowerShell (unter macOS/Linux `npm` statt `npm.cmd`):
+
+```powershell
+npm.cmd ci --prefix backends/firebase --ignore-scripts
+backends/firebase/node_modules/.bin/firebase.cmd login
+```
+
+### Schritt 3 · Bestand prüfen & Änderungsvorschau ansehen (lesend)
+
+Ersetze `PROJEKT_ID` und `PROJEKTNUMMER` durch deine Werte. Die Region der Vorlage ist Frankfurt (`europe-west3`). Dieser Befehl verändert **nichts**:
+
+```powershell
+npm.cmd run backend:setup -- --cloud-plan --project PROJEKT_ID --number PROJEKTNUMMER --region europe-west3
+```
+
+Für Englisch hänge `--lang en` an. Der Assistent prüft Projektidentität, Spark-Tarif (keine Abrechnung verknüpft), Leserechte, Apps, Anmeldeverfahren, Datenbank, Regeln, Indexe und Sammlungen und listet genau die noch fehlenden Schritte auf. Bei fremden Apps, unbekannten Regeln, verknüpfter Abrechnung oder fremden Sammlungen stoppt er sofort.
+
+### Schritt 4 · Projekt einrichten & Web-Konfiguration speichern
+
+```powershell
+npm.cmd run backend:setup -- --cloud-apply --project PROJEKT_ID --number PROJEKTNUMMER --region europe-west3 --config-out homewally-web-config.json
+```
+
+Prüfe die angezeigten Schritte und bestätige mit `APPLY`. Der Assistent führt der Reihe nach nur fehlende Schritte aus:
+
+1. Aktiviert benötigte Google-APIs (`firestore`, `firebaserules`, `identitytoolkit`) – ohne Tarifwechsel.
+2. Registriert die Web-App **HomeWally**.
+3. Aktiviert die **anonyme Geräteanmeldung** (ohne automatische 30-Tage-Löschung).
+   - *Hinweis im Spark-Tarif:* Falls Firebase die erstmalige Aktivierung von Authentication nur über die Konsole erlaubt, hält der Assistent sauber an und nennt genau diesen Schritt (**Firebase Console → Authentication → Erste Schritte → Anonym aktivieren**). Starte danach denselben `--cloud-apply`-Befehl einfach erneut (mit `--app-id APP_ID` aus der Ausgabe) – bereits fertige Schritte werden übersprungen.
+4. Legt die Firestore-Standarddatenbank (Native) in **Frankfurt (`europe-west3`)** an.
+5. Stellt sofort die geprüften, versionierten **Sicherheitsregeln** bereit (zu keinem Zeitpunkt öffentlich lesbar).
+6. Führt den automatischen **Zugriffstest** mit einem temporären anonymen Testkonto aus (Lesen und Selbstfreigabe müssen mit `PERMISSION_DENIED` scheitern; das Testkonto wird danach wieder gelöscht).
+7. Schreibt die öffentliche 3-Feld-Datei `homewally-web-config.json` (`projectId`, `appId`, `apiKey` – **keine** geheimen Schlüssel).
+
+> **Wichtig:** `homewally-web-config.json` gehört nicht in Git. Nach dem Einrichten des ersten Geräts kannst du die lokale Datei wieder löschen.
+
+### Schritt 5 · Erstes Admin-Gerät verbinden
+
+1. Öffne HomeWally auf deinem vertrauenswürdigen Hauptgerät unter **Einstellungen → Familie → Familienverbindung**.
+2. Klappe **Erstes Gerät einrichten** auf und wähle die gespeicherte Datei `homewally-web-config.json`.
+3. Prüfe die angezeigte **Projekt-ID** sowie die **Datenschutz- & Kostenhinweise** und tippe auf **Gerät einrichten**.
+4. Kopiere die angezeigte **Geräte-ID** (Knopf **ID kopieren**) und gib das Gerät im Terminal frei:
+
+```powershell
+npm.cmd run backend:setup -- --cloud-admin --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3
+```
+
+5. Vergleiche Projekt und Geräte-ID und bestätige mit `ADMIN`.
+6. Tippe in HomeWally auf **Freigabe prüfen** und bestätige den **Erstabgleich** (standardmäßig bleiben alle privaten Artikel privat; du wählst einzeln aus, falls etwas übernommen werden soll).
+
+### Schritt 6 · Zweites Gerät per QR koppeln
+
+Für das zweite Gerät (z. B. Wand-Tablet oder Smartphone) sind **weder Node.js noch eine Firebase-Anmeldung** erforderlich:
+
+1. Am Admin-Gerät unter **Einstellungen → Familie → Familienverbindung → Gerät einladen** wählen. Der QR-Code ist einmalig und 10 Minuten gültig.
+2. Am zweiten Gerät unter **Einstellungen → Familie → Familienverbindung** **QR-Code mit Kamera scannen** (oder **Einladung als PNG öffnen**) wählen.
+3. Projekt-ID sowie Datenschutz-/Kostenhinweis prüfen und **Projekt bestätigen und Zugriff anfragen** tippen.
+4. Am Admin-Gerät **Anfrage prüfen** tippen und den **10-stelligen Prüfwert** Zeichen für Zeichen auf beiden Geräten vergleichen. Bei Abweichung sofort **Einladung zurückziehen**.
+5. Rolle wählen (**Nur lesen** als Standard oder **Bearbeiten**) und **Prüfwert stimmt – freigeben** wählen.
+6. Am zweiten Gerät **Prüfwert stimmt – verbinden** tippen und den Erstabgleich bestätigen.
+
+---
 
 ## Familienverbindung im regulären Build
 
-Voraussetzung ist ein eigenes vorbereitetes Firebase-Projekt mit anonymer Anmeldung, passender Web-App und aktueller [Regelvorlage](../backends/firebase/firestore.rules). Bis zur Freigabe nur Testdaten verwenden. Die Web-App braucht HTTPS. Die Demo bleibt getrennt.
+Voraussetzung ist ein eigenes vorbereitetes Firebase-Projekt mit anonymer Anmeldung, passender Web-App und aktueller [Regelvorlage](../backends/firebase/firestore.rules). Die Web-App braucht HTTPS; die Demo bleibt immer getrennt.
 
-1. Öffne **Einstellungen → Familie → Familienverbindung → Erstes Gerät einrichten**. Verwende eine lokale JSON-Datei mit den drei Feldern `projectId`, `appId` und `apiKey` aus der Web-Konfiguration. Verwende keine Dienstkontodatei. Prüfe das angezeigte Ziel, bevor du das Gerät einrichtest.
-2. Vergleiche die Geräte-ID mit dem Gerät in deiner Hand. Verwende am eigenen Rechner mit Firebase-CLI-Anmeldung `npm.cmd run family:cloud -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --admin`. Die erstmalige Freigabe setzt eine leere Datenbank voraus. Bestätige danach am Gerät die Freigabe und prüfe die Vorschau. Die Voreinstellung überträgt keine privaten Artikel.
-3. Lade weitere Geräte per QR ein. Prüfe Projekt und Prüfwert auf beiden Geräten. Lass **Nur lesen** ausgewählt, solange niemand Änderungen vornehmen soll. Unter **Geräte verwalten** lässt sich die Rolle anpassen. Vergleiche die ID vor einem Entzug mit **Eigene Geräte-ID** am betreffenden Gerät. Eine neue Kopplung erfordert nach dem Trennen eine neue Einladung.
-4. Über **Private Liste verwenden** wechselst du die Ansicht. Eine bestehende Verbindung läuft weiter. Sichere bei Bedarf die bestätigte Liste separat. Bei Trennung oder Reset können lokale Entwürfe verloren gehen. Widerrufe beim Offline-Trennen auch die alte Gerätefreigabe. Bereits exportierte Kopien bleiben erhalten.
+1. Öffne **Einstellungen → Familie → Familienverbindung → Erstes Gerät einrichten** und lade die 3-Feld-Datei `homewally-web-config.json` (`projectId`, `appId`, `apiKey`). Verwende niemals eine Dienstkontodatei.
+2. Vergleiche die Geräte-ID mit dem Gerät in deiner Hand und gib sie mit `npm.cmd run backend:setup -- --cloud-admin --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3` (alternativ `npm.cmd run family:cloud -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --admin`) frei.
+3. Lade weitere Geräte per QR ein. Vergleiche Projekt-ID und 10-stelligen Prüfwert auf beiden Geräten. Unter **Geräte verwalten** kann der Admin Rollen ändern (**Nur lesen** / **Bearbeiten**) oder Geräte nach Bestätigung entziehen.
+4. Über **Private Liste verwenden** wechselst du jederzeit zwischen privater und gemeinsamer Liste; die Verbindung synchronisiert im Hintergrund weiter. Unter **Diagnose & Speicher** siehst du Epoche, aktive Artikel und Löschmarkierungen.
 
-Bei Verlust des Admin-Geräts auf einem neuen Gerät die Web-Konfiguration laden und die neue ID anzeigen lassen. Der Projektinhaber ermittelt die bisherige ID in Firestore unter `config/family.adminUid` und startet `npm.cmd run family:cloud -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --recover`. Alte und neue ID sorgfältig prüfen. Nach den Bestätigungen `ADMIN` und `RECOVER` verliert das alte Gerät seine Berechtigung. Der gemeinsame Bestand bleibt erhalten. Diesen Ablauf vor dem Einsatz mit echten Daten in einer isolierten Installation erproben.
+---
 
-Der lokale Test `node --test backends/firebase/regular.test.mjs` benötigt nach `npm.cmd run build` die Backend-Abhängigkeiten und Edge. Er fängt alle externen Anfragen ab und prüft Demo, ungültige Konfiguration und Abbruch vor der Anmeldung.
+## Admin-Wiederherstellung bei Geräteverlust
 
-## In drei Schritten zur Vorschau
+Geht das einzige Admin-Gerät verloren (Defekt, gelöschtes Browserprofil, Neuinstallation), bleibt der **Google-Projektinhaber** die letzte Vertrauensinstanz:
 
-1. Im HomeWally-Verzeichnis ein Terminal öffnen. Node.js ab Version 22 mit npm genügt. Für die Vorschau brauchst du weder Java noch Firebase-Login, Schlüssel oder zusätzliche npm-Pakete.
-2. Unter Windows `npm.cmd run backend:setup` starten. Unter macOS oder Linux `npm run backend:setup` verwenden. Für Englisch ` -- --lang en` anhängen.
-3. Ein Beispiel auswählen. Als Projekt-ID `demo-homewally-pilot` und als Region `europe-west3` eingeben. Nur diese beiden Beispielwerte werden akzeptiert. Keine persönlichen Zugangsdaten eingeben.
+1. Auf einem neuen Gerät in HomeWally **Einstellungen → Familie → Familienverbindung → Erstes Gerät einrichten** öffnen, `homewally-web-config.json` laden (oder Web-Konfiguration aus den Firebase-Projekteinstellungen als 3-Feld-JSON bereitstellen), **Gerät einrichten** tippen und die **neue Geräte-ID** kopieren.
+2. Am Rechner mit Firebase-CLI-Anmeldung ausführen:
 
-Der Assistent zeigt die noch fehlenden Schritte in ihrer Reihenfolge. Nach der Vorschau endet das Programm. Ein erneuter Start beginnt mit frischen Beispieldaten.
+```powershell
+npm.cmd run backend:setup -- --cloud-recover --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3
+```
 
-## Beispiele ohne Dialog
+*(Alternativ weiterhin `npm.cmd run family:cloud -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --recover`.)*
+
+3. Der Assistent liest und zeigt die aktuelle Admin-ID aus `config/family` an. Bestätige die alte ID, gib die neue Geräte-ID ein und bestätige nacheinander mit `ADMIN` und `RECOVER`.
+4. Ein atomarer Commit mit Versionsvorbehalt erstellt das neue Admin-Gerät, sperrt das alte Admin-Gerät (alle alten Einladungen verfallen sofort) und aktualisiert `config/family.adminUid`. Alle geteilten Einkaufsdaten und gekoppelten Familiengeräte bleiben erhalten.
+5. Am neuen Gerät **Freigabe prüfen** wählen.
+
+---
+
+## Versionierte Regeln & kontrolliertes Upgrade
+
+HomeWally prüft jede Regelquelle per SHA-256-Prüfsumme. Unbekannte oder manuell geänderte Regeln werden **niemals** überschrieben.
+
+Wenn eine neue HomeWally-Version eine aktualisierte, geprüfte Regelvorlage mitbringt (z. B. Upgrade von `v1.0` auf `v1.1` mit dynamischer Epochen-Unterstützung):
+
+```powershell
+# Vorschau (verändert nichts)
+npm.cmd run backend:setup -- --cloud-upgrade --dry-run --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3
+
+# Upgrade ausführen (Bestätigung mit UPGRADE)
+npm.cmd run backend:setup -- --cloud-upgrade --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3
+```
+
+Nach dem Regel-Update prüft der Assistent automatisch erneut den Zugriffsschutz (`PERMISSION_DENIED` für ungekoppelte Geräte). Bestehende Einkaufsdaten und Gerätefreigaben bleiben vollständig erhalten.
+
+---
+
+## Umgang mit alten Löschmarkierungen (Epochen-Verdichtung)
+
+Beim Abhaken eines Artikels schreibt HomeWally zunächst eine **Löschmarkierung (`state: 'removed'`)** statt das Dokument sofort physisch zu löschen. So erkennen Offline-Geräte Konflikte zuverlässig und beleben abgehakte Artikel nicht versehentlich wieder.
+
+Über Monate können sich dadurch viele Löschmarkierungen ansammeln (sichtbar in HomeWally unter **Familienverbindung → Diagnose & Speicher**). Da Firestore beim Start alle Dokumente der aktuellen Epoche liest, bietet der Assistent eine **kontrollierte Epochen-Verdichtung**:
+
+1. **Vorher:** Alle genutzten Familiengeräte kurz online synchronisieren, damit keine wichtigen Offline-Änderungen mehr ausstehen.
+2. **Vorschau (lesend):**
+
+```powershell
+npm.cmd run backend:setup -- --cloud-compact --dry-run --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3
+```
+
+3. **Verdichtung ausführen (Bestätigung mit `COMPACT`):**
+
+```powershell
+npm.cmd run backend:setup -- --cloud-compact --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3
+```
+
+Ablauf:
+- Kopiert ausschließlich **aktive Artikel** sauber in die neue Epoche (`epochs/{epoche+1}/shopping`).
+- Aktualisiert `config/family.epoch` atomar mit Versionsvorbehalt. Durch die Firestore-Regeln sind Schreib- und Lesezugriffe auf die alte Epoche **sofort gesperrt**.
+- Löscht danach die alten Dokumente und Cursor der vorherigen Epoche.
+- Gekoppelte Geräte melden **Neue Epoche im Projekt aktiv** und verbinden sich mit einem Tipp auf **Mit neuer Epoche verbinden** nahtlos neu.
+
+---
+
+## Kosten, Kontingente & Datenschutz
+
+### Kosten & Spark-Kontingente (kein automatischer Tarifwechsel)
+
+- HomeWally ist für den kostenlosen **Firebase Spark-Tarif** (ohne verknüpftes Abrechnungskonto) entworfen. Der Assistent bricht sofort ab, sobald eine Abrechnung verknüpft ist, und löst **niemals** ein Upgrade auf Blaze aus.
+- Richtwerte der kostenlosen Firestore-Tageskontingente (Stand Firebase-Dokumentation, keine Garantie):
+  - **50.000 Dokument-Lesevorgänge / Tag**
+  - **20.000 Dokument-Schreibvorgänge / Tag**
+  - **20.000 Dokument-Löschvorgänge / Tag**
+  - **1 GiB Speicher**, **10 GiB ausgehender Transfer / Monat**
+- **Verbrauch im Alltag:** Jede bestätigte Artikeländerung erzeugt 2 Schreibvorgänge (Artikel + Geräte-Cursor). Beim Start und bei erneuten Verbindungen liest der RAM-Cache den aktuellen Epochenbestand inkl. Löschmarkierungen. Bei vielen Löschmarkierungen hilft `--cloud-compact`. Wird ein Tageskontingent erreicht, arbeitet HomeWally offline weiter und zeigt den Status **Kontingent erreicht** an.
+
+### Datenschutz & Sicherheitsgrenzen
+
+- **Keine Ende-zu-Ende-Verschlüsselung:** Der Google-Projektinhaber und berechtigte Serverkonten können geteilte Einkaufsartikel im eigenen Projekt lesen.
+- **Datenumfang:** Synchronisiert werden ausschließlich die gemeinsame Einkaufsliste (Katalog-IDs, Mengen, ausdrücklich geteilte eigene Artikelnamen) sowie anonyme Geräte-IDs und Rollen. Private Einkaufsliste, Kaufhäufigkeit, Fotos, Kalender, To-dos, Gesundheit und Finanzen bleiben lokal.
+- **Gemeinsame Geräte & Kopien:** Auf einem entsperrten Wand-Tablet schützt die App nicht vor anderen Personen im Raum. Beim Entzug verliert ein Gerät den Serverzugriff; bereits geladene oder exportierte JSON-Kopien müssen lokal entfernt werden.
+- **Datenschutzerklärung:** Die vollständige zweisprachige Erklärung liegt in [`public/privacy.html`](../public/privacy.html) (identisch zur gehosteten Fassung unter <https://homewally-privacy.web.app/>).
+
+---
+
+## Umzug & vollständiger Rückbau
+
+### Umzug auf ein neues Projekt
+
+1. Exportiere am aktuellen Gerät die bestätigte Liste über **Familienverbindung → Bestätigte Familienliste sichern**.
+2. Richte das neue leere Spark-Projekt nach dem [Schnellstart](#schnellstart-vom-leeren-projekt-zu-zwei-gekoppelten-geräten) ein.
+3. Trenne alte Geräte sauber (**Verbindung trennen**) und kopple sie mit dem neuen Projekt. Es werden niemals Daten automatisch zwischen zwei Projekten vermischt.
+
+### Kontrollierter Rückbau (`--cloud-teardown`)
+
+Der Rückbau sperrt **zuerst** alle Zugriffe (Deploy einer Alles-Verweigern-Regel), löscht dann gezielt nur bekannte HomeWally-Dokumente und Unterkollektionen (`epochs/{e}/shopping`, `epochs/{e}/cursors`, `invites`, `devices`, `config/family`) und entfernt anschließend ausschließlich verifizierte anonyme Auth-Konten. **Das Firebase-/Google-Cloud-Projekt selbst wird niemals automatisch gelöscht.**
+
+```powershell
+# Vorschau (verändert nichts)
+npm.cmd run backend:setup -- --cloud-teardown --dry-run --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3
+
+# Rückbau ausführen (Bestätigung mit "TEARDOWN PROJEKT_ID")
+npm.cmd run backend:setup -- --cloud-teardown --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3
+```
+
+Falls das leere Google-Projekt danach ganz weg soll, lösche es manuell in der Firebase Console unter **Projekteinstellungen → Projekt löschen**.
+
+---
+
+## Fehlerhilfe (Troubleshooting)
+
+| Meldung / Code | Ursache | Lösung |
+|---|---|---|
+| `disabled` (`SERVICE_DISABLED`) | Erforderliche Google-API im Projekt noch nicht aktiv | `--cloud-apply` aktiviert die benötigten APIs automatisch; kurz warten und bei Bedarf erneut ausführen. |
+| `noAuth` / `manual-step-required` | Firebase Authentication im Spark-Projekt noch nicht initialisiert | In der Firebase Console **Authentication → Erste Schritte → Anonym aktivieren** (automatische Kontolöschung auslassen), dann `--cloud-apply` mit `--app-id` erneut starten. |
+| `billing` | Abrechnungskonto ist mit dem Projekt verknüpft | Neues separates Projekt im kostenlosen Spark-Tarif ohne Abrechnungskonto verwenden. |
+| `foreign` | Weitere Apps oder unbekannte Sammlungen im Projekt | Separates, leeres Projekt wählen. Beim Fortsetzen einer eigenen Einrichtung `--app-id` angeben. |
+| `rules` | Unbekannte oder manuell veränderte Firestore-Regeln | Bestehende Regeln werden nie überschrieben. Für geprüfte ältere HomeWally-Regeln `--cloud-upgrade` nutzen. |
+| `upgrade-required` | Epochen-Verdichtung auf älteren v1.0-Regeln versucht | Zuerst `--cloud-upgrade` ausführen, danach `--cloud-compact`. |
+| `permissions` / `login` | Firebase-CLI nicht angemeldet oder fehlende Projektrechte | `backends/firebase/node_modules/.bin/firebase.cmd login` mit dem Projektinhaber-Konto ausführen. |
+| `non-anonymous-auth` | Beim Rückbau wurden E-Mail-/Telefon-/OAuth-Konten gefunden | Rückbau stoppt zum Schutz fremder Konten; Projekt prüfen und manuell bereinigen. |
+| `epoch-changed` in der App | Epochen-Verdichtung wurde durchgeführt | In HomeWally unter **Familienverbindung** auf **Mit neuer Epoche verbinden** tippen. |
+
+---
+
+## Lokale Simulation, Vorlagen & Entwicklertests
+
+Die folgenden Modi laufen vollständig offline bzw. gegen lokale Emulatoren und erfordern kein echtes Cloud-Projekt.
+
+### In drei Schritten zur Vorschau
+
+1. Im HomeWally-Verzeichnis ein Terminal öffnen (Node.js ab 22 genügt, kein Login/Java nötig).
+2. `npm.cmd run backend:setup` starten (`-- --lang en` für Englisch).
+3. Beispiel auswählen, Projekt-ID `demo-homewally-pilot` und Region `europe-west3` eingeben.
+
+### Beispiele ohne Dialog
 
 ```powershell
 npm.cmd run backend:setup -- --scenario empty --project demo-homewally-pilot --region europe-west3
@@ -47,164 +253,62 @@ npm.cmd run backend:setup -- --scenario ready --project demo-homewally-pilot --r
 | `incompatible` | Vorlagenversion passt nicht. |
 | `unsafe` | Simulierter Zugriffstest fehlgeschlagen. Kein Gerät koppeln. |
 
-`npm.cmd run backend:setup -- --help` zeigt die Optionen. Ohne interaktives Terminal sind Projekt-ID und Region Pflicht. Exitcode 0 steht für eine erfolgreiche Vorschau oder Hilfe, 1 für Eingabefehler und 2 für eine gesperrte Vorschau.
+### Lokale Vorlage und geprüfte Einrichtung
 
-## Was wird tatsächlich getestet?
-
-Im Modus `--scenario` bewertet der Assistent vordefinierte Zustände. Für einen echten lokalen Regeltest mit drei simulierten Geräten gibt es den separaten [Emulatortest](../backends/firebase/README.md). Der Assistent startet ihn nicht automatisch. Die spätere Einrichtung echter Familienprojekte, Kosten, Rollen und Wiederherstellung beschreibt das [Backend-Konzept](../specs/backend.md).
-
-## Lokale Vorlage und geprüfte Einrichtung
-
-Die bisherigen Beispiele bleiben unverändert. Mit `--local` prüft der Assistent stattdessen den Ordner `backends/firebase/.family-local/` und auf Wunsch die laufenden Emulatoren. Er akzeptiert ausschließlich `demo-homewally-pilot` und `europe-west3`. Die Region ist eine Vorgabe der Vorlage. Der Emulator läuft auf deinem Computer.
-
-### 1. Dateien prüfen und vorbereiten
-
-Im Repository-Stamm mit Node.js ab 22 ausführen. Für Englisch jeweils `--lang en` ergänzen.
+Mit `--local` prüft der Assistent den Ordner `backends/firebase/.family-local/` und laufende Emulatoren (ausschließlich `demo-homewally-pilot` / `europe-west3`):
 
 ```powershell
 npm.cmd run backend:setup -- --local plan --project demo-homewally-pilot --region europe-west3
 npm.cmd run backend:setup -- --local prepare --project demo-homewally-pilot --region europe-west3
-```
-
-`plan` liest nur. `prepare` prüft vor jedem Schritt erneut und ergänzt fehlende Dateien. Die Reihenfolge ist Versionsmanifest, Firestore-Regeln, Indexdefinition und zuletzt die startfähige Emulator-Konfiguration. Der Einkaufspilot benötigt keine zusammengesetzten Indexe. Der Zielordner ist von Git ausgeschlossen. Für die atomare Dateierstellung muss das Dateisystem harte Links im Projektordner unterstützen.
-
-### 2. Den laufenden Emulator prüfen
-
-Die [Voraussetzungen für den Emulator](../backends/firebase/README.md#ausführen) installieren. In einem Terminal `npm.cmd run family:emulators` starten. In einem zweiten Terminal die Prüfung starten.
-
-```powershell
+npm.cmd run family:emulators
 npm.cmd run backend:setup -- --local check --project demo-homewally-pilot --region europe-west3
 ```
 
-Die Prüfung vergleicht die geladenen Regeln mit der Vorlage, liest die lokalen Auth-Konten und prüft die obersten Firestore-Sammlungen sowie eine vorhandene Familienkonfiguration und Admin-Zuordnung. Sie meldet kurz ein anonymes Testgerät an. Lesen der Einkaufszeile und Selbstfreigabe als Admin müssen mit `PERMISSION_DENIED` scheitern. Diese Ablehnung ist im Test erwünscht. Danach wird das Testkonto wieder gelöscht.
+Das erste Testgerät wird danach mit `npm.cmd run family:owner` freigegeben. Automatisierte Prüfung: `npm.cmd run test:family:setup`.
 
-### 3. Gerät freigeben oder nach Abbruch fortfahren
+### Cloud-Bestand lokal prüfen
 
-Über die [lokale App](../backends/firebase/README.md#familienverbindung-in-den-einstellungen-testen) das erste Testgerät einrichten. `npm.cmd run family:owner` fragt die Geräte-ID ab und wiederholt die Bestands- und Zugriffsprüfung vor der Freigabe. Für Englisch `npm.cmd run family:owner -- --en` verwenden. Die Freigabe schreibt Geräte- und Konfigurationsdokument gemeinsam.
-
-- **Abbruch während der Dateierstellung** – `plan` und `prepare` wiederholen. Bereits geprüfte Dateien werden nicht neu geschrieben.
-- **Unklare Antwort beim Anlegen des Admins** – bei weiterhin laufendem Emulator `check` wiederholen. Dieselbe Geräte-ID wird als eingerichtet erkannt. Eine andere ID ersetzt den Admin nicht.
-- **Unbekannte Dateien, Lücken oder abweichende Version** – der Assistent bricht ab. Vor Änderungen den Bestand sichern und mit der passenden Vorlage vergleichen. Es erfolgt kein automatisches Löschen oder Überschreiben.
-- **Emulator komplett beendet** – die Vorlagendateien bleiben bestehen. Ohne eigenen Emulator-Export sind die Testkonten und Daten flüchtig. Bei einem neuen Emulator mit leerem Bestand ein frisches Browserprofil verwenden.
-
-`npm.cmd run test:family:setup` prüft die Unterbrechungen und die Admin-Einrichtung in einem isolierten Emulatorlauf. Vorher andere Testemulatoren beenden. Es gibt keinen Zugriff auf ein Google-Cloud-Projekt, keine Änderung an Hosting oder Abrechnung und keine Prüfung echter Cloud-Berechtigungen.
-
-## Cloud-Bestand lokal prüfen
-
-Mit `--cloud-sim` bewertet der Assistent simulierte Antworten der Verwaltungsdienste. Dafür genügt Node.js ab 22. Kein Google-Login, kein Schlüssel, kein Emulator und keine Projektdateien im Zielordner erforderlich. Verwende nur die vorgegebenen Beispielwerte.
+Mit `--cloud-sim` bewertet der Assistent 14 simulierte Cloud-Szenarien komplett offline:
 
 ```powershell
 npm.cmd run backend:setup -- --cloud-sim match --project demo-homewally-pilot --region europe-west3
 npm.cmd run backend:setup -- --cloud-sim foreign --project demo-homewally-pilot --region europe-west3 --lang en
 ```
 
-Der erste Aufruf meldet passende Metadaten. Der zweite stoppt absichtlich bei einer zusätzlichen App auf der zweiten Ergebnisseite. Er endet mit Code 2. Die Anzeigen nennen nur geprüfte Bereiche und gegebenenfalls den Grund für den Stopp. Der Assistent führt keinen Einrichtungsschritt aus.
+### Firebase-Projekt lesend prüfen
 
-| Beispiel | Erwartung |
-|---|---|
-| `empty` | Im Prüfumfang fehlen App und Datenbank. |
-| `resume` | App und anonyme Anmeldung sind vorhanden. Die Datenbank fehlt. |
-| `match` | Die geprüften Metadaten entsprechen der Vorlage v1. |
-| `billing`, `permissions` | Verknüpfte Abrechnung oder fehlendes Leserecht. |
-| `foreign`, `auth` | Weitere App oder zusätzlicher Anmeldeanbieter. |
-| `location`, `rules`, `indexes` | Unpassender Standort, abweichende Regeln oder zusätzliche Indexe. |
-| `data`, `incompatible` | Fremde Sammlung oder unpassendes Schema. |
-| `incomplete`, `quota` | Nicht erreichbare Datenbankregion oder erschöpftes Kontingent. |
-
-Exitcode 0 bedeutet, dass die Bewertung abgeschlossen ist. Er erlaubt keine automatische Einrichtung. Code 1 kennzeichnet Eingabefehler, Code 2 einen Prüfstopp. Die [Spezifikation](../specs/backend.md#phase-5b--bestandsprüfung-mit-simulierten-cloud-antworten) beschreibt die Grenzen und die spätere Prüfung eines isolierten Testprojekts.
-
-## Firebase-Projekt lesend prüfen
-
-Der Modus `--cloud-read` fragt ein echtes Projekt ab. Für einen Versuch ohne Cloud-Verbindung stattdessen [die Simulation](#cloud-bestand-lokal-prüfen) wählen.
-
-1. Ein separates Testprojekt im Spark-Tarif verwenden. In der Firebase-Konsole Projekt-ID und numerische Projektnummer abgleichen. Der Anzeigename genügt nicht.
-2. Im Repository-Stamm mit Node.js ab 22 das Backend-Paket installieren und die lokale Standardanmeldung der Firebase-CLI prüfen. Unter Windows PowerShell die folgenden Befehle verwenden.
-
-```powershell
-npm.cmd ci --prefix backends/firebase --ignore-scripts
-backends/firebase/node_modules/.bin/firebase.cmd login
-backends/firebase/node_modules/.bin/firebase.cmd projects:list
-```
-
-3. Die beiden Beispielwerte im nächsten Befehl ersetzen. `europe-west3` ist die erwartete Region. Der Befehl legt dort keine Datenbank an.
+Für eine rein lesende Prüfung ohne Planung oder Änderungen:
 
 ```powershell
 npm.cmd run backend:setup -- --cloud-read --project PROJEKT_ID --number PROJEKTNUMMER --region europe-west3
 ```
 
-Ohne `--app-id` erwartet der Assistent eine leere App-Liste. Bei einer bereits angelegten HomeWally-Web-App die unabhängig geprüfte App-ID mit `--app-id APP_ID` angeben. Für Englisch `--lang en` ergänzen. Keine Tokens, Schlüssel oder Dienstkontodateien übergeben.
+Bei bereits registrierter HomeWally-Web-App `--app-id APP_ID` ergänzen. Code `0` = Bewertung abgeschlossen, `1` = Eingabefehler, `2` = Prüfstopp.
 
-**Ergebnis lesen** · Code 0 bedeutet, dass die abgefragten Metadaten bewertet werden konnten. Das Ergebnis kann auch ein Zwischenstand sein. Code 1 weist auf einen ungültigen Aufruf hin. Code 2 stoppt die Prüfung, etwa bei einer abweichenden Projektidentität, fehlenden Berechtigungen oder einer deaktivierten API. Nach einem Stopp bleiben spätere Bereiche ungeprüft. Insbesondere belegt eine deaktivierte Firestore-API keine leere Datenbank. Wenn die API gerade aktiviert wurde und noch `SERVICE_DISABLED` erscheint, den Dienststatus prüfen und die Leseprüfung nach kurzer Wartezeit wiederholen. Die [Live-Prüfung im leeren Testprojekt](../specs/backend.md#phase-5b--live-prüfung-des-leeren-testprojekts) zeigt den Unterschied zwischen einer aktivierten API und einer eingerichteten Datenbank.
+### Erstes Gerät im privaten Cloud-Test
 
-Das Werkzeug ändert keine Projektressource und aktiviert keine Dienste. Die lokale Firebase-Anmeldung kann mehr Rechte besitzen, als für diese Prüfung erforderlich sind. Die Abfragen nutzen die [festgelegten Leseoperationen](../specs/backend.md#phase-5b--lesender-rest-adapter).
+Für isolierte Entwicklertests gegen ein eigenes Spark-Testprojekt (Loopback-Port 5198, separates Edge-Profil `%LOCALAPPDATA%\HomeWally\SyncTest-Edge`):
 
-Im [geprüften Spark-Testprojekt](../specs/backend.md#phase-5c--testbackend-in-frankfurt) meldet die Prüfung nach der Testbereinigung eine unvollständige Einrichtung. Wenn Web-App, anonyme Anmeldung, Datenbank und Regeln bestätigt sind und die Datenbank leer ist, fehlt noch die erste Gerätefreigabe durch den Projektinhaber. Die lesende Prüfung legt keinen Administrator an.
+```powershell
+npm.cmd run family:cloud -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --edge
+npm.cmd run family:cloud -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --admin
+```
 
-## Erstes Gerät im privaten Cloud-Test
+### Zweites Gerät per QR koppeln
 
-Der Test verwendet echte Firebase-Dienste und ausschließlich Beispieldaten. Voraussetzung ist ein separates geprüftes Spark-Projekt mit genau einer Web-App, anonymer Anmeldung, der Firestore-Standarddatenbank in Frankfurt und den [Pilotregeln v1](../backends/firebase/firestore.rules). Installiere die Abhängigkeiten im Projektstamm und in `backends/firebase` und verwende die lokale Firebase-CLI-Anmeldung aus der [Bestandsprüfung](#firebase-projekt-lesend-prüfen).
+Zweites Testprofil ohne Firebase-CLI-Anmeldung auf Loopback-Port 5199:
 
-1. Ersetze die Platzhalter durch die drei Kennungen aus den Firebase-Projekteinstellungen. Im Projektstamm unter Windows öffnet dieser Befehl ein separates Edge-Profil.
+```powershell
+npm.cmd run family:guest -- --edge
+```
 
-   ```powershell
-   npm.cmd run family:cloud -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --edge
-   ```
-
-   Ohne `--edge` kannst du die Seite unter `http://127.0.0.1:5198/` im gewünschten Browserprofil öffnen. Verwende für jedes Projekt ein eigenes Profil. Nur der lokale Rechner hat Zugriff. Der Emulator auf Port 5197 bleibt getrennt.
-
-2. Unter **Einstellungen → Familie → Familienverbindung** die Projekt-ID eingeben, **Projekt prüfen** wählen und den angezeigten Namen mit der Firebase-Konsole vergleichen. **Gerät einrichten** legt ein anonymes Konto an. Die Geräte-ID erscheint vor der Freigabe. Die private Einkaufsliste bleibt lokal.
-3. Nur bei der Ersteinrichtung in einem zweiten Terminal im Projektstamm den folgenden Befehl ausführen.
-
-   ```powershell
-   npm.cmd run family:cloud -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --admin
-   ```
-
-   Die Geräte-ID direkt vom eigenen Gerät übernehmen, Projekt und ID kontrollieren und mit `ADMIN` bestätigen. Bei `occupied` keine Dokumente entfernen. Ein vorhandener Haushalt wird nicht überschrieben. Bei `inventory` die lesende Prüfung mit `--app-id` ausführen und den gemeldeten Bereich prüfen.
-
-4. **Freigabe prüfen** wählen. Nach dem Neustart mit demselben Befehl aus Schritt 1 sollte wieder die Adminrolle erscheinen. Bei fehlender Sitzung, abweichender Projekt-ID oder Web-App die ursprüngliche Konfiguration und das Browserprofil prüfen. Keinen weiteren Admin anlegen.
-
-**Profil erhalten** · Das Windows-Testprofil liegt in `%LOCALAPPDATA%\HomeWally\SyncTest-Edge`. Die Sitzung gehört zum Profil und zur lokalen Adresse. Das Profil enthält Anmeldedaten. Es gehört weder in Git noch in ein geteiltes Backup. Keine fremden Entwicklungsserver unter derselben Adresse im Testprofil öffnen. Das Löschen der Websitedaten oder Trennen des einzigen Admin-Geräts kann den Zugang kosten. Eine Wiederherstellung durch den Projektinhaber ist für die Cloud noch offen.
-
-## Zweites Gerät per QR koppeln
-
-Der private Test läuft auf zwei getrennten Browserprofilen. Beide lokalen Server binden sich ausschließlich an `127.0.0.1`. Das zweite Gerät braucht eine lokale HomeWally-Installation aus dem Repository mit den Abhängigkeiten im Stamm und unter `backends/firebase`. Eine Anmeldung bei der Firebase-CLI ist dort nicht nötig.
-
-1. Starte das [Admin-Profil](#erstes-gerät-im-privaten-cloud-test). Wähle **Einstellungen → Familie → Familienverbindung → Gerät einladen**. Zeige den QR-Code nur dem gewünschten Gerät. Die Einladung ist einmalig und gilt höchstens zehn Minuten.
-2. Starte das zweite Profil in einem eigenen Terminal mit `npm.cmd run family:guest -- --edge`. Ohne `--edge` öffnest du die lokale Adresse `http://127.0.0.1:5199/` im gewünschten Browser. Das Windows-Testprofil liegt in `%LOCALAPPDATA%\HomeWally\SyncGuest-Edge`.
-3. Wähle dort unter **Familienverbindung** die Kamera oder öffne die Einladung als PNG. Auf demselben Bildschirm kannst du das QR-Bild beim Admin herunterladen und im zweiten Profil öffnen. Lösche die PNG nach dem Test. Prüfe die Projekt-ID am Admin-Gerät und bestätige erst dann die Anfrage.
-4. Wähle am Admin-Gerät **Anfrage prüfen**. Vergleiche alle zehn Zeichen auf beiden Geräten. Bei einer Abweichung die Einladung zurückziehen. Bei Übereinstimmung die Rolle wählen und freigeben. Voreingestellt ist **Nur lesen**.
-5. Bestätige den übereinstimmenden Prüfwert auch auf dem zweiten Gerät. Nach einem Neustart während der Freigabe mit **Freigabe prüfen** den Prüfwert erneut anzeigen. Erst danach die Vorschau des Erstabgleichs öffnen. Die Kopplung überträgt keine privaten Einkaufsartikel.
-
-Zum erneuten Öffnen eines gekoppelten Profils genügt derselbe Startbefehl. Eine abgelaufene oder zurückgezogene Einladung erfordert einen neuen QR-Code. Ein anderes Projekt braucht ein eigenes Profil. Die Geräteprofile enthalten Anmeldedaten und gehören nicht ins Repository.
-
-Der lokale Test `npm.cmd run test:family:camera` nutzt Edge mit simuliertem Kamerastream und blockiert externen Netzwerkverkehr. Die Emulator-Tests `npm.cmd run test:family` und `npm.cmd run test:family:settings` jeweils separat ausführen, da beide mit einem eigenen ersten Admin-Gerät starten.
-
-## Privater Plattformtest mit PWA und Android
-
-Für diese Testversionen werden die Abhängigkeiten im Projektstamm und in `backends/firebase` benötigt. Verwende ein eigenes Spark-Testprojekt mit synthetischen Daten. Die öffentliche Website, die Demo und die Play-Version nehmen an diesem Test nicht teil.
-
-### Windows und Edge als Admin
-
-Im Projektstamm die PWA bauen und die drei Kennungen aus der Firebase-Konsole einsetzen.
+### Privater Plattformtest mit PWA und Android
 
 ```powershell
 npm.cmd run build:family:pwa
 npm.cmd run family:pwa -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --edge
-```
-
-Der Server prüft das Projekt über die lokale CLI-Anmeldung. Er verwendet dieselbe Adresse und dasselbe Edge-Profil wie der [erste Admin](#erstes-gerät-im-privaten-cloud-test). Vorher den Entwicklungsserver auf Port 5198 und das Testprofil schließen. Für die Installation gegebenenfalls den Server ohne `--edge` starten und in Edge im vorgesehenen Profil `http://127.0.0.1:5198/` als App „HomeWally Sync Test“ installieren. Der Start mit `--edge` öffnet das Testprofil im App-Fenster. Den lokalen Server während des Tests laufen lassen, auch wenn bereits ein App-Symbol vorhanden ist.
-
-### Android als zweites Gerät
-
-Voraussetzungen sind JDK 21, das Android-SDK mit Plattform 36, Build-Tools 35.0.0 und Platform-Tools. Die Variablen `JAVA_HOME` und `ANDROID_HOME` auf die Installationen setzen. Einmalig mit `npm.cmd run wakeword:fetch` die Android-Sprachressourcen bereitstellen, falls sie fehlen.
-
-```powershell
 npm.cmd run family:apk
 adb -d install -r node_modules/.cache/HomeWally-Sync-Test.apk
 ```
 
-Das Skript baut ein eigenes Debug-Paket `io.github.indigodev.homewally.synctest` mit eigener Datenhaltung. Für Updates denselben Debug-Schlüssel behalten. Bei einer Signaturabweichung die App nicht unüberlegt deinstallieren, da die Gerätebindung verloren geht. Der Build nutzt ein separates Arbeitsverzeichnis unter `node_modules/.cache/hw-*`. Die reguläre HomeWally-App bleibt installiert.
-
-Auf Android „HomeWally Sync Test“ starten, **Einstellungen → Familie → Familienverbindung** öffnen und die [QR-Kopplung](#zweites-gerät-per-qr-koppeln) durchführen. Auf dem Handy ist kein lokaler Server nötig. Für einen Test in beide Richtungen am Admin-Gerät **Bearbeiten** freigeben. Auf beiden Geräten die Vorschau ohne Übernahme privater Artikel bestätigen. Prüfen, dass jeweils die Familienliste aktiv ist. Nach der Kopplung sind weder USB noch ADB zum Abgleichen erforderlich.
-
-Zum Wiederholen mit leerer Testliste in der PWA Milch hinzufügen, auf Android Brot hinzufügen und die Milchmenge erhöhen. Brot auf dem PC und Milch auf dem Handy abhaken. Jede Änderung zuerst auf dem anderen Gerät prüfen. Beide Listen sollen danach leer sein. Die Mitgliedschaft bleibt auch nach dem Abhaken bestehen.
+Der reguläre HTTPS-Build-Test `node --test backends/firebase/regular.test.mjs` prüft Demo-Ausschluss, ungültige Konfigurationen und Abbruch vor Anmeldung ohne externe Anfragen.

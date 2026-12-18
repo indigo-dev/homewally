@@ -1,6 +1,22 @@
 # HomeWally · Eigenes Familien-Backend
 
-Stand 18.12.2026 · Privates Spark-Testbackend und lokaler Prototyp · [Familienabgleich](family-sync.md) · [Plattformen](multiplatform.md) · [Roadmap](roadmap.md)
+Stand 18.12.2026 · Meilenstein 2 umgesetzt · [Familienabgleich](family-sync.md) · [Plattformen](multiplatform.md) · [Roadmap](roadmap.md)
+
+## Meilenstein 2 · Eigenes Backend (Assistent, Upgrade, Epochen und Rückbau)
+
+Stand 18.12.2026 · [Anleitung](../docs/BACKENDS.md) · [Cloud-Lifecycle](../backends/firebase/cloud-ops.mjs) · [Assistent](../backends/firebase/setup.mjs) · [Tests](../scripts/cloud-ops.test.mjs)
+
+Der Einrichtungs- und Betriebsweg vom leeren Spark-Projekt bis zu gekoppelten Geräten, Regel-Upgrades, Bereinigung alter Löschmarkierungen, Admin-Wiederherstellung und Rückbau ist vollständig in `npm run backend:setup` gebündelt:
+
+- **Prüfung vor jeder Änderung (`--cloud-plan` / `--dry-run`):** Prüft Projekt-ID, Projektnummer, Spark-Tarif ohne Abrechnungskonto, Leserechte, Apps, Anmeldeverfahren, Datenbankregion (`europe-west3`), Regeln, Indexe/TTL, Sammlungen und Versionen und zeigt erst danach die genaue Schrittfolge sowie Spark-Kontingent- und Datenschutzhinweise an. Unbekannte Regeln, fremde Apps/Sammlungen oder verknüpfte Abrechnung stoppen den Lauf ohne Schreibzugriff.
+- **Fortsetzbare Einrichtung (`--cloud-apply`):** Aktiviert fehlende Google-APIs (`firestore`, `firebaserules`, `identitytoolkit`), registriert die Web-App, aktiviert anonyme Anmeldung (bei Spark-Konsolenpflicht geordneter Hinweis mit Fortsetzungspunkt), legt die Standarddatenbank in `europe-west3` an, stellt unmittelbar die geprüften Regeln bereit, führt den automatischen Zugriffstest mit temporärem anonymen Testkonto durch (`PERMISSION_DENIED` für Lesen und Selbstfreigabe, anschließende Kontolöschung) und exportiert optional mit `--config-out` die sichere 3-Feld-Webkonfiguration (`projectId`, `appId`, `apiKey`, keine Geheimnisse).
+- **Versionierte Regeln v1.2 & Upgrade (`--cloud-upgrade`):** [`firestore.rules`](../backends/firebase/firestore.rules) bindet Lese- und Schreibzugriffe dynamisch an `config/family.epoch` (`match /epochs/{ep}/...` mit `ep == string(family().epoch)`) und ergänzt die serverseitige Allowlist für explizit freigegebene Meilenstein-3-Bereiche (`epochs/{ep}/domains/{domain}/records/{id}` & `domainCursors/{uid}` über `config/family.enabledDomains`). [`template.mjs`](../backends/firebase/template.mjs) klassifiziert aktive Regeln per SHA-256 (`current` `v1.2`, `upgradeable` inkl. `v1.0` und `v1.1`, `locked`, `unknown`). `--cloud-upgrade` aktualisiert ausschließlich geprüfte Vorgängerversionen, überschreibt niemals fremde Regeln und prüft anschließend erneut den Zugriffsschutz.
+- **Umgang mit alten Löschmarkierungen (`--cloud-compact`):** Übernimmt ausschließlich aktive Katalog- und benannte Artikel sauber in `epochs/{epoche+1}/shopping`, erhöht `config/family.epoch` atomar mit `updateTime`-Vorbedingung (sperrt die vorherige Epoche durch die Regeln sofort) und bereinigt alte Dokumente und Cursor. Die App zeigt Epoche, aktive Artikel und Löschmarkierungen unter **Familienverbindung → Diagnose & Speicher** an und bietet bei Epochenwechsel **Mit neuer Epoche verbinden**.
+- **Admin-Wiederherstellung (`--cloud-recover`) & Erstfreigabe (`--cloud-admin`):** Liest `config/family.adminUid` vorab aus, prüft die neue anonyme Geräte-ID, sperrt den bisherigen Admin atomar mit Versionsvorbehalt und erhält den gesamten Bestand (auch nach Epochenwechseln).
+- **Kontrollierter Rückbau (`--cloud-teardown`):** Sperrt zuerst den Datenbankzugriff per Alles-Verweigern-Regel, löscht danach gezielt nur bekannte HomeWally-Dokumente und Unterkollektionen (`epochs/{e}/shopping`, `epochs/{e}/cursors`, `invites`, `devices`, `config/family`) und entfernt anschließend ausschließlich verifizierte anonyme Auth-Konten (stoppt bei nicht-anonymen Konten oder fremden Sammlungen). Das Firebase-/Google-Cloud-Projekt selbst bleibt bestehen.
+- **Datenschutz, Kosten, Anleitung & Skills:** Zweisprachige Datenschutz- und Kostenhinweise direkt vor Erstkonfiguration und QR-Beitritt in `FamilyConnection.tsx`, aktualisierte Datenschutzerklärung ([`public/privacy.html`](../public/privacy.html) und identische Hosting-Kopie `hosting/privacy/index.html` inkl. optionaler Kamera-Berechtigung), vollständige Selbstbedienungs-Anleitung in [`docs/BACKENDS.md`](../docs/BACKENDS.md) sowie die beiden Skills [`.agents/skills/setup-family-sync/SKILL.md`](../.agents/skills/setup-family-sync/SKILL.md) und [`.agents/skills/create-backend/SKILL.md`](../.agents/skills/create-backend/SKILL.md).
+
+**Abnahme:** `npm.cmd run check` bestand mit **662 Tests in 95 Dateien** (inkl. 9 neuen Lifecycle-Tests in `scripts/cloud-ops.test.mjs`, Diagnose- und Epochenwechsel-Tests in `family-journal.test.mjs`, `family-restart.test.mjs` und `cloud-device.test.mjs`). Produktions-Web-Build und Android-Native-Build liefen fehlerfrei. Ein abschließender Live-Durchlauf durch eine zweite Person mit einem frischen Spark-Projekt (inkl. Java-25-Emulatorlauf auf einem Entwicklerrechner mit JDK 25) steht als organisatorische Freigabeprobe aus.
 
 ## Meilenstein 1 · Erweiterte Einkaufsregeln
 
@@ -209,11 +225,11 @@ Die Kontrollbuilds für Web und Android enthielten keine Firebase-SDK-Merkmale i
 
 | Ort | Inhalt |
 |---|---|
-| `docs/BACKENDS.md` | [Lokale Kurzanleitung](../docs/BACKENDS.md) vorhanden. Für echte Projekte folgen Screenshots, Voraussetzungen, Kosten, Fehlerhilfe, Umzug und vollständiger Rückbau. |
-| `backends/firebase/` | [Emulatorkonfiguration](../backends/firebase/firebase.json), [Testregeln](../backends/firebase/firestore.rules), Adapter und Testdaten vorhanden. Versionierte lokale Vorlage und Indexdefinition vorhanden. Bestandsprüfung mit simulierten Cloud-Antworten getestet. Lesender REST-Adapter vorhanden. Ein separates Spark-Testprojekt wurde manuell eingerichtet und geprüft. Ein schreibender Einrichtungsassistent bleibt offen. |
-| `src/sync/` | Gemeinsames Protokoll, Journal, Gerätezustand und austauschbarer Firebase-Adapter |
-| `.agents/skills/setup-family-sync/` | Hilfestellung für Einrichtung, Rechteprüfung und Wiederherstellung ohne Weitergabe von Zugangsdaten |
-| `.agents/skills/create-backend/` | Anleitung und Vertragstests für weitere geprüfte Adapter. Keine Installation fremden Backend-Codes über QR oder Wapps. |
+| `docs/BACKENDS.md` | Vollständige Selbstbedienungs-Anleitung vom leeren Spark-Projekt bis zu zwei gekoppelten Geräten, Admin-Wiederherstellung, Regel-Upgrade, Epochen-Verdichtung, Kosten, Datenschutz, Umzug, Rückbau und Fehlerhilfe. |
+| `backends/firebase/` | Emulatorkonfiguration, dynamische Epochenregeln v1.1 (`firestore.rules`), gepinnte Vorlage (`template.v1.json`, `template.mjs`), lesender REST-Adapter (`cloud-rest.mjs`), Bestandsprüfung (`cloud-inventory.mjs`) und vollständiger Cloud-Lifecycle-Assistent (`cloud-ops.mjs`, `setup.mjs`, `cloud-report.mjs`). |
+| `src/lib/family*` & `src/settings/` | Gemeinsame Einkaufsaktionen, Verbindungsdialog mit Datenschutz-/Kostenhinweisen, Geräteverwaltung, Kopierhilfe für die Geräte-ID, Diagnose (Epoche & Löschmarkierungen) und Epochenwechsel-Wiederverbindung. |
+| `.agents/skills/setup-family-sync/` | Skill für sichere Einrichtung, Bestandsprüfung, Upgrade, Verdichtung, Admin-Wiederherstellung und Rückbau ohne Weitergabe von Zugangsdaten. |
+| `.agents/skills/create-backend/` | Skill mit Architekturregeln und Pflicht-Vertragstests für weitere geprüfte Backend-Adapter. Keine Installation fremden Backend-Codes über QR oder Wapps. |
 
 1. Der Inhaber erstellt ein separates Projekt im Spark-Tarif oder wählt ein leeres Projekt. Die Anleitung führt durch die Anmeldung und manuelle Konsolenschritte. Keine stillen Tarifwechsel.
 2. Ziel der erweiterten Prüfung mit `npm run backend:setup` sind Werkzeuge, Konto, Projekt-ID, Datenbank, Region, Webregistrierung, anonyme Anmeldung, Regeln und unterstützte Version. Immer eine explizite Projekt-ID und eigene Konfiguration verwenden. Das Root-Hosting bleibt ausgeschlossen.

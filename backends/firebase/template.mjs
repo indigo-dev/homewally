@@ -4,9 +4,25 @@ import { join, dirname } from 'node:path';
 import { project, region, version } from './setup-plan.mjs';
 
 export const output = join(import.meta.dirname, '.family-local');
-export const fingerprint = '5feebd4df87651222808f8264d533173a610d2e5cf60e7eff72c8c40d509b5f4';
+export const fingerprint = 'b775c1f4253b8bf801bc0f73fefd25c0b16a54121a263d0f442bc3a57a87316a';
+export const currentRulesVersion = 'v1.2';
+export const denyAllRules =
+  "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} {\n      allow read, write: if false;\n    }\n  }\n}\n";
+export const knownPreviousRules = Object.freeze({
+  '640aa10deca51c6fde94d2b5c80d0c7e40552b92a3f41c5cd8ad5c9c6fe82c9c': 'v1.0',
+  '8b73041ad43fc8077e4972dd51303a80ab633e7e544a48b815a4897c6a6d8f69': 'v1.1',
+});
 const files = ['template.v1.json', 'firestore.rules', 'firestore.indexes.json', 'firebase.json'];
 const digest = (text) => createHash('sha256').update(text).digest('hex');
+export function classifyRules(content, currentRules) {
+  if (typeof content !== 'string') return { state: 'unknown', hash: null };
+  const normalized = content.replaceAll('\r\n', '\n');
+  const hash = digest(normalized);
+  if (normalized === currentRules) return { state: 'current', hash, version: currentRulesVersion };
+  if (Object.hasOwn(knownPreviousRules, hash)) return { state: 'upgradeable', hash, version: knownPreviousRules[hash] };
+  if (normalized === denyAllRules || normalized.trim() === denyAllRules.trim()) return { state: 'locked', hash, version: 'locked' };
+  return { state: 'unknown', hash };
+}
 const failure = (key) => {
   throw Error(key);
 };

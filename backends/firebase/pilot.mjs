@@ -1,4 +1,5 @@
 import { expectedDevice } from './device-binding.mjs';
+import { ALL_SYNC_DOMAINS, planDomainChange, validateDomain, validateRecordId } from './domain-sync.mjs';
 import { named, validLabel, items, validateItem, validateChange, planChange } from './shopping.mjs';
 import { deleteApp, initializeApp } from 'firebase/app';
 import {
@@ -22,6 +23,7 @@ import {
   runTransaction,
   serverTimestamp,
   terminate,
+  updateDoc,
 } from 'firebase/firestore';
 
 export const projectId = 'demo-homewally-pilot';
@@ -39,11 +41,13 @@ export async function connectDevice(name) {
   return connect(name, inMemoryPersistence, null);
 }
 
-export async function connectBrowserDevice({ enroll = false, config } = {}) {
+export async function connectBrowserDevice({ enroll = false, config, epoch } = {}) {
   const regular =
     !!config &&
     ((import.meta.env?.MODE === 'production' && globalThis.location.protocol === 'https:') ||
-      (import.meta.env?.MODE === 'native' && globalThis.location.origin === 'https://localhost'));
+      (import.meta.env?.MODE === 'native' &&
+        (globalThis.location.origin === 'https://localhost' || globalThis.location.origin === 'capacitor://localhost')) ||
+      (import.meta.env?.MODE === 'windows' && globalThis.location.origin === 'https://homewally.local'));
   const android = import.meta.env?.MODE === 'family-android' && globalThis.location.origin === 'https://localhost' && !!config;
   if (!regular && !android && (globalThis.location.hostname !== '127.0.0.1' || globalThis.location.protocol !== 'http:'))
     throw Error('Local browser only');
@@ -51,8 +55,10 @@ export async function connectBrowserDevice({ enroll = false, config } = {}) {
   if (config && !guest && globalThis.location.origin !== 'http://127.0.0.1:5198') throw Error('Cloud pilot only');
   const key = 'fc.family.pilot.binding';
   const binding = JSON.parse(globalThis.localStorage.getItem(key));
-  const expected = expectedDevice(binding, enroll, config?.projectId ?? projectId, config?.appId);
-  const device = await connect('family-browser', indexedDBLocalPersistence, expected, config);
+  const activeEpoch =
+    epoch !== undefined ? epoch : !enroll && Number.isSafeInteger(binding?.epoch) && binding.epoch >= 1 ? binding.epoch : 1;
+  const expected = expectedDevice(binding, enroll, config?.projectId ?? projectId, config?.appId, activeEpoch);
+  const device = await connect('family-browser', indexedDBLocalPersistence, expected, config, activeEpoch);
   try {
     if (enroll)
       globalThis.localStorage.setItem(
@@ -61,7 +67,7 @@ export async function connectBrowserDevice({ enroll = false, config } = {}) {
           projectId: device.projectId,
           appId: config?.appId,
           apiKey: guest ? config?.apiKey : undefined,
-          epoch: 1,
+          epoch: activeEpoch,
           uid: device.uid,
         }),
       );
@@ -70,6 +76,12 @@ export async function connectBrowserDevice({ enroll = false, config } = {}) {
     return {
       ...device,
       isCurrent: current,
+      rebindEpoch(nextEpoch) {
+        if (!Number.isSafeInteger(nextEpoch) || nextEpoch < 1 || globalThis.localStorage.getItem(key) !== original)
+          throw Error('Binding changed');
+        const parsed = JSON.parse(original);
+        globalThis.localStorage.setItem(key, JSON.stringify({ ...parsed, epoch: nextEpoch }));
+      },
       unbind() {
         if (globalThis.localStorage.getItem(key) !== original) throw Error('Binding changed');
         globalThis.localStorage.removeItem(key);
@@ -92,7 +104,7 @@ export async function connectBrowserDevice({ enroll = false, config } = {}) {
   }
 }
 
-async function connect(name, persistence, expectedUid, config) {
+async function connect(name, persistence, expectedUid, config, epoch = 1) {
   const app = initializeApp(config ?? { projectId, apiKey: 'demo-local-only' }, name);
   const auth = initializeAuth(app, { persistence });
   if (!config) connectAuthEmulator(auth, 'http://' + authHost, { disableWarnings: true });
@@ -116,22 +128,29 @@ async function connect(name, persistence, expectedUid, config) {
       )
         throw Error('Unexpected identity');
     }
-    return shoppingDevice(auth, db, disconnect);
+    return shoppingDevice(auth, db, disconnect, epoch);
   } catch (error) {
     await disconnect();
     throw error;
   }
 }
 
-export function shoppingDevice(auth, db, disconnect) {
+export function shoppingDevice(auth, db, disconnect, epoch = 1) {
   if (auth.app !== db.app || !auth.currentUser) throw Error('Device session missing');
+  if (!Number.isSafeInteger(epoch) || epoch < 1) throw Error('Invalid epoch');
   const { uid } = auth.currentUser;
   const { projectId } = db.app.options;
-  const rows = Object.fromEntries(items.map((id) => [id, doc(db, 'epochs/1/shopping', id)]));
+  const epochPath = 'epochs/' + epoch;
+  const rows = Object.fromEntries(items.map((id) => [id, doc(db, epochPath + '/shopping', id)]));
   const row = rows.milk;
-  const cursor = doc(db, 'epochs/1/cursors', uid);
-  let baseline, liveRows;
-  const inventory = collection(db, 'epochs/1/shopping');
+  const cursor = doc(db, epochPath + '/cursors', uid);
+  const domainCursor = doc(db, epochPath + '/domainCursors', uid);
+  let baseline, liveRows, enabledDomainsCache;
+  const normalizeDomains = (raw) => {
+    const allowed = Array.isArray(raw) ? raw.filter((d) => ALL_SYNC_DOMAINS.includes(d)) : [];
+    return [...new Set(['shopping', ...allowed])];
+  };
+  const inventory = collection(db, epochPath + '/shopping');
   const index = (snap) =>
     Object.fromEntries(
       snap.docs.map((d) => {
@@ -155,15 +174,82 @@ export function shoppingDevice(auth, db, disconnect) {
   return {
     uid,
     projectId,
-    epoch: 1,
+    epoch,
+    async readConfigEpoch() {
+      const config = (await getDocFromServer(doc(db, 'config/family'))).data();
+      if (!Number.isSafeInteger(config?.epoch) || config.epoch < 1) throw Error('Wrong epoch');
+      return config.epoch;
+    },
+    async readEnabledDomains() {
+      const config = (await getDocFromServer(doc(db, 'config/family'))).data();
+      enabledDomainsCache = normalizeDomains(config?.enabledDomains);
+      return [...enabledDomainsCache];
+    },
+    async setEnabledDomains(domains) {
+      const clean = normalizeDomains(domains);
+      await updateDoc(doc(db, 'config/family'), { enabledDomains: clean });
+      enabledDomainsCache = clean;
+      return [...clean];
+    },
+    async domainSnapshot(domain) {
+      validateDomain(domain);
+      const state = await runTransaction(db, async (tx) => {
+        const member = (await tx.get(doc(db, 'devices', uid))).data();
+        if (!member?.active) return { revoked: true };
+        const config = (await tx.get(doc(db, 'config/family'))).data();
+        if (config?.epoch !== epoch) throw Object.assign(Error('Wrong epoch'), { code: 'epoch-changed', serverEpoch: config?.epoch });
+        const enabled = normalizeDomains(config?.enabledDomains);
+        enabledDomainsCache = enabled;
+        if (!enabled.includes(domain)) return { disabled: true, role: member.role };
+        return { role: member.role, cursor: (await tx.get(domainCursor)).data() };
+      });
+      if (state.revoked || state.disabled) return state;
+      const snap = await getDocsFromServer(collection(db, epochPath + '/domains/' + domain + '/records'));
+      const domainRows = {};
+      for (const d of snap.docs) {
+        validateRecordId(d.id);
+        domainRows[d.id] = d.data();
+      }
+      return { ...state, rows: domainRows };
+    },
+    async applyDomain(domain, action) {
+      validateDomain(domain);
+      validateRecordId(action.recordId);
+      if (action.uid !== uid || !Number.isSafeInteger(action.seq) || action.seq < 1) throw new Error('Invalid domain action');
+      const ref = doc(db, epochPath + '/domains/' + domain + '/records', action.recordId);
+      return runTransaction(db, async (tx) => {
+        const last = (await tx.get(domainCursor)).data();
+        if (last?.seq === action.seq && last.actionId === action.id && last.domain === domain && last.recordId === action.recordId)
+          return { status: 'duplicate', revision: last.revision };
+        if (action.seq !== (last?.seq ?? 0) + 1) return { status: 'sequence-conflict' };
+        const old = (await tx.get(ref)).data();
+        const change = planDomainChange(old, action);
+        if (change.status !== 'write') return change;
+        const revision = (old?.revision ?? 0) + 1;
+        const removed = change.state === 'removed';
+        tx.set(ref, {
+          generation: old?.state === 'active' ? old.generation : action.id,
+          revision,
+          state: change.state,
+          ...(removed ? {} : { payload: change.payload }),
+          updatedAt: serverTimestamp(),
+          writer: uid,
+          seq: action.seq,
+        });
+        tx.set(domainCursor, { seq: action.seq, actionId: action.id, domain, recordId: action.recordId, revision });
+        return { status: 'confirmed', revision };
+      });
+    },
     async shoppingSnapshot(fresh = false) {
       baseline = await runTransaction(db, async (tx) => {
         const member = (await tx.get(doc(db, 'devices', uid))).data();
         if (!member?.active) return { revoked: true };
         const config = (await tx.get(doc(db, 'config/family'))).data();
-        if (config?.epoch !== 1) throw Error('Wrong epoch');
+        if (config?.epoch !== epoch) throw Object.assign(Error('Wrong epoch'), { code: 'epoch-changed', serverEpoch: config?.epoch });
+        enabledDomainsCache = normalizeDomains(config?.enabledDomains);
         return {
           role: member.role,
+          enabledDomains: enabledDomainsCache,
           cursor: (await tx.get(cursor)).data(),
         };
       });
@@ -208,7 +294,8 @@ export function shoppingDevice(auth, db, disconnect) {
             if (ref.parent.id === 'devices') {
               if (!data?.active || data.role !== baseline?.role) next();
             } else if (ref.parent.id === 'config') {
-              if (data?.epoch !== 1) next();
+              const domainsNow = normalizeDomains(data?.enabledDomains);
+              if (data?.epoch !== epoch || JSON.stringify(domainsNow) !== JSON.stringify(enabledDomainsCache ?? ['shopping'])) next();
             }
           },
           (error) => {

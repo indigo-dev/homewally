@@ -3,6 +3,9 @@ const domains = {
   'fc.todos': 'todos',
   'fc.shopping': 'shopping',
   'fc.localEvents': 'localEvents',
+  'fc.meals': 'meals',
+  'fc.birthdays': 'birthdays',
+  'fc.schoolExtras': 'school',
 } as const;
 
 export type FamilyDomain = (typeof domains)[keyof typeof domains];
