@@ -1520,4 +1520,82 @@ export function createDomainStoreAdapters(): DomainStoreAdapters {
   return adapters;
 }
 
+/**
+ * Returns true if this device currently holds any non-demo local data in synced family domains
+ * (used to offer a 1-click local backup export before a standalone device joins an existing family).
+ */
+export function hasLocalSyncedData(): boolean {
+  const adapters = createDomainStoreAdapters();
+  for (const d of EXTENDED_SYNC_DOMAINS) {
+    const records = adapters[d].read();
+    const keys = Object.keys(records);
+    if (d === 'school') {
+      // Ignore empty default `subjects` skeleton
+      const hasRealSchool =
+        keys.some((k) => k !== 'subjects') ||
+        Object.keys(configStore.get().school.colors).length > 0 ||
+        configStore.get().school.custom.length > 0;
+      if (hasRealSchool) return true;
+      continue;
+    }
+    if (keys.length > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Clears all local synced family domain stores before a guest device adopts an existing family's state.
+ * Strictly preserves per-device data: design/language/wall settings, dashboard layout, external calendars,
+ * cycle tracking, photos/frame, app launcher, voice settings & API keys, and Wapp display preferences.
+ */
+export function clearSyncedDomainStores(): void {
+  configStore.set((cur) => ({
+    ...cur,
+    members: [],
+    school: { colors: {}, custom: [] },
+  }));
+  todos.restore([]);
+  localEvents.restore([]);
+  mealsStore.set((cur) => ({ ...cur, recipes: [], plan: {} }));
+  birthdays.restore([]);
+  schoolExtrasStore.restore({
+    supplies: [],
+    exams: [],
+    homework: [],
+    teachers: [],
+    grades: [],
+    reportCards: [],
+    packHints: {},
+  });
+  wasteStore.restore({ bins: [], putOut: {} });
+  preppingStore.restore({
+    items: [],
+    checkedIds: [],
+    customChecklist: [],
+    checklistAssignees: {},
+    scenarioChecked: [],
+    plan: {
+      meetingPointNear: '',
+      meetingPointFar: '',
+      radioStation: '',
+      waterShutoff: '',
+      fuseBox: '',
+      gasShutoff: '',
+      fireExtinguisher: '',
+      firstAidLocation: '',
+      documentsLocation: '',
+      contacts: [],
+    },
+  });
+  flatshareStore.restore({ tasks: [], logs: [], supplies: [], rules: [], notes: [], presence: {} });
+  gamesRecordsStore.restore({});
+  weatherSettings.set(() => ({ places: [], activeId: undefined }));
+  departuresStore.set((cur) => ({ ...cur, stops: [], routes: [], home: undefined }));
+  studyStore.restore({ courses: [], deadlines: [], sessions: [] });
+  timerStore.set((cur) => ({ ...cur, sessions: [] }));
+  financeStore.restore({ plans: [], paid: [], expenses: [], groups: [], chores: [], choreLogs: [] });
+  medsStore.set((cur) => ({ ...cur, medications: [], logs: [] }));
+  trainingStore.restore({ plan: [], logs: [], weights: [] });
+}
+
 export type { DomainPayloadMap };

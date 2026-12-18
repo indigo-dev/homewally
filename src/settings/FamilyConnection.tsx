@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { t } from '../i18n';
+import { exportBackup } from '../lib/backup';
+import { hasLocalSyncedData } from '../lib/familyDomainBridge';
 import { cloudPilot, guestPilot, pilot, regularFamily, usePilot } from '../lib/familyPilot';
 import { BUILTIN } from '../lib/shopping';
+import { useStore } from '../store';
 import { Group, Row } from './controls';
 import { resolveSyncFlow, syncStatusTone, type StepperKind } from './familyConnectionFlow';
 import { InvitationCamera } from './InvitationCamera';
@@ -55,11 +59,13 @@ function PrivacySummary({ expandedByDefault = false }: { expandedByDefault?: boo
 
 export function FamilyConnection() {
   const s = usePilot();
+  const { config, members, deviceMemberId, setDeviceMember } = useStore();
   const [confirmId, setConfirmId] = useState('');
   const [rescan, setRescan] = useState(false);
   const [camera, setCamera] = useState(false);
   const [project, setProject] = useState('');
   const [copiedUid, setCopiedUid] = useState(false);
+  const [exportedBeforeJoin, setExportedBeforeJoin] = useState(false);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [role, setRole] = useState('reader');
 
@@ -276,6 +282,25 @@ export function FamilyConnection() {
                 <strong>{s.project}</strong>
               </div>
             )}
+            <div className="fs-callout warn">
+              <strong>{t('familyPilot.guestResetTitle')}</strong>
+              <p>{t('familyPilot.guestResetBody')}</p>
+              {hasLocalSyncedData() && (
+                <div className="fs-actions">
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => {
+                      void exportBackup(config).then((ok) => {
+                        if (ok) setExportedBeforeJoin(true);
+                      });
+                    }}
+                  >
+                    {t(exportedBeforeJoin ? 'familyPilot.guestBackupSaved' : 'familyPilot.guestBackupBtn')}
+                  </button>
+                </div>
+              )}
+            </div>
             <PrivacySummary />
             <div className="fs-actions">
               {actionBtn('join', { variant: 'primary' })}
@@ -553,6 +578,39 @@ export function FamilyConnection() {
                   </div>
                 ))}
               </section>
+            )}
+
+            {/* Quick device-owner assignment right after joining / syncing family members */}
+            {members.length > 0 && (
+              <Group title={t('settings.device.ownerTitle')} note={t('settings.device.ownerHint')}>
+                <div className="set-card">
+                  <Row label={t('settings.device.ownerLabel')} hint={t('settings.device.ownerSubhint')}>
+                    <div className="chip-row" role="group" aria-label={t('settings.device.ownerTitle')}>
+                      <button
+                        type="button"
+                        className={`chip ${deviceMemberId === null ? 'on' : ''}`}
+                        aria-pressed={deviceMemberId === null}
+                        onClick={() => setDeviceMember(null)}
+                      >
+                        🏠 {t('settings.device.ownerAll')}
+                      </button>
+                      {members.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={`chip ${deviceMemberId === m.id ? 'on' : ''}`}
+                          style={{ '--c': m.color } as CSSProperties}
+                          aria-pressed={deviceMemberId === m.id}
+                          onClick={() => setDeviceMember(m.id)}
+                        >
+                          <Avatar member={m} size={22} ring={false} />
+                          {m.name}
+                        </button>
+                      ))}
+                    </div>
+                  </Row>
+                </div>
+              </Group>
             )}
 
             {/* Admin: Invite & Device Management */}

@@ -81,8 +81,8 @@ npm.cmd run backend:setup -- --cloud-admin --project PROJEKT_ID --number PROJEKT
 Für das zweite Gerät (z. B. Wand-Tablet oder Smartphone) sind **weder Node.js noch eine Firebase-Anmeldung** erforderlich:
 
 1. Am Admin-Gerät unter **Einstellungen → Gerät & Daten → Familienverbindung → Gerät einladen** wählen. Der QR-Code ist einmalig und 10 Minuten gültig.
-2. Am zweiten Gerät unter **Einstellungen → Gerät & Daten → Familienverbindung** **QR-Code scannen** (oder **Einladung als PNG wählen**) tippen.
-3. Projekt-ID sowie Datenschutz-/Kostenhinweis prüfen und **Bestätigen & Zugriff anfragen** tippen.
+2. Am zweiten Gerät entweder direkt im ersten Schritt des Einrichtungs-Assistenten **Einer Familie beitreten** wählen oder unter **Einstellungen → Gerät & Daten → Familienverbindung** **QR-Code scannen** (oder **Einladung als PNG wählen**) tippen.
+3. Projekt-ID sowie Datenschutz-/Kostenhinweis prüfen (falls lokal bereits Daten vorhanden sind, optional mit einem Klick vorab sichern – beim Beitritt wird sauber der gemeinsame Familienstand übernommen) und **Bestätigen & Zugriff anfragen** tippen.
 4. Am Admin-Gerät **Anfrage prüfen** tippen und den **10-stelligen Prüfwert** Zeichen für Zeichen auf beiden Geräten vergleichen. Bei Abweichung sofort **Einladung zurückziehen**.
 5. Rolle wählen (**Nur lesen** als Standard oder **Bearbeiten**) und **Prüfwert stimmt – freigeben** wählen.
 6. Am zweiten Gerät **Prüfwert stimmt – verbinden** tippen und den Erstabgleich bestätigen.

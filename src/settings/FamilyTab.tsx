@@ -1,23 +1,11 @@
 import { publicDemo } from '../lib/publicDemo';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Member } from '../types';
 import { useStore } from '../store';
-import { EMOJIS, imageFileToAvatar, newMember } from '../lib/config';
-import {
-  AVATAR_PACK_ORDER,
-  AvatarSvg,
-  EMOJI_AVATAR_PACKS,
-  GEOMETRIC_AVATARS,
-  ILLUSTRATED_AVATARS,
-  SKIN_TONES,
-  applySkinTone,
-  extractSkinTone,
-  stripSkinTone,
-  type AvatarPackId,
-} from '../lib/avatarPacks';
+import { newMember } from '../lib/config';
 import { loadDemo } from '../lib/demoData';
 import { Avatar } from '../components/Avatar';
-import { PALETTE, paletteColors, stylePalette } from '../lib/colors';
+import { AvatarPicker, MemberColorPicker } from '../components/MemberAppearancePicker';
 import { t } from '../i18n';
 
 export function FamilyTab({ onGoCalendars }: { onGoCalendars: () => void }) {
@@ -77,35 +65,11 @@ export function FamilyTab({ onGoCalendars }: { onGoCalendars: () => void }) {
 }
 
 function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; onGoCalendars: () => void; onDeleted: () => void }) {
-  const { patchMember, removeMember, moveMember, calendars, config, settings } = useStore();
+  const { patchMember, removeMember, moveMember, calendars, config } = useStore();
   // `member` is drawn in the palette of the style; the swatches edit the stored colour
   const rawColor = config.members.find((m) => m.id === member.id)?.color ?? member.color;
-  const shown = paletteColors(stylePalette(settings.style));
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [skinTone, setSkinTone] = useState<string>(() => (member.avatar.type === 'emoji' ? extractSkinTone(member.avatar.value) : ''));
-  const [pack, setPack] = useState<AvatarPackId>(() => {
-    if (member.avatar.type === 'svg') return member.avatar.pack;
-    if (member.avatar.type === 'emoji') {
-      const base = stripSkinTone(member.avatar.value);
-      if (EMOJI_AVATAR_PACKS.animals.includes(base)) return 'animals';
-      if (EMOJI_AVATAR_PACKS.hobbies.includes(base)) return 'hobbies';
-      return 'people';
-    }
-    return 'illustrated';
-  });
   const set = (patch: Partial<Member>) => patchMember(member.id, patch);
   const mine = calendars.filter((c) => c.memberIds.includes(member.id));
-
-  const onPhoto = async (f: File | undefined) => {
-    if (!f) return;
-    try {
-      const dataUrl = await imageFileToAvatar(f);
-      set({ avatar: { type: 'image', dataUrl } });
-    } catch (e) {
-      setError(String(e));
-    }
-  };
 
   return (
     <div className="form">
@@ -137,133 +101,9 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
         <input value={member.name} onChange={(e) => set({ name: e.target.value })} />
       </label>
 
-      <div className="field">
-        <span>{t('common.color')}</span>
-        <div className="swatches">
-          {PALETTE.map((c, i) => (
-            <button
-              key={c}
-              className={`swatch ${rawColor === c ? 'on' : ''}`}
-              style={{ background: shown[i] }}
-              onClick={() => set({ color: c })}
-              aria-label={t('settings.family.colorN', { n: i + 1 })}
-            />
-          ))}
-          <label
-            className={`swatch custom ${PALETTE.includes(rawColor) ? '' : 'on'}`}
-            style={{ background: PALETTE.includes(rawColor) ? undefined : member.color }}
-            title={t('common.ownColor')}
-          >
-            <input type="color" value={rawColor} onChange={(e) => set({ color: e.target.value })} />+
-          </label>
-        </div>
-        {stylePalette(settings.style) !== 'vivid' && !PALETTE.includes(rawColor) && (
-          <p className="hint muted">{t('settings.family.paletteHint')}</p>
-        )}
-      </div>
+      <MemberColorPicker value={rawColor} resolvedColor={member.color} onChange={(color) => set({ color })} />
 
-      <div className="field">
-        <span>{t('settings.family.avatar')}</span>
-        <div className="segmented small">
-          <button className={member.avatar.type === 'initials' ? 'active' : ''} onClick={() => set({ avatar: { type: 'initials' } })}>
-            {t('settings.family.initials')}
-          </button>
-          <button
-            className={member.avatar.type === 'emoji' || member.avatar.type === 'svg' ? 'active' : ''}
-            onClick={() => {
-              if (member.avatar.type === 'emoji' || member.avatar.type === 'svg') return;
-              set({ avatar: { type: 'svg', pack: 'illustrated', id: ILLUSTRATED_AVATARS[0].id } });
-              setPack('illustrated');
-            }}
-          >
-            {t('settings.family.symbolsAndPacks')}
-          </button>
-          <button className={member.avatar.type === 'image' ? 'active' : ''} onClick={() => fileRef.current?.click()}>
-            {t('settings.family.photo')}
-          </button>
-        </div>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
-        {(member.avatar.type === 'emoji' || member.avatar.type === 'svg') && (
-          <div className="avatar-packs-box">
-            <div className="avatar-pack-tabs" role="tablist" aria-label={t('settings.family.avatarPackLabel')}>
-              {AVATAR_PACK_ORDER.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={pack === p.id}
-                  className={`chip small ${pack === p.id ? 'on' : ''}`}
-                  onClick={() => setPack(p.id)}
-                >
-                  <span aria-hidden>{p.icon}</span>
-                  <span>{t(`settings.family.avatarPacks.${p.id}`)}</span>
-                </button>
-              ))}
-            </div>
-            {pack === 'illustrated' || pack === 'geometric' ? (
-              <div className="emoji-grid avatar-svg-grid">
-                {(pack === 'illustrated' ? ILLUSTRATED_AVATARS : GEOMETRIC_AVATARS).map((item) => {
-                  const active = member.avatar.type === 'svg' && member.avatar.pack === pack && member.avatar.id === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`avatar-svg-btn ${active ? 'on' : ''}`}
-                      onClick={() => set({ avatar: { type: 'svg', pack, id: item.id } })}
-                    >
-                      <span className="avatar-svg-preview" style={{ background: member.color }}>
-                        <AvatarSvg pack={pack} id={item.id} size={34} />
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <>
-                {pack === 'people' && (
-                  <div className="avatar-tone-bar" role="radiogroup" aria-label={t('settings.family.skinToneLabel')}>
-                    <span className="muted small">{t('settings.family.skinToneLabel')}:</span>
-                    {SKIN_TONES.map((st) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={skinTone === st.mod}
-                        className={`avatar-tone-dot ${skinTone === st.mod ? 'on' : ''}`}
-                        style={{ background: st.swatch }}
-                        title={t(`settings.family.skinTones.${st.id}`)}
-                        aria-label={t(`settings.family.skinTones.${st.id}`)}
-                        onClick={() => {
-                          setSkinTone(st.mod);
-                          if (member.avatar.type === 'emoji' && EMOJI_AVATAR_PACKS.people.includes(stripSkinTone(member.avatar.value))) {
-                            set({ avatar: { type: 'emoji', value: applySkinTone(member.avatar.value, st.mod) } });
-                          }
-                        }}
-                      />
-                    ))}
-                  </div>
-                )}
-                <div className="emoji-grid">
-                  {(EMOJI_AVATAR_PACKS[pack] ?? EMOJIS).map((rawEm) => {
-                    const em = pack === 'people' ? applySkinTone(rawEm, skinTone) : rawEm;
-                    return (
-                      <button
-                        key={rawEm}
-                        type="button"
-                        className={member.avatar.type === 'emoji' && member.avatar.value === em ? 'on' : ''}
-                        onClick={() => set({ avatar: { type: 'emoji', value: em } })}
-                      >
-                        {em}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-        {error && <p className="error">{error}</p>}
-      </div>
+      <AvatarPicker value={member.avatar} color={member.color} onChange={(avatar) => set({ avatar })} />
 
       {!publicDemo && (
         <div className="field">

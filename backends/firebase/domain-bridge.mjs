@@ -136,7 +136,7 @@ export function createDomainSyncCoordinator({ device, domains, storage, debounce
     entry.journal.close();
   }
 
-  async function startDomain(domain) {
+  async function startDomain(domain, adoptLocal) {
     if (closed || active.has(domain)) return;
     const adapter = domains[domain];
     if (!adapter) return;
@@ -154,7 +154,7 @@ export function createDomainSyncCoordinator({ device, domains, storage, debounce
       lastSynced: {},
     };
     active.set(domain, entry);
-    await pullAndApply(domain, true);
+    await pullAndApply(domain, adoptLocal);
     if (closed || !active.has(domain)) return;
     entry.offStore = adapter.subscribe(() => schedulePush(domain));
     entry.offRemote = device.watchDomain
@@ -174,7 +174,7 @@ export function createDomainSyncCoordinator({ device, domains, storage, debounce
   globalThis.addEventListener?.('online', onOnline);
 
   return {
-    reconcile(enabledDomains, role) {
+    reconcile(enabledDomains, role, { adoptLocal = true } = {}) {
       currentRole = role ?? null;
       const wanted = new Set(EXTENDED_DOMAINS.filter((d) => Array.isArray(enabledDomains) && enabledDomains.includes(d)));
       return enqueue(async () => {
@@ -185,7 +185,7 @@ export function createDomainSyncCoordinator({ device, domains, storage, debounce
         // Always start in prerequisite order (`members` before `todos`/`localEvents`/`meals`/`school`)
         for (const domain of EXTENDED_DOMAINS) {
           if (wanted.has(domain)) {
-            if (!active.has(domain)) await startDomain(domain);
+            if (!active.has(domain)) await startDomain(domain, adoptLocal);
             else await pullAndApply(domain, false);
           }
         }

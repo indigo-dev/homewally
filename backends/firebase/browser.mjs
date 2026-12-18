@@ -42,9 +42,11 @@ export function createPilot({
   readPrivate,
   domains,
   activeDomains,
+  clearLocalSynced,
   update,
 }) {
   let staged, device, session, preview, exit, restore, invitation, view, release, saving, snapshot, domainCoordinator, offActiveDomains;
+  let guestReplaceOnJoin = false;
   let status = 'idle',
     version = 0,
     busy = false;
@@ -97,15 +99,20 @@ export function createPilot({
       publish({ role: view.role, list });
     if (!release) activate();
     if (domains && device) {
+      const adoptLocal = !guestReplaceOnJoin && view.role === 'admin';
+      if (guestReplaceOnJoin) {
+        clearLocalSynced?.();
+        guestReplaceOnJoin = false;
+      }
       domainCoordinator ??= createDomainSyncCoordinator({ device, domains });
       const syncList = activeDomains ? activeDomains.read() : EXTENDED_DOMAINS;
-      void domainCoordinator.reconcile(syncList, view.role);
+      void domainCoordinator.reconcile(syncList, view.role, { adoptLocal });
       if (activeDomains && !offActiveDomains) {
         offActiveDomains = activeDomains.subscribe(() => {
           if (!device || !view?.joined || stopped()) return;
           const nextActive = activeDomains.read();
           update({ enabledDomains: ['shopping', ...nextActive] });
-          void domainCoordinator?.reconcile(nextActive, view.role);
+          void domainCoordinator?.reconcile(nextActive, view.role, { adoptLocal: false });
         });
       }
     }
@@ -390,6 +397,7 @@ export function createPilot({
       preview = undefined;
       update({ preview: null });
       localStorage.setItem(selected, device.uid);
+      if (view?.role && view.role !== 'admin') guestReplaceOnJoin = true;
       await refresh();
     },
     cancel() {

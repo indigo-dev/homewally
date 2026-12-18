@@ -1,35 +1,50 @@
 import { useState } from 'react';
 import { t, useLanguage, type LanguageSetting } from '../i18n';
+import { ILLUSTRATED_AVATARS } from '../lib/avatarPacks';
 import { PALETTE, configStore, newMember } from '../lib/config';
+import { pilotEnabled } from '../lib/familyPilot';
 import { haptic } from '../lib/haptics';
 import { isDemoId } from '../lib/id';
 import { applyPersona, type PersonaId } from '../lib/personas';
 import { playSound } from '../lib/sounds';
 import { useStore } from '../store';
-import type { Settings } from '../types';
+import type { Avatar as AvatarValue, Member, Settings } from '../types';
 import { Avatar } from './Avatar';
+import { AvatarPicker, MemberColorPicker } from './MemberAppearancePicker';
 import { Modal } from './Modal';
 import { PersonaPicker } from './PersonaPicker';
 import './onboardingWizard.css';
 
 interface Props {
   onClose: () => void;
+  onJoinFamily?: () => void;
 }
 
-const QUICK_EMOJIS = ['👩', '👨', '👧', '👦', '👵', '👴', '🧑', '🦊', '🐱', '🚀'];
 const STEP_KEYS = ['onboarding.steps.s0', 'onboarding.steps.s1', 'onboarding.steps.s2', 'onboarding.steps.s3'] as const;
 const TOTAL_STEPS = STEP_KEYS.length;
 
-export function OnboardingWizard({ onClose }: Props) {
-  const { config, settings, updateSettings, removeMember } = useStore();
+function nextDefaultAvatar(index: number): AvatarValue {
+  return { type: 'svg', pack: 'illustrated', id: ILLUSTRATED_AVATARS[index % ILLUSTRATED_AVATARS.length].id };
+}
+
+export function OnboardingWizard({ onClose, onJoinFamily }: Props) {
+  const { members, settings, updateSettings, removeMember, paint } = useStore();
   useLanguage();
   const [step, setStep] = useState(0);
   const [selectedPersona, setSelectedPersona] = useState<PersonaId | null>(null);
+  const realMembers = members.filter((m) => !isDemoId(m.id));
+  const shownMembers = realMembers.length > 0 ? realMembers : members;
   const [newName, setNewName] = useState('');
-  const [newEmoji, setNewEmoji] = useState('🧑');
+  const [newColor, setNewColor] = useState<string>(() => PALETTE[realMembers.length % PALETTE.length]);
+  const [newAvatar, setNewAvatar] = useState<AvatarValue>(() => nextDefaultAvatar(realMembers.length));
 
-  const realMembers = config.members.filter((m) => !isDemoId(m.id));
-  const shownMembers = realMembers.length > 0 ? realMembers : config.members;
+  const previewColor = paint(newColor);
+  const draftMember: Member = {
+    id: 'draft',
+    name: newName.trim() || '?',
+    color: previewColor,
+    avatar: newAvatar,
+  };
 
   const addQuickPerson = (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,18 +52,20 @@ export function OnboardingWizard({ onClose }: Props) {
     if (!name) return;
     haptic('tap');
     playSound('eventSaved');
+    let nextIdx = realMembers.length + 1;
     configStore.set((cur) => {
       // Replace demo members on first real person added
       const base = cur.members.every((m) => isDemoId(m.id)) ? [] : cur.members;
       const m = newMember(base);
-      const color = PALETTE[base.length % PALETTE.length];
+      nextIdx = base.length + 1;
       return {
         ...cur,
-        members: [...base, { ...m, name, color, avatar: { type: 'emoji', value: newEmoji } }],
+        members: [...base, { ...m, name, color: newColor, avatar: newAvatar }],
       };
     });
     setNewName('');
-    setNewEmoji(QUICK_EMOJIS[(shownMembers.length + 1) % QUICK_EMOJIS.length]);
+    setNewColor(PALETTE[nextIdx % PALETTE.length]);
+    setNewAvatar(nextDefaultAvatar(nextIdx));
   };
 
   const removeQuickPerson = (id: string) => {
@@ -141,6 +158,43 @@ export function OnboardingWizard({ onClose }: Props) {
                   </div>
                 </div>
               </div>
+
+              {pilotEnabled && onJoinFamily && (
+                <div className="ob-start-grid">
+                  <button
+                    type="button"
+                    className="ob-start-card featured"
+                    onClick={() => {
+                      haptic('tap');
+                      setStep(1);
+                    }}
+                  >
+                    <span className="ob-start-icon" aria-hidden>
+                      ✨
+                    </span>
+                    <div>
+                      <strong>{t('onboarding.startFreshTitle')}</strong>
+                      <small className="muted">{t('onboarding.startFreshBody')}</small>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="ob-start-card"
+                    onClick={() => {
+                      haptic('tap');
+                      onJoinFamily();
+                    }}
+                  >
+                    <span className="ob-start-icon" aria-hidden>
+                      🔗
+                    </span>
+                    <div>
+                      <strong>{t('onboarding.joinFamilyTitle')}</strong>
+                      <small className="muted">{t('onboarding.joinFamilyBody')}</small>
+                    </div>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -188,20 +242,8 @@ export function OnboardingWizard({ onClose }: Props) {
               </div>
 
               <form className="ob-add-person" onSubmit={addQuickPerson}>
-                <div className="ob-emoji-row">
-                  {QUICK_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      className={`ob-emoji-btn ${newEmoji === em ? 'on' : ''}`}
-                      onClick={() => setNewEmoji(em)}
-                      aria-pressed={newEmoji === em}
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
                 <div className="ob-add-row">
+                  <Avatar member={draftMember} size={46} />
                   <input
                     type="text"
                     value={newName}
@@ -212,31 +254,36 @@ export function OnboardingWizard({ onClose }: Props) {
                     {t('common.add')}
                   </button>
                 </div>
-              </form>
 
-              <div className="ob-members-list">
-                {shownMembers.map((m) => (
-                  <div
-                    key={m.id}
-                    className="ob-member-chip"
-                    style={{ borderColor: m.color, background: `color-mix(in srgb, ${m.color} 12%, var(--surface-2))` }}
-                  >
-                    <Avatar member={m} size={28} />
-                    <strong>{m.name}</strong>
-                    {isDemoId(m.id) && <span className="ob-demo-tag">Demo</span>}
-                    {!isDemoId(m.id) && (
-                      <button
-                        type="button"
-                        className="ob-member-del"
-                        aria-label={t('common.delete')}
-                        onClick={() => removeQuickPerson(m.id)}
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
+                <div className="ob-members-list">
+                  {shownMembers.map((m) => (
+                    <div
+                      key={m.id}
+                      className="ob-member-chip"
+                      style={{ borderColor: m.color, background: `color-mix(in srgb, ${m.color} 12%, var(--surface-2))` }}
+                    >
+                      <Avatar member={m} size={28} />
+                      <strong>{m.name}</strong>
+                      {isDemoId(m.id) && <span className="ob-demo-tag">Demo</span>}
+                      {!isDemoId(m.id) && (
+                        <button
+                          type="button"
+                          className="ob-member-del"
+                          aria-label={t('common.delete')}
+                          onClick={() => removeQuickPerson(m.id)}
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="ob-appearance-card">
+                  <MemberColorPicker value={newColor} resolvedColor={previewColor} onChange={setNewColor} />
+                  <AvatarPicker value={newAvatar} color={previewColor} onChange={setNewAvatar} />
+                </div>
+              </form>
               <small className="muted">{t('onboarding.peopleHint')}</small>
             </div>
           )}

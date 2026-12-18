@@ -106,7 +106,12 @@ export const de = {
     cameraError: 'Kamera nicht verfügbar. Prüfe den Kamerazugriff oder wähle die Einladung als PNG-Bild.',
     scan: 'Einladung als PNG wählen',
     destination: 'Familienprojekt · {project}',
-    consent: 'Stimmt diese Projekt-ID mit dem Admin-Gerät überein? Deine private Einkaufsliste bleibt auf diesem Gerät.',
+    consent: 'Stimmt diese Projekt-ID mit dem Admin-Gerät überein?',
+    guestResetTitle: 'Lokale Wapp-Daten werden ersetzt',
+    guestResetBody:
+      'Beim Beitritt übernimmt dieses Gerät sauber den gemeinsamen Familienstand – vorherige lokale Einträge synchronisierter Wapps werden ersetzt. Design, Sprache, Fotos, Zyklus, Kalender-Links und API-Schlüssel bleiben erhalten.',
+    guestBackupBtn: 'Vorher lokale Sicherung speichern',
+    guestBackupSaved: 'Lokale Sicherung gespeichert ✓',
     join: 'Bestätigen & Zugriff anfragen',
     dropScan: 'Abbrechen',
     guestWait: 'Vergleiche den Prüfwert mit dem Admin-Gerät. Bestätige erst nach der Freigabe und nur, wenn beide Werte übereinstimmen.',
@@ -1758,7 +1763,7 @@ export const de = {
       device: 'Gerät',
       sync: 'Familienverbindung',
       voice: 'Sprachsteuerung',
-      backup: 'Sicherung',
+      backup: 'Sicherung & Daten',
       about: 'Über HomeWally',
     },
     notes: {
@@ -3686,6 +3691,10 @@ export const de = {
     p3Title: 'Wapps & Wapps Store',
     p3Body: 'Aktiviere genau die Wapps, die du brauchst – und entdecke weitere Apps direkt im Wapps Store.',
     languageLabel: 'Sprache',
+    startFreshTitle: 'Neu einrichten',
+    startFreshBody: 'Haushalt lokal auf diesem Gerät oder als erstes Familiengerät starten.',
+    joinFamilyTitle: 'Einer Familie beitreten',
+    joinFamilyBody: 'Einladungs-QR-Code vom Admin-Gerät scannen und direkt den Familienstand laden.',
     personaTitle: 'Welche Vorlage passt zu dir?',
     personaSub:
       'Tippe eine Vorlage an – Design, Wapps und Dashboard-Raster werden direkt live angepasst. Jede Vorlage ist nur ein Startpunkt und lässt sich jederzeit individuell anpassen und erweitern.',

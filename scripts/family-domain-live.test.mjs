@@ -4,7 +4,14 @@ import { createDomainSyncCoordinator } from '../backends/firebase/domain-bridge.
 import { planDomainChange } from '../backends/firebase/domain-sync.mjs';
 import { birthdays } from '../src/lib/birthdays';
 import { configStore, defaultConfig } from '../src/lib/config';
-import { createActiveDomainsSource, createDomainStoreAdapters, getActiveSyncDomains } from '../src/lib/familyDomainBridge';
+import { cycleStore, defaultCycleState } from '../src/lib/cycle';
+import {
+  clearSyncedDomainStores,
+  createActiveDomainsSource,
+  createDomainStoreAdapters,
+  getActiveSyncDomains,
+  hasLocalSyncedData,
+} from '../src/lib/familyDomainBridge';
 import { financeStore } from '../src/lib/finance';
 import { flatshareStore } from '../src/lib/flatshare';
 import { localEvents } from '../src/lib/localEvents';
@@ -428,5 +435,104 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     expect(notified).toBe(1);
     off();
     coord.stop();
+  });
+
+  it('detects and clears local synced data while preserving strictly local settings, calendars, and cycle logs', () => {
+    cycleStore.restore(defaultCycleState());
+    clearSyncedDomainStores();
+    expect(hasLocalSyncedData()).toBe(false);
+
+    // Demo-only entries do not trigger the standalone backup warning
+    configStore.set((cur) => ({
+      ...cur,
+      members: [{ id: 'demo-m', name: 'Demo', color: '#3b82f6', avatar: { type: 'initials' }, demo: true }],
+    }));
+    expect(hasLocalSyncedData()).toBe(false);
+
+    // Real standalone data + strictly local settings/calendars/cycle
+    configStore.set((cur) => ({
+      ...cur,
+      settings: { ...cur.settings, style: 'aurora', language: 'en' },
+      calendars: [
+        { id: 'cal-1', name: 'Work ICS', url: 'https://example.invalid/work.ics', color: '#2563eb', memberIds: [], enabled: true },
+      ],
+      members: [{ id: 'm-local', name: 'Local User', color: '#e11d48', avatar: { type: 'initials' } }],
+    }));
+    todos.set([{ id: 't-local', text: 'Standalone task', memberIds: ['m-local'], done: false, createdAt: 100 }]);
+    cycleStore.set({ logs: [{ date: '2026-12-18', flow: 'light' }] });
+
+    expect(hasLocalSyncedData()).toBe(true);
+
+    clearSyncedDomainStores();
+
+    expect(hasLocalSyncedData()).toBe(false);
+    expect(configStore.get().members).toEqual([]);
+    expect(todos.get()).toEqual([]);
+    // Strictly local data stays intact
+    expect(configStore.get().settings.style).toBe('aurora');
+    expect(configStore.get().settings.language).toBe('en');
+    expect(configStore.get().calendars).toHaveLength(1);
+    expect(cycleStore.get().logs).toEqual([{ date: '2026-12-18', flow: 'light' }]);
+  });
+
+  it('replaces standalone local data cleanly on guest join (adoptLocal: false) and still syncs new editor edits', async () => {
+    const cloud = makeMockFirestore();
+    const storage = new IDBFactory();
+
+    // Existing family already lives in Firestore
+    const adminDev = cloud.makeDevice('dev-admin', 'admin');
+    await adminDev.applyDomain('members', {
+      id: '00000000-0000-4000-8000-000000000010',
+      recordId: 'm-family',
+      seq: 1,
+      type: 'put',
+      baseRevision: 0,
+      baseGeneration: null,
+      payload: { name: 'Familie Mama', color: '#10b981', avatar: { type: 'initials' } },
+    });
+    await adminDev.applyDomain('todos', {
+      id: '00000000-0000-4000-8000-000000000011',
+      recordId: 't-family',
+      seq: 2,
+      type: 'put',
+      baseRevision: 0,
+      baseGeneration: null,
+      payload: { text: 'Familien-Aufgabe', memberIds: ['m-family'], done: false },
+    });
+
+    // Standalone phone previously accumulated local data before joining
+    configStore.set((cur) => ({
+      ...cur,
+      members: [{ id: 'm-old-standalone', name: 'Alter Einzel-Nutzer', color: '#e11d48', avatar: { type: 'initials' } }],
+    }));
+    todos.set([{ id: 't-old-standalone', text: 'Alte lokale Notiz', memberIds: [], done: false, createdAt: 50 }]);
+
+    // Guest joins existing family: wipe local synced stores and reconcile without adopting local leftovers
+    clearSyncedDomainStores();
+    const guestCoord = createDomainSyncCoordinator({
+      device: cloud.makeDevice('dev-guest', 'editor'),
+      domains: createDomainStoreAdapters(),
+      storage,
+      debounceMs: 0,
+    });
+    await guestCoord.reconcile(['shopping', 'members', 'todos'], 'editor', { adoptLocal: false });
+
+    // Old standalone records must NEVER be pushed into the family backend
+    expect(Object.keys(cloud.rowsByDomain.members)).toEqual(['m-family']);
+    expect(Object.keys(cloud.rowsByDomain.todos)).toEqual(['t-family']);
+    // Guest now reflects the exact family state 1:1
+    expect(configStore.get().members.map((m) => m.id)).toEqual(['m-family']);
+    expect(todos.get().map((t) => t.id)).toEqual(['t-family']);
+
+    // Subsequent edits made by the joined editor DO sync live to Firestore
+    todos.set((cur) => [...cur, { id: 't-guest-new', text: 'Neu nach Beitritt', memberIds: ['m-family'], done: false, createdAt: 200 }]);
+    await guestCoord.flush();
+    expect(cloud.rowsByDomain.todos['t-guest-new']?.payload).toMatchObject({
+      text: 'Neu nach Beitritt',
+      memberIds: ['m-family'],
+      done: false,
+    });
+
+    guestCoord.stop();
   });
 });

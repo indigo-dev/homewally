@@ -737,7 +737,13 @@ export function App() {
       )}
       {onboarding.open && (
         <Suspense fallback={null}>
-          <OnboardingWizard onClose={onboarding.close} />
+          <OnboardingWizard
+            onClose={onboarding.close}
+            onJoinFamily={() => {
+              onboarding.close();
+              openSettings('sync');
+            }}
+          />
         </Suspense>
       )}
       <EventReminders

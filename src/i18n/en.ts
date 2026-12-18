@@ -103,7 +103,12 @@ export const en: Messages = {
     cameraError: 'Camera unavailable. Check camera permission or pick the invitation as a PNG image.',
     scan: 'Choose invitation PNG',
     destination: 'Family project · {project}',
-    consent: 'Does this project ID match the admin device? Your private shopping list stays on this device.',
+    consent: 'Does this project ID match the admin device?',
+    guestResetTitle: 'Local Wapp data will be replaced',
+    guestResetBody:
+      'Joining replaces previous local entries in synced Wapps with your family’s shared state so nothing duplicates. Design, language, photos, cycle tracking, calendar links and API keys stay untouched.',
+    guestBackupBtn: 'Save local backup first',
+    guestBackupSaved: 'Local backup saved ✓',
     join: 'Confirm & request access',
     dropScan: 'Cancel',
     guestWait: 'Compare the code with the admin device. Confirm only after approval and if both codes match.',
@@ -1754,7 +1759,7 @@ export const en: Messages = {
       device: 'Device',
       sync: 'Family sync',
       voice: 'Voice control',
-      backup: 'Backup',
+      backup: 'Backup & Data',
       about: 'About HomeWally',
     },
     notes: {
@@ -3672,6 +3677,10 @@ export const en: Messages = {
     p3Title: 'Wapps & Wapps Store',
     p3Body: 'Enable only the Wapps you need — and browse or install more right in the Wapps Store.',
     languageLabel: 'Language',
+    startFreshTitle: 'Set up fresh',
+    startFreshBody: 'Start a new household locally on this device or as your first family device.',
+    joinFamilyTitle: 'Join a family',
+    joinFamilyBody: 'Scan an invitation QR code from the admin device and load your family’s shared state.',
     personaTitle: 'Which template fits your home?',
     personaSub:
       'Tap a template — style, Wapps, and dashboard layout update live right away. Every template is just a starting point and can be individually customised and expanded anytime.',
