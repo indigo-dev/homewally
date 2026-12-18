@@ -464,7 +464,7 @@ export function App() {
 
   return (
     <div className="shell" data-module={module}>
-      <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} />
+      <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} onOpenStore={() => openSettings('wappStore')} />
       <div className="app">
         <ErrorBoundary label={errorLabel} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>

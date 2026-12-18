@@ -70,8 +70,8 @@ export const MODULES: { id: BuiltInModuleId; label: string; icon: string }[] = M
 }));
 
 const ORDER_KEY = 'fc.moduleOrder';
-const PINNED = ['dashboard'] as const;
-const isPinned = (id: ModuleId) => id === 'dashboard';
+const PINNED: readonly BuiltInModuleId[] = capabilities.appLauncher ? ['dashboard', 'apps'] : ['dashboard'];
+const isPinned = (id: ModuleId) => id === 'dashboard' || (capabilities.appLauncher && id === 'apps');
 const SORTABLE: BuiltInModuleId[] = MODULES.filter((m) => !isPinned(m.id)).map((m) => m.id);
 const MINIAPP_ORDER_RE = /^miniapp:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const HOLD_MS = 380;
@@ -121,10 +121,26 @@ export function moveModuleToIndex(id: ModuleId, targetIndex: number, candidates:
 
 /** position of a module in the navigation as the user sorted it */
 export const navIndex = (id: ModuleId) => {
-  if (id === 'dashboard') return 0;
+  const pinnedIdx = PINNED.indexOf(id as BuiltInModuleId);
+  if (pinnedIdx >= 0) return pinnedIdx;
   const idx = orderStore.get().indexOf(id);
   return idx >= 0 ? idx + PINNED.length : orderStore.get().length + PINNED.length;
 };
+
+function useIsPhone(): boolean {
+  const [phone, setPhone] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 640px)').matches : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 640px)');
+    const sync = () => setPhone(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return phone;
+}
 
 interface Drag {
   id: ModuleId;
@@ -140,24 +156,28 @@ interface Drag {
   timer?: number;
 }
 
-/** App switcher: side rail on tablets, bottom bar on phones. Long press (touch) or drag (mouse) reorders. */
+/** App switcher: side rail on tablets (with sticky top capsule), bottom bar on phones. Long press (touch) or drag (mouse) reorders. */
 export function ModuleNav({
   active,
   onSelect,
   onPreload,
+  onOpenStore,
 }: {
   active: ModuleId;
   onSelect: (id: ModuleId) => void;
   onPreload?: (id: ModuleId) => void;
+  onOpenStore?: () => void;
 }) {
   const order = usePersisted(orderStore);
   const games = useGamesSettings();
   const { settings } = useStore();
   const miniApps = useMiniApps();
   const lang = useLanguage();
+  const isPhone = useIsPhone();
   const [dragging, setDragging] = useState<ModuleId | null>(null);
   const drag = useRef<Drag | null>(null);
   const navRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const btns = useRef(new Map<ModuleId, HTMLButtonElement>());
   const swallowClick = useRef(false);
 
@@ -172,7 +192,7 @@ export function ModuleNav({
   };
   useLayoutEffect(place, [order]);
 
-  const vertical = () => (navRef.current ? getComputedStyle(navRef.current).flexDirection === 'column' : true);
+  const vertical = () => (navRef.current ? getComputedStyle(navRef.current).flexDirection === 'column' : !isPhone);
 
   const start = (d: Drag) => {
     d.active = true;
@@ -273,13 +293,21 @@ export function ModuleNav({
     ...MODULES.map((m) => [m.id, m] as const),
     ...extItems.map((m) => [m.id, m] as const),
   ]);
-  const orderedIds: ModuleId[] = [...new Set([...order, ...extItems.map((m) => m.id)])];
-  const list = [...PINNED, ...orderedIds]
+  const isEnabled = (id: ModuleId) => isAnyModuleEnabled(id, settings.schoolEnabled, games.enabled, miniApps);
+  const dashboardItem = allById.get('dashboard');
+  const appsItem = capabilities.appLauncher && isEnabled('apps') ? allById.get('apps') : undefined;
+  const orderedIds: ModuleId[] = [...new Set([...order, ...extItems.map((m) => m.id)])].filter((id) => !isPinned(id));
+  const sortableItems = orderedIds
     .map((id) => allById.get(id))
     .filter((m): m is NonNullable<typeof m> => Boolean(m))
-    .filter((m) => isAnyModuleEnabled(m.id, settings.schoolEnabled, games.enabled, miniApps));
+    .filter((m) => isEnabled(m.id));
 
-  const compact = list.length > 9;
+  const pinnedItems = isPhone
+    ? ([dashboardItem].filter(Boolean) as NonNullable<typeof dashboardItem>[])
+    : ([dashboardItem, appsItem].filter(Boolean) as NonNullable<typeof dashboardItem>[]);
+  const scrollItems = isPhone ? [...sortableItems, ...(appsItem ? [appsItem] : [])] : sortableItems;
+  const totalCount = pinnedItems.length + scrollItems.length;
+  const compact = totalCount > 9;
 
   // Keep nav bar visual state in sync when the active module changes programmatically (e.g. Android Home / Back / Voice):
   // clear stale focus & sticky WebView :hover on the previously tapped nav button and scroll back to top for Dashboard.
@@ -312,7 +340,7 @@ export function ModuleNav({
     window.addEventListener('focus', onWinFocus);
     document.addEventListener('visibilitychange', onVis);
     if (active === 'dashboard') {
-      navRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+      scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
     }
     return () => {
       window.cancelAnimationFrame(raf);
@@ -324,21 +352,27 @@ export function ModuleNav({
   }, [active]);
 
   useEffect(() => {
-    const el = navRef.current;
+    const el = scrollRef.current;
     if (!el) return;
     let raf = 0;
     const sync = () => {
       raf = 0;
-      const overflow = el.scrollHeight - el.clientHeight > 6;
-      const next = !overflow
-        ? 'none'
-        : el.scrollTop > 6 && el.scrollTop + el.clientHeight < el.scrollHeight - 6
-          ? 'both'
-          : el.scrollTop > 6
-            ? 'top'
-            : el.scrollTop + el.clientHeight < el.scrollHeight - 6
-              ? 'bottom'
-              : 'none';
+      let next = 'none';
+      if (isPhone) {
+        const overflow = el.scrollWidth - el.clientWidth > 6;
+        if (overflow) {
+          const atStart = el.scrollLeft <= 6;
+          const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 6;
+          next = !atStart && !atEnd ? 'both' : !atStart ? 'start' : !atEnd ? 'end' : 'none';
+        }
+      } else {
+        const overflow = el.scrollHeight - el.clientHeight > 6;
+        if (overflow) {
+          const atTop = el.scrollTop <= 6;
+          const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 6;
+          next = !atTop && !atBottom ? 'both' : !atTop ? 'top' : !atBottom ? 'bottom' : 'none';
+        }
+      }
       if (el.dataset.edge !== next) el.dataset.edge = next;
     };
     const onScroll = () => {
@@ -352,47 +386,66 @@ export function ModuleNav({
       el.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
-  }, [list.length]);
+  }, [scrollItems.length, isPhone]);
+
+  const renderButton = (m: { id: ModuleId; icon: string; label: string; external?: boolean }) => (
+    <button
+      key={m.id}
+      ref={(el) => {
+        if (el) btns.current.set(m.id, el);
+        else btns.current.delete(m.id);
+      }}
+      className={`module-btn ${active === m.id ? 'active' : ''} ${dragging === m.id ? 'lifted' : ''} ${isPinned(m.id) ? 'pinned' : ''}`}
+      data-module={m.id}
+      aria-current={active === m.id ? 'page' : undefined}
+      title={isPinned(m.id) ? m.label : t('nav.sortHint')}
+      onPointerDown={onPointerDown(m.id)}
+      onPointerMove={onPointerMove}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => {
+        if (swallowClick.current) {
+          swallowClick.current = false;
+          return;
+        }
+        onSelect(m.id);
+      }}
+    >
+      <span className="module-icon ui-glyph" aria-hidden>
+        {m.icon}
+      </span>
+      <Icon name={isMiniAppModuleId(m.id) ? externalWappIconName(miniAppIdOf(m.id)) : m.id} className="module-svg" />
+      <span className="module-label">{m.label}</span>
+    </button>
+  );
+
+  const addButton = onOpenStore ? (
+    <button
+      type="button"
+      className="module-btn module-btn-add"
+      aria-label={t('nav.wappStore')}
+      title={t('nav.wappStore')}
+      onClick={onOpenStore}
+    >
+      <span className="module-icon ui-glyph" aria-hidden>
+        +
+      </span>
+      <Icon name="wappPlus" className="module-svg" />
+    </button>
+  ) : null;
 
   return (
-    <nav
-      ref={navRef}
-      className={`module-nav ${dragging ? 'sorting' : ''} ${compact ? 'compact' : ''}`}
-      data-edge="none"
-      aria-label={t('app.sections')}
-    >
+    <nav ref={navRef} className={`module-nav ${dragging ? 'sorting' : ''} ${compact ? 'compact' : ''}`} aria-label={t('app.sections')}>
       <span className="module-nav-label">{t('app.family')}</span>
-      {list.map((m) => (
-        <button
-          key={m.id}
-          ref={(el) => {
-            if (el) btns.current.set(m.id, el);
-            else btns.current.delete(m.id);
-          }}
-          className={`module-btn ${active === m.id ? 'active' : ''} ${dragging === m.id ? 'lifted' : ''} ${isPinned(m.id) ? 'pinned' : ''}`}
-          data-module={m.id}
-          aria-current={active === m.id ? 'page' : undefined}
-          title={isPinned(m.id) ? m.label : t('nav.sortHint')}
-          onPointerDown={onPointerDown(m.id)}
-          onPointerMove={onPointerMove}
-          onPointerUp={finish}
-          onPointerCancel={finish}
-          onContextMenu={(e) => e.preventDefault()}
-          onClick={() => {
-            if (swallowClick.current) {
-              swallowClick.current = false;
-              return;
-            }
-            onSelect(m.id);
-          }}
-        >
-          <span className="module-icon ui-glyph" aria-hidden>
-            {m.icon}
-          </span>
-          <Icon name={isMiniAppModuleId(m.id) ? externalWappIconName(miniAppIdOf(m.id)) : m.id} className="module-svg" />
-          <span className="module-label">{m.label}</span>
-        </button>
-      ))}
+      <div className="module-nav-pinned">
+        {pinnedItems.map(renderButton)}
+        {!isPhone && addButton}
+      </div>
+      <div ref={scrollRef} className="module-nav-scroll" data-edge="none">
+        {scrollItems.map(renderButton)}
+        {isPhone && addButton}
+      </div>
     </nav>
   );
 }

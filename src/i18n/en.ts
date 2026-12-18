@@ -253,6 +253,7 @@ export const en: Messages = {
     frame: 'Standby',
     games: 'Games',
     apps: 'Android',
+    wappStore: 'Open Wapps Store',
     sortHint: 'Press and hold, then drag to reorder',
   },
   miniApps: {

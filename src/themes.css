@@ -280,10 +280,9 @@
       align-self: center;
       margin: max(12px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
       max-height: calc(100% - max(12px, env(safe-area-inset-top)) - max(18px, env(safe-area-inset-bottom)));
-      padding: 10px 8px 14px;
-      gap: 4px;
-      overflow-y: auto;
-      scrollbar-width: none;
+      padding: 8px 6px 12px;
+      gap: 8px;
+      overflow: hidden;
       /* concentric with the buttons: 24px button radius + 8px padding */
       border-radius: 32px;
       background: var(--surface);
@@ -292,12 +291,24 @@
       -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
     }
+    [data-style='clear'] .module-nav-pinned {
+      padding: 5px 4px;
+      border-radius: 26px;
+      background: color-mix(in srgb, var(--text) 4%, transparent);
+      border: 1px solid var(--glass-border);
+    }
+    [data-style='clear'] .module-nav-scroll {
+      gap: 4px;
+    }
     /* a soft rounded square, not a tall capsule (72 × 62 with 34px corners looked narrow and egg-shaped) */
-    [data-style='clear'] .module-btn {
+    [data-style='clear'] .module-btn:not(.module-btn-add) {
       width: 78px;
       padding: 10px 4px 9px;
       border-radius: 24px;
       font-size: 0.7rem;
+    }
+    [data-style='clear'] .module-btn-add {
+      border-radius: 999px;
     }
     [data-style='clear'] .shell > .app {
       padding-left: 16px;
@@ -313,6 +324,9 @@
       box-shadow: var(--shadow);
       -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
+    }
+    [data-style='clear'] .module-nav-pinned {
+      border-right-color: var(--glass-border);
     }
     [data-style='clear'] .module-btn {
       border-radius: 999px;
@@ -602,21 +616,32 @@
     [data-style='flow'] .module-nav {
       margin: max(10px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
       max-height: calc(100% - max(10px, env(safe-area-inset-top)) - max(18px, env(safe-area-inset-bottom)));
-      padding: 10px 6px 16px;
-      gap: 4px;
-      overflow-y: auto;
-      scrollbar-width: none;
+      padding: 8px 6px 14px;
+      gap: 8px;
+      overflow: hidden;
       border-radius: 6px;
       background: var(--surface);
       border: 1px solid var(--panel-border);
       -webkit-backdrop-filter: blur(10px);
       backdrop-filter: blur(10px);
     }
-    [data-style='flow'] .module-btn {
+    [data-style='flow'] .module-nav-pinned {
+      padding: 5px 3px;
+      border-radius: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--panel-border);
+    }
+    [data-style='flow'] .module-nav-scroll {
+      gap: 4px;
+    }
+    [data-style='flow'] .module-btn:not(.module-btn-add) {
       width: auto;
       min-width: 76px;
       padding: 8px 8px;
       font-size: 0.68rem;
+    }
+    [data-style='flow'] .module-btn-add {
+      border-radius: 4px;
     }
     [data-style='flow'] .module-label {
       white-space: nowrap;
@@ -916,9 +941,9 @@
     [data-style='aurora'] .module-nav {
       margin: max(10px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
       max-height: calc(100% - max(10px, env(safe-area-inset-top)) - max(18px, env(safe-area-inset-bottom)));
-      padding: 10px 7px 16px;
-      overflow-y: auto;
-      scrollbar-width: none;
+      padding: 8px 6px 14px;
+      gap: 8px;
+      overflow: hidden;
       border-radius: 22px;
       background: var(--surface);
       border: 1px solid var(--panel-border);
@@ -926,7 +951,13 @@
       -webkit-backdrop-filter: blur(12px);
       backdrop-filter: blur(12px);
     }
-    [data-style='aurora'] .module-btn {
+    [data-style='aurora'] .module-nav-pinned {
+      padding: 6px 3px;
+      border-radius: 18px;
+      background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+      border: 1px solid var(--panel-border);
+    }
+    [data-style='aurora'] .module-btn:not(.module-btn-add) {
       width: 70px;
       font-size: 0.7rem;
     }
@@ -1178,6 +1209,11 @@
     background: var(--accent);
     color: #fff;
   }
+  [data-style='minimal'] .module-btn-add .module-svg.ui-icon {
+    width: 18px;
+    height: 18px;
+    padding: 9px;
+  }
   @media (min-width: 641px) {
     /* speaker grille */
     [data-style='minimal'] .module-nav {
@@ -1187,9 +1223,19 @@
       border-right: 1px solid var(--line);
       padding-right: 8px;
     }
-    [data-style='minimal'] .module-btn {
+    [data-style='minimal'] .module-nav-pinned {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--line-strong);
+      border-radius: 0;
+      padding: 2px 0 10px;
+    }
+    [data-style='minimal'] .module-btn:not(.module-btn-add) {
       width: 70px;
       font-size: 0.72rem;
+    }
+    [data-style='minimal'] .module-btn-add {
+      height: 40px;
     }
     [data-style='minimal'] .module-label {
       background: var(--surface);
@@ -1499,17 +1545,25 @@
     [data-style='robot'] .module-nav {
       margin: max(10px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
       max-height: calc(100% - max(10px, env(safe-area-inset-top)) - max(18px, env(safe-area-inset-bottom)));
-      padding: 10px 7px 16px;
-      gap: 4px;
-      overflow-y: auto;
-      scrollbar-width: none;
+      padding: 8px 6px 14px;
+      gap: 8px;
+      overflow: hidden;
       border-radius: 18px;
       background: var(--surface);
       background-image: var(--spec-highlight);
       border: 1px solid var(--panel-border);
       box-shadow: var(--shadow);
     }
-    [data-style='robot'] .module-btn {
+    [data-style='robot'] .module-nav-pinned {
+      padding: 5px 3px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--panel-border);
+    }
+    [data-style='robot'] .module-nav-scroll {
+      gap: 4px;
+    }
+    [data-style='robot'] .module-btn:not(.module-btn-add) {
       width: auto;
       min-width: 74px;
       padding: 8px 8px;

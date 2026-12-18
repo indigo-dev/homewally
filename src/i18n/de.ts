@@ -256,6 +256,7 @@ export const de = {
     frame: 'Standby',
     games: 'Spiele',
     apps: 'Android',
+    wappStore: 'Wapps Store öffnen',
     sortHint: 'Gedrückt halten und ziehen zum Sortieren',
   },
   miniApps: {

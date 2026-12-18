@@ -476,21 +476,36 @@
     background: var(--sheet);
     border-radius: 18px;
   }
-  [data-style='wally'] .module-btn.pinned::after {
-    background: var(--line-strong);
+  [data-style='wally'] .module-btn-add .module-svg.ui-icon {
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+    border-radius: 12px;
   }
   @media (min-width: 641px) {
     [data-style='wally'] .module-nav {
       margin: max(12px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
       max-height: calc(100% - max(12px, env(safe-area-inset-top)) - max(18px, env(safe-area-inset-bottom)));
-      padding: 14px 6px 18px;
-      gap: 4px;
+      padding: 8px 6px 14px;
+      gap: 8px;
       border-radius: 28px;
       background: var(--sidebar);
       border: 1px solid var(--glass-border);
       box-shadow: var(--shadow);
-      overflow-y: auto;
-      scrollbar-width: none;
+      overflow: hidden;
+    }
+    [data-style='wally'] .module-nav-pinned {
+      padding: 6px 3px 5px;
+      gap: 4px;
+      border-radius: 22px;
+      background: color-mix(in srgb, var(--text) 4.5%, transparent);
+      border: 1px solid var(--glass-border);
+    }
+    [data-style='wally'][data-mode='dark'] .module-nav-pinned {
+      background: rgba(255, 255, 255, 0.045);
+    }
+    [data-style='wally'] .module-nav-scroll {
+      gap: 4px;
     }
     /* the logo IS the overview button: it replaces the grid icon, the label stays so it reads as a button.
        (On phones there is no logo; the bottom bar keeps the normal overview icon.) */
@@ -537,6 +552,12 @@
       font-size: 0.68rem;
       border-radius: 18px;
     }
+    [data-style='wally'] .module-btn-add {
+      width: 44px;
+      height: 36px;
+      padding: 0;
+      border-radius: 14px;
+    }
     [data-style='wally'] .shell > .app {
       padding-left: 14px;
     }
@@ -546,6 +567,9 @@
       background: var(--sidebar);
       border-top: 1px solid var(--glass-border);
     }
+    [data-style='wally'] .module-nav-pinned {
+      border-right-color: var(--glass-border);
+    }
     [data-style='wally'] .module-btn.active {
       background: transparent;
     }
@@ -553,6 +577,11 @@
       width: 44px;
       height: 28px;
       padding: 3px 10px;
+    }
+    [data-style='wally'] .module-btn-add .module-svg.ui-icon {
+      width: 32px;
+      height: 32px;
+      padding: 7px;
     }
   }
 
