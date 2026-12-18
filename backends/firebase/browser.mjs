@@ -1,3 +1,4 @@
+import { createDomainSyncCoordinator } from './domain-bridge.mjs';
 import { ALL_SYNC_DOMAINS, EXTENDED_DOMAINS } from './domain-sync.mjs';
 import { decodeInvitation, webConfig } from './invitation.mjs';
 import { approvedCode, readImage, renderInvitation, submitRequest } from './pairing.mjs';
@@ -33,13 +34,15 @@ async function pixels(file) {
   }
 }
 
-export function createPilot({ regularFamily = false, guestPilot = false, cloudPilot = false, connect, readPrivate, update }) {
-  let staged, device, session, preview, exit, restore, invitation, view, release, saving, snapshot;
+export function createPilot({ regularFamily = false, guestPilot = false, cloudPilot = false, connect, readPrivate, domains, update }) {
+  let staged, device, session, preview, exit, restore, invitation, view, release, saving, snapshot, domainCoordinator;
   let status = 'idle',
     version = 0,
     busy = false;
   const listeners = new Set();
   const privateMode = () => {
+    domainCoordinator?.stop();
+    domainCoordinator = undefined;
     release?.();
     release = undefined;
     update({ active: false });
@@ -82,6 +85,10 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
     if (!snapshot || snapshot.role !== view.role || JSON.stringify(snapshot.list) !== JSON.stringify(list))
       publish({ role: view.role, list });
     if (!release) activate();
+    if (domains && device) {
+      domainCoordinator ??= createDomainSyncCoordinator({ device, domains });
+      void domainCoordinator.reconcile(enabledDomains, view.role);
+    }
   }
   function report(value) {
     status = value;
@@ -271,6 +278,10 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
       }
       const next = await device.setEnabledDomains([...set]);
       update({ enabledDomains: next });
+      if (domains && device && view?.joined && !stopped()) {
+        domainCoordinator ??= createDomainSyncCoordinator({ device, domains });
+        await domainCoordinator.reconcile(next, view.role);
+      }
     },
     async scan(input) {
       if (!guestPilot || session) throw Error('Unexpected invitation');

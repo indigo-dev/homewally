@@ -90,19 +90,24 @@ function reconcile(state, snapshot, domain) {
   if (Object.keys(state.rows).some((id) => revisionOf(rows[id]) < revisionOf(state.rows[id])) || seq < state.seq)
     throw Error('Stale snapshot');
   if (seq !== state.seq) {
-    const row = rows[cursor.recordId];
-    if (
-      head?.action.seq !== seq ||
-      head.action.id !== cursor.actionId ||
-      cursor.domain !== domain ||
-      head.action.recordId !== cursor.recordId ||
-      cursor.revision > revisionOf(row)
-    ) {
-      state.conflict = 'sequence-conflict';
-      return;
+    if (cursor?.domain !== domain && (!head || head.action.seq === undefined)) {
+      // Another domain on the same device advanced the shared `domainCursors/{uid}` sequence cleanly.
+      state.seq = seq;
+    } else {
+      const row = rows[cursor.recordId];
+      if (
+        head?.action.seq !== seq ||
+        head.action.id !== cursor.actionId ||
+        cursor.domain !== domain ||
+        head.action.recordId !== cursor.recordId ||
+        cursor.revision > revisionOf(row)
+      ) {
+        state.conflict = 'sequence-conflict';
+        return;
+      }
+      state.pending.shift();
+      state.seq = seq;
     }
-    state.pending.shift();
-    state.seq = seq;
   }
   state.rows = rows;
   state.role = role;

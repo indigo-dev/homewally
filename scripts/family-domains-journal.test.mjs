@@ -175,3 +175,56 @@ it('handles disabled domains, reader mode, multi-tab leases, quota errors and re
   slow.close();
   j.close();
 });
+
+it('shares one monotonic domainCursors/{uid} cleanly across multiple domains on the same device', async () => {
+  const storage = new IDBFactory();
+  const rowsByDomain = { todos: {}, birthdays: {} };
+  let sharedCursor;
+  const device = {
+    uid: 'dev-shared',
+    projectId: 'family-sync-box',
+    epoch: 1,
+    domainSnapshot: vi.fn(async (dom) => ({
+      role: 'editor',
+      rows: structuredClone(rowsByDomain[dom]),
+      cursor: sharedCursor ? structuredClone(sharedCursor) : undefined,
+      disabled: false,
+      revoked: false,
+    })),
+    applyDomain: vi.fn(async (dom, a) => {
+      const change = planDomainChange(rowsByDomain[dom][a.recordId], a);
+      if (change.status !== 'write') return change;
+      const revision = (rowsByDomain[dom][a.recordId]?.revision ?? 0) + 1;
+      rowsByDomain[dom][a.recordId] = {
+        revision,
+        generation: rowsByDomain[dom][a.recordId]?.state === 'active' ? rowsByDomain[dom][a.recordId].generation : a.id,
+        state: change.state,
+        ...(change.state === 'active' ? { payload: structuredClone(change.payload) } : {}),
+      };
+      sharedCursor = { seq: a.seq, actionId: a.id, domain: dom, recordId: a.recordId, revision };
+      return { status: 'confirmed', revision };
+    }),
+  };
+
+  const todosJ = await openDomainJournal(device, 'todos', { storage });
+  const bdaysJ = await openDomainJournal(device, 'birthdays', { storage });
+  expect(await todosJ.sync()).toBe('synced');
+  expect(await bdaysJ.sync()).toBe('synced');
+
+  await todosJ.put('t-1', { text: 'Milch holen', memberIds: [], done: false });
+  expect(await todosJ.sync()).toBe('synced');
+  expect(sharedCursor).toMatchObject({ seq: 1, domain: 'todos', recordId: 't-1' });
+
+  // Second domain picks up sharedCursor.seq === 1 without false sequence-conflict and commits seq === 2
+  await bdaysJ.put('b-1', { name: 'Oma', month: 5, day: 12 });
+  expect(await bdaysJ.sync()).toBe('synced');
+  expect(sharedCursor).toMatchObject({ seq: 2, domain: 'birthdays', recordId: 'b-1' });
+
+  // First domain writes again with seq === 3
+  await todosJ.put('t-1', { text: 'Milch holen', memberIds: [], done: true });
+  expect(await todosJ.sync()).toBe('synced');
+  expect(sharedCursor).toMatchObject({ seq: 3, domain: 'todos', recordId: 't-1' });
+
+  todosJ.close();
+  bdaysJ.close();
+});

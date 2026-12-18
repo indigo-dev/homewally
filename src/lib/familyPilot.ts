@@ -3,6 +3,7 @@ import { platform } from '../native/platform';
 import { useSyncExternalStore } from 'react';
 import { publicDemo } from './publicDemo';
 import { connectShopping, shopping } from './shopping';
+import { createDomainStoreAdapters } from './familyDomainBridge';
 import type { ShoppingRole } from './familyShopping';
 type Row = { label?: string; itemId: string; qty: number };
 type Status =
@@ -115,7 +116,15 @@ export async function pilot(action: Action, arg?: unknown) {
     if (!run) {
       update({ busy: true });
       const { createPilot } = await pilotRuntime();
-      run = createPilot({ regularFamily, guestPilot, cloudPilot, connect: connectShopping, readPrivate: shopping.get, update });
+      run = createPilot({
+        regularFamily,
+        guestPilot,
+        cloudPilot,
+        connect: connectShopping,
+        readPrivate: shopping.get,
+        domains: createDomainStoreAdapters(),
+        update,
+      });
     }
     await run?.(action, arg);
   } catch {

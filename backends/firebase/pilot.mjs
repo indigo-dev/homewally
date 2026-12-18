@@ -150,6 +150,17 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
     const allowed = Array.isArray(raw) ? raw.filter((d) => ALL_SYNC_DOMAINS.includes(d)) : [];
     return [...new Set(['shopping', ...allowed])];
   };
+  const stripUndefined = (value) => {
+    if (Array.isArray(value)) return value.filter((v) => v !== undefined).map(stripUndefined);
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const [k, v] of Object.entries(value)) {
+        if (v !== undefined) out[k] = stripUndefined(v);
+      }
+      return out;
+    }
+    return value;
+  };
   const inventory = collection(db, epochPath + '/shopping');
   const index = (snap) =>
     Object.fromEntries(
@@ -231,7 +242,7 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
           generation: old?.state === 'active' ? old.generation : action.id,
           revision,
           state: change.state,
-          ...(removed ? {} : { payload: change.payload }),
+          ...(removed ? {} : { payload: stripUndefined(change.payload) }),
           updatedAt: serverTimestamp(),
           writer: uid,
           seq: action.seq,
@@ -282,6 +293,26 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
       if (auth.currentUser?.uid === uid) await signOut(auth);
     },
     watchMembership,
+    watchDomain(domain, next, fail) {
+      validateDomain(domain);
+      let closed = false;
+      const col = collection(db, epochPath + '/domains/' + domain + '/records');
+      const off = onSnapshot(
+        col,
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (closed || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+          next();
+        },
+        (error) => {
+          if (!closed) fail(error);
+        },
+      );
+      return () => {
+        closed = true;
+        off();
+      };
+    },
     watchChanges(next, fail) {
       let closed = false;
       const subscriptions = [doc(db, 'devices', uid), doc(db, 'config/family')].map((ref) =>
