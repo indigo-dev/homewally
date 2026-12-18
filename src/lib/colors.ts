@@ -201,6 +201,19 @@ export const CONCEPT_ACCENTS = [
   '#c2f000', // Lime
 ] as const;
 
+/** Default Nothing-inspired signal red accent for the Minimum UI style. */
+export const DEFAULT_MINIMUM_ACCENT = '#d71921';
+
+/** Curated Minimum accent presets (Nothing Red default, TimeTiles & hardware signal colours). */
+export const MINIMUM_ACCENTS = [
+  '#d71921', // Nothing Red
+  '#ff4d00', // Signal Orange
+  '#f5c400', // Matrix Yellow
+  '#00c2ff', // Tile Cyan
+  '#10b981', // LED Green
+  '#52525b', // Monochrome Slate
+] as const;
+
 /** Normalizes 3- or 6-digit hex colour input to lowercase `#rrggbb`, returning null when invalid. */
 export function normalizeHexColor(value: unknown): string | null {
   if (typeof value !== 'string') return null;

@@ -28,7 +28,7 @@ import { startBootDismiss } from './lib/boot';
 import { capabilities } from './native/platform';
 import { onAndroidBack, onAndroidHome, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
-import { DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
+import { DEFAULT_CONCEPT_ACCENT, DEFAULT_MINIMUM_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
 import { t, useLanguage } from './i18n';
 import { pickLocalized } from './modules/manifest';
 import { useMiniApps } from './modules/miniAppsStore';
@@ -294,9 +294,11 @@ export function App() {
   // Dynamic accent variables for styles that support custom accent colours (no layout/theme-color recalculation)
   useEffect(() => {
     const root = document.documentElement;
-    if (settings.style === 'robot' || settings.style === 'flow') {
-      const fallback = settings.style === 'robot' ? DEFAULT_ROBOT_ACCENT : DEFAULT_CONCEPT_ACCENT;
-      const rawAccent = settings.style === 'robot' ? settings.robotAccent : settings.conceptAccent;
+    if (settings.style === 'robot' || settings.style === 'flow' || settings.style === 'minimum') {
+      const fallback =
+        settings.style === 'robot' ? DEFAULT_ROBOT_ACCENT : settings.style === 'flow' ? DEFAULT_CONCEPT_ACCENT : DEFAULT_MINIMUM_ACCENT;
+      const rawAccent =
+        settings.style === 'robot' ? settings.robotAccent : settings.style === 'flow' ? settings.conceptAccent : settings.minimumAccent;
       const accent = normalizeHexColor(rawAccent) ?? fallback;
       const ink = contrastInk(accent);
       root.style.setProperty('--accent', accent);
@@ -309,7 +311,7 @@ export function App() {
       root.style.removeProperty('--today');
       root.style.removeProperty('--today-text');
     }
-  }, [settings.style, settings.robotAccent, settings.conceptAccent]);
+  }, [settings.style, settings.robotAccent, settings.conceptAccent, settings.minimumAccent]);
 
   // style + resolved light/dark (the styles only need one dark selector: [data-mode='dark'])
   useEffect(() => {

@@ -2,7 +2,7 @@ import type { AppConfig, CalendarSource, HolidaySettings, Member, Settings, Time
 import { DEFAULT_PERIODS, parseSchool, parseTimetable } from './school';
 import { DEFAULT_SYMBOL_SET, isSymbolSet } from './symbols';
 import { DEFAULT_WEATHER_ICONS, isWeatherIconSet } from './weatherIcons';
-import { DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, PALETTE, normalizeHexColor } from './colors';
+import { DEFAULT_CONCEPT_ACCENT, DEFAULT_MINIMUM_ACCENT, DEFAULT_ROBOT_ACCENT, PALETTE, normalizeHexColor } from './colors';
 import { demoId, uid } from './id';
 import { persisted } from './persisted';
 import { isLanguageSetting, t } from '../i18n';
@@ -106,6 +106,7 @@ export const DEFAULT_SETTINGS: Settings = {
   style: 'wally',
   robotAccent: DEFAULT_ROBOT_ACCENT,
   conceptAccent: DEFAULT_CONCEPT_ACCENT,
+  minimumAccent: DEFAULT_MINIMUM_ACCENT,
   symbols: DEFAULT_SYMBOL_SET,
   weatherIcons: DEFAULT_WEATHER_ICONS,
   schoolEnabled: true,
@@ -113,7 +114,7 @@ export const DEFAULT_SETTINGS: Settings = {
   localCalendarEnabled: true,
 };
 
-const STYLE_IDS: UiStyle[] = ['wally', 'classic', 'clear', 'flow', 'aurora', 'minimal', 'robot'];
+const STYLE_IDS: UiStyle[] = ['wally', 'classic', 'clear', 'flow', 'aurora', 'minimal', 'robot', 'minimum'];
 
 /** The styles with name and short description in the active language. */
 export const UI_STYLES: { id: UiStyle; label: string; note: string }[] = STYLE_IDS.map((id) => ({
@@ -235,6 +236,7 @@ export function parseConfig(raw: unknown): AppConfig {
   if (!STYLE_IDS.includes(settings.style)) settings.style = DEFAULT_SETTINGS.style;
   settings.robotAccent = normalizeHexColor(settings.robotAccent) ?? DEFAULT_SETTINGS.robotAccent;
   settings.conceptAccent = normalizeHexColor(settings.conceptAccent) ?? DEFAULT_SETTINGS.conceptAccent;
+  settings.minimumAccent = normalizeHexColor(settings.minimumAccent) ?? DEFAULT_SETTINGS.minimumAccent;
   // backups from before the language setting: 'auto' (= device language)
   if (!isLanguageSetting(settings.language)) settings.language = DEFAULT_SETTINGS.language;
   if ((s.symbols as unknown) === 'phosphor-duotone') settings.symbols = 'phosphor';

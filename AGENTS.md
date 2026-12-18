@@ -17,7 +17,7 @@ Unser oberstes Produkt- und Design-Credo für HomeWally und jede neue oder über
 
 ## 1. Alle Designs (Stile) sowie Hell- und Dunkelmodus
 
-HomeWally unterstützt **6 Stile** (`<html data-style="...">`: `wally`, `classic`, `clear`, `flow`, `aurora`, `minimal`) und **2 Farbmodi** (`<html data-mode="light|dark">`).
+HomeWally unterstützt **8 Stile** (`<html data-style="...">`: `wally`, `classic`, `clear`, `flow`, `aurora`, `minimal`, `robot`, `minimum`) und **2 Farbmodi** (`<html data-mode="light|dark">`).
 
 - **Nur Design-Tokens verwenden:** Keine hartcodierten hellen/dunklen Hintergrund- oder Textfarben (`#fff`, `#000`, `rgba(0,0,0,...)`), außer gezielt mit geprüfter Kontrastwirkung in beiden Modi. Immer CSS-Custom-Properties nutzen: `--bg`, `--surface`, `--surface-2`, `--sheet`, `--tint-base`, `--line`, `--line-strong`, `--text`, `--muted`, `--accent`, `--accent-text`, `--today`, `--today-text`, `--ok`, `--danger`, `--radius`, `--shadow`.
 - **Glas-Themes (`aurora`, `clear`, `flow`) besonders beachten:**

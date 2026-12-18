@@ -2,7 +2,7 @@
 @layer themes {
   /* =====================================================================================
    Styles (Einstellungen → Stil). Independent of light/dark:
-   - <html data-style="wally|classic|clear|flow|aurora|minimal (wally: src/wally.css)">
+   - <html data-style="wally|classic|clear|flow|aurora|minimal|robot|minimum (wally: src/wally.css)">
    - <html data-mode="light|dark">  (resolved from the theme setting + system, set in App.tsx)
    "classic" is styles.css as is. Every other style redefines the tokens and adjusts the
    shared components. Each style defines ALL its tokens in the light block and again in the
@@ -1579,6 +1579,366 @@
       border-top: 1px solid var(--panel-border);
     }
   }
+
+  /* =====================================================================================
+   MINIMUM  –  Nothing OS minimalism × TimeTiles dot-matrix (light: crisp paper white,
+   dark: pure OLED black), Doto dot-matrix displays & Geist UI, configurable accent
+   (default: Nothing Red #d71921)
+   ===================================================================================== */
+  :root[data-style='minimum'] {
+    --bg: #f2f2f3;
+    --bg-image: radial-gradient(rgba(10, 10, 12, 0.11) 1px, transparent 1px);
+    --bg-size: 16px 16px;
+    --surface: #ffffff;
+    --surface-2: #e9e9ec;
+    --sheet: #ffffff;
+    --tint-base: #f6f6f7;
+    --line: #dcdce0;
+    --line-strong: #babac2;
+    --text: #0a0a0c;
+    --muted: #64646c;
+    --accent: #d71921;
+    --accent-text: #ffffff;
+    --today: #d71921;
+    --today-text: #ffffff;
+    --ok: #10b981;
+    --danger: #d71921;
+    --radius: 18px;
+    --panel-border: #c8c8cf;
+    --shadow: none;
+    --display: 'Doto Variable', 'Geist Mono Variable', ui-monospace, monospace;
+    --mono: 'Geist Mono Variable', 'IBM Plex Mono', ui-monospace, monospace;
+    --holiday: #b91c1c;
+    --school-text: #1d4ed8;
+    --school: color-mix(in srgb, #1d4ed8 7%, transparent);
+    color-scheme: light;
+    font-family:
+      'Geist Variable',
+      'Inter Variable',
+      -apple-system,
+      system-ui,
+      sans-serif;
+  }
+  :root[data-style='minimum'][data-mode='dark'] {
+    --bg: #000000;
+    --bg-image: radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px);
+    --bg-size: 16px 16px;
+    --surface: #0c0c0e;
+    --surface-2: #16161a;
+    --sheet: #111114;
+    --tint-base: #121215;
+    --line: #232329;
+    --line-strong: #393942;
+    --text: #f7f7f8;
+    --muted: #8b8b96;
+    --ok: #22c55e;
+    --danger: #f43f5e;
+    --panel-border: #2c2c34;
+    --shadow: none;
+    --holiday: #f87171;
+    --school-text: #60a5fa;
+    --school: color-mix(in srgb, #60a5fa 9%, transparent);
+    color-scheme: dark;
+  }
+  [data-style='minimum'] .ui-icon {
+    stroke-width: 1.7;
+  }
+  [data-style='minimum'] .app {
+    gap: 10px;
+  }
+  [data-style='minimum'] .view,
+  [data-style='minimum'] .dw {
+    background: var(--surface);
+    border: 1px solid var(--panel-border);
+    box-shadow: none;
+  }
+  [data-style='minimum'] .modal {
+    background: var(--sheet);
+    border: 1px solid var(--line-strong);
+    border-radius: 22px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  }
+  /* Dot-Matrix Display Typography: titles, KPIs, counts & hero numbers */
+  [data-style='minimum'] .title,
+  [data-style='minimum'] .year-title,
+  [data-style='minimum'] .settings-title h3,
+  [data-style='minimum'] .module-settings-head h2,
+  [data-style='minimum'] .settings-nav h2,
+  [data-style='minimum'] .event-detail h2,
+  [data-style='minimum'] .shop-pane-head h2,
+  [data-style='minimum'] .fin-kpi-val,
+  [data-style='minimum'] .fin-amount-lg,
+  [data-style='minimum'] .fin-bonus-val,
+  [data-style='minimum'] .dw-count-num,
+  [data-style='minimum'] .w-std-num,
+  [data-style='minimum'] .w-dep-cd,
+  [data-style='minimum'] .cyc-wheel-day,
+  [data-style='minimum'] .trn-ring-txt,
+  [data-style='minimum'] .std-timer-txt,
+  [data-style='minimum'] .std-kpi-big,
+  [data-style='minimum'] .bday-hero-count,
+  [data-style='minimum'] .dev-bat-val,
+  [data-style='minimum'] .waste-cal-num,
+  [data-style='minimum'] .waste-hcal-day-num,
+  [data-style='minimum'] .meal-hcal-day-num,
+  [data-style='minimum'] .bday-stat strong,
+  [data-style='minimum'] .w-prep-big,
+  [data-style='minimum'] .prep-kpi-big,
+  [data-style='minimum'] .w-wg-big,
+  [data-style='minimum'] .wg-kpi-big,
+  [data-style='minimum'] .sx-grade-big,
+  [data-style='minimum'] .sx-sub-avg,
+  [data-style='minimum'] .sx-rc-avg {
+    font-family: var(--display);
+    font-weight: 700;
+    font-variation-settings: 'ROND' 35;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+  }
+  /* Pure LED Dot-Matrix Digital Readouts: clocks, timers, countdowns, temperatures, battery, standby */
+  [data-style='minimum'] .clock-time,
+  [data-style='minimum'] .dw-clock-time,
+  [data-style='minimum'] .tm-clock,
+  [data-style='minimum'] .w-timer-big,
+  [data-style='minimum'] .dw-cd-num,
+  [data-style='minimum'] .dw-sky-temp,
+  [data-style='minimum'] .wx-now-temp,
+  [data-style='minimum'] .wx-big,
+  [data-style='minimum'] .dw-bat-pct,
+  [data-style='minimum'] .ck-digital,
+  [data-style='minimum'] .ck-bold {
+    font-family: var(--display);
+    font-weight: 800;
+    font-variation-settings: 'ROND' 20;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+  }
+  /* TimeTiles-style segmented dot track on Timer progress rings */
+  [data-style='minimum'] .tm-ring-bg {
+    stroke: var(--line-strong);
+    stroke-dasharray: 4 7;
+    stroke-linecap: butt;
+  }
+  [data-style='minimum'] .tm-ring-fg {
+    stroke-linecap: butt;
+  }
+  /* Technical Mono Metadata: dates, times, table cells & small readouts */
+  [data-style='minimum'] .month-dn,
+  [data-style='minimum'] .tg-dn,
+  [data-style='minimum'] .agenda-dn,
+  [data-style='minimum'] .month-wk,
+  [data-style='minimum'] .chip-event .t,
+  [data-style='minimum'] .tg-hour-label,
+  [data-style='minimum'] .tg-event .ev-time,
+  [data-style='minimum'] .agenda-time,
+  [data-style='minimum'] .dw-clock-day,
+  [data-style='minimum'] .dw-cd-when,
+  [data-style='minimum'] .dw-sky-text,
+  [data-style='minimum'] .dw-hr-v,
+  [data-style='minimum'] .dw-d-min,
+  [data-style='minimum'] .dw-d-max,
+  [data-style='minimum'] .wx-now-text,
+  [data-style='minimum'] .wx-wd-name,
+  [data-style='minimum'] .wx-tl-temp,
+  [data-style='minimum'] .wx-tl-time,
+  [data-style='minimum'] .wx-wd-max,
+  [data-style='minimum'] .wx-wd-min,
+  [data-style='minimum'] .wx-stats dd,
+  [data-style='minimum'] .wx-sun-times,
+  [data-style='minimum'] .wx-pill-now,
+  [data-style='minimum'] .dw-event-time,
+  [data-style='minimum'] .tt-wd,
+  [data-style='minimum'] .tt-time small {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  [data-style='minimum'] .title {
+    font-size: 1.32rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  [data-style='minimum'] .title-year {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  [data-style='minimum'] .month-head > div,
+  [data-style='minimum'] .tg-wd,
+  [data-style='minimum'] .dw-head {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  [data-style='minimum'] .settings-brand strong {
+    font-family: var(--display);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  [data-style='minimum'] .settings-nav-item.active,
+  [data-style='minimum'] .settings-nav-item.active .ui-icon {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  [data-style='minimum'] .btn,
+  [data-style='minimum'] .icon-btn {
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    box-shadow: none;
+    transition:
+      transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 0.15s,
+      background 0.15s,
+      color 0.15s;
+  }
+  [data-style='minimum'] .icon-btn {
+    border-radius: 999px;
+  }
+  [data-style='minimum'] .btn:hover,
+  [data-style='minimum'] .icon-btn:hover {
+    border-color: var(--text);
+  }
+  [data-style='minimum'] .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  [data-style='minimum'] .btn.primary:hover {
+    border-color: var(--accent);
+    filter: brightness(1.06);
+  }
+  [data-style='minimum'] .nav .btn.today-active {
+    background: var(--surface);
+    border-color: var(--accent);
+    color: var(--text);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  [data-style='minimum'] .btn.ghost {
+    background: transparent;
+    border: 1px dashed var(--line-strong);
+    box-shadow: none;
+  }
+  [data-style='minimum'] .segmented {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px;
+  }
+  [data-style='minimum'] .segmented > button,
+  [data-style='minimum'] .segmented > .seg-days {
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    font-weight: 500;
+  }
+  [data-style='minimum'] .segmented > .active {
+    background: var(--text);
+    color: var(--surface);
+    box-shadow: none;
+  }
+  [data-style='minimum'] .chip {
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+  }
+  [data-style='minimum'] .chip.all.on,
+  [data-style='minimum'] .chip.on:not(:has(> .avatar)):not(.tinted):not([style*='background']) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  [data-style='minimum'] .chip.on:has(> .avatar),
+  [data-style='minimum'] .chip.tinted.on,
+  [data-style='minimum'] .chip.on[style*='background'] {
+    color: var(--text);
+    border-width: 2px;
+  }
+  [data-style='minimum'] .switch input:checked + .switch-track {
+    background: var(--accent);
+  }
+  [data-style='minimum'] .switch input:checked + .switch-track::after {
+    background: var(--accent-text);
+  }
+  [data-style='minimum'] .tg-now,
+  [data-style='minimum'] .tg-now::before {
+    background: var(--accent);
+  }
+  [data-style='minimum'] .field input:not([type='checkbox']):not([type='color']),
+  [data-style='minimum'] .field select,
+  [data-style='minimum'] .field textarea {
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+  }
+  [data-style='minimum'] .module-btn {
+    border-radius: 14px;
+    font-family: var(--mono);
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    transition:
+      background 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+      color 0.16s,
+      border-color 0.16s;
+  }
+  [data-style='minimum'] .module-btn.active {
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+    box-shadow: none;
+  }
+  [data-style='minimum'] .module-btn-add {
+    border: 1px dashed var(--line-strong);
+    border-radius: 999px;
+  }
+  [data-style='minimum'] .module-btn-add:hover {
+    border-style: solid;
+    border-color: var(--text);
+  }
+  @media (min-width: 641px) {
+    [data-style='minimum'] .module-nav {
+      margin: max(10px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      max-height: calc(100% - max(10px, env(safe-area-inset-top)) - max(18px, env(safe-area-inset-bottom)));
+      padding: 8px 6px 14px;
+      gap: 8px;
+      overflow: hidden;
+      border-radius: 24px;
+      background: var(--surface);
+      border: 1px solid var(--panel-border);
+      box-shadow: none;
+    }
+    [data-style='minimum'] .module-nav-pinned {
+      padding: 6px 4px;
+      border-radius: 18px;
+      background: var(--surface-2);
+      border: 1px dashed var(--line-strong);
+    }
+    [data-style='minimum'] .module-nav-scroll {
+      gap: 4px;
+    }
+    [data-style='minimum'] .module-btn:not(.module-btn-add) {
+      width: auto;
+      min-width: 72px;
+      padding: 8px 6px;
+      font-size: 0.66rem;
+    }
+    [data-style='minimum'] .module-label {
+      white-space: nowrap;
+    }
+  }
+  @media (max-width: 640px) {
+    [data-style='minimum'] .module-nav {
+      background: var(--surface);
+      border-top: 1px solid var(--panel-border);
+    }
+    [data-style='minimum'] .module-nav-pinned {
+      border-right: 1px dashed var(--line-strong);
+    }
+  }
   /* ---- Modern timetable materials per design ---- */
   [data-style='clear'] .tt-cell,
   [data-style='aurora'] .tt-cell {
@@ -1597,8 +1957,9 @@
       0 6px 18px -6px color-mix(in srgb, var(--c) 32%, transparent);
   }
   [data-style='flow'] .tt-cell,
-  [data-style='robot'] .tt-cell {
-    border-radius: 8px;
+  [data-style='robot'] .tt-cell,
+  [data-style='minimum'] .tt-cell {
+    border-radius: 10px;
   }
   [data-style='flow'] .tt-pnum,
   [data-style='flow'] .tt-wm,
@@ -1609,11 +1970,17 @@
   [data-style='robot'] .tt-wm,
   [data-style='robot'] .tt-code,
   [data-style='robot'] .tt-double,
-  [data-style='robot'] .tt-break-pill {
+  [data-style='robot'] .tt-break-pill,
+  [data-style='minimum'] .tt-pnum,
+  [data-style='minimum'] .tt-wm,
+  [data-style='minimum'] .tt-code,
+  [data-style='minimum'] .tt-double,
+  [data-style='minimum'] .tt-break-pill {
     font-family: var(--mono);
   }
   [data-style='flow'] .tt-cell.filled,
-  [data-style='robot'] .tt-cell.filled {
+  [data-style='robot'] .tt-cell.filled,
+  [data-style='minimum'] .tt-cell.filled {
     background: color-mix(in srgb, var(--c) 14%, var(--surface));
     border: 1px solid color-mix(in srgb, var(--c) 42%, var(--line));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -1638,7 +2005,10 @@
   @media (prefers-reduced-motion: reduce) {
     [data-style='robot'] .btn,
     [data-style='robot'] .icon-btn,
-    [data-style='robot'] .module-btn {
+    [data-style='robot'] .module-btn,
+    [data-style='minimum'] .btn,
+    [data-style='minimum'] .icon-btn,
+    [data-style='minimum'] .module-btn {
       transition: none;
     }
   }

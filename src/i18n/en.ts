@@ -2210,6 +2210,7 @@ export const en: Messages = {
       accent: 'Accent colour',
       accentNoteRobot: 'Highlights active elements in the Robot style (default: lime).',
       accentNoteConcept: 'Highlights active elements in the Concept style (default: red).',
+      accentNoteMinimum: 'Highlights active elements in the Minimum style (default: Nothing Red).',
       accentDefaultLime: 'Lime (default)',
       accentDefaultRed: 'Red (default)',
       accentN: 'Accent colour {n}',
@@ -2375,6 +2376,7 @@ export const en: Messages = {
     aurora: { label: 'Aurora', note: 'Gradients, glow' },
     minimal: { label: 'Retro', note: 'Reduced, warm greys' },
     robot: { label: 'Robot', note: 'Sterile gloss white, lime accent' },
+    minimum: { label: 'Minimum', note: 'Nothing minimalism, dot matrix, red accent' },
   },
   symbolGroups: {
     color: 'Colour',

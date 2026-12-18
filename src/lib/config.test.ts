@@ -27,18 +27,23 @@ describe('parseConfig', () => {
     const style = (s: string) => parseConfig({ ...base, settings: { style: s } }).settings.style;
     expect(style('aurora')).toBe('aurora');
     expect(style('robot')).toBe('robot');
+    expect(style('minimum')).toBe('minimum');
     expect(style('sonoma')).toBe(DEFAULT_SETTINGS.style);
     expect(style('nodes')).toBe(DEFAULT_SETTINGS.style);
   });
 
-  it('normalizes robotAccent and conceptAccent and falls back to defaults when missing or invalid', () => {
+  it('normalizes robotAccent, conceptAccent and minimumAccent and falls back to defaults when missing or invalid', () => {
     expect(parseConfig(base).settings.robotAccent).toBe(DEFAULT_SETTINGS.robotAccent);
     expect(parseConfig(base).settings.conceptAccent).toBe(DEFAULT_SETTINGS.conceptAccent);
+    expect(parseConfig(base).settings.minimumAccent).toBe(DEFAULT_SETTINGS.minimumAccent);
     expect(parseConfig({ ...base, settings: { robotAccent: '#0FF' } }).settings.robotAccent).toBe('#00ffff');
     expect(parseConfig({ ...base, settings: { robotAccent: '#22D3EE' } }).settings.robotAccent).toBe('#22d3ee');
     expect(parseConfig({ ...base, settings: { conceptAccent: '#F5C400' } }).settings.conceptAccent).toBe('#f5c400');
+    expect(parseConfig({ ...base, settings: { minimumAccent: '#D71921' } }).settings.minimumAccent).toBe('#d71921');
+    expect(parseConfig({ ...base, settings: { minimumAccent: '#0F0' } }).settings.minimumAccent).toBe('#00ff00');
     expect(parseConfig({ ...base, settings: { robotAccent: 'invalid' } }).settings.robotAccent).toBe(DEFAULT_SETTINGS.robotAccent);
     expect(parseConfig({ ...base, settings: { conceptAccent: 'invalid' } }).settings.conceptAccent).toBe(DEFAULT_SETTINGS.conceptAccent);
+    expect(parseConfig({ ...base, settings: { minimumAccent: 'invalid' } }).settings.minimumAccent).toBe(DEFAULT_SETTINGS.minimumAccent);
   });
 
   it('migrates legacy phosphor-duotone symbol set to phosphor', () => {

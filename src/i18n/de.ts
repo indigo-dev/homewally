@@ -2220,6 +2220,7 @@ export const de = {
       accent: 'Akzentfarbe',
       accentNoteRobot: 'Hebt aktive Elemente im Robot-Design hervor (Standard: Lime).',
       accentNoteConcept: 'Hebt aktive Elemente im Concept-Design hervor (Standard: Rot).',
+      accentNoteMinimum: 'Hebt aktive Elemente im Minimum-Design hervor (Standard: Nothing-Rot).',
       accentDefaultLime: 'Lime (Standard)',
       accentDefaultRed: 'Rot (Standard)',
       accentN: 'Akzentfarbe {n}',
@@ -2388,6 +2389,7 @@ export const de = {
     aurora: { label: 'Aurora', note: 'Farbverläufe, Leuchten' },
     minimal: { label: 'Retro', note: 'Reduziert, warme Grautöne' },
     robot: { label: 'Robot', note: 'Reines Weiß, glänzend, Lime-Akzent' },
+    minimum: { label: 'Minimum', note: 'Nothing-Minimalismus, Dot-Matrix, roter Akzent' },
   },
   symbolGroups: {
     color: 'Farbig',

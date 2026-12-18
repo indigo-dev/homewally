@@ -4,7 +4,9 @@ import {
   CONCEPT_ACCENTS,
   contrastInk,
   DEFAULT_CONCEPT_ACCENT,
+  DEFAULT_MINIMUM_ACCENT,
   DEFAULT_ROBOT_ACCENT,
+  MINIMUM_ACCENTS,
   normalizeHexColor,
   painter,
   PALETTE,
@@ -19,6 +21,7 @@ describe('stylePalette', () => {
     expect(stylePalette('minimal')).toBe('muted');
     expect(stylePalette('classic')).toBe('vivid');
     expect(stylePalette('robot')).toBe('vivid');
+    expect(stylePalette('minimum')).toBe('vivid');
     for (const p of ['vivid', 'muted', 'wally'] as const) expect(paletteColors(p)).toHaveLength(PALETTE.length);
   });
 });
@@ -36,15 +39,18 @@ describe('robot accent helpers', () => {
     expect(contrastInk('#f5c400')).toBe('#091100');
     expect(contrastInk('#22d3ee')).toBe('#091100');
     expect(contrastInk(DEFAULT_CONCEPT_ACCENT)).toBe('#ffffff');
+    expect(contrastInk(DEFAULT_MINIMUM_ACCENT)).toBe('#ffffff');
     expect(contrastInk('#2563eb')).toBe('#ffffff');
     expect(contrastInk('#000000')).toBe('#ffffff');
   });
 
-  it('includes a rich yellow swatch in both Robot and Concept preset palettes', () => {
+  it('includes a rich yellow swatch in Robot, Concept and Minimum preset palettes', () => {
     expect(ROBOT_ACCENTS).toContain('#f5c400');
     expect(CONCEPT_ACCENTS).toContain('#f5c400');
+    expect(MINIMUM_ACCENTS).toContain('#f5c400');
     expect(ROBOT_ACCENTS[0]).toBe(DEFAULT_ROBOT_ACCENT);
     expect(CONCEPT_ACCENTS[0]).toBe(DEFAULT_CONCEPT_ACCENT);
+    expect(MINIMUM_ACCENTS[0]).toBe(DEFAULT_MINIMUM_ACCENT);
   });
 });
 

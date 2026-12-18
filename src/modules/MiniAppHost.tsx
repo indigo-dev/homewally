@@ -141,7 +141,17 @@ export function MiniAppHost({
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
     win.postMessage({ __hw: channelId, kind: 'theme', theme: readCoreThemeSnapshot(lang) }, '*');
-  }, [loadState, iframeLoaded, channelId, settings.style, settings.theme, settings.robotAccent, settings.conceptAccent, lang]);
+  }, [
+    loadState,
+    iframeLoaded,
+    channelId,
+    settings.style,
+    settings.theme,
+    settings.robotAccent,
+    settings.conceptAccent,
+    settings.minimumAccent,
+    lang,
+  ]);
 
   useEffect(() => {
     if (loadState !== 'ready' || !iframeLoaded || !openSettingsPending) return;

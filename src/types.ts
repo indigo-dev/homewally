@@ -94,6 +94,8 @@ export interface Settings {
   robotAccent: string;
   /** configurable accent colour for the Concept style (#rrggbb) */
   conceptAccent: string;
+  /** configurable accent colour for the Minimum style (#rrggbb) */
+  minimumAccent: string;
   /** how emoji symbols are drawn (shopping list, ...) */
   symbols: SymbolSet;
   /** how weather conditions are drawn */
@@ -106,7 +108,7 @@ export interface Settings {
   localCalendarEnabled: boolean;
 }
 
-export type UiStyle = 'wally' | 'classic' | 'clear' | 'flow' | 'aurora' | 'minimal' | 'robot';
+export type UiStyle = 'wally' | 'classic' | 'clear' | 'flow' | 'aurora' | 'minimal' | 'robot' | 'minimum';
 
 export interface AppConfig {
   schemaVersion: 3;

@@ -2,21 +2,40 @@ import type { CSSProperties } from 'react';
 import type { Settings } from '../types';
 import { t } from '../i18n';
 import { useStore } from '../store';
-import { CONCEPT_ACCENTS, DEFAULT_CONCEPT_ACCENT, DEFAULT_ROBOT_ACCENT, ROBOT_ACCENTS } from '../lib/colors';
+import {
+  CONCEPT_ACCENTS,
+  DEFAULT_CONCEPT_ACCENT,
+  DEFAULT_MINIMUM_ACCENT,
+  DEFAULT_ROBOT_ACCENT,
+  MINIMUM_ACCENTS,
+  ROBOT_ACCENTS,
+} from '../lib/colors';
 import { UI_STYLES } from '../lib/config';
 import { Group } from './controls';
 
 /** Core app design settings: light/dark appearance, overall UI style and style-specific accent colour. */
 export function DesignTab() {
   const { settings, updateSettings } = useStore();
-  const accentStyle = settings.style === 'flow' ? 'flow' : settings.style === 'robot' ? 'robot' : null;
-  const presets = accentStyle === 'flow' ? CONCEPT_ACCENTS : ROBOT_ACCENTS;
-  const fallbackAccent = accentStyle === 'flow' ? DEFAULT_CONCEPT_ACCENT : DEFAULT_ROBOT_ACCENT;
-  const activeAccent = (accentStyle === 'flow' ? settings.conceptAccent : settings.robotAccent).toLowerCase();
+  const accentStyle =
+    settings.style === 'flow' ? 'flow' : settings.style === 'robot' ? 'robot' : settings.style === 'minimum' ? 'minimum' : null;
+  const presets = accentStyle === 'flow' ? CONCEPT_ACCENTS : accentStyle === 'minimum' ? MINIMUM_ACCENTS : ROBOT_ACCENTS;
+  const fallbackAccent =
+    accentStyle === 'flow' ? DEFAULT_CONCEPT_ACCENT : accentStyle === 'minimum' ? DEFAULT_MINIMUM_ACCENT : DEFAULT_ROBOT_ACCENT;
+  const activeAccent = (
+    accentStyle === 'flow' ? settings.conceptAccent : accentStyle === 'minimum' ? settings.minimumAccent : settings.robotAccent
+  ).toLowerCase();
   const isPreset = presets.some((c) => c === activeAccent);
-  const setStyleAccent = (color: string) => updateSettings(accentStyle === 'flow' ? { conceptAccent: color } : { robotAccent: color });
-  const defaultLabel = accentStyle === 'flow' ? t('settings.design.accentDefaultRed') : t('settings.design.accentDefaultLime');
-  const accentNote = accentStyle === 'flow' ? t('settings.design.accentNoteConcept') : t('settings.design.accentNoteRobot');
+  const setStyleAccent = (color: string) =>
+    updateSettings(
+      accentStyle === 'flow' ? { conceptAccent: color } : accentStyle === 'minimum' ? { minimumAccent: color } : { robotAccent: color },
+    );
+  const defaultLabel = accentStyle === 'robot' ? t('settings.design.accentDefaultLime') : t('settings.design.accentDefaultRed');
+  const accentNote =
+    accentStyle === 'flow'
+      ? t('settings.design.accentNoteConcept')
+      : accentStyle === 'minimum'
+        ? t('settings.design.accentNoteMinimum')
+        : t('settings.design.accentNoteRobot');
 
   return (
     <div className="form design-tab">
@@ -64,7 +83,9 @@ export function DesignTab() {
                     ? ({ '--robot-preview-accent': settings.robotAccent.toLowerCase() } as CSSProperties)
                     : s.id === 'flow'
                       ? ({ '--flow-preview-accent': settings.conceptAccent.toLowerCase() } as CSSProperties)
-                      : undefined
+                      : s.id === 'minimum'
+                        ? ({ '--minimum-preview-accent': settings.minimumAccent.toLowerCase() } as CSSProperties)
+                        : undefined
                 }
                 aria-hidden
               >
