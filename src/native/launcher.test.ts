@@ -124,4 +124,19 @@ describe('launcher app info, uninstall, and default launcher wrappers', () => {
     expect(mocks.openAppInfo).toHaveBeenCalledWith({ packageName: 'org.chromium.webapk.a1234567890' });
     expect(mocks.uninstall).toHaveBeenCalledWith({ packageName: 'org.chromium.webapk.a1234567890' });
   });
+
+  it('filters HomeWally native packages, variants, and HomeWally WebAPKs out of getApps', async () => {
+    invalidateAppsCache();
+    mocks.getApps.mockResolvedValueOnce({
+      apps: [
+        { packageName: 'io.github.indigodev.homewally', activity: '.Main', label: 'HomeWally' },
+        { packageName: 'io.github.indigodev.homewally.debug', activity: '.Main', label: 'HomeWally Debug' },
+        { packageName: 'org.chromium.webapk.a9999', activity: '.WebApk', label: 'HomeWally' },
+        { packageName: 'com.spotify.music', activity: '.Main', label: 'Spotify' },
+      ],
+    });
+
+    const apps = await getApps(true);
+    expect(apps.map((a) => a.packageName)).toEqual(['com.spotify.music']);
+  });
 });

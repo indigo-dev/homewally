@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { useGamesSettings } from '../games/store';
 import { useStore } from '../store';
 import { externalWappIconName, Icon } from './Icon';
@@ -58,7 +58,7 @@ const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['weather', '⛅'],
   ['frame', '🖼️'],
   ['games', '🎲'],
-  ...(capabilities.appLauncher ? [['apps', '📱'] as [BuiltInModuleId, string]] : []),
+  ...(capabilities.appLauncher ? [['apps', '🤖'] as [BuiltInModuleId, string]] : []),
 ];
 
 export const MODULES: { id: BuiltInModuleId; label: string; icon: string }[] = MODULE_ICONS.map(([id, icon]) => ({
@@ -308,6 +308,7 @@ export function ModuleNav({
   const scrollItems = isPhone ? [...sortableItems, ...(appsItem ? [appsItem] : [])] : sortableItems;
   const totalCount = pinnedItems.length + scrollItems.length;
   const compact = totalCount > 9;
+  const phoneScroll = isPhone && totalCount > 6;
 
   // Keep nav bar visual state in sync when the active module changes programmatically (e.g. Android Home / Back / Voice):
   // clear stale focus & sticky WebView :hover on the previously tapped nav button and scroll back to top for Dashboard.
@@ -397,6 +398,7 @@ export function ModuleNav({
       }}
       className={`module-btn ${active === m.id ? 'active' : ''} ${dragging === m.id ? 'lifted' : ''} ${isPinned(m.id) ? 'pinned' : ''}`}
       data-module={m.id}
+      aria-label={isPinned(m.id) ? m.label : undefined}
       aria-current={active === m.id ? 'page' : undefined}
       title={isPinned(m.id) ? m.label : t('nav.sortHint')}
       onPointerDown={onPointerDown(m.id)}
@@ -436,15 +438,23 @@ export function ModuleNav({
   ) : null;
 
   return (
-    <nav ref={navRef} className={`module-nav ${dragging ? 'sorting' : ''} ${compact ? 'compact' : ''}`} aria-label={t('app.sections')}>
+    <nav
+      ref={navRef}
+      className={`module-nav ${dragging ? 'sorting' : ''} ${compact ? 'compact' : ''} ${phoneScroll ? 'phone-scroll' : ''}`}
+      aria-label={t('app.sections')}
+    >
       <span className="module-nav-label">{t('app.family')}</span>
       <div className="module-nav-pinned">
         {pinnedItems.map(renderButton)}
         {!isPhone && addButton}
       </div>
-      <div ref={scrollRef} className="module-nav-scroll" data-edge="none">
+      <div
+        ref={scrollRef}
+        className="module-nav-scroll"
+        data-edge="none"
+        style={isPhone ? ({ '--scroll-count': Math.max(1, scrollItems.length) } as CSSProperties) : undefined}
+      >
         {scrollItems.map(renderButton)}
-        {isPhone && addButton}
       </div>
     </nav>
   );

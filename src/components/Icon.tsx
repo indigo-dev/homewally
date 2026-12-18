@@ -151,10 +151,9 @@ const PATHS = {
   ),
   apps: (
     <>
-      <rect x="4" y="4" width="6" height="6" rx="1.5" />
-      <rect x="14" y="4" width="6" height="6" rx="1.5" />
-      <rect x="4" y="14" width="6" height="6" rx="1.5" />
-      <rect x="14" y="14" width="6" height="6" rx="1.5" />
+      <path d="M4 17.5a8 8 0 0 1 16 0Z" />
+      <path d="M8.5 10.3 6.5 6.5M15.5 10.3l2-3.8" />
+      <path strokeWidth="2.4" d="M9 14h.01M15 14h.01" />
     </>
   ),
   frame: (

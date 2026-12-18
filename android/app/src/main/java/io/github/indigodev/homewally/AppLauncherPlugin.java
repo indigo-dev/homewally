@@ -149,12 +149,16 @@ public class AppLauncherPlugin extends Plugin {
         boolean withIcons = call.getBoolean("icons", true);
         JSArray apps = new JSArray();
         for (ResolveInfo ri : infos) {
-            if (ri.activityInfo == null || self.equals(ri.activityInfo.packageName)) continue;
+            if (ri.activityInfo == null) continue;
+            String pkg = ri.activityInfo.packageName;
+            if (self.equals(pkg) || pkg.startsWith("io.github.indigodev.homewally")) continue;
+            CharSequence labelSeq = ri.loadLabel(pm);
+            String label = labelSeq != null ? labelSeq.toString() : pkg;
+            if ("homewally".equalsIgnoreCase(label.trim())) continue;
             JSObject app = new JSObject();
-            app.put("packageName", ri.activityInfo.packageName);
+            app.put("packageName", pkg);
             app.put("activity", ri.activityInfo.name);
-            CharSequence label = ri.loadLabel(pm);
-            app.put("label", label != null ? label.toString() : ri.activityInfo.packageName);
+            app.put("label", label);
             boolean isSystem = (ri.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
             app.put("system", isSystem);
             if (Build.VERSION.SDK_INT >= 26) {

@@ -97,8 +97,17 @@ function ensureAppsCacheInvalidation(): void {
   });
 }
 
+const HOMEWALLY_PACKAGE_PREFIX = 'io.github.indigodev.homewally';
+
+/** Returns true for HomeWally itself (native package, build variants, or installed HomeWally PWA/WebAPK). */
+export function isHomeWallyApp(app: Pick<InstalledApp, 'packageName' | 'label'>): boolean {
+  const pkg = app.packageName.trim().toLowerCase();
+  if (pkg === HOMEWALLY_PACKAGE_PREFIX || pkg.startsWith(`${HOMEWALLY_PACKAGE_PREFIX}.`)) return true;
+  return app.label.trim().toLowerCase() === 'homewally';
+}
+
 function sortApps(apps: InstalledApp[]): InstalledApp[] {
-  return [...apps].sort((a, b) => a.label.localeCompare(b.label, locale(), { sensitivity: 'base' }));
+  return apps.filter((app) => !isHomeWallyApp(app)).sort((a, b) => a.label.localeCompare(b.label, locale(), { sensitivity: 'base' }));
 }
 
 export async function getApps(icons = true): Promise<InstalledApp[]> {

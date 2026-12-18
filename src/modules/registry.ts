@@ -69,7 +69,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'frame', icon: '🖼️', core: false, widgets: ['photos'], hasSettingsPlugin: true },
   { id: 'games', icon: '🎲', core: false, widgets: ['games'], hasSettingsPlugin: true },
   ...(capabilities.appLauncher
-    ? [{ id: 'apps' as const, icon: '📱', core: false, widgets: ['app'] as const, nativeOnly: true, hasSettingsPlugin: true }]
+    ? [{ id: 'apps' as const, icon: '🤖', core: false, widgets: ['app'] as const, nativeOnly: true, hasSettingsPlugin: true }]
     : []),
 ];
 

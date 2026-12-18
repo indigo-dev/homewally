@@ -476,12 +476,6 @@
     background: var(--sheet);
     border-radius: 18px;
   }
-  [data-style='wally'] .module-btn-add .module-svg.ui-icon {
-    width: 34px;
-    height: 34px;
-    padding: 8px;
-    border-radius: 12px;
-  }
   @media (min-width: 641px) {
     [data-style='wally'] .module-nav {
       margin: max(12px, env(safe-area-inset-top)) 0 max(18px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -542,8 +536,8 @@
         0 8px 22px -6px var(--glow);
     }
     [data-style='wally'] .module-btn[data-module='dashboard'] {
-      padding-top: 2px;
-      gap: 5px;
+      padding: 4px 2px;
+      gap: 0;
     }
     [data-style='wally'] .module-btn {
       width: 72px;
@@ -551,12 +545,6 @@
       gap: 3px;
       font-size: 0.68rem;
       border-radius: 18px;
-    }
-    [data-style='wally'] .module-btn-add {
-      width: 44px;
-      height: 36px;
-      padding: 0;
-      border-radius: 14px;
     }
     [data-style='wally'] .shell > .app {
       padding-left: 14px;
@@ -577,11 +565,6 @@
       width: 44px;
       height: 28px;
       padding: 3px 10px;
-    }
-    [data-style='wally'] .module-btn-add .module-svg.ui-icon {
-      width: 32px;
-      height: 32px;
-      padding: 7px;
     }
   }
 
