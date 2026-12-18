@@ -1826,6 +1826,11 @@ export const en: Messages = {
       dayEnds: 'Day ends at',
     },
     device: {
+      ownerTitle: 'Device profile',
+      ownerLabel: 'Who uses this device?',
+      ownerSubhint: 'Filters calendar, overview & Wapps to this person by default and maps “I / my” in voice commands.',
+      ownerAll: 'Everyone (wall tablet)',
+      ownerHint: 'Convenience default for this device only – not a login or access restriction.',
       language: 'Language',
       languageHint: 'Texts, date and time',
       auto: 'Automatic',

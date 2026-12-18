@@ -103,7 +103,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
 };
 
 export function App() {
-  const { config, settings, members } = useStore();
+  const { config, settings, members, resetMemberFilter } = useStore();
   // re-render everything when the language changes (also with the 'auto' setting and a new device language)
   useLanguage();
   const module = usePersisted(moduleStore);
@@ -378,8 +378,9 @@ export function App() {
         if (Date.now() - lastInteraction.current < settings.idleResetMinutes * 60_000) return;
         setModule('dashboard');
         setDashEditing(false);
+        resetMemberFilter();
       }),
-    [settings.idleResetMinutes, settingsOpen],
+    [settings.idleResetMinutes, settingsOpen, resetMemberFilter],
   );
 
   // screensaver: the photo frame after inactivity

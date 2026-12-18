@@ -194,6 +194,8 @@ export interface VoiceContext {
   apps?: string[];
   /** names of installed external HomeWally Wally Apps (Wapps) */
   miniApps?: string[];
+  /** optional name of the person assigned as this device's owner (maps "ich / I / my" automatically) */
+  deviceOwnerName?: string;
 }
 
 const CAT_IDS = CATEGORIES.map((c) => c.id);
@@ -377,7 +379,12 @@ function germanPrompt(ctx: VoiceContext): string {
     'Nur wenn ausdrücklich beides verlangt wird ("zeig mir die Einkaufsliste und lies sie vor"), FRAGEN und ZEIGEN füllen.',
     '',
     'Namen (members): nur Namen aus der Familie, so wie sie oben stehen.',
-    `"alle", "wir", "uns", "die ganze Familie" → ["${EVERYONE}"]. "ich", "mich", "mir", "mein" sind KEINE Namen.`,
+    ...(ctx.deviceOwnerName
+      ? [
+          `Standardperson dieses Geräts: ${ctx.deviceOwnerName}.`,
+          `"alle", "wir", "uns", "die ganze Familie" → ["${EVERYONE}"]. "ich", "mich", "mir", "mein", "meine" → ["${ctx.deviceOwnerName}"].`,
+        ]
+      : [`"alle", "wir", "uns", "die ganze Familie" → ["${EVERYONE}"]. "ich", "mich", "mir", "mein" sind KEINE Namen.`]),
     'Wurde bei addTodos, addEvents, askTodos oder askTimetable niemand genannt, members leer lassen – die App fragt dann nach.',
     '',
     'Regeln:',
@@ -456,7 +463,12 @@ function englishPrompt(ctx: VoiceContext): string {
     'Fill both ASK and SHOW only if both are asked for explicitly ("show me the shopping list and read it out").',
     '',
     'Names (members): only names from the family, spelled as above.',
-    `"everyone", "all of us", "we", "us", "the whole family" → ["${EVERYONE}"]. "I", "me", "my" are NOT names.`,
+    ...(ctx.deviceOwnerName
+      ? [
+          `Default user of this device: ${ctx.deviceOwnerName}.`,
+          `"everyone", "all of us", "we", "us", "the whole family" → ["${EVERYONE}"]. "I", "me", "my" → ["${ctx.deviceOwnerName}"].`,
+        ]
+      : [`"everyone", "all of us", "we", "us", "the whole family" → ["${EVERYONE}"]. "I", "me", "my" are NOT names.`]),
     'If nobody is named for addTodos, addEvents, askTodos or askTimetable, leave members empty – the app will ask.',
     '',
     'Rules:',

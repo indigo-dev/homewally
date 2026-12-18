@@ -1100,9 +1100,11 @@ function NoteDialog({
   onDelete?: () => void;
   onClose: () => void;
 }) {
+  const { deviceMemberId } = useStore();
+  const defaultAuthor = deviceMemberId && residents.some((r) => r.id === deviceMemberId) ? deviceMemberId : '';
   const [text, setText] = useState(initial?.text ?? '');
   const [color, setColor] = useState<FlatshareNoteColor>(initial?.color ?? 'amber');
-  const [authorId, setAuthorId] = useState<string>(initial?.authorId ?? '');
+  const [authorId, setAuthorId] = useState<string>(initial?.authorId ?? defaultAuthor);
   const [pinned, setPinned] = useState<boolean>(Boolean(initial?.pinned));
 
   const canSave = text.trim().length > 0;

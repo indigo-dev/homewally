@@ -16,7 +16,7 @@ type Tab = 'open' | 'done';
 
 export function TodoBoard() {
   const now = useToday();
-  const { members, memberById, selectedIds } = useStore();
+  const { members, memberById, selectedIds, deviceMemberId } = useStore();
   const { todos, upsert, remove, toggleDone, clearDone, patchMany } = useTodos();
   const [tab, setTab] = useState<Tab>('open');
   const [editing, setEditing] = useState<Todo | null>(null);
@@ -35,7 +35,7 @@ export function TodoBoard() {
   const openVisible = open.filter(visibleFor);
 
   const startNew = () => {
-    const pre = selectedIds.size > 0 ? [...selectedIds] : members.length === 1 ? [members[0].id] : [];
+    const pre = selectedIds.size > 0 ? [...selectedIds] : deviceMemberId ? [deviceMemberId] : members.length === 1 ? [members[0].id] : [];
     setEditing(newTodo(pre));
   };
 

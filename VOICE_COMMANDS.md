@@ -19,7 +19,7 @@ Gemini 4 Live und OpenAI Realtime unterstützen Sprache, Unterbrechungen und Tex
 > - **Fragen** (*„Was …“*, *„Wie …“*, *„Welche …“*, *„Wann …“*): Antwort wird angezeigt und vorgelesen (sofern *Antworten vorlesen* aktiv ist), der aktuelle Bildschirm bleibt unverändert.
 > - **Zeigen / Steuern** (*„Zeig …“*, *„Öffne …“*, *„Geh zu …“*, *„Starte …“*, *„Wach auf“*): Schaltet die Anzeige still um, ohne vorzulesen.
 > - **Kombinieren:** Mehrere Anliegen lassen sich in einem Satz verbinden (z. B. *„Pack Milch auf die Einkaufsliste und wie wird das Wetter morgen?“*).
-> - **Rückfragen:** Fehlt bei Aufgaben, Terminen oder Stundenplan eine Person, fragt HomeWally *„Für wen?“* (Antwort per Stimme oder Tippen).
+> - **Rückfragen & Geräte-Profil:** Fehlt bei Aufgaben, Terminen oder Stundenplan eine Person, fragt HomeWally *„Für wen?“* (Antwort per Stimme oder Tippen). Ist dieses Gerät unter **Einstellungen → Gerät** einer Person zugeordnet, werden *„ich / mir / mein“* bzw. *„I / me / my“* automatisch auf diese Person bezogen.
 > - **„OK Wally“ (nur Android-App):** Optionales 100 % lokales Aktivierungswort – funktioniert auch über dem Bildschirmschoner und pausiert automatisch während der Ruhezeit. Umschaltbar in den Einstellungen oder durch langes Drücken auf den Mikrofon-Knopf.
 > - **Aktivierungswort testen (nur Android-App):** Unter Einstellungen → Sprachsteuerung → Aktivierungswort testen kannst du Treffer zählen. Der Test läuft lokal, startet keine Sprachbefehle und braucht keinen API-Schlüssel.
 

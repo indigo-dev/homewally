@@ -30,7 +30,7 @@ interface Props {
 }
 
 export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTimetable, onOpenModule }: Props) {
-  const { settings, updateSettings, members, calendars, selectedIds, memberById } = useStore();
+  const { settings, updateSettings, members, calendars, selectedIds, memberById, deviceMemberId } = useStore();
   const { events: localList, upsert: upsertLocal, remove: removeLocal } = useLocalEvents();
   const [liveDays, setLiveDays] = useState<number | null>(null);
   const nDays = liveDays ?? settings.multiDays;
@@ -214,7 +214,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const createEvent = useCallback(
     (d: Date, startTime?: string, endTime?: string) => {
       if (settings.localCalendarEnabled && members.length > 0) {
-        const who = selectedIds.size > 0 ? [...selectedIds] : members.map((m) => m.id);
+        const who = selectedIds.size > 0 ? [...selectedIds] : deviceMemberId ? [deviceMemberId] : members.map((m) => m.id);
         const base = newLocalEvent(who, toYmd(d));
         const ev: LocalEvent = startTime
           ? { ...base, allDay: false, startTime, endTime: endTime && endTime > startTime ? endTime : startTime }
@@ -222,7 +222,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         setEditingLocal({ ev, isNew: true });
       }
     },
-    [settings.localCalendarEnabled, members, selectedIds],
+    [settings.localCalendarEnabled, members, selectedIds, deviceMemberId],
   );
 
   const viewProps = useMemo(

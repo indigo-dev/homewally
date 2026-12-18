@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { Avatar } from '../components/Avatar';
 import { useStore } from '../store';
 import {
   SLEEP_METHODS,
@@ -31,7 +32,7 @@ const LanguageSample = memo(function LanguageSample({ setting }: { setting: Lang
 });
 
 export function DeviceTab() {
-  const { settings, updateSettings } = useStore();
+  const { settings, updateSettings, members, deviceMemberId, setDeviceMember } = useStore();
   const options = useMemo<{ id: LanguageSetting; label: string; note: string }[]>(() => {
     const deviceName = LANGUAGES.find((l) => l.id === resolveLanguage('auto'))!.label;
     return [
@@ -41,6 +42,37 @@ export function DeviceTab() {
   }, []);
   return (
     <div className="form">
+      {members.length > 0 && (
+        <Group title={t('settings.device.ownerTitle')} note={t('settings.device.ownerHint')}>
+          <div className="set-card">
+            <Row label={t('settings.device.ownerLabel')} hint={t('settings.device.ownerSubhint')}>
+              <div className="chip-row" role="group" aria-label={t('settings.device.ownerTitle')}>
+                <button
+                  type="button"
+                  className={`chip ${deviceMemberId === null ? 'on' : ''}`}
+                  aria-pressed={deviceMemberId === null}
+                  onClick={() => setDeviceMember(null)}
+                >
+                  🏠 {t('settings.device.ownerAll')}
+                </button>
+                {members.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`chip ${deviceMemberId === m.id ? 'on' : ''}`}
+                    style={{ '--c': m.color } as React.CSSProperties}
+                    aria-pressed={deviceMemberId === m.id}
+                    onClick={() => setDeviceMember(m.id)}
+                  >
+                    <Avatar member={m} size={22} ring={false} />
+                    {m.name}
+                  </button>
+                ))}
+              </div>
+            </Row>
+          </div>
+        </Group>
+      )}
       <Group title={t('settings.device.language')}>
         <div className="pick-grid three" role="radiogroup" aria-label={t('settings.device.language')}>
           {options.map((o) => (

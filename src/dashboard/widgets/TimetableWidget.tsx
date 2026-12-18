@@ -56,10 +56,11 @@ function nextSchoolDay(
 export function TimetableWidget({ size }: WidgetProps) {
   const { marks, openSettings } = useDash();
   const now = useMinute();
-  const { members, school, paint, settings } = useStore();
+  const { members, school, paint, settings, deviceMemberId } = useStore();
   const { events: localList } = useLocalEvents();
   const { packHints } = useSchoolExtras();
-  const kids = members.filter((m) => m.timetable);
+  const allKids = members.filter((m) => m.timetable);
+  const kids = deviceMemberId && allKids.some((k) => k.id === deviceMemberId) ? allKids.filter((k) => k.id === deviceMemberId) : allKids;
   const subjects = subjectMap(school, paint);
   const todayMs = startOfDay(now).getTime();
   const freeByDay = useMemo(

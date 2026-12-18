@@ -28,11 +28,13 @@ export function MedsWidget({ size }: WidgetProps) {
 function MedsLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
   const { medications, logs, toggleDose } = useMeds();
+  const { deviceMemberId } = useStore();
   const now = useToday();
+  const scopedMeds = deviceMemberId ? medications.filter((m) => m.memberId === deviceMemberId) : medications;
   return (
     <MedsView
       size={size}
-      medications={medications}
+      medications={scopedMeds}
       logs={logs}
       now={now}
       onOpen={() => openModule('meds')}

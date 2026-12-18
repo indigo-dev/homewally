@@ -1830,6 +1830,11 @@ export const de = {
       dayEnds: 'Tag endet um',
     },
     device: {
+      ownerTitle: 'Geräte-Profil',
+      ownerLabel: 'Wem gehört dieses Gerät?',
+      ownerSubhint: 'Filtert Kalender, Übersicht & Wapps standardmäßig auf diese Person und erkennt „ich“ bei Sprachbefehlen.',
+      ownerAll: 'Alle (Wand-Tablet)',
+      ownerHint: 'Komfort-Vorauswahl nur für dieses Gerät – kein Login und kein Zugriffsschutz.',
       language: 'Sprache',
       languageHint: 'Texte, Datum und Uhrzeit',
       auto: 'Automatisch',

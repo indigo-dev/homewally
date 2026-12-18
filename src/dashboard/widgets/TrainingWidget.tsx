@@ -4,7 +4,14 @@ import { useToday } from '../../lib/clock';
 import { addDays, dayKey, startOfWeek } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { playSound } from '../../lib/sounds';
-import { computeTrainingStats, isTrainingFeatureEnabled, useTraining, type TrainingState, type WorkoutPlanItem } from '../../lib/training';
+import {
+  computeTrainingStats,
+  filterTrainingState,
+  isTrainingFeatureEnabled,
+  useTraining,
+  type TrainingState,
+  type WorkoutPlanItem,
+} from '../../lib/training';
 import { useStore } from '../../store';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
@@ -19,11 +26,13 @@ export function TrainingWidget({ size }: WidgetProps) {
 function TrainingLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
   const { state, settings, togglePlannedDone } = useTraining();
+  const { deviceMemberId } = useStore();
   const now = useToday();
+  const scoped = deviceMemberId ? filterTrainingState(state, new Set([deviceMemberId])) : state;
   return (
     <TrainingView
       size={size}
-      state={state}
+      state={scoped}
       now={now}
       showWeight={isTrainingFeatureEnabled(settings, 'weight')}
       showBodyFat={settings.trackBodyFat}

@@ -88,12 +88,17 @@ export function FinanceModule() {
   const activeTab: FinanceFeatureId = visibleTabs.includes(tab) ? tab : visibleTabs[0];
 
   const { plans, paid, choreLogs } = usePersisted(financeStore);
-  const { members, memberById } = useStore();
+  const { members, memberById, deviceMemberId } = useStore();
   const miniApps = useMiniApps();
   const today = useToday();
 
-  // Multi-select person filter (empty = "Alle", default)
-  const [filterMemberIds, setFilterMemberIds] = useState<string[]>([]);
+  // Multi-select person filter (defaults to this device's assigned person, or empty = "Alle")
+  const [filterMemberIds, setFilterMemberIds] = useState<string[]>(() => (deviceMemberId ? [deviceMemberId] : []));
+  const [seenDeviceOwner, setSeenDeviceOwner] = useState<string | null>(deviceMemberId);
+  if (seenDeviceOwner !== deviceMemberId) {
+    setSeenDeviceOwner(deviceMemberId);
+    setFilterMemberIds(deviceMemberId ? [deviceMemberId] : []);
+  }
 
   // Toolbar-triggered modal states controlled cleanly without effect ticks
   const [groupModal, setGroupModal] = useState<ResolvedExpenseGroup | 'new' | null>(null);
@@ -1801,12 +1806,14 @@ function ExpenseEditor({
     return [...all.values()];
   }, [group.memberIds, knownRefs, members]);
 
+  const { deviceMemberId } = useStore();
+  const defaultPayerId = deviceMemberId && people.some((p) => p.id === deviceMemberId) ? deviceMemberId : (people[0]?.id ?? '');
   const [proposal] = useState(() => (!entry && settlement ? suggestedSettlements(expenseBalances(groupEntries))[0] : undefined));
   const [amount, setAmount] = useState(entry ? String(entry.cents / 100) : proposal ? String(proposal.cents / 100) : '');
   const [label, setLabel] = useState(entry?.title ?? (settlement ? t('finance.paymentShort') : ''));
   const [date, setDate] = useState(entry?.date ?? todayDate);
   const [payer, setPayer] = useState(
-    entry?.payer.memberId ?? entry?.payer.id ?? proposal?.from.memberId ?? proposal?.from.id ?? people[0]?.id ?? '',
+    entry?.payer.memberId ?? entry?.payer.id ?? proposal?.from.memberId ?? proposal?.from.id ?? defaultPayerId,
   );
   const [splits, setSplits] = useState(
     entry?.participants.map((p) => p.memberId ?? p.id) ??

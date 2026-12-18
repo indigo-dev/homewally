@@ -59,7 +59,7 @@ interface Props {
 }
 
 export function Dashboard({ reloadKey, editing, onEditing, openModule, startFrame, startScreensaver, openSettings }: Props) {
-  const { members, calendars, settings } = useStore();
+  const { members, calendars, settings, deviceMemberId } = useStore();
   const gamesSettings = useGamesSettings();
   const miniApps = useMiniApps();
   const stored = useLayout();
@@ -114,8 +114,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     const ids = new Set(members.map((m) => m.id));
     return raw
       .map((e) => ({ ...e, memberIds: e.memberIds.filter((id) => ids.has(id)) }))
-      .filter((e) => Boolean(e.birthdayId) || e.memberIds.length > 0);
-  }, [raw, members]);
+      .filter((e) => Boolean(e.birthdayId) || (deviceMemberId ? e.memberIds.includes(deviceMemberId) : e.memberIds.length > 0));
+  }, [raw, members, deviceMemberId]);
 
   const todos = useTodos();
   const shopping = useShopping();

@@ -6,6 +6,7 @@ import { dayKey, startOfDay } from '../../lib/dates';
 import {
   DEADLINE_META,
   courseOccursOnDate,
+  filterStudyState,
   upcomingDeadlines,
   useStudy,
   weeklyStudyMinutes,
@@ -35,8 +36,10 @@ export function StudyWidget({ size }: WidgetProps) {
 function StudyLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
   const { state, settings } = useStudy();
+  const { deviceMemberId } = useStore();
   const now = useToday();
-  return <StudyView size={size} state={state} settings={settings} now={now} onOpen={() => openModule('study')} />;
+  const scoped = deviceMemberId ? filterStudyState(state, new Set([deviceMemberId])) : state;
+  return <StudyView size={size} state={scoped} settings={settings} now={now} onOpen={() => openModule('study')} />;
 }
 
 function StudyView({

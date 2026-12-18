@@ -114,7 +114,7 @@ export function VoiceButton({
   const voice = useVoiceSettings();
   const voiceKey = activeApiKey(voice);
 
-  const { members, settings, selectMembers } = useStore();
+  const { members, memberById, settings, selectMembers, deviceMemberId } = useStore();
   const shop = useShopping();
   const todos = useTodos();
   const localCal = useLocalEvents();
@@ -540,6 +540,7 @@ export function VoiceButton({
               birthdaysCalendarEnabled: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps),
               apps: capabilities.appLauncher ? installedAppsRef.current.map((a) => a.label) : undefined,
               miniApps: miniApps.installed.filter((m) => m.enabled).map((m) => pickLocalized(m.manifest.name, m.manifest.id, lang)),
+              deviceOwnerName: deviceMemberId ? memberById.get(deviceMemberId)?.name : undefined,
             },
             conversationLanguage,
           ) +

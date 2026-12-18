@@ -11,7 +11,8 @@ import { t } from '../../i18n';
 export function FamilyWidget({ size }: WidgetProps) {
   const { events, todos, marks } = useDash();
   const now = useMinute();
-  const { members, school, paint, settings } = useStore();
+  const { members, school, paint, settings, deviceMemberId } = useStore();
+  const shownMembers = deviceMemberId ? members.filter((m) => m.id === deviceMemberId) : members;
   const { events: localList } = useLocalEvents();
   const subjects = subjectMap(school, paint);
   const tomorrow = addDays(startOfDay(now), 1);
@@ -32,7 +33,7 @@ export function FamilyWidget({ size }: WidgetProps) {
     <div className={`dw-family ${size}`}>
       <Head icon="👨‍👩‍👧" iconName="family" title={t('dashboard.widgets.family.title')} />
       <div className={`dw-body dw-scroll ${size === 'xl' || size === 'l' ? 'cards' : ''}`}>
-        {members.map((mem) => {
+        {shownMembers.map((mem) => {
           const mine = events.filter((e) => e.memberIds.includes(mem.id) && e.end > now && e.start < tomorrow);
           const next = mine.find((e) => !e.allDay) ?? mine[0];
           const openTodos = todos.todos.filter((x) => !x.done && x.text.trim() && x.memberIds.includes(mem.id)).length;

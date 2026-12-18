@@ -801,4 +801,19 @@ describe('provider selection and local actions', () => {
     const parsed = parseCommand({ transcript: 'Starte Minigolf', show: { module: 'games', game: 'Minigolf' } });
     expect(parsed.show?.game).toBe('minigolf');
   });
+
+  it('maps first-person pronouns to deviceOwnerName in DE and EN prompts when assigned', () => {
+    const base = { now: new Date('2026-12-18T10:00:00'), members: ['Papa', 'Mama'], places: [], pantry: [] };
+    const deAll = buildPrompt(base, 'de');
+    expect(deAll).toContain('"ich", "mich", "mir", "mein" sind KEINE Namen.');
+    const deOwner = buildPrompt({ ...base, deviceOwnerName: 'Papa' }, 'de');
+    expect(deOwner).toContain('Standardperson dieses Geräts: Papa.');
+    expect(deOwner).toContain('"ich", "mich", "mir", "mein", "meine" → ["Papa"].');
+
+    const enAll = buildPrompt(base, 'en');
+    expect(enAll).toContain('"I", "me", "my" are NOT names.');
+    const enOwner = buildPrompt({ ...base, deviceOwnerName: 'Papa' }, 'en');
+    expect(enOwner).toContain('Default user of this device: Papa.');
+    expect(enOwner).toContain('"I", "me", "my" → ["Papa"].');
+  });
 });

@@ -24,10 +24,10 @@ function dueLabel(due: string | undefined, now: Date): { text: string; cls: stri
 export function TodosWidget({ size }: WidgetProps) {
   const { todos } = useDash();
   const now = useToday();
-  const { memberById } = useStore();
+  const { memberById, deviceMemberId } = useStore();
   const [setUndo, undoNode] = useUndo();
   const [leaving, setLeaving] = useState<string[]>([]);
-  const open = sortTodos(todos.todos.filter((x) => !x.done && x.text.trim()));
+  const open = sortTodos(todos.todos.filter((x) => !x.done && x.text.trim() && (!deviceMemberId || x.memberIds.includes(deviceMemberId))));
   const dueToday = open.filter((x) => x.due && x.due <= dayKey(now)).length;
 
   const check = (todo: Todo) => {

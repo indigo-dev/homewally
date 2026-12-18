@@ -63,7 +63,7 @@ function parseYmd(ymd: string): Date {
 export function CycleModule() {
   useLanguage();
   const { logs, settings, upsertDay } = useCycle();
-  const { members } = useStore();
+  const { members, deviceMemberId } = useStore();
   const miniApps = useMiniApps();
   const today = useToday();
   const todayKey = dayKey(today);
@@ -78,7 +78,8 @@ export function CycleModule() {
   const [checkInDay, setCheckInDay] = useState<string | null>(null);
   const [monthOffset, setMonthOffset] = useState(0);
 
-  const effectiveMemberId = activeProfile && profileMembers.some((m) => m.id === activeProfile) ? activeProfile : profileMembers[0]?.id;
+  const defaultProfileId = deviceMemberId && profileMembers.some((m) => m.id === deviceMemberId) ? deviceMemberId : profileMembers[0]?.id;
+  const effectiveMemberId = activeProfile && profileMembers.some((m) => m.id === activeProfile) ? activeProfile : defaultProfileId;
   const activeMember = effectiveMemberId ? profileMembers.find((m) => m.id === effectiveMemberId) : undefined;
 
   const memberLogs = useMemo(() => filterCycleLogs(logs, effectiveMemberId), [logs, effectiveMemberId]);

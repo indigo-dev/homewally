@@ -28,17 +28,16 @@ export function CycleWidget({ size }: WidgetProps) {
 function CycleLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
   const { logs, settings } = useCycle();
-  const { memberById } = useStore();
+  const { memberById, deviceMemberId } = useStore();
   const miniApps = useMiniApps();
   const now = useToday();
   const allowed = miniApps.builtInMembers?.cycle;
   const allowSet = allowed && allowed.length > 0 ? new Set(allowed) : null;
   const allowedLogs = allowSet ? logs.filter((l) => l.memberId && allowSet.has(l.memberId)) : logs;
-  const primaryMemberId = allowSet
-    ? (allowedLogs[0]?.memberId ?? allowed?.[0])
-    : allowedLogs.some((l) => !l.memberId)
-      ? undefined
-      : allowedLogs[0]?.memberId;
+  const preferredOwner = deviceMemberId && (!allowSet || allowSet.has(deviceMemberId)) ? deviceMemberId : undefined;
+  const primaryMemberId =
+    preferredOwner ??
+    (allowSet ? (allowedLogs[0]?.memberId ?? allowed?.[0]) : allowedLogs.some((l) => !l.memberId) ? undefined : allowedLogs[0]?.memberId);
   const scoped = filterCycleLogs(allowedLogs, primaryMemberId);
   const member = primaryMemberId ? memberById.get(primaryMemberId) : undefined;
   return <CycleView size={size} logs={scoped} settings={settings} now={now} member={member} onOpen={() => openModule('cycle')} />;

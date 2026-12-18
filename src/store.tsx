@@ -16,7 +16,7 @@ import { pruneFinanceMember } from './lib/finance';
 import { prunePreppingMember } from './lib/prepping';
 import { pruneFlatshareMember } from './lib/flatshare';
 import { pruneMiniAppsMember } from './modules/miniAppsStore';
-import { pruneGamesRecordsMember } from './games/store';
+import { GUEST, pruneGamesRecordsMember, setPlayer } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
 import { arrayOf, isString, persisted, usePersisted } from './lib/persisted';
 import { resolveLanguage, setLanguage, t } from './i18n';
@@ -34,7 +34,12 @@ configStore.subscribe(syncLanguage);
 if (typeof window !== 'undefined') window.addEventListener('languagechange', syncLanguage);
 
 /** person filter: empty = all members, otherwise only these members (per device) */
-const selectedStore = persisted('fc.selectedMembers', (raw) => arrayOf(raw, isString));
+export const selectedStore = persisted('fc.selectedMembers', (raw) => arrayOf(raw, isString));
+
+/** optional default person assigned to this device (per device, null = whole family / wall tablet) */
+export const deviceMemberStore = persisted<string | null>('fc.deviceMemberId', (raw) =>
+  typeof raw === 'string' && raw.trim() ? raw : null,
+);
 
 /* ---------------------------------------------------------------- actions (stable module functions) */
 
@@ -80,6 +85,7 @@ const actions = {
     pruneMiniAppsMember(id);
     pruneGamesRecordsMember(id);
     selectedStore.set((cur) => cur.filter((x) => x !== id));
+    if (deviceMemberStore.get() === id) deviceMemberStore.set(null);
   },
   moveMember(id: string, dir: -1 | 1) {
     update((c) => {
@@ -127,7 +133,23 @@ const actions = {
   /** import of a backup */
   replaceConfig(cfg: AppConfig) {
     configStore.set(cfg);
-    selectedStore.set([]);
+    const owner = deviceMemberStore.get();
+    const stillExists = owner && cfg.members.some((m) => m.id === owner);
+    if (!stillExists) deviceMemberStore.set(null);
+    selectedStore.set(stillExists ? [owner] : []);
+  },
+  /** assign this device to one family member (or null = whole family) and apply consistent filtering */
+  setDeviceMember(id: string | null) {
+    const valid = id && configStore.get().members.some((m) => m.id === id) ? id : null;
+    deviceMemberStore.set(valid);
+    selectedStore.set(valid ? [valid] : []);
+    setPlayer(valid ?? GUEST);
+  },
+  /** reset person filter back to this device's default owner (or all if unassigned) */
+  resetMemberFilter() {
+    const owner = deviceMemberStore.get();
+    const valid = owner && configStore.get().members.some((m) => m.id === owner) ? owner : null;
+    selectedStore.set(valid ? [valid] : []);
   },
   /** tap: show only this member (tapping the only selected member again goes back to all) */
   selectOnly(id: string) {
@@ -145,6 +167,7 @@ const actions = {
     selectedStore.set(ids);
   },
 };
+export const storeActions = actions;
 
 /* ---------------------------------------------------------------- store */
 
@@ -160,6 +183,8 @@ interface Store extends Readonly<typeof actions> {
   school: SchoolConfig;
   /** person filter: empty = all members, otherwise only these members */
   selectedIds: Set<string>;
+  /** optional person assigned to this device (null = whole family / all) */
+  deviceMemberId: string | null;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -171,9 +196,14 @@ const Ctx = createContext<Store | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const config = usePersisted(configStore);
   const selected = usePersisted(selectedStore);
+  const rawDeviceMember = usePersisted(deviceMemberStore);
 
   const paint = useMemo(() => painter(colorScheme(stylePalette(config.settings.style))), [config.settings.style]);
   const members = useMemo(() => config.members.map((m) => ({ ...m, color: paint(m.color) })), [config.members, paint]);
+  const deviceMemberId = useMemo(
+    () => (rawDeviceMember && config.members.some((m) => m.id === rawDeviceMember) ? rawDeviceMember : null),
+    [rawDeviceMember, config.members],
+  );
   // only existing members count; everyone selected is the same as "Alle"
   const selectedIds = useMemo(() => {
     const ids = new Set(selected.filter((id) => config.members.some((m) => m.id === id)));
@@ -191,8 +221,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       paint,
       school: config.school,
       selectedIds,
+      deviceMemberId,
     }),
-    [config, members, paint, selectedIds],
+    [config, members, paint, selectedIds, deviceMemberId],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
