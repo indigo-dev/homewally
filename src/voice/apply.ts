@@ -1,4 +1,14 @@
-import { CATEGORIES, norm, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
+import { increasedQuantity } from '../lib/shoppingActions';
+import {
+  BUILTIN,
+  CATEGORIES,
+  currentShopping,
+  shoppingActions,
+  norm,
+  type CategoryId,
+  type ListEntry,
+  type ShopItem,
+} from '../lib/shopping';
 import { newTodo, type Todo } from '../lib/todos';
 import { newLocalEvent, type LocalEvent } from '../lib/localEvents';
 import { newBirthday, type Birthday } from '../lib/birthdays';
@@ -15,16 +25,16 @@ export interface ApplyDeps {
   /** every known item, also hidden ones */
   items: ShopItem[];
   list: ListEntry[];
-  setQty: (itemId: string, qty: number) => void;
-  add: (itemId: string) => void;
-  createItem: (name: string, emoji: string, cat: CategoryId) => ShopItem;
+  setQty: (itemId: string, qty: number, expected?: number) => void;
+  add: (itemId: string, qty: number) => boolean | void;
+  createAndAdd: (name: string, emoji: string, cat: CategoryId, qty: number) => ShopItem | undefined;
   removeItem: (item: ShopItem) => void;
   /** bought: off the list */
-  check: (itemId: string) => void;
+  check: (itemId: string) => boolean | void;
   /** undo of check */
   restore: (entry: ListEntry) => void;
   /** empty the whole shopping list */
-  clearShopping?: () => void;
+  clearShopping?: () => boolean | void;
   /** undo of clearShopping */
   restoreShopping?: (entries: ListEntry[]) => void;
   members: Member[];
@@ -41,6 +51,23 @@ export interface ApplyDeps {
   removeBirthday?: (id: string) => void;
   startTimer?: (input: AddTimerInput) => ActiveTimer;
   cancelTimer?: (id: string) => void;
+}
+
+export function shoppingForCommand() {
+  const { custom, list } = currentShopping();
+  const { add, setQty, createAndAdd, removeItem, check, restore, clearList, restoreList } = shoppingActions;
+  return {
+    items: [...BUILTIN, ...custom],
+    list,
+    add: (id: string, qty: number) => add(id, qty, 'voice'),
+    setQty,
+    createAndAdd,
+    removeItem,
+    check,
+    restore,
+    clearShopping: clearList,
+    restoreShopping: restoreList,
+  };
 }
 
 export interface Line {
@@ -235,14 +262,22 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
   const speech: string[] = [];
   const undos: (() => void)[] = [];
 
+  const rejected = () => {
+    const text = t('voice.shoppingRejected');
+    if (!speech.includes(text)) {
+      speech.push(text);
+      lines.push({ icon: '⚠️', text });
+    }
+  };
   /* clear shopping list (runs before addShopping so "clear the list and add milk" works) */
   if (cmd.clearShopping && deps.clearShopping) {
     if (deps.list.length === 0) {
       lines.push({ icon: '🛒', text: t('voice.shoppingAlreadyEmpty') });
       speech.push(t('voice.shoppingAlreadyEmpty'));
+    } else if (deps.clearShopping() === false) {
+      rejected();
     } else {
       const prevList = [...deps.list];
-      deps.clearShopping();
       deps.list = [];
       if (deps.restoreShopping) {
         const restoreAll = deps.restoreShopping;
@@ -261,20 +296,26 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
     if (!item) {
       const cat = req.category ?? 'other';
       const emoji = CATEGORIES.find((c) => c.id === cat)?.icon ?? '🛒';
-      item = deps.createItem(capitalize(req.name), emoji, cat);
+      item = deps.createAndAdd(capitalize(req.name), emoji, cat, req.qty);
+      if (!item) {
+        rejected();
+        continue;
+      }
       deps.items = [...deps.items, item];
       created = true;
     }
     const prev = deps.list.find((e) => e.itemId === item.id)?.qty ?? 0;
-    if (prev === 0) deps.add(item.id);
-    const qty = Math.min(prev + req.qty, 99);
-    deps.setQty(item.id, qty);
+    if (!created && deps.add(item.id, req.qty) === false) {
+      rejected();
+      continue;
+    }
+    const qty = increasedQuantity(prev, req.qty, 'voice');
     deps.list =
       prev === 0
         ? [...deps.list, { itemId: item.id, qty, addedAt: Date.now() }]
         : deps.list.map((e) => (e.itemId === item.id ? { ...e, qty } : e));
     const it = item;
-    undos.push(created ? () => deps.removeItem(it) : () => deps.setQty(it.id, prev));
+    undos.push(created ? () => deps.removeItem(it) : () => deps.setQty(it.id, prev, qty));
     const label = `${req.qty > 1 ? `${req.qty} × ` : ''}${item.name}`;
     lines.push({ icon: item.emoji, text: prev ? t('voice.nowQty', { text: label, n: qty }) : label });
     shopped.push(req.qty > 1 ? `${numberWord(req.qty)} ${item.name}` : item.name);
@@ -292,7 +333,10 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
       lines.push({ icon: '🤷', text: t('voice.notOnList', { name: capitalize(name) }) });
       continue;
     }
-    deps.check(item.id);
+    if (deps.check(item.id) === false) {
+      rejected();
+      continue;
+    }
     deps.list = deps.list.filter((e) => e !== entry);
     undos.push(() => deps.restore(entry));
     lines.push({ icon: '✅', text: t('voice.checkedItem', { name: item.name }) });

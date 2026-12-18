@@ -44,3 +44,16 @@ it('keeps edits and reminders out of both browser stores and ignores other tabs 
   vi.resetModules();
   expect((await import('./publicDemo')).appStorage().length).toBe(0);
 });
+
+it('does not open a family shopping connection in the public demo', async () => {
+  vi.resetModules();
+  vi.stubGlobal('document', { querySelector: () => null });
+  vi.stubGlobal('location', { pathname: '/homewally/demo/' });
+  const { connectShopping, isFamilyShopping } = await import('./shopping');
+  const { localFamilyShopping } = await import('./familyShopping');
+  const adapter = localFamilyShopping({ role: 'admin', list: [] });
+  const get = vi.spyOn(adapter, 'get');
+  expect(() => connectShopping(adapter)).toThrow(/demo/);
+  expect(get).not.toHaveBeenCalled();
+  expect(isFamilyShopping()).toBe(false);
+});

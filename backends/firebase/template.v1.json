@@ -1,0 +1,25 @@
+{
+  "template": "homewally-family",
+  "version": 1,
+  "schema": 1,
+  "minProtocol": 1,
+  "epoch": 1,
+  "project": "demo-homewally-pilot",
+  "region": "europe-west3",
+  "web": {
+    "name": "homewally"
+  },
+  "auth": {
+    "providers": ["anonymous"]
+  },
+  "database": {
+    "id": "(default)",
+    "mode": "native",
+    "initialAccess": "deny"
+  },
+  "sha256": {
+    "firestore.rules": "640aa10deca51c6fde94d2b5c80d0c7e40552b92a3f41c5cd8ad5c9c6fe82c9c",
+    "firestore.indexes.json": "02040af729e3fe3eeeb8a5b6e8c357f65b97078a14f884106377d7af7869dff0",
+    "firebase.json": "a2481c6cb920cd8b90191515bad666a2aabce50bae607b9fd8e9ec974777dc53"
+  }
+}

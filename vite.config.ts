@@ -38,6 +38,13 @@ function serviceWorkerVersion(): Plugin {
     },
     closeBundle() {
       const file = join(outDir, 'sw.js');
+      if (outDir.endsWith('family-pwa-dist')) {
+        const manifest = join(outDir, 'manifest.webmanifest');
+        writeFileSync(
+          manifest,
+          JSON.stringify({ ...JSON.parse(readFileSync(manifest, 'utf8')), name: 'HomeWally Sync Test', short_name: 'Sync Test', id: './' }),
+        );
+      }
       const src = readFileSync(file, 'utf8');
       if (!src.includes('__BUILD_ID__')) throw new Error('sw.js: Platzhalter __BUILD_ID__ fehlt');
       writeFileSync(file, src.replaceAll('__BUILD_ID__', buildId).replace("['__WAPP_FILES__']", JSON.stringify(localWappFiles)));
@@ -47,7 +54,27 @@ function serviceWorkerVersion(): Plugin {
 
 // base './' -> relative asset paths, so the build runs under any sub-path
 // (e.g. https://<user>.github.io/Family_Calendar/) without extra config.
-export default defineConfig(({ mode }) => ({
-  base: './',
-  plugins: [react(), wappsCatalog(process.cwd(), mode === 'native' || mode === 'windows'), serviceWorkerVersion()],
-}));
+export default defineConfig(({ mode }) => {
+  const family = mode === 'family-pwa' || mode === 'family-android';
+  return {
+    ...(family ? { build: { outDir: 'node_modules/.cache/' + mode + '-dist', emptyOutDir: true } } : {}),
+    base: './',
+    plugins: [
+      react(),
+      wappsCatalog(process.cwd(), family || mode === 'native' || mode === 'windows'),
+      {
+        name: 'family-test-runtime',
+        resolveId(id) {
+          if (id === 'virtual:family-runtime')
+            return family || mode === 'production' || mode === 'native'
+              ? join(process.cwd(), 'backends/firebase/browser.mjs')
+              : '\0family-disabled';
+        },
+        load(id) {
+          if (id === '\0family-disabled') return 'export default null;';
+        },
+      },
+      serviceWorkerVersion(),
+    ],
+  };
+});

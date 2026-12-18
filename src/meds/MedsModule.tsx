@@ -64,7 +64,7 @@ export function MedsModule() {
   const { medications, logs, settings, upsert, remove, toggleActive, toggleDose, logPrn, refill } = useMeds();
   const { memberById, selectedIds } = useStore();
   const miniApps = useMiniApps();
-  const hasShopping = useHasShoppingSink();
+  const hasShopping = useHasShoppingSink(true);
   const today = useToday();
   const todayKey = dayKey(today);
 

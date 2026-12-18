@@ -1,13 +1,17 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
-import { BUILTIN, CATEGORIES, type ListEntry, type ShopItem } from '../../lib/shopping';
+import { shoppingSaved, BUILTIN, CATEGORIES, type ListEntry, type ShopItem } from '../../lib/shopping';
 import { useShoppingCatalogExtras, useShoppingCategoryExtras } from '../../modules/shoppingProviders';
 import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { t } from '../../i18n';
 import { Sym } from '../../components/Sym';
 
-export function ShoppingWidget({ size }: WidgetProps) {
+export function ShoppingWidget(props: WidgetProps) {
+  const { shopping } = useDash();
+  return <ShoppingContents key={shopping.scope} {...props} />;
+}
+function ShoppingContents({ size }: WidgetProps) {
   const { shopping } = useDash();
   const { paint } = useStore();
   const [setUndo, undoNode] = useUndo();
@@ -32,22 +36,22 @@ export function ShoppingWidget({ size }: WidgetProps) {
 
   const check = (entry: ListEntry, item: ShopItem) => {
     setLeaving((l) => [...l, entry.itemId]);
-    setTimeout(() => {
+    setTimeout(async () => {
+      const saved = shopping.check(entry.itemId, entry) && (await shoppingSaved());
       softly(
         () => {
-          shopping.check(entry.itemId);
+          if (saved) setUndo({ label: item.emoji + ' ' + item.name, fn: () => shopping.restore(entry) });
           setLeaving((l) => l.filter((x) => x !== entry.itemId));
         },
         { items: true },
       );
-      setUndo({ label: `${item.emoji} ${item.name}`, fn: () => shopping.restore(entry) });
     }, 350);
   };
 
   if (size === 's') {
     return (
       <div className="dw-count">
-        <Head icon="🛒" iconName="shopping" title={t('dashboard.shopping')} />
+        <Head icon="🛒" iconName="shopping" title={shopping.family ? t('shopping.familyTitle') : t('dashboard.shopping')} />
         <div className="dw-count-num">{list.length}</div>
         <div className="dw-count-label">{t('dashboard.onList', { n: list.length })}</div>
         <div className="dw-count-emoji">
@@ -64,13 +68,21 @@ export function ShoppingWidget({ size }: WidgetProps) {
 
   return (
     <div className={`dw-shop ${size}`}>
-      <Head icon="🛒" iconName="shopping" title={t('dashboard.widgets.shopping.title')} meta={list.length || undefined} />
+      <Head
+        icon="🛒"
+        iconName="shopping"
+        title={
+          shopping.family ? t(shopping.canWrite ? 'shopping.familyTitle' : 'shopping.familyReader') : t('dashboard.widgets.shopping.title')
+        }
+        meta={list.length || undefined}
+      />
       <div className={`dw-body dw-scroll ${size === 'm' || size === 'l' ? 'tiles' : ''}`}>
         {list.length === 0 && <div className="dw-none">{t('dashboard.listEmpty')}</div>}
         {list.map(({ e, item }) => {
           const color = paint(catColor.get(item.cat));
           return (
             <button
+              disabled={!shopping.canWrite}
               key={e.itemId}
               className={`dw-shop-item vt-item ${leaving.includes(e.itemId) ? 'leaving' : ''}`}
               style={{ '--cat': color, ...vtItem(`dw-shop-${e.itemId}`) } as CSSProperties}

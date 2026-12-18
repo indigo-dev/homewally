@@ -27,6 +27,8 @@ Gemini 4 Live und OpenAI Realtime unterstützen Sprache, Unterbrechungen und Tex
 
 ## 1. Einkaufsliste / Shopping list
 
+Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit Leserecht kann man sie abfragen. Abgewiesene Änderungen werden gemeldet. Die gemeinsame Sprachaktion für Essensplan und Einkauf bleibt auf die private Liste beschränkt.
+
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
 | Artikel hinzufügen (inkl. Menge & Vorrats-Zuordnung) | `addShopping` | „Pack drei Äpfel und eine Milch auf die Einkaufsliste“, „Wir brauchen Brot“ | “Put three apples and a milk on the shopping list”, “We need bread” |

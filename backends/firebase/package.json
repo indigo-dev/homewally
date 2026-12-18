@@ -1,0 +1,28 @@
+{
+  "name": "homewally-firebase-pilot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:setup": "firebase emulators:exec --only auth,firestore --project demo-homewally-pilot \"node --test setup.test.mjs\"",
+    "emulators": "node check-template.mjs && firebase emulators:start --config .family-local/firebase.json --only auth,firestore --project demo-homewally-pilot",
+    "test:settings": "firebase emulators:exec --only auth,firestore --project demo-homewally-pilot \"node --test settings.test.mjs\"",
+    "test:restart": "firebase emulators:exec --config firebase.json --only auth,firestore --project demo-homewally-pilot \"node --test restart.test.mjs\"",
+    "test": "firebase emulators:exec --config firebase.json --only auth,firestore --project demo-homewally-pilot \"node --test pilot.test.mjs\""
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.4",
+    "firebase": "13.5.1",
+    "firebase-tools": "16.0.0",
+    "jsqr": "1.4.0",
+    "playwright-core": "1.58.2",
+    "qrcode-generator": "2.0.4"
+  },
+  "overrides": {
+    "archiver-utils": {
+      "glob": "14.0.6"
+    },
+    "exegesis": {
+      "glob": "14.0.6"
+    }
+  }
+}

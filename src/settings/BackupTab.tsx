@@ -54,8 +54,14 @@ export function BackupTab() {
 
   const onReset = async () => {
     setBusy(true);
-    await resetApp();
-    window.location.reload();
+    try {
+      await resetApp();
+      window.location.reload();
+    } catch {
+      setBusy(false);
+      setAsk(null);
+      setMsg({ ok: false, text: t('familyPilot.error') });
+    }
   };
 
   return (

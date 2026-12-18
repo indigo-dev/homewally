@@ -1334,6 +1334,12 @@ const isAppKey = (k: string) =>
  * The page must be reloaded afterwards so every store starts from its defaults.
  */
 export async function resetApp(): Promise<void> {
+  if (storage.keys().includes('fc.family.pilot.binding')) {
+    const { pilot, pilotEnabled } = await import('./familyPilot');
+    if (!pilotEnabled) throw Error('Family session unavailable');
+    await pilot('reset');
+    if (storage.keys().includes('fc.family.pilot.binding')) throw Error('Family reset pending');
+  }
   storage.keys().filter(isAppKey).forEach(storage.remove);
   await Promise.all([deletePhotoDatabase().catch(() => {}), deleteMiniAppsDatabase().catch(() => {})]);
 }

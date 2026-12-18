@@ -27,7 +27,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname === '/__family_project') return;
   // Never substitute the live family app for a demo navigation, or cache a demo URL.
   if (url.pathname.startsWith(new URL('demo/', self.registration.scope).pathname)) return;
   // Content-hashed Vite bundles (/assets/*) are immutable per build id -> serve cache-first.

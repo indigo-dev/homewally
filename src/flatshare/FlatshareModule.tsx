@@ -58,7 +58,7 @@ export function FlatshareModule() {
   const today = useToday();
   const { members, memberById } = useStore();
   const miniApps = useMiniApps();
-  const hasShopping = useHasShoppingSink();
+  const hasShopping = useHasShoppingSink(true);
   const {
     state,
     settings,
@@ -161,7 +161,7 @@ export function FlatshareModule() {
 
   const sendSupplyToShopping = (supplyId: string, name: string) => {
     if (!hasShopping) return;
-    addToShoppingSink(flatshareShoppingItemId(supplyId), 1);
+    if (!addToShoppingSink(flatshareShoppingItemId(supplyId), 1)) return;
     playSound('shopPop');
     haptic('tap');
     showToast(t('flatshare.addedToShopping', { name }));

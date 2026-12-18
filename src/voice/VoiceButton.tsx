@@ -1,6 +1,7 @@
+import { pilotItem } from '../lib/familyShopping';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
-import { BUILTIN, useShopping } from '../lib/shopping';
+import { shoppingSaved, BUILTIN, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
 import { useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
@@ -19,7 +20,7 @@ import { OverlayToast } from '../components/OverlayToast';
 import { buildPrompt, parseCommand, isEmpty, resolveGameFromText, type Command } from './command';
 import { connectLive } from './liveSession';
 import { searchRecipes, draftMeal, commitMeal } from './liveMeals';
-import { applyCommand, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
+import { applyCommand, shoppingForCommand, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
 import {
   DeparturesAnswer,
   EventsAnswer,
@@ -259,16 +260,7 @@ export function VoiceButton({
   const finish = async (cmd: Command) => {
     const origin = session.current;
     const applied = applyCommand(cmd, {
-      items: [...BUILTIN, ...shop.custom],
-      list: shop.list,
-      add: shop.add,
-      setQty: shop.setQty,
-      createItem: shop.createItem,
-      removeItem: shop.removeItem,
-      check: shop.check,
-      restore: shop.restore,
-      clearShopping: shop.clearList,
-      restoreShopping: shop.restoreList,
+      ...shoppingForCommand(),
       members,
       todos: todos.todos,
       upsertTodo: todos.upsert,
@@ -285,6 +277,12 @@ export function VoiceButton({
       cancelTimer,
     });
 
+    if ((cmd.clearShopping || cmd.addShopping.length || cmd.checkShopping.length) && !(await shoppingSaved())) {
+      const text = t('voice.shoppingRejected');
+      applied.lines = [{ icon: '⚠️', text }];
+      applied.speech = [text];
+      applied.undo = undefined;
+    }
     let shown: string | undefined;
     if (cmd.openWappStore) {
       onOpenWappStore();
@@ -529,7 +527,7 @@ export function VoiceButton({
               now: new Date(),
               members: members.map((m) => m.name),
               places: places.map((p) => p.name),
-              pantry: [...BUILTIN.filter((i) => !hidden.has(i.id)), ...shop.custom].map((i) => i.name),
+              pantry: [...BUILTIN.filter((i) => (!shop.family || pilotItem(i.id)) && !hidden.has(i.id)), ...shop.custom].map((i) => i.name),
               todos: todos.todos
                 .filter((x) => !x.done)
                 .slice(0, 40)

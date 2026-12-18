@@ -67,6 +67,26 @@ describe('backup destination', () => {
     vi.useRealTimers();
   });
 
+  it('keeps pilot binding and the separate family copy outside private backups and imports', async () => {
+    const { backup, shoppingMod } = await loadModules();
+    const privateState = { list: [{ itemId: 'bread', qty: 4, addedAt: 20 }], hidden: [], custom: [], bought: {} };
+    shoppingMod.shopping.set(privateState);
+    const binding = 'fc.family.pilot.binding',
+      copy = 'fc.family.pilot.restored';
+    localStorage.setItem(binding, 'local-device-only');
+    localStorage.setItem(copy, 'separate-family-copy');
+    const file = JSON.stringify(backup.buildBackup(defaultConfig()));
+    expect(() => backup.parseBackup({ format: 'homewally-family-shopping', version: 1, list: [] })).toThrow();
+    expect(file).not.toContain('local-device-only');
+    expect(file).not.toContain('separate-family-copy');
+    shoppingMod.shopping.set({ ...privateState, list: [] });
+    backup.applyBackup(backup.parseBackup(JSON.parse(file)), vi.fn());
+    expect(shoppingMod.shopping.get()).toEqual(privateState);
+    backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
+    expect(localStorage.getItem(binding)).toBe('local-device-only');
+    expect(localStorage.getItem(copy)).toBe('separate-family-copy');
+  });
+
   it('opens the browser picker immediately and writes JSON to the selected file', async () => {
     const { backup } = await loadModules();
     const write = vi.fn().mockResolvedValue(undefined);

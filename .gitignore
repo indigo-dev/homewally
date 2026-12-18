@@ -11,6 +11,7 @@ _claude-*
 .dev.vars
 .firebase/
 firebase-debug*.log
+backends/firebase/*-debug*.log
 hosting/privacy/
 # Downloaded offline wake-word engine & model (fetched via `npm run wakeword:fetch`)
 android/app/libs/sherpa-onnx-*.aar
@@ -18,3 +19,7 @@ android/app/src/main/assets/kws/*.onnx
 android/app/src/main/assets/kws/tokens.txt
 
 android/app/google-services.json
+
+# Generated local family setup and incomplete staging files
+backends/firebase/.family-local/
+backends/firebase/.family-stage-*

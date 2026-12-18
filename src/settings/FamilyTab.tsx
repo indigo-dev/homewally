@@ -1,3 +1,5 @@
+import { pilotEnabled } from '../lib/familyPilot';
+import { FamilyConnection } from './FamilyConnection';
 import { publicDemo } from '../lib/publicDemo';
 import { useRef, useState } from 'react';
 import type { Member } from '../types';
@@ -41,6 +43,7 @@ export function FamilyTab({ onGoCalendars }: { onGoCalendars: () => void }) {
   return (
     <div className="family">
       <aside className="member-list">
+        {pilotEnabled && <FamilyConnection />}
         {members.map((m) => (
           <button key={m.id} className={`member-row ${m.id === selected ? 'active' : ''}`} onClick={() => setSelected(m.id)}>
             <Avatar member={m} size={36} ring={false} />

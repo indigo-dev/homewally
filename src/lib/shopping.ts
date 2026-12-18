@@ -1,5 +1,9 @@
+import { useSyncExternalStore } from 'react';
+import { publicDemo } from './publicDemo';
+import { validFamilyList, writable, type FamilyShopping, type FamilySnapshot } from './familyShopping';
+import { reduceShopping, type ShoppingAction } from './shoppingActions';
 import { uid } from './id';
-import { arrayOf, isRecord, isString, persisted, usePersisted } from './persisted';
+import { arrayOf, isRecord, isString, persisted } from './persisted';
 import { playSound } from './sounds';
 import { registerShoppingSink, type ShoppingCategoryId } from '../modules/shoppingProviders';
 import { t, type Messages } from '../i18n';
@@ -255,6 +259,7 @@ export const EMOJI_CHOICES = [
 ];
 
 export interface ListEntry {
+  label?: string;
   itemId: string;
   qty: number;
   addedAt: number;
@@ -291,98 +296,168 @@ function parseState(raw: unknown): ShoppingState {
 /** the stored list and pantry (demo data and resets use it directly; components use `useShopping`) */
 export const shopping = persisted<ShoppingState>(KEY, parseState);
 
-/* actions – module functions, so they are stable for React */
-
-/** tap in the pantry: put on the list, or one more if it is already there */
-function add(itemId: string) {
-  shopping.set((s) => {
-    const has = s.list.some((e) => e.itemId === itemId);
-    const list = has
-      ? s.list.map((e) => (e.itemId === itemId ? { ...e, qty: Math.min(e.qty + 1, 99) } : e))
-      : [...s.list, { itemId, qty: 1, addedAt: Date.now() }];
-    return { ...s, list };
+const listeners = new Set<() => void>();
+let family: { adapter: FamilyShopping; snapshot: FamilySnapshot; view: ShoppingState; off: () => void } | undefined;
+let scope = 0;
+export function isFamilyShopping() {
+  return !!family;
+}
+function canWrite() {
+  return !family || writable(family.snapshot.role);
+}
+export function currentShopping() {
+  return family?.view ?? shopping.get();
+}
+export function subscribeShopping(listener: () => void) {
+  listeners.add(listener);
+  const off = shopping.subscribe(() => {
+    if (!family) listener();
   });
-  playSound('shopPop');
+  return () => {
+    listeners.delete(listener);
+    off();
+  };
+}
+function publish(changedScope: boolean) {
+  if (changedScope) shoppingActions = actionsFor(++scope);
+  listeners.forEach((fn) => fn());
+}
+function familyView(snapshot: FamilySnapshot): ShoppingState {
+  return {
+    list: snapshot.list,
+    custom: snapshot.list.flatMap((e) =>
+      e.label ? [{ id: e.itemId, name: e.label, cat: 'other' as const, emoji: '🛒', custom: true }] : [],
+    ),
+    hidden: [],
+    bought: {},
+  };
 }
 
-function setQty(itemId: string, qty: number) {
-  shopping.set((s) => ({
-    ...s,
-    list: qty <= 0 ? s.list.filter((e) => e.itemId !== itemId) : s.list.map((e) => (e.itemId === itemId ? { ...e, qty } : e)),
-  }));
-}
-
-/** bought: off the list, remembered for the "Häufig" row */
-function check(itemId: string) {
-  let removed = false;
-  shopping.set((s) => {
-    if (!s.list.some((e) => e.itemId === itemId)) return s;
-    removed = true;
-    return {
-      ...s,
-      list: s.list.filter((e) => e.itemId !== itemId),
-      bought: { ...s.bought, [itemId]: (s.bought[itemId] ?? 0) + 1 },
-    };
+/** Only an explicit local connection selects a family. A stale teardown cannot disconnect its successor. */
+export function connectShopping(adapter: FamilyShopping) {
+  if (publicDemo) throw Error('Family shopping unavailable in demo');
+  const snapshot = adapter.get();
+  if (!validFamilyList(snapshot.list)) throw Error('Invalid family list');
+  const connection = { adapter, snapshot, view: familyView(snapshot), off: () => {} };
+  connection.off = adapter.subscribe(() => {
+    if (family !== connection) return;
+    const next = adapter.get();
+    if (next === connection.snapshot) return;
+    const changed = next.role !== connection.snapshot.role;
+    connection.snapshot = next;
+    connection.view = familyView(next);
+    publish(changed);
   });
-  if (removed) playSound('shopPop');
+  family?.off();
+  family = connection;
+  publish(true);
+  return () => {
+    if (family !== connection) return;
+    connection.off();
+    family = undefined;
+    publish(true);
+  };
 }
 
-/** undo a check */
-function restore(entry: ListEntry) {
-  shopping.set((s) => {
-    if (s.list.some((e) => e.itemId === entry.itemId)) return s;
-    const n = (s.bought[entry.itemId] ?? 1) - 1;
-    const bought = { ...s.bought };
-    if (n > 0) bought[entry.itemId] = n;
-    else delete bought[entry.itemId];
-    return { ...s, list: [...s.list, entry], bought };
-  });
+export function shoppingSaved() {
+  const active = family;
+  return active?.adapter.saved?.().then((ok) => ok && family === active) ?? Promise.resolve(true);
 }
 
-function createItem(name: string, emoji: string, cat: CategoryId): ShopItem {
-  const item: ShopItem = { id: `c-${uid()}`, name, emoji, cat, custom: true };
-  shopping.set((s) => ({ ...s, custom: [...s.custom, item] }));
-  return item;
+function commit(owner: number, action: ShoppingAction): boolean {
+  if (owner !== scope || !canWrite()) return false;
+  const staged = family?.adapter.draft?.();
+  const before = staged ? { ...currentShopping(), list: staged } : currentShopping();
+  if (family) {
+    if (action.type === 'removeItem' || action.type === 'unhideAll') return false;
+    if (action.type === 'add' && (action.custom || (before.list.find((e) => e.itemId === action.itemId)?.qty ?? 0) + action.qty > 99))
+      return false;
+    if (action.type === 'setQty' && action.qty < 0) return false;
+  }
+  const after = reduceShopping(before, action);
+  if (before === after) return false;
+  if (family) {
+    if (!validFamilyList(after.list)) return false;
+    try {
+      if (family.adapter.commit(family.snapshot, after.list) !== true) return false;
+    } catch {
+      return false;
+    }
+  } else shopping.set(after);
+  if (
+    action.type === 'check' ||
+    action.type === 'clear' ||
+    (action.type === 'add' && (action.source === 'pantry' || before.list.length < after.list.length))
+  )
+    if (family?.adapter.saved)
+      void shoppingSaved().then((ok) => {
+        if (ok) playSound('shopPop');
+      });
+    else playSound('shopPop');
+  return true;
 }
 
-/** custom items are deleted, built-in ones only hidden */
-function removeItem(item: ShopItem) {
-  shopping.set((s) => ({
-    ...s,
-    list: s.list.filter((e) => e.itemId !== item.id),
-    custom: item.custom ? s.custom.filter((c) => c.id !== item.id) : s.custom,
-    hidden: item.custom || s.hidden.includes(item.id) ? s.hidden : [...s.hidden, item.id],
-  }));
-}
+function actionsFor(owner: number) {
+  const dispatch = (action: ShoppingAction) => commit(owner, action);
+  function add(itemId: string, qty = 1, source: 'pantry' | 'voice' | 'wapp' = 'pantry') {
+    return dispatch({ type: 'add', itemId, qty, addedAt: Date.now(), source });
+  }
 
-/** removes every entry from the shopping list */
-export function clearList() {
-  let hadItems = false;
-  shopping.set((s) => {
-    if (s.list.length === 0) return s;
-    hadItems = true;
-    return { ...s, list: [] };
-  });
-  if (hadItems) playSound('shopPop');
-}
+  function createAndAdd(name: string, emoji: string, cat: CategoryId, qty = 1): ShopItem | undefined {
+    const item: ShopItem = { id: 'c-' + uid(), name, emoji, cat, custom: true };
+    const saved = dispatch({ type: 'add', itemId: item.id, qty, custom: item, addedAt: Date.now(), source: 'pantry' });
+    return saved ? item : undefined;
+  }
 
-/** undo of clearList: puts previously cleared entries back without duplicating newly added ones */
-export function restoreList(entries: ListEntry[]) {
-  if (entries.length === 0) return;
-  shopping.set((s) => {
-    const existing = new Set(s.list.map((e) => e.itemId));
-    const missing = entries.filter((e) => !existing.has(e.itemId));
-    return missing.length ? { ...s, list: [...s.list, ...missing] } : s;
-  });
-}
+  function clearList() {
+    return dispatch({ type: 'clear' });
+  }
+  function restoreList(entries: ListEntry[]) {
+    return dispatch({ type: 'restoreList', entries });
+  }
 
-function unhideAll() {
-  shopping.set((s) => ({ ...s, hidden: [] }));
+  /** Stable methods shared by the module, dashboard, voice commands and shopping sink. */
+  return {
+    add,
+    addFamilyProduct(value: string) {
+      const label = value.trim();
+      if (!family || !label || label.length > 80 || /\p{Cc}/u.test(label)) return false;
+      return dispatch({
+        type: 'add',
+        itemId: 'f-' + crypto.randomUUID().replaceAll('-', ''),
+        qty: 1,
+        addedAt: Date.now(),
+        source: 'pantry',
+        label,
+      });
+    },
+    createAndAdd,
+    clearList,
+    restoreList,
+    setQty(itemId: string, qty: number, expected?: number) {
+      if (family && expected !== undefined && currentShopping().list.find((e) => e.itemId === itemId)?.qty !== expected) return false;
+      return dispatch({ type: 'setQty', itemId, qty });
+    },
+    check(itemId: string, expected?: ListEntry) {
+      return dispatch({ type: 'check', itemId, expected });
+    },
+    restore(entry: ListEntry) {
+      return dispatch({ type: 'restore', entry });
+    },
+    removeItem(item: ShopItem) {
+      return dispatch({ type: 'removeItem', item });
+    },
+    unhideAll() {
+      return dispatch({ type: 'unhideAll' });
+    },
+  };
 }
-
-/** The shopping list and pantry (per device; other tabs stay in sync). */
+export let shoppingActions = actionsFor(scope);
+export const clearList = () => shoppingActions.clearList();
+export const restoreList = (entries: ListEntry[]) => shoppingActions.restoreList(entries);
 export function useShopping() {
-  return { ...usePersisted(shopping), add, setQty, check, restore, clearList, restoreList, createItem, removeItem, unhideAll };
+  const state = useSyncExternalStore(subscribeShopping, currentShopping);
+  return { ...state, ...shoppingActions, scope, family: isFamilyShopping(), canWrite: canWrite() };
 }
 
 /** Case- and umlaut-insensitive compare for the search box. */
@@ -511,23 +586,19 @@ export function resolveCatalogItemId(name: string): string | null {
   if (builtinExact) return builtinExact.id;
   const alias = GROCERY_ALIASES[n];
   if (alias) return alias;
-  const customExact = shopping.get().custom.find((i) => norm(i.name) === n);
+  const customExact = currentShopping().custom.find((i) => norm(i.name) === n);
   if (customExact) return customExact.id;
   return null;
 }
 
 registerShoppingSink({
   moduleId: 'shopping',
-  addItem: (itemId, qty = 1) => {
-    const existing = shopping.get().list.find((e) => e.itemId === itemId);
-    if (existing) {
-      setQty(itemId, existing.qty + Math.max(1, qty));
-    } else {
-      add(itemId);
-      if (qty > 1) setQty(itemId, qty);
-    }
-  },
-  removeItem: (itemId) => setQty(itemId, 0),
-  isOnList: (itemId) => shopping.get().list.some((e) => e.itemId === itemId),
+  saved: shoppingSaved,
+  canWrite,
+  subscribe: subscribeShopping,
+  acceptsExternal: () => !family,
+  addItem: (itemId, qty = 1) => shoppingActions.add(itemId, qty, 'wapp'),
+  removeItem: (itemId) => shoppingActions.setQty(itemId, 0),
+  isOnList: (itemId) => currentShopping().list.some((entry) => entry.itemId === itemId),
   resolveItemId: resolveCatalogItemId,
 });

@@ -227,6 +227,9 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
   };
 
   const shopping: DashData['shopping'] = {
+    scope: 0,
+    family: false,
+    canWrite: false,
     list: [
       { itemId: 'milk', qty: 2, addedAt: 1 },
       { itemId: 'bread', qty: 1, addedAt: 2 },
@@ -237,15 +240,16 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     custom: [],
     hidden: [],
     bought: {},
-    add: noop,
-    check: noop,
-    restore: noop,
-    setQty: noop,
-    clearList: noop,
-    restoreList: noop,
-    createItem: () => ({ id: 'preview', name: '', emoji: '🛒', cat: 'other', custom: true }),
-    removeItem: noop,
-    unhideAll: noop,
+    add: () => false,
+    check: () => false,
+    restore: () => false,
+    setQty: () => false,
+    clearList: () => false,
+    restoreList: () => false,
+    addFamilyProduct: () => false,
+    createAndAdd: () => ({ id: 'preview', name: '', emoji: '🛒', cat: 'other', custom: true }),
+    removeItem: () => false,
+    unhideAll: () => false,
   };
 
   const holidayStart = addDays(today, 14);

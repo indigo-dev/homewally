@@ -312,13 +312,18 @@ function fakeDeps(list: ListEntry[] = [], members: Member[] = [member('a', 'Anna
   const deps: ApplyDeps = {
     items: [...BUILTIN],
     list: [...list],
-    add: (id) => state.list.push({ itemId: id, qty: 1, addedAt: 0 }),
+    add: (id, qty) => {
+      const current = state.list.find((entry) => entry.itemId === id);
+      if (current) state.list = state.list.map((entry) => (entry === current ? { ...entry, qty: Math.min(99, entry.qty + qty) } : entry));
+      else state.list.push({ itemId: id, qty, addedAt: 0 });
+    },
     setQty: (id, qty) => {
       state.list = qty <= 0 ? state.list.filter((e) => e.itemId !== id) : state.list.map((e) => (e.itemId === id ? { ...e, qty } : e));
     },
-    createItem: (name, emoji, cat) => {
+    createAndAdd: (name, emoji, cat, qty) => {
       const item = { id: `c-${name}`, name, emoji, cat, custom: true };
       state.custom.push(item);
+      state.list.push({ itemId: item.id, qty, addedAt: 0 });
       return item;
     },
     removeItem: vi.fn((item: ShopItem) => {
@@ -740,7 +745,7 @@ describe('provider selection and local actions', () => {
       list: [],
       add: () => {},
       setQty: () => {},
-      createItem: (name, emoji, cat) => ({ id: name, name, emoji, cat }),
+      createAndAdd: (name, emoji, cat) => ({ id: name, name, emoji, cat }),
       removeItem: () => {},
       check: () => {},
       restore: () => {},

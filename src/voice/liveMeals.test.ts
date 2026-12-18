@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import { mealsStore } from '../lib/meals';
-import { shopping } from '../lib/shopping';
+import { localFamilyShopping } from '../lib/familyShopping';
+import { shopping, connectShopping } from '../lib/shopping';
 import { setBuiltInMiniAppEnabled } from '../modules/miniAppsStore';
 import { draftMeal, commitMeal, searchRecipes } from './liveMeals';
 const request = { date: '2026-12-11', slot: 'dinner', recipeId: 'cat-lasagna', shopping: true, exclude: [] };
@@ -30,6 +31,22 @@ describe('meal conversation', () => {
     undo();
     expect(mealsStore.get().plan).toEqual({});
     expect(shopping.get().list).toEqual([]);
+  });
+  it('rejects combined meal and shopping writes after switching, while meal-only planning works', () => {
+    const draft = draftMeal(request);
+    const family = localFamilyShopping({ role: 'editor', list: [] });
+    const disconnect = connectShopping(family);
+    try {
+      expect(() => commitMeal(draft)).toThrow();
+      expect(() => draftMeal(request)).toThrow();
+      expect(mealsStore.get().plan).toEqual({});
+      commitMeal(draftMeal({ ...request, shopping: false }));
+      expect(mealsStore.get().plan[draft.key]).toEqual({ recipeId: request.recipeId });
+      expect(family.get().list).toEqual([]);
+      expect(shopping.get().list).toEqual([]);
+    } finally {
+      disconnect();
+    }
   });
   it('rejects invalid dates, unknown recipes, unavailable shopping and stale drafts', () => {
     expect(() => draftMeal({ ...request, date: '2026-02-31' })).toThrow();

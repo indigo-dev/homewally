@@ -7,6 +7,10 @@ HomeWally is source-available under [PolyForm Noncommercial 1.0.0](LICENSE). See
 
 [Try the demo](https://indigo-dev.github.io/homewally/demo/) with a sample family. Edits and photos live in memory until reload. The demo has no family sync, external accounts, backup or voice controls. Open the regular app to keep your own data.
 
+In regular HTTPS and Android builds, open **Settings → Family → Family connection** to connect a [prepared private Firebase project](docs/BACKENDS.md#familienverbindung-im-regulären-build) or accept a trusted QR invitation. Review the initial import before sharing. Only the shopping list syncs. Family members and the project owner can read shared items. The demo stays disconnected.
+
+Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#cloud-bestand-lokal-prüfen) without credentials or [check a dedicated Firebase project](docs/BACKENDS.md#firebase-projekt-lesend-prüfen) with the local Firebase CLI. They can also [prepare and verify the local Firebase template](docs/BACKENDS.md#lokale-vorlage-und-geprüfte-einrichtung) and try the [local family connection](backends/firebase/README.md#familienverbindung-in-den-einstellungen-testen) in Settings → Family with two browser profiles and the Firebase emulators. This test mode is excluded from normal builds.
+
 Your shared living wall calendar: a digital family hub for a tablet on the wall. It runs entirely in the browser, with
 no sign-in and no server of your own. Website: <https://indigo-dev.github.io/homewally/>
 
@@ -274,6 +278,18 @@ bar), supports native location access for weather and reads voice answers and op
 - Auto-lock is prevented via the Wake Lock API (iPadOS ≥ 16.4); on older devices set Auto-Lock to “Never”.
 
 ## Platform development
+
+To preview the setup of a private family backend, run `npm run backend:setup` in a terminal (Node.js 22+). Add `-- --lang en` for English. The [setup wizard](docs/BACKENDS.md) uses fictional projects only and makes no network requests or changes.
+
+Use `npm run family:cloud` with the [private test project instructions](docs/BACKENDS.md#erstes-gerät-im-privaten-cloud-test) to verify a live Firebase project, approve its first admin device and reopen the same browser profile. This development mode uses real Firebase services.
+
+For an installed Edge PWA and a separate Android debug APK, see the [private platform test](docs/BACKENDS.md#privater-plattformtest-mit-pwa-und-android). These builds use the isolated test backend and leave the normal release packages unchanged.
+
+Start the [second device](docs/BACKENDS.md#zweites-gerät-per-qr-koppeln) with `npm run family:guest` to scan a private invitation or load its PNG without a Firebase CLI login.
+
+Run `npm run family:preview` to compare sample private and shared shopping lists in the terminal. Add `-- --lang en` for English. This preview never reads or uploads your own data.
+
+The [local family sync prototype](backends/firebase/README.md) uses the Firebase Auth and Firestore emulators to test QR pairing, role changes, revocation, offline queue recovery and per-item shopping conflicts including custom products across three simulated devices. A fresh session simulates replacement of a lost admin device. Use Node.js 22+ and Java 25. From the repository root run `npm ci --prefix backends/firebase --ignore-scripts`, then `npm run test:family`. For a full restart, backup, restore and disconnection test with an installed Microsoft Edge, run `npm --prefix backends/firebase run test:restart` separately after the first emulator run has finished. Both tests use local emulators only.
 
 See [platform support](specs/multiplatform.md) and the [technical roadmap](specs/roadmap.md). Use `npm run build:windows` for the WebView2 assets.
 

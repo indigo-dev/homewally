@@ -1,0 +1,72 @@
+@layer modules {
+  .modal.family-connection {
+    width: min(94vw, 540px);
+    max-height: 88dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--sheet, var(--surface));
+    padding: clamp(12px, 3vw, 24px);
+    gap: 12px;
+  }
+  .family-connection header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .family-connection h2,
+  .family-body p {
+    margin: 0;
+  }
+  .family-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+  .family-body,
+  .family-body :is(fieldset, section, label) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .family-body fieldset {
+    margin: 0;
+    border: 0;
+    padding: 2px;
+  }
+  .family-body :is(section, label) {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px;
+  }
+  .family-body :is(input, select, button) {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    white-space: normal;
+    height: auto;
+  }
+  .family-body video {
+    width: 100%;
+    max-height: 42dvh;
+    object-fit: contain;
+    border-radius: var(--radius);
+  }
+  .family-body img {
+    display: block;
+    max-width: 100%;
+    margin: auto;
+  }
+  .family-body [role='alert'] {
+    color: var(--danger);
+  }
+  .family-body [role='status'] {
+    color: var(--text);
+    background: var(--surface-2);
+    padding: 12px;
+    border-radius: var(--radius);
+  }
+}

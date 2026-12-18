@@ -17,7 +17,7 @@ import {
 } from '../lib/meals';
 import { MEAL_TAGS, recipeTotalMin, type MealTag, type Recipe } from '../lib/mealsCatalog';
 import { playSound } from '../lib/sounds';
-import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
+import { shoppingSinkSaved, addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import { MealSlotPicker } from './MealSlotPicker';
 import { RecipeDetailModal } from './RecipeDetailModal';
@@ -302,24 +302,24 @@ export function MealsModule() {
       );
   }, [recipes, query, tagFilter]);
 
-  const sendRecipeToShopping = (rec: Recipe) => {
+  const sendRecipeToShopping = async (rec: Recipe) => {
     let added = 0;
     for (const ing of rec.ingredients) {
       if (addToShoppingSink(resolveMealIngredientShoppingId(ing.name), 1)) added += 1;
     }
-    if (added > 0) {
+    if (added > 0 && (await shoppingSinkSaved())) {
       playSound('shopPop');
       haptic('tap');
       setToast(t('meals.addedToShopping', { n: added }));
     }
   };
 
-  const sendWeekToShopping = () => {
+  const sendWeekToShopping = async () => {
     let added = 0;
     for (const ing of weekIngredients) {
       if (addToShoppingSink(ing.id, 1)) added += 1;
     }
-    if (added > 0) {
+    if (added > 0 && (await shoppingSinkSaved())) {
       playSound('shopPop');
       haptic('tap');
       setToast(t('meals.addedToShopping', { n: added }));

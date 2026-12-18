@@ -1,3 +1,5 @@
+import { shoppingSaved } from '../lib/shopping';
+
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
 import { useShoppingCatalogExtras, useShoppingCategoryExtras, type ShoppingCategoryId } from '../modules/shoppingProviders';
@@ -97,6 +99,10 @@ type UndoAction = { kind: 'one'; entry: ListEntry; name: string } | { kind: 'cle
 
 export function ShoppingModule() {
   const shop = useShopping();
+  return <ShoppingView key={shop.scope} shop={shop} />;
+}
+function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
+  const title = shop.family ? t(shop.canWrite ? 'shopping.familyTitle' : 'shopping.familyReader') : t('shopping.title');
   const { paint } = useStore();
   const [pane, setPane] = useState<Pane>('list');
   const [query, setQuery] = useState('');
@@ -209,9 +215,10 @@ export function ShoppingModule() {
   const catIcon = useMemo(() => new Map<string, string>(allCategories.map((c) => [c.id, c.icon])), [allCategories]);
 
   const items = useMemo(() => {
+    if (shop.family) return [...BUILTIN, ...shop.custom];
     const hidden = new Set(shop.hidden);
     return [...BUILTIN.filter((i) => !hidden.has(i.id)), ...shop.custom, ...extraItems];
-  }, [shop.hidden, shop.custom, extraItems]);
+  }, [shop.family, shop.hidden, shop.custom, extraItems]);
   const itemById = useMemo(() => new Map([...BUILTIN, ...shop.custom, ...extraItems].map((i) => [i.id, i])), [shop.custom, extraItems]);
   const qtyById = useMemo(() => new Map(shop.list.map((e) => [e.itemId, e.qty])), [shop.list]);
 
@@ -305,20 +312,20 @@ export function ShoppingModule() {
   const checkOff = (entry: ListEntry, item: ShopItem) => {
     if (leaving.has(entry.itemId)) return;
     setLeaving((s) => new Set(s).add(entry.itemId));
-    window.setTimeout(() => {
-      shop.check(entry.itemId);
+    window.setTimeout(async () => {
+      const removed = shop.check(entry.itemId, entry) && (await shoppingSaved());
       setLeaving((s) => {
         const n = new Set(s);
         n.delete(entry.itemId);
         return n;
       });
-      showUndo({ kind: 'one', entry, name: item.name });
+      if (removed) showUndo({ kind: 'one', entry, name: item.name });
     }, CHECK_MS);
   };
 
-  const clearAll = () => {
+  const clearAll = async () => {
     const prev = [...shop.list];
-    shop.clearList();
+    if (!shop.clearList() || !(await shoppingSaved())) return;
     setConfirmClear(false);
     setFullscreen(false);
     if (prev.length > 0) showUndo({ kind: 'clear', entries: prev });
@@ -330,35 +337,38 @@ export function ShoppingModule() {
       return;
     }
     const isNew = !qtyById.has(item.id);
-    shop.add(item.id);
+    if (!shop.add(item.id)) return;
     if (isNew) markFresh(item.id);
   };
 
   return (
     <>
-      <div className="shop-switch segmented" role="tablist">
-        <button role="tab" aria-selected={pane === 'list'} className={pane === 'list' ? 'active' : ''} onClick={() => setPane('list')}>
-          {listCount > 0 ? t('shopping.listCount', { n: listCount }) : t('shopping.list')}
-        </button>
-        <button
-          role="tab"
-          aria-selected={pane === 'pantry'}
-          className={pane === 'pantry' ? 'active' : ''}
-          onClick={() => setPane('pantry')}
-        >
-          {t('shopping.pantryTab')}
-        </button>
-      </div>
-      <div className={`shop shop-show-${pane}`}>
+      {shop.canWrite && (
+        <div className="shop-switch segmented" role="tablist">
+          <button role="tab" aria-selected={pane === 'list'} className={pane === 'list' ? 'active' : ''} onClick={() => setPane('list')}>
+            {listCount > 0 ? t('shopping.listCount', { n: listCount }) : t('shopping.list')}
+          </button>
+          <button
+            role="tab"
+            aria-selected={pane === 'pantry'}
+            className={pane === 'pantry' ? 'active' : ''}
+            onClick={() => setPane('pantry')}
+          >
+            {t('shopping.pantryTab')}
+          </button>
+        </div>
+      )}
+      <div style={shop.canWrite ? undefined : { gridTemplateColumns: 'minmax(0,1fr)' }} className={`shop shop-show-${pane}`}>
         {/* ---------------------------------------------------- current list */}
-        <section className="view shop-list" data-density={listDensity} aria-label={t('shopping.title')}>
+        <section className="view shop-list" data-density={listDensity} aria-label={title}>
           <div className="shop-pane-head">
-            <h2>{t('shopping.title')}</h2>
+            <h2>{title}</h2>
             {listCount > 0 && <span className="shop-count">{listCount}</span>}
             <div className="shop-head-actions">
               {listCount > 0 && (
                 <>
                   <button
+                    disabled={!shop.canWrite}
                     className="btn shop-clear-btn"
                     onClick={() => setConfirmClear(true)}
                     aria-label={t('shopping.clearList')}
@@ -409,14 +419,18 @@ export function ShoppingModule() {
               <div className="shop-empty">
                 <span className="shop-empty-icon">🛒</span>
                 <strong>{t('shopping.empty')}</strong>
-                <span className="muted">{t('shopping.emptyHint')}</span>
-                <button className="btn primary shop-to-pantry" onClick={() => setPane('pantry')}>
-                  {t('shopping.toPantry')}
-                </button>
+                {shop.canWrite && (
+                  <>
+                    <span className="muted">{t('shopping.emptyHint')}</span>
+                    <button className="btn primary shop-to-pantry" onClick={() => setPane('pantry')}>
+                      {t('shopping.toPantry')}
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
               <>
-                <div className="shop-group-head shop-list-hint">{t('shopping.tapToCheck')}</div>
+                {shop.canWrite && <div className="shop-group-head shop-list-hint">{t('shopping.tapToCheck')}</div>}
                 {listGroups.map(({ cat, rows }) => (
                   <div key={cat.id} className="shop-group shop-list-group" style={{ ['--cat' as string]: paint(cat.color) }}>
                     <div className="shop-group-head">
@@ -427,6 +441,7 @@ export function ShoppingModule() {
                       {rows.map(({ entry, item }) => (
                         <button
                           key={item.id}
+                          disabled={!shop.canWrite}
                           className={`shop-tile on-list ${leaving.has(item.id) ? 'leaving' : ''} ${fresh.has(item.id) ? 'fresh' : ''}`}
                           style={tileStyle(item, paint, catColor)}
                           onClick={() => checkOff(entry, item)}
@@ -480,148 +495,162 @@ export function ShoppingModule() {
         </section>
 
         {/* ---------------------------------------------------- pantry */}
-        <section className={`view shop-pantry ${editMode ? 'editing' : ''}`} data-size={pantrySize} aria-label={t('shopping.pantry')}>
-          <div className="shop-pane-head">
-            <h2>{t('shopping.pantry')}</h2>
-            <div className="shop-search">
-              <span aria-hidden>🔍</span>
-              <input
-                type="search"
-                value={query}
-                placeholder={t('shopping.search')}
-                onChange={(e) => setQuery(e.target.value)}
-                enterKeyHint="search"
-              />
-              {query && (
-                <button className="shop-search-clear" onClick={() => setQuery('')} aria-label={t('shopping.clearSearch')}>
-                  ×
+        {shop.canWrite && (
+          <section className={`view shop-pantry ${editMode ? 'editing' : ''}`} data-size={pantrySize} aria-label={t('shopping.pantry')}>
+            <div className="shop-pane-head">
+              <h2>{t('shopping.pantry')}</h2>
+              <div className="shop-search">
+                <span aria-hidden>🔍</span>
+                <input
+                  type="search"
+                  value={query}
+                  placeholder={t('shopping.search')}
+                  onChange={(e) => setQuery(e.target.value)}
+                  enterKeyHint="search"
+                />
+                {query && (
+                  <button className="shop-search-clear" onClick={() => setQuery('')} aria-label={t('shopping.clearSearch')}>
+                    ×
+                  </button>
+                )}
+              </div>
+              <div className="shop-zoom" role="group" aria-label={t('shopping.pantrySize')}>
+                <button
+                  type="button"
+                  className="btn shop-zoom-btn"
+                  onClick={() => setPantrySize((cur) => stepPantrySize(cur, -1))}
+                  disabled={pantrySize === 'dense'}
+                  aria-label={t('shopping.zoomOut')}
+                  title={t('shopping.zoomOut')}
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  className="btn shop-zoom-btn"
+                  onClick={() => setPantrySize((cur) => stepPantrySize(cur, 1))}
+                  disabled={pantrySize === 'normal'}
+                  aria-label={t('shopping.zoomIn')}
+                  title={t('shopping.zoomIn')}
+                >
+                  +
+                </button>
+              </div>
+              {!shop.family && (
+                <button className={`btn ${editMode ? 'primary' : ''}`} onClick={() => setEditMode((v) => !v)}>
+                  {editMode ? t('common.done') : t('common.edit')}
                 </button>
               )}
             </div>
-            <div className="shop-zoom" role="group" aria-label={t('shopping.pantrySize')}>
-              <button
-                type="button"
-                className="btn shop-zoom-btn"
-                onClick={() => setPantrySize((cur) => stepPantrySize(cur, -1))}
-                disabled={pantrySize === 'dense'}
-                aria-label={t('shopping.zoomOut')}
-                title={t('shopping.zoomOut')}
-              >
-                −
+            <nav className="filterbar shop-cats" aria-label={t('shopping.categories_')}>
+              <button className={`chip all ${allCats ? 'on' : ''}`} aria-pressed={allCats} onClick={() => setCats([])}>
+                {t('common.all')}
               </button>
-              <button
-                type="button"
-                className="btn shop-zoom-btn"
-                onClick={() => setPantrySize((cur) => stepPantrySize(cur, 1))}
-                disabled={pantrySize === 'normal'}
-                aria-label={t('shopping.zoomIn')}
-                title={t('shopping.zoomIn')}
-              >
-                +
-              </button>
-            </div>
-            <button className={`btn ${editMode ? 'primary' : ''}`} onClick={() => setEditMode((v) => !v)}>
-              {editMode ? t('common.done') : t('common.edit')}
-            </button>
-          </div>
-          <nav className="filterbar shop-cats" aria-label={t('shopping.categories_')}>
-            <button className={`chip all ${allCats ? 'on' : ''}`} aria-pressed={allCats} onClick={() => setCats([])}>
-              {t('common.all')}
-            </button>
-            {filterCats.map((c) => (
-              <CategoryChip
-                key={c.id}
-                cat={c}
-                active={cats.includes(c.id)}
-                dimmed={!allCats && !cats.includes(c.id)}
-                onTap={() => setCats((cur) => (cur.length === 1 && cur[0] === c.id ? [] : [c.id]))}
-                onLongPress={() => setCats((cur) => (cur.includes(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id]))}
-              />
-            ))}
-          </nav>
-          {editMode && (
-            <div className="shop-edit-hint">
-              {t('shopping.editHint')}
-              {shop.hidden.length > 0 && (
-                <button className="link" onClick={() => shop.unhideAll()}>
-                  {t('shopping.unhide', { n: shop.hidden.length })}
+              {filterCats.map((c) => (
+                <CategoryChip
+                  key={c.id}
+                  cat={c}
+                  active={cats.includes(c.id)}
+                  dimmed={!allCats && !cats.includes(c.id)}
+                  onTap={() => setCats((cur) => (cur.length === 1 && cur[0] === c.id ? [] : [c.id]))}
+                  onLongPress={() => setCats((cur) => (cur.includes(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id]))}
+                />
+              ))}
+            </nav>
+            {editMode && (
+              <div className="shop-edit-hint">
+                {t('shopping.editHint')}
+                {shop.hidden.length > 0 && (
+                  <button className="link" onClick={() => shop.unhideAll()}>
+                    {t('shopping.unhide', { n: shop.hidden.length })}
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="shop-scroll" ref={pantryScrollRef}>
+              {frequent.length > 0 && (
+                <div className="shop-group">
+                  <div className="shop-group-head">
+                    <span aria-hidden>⭐</span> {t('shopping.frequent')}
+                  </div>
+                  <div className="shop-grid">
+                    {frequent.map((item) => (
+                      <PantryTile
+                        key={item.id}
+                        item={item}
+                        qty={qtyById.get(item.id) ?? 0}
+                        editMode={false}
+                        catColor={catColor}
+                        catIcon={catIcon}
+                        onTap={tapPantry}
+                        onLess={(id, qty) => shop.setQty(id, qty)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {shop.family && q && !exact && query.trim().length <= 80 && (
+                <button
+                  className="shop-quick-add"
+                  onClick={() => {
+                    if (shop.addFamilyProduct(query)) setQuery('');
+                  }}
+                >
+                  {t('familyPilot.product', { name: query.trim() })}
+                </button>
+              )}
+              {!shop.family && q && !exact && (
+                <button className="shop-quick-add" onClick={() => setCreating({ name: query.trim(), cat: 'other' })}>
+                  <span className="shop-emoji" aria-hidden>
+                    ＋
+                  </span>
+                  {t('shopping.createFromQuery', { query: query.trim() })}
+                </button>
+              )}
+              {pantryGroups.map(({ cat, items: catItems }) => (
+                <div key={cat.id} className="shop-group" style={{ ['--cat' as string]: paint(cat.color) }}>
+                  <div className="shop-group-head">
+                    <Sym emoji={cat.icon} className="shop-head-sym" /> {cat.label}
+                  </div>
+                  <div className="shop-grid">
+                    {catItems.map((item) => (
+                      <PantryTile
+                        key={item.id}
+                        item={item}
+                        qty={qtyById.get(item.id) ?? 0}
+                        editMode={editMode}
+                        catColor={catColor}
+                        catIcon={catIcon}
+                        onTap={tapPantry}
+                        onLess={(id, qty) => shop.setQty(id, qty)}
+                      />
+                    ))}
+                    {!shop.family && !q && CATEGORIES.some((b) => b.id === cat.id) && (
+                      <button
+                        className="shop-tile add"
+                        onClick={() => setCreating({ name: '', cat: cat.id as CategoryId })}
+                        aria-label={t('shopping.newIn', { cat: cat.label })}
+                      >
+                        <span className="shop-emoji" aria-hidden>
+                          ＋
+                        </span>
+                        <span className="shop-name">{t('shopping.new')}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {!shop.family && !q && !pantryGroups.some((g) => g.cat.id === 'other') && !editMode && (
+                <button className="shop-quick-add" onClick={() => setCreating({ name: '', cat: 'other' })}>
+                  <span className="shop-emoji" aria-hidden>
+                    ＋
+                  </span>
+                  {t('shopping.createOwn')}
                 </button>
               )}
             </div>
-          )}
-          <div className="shop-scroll" ref={pantryScrollRef}>
-            {frequent.length > 0 && (
-              <div className="shop-group">
-                <div className="shop-group-head">
-                  <span aria-hidden>⭐</span> {t('shopping.frequent')}
-                </div>
-                <div className="shop-grid">
-                  {frequent.map((item) => (
-                    <PantryTile
-                      key={item.id}
-                      item={item}
-                      qty={qtyById.get(item.id) ?? 0}
-                      editMode={false}
-                      catColor={catColor}
-                      catIcon={catIcon}
-                      onTap={tapPantry}
-                      onLess={(id, qty) => shop.setQty(id, qty)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {q && !exact && (
-              <button className="shop-quick-add" onClick={() => setCreating({ name: query.trim(), cat: 'other' })}>
-                <span className="shop-emoji" aria-hidden>
-                  ＋
-                </span>
-                {t('shopping.createFromQuery', { query: query.trim() })}
-              </button>
-            )}
-            {pantryGroups.map(({ cat, items: catItems }) => (
-              <div key={cat.id} className="shop-group" style={{ ['--cat' as string]: paint(cat.color) }}>
-                <div className="shop-group-head">
-                  <Sym emoji={cat.icon} className="shop-head-sym" /> {cat.label}
-                </div>
-                <div className="shop-grid">
-                  {catItems.map((item) => (
-                    <PantryTile
-                      key={item.id}
-                      item={item}
-                      qty={qtyById.get(item.id) ?? 0}
-                      editMode={editMode}
-                      catColor={catColor}
-                      catIcon={catIcon}
-                      onTap={tapPantry}
-                      onLess={(id, qty) => shop.setQty(id, qty)}
-                    />
-                  ))}
-                  {!q && CATEGORIES.some((b) => b.id === cat.id) && (
-                    <button
-                      className="shop-tile add"
-                      onClick={() => setCreating({ name: '', cat: cat.id as CategoryId })}
-                      aria-label={t('shopping.newIn', { cat: cat.label })}
-                    >
-                      <span className="shop-emoji" aria-hidden>
-                        ＋
-                      </span>
-                      <span className="shop-name">{t('shopping.new')}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-            {!q && !pantryGroups.some((g) => g.cat.id === 'other') && !editMode && (
-              <button className="shop-quick-add" onClick={() => setCreating({ name: '', cat: 'other' })}>
-                <span className="shop-emoji" aria-hidden>
-                  ＋
-                </span>
-                {t('shopping.createOwn')}
-              </button>
-            )}
-          </div>
-        </section>
+          </section>
+        )}
       </div>
       {creating && (
         <ItemEditor
@@ -629,9 +658,10 @@ export function ShoppingModule() {
           onClose={() => setCreating(null)}
           onSave={(name, emoji, cat) => {
             const existing = items.find((i) => norm(i.name) === norm(name));
-            const item = existing ?? shop.createItem(name, emoji, cat);
+            const item = existing ?? shop.createAndAdd(name, emoji, cat);
+            if (!item) return;
             const isNew = !qtyById.has(item.id);
-            shop.add(item.id);
+            if (existing) shop.add(item.id);
             if (isNew) markFresh(item.id);
             setCreating(null);
             setQuery('');

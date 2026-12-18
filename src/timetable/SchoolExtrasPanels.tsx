@@ -78,7 +78,7 @@ function KidPills({ kids, value, onChange }: { kids: Member[]; value: string; on
 export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; selectedKidId?: string }) {
   const { school, paint, memberById } = useStore();
   const { supplies, syncSuppliesToShopping, addSupply, toggleSupply, removeSupply, clearNeededSupplies } = useSchoolExtras();
-  const hasShopping = useHasShoppingSink();
+  const hasShopping = useHasShoppingSink(true);
   const subjects = subjectMap(school, paint);
 
   const [pane, setPane] = useState<'list' | 'pantry'>('list');

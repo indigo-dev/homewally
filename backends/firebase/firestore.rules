@@ -1,0 +1,129 @@
+rules_version = '2';
+// One household, protocol 1, catalog and explicitly shared named items.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function device() {
+      return get(/databases/$(database)/documents/devices/$(request.auth.uid)).data;
+    }
+    function active() {
+      return request.auth != null && exists(/databases/$(database)/documents/devices/$(request.auth.uid))
+        && device().active == true
+        && device().role in ['reader', 'editor', 'admin']
+        && get(/databases/$(database)/documents/config/family).data.epoch == 1;
+    }
+    function editor() {
+      return active() && device().role in ['editor', 'admin'];
+    }
+    function own(uid) {
+      return request.auth != null && uid == request.auth.uid;
+    }
+    function nextSeq(uid, seq) {
+      let path = /databases/$(database)/documents/epochs/1/cursors/$(uid);
+      return seq is int && (exists(path) ? seq == get(path).data.seq + 1 : seq == 1);
+    }
+    function catalog(id) {
+      return id in ['milk','apples','bread','bananas','pears','grapes','strawberries','blueberries','oranges','mandarins','lemons','kiwis','melon','pineapple','avocado','tomatoes','cucumber','peppers','lettuce','potatoes','sweetpotatoes','onions','garlic','carrots','kohlrabi','cauliflower','broccoli','zucchini','mushrooms','corn','herbs','toast','rolls','chocrolls','croissants','pretzels','crispbread','wraps','lfmilk','yogurt','quark','butter','saltbutter','cheeseslices','gouda','creamcheese','mozzarella','parmesan','cream','eggs','pudding','salami','mortadella','liverwurst','teewurst','ham','mince','chicken','schnitzel','sausages','salmon','pasta','rice','flour','sugar','salt','pepper','oil','vinegar','bakingpowder','tomatosauce','broth','ketchup','mustard','oats','lentils','muesli','cornflakes','honey','jam','nutella','cocoa','corny','chocolate','cookies','gummies','chips','popcorn','espresso','coffee','tea','water','smallwater','applespritzer','applejuice','orangejuice','cola','sprite','fanta','sodastream','beer','wine','pizza','fries','fishsticks','frozenveg','icecream','toothpaste','kidstoothpaste','toothbrushes','shampoo','showergel','conditioner','soap','deo','cottonbuds','cottonpads','sunscreen','plasters','razor','toiletpaper','tissues','kitchenroll','dishsoap','dishtabs','detergent','softener','bins','foil','bakingpaper','sponges','cleaner','batteries'] || id.matches('f-[a-f0-9]{32}');
+    }
+    function validRow(row,id) {
+      let uid = request.auth.uid;
+      let cursor = getAfter(/databases/$(database)/documents/epochs/1/cursors/$(uid));
+      return row.keys().hasOnly(['kind','generation','revision','createdRevision','state','qty','addedAt','updatedAt','writer','seq','label'])
+        && (id.matches('f-[a-f0-9]{32}')
+          ? (row.kind == 'named' && (row.state == 'removed' ? !('label' in row) : (row.label is string && row.label.size() >= 1 && row.label.size() <= 80)))
+          : (row.kind == 'catalog' && !('label' in row)))
+        && row.generation is string && row.generation.size() == 36
+        && row.writer == uid && row.updatedAt == request.time && row.qty is int
+        && row.revision is int && row.createdRevision is int
+        && nextSeq(uid, row.seq) && cursor != null
+        && cursor.data.itemId == id && cursor.data.seq == row.seq && cursor.data.revision == row.revision;
+    }
+    function fresh(row, rev) {
+      return row.state == 'active' && row.qty >= 1 && row.qty <= 99 && row.addedAt == request.time
+        && row.revision == rev && row.createdRevision == rev;
+    }
+    function change(old, row) {
+      return old.state == 'active' && row.revision == old.revision + 1
+        && (row.kind != 'named' || row.state == 'removed' || row.label == old.label)
+        && row.generation == old.generation && row.addedAt == old.addedAt
+        && row.createdRevision == old.createdRevision
+        && ((row.state == 'removed' && row.qty == 0)
+          || (row.state == 'active' && row.qty != old.qty && row.qty >= 1 && row.qty <= 99));
+    }
+    function validCursor(uid, c) {
+      let row = getAfter(/databases/$(database)/documents/epochs/1/shopping/$(c.itemId)).data;
+      return c.keys().hasOnly(['seq','actionId','itemId','revision'])
+        && catalog(c.itemId) && c.actionId is string && c.actionId.size() == 36
+        && c.revision is int && nextSeq(uid,c.seq)
+        && row.writer == uid && row.seq == c.seq && row.revision == c.revision;
+    }
+    function family() {
+      return get(/databases/$(database)/documents/config/family).data;
+    }
+    function admin() {
+      return active() && device().role == 'admin' && family().adminUid == request.auth.uid;
+    }
+    function validInvite(i) {
+      return i.issuer == family().adminUid && request.time < i.createdAt + duration.value(i.ttl, 's');
+    }
+    function candidateRequest() {
+      return request.auth != null && resource.data.state == 'open'
+        && !exists(/databases/$(database)/documents/devices/$(request.auth.uid))
+        && request.resource.data.state == 'pending'
+        && request.resource.data.candidate == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['candidate','state']);
+    }
+    function consume(uid,id) {
+      let path = /databases/$(database)/documents/devices/$(uid);
+      let member = getAfter(path);
+      return !exists(path) && member != null && member.data.inviteId == id;
+    }
+    function issueMembership(uid,id) {
+      let path = /databases/$(database)/documents/invites/$(id);
+      let invitation = get(path).data;
+      return invitation.state == 'pending' && invitation.candidate == uid
+        && validInvite(invitation) && getAfter(path).data.state == 'used';
+    }
+    match /invites/{id} {
+      allow get, list: if admin();
+      allow create: if admin() && id.matches('^[0-9a-f]{48}$')
+        && request.resource.data.keys().hasOnly(['issuer','state','createdAt','ttl'])
+        && request.resource.data.issuer == request.auth.uid && request.resource.data.state == 'open'
+        && request.resource.data.ttl is int && request.resource.data.ttl > 0 && request.resource.data.ttl <= 600
+        && request.resource.data.createdAt == request.time;
+      allow update: if request.auth != null && validInvite(resource.data)
+        && (candidateRequest() || (admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state'])
+          && ((resource.data.state in ['open','pending'] && request.resource.data.state == 'cancelled')
+            || (resource.data.state == 'pending' && request.resource.data.state == 'used'
+              && consume(resource.data.candidate,id)))));
+    }
+    match /devices/{uid} {
+      allow get: if own(uid) || admin();
+      allow list: if admin();
+      allow create: if admin() && request.resource.data.keys().hasOnly(['active','role','inviteId'])
+        && request.resource.data.active == true && request.resource.data.role in ['reader','editor']
+        && request.resource.data.inviteId.matches('^[0-9a-f]{48}$')
+        && issueMembership(uid,request.resource.data.inviteId);
+      allow update: if resource.data.active == true && resource.data.role in ['reader','editor']
+        && ((admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+            && request.resource.data.role in ['reader','editor'])
+          || ((admin() || own(uid)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+            && request.resource.data.active == false));
+    }
+    match /config/family {
+      allow get: if active();
+    }
+    match /epochs/1/shopping/{id} {
+      allow list: if active();
+      allow get: if catalog(id) && active();
+      allow create: if catalog(id) && editor() && validRow(request.resource.data,id) && fresh(request.resource.data, 1);
+      allow update: if catalog(id) && editor() && validRow(request.resource.data,id)
+        && (change(resource.data, request.resource.data)
+          || (resource.data.state == 'removed' && request.resource.data.generation != resource.data.generation
+            && fresh(request.resource.data,resource.data.revision + 1)));
+    }
+    match /epochs/1/cursors/{uid} {
+      allow get: if own(uid) && active();
+      allow create, update: if own(uid) && editor() && validCursor(uid,request.resource.data);
+    }
+  }
+}

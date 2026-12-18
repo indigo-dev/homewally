@@ -1,6 +1,6 @@
 import { allRecipes, ALL_MEAL_SLOTS, findRecipe, mealsStore, planKey, resolveMealIngredientShoppingId, type MealSlot } from '../lib/meals';
 import { LANGUAGES } from '../i18n';
-import { norm, shopping } from '../lib/shopping';
+import { norm, currentShopping, isFamilyShopping } from '../lib/shopping';
 import { withStorageBatch } from '../lib/persisted';
 import { addToShoppingSink, isShoppingSinkAvailable, isItemOnShoppingSink, removeFromShoppingSink } from '../modules/shoppingProviders';
 export function searchRecipes(query: string) {
@@ -34,7 +34,7 @@ export function draftMeal(args: Record<string, unknown>) {
     throw Error('Invalid meal');
   const state = mealsStore.get();
   const recipe = findRecipe(state, recipeId);
-  if (!recipe || (args.shopping && !isShoppingSinkAvailable())) throw Error('Unavailable');
+  if (!recipe || (args.shopping && (isFamilyShopping() || !isShoppingSinkAvailable()))) throw Error('Unavailable');
   const key = planKey(date, slot as MealSlot);
   const previous = state.plan[key];
   const excluded = new Set(exclude.map(resolveMealIngredientShoppingId));
@@ -61,7 +61,7 @@ export function commitMeal(draft: ReturnType<typeof draftMeal>) {
   if (
     mealsStore.get().plan[draft.key] !== draft.previous ||
     !findRecipe(mealsStore.get(), draft.recipeId) ||
-    (draft.shopping && !isShoppingSinkAvailable())
+    (draft.shopping && (isFamilyShopping() || !isShoppingSinkAvailable()))
   )
     throw Error('Draft changed');
   const planned = { recipeId: draft.recipeId };
@@ -75,7 +75,7 @@ export function commitMeal(draft: ReturnType<typeof draftMeal>) {
       added.push(id);
     }
   });
-  const entries = shopping.get().list.filter((e) => added.includes(e.itemId));
+  const entries = currentShopping().list.filter((e) => added.includes(e.itemId));
   return () =>
     withStorageBatch(() => {
       mealsStore.set((s) => {
@@ -85,6 +85,6 @@ export function commitMeal(draft: ReturnType<typeof draftMeal>) {
         else delete plan[draft.key];
         return { ...s, plan };
       });
-      for (const entry of entries) if (shopping.get().list.includes(entry)) removeFromShoppingSink(entry.itemId);
+      for (const entry of entries) if (currentShopping().list.includes(entry)) removeFromShoppingSink(entry.itemId);
     });
 }

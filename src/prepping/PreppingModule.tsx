@@ -70,7 +70,7 @@ export function PreppingModule() {
   const lang = useLanguage();
   const today = useToday();
   const { members, memberById } = useStore();
-  const hasShopping = useHasShoppingSink();
+  const hasShopping = useHasShoppingSink(true);
   const {
     state,
     settings,
@@ -171,7 +171,7 @@ export function PreppingModule() {
   const sendToShopping = (item: PrepItem) => {
     if (!hasShopping) return;
     const needed = Math.max(1, Math.ceil(item.target - item.quantity));
-    addToShoppingSink(prepShoppingItemId(item.id), needed);
+    if (!addToShoppingSink(prepShoppingItemId(item.id), needed)) return;
     playSound('eventSaved');
     haptic('tap');
     showToast(t('prepping.addedToShopping', { name: item.name }));

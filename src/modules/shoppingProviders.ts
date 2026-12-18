@@ -47,8 +47,12 @@ export interface ShoppingCatalogProvider {
  */
 export interface ShoppingSink {
   moduleId: ToggleableBuiltInId;
-  addItem: (itemId: string, qty?: number) => void;
-  removeItem?: (itemId: string) => void;
+  saved?: () => Promise<boolean>;
+  canWrite?: () => boolean;
+  acceptsExternal?: () => boolean;
+  subscribe?: (fn: () => void) => () => void;
+  addItem: (itemId: string, qty?: number) => boolean | void;
+  removeItem?: (itemId: string) => boolean | void;
   isOnList: (itemId: string) => boolean;
   /** Resolves a grocery name to an existing core/custom Shopping catalog item ID (prevents duplicates & keeps exact icons). */
   resolveItemId?: (name: string) => string | null;
@@ -73,19 +77,20 @@ export function getShoppingCatalogProviders(): ShoppingCatalogProvider[] {
 }
 
 export function isShoppingSinkAvailable(state = miniAppsStore.get()): boolean {
-  return activeSink !== null && isBuiltInMiniAppEnabled(activeSink.moduleId, state, true, true);
+  return activeSink !== null && activeSink.canWrite?.() !== false && isBuiltInMiniAppEnabled(activeSink.moduleId, state, true, true);
 }
 
+export function shoppingSinkSaved() {
+  return activeSink?.saved?.() ?? Promise.resolve(true);
+}
 export function addToShoppingSink(itemId: string, qty = 1): boolean {
-  if (!activeSink || !isShoppingSinkAvailable()) return false;
-  activeSink.addItem(itemId, qty);
-  return true;
+  if (!activeSink || !isShoppingSinkAvailable() || !itemId || !Number.isSafeInteger(qty) || qty < 1) return false;
+  return activeSink.addItem(itemId, qty) !== false;
 }
 
 export function removeFromShoppingSink(itemId: string): boolean {
   if (!activeSink?.removeItem || !isShoppingSinkAvailable()) return false;
-  activeSink.removeItem(itemId);
-  return true;
+  return activeSink.removeItem(itemId) !== false;
 }
 
 export function resolveShoppingItemId(name: string): string | null {
@@ -94,14 +99,25 @@ export function resolveShoppingItemId(name: string): string | null {
 }
 
 export function isItemOnShoppingSink(itemId: string): boolean {
-  if (!activeSink || !isShoppingSinkAvailable()) return false;
+  if (!activeSink || !isBuiltInMiniAppEnabled(activeSink.moduleId, miniAppsStore.get(), true, true)) return false;
   return activeSink.isOnList(itemId);
 }
 
 /** Reactive hook: true when a Shopping sink is registered and enabled in Mini-Apps. */
-export function useHasShoppingSink(): boolean {
+function subscribeSink(fn: () => void) {
+  listeners.add(fn);
+  const off = activeSink?.subscribe?.(fn);
+  return () => {
+    listeners.delete(fn);
+    off?.();
+  };
+}
+export function useHasShoppingSink(external = false): boolean {
   const miniApps = useMiniApps();
-  return activeSink !== null && isBuiltInMiniAppEnabled(activeSink.moduleId, miniApps, true, true);
+  return useSyncExternalStore(
+    subscribeSink,
+    () => isShoppingSinkAvailable(miniApps) && (!external || activeSink?.acceptsExternal?.() !== false),
+  );
 }
 
 function subscribeAll(listener: () => void): () => void {

@@ -1,6 +1,8 @@
+import { usePilot, pilot, pilotEnabled } from './lib/familyPilot';
 import { publicDemo } from './lib/publicDemo';
 import { markOnboardingDone } from './lib/onboarding';
-import { StrictMode, Suspense } from 'react';
+import { OverlayToast } from './components/OverlayToast';
+import { StrictMode, useEffect, useState, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { StoreProvider } from './store';
@@ -73,6 +75,7 @@ function mount() {
           <StoreProvider>
             {publicDemo && <DemoBar />}
             <App />
+            {pilotEnabled && <PilotNotice />}
           </StoreProvider>
         )}
       </ErrorBoundary>
@@ -108,4 +111,32 @@ if (publicDemo) {
 // the Android app has all files on the device already: no service worker (it would only cache twice)
 if (!publicDemo && import.meta.env.PROD && platform === 'web' && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+if (pilotEnabled) {
+  try {
+    if (localStorage.getItem('fc.family.pilot.binding') || localStorage.getItem('fc.family.pilot.restored')) void pilot('boot');
+  } catch {
+    /* No access to browser storage. */
+  }
+}
+
+function PilotNotice() {
+  const { active, status, error, blocked } = usePilot();
+  const notice = blocked ? 'blocked' : active && error ? 'error' : active && status === 'conflict' ? 'conflict' : null;
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!notice) return;
+    const show = setTimeout(() => setVisible(true), 0);
+    const hide = setTimeout(() => setVisible(false), 6000);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(hide);
+    };
+  }, [notice]);
+  return visible && notice ? (
+    <OverlayToast tone="warn" onClose={() => setVisible(false)}>
+      {t(`familyPilot.${notice}`)}
+    </OverlayToast>
+  ) : null;
 }
