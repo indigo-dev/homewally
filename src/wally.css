@@ -673,6 +673,9 @@
   [data-style='wally'] .settings-nav-item[data-tab='device'] {
     --hue: var(--sky);
   }
+  [data-style='wally'] .settings-nav-item[data-tab='sync'] {
+    --hue: var(--indigo);
+  }
   [data-style='wally'] .settings-nav-item[data-tab='voice'],
   [data-style='wally'] .settings-nav-item[data-tab='backup'] {
     --hue: var(--emerald);

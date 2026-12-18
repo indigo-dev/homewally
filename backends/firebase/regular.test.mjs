@@ -31,14 +31,13 @@ test('production web build isolates demo, project preview and enrollment', async
         .getByRole('button', { name: /^(Einstellungen|Settings)$/ })
         .first()
         .click();
-    await page.locator('.settings-nav [data-tab="family"]').click();
     const el = (id) => page.locator('[data-pilot="' + id + '"]');
     await page.locator('.settings-head').waitFor();
     if (demo) {
-      assert.equal(await el('open').count(), 0);
+      assert.equal(await page.locator('.settings-nav [data-tab="sync"]').count(), 0);
       continue;
     }
-    await el('open').click();
+    await page.locator('.settings-nav [data-tab="sync"]').click();
     await el('camera').waitFor();
     const upload = (data) =>
       el('configure').setInputFiles({ name: 'web.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });

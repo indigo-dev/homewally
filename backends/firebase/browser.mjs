@@ -81,7 +81,7 @@ export function createPilot({ regularFamily = false, guestPilot = false, cloudPi
       }));
     if (!snapshot || snapshot.role !== view.role || JSON.stringify(snapshot.list) !== JSON.stringify(list))
       publish({ role: view.role, list });
-    if (!release && localStorage.getItem(selected) === device.uid) activate();
+    if (!release) activate();
   }
   function report(value) {
     status = value;

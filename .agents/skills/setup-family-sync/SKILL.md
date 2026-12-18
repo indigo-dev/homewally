@@ -33,7 +33,7 @@ Use this skill whenever a user asks to set up, inspect, upgrade, compact tombsto
    - If the CLI reports `manual-step-required` for Authentication on Spark, instruct the user to open **Firebase Console → Authentication → Get started → Enable Anonymous** (keep auto-delete OFF), then re-run `--cloud-apply` with `--app-id <APP_ID>`.
    - Verify that the anonymous access-denial test (`PERMISSION_DENIED` on read and self-approval) passed before approving any device.
 6. Approve the first Admin device:
-   - User loads `homewally-web-config.json` in HomeWally (**Settings → Family → Family connection → Set up the first device**), verifies Project ID, taps **Set up device**, and copies the Device ID.
+   - User loads `homewally-web-config.json` in HomeWally (**Settings → Device & Data → Family sync → Set up the first device**), verifies Project ID, taps **Enroll device & create ID**, and copies the Device ID.
    - Run:
      ```powershell
      npm.cmd run backend:setup -- --cloud-admin --project PROJECT_ID --number PROJECT_NUMBER --app-id APP_ID --region europe-west3
@@ -70,7 +70,7 @@ Use this skill whenever a user asks to set up, inspect, upgrade, compact tombsto
    ```
    - If `upgrade-required` is reported, run `--cloud-upgrade` first so rules enforce dynamic `epochs/{ep}`.
 3. Run without `--dry-run` and confirm with `COMPACT`.
-4. On connected devices, tap **Reconnect to new epoch** in **Settings → Family → Family connection**.
+4. On connected devices, tap **Reconnect to new epoch** in **Settings → Device & Data → Family sync**.
 
 ### 5. Controlled Teardown
 

@@ -1,4 +1,5 @@
 import { publicDemo } from '../lib/publicDemo';
+import { pilotEnabled } from '../lib/familyPilot';
 import { Fragment, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import type { ModuleId } from '../components/ModuleNav';
@@ -31,11 +32,13 @@ const DesignTab = lazyNamed(() => import('./DesignTab'), 'DesignTab');
 const SoundsTab = lazyNamed(() => import('./SoundsTab'), 'SoundsTab');
 const VoiceTab = lazyNamed(() => import('./VoiceTab'), 'VoiceTab');
 const DeviceTab = lazyNamed(() => import('./DeviceTab'), 'DeviceTab');
+const FamilyConnection = lazyNamed(() => import('./FamilyConnection'), 'FamilyConnection');
 const BackupTab = lazyNamed(() => import('./BackupTab'), 'BackupTab');
 const AboutTab = lazyNamed(() => import('./AboutTab'), 'AboutTab');
 const MiniAppSettingsTab = lazyNamed(() => import('./MiniAppSettingsTab'), 'MiniAppSettingsTab');
 
-type CorePanelTab = 'family' | 'calendars' | 'templates' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'backup' | 'about';
+type CorePanelTab =
+  'family' | 'calendars' | 'templates' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'sync' | 'backup' | 'about';
 type PanelTab = CorePanelTab | MiniAppSettingsTabId;
 /** Includes deep links to sections within Calendars and Wapps. */
 export type SettingsTab = PanelTab | 'holidays' | 'view' | 'wappStore';
@@ -49,6 +52,7 @@ const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded
   sounds: SoundsTab,
   voice: VoiceTab,
   device: DeviceTab,
+  sync: FamilyConnection,
   backup: BackupTab,
   about: AboutTab,
 };
@@ -102,13 +106,14 @@ const GROUPS: TabGroup[] = [
     id: 'system',
     tabs: [
       { id: 'device', icon: '📱' },
+      { id: 'sync', icon: '🔄' },
       { id: 'voice', icon: '🎙️' },
       { id: 'backup', icon: '💾' },
     ],
   },
 ];
 
-const hiddenInDemo = (tab: string) => publicDemo && ['calendars', 'voice', 'backup'].includes(tab);
+const hiddenInDemo = (tab: string) => (tab === 'sync' && !pilotEnabled) || (publicDemo && ['calendars', 'voice', 'backup'].includes(tab));
 function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab; calSection: CalendarSection; wappsSection?: WappsSettingsSection } {
   if (initialTab === 'holidays') return { tab: 'calendars', calSection: 'holidays' };
   if (initialTab === 'view') return { tab: 'calendars', calSection: 'view' };
@@ -284,6 +289,7 @@ export function SettingsPanel({
                   {effectiveTab === 'sounds' && <SoundsTab />}
                   {effectiveTab === 'voice' && <VoiceTab wakeWordTest={wakeWordTest} />}
                   {effectiveTab === 'device' && <DeviceTab />}
+                  {effectiveTab === 'sync' && pilotEnabled && <FamilyConnection />}
                   {effectiveTab === 'backup' && <BackupTab />}
                   {effectiveTab === 'about' && <AboutTab />}
                   {activePlugin && isMiniAppSettingsTab(effectiveTab) && (

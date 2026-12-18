@@ -243,8 +243,8 @@ export async function applyReport(target, { configOut, dryRun }, language) {
   if (result.configOut) {
     console.log(
       t([
-        `Web-Konfiguration gespeichert: ${result.configOut} (in HomeWally unter Einstellungen → Familie → Familienverbindung → Erstes Gerät einrichten laden).`,
-        `Web configuration saved: ${result.configOut} (load in HomeWally under Settings → Family → Family connection → Set up first device).`,
+        `Web-Konfiguration gespeichert: ${result.configOut} (in HomeWally unter Einstellungen → Gerät & Daten → Familienverbindung → Erstes Gerät einrichten laden).`,
+        `Web configuration saved: ${result.configOut} (load in HomeWally under Settings → Device & Data → Family sync → Set up the first device).`,
       ]),
     );
   }

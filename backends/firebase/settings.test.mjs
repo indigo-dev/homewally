@@ -26,8 +26,7 @@ test('settings pair two isolated devices and sync shopping', { timeout: 180000 }
       .getByRole('button', { name: /^(Einstellungen|Settings)$/ })
       .first()
       .click();
-    await p.locator('.settings-nav [data-tab="family"]').click();
-    await click(p, 'open');
+    await p.locator('.settings-nav [data-tab="sync"]').click();
   }
   const hooks = (p) =>
     p.evaluate(async () => {
@@ -78,7 +77,7 @@ test('settings pair two isolated devices and sync shopping', { timeout: 180000 }
   await click(a, 'preview');
   await a.locator('.family-body select').selectOption('personal');
   await click(a, 'confirm');
-  await el(a, 'private').waitFor();
+  await el(a, 'invite').waitFor();
   console.log('Admin joined');
   await click(a, 'invite');
   const qr = await a.locator('.family-body img').getAttribute('src');
@@ -94,15 +93,11 @@ test('settings pair two isolated devices and sync shopping', { timeout: 180000 }
   await click(b, 'preview');
   await b.locator('.family-body select').selectOption('sum');
   await click(b, 'confirm');
-  await el(b, 'private').waitFor();
+  await el(b, 'exit').waitFor();
   const qty = (p, n) => p.waitForFunction((value) => globalThis.list().list[0]?.qty === value, n);
   await qty(a, 4);
   await settled(b);
   console.log('Paired, merged');
-  await click(b, 'private');
-  await qty(b, 2);
-  await click(b, 'family');
-  await qty(b, 4);
   await b.reload();
   await hooks(b);
   await b.locator('.dw-shop-item').first().waitFor();

@@ -1,6 +1,6 @@
 # HomeWally · Freigabe- & Plattform-Checkliste (Meilenstein 4)
 
-Diese Checkliste definiert das verbindliche Abnahme-, Verteilungs- und Rückfallverfahren für reguläre Freigaben (PWA, Android, iOS/iPadOS und Windows). **Eine Testfreigabe löst niemals automatisch einen öffentlichen Rollout aus.**
+Diese Checkliste definiert das verbindliche Abnahme-, Verteilungs- und Rückfallverfahren für reguläre Freigaben (**Web / PWA** und **Android**). **iOS / iPadOS und Windows sind auf unbestimmte Zeit pausiert (on hold).** **Eine Testfreigabe löst niemals automatisch einen öffentlichen Rollout aus.**
 
 ---
 
@@ -13,10 +13,9 @@ node scripts/prepare-privacy.mjs
 # 2. Vollständige Code- & Testprüfung (Typecheck, Lint, Format, alle Vitest-Suiten inkl. release-gate & play-sync)
 npm.cmd run check
 
-# 3. Alle drei Ziel-Builds prüfen
+# 3. Aktive Ziel-Builds prüfen (Web / PWA & Android)
 npm.cmd run build
 npm.cmd run build:native
-npm.cmd run build:windows
 
 # 4. Abhängigkeiten prüfen
 npm.cmd audit --omit=dev
@@ -61,7 +60,9 @@ npm.cmd audit --omit=dev
 
 ---
 
-## 5. iOS / iPadOS & Windows (gleiche Abnahmekriterien vor Aktivierung)
+## 5. iOS / iPadOS & Windows · Pausiert (On Hold)
+
+> **Status: Auf unbestimmte Zeit verschoben (on hold).** Aktive Freigaben betreffen ausschließlich **Web / PWA** und **Android**. Die folgenden Punkte sind nur relevant, falls iOS oder Windows zu einem späteren Zeitpunkt wieder aufgenommen werden.
 
 ### iOS / iPadOS (Capacitor)
 - [ ] `npx cap add ios` / `npx cap sync ios` auf macOS mit Xcode ausführen (`capacitor.config.ts` enthält `ios.contentInset: 'automatic'` und `limitsNavigationsToAppBoundDomains: true`).

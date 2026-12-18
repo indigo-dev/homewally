@@ -1,452 +1,774 @@
-import { InvitationCamera } from './InvitationCamera';
 import { useState } from 'react';
-import { Modal, useModalClose } from '../components/Modal';
+import { Icon } from '../components/Icon';
 import { t } from '../i18n';
-import { BUILTIN } from '../lib/shopping';
 import { SYNC_DOMAINS } from '../lib/familyDomains';
-import { regularFamily, guestPilot, cloudPilot, pilot, usePilot } from '../lib/familyPilot';
+import { cloudPilot, guestPilot, pilot, regularFamily, usePilot } from '../lib/familyPilot';
+import { BUILTIN } from '../lib/shopping';
+import { Group, Row } from './controls';
+import { resolveSyncFlow, syncStatusTone, type StepperKind } from './familyConnectionFlow';
+import { InvitationCamera } from './InvitationCamera';
 import './familyConnection.css';
 
-const label = (id: string) => BUILTIN.find((i) => i.id === id)?.name;
-function Done({ close }: { close: () => void }) {
-  const dismiss = useModalClose(close);
+const itemLabel = (id: string) => BUILTIN.find((i) => i.id === id)?.name;
+
+function StepperBar({ kind, current }: { kind: Exclude<StepperKind, null>; current: number }) {
+  const labels =
+    kind === 'guest'
+      ? [t('familyPilot.steps.scan'), t('familyPilot.steps.verify'), t('familyPilot.steps.sync')]
+      : kind === 'owner'
+        ? [t('familyPilot.steps.project'), t('familyPilot.steps.approve'), t('familyPilot.steps.sync')]
+        : [t('familyPilot.steps.showQr'), t('familyPilot.steps.confirmGuest')];
+
   return (
-    <button className="btn primary" onClick={dismiss}>
-      {t('common.done')}
-    </button>
+    <ol className="fs-stepper" aria-label={t('familyPilot.stepsLabel')}>
+      {labels.map((label, idx) => {
+        const num = idx + 1;
+        const done = num < current;
+        const active = num === current;
+        return (
+          <li key={label} className={`fs-step ${done ? 'done' : active ? 'active' : ''}`} aria-current={active ? 'step' : undefined}>
+            <span className="fs-step-dot" aria-hidden>
+              {done ? '✓' : num}
+            </span>
+            <span className="fs-step-label">{label}</span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
+
+function PrivacySummary({ expandedByDefault = false }: { expandedByDefault?: boolean }) {
+  return (
+    <div className="fs-privacy-card">
+      <ul className="fs-bullets">
+        <li>{t('familyPilot.privacyShort')}</li>
+        <li>{t('familyPilot.costShort')}</li>
+      </ul>
+      <details className="fs-inline-details" open={expandedByDefault}>
+        <summary>{t('familyPilot.privacyMore')}</summary>
+        <p className="muted">{t('familyPilot.privacyNote')}</p>
+        <p className="muted">{t('familyPilot.costNote')}</p>
+      </details>
+    </div>
+  );
+}
+
 export function FamilyConnection() {
-  const [open, setOpen] = useState(false);
   const s = usePilot();
   const [confirmId, setConfirmId] = useState('');
   const [rescan, setRescan] = useState(false);
   const [camera, setCamera] = useState(false);
   const [project, setProject] = useState('');
   const [copiedUid, setCopiedUid] = useState(false);
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const [role, setRole] = useState('reader');
+
+  const status = s.status === 'binding-changed' || s.status === 'sequence-conflict' ? 'blocked' : s.status;
+  const tone = syncStatusTone(status, s.pending ?? 0, Boolean(s.saving));
+  const flow = resolveSyncFlow(s, { camera, guestPilot, regularFamily });
+
   const copyUid = (uid: string) => {
     void navigator.clipboard?.writeText(uid).then(() => {
       setCopiedUid(true);
       setTimeout(() => setCopiedUid(false), 1800);
     });
   };
-  const close = () => {
-    if (s.preview || s.exit || s.restore) void pilot('cancel');
-    setCamera(false);
-    setRescan(false);
-    if (s.scanned) void pilot('dropScan');
-    if (s.devices) void pilot('hideDevices');
-    setConfirmId('');
-    setOpen(false);
+
+  const runAction = (
+    action: Exclude<Parameters<typeof pilot>[0], 'boot' | 'changeRole' | 'reset' | 'cancel' | 'request' | 'restore' | 'toggleDomain'>,
+    arg?: unknown,
+  ) => {
+    if (action === 'preview') setChoices({});
+    if (action === 'join' || action === 'dropScan') setRescan(false);
+    if (action === 'invite') setRole('reader');
+    void pilot(action, arg);
   };
-  const [choices, setChoices] = useState<Record<string, string>>({});
-  const [role, setRole] = useState('reader');
-  const status = s.status === 'binding-changed' || s.status === 'sequence-conflict' ? 'blocked' : s.status;
-  const privacyNotice = (
-    <section className="family-note">
-      <strong>{t('familyPilot.privacyTitle')}</strong>
-      <p className="muted">{t('familyPilot.privacyNote')}</p>
-      <p className="muted">{t('familyPilot.costNote')}</p>
-    </section>
-  );
+
+  const actionBtn = (
+    action: Exclude<Parameters<typeof pilot>[0], 'boot' | 'changeRole' | 'reset' | 'cancel' | 'request' | 'restore' | 'toggleDomain'>,
+    opts?: { arg?: unknown; variant?: 'primary' | 'default' | 'ghost' | 'danger'; labelKey?: Parameters<typeof t>[0] },
+  ) => {
+    const variant = opts?.variant ?? 'default';
+    const cls = variant === 'primary' ? 'btn primary' : variant === 'ghost' ? 'btn ghost' : variant === 'danger' ? 'btn danger' : 'btn';
+    const textKey: Parameters<typeof t>[0] =
+      opts?.labelKey ??
+      (guestPilot && s.code && action === 'check' ? 'familyPilot.acceptGuest' : (`familyPilot.${action}` as Parameters<typeof t>[0]));
+    return (
+      <button type="button" className={cls} data-pilot={action} onClick={() => runAction(action, opts?.arg)}>
+        {t(textKey)}
+      </button>
+    );
+  };
+
+  const fileBtn = (
+    action: 'request' | 'restore' | 'scan' | 'configure',
+    variant: 'primary' | 'default' | 'ghost' = 'default',
+    labelKey?: Parameters<typeof t>[0],
+  ) => {
+    const cls = variant === 'primary' ? 'btn primary fs-file-btn' : variant === 'ghost' ? 'btn ghost fs-file-btn' : 'btn fs-file-btn';
+    const textKey: Parameters<typeof t>[0] = labelKey ?? (`familyPilot.${action}` as Parameters<typeof t>[0]);
+    return (
+      <label className={cls}>
+        <span>{t(textKey)}</span>
+        <input
+          type="file"
+          className="fs-sr-file"
+          data-pilot={action}
+          accept={action !== 'restore' && action !== 'configure' ? 'image/png' : 'application/json'}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) void pilot(action, f);
+          }}
+        />
+      </label>
+    );
+  };
+
   const uidDisplay = (uid: string) => (
-    <div className="family-id-row">
+    <div className="fs-id-row">
       <code>{uid}</code>
       <button type="button" className="btn small" onClick={() => copyUid(uid)}>
         {t(copiedUid ? 'familyPilot.copiedId' : 'familyPilot.copyId')}
       </button>
     </div>
   );
-  const button = (
-    action: Exclude<Parameters<typeof pilot>[0], 'boot' | 'changeRole' | 'reset' | 'cancel' | 'request' | 'restore' | 'toggleDomain'>,
-    arg?: unknown,
-    primary = false,
-  ) => (
-    <button
-      type="button"
-      className={primary ? 'btn primary' : 'btn'}
-      data-pilot={action}
-      onClick={() => {
-        if (action === 'preview') setChoices({});
-        if (action === 'join' || action === 'dropScan') setRescan(false);
-        if (action === 'invite') setRole('reader');
-        void pilot(action, arg);
-      }}
-    >
-      {t(guestPilot && s.code && action === 'check' ? 'familyPilot.acceptGuest' : `familyPilot.${action}`)}
-    </button>
-  );
-  const file = (action: 'request' | 'restore' | 'scan' | 'configure') => (
-    <label>
-      {t(`familyPilot.${action}`)}
-      <input
-        type="file"
-        data-pilot={action}
-        accept={action !== 'restore' && action !== 'configure' ? 'image/png' : 'application/json'}
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) void pilot(action, f);
-        }}
-      />
-    </label>
-  );
-  const cancel = (
-    <button className="btn" onClick={() => void pilot('cancel')}>
-      {t('common.cancel')}
-    </button>
-  );
-  const rows = (list: { label?: string; itemId: string; qty: number }[]) =>
+
+  const itemList = (list: { label?: string; itemId: string; qty: number }[]) =>
     list.length ? (
-      list.map((r) => (
-        <div key={r.itemId}>
-          {r.label ?? label(r.itemId)} × {r.qty}
-        </div>
-      ))
+      <div className="fs-simple-list">
+        {list.map((r) => (
+          <div key={r.itemId} className="fs-simple-row">
+            <span>{r.label ?? itemLabel(r.itemId)}</span>
+            <strong>× {r.qty}</strong>
+          </div>
+        ))}
+      </div>
     ) : (
-      <p>{t('familyPilot.empty')}</p>
+      <p className="muted">{t('familyPilot.empty')}</p>
     );
+
+  const statusText =
+    status === 'synced' && (s.pending || s.saving)
+      ? t('familyPilot.transferring')
+      : status === 'epoch-changed'
+        ? t('familyPilot.epochChangedShort')
+        : t(`familyPilot.${status}`);
+
   return (
-    <>
-      <button className="btn" data-pilot="open" onClick={() => setOpen(true)}>
-        {t('familyPilot.title')}
-      </button>
-      {open && (
-        <Modal label={t('familyPilot.title')} onClose={close}>
-          <div className="modal family-connection">
-            <header>
-              <h2>{t('familyPilot.title')}</h2>
-              <Done close={close} />
-            </header>
-            <div className="family-body">
-              <p className="muted">
-                {t(
-                  regularFamily
-                    ? 'familyPilot.regularIntro'
-                    : guestPilot
-                      ? 'familyPilot.guestIntro'
-                      : cloudPilot
-                        ? 'familyPilot.cloudIntro'
-                        : 'familyPilot.intro',
-                )}
+    <div className="family-body fs-root">
+      {s.error && (
+        <div className="fs-alert danger" role="alert">
+          <strong>{t('familyPilot.errorTitle')}</strong>
+          <p>{t('familyPilot.error')}</p>
+        </div>
+      )}
+
+      <fieldset className="fs-fieldset" disabled={s.busy || s.saving}>
+        {/* ── 1. FOCUSED CONFIRMATION: DISCONNECT ─────────────────────────────── */}
+        {flow.view === 'disconnect' && s.exit && (
+          <section className="fs-card fs-flow-card">
+            <div className="fs-card-head">
+              <h4>{t('familyPilot.disconnectTitle')}</h4>
+              <p className="muted">{t('familyPilot.warning')}</p>
+            </div>
+            {['admin-required', 'owner-recovery'].includes(s.exit.remote) && (
+              <div className="fs-callout warn">
+                <p>{t('familyPilot.remaining')}</p>
+              </div>
+            )}
+            <div className="fs-actions">
+              {actionBtn('disconnect', { variant: 'danger' })}
+              <button type="button" className="btn ghost" onClick={() => void pilot('cancel')}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ── 2. FOCUSED CONFIRMATION: RESTORE SEPARATE COPY ──────────────────── */}
+        {flow.view === 'restore' && s.restore && (
+          <section className="fs-card fs-flow-card">
+            <div className="fs-card-head">
+              <h4>{t('familyPilot.restoreTitle')}</h4>
+              <p className="muted">{t('familyPilot.copy')}</p>
+            </div>
+            {itemList(s.restore)}
+            <div className="fs-actions">
+              {actionBtn('acceptCopy', { variant: 'primary' })}
+              <button type="button" className="btn ghost" onClick={() => void pilot('cancel')}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ── 3. STEP 3: FIRST-SYNC PREVIEW ───────────────────────────────────── */}
+        {flow.view === 'firstSync' && s.preview && (
+          <section className="fs-card fs-flow-card">
+            {flow.stepper && <StepperBar kind={flow.stepper} current={flow.step} />}
+            <div className="fs-card-head">
+              <h4>{t('familyPilot.firstSyncTitle')}</h4>
+              <p className="muted">{t('familyPilot.hint')}</p>
+            </div>
+            {s.preview.lines.length === 0 ? (
+              <div className="fs-callout ok">
+                <p>{t('familyPilot.firstSyncClean')}</p>
+              </div>
+            ) : (
+              <div className="fs-merge-list">
+                {s.preview.lines.map((l) => (
+                  <label key={l.itemId} className="fs-merge-row">
+                    <span className="fs-merge-name">{l.label ?? itemLabel(l.itemId)}</span>
+                    <select
+                      disabled={!s.preview?.canWrite || !l.personal}
+                      value={choices[l.itemId] ?? ''}
+                      onChange={(e) => setChoices({ ...choices, [l.itemId]: e.target.value })}
+                    >
+                      <option value="">{t('familyPilot.keep', { qty: l.family })}</option>
+                      {!!l.personal && <option value="personal">{t('familyPilot.personal', { qty: l.personal })}</option>}
+                      {!!l.personal && !!l.family && l.personal + l.family <= 99 && (
+                        <option value="sum">{t('familyPilot.sum', { qty: l.personal + l.family })}</option>
+                      )}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="fs-meta-note">{t('familyPilot.privateOnly', { count: s.preview.privateOnly })}</p>
+            <div className="fs-actions">
+              {actionBtn('confirm', {
+                variant: 'primary',
+                arg: Object.entries(choices)
+                  .filter(([, mode]) => mode)
+                  .map(([itemId, mode]) => ({ itemId, mode })),
+              })}
+              <button type="button" className="btn ghost" onClick={() => void pilot('cancel')}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ── 4. STEP 1 (GUEST): CAMERA SCANNER ───────────────────────────────── */}
+        {flow.view === 'camera' && (
+          <section className="fs-card fs-flow-card">
+            <StepperBar kind="guest" current={1} />
+            <div className="fs-card-head">
+              <h4>{t('familyPilot.cameraTitle')}</h4>
+              <p className="muted">{t('familyPilot.guestIntro')}</p>
+            </div>
+            <InvitationCamera close={() => setCamera(false)} />
+          </section>
+        )}
+
+        {/* ── 5. STEP 2 (GUEST): PROJECT CONSENT AFTER QR SCAN ────────────────── */}
+        {flow.view === 'guestConsent' && (
+          <section className="fs-card fs-flow-card">
+            <StepperBar kind="guest" current={2} />
+            <div className="fs-card-head">
+              <h4>{t('familyPilot.confirmProjectTitle')}</h4>
+              <p className="muted">{t('familyPilot.consent')}</p>
+            </div>
+            {s.project && (
+              <div className="fs-project-badge">
+                <span className="muted">{t('familyPilot.projectLabel')}</span>
+                <strong>{s.project}</strong>
+              </div>
+            )}
+            <PrivacySummary />
+            <div className="fs-actions">
+              {actionBtn('join', { variant: 'primary' })}
+              {actionBtn('dropScan', { variant: 'ghost' })}
+            </div>
+          </section>
+        )}
+
+        {/* ── 6. STEP 1 (OWNER): CONFIRM LOADED WEB CONFIG ────────────────────── */}
+        {flow.view === 'ownerConfirm' && (
+          <section className="fs-card fs-flow-card">
+            <StepperBar kind="owner" current={1} />
+            <div className="fs-card-head">
+              <h4>{t('familyPilot.confirmProjectTitle')}</h4>
+              <p className="muted">{t('familyPilot.ownerConfirmHint')}</p>
+            </div>
+            {s.project && (
+              <div className="fs-project-badge">
+                <span className="muted">{t('familyPilot.projectLabel')}</span>
+                <strong>{s.project}</strong>
+              </div>
+            )}
+            <PrivacySummary />
+            <div className="fs-actions">
+              {actionBtn('enroll', { variant: 'primary' })}
+              {actionBtn('clearProject', { variant: 'ghost' })}
+            </div>
+          </section>
+        )}
+
+        {/* ── 7. STEP 2 (OWNER): WAIT FOR TERMINAL --cloud-admin ──────────────── */}
+        {flow.view === 'ownerWait' && s.uid && (
+          <section className="fs-card fs-flow-card">
+            <StepperBar kind="owner" current={2} />
+            <div className="fs-card-head">
+              <h4>{t('familyPilot.ownerWaitTitle')}</h4>
+              {s.project && <span className="fs-pill">{s.project}</span>}
+            </div>
+            <div className="fs-step-instructions">
+              <p className="muted">{t('familyPilot.cloudOwner')}</p>
+              {uidDisplay(s.uid)}
+            </div>
+            <div className="fs-actions">
+              {actionBtn('check', { variant: 'primary' })}
+              {actionBtn('exit', { variant: 'ghost', labelKey: 'common.cancel' })}
+            </div>
+          </section>
+        )}
+
+        {/* ── 8. STEP 2 (GUEST): COMPARE CODE & CONNECT ───────────────────────── */}
+        {flow.view === 'guestWait' && s.uid && s.code && (
+          <section className="fs-card fs-flow-card">
+            <StepperBar kind="guest" current={2} />
+            <div className="fs-card-head">
+              <h4>{t('familyPilot.guestWaitTitle')}</h4>
+              {s.project && <span className="fs-pill">{s.project}</span>}
+            </div>
+            <div className="fs-code-box">
+              <p>
+                <span>{t('familyPilot.compare')}</span>
+                <strong data-pilot="comparison">{s.code}</strong>
               </p>
-              {guestPilot && s.project && <p>{t('familyPilot.destination', { project: s.project })}</p>}
-              {cloudPilot && s.project && <p>{t('familyPilot.verified', { project: s.project })}</p>}
-              <strong role="status" data-status={status} data-pending={s.pending}>
-                {status === 'synced' && (s.pending || s.saving)
-                  ? t('familyPilot.transferring')
-                  : status === 'epoch-changed'
-                    ? t('familyPilot.epochChanged')
-                    : t(`familyPilot.${status}`)}{' '}
-                {s.role && s.role !== status && ' · ' + t(`familyPilot.${s.role}`)}
-              </strong>
-              {s.saving && <p>{t('familyPilot.saving')}</p>}
-              {!!s.pending && <p>{t('familyPilot.pending', { count: s.pending })}</p>}
-              {s.error && <p role="alert">{t('familyPilot.error')}</p>}
-              <fieldset disabled={s.busy || s.saving}>
-                {s.exit ? (
+            </div>
+            <ol className="fs-micro-steps">
+              <li>{t('familyPilot.guestStepAdmin')}</li>
+              <li>{t('familyPilot.guestStepHere')}</li>
+            </ol>
+            <div className="fs-actions">
+              {actionBtn('check', { variant: 'primary', arg: s.code })}
+              {!rescan && (
+                <button type="button" className="btn ghost" onClick={() => setRescan(true)}>
+                  {t('familyPilot.rescan')}
+                </button>
+              )}
+              {actionBtn('exit', { variant: 'ghost', labelKey: 'common.cancel' })}
+            </div>
+            {rescan && (
+              <div className="fs-rescan-bar">
+                <button type="button" className="btn" data-pilot="camera" onClick={() => setCamera(true)}>
+                  {t('familyPilot.camera')}
+                </button>
+                {fileBtn('scan', 'default')}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ── 9. LEGACY / EMULATOR WAIT (DEV / CLOUD PILOT) ───────────────────── */}
+        {flow.view === 'legacyWait' && s.uid && (
+          <section className="fs-card fs-flow-card">
+            <StepperBar kind="owner" current={2} />
+            <div className="fs-card-head">
+              <h4>{t('familyPilot.waiting')}</h4>
+              {cloudPilot && s.project && <span className="fs-pill">{t('familyPilot.verified', { project: s.project })}</span>}
+            </div>
+            <p className="muted">{t(cloudPilot ? 'familyPilot.cloudOwner' : 'familyPilot.owner')}</p>
+            {uidDisplay(s.uid)}
+            {s.code ? (
+              <div className="fs-code-box">
+                <p>
+                  <span>{t('familyPilot.compare')}</span>
+                  <strong data-pilot="comparison">{s.code}</strong>
+                </p>
+              </div>
+            ) : (
+              <div>{fileBtn('request', 'default')}</div>
+            )}
+            <div className="fs-actions">
+              {actionBtn('check', { variant: 'primary' })}
+              {actionBtn('exit', { variant: 'ghost', labelKey: 'common.cancel' })}
+            </div>
+          </section>
+        )}
+
+        {/* ── 10. STEP 3 READY: APPROVED, OPEN FIRST-SYNC PREVIEW ─────────────── */}
+        {flow.view === 'approvedReady' && s.role && (
+          <section className="fs-card fs-flow-card">
+            {flow.stepper && <StepperBar kind={flow.stepper} current={3} />}
+            <div className="fs-approved-banner">
+              <span className="fs-check-circle" aria-hidden>
+                ✓
+              </span>
+              <div>
+                <h4>{t('familyPilot.approvedTitle')}</h4>
+                <p className="muted">{t('familyPilot.approvedHint', { role: t(`familyPilot.${s.role}`) })}</p>
+              </div>
+            </div>
+            <div className="fs-actions">
+              {actionBtn('preview', { variant: 'primary' })}
+              {actionBtn('exit', { variant: 'ghost' })}
+            </div>
+          </section>
+        )}
+
+        {/* ── 11. BLOCKED / REVOKED BEFORE JOINING ────────────────────────────── */}
+        {flow.view === 'blocked' && s.uid && (
+          <section className="fs-card fs-flow-card">
+            <div className="fs-hero">
+              <span className="fs-dot danger" aria-hidden />
+              <div className="fs-hero-text">
+                <strong role="status" data-status={status} data-pending={s.pending}>
+                  {statusText}
+                </strong>
+                {s.project && <span className="muted">{s.project}</span>}
+              </div>
+            </div>
+            {uidDisplay(s.uid)}
+            <div className="fs-actions">{actionBtn('exit', { variant: 'danger' })}</div>
+          </section>
+        )}
+
+        {/* ── 12. START SCREEN (NOT CONNECTED) ────────────────────────────────── */}
+        {flow.view === 'start' && (
+          <>
+            <div className="fs-hero fs-hero-idle">
+              <span className="fs-hero-icon" aria-hidden>
+                <Icon name="sync" />
+              </span>
+              <div className="fs-hero-text">
+                <strong role="status" data-status={status} data-pending={s.pending}>
+                  {t('familyPilot.idle')}
+                </strong>
+                <span className="muted">
+                  {t(
+                    regularFamily
+                      ? 'familyPilot.startIntro'
+                      : guestPilot
+                        ? 'familyPilot.guestIntro'
+                        : cloudPilot
+                          ? 'familyPilot.cloudIntro'
+                          : 'familyPilot.intro',
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {guestPilot ? (
+              <div className={`fs-choice-grid ${regularFamily ? 'two' : 'one'}`}>
+                <section className="fs-choice-card featured">
+                  <div className="fs-choice-icon" aria-hidden>
+                    <Icon name="wappQr" />
+                  </div>
+                  <h4>{t('familyPilot.joinHouseholdTitle')}</h4>
+                  <p className="muted">{t('familyPilot.joinHouseholdHint')}</p>
+                  <div className="fs-choice-actions">
+                    <button type="button" className="btn primary" data-pilot="camera" onClick={() => setCamera(true)}>
+                      {t('familyPilot.camera')}
+                    </button>
+                    {fileBtn('scan', 'ghost')}
+                  </div>
+                </section>
+
+                {regularFamily && (
+                  <section className="fs-choice-card">
+                    <div className="fs-choice-icon" aria-hidden>
+                      <Icon name="gear" />
+                    </div>
+                    <h4>{t('familyPilot.first')}</h4>
+                    <p className="muted">{t('familyPilot.ownerHintShort')}</p>
+                    <div className="fs-choice-actions">{fileBtn('configure', 'default')}</div>
+                  </section>
+                )}
+              </div>
+            ) : (
+              <section className="fs-card fs-flow-card">
+                {s.remote && s.remote !== 'inactive' && <p className="muted">{t('familyPilot.remaining')}</p>}
+                {cloudPilot && !s.project ? (
                   <>
-                    <p>{t('familyPilot.warning')}</p>
-                    {['admin-required', 'owner-recovery'].includes(s.exit.remote) && <p>{t('familyPilot.remaining')}</p>}
-                    {button('disconnect')}
-                    {cancel}
-                  </>
-                ) : s.restore ? (
-                  <>
-                    {rows(s.restore)}
-                    {button('acceptCopy')}
-                    {cancel}
-                  </>
-                ) : s.preview ? (
-                  <>
-                    <p>{t('familyPilot.hint')}</p>
-                    {s.preview.lines.length === 0 && <p>{t('familyPilot.empty')}</p>}
-                    {s.preview.lines.map((l) => (
-                      <label key={l.itemId}>
-                        {l.label ?? label(l.itemId)}
-                        <select
-                          disabled={!s.preview?.canWrite || !l.personal}
-                          value={choices[l.itemId] ?? ''}
-                          onChange={(e) => setChoices({ ...choices, [l.itemId]: e.target.value })}
-                        >
-                          <option value="">{t('familyPilot.keep', { qty: l.family })}</option>
-                          {!!l.personal && <option value="personal">{t('familyPilot.personal', { qty: l.personal })}</option>}
-                          {!!l.personal && !!l.family && l.personal + l.family <= 99 && (
-                            <option value="sum">{t('familyPilot.sum', { qty: l.personal + l.family })}</option>
-                          )}
-                        </select>
-                      </label>
-                    ))}
-                    <p>{t('familyPilot.privateOnly', { count: s.preview.privateOnly })}</p>
-                    {button(
-                      'confirm',
-                      Object.entries(choices)
-                        .filter(([, mode]) => mode)
-                        .map(([itemId, mode]) => ({ itemId, mode })),
-                      true,
-                    )}
-                    {cancel}
+                    <label className="fs-input-field">
+                      <span>{t('familyPilot.project')}</span>
+                      <input
+                        data-pilot="project"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        maxLength={30}
+                        value={project}
+                        onChange={(e) => setProject(e.target.value)}
+                      />
+                    </label>
+                    <div className="fs-actions">{actionBtn('validate', { variant: 'primary', arg: project.trim() })}</div>
                   </>
                 ) : (
-                  <>
-                    {guestPilot && !s.role && !s.joined && !s.blocked ? (
-                      <>
-                        {regularFamily && s.ownerSetup && !s.uid ? (
-                          <section>
-                            {privacyNotice}
-                            {button('enroll', undefined, true)}
-                            {button('clearProject')}
-                          </section>
-                        ) : camera ? (
-                          <InvitationCamera close={() => setCamera(false)} />
-                        ) : s.scanned ? (
-                          <section>
-                            <p>{t('familyPilot.consent')}</p>
-                            {privacyNotice}
-                            {button('join', undefined, true)}
-                            {button('dropScan')}
-                          </section>
-                        ) : (
-                          <>
-                            {regularFamily && !s.uid && (
-                              <details>
-                                <summary>{t('familyPilot.first')}</summary>
-                                <p>{t('familyPilot.ownerHint')}</p>
-                                {file('configure')}
-                              </details>
-                            )}
-                            {regularFamily && s.ownerSetup && s.uid && !s.code && (
-                              <section>
-                                <p>{t('familyPilot.cloudOwner')}</p>
-                                {uidDisplay(s.uid)}
-                              </section>
-                            )}
-                            {s.code && (
-                              <section>
-                                <p>
-                                  {t('familyPilot.compare')} <strong data-pilot="comparison">{s.code}</strong>
-                                </p>
-                                <p>{t('familyPilot.guestWait')}</p>
-                              </section>
-                            )}
-                            {s.uid && button('check', s.code, true)}
-                            {s.code && !rescan ? (
-                              <button className="btn" type="button" onClick={() => setRescan(true)}>
-                                {t('familyPilot.rescan')}
-                              </button>
-                            ) : (
-                              <>
-                                <button className="btn" type="button" data-pilot="camera" onClick={() => setCamera(true)}>
-                                  {t('familyPilot.camera')}
-                                </button>
-                                {file('scan')}
-                              </>
-                            )}
-                          </>
-                        )}
-                        {s.uid && button('exit')}
-                      </>
-                    ) : !s.uid ? (
-                      <>
-                        {s.remote && s.remote !== 'inactive' && <p>{t('familyPilot.remaining')}</p>}
-                        {cloudPilot && !s.project ? (
-                          <>
-                            <label>
-                              {t('familyPilot.project')}
-                              <input
-                                data-pilot="project"
-                                autoCapitalize="none"
-                                spellCheck={false}
-                                maxLength={30}
-                                value={project}
-                                onChange={(e) => setProject(e.target.value)}
-                              />
-                            </label>
-                            {button('validate', project.trim(), true)}
-                          </>
-                        ) : (
-                          button('enroll', undefined, true)
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {!s.role && !s.blocked && (
-                          <>
-                            <p>{t(cloudPilot ? 'familyPilot.cloudOwner' : 'familyPilot.owner')}</p>
-                            <code>{s.uid}</code>
-                            {s.code ? (
-                              <p>
-                                {t('familyPilot.compare')} <strong>{s.code}</strong>
-                              </p>
-                            ) : (
-                              file('request')
-                            )}
-                            {button('check')}
-                          </>
-                        )}
-                        {s.role && !s.joined && button('preview', undefined, true)}
-                        {s.joined && (
-                          <>
-                            <strong>{t(s.active ? 'familyPilot.active' : 'familyPilot.personalActive')}</strong>
-                            {button(s.active ? 'private' : 'family')}
-                            {s.conflicts?.map((c) => (
-                              <section key={c.id}>
-                                <strong>{c.label ?? label(c.id)}</strong>
-                                <p>{t('familyPilot.diff', { local: c.local, remote: c.remote })}</p>
-                                {button('discard', c.id)}
-                              </section>
-                            ))}
-                            {button('backup')}
-                          </>
-                        )}
-                        {status === 'epoch-changed' && button('reconnectEpoch', undefined, true)}
-                        {s.role && (
-                          <details>
-                            <summary>{t('familyPilot.identifier')}</summary>
-                            {uidDisplay(s.uid)}
-                          </details>
-                        )}
-                        {s.role && s.diagnostics && (
-                          <details>
-                            <summary>{t('familyPilot.diagnostics')}</summary>
-                            <p className="family-diag">
-                              {t('familyPilot.diagEpoch', {
-                                epoch: s.diagnostics.epoch,
-                                active: s.diagnostics.active,
-                                tombstones: s.diagnostics.tombstones,
-                              })}
-                            </p>
-                            <p className="muted">{t('familyPilot.tombstoneHint')}</p>
-                          </details>
-                        )}
-                        {s.role && (
-                          <details>
-                            <summary>{t('familyPilot.areasTitle')}</summary>
-                            <p className="muted">{t('familyPilot.areasHint')}</p>
-                            <div className="family-areas">
-                              {SYNC_DOMAINS.map((dom) => {
-                                const enabled = dom === 'shopping' || (s.enabledDomains ?? ['shopping']).includes(dom);
-                                const canToggle = s.role === 'admin' && dom !== 'shopping';
-                                return (
-                                  <div key={dom} className="family-area-row">
-                                    <span>{t(`familyPilot.areas.${dom}`)}</span>
-                                    {canToggle ? (
-                                      <button
-                                        type="button"
-                                        className={`btn small${enabled ? ' primary' : ''}`}
-                                        aria-pressed={enabled}
-                                        data-pilot={`domain-${dom}`}
-                                        onClick={() => void pilot('toggleDomain', dom)}
-                                      >
-                                        {t(enabled ? 'familyPilot.areaOn' : 'familyPilot.areaOff')}
-                                      </button>
-                                    ) : (
-                                      <strong className="muted">{t(enabled ? 'familyPilot.areaOn' : 'familyPilot.areaOff')}</strong>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                            <p className="muted">{t('familyPilot.areasExcluded')}</p>
-                          </details>
-                        )}
-                        {s.role === 'admin' && !s.qr && (
-                          <>
-                            {s.devices ? (
-                              <section>
-                                {s.devices.length === 0 && <p>{t('familyPilot.noDevices')}</p>}
-                                {s.devices.map((d) => (
-                                  <section key={d.uid}>
-                                    <code>{d.uid}</code>
-                                    <strong>{t(`familyPilot.${d.role}`)}</strong>
-                                    {confirmId === d.uid ? (
-                                      <>
-                                        <p>{t('familyPilot.revokeWarning')}</p>
-                                        <button
-                                          className="btn"
-                                          type="button"
-                                          data-pilot="revoke"
-                                          onClick={() => {
-                                            setConfirmId('');
-                                            void pilot('revoke', d.uid);
-                                          }}
-                                        >
-                                          {t('familyPilot.revoke')}
-                                        </button>
-                                        <button type="button" className="btn" onClick={() => setConfirmId('')}>
-                                          {t('common.cancel')}
-                                        </button>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <button
-                                          type="button"
-                                          className="btn"
-                                          data-pilot="changeRole"
-                                          onClick={() =>
-                                            void pilot('changeRole', { uid: d.uid, role: d.role === 'reader' ? 'editor' : 'reader' })
-                                          }
-                                        >
-                                          {t(d.role === 'reader' ? 'familyPilot.allowWrite' : 'familyPilot.readOnly')}
-                                        </button>
-                                        <button type="button" className="btn" data-pilot="askRevoke" onClick={() => setConfirmId(d.uid)}>
-                                          {t('familyPilot.revoke')}
-                                        </button>
-                                      </>
-                                    )}
-                                  </section>
-                                ))}
-                                {button('hideDevices')}
-                              </section>
-                            ) : (
-                              button('devices')
-                            )}
-                          </>
-                        )}
-                        {s.role === 'admin' &&
-                          (!s.qr ? (
-                            button('invite')
-                          ) : (
-                            <section>
-                              {(regularFamily || cloudPilot) && <p>{t('familyPilot.share')}</p>}
-                              <a href={s.qr} download="homewally-invite.png">
-                                <img src={s.qr} alt={t('familyPilot.qr')} />
-                                {t('familyPilot.qr')}
-                              </a>
-                              {s.approval ? (
-                                <>
-                                  <p>
-                                    {t('familyPilot.compare')} <strong>{s.approval}</strong>
-                                  </p>
-                                  <select aria-label={t('familyPilot.approve')} value={role} onChange={(e) => setRole(e.target.value)}>
-                                    <option value="reader">{t('familyPilot.reader')}</option>
-                                    <option value="editor">{t('familyPilot.editor')}</option>
-                                  </select>
-                                  {button('approve', { role, code: s.approval })}
-                                </>
-                              ) : (
-                                button('inspect')
-                              )}
-                              {button('cancelInvite')}
-                            </section>
-                          ))}
-                        {button('exit')}
-                      </>
-                    )}
-                    {!camera && file('restore')}
-                    {s.copy && (
-                      <section>
-                        <strong>{t('familyPilot.copy')}</strong>
-                        {rows(s.copy)}
-                      </section>
-                    )}
-                  </>
+                  <div className="fs-actions">{actionBtn('enroll', { variant: 'primary' })}</div>
                 )}
-              </fieldset>
-            </div>
-          </div>
-        </Modal>
-      )}
-    </>
+              </section>
+            )}
+
+            <details className="fs-details">
+              <summary>{t('familyPilot.moreInfoTitle')}</summary>
+              <div className="fs-details-body">
+                <p className="muted">{t('familyPilot.privacyNote')}</p>
+                <p className="muted">{t('familyPilot.costNote')}</p>
+                <div className="fs-inline-row">{fileBtn('restore', 'ghost')}</div>
+              </div>
+            </details>
+          </>
+        )}
+
+        {/* ── 13. CONNECTED EVERYDAY DASHBOARD ────────────────────────────────── */}
+        {flow.view === 'connected' && (
+          <>
+            <section className="fs-hero">
+              <span className={`fs-dot ${tone}`} aria-hidden />
+              <div className="fs-hero-text">
+                <strong role="status" data-status={status} data-pending={s.pending}>
+                  {statusText}
+                </strong>
+                <div className="fs-hero-pills">
+                  {s.role && <span className="fs-pill accent">{t(`familyPilot.${s.role}`)}</span>}
+                  {s.project && <span className="fs-pill">{s.project}</span>}
+                  {s.saving && <span className="fs-pill">{t('familyPilot.saving')}</span>}
+                  {!!s.pending && <span className="fs-pill">{t('familyPilot.pending', { count: s.pending })}</span>}
+                </div>
+              </div>
+            </section>
+
+            {/* Actionable banners — shown ONLY when user action is actually needed */}
+            {status === 'epoch-changed' && (
+              <section className="fs-callout warn">
+                <p>{t('familyPilot.epochChanged')}</p>
+                <div className="fs-actions">{actionBtn('reconnectEpoch', { variant: 'primary' })}</div>
+              </section>
+            )}
+
+            {!!s.conflicts?.length && (
+              <section className="fs-callout warn">
+                <strong>{t('familyPilot.conflict')}</strong>
+                {s.conflicts.map((c) => (
+                  <div key={c.id} className="fs-conflict-row">
+                    <div>
+                      <strong>{c.label ?? itemLabel(c.id)}</strong>
+                      <p className="muted">{t('familyPilot.diff', { local: c.local, remote: c.remote })}</p>
+                    </div>
+                    {actionBtn('discard', { arg: c.id })}
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {/* Admin: Invite & Device Management */}
+            {s.role === 'admin' && (
+              <Group title={t('familyPilot.devicesGroup')}>
+                {s.qr ? (
+                  <section className="fs-card fs-flow-card">
+                    <StepperBar kind="invite" current={s.approval ? 2 : 1} />
+                    <div className="fs-invite-layout">
+                      <div className="fs-qr-col">
+                        <a className="fs-qr-frame" href={s.qr} download="homewally-invite.png">
+                          <img src={s.qr} alt={t('familyPilot.qr')} />
+                        </a>
+                        <a className="fs-qr-link" href={s.qr} download="homewally-invite.png">
+                          {t('familyPilot.qr')}
+                        </a>
+                      </div>
+                      <div className="fs-invite-info">
+                        {s.approval ? (
+                          <>
+                            <h4>{t('familyPilot.inviteApproveTitle')}</h4>
+                            <div className="fs-code-box">
+                              <p>
+                                <span>{t('familyPilot.compare')}</span>
+                                <strong data-pilot="comparison">{s.approval}</strong>
+                              </p>
+                            </div>
+                            <label className="fs-input-field">
+                              <span>{t('familyPilot.roleLabel')}</span>
+                              <select aria-label={t('familyPilot.approve')} value={role} onChange={(e) => setRole(e.target.value)}>
+                                <option value="reader">{t('familyPilot.reader')}</option>
+                                <option value="editor">{t('familyPilot.editor')}</option>
+                              </select>
+                            </label>
+                            <div className="fs-actions">
+                              {actionBtn('approve', { variant: 'primary', arg: { role, code: s.approval } })}
+                              {actionBtn('cancelInvite', { variant: 'ghost' })}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <h4>{t('familyPilot.inviteScanTitle')}</h4>
+                            <p className="muted">{t('familyPilot.share')}</p>
+                            <p className="muted">{t('familyPilot.inviteNextHint')}</p>
+                            <div className="fs-actions">
+                              {actionBtn('inspect', { variant: 'primary' })}
+                              {actionBtn('cancelInvite', { variant: 'ghost' })}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                ) : (
+                  <div className="set-card">
+                    <Row label={t('familyPilot.inviteRowTitle')} hint={t('familyPilot.inviteRowHint')}>
+                      {actionBtn('invite', { variant: 'primary' })}
+                    </Row>
+                    <Row label={t('familyPilot.devicesRowTitle')} hint={t('familyPilot.devicesRowHint')}>
+                      {s.devices ? actionBtn('hideDevices', { variant: 'ghost' }) : actionBtn('devices')}
+                    </Row>
+                    {s.devices && (
+                      <div className="fs-device-list">
+                        {s.devices.length === 0 ? (
+                          <p className="muted">{t('familyPilot.noDevices')}</p>
+                        ) : (
+                          s.devices.map((d) => (
+                            <section key={d.uid} className="fs-device-item">
+                              <div className="fs-device-meta">
+                                <code>{d.uid}</code>
+                                <span className="fs-pill">{t(`familyPilot.${d.role}`)}</span>
+                              </div>
+                              {confirmId === d.uid ? (
+                                <div className="fs-device-confirm">
+                                  <p className="muted">{t('familyPilot.revokeWarning')}</p>
+                                  <div className="fs-actions">
+                                    <button
+                                      className="btn danger small"
+                                      type="button"
+                                      data-pilot="revoke"
+                                      onClick={() => {
+                                        setConfirmId('');
+                                        void pilot('revoke', d.uid);
+                                      }}
+                                    >
+                                      {t('familyPilot.revoke')}
+                                    </button>
+                                    <button type="button" className="btn ghost small" onClick={() => setConfirmId('')}>
+                                      {t('common.cancel')}
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="fs-device-actions">
+                                  <button
+                                    type="button"
+                                    className="btn small"
+                                    data-pilot="changeRole"
+                                    onClick={() =>
+                                      void pilot('changeRole', { uid: d.uid, role: d.role === 'reader' ? 'editor' : 'reader' })
+                                    }
+                                  >
+                                    {t(d.role === 'reader' ? 'familyPilot.allowWrite' : 'familyPilot.readOnly')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn ghost small"
+                                    data-pilot="askRevoke"
+                                    onClick={() => setConfirmId(d.uid)}
+                                  >
+                                    {t('familyPilot.revoke')}
+                                  </button>
+                                </div>
+                              )}
+                            </section>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </Group>
+            )}
+
+            {/* Shared family areas */}
+            {s.role && (
+              <Group title={t('familyPilot.areasTitle')} note={t('familyPilot.areasExcluded')}>
+                <div className="set-card">
+                  {SYNC_DOMAINS.map((dom) => {
+                    const enabled = dom === 'shopping' || (s.enabledDomains ?? ['shopping']).includes(dom);
+                    const canToggle = s.role === 'admin' && dom !== 'shopping';
+                    return (
+                      <Row key={dom} label={t(`familyPilot.areas.${dom}`)}>
+                        {canToggle ? (
+                          <button
+                            type="button"
+                            className={`fs-toggle-pill ${enabled ? 'on' : ''}`}
+                            aria-pressed={enabled}
+                            data-pilot={`domain-${dom}`}
+                            onClick={() => void pilot('toggleDomain', dom)}
+                          >
+                            {t(enabled ? 'familyPilot.areaOn' : 'familyPilot.areaOff')}
+                          </button>
+                        ) : (
+                          <span className={`fs-pill ${enabled ? 'accent' : ''}`}>
+                            {t(enabled ? 'familyPilot.areaOn' : 'familyPilot.areaOff')}
+                          </span>
+                        )}
+                      </Row>
+                    );
+                  })}
+                </div>
+              </Group>
+            )}
+
+            {/* Compact backup row + collapsed advanced details + clean disconnect */}
+            <Group title={t('familyPilot.advancedGroup')}>
+              <div className="set-card">
+                <Row label={t('familyPilot.listBackupTitle')} hint={t('familyPilot.listBackupHint')}>
+                  {actionBtn('backup')}
+                  {fileBtn('restore', 'ghost')}
+                </Row>
+                <Row label={t('familyPilot.exit')} hint={t('familyPilot.exitShortHint')}>
+                  {actionBtn('exit', { variant: 'danger' })}
+                </Row>
+              </div>
+
+              {s.copy && (
+                <section className="fs-card">
+                  <strong>{t('familyPilot.copy')}</strong>
+                  {itemList(s.copy)}
+                </section>
+              )}
+
+              <details className="fs-details">
+                <summary>{t('familyPilot.techDetailsTitle')}</summary>
+                <div className="fs-details-body">
+                  {s.uid && (
+                    <div className="fs-detail-block">
+                      <span className="fs-detail-label">{t('familyPilot.identifier')}</span>
+                      {uidDisplay(s.uid)}
+                    </div>
+                  )}
+                  {s.diagnostics && (
+                    <div className="fs-detail-block">
+                      <span className="fs-detail-label">{t('familyPilot.diagnostics')}</span>
+                      <p className="fs-diag">
+                        {t('familyPilot.diagEpoch', {
+                          epoch: s.diagnostics.epoch,
+                          active: s.diagnostics.active,
+                          tombstones: s.diagnostics.tombstones,
+                        })}
+                      </p>
+                      <p className="muted">{t('familyPilot.tombstoneHint')}</p>
+                    </div>
+                  )}
+                  <div className="fs-detail-block">
+                    <span className="fs-detail-label">{t('familyPilot.privacyTitle')}</span>
+                    <p className="muted">{t('familyPilot.privacyNote')}</p>
+                    <p className="muted">{t('familyPilot.costNote')}</p>
+                  </div>
+                </div>
+              </details>
+            </Group>
+          </>
+        )}
+
+        {/* Show loaded separate copy on non-connected screens too if present */}
+        {flow.view !== 'connected' && flow.view !== 'restore' && s.copy && (
+          <section className="fs-card">
+            <strong>{t('familyPilot.copy')}</strong>
+            {itemList(s.copy)}
+          </section>
+        )}
+      </fieldset>
+    </div>
   );
 }

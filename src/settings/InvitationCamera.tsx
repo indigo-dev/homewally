@@ -79,10 +79,12 @@ export function InvitationCamera({ close }: { close: () => void }) {
     };
   }, []);
   return (
-    <section>
+    <section className="fs-camera-box">
       {failed ? (
         <>
-          <p role="alert">{t('familyPilot.cameraError')}</p>
+          <p role="alert" className="fs-alert danger">
+            {t('familyPilot.cameraError')}
+          </p>
           {platform === 'android' && (
             <button type="button" className="btn" onClick={() => void openAndroidSettings('app').catch(() => {})}>
               {t('voice.openAppSettings')}
@@ -92,9 +94,11 @@ export function InvitationCamera({ close }: { close: () => void }) {
       ) : (
         <video ref={ref} muted playsInline aria-label={t('familyPilot.camera')} />
       )}
-      <button type="button" className="btn" onClick={close}>
-        {t('common.cancel')}
-      </button>
+      <div className="fs-actions">
+        <button type="button" className="btn ghost" onClick={close}>
+          {t('common.cancel')}
+        </button>
+      </div>
     </section>
   );
 }

@@ -64,9 +64,9 @@ Prüfe die angezeigten Schritte und bestätige mit `APPLY`. Der Assistent führt
 
 > **Empfehlung zur Rollenwahl:** Richte als **Admin-Gerät** ein **persönliches Gerät** (z. B. dein Smartphone oder deinen PC) ein – nicht das gemeinsam genutzte Wand-Tablet. Das Wand-Tablet koppelst du in Schritt 6 einfach als normales Gerät mit der Rolle **Bearbeiten**, damit niemand versehentlich Geräte verwaltet oder entzieht. Falls du die Admin-Rolle später wechseln möchtest, geht das jederzeit über [Admin-Wiederherstellung (`--cloud-recover`)](#admin-wiederherstellung-bei-geräteverlust).
 
-1. Öffne HomeWally auf deinem persönlichen Hauptgerät unter **Einstellungen → Familie → Familienverbindung**.
-2. Klappe **Erstes Gerät einrichten** auf und wähle die gespeicherte Datei `homewally-web-config.json`.
-3. Prüfe die angezeigte **Projekt-ID** sowie die **Datenschutz- & Kostenhinweise** und tippe auf **Gerät einrichten**.
+1. Öffne HomeWally auf deinem persönlichen Hauptgerät unter **Einstellungen → Gerät & Daten → Familienverbindung**.
+2. Wähle auf der Karte **Erstes Gerät einrichten** die gespeicherte Datei `homewally-web-config.json`.
+3. Prüfe die angezeigte **Projekt-ID** sowie die **Datenschutz- & Kostenhinweise** und tippe auf **Gerät anmelden & ID erzeugen**.
 4. Kopiere die angezeigte **Geräte-ID** (Knopf **ID kopieren**) und gib das Gerät im Terminal frei:
 
 ```powershell
@@ -80,9 +80,9 @@ npm.cmd run backend:setup -- --cloud-admin --project PROJEKT_ID --number PROJEKT
 
 Für das zweite Gerät (z. B. Wand-Tablet oder Smartphone) sind **weder Node.js noch eine Firebase-Anmeldung** erforderlich:
 
-1. Am Admin-Gerät unter **Einstellungen → Familie → Familienverbindung → Gerät einladen** wählen. Der QR-Code ist einmalig und 10 Minuten gültig.
-2. Am zweiten Gerät unter **Einstellungen → Familie → Familienverbindung** **QR-Code mit Kamera scannen** (oder **Einladung als PNG öffnen**) wählen.
-3. Projekt-ID sowie Datenschutz-/Kostenhinweis prüfen und **Projekt bestätigen und Zugriff anfragen** tippen.
+1. Am Admin-Gerät unter **Einstellungen → Gerät & Daten → Familienverbindung → Gerät einladen** wählen. Der QR-Code ist einmalig und 10 Minuten gültig.
+2. Am zweiten Gerät unter **Einstellungen → Gerät & Daten → Familienverbindung** **QR-Code scannen** (oder **Einladung als PNG wählen**) tippen.
+3. Projekt-ID sowie Datenschutz-/Kostenhinweis prüfen und **Bestätigen & Zugriff anfragen** tippen.
 4. Am Admin-Gerät **Anfrage prüfen** tippen und den **10-stelligen Prüfwert** Zeichen für Zeichen auf beiden Geräten vergleichen. Bei Abweichung sofort **Einladung zurückziehen**.
 5. Rolle wählen (**Nur lesen** als Standard oder **Bearbeiten**) und **Prüfwert stimmt – freigeben** wählen.
 6. Am zweiten Gerät **Prüfwert stimmt – verbinden** tippen und den Erstabgleich bestätigen.
@@ -93,10 +93,10 @@ Für das zweite Gerät (z. B. Wand-Tablet oder Smartphone) sind **weder Node.js 
 
 Voraussetzung ist ein eigenes vorbereitetes Firebase-Projekt mit anonymer Anmeldung, passender Web-App und aktueller [Regelvorlage](../backends/firebase/firestore.rules). Die Web-App braucht HTTPS; die Demo bleibt immer getrennt.
 
-1. Öffne **Einstellungen → Familie → Familienverbindung → Erstes Gerät einrichten** und lade die 3-Feld-Datei `homewally-web-config.json` (`projectId`, `appId`, `apiKey`). Verwende niemals eine Dienstkontodatei.
+1. Öffne **Einstellungen → Gerät & Daten → Familienverbindung → Erstes Gerät einrichten** und lade die 3-Feld-Datei `homewally-web-config.json` (`projectId`, `appId`, `apiKey`). Verwende niemals eine Dienstkontodatei.
 2. Vergleiche die Geräte-ID mit dem Gerät in deiner Hand und gib sie mit `npm.cmd run backend:setup -- --cloud-admin --project PROJEKT_ID --number PROJEKTNUMMER --app-id WEB_APP_ID --region europe-west3` (alternativ `npm.cmd run family:cloud -- PROJEKT_ID PROJEKTNUMMER WEB_APP_ID --admin`) frei.
 3. Lade weitere Geräte per QR ein. Vergleiche Projekt-ID und 10-stelligen Prüfwert auf beiden Geräten. Unter **Geräte verwalten** kann der Admin Rollen ändern (**Nur lesen** / **Bearbeiten**) oder Geräte nach Bestätigung entziehen.
-4. Über **Private Liste verwenden** wechselst du jederzeit zwischen privater und gemeinsamer Liste; die Verbindung synchronisiert im Hintergrund weiter. Unter **Diagnose & Speicher** siehst du Epoche, aktive Artikel und Löschmarkierungen.
+4. Nach dem Verbinden ist die gemeinsame Familienliste direkt aktiv. Unter **Geräte-ID, Diagnose & Datenschutz** siehst du Epoche, aktive Artikel und Löschmarkierungen; über **Verbindung trennen** kehrst du jederzeit zur unveränderten privaten Liste zurück.
 
 ---
 
@@ -104,7 +104,7 @@ Voraussetzung ist ein eigenes vorbereitetes Firebase-Projekt mit anonymer Anmeld
 
 Geht das einzige Admin-Gerät verloren (Defekt, gelöschtes Browserprofil, Neuinstallation), bleibt der **Google-Projektinhaber** die letzte Vertrauensinstanz:
 
-1. Auf einem neuen Gerät in HomeWally **Einstellungen → Familie → Familienverbindung → Erstes Gerät einrichten** öffnen, `homewally-web-config.json` laden (oder Web-Konfiguration aus den Firebase-Projekteinstellungen als 3-Feld-JSON bereitstellen), **Gerät einrichten** tippen und die **neue Geräte-ID** kopieren.
+1. Auf einem neuen Gerät in HomeWally **Einstellungen → Gerät & Daten → Familienverbindung → Erstes Gerät einrichten** öffnen, `homewally-web-config.json` laden (oder Web-Konfiguration aus den Firebase-Projekteinstellungen als 3-Feld-JSON bereitstellen), **Gerät anmelden & ID erzeugen** tippen und die **neue Geräte-ID** kopieren.
 2. Am Rechner mit Firebase-CLI-Anmeldung ausführen:
 
 ```powershell

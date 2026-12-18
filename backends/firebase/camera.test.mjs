@@ -31,8 +31,7 @@ test('private guest scans local camera frames or PNG and sends nothing before co
     .getByRole('button', { name: /^(Einstellungen|Settings)$/ })
     .first()
     .click();
-  await page.locator('.settings-nav [data-tab="family"]').click();
-  await el('open').click();
+  await page.locator('.settings-nav [data-tab="sync"]').click();
   await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       throw new DOMException('Denied', 'NotAllowedError');
