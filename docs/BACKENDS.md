@@ -20,7 +20,7 @@ Diese Anleitung führt dich **vom komplett leeren Firebase-Projekt bis zur Koppl
 
 1. Öffne die [Firebase Console](https://console.firebase.google.com/) und wähle **Projekt hinzufügen**.
 2. Vergib einen Namen (z. B. `familie-einkauf`), deaktiviere optional Google Analytics und erstelle das Projekt im kostenlosen **Spark-Tarif** (kein Abrechnungskonto verknüpfen).
-3. Öffne **Projekteinstellungen → Allgemein** und notiere die **Projekt-ID** (z. B. `familie-einkauf-12345`) und die numerische **Projektnummer** (z. B. `987654321012`). Der Anzeigename genügt nicht.
+3. Klicke oben links neben **Projektübersicht** auf das Zahnrad (**⚙**) → **Projekteinstellungen → Allgemein** und notiere die **Projekt-ID** (z. B. `familie-einkauf-12345`) und die numerische **Projektnummer** (z. B. `987654321012`). Der Anzeigename genügt nicht.
 
 ### Schritt 2 · Backend-Werkzeuge installieren & anmelden
 
@@ -52,7 +52,7 @@ Prüfe die angezeigten Schritte und bestätige mit `APPLY`. Der Assistent führt
 1. Aktiviert benötigte Google-APIs (`firestore`, `firebaserules`, `identitytoolkit`) – ohne Tarifwechsel.
 2. Registriert die Web-App **HomeWally**.
 3. Aktiviert die **anonyme Geräteanmeldung** (ohne automatische 30-Tage-Löschung).
-   - *Hinweis im Spark-Tarif:* Falls Firebase die erstmalige Aktivierung von Authentication nur über die Konsole erlaubt, hält der Assistent sauber an und nennt genau diesen Schritt (**Firebase Console → Authentication → Erste Schritte → Anonym aktivieren**). Starte danach denselben `--cloud-apply`-Befehl einfach erneut (mit `--app-id APP_ID` aus der Ausgabe) – bereits fertige Schritte werden übersprungen.
+   - *Hinweis im Spark-Tarif:* Falls Firebase die erstmalige Aktivierung von Authentication nur über die Konsole erlaubt, hält der Assistent sauber an und nennt genau diesen Schritt (**Firebase Console → Authentication → Erste Schritte → Anonym aktivieren**) inklusive fertigem Fortsetzungsbefehl. **Ignoriere dabei das Banner „Über Google anmelden wird empfohlen …“** und aktiviere **keine** weiteren Anmeldeanbieter – HomeWally blockiert fremde Anbieter bewusst als Sicherheitsprüfung (`providers`). Starte danach einfach den angezeigten Fortsetzungsbefehl erneut – bereits fertige Schritte werden übersprungen.
 4. Legt die Firestore-Standarddatenbank (Native) in **Frankfurt (`europe-west3`)** an.
 5. Stellt sofort die geprüften, versionierten **Sicherheitsregeln** bereit (zu keinem Zeitpunkt öffentlich lesbar).
 6. Führt den automatischen **Zugriffstest** mit einem temporären anonymen Testkonto aus (Lesen und Selbstfreigabe müssen mit `PERMISSION_DENIED` scheitern; das Testkonto wird danach wieder gelöscht).
@@ -62,7 +62,9 @@ Prüfe die angezeigten Schritte und bestätige mit `APPLY`. Der Assistent führt
 
 ### Schritt 5 · Erstes Admin-Gerät verbinden
 
-1. Öffne HomeWally auf deinem vertrauenswürdigen Hauptgerät unter **Einstellungen → Familie → Familienverbindung**.
+> **Empfehlung zur Rollenwahl:** Richte als **Admin-Gerät** ein **persönliches Gerät** (z. B. dein Smartphone oder deinen PC) ein – nicht das gemeinsam genutzte Wand-Tablet. Das Wand-Tablet koppelst du in Schritt 6 einfach als normales Gerät mit der Rolle **Bearbeiten**, damit niemand versehentlich Geräte verwaltet oder entzieht. Falls du die Admin-Rolle später wechseln möchtest, geht das jederzeit über [Admin-Wiederherstellung (`--cloud-recover`)](#admin-wiederherstellung-bei-geräteverlust).
+
+1. Öffne HomeWally auf deinem persönlichen Hauptgerät unter **Einstellungen → Familie → Familienverbindung**.
 2. Klappe **Erstes Gerät einrichten** auf und wähle die gespeicherte Datei `homewally-web-config.json`.
 3. Prüfe die angezeigte **Projekt-ID** sowie die **Datenschutz- & Kostenhinweise** und tippe auf **Gerät einrichten**.
 4. Kopiere die angezeigte **Geräte-ID** (Knopf **ID kopieren**) und gib das Gerät im Terminal frei:

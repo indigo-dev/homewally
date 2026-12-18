@@ -21,5 +21,6 @@ android/app/src/main/assets/kws/tokens.txt
 android/app/google-services.json
 
 # Generated local family setup and incomplete staging files
+homewally-web-config.json
 backends/firebase/.family-local/
 backends/firebase/.family-stage-*

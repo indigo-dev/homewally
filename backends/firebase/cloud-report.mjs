@@ -123,6 +123,19 @@ export async function liveReport(target, language) {
   return printResult(result, language);
 }
 
+function shellArg(value) {
+  return /\s/.test(value) ? `"${value.replaceAll('"', '\\"')}"` : value;
+}
+
+export function formatSetupCommand(flag, target, { appId, configOut } = {}) {
+  const resolvedAppId = appId || target.appId;
+  const parts = ['npm run backend:setup --', flag, '--project', target.project, '--number', String(target.number)];
+  if (resolvedAppId) parts.push('--app-id', resolvedAppId);
+  if (target.region) parts.push('--region', target.region);
+  if (configOut) parts.push('--config-out', shellArg(configOut));
+  return parts.join(' ');
+}
+
 function printResult(result, language) {
   const t = (pair) => pair[language];
   for (const key of result.checked ?? []) console.log('✓ ' + t(sections[key]));
@@ -210,13 +223,14 @@ export async function applyReport(target, { configOut, dryRun }, language) {
     onStep: (step) => console.log('✓ ' + t(stepLabels[step])),
   });
   if (result.status === 'manual-step-required') {
+    const resumeCmd = formatSetupCommand('--cloud-apply', target, { appId: result.appId, configOut });
     console.log(
       t([
-        'Manueller Konsolenschritt nötig: Öffne in der Firebase Console → Authentication → Erste Schritte → Anonym aktivieren (ohne automatische Kontolöschung). Starte danach diesen Befehl erneut – abgeschlossene Schritte werden übersprungen.',
-        'Manual console step required: Open Firebase Console → Authentication → Get started → Enable Anonymous sign-in (keep auto-delete off). Then re-run this command to resume.',
+        'Manueller Konsolenschritt nötig: Öffne in der Firebase Console → Authentication → Erste Schritte → Anonym aktivieren (ohne automatische Kontolöschung). Ignoriere dabei den Hinweis „Über Google anmelden“ und aktiviere keine weiteren Anbieter. Starte danach diesen Befehl erneut – abgeschlossene Schritte werden übersprungen:',
+        'Manual console step required: Open Firebase Console → Authentication → Get started → Enable Anonymous sign-in (keep auto-delete off). Ignore any "Sign in with Google" recommendation banner and do not enable other providers. Then re-run this command to resume:',
       ]),
     );
-    if (result.appId) console.log(`--app-id ${result.appId}`);
+    console.log(resumeCmd);
     return 2;
   }
   if (result.status === 'blocked') return printResult(result, language);
@@ -235,10 +249,11 @@ export async function applyReport(target, { configOut, dryRun }, language) {
     );
   }
   if (result.status === 'needs-admin') {
+    const adminCmd = formatSetupCommand('--cloud-admin', target, { appId: result.appId });
     console.log(
       t([
-        `Nächster Schritt: Erstes Gerät in HomeWally einrichten und mit --cloud-admin --project ${target.project} --number ${target.number} --app-id ${result.appId} freigeben.`,
-        `Next step: Set up the first device in HomeWally and approve with --cloud-admin --project ${target.project} --number ${target.number} --app-id ${result.appId}.`,
+        `Nächster Schritt: Erstes Admin-Gerät (empfohlen: persönliches Smartphone oder PC; Wand-Tablet später per QR koppeln) in HomeWally einrichten und mit folgendem Befehl freigeben:\n${adminCmd}`,
+        `Next step: Set up the first admin device (recommended: personal phone or PC; pair a wall tablet later via QR) in HomeWally and approve it with:\n${adminCmd}`,
       ]),
     );
   }

@@ -11,6 +11,7 @@ import {
   verifyCloudAccess,
 } from '../backends/firebase/cloud-ops.mjs';
 import { readPermissions } from '../backends/firebase/cloud-inventory.mjs';
+import { formatSetupCommand } from '../backends/firebase/cloud-report.mjs';
 import { classifyRules, currentRulesVersion, denyAllRules, template } from '../backends/firebase/template.mjs';
 
 const TARGET = Object.freeze({
@@ -755,4 +756,27 @@ it('compacts and tears down Milestone 3 domain subcollections cleanly alongside 
   const preview = await teardownCloud(TARGET, { ...mock, dryRun: true });
   expect(preview.subcollections).toContain('epochs/2/domains/todos/records');
   expect(preview.subcollections).toContain('epochs/2/domainCursors');
+});
+
+it('formats copy-pasteable resume and admin setup commands with project, app-id, region, and config-out', () => {
+  const resume = formatSetupCommand(
+    '--cloud-apply',
+    { project: 'demo-proj', number: '123456', region: 'europe-west3' },
+    { appId: '1:123456:web:abc', configOut: 'homewally-web-config.json' },
+  );
+  expect(resume).toBe(
+    'npm run backend:setup -- --cloud-apply --project demo-proj --number 123456 --app-id 1:123456:web:abc --region europe-west3 --config-out homewally-web-config.json',
+  );
+
+  const quoted = formatSetupCommand(
+    '--cloud-apply',
+    { project: 'demo-proj', number: '123456', region: 'europe-west3' },
+    { appId: '1:123456:web:abc', configOut: 'my folder/web config.json' },
+  );
+  expect(quoted).toContain('--config-out "my folder/web config.json"');
+
+  const admin = formatSetupCommand('--cloud-admin', TARGET, { appId: TARGET.appId });
+  expect(admin).toBe(
+    `npm run backend:setup -- --cloud-admin --project ${TARGET.project} --number ${TARGET.number} --app-id ${TARGET.appId} --region ${TARGET.region}`,
+  );
 });
