@@ -222,6 +222,29 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
+    id: 'reminders',
+    module: 'reminders',
+    icon: '🔔',
+    titleKey: 'titles.reminders',
+    items: [
+      {
+        id: 'ask',
+        labelKey: 'settings.voice.commands.reminders.ask.label',
+        exampleKey: 'settings.voice.commands.reminders.ask.example',
+      },
+      {
+        id: 'check',
+        labelKey: 'settings.voice.commands.reminders.check.label',
+        exampleKey: 'settings.voice.commands.reminders.check.example',
+      },
+      {
+        id: 'open',
+        labelKey: 'settings.voice.commands.reminders.open.label',
+        exampleKey: 'settings.voice.commands.reminders.open.example',
+      },
+    ],
+  },
+  {
     id: 'flatshare',
     module: 'flatshare',
     icon: '🔑',

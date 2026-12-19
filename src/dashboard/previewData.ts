@@ -17,6 +17,7 @@ import {
   type CleaningSettings,
   type CleaningState,
 } from '../lib/cleaning';
+import { defaultRemindersState, REMINDER_KIND_COLORS, type RemindersState } from '../lib/reminders';
 import { defaultFlatshareState, type FlatshareState } from '../lib/flatshare';
 import type { BatterySample, BatteryStatus } from '../lib/battery';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
@@ -739,6 +740,58 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     },
   };
 
+  const previewReminders: { state: RemindersState; members: Member[] } = {
+    members: [adultA, adultB, kidA],
+    state: {
+      ...defaultRemindersState(),
+      entities: [
+        { id: 'p-re1', kind: 'caravan', name: isDe ? 'Wohnwagen' : 'Caravan', color: REMINDER_KIND_COLORS.caravan, createdAt: 1 },
+        { id: 'p-re2', kind: 'car', name: isDe ? 'VW Golf' : 'Family Car', color: REMINDER_KIND_COLORS.car, createdAt: 2 },
+        {
+          id: 'p-re3',
+          kind: 'health',
+          name: isDe ? 'Zahnarzt' : 'Dentist',
+          color: REMINDER_KIND_COLORS.health,
+          memberId: adultA.id,
+          createdAt: 3,
+        },
+      ],
+      items: [
+        {
+          id: 'p-ri1',
+          entityId: 'p-re1',
+          title: isDe ? 'Gasprüfung' : 'Gas inspection',
+          dueDate: dayKey(addDays(today, 12)),
+          interval: '2y',
+          leadDays: 60,
+          active: true,
+          createdAt: 1,
+        },
+        {
+          id: 'p-ri2',
+          entityId: 'p-re3',
+          title: isDe ? 'Zahnreinigung' : 'Dental cleaning',
+          dueDate: dayKey(addDays(today, 22)),
+          interval: '1y',
+          leadDays: 30,
+          memberId: adultA.id,
+          active: true,
+          createdAt: 2,
+        },
+        {
+          id: 'p-ri3',
+          entityId: 'p-re2',
+          title: isDe ? 'TÜV / HU & AU' : 'Technical inspection',
+          dueDate: dayKey(addDays(today, 110)),
+          interval: '2y',
+          leadDays: 60,
+          active: true,
+          createdAt: 3,
+        },
+      ],
+    },
+  };
+
   const previewFlatshare: { state: FlatshareState; members: Member[] } = {
     members: [adultA, adultB, kidA],
     state: {
@@ -864,6 +917,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       finance: previewFinance,
       prepping: previewPrepping,
       cleaning: previewCleaning,
+      reminders: previewReminders,
       flatshare: previewFlatshare,
       games: previewGames,
       battery: previewBattery,

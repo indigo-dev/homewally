@@ -19,6 +19,7 @@ export type BuiltInMiniAppSettingsId =
   | 'finance'
   | 'prepping'
   | 'cleaning'
+  | 'reminders'
   | 'flatshare'
   | 'weather'
   | 'frame'
@@ -60,6 +61,7 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'finance', icon: '💶', core: false, widgets: ['finance'], hasSettingsPlugin: true },
   { id: 'prepping', icon: '🛡️', core: false, widgets: ['prepping'], hasSettingsPlugin: true },
   { id: 'cleaning', icon: '🧽', core: false, widgets: ['cleaning'], hasSettingsPlugin: true },
+  { id: 'reminders', icon: '🔔', core: false, widgets: ['reminders'], hasSettingsPlugin: true },
   { id: 'flatshare', icon: '🔑', core: false, widgets: ['flatshare'], hasSettingsPlugin: true },
   {
     id: 'weather',
@@ -114,6 +116,7 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
   finance: 'finance',
   prepping: 'prepping',
   cleaning: 'cleaning',
+  reminders: 'reminders',
   flatshare: 'flatshare',
   weather: 'weather',
   wxWind: 'weather',

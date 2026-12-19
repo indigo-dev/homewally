@@ -36,6 +36,7 @@ import {
   type FinanceData,
 } from './finance';
 import { cleaningStore, type CleaningLog, type CleaningState, type CleaningTask } from './cleaning';
+import { remindersStore, type ReminderEntity, type ReminderItem, type ReminderLog, type RemindersState } from './reminders';
 import {
   flatshareStore,
   type FlatshareNote,
@@ -124,6 +125,7 @@ const DOMAIN_TO_MODULE = {
   waste: 'waste',
   prepping: 'prepping',
   cleaning: 'cleaning',
+  reminders: 'reminders',
   flatshare: 'flatshare',
   games: 'games',
   weather: 'weather',
@@ -903,7 +905,86 @@ function createCleaningAdapter(): DomainStoreAdapter {
   };
 }
 
-/* ── 9b. Flatshare (WG-Tafel) ───────────────────────────────────────────── */
+/* ── 9b. Reminders (Langfristige Reminder & Entitäten) ─────────────────────── */
+
+function createRemindersAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = remindersStore.get();
+      for (const e of state.entities) {
+        if (isDemoId(e.id) || !validRecordId(e.id)) continue;
+        const { id, ...rest } = e;
+        out[`ent:${id}`] = stripUndefined({ recType: 'entity', ...rest });
+      }
+      for (const i of state.items) {
+        if (isDemoId(i.id) || isDemoId(i.entityId) || !validRecordId(i.id)) continue;
+        const { id, ...rest } = i;
+        out[`item:${id}`] = stripUndefined({ recType: 'item', ...rest });
+      }
+      for (const l of state.logs) {
+        if (isDemoId(l.id) || !validRecordId(l.id)) continue;
+        const { id, ...rest } = l;
+        out[`log:${id}`] = stripUndefined({ recType: 'log', ...rest });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        remindersStore.set((cur): RemindersState => {
+          const entities = new Map(cur.entities.map((x) => [x.id, x]));
+          const items = new Map(cur.items.map((x) => [x.id, x]));
+          const logs = new Map(cur.logs.map((x) => [x.id, x]));
+
+          for (const id of removedSet) {
+            if (id.startsWith('ent:') && !isDemoId(id.slice(4))) entities.delete(id.slice(4));
+            else if (id.startsWith('item:') && !isDemoId(id.slice(5))) items.delete(id.slice(5));
+            else if (id.startsWith('log:') && !isDemoId(id.slice(4))) logs.delete(id.slice(4));
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (rec.recType === 'entity' && id.startsWith('ent:')) {
+              const eid = id.slice(4);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              entities.set(eid, { ...(rest as unknown as Omit<ReminderEntity, 'id'>), id: eid });
+            } else if (rec.recType === 'item' && id.startsWith('item:')) {
+              const iid = id.slice(5);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              items.set(iid, { ...(rest as unknown as Omit<ReminderItem, 'id'>), id: iid });
+            } else if (rec.recType === 'log' && id.startsWith('log:')) {
+              const lid = id.slice(4);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              logs.set(lid, { ...(rest as unknown as Omit<ReminderLog, 'id'>), id: lid });
+            }
+          }
+
+          return {
+            entities: [...entities.values()],
+            items: [...items.values()],
+            logs: [...logs.values()],
+          };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return remindersStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 9c. Flatshare (WG-Tafel) ───────────────────────────────────────────── */
 
 function createFlatshareAdapter(): DomainStoreAdapter {
   let applying = false;
@@ -1545,6 +1626,7 @@ export function createDomainStoreAdapters(): DomainStoreAdapters {
     waste: createWasteAdapter(),
     prepping: createPreppingAdapter(),
     cleaning: createCleaningAdapter(),
+    reminders: createRemindersAdapter(),
     flatshare: createFlatshareAdapter(),
     games: createGamesAdapter(),
     weather: createWeatherAdapter(),
@@ -1629,6 +1711,7 @@ export function clearSyncedDomainStores(): void {
     },
   });
   cleaningStore.restore({ tasks: [], logs: [] });
+  remindersStore.restore({ entities: [], items: [], logs: [] });
   flatshareStore.restore({ supplies: [], rules: [], notes: [], presence: {} });
   gamesRecordsStore.restore({});
   weatherSettings.set(() => ({ places: [], activeId: undefined }));

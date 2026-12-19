@@ -415,7 +415,8 @@
   [data-style='wally'] .module-btn[data-module='calendar'] {
     --hue: var(--rose);
   }
-  [data-style='wally'] .module-btn[data-module='timetable'] {
+  [data-style='wally'] .module-btn[data-module='timetable'],
+  [data-style='wally'] .module-btn[data-module='reminders'] {
     --hue: var(--amber);
   }
   [data-style='wally'] .module-btn[data-module='todos'],
@@ -766,7 +767,8 @@
   [data-style='wally'] .dw.dw-games,
   [data-style='wally'] .dw.dw-meals,
   [data-style='wally'] .dw.dw-waste,
-  [data-style='wally'] .dw.dw-timer {
+  [data-style='wally'] .dw.dw-timer,
+  [data-style='wally'] .dw.dw-reminders {
     --hue: var(--amber);
   }
   [data-style='wally'] .dw.dw-todos,

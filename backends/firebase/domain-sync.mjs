@@ -11,6 +11,7 @@ export const EXTENDED_DOMAINS = Object.freeze([
   'waste',
   'prepping',
   'cleaning',
+  'reminders',
   'flatshare',
   'games',
   'weather',

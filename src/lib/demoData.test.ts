@@ -35,6 +35,7 @@ async function load(stored: Record<string, unknown> = {}) {
     schoolExtras,
     prepping,
     cleaning,
+    reminders,
     flatshare,
     games,
     demo,
@@ -59,6 +60,7 @@ async function load(stored: Record<string, unknown> = {}) {
     import('./schoolExtras'),
     import('./prepping'),
     import('./cleaning'),
+    import('./reminders'),
     import('./flatshare'),
     import('../games/store'),
     import('./demo'),
@@ -84,6 +86,7 @@ async function load(stored: Record<string, unknown> = {}) {
     schoolExtras: schoolExtras.schoolExtrasStore,
     prepping: prepping.preppingStore,
     cleaning: cleaning.cleaningStore,
+    reminders: reminders.remindersStore,
     flatshare: flatshare.flatshareStore,
     gamesRecords: games.gamesRecordsStore,
     demo,
@@ -139,6 +142,7 @@ describe('demo family', () => {
       finance: s.finance.get().plans.length > 0 && s.finance.get().chores.length > 0 && s.finance.get().expenses.length > 0,
       prepping: s.prepping.get().items.length > 0 && s.prepping.get().plan.contacts.length > 0,
       cleaning: s.cleaning.get().tasks.length > 0 && s.cleaning.get().logs.length > 0,
+      reminders: s.reminders.get().entities.length > 0 && s.reminders.get().items.length > 0,
       flatshare: s.flatshare.get().supplies.length > 0 && s.flatshare.get().rules.length > 0 && s.flatshare.get().notes.length > 0,
       photos: frame.addDemoPhotos.mock.calls[0]?.[0].length > 0,
       holidays: cfg.settings.holidays.region !== '',
@@ -228,6 +232,9 @@ describe('remove demo data', () => {
     expect(s.prepping.get().plan.contacts).toEqual([]);
     expect(s.cleaning.get().tasks).toEqual([]);
     expect(s.cleaning.get().logs).toEqual([]);
+    expect(s.reminders.get().entities).toEqual([]);
+    expect(s.reminders.get().items).toEqual([]);
+    expect(s.reminders.get().logs).toEqual([]);
     expect(s.flatshare.get().supplies).toEqual([]);
     expect(s.flatshare.get().rules).toEqual([]);
     expect(s.flatshare.get().notes).toEqual([]);

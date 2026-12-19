@@ -6,6 +6,7 @@ import { useTodos } from '../lib/todos';
 import { useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
 import { cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
+import { completeReminderItem, remindersStore, undoReminderLog } from '../lib/reminders';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
 import { requestTimetable } from '../lib/timetableNav';
@@ -27,6 +28,7 @@ import {
   DeparturesAnswer,
   EventsAnswer,
   HighscoresAnswer,
+  RemindersAnswer,
   RouteAnswer,
   ShoppingAnswer,
   TimetableAnswer,
@@ -265,6 +267,10 @@ export function VoiceButton({
           members.map((m) => m.id),
         ),
       undoCleaning: undoCleaningLog,
+      remindersEnabled: isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps),
+      remindersState: remindersStore.get(),
+      completeReminder: (itemId) => completeReminderItem(itemId),
+      undoReminder: undoReminderLog,
       deviceMemberId,
     });
 
@@ -399,6 +405,7 @@ export function VoiceButton({
       cmd.askEvents.length +
       cmd.askTodos.length +
       cmd.askCleaning.length +
+      cmd.askReminders.length +
       cmd.askTimetable.length +
       [cmd.askShopping, cmd.askHighscores, cmd.askDepartures, cmd.askRoute].filter(Boolean).length;
     if (count) {
@@ -530,6 +537,16 @@ export function VoiceButton({
                     .tasks.filter((x) => x.active)
                     .slice(0, 40)
                     .map((x) => x.title)
+                : [],
+              reminders: isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps)
+                ? (() => {
+                    const st = remindersStore.get();
+                    const em = new Map(st.entities.map((e) => [e.id, e.name]));
+                    return st.items
+                      .filter((x) => x.active)
+                      .slice(0, 40)
+                      .map((x) => `${em.get(x.entityId) ?? ''}: ${x.title} (${x.dueDate})`);
+                  })()
                 : [],
               localEvents: settings.localCalendarEnabled ? localCal.events.slice(0, 40).map((e) => `${e.title} (${e.date})`) : [],
               localCalendarEnabled: settings.localCalendarEnabled,
@@ -781,6 +798,9 @@ export function VoiceButton({
               ))}
               {effectivePhase.cmd.askCleaning.map((q, i) => (
                 <CleaningAnswer key={`cl${i}`} req={q} speak={speak} />
+              ))}
+              {effectivePhase.cmd.askReminders.map((q, i) => (
+                <RemindersAnswer key={`rm${i}`} req={q} speak={speak} />
               ))}
               {effectivePhase.cmd.askTimetable.map((q, i) => (
                 <TimetableAnswer key={`s${i}`} req={q} speak={speak} />

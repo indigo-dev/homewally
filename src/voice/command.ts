@@ -51,6 +51,17 @@ export interface CleaningQuestion {
   members: string[];
 }
 
+/** "Zahnreinigung ist erledigt" / "Wohnwagen Gasprüfung als erledigt markieren" */
+export interface CheckReminderRequest {
+  query: string;
+}
+
+/** "Wann muss das Auto zum TÜV?" / "Was steht bald bei den Remindern an?" */
+export interface ReminderQuestion {
+  query?: string;
+  members: string[];
+}
+
 /** "Trag Dienstag um 15 Uhr Fußball für Jan ein" */
 export interface AddEventRequest {
   title: string;
@@ -158,6 +169,7 @@ export interface Command {
   addTodos: TodoRequest[];
   checkTodos: CheckTodoRequest[];
   checkCleaning: CheckCleaningRequest[];
+  checkReminders: CheckReminderRequest[];
   addEvents: AddEventRequest[];
   deleteEvents: DeleteEventRequest[];
   addBirthdays: AddBirthdayRequest[];
@@ -168,6 +180,7 @@ export interface Command {
   askShopping: boolean;
   askTodos: TodosQuestion[];
   askCleaning: CleaningQuestion[];
+  askReminders: ReminderQuestion[];
   askTimetable: TimetableQuestion[];
   /** ask for the family games highscores / leaderboard */
   askHighscores: boolean;
@@ -197,6 +210,8 @@ export interface VoiceContext {
   todos?: string[];
   /** titles of active cleaning chores (to check one off by name) */
   cleaningTasks?: string[];
+  /** active long-term reminders (e.g. "Wohnwagen: Gasprüfung (2026-06-15)") */
+  reminders?: string[];
   /** titles/dates of local family calendar events (to delete one by name) */
   localEvents?: string[];
   /** whether the local family calendar is enabled */
@@ -248,6 +263,10 @@ export const ACTION_ARGUMENTS = {
   checkCleaning: {
     type: 'ARRAY',
     items: { type: 'OBJECT', properties: { task: { type: 'STRING' }, members: NAMES }, required: ['task'] },
+  },
+  checkReminders: {
+    type: 'ARRAY',
+    items: { type: 'OBJECT', properties: { query: { type: 'STRING' } }, required: ['query'] },
   },
   addEvents: {
     type: 'ARRAY',
@@ -321,6 +340,7 @@ export const ACTION_ARGUMENTS = {
   askShopping: { type: 'BOOLEAN' },
   askTodos: { type: 'ARRAY', items: { type: 'OBJECT', properties: { members: NAMES } } },
   askCleaning: { type: 'ARRAY', items: { type: 'OBJECT', properties: { members: NAMES } } },
+  askReminders: { type: 'ARRAY', items: { type: 'OBJECT', properties: { query: { type: 'STRING' }, members: NAMES } } },
   askTimetable: {
     type: 'ARRAY',
     items: { type: 'OBJECT', properties: { date: DATE, members: NAMES }, required: ['date'] },
@@ -379,7 +399,7 @@ const quoted = (xs: string[], none: string) => (xs.length ? xs.map((x) => `"${x}
 function germanPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('de-DE', { weekday: 'long' });
   return [
-    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, Putzplan, WG-Tafel, Wetter, Stundenplan, Fotos, Spiele).',
+    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, Putzplan, Reminder, WG-Tafel, Wetter, Stundenplan, Fotos, Spiele).',
     'Führe ein natürliches Live-Gespräch. Nutze die passenden Funktionen und warte auf ihre Ergebnisse.',
     '',
     `Heute ist ${weekday}, der ${ymd(ctx.now)}, ${pad(ctx.now.getHours())}:${pad(ctx.now.getMinutes())} Uhr.`,
@@ -388,6 +408,7 @@ function germanPrompt(ctx: VoiceContext): string {
     `Artikel im Vorrat der Einkaufsliste: ${list(ctx.pantry, 'keine')}.`,
     `Offene To-dos: ${quoted(ctx.todos ?? [], 'keine')}.`,
     ...(ctx.cleaningTasks?.length ? [`Putzplan-Aufgaben: ${quoted(ctx.cleaningTasks, 'keine')}.`] : []),
+    ...(ctx.reminders?.length ? [`Langfristige Reminder: ${quoted(ctx.reminders, 'keine')}.`] : []),
     `Lokale Termine: ${quoted(ctx.localEvents ?? [], 'keine')}.`,
     `Geburtstage: ${quoted(ctx.birthdays ?? [], 'keine')}.`,
     ...(ctx.apps?.length ? [`Installierte Apps auf diesem Gerät: ${list(ctx.apps, 'keine')}.`] : []),
@@ -418,6 +439,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  due nur bei genanntem Tag.',
     '- checkTodos: erledigte Aufgaben ("Müll rausbringen ist erledigt") – text möglichst genau wie bei den offenen To-dos.',
     '- checkCleaning: erledigte Putzplan-Aufgaben ("Küche ist geputzt", "Bad putzen als erledigt markieren", "Ich habe gestaubsaugt") – task möglichst wie bei den Putzplan-Aufgaben, members falls genannt.',
+    '- checkReminders: erledigte langfristige Reminder ("Zahnreinigung ist erledigt", "Wohnwagen Gasprüfung abhaken", "TÜV ist gemacht") – query möglichst wie bei den Remindern.',
     '- addEvents: neue Termine im lokalen Familienkalender ("trag Dienstag 15 Uhr Fußball für Jan ein", "jeden Montag Schwimmen").',
     '  allDay true ohne Uhrzeit (endDate bei mehrtägigen Terminen); mit Uhrzeit allDay false, startTime/endTime als HH:MM.',
     '  schoolFree true bei schulfreien Tagen (z. B. "am Freitag hat Jan schulfrei wegen Lehrerausflug", "Montag ist beweglicher Ferientag für Jan und Lena") – dabei allDay true setzen.',
@@ -433,6 +455,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- askShopping: true bei Fragen nach dem Inhalt der Einkaufsliste ("was steht auf der Einkaufsliste?", "was müssen wir kaufen?").',
     '- askTodos: Fragen nach offenen Aufgaben ("welche Aufgaben hat Lena?").',
     '- askCleaning: Fragen nach dem Putzplan ("was muss heute geputzt werden?", "wer muss putzen?", "welche Putzaufgaben hat Max?"). members nur wenn nach einer Person gefragt wird, sonst leer (= alle).',
+    '- askReminders: Fragen nach langfristigen Remindern/Fristen ("wann muss das Auto zum TÜV?" → query "Auto TÜV", "was steht bald an Remindern oder Verträgen an?" → query leer).',
     '- askTimetable: Fragen nach Schulstunden ("was hat Jan morgen?", "wann hat Lena heute Schluss?"). date ohne Angabe = heute.',
     '- askHighscores: true bei Fragen nach den Familien-Highscores oder Rekorden in der Spielecke ("wer führt bei den Highscores?", "wer hat die meisten Rekorde?", "welche Rekorde gibt es?").',
     '- askDepartures: true bei Fragen nach den nächsten Bus- oder Bahn-Abfahrten ("wann fährt der nächste Bus?", "wann kommt die nächste S-Bahn?", "nächste Abfahrten").',
@@ -456,6 +479,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
     '  „Öffne die Notfallvorsorge“, „Zeig unsere Vorräte“, „Was tun bei Stromausfall?“ → show.module "prepping".',
     '  „Zeig den Putzplan“, „Öffne den Putzplan“ → show.module "cleaning".',
+    '  „Zeig meine Reminder“, „Öffne die Reminder“, „Zeig Verträge & Fristen“ → show.module "reminders".',
     '  „Öffne die WG-Tafel“, „Zeig die WG“ → show.module "flatshare".',
     '  „Öffne den Timer“, „Zeig meine Timer“ → show.module "timer".',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
@@ -466,7 +490,7 @@ function germanPrompt(ctx: VoiceContext): string {
 function englishPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('en-GB', { weekday: 'long' });
   return [
-    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, timer, departures, expenses, emergency prep/prepping, cleaning schedule, flatshare board, weather, timetable, photos, games).',
+    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, timer, departures, expenses, emergency prep/prepping, cleaning schedule, long-term reminders, flatshare board, weather, timetable, photos, games).',
     'Hold a natural live conversation. Call tools and wait for their results.',
     'Write all texts you produce (to-do texts, new item names, reply) in English.',
     '',
@@ -476,6 +500,7 @@ function englishPrompt(ctx: VoiceContext): string {
     `Items in the shopping list pantry: ${list(ctx.pantry, 'none')}.`,
     `Open to-dos: ${quoted(ctx.todos ?? [], 'none')}.`,
     ...(ctx.cleaningTasks?.length ? [`Cleaning chores: ${quoted(ctx.cleaningTasks, 'none')}.`] : []),
+    ...(ctx.reminders?.length ? [`Long-term reminders: ${quoted(ctx.reminders, 'none')}.`] : []),
     `Local events: ${quoted(ctx.localEvents ?? [], 'none')}.`,
     `Birthdays: ${quoted(ctx.birthdays ?? [], 'none')}.`,
     ...(ctx.apps?.length ? [`Installed apps on this device: ${list(ctx.apps, 'none')}.`] : []),
@@ -506,6 +531,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  due only if a day is mentioned.',
     '- checkTodos: tasks that are done ("taking out the rubbish is done") – text as close as possible to the open to-dos.',
     '- checkCleaning: completed cleaning chores ("kitchen is cleaned", "mark vacuuming as done", "I cleaned the bathroom") – task as close as possible to the cleaning chores, members if named.',
+    '- checkReminders: completed long-term reminders ("dental cleaning is done", "check off caravan gas inspection", "MOT is done") – query close to the reminders list.',
     '- addEvents: new events in the local family calendar ("add football for Jan on Tuesday at 3pm", "swimming every Monday").',
     '  allDay true without a time (endDate for multi-day events); with a time allDay false, startTime/endTime as HH:MM.',
     '  schoolFree true for school-free days (e.g. "Jan has no school on Friday because of a teacher outing", "Monday is a school-free day for Jan and Lena") – set allDay true.',
@@ -521,6 +547,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- askShopping: true for questions about what is on the shopping list ("what\'s on the shopping list?", "what do we need?").',
     '- askTodos: questions about open tasks ("which tasks does Lena have?").',
     '- askCleaning: questions about the cleaning schedule ("what needs cleaning today?", "who is on cleaning duty?", "which chores does Max have?"). members only when a specific person is asked about, otherwise empty (= everyone).',
+    '- askReminders: questions about long-term reminders/renewals ("when is the car inspection due?" → query "car inspection", "which reminders or contracts are coming up?" → empty query).',
     '- askTimetable: questions about school lessons ("what does Jan have tomorrow?", "when does Lena finish today?"). No date = today.',
     '- askHighscores: true for questions about family game highscores or records ("who leads the highscores?", "who has the most records?", "what are the game highscores?").',
     '- askDepartures: true for questions about upcoming bus or train departures ("when is the next bus?", "when does the next train leave?", "next departures").',
@@ -544,6 +571,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
     '  “Open emergency prep”, “Show emergency supplies”, “What to do in a power outage?” → show.module "prepping".',
     '  “Show the cleaning schedule”, “Open cleaning” → show.module "cleaning".',
+    '  “Show my reminders”, “Open reminders” → show.module "reminders".',
     '  “Open flatshare”, “Show the flatshare board” → show.module "flatshare".',
     '  “Open the timer”, “Show my timers” → show.module "timer".',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
@@ -639,6 +667,9 @@ export function parseCommand(raw: unknown): Command {
   const checkCleaning = objs(r.checkCleaning)
     .map((c): CheckCleaningRequest => ({ task: str(c.task), members: strs(c.members) }))
     .filter((c) => c.task);
+  const checkReminders = objs(r.checkReminders)
+    .map((x): CheckReminderRequest => ({ query: str(x.query) }))
+    .filter((x) => x.query);
   const addEvents = objs(r.addEvents)
     .map((e): AddEventRequest => {
       const date = str(e.date);
@@ -711,6 +742,7 @@ export function parseCommand(raw: unknown): Command {
     addTodos,
     checkTodos,
     checkCleaning,
+    checkReminders,
     addEvents,
     deleteEvents,
     addBirthdays,
@@ -721,6 +753,7 @@ export function parseCommand(raw: unknown): Command {
     askShopping: r.askShopping === true,
     askTodos: objs(r.askTodos).map((q): TodosQuestion => ({ members: strs(q.members) })),
     askCleaning: objs(r.askCleaning).map((q): CleaningQuestion => ({ members: strs(q.members) })),
+    askReminders: objs(r.askReminders).map((q): ReminderQuestion => ({ query: str(q.query) || undefined, members: strs(q.members) })),
     askTimetable,
     askHighscores: r.askHighscores === true,
     askDepartures: r.askDepartures === true,
@@ -742,6 +775,7 @@ export const isEmpty = (c: Command) =>
   !c.addTodos.length &&
   !c.checkTodos.length &&
   !c.checkCleaning.length &&
+  !c.checkReminders.length &&
   !c.addEvents.length &&
   !c.deleteEvents.length &&
   !c.addBirthdays.length &&
@@ -752,6 +786,7 @@ export const isEmpty = (c: Command) =>
   !c.askShopping &&
   !c.askTodos.length &&
   !c.askCleaning.length &&
+  !c.askReminders.length &&
   !c.askTimetable.length &&
   !c.askHighscores &&
   !c.askDepartures &&

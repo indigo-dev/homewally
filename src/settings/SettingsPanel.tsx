@@ -70,6 +70,7 @@ const BUILTIN_ICON_MAP: Record<BuiltInMiniAppSettingsId, IconName> = {
   finance: 'finance',
   prepping: 'prepping',
   cleaning: 'cleaning',
+  reminders: 'reminders',
   flatshare: 'flatshare',
   weather: 'weather',
   frame: 'frame',

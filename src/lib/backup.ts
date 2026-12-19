@@ -16,6 +16,7 @@ import { departuresStore } from './departures';
 import { financeSettingsStore, financeStore, parseFinance } from './finance';
 import { preppingSettingsStore, preppingStore } from './prepping';
 import { cleaningSettingsStore, cleaningStore } from './cleaning';
+import { remindersSettingsStore, remindersStore } from './reminders';
 import { flatshareStore } from './flatshare';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
@@ -59,6 +60,8 @@ export interface BackupData {
   preppingSettings?: unknown;
   cleaning?: unknown;
   cleaningSettings?: unknown;
+  reminders?: unknown;
+  remindersSettings?: unknown;
   flatshare?: unknown;
   shopping?: unknown;
   weather?: unknown;
@@ -126,6 +129,8 @@ export function buildBackup(cfg: AppConfig) {
       preppingSettings: preppingSettingsStore.get(),
       cleaning: cleaningStore.get(),
       cleaningSettings: cleaningSettingsStore.get(),
+      reminders: remindersStore.get(),
+      remindersSettings: remindersSettingsStore.get(),
       flatshare: flatshareStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
@@ -202,6 +207,8 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('preppingSettings' in d) data.preppingSettings = d.preppingSettings;
   if ('cleaning' in d) data.cleaning = d.cleaning;
   if ('cleaningSettings' in d) data.cleaningSettings = d.cleaningSettings;
+  if ('reminders' in d) data.reminders = d.reminders;
+  if ('remindersSettings' in d) data.remindersSettings = d.remindersSettings;
   if ('flatshare' in d) {
     data.flatshare = d.flatshare;
     // Backward compatibility: older backups stored cleaning tasks/logs inside `flatshare`
@@ -292,6 +299,8 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('preppingSettings' in d) preppingSettingsStore.restore(d.preppingSettings);
   if ('cleaning' in d) cleaningStore.restore(d.cleaning);
   if ('cleaningSettings' in d) cleaningSettingsStore.restore(d.cleaningSettings);
+  if ('reminders' in d) remindersStore.restore(d.reminders);
+  if ('remindersSettings' in d) remindersSettingsStore.restore(d.remindersSettings);
   if ('flatshare' in d) flatshareStore.restore(d.flatshare);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);

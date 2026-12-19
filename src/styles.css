@@ -1566,6 +1566,24 @@
   .reminder-banner.clickable:hover {
     border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   }
+  .life-nudge-card {
+    flex-wrap: wrap;
+  }
+  .life-nudge-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+  .life-nudge-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
   .reminder-open {
     flex: 1;
     min-width: 0;

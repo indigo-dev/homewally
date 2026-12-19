@@ -123,6 +123,7 @@ service cloud.firestore {
         'waste',
         'prepping',
         'cleaning',
+        'reminders',
         'flatshare',
         'games',
         'weather',

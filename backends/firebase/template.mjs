@@ -4,8 +4,8 @@ import { join, dirname } from 'node:path';
 import { project, region, version } from './setup-plan.mjs';
 
 export const output = join(import.meta.dirname, '.family-local');
-export const fingerprint = '85406ccc9f1ab50f961693b94768ccd22fa3b233a9a7ac16e6aba69ef16ec7d7';
-export const currentRulesVersion = 'v1.4';
+export const fingerprint = '559e02e917cb902a88c2aa4be2cf08d5a6c70459f61ed78e320ee0654f01fd0a';
+export const currentRulesVersion = 'v1.5';
 export const denyAllRules =
   "rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /{document=**} {\n      allow read, write: if false;\n    }\n  }\n}\n";
 export const knownPreviousRules = Object.freeze({
@@ -13,6 +13,7 @@ export const knownPreviousRules = Object.freeze({
   '8b73041ad43fc8077e4972dd51303a80ab633e7e544a48b815a4897c6a6d8f69': 'v1.1',
   '891bf2816e7db043986ec395a9f1c1e45e67adff325b61f7fd34f560889bb3aa': 'v1.2',
   '00c2c87f179423f07f8f7c13730c95d83f7843d7d91a330240fbabd954d12f32': 'v1.3',
+  c7cf87c817de01048845dd99da8edfc6598012e6884cec56074136146922998d: 'v1.4',
 });
 const files = ['template.v1.json', 'firestore.rules', 'firestore.indexes.json', 'firebase.json'];
 const digest = (text) => createHash('sha256').update(text).digest('hex');

@@ -801,6 +801,80 @@ describe('provider selection and local actions', () => {
     expect(undoneLogs).toEqual(['log-1']);
   });
 
+  it('opens reminders, asks about due reminders, and checks off a reminder with undo', () => {
+    const open = parseCommand({ transcript: 'Zeig meine Reminder', show: { module: 'reminders' } });
+    expect(open.show).toMatchObject({ module: 'reminders' });
+    expect(isQuiet(open)).toBe(true);
+
+    const ask = parseCommand({
+      transcript: 'Wann muss der Wohnwagen zur Gasprüfung?',
+      askReminders: [{ query: 'Wohnwagen Gasprüfung', members: [] }],
+    });
+    expect(ask.askReminders).toEqual([{ query: 'Wohnwagen Gasprüfung', members: [] }]);
+    expect(isEmpty(ask)).toBe(false);
+    expect(isQuiet(ask)).toBe(false);
+
+    const check = parseCommand({
+      transcript: 'Wohnwagen Gasprüfung ist erledigt',
+      checkReminders: [{ query: 'Wohnwagen Gasprüfung' }],
+    });
+    expect(check.checkReminders).toEqual([{ query: 'Wohnwagen Gasprüfung' }]);
+
+    const doneIds: string[] = [];
+    const undoneIds: string[] = [];
+    const applied = applyCommand(check, {
+      items: BUILTIN,
+      list: [],
+      add: () => {},
+      setQty: () => {},
+      createAndAdd: (name, emoji, cat) => ({ id: name, name, emoji, cat }),
+      removeItem: () => {},
+      check: () => {},
+      restore: () => {},
+      members: [member('a', 'Anna')],
+      todos: [],
+      upsertTodo: () => {},
+      removeTodo: () => {},
+      remindersEnabled: true,
+      remindersState: {
+        entities: [{ id: 'e1', kind: 'caravan', name: 'Wohnwagen', color: '#0d9488', createdAt: 1 }],
+        items: [
+          {
+            id: 'r1',
+            entityId: 'e1',
+            title: 'Gasprüfung',
+            dueDate: '2026-06-15',
+            interval: '2y',
+            leadDays: 60,
+            active: true,
+            createdAt: 1,
+          },
+        ],
+        logs: [],
+      },
+      completeReminder: (id) => {
+        doneIds.push(id);
+        return {
+          id: 'rl1',
+          itemId: id,
+          entityName: 'Wohnwagen',
+          entityKind: 'caravan',
+          title: 'Gasprüfung',
+          color: '#0d9488',
+          date: '2026-05-20',
+          completedAt: 1,
+        };
+      },
+      undoReminder: (logId) => undoneIds.push(logId),
+    });
+
+    expect(doneIds).toEqual(['r1']);
+    expect(applied.lines[0]?.icon).toBe('🔔');
+    expect(applied.speech[0]).toContain('Wohnwagen: Gasprüfung');
+    applied.undo?.();
+    expect(undoneIds).toEqual(['rl1']);
+  });
+
   it('opens the timer module quietly and starts timers with undo', () => {
     const open = parseCommand({ transcript: 'Öffne den Timer', show: { module: 'timer' } });
     expect(open.show).toMatchObject({ module: 'timer' });

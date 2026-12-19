@@ -20,6 +20,7 @@ import { VoiceButton } from './voice/VoiceButton';
 import { requestCalendar } from './lib/calendarNav';
 import { requestTimetable } from './lib/timetableNav';
 import { EventReminders } from './components/EventReminders';
+import { LifeReminderBanner } from './reminders/LifeReminderBanner';
 import { useBatteryMonitor } from './lib/battery';
 import { isQuietTime, useSoundSettings } from './lib/sounds';
 import { useOnboardingOpen, useOnboardingRequest } from './lib/onboarding';
@@ -71,6 +72,7 @@ const DeparturesModule = lazyNamed(() => import('./departures/DeparturesModule')
 const FinanceModule = lazyNamed(() => import('./finance/FinanceModule'), 'FinanceModule');
 const PreppingModule = lazyNamed(() => import('./prepping/PreppingModule'), 'PreppingModule');
 const CleaningModule = lazyNamed(() => import('./cleaning/CleaningModule'), 'CleaningModule');
+const RemindersModule = lazyNamed(() => import('./reminders/RemindersModule'), 'RemindersModule');
 const FlatshareModule = lazyNamed(() => import('./flatshare/FlatshareModule'), 'FlatshareModule');
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
@@ -100,6 +102,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   finance: FinanceModule,
   prepping: PreppingModule,
   cleaning: CleaningModule,
+  reminders: RemindersModule,
   flatshare: FlatshareModule,
   frame: FrameModule,
   games: GamesModule,
@@ -651,6 +654,12 @@ export function App() {
                 <CleaningModule />
               </>
             )}
+            {module === 'reminders' && (
+              <>
+                <ModuleHeader title={t('titles.reminders')} onSettings={() => openSettings(settingsTabForModule('reminders', miniApps))} />
+                <RemindersModule />
+              </>
+            )}
             {module === 'flatshare' && (
               <>
                 <ModuleHeader title={t('titles.flatshare')} onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} />
@@ -792,6 +801,7 @@ export function App() {
           />
         </Suspense>
       )}
+      <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />
       <EventReminders
         onOpenEvent={(ev) => {
           setFrame(null);

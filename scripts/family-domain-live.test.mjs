@@ -14,6 +14,7 @@ import {
 } from '../src/lib/familyDomainBridge';
 import { financeStore } from '../src/lib/finance';
 import { cleaningStore } from '../src/lib/cleaning';
+import { remindersStore } from '../src/lib/reminders';
 import { flatshareStore } from '../src/lib/flatshare';
 import { localEvents } from '../src/lib/localEvents';
 import { defaultMealsState, mealsStore } from '../src/lib/meals';
@@ -51,6 +52,7 @@ function makeMockFirestore() {
     waste: {},
     prepping: {},
     cleaning: {},
+    reminders: {},
     flatshare: {},
     games: {},
     weather: {},
@@ -353,6 +355,22 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       ],
       logs: [],
     });
+    remindersStore.set({
+      entities: [{ id: 're-1', kind: 'caravan', name: 'Wohnwagen', color: '#0d9488', createdAt: 1 }],
+      items: [
+        {
+          id: 'ri-1',
+          entityId: 're-1',
+          title: 'Gasprüfung',
+          dueDate: '2027-05-01',
+          interval: '2y',
+          leadDays: 60,
+          active: true,
+          createdAt: 1,
+        },
+      ],
+      logs: [],
+    });
     flatshareStore.set({
       supplies: [{ id: 'fs-1', name: 'Spülmittel', emoji: '🧴', status: 'low' }],
       rules: [],
@@ -409,6 +427,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       'waste',
       'prepping',
       'cleaning',
+      'reminders',
       'flatshare',
       'games',
       'weather',
@@ -430,6 +449,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     expect(Object.keys(cloud.rowsByDomain.waste)).toEqual(['bin:bin-1']);
     expect(Object.keys(cloud.rowsByDomain.prepping).sort()).toEqual(['item:prep-1', 'state:meta']);
     expect(Object.keys(cloud.rowsByDomain.cleaning)).toEqual(['task:cl-1']);
+    expect(Object.keys(cloud.rowsByDomain.reminders).sort()).toEqual(['ent:re-1', 'item:ri-1']);
     expect(Object.keys(cloud.rowsByDomain.flatshare)).toEqual(['supply:fs-1']);
     expect(Object.keys(cloud.rowsByDomain.games)).toEqual(['rec:gems']);
     expect(Object.keys(cloud.rowsByDomain.weather)).toEqual(['place:pl-1']);

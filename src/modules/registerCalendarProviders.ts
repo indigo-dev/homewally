@@ -14,3 +14,4 @@ import '../lib/study';
 import '../lib/finance';
 import '../lib/prepping';
 import '../lib/cleaning';
+import '../lib/reminders';

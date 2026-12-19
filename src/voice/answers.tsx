@@ -6,6 +6,13 @@ import { describe, useWeather, useWeatherSettings } from '../lib/weather';
 import { BUILTIN, norm, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
 import { cleaningStore, daysUntilDue } from '../lib/cleaning';
+import {
+  daysUntilDue as reminderDaysUntilDue,
+  findReminderByQuery,
+  parseYmd as parseReminderYmd,
+  reminderUrgency,
+  remindersStore,
+} from '../lib/reminders';
 import { usePersisted } from '../lib/persisted';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled } from '../modules/registry';
@@ -27,6 +34,7 @@ import {
   EVERYONE,
   type CleaningQuestion,
   type EventsRequest,
+  type ReminderQuestion,
   type TimetableQuestion,
   type TodosQuestion,
   type WeatherRequest,
@@ -631,6 +639,86 @@ export function CleaningAnswer({ req, speak }: { req: CleaningQuestion; speak: (
               </li>
             );
           })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** "Wann muss das Auto zum TÜV?" / "Was steht bald bei den Remindern an?" */
+export function RemindersAnswer({ req, speak }: { req: ReminderQuestion; speak: (t: string) => void }) {
+  const { members, settings } = useStore();
+  const games = useGamesSettings();
+  const miniApps = useMiniApps();
+  const enabled = isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps);
+  const state = usePersisted(remindersStore);
+  const entityById = useMemo(() => new Map(state.entities.map((e) => [e.id, e])), [state.entities]);
+  const who = findMembers(members, req.members);
+  const forWho = who.length ? t('voice.forWhom', { names: joinAnd(who.map((m) => m.name)) }) : '';
+
+  const matched = useMemo(() => (req.query ? findReminderByQuery(state, req.query) : null), [state, req.query]);
+  const active = useMemo(() => {
+    const today = new Date();
+    return state.items
+      .filter((item) => {
+        if (!item.active || !entityById.has(item.entityId)) return false;
+        if (!who.length) return true;
+        const owner = item.memberId ?? entityById.get(item.entityId)?.memberId;
+        return !owner || who.some((m) => m.id === owner);
+      })
+      .map((item) => ({
+        item,
+        entity: entityById.get(item.entityId)!,
+        days: reminderDaysUntilDue(item.dueDate, today),
+        urgency: reminderUrgency(item, today),
+      }))
+      .sort((a, b) => a.days - b.days);
+  }, [state.items, entityById, who]);
+
+  const urgent = active.filter((x) => x.urgency !== 'ok');
+  const shown = matched
+    ? [{ item: matched.item, entity: matched.entity, days: reminderDaysUntilDue(matched.item.dueDate) }]
+    : (urgent.length ? urgent : active).slice(0, 5);
+
+  const text = useMemo(() => {
+    if (!enabled) return t('voice.moduleOff', { module: t('titles.reminders') });
+    if (req.query) {
+      if (!matched) return t('voice.reminderNotFound', { query: req.query });
+      const label = matched.entity ? `${matched.entity.name}: ${matched.item.title}` : matched.item.title;
+      const dateStr = fmt(parseReminderYmd(matched.item.dueDate), { day: 'numeric', month: 'long', year: 'numeric' });
+      return t('voice.reminderSingleDue', { label, date: dateStr });
+    }
+    if (!active.length) return t('voice.remindersNone', { who: forWho });
+    const fmtEntry = (x: (typeof active)[number]) =>
+      `${x.entity.name} ${x.item.title} (${fmt(parseReminderYmd(x.item.dueDate), { day: 'numeric', month: 'long' })})`;
+    if (!urgent.length) {
+      return t('voice.remindersAllCalm', { who: forWho, next: fmtEntry(active[0]) });
+    }
+    return t('voice.remindersDueLine', { who: forWho, list: urgent.slice(0, 4).map(fmtEntry).join(', ') });
+  }, [enabled, req.query, matched, active, urgent, forWho]);
+  useSpeakOnce(text, speak);
+
+  return (
+    <div className="voice-answer events">
+      <div className="voice-answer-head">
+        <span className="voice-line-icon" aria-hidden>
+          🔔
+        </span>
+        <span>{text}</span>
+      </div>
+      {enabled && shown.length > 0 && (
+        <ul className="voice-events">
+          {shown.map(({ item, entity }) => (
+            <li key={item.id}>
+              <span className="voice-event-time">
+                {fmt(parseReminderYmd(item.dueDate), { day: 'numeric', month: 'short', year: 'numeric' })}
+              </span>
+              <span className="voice-event-title">
+                {entity ? `${entity.name}: ` : ''}
+                {item.title}
+              </span>
+            </li>
+          ))}
         </ul>
       )}
     </div>

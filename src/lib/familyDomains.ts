@@ -19,6 +19,7 @@ export const SYNC_DOMAINS = [
   'waste',
   'prepping',
   'cleaning',
+  'reminders',
   'flatshare',
   'games',
   'weather',
@@ -41,6 +42,7 @@ export const EXTENDED_SYNC_DOMAINS = [
   'waste',
   'prepping',
   'cleaning',
+  'reminders',
   'flatshare',
   'games',
   'weather',
@@ -68,6 +70,7 @@ export const DOMAIN_PREREQUISITES: Readonly<Record<SyncDomain, readonly SyncDoma
   waste: ['members'],
   prepping: ['members'],
   cleaning: ['members'],
+  reminders: ['members'],
   flatshare: ['members'],
   games: ['members'],
   weather: [],
@@ -148,6 +151,7 @@ export type DomainPayloadMap = {
   waste: Record<string, unknown>;
   prepping: Record<string, unknown>;
   cleaning: Record<string, unknown>;
+  reminders: Record<string, unknown>;
   flatshare: Record<string, unknown>;
   games: Record<string, unknown>;
   weather: Record<string, unknown>;

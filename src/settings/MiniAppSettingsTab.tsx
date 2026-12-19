@@ -28,6 +28,7 @@ import {
 } from '../lib/finance';
 import { isPreppingFeatureEnabled, usePrepping, type PreppingFeatureId } from '../lib/prepping';
 import { useCleaning } from '../lib/cleaning';
+import { useReminders } from '../lib/reminders';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { Avatar } from '../components/Avatar';
 import { pickLocalized } from '../modules/manifest';
@@ -73,6 +74,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'finance') return <FinanceSettingsPlugin />;
   if (pluginId === 'prepping') return <PreppingSettingsPlugin />;
   if (pluginId === 'cleaning') return <CleaningSettingsPlugin />;
+  if (pluginId === 'reminders') return <RemindersSettingsPlugin />;
   if (pluginId === 'flatshare') return <FlatshareSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
@@ -983,6 +985,58 @@ function CleaningSettingsPlugin() {
               </Row>
             </>
           )}
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function RemindersSettingsPlugin() {
+  const { settings, updateSettings } = useReminders();
+  return (
+    <div className="form">
+      <MiniAppMembersPicker appId="reminders" />
+      <Group title={t('titles.reminders')} note={t('settings.miniAppNotes.reminders')}>
+        <div className="set-card">
+          <Row label={t('reminders.settingsShowInCalendar')} hint={t('reminders.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+              label={t('reminders.settingsShowInCalendar')}
+            />
+          </Row>
+          <Row label={t('reminders.settingsNudgesEnabled')} hint={t('reminders.settingsNudgesEnabledHint')}>
+            <Switch
+              checked={settings.nudgesEnabled}
+              onChange={(nudgesEnabled) => updateSettings({ nudgesEnabled })}
+              label={t('reminders.settingsNudgesEnabled')}
+            />
+          </Row>
+          {settings.nudgesEnabled && (
+            <Row label={t('reminders.settingsNudgeHour')} hint={t('reminders.settingsNudgeHourHint')}>
+              <div className="segmented small" role="tablist" aria-label={t('reminders.settingsNudgeHour')}>
+                {([8, 9, 12, 18] as const).map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    role="tab"
+                    aria-selected={settings.nudgeHour === h}
+                    className={settings.nudgeHour === h ? 'active' : ''}
+                    onClick={() => updateSettings({ nudgeHour: h })}
+                  >
+                    {String(h).padStart(2, '0')}:00
+                  </button>
+                ))}
+              </div>
+            </Row>
+          )}
+          <Row label={t('reminders.settingsCostsEnabled')} hint={t('reminders.settingsCostsEnabledHint')}>
+            <Switch
+              checked={settings.costsEnabled}
+              onChange={(costsEnabled) => updateSettings({ costsEnabled })}
+              label={t('reminders.settingsCostsEnabled')}
+            />
+          </Row>
         </div>
       </Group>
     </div>

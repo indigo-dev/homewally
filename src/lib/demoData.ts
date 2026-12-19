@@ -7,6 +7,7 @@ import { birthdays, type Birthday } from './birthdays';
 import { allowancePeriod, financeStore } from './finance';
 import { defaultEmergencyPlan, preppingStore } from './prepping';
 import { CLEANING_ICON_COLORS, cleaningStore } from './cleaning';
+import { REMINDER_KIND_COLORS, remindersStore } from './reminders';
 import { flatshareStore } from './flatshare';
 import { medsStore } from './meds';
 import { wasteStore } from './waste';
@@ -966,6 +967,129 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
+  // Demo long-term reminders (entities: caravan, car, health, contracts, insurance)
+  if (!remindersStore.get().entities.some((x) => isDemoId(x.id))) {
+    const eCaravan = demoId();
+    const eCar = demoId();
+    const eHealth = demoId();
+    const eContracts = demoId();
+    const eInsurance = demoId();
+    const nowTs = Date.now();
+    const r0 = parent1?.id;
+    const r1 = parent2?.id ?? r0;
+    remindersStore.set((cur) => ({
+      entities: [
+        ...cur.entities,
+        { id: eCaravan, kind: 'caravan', name: isDe ? 'Wohnwagen' : 'Caravan', color: REMINDER_KIND_COLORS.caravan, createdAt: nowTs },
+        { id: eCar, kind: 'car', name: isDe ? 'Familienauto' : 'Family car', color: REMINDER_KIND_COLORS.car, createdAt: nowTs + 1 },
+        {
+          id: eHealth,
+          kind: 'health',
+          name: isDe ? 'Zahnarzt & Vorsorge' : 'Dental & checkups',
+          color: REMINDER_KIND_COLORS.health,
+          memberId: r0,
+          createdAt: nowTs + 2,
+        },
+        {
+          id: eContracts,
+          kind: 'contracts',
+          name: isDe ? 'Haus-Verträge' : 'Household contracts',
+          color: REMINDER_KIND_COLORS.contracts,
+          createdAt: nowTs + 3,
+        },
+        {
+          id: eInsurance,
+          kind: 'insurance',
+          name: isDe ? 'Versicherungen' : 'Insurances',
+          color: REMINDER_KIND_COLORS.insurance,
+          createdAt: nowTs + 4,
+        },
+      ],
+      items: [
+        ...cur.items,
+        {
+          id: demoId(),
+          entityId: eCaravan,
+          title: isDe ? 'Gasprüfung (G 607)' : 'Gas safety inspection',
+          dueDate: dayKey(addDays(todayStart, 18)),
+          interval: '2y',
+          leadDays: 60,
+          active: true,
+          createdAt: nowTs,
+        },
+        {
+          id: demoId(),
+          entityId: eCaravan,
+          title: isDe ? 'TÜV / Hauptuntersuchung' : 'Technical inspection (TÜV)',
+          dueDate: dayKey(addDays(todayStart, 140)),
+          interval: '2y',
+          leadDays: 60,
+          active: true,
+          createdAt: nowTs + 1,
+        },
+        {
+          id: demoId(),
+          entityId: eHealth,
+          title: isDe ? 'Zahnreinigung & Prophylaxe' : 'Dental cleaning & checkup',
+          dueDate: dayKey(addDays(todayStart, 11)),
+          interval: '1y',
+          leadDays: 30,
+          memberId: r0,
+          active: true,
+          createdAt: nowTs + 2,
+        },
+        {
+          id: demoId(),
+          entityId: eCar,
+          title: isDe ? 'TÜV / HU & AU' : 'MOT / Technical inspection',
+          dueDate: dayKey(addDays(todayStart, 220)),
+          interval: '2y',
+          leadDays: 60,
+          active: true,
+          createdAt: nowTs + 3,
+        },
+        {
+          id: demoId(),
+          entityId: eContracts,
+          title: isDe ? 'Stromvertrag prüfen' : 'Electricity contract review',
+          dueDate: dayKey(addDays(todayStart, 45)),
+          interval: '1y',
+          leadDays: 60,
+          costCents: 11500,
+          costCycle: 'monthly',
+          active: true,
+          createdAt: nowTs + 4,
+        },
+        {
+          id: demoId(),
+          entityId: eInsurance,
+          title: isDe ? 'KFZ-Versicherung prüfen' : 'Car insurance check',
+          dueDate: dayKey(addDays(todayStart, 75)),
+          interval: '1y',
+          leadDays: 60,
+          memberId: r1,
+          costCents: 64000,
+          costCycle: 'yearly',
+          active: true,
+          createdAt: nowTs + 5,
+        },
+      ],
+      logs: [
+        ...cur.logs,
+        {
+          id: demoId(),
+          itemId: demoId(),
+          entityName: isDe ? 'Familienauto' : 'Family car',
+          entityKind: 'car',
+          title: isDe ? 'Inspektion & Ölwechsel' : 'Service & oil change',
+          color: REMINDER_KIND_COLORS.car,
+          date: dayKey(addDays(todayStart, -32)),
+          completedAt: nowTs - 32 * 86_400_000,
+        },
+      ],
+    }));
+  }
+
   // Demo flatshare (WG-Tafel): shared basics, rules, post-it notes & live presence
   if (!flatshareStore.get().supplies.some((x) => isDemoId(x.id))) {
     const wgMembers = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m));
@@ -1115,6 +1239,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
   const sx = schoolExtrasStore.get();
   const prep = preppingStore.get();
   const cl = cleaningStore.get();
+  const rm = remindersStore.get();
   const wg = flatshareStore.get();
   const games = gamesRecordsStore.get();
   const gameCount = Object.values(games).reduce((n, board) => n + Object.keys(board).filter(isDemoId).length, 0);
@@ -1143,6 +1268,9 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     prep.plan.contacts.filter((x) => isDemoId(x.id)).length +
     cl.tasks.filter((x) => isDemoId(x.id)).length +
     cl.logs.filter((x) => isDemoId(x.id)).length +
+    rm.entities.filter((x) => isDemoId(x.id)).length +
+    rm.items.filter((x) => isDemoId(x.id)).length +
+    rm.logs.filter((x) => isDemoId(x.id)).length +
     wg.supplies.filter((x) => isDemoId(x.id)).length +
     wg.rules.filter((x) => isDemoId(x.id)).length +
     wg.notes.filter((x) => isDemoId(x.id)).length +
@@ -1179,6 +1307,7 @@ export function useDemoSummary(): DemoSummary {
   usePersisted(schoolExtrasStore);
   usePersisted(preppingStore);
   usePersisted(cleaningStore);
+  usePersisted(remindersStore);
   usePersisted(flatshareStore);
   usePersisted(gamesRecordsStore);
   usePersisted(marks);
@@ -1298,6 +1427,15 @@ export async function removeDemo(): Promise<void> {
         rotationOrder: task.rotationOrder.filter((id) => !isDemoId(id)),
       })),
     logs: cur.logs.filter((log) => !isDemoId(log.id) && !isDemoId(log.memberId)),
+  }));
+  remindersStore.set((cur) => ({
+    entities: cur.entities
+      .filter((e) => !isDemoId(e.id))
+      .map((e) => (e.memberId && isDemoId(e.memberId) ? { ...e, memberId: undefined } : e)),
+    items: cur.items
+      .filter((i) => !isDemoId(i.id) && !isDemoId(i.entityId))
+      .map((i) => (i.memberId && isDemoId(i.memberId) ? { ...i, memberId: undefined } : i)),
+    logs: cur.logs.filter((l) => !isDemoId(l.id)),
   }));
   flatshareStore.set((cur) => {
     const presence: typeof cur.presence = {};

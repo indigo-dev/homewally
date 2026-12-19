@@ -266,6 +266,10 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
       { kind: 'task', title: 'Küche', frequency: 'weekly' },
       { kind: 'task', title: 'Küche & Herd', frequency: 'weekly' },
     ],
+    reminders: [
+      { kind: 'item', entityId: 'e1', title: 'Gasprüfung', dueDate: '2027-05-01' },
+      { kind: 'item', entityId: 'e1', title: 'Gasprüfung', dueDate: '2029-05-01' },
+    ],
     flatshare: [
       { kind: 'supply', name: 'Spüli', status: 'ok' },
       { kind: 'supply', name: 'Spüli', status: 'low' },

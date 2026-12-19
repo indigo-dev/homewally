@@ -13,6 +13,7 @@ import { newTodo, type Todo } from '../lib/todos';
 import { newLocalEvent, type LocalEvent } from '../lib/localEvents';
 import { newBirthday, type Birthday } from '../lib/birthdays';
 import { findCleaningTaskByQuery, type CleaningLog, type CleaningTask } from '../lib/cleaning';
+import { findReminderByQuery, type ReminderLog, type RemindersState } from '../lib/reminders';
 import type { Member } from '../types';
 import { EVERYONE, type CheckTodoRequest, type Command, type DeleteBirthdayRequest, type DeleteEventRequest } from './command';
 import type { ActiveTimer } from '../timer/types';
@@ -56,6 +57,10 @@ export interface ApplyDeps {
   cleaningTasks?: CleaningTask[];
   completeCleaning?: (taskId: string, byMemberId: string) => CleaningLog | null;
   undoCleaning?: (logId: string) => void;
+  remindersEnabled?: boolean;
+  remindersState?: RemindersState;
+  completeReminder?: (itemId: string) => ReminderLog | null;
+  undoReminder?: (logId: string) => void;
   deviceMemberId?: string | null;
 }
 
@@ -246,7 +251,17 @@ export function findLocalEvent(events: LocalEvent[], req: DeleteEventRequest, me
 
 type Changes = Pick<Command, 'addShopping' | 'checkShopping' | 'addTodos' | 'checkTodos'> &
   Partial<
-    Pick<Command, 'clearShopping' | 'checkCleaning' | 'addEvents' | 'deleteEvents' | 'addBirthdays' | 'deleteBirthdays' | 'startTimers'>
+    Pick<
+      Command,
+      | 'clearShopping'
+      | 'checkCleaning'
+      | 'checkReminders'
+      | 'addEvents'
+      | 'deleteEvents'
+      | 'addBirthdays'
+      | 'deleteBirthdays'
+      | 'startTimers'
+    >
   >;
 
 function findBirthday(list: Birthday[], req: DeleteBirthdayRequest): Birthday | undefined {
@@ -414,6 +429,32 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
         ? t('voice.cleaningCheckedSpeechBy', { task: found.title, name: whoName })
         : t('voice.cleaningCheckedSpeech', { task: found.title }),
     );
+  }
+
+  /* done long-term reminders */
+  for (const req of cmd.checkReminders ?? []) {
+    if (deps.remindersEnabled === false) {
+      const msg = t('voice.moduleOff', { module: t('titles.reminders') });
+      lines.push({ icon: '🔔', text: msg });
+      speech.push(msg);
+      continue;
+    }
+    const found = deps.remindersState ? findReminderByQuery(deps.remindersState, req.query) : null;
+    if (!found || !deps.completeReminder) {
+      const msg = t('voice.reminderNotFound', { query: req.query });
+      lines.push({ icon: '🤷', text: msg });
+      speech.push(msg);
+      continue;
+    }
+    const log = deps.completeReminder(found.item.id);
+    if (!log) continue;
+    if (deps.undoReminder) {
+      const undo = deps.undoReminder;
+      undos.push(() => undo(log.id));
+    }
+    const label = found.entity ? `${found.entity.name}: ${found.item.title}` : found.item.title;
+    lines.push({ icon: '🔔', text: t('voice.reminderCheckedLine', { label }) });
+    speech.push(t('voice.reminderCheckedSpeech', { label }));
   }
 
   /* local family calendar: add events */

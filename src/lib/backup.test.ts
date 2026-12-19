@@ -347,6 +347,40 @@ describe('full backup export & import', () => {
     expect(flatshareStore.get().supplies).toEqual(nextFlatshare.supplies);
   });
 
+  it('round-trips long-term reminders and settings and accepts older backups without reminders', async () => {
+    const { backup } = await loadModules();
+    const { defaultRemindersState, remindersSettingsStore, remindersStore } = await import('./reminders');
+    const nextState = {
+      ...defaultRemindersState(),
+      entities: [{ id: 'rm-e1', kind: 'caravan' as const, name: 'Wohnwagen', color: '#0d9488', createdAt: 1 }],
+      items: [
+        {
+          id: 'rm-i1',
+          entityId: 'rm-e1',
+          title: 'Gasprüfung',
+          dueDate: '2027-05-15',
+          interval: '2y' as const,
+          leadDays: 60,
+          active: true,
+          createdAt: 1,
+        },
+      ],
+    };
+    const nextSettings = { showInCalendar: false, nudgesEnabled: true, nudgeHour: 18, costsEnabled: true };
+    remindersStore.set(nextState);
+    remindersSettingsStore.set(nextSettings);
+
+    const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
+    remindersStore.restore({});
+    remindersSettingsStore.restore({});
+    backup.applyBackup(payload, vi.fn());
+    expect(remindersStore.get()).toEqual(nextState);
+    expect(remindersSettingsStore.get()).toEqual(nextSettings);
+
+    backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
+    expect(remindersStore.get().entities).toEqual(nextState.entities);
+  });
+
   it('exports and restores settings, timetables, and all module data while keeping the voice API key private', async () => {
     const m = await loadModules();
 
