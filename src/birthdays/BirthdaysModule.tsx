@@ -206,6 +206,10 @@ export function BirthdaysModule() {
             weekStartsOn={appSettings.weekStartsOn}
             birthdays={filteredBirthdays}
             onYearChange={setCalendarYear}
+            onSelectBirthday={(id) => {
+              haptic('tap');
+              setDetailId(id);
+            }}
             onPickDay={(date, entries) => {
               haptic('tap');
               if (entries.length === 1) {
@@ -315,6 +319,7 @@ function BirthdayYearCalendar({
   weekStartsOn,
   birthdays,
   onYearChange,
+  onSelectBirthday,
   onPickDay,
 }: {
   year: number;
@@ -322,11 +327,29 @@ function BirthdayYearCalendar({
   weekStartsOn: 0 | 1;
   birthdays: readonly Birthday[];
   onYearChange: (year: number) => void;
+  onSelectBirthday: (id: string) => void;
   onPickDay: (date: Date, entries: YearDayBirthday[]) => void;
 }) {
   const byDay = useMemo(() => birthdaysInYearByDay(birthdays, year), [birthdays, year]);
   const weekdays = useMemo(() => weekdayNames(weekStartsOn, 'narrow'), [weekStartsOn]);
   const currentYear = today.getFullYear();
+
+  const yearEntries = useMemo(() => {
+    const rows: { date: Date; birthday: Birthday; age?: number; isToday: boolean; isMilestone: boolean; isPast: boolean }[] = [];
+    const todayMs = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    for (const [key, entries] of byDay.entries()) {
+      const [y, m, d] = key.split('-').map(Number);
+      const date = new Date(y, m - 1, d);
+      const isToday = isSameDay(date, today);
+      const isPast = year === currentYear && date.getTime() < todayMs;
+      for (const e of entries) {
+        const isMilestone = e.age !== undefined && (e.age === 18 || (e.age >= 10 && e.age % 10 === 0));
+        rows.push({ date, birthday: e.birthday, age: e.age, isToday, isMilestone, isPast });
+      }
+    }
+    rows.sort((a, b) => a.date.getTime() - b.date.getTime() || a.birthday.name.localeCompare(b.birthday.name));
+    return rows;
+  }, [byDay, today, year, currentYear]);
 
   return (
     <div className="bday-ycal">
@@ -374,63 +397,98 @@ function BirthdayYearCalendar({
         </span>
       </div>
 
-      <div className="bday-ycal-grid">
-        {Array.from({ length: 12 }, (_, m) => {
-          const first = new Date(year, m, 1);
-          const gridStart = startOfWeek(first, weekStartsOn);
-          const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
-          // Trim trailing empty week row if all 7 cells belong to the next month
-          const shownDays = days[35].getMonth() !== m ? days.slice(0, 35) : days;
-          const isCurrentMonth = year === currentYear && today.getMonth() === m;
-          let monthCount = 0;
-          for (const d of shownDays) {
-            if (d.getMonth() === m) {
-              monthCount += byDay.get(`${year}-${m + 1}-${d.getDate()}`)?.length ?? 0;
+      <div className={`bday-ycal-split ${yearEntries.length > 0 ? 'has-side' : ''}`}>
+        <div className="bday-ycal-grid">
+          {Array.from({ length: 12 }, (_, m) => {
+            const first = new Date(year, m, 1);
+            const gridStart = startOfWeek(first, weekStartsOn);
+            const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+            // Trim trailing empty week row if all 7 cells belong to the next month
+            const shownDays = days[35].getMonth() !== m ? days.slice(0, 35) : days;
+            const isCurrentMonth = year === currentYear && today.getMonth() === m;
+            let monthCount = 0;
+            for (const d of shownDays) {
+              if (d.getMonth() === m) {
+                monthCount += byDay.get(`${year}-${m + 1}-${d.getDate()}`)?.length ?? 0;
+              }
             }
-          }
 
-          return (
-            <section key={m} className={`bday-ycal-month ${isCurrentMonth ? 'current' : ''}`}>
-              <header className="bday-ycal-mhead">
-                <h4>{fmt(first, { month: 'long' })}</h4>
-                {monthCount > 0 && <span className="bday-ycal-mcount">{monthCount}</span>}
-              </header>
-              <div className="bday-ycal-days">
-                {weekdays.map((wd, idx) => (
-                  <span key={`w-${idx}`} className="bday-ycal-wd">
-                    {wd}
-                  </span>
-                ))}
-                {shownDays.map((d) => {
-                  if (d.getMonth() !== m) return <span key={d.toISOString()} className="bday-ycal-pad" aria-hidden />;
-                  const key = `${year}-${m + 1}-${d.getDate()}`;
-                  const entries = byDay.get(key);
-                  const isToday = isSameDay(d, today);
-                  if (entries && entries.length > 0) {
-                    const label = entries.map((e) => (e.age !== undefined ? `${e.birthday.name} (${e.age})` : e.birthday.name)).join(', ');
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        className={`bday-ycal-day has-bday ${isToday ? 'today' : ''} ${entries.length > 1 ? 'multi' : ''}`}
-                        title={label}
-                        aria-label={`${fmt(d, { day: 'numeric', month: 'long' })}: ${label}`}
-                        onClick={() => onPickDay(d, entries)}
-                      >
-                        <span>{d.getDate()}</span>
-                      </button>
-                    );
-                  }
-                  return (
-                    <span key={key} className={`bday-ycal-day ${isToday ? 'today' : ''}`}>
-                      {d.getDate()}
+            return (
+              <section key={m} className={`bday-ycal-month ${isCurrentMonth ? 'current' : ''}`}>
+                <header className="bday-ycal-mhead">
+                  <h4>{fmt(first, { month: 'long' })}</h4>
+                  {monthCount > 0 && <span className="bday-ycal-mcount">{monthCount}</span>}
+                </header>
+                <div className="bday-ycal-days">
+                  {weekdays.map((wd, idx) => (
+                    <span key={`w-${idx}`} className="bday-ycal-wd">
+                      {wd}
                     </span>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+                  ))}
+                  {shownDays.map((d) => {
+                    if (d.getMonth() !== m) return <span key={d.toISOString()} className="bday-ycal-pad" aria-hidden />;
+                    const key = `${year}-${m + 1}-${d.getDate()}`;
+                    const entries = byDay.get(key);
+                    const isToday = isSameDay(d, today);
+                    if (entries && entries.length > 0) {
+                      const label = entries
+                        .map((e) => (e.age !== undefined ? `${e.birthday.name} (${e.age})` : e.birthday.name))
+                        .join(', ');
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`bday-ycal-day has-bday ${isToday ? 'today' : ''} ${entries.length > 1 ? 'multi' : ''}`}
+                          title={label}
+                          aria-label={`${fmt(d, { day: 'numeric', month: 'long' })}: ${label}`}
+                          onClick={() => onPickDay(d, entries)}
+                        >
+                          <span>{d.getDate()}</span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <span key={key} className={`bday-ycal-day ${isToday ? 'today' : ''}`}>
+                        {d.getDate()}
+                      </span>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+
+        {yearEntries.length > 0 && (
+          <aside className="bday-ycal-side" aria-label={t('birthdays.yearListTitle', { year })}>
+            <div className="bday-ycal-side-head">
+              <h3>🎂 {t('birthdays.yearListTitle', { year })}</h3>
+              <span className="bday-month-count">{yearEntries.length}</span>
+            </div>
+            <ul className="bday-ycal-list">
+              {yearEntries.map(({ date, birthday, age, isToday, isMilestone, isPast }) => (
+                <li key={birthday.id}>
+                  <button
+                    type="button"
+                    className={`bday-ycal-list-row ${isToday ? 'today' : ''} ${isPast ? 'past' : ''}`}
+                    onClick={() => onSelectBirthday(birthday.id)}
+                  >
+                    <span className="bday-ycal-list-date">{fmt(date, { day: 'numeric', month: 'short' })}</span>
+                    <span className="bday-ycal-list-main">
+                      <strong>{birthday.name}</strong>
+                      {(age !== undefined || isMilestone) && (
+                        <span className="muted small">
+                          {age !== undefined && t('birthdays.turnsAge', { age })}
+                          {isMilestone && ' · ✨'}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </aside>
+        )}
       </div>
     </div>
   );

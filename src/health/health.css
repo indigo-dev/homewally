@@ -1,0 +1,455 @@
+@layer modules {
+  .hlth-mod {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 2px;
+  }
+  .hlth-toolbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .hlth-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hlth-member-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hlth-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateZ(0);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 2px 2px 28px;
+  }
+
+  .hlth-empty {
+    margin: auto;
+    text-align: center;
+    max-width: 460px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 36px 20px;
+  }
+  .hlth-empty.compact {
+    margin: 0;
+    max-width: none;
+    padding: 20px 14px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px dashed var(--line);
+  }
+  .hlth-empty-orb {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 2.1rem;
+    background: color-mix(in srgb, var(--danger, #e11d48) 12%, var(--surface));
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .hlth-empty h3,
+  .hlth-empty p {
+    margin: 0;
+  }
+  .hlth-inline-empty {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px dashed var(--line);
+  }
+
+  /* 2-Column Split Layouts */
+  .hlth-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(270px, 0.85fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .hlth-apt-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 920px) {
+    .hlth-split,
+    .hlth-apt-split {
+      grid-template-columns: 1fr;
+    }
+  }
+  .hlth-main-col,
+  .hlth-side-col {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+  }
+
+  .hlth-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .hlth-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .hlth-sec-head h3 {
+    margin: 0;
+    font-size: 0.94rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .hlth-count {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 999px;
+    display: inline-grid;
+    place-items: center;
+    font-size: 0.76rem;
+    font-weight: 800;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Health ID / Blood Type Cards */
+  .hlth-profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 12px;
+  }
+  .hlth-id-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 15px 16px;
+    border-radius: calc(var(--radius) * 1.12);
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .hlth-id-head {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .hlth-id-name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .hlth-id-name strong {
+    font-size: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hlth-blood-badge {
+    min-width: 44px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 11px;
+    display: inline-grid;
+    place-items: center;
+    font-family: var(--display, inherit);
+    font-size: 0.98rem;
+    font-weight: 850;
+    background: var(--surface-2);
+    border: 1.5px solid var(--line);
+    color: var(--muted);
+  }
+  .hlth-blood-badge.set {
+    background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--surface));
+    border-color: color-mix(in srgb, var(--danger, #dc2626) 42%, var(--line));
+    color: var(--danger, #dc2626);
+  }
+  .hlth-id-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hlth-meta-pill {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+
+  /* Allergies & Conditions */
+  .hlth-chip-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    gap: 10px;
+  }
+  .hlth-allergy-card,
+  .hlth-cond-card {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+    text-align: left;
+    color: var(--text);
+  }
+  .hlth-allergy-card.sev-severe {
+    border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+    background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  }
+  .hlth-allergy-card.sev-moderate {
+    border-color: color-mix(in srgb, #f59e0b 45%, var(--line));
+  }
+  .hlth-allergy-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .hlth-allergy-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .hlth-sev-pill,
+  .hlth-pill {
+    flex: none;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .hlth-sev-pill.sev-severe,
+  .hlth-pill.danger,
+  .hlth-pill.st-expired {
+    background: color-mix(in srgb, var(--danger) 16%, var(--surface));
+    color: var(--danger);
+  }
+  .hlth-sev-pill.sev-moderate,
+  .hlth-pill.warn,
+  .hlth-pill.st-soon {
+    background: color-mix(in srgb, #f59e0b 18%, var(--surface));
+    color: color-mix(in srgb, #b45309 85%, var(--text));
+  }
+  .hlth-pill.st-valid {
+    background: color-mix(in srgb, var(--ok) 15%, var(--surface));
+    color: var(--ok);
+  }
+  .hlth-pill.st-permanent {
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--accent);
+  }
+  .hlth-owner-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  /* Sidebar */
+  .hlth-side-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 15px 16px;
+    border-radius: calc(var(--radius) * 1.12);
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .hlth-side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .hlth-side-head h4 {
+    margin: 0;
+    font-size: 0.92rem;
+  }
+  .hlth-side-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .hlth-side-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    background: var(--surface-2);
+  }
+  .hlth-side-ico {
+    flex: none;
+    font-size: 1.05rem;
+  }
+  .hlth-side-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .hlth-side-text strong {
+    font-size: 0.88rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Vaccines Grid */
+  .hlth-vac-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+    gap: 12px;
+  }
+  .hlth-vac-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 15px 16px;
+    border-radius: calc(var(--radius) * 1.08);
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .hlth-vac-card.st-expired {
+    border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+    background: color-mix(in srgb, var(--danger) 5%, var(--surface));
+  }
+  .hlth-vac-card.st-soon {
+    border-color: color-mix(in srgb, #f59e0b 45%, var(--line));
+  }
+  .hlth-vac-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .hlth-vac-title {
+    font-size: 0.98rem;
+    font-weight: 750;
+    text-align: left;
+    color: var(--text);
+  }
+  .hlth-vac-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hlth-vac-note {
+    margin: 0;
+  }
+  .hlth-vac-actions {
+    margin-top: auto;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  /* Appointments & Checkups */
+  .hlth-apt-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hlth-apt-card {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .hlth-apt-card.overdue {
+    border-color: color-mix(in srgb, var(--danger) 48%, var(--line));
+    background: color-mix(in srgb, var(--danger) 5%, var(--surface));
+  }
+  .hlth-apt-card.done {
+    opacity: 0.62;
+    box-shadow: none;
+  }
+  .hlth-apt-ico {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    font-size: 1.2rem;
+    background: var(--surface-2);
+  }
+  .hlth-apt-main {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hlth-apt-main strong {
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* Editors */
+  .hlth-editor {
+    width: min(560px, 95vw);
+  }
+  .hlth-editor-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .hlth-blood-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

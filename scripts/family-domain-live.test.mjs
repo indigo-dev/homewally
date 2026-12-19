@@ -15,6 +15,8 @@ import {
 import { financeStore } from '../src/lib/finance';
 import { cleaningStore } from '../src/lib/cleaning';
 import { remindersStore } from '../src/lib/reminders';
+import { petsStore } from '../src/lib/pets';
+import { healthStore } from '../src/lib/health';
 import { flatshareStore } from '../src/lib/flatshare';
 import { localEvents } from '../src/lib/localEvents';
 import { defaultMealsState, mealsStore } from '../src/lib/meals';
@@ -53,6 +55,8 @@ function makeMockFirestore() {
     prepping: {},
     cleaning: {},
     reminders: {},
+    pets: {},
+    health: {},
     flatshare: {},
     games: {},
     weather: {},
@@ -422,12 +426,29 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       logs: [],
       weights: [{ date: '2026-12-18', kg: 72.5 }],
     });
+    petsStore.set({
+      pets: [{ id: 'pet-1', name: 'Bello', species: 'dog', color: '#b45309', createdAt: 100 }],
+      tasks: [
+        { id: 'pt-1', petId: 'pet-1', title: 'Wurmkur', dueDate: '2027-01-10', interval: '3m', leadDays: 7, active: true, createdAt: 100 },
+      ],
+      logs: [],
+    });
+    healthStore.set({
+      profiles: { 'm-anna': { memberId: 'm-anna', bloodType: 'A+' } },
+      vaccines: [{ id: 'hv-1', memberId: 'm-anna', name: 'Tetanus', lastDate: '2020-05-01', validUntil: '2030-05-01', createdAt: 100 }],
+      allergies: [],
+      conditions: [],
+      checkups: [],
+      appointments: [],
+    });
 
     const extraDomains = [
       'waste',
       'prepping',
       'cleaning',
       'reminders',
+      'pets',
+      'health',
       'flatshare',
       'games',
       'weather',
@@ -450,6 +471,8 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     expect(Object.keys(cloud.rowsByDomain.prepping).sort()).toEqual(['item:prep-1', 'state:meta']);
     expect(Object.keys(cloud.rowsByDomain.cleaning)).toEqual(['task:cl-1']);
     expect(Object.keys(cloud.rowsByDomain.reminders).sort()).toEqual(['ent:re-1', 'item:ri-1']);
+    expect(Object.keys(cloud.rowsByDomain.pets).sort()).toEqual(['pet:pet-1', 'task:pt-1']);
+    expect(Object.keys(cloud.rowsByDomain.health).sort()).toEqual(['prof:m-anna', 'vac:hv-1']);
     expect(Object.keys(cloud.rowsByDomain.flatshare)).toEqual(['supply:fs-1']);
     expect(Object.keys(cloud.rowsByDomain.games)).toEqual(['rec:gems']);
     expect(Object.keys(cloud.rowsByDomain.weather)).toEqual(['place:pl-1']);

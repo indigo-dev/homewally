@@ -36,6 +36,8 @@ async function load(stored: Record<string, unknown> = {}) {
     prepping,
     cleaning,
     reminders,
+    pets,
+    health,
     flatshare,
     games,
     demo,
@@ -61,6 +63,8 @@ async function load(stored: Record<string, unknown> = {}) {
     import('./prepping'),
     import('./cleaning'),
     import('./reminders'),
+    import('./pets'),
+    import('./health'),
     import('./flatshare'),
     import('../games/store'),
     import('./demo'),
@@ -87,6 +91,8 @@ async function load(stored: Record<string, unknown> = {}) {
     prepping: prepping.preppingStore,
     cleaning: cleaning.cleaningStore,
     reminders: reminders.remindersStore,
+    pets: pets.petsStore,
+    health: health.healthStore,
     flatshare: flatshare.flatshareStore,
     gamesRecords: games.gamesRecordsStore,
     demo,
@@ -143,6 +149,9 @@ describe('demo family', () => {
       prepping: s.prepping.get().items.length > 0 && s.prepping.get().plan.contacts.length > 0,
       cleaning: s.cleaning.get().tasks.length > 0 && s.cleaning.get().logs.length > 0,
       reminders: s.reminders.get().entities.length > 0 && s.reminders.get().items.length > 0,
+      pets: s.pets.get().pets.length > 0 && s.pets.get().tasks.length > 0,
+      health:
+        s.health.get().vaccines.length > 0 && s.health.get().appointments.length > 0 && Object.keys(s.health.get().profiles).length > 0,
       flatshare: s.flatshare.get().supplies.length > 0 && s.flatshare.get().rules.length > 0 && s.flatshare.get().notes.length > 0,
       photos: frame.addDemoPhotos.mock.calls[0]?.[0].length > 0,
       holidays: cfg.settings.holidays.region !== '',
@@ -235,6 +244,15 @@ describe('remove demo data', () => {
     expect(s.reminders.get().entities).toEqual([]);
     expect(s.reminders.get().items).toEqual([]);
     expect(s.reminders.get().logs).toEqual([]);
+    expect(s.pets.get().pets).toEqual([]);
+    expect(s.pets.get().tasks).toEqual([]);
+    expect(s.pets.get().logs).toEqual([]);
+    expect(s.health.get().vaccines).toEqual([]);
+    expect(s.health.get().allergies).toEqual([]);
+    expect(s.health.get().conditions).toEqual([]);
+    expect(s.health.get().checkups).toEqual([]);
+    expect(s.health.get().appointments).toEqual([]);
+    expect(s.health.get().profiles).toEqual({});
     expect(s.flatshare.get().supplies).toEqual([]);
     expect(s.flatshare.get().rules).toEqual([]);
     expect(s.flatshare.get().notes).toEqual([]);

@@ -73,6 +73,8 @@ const FinanceModule = lazyNamed(() => import('./finance/FinanceModule'), 'Financ
 const PreppingModule = lazyNamed(() => import('./prepping/PreppingModule'), 'PreppingModule');
 const CleaningModule = lazyNamed(() => import('./cleaning/CleaningModule'), 'CleaningModule');
 const RemindersModule = lazyNamed(() => import('./reminders/RemindersModule'), 'RemindersModule');
+const PetsModule = lazyNamed(() => import('./pets/PetsModule'), 'PetsModule');
+const HealthModule = lazyNamed(() => import('./health/HealthModule'), 'HealthModule');
 const FlatshareModule = lazyNamed(() => import('./flatshare/FlatshareModule'), 'FlatshareModule');
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
@@ -103,6 +105,8 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   prepping: PreppingModule,
   cleaning: CleaningModule,
   reminders: RemindersModule,
+  pets: PetsModule,
+  health: HealthModule,
   flatshare: FlatshareModule,
   frame: FrameModule,
   games: GamesModule,
@@ -658,6 +662,18 @@ export function App() {
               <>
                 <ModuleHeader title={t('titles.reminders')} onSettings={() => openSettings(settingsTabForModule('reminders', miniApps))} />
                 <RemindersModule />
+              </>
+            )}
+            {module === 'pets' && (
+              <>
+                <ModuleHeader title={t('titles.pets')} onSettings={() => openSettings(settingsTabForModule('pets', miniApps))} />
+                <PetsModule />
+              </>
+            )}
+            {module === 'health' && (
+              <>
+                <ModuleHeader title={t('titles.health')} onSettings={() => openSettings(settingsTabForModule('health', miniApps))} />
+                <HealthModule />
               </>
             )}
             {module === 'flatshare' && (

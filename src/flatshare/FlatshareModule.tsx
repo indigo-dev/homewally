@@ -87,9 +87,9 @@ export function FlatshareModule() {
 
   return (
     <div className="wg-mod">
-      <div className="wg-toolbar">
-        <div style={{ flex: 1 }} />
-        {isBoardEmpty && (
+      {isBoardEmpty && (
+        <div className="wg-toolbar">
+          <div style={{ flex: 1 }} />
           <button
             type="button"
             className="btn"
@@ -101,18 +101,8 @@ export function FlatshareModule() {
           >
             ✨ {t('flatshare.seedStarterBtn')}
           </button>
-        )}
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => {
-            haptic('tap');
-            setEditingNote('new');
-          }}
-        >
-          {t('flatshare.addNoteBtn')}
-        </button>
-      </div>
+        </div>
+      )}
 
       {toast && <OverlayToast tone="ok">{toast}</OverlayToast>}
 
@@ -172,6 +162,16 @@ export function FlatshareModule() {
                 <h3>📌 {t('flatshare.pinboardTitle')}</h3>
                 <span className="muted small">{t('flatshare.pinboardHint')}</span>
               </div>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  haptic('tap');
+                  setEditingNote('new');
+                }}
+              >
+                {t('flatshare.addNoteBtn')}
+              </button>
             </div>
 
             {sortedNotes.length === 0 ? (

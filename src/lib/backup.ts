@@ -17,6 +17,8 @@ import { financeSettingsStore, financeStore, parseFinance } from './finance';
 import { preppingSettingsStore, preppingStore } from './prepping';
 import { cleaningSettingsStore, cleaningStore } from './cleaning';
 import { remindersSettingsStore, remindersStore } from './reminders';
+import { petsSettingsStore, petsStore } from './pets';
+import { healthSettingsStore, healthStore } from './health';
 import { flatshareStore } from './flatshare';
 import { shopping } from './shopping';
 import { soundSettings } from './sounds';
@@ -62,6 +64,10 @@ export interface BackupData {
   cleaningSettings?: unknown;
   reminders?: unknown;
   remindersSettings?: unknown;
+  pets?: unknown;
+  petsSettings?: unknown;
+  health?: unknown;
+  healthSettings?: unknown;
   flatshare?: unknown;
   shopping?: unknown;
   weather?: unknown;
@@ -131,6 +137,10 @@ export function buildBackup(cfg: AppConfig) {
       cleaningSettings: cleaningSettingsStore.get(),
       reminders: remindersStore.get(),
       remindersSettings: remindersSettingsStore.get(),
+      pets: petsStore.get(),
+      petsSettings: petsSettingsStore.get(),
+      health: healthStore.get(),
+      healthSettings: healthSettingsStore.get(),
       flatshare: flatshareStore.get(),
       shopping: shopping.get(),
       weather: weatherSettings.get(),
@@ -209,6 +219,10 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('cleaningSettings' in d) data.cleaningSettings = d.cleaningSettings;
   if ('reminders' in d) data.reminders = d.reminders;
   if ('remindersSettings' in d) data.remindersSettings = d.remindersSettings;
+  if ('pets' in d) data.pets = d.pets;
+  if ('petsSettings' in d) data.petsSettings = d.petsSettings;
+  if ('health' in d) data.health = d.health;
+  if ('healthSettings' in d) data.healthSettings = d.healthSettings;
   if ('flatshare' in d) {
     data.flatshare = d.flatshare;
     // Backward compatibility: older backups stored cleaning tasks/logs inside `flatshare`
@@ -301,6 +315,10 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('cleaningSettings' in d) cleaningSettingsStore.restore(d.cleaningSettings);
   if ('reminders' in d) remindersStore.restore(d.reminders);
   if ('remindersSettings' in d) remindersSettingsStore.restore(d.remindersSettings);
+  if ('pets' in d) petsStore.restore(d.pets);
+  if ('petsSettings' in d) petsSettingsStore.restore(d.petsSettings);
+  if ('health' in d) healthStore.restore(d.health);
+  if ('healthSettings' in d) healthSettingsStore.restore(d.healthSettings);
   if ('flatshare' in d) flatshareStore.restore(d.flatshare);
   if ('shopping' in d) shopping.restore(d.shopping);
   if ('weather' in d) weatherSettings.restore(d.weather);

@@ -630,8 +630,9 @@
   }
   .wg-card-head {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 10px;
   }
   .wg-card-head h3 {

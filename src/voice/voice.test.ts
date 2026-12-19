@@ -966,4 +966,75 @@ describe('provider selection and local actions', () => {
     expect(enOwner).toContain('Default user of this device: Papa.');
     expect(enOwner).toContain('"I", "me", "my" → ["Papa"].');
   });
+
+  it('parses and applies pets and health voice commands (show, askPets, checkPets, askHealth)', () => {
+    const showPets = parseCommand({ transcript: 'Zeig die Haustiere', show: { module: 'pets', members: [] } });
+    expect(showPets.show?.module).toBe('pets');
+    const showHealth = parseCommand({ transcript: 'Öffne Gesundheit', show: { module: 'health', members: [] } });
+    expect(showHealth.show?.module).toBe('health');
+
+    const askP = parseCommand({ transcript: 'Wann braucht Bello seine Wurmkur?', askPets: [{ query: 'Bello Wurmkur' }] });
+    expect(askP.askPets).toEqual([{ query: 'Bello Wurmkur' }]);
+    expect(isEmpty(askP)).toBe(false);
+
+    const askH = parseCommand({ transcript: 'Welche Impfungen laufen bei Anna ab?', askHealth: [{ members: ['Anna'] }] });
+    expect(askH.askHealth).toEqual([{ members: ['Anna'] }]);
+    expect(isEmpty(askH)).toBe(false);
+
+    const checkP = parseCommand({ transcript: 'Kiwi Käfig gereinigt', checkPets: [{ query: 'Kiwi Käfig' }] });
+    expect(checkP.checkPets).toEqual([{ query: 'Kiwi Käfig' }]);
+    const completed: string[] = [];
+    const undone: string[] = [];
+    const res = applyCommand(checkP, {
+      items: BUILTIN,
+      list: [],
+      add: () => {},
+      setQty: () => {},
+      createAndAdd: (name, emoji, cat) => ({ id: name, name, emoji, cat }),
+      removeItem: () => {},
+      check: () => {},
+      restore: () => {},
+      members: [member('a', 'Anna')],
+      todos: [],
+      upsertTodo: () => {},
+      removeTodo: () => {},
+      petsEnabled: true,
+      petsState: {
+        pets: [{ id: 'p1', name: 'Kiwi', species: 'bird', color: '#16a34a', createdAt: 1 }],
+        tasks: [
+          {
+            id: 'pt1',
+            petId: 'p1',
+            title: 'Käfig gründlich reinigen',
+            dueDate: '2026-12-18',
+            interval: 'weekly',
+            leadDays: 2,
+            active: true,
+            createdAt: 1,
+          },
+        ],
+        logs: [],
+      },
+      completePetTask: (taskId) => {
+        completed.push(taskId);
+        return {
+          id: 'plog-1',
+          taskId,
+          petId: 'p1',
+          petName: 'Kiwi',
+          species: 'bird',
+          color: '#16a34a',
+          title: 'Käfig gründlich reinigen',
+          date: '2026-12-18',
+          completedAt: 1,
+        };
+      },
+      undoPetTask: (logId) => undone.push(logId),
+    });
+    expect(completed).toEqual(['pt1']);
+    expect(res.lines[0].icon).toBe('🐾');
+    expect(res.lines[0].text).toContain('Kiwi');
+    res.undo?.();
+    expect(undone).toEqual(['plog-1']);
+  });
 });

@@ -18,6 +18,8 @@ import {
   type CleaningState,
 } from '../lib/cleaning';
 import { defaultRemindersState, REMINDER_KIND_COLORS, type RemindersState } from '../lib/reminders';
+import { buildDemoPets, type PetsState } from '../lib/pets';
+import { buildDemoHealth, type HealthState } from '../lib/health';
 import { defaultFlatshareState, type FlatshareState } from '../lib/flatshare';
 import type { BatterySample, BatteryStatus } from '../lib/battery';
 import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
@@ -918,6 +920,14 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       prepping: previewPrepping,
       cleaning: previewCleaning,
       reminders: previewReminders,
+      pets: { state: buildDemoPets([adultA.id, adultB.id], isDe ? 'de' : 'en', now), members: [adultA, adultB, kidA] } as {
+        state: PetsState;
+        members: Member[];
+      },
+      health: { state: buildDemoHealth([adultA.id, kidA.id], isDe ? 'de' : 'en', now), members: [adultA, adultB, kidA] } as {
+        state: HealthState;
+        members: Member[];
+      },
       flatshare: previewFlatshare,
       games: previewGames,
       battery: previewBattery,

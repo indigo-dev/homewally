@@ -14,6 +14,7 @@ import { newLocalEvent, type LocalEvent } from '../lib/localEvents';
 import { newBirthday, type Birthday } from '../lib/birthdays';
 import { findCleaningTaskByQuery, type CleaningLog, type CleaningTask } from '../lib/cleaning';
 import { findReminderByQuery, type ReminderLog, type RemindersState } from '../lib/reminders';
+import { findPetCareTaskByQuery, type PetCareLog, type PetsState } from '../lib/pets';
 import type { Member } from '../types';
 import { EVERYONE, type CheckTodoRequest, type Command, type DeleteBirthdayRequest, type DeleteEventRequest } from './command';
 import type { ActiveTimer } from '../timer/types';
@@ -61,6 +62,10 @@ export interface ApplyDeps {
   remindersState?: RemindersState;
   completeReminder?: (itemId: string) => ReminderLog | null;
   undoReminder?: (logId: string) => void;
+  petsEnabled?: boolean;
+  petsState?: PetsState;
+  completePetTask?: (taskId: string) => PetCareLog | null;
+  undoPetTask?: (logId: string) => void;
   deviceMemberId?: string | null;
 }
 
@@ -256,6 +261,7 @@ type Changes = Pick<Command, 'addShopping' | 'checkShopping' | 'addTodos' | 'che
       | 'clearShopping'
       | 'checkCleaning'
       | 'checkReminders'
+      | 'checkPets'
       | 'addEvents'
       | 'deleteEvents'
       | 'addBirthdays'
@@ -455,6 +461,32 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
     const label = found.entity ? `${found.entity.name}: ${found.item.title}` : found.item.title;
     lines.push({ icon: '🔔', text: t('voice.reminderCheckedLine', { label }) });
     speech.push(t('voice.reminderCheckedSpeech', { label }));
+  }
+
+  /* done pet care tasks */
+  for (const req of cmd.checkPets ?? []) {
+    if (deps.petsEnabled === false) {
+      const msg = t('voice.moduleOff', { module: t('titles.pets') });
+      lines.push({ icon: '🐾', text: msg });
+      speech.push(msg);
+      continue;
+    }
+    const found = deps.petsState ? findPetCareTaskByQuery(deps.petsState, req.query) : null;
+    if (!found || !deps.completePetTask) {
+      const msg = t('voice.petNotFound', { query: req.query });
+      lines.push({ icon: '🤷', text: msg });
+      speech.push(msg);
+      continue;
+    }
+    const log = deps.completePetTask(found.task.id);
+    if (!log) continue;
+    if (deps.undoPetTask) {
+      const undo = deps.undoPetTask;
+      undos.push(() => undo(log.id));
+    }
+    const label = `${found.pet.name}: ${found.task.title}`;
+    lines.push({ icon: '🐾', text: t('voice.petCheckedLine', { label }) });
+    speech.push(t('voice.petCheckedSpeech', { label }));
   }
 
   /* local family calendar: add events */

@@ -8,6 +8,8 @@ import { allowancePeriod, financeStore } from './finance';
 import { defaultEmergencyPlan, preppingStore } from './prepping';
 import { CLEANING_ICON_COLORS, cleaningStore } from './cleaning';
 import { REMINDER_KIND_COLORS, remindersStore } from './reminders';
+import { buildDemoPets, petsStore } from './pets';
+import { buildDemoHealth, healthStore } from './health';
 import { flatshareStore } from './flatshare';
 import { medsStore } from './meds';
 import { wasteStore } from './waste';
@@ -1090,6 +1092,31 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
+  // Demo pets (dog, budgie, cat with species-specific care tasks)
+  if (!petsStore.get().pets.some((x) => isDemoId(x.id))) {
+    const petMemberIds = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m)).map((m) => m.id);
+    const demoPets = buildDemoPets(petMemberIds, isDe ? 'de' : 'en', todayStart);
+    petsStore.set((cur) => ({
+      pets: [...cur.pets, ...demoPets.pets],
+      tasks: [...cur.tasks, ...demoPets.tasks],
+      logs: [...demoPets.logs, ...cur.logs].slice(0, 150),
+    }));
+  }
+
+  // Demo health (blood type profiles, vaccines, allergies, chronic condition, checkups & doctor appointment)
+  if (!healthStore.get().vaccines.some((x) => isDemoId(x.id))) {
+    const healthMemberIds = [parent1, kid1, parent2].filter((m): m is Member => Boolean(m)).map((m) => m.id);
+    const demoHealth = buildDemoHealth(healthMemberIds, isDe ? 'de' : 'en', todayStart);
+    healthStore.set((cur) => ({
+      profiles: { ...demoHealth.profiles, ...cur.profiles },
+      vaccines: [...cur.vaccines, ...demoHealth.vaccines],
+      allergies: [...cur.allergies, ...demoHealth.allergies],
+      conditions: [...cur.conditions, ...demoHealth.conditions],
+      checkups: [...cur.checkups, ...demoHealth.checkups],
+      appointments: [...cur.appointments, ...demoHealth.appointments],
+    }));
+  }
+
   // Demo flatshare (WG-Tafel): shared basics, rules, post-it notes & live presence
   if (!flatshareStore.get().supplies.some((x) => isDemoId(x.id))) {
     const wgMembers = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m));
@@ -1240,6 +1267,8 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
   const prep = preppingStore.get();
   const cl = cleaningStore.get();
   const rm = remindersStore.get();
+  const pt = petsStore.get();
+  const hl = healthStore.get();
   const wg = flatshareStore.get();
   const games = gamesRecordsStore.get();
   const gameCount = Object.values(games).reduce((n, board) => n + Object.keys(board).filter(isDemoId).length, 0);
@@ -1271,6 +1300,14 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     rm.entities.filter((x) => isDemoId(x.id)).length +
     rm.items.filter((x) => isDemoId(x.id)).length +
     rm.logs.filter((x) => isDemoId(x.id)).length +
+    pt.pets.filter((x) => isDemoId(x.id)).length +
+    pt.tasks.filter((x) => isDemoId(x.id)).length +
+    pt.logs.filter((x) => isDemoId(x.id)).length +
+    hl.vaccines.filter((x) => isDemoId(x.id)).length +
+    hl.allergies.filter((x) => isDemoId(x.id)).length +
+    hl.conditions.filter((x) => isDemoId(x.id)).length +
+    hl.checkups.filter((x) => isDemoId(x.id)).length +
+    hl.appointments.filter((x) => isDemoId(x.id)).length +
     wg.supplies.filter((x) => isDemoId(x.id)).length +
     wg.rules.filter((x) => isDemoId(x.id)).length +
     wg.notes.filter((x) => isDemoId(x.id)).length +
@@ -1308,6 +1345,8 @@ export function useDemoSummary(): DemoSummary {
   usePersisted(preppingStore);
   usePersisted(cleaningStore);
   usePersisted(remindersStore);
+  usePersisted(petsStore);
+  usePersisted(healthStore);
   usePersisted(flatshareStore);
   usePersisted(gamesRecordsStore);
   usePersisted(marks);
@@ -1437,6 +1476,27 @@ export async function removeDemo(): Promise<void> {
       .map((i) => (i.memberId && isDemoId(i.memberId) ? { ...i, memberId: undefined } : i)),
     logs: cur.logs.filter((l) => !isDemoId(l.id)),
   }));
+  petsStore.set((cur) => ({
+    pets: cur.pets.filter((p) => !isDemoId(p.id)).map((p) => (p.memberId && isDemoId(p.memberId) ? { ...p, memberId: undefined } : p)),
+    tasks: cur.tasks
+      .filter((t) => !isDemoId(t.id) && !isDemoId(t.petId))
+      .map((t) => (t.memberId && isDemoId(t.memberId) ? { ...t, memberId: undefined } : t)),
+    logs: cur.logs.filter((l) => !isDemoId(l.id)),
+  }));
+  healthStore.set((cur) => {
+    const profiles: typeof cur.profiles = {};
+    for (const [mid, p] of Object.entries(cur.profiles)) {
+      if (!isDemoId(mid)) profiles[mid] = p;
+    }
+    return {
+      profiles,
+      vaccines: cur.vaccines.filter((v) => !isDemoId(v.id) && !isDemoId(v.memberId)),
+      allergies: cur.allergies.filter((a) => !isDemoId(a.id) && !isDemoId(a.memberId)),
+      conditions: cur.conditions.filter((c) => !isDemoId(c.id) && !isDemoId(c.memberId)),
+      checkups: cur.checkups.filter((c) => !isDemoId(c.id) && !isDemoId(c.memberId)),
+      appointments: cur.appointments.filter((a) => !isDemoId(a.id) && !isDemoId(a.memberId)),
+    };
+  });
   flatshareStore.set((cur) => {
     const presence: typeof cur.presence = {};
     for (const [mid, status] of Object.entries(cur.presence)) {

@@ -29,7 +29,19 @@ import {
 import { isPreppingFeatureEnabled, usePrepping, type PreppingFeatureId } from '../lib/prepping';
 import { useCleaning } from '../lib/cleaning';
 import { useReminders } from '../lib/reminders';
+import { usePets } from '../lib/pets';
+import { healthFeatureOrderOf, isBasicHealthFeature, isHealthFeatureEnabled, useHealth, type HealthFeatureId } from '../lib/health';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
+import {
+  SLEEP_METHODS,
+  SLEEP_TRIGGERS,
+  SOUND_SENSITIVITIES,
+  updatePowerSettings,
+  usePowerSettings,
+  type SleepMethod,
+  type SleepTrigger,
+  type SoundSensitivity,
+} from '../lib/power';
 import { Avatar } from '../components/Avatar';
 import { GlyphIcon } from '../components/Icon';
 import { updateAppsSettings, useAppsSettings, type AppsViewMode } from '../apps/categories';
@@ -77,6 +89,8 @@ export function MiniAppSettingsTab({
   if (pluginId === 'prepping') return <PreppingSettingsPlugin />;
   if (pluginId === 'cleaning') return <CleaningSettingsPlugin />;
   if (pluginId === 'reminders') return <RemindersSettingsPlugin />;
+  if (pluginId === 'pets') return <PetsSettingsPlugin />;
+  if (pluginId === 'health') return <HealthSettingsPlugin />;
   if (pluginId === 'flatshare') return <FlatshareSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
@@ -1045,6 +1059,61 @@ function RemindersSettingsPlugin() {
   );
 }
 
+function PetsSettingsPlugin() {
+  const { settings, updateSettings } = usePets();
+  return (
+    <div className="form">
+      <Group title={t('titles.pets')} note={t('settings.miniAppNotes.pets')}>
+        <div className="set-card">
+          <Row label={t('pets.settingsShowInCalendar')} hint={t('pets.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+              label={t('pets.settingsShowInCalendar')}
+            />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
+function HealthSettingsPlugin() {
+  const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useHealth();
+  const order = healthFeatureOrderOf(settings);
+  const items: FeatureOrderItem<HealthFeatureId>[] = order.map((id) => ({
+    id,
+    label: id === 'overview' ? t('health.tabs.overview') : id === 'vaccines' ? t('health.tabs.vaccines') : t('health.tabs.appointments'),
+    hint: t(`health.featureHints.${id}`),
+    icon: id === 'overview' ? '🪪' : id === 'vaccines' ? '💉' : '📅',
+    basic: isBasicHealthFeature(id),
+    enabled: isHealthFeatureEnabled(settings, id),
+  }));
+  return (
+    <div className="form">
+      <MiniAppMembersPicker appId="health" />
+      <FeatureOrderList<HealthFeatureId>
+        items={items}
+        ariaLabel={t('settings.features.sectionTitle')}
+        onToggle={setFeatureEnabled}
+        onMoveBy={moveFeatureInOrder}
+        onMoveTo={moveFeatureToIndex}
+      />
+      <Group title={t('titles.health')} note={t('settings.miniAppNotes.health')}>
+        <div className="set-card">
+          <Row label={t('health.settingsShowInCalendar')} hint={t('health.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+              label={t('health.settingsShowInCalendar')}
+            />
+          </Row>
+        </div>
+      </Group>
+    </div>
+  );
+}
+
 function FlatshareSettingsPlugin() {
   return (
     <div className="form">
@@ -1054,6 +1123,7 @@ function FlatshareSettingsPlugin() {
 }
 
 function AppsSettingsPlugin({ onOpenVoiceSettings }: { onOpenVoiceSettings?: () => void }) {
+  const { settings, updateSettings } = useStore();
   const appsSettings = useAppsSettings();
   const voice = useVoiceSettings();
   const voiceReady = isVoiceConfigured(voice);
@@ -1141,8 +1211,18 @@ function AppsSettingsPlugin({ onOpenVoiceSettings }: { onOpenVoiceSettings?: () 
               )
             )}
           </Row>
+          {capabilities.systemBars && (
+            <Row label={t('settings.device.hideStatusBar')} hint={t('settings.device.hideStatusBarHint')}>
+              <Switch
+                checked={settings.hideStatusBar}
+                onChange={(hideStatusBar) => updateSettings({ hideStatusBar })}
+                label={t('settings.device.hideStatusBar')}
+              />
+            </Row>
+          )}
         </div>
       </Group>
+      {capabilities.powerSaving && <PowerSavingGroup />}
       <div className="set-footer-actions">
         <button type="button" className="btn" onClick={() => void openAndroidSettings().catch(() => {})}>
           <GlyphIcon glyph="⚙" name="gear" />
@@ -1150,6 +1230,121 @@ function AppsSettingsPlugin({ onOpenVoiceSettings }: { onOpenVoiceSettings?: () 
         </button>
       </div>
     </div>
+  );
+}
+
+/** Android-only screen auto-sleep (timeout or room silence; display off or black dim overlay). */
+function PowerSavingGroup() {
+  const p = usePowerSettings();
+  const triggerLabel: Record<SleepTrigger, string> = {
+    timeout: t('settings.device.powerTriggerTimeout'),
+    silence: t('settings.device.powerTriggerSilence'),
+  };
+  const methodLabel: Record<SleepMethod, string> = {
+    screenOff: t('settings.device.powerMethodScreenOff'),
+    dim: t('settings.device.powerMethodDim'),
+  };
+  const sensLabel: Record<SoundSensitivity, string> = {
+    low: t('settings.device.powerSensitivityLow'),
+    medium: t('settings.device.powerSensitivityMedium'),
+    high: t('settings.device.powerSensitivityHigh'),
+  };
+  return (
+    <Group title={t('settings.device.powerTitle')} note={t('settings.device.powerNote')}>
+      <div className="set-card">
+        <Row label={t('settings.device.powerSleepEnable')} hint={t('settings.device.powerSleepEnableHint')}>
+          <Switch
+            checked={p.sleepEnabled}
+            onChange={(sleepEnabled) => updatePowerSettings({ sleepEnabled })}
+            label={t('settings.device.powerSleepEnable')}
+          />
+        </Row>
+        {p.sleepEnabled && (
+          <>
+            <Row
+              label={t('settings.device.powerSleepMinutes')}
+              hint={
+                p.trigger === 'silence' ? t('settings.device.powerSleepMinutesSilenceHint') : t('settings.device.powerSleepMinutesHint')
+              }
+            >
+              <Stepper
+                value={p.sleepMinutes}
+                min={1}
+                max={120}
+                unit={t('common.minutesShort')}
+                onChange={(sleepMinutes) => updatePowerSettings({ sleepMinutes })}
+              />
+            </Row>
+            <Row label={t('settings.device.powerTrigger')} hint={t('settings.device.powerTriggerHint')}>
+              <div className="segmented reminder-leads" role="radiogroup" aria-label={t('settings.device.powerTrigger')}>
+                {SLEEP_TRIGGERS.map((tr) => (
+                  <button
+                    key={tr}
+                    type="button"
+                    role="radio"
+                    aria-checked={p.trigger === tr}
+                    className={p.trigger === tr ? 'active' : ''}
+                    onClick={() => updatePowerSettings({ trigger: tr })}
+                  >
+                    {triggerLabel[tr]}
+                  </button>
+                ))}
+              </div>
+            </Row>
+            <Row label={t('settings.device.powerMethod')} hint={t('settings.device.powerMethodHint')}>
+              <div className="segmented reminder-leads" role="radiogroup" aria-label={t('settings.device.powerMethod')}>
+                {SLEEP_METHODS.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={p.method === m}
+                    className={p.method === m ? 'active' : ''}
+                    onClick={() => updatePowerSettings({ method: m })}
+                  >
+                    {methodLabel[m]}
+                  </button>
+                ))}
+              </div>
+            </Row>
+            {p.trigger === 'silence' && (
+              <>
+                <Row label={t('settings.device.powerWakeOnSound')} hint={t('settings.device.powerWakeOnSoundHint')}>
+                  <Switch
+                    checked={p.wakeOnSound}
+                    onChange={(wakeOnSound) => updatePowerSettings({ wakeOnSound })}
+                    label={t('settings.device.powerWakeOnSound')}
+                  />
+                </Row>
+                <Row label={t('settings.device.powerSensitivity')}>
+                  <div className="segmented reminder-leads" role="radiogroup" aria-label={t('settings.device.powerSensitivity')}>
+                    {SOUND_SENSITIVITIES.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        role="radio"
+                        aria-checked={p.soundSensitivity === s}
+                        className={p.soundSensitivity === s ? 'active' : ''}
+                        onClick={() => updatePowerSettings({ soundSensitivity: s })}
+                      >
+                        {sensLabel[s]}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+              </>
+            )}
+          </>
+        )}
+        <Row label={t('settings.device.powerQuietSleep')} hint={t('settings.device.powerQuietSleepHint')}>
+          <Switch
+            checked={p.sleepInQuietHours}
+            onChange={(sleepInQuietHours) => updatePowerSettings({ sleepInQuietHours })}
+            label={t('settings.device.powerQuietSleep')}
+          />
+        </Row>
+      </div>
+    </Group>
   );
 }
 

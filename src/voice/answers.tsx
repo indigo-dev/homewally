@@ -13,6 +13,8 @@ import {
   reminderUrgency,
   remindersStore,
 } from '../lib/reminders';
+import { findPetCareTaskByQuery, parsePetYmd, petDaysUntil, petTaskUrgency, petsStore } from '../lib/pets';
+import { healthDaysUntil, healthStore, parseHealthYmd, vaccineStatus } from '../lib/health';
 import { usePersisted } from '../lib/persisted';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled } from '../modules/registry';
@@ -34,6 +36,8 @@ import {
   EVERYONE,
   type CleaningQuestion,
   type EventsRequest,
+  type HealthQuestion,
+  type PetQuestion,
   type ReminderQuestion,
   type TimetableQuestion,
   type TodosQuestion,
@@ -717,6 +721,168 @@ export function RemindersAnswer({ req, speak }: { req: ReminderQuestion; speak: 
                 {entity ? `${entity.name}: ` : ''}
                 {item.title}
               </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** "Was steht bei den Haustieren an?" / "Wann braucht Bello seine Wurmkur?" */
+export function PetsAnswer({ req, speak }: { req: PetQuestion; speak: (t: string) => void }) {
+  const { settings } = useStore();
+  const games = useGamesSettings();
+  const miniApps = useMiniApps();
+  const enabled = isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps);
+  const state = usePersisted(petsStore);
+  const petById = useMemo(() => new Map(state.pets.map((p) => [p.id, p])), [state.pets]);
+
+  const matched = useMemo(() => (req.query ? findPetCareTaskByQuery(state, req.query) : null), [state, req.query]);
+  const active = useMemo(() => {
+    const today = new Date();
+    return state.tasks
+      .filter((task) => task.active && petById.has(task.petId))
+      .map((task) => ({
+        task,
+        pet: petById.get(task.petId)!,
+        days: petDaysUntil(task.dueDate, today),
+        urgency: petTaskUrgency(task, today),
+      }))
+      .sort((a, b) => a.days - b.days);
+  }, [state.tasks, petById]);
+
+  const urgent = active.filter((x) => x.urgency !== 'ok');
+  const shown = matched ? [{ task: matched.task, pet: matched.pet }] : (urgent.length ? urgent : active).slice(0, 5);
+
+  const text = useMemo(() => {
+    if (!enabled) return t('voice.moduleOff', { module: t('titles.pets') });
+    if (req.query) {
+      if (!matched) return t('voice.petNotFound', { query: req.query });
+      const label = `${matched.pet.name}: ${matched.task.title}`;
+      const dateStr = fmt(parsePetYmd(matched.task.dueDate), { day: 'numeric', month: 'long', year: 'numeric' });
+      return t('voice.petSingleDue', { label, date: dateStr });
+    }
+    if (!active.length) return t('voice.petsNone');
+    const fmtEntry = (x: (typeof active)[number]) =>
+      `${x.pet.name} ${x.task.title} (${fmt(parsePetYmd(x.task.dueDate), { day: 'numeric', month: 'long' })})`;
+    if (!urgent.length) return t('voice.petsAllCalm', { next: fmtEntry(active[0]) });
+    return t('voice.petsDueLine', { list: urgent.slice(0, 4).map(fmtEntry).join(', ') });
+  }, [enabled, req.query, matched, active, urgent]);
+  useSpeakOnce(text, speak);
+
+  return (
+    <div className="voice-answer events">
+      <div className="voice-answer-head">
+        <span className="voice-line-icon" aria-hidden>
+          🐾
+        </span>
+        <span>{text}</span>
+      </div>
+      {enabled && shown.length > 0 && (
+        <ul className="voice-events">
+          {shown.map(({ task, pet }) => (
+            <li key={task.id}>
+              <span className="voice-event-time">
+                {fmt(parsePetYmd(task.dueDate), { day: 'numeric', month: 'short', year: 'numeric' })}
+              </span>
+              <span className="voice-event-title">
+                {pet.name}: {task.title}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** "Welche Arzttermine stehen an?" / "Welche Impfungen laufen bald ab?" */
+export function HealthAnswer({ req, speak }: { req: HealthQuestion; speak: (t: string) => void }) {
+  const { members, settings } = useStore();
+  const games = useGamesSettings();
+  const miniApps = useMiniApps();
+  const enabled = isAnyModuleEnabled('health', settings.schoolEnabled, games.enabled, miniApps);
+  const state = usePersisted(healthStore);
+  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+  const who = findMembers(members, req.members);
+  const forWho = who.length ? t('voice.forWhom', { names: joinAnd(who.map((m) => m.name)) }) : '';
+
+  const entries = useMemo(() => {
+    const today = new Date();
+    const out: { id: string; title: string; date: string; days: number; urgent: boolean; memberName?: string }[] = [];
+    const allow = (memberId: string) => !who.length || who.some((m) => m.id === memberId);
+    for (const a of state.appointments) {
+      if (a.done || !allow(a.memberId)) continue;
+      const days = healthDaysUntil(a.date, today);
+      out.push({
+        id: `a:${a.id}`,
+        title: a.title,
+        date: a.date,
+        days,
+        urgent: days <= 14,
+        memberName: memberById.get(a.memberId)?.name,
+      });
+    }
+    for (const c of state.checkups) {
+      if (!allow(c.memberId)) continue;
+      const days = healthDaysUntil(c.dueDate, today);
+      out.push({
+        id: `c:${c.id}`,
+        title: c.title,
+        date: c.dueDate,
+        days,
+        urgent: days <= 30,
+        memberName: memberById.get(c.memberId)?.name,
+      });
+    }
+    for (const v of state.vaccines) {
+      if (!allow(v.memberId)) continue;
+      const st = vaccineStatus(v, today);
+      if (st.status === 'expired' || st.status === 'soon') {
+        out.push({
+          id: `v:${v.id}`,
+          title: t('voice.healthVaccineDue', { name: v.name }),
+          date: v.validUntil!,
+          days: st.daysLeft ?? 0,
+          urgent: true,
+          memberName: memberById.get(v.memberId)?.name,
+        });
+      }
+    }
+    return out.sort((a, b) => a.days - b.days);
+  }, [state, who, memberById]);
+
+  const urgent = entries.filter((e) => e.urgent);
+  const shown = (urgent.length ? urgent : entries).slice(0, 5);
+
+  const text = useMemo(() => {
+    if (!enabled) return t('voice.moduleOff', { module: t('titles.health') });
+    if (!entries.length) return t('voice.healthNone', { who: forWho });
+    const fmtEntry = (e: (typeof entries)[number]) => {
+      const dateStr = fmt(parseHealthYmd(e.date), { day: 'numeric', month: 'long' });
+      return e.memberName && !who.length ? `${e.memberName}: ${e.title} (${dateStr})` : `${e.title} (${dateStr})`;
+    };
+    if (!urgent.length) return t('voice.healthAllCalm', { who: forWho, next: fmtEntry(entries[0]) });
+    return t('voice.healthDueLine', { who: forWho, list: urgent.slice(0, 4).map(fmtEntry).join(', ') });
+  }, [enabled, entries, urgent, forWho, who.length]);
+  useSpeakOnce(text, speak);
+
+  return (
+    <div className="voice-answer events">
+      <div className="voice-answer-head">
+        <span className="voice-line-icon" aria-hidden>
+          🩺
+        </span>
+        <span>{text}</span>
+      </div>
+      {enabled && shown.length > 0 && (
+        <ul className="voice-events">
+          {shown.map((e) => (
+            <li key={e.id}>
+              <span className="voice-event-time">{fmt(parseHealthYmd(e.date), { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              <span className="voice-event-title">{e.title}</span>
+              {e.memberName && <span className="voice-event-who">{e.memberName}</span>}
             </li>
           ))}
         </ul>

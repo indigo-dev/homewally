@@ -655,6 +655,8 @@ describe('full backup export & import', () => {
       { studyStore, studySettingsStore },
       { departuresStore },
       { appsSettingsStore },
+      { petsStore, petsSettingsStore },
+      { healthStore, healthSettingsStore },
     ] = await Promise.all([
       import('./todos'),
       import('./birthdays'),
@@ -667,6 +669,8 @@ describe('full backup export & import', () => {
       import('./study'),
       import('./departures'),
       import('../apps/categories'),
+      import('./pets'),
+      import('./health'),
     ]);
 
     todoSettingsStore.set({ showInCalendar: false, remindMorning: false, remindTime: '08:00' });
@@ -765,6 +769,29 @@ describe('full backup export & import', () => {
       trafficProvider: 'osrm',
     });
     appsSettingsStore.set({ defaultView: 'categories' });
+    petsStore.set({
+      pets: [{ id: 'p1', name: 'Bello', species: 'dog', color: '#b45309', chipNumber: '276098106543210', createdAt: 1 }],
+      tasks: [{ id: 'pt1', petId: 'p1', title: 'Wurmkur', dueDate: '2027-01-10', interval: '3m', leadDays: 7, active: true, createdAt: 2 }],
+      logs: [],
+    });
+    petsSettingsStore.set({ showInCalendar: false });
+    healthStore.set({
+      profiles: { m1: { memberId: 'm1', bloodType: 'A+', gpName: 'Dr. Schneider' } },
+      vaccines: [
+        { id: 'v1', memberId: 'm1', name: 'Tetanus', lastDate: '2020-05-01', validUntil: '2030-05-01', boosterYears: 10, createdAt: 1 },
+      ],
+      allergies: [{ id: 'al1', memberId: 'm1', name: 'Birkenpollen', kind: 'allergy', severity: 'moderate', createdAt: 1 }],
+      conditions: [],
+      checkups: [],
+      appointments: [
+        { id: 'ap1', memberId: 'm1', title: 'Zahnkontrolle', specialty: 'dentist', date: '2027-02-01', time: '10:00', createdAt: 1 },
+      ],
+    });
+    healthSettingsStore.set({
+      showInCalendar: false,
+      featureOrder: ['vaccines', 'overview', 'appointments'],
+      enabledFeatures: { overview: true, vaccines: true, appointments: false },
+    });
 
     const raw = JSON.parse(JSON.stringify(backup.buildBackup(defaultConfig())));
 
@@ -785,6 +812,10 @@ describe('full backup export & import', () => {
     studySettingsStore.restore({});
     departuresStore.restore({});
     appsSettingsStore.restore({});
+    petsStore.restore({});
+    petsSettingsStore.restore({});
+    healthStore.restore({});
+    healthSettingsStore.restore({});
 
     backup.applyBackup(backup.parseBackup(raw), vi.fn());
 
@@ -824,5 +855,16 @@ describe('full backup export & import', () => {
     });
     expect(departuresStore.get().stops[0].name).toBe('Hbf');
     expect(appsSettingsStore.get()).toEqual({ defaultView: 'categories' });
+    expect(petsStore.get().pets[0]).toMatchObject({ name: 'Bello', species: 'dog', chipNumber: '276098106543210' });
+    expect(petsStore.get().tasks[0].title).toBe('Wurmkur');
+    expect(petsSettingsStore.get()).toEqual({ showInCalendar: false });
+    expect(healthStore.get().profiles.m1.bloodType).toBe('A+');
+    expect(healthStore.get().vaccines[0].name).toBe('Tetanus');
+    expect(healthStore.get().appointments[0].title).toBe('Zahnkontrolle');
+    expect(healthSettingsStore.get()).toEqual({
+      showInCalendar: false,
+      featureOrder: ['vaccines', 'overview', 'appointments'],
+      enabledFeatures: { overview: true, vaccines: true, appointments: false },
+    });
   });
 });

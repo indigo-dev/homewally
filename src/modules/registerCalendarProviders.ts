@@ -15,3 +15,5 @@ import '../lib/finance';
 import '../lib/prepping';
 import '../lib/cleaning';
 import '../lib/reminders';
+import '../lib/pets';
+import '../lib/health';

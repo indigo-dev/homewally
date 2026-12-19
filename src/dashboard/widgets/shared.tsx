@@ -19,6 +19,8 @@ import type { FinanceData } from '../../lib/finance';
 import type { PreppingSettings, PreppingState } from '../../lib/prepping';
 import type { CleaningSettings, CleaningState } from '../../lib/cleaning';
 import type { RemindersState } from '../../lib/reminders';
+import type { PetsState } from '../../lib/pets';
+import type { HealthState } from '../../lib/health';
 import type { FlatshareState } from '../../lib/flatshare';
 import type { BatterySample, BatteryStatus } from '../../lib/battery';
 import { fmtTime } from '../../lib/dates';
@@ -46,6 +48,8 @@ export interface DashPreview {
   prepping: { state: PreppingState; settings: PreppingSettings };
   cleaning: { state: CleaningState; settings: CleaningSettings; members: Member[] };
   reminders: { state: RemindersState; members: Member[] };
+  pets: { state: PetsState; members: Member[] };
+  health: { state: HealthState; members: Member[] };
   flatshare: { state: FlatshareState; members: Member[] };
   games: { records: Record<string, Record<string, number>>; members: Member[] };
   battery: { status: BatteryStatus; history: BatterySample[] };

@@ -28,10 +28,11 @@ const LIST_TIERS: readonly ListTierSpec[] = [
   { density: 'xcompact', minTileW: 62, tileH: 56, gap: 5, headH: 18, groupGap: 6, hintH: 16 },
 ];
 
-/** Estimates pixel height of the grouped tile list for a given container width and density tier. */
+/** Estimates pixel height of the grouped tile list for a given inner content width and density tier. */
 export function estimateListHeight(groupSizes: readonly number[], containerW: number, spec: ListTierSpec): number {
   if (groupSizes.length === 0) return 0;
-  const innerW = Math.max(120, containerW - 28);
+  // `useSize` observes `entry.contentRect`, which already excludes horizontal padding on `.shop-scroll`
+  const innerW = Math.max(120, containerW);
   const cols = Math.max(1, Math.floor((innerW + spec.gap) / (spec.minTileW + spec.gap)));
   let total = spec.hintH;
   for (let i = 0; i < groupSizes.length; i++) {
@@ -48,7 +49,8 @@ export function estimateListHeight(groupSizes: readonly number[], containerW: nu
  */
 export function pickListDensity(groupSizes: readonly number[], width: number, height: number): ListDensity {
   if (groupSizes.length === 0 || width <= 0 || height <= 0) return 'normal';
-  const availH = Math.max(120, height - 4);
+  // Allow the bottom padding cushion of `.shop-scroll` before shrinking tiles down a tier
+  const availH = Math.max(120, height + 16);
   for (const tier of LIST_TIERS) {
     if (estimateListHeight(groupSizes, width, tier) <= availH) return tier.density;
   }

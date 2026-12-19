@@ -12,6 +12,8 @@ describe('shopping dynamic density layout', () => {
     expect(pickListDensity([2, 2], 460, 620)).toBe('normal');
     // 3 categories (1 row each = 468px) in a 480px viewport still stay normal instead of shrinking early
     expect(pickListDensity([2, 2, 2], 460, 480)).toBe('normal');
+    // 3 items fit in 1 row at 394px content width (no double-subtracted padding forcing a premature wrap)
+    expect(pickListDensity([3, 3, 3], 394, 480)).toBe('normal');
     // 7 categories with 1 item each exceed the viewport at normal size, so density steps down
     const sevenSmallGroups = [1, 1, 1, 1, 1, 1, 1];
     expect(pickListDensity(sevenSmallGroups, 460, 560)).not.toBe('normal');

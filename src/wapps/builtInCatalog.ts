@@ -20,6 +20,8 @@ export const builtInCategories = {
   prepping: 'home',
   cleaning: 'home',
   reminders: 'home',
+  pets: 'home',
+  health: 'family',
   flatshare: 'home',
   weather: 'utilities',
   frame: 'home',

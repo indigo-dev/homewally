@@ -1,0 +1,748 @@
+@layer modules {
+  .pet-mod {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 0 2px;
+  }
+  .pet-toolbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .pet-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pet-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translateZ(0);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 2px 2px 28px;
+  }
+
+  /* Empty State */
+  .pet-empty {
+    margin: auto;
+    text-align: center;
+    max-width: 500px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 36px 20px;
+  }
+  .pet-empty-orb {
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 2.2rem;
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .pet-empty h3,
+  .pet-empty p {
+    margin: 0;
+  }
+  .pet-empty-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 8px;
+  }
+
+  /* 2-Column Wall-Tablet Split */
+  .pet-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(270px, 0.78fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 920px) {
+    .pet-split {
+      grid-template-columns: 1fr;
+    }
+  }
+  .pet-main-col {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+  }
+  .pet-side-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  .pet-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pet-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pet-group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pet-group-head h3 {
+    margin: 0;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .pet-group-count {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    display: inline-grid;
+    place-items: center;
+    font-size: 0.75rem;
+    font-weight: 800;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .pet-group-count.warn {
+    background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+    color: var(--text);
+  }
+
+  .pet-calm-banner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: calc(var(--radius) * 1.1);
+    background: color-mix(in srgb, var(--ok) 9%, var(--surface));
+    border: 1.5px solid color-mix(in srgb, var(--ok) 32%, var(--line));
+  }
+  .pet-calm-check {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    flex: none;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    background: var(--ok);
+    color: #fff;
+  }
+  .pet-calm-banner > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* Care Task Cards */
+  .pet-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 12px;
+  }
+  .pet-card {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 15px 12px 18px;
+    border-radius: calc(var(--radius) * 1.08);
+    background: var(--surface);
+    border: 1.5px solid color-mix(in srgb, var(--pet-c, var(--accent)) 22%, var(--line));
+    box-shadow: var(--shadow);
+  }
+  .pet-card.compact {
+    padding: 12px 14px 11px 17px;
+  }
+  .pet-card-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--pet-c, var(--accent));
+  }
+  .pet-card.urg-overdue {
+    border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+    background: color-mix(in srgb, var(--danger) 5%, var(--surface));
+  }
+  .pet-card.urg-overdue .pet-card-bar {
+    background: var(--danger);
+  }
+  .pet-card.urg-due {
+    border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  }
+  .pet-card-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    min-width: 0;
+  }
+  .pet-card-ico {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    border: 0;
+    flex: none;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .pet-card-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .pet-card-pet {
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.72rem;
+  }
+  .pet-card-title {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+    font: inherit;
+    font-size: 0.98rem;
+    font-weight: 750;
+    color: var(--text);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .pet-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .pet-pill {
+    font-size: 0.73rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .pet-pill.urg-overdue {
+    background: color-mix(in srgb, var(--danger) 16%, var(--surface));
+    color: var(--danger);
+  }
+  .pet-pill.urg-due,
+  .pet-pill.urg-soon {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    color: var(--text);
+  }
+  .pet-card-avatar {
+    flex: none;
+  }
+  .pet-card-note {
+    margin: 0;
+  }
+  .pet-card-actions {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .pet-done-btn {
+    flex: 1 1 120px;
+    min-height: 36px;
+  }
+  .pet-edit-btn {
+    min-height: 36px;
+  }
+
+  /* Sidebar */
+  .pet-side-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 15px 16px;
+    border-radius: calc(var(--radius) * 1.12);
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .pet-side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .pet-side-head h4 {
+    margin: 0;
+    font-size: 0.92rem;
+  }
+  .pet-roster {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pet-roster-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px 4px 4px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+  }
+  .pet-roster-row.active {
+    background: var(--surface-2);
+    border-color: var(--accent);
+  }
+  .pet-roster-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px;
+    border-radius: 10px;
+    text-align: left;
+  }
+  .pet-roster-main:hover {
+    background: var(--surface-2);
+  }
+  .pet-roster-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+  .pet-roster-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .pet-roster-meta strong {
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pet-badge {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    font-size: 0.75rem;
+    font-weight: 800;
+    background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .pet-recent-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .pet-recent-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pet-recent-ico {
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+  .pet-recent-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .pet-recent-text strong {
+    font-size: 0.88rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Profiles / Dossier Grid */
+  .pet-profiles-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .pet-dossier {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+    border-radius: calc(var(--radius) * 1.15);
+    background: var(--surface);
+    border: 1.5px solid color-mix(in srgb, var(--pet-c, var(--line)) 28%, var(--line));
+    box-shadow: var(--shadow);
+  }
+  .pet-dossier-head {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .pet-dossier-badge {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+  .pet-dossier-title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .pet-dossier-title h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pet-facts {
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+    gap: 8px;
+  }
+  .pet-fact {
+    padding: 8px 10px;
+    border-radius: 11px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    min-width: 0;
+  }
+  .pet-fact dt {
+    font-size: 0.7rem;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .pet-fact dd {
+    margin: 2px 0 0;
+    font-size: 0.86rem;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .pet-dossier-note {
+    margin: 0;
+  }
+  .pet-dossier-tasks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pet-dossier-task-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 11px;
+    background: var(--surface-2);
+  }
+  .pet-dossier-task-main {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+  }
+  .pet-dossier-task-main strong {
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+  .pet-dossier-foot {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+
+  /* Wizard, Editor & History Dialogs */
+  .pet-wizard {
+    width: min(650px, 95vw);
+  }
+  .pet-editor {
+    width: min(560px, 95vw);
+  }
+  .pet-dialog-wide {
+    width: min(580px, 95vw);
+    max-height: 86vh;
+    background: var(--sheet, var(--surface));
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .pet-dialog-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .pet-dialog-head h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .pet-dialog-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .pet-dialog-empty {
+    margin: 24px 0;
+    text-align: center;
+  }
+  .pet-log-full {
+    gap: 10px;
+  }
+  .pet-log-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .pet-log-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+
+  .pet-wiz-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pet-wiz-head h2 {
+    margin: 0;
+  }
+  .pet-species-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 600px) {
+    .pet-species-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .pet-species-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+    padding: 13px 10px;
+    border-radius: 14px;
+    border: 1.5px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      transform 0.15s ease;
+  }
+  .pet-species-tile:hover {
+    border-color: var(--pet-c, var(--accent));
+    transform: translateY(-1px);
+  }
+  .pet-species-ico {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--pet-c, var(--accent)) 15%, var(--surface));
+    color: var(--pet-c, var(--accent));
+  }
+  .pet-species-tile strong {
+    font-size: 0.88rem;
+  }
+  .pet-wiz-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
+  .pet-wiz-banner > div {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pet-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pet-swatch {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+  }
+  .pet-swatch.on {
+    border-color: var(--text);
+    transform: scale(1.1);
+  }
+  .pet-more-btn {
+    align-self: flex-start;
+  }
+  .pet-details-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 13px;
+    background: var(--surface-2);
+  }
+  .pet-preset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .pet-preset-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 13px;
+    border: 1.5px solid var(--line);
+    background: var(--surface-2);
+  }
+  .pet-preset-row.on {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    background: var(--surface);
+  }
+  .pet-preset-check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pet-preset-title {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-weight: 700;
+    padding: 2px 4px;
+  }
+  .pet-preset-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (max-width: 520px) {
+    .pet-preset-controls {
+      grid-template-columns: 1fr;
+    }
+  }
+  .pet-inline-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .pet-inline-field input,
+  .pet-inline-field select {
+    min-height: 36px;
+    border-radius: 9px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 0 8px;
+    font: inherit;
+    font-size: 0.84rem;
+  }
+  .pet-editor-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pet-editor-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pet-species-tile,
+    .pet-swatch {
+      transition: none;
+    }
+  }
+}

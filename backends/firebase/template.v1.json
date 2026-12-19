@@ -18,7 +18,7 @@
     "initialAccess": "deny"
   },
   "sha256": {
-    "firestore.rules": "2acd333a4347582c6a7a66e456b0895dd1f46813f53c3ef04b59bba4febadb44",
+    "firestore.rules": "69b46d9a2cdb30765c935f11fed92e01635cafc2cda1a8783f4096cd1625398a",
     "firestore.indexes.json": "02040af729e3fe3eeeb8a5b6e8c357f65b97078a14f884106377d7af7869dff0",
     "firebase.json": "a2481c6cb920cd8b90191515bad666a2aabce50bae607b9fd8e9ec974777dc53"
   }

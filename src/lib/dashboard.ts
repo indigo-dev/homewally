@@ -39,6 +39,8 @@ export type WidgetType =
   | 'prepping'
   | 'cleaning'
   | 'reminders'
+  | 'pets'
+  | 'health'
   | 'flatshare'
   | 'photos'
   | 'holidays'
@@ -107,6 +109,8 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'prepping', icon: '🛡️', sizes: ['s', 'm', 't', 'l'], module: 'prepping' },
   { type: 'cleaning', icon: '🧽', sizes: ['s', 'm', 't', 'l'], module: 'cleaning' },
   { type: 'reminders', icon: '🔔', sizes: ['s', 'm', 't', 'l'], module: 'reminders' },
+  { type: 'pets', icon: '🐾', sizes: ['s', 'm', 't', 'l'], module: 'pets' },
+  { type: 'health', icon: '🩺', sizes: ['s', 'm', 't', 'l'], module: 'health' },
   { type: 'flatshare', icon: '🔑', sizes: ['s', 'm', 't', 'l'], module: 'flatshare' },
   { type: 'photos', icon: '🖼️', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'frame' },
   { type: 'holidays', icon: '🏖️', sizes: ['s', 'm'] },

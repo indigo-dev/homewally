@@ -7,6 +7,7 @@ import { useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
 import { cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
 import { completeReminderItem, remindersStore, undoReminderLog } from '../lib/reminders';
+import { completePetCareTask, petsStore, undoPetCareLog } from '../lib/pets';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
 import { requestTimetable } from '../lib/timetableNav';
@@ -27,7 +28,9 @@ import {
   CleaningAnswer,
   DeparturesAnswer,
   EventsAnswer,
+  HealthAnswer,
   HighscoresAnswer,
+  PetsAnswer,
   RemindersAnswer,
   RouteAnswer,
   ShoppingAnswer,
@@ -271,6 +274,10 @@ export function VoiceButton({
       remindersState: remindersStore.get(),
       completeReminder: (itemId) => completeReminderItem(itemId),
       undoReminder: undoReminderLog,
+      petsEnabled: isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps),
+      petsState: petsStore.get(),
+      completePetTask: (taskId) => completePetCareTask(taskId),
+      undoPetTask: undoPetCareLog,
       deviceMemberId,
     });
 
@@ -406,6 +413,8 @@ export function VoiceButton({
       cmd.askTodos.length +
       cmd.askCleaning.length +
       cmd.askReminders.length +
+      cmd.askPets.length +
+      cmd.askHealth.length +
       cmd.askTimetable.length +
       [cmd.askShopping, cmd.askHighscores, cmd.askDepartures, cmd.askRoute].filter(Boolean).length;
     if (count) {
@@ -546,6 +555,16 @@ export function VoiceButton({
                       .filter((x) => x.active)
                       .slice(0, 40)
                       .map((x) => `${em.get(x.entityId) ?? ''}: ${x.title} (${x.dueDate})`);
+                  })()
+                : [],
+              petTasks: isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps)
+                ? (() => {
+                    const st = petsStore.get();
+                    const pm = new Map(st.pets.map((p) => [p.id, p.name]));
+                    return st.tasks
+                      .filter((x) => x.active)
+                      .slice(0, 40)
+                      .map((x) => `${pm.get(x.petId) ?? ''}: ${x.title} (${x.dueDate})`);
                   })()
                 : [],
               localEvents: settings.localCalendarEnabled ? localCal.events.slice(0, 40).map((e) => `${e.title} (${e.date})`) : [],
@@ -801,6 +820,12 @@ export function VoiceButton({
               ))}
               {effectivePhase.cmd.askReminders.map((q, i) => (
                 <RemindersAnswer key={`rm${i}`} req={q} speak={speak} />
+              ))}
+              {effectivePhase.cmd.askPets.map((q, i) => (
+                <PetsAnswer key={`pt${i}`} req={q} speak={speak} />
+              ))}
+              {effectivePhase.cmd.askHealth.map((q, i) => (
+                <HealthAnswer key={`hl${i}`} req={q} speak={speak} />
               ))}
               {effectivePhase.cmd.askTimetable.map((q, i) => (
                 <TimetableAnswer key={`s${i}`} req={q} speak={speak} />

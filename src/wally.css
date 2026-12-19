@@ -412,11 +412,13 @@
   [data-style='wally'] .module-btn[data-module='dashboard'] {
     --hue: #fb923c;
   }
-  [data-style='wally'] .module-btn[data-module='calendar'] {
+  [data-style='wally'] .module-btn[data-module='calendar'],
+  [data-style='wally'] .module-btn[data-module='health'] {
     --hue: var(--rose);
   }
   [data-style='wally'] .module-btn[data-module='timetable'],
-  [data-style='wally'] .module-btn[data-module='reminders'] {
+  [data-style='wally'] .module-btn[data-module='reminders'],
+  [data-style='wally'] .module-btn[data-module='pets'] {
     --hue: var(--amber);
   }
   [data-style='wally'] .module-btn[data-module='todos'],
@@ -759,7 +761,8 @@
   [data-style='wally'] .dw.dw-family,
   [data-style='wally'] .dw.dw-birthdays,
   [data-style='wally'] .dw.dw-birthdayPerson,
-  [data-style='wally'] .dw.dw-cycle {
+  [data-style='wally'] .dw.dw-cycle,
+  [data-style='wally'] .dw.dw-health {
     --hue: var(--rose);
   }
   [data-style='wally'] .dw.dw-timetable,
@@ -768,7 +771,8 @@
   [data-style='wally'] .dw.dw-meals,
   [data-style='wally'] .dw.dw-waste,
   [data-style='wally'] .dw.dw-timer,
-  [data-style='wally'] .dw.dw-reminders {
+  [data-style='wally'] .dw.dw-reminders,
+  [data-style='wally'] .dw.dw-pets {
     --hue: var(--amber);
   }
   [data-style='wally'] .dw.dw-todos,

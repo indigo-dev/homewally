@@ -20,6 +20,8 @@ export type BuiltInMiniAppSettingsId =
   | 'prepping'
   | 'cleaning'
   | 'reminders'
+  | 'pets'
+  | 'health'
   | 'flatshare'
   | 'weather'
   | 'frame'
@@ -62,6 +64,8 @@ export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'prepping', icon: '🛡️', core: false, widgets: ['prepping'], hasSettingsPlugin: true },
   { id: 'cleaning', icon: '🧽', core: false, widgets: ['cleaning'], hasSettingsPlugin: true },
   { id: 'reminders', icon: '🔔', core: false, widgets: ['reminders'], hasSettingsPlugin: true },
+  { id: 'pets', icon: '🐾', core: false, widgets: ['pets'], hasSettingsPlugin: true },
+  { id: 'health', icon: '🩺', core: false, widgets: ['health'], hasSettingsPlugin: true },
   { id: 'flatshare', icon: '🔑', core: false, widgets: ['flatshare'], hasSettingsPlugin: true },
   {
     id: 'weather',
@@ -117,6 +121,8 @@ export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> =
   prepping: 'prepping',
   cleaning: 'cleaning',
   reminders: 'reminders',
+  pets: 'pets',
+  health: 'health',
   flatshare: 'flatshare',
   weather: 'weather',
   wxWind: 'weather',

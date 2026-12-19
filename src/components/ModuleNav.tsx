@@ -28,6 +28,8 @@ export type BuiltInModuleId =
   | 'prepping'
   | 'cleaning'
   | 'reminders'
+  | 'pets'
+  | 'health'
   | 'flatshare'
   | 'weather'
   | 'frame'
@@ -58,6 +60,8 @@ const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['prepping', '🛡️'],
   ['cleaning', '🧽'],
   ['reminders', '🔔'],
+  ['pets', '🐾'],
+  ['health', '🩺'],
   ['flatshare', '🔑'],
   ['weather', '⛅'],
   ['frame', '🖼️'],

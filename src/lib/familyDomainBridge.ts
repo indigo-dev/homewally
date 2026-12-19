@@ -37,6 +37,17 @@ import {
 } from './finance';
 import { cleaningStore, type CleaningLog, type CleaningState, type CleaningTask } from './cleaning';
 import { remindersStore, type ReminderEntity, type ReminderItem, type ReminderLog, type RemindersState } from './reminders';
+import { petsStore, type PetCareLog, type PetCareTask, type PetProfile, type PetsState } from './pets';
+import {
+  healthStore,
+  type HealthAllergy,
+  type HealthAppointment,
+  type HealthCheckup,
+  type HealthCondition,
+  type HealthProfile,
+  type HealthState,
+  type HealthVaccine,
+} from './health';
 import {
   flatshareStore,
   type FlatshareNote,
@@ -126,6 +137,8 @@ const DOMAIN_TO_MODULE = {
   prepping: 'prepping',
   cleaning: 'cleaning',
   reminders: 'reminders',
+  pets: 'pets',
+  health: 'health',
   flatshare: 'flatshare',
   games: 'games',
   weather: 'weather',
@@ -984,6 +997,204 @@ function createRemindersAdapter(): DomainStoreAdapter {
   };
 }
 
+/* ── 9b2. Pets (Haustiere & Pflege) ─────────────────────────────────────── */
+
+function createPetsAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = petsStore.get();
+      for (const p of state.pets) {
+        if (isDemoId(p.id) || !validRecordId(p.id)) continue;
+        const { id, ...rest } = p;
+        out[`pet:${id}`] = stripUndefined({ recType: 'pet', ...rest });
+      }
+      for (const t of state.tasks) {
+        if (isDemoId(t.id) || isDemoId(t.petId) || !validRecordId(t.id)) continue;
+        const { id, ...rest } = t;
+        out[`task:${id}`] = stripUndefined({ recType: 'task', ...rest });
+      }
+      for (const l of state.logs) {
+        if (isDemoId(l.id) || !validRecordId(l.id)) continue;
+        const { id, ...rest } = l;
+        out[`log:${id}`] = stripUndefined({ recType: 'log', ...rest });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        petsStore.set((cur): PetsState => {
+          const pets = new Map(cur.pets.map((x) => [x.id, x]));
+          const tasks = new Map(cur.tasks.map((x) => [x.id, x]));
+          const logs = new Map(cur.logs.map((x) => [x.id, x]));
+
+          for (const id of removedSet) {
+            if (id.startsWith('pet:') && !isDemoId(id.slice(4))) pets.delete(id.slice(4));
+            else if (id.startsWith('task:') && !isDemoId(id.slice(5))) tasks.delete(id.slice(5));
+            else if (id.startsWith('log:') && !isDemoId(id.slice(4))) logs.delete(id.slice(4));
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (rec.recType === 'pet' && id.startsWith('pet:')) {
+              const pid = id.slice(4);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              pets.set(pid, { ...(rest as unknown as Omit<PetProfile, 'id'>), id: pid });
+            } else if (rec.recType === 'task' && id.startsWith('task:')) {
+              const tid = id.slice(5);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              tasks.set(tid, { ...(rest as unknown as Omit<PetCareTask, 'id'>), id: tid });
+            } else if (rec.recType === 'log' && id.startsWith('log:')) {
+              const lid = id.slice(4);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              logs.set(lid, { ...(rest as unknown as Omit<PetCareLog, 'id'>), id: lid });
+            }
+          }
+
+          return {
+            pets: [...pets.values()],
+            tasks: [...tasks.values()],
+            logs: [...logs.values()].slice(0, 150),
+          };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return petsStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 9b3. Health (Familien-Gesundheit) ──────────────────────────────────── */
+
+function createHealthAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = healthStore.get();
+      for (const [mid, prof] of Object.entries(state.profiles)) {
+        if (isDemoId(mid) || !validRecordId(mid)) continue;
+        const { memberId: _m, ...rest } = prof;
+        void _m;
+        out[`prof:${mid}`] = stripUndefined({ recType: 'profile', ...rest });
+      }
+      for (const v of state.vaccines) {
+        if (isDemoId(v.id) || isDemoId(v.memberId) || !validRecordId(v.id)) continue;
+        const { id, ...rest } = v;
+        out[`vac:${id}`] = stripUndefined({ recType: 'vaccine', ...rest });
+      }
+      for (const a of state.allergies) {
+        if (isDemoId(a.id) || isDemoId(a.memberId) || !validRecordId(a.id)) continue;
+        const { id, ...rest } = a;
+        out[`alg:${id}`] = stripUndefined({ recType: 'allergy', ...rest });
+      }
+      for (const c of state.conditions) {
+        if (isDemoId(c.id) || isDemoId(c.memberId) || !validRecordId(c.id)) continue;
+        const { id, ...rest } = c;
+        out[`cond:${id}`] = stripUndefined({ recType: 'condition', ...rest });
+      }
+      for (const chk of state.checkups) {
+        if (isDemoId(chk.id) || isDemoId(chk.memberId) || !validRecordId(chk.id)) continue;
+        const { id, ...rest } = chk;
+        out[`chk:${id}`] = stripUndefined({ recType: 'checkup', ...rest });
+      }
+      for (const apt of state.appointments) {
+        if (isDemoId(apt.id) || isDemoId(apt.memberId) || !validRecordId(apt.id)) continue;
+        const { id, ...rest } = apt;
+        out[`apt:${id}`] = stripUndefined({ recType: 'appointment', ...rest });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        healthStore.set((cur): HealthState => {
+          const profiles: Record<string, HealthProfile> = { ...cur.profiles };
+          const vaccines = new Map(cur.vaccines.map((x) => [x.id, x]));
+          const allergies = new Map(cur.allergies.map((x) => [x.id, x]));
+          const conditions = new Map(cur.conditions.map((x) => [x.id, x]));
+          const checkups = new Map(cur.checkups.map((x) => [x.id, x]));
+          const appointments = new Map(cur.appointments.map((x) => [x.id, x]));
+
+          for (const id of removedSet) {
+            if (id.startsWith('prof:') && !isDemoId(id.slice(5))) delete profiles[id.slice(5)];
+            else if (id.startsWith('vac:') && !isDemoId(id.slice(4))) vaccines.delete(id.slice(4));
+            else if (id.startsWith('alg:') && !isDemoId(id.slice(4))) allergies.delete(id.slice(4));
+            else if (id.startsWith('cond:') && !isDemoId(id.slice(5))) conditions.delete(id.slice(5));
+            else if (id.startsWith('chk:') && !isDemoId(id.slice(4))) checkups.delete(id.slice(4));
+            else if (id.startsWith('apt:') && !isDemoId(id.slice(4))) appointments.delete(id.slice(4));
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (rec.recType === 'profile' && id.startsWith('prof:')) {
+              const mid = id.slice(5);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              profiles[mid] = { ...(rest as unknown as Omit<HealthProfile, 'memberId'>), memberId: mid };
+            } else if (rec.recType === 'vaccine' && id.startsWith('vac:')) {
+              const vid = id.slice(4);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              vaccines.set(vid, { ...(rest as unknown as Omit<HealthVaccine, 'id'>), id: vid });
+            } else if (rec.recType === 'allergy' && id.startsWith('alg:')) {
+              const aid = id.slice(4);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              allergies.set(aid, { ...(rest as unknown as Omit<HealthAllergy, 'id'>), id: aid });
+            } else if (rec.recType === 'condition' && id.startsWith('cond:')) {
+              const cid = id.slice(5);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              conditions.set(cid, { ...(rest as unknown as Omit<HealthCondition, 'id'>), id: cid });
+            } else if (rec.recType === 'checkup' && id.startsWith('chk:')) {
+              const cid = id.slice(4);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              checkups.set(cid, { ...(rest as unknown as Omit<HealthCheckup, 'id'>), id: cid });
+            } else if (rec.recType === 'appointment' && id.startsWith('apt:')) {
+              const aid = id.slice(4);
+              const { recType: _k, ...rest } = rec;
+              void _k;
+              appointments.set(aid, { ...(rest as unknown as Omit<HealthAppointment, 'id'>), id: aid });
+            }
+          }
+
+          return {
+            profiles,
+            vaccines: [...vaccines.values()],
+            allergies: [...allergies.values()],
+            conditions: [...conditions.values()],
+            checkups: [...checkups.values()],
+            appointments: [...appointments.values()],
+          };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return healthStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
 /* ── 9c. Flatshare (WG-Tafel) ───────────────────────────────────────────── */
 
 function createFlatshareAdapter(): DomainStoreAdapter {
@@ -1627,6 +1838,8 @@ export function createDomainStoreAdapters(): DomainStoreAdapters {
     prepping: createPreppingAdapter(),
     cleaning: createCleaningAdapter(),
     reminders: createRemindersAdapter(),
+    pets: createPetsAdapter(),
+    health: createHealthAdapter(),
     flatshare: createFlatshareAdapter(),
     games: createGamesAdapter(),
     weather: createWeatherAdapter(),
@@ -1712,6 +1925,8 @@ export function clearSyncedDomainStores(): void {
   });
   cleaningStore.restore({ tasks: [], logs: [] });
   remindersStore.restore({ entities: [], items: [], logs: [] });
+  petsStore.restore({ pets: [], tasks: [], logs: [] });
+  healthStore.restore({ profiles: {}, vaccines: [], allergies: [], conditions: [], checkups: [], appointments: [] });
   flatshareStore.restore({ supplies: [], rules: [], notes: [], presence: {} });
   gamesRecordsStore.restore({});
   weatherSettings.set(() => ({ places: [], activeId: undefined }));

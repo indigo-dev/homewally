@@ -245,6 +245,47 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
+    id: 'pets',
+    module: 'pets',
+    icon: '🐾',
+    titleKey: 'titles.pets',
+    items: [
+      {
+        id: 'ask',
+        labelKey: 'settings.voice.commands.pets.ask.label',
+        exampleKey: 'settings.voice.commands.pets.ask.example',
+      },
+      {
+        id: 'check',
+        labelKey: 'settings.voice.commands.pets.check.label',
+        exampleKey: 'settings.voice.commands.pets.check.example',
+      },
+      {
+        id: 'open',
+        labelKey: 'settings.voice.commands.pets.open.label',
+        exampleKey: 'settings.voice.commands.pets.open.example',
+      },
+    ],
+  },
+  {
+    id: 'health',
+    module: 'health',
+    icon: '🩺',
+    titleKey: 'titles.health',
+    items: [
+      {
+        id: 'ask',
+        labelKey: 'settings.voice.commands.health.ask.label',
+        exampleKey: 'settings.voice.commands.health.ask.example',
+      },
+      {
+        id: 'open',
+        labelKey: 'settings.voice.commands.health.open.label',
+        exampleKey: 'settings.voice.commands.health.open.example',
+      },
+    ],
+  },
+  {
     id: 'flatshare',
     module: 'flatshare',
     icon: '🔑',

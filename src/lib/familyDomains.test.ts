@@ -270,6 +270,14 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
       { kind: 'item', entityId: 'e1', title: 'Gasprüfung', dueDate: '2027-05-01' },
       { kind: 'item', entityId: 'e1', title: 'Gasprüfung', dueDate: '2029-05-01' },
     ],
+    pets: [
+      { kind: 'pet', name: 'Bello', species: 'dog' },
+      { kind: 'pet', name: 'Bello', species: 'dog', weight: '29 kg' },
+    ],
+    health: [
+      { kind: 'vaccine', memberId: 'm1', name: 'Tetanus', lastDate: '2020-05-01' },
+      { kind: 'vaccine', memberId: 'm1', name: 'Tetanus', lastDate: '2026-11-01' },
+    ],
     flatshare: [
       { kind: 'supply', name: 'Spüli', status: 'ok' },
       { kind: 'supply', name: 'Spüli', status: 'low' },

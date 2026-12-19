@@ -220,6 +220,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
 
     for (const [cssRel, dialogSel, headSel, bodySel] of [
       ['src/reminders/reminders.css', '.rm-dialog-wide', '.rm-dialog-head', '.rm-dialog-body'],
+      ['src/pets/pets.css', '.pet-dialog-wide', '.pet-dialog-head', '.pet-dialog-body'],
       ['src/cleaning/cleaning.css', '.cl-dialog-wide', '.cl-dialog-head', '.cl-dialog-body'],
       ['src/finance/finance.css', '.finance-history-modal', '.fin-modal-head', '.fin-modal-scroll'],
     ]) {
