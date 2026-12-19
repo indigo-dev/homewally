@@ -25,6 +25,7 @@ interface WakeWordPlugin {
   setPaused(opts: { paused: boolean }): Promise<void>;
   setScreenDim(opts: { dim: boolean }): Promise<void>;
   wakeScreen(): Promise<void>;
+  consumePendingAssist(): Promise<{ assist: boolean }>;
   addListener(event: 'wakeword', fn: (data: { keyword?: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: 'wakewordTest', fn: (data: { sessionId?: string; status?: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: 'soundActivity', fn: (data: { level?: number }) => void): Promise<PluginListenerHandle>;
@@ -91,4 +92,21 @@ export function onSoundActivity(fn: (level: number) => void): () => void {
   if (!capabilities.wakeWord) return () => {};
   const handle = WakeWord.addListener('soundActivity', (data) => fn(data?.level ?? 0));
   return () => void handle.then((h) => h.remove());
+}
+
+/** Returns true once when HomeWally was cold-started via Android's Digital Assistant gesture (ACTION_ASSIST). */
+export async function consumePendingAssist(): Promise<boolean> {
+  if (!capabilities.wakeWord) return false;
+  try {
+    return (await WakeWord.consumePendingAssist()).assist === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Fired when Android's Digital Assistant trigger (power hold / corner swipe) invokes HomeWally while running. */
+export function onAndroidAssist(fn: () => void): () => void {
+  if (!capabilities.wakeWord || typeof window === 'undefined') return () => {};
+  window.addEventListener('homewallyassist', fn);
+  return () => window.removeEventListener('homewallyassist', fn);
 }

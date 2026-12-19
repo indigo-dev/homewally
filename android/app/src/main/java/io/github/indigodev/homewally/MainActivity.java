@@ -32,12 +32,20 @@ public class MainActivity extends BridgeActivity {
 
     private static long lastRenderRecoveryMs = 0L;
     private static int rapidRecoveryCount = 0;
+    private static volatile boolean pendingAssistLaunch = false;
 
     private boolean isResumed = false;
     private boolean inForeground = false;
     private long pausedAtMs = 0L;
     private boolean pendingHomeEvent = false;
+    private boolean pendingAssistEvent = false;
     private boolean renderRecoveryScheduled = false;
+
+    static boolean consumePendingAssistLaunch() {
+        boolean value = pendingAssistLaunch;
+        pendingAssistLaunch = false;
+        return value;
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -62,6 +70,9 @@ public class MainActivity extends BridgeActivity {
             }
         }
         applyWakeIntent(getIntent());
+        if (isAssistIntent(getIntent())) {
+            pendingAssistLaunch = true;
+        }
 
         // Prevent Android's floating text-selection toolbar from popping up on long-press of app tiles,
         // dashboard widgets, filter chips, or the voice button – while keeping copy/paste in text inputs.
@@ -147,6 +158,10 @@ public class MainActivity extends BridgeActivity {
             pendingHomeEvent = false;
             dispatchHomeEvent();
         }
+        if (pendingAssistEvent) {
+            pendingAssistEvent = false;
+            dispatchAssistEvent();
+        }
     }
 
     @Override
@@ -179,6 +194,15 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         applyWakeIntent(intent);
+        if (isAssistIntent(intent)) {
+            pendingAssistLaunch = false;
+            if (isResumed) {
+                dispatchAssistEvent();
+            } else {
+                pendingAssistEvent = true;
+            }
+            return;
+        }
         // Only jump to the Dashboard when Home is pressed while HomeWally is ALREADY the foreground activity.
         // Android either delivers onNewIntent while resumed or pauses immediately before it (< 400 ms);
         // returning from another app or Recents either went through onStop()/onRestart() or paused earlier.
@@ -206,6 +230,24 @@ public class MainActivity extends BridgeActivity {
             });
         } else {
             getBridge().triggerWindowJSEvent("homewallyhome");
+        }
+    }
+
+    private static boolean isAssistIntent(Intent intent) {
+        return intent != null && Intent.ACTION_ASSIST.equals(intent.getAction());
+    }
+
+    private void dispatchAssistEvent() {
+        if (getBridge() == null) return;
+        WebView webView = getBridge().getWebView();
+        if (webView != null) {
+            webView.post(() -> {
+                if (getBridge() != null && !isFinishing() && !isDestroyed()) {
+                    getBridge().triggerWindowJSEvent("homewallyassist");
+                }
+            });
+        } else {
+            getBridge().triggerWindowJSEvent("homewallyassist");
         }
     }
 

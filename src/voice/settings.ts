@@ -15,6 +15,8 @@ export const isLiveVoice = (provider: VoiceProviderId, name: unknown): name is s
  * so API keys never end up in an exported backup file.
  */
 export interface VoiceSettings {
+  /** master toggle: enables voice control UI, wake word and assistant triggers (per device) */
+  enabled: boolean;
   /** active AI provider ('gemini' or 'openai') */
   provider: VoiceProviderId;
   /** Gemini API key from Google AI Studio; empty = not configured */
@@ -37,14 +39,18 @@ export const isVoiceProvider = (v: unknown): v is VoiceProviderId => v === 'gemi
 export const activeApiKey = (v: Pick<VoiceSettings, 'provider' | 'apiKey' | 'openaiApiKey'>): string =>
   v.provider === 'openai' ? v.openaiApiKey : v.apiKey;
 
-export const isVoiceConfigured = (v: Pick<VoiceSettings, 'provider' | 'apiKey' | 'openaiApiKey'>): boolean => Boolean(activeApiKey(v));
+export const isVoiceConfigured = (v: Pick<VoiceSettings, 'provider' | 'apiKey' | 'openaiApiKey'> & { enabled?: boolean }): boolean =>
+  v.enabled !== false && Boolean(activeApiKey(v));
 
 const voiceStore = persisted<VoiceSettings>('fc.voice', (raw) => {
   const v = isRecord(raw) ? raw : {};
+  const apiKey = typeof v.apiKey === 'string' ? v.apiKey.trim() : '';
+  const openaiApiKey = typeof v.openaiApiKey === 'string' ? v.openaiApiKey.trim() : '';
   return {
+    enabled: typeof v.enabled === 'boolean' ? v.enabled : Boolean(apiKey || openaiApiKey),
     provider: isVoiceProvider(v.provider) ? v.provider : 'gemini',
-    apiKey: typeof v.apiKey === 'string' ? v.apiKey.trim() : '',
-    openaiApiKey: typeof v.openaiApiKey === 'string' ? v.openaiApiKey.trim() : '',
+    apiKey,
+    openaiApiKey,
     conversationLanguage: isLanguageSetting(v.conversationLanguage) ? v.conversationLanguage : 'auto',
     geminiVoice: isLiveVoice('gemini', v.geminiVoice) ? v.geminiVoice : '',
     openaiVoice: isLiveVoice('openai', v.openaiVoice) ? v.openaiVoice : '',

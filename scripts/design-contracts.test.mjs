@@ -87,6 +87,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       'openAppInfo',
       'uninstall',
       'isDefaultLauncher',
+      'isDefaultAssistant',
       'setKeepAwake',
       'setSystemBars',
       'getBattery',

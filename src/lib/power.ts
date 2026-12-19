@@ -117,7 +117,9 @@ export function computeWakeServiceConfig(opts: {
   if (!wakeWord && !soundMonitor) return null;
   const wakeOnSound = soundMonitor && opts.power.wakeOnSound;
   const screenMayTurnOff = !opts.keepAwake || (opts.power.sleepEnabled && opts.power.method === 'screenOff');
-  const keepCpuAwake = screenMayTurnOff && (wakeWord || wakeOnSound);
+  // Wake-word runs strictly in the foreground while HomeWally (incl. screensaver) is visible on an unlocked screen.
+  // Only explicit "wake on room sound during true screen-off sleep" needs a background foreground-service & CPU wake lock.
+  const keepCpuAwake = screenMayTurnOff && wakeOnSound;
   return {
     wakeWord,
     soundMonitor,

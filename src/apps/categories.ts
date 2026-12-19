@@ -5,11 +5,17 @@ export type AppsViewMode = 'all' | 'categories';
 
 export interface AppsSettings {
   defaultView: AppsViewMode;
+  dismissedLauncherHint?: boolean;
+  dismissedAssistantHint?: boolean;
 }
 
 export const appsSettingsStore = persisted<AppsSettings>('fc.apps.settings', (raw) => {
   const r = isRecord(raw) ? raw : {};
-  return { defaultView: r.defaultView === 'categories' ? 'categories' : 'all' };
+  return {
+    defaultView: r.defaultView === 'categories' ? 'categories' : 'all',
+    ...(r.dismissedLauncherHint === true ? { dismissedLauncherHint: true } : {}),
+    ...(r.dismissedAssistantHint === true ? { dismissedAssistantHint: true } : {}),
+  };
 });
 
 export const useAppsSettings = () => usePersisted(appsSettingsStore);

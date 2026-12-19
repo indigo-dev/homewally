@@ -31,13 +31,13 @@ import {
   TodosAnswer,
   WeatherAnswer,
 } from './answers';
-import { activeApiKey, updateVoiceSettings, useVoiceSettings } from './settings';
+import { activeApiKey, isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './settings';
 import './voice.css';
 import { locale, t, useLanguage } from '../i18n';
 
 import { capabilities } from '../native/platform';
 import { getApps, launchApp, onAppsChanged, openAndroidSettings, type InstalledApp } from '../native/launcher';
-import { onWakeWord, setWakeWordPaused } from '../native/wakeword';
+import { consumePendingAssist, onAndroidAssist, onWakeWord, setWakeWordPaused } from '../native/wakeword';
 import { useTapOrLongPress } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { requestFinanceTab } from '../lib/financeNav';
@@ -57,27 +57,6 @@ const MicIcon = () => (
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
     <rect x="9" y="3" width="6" height="11" rx="3" />
     <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-  </svg>
-);
-
-/** Always-on sound-wave glyph shown when "Hey Wally" hands-free listening is active. */
-const WakeWaveIcon = () => (
-  <svg
-    className="voice-wave-svg"
-    viewBox="0 0 24 24"
-    width="26"
-    height="26"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.2"
-    strokeLinecap="round"
-    aria-hidden
-  >
-    <line className="vw-b1" x1="4" y1="10" x2="4" y2="14" />
-    <line className="vw-b2" x1="8" y1="7" x2="8" y2="17" />
-    <line className="vw-b3" x1="12" y1="4.5" x2="12" y2="19.5" />
-    <line className="vw-b4" x1="16" y1="7" x2="16" y2="17" />
-    <line className="vw-b5" x1="20" y1="10" x2="20" y2="14" />
   </svg>
 );
 
@@ -112,7 +91,7 @@ export function VoiceButton({
   onDismissWakeError?: () => void;
 }) {
   const voice = useVoiceSettings();
-  const voiceKey = activeApiKey(voice);
+  const voiceKey = isVoiceConfigured(voice) ? activeApiKey(voice) : '';
 
   const { members, memberById, settings, selectMembers, deviceMemberId } = useStore();
   const shop = useShopping();
@@ -589,10 +568,10 @@ export function VoiceButton({
     showWakeToast(next ? (wakeQuiet ? t('voice.wakeOnQuietToast') : t('voice.wakeOnToast')) : t('voice.wakeOffToast'));
   };
 
-  // keep latest refs so native wakeword subscription never drops events during re-renders
-  const wakeRef = useRef({ phase: effectivePhase, listen, onWakeActivity, wakeTestActive });
+  // keep latest refs so native wakeword & Android Assist subscriptions never drop events during re-renders
+  const wakeRef = useRef({ phase: effectivePhase, listen, onWakeActivity, onSettings, voiceKey, wakeTestActive });
   useEffect(() => {
-    wakeRef.current = { phase: effectivePhase, listen, onWakeActivity, wakeTestActive };
+    wakeRef.current = { phase: effectivePhase, listen, onWakeActivity, onSettings, voiceKey, wakeTestActive };
   });
 
   useEffect(() => {
@@ -614,6 +593,33 @@ export function VoiceButton({
       unsub();
     };
   }, [voiceKey]);
+
+  // Android Digital Assistant launch (ACTION_ASSIST: power-button hold / corner swipe / headset trigger)
+  useEffect(() => {
+    if (!capabilities.wakeWord) return;
+    let assistTimer: number | undefined;
+    const triggerAssist = () => {
+      const cur = wakeRef.current;
+      cur.onWakeActivity?.();
+      if (!cur.voiceKey) {
+        cur.onSettings();
+        return;
+      }
+      if (session.current) return;
+      window.clearTimeout(assistTimer);
+      assistTimer = window.setTimeout(() => {
+        if (!session.current) void wakeRef.current.listen();
+      }, 70);
+    };
+    const unsub = onAndroidAssist(triggerAssist);
+    void consumePendingAssist().then((pending) => {
+      if (pending) triggerAssist();
+    });
+    return () => {
+      window.clearTimeout(assistTimer);
+      unsub();
+    };
+  }, []);
 
   const fabPress = useTapOrLongPress(onFab, toggleWakeWord, 550);
 
@@ -774,13 +780,12 @@ export function VoiceButton({
 
       {voiceKey && (
         <button
-          className={`voice-fab ${fabListening ? 'listening' : ''} ${effectivePhase.s === 'thinking' ? 'thinking' : ''} ${fabWakeOn ? 'wake-on' : ''} ${fabWakeQuiet ? 'wake-quiet' : ''}`}
-
+          className={`voice-fab ${fabListening ? 'listening' : ''} ${effectivePhase.s === 'thinking' ? 'thinking' : ''} ${fabWakeQuiet ? 'wake-quiet' : ''}`}
           {...(capabilities.wakeWord ? fabPress : { onClick: onFab })}
           aria-label={fabLabel}
           title={fabLabel}
         >
-          {fabWakeOn && !fabListening ? <WakeWaveIcon /> : <MicIcon />}
+          <MicIcon />
         </button>
       )}
     </>

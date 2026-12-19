@@ -14,19 +14,41 @@
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
+  .apps-banners {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 14px 16px 0;
+  }
   .apps-banner {
     flex: none;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 10px 12px;
-    margin: 14px 16px 0;
-    padding: 12px 14px;
+    padding: 10px 12px 10px 14px;
     border-radius: 12px;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   }
-  .apps-banner span {
+  .apps-banner > span {
     flex: 1 1 200px;
+    min-width: 0;
+  }
+  .apps-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .apps-banner-close {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    font-size: 0.85rem;
+    color: var(--muted);
   }
   .apps-bar {
     flex: none;

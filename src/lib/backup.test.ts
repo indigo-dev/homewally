@@ -412,6 +412,7 @@ describe('full backup export & import', () => {
     m.timerMod.updateTimerSettings({ defaultCategory: 'focus', autoStart: true, announceOnFinish: false });
     m.voiceMod.updateVoiceSettings({
       provider: 'openai',
+      enabled: true,
       apiKey: 'SECRET-KEY-123',
       openaiApiKey: 'sk-SECRET-OPENAI-999',
       speak: false,
@@ -428,6 +429,7 @@ describe('full backup export & import', () => {
     expect(JSON.stringify(raw)).not.toContain('SECRET-KEY-123');
     expect(JSON.stringify(raw)).not.toContain('sk-SECRET-OPENAI-999');
     expect(raw.data.voice).toEqual({
+      enabled: true,
       provider: 'openai',
       speak: false,
       conversationLanguage: 'en',
@@ -501,6 +503,7 @@ describe('full backup export & import', () => {
       announceOnFinish: false,
     });
     expect(target.voiceMod.getVoiceSettings()).toEqual({
+      enabled: true,
       provider: 'openai',
       apiKey: 'LOCAL-DEVICE-KEY',
       openaiApiKey: 'sk-LOCAL-OPENAI',
@@ -575,6 +578,7 @@ describe('full backup export & import', () => {
       things: 'paper',
     });
     expect(m.voiceMod.getVoiceSettings()).toEqual({
+      enabled: false,
       provider: 'gemini',
       apiKey: 'KEEP-KEY',
       openaiApiKey: '',

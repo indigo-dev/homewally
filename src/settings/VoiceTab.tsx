@@ -4,6 +4,7 @@ import { liveVoices, activeApiKey, updateVoiceSettings, useVoiceSettings, type V
 import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
 import { liveModels } from '../voice/liveTypes';
 import { capabilities } from '../native/platform';
+import { isDefaultAssistant, openAndroidSettings } from '../native/launcher';
 import { useStore } from '../store';
 import { useGamesSettings } from '../games/store';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -283,6 +284,19 @@ const PROVIDERS: { id: VoiceProviderId; labelKey: MessageKey }[] = [
   { id: 'openai', labelKey: 'settings.voice.providerOpenai' },
 ];
 
+export const VOICE_PROVIDER_LINKS: Record<VoiceProviderId, { consoleUrl: string; consoleLabel: string; termsUrl: string }> = {
+  gemini: {
+    consoleUrl: 'https://aistudio.google.com/apikey',
+    consoleLabel: 'Google AI Studio',
+    termsUrl: 'https://ai.google.dev/gemini-api/terms',
+  },
+  openai: {
+    consoleUrl: 'https://platform.openai.com/api-keys',
+    consoleLabel: 'OpenAI Platform',
+    termsUrl: 'https://openai.com/policies/',
+  },
+};
+
 const inputStyle = { flex: 1, minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px' };
 
 export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls }) {
@@ -292,6 +306,7 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
   const [test, setTest] = useState<Test | null>(null);
   const provider = voice.provider;
   const [voices, setVoices] = useState<SpeechVoice[]>([]);
+  const [isAssistant, setIsAssistant] = useState<boolean | null>(null);
   const lang = locale();
   useEffect(() => {
     let cancelled = false;
@@ -302,6 +317,25 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
       cancelled = true;
     };
   }, [lang]);
+
+  useEffect(() => {
+    if (!capabilities.appLauncher) return;
+    const check = () => {
+      isDefaultAssistant()
+        .then(setIsAssistant)
+        .catch(() => {});
+    };
+    check();
+    const onVis = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', check);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', check);
+    };
+  }, []);
 
   const switchProvider = (next: VoiceProviderId) => {
     if (next === provider) return;
@@ -328,164 +362,207 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
     }
   };
 
+  const hasSavedKey = Boolean(activeApiKey(voice));
   const keyLabel = provider === 'openai' ? t('settings.voice.openaiApiKey') : t('settings.voice.apiKey');
   const privacyNote = provider === 'openai' ? t('settings.voice.privacyOpenai') : t('settings.voice.privacy');
+  const providerLinks = VOICE_PROVIDER_LINKS[provider];
 
   return (
     <div className="form">
-      <Group note={t('settings.voice.providerNote')}>
-        <div className="set-card">
-          <Row label={t('settings.voice.provider')}>
-            <div className="segmented" role="radiogroup" aria-label={t('settings.voice.provider')}>
-              {PROVIDERS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={provider === p.id}
-                  className={provider === p.id ? 'active' : ''}
-                  onClick={() => switchProvider(p.id)}
-                >
-                  {t(p.labelKey)}
-                </button>
-              ))}
-            </div>
-          </Row>
-        </div>
-      </Group>
-
-      <div className="field">
-        <span>{keyLabel}</span>
-        <div className="copy-row">
-          <input
-            style={inputStyle}
-            type="password"
-            value={key}
-            placeholder={provider === 'openai' ? 'sk-…' : 'AIza…'}
-            aria-label={keyLabel}
-            onChange={(e) => setKey(e.target.value)}
-            autoComplete="off"
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-          />
-          <button className="btn primary" onClick={save} disabled={test?.busy}>
-            {test?.busy ? t('common.checking') : t('settings.calendars.saveTest')}
-          </button>
-        </div>
-        {test && !test.busy && <p className={test.ok ? 'success' : 'error'}>{test.text}</p>}
-        <p className="help">
-          {provider === 'openai' ? (
-            <>
-              {t('settings.voice.openaiKeyHelp1')} <strong>OpenAI Platform</strong> {t('settings.voice.openaiKeyHelp2')}
-            </>
-          ) : (
-            <>
-              {t('settings.voice.keyHelp1')} <strong>Google AI Studio</strong> {t('settings.voice.keyHelp2')}
-            </>
-          )}
-        </p>
-      </div>
-
-      <Group note={privacyNote}>
-        <div className="set-card">
-          <Row label={t('settings.voice.model')}>{liveModels[provider]}</Row>
-          <Row label={t('settings.voice.conversationLanguage')} hint={t('settings.voice.nextSession')}>
-            <select
-              aria-label={t('settings.voice.conversationLanguage')}
-              value={voice.conversationLanguage}
-              onChange={(e) => {
-                if (isLanguageSetting(e.target.value)) updateVoiceSettings({ conversationLanguage: e.target.value });
-              }}
-            >
-              <option value="auto">{t('settings.voice.appLanguage')}</option>
-              {LANGUAGES.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </Row>
-          <Row label={t('settings.voice.liveVoice')}>
-            <select
-              aria-label={t('settings.voice.liveVoice')}
-              value={provider === 'gemini' ? voice.geminiVoice : voice.openaiVoice}
-              onChange={(e) =>
-                updateVoiceSettings(provider === 'gemini' ? { geminiVoice: e.target.value } : { openaiVoice: e.target.value })
-              }
-            >
-              <option value="">{t('settings.voice.providerDefault')}</option>
-              {liveVoices[provider].map((v) => (
-                <option value={v} key={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </Row>
-          <Row label={t('settings.voice.speak')} hint={t('settings.voice.speakHint')}>
-            <Switch checked={voice.speak} onChange={(speak) => updateVoiceSettings({ speak })} label={t('settings.voice.speak')} />
-          </Row>
-          <Row label={t('settings.voice.deviceVoice')} hint={t('settings.voice.ttsVoiceHint')}>
-            <select
-              aria-label={t('settings.voice.deviceVoice')}
-              value={voice.ttsVoice}
-              onChange={(e) => updateVoiceSettings({ ttsVoice: e.target.value })}
-            >
-              <option value="">{t('settings.voice.ttsVoiceAuto')}</option>
-              {voice.ttsVoice && !voices.some((v) => v.name === voice.ttsVoice) && <option value={voice.ttsVoice}>{voice.ttsVoice}</option>}
-              {voices.map((v) => (
-                <option key={v.name} value={v.name}>
-                  {v.label}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                stopSpeaking();
-                void speak(t('settings.voice.ttsTestSample'), { voice: voice.ttsVoice });
-              }}
-            >
-              {t('settings.device.soundsTest')}
-            </button>
-          </Row>
-
-          {capabilities.wakeWord && (
-            <Row label={t('settings.voice.wakeWord')} hint={t('settings.voice.wakeWordHint')}>
-              <Switch
-                checked={voice.wakeWord}
-                onChange={(wakeWord) => updateVoiceSettings({ wakeWord })}
-                label={t('settings.voice.wakeWord')}
-              />
-            </Row>
-          )}
-          {capabilities.wakeWord && <WakeWordTest controls={wakeWordTest} />}
-        </div>
-      </Group>
-
       <Group>
         <div className="set-card">
-          <Row label={t('settings.voice.allCommands')} hint={t('settings.voice.allCommandsHint')}>
-            <button
-              type="button"
-              className={`btn voice-cmd-toggle ${showCommands ? 'open' : ''}`}
-              aria-expanded={showCommands}
-              onClick={() => setShowCommands((v) => !v)}
-            >
-              <span>{showCommands ? t('settings.voice.hideCommands') : t('settings.voice.showCommands')}</span>
-              <span className="voice-cmd-chev" aria-hidden>
-                ▾
-              </span>
-            </button>
+          <Row label={t('settings.voice.enable')} hint={t('settings.voice.enableHint')}>
+            <Switch checked={voice.enabled} onChange={(enabled) => updateVoiceSettings({ enabled })} label={t('settings.voice.enable')} />
           </Row>
         </div>
-        <div className={`voice-cmd-collapse ${showCommands ? 'open' : ''}`} aria-hidden={!showCommands}>
-          <div className="voice-cmd-inner">
-            <VoiceCommandsOverview />
-          </div>
-        </div>
       </Group>
+
+      {voice.enabled && (
+        <>
+          <Group note={t('settings.voice.providerNote')}>
+            <div className="set-card">
+              <Row label={t('settings.voice.provider')} hint={liveModels[provider]}>
+                <div className="segmented" role="radiogroup" aria-label={t('settings.voice.provider')}>
+                  {PROVIDERS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={provider === p.id}
+                      className={provider === p.id ? 'active' : ''}
+                      onClick={() => switchProvider(p.id)}
+                    >
+                      {t(p.labelKey)}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+            </div>
+          </Group>
+
+          <div className="field">
+            <span>{keyLabel}</span>
+            <div className="copy-row">
+              <input
+                style={inputStyle}
+                type="password"
+                value={key}
+                placeholder={provider === 'openai' ? 'sk-…' : 'AIza…'}
+                aria-label={keyLabel}
+                onChange={(e) => setKey(e.target.value)}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+              />
+              <button className="btn primary" onClick={save} disabled={test?.busy}>
+                {test?.busy ? t('common.checking') : t('settings.calendars.saveTest')}
+              </button>
+            </div>
+            {test && !test.busy && <p className={test.ok ? 'success' : 'error'}>{test.text}</p>}
+            <p className="help">
+              {provider === 'openai' ? t('settings.voice.openaiKeyHelp1') : t('settings.voice.keyHelp1')}{' '}
+              <a href={providerLinks.consoleUrl} target="_blank" rel="noopener noreferrer">
+                {providerLinks.consoleLabel} ↗
+              </a>
+              . {provider === 'openai' ? t('settings.voice.openaiKeyHelp2') : t('settings.voice.keyHelp2')}
+            </p>
+            <p className="help">
+              {t('settings.voice.termsNotice')}{' '}
+              <a href={providerLinks.termsUrl} target="_blank" rel="noopener noreferrer">
+                {provider === 'openai' ? t('settings.voice.openaiTermsLink') : t('settings.voice.geminiTermsLink')} ↗
+              </a>
+            </p>
+          </div>
+
+          {hasSavedKey && (
+            <>
+              {(capabilities.appLauncher || capabilities.wakeWord) && (
+                <Group title={t('settings.voice.activationTitle')}>
+                  <div className="set-card">
+                    {capabilities.appLauncher && (
+                      <Row
+                        label={t('settings.voice.assistant')}
+                        hint={isAssistant ? t('apps.isAssistantHint') : t('settings.voice.assistantHint')}
+                      >
+                        <button
+                          type="button"
+                          className={isAssistant ? 'btn' : 'btn primary'}
+                          onClick={() => void openAndroidSettings('assistant').catch(() => {})}
+                        >
+                          {isAssistant ? t('apps.changeAssistant') : t('settings.voice.assistantBtn')}
+                        </button>
+                      </Row>
+                    )}
+                    {capabilities.wakeWord && (
+                      <Row label={t('settings.voice.wakeWord')} hint={t('settings.voice.wakeWordHint')}>
+                        <Switch
+                          checked={voice.wakeWord}
+                          onChange={(wakeWord) => updateVoiceSettings({ wakeWord })}
+                          label={t('settings.voice.wakeWord')}
+                        />
+                      </Row>
+                    )}
+                    {capabilities.wakeWord && voice.wakeWord && <WakeWordTest controls={wakeWordTest} />}
+                  </div>
+                </Group>
+              )}
+
+              <Group title={t('settings.voice.speechTitle')} note={privacyNote}>
+                <div className="set-card">
+                  <Row label={t('settings.voice.conversationLanguage')} hint={t('settings.voice.nextSession')}>
+                    <select
+                      aria-label={t('settings.voice.conversationLanguage')}
+                      value={voice.conversationLanguage}
+                      onChange={(e) => {
+                        if (isLanguageSetting(e.target.value)) updateVoiceSettings({ conversationLanguage: e.target.value });
+                      }}
+                    >
+                      <option value="auto">{t('settings.voice.appLanguage')}</option>
+                      {LANGUAGES.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Row>
+                  <Row label={t('settings.voice.liveVoice')}>
+                    <select
+                      aria-label={t('settings.voice.liveVoice')}
+                      value={provider === 'gemini' ? voice.geminiVoice : voice.openaiVoice}
+                      onChange={(e) =>
+                        updateVoiceSettings(provider === 'gemini' ? { geminiVoice: e.target.value } : { openaiVoice: e.target.value })
+                      }
+                    >
+                      <option value="">{t('settings.voice.providerDefault')}</option>
+                      {liveVoices[provider].map((v) => (
+                        <option value={v} key={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </Row>
+                  <Row label={t('settings.voice.speak')} hint={t('settings.voice.speakHint')}>
+                    <Switch checked={voice.speak} onChange={(speak) => updateVoiceSettings({ speak })} label={t('settings.voice.speak')} />
+                  </Row>
+                  {voice.speak && (
+                    <Row label={t('settings.voice.deviceVoice')} hint={t('settings.voice.ttsVoiceHint')}>
+                      <select
+                        aria-label={t('settings.voice.deviceVoice')}
+                        value={voice.ttsVoice}
+                        onChange={(e) => updateVoiceSettings({ ttsVoice: e.target.value })}
+                      >
+                        <option value="">{t('settings.voice.ttsVoiceAuto')}</option>
+                        {voice.ttsVoice && !voices.some((v) => v.name === voice.ttsVoice) && (
+                          <option value={voice.ttsVoice}>{voice.ttsVoice}</option>
+                        )}
+                        {voices.map((v) => (
+                          <option key={v.name} value={v.name}>
+                            {v.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => {
+                          stopSpeaking();
+                          void speak(t('settings.voice.ttsTestSample'), { voice: voice.ttsVoice });
+                        }}
+                      >
+                        {t('settings.device.soundsTest')}
+                      </button>
+                    </Row>
+                  )}
+                </div>
+              </Group>
+
+              <Group>
+                <div className="set-card">
+                  <Row label={t('settings.voice.allCommands')} hint={t('settings.voice.allCommandsHint')}>
+                    <button
+                      type="button"
+                      className={`btn voice-cmd-toggle ${showCommands ? 'open' : ''}`}
+                      aria-expanded={showCommands}
+                      onClick={() => setShowCommands((v) => !v)}
+                    >
+                      <span>{showCommands ? t('settings.voice.hideCommands') : t('settings.voice.showCommands')}</span>
+                      <span className="voice-cmd-chev" aria-hidden>
+                        ▾
+                      </span>
+                    </button>
+                  </Row>
+                </div>
+                <div className={`voice-cmd-collapse ${showCommands ? 'open' : ''}`} aria-hidden={!showCommands}>
+                  <div className="voice-cmd-inner">
+                    <VoiceCommandsOverview />
+                  </div>
+                </div>
+              </Group>
+            </>
+          )}
+        </>
+      )}
     </div>
   );
 }

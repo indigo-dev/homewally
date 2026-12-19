@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   getApps,
   invalidateAppsCache,
+  isDefaultAssistant,
   isDefaultLauncher,
   launchApp,
   onAppsChanged,
@@ -10,13 +11,14 @@ import {
   uninstallApp,
   type InstalledApp,
 } from '../native/launcher';
+import { isVoiceConfigured, useVoiceSettings } from '../voice/settings';
 import { addAppTile } from '../lib/dashboard';
 import { useTapOrLongPress } from '../lib/hooks';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
 import { ViewTabs } from '../components/ViewTabs';
-import { groupAppsByCategory, useAppsSettings, type AppCategoryId, type AppsViewMode } from './categories';
+import { groupAppsByCategory, updateAppsSettings, useAppsSettings, type AppCategoryId, type AppsViewMode } from './categories';
 import { DeviceInfoModal } from './DeviceInfoModal';
 import './apps.css';
 import { t, locale } from '../i18n';
@@ -108,13 +110,19 @@ export function AppsModule() {
     setSeenDefaultView(appsSettings.defaultView);
     setViewMode(appsSettings.defaultView);
   }
+  const voice = useVoiceSettings();
+  const voiceReady = isVoiceConfigured(voice);
   const [isHome, setIsHome] = useState(true);
+  const [isAssistant, setIsAssistant] = useState(true);
   const [menuApp, setMenuApp] = useState<InstalledApp | null>(null);
   const [showDeviceInfo, setShowDeviceInfo] = useState(false);
 
-  const checkHome = useCallback(() => {
+  const checkSystemRoles = useCallback(() => {
     isDefaultLauncher()
       .then(setIsHome)
+      .catch(() => {});
+    isDefaultAssistant()
+      .then(setIsAssistant)
       .catch(() => {});
   }, []);
 
@@ -125,8 +133,8 @@ export function AppsModule() {
         setError('');
       })
       .catch(() => setError(t('apps.loadFailed')));
-    checkHome();
-  }, [checkHome]);
+    checkSystemRoles();
+  }, [checkSystemRoles]);
 
   useEffect(() => {
     load();
@@ -134,14 +142,16 @@ export function AppsModule() {
       invalidateAppsCache();
       load();
     });
-    // back from the Android settings (home app chosen?): only re-check default launcher status
-    const onVis = () => document.visibilityState === 'visible' && checkHome();
+    // back from Android settings (home app or assistant chosen?): re-check system roles
+    const onVis = () => document.visibilityState === 'visible' && checkSystemRoles();
     document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', checkSystemRoles);
     return () => {
       off();
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', checkSystemRoles);
     };
-  }, [load, checkHome]);
+  }, [load, checkSystemRoles]);
 
   useEffect(() => {
     if (!notice) return;
@@ -169,14 +179,51 @@ export function AppsModule() {
     uninstallApp(app.packageName).catch(() => setError(t('apps.uninstallFailed', { name: app.label })));
   };
 
+  const showLauncherNotice = !isHome && !appsSettings.dismissedLauncherHint;
+  const showAssistantNotice = voiceReady && !isAssistant && !appsSettings.dismissedAssistantHint;
+
   return (
     <div className="view apps-view">
-      {!isHome && (
-        <div className="apps-banner">
-          <span>{t('apps.notHome')}</span>
-          <button className="btn primary" onClick={() => openAndroidSettings('home')}>
-            {t('apps.setHome')}
-          </button>
+      {(showLauncherNotice || showAssistantNotice) && (
+        <div className="apps-banners">
+          {showLauncherNotice && (
+            <div className="apps-banner">
+              <span>{t('apps.notHome')}</span>
+              <div className="apps-banner-actions">
+                <button type="button" className="btn primary" onClick={() => void openAndroidSettings('home').catch(() => {})}>
+                  {t('apps.setHome')}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn apps-banner-close"
+                  aria-label={t('common.close')}
+                  title={t('common.close')}
+                  onClick={() => updateAppsSettings({ dismissedLauncherHint: true })}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          )}
+          {showAssistantNotice && (
+            <div className="apps-banner">
+              <span>{t('apps.notAssistant')}</span>
+              <div className="apps-banner-actions">
+                <button type="button" className="btn primary" onClick={() => void openAndroidSettings('assistant').catch(() => {})}>
+                  {t('apps.setAssistant')}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn apps-banner-close"
+                  aria-label={t('common.close')}
+                  title={t('common.close')}
+                  onClick={() => updateAppsSettings({ dismissedAssistantHint: true })}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
       <div className="apps-bar">

@@ -75,6 +75,7 @@ export interface BackupData {
   miniAppStates?: unknown;
   /** provider, read-aloud, TTS voice and wake-word preference only; API keys are never exported */
   voice?: {
+    enabled?: unknown;
     provider?: unknown;
     speak?: unknown;
     conversationLanguage?: unknown;
@@ -139,6 +140,7 @@ export function buildBackup(cfg: AppConfig) {
       miniApps: miniAppsStore.get(),
       miniAppStates: exportAllMiniAppStates(),
       voice: {
+        enabled: voice.enabled,
         provider: voice.provider,
         speak: voice.speak,
         conversationLanguage: voice.conversationLanguage,
@@ -216,6 +218,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('power' in d) data.power = d.power;
   if (isRecord(d.voice)) {
     data.voice = {
+      ...(typeof d.voice.enabled === 'boolean' ? { enabled: d.voice.enabled } : {}),
       ...('provider' in d.voice ? { provider: d.voice.provider } : {}),
       ...('speak' in d.voice ? { speak: d.voice.speak } : {}),
       ...(isLanguageSetting(d.voice.conversationLanguage) ? { conversationLanguage: d.voice.conversationLanguage } : {}),
@@ -296,6 +299,7 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('power' in d) powerSettings.restore(d.power);
   if (d.voice) {
     const patch: {
+      enabled?: boolean;
       provider?: VoiceProviderId;
       speak?: boolean;
       conversationLanguage?: LanguageSetting;
@@ -304,6 +308,7 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
       ttsVoice?: string;
       wakeWord?: boolean;
     } = {};
+    if (typeof d.voice.enabled === 'boolean') patch.enabled = d.voice.enabled;
     if (isVoiceProvider(d.voice.provider)) patch.provider = d.voice.provider;
     if (typeof d.voice.speak === 'boolean') patch.speak = d.voice.speak;
     if (isLanguageSetting(d.voice.conversationLanguage)) patch.conversationLanguage = d.voice.conversationLanguage;

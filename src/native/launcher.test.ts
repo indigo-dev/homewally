@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
     openAppInfo: vi.fn(),
     uninstall: vi.fn(),
     isDefaultLauncher: vi.fn(),
+    isDefaultAssistant: vi.fn(),
     addListener: vi.fn(async (event: string, fn: () => void) => {
       const list = listeners.get(event) ?? [];
       list.push(fn);
@@ -29,11 +30,21 @@ vi.mock('@capacitor/core', () => ({
     openAppInfo: mocks.openAppInfo,
     uninstall: mocks.uninstall,
     isDefaultLauncher: mocks.isDefaultLauncher,
+    isDefaultAssistant: mocks.isDefaultAssistant,
     addListener: mocks.addListener,
   }),
 }));
 
-import { getAppIcon, getApps, invalidateAppsCache, isDefaultLauncher, openAppInfo, shouldRecoverDashboard, uninstallApp } from './launcher';
+import {
+  getAppIcon,
+  getApps,
+  invalidateAppsCache,
+  isDefaultAssistant,
+  isDefaultLauncher,
+  openAppInfo,
+  shouldRecoverDashboard,
+  uninstallApp,
+} from './launcher';
 
 describe('launcher app list caching', () => {
   beforeEach(() => {
@@ -116,10 +127,13 @@ describe('launcher app info, uninstall, and default launcher wrappers', () => {
     mocks.openAppInfo.mockResolvedValueOnce(undefined);
     mocks.uninstall.mockResolvedValueOnce(undefined);
     mocks.isDefaultLauncher.mockResolvedValueOnce({ value: true });
+    mocks.isDefaultAssistant.mockResolvedValueOnce({ value: true }).mockRejectedValueOnce(new Error('older bridge'));
 
     await openAppInfo('org.chromium.webapk.a1234567890');
     await uninstallApp('org.chromium.webapk.a1234567890');
     expect(await isDefaultLauncher()).toBe(true);
+    expect(await isDefaultAssistant()).toBe(true);
+    expect(await isDefaultAssistant()).toBe(false);
 
     expect(mocks.openAppInfo).toHaveBeenCalledWith({ packageName: 'org.chromium.webapk.a1234567890' });
     expect(mocks.uninstall).toHaveBeenCalledWith({ packageName: 'org.chromium.webapk.a1234567890' });

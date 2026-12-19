@@ -2,6 +2,7 @@ package io.github.indigodev.homewally;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -286,7 +287,47 @@ public class AppLauncherPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    /** Opens the Android settings: `page` = "home" (choose the home app), "app" (HomeWally's app info) or the main page. */
+    /** Is HomeWally the current Android digital assistant? */
+    @PluginMethod
+    public void isDefaultAssistant(PluginCall call) {
+        boolean isDefault = false;
+        String pkg = getContext().getPackageName();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                RoleManager rm = getContext().getSystemService(RoleManager.class);
+                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                    isDefault = rm.isRoleHeld(RoleManager.ROLE_ASSISTANT);
+                }
+            } catch (Exception ignored) {
+                // fall back to secure setting / intent resolution below
+            }
+        }
+        if (!isDefault) {
+            try {
+                String assist = Settings.Secure.getString(getContext().getContentResolver(), "assistant");
+                if (assist != null && (assist.equals(pkg) || assist.startsWith(pkg + "/"))) {
+                    isDefault = true;
+                }
+            } catch (Exception ignored) {
+                // ignore restricted secure settings access
+            }
+        }
+        if (!isDefault) {
+            try {
+                Intent assistIntent = new Intent(Intent.ACTION_ASSIST);
+                ResolveInfo ri = getContext().getPackageManager().resolveActivity(assistIntent, PackageManager.MATCH_DEFAULT_ONLY);
+                if (ri != null && ri.activityInfo != null && pkg.equals(ri.activityInfo.packageName)) {
+                    isDefault = true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("value", isDefault);
+        call.resolve(ret);
+    }
+
+    /** Opens the Android settings: `page` = "home", "app", "assistant" or the main page. */
     @PluginMethod
     public void openSettings(PluginCall call) {
         String page = call.getString("page", "");
@@ -296,6 +337,8 @@ public class AppLauncherPlugin extends Plugin {
         } else if ("app".equals(page)) {
             intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                 .setData(android.net.Uri.fromParts("package", getContext().getPackageName(), null));
+        } else if ("assistant".equals(page)) {
+            intent = new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS);
         } else {
             intent = new Intent(Settings.ACTION_SETTINGS);
         }
@@ -306,7 +349,18 @@ public class AppLauncherPlugin extends Plugin {
         try {
             getActivity().startActivity(intent);
         } catch (Exception e) {
-            // some devices have no "home app" page: fall back to the main settings
+            if ("assistant".equals(page) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                try {
+                    getActivity().startActivity(
+                        new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    );
+                    call.resolve();
+                    return;
+                } catch (Exception ignored) {
+                    // fall through to main settings
+                }
+            }
+            // some devices have no specialized settings page: fall back to the main settings
             getActivity().startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
         call.resolve();

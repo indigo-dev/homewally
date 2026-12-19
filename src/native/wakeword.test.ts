@@ -32,6 +32,7 @@ describe('native wakeword bridge', () => {
     const mod = await import('./wakeword');
 
     expect(await mod.startWakeWord(SAMPLE_OPTS)).toEqual({ ok: false, code: 'UNSUPPORTED' });
+    expect(await mod.consumePendingAssist()).toBe(false);
     await expect(mod.onWakeWordTest('test-1', vi.fn())).rejects.toThrow('Android');
     await mod.stopWakeWord();
     mod.setWakeWordPaused(true);
@@ -92,6 +93,7 @@ describe('native wakeword bridge', () => {
       setPaused: vi.fn().mockRejectedValue(new Error('transient')),
       setScreenDim: vi.fn().mockResolvedValue(undefined),
       wakeScreen: vi.fn().mockResolvedValue(undefined),
+      consumePendingAssist: vi.fn().mockResolvedValueOnce({ assist: true }).mockResolvedValueOnce({ assist: false }),
       addListener: vi.fn().mockImplementation(async (event: string, fn: (data: Record<string, unknown>) => void) => {
         listeners.set(event, fn);
         return { remove: removeSpy };
@@ -131,6 +133,22 @@ describe('native wakeword bridge', () => {
     listeners.get('soundActivity')?.({ level: 0.12 });
     expect(onWake).toHaveBeenCalledWith('hey wally');
     expect(onSound).toHaveBeenCalledWith(0.12);
+
+    expect(await mod.consumePendingAssist()).toBe(true);
+    expect(await mod.consumePendingAssist()).toBe(false);
+    const fakeWin = new EventTarget();
+    vi.stubGlobal('window', fakeWin);
+    try {
+      const onAssist = vi.fn();
+      const offAssist = mod.onAndroidAssist(onAssist);
+      fakeWin.dispatchEvent(new Event('homewallyassist'));
+      expect(onAssist).toHaveBeenCalledTimes(1);
+      offAssist();
+      fakeWin.dispatchEvent(new Event('homewallyassist'));
+      expect(onAssist).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
 
     offWake();
     offSound();

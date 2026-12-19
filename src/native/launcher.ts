@@ -52,10 +52,11 @@ interface AppLauncherPlugin {
   getApps(opts?: { icons?: boolean }): Promise<{ apps: InstalledApp[] }>;
   getAppIcon(opts: { packageName: string; activity?: string }): Promise<{ icon: string; size: number }>;
   launch(opts: { packageName: string; activity?: string }): Promise<void>;
-  openSettings(opts?: { page?: 'home' | 'app' }): Promise<void>;
+  openSettings(opts?: { page?: 'home' | 'app' | 'assistant' }): Promise<void>;
   openAppInfo(opts: { packageName: string }): Promise<void>;
   uninstall(opts: { packageName: string }): Promise<void>;
   isDefaultLauncher(): Promise<{ value: boolean }>;
+  isDefaultAssistant(): Promise<{ value: boolean }>;
   setKeepAwake(opts: { enabled: boolean }): Promise<void>;
   setSystemBars(opts: { dark: boolean; hideStatusBar?: boolean }): Promise<void>;
   getBattery(): Promise<BatteryStatus>;
@@ -155,7 +156,7 @@ export const launchApp = (app: Pick<InstalledApp, 'packageName' | 'activity'>) =
     ? AppLauncher.launch({ packageName: app.packageName, activity: app.activity })
     : Promise.reject(new Error('Android launcher unavailable'));
 
-export const openAndroidSettings = (page?: 'home' | 'app') =>
+export const openAndroidSettings = (page?: 'home' | 'app' | 'assistant') =>
   capabilities.appLauncher ? AppLauncher.openSettings({ page }) : Promise.reject(new Error('Android launcher unavailable'));
 
 export const openAppInfo = (packageName: string) =>
@@ -167,6 +168,15 @@ export const uninstallApp = (packageName: string) =>
 export async function isDefaultLauncher(): Promise<boolean> {
   if (!capabilities.appLauncher) return false;
   return (await AppLauncher.isDefaultLauncher()).value;
+}
+
+export async function isDefaultAssistant(): Promise<boolean> {
+  if (!capabilities.appLauncher) return false;
+  try {
+    return (await AppLauncher.isDefaultAssistant()).value === true;
+  } catch {
+    return false;
+  }
 }
 
 export function setKeepAwake(enabled: boolean) {

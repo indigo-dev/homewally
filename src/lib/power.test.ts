@@ -92,14 +92,14 @@ describe('power settings & logic', () => {
       wakeOnSound: false,
     });
 
-    // Wake word on + screenOff auto-sleep -> CPU wake lock needed so "Hey Wally" wakes the display
+    // Wake word on + screenOff auto-sleep -> stays foreground-only (no background service / CPU wake lock when display is off)
     expect(
       computeWakeServiceConfig({
         ...base,
         wakeWord: true,
         power: { ...DEFAULT_POWER_SETTINGS, sleepEnabled: true, method: 'screenOff' },
       }),
-    ).toMatchObject({ wakeWord: true, keepCpuAwake: true });
+    ).toMatchObject({ wakeWord: true, keepCpuAwake: false });
 
     // Quiet hours pauses wake-word & night sound monitor -> service stops completely
     expect(
@@ -132,10 +132,10 @@ describe('power settings & logic', () => {
       wakeOnSound: true,
     });
 
-    // Manual keepAwake=false + wakeWord=true -> holds CPU wake lock so "Hey Wally" still wakes display
+    // Manual keepAwake=false + wakeWord=true -> stays foreground-only (stops when display turns off)
     expect(computeWakeServiceConfig({ ...base, keepAwake: false, wakeWord: true })).toMatchObject({
       wakeWord: true,
-      keepCpuAwake: true,
+      keepCpuAwake: false,
     });
 
     // Black dim mode + wakeWord=true (with keepAwake=true) -> screen stays powered, so no CPU wake lock needed

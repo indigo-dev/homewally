@@ -295,6 +295,7 @@ export function SettingsPanel({
                     pluginId={miniAppSettingsPluginOf(effectiveTab)}
                     onOpenExtSettings={onOpenExtSettings}
                     onOpenWappPermissions={(wappId) => onOpenWappStore({ id: wappId, openPermissions: true })}
+                    onOpenVoiceSettings={() => setTab('voice')}
                   />
                 )}
               </div>

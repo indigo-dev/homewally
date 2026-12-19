@@ -1,6 +1,7 @@
 package io.github.indigodev.homewally;
 
 import android.Manifest;
+import android.app.KeyguardManager;
 import android.content.Intent;
 import android.os.Build;
 import android.os.PowerManager;
@@ -19,8 +20,13 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 /**
- * Bridges offline "Hey Wally" wake-word detection, room sound activity, and display dim/wake
- * controls to the web app (src/native/wakeword.ts).
+ * Bridges offline "OK Wally" wake-word detection, room sound activity, Android Assistant launch
+ * signals, and display dim/wake controls to the web app (src/native/wakeword.ts).
+ *
+ * By default (`keepCpuAwake = false`), wake-word & room sound detection run directly in the
+ * foreground while HomeWally (including its photo-frame screensaver) is visible on an unlocked
+ * display — requiring NO foreground service and NO persistent status-bar notification, and
+ * releasing the microphone immediately on standby, lock, or app switch.
  */
 @CapacitorPlugin(
         name = "WakeWord",
@@ -30,10 +36,20 @@ import com.getcapacitor.annotation.PermissionCallback;
 )
 public class WakeWordPlugin extends Plugin {
     private volatile PluginCall requestedStart;
+    private WakeWordEngine foregroundEngine;
+    private WakeWordService.Listener sharedListener;
+
+    private boolean activityResumed = true;
+    private boolean fgConfigured = false;
+    private boolean fgWakeWord = false;
+    private boolean fgSoundMonitor = false;
+    private boolean fgWakeOnSound = false;
+    private float fgThreshold = 0.045f;
+    private String fgTestSessionId = null;
 
     @Override
     public void load() {
-        WakeWordService.setListener(new WakeWordService.Listener() {
+        sharedListener = new WakeWordService.Listener() {
             @Override
             public void onWakeWord(String keyword) {
                 JSObject data = new JSObject();
@@ -55,7 +71,17 @@ public class WakeWordPlugin extends Plugin {
                 data.put("level", level);
                 notifyListeners("soundActivity", data);
             }
-        });
+        };
+        WakeWordService.setListener(sharedListener);
+        foregroundEngine = new WakeWordEngine(getContext(), this::undimCurrentWindow);
+        foregroundEngine.setListener(sharedListener);
+    }
+
+    @PluginMethod
+    public void consumePendingAssist(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("assist", MainActivity.consumePendingAssistLaunch());
+        call.resolve(ret);
     }
 
     @PluginMethod
@@ -65,7 +91,7 @@ public class WakeWordPlugin extends Plugin {
             requestPermissionForAlias("microphone", call, "onMicPermission");
             return;
         }
-        startServiceWith(call);
+        startWithConfig(call);
     }
 
     @PermissionCallback
@@ -79,47 +105,84 @@ public class WakeWordPlugin extends Plugin {
             call.reject("Microphone permission denied", "PERMISSION_DENIED");
             return;
         }
-        startServiceWith(call);
+        startWithConfig(call);
     }
 
-    private void startServiceWith(PluginCall call) {
+    private void startWithConfig(PluginCall call) {
         requestedStart = null;
         boolean wakeWord = Boolean.TRUE.equals(call.getBoolean("wakeWord", false));
         boolean soundMonitor = Boolean.TRUE.equals(call.getBoolean("soundMonitor", false));
         boolean wakeOnSound = Boolean.TRUE.equals(call.getBoolean("wakeOnSound", false));
         boolean keepCpuAwake = Boolean.TRUE.equals(call.getBoolean("keepCpuAwake", false));
         Double threshold = call.getDouble("soundThreshold", 0.045);
+        float thresh = threshold != null ? threshold.floatValue() : 0.045f;
+        String testSessionId = call.getString("testSessionId");
 
         if (!wakeWord && !soundMonitor) {
-            stopService();
+            clearForegroundConfig();
+            stopBackgroundService();
             call.resolve();
             return;
         }
 
-        Intent intent = new Intent(getContext(), WakeWordService.class);
-        intent.setAction(WakeWordService.ACTION_START);
-        intent.putExtra(WakeWordService.EXTRA_WAKE_WORD, wakeWord);
-        intent.putExtra(WakeWordService.EXTRA_TEST_SESSION_ID, call.getString("testSessionId"));
-        intent.putExtra(WakeWordService.EXTRA_SOUND_MONITOR, soundMonitor);
-        intent.putExtra(WakeWordService.EXTRA_WAKE_ON_SOUND, wakeOnSound);
-        intent.putExtra(WakeWordService.EXTRA_KEEP_CPU_AWAKE, keepCpuAwake);
-        intent.putExtra(WakeWordService.EXTRA_SOUND_THRESHOLD, threshold != null ? threshold.floatValue() : 0.045f);
-        try {
-            ContextCompat.startForegroundService(getContext(), intent);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject("Could not start wake-word service: " + e.getMessage(), "START_FAILED");
+        if (keepCpuAwake) {
+            // Explicit background sound-wake while screen is off: delegate to foreground service.
+            clearForegroundConfig();
+            Intent intent = new Intent(getContext(), WakeWordService.class);
+            intent.setAction(WakeWordService.ACTION_START);
+            intent.putExtra(WakeWordService.EXTRA_WAKE_WORD, wakeWord);
+            intent.putExtra(WakeWordService.EXTRA_TEST_SESSION_ID, testSessionId);
+            intent.putExtra(WakeWordService.EXTRA_SOUND_MONITOR, soundMonitor);
+            intent.putExtra(WakeWordService.EXTRA_WAKE_ON_SOUND, wakeOnSound);
+            intent.putExtra(WakeWordService.EXTRA_KEEP_CPU_AWAKE, true);
+            intent.putExtra(WakeWordService.EXTRA_SOUND_THRESHOLD, thresh);
+            try {
+                ContextCompat.startForegroundService(getContext(), intent);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Could not start wake-word service: " + e.getMessage(), "START_FAILED");
+            }
+            return;
         }
+
+        // Default: pure foreground mode (no notification, automatically stops on standby/lock/background).
+        stopBackgroundService();
+        fgConfigured = true;
+        fgWakeWord = wakeWord;
+        fgSoundMonitor = soundMonitor;
+        fgWakeOnSound = wakeOnSound;
+        fgThreshold = thresh;
+        fgTestSessionId = testSessionId;
+
+        if (shouldRunForegroundNow()) {
+            if (!foregroundEngine.configure(fgWakeWord, fgSoundMonitor, fgWakeOnSound, fgThreshold, fgTestSessionId)) {
+                call.reject("Could not start foreground wake-word engine", "START_FAILED");
+                return;
+            }
+        } else if (foregroundEngine != null) {
+            foregroundEngine.stop();
+        }
+        call.resolve();
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
         requestedStart = null;
-        stopService();
+        clearForegroundConfig();
+        stopBackgroundService();
         call.resolve();
     }
 
-    private void stopService() {
+    private void clearForegroundConfig() {
+        fgConfigured = false;
+        fgWakeWord = false;
+        fgSoundMonitor = false;
+        fgWakeOnSound = false;
+        fgTestSessionId = null;
+        if (foregroundEngine != null) foregroundEngine.stop();
+    }
+
+    private void stopBackgroundService() {
         if (getContext() == null) return;
         try {
             getContext().stopService(new Intent(getContext(), WakeWordService.class));
@@ -127,9 +190,33 @@ public class WakeWordPlugin extends Plugin {
         }
     }
 
+    private boolean shouldRunForegroundNow() {
+        if (!fgConfigured || !activityResumed || foregroundEngine == null) return false;
+        PowerManager pm = getContext() != null ? getContext().getSystemService(PowerManager.class) : null;
+        if (pm != null && !pm.isInteractive()) return false;
+        KeyguardManager km = getContext() != null ? getContext().getSystemService(KeyguardManager.class) : null;
+        return km == null || !km.isKeyguardLocked();
+    }
+
+    private void undimCurrentWindow() {
+        if (getActivity() == null) return;
+        getActivity().runOnUiThread(() -> {
+            if (getActivity() == null) return;
+            Window w = getActivity().getWindow();
+            if (w != null) {
+                WindowManager.LayoutParams lp = w.getAttributes();
+                if (lp.screenBrightness >= 0f) {
+                    lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                    w.setAttributes(lp);
+                }
+            }
+        });
+    }
+
     @PluginMethod
     public void setPaused(PluginCall call) {
         boolean paused = Boolean.TRUE.equals(call.getBoolean("paused", false));
+        if (foregroundEngine != null) foregroundEngine.setPaused(paused);
         WakeWordService.setPaused(paused);
         call.resolve();
     }
@@ -157,8 +244,6 @@ public class WakeWordPlugin extends Plugin {
     public void wakeScreen(PluginCall call) {
         PowerManager pm = getContext().getSystemService(PowerManager.class);
         if (pm != null) {
-            // Acquire unconditionally (even while pm.isInteractive() is still true): Android dims
-            // the screen ~10s before sleep, and ON_AFTER_RELEASE resets the system user-activity timer.
             PowerManager.WakeLock wl = pm.newWakeLock(
                     PowerManager.SCREEN_BRIGHT_WAKE_LOCK
                             | PowerManager.ACQUIRE_CAUSES_WAKEUP
@@ -191,7 +276,26 @@ public class WakeWordPlugin extends Plugin {
     }
 
     @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        activityResumed = true;
+        if (shouldRunForegroundNow()) {
+            foregroundEngine.configure(fgWakeWord, fgSoundMonitor, fgWakeOnSound, fgThreshold, fgTestSessionId);
+        }
+    }
+
+    @Override
+    protected void handleOnPause() {
+        activityResumed = false;
+        if (foregroundEngine != null) {
+            foregroundEngine.stop();
+        }
+        super.handleOnPause();
+    }
+
+    @Override
     protected void handleOnDestroy() {
+        clearForegroundConfig();
         WakeWordService.setListener(null);
         super.handleOnDestroy();
     }

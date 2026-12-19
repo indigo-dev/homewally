@@ -665,6 +665,8 @@ describe('provider selection and local actions', () => {
     };
     expect(activeApiKey(s)).toBe('AIza-1');
     expect(isVoiceConfigured(s)).toBe(true);
+    expect(isVoiceConfigured({ ...s, enabled: false })).toBe(false);
+    expect(isVoiceConfigured({ ...s, enabled: true })).toBe(true);
 
     const open = { ...s, provider: 'openai' as const };
     expect(activeApiKey(open)).toBe('sk-2');

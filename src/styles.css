@@ -3011,6 +3011,16 @@
     margin: 0;
     line-height: 1.4;
   }
+  .help a {
+    color: var(--text);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    text-decoration-color: color-mix(in srgb, var(--text) 45%, transparent);
+  }
+  .help a:hover {
+    text-decoration-color: var(--text);
+  }
   .chip-list {
     display: flex;
     flex-wrap: wrap;

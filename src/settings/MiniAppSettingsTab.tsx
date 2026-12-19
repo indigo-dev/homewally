@@ -34,7 +34,8 @@ import { pickLocalized } from '../modules/manifest';
 import { missingWappPermissions, setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../modules/miniAppsStore';
 import type { MiniAppSettingsPluginId } from '../modules/registry';
 import { capabilities } from '../native/platform';
-import { isDefaultLauncher, openAndroidSettings } from '../native/launcher';
+import { isDefaultAssistant, isDefaultLauncher, openAndroidSettings } from '../native/launcher';
+import { isVoiceConfigured, useVoiceSettings } from '../voice/settings';
 import { SymbolPicker } from '../shopping/SymbolPicker';
 import { useStore } from '../store';
 import { TimetableSettingsContent } from '../timetable/TimetableSettingsModal';
@@ -50,10 +51,12 @@ export function MiniAppSettingsTab({
   pluginId,
   onOpenExtSettings,
   onOpenWappPermissions,
+  onOpenVoiceSettings,
 }: {
   pluginId: MiniAppSettingsPluginId;
   onOpenExtSettings?: (extId: string) => void;
   onOpenWappPermissions?: (wappId: string) => void;
+  onOpenVoiceSettings?: () => void;
 }) {
   if (pluginId === 'timetable') return <TimetableSettingsContent />;
   if (pluginId === 'todos') return <TodosSettingsPlugin />;
@@ -73,7 +76,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
   if (pluginId === 'games') return <GamesSettingsPlugin />;
-  if (pluginId === 'apps') return <AppsSettingsPlugin />;
+  if (pluginId === 'apps') return <AppsSettingsPlugin onOpenVoiceSettings={onOpenVoiceSettings} />;
   if (pluginId.startsWith('ext:')) {
     return (
       <ExternalMiniAppSettingsPlugin
@@ -1013,13 +1016,19 @@ function FlatshareSettingsPlugin() {
   );
 }
 
-function AppsSettingsPlugin() {
+function AppsSettingsPlugin({ onOpenVoiceSettings }: { onOpenVoiceSettings?: () => void }) {
+  const voice = useVoiceSettings();
+  const voiceReady = isVoiceConfigured(voice);
   const [isHome, setIsHome] = useState<boolean | null>(null);
+  const [isAssistant, setIsAssistant] = useState<boolean | null>(null);
   useEffect(() => {
     if (!capabilities.appLauncher) return;
     const check = () => {
       isDefaultLauncher()
         .then(setIsHome)
+        .catch(() => {});
+      isDefaultAssistant()
+        .then(setIsAssistant)
         .catch(() => {});
     };
     check();
@@ -1038,7 +1047,7 @@ function AppsSettingsPlugin() {
 
   return (
     <div className="form">
-      <Group title={t('titles.apps')}>
+      <Group title={t('apps.integrationTitle')}>
         <div className="set-card">
           <Row label={t('apps.defaultLauncherTitle')} hint={isHome ? t('apps.isHomeHint') : t('apps.notHome')}>
             <button
@@ -1048,6 +1057,26 @@ function AppsSettingsPlugin() {
             >
               {isHome ? t('apps.changeHome') : t('apps.setHome')}
             </button>
+          </Row>
+          <Row
+            label={t('apps.defaultAssistantTitle')}
+            hint={voiceReady ? (isAssistant ? t('apps.isAssistantHint') : t('apps.notAssistant')) : t('apps.assistantNeedsVoice')}
+          >
+            {voiceReady ? (
+              <button
+                type="button"
+                className={isAssistant ? 'btn' : 'btn primary'}
+                onClick={() => void openAndroidSettings('assistant').catch(() => {})}
+              >
+                {isAssistant ? t('apps.changeAssistant') : t('apps.setAssistant')}
+              </button>
+            ) : (
+              onOpenVoiceSettings && (
+                <button type="button" className="btn" onClick={onOpenVoiceSettings}>
+                  {t('apps.openVoiceSettings')}
+                </button>
+              )
+            )}
           </Row>
           <Row label={t('apps.systemSettings')}>
             <button type="button" className="btn" onClick={() => void openAndroidSettings().catch(() => {})}>
