@@ -35,15 +35,14 @@ import {
   type ExpenseGroup,
   type FinanceData,
 } from './finance';
+import { cleaningStore, type CleaningLog, type CleaningState, type CleaningTask } from './cleaning';
 import {
   flatshareStore,
-  type FlatshareLog,
   type FlatshareNote,
   type FlatsharePresence,
   type FlatshareRule,
   type FlatshareState,
   type FlatshareSupply,
-  type FlatshareTask,
 } from './flatshare';
 import { isDemoId } from './id';
 import { localEvents, type LocalEvent } from './localEvents';
@@ -124,6 +123,7 @@ const DOMAIN_TO_MODULE = {
   school: 'timetable',
   waste: 'waste',
   prepping: 'prepping',
+  cleaning: 'cleaning',
   flatshare: 'flatshare',
   games: 'games',
   weather: 'weather',
@@ -837,14 +837,14 @@ function createPreppingAdapter(): DomainStoreAdapter {
   };
 }
 
-/* ── 9. Flatshare (WG & Putzplan) ───────────────────────────────────────── */
+/* ── 9a. Cleaning (Putzplan) ────────────────────────────────────────────── */
 
-function createFlatshareAdapter(): DomainStoreAdapter {
+function createCleaningAdapter(): DomainStoreAdapter {
   let applying = false;
   return {
     read() {
       const out: Record<string, Record<string, unknown>> = {};
-      const state = flatshareStore.get();
+      const state = cleaningStore.get();
       for (const t of state.tasks) {
         if (isDemoId(t.id) || !validRecordId(t.id)) continue;
         const { id, ...rest } = t;
@@ -855,6 +855,62 @@ function createFlatshareAdapter(): DomainStoreAdapter {
         const { id, ...rest } = l;
         out[`log:${id}`] = stripUndefined({ kind: 'log', ...rest });
       }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      applying = true;
+      try {
+        const removedSet = new Set(removedIds);
+        cleaningStore.set((cur): CleaningState => {
+          const tasks = new Map(cur.tasks.map((x) => [x.id, x]));
+          const logs = new Map(cur.logs.map((x) => [x.id, x]));
+
+          for (const id of removedSet) {
+            if (id.startsWith('task:') && !isDemoId(id.slice(5))) tasks.delete(id.slice(5));
+            else if (id.startsWith('log:') && !isDemoId(id.slice(4))) logs.delete(id.slice(4));
+          }
+
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            const rec = asRecord(raw);
+            if (!rec) continue;
+            if (rec.kind === 'task' && id.startsWith('task:')) {
+              const tid = id.slice(5);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              tasks.set(tid, { ...(rest as unknown as Omit<CleaningTask, 'id'>), id: tid });
+            } else if (rec.kind === 'log' && id.startsWith('log:')) {
+              const lid = id.slice(4);
+              const { kind: _k, ...rest } = rec;
+              void _k;
+              logs.set(lid, { ...(rest as unknown as Omit<CleaningLog, 'id'>), id: lid });
+            }
+          }
+
+          return {
+            tasks: [...tasks.values()],
+            logs: [...logs.values()],
+          };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return cleaningStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
+/* ── 9b. Flatshare (WG-Tafel) ───────────────────────────────────────────── */
+
+function createFlatshareAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      const state = flatshareStore.get();
       for (const s of state.supplies) {
         if (isDemoId(s.id) || !validRecordId(s.id)) continue;
         const { id, ...rest } = s;
@@ -881,17 +937,13 @@ function createFlatshareAdapter(): DomainStoreAdapter {
       try {
         const removedSet = new Set(removedIds);
         flatshareStore.set((cur): FlatshareState => {
-          const tasks = new Map(cur.tasks.map((x) => [x.id, x]));
-          const logs = new Map(cur.logs.map((x) => [x.id, x]));
           const supplies = new Map(cur.supplies.map((x) => [x.id, x]));
           const rules = new Map(cur.rules.map((x) => [x.id, x]));
           const notes = new Map(cur.notes.map((x) => [x.id, x]));
           const presence: Record<string, FlatsharePresence> = { ...cur.presence };
 
           for (const id of removedSet) {
-            if (id.startsWith('task:') && !isDemoId(id.slice(5))) tasks.delete(id.slice(5));
-            else if (id.startsWith('log:') && !isDemoId(id.slice(4))) logs.delete(id.slice(4));
-            else if (id.startsWith('supply:') && !isDemoId(id.slice(7))) supplies.delete(id.slice(7));
+            if (id.startsWith('supply:') && !isDemoId(id.slice(7))) supplies.delete(id.slice(7));
             else if (id.startsWith('rule:') && !isDemoId(id.slice(5))) rules.delete(id.slice(5));
             else if (id.startsWith('note:') && !isDemoId(id.slice(5))) notes.delete(id.slice(5));
             else if (id.startsWith('presence:')) delete presence[id.slice(9)];
@@ -900,17 +952,7 @@ function createFlatshareAdapter(): DomainStoreAdapter {
           for (const [id, raw] of Object.entries(activeRecords)) {
             const rec = asRecord(raw);
             if (!rec) continue;
-            if (rec.kind === 'task' && id.startsWith('task:')) {
-              const tid = id.slice(5);
-              const { kind: _k, ...rest } = rec;
-              void _k;
-              tasks.set(tid, { ...(rest as unknown as Omit<FlatshareTask, 'id'>), id: tid });
-            } else if (rec.kind === 'log' && id.startsWith('log:')) {
-              const lid = id.slice(4);
-              const { kind: _k, ...rest } = rec;
-              void _k;
-              logs.set(lid, { ...(rest as unknown as Omit<FlatshareLog, 'id'>), id: lid });
-            } else if (rec.kind === 'supply' && id.startsWith('supply:')) {
+            if (rec.kind === 'supply' && id.startsWith('supply:')) {
               const sid = id.slice(7);
               const { kind: _k, ...rest } = rec;
               void _k;
@@ -931,8 +973,6 @@ function createFlatshareAdapter(): DomainStoreAdapter {
           }
 
           return {
-            tasks: [...tasks.values()],
-            logs: [...logs.values()],
             supplies: [...supplies.values()],
             rules: [...rules.values()],
             notes: [...notes.values()],
@@ -1504,6 +1544,7 @@ export function createDomainStoreAdapters(): DomainStoreAdapters {
     school: createSchoolAdapter(),
     waste: createWasteAdapter(),
     prepping: createPreppingAdapter(),
+    cleaning: createCleaningAdapter(),
     flatshare: createFlatshareAdapter(),
     games: createGamesAdapter(),
     weather: createWeatherAdapter(),
@@ -1587,7 +1628,8 @@ export function clearSyncedDomainStores(): void {
       contacts: [],
     },
   });
-  flatshareStore.restore({ tasks: [], logs: [], supplies: [], rules: [], notes: [], presence: {} });
+  cleaningStore.restore({ tasks: [], logs: [] });
+  flatshareStore.restore({ supplies: [], rules: [], notes: [], presence: {} });
   gamesRecordsStore.restore({});
   weatherSettings.set(() => ({ places: [], activeId: undefined }));
   departuresStore.set((cur) => ({ ...cur, stops: [], routes: [], home: undefined }));

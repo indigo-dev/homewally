@@ -5,6 +5,7 @@ import { shoppingSaved, BUILTIN, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
 import { useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
+import { cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
 import { requestTimetable } from '../lib/timetableNav';
@@ -22,6 +23,7 @@ import { connectLive } from './liveSession';
 import { searchRecipes, draftMeal, commitMeal } from './liveMeals';
 import { applyCommand, shoppingForCommand, findInstalledApp, joinAnd, missingWho, resolveShowMembers, type Applied } from './apply';
 import {
+  CleaningAnswer,
   DeparturesAnswer,
   EventsAnswer,
   HighscoresAnswer,
@@ -254,6 +256,16 @@ export function VoiceButton({
       removeBirthday: bdays.remove,
       startTimer: addTimer,
       cancelTimer,
+      cleaningEnabled: isAnyModuleEnabled('cleaning', settings.schoolEnabled, games.enabled, miniApps),
+      cleaningTasks: cleaningStore.get().tasks,
+      completeCleaning: (taskId, byId) =>
+        completeCleaningTask(
+          taskId,
+          byId,
+          members.map((m) => m.id),
+        ),
+      undoCleaning: undoCleaningLog,
+      deviceMemberId,
     });
 
     if ((cmd.clearShopping || cmd.addShopping.length || cmd.checkShopping.length) && !(await shoppingSaved())) {
@@ -386,6 +398,7 @@ export function VoiceButton({
       cmd.askWeather.length +
       cmd.askEvents.length +
       cmd.askTodos.length +
+      cmd.askCleaning.length +
       cmd.askTimetable.length +
       [cmd.askShopping, cmd.askHighscores, cmd.askDepartures, cmd.askRoute].filter(Boolean).length;
     if (count) {
@@ -511,6 +524,13 @@ export function VoiceButton({
                 .filter((x) => !x.done)
                 .slice(0, 40)
                 .map((x) => x.text),
+              cleaningTasks: isAnyModuleEnabled('cleaning', settings.schoolEnabled, games.enabled, miniApps)
+                ? cleaningStore
+                    .get()
+                    .tasks.filter((x) => x.active)
+                    .slice(0, 40)
+                    .map((x) => x.title)
+                : [],
               localEvents: settings.localCalendarEnabled ? localCal.events.slice(0, 40).map((e) => `${e.title} (${e.date})`) : [],
               localCalendarEnabled: settings.localCalendarEnabled,
               birthdays: isAnyModuleEnabled('birthdays', settings.schoolEnabled, games.enabled, miniApps)
@@ -758,6 +778,9 @@ export function VoiceButton({
               {effectivePhase.cmd.askShopping && <ShoppingAnswer speak={speak} />}
               {effectivePhase.cmd.askTodos.map((q, i) => (
                 <TodosAnswer key={`t${i}`} req={q} speak={speak} />
+              ))}
+              {effectivePhase.cmd.askCleaning.map((q, i) => (
+                <CleaningAnswer key={`cl${i}`} req={q} speak={speak} />
               ))}
               {effectivePhase.cmd.askTimetable.map((q, i) => (
                 <TimetableAnswer key={`s${i}`} req={q} speak={speak} />

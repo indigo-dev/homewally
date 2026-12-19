@@ -3536,6 +3536,54 @@
     background: color-mix(in srgb, var(--danger) 18%, transparent);
     color: var(--danger);
   }
+  .w-wg-avatars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .w-wg-board-m,
+  .w-wg-board-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 2px 14px 12px;
+  }
+  .w-wg-board-body .w-wg-list {
+    padding: 0;
+  }
+  .w-wg-pres-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .w-wg-pres-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px 2px 3px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .w-wg-pres-name {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .w-wg-note-line {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
   /* ---- Timer Widget ---- */
   .w-timer {
     display: flex;

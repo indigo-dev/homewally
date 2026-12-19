@@ -28,6 +28,7 @@ import { TimerWidget } from './TimerWidget';
 import { DeparturesWidget } from './DeparturesWidget';
 import { FinanceWidget } from './FinanceWidget';
 import { PreppingWidget } from './PreppingWidget';
+import { CleaningWidget } from './CleaningWidget';
 import { FlatshareWidget } from './FlatshareWidget';
 import { PhotosWidget } from './PhotosWidget';
 import { HolidaysWidget } from './HolidaysWidget';
@@ -67,6 +68,7 @@ export const WIDGET_COMPONENTS: Record<WidgetType, ComponentType<WidgetProps>> =
   departures: memo(DeparturesWidget),
   finance: memo(FinanceWidget),
   prepping: memo(PreppingWidget),
+  cleaning: memo(CleaningWidget),
   flatshare: memo(FlatshareWidget),
   photos: memo(PhotosWidget),
   holidays: memo(HolidaysWidget),

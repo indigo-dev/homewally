@@ -720,11 +720,85 @@ describe('provider selection and local actions', () => {
     expect(isEmpty(command)).toBe(false);
   });
 
-  it('opens the flatshare module without a spoken answer', () => {
-    const command = parseCommand({ transcript: 'Öffne den WG-Plan', show: { module: 'flatshare' } });
+  it('opens the flatshare board without a spoken answer', () => {
+    const command = parseCommand({ transcript: 'Öffne die WG-Tafel', show: { module: 'flatshare' } });
     expect(command.show).toMatchObject({ module: 'flatshare' });
     expect(isQuiet(command)).toBe(true);
     expect(isEmpty(command)).toBe(false);
+  });
+
+  it('opens the cleaning schedule, asks about due chores, and checks off chores with undo', () => {
+    const open = parseCommand({ transcript: 'Zeig den Putzplan', show: { module: 'cleaning' } });
+    expect(open.show).toMatchObject({ module: 'cleaning' });
+    expect(isQuiet(open)).toBe(true);
+
+    const ask = parseCommand({ transcript: 'Was muss heute geputzt werden?', askCleaning: [{ members: [] }] });
+    expect(ask.askCleaning).toEqual([{ members: [] }]);
+    expect(isEmpty(ask)).toBe(false);
+    expect(isQuiet(ask)).toBe(false);
+
+    const check = parseCommand({
+      transcript: 'Küche ist geputzt',
+      checkCleaning: [{ task: 'Küche', members: ['Anna'] }],
+    });
+    expect(check.checkCleaning).toEqual([{ task: 'Küche', members: ['Anna'] }]);
+
+    const doneCalls: { taskId: string; byId: string }[] = [];
+    const undoneLogs: string[] = [];
+    const applied = applyCommand(check, {
+      items: BUILTIN,
+      list: [],
+      add: () => {},
+      setQty: () => {},
+      createAndAdd: (name, emoji, cat) => ({ id: name, name, emoji, cat }),
+      removeItem: () => {},
+      check: () => {},
+      restore: () => {},
+      members: [member('a', 'Anna')],
+      todos: [],
+      upsertTodo: () => {},
+      removeTodo: () => {},
+      cleaningEnabled: true,
+      cleaningTasks: [
+        {
+          id: 'cl-kitchen',
+          title: 'Küche & Arbeitsflächen',
+          icon: 'kitchen',
+          color: '#f97316',
+          points: 3,
+          frequency: 'weekly',
+          dueDate: '2026-05-20',
+          taskAssign: 'rotation',
+          assigneeId: 'a',
+          rotationOrder: ['a'],
+          steps: [],
+          stepsDone: [],
+          active: true,
+          createdAt: 1,
+        },
+      ],
+      completeCleaning: (taskId, byId) => {
+        doneCalls.push({ taskId, byId });
+        return {
+          id: 'log-1',
+          taskId,
+          taskTitle: 'Küche & Arbeitsflächen',
+          icon: 'kitchen',
+          color: '#f97316',
+          memberId: byId,
+          points: 3,
+          date: '2026-05-20',
+          completedAt: 1,
+        };
+      },
+      undoCleaning: (logId) => undoneLogs.push(logId),
+    });
+
+    expect(doneCalls).toEqual([{ taskId: 'cl-kitchen', byId: 'a' }]);
+    expect(applied.lines[0]?.icon).toBe('🧽');
+    expect(applied.speech[0]).toContain('Küche & Arbeitsflächen');
+    applied.undo?.();
+    expect(undoneLogs).toEqual(['log-1']);
   });
 
   it('opens the timer module quietly and starts timers with undo', () => {

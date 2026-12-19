@@ -426,7 +426,8 @@
   [data-style='wally'] .module-btn[data-module='prepping'] {
     --hue: var(--emerald);
   }
-  [data-style='wally'] .module-btn[data-module='weather'] {
+  [data-style='wally'] .module-btn[data-module='weather'],
+  [data-style='wally'] .module-btn[data-module='cleaning'] {
     --hue: var(--sky);
   }
   [data-style='wally'] .module-btn[data-module='frame'] {
@@ -783,6 +784,7 @@
     --hue: var(--emerald);
   }
   [data-style='wally'] .dw.dw-weather,
+  [data-style='wally'] .dw.dw-cleaning,
   [data-style='wally'] .dw.dw-departures,
   [data-style='wally'] .dw.dw-wxHourly,
   [data-style='wally'] .dw.dw-wxWeek,

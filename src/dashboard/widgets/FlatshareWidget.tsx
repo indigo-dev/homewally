@@ -1,21 +1,20 @@
 import { useMemo } from 'react';
 import { Avatar } from '../../components/Avatar';
-import { FlatshareIcon } from '../../flatshare/FlatshareIcon';
 import { t } from '../../i18n';
-import { useToday } from '../../lib/clock';
-import {
-  computeFairness,
-  daysUntilDue,
-  flatshareSettingsStore,
-  flatshareStore,
-  type FlatshareSettings,
-  type FlatshareState,
-} from '../../lib/flatshare';
+import { flatshareStore, type FlatsharePresence, type FlatshareState } from '../../lib/flatshare';
 import { usePersisted } from '../../lib/persisted';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { useStore } from '../../store';
 import type { Member } from '../../types';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
+
+const PRESENCE_EMOJI: Record<FlatsharePresence, string> = {
+  home: '🏠',
+  uni: '📚',
+  focus: '🤫',
+  away: '✈️',
+  guests: '🎉',
+};
 
 export function FlatshareWidget({ size }: WidgetProps) {
   const { preview, openModule } = useDash();
@@ -24,9 +23,7 @@ export function FlatshareWidget({ size }: WidgetProps) {
       <FlatshareView
         size={size}
         state={preview.flatshare.state}
-        settings={preview.flatshare.settings}
         members={preview.flatshare.members}
-        today={preview.now}
         onOpen={() => openModule('flatshare')}
       />
     );
@@ -39,8 +36,6 @@ function FlatshareLive({ size }: { size: WidgetProps['size'] }) {
   const { members } = useStore();
   const miniApps = useMiniApps();
   const state = usePersisted(flatshareStore);
-  const settings = usePersisted(flatshareSettingsStore);
-  const today = useToday();
 
   const residents = useMemo(() => {
     const scoped = miniApps.builtInMembers?.flatshare;
@@ -51,51 +46,35 @@ function FlatshareLive({ size }: { size: WidgetProps['size'] }) {
     return members;
   }, [members, miniApps.builtInMembers]);
 
-  return (
-    <FlatshareView size={size} state={state} settings={settings} members={residents} today={today} onOpen={() => openModule('flatshare')} />
-  );
+  return <FlatshareView size={size} state={state} members={residents} onOpen={() => openModule('flatshare')} />;
 }
 
 function FlatshareView({
   size,
   state,
-  settings,
   members,
-  today,
   onOpen,
 }: {
   size: WidgetProps['size'];
   state: FlatshareState;
-  settings: FlatshareSettings;
   members: Member[];
-  today: Date;
   onOpen: () => void;
 }) {
-  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
-  const memberIds = useMemo(() => members.map((m) => m.id), [members]);
-
-  const activeTasks = useMemo(
-    () =>
-      state.tasks
-        .filter((task) => task.active)
-        .map((task) => ({ task, days: daysUntilDue(task.dueDate, today) }))
-        .sort((a, b) => a.days - b.days || b.task.points - a.task.points),
-    [state.tasks, today],
+  const sortedNotes = useMemo(
+    () => [...state.notes].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt - a.createdAt),
+    [state.notes],
+  );
+  const lowSupplies = useMemo(() => state.supplies.filter((s) => s.status === 'low'), [state.supplies]);
+  const homeCount = useMemo(
+    () => members.filter((m) => (state.presence[m.id] ?? 'home') === 'home' || state.presence[m.id] === 'guests').length,
+    [members, state.presence],
   );
 
-  const overdueCount = useMemo(() => activeTasks.filter((x) => x.days < 0).length, [activeTasks]);
-  const dueNowCount = useMemo(() => activeTasks.filter((x) => x.days <= 0).length, [activeTasks]);
-  const lowSuppliesCount = useMemo(() => state.supplies.filter((s) => s.status === 'low').length, [state.supplies]);
-
-  const fairness = useMemo(
-    () => computeFairness(state.logs, memberIds, settings.fairnessWindowDays, today),
-    [state.logs, memberIds, settings.fairnessWindowDays, today],
-  );
-
-  if (activeTasks.length === 0) {
+  const isEmpty = members.length === 0 && sortedNotes.length === 0 && state.supplies.length === 0;
+  if (isEmpty) {
     return (
       <div className="w-wg">
-        <Head icon="🧽" iconName="flatshare" title={t('nav.flatshare')} />
+        <Head icon="🔑" iconName="flatshare" title={t('nav.flatshare')} />
         <Empty action={t('flatshare.starterBtn')} onAction={onOpen}>
           {t('flatshare.widgetEmpty')}
         </Empty>
@@ -103,39 +82,25 @@ function FlatshareView({
     );
   }
 
-  const tone = fairness.balancePct >= 80 ? 'ok' : fairness.balancePct >= 55 ? 'warn' : 'danger';
-  const formatDue = (days: number) =>
-    days < 0
-      ? t('flatshare.overdueDays', { n: Math.abs(days) })
-      : days === 0
-        ? t('flatshare.dueToday')
-        : days === 1
-          ? t('flatshare.dueTomorrow')
-          : t('dashboard.inDays', { n: days });
-
   if (size === 's') {
-    const nextItem = activeTasks[0];
-    const nextMember = nextItem?.task.assigneeId ? memberById.get(nextItem.task.assigneeId) : undefined;
     return (
       <div className="w-wg w-wg-s">
-        <Head icon="🧽" iconName="flatshare" title={t('nav.flatshare')} />
+        <Head icon="🔑" iconName="flatshare" title={t('nav.flatshare')} />
         <div className="w-wg-body">
           <div className="w-wg-hero">
-            <span className={`w-wg-big ${overdueCount > 0 ? 'danger' : dueNowCount > 0 ? 'warn' : 'ok'}`}>
-              {dueNowCount === 0 ? '✓' : dueNowCount}
-            </span>
-            <span className="w-wg-sub">{dueNowCount === 0 ? t('flatshare.widgetAllClear') : t('flatshare.dueNowShort')}</span>
-          </div>
-          <div className="w-wg-bar" aria-hidden>
-            <i className={tone} style={{ width: `${fairness.balancePct}%` }} />
+            <span className="w-wg-big ok">{homeCount}</span>
+            <span className="w-wg-sub">{t('flatshare.widgetHomeShort')}</span>
           </div>
           <div className="w-wg-foot">
-            <span>⚖️ {fairness.balancePct}%</span>
-            {nextMember && (
-              <span className="w-wg-who">
-                <Avatar member={nextMember} size={18} />
-              </span>
-            )}
+            <span>
+              📌 {sortedNotes.length}
+              {lowSupplies.length > 0 ? ` · 🧻 ${lowSupplies.length}` : ''}
+            </span>
+            <span className="w-wg-avatars">
+              {members.slice(0, 3).map((m) => (
+                <Avatar key={m.id} member={m} size={18} />
+              ))}
+            </span>
           </div>
         </div>
       </div>
@@ -143,82 +108,89 @@ function FlatshareView({
   }
 
   if (size === 'm') {
-    const topTasks = activeTasks.slice(0, 2);
+    const topNote = sortedNotes[0];
     return (
       <div className="w-wg w-wg-m">
         <Head
-          icon="🧽"
+          icon="🔑"
           iconName="flatshare"
           title={t('nav.flatshare')}
           meta={
-            overdueCount > 0 ? (
-              <span className="w-wg-pill danger">{t('flatshare.overdueShort', { n: overdueCount })}</span>
+            lowSupplies.length > 0 ? (
+              <span className="w-wg-pill warn">🧻 {lowSupplies.length}</span>
             ) : (
-              <span className={`w-wg-pill ${tone}`}>⚖️ {fairness.balancePct}%</span>
+              <span className="w-wg-pill ok">🏠 {homeCount}</span>
             )
           }
         />
-        <div className="w-wg-m-row">
-          <div className="w-wg-stat-box">
-            <span className={`w-wg-big ${tone}`}>{fairness.balancePct}%</span>
-            <div className="w-wg-bar" aria-hidden>
-              <i className={tone} style={{ width: `${fairness.balancePct}%` }} />
-            </div>
-            <span className="w-wg-sub">{t('flatshare.fairnessShort')}</span>
-          </div>
-          <ul className="w-wg-mini-list">
-            {topTasks.map(({ task, days }) => {
-              const who = task.assigneeId ? memberById.get(task.assigneeId) : undefined;
+        <div className="w-wg-board-m">
+          <div className="w-wg-pres-strip">
+            {members.slice(0, 4).map((m) => {
+              const st = state.presence[m.id] ?? 'home';
               return (
-                <li key={task.id} className="w-wg-row">
-                  <span className="w-wg-row-ico" style={{ color: task.color }}>
-                    <FlatshareIcon icon={task.icon} />
-                  </span>
-                  <span className="w-wg-row-name">{task.title}</span>
-                  {who && <Avatar member={who} size={18} />}
-                  <span className={`w-wg-row-badge ${days < 0 ? 'danger' : days === 0 ? 'warn' : ''}`}>{formatDue(days)}</span>
-                </li>
+                <span key={m.id} className="w-wg-pres-chip" title={`${m.name}: ${t(`flatshare.presence.${st}`)}`}>
+                  <Avatar member={m} size={20} />
+                  <span aria-hidden>{PRESENCE_EMOJI[st]}</span>
+                </span>
               );
             })}
-          </ul>
+          </div>
+          {topNote ? (
+            <p className="w-wg-note-line">📌 {topNote.text}</p>
+          ) : lowSupplies.length > 0 ? (
+            <p className="w-wg-note-line">🧻 {lowSupplies.map((s) => s.name).join(', ')}</p>
+          ) : (
+            <p className="w-wg-note-line muted">{t('flatshare.pinboardEmpty')}</p>
+          )}
         </div>
       </div>
     );
   }
 
-  const listTasks = activeTasks.slice(0, size === 't' ? 3 : 4);
   return (
     <div className={`w-wg w-wg-${size}`}>
       <Head
-        icon="🧽"
+        icon="🔑"
         iconName="flatshare"
         title={t('nav.flatshare')}
         meta={
-          <span className={`w-wg-pill ${tone}`}>
-            ⚖️ {fairness.balancePct}%{lowSuppliesCount > 0 ? ` · 🧻 ${lowSuppliesCount}` : ''}
+          <span className={`w-wg-pill ${lowSupplies.length > 0 ? 'warn' : 'ok'}`}>
+            🏠 {homeCount}
+            {lowSupplies.length > 0 ? ` · 🧻 ${lowSupplies.length}` : ''}
           </span>
         }
       />
-      <div className="w-wg-bar-wrap">
-        <div className="w-wg-bar" aria-hidden>
-          <i className={tone} style={{ width: `${fairness.balancePct}%` }} />
-        </div>
-      </div>
-      <ul className="w-wg-list">
-        {listTasks.map(({ task, days }) => {
-          const who = task.assigneeId ? memberById.get(task.assigneeId) : undefined;
-          return (
-            <li key={task.id} className="w-wg-row">
-              <span className="w-wg-row-ico" style={{ color: task.color }}>
-                <FlatshareIcon icon={task.icon} />
-              </span>
-              <span className="w-wg-row-name">{task.title}</span>
-              {who && <Avatar member={who} size={20} />}
-              <span className={`w-wg-row-badge ${days < 0 ? 'danger' : days === 0 ? 'warn' : ''}`}>{formatDue(days)}</span>
+      <div className="w-wg-board-body">
+        {members.length > 0 && (
+          <div className="w-wg-pres-strip">
+            {members.slice(0, 5).map((m) => {
+              const st = state.presence[m.id] ?? 'home';
+              return (
+                <span key={m.id} className="w-wg-pres-chip">
+                  <Avatar member={m} size={20} />
+                  <span className="w-wg-pres-name">{m.name}</span>
+                  <span aria-hidden>{PRESENCE_EMOJI[st]}</span>
+                </span>
+              );
+            })}
+          </div>
+        )}
+        <ul className="w-wg-list">
+          {sortedNotes.slice(0, size === 't' ? 2 : 3).map((n) => (
+            <li key={n.id} className="w-wg-row">
+              <span aria-hidden>{n.pinned ? '📌' : '📝'}</span>
+              <span className="w-wg-row-name">{n.text}</span>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+          {lowSupplies.slice(0, 2).map((s) => (
+            <li key={s.id} className="w-wg-row">
+              <span aria-hidden>{s.emoji}</span>
+              <span className="w-wg-row-name">{s.name}</span>
+              <span className="w-wg-row-badge warn">{t('flatshare.supplyLow')}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

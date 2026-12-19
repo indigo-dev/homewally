@@ -19,6 +19,7 @@ export type ToggleableBuiltInId =
   | 'departures'
   | 'finance'
   | 'prepping'
+  | 'cleaning'
   | 'flatshare'
   | 'weather'
   | 'frame';
@@ -36,6 +37,7 @@ export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = [
   'departures',
   'finance',
   'prepping',
+  'cleaning',
   'flatshare',
   'weather',
   'frame',
@@ -52,6 +54,7 @@ const DEFAULT_DISABLED_BUILTINS: ReadonlySet<ToggleableBuiltInId> = new Set([
   'departures',
   'finance',
   'prepping',
+  'cleaning',
   'flatshare',
 ]);
 

@@ -12,6 +12,7 @@ import {
 import { newTodo, type Todo } from '../lib/todos';
 import { newLocalEvent, type LocalEvent } from '../lib/localEvents';
 import { newBirthday, type Birthday } from '../lib/birthdays';
+import { findCleaningTaskByQuery, type CleaningLog, type CleaningTask } from '../lib/cleaning';
 import type { Member } from '../types';
 import { EVERYONE, type CheckTodoRequest, type Command, type DeleteBirthdayRequest, type DeleteEventRequest } from './command';
 import type { ActiveTimer } from '../timer/types';
@@ -51,6 +52,11 @@ export interface ApplyDeps {
   removeBirthday?: (id: string) => void;
   startTimer?: (input: AddTimerInput) => ActiveTimer;
   cancelTimer?: (id: string) => void;
+  cleaningEnabled?: boolean;
+  cleaningTasks?: CleaningTask[];
+  completeCleaning?: (taskId: string, byMemberId: string) => CleaningLog | null;
+  undoCleaning?: (logId: string) => void;
+  deviceMemberId?: string | null;
 }
 
 export function shoppingForCommand() {
@@ -239,7 +245,9 @@ export function findLocalEvent(events: LocalEvent[], req: DeleteEventRequest, me
 }
 
 type Changes = Pick<Command, 'addShopping' | 'checkShopping' | 'addTodos' | 'checkTodos'> &
-  Partial<Pick<Command, 'clearShopping' | 'addEvents' | 'deleteEvents' | 'addBirthdays' | 'deleteBirthdays' | 'startTimers'>>;
+  Partial<
+    Pick<Command, 'clearShopping' | 'checkCleaning' | 'addEvents' | 'deleteEvents' | 'addBirthdays' | 'deleteBirthdays' | 'startTimers'>
+  >;
 
 function findBirthday(list: Birthday[], req: DeleteBirthdayRequest): Birthday | undefined {
   const n = norm(req.name);
@@ -374,6 +382,38 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
     undos.push(() => deps.upsertTodo(todo));
     lines.push({ icon: '✅', text: t('voice.todoChecked', { text: todo.text }) });
     speech.push(t('voice.todoDone', { text: todo.text }));
+  }
+
+  /* done cleaning chores */
+  for (const req of cmd.checkCleaning ?? []) {
+    if (deps.cleaningEnabled === false) {
+      const msg = t('voice.moduleOff', { module: t('titles.cleaning') });
+      lines.push({ icon: '🧽', text: msg });
+      speech.push(msg);
+      continue;
+    }
+    const found = findCleaningTaskByQuery(deps.cleaningTasks ?? [], req.task);
+    if (!found || !deps.completeCleaning) {
+      const msg = t('voice.cleaningNotFound', { task: req.task });
+      lines.push({ icon: '🤷', text: msg });
+      speech.push(msg);
+      continue;
+    }
+    const named = whoOf(deps.members, req.members);
+    const byId = named[0]?.id ?? found.assigneeId ?? deps.deviceMemberId ?? deps.members[0]?.id ?? 'household';
+    const log = deps.completeCleaning(found.id, byId);
+    if (!log) continue;
+    if (deps.undoCleaning) {
+      const undo = deps.undoCleaning;
+      undos.push(() => undo(log.id));
+    }
+    const whoName = deps.members.find((m) => m.id === byId)?.name;
+    lines.push({ icon: '🧽', text: t('voice.cleaningCheckedLine', { task: found.title }) });
+    speech.push(
+      whoName
+        ? t('voice.cleaningCheckedSpeechBy', { task: found.title, name: whoName })
+        : t('voice.cleaningCheckedSpeech', { task: found.title }),
+    );
   }
 
   /* local family calendar: add events */

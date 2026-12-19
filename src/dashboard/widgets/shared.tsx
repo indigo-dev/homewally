@@ -17,7 +17,8 @@ import type { TimerState } from '../../timer/types';
 import type { DepartureStop, LiveDeparture } from '../../lib/departures';
 import type { FinanceData } from '../../lib/finance';
 import type { PreppingSettings, PreppingState } from '../../lib/prepping';
-import type { FlatshareSettings, FlatshareState } from '../../lib/flatshare';
+import type { CleaningSettings, CleaningState } from '../../lib/cleaning';
+import type { FlatshareState } from '../../lib/flatshare';
 import type { BatterySample, BatteryStatus } from '../../lib/battery';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
@@ -42,7 +43,8 @@ export interface DashPreview {
   departures: { stop: DepartureStop; list: LiveDeparture[] };
   finance: { data: FinanceData; members: Member[] };
   prepping: { state: PreppingState; settings: PreppingSettings };
-  flatshare: { state: FlatshareState; settings: FlatshareSettings; members: Member[] };
+  cleaning: { state: CleaningState; settings: CleaningSettings; members: Member[] };
+  flatshare: { state: FlatshareState; members: Member[] };
   games: { records: Record<string, Record<string, number>>; members: Member[] };
   battery: { status: BatteryStatus; history: BatterySample[] };
 }

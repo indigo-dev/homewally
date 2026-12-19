@@ -122,6 +122,7 @@ service cloud.firestore {
         'school',
         'waste',
         'prepping',
+        'cleaning',
         'flatshare',
         'games',
         'weather',

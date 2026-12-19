@@ -70,6 +70,7 @@ const TimerModule = lazyNamed(() => import('./timer/TimerModule'), 'TimerModule'
 const DeparturesModule = lazyNamed(() => import('./departures/DeparturesModule'), 'DeparturesModule');
 const FinanceModule = lazyNamed(() => import('./finance/FinanceModule'), 'FinanceModule');
 const PreppingModule = lazyNamed(() => import('./prepping/PreppingModule'), 'PreppingModule');
+const CleaningModule = lazyNamed(() => import('./cleaning/CleaningModule'), 'CleaningModule');
 const FlatshareModule = lazyNamed(() => import('./flatshare/FlatshareModule'), 'FlatshareModule');
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
@@ -98,6 +99,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   departures: DeparturesModule,
   finance: FinanceModule,
   prepping: PreppingModule,
+  cleaning: CleaningModule,
   flatshare: FlatshareModule,
   frame: FrameModule,
   games: GamesModule,
@@ -641,6 +643,12 @@ export function App() {
               <>
                 <ModuleHeader title={t('titles.prepping')} onSettings={() => openSettings(settingsTabForModule('prepping', miniApps))} />
                 <PreppingModule />
+              </>
+            )}
+            {module === 'cleaning' && (
+              <>
+                <ModuleHeader title={t('titles.cleaning')} onSettings={() => openSettings(settingsTabForModule('cleaning', miniApps))} />
+                <CleaningModule />
               </>
             )}
             {module === 'flatshare' && (

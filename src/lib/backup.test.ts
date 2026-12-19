@@ -285,17 +285,20 @@ describe('full backup export & import', () => {
     expect(preppingStore.get().items).toEqual([item]);
   });
 
-  it('round-trips flatshare cleaning rota and settings and accepts older backups without flatshare data', async () => {
+  it('round-trips cleaning schedule & flatshare board and migrates legacy flatshare cleaning backups', async () => {
     const { backup } = await loadModules();
-    const { defaultFlatshareState, flatshareSettingsStore, flatshareStore } = await import('./flatshare');
+    const { defaultCleaningState, cleaningSettingsStore, cleaningStore } = await import('./cleaning');
+    const { defaultFlatshareState, flatshareStore } = await import('./flatshare');
     const task = {
-      id: 'wg-t1',
+      id: 'cl-t1',
       title: 'Bad & WC',
       icon: 'bath' as const,
       color: '#0ea5e9',
       points: 4,
       frequency: 'weekly' as const,
+      weekday: 6,
       dueDate: '2026-05-24',
+      taskAssign: 'rotation' as const,
       assigneeId: 'm1',
       rotationOrder: ['m1', 'm2'],
       steps: ['Spiegel', 'Dusche'],
@@ -303,33 +306,45 @@ describe('full backup export & import', () => {
       active: true,
       createdAt: 1,
     };
-    const nextState = {
+    const nextCleaning = { ...defaultCleaningState(), tasks: [task] };
+    const nextCleaningSettings = {
+      fairnessEnabled: true,
+      assignMode: 'rotation' as const,
+      showInCalendar: false,
+      fairnessWindowDays: 90 as const,
+    };
+    const nextFlatshare = {
       ...defaultFlatshareState(),
-      tasks: [task],
       supplies: [{ id: 'wg-s1', name: 'Toilettenpapier', emoji: '🧻', status: 'low' as const }],
       notes: [{ id: 'wg-n1', text: 'Paket im Flur', color: 'amber' as const, authorId: 'm1', pinned: true, createdAt: 100 }],
       presence: { m1: 'home' as const },
     };
-    const nextSettings = {
-      assignMode: 'rotation' as const,
-      showInCalendar: false,
-      fairnessWindowDays: 90 as const,
-      features: { cleaning: true },
-      featureOrder: ['cleaning' as const, 'board' as const],
-    };
-    flatshareStore.set(nextState);
-    flatshareSettingsStore.set(nextSettings);
+    cleaningStore.set(nextCleaning);
+    cleaningSettingsStore.set(nextCleaningSettings);
+    flatshareStore.set(nextFlatshare);
 
     const payload = backup.parseBackup(backup.buildBackup(defaultConfig()));
+    cleaningStore.restore({});
+    cleaningSettingsStore.restore({});
     flatshareStore.restore({});
-    flatshareSettingsStore.restore({});
     backup.applyBackup(payload, vi.fn());
-    expect(flatshareStore.get()).toEqual(nextState);
-    expect(flatshareSettingsStore.get()).toEqual(nextSettings);
+    expect(cleaningStore.get()).toEqual(nextCleaning);
+    expect(cleaningSettingsStore.get()).toEqual(nextCleaningSettings);
+    expect(flatshareStore.get()).toEqual(nextFlatshare);
 
-    // Older backup without flatshare leaves existing flatshare state intact
+    // Older backup without cleaning/flatshare leaves existing state intact
     backup.applyBackup(backup.parseBackup(defaultConfig()), vi.fn());
-    expect(flatshareStore.get().tasks).toEqual([task]);
+    expect(cleaningStore.get().tasks).toEqual([task]);
+
+    // Legacy backup that still stored tasks inside `flatshare` migrates them cleanly into `cleaning`
+    cleaningStore.restore({});
+    const legacy = {
+      ...backup.buildBackup(defaultConfig()),
+      data: { flatshare: { tasks: [task], logs: [], supplies: nextFlatshare.supplies, rules: [], notes: [], presence: {} } },
+    };
+    backup.applyBackup(backup.parseBackup(legacy), vi.fn());
+    expect(cleaningStore.get().tasks).toEqual([task]);
+    expect(flatshareStore.get().supplies).toEqual(nextFlatshare.supplies);
   });
 
   it('exports and restores settings, timetables, and all module data while keeping the voice API key private', async () => {

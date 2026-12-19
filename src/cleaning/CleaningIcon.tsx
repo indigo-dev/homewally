@@ -1,7 +1,7 @@
-import type { FlatshareIconId } from '../lib/flatshare';
+import type { CleaningIconId } from '../lib/cleaning';
 
-/** Pictorial 10-icon SVG pack for shared apartment chores (adapts to theme & accent color). */
-export function FlatshareIcon({ icon, size = 24 }: { icon: FlatshareIconId; size?: number }) {
+/** Pictorial 10-icon SVG pack for family & household cleaning chores (adapts to theme & accent color). */
+export function CleaningIcon({ icon, size = 24 }: { icon: CleaningIconId; size?: number }) {
   return (
     <svg
       width={size}
@@ -60,10 +60,12 @@ export function FlatshareIcon({ icon, size = 24 }: { icon: FlatshareIconId; size
           <path d="M3 20h18M15 11.5h.01" />
         </>
       )}
-      {icon === 'shopping' && (
+      {icon === 'kidsroom' && (
         <>
-          <path d="M4 8h16l-1.5 11.5a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5L4 8z" />
-          <path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2" />
+          <path d="M4 18v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5" />
+          <path d="M3 18h18M5 18v2M19 18v2" />
+          <path d="M7 11V8.5A1.5 1.5 0 0 1 8.5 7h3A1.5 1.5 0 0 1 13 8.5V11" />
+          <path d="M16.5 6.5l.6 1.2 1.3.2-.9.9.2 1.3-1.2-.6-1.2.6.2-1.3-.9-.9 1.3-.2z" />
         </>
       )}
       {icon === 'plants' && (

@@ -199,9 +199,32 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
+    id: 'cleaning',
+    module: 'cleaning',
+    icon: '🧽',
+    titleKey: 'titles.cleaning',
+    items: [
+      {
+        id: 'ask',
+        labelKey: 'settings.voice.commands.cleaning.ask.label',
+        exampleKey: 'settings.voice.commands.cleaning.ask.example',
+      },
+      {
+        id: 'check',
+        labelKey: 'settings.voice.commands.cleaning.check.label',
+        exampleKey: 'settings.voice.commands.cleaning.check.example',
+      },
+      {
+        id: 'open',
+        labelKey: 'settings.voice.commands.cleaning.open.label',
+        exampleKey: 'settings.voice.commands.cleaning.open.example',
+      },
+    ],
+  },
+  {
     id: 'flatshare',
     module: 'flatshare',
-    icon: '🧽',
+    icon: '🔑',
     titleKey: 'titles.flatshare',
     items: [
       {

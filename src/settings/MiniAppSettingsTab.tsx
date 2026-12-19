@@ -27,7 +27,7 @@ import {
   type FinanceFeatureId,
 } from '../lib/finance';
 import { isPreppingFeatureEnabled, usePrepping, type PreppingFeatureId } from '../lib/prepping';
-import { isFlatshareFeatureEnabled, useFlatshare, type FlatshareFeatureId } from '../lib/flatshare';
+import { useCleaning } from '../lib/cleaning';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { Avatar } from '../components/Avatar';
 import { pickLocalized } from '../modules/manifest';
@@ -72,6 +72,7 @@ export function MiniAppSettingsTab({
   if (pluginId === 'departures') return <DeparturesSettingsPlugin />;
   if (pluginId === 'finance') return <FinanceSettingsPlugin />;
   if (pluginId === 'prepping') return <PreppingSettingsPlugin />;
+  if (pluginId === 'cleaning') return <CleaningSettingsPlugin />;
   if (pluginId === 'flatshare') return <FlatshareSettingsPlugin />;
   if (pluginId === 'weather') return <WeatherSettingsPlugin />;
   if (pluginId === 'frame') return <FrameSettingsPlugin />;
@@ -924,94 +925,74 @@ function PreppingSettingsPlugin() {
   );
 }
 
-function FlatshareSettingsPlugin() {
-  const { settings, updateSettings } = useFlatshare();
-  const moveFeatureInOrder = (id: FlatshareFeatureId, delta: -1 | 1) => {
-    const order = [...settings.featureOrder];
-    const i = order.indexOf(id);
-    const j = i + delta;
-    if (i < 0 || j < 0 || j >= order.length) return;
-    [order[i], order[j]] = [order[j], order[i]];
-    updateSettings({ featureOrder: order });
-  };
-  const moveFeatureToIndex = (id: FlatshareFeatureId, targetIndex: number) => {
-    const order = [...settings.featureOrder];
-    const from = order.indexOf(id);
-    if (from < 0 || from === targetIndex || targetIndex < 0 || targetIndex >= order.length) return;
-    order.splice(from, 1);
-    order.splice(targetIndex, 0, id);
-    updateSettings({ featureOrder: order });
-  };
-  const featureItems: FeatureOrderItem<FlatshareFeatureId>[] = settings.featureOrder.map((id) => ({
-    id,
-    label: t(`flatshare.features.${id}.title`),
-    hint: t(`flatshare.features.${id}.hint`),
-    icon: id === 'board' ? '📌' : '🧽',
-    basic: id === 'board',
-    enabled: isFlatshareFeatureEnabled(settings, id),
-  }));
-  const cleaningEnabled = isFlatshareFeatureEnabled(settings, 'cleaning');
+function CleaningSettingsPlugin() {
+  const { settings, updateSettings } = useCleaning();
 
   return (
     <div className="form">
-      <MiniAppMembersPicker appId="flatshare" />
-      <Group title={t('settings.features.sectionTitle')} note={t('settings.features.orderNote')}>
-        <FeatureOrderList
-          items={featureItems}
-          ariaLabel={t('settings.features.sectionTitle')}
-          onToggle={(id, on) => {
-            if (id === 'board') return;
-            updateSettings({ features: { ...settings.features, [id]: on } });
-          }}
-          onMoveBy={moveFeatureInOrder}
-          onMoveTo={moveFeatureToIndex}
-        />
+      <MiniAppMembersPicker appId="cleaning" />
+      <Group title={t('titles.cleaning')} note={t('settings.miniAppNotes.cleaning')}>
+        <div className="set-card">
+          <Row label={t('cleaning.settingsShowInCalendar')} hint={t('cleaning.settingsShowInCalendarHint')}>
+            <Switch
+              checked={settings.showInCalendar}
+              onChange={(showInCalendar) => updateSettings({ showInCalendar })}
+              label={t('cleaning.settingsShowInCalendar')}
+            />
+          </Row>
+          <Row label={t('cleaning.settingsFairnessEnabled')} hint={t('cleaning.settingsFairnessEnabledHint')}>
+            <Switch
+              checked={settings.fairnessEnabled}
+              onChange={(fairnessEnabled) => updateSettings({ fairnessEnabled })}
+              label={t('cleaning.settingsFairnessEnabled')}
+            />
+          </Row>
+          {settings.fairnessEnabled && (
+            <>
+              <Row label={t('cleaning.settingsAssignMode')} hint={t('cleaning.settingsAssignModeHint')}>
+                <div className="segmented small" role="tablist" aria-label={t('cleaning.settingsAssignMode')}>
+                  {(['fairness', 'rotation'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="tab"
+                      aria-selected={settings.assignMode === mode}
+                      className={settings.assignMode === mode ? 'active' : ''}
+                      onClick={() => updateSettings({ assignMode: mode })}
+                    >
+                      {t(`cleaning.assignModes.${mode}`)}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+              <Row label={t('cleaning.settingsFairnessWindow')} hint={t('cleaning.settingsFairnessWindowHint')}>
+                <div className="segmented small" role="tablist" aria-label={t('cleaning.settingsFairnessWindow')}>
+                  {([30, 90, 0] as const).map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      role="tab"
+                      aria-selected={settings.fairnessWindowDays === days}
+                      className={settings.fairnessWindowDays === days ? 'active' : ''}
+                      onClick={() => updateSettings({ fairnessWindowDays: days })}
+                    >
+                      {days === 0 ? t('cleaning.windowAll') : t('cleaning.windowDays', { n: days })}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+            </>
+          )}
+        </div>
       </Group>
-      {cleaningEnabled && (
-        <Group title={t('flatshare.tabs.cleaning')} note={t('settings.miniAppNotes.flatshare')}>
-          <div className="set-card">
-            <Row label={t('flatshare.settingsAssignMode')} hint={t('flatshare.settingsAssignModeHint')}>
-              <div className="segmented small" role="tablist" aria-label={t('flatshare.settingsAssignMode')}>
-                {(['fairness', 'rotation'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="tab"
-                    aria-selected={settings.assignMode === mode}
-                    className={settings.assignMode === mode ? 'active' : ''}
-                    onClick={() => updateSettings({ assignMode: mode })}
-                  >
-                    {t(`flatshare.assignModes.${mode}`)}
-                  </button>
-                ))}
-              </div>
-            </Row>
-            <Row label={t('flatshare.settingsFairnessWindow')} hint={t('flatshare.settingsFairnessWindowHint')}>
-              <div className="segmented small" role="tablist" aria-label={t('flatshare.settingsFairnessWindow')}>
-                {([30, 90, 0] as const).map((days) => (
-                  <button
-                    key={days}
-                    type="button"
-                    role="tab"
-                    aria-selected={settings.fairnessWindowDays === days}
-                    className={settings.fairnessWindowDays === days ? 'active' : ''}
-                    onClick={() => updateSettings({ fairnessWindowDays: days })}
-                  >
-                    {days === 0 ? t('flatshare.windowAll') : t('flatshare.windowDays', { n: days })}
-                  </button>
-                ))}
-              </div>
-            </Row>
-            <Row label={t('flatshare.settingsShowInCalendar')} hint={t('flatshare.settingsShowInCalendarHint')}>
-              <Switch
-                checked={settings.showInCalendar}
-                onChange={(showInCalendar) => updateSettings({ showInCalendar })}
-                label={t('flatshare.settingsShowInCalendar')}
-              />
-            </Row>
-          </div>
-        </Group>
-      )}
+    </div>
+  );
+}
+
+function FlatshareSettingsPlugin() {
+  return (
+    <div className="form">
+      <MiniAppMembersPicker appId="flatshare" />
     </div>
   );
 }

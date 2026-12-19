@@ -13,6 +13,7 @@ import {
   hasLocalSyncedData,
 } from '../src/lib/familyDomainBridge';
 import { financeStore } from '../src/lib/finance';
+import { cleaningStore } from '../src/lib/cleaning';
 import { flatshareStore } from '../src/lib/flatshare';
 import { localEvents } from '../src/lib/localEvents';
 import { defaultMealsState, mealsStore } from '../src/lib/meals';
@@ -49,6 +50,7 @@ function makeMockFirestore() {
     school: {},
     waste: {},
     prepping: {},
+    cleaning: {},
     flatshare: {},
     games: {},
     weather: {},
@@ -331,10 +333,28 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
         contacts: [],
       },
     });
-    flatshareStore.set({
-      tasks: [{ id: 'fs-1', title: 'Bad putzen', emoji: '🧽', intervalDays: 7, weight: 2, memberIds: [] }],
+    cleaningStore.set({
+      tasks: [
+        {
+          id: 'cl-1',
+          title: 'Bad putzen',
+          icon: 'bath',
+          color: '#0ea5e9',
+          points: 3,
+          frequency: 'weekly',
+          dueDate: '2026-12-20',
+          taskAssign: 'rotation',
+          rotationOrder: [],
+          steps: [],
+          stepsDone: [],
+          active: true,
+          createdAt: 1,
+        },
+      ],
       logs: [],
-      supplies: [],
+    });
+    flatshareStore.set({
+      supplies: [{ id: 'fs-1', name: 'Spülmittel', emoji: '🧴', status: 'low' }],
       rules: [],
       notes: [],
       presence: {},
@@ -388,6 +408,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     const extraDomains = [
       'waste',
       'prepping',
+      'cleaning',
       'flatshare',
       'games',
       'weather',
@@ -408,7 +429,8 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
 
     expect(Object.keys(cloud.rowsByDomain.waste)).toEqual(['bin:bin-1']);
     expect(Object.keys(cloud.rowsByDomain.prepping).sort()).toEqual(['item:prep-1', 'state:meta']);
-    expect(Object.keys(cloud.rowsByDomain.flatshare)).toEqual(['task:fs-1']);
+    expect(Object.keys(cloud.rowsByDomain.cleaning)).toEqual(['task:cl-1']);
+    expect(Object.keys(cloud.rowsByDomain.flatshare)).toEqual(['supply:fs-1']);
     expect(Object.keys(cloud.rowsByDomain.games)).toEqual(['rec:gems']);
     expect(Object.keys(cloud.rowsByDomain.weather)).toEqual(['place:pl-1']);
     // Stop ID with slash is sanitized into a Firestore-safe record key while preserving full stop.id in payload

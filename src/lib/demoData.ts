@@ -6,7 +6,8 @@ import { shopping, type ListEntry } from './shopping';
 import { birthdays, type Birthday } from './birthdays';
 import { allowancePeriod, financeStore } from './finance';
 import { defaultEmergencyPlan, preppingStore } from './prepping';
-import { FLATSHARE_ICON_COLORS, flatshareStore } from './flatshare';
+import { CLEANING_ICON_COLORS, cleaningStore } from './cleaning';
+import { flatshareStore } from './flatshare';
 import { medsStore } from './meds';
 import { wasteStore } from './waste';
 import { cycleStore } from './cycle';
@@ -808,20 +809,20 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  // Demo flatshare (WG-Plan): cleaning tasks, fairness log history, shared basics, rules & live presence
-  if (!flatshareStore.get().tasks.some((x) => isDemoId(x.id))) {
-    const wgMembers = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m));
-    const wgIds = wgMembers.map((m) => m.id);
-    const r0 = wgIds[0];
-    const r1 = wgIds[1] ?? r0;
-    const r2 = wgIds[2] ?? r0;
+  // Demo cleaning schedule (Putzplan): family-friendly chores & recent completions
+  if (!cleaningStore.get().tasks.some((x) => isDemoId(x.id))) {
+    const clMembers = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m));
+    const clIds = clMembers.map((m) => m.id);
+    const r0 = clIds[0];
+    const r1 = clIds[1] ?? r0;
+    const r2 = clIds[2] ?? r0;
     const tBathId = demoId();
     const tKitchenId = demoId();
     const tVacuumId = demoId();
     const tTrashId = demoId();
-    const tHallwayId = demoId();
+    const tRoomId = demoId();
     const nowTs = Date.now();
-    flatshareStore.set((cur) => ({
+    cleaningStore.set((cur) => ({
       ...cur,
       tasks: [
         ...cur.tasks,
@@ -829,12 +830,14 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           id: tBathId,
           title: isDe ? 'Bad & WC putzen' : 'Clean bathroom & WC',
           icon: 'bath',
-          color: FLATSHARE_ICON_COLORS.bath,
+          color: CLEANING_ICON_COLORS.bath,
           points: 4,
           frequency: 'weekly',
+          weekday: 6,
           dueDate: dayKey(todayStart),
+          taskAssign: 'rotation',
           assigneeId: r0,
-          rotationOrder: wgIds,
+          rotationOrder: [r0, r1].filter(Boolean),
           steps: isDe
             ? ['Waschbecken & Spiegel', 'Dusche & Armaturen', 'WC reinigen', 'Boden wischen']
             : ['Sink & mirror', 'Shower & taps', 'Clean toilet', 'Mop floor'],
@@ -846,12 +849,14 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           id: tKitchenId,
           title: isDe ? 'Küche, Herd & Arbeitsflächen' : 'Kitchen, stove & counters',
           icon: 'kitchen',
-          color: FLATSHARE_ICON_COLORS.kitchen,
+          color: CLEANING_ICON_COLORS.kitchen,
           points: 3,
           frequency: 'weekly',
+          weekday: 6,
           dueDate: dayKey(addDays(todayStart, 1)),
+          taskAssign: 'rotation',
           assigneeId: r1,
-          rotationOrder: wgIds,
+          rotationOrder: clIds,
           steps: isDe
             ? ['Herd & Spüle', 'Arbeitsflächen abwischen', 'Mikrowelle prüfen']
             : ['Stove & sink', 'Wipe counters', 'Check microwave'],
@@ -863,12 +868,13 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           id: tTrashId,
           title: isDe ? 'Müll, Bio, Papier & Pfand' : 'Trash, recycling & bottles',
           icon: 'trash',
-          color: FLATSHARE_ICON_COLORS.trash,
+          color: CLEANING_ICON_COLORS.trash,
           points: 2,
           frequency: 'every3days',
           dueDate: dayKey(addDays(todayStart, 2)),
+          taskAssign: 'rotation',
           assigneeId: r2,
-          rotationOrder: wgIds,
+          rotationOrder: clIds,
           steps: isDe ? ['Rest- & Biomüll raus', 'Neue Beutel einlegen'] : ['Take out trash & compost', 'Insert fresh bags'],
           stepsDone: [],
           active: true,
@@ -878,28 +884,32 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           id: tVacuumId,
           title: isDe ? 'Wohnzimmer & Flur saugen' : 'Vacuum living room & hallway',
           icon: 'vacuum',
-          color: FLATSHARE_ICON_COLORS.vacuum,
+          color: CLEANING_ICON_COLORS.vacuum,
           points: 3,
           frequency: 'weekly',
+          weekday: 3,
           dueDate: dayKey(addDays(todayStart, 4)),
+          taskAssign: 'rotation',
           assigneeId: r0,
-          rotationOrder: wgIds,
+          rotationOrder: clIds,
           steps: [],
           stepsDone: [],
           active: true,
           createdAt: nowTs + 3,
         },
         {
-          id: tHallwayId,
-          title: isDe ? 'Treppenhaus & Briefkasten' : 'Stairwell & mailbox',
-          icon: 'hallway',
-          color: FLATSHARE_ICON_COLORS.hallway,
+          id: tRoomId,
+          title: isDe ? 'Kinderzimmer aufräumen' : 'Tidy kids room',
+          icon: 'kidsroom',
+          color: CLEANING_ICON_COLORS.kidsroom,
           points: 2,
-          frequency: 'biweekly',
-          dueDate: dayKey(addDays(todayStart, 6)),
-          assigneeId: r1,
-          rotationOrder: wgIds,
-          steps: [],
+          frequency: 'weekly',
+          weekday: 0,
+          dueDate: dayKey(addDays(todayStart, 5)),
+          taskAssign: 'fixed',
+          assigneeId: r2,
+          rotationOrder: [],
+          steps: isDe ? ['Schreibtisch & Boden freiräumen', 'Wäsche in den Korb'] : ['Clear desk & floor', 'Laundry into basket'],
           stepsDone: [],
           active: true,
           createdAt: nowTs + 4,
@@ -914,7 +924,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
                 taskId: tBathId,
                 taskTitle: isDe ? 'Bad & WC putzen' : 'Clean bathroom & WC',
                 icon: 'bath' as const,
-                color: FLATSHARE_ICON_COLORS.bath,
+                color: CLEANING_ICON_COLORS.bath,
                 memberId: r1,
                 points: 4,
                 date: dayKey(addDays(todayStart, -7)),
@@ -929,7 +939,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
                 taskId: tKitchenId,
                 taskTitle: isDe ? 'Küche, Herd & Arbeitsflächen' : 'Kitchen, stove & counters',
                 icon: 'kitchen' as const,
-                color: FLATSHARE_ICON_COLORS.kitchen,
+                color: CLEANING_ICON_COLORS.kitchen,
                 memberId: r2,
                 points: 3,
                 date: dayKey(addDays(todayStart, -5)),
@@ -944,26 +954,28 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
                 taskId: tVacuumId,
                 taskTitle: isDe ? 'Wohnzimmer & Flur saugen' : 'Vacuum living room & hallway',
                 icon: 'vacuum' as const,
-                color: FLATSHARE_ICON_COLORS.vacuum,
+                color: CLEANING_ICON_COLORS.vacuum,
                 memberId: r0,
                 points: 3,
                 date: dayKey(addDays(todayStart, -3)),
                 completedAt: nowTs - 3 * 86_400_000,
               },
-              {
-                id: demoId(),
-                taskId: tTrashId,
-                taskTitle: isDe ? 'Müll, Bio, Papier & Pfand' : 'Trash, recycling & bottles',
-                icon: 'trash' as const,
-                color: FLATSHARE_ICON_COLORS.trash,
-                memberId: r0,
-                points: 2,
-                date: dayKey(addDays(todayStart, -1)),
-                completedAt: nowTs - 86_400_000,
-              },
             ]
           : []),
       ],
+    }));
+  }
+
+  // Demo flatshare (WG-Tafel): shared basics, rules, post-it notes & live presence
+  if (!flatshareStore.get().supplies.some((x) => isDemoId(x.id))) {
+    const wgMembers = [parent1, parent2, kid1].filter((m): m is Member => Boolean(m));
+    const wgIds = wgMembers.map((m) => m.id);
+    const r0 = wgIds[0];
+    const r1 = wgIds[1] ?? r0;
+    const r2 = wgIds[2] ?? r0;
+    const nowTs = Date.now();
+    flatshareStore.set((cur) => ({
+      ...cur,
       supplies: [
         ...cur.supplies,
         { id: demoId(), name: isDe ? 'Toilettenpapier' : 'Toilet paper', emoji: '🧻', status: 'low' as const },
@@ -1102,6 +1114,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
   const dep = departuresStore.get();
   const sx = schoolExtrasStore.get();
   const prep = preppingStore.get();
+  const cl = cleaningStore.get();
   const wg = flatshareStore.get();
   const games = gamesRecordsStore.get();
   const gameCount = Object.values(games).reduce((n, board) => n + Object.keys(board).filter(isDemoId).length, 0);
@@ -1128,10 +1141,11 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     prep.items.filter((x) => isDemoId(x.id)).length +
     prep.customChecklist.filter((x) => isDemoId(x.id)).length +
     prep.plan.contacts.filter((x) => isDemoId(x.id)).length +
-    wg.tasks.filter((x) => isDemoId(x.id)).length +
-    wg.logs.filter((x) => isDemoId(x.id)).length +
+    cl.tasks.filter((x) => isDemoId(x.id)).length +
+    cl.logs.filter((x) => isDemoId(x.id)).length +
     wg.supplies.filter((x) => isDemoId(x.id)).length +
     wg.rules.filter((x) => isDemoId(x.id)).length +
+    wg.notes.filter((x) => isDemoId(x.id)).length +
     gameCount;
   return {
     members: configStore.get().members.filter((x) => isDemoId(x.id)).length,
@@ -1164,6 +1178,7 @@ export function useDemoSummary(): DemoSummary {
   usePersisted(departuresStore);
   usePersisted(schoolExtrasStore);
   usePersisted(preppingStore);
+  usePersisted(cleaningStore);
   usePersisted(flatshareStore);
   usePersisted(gamesRecordsStore);
   usePersisted(marks);
@@ -1273,6 +1288,17 @@ export async function removeDemo(): Promise<void> {
       plan: hadDemoContacts && keptContacts.length === 0 ? defaultEmergencyPlan() : { ...cur.plan, contacts: keptContacts },
     };
   });
+  cleaningStore.set((cur) => ({
+    ...cur,
+    tasks: cur.tasks
+      .filter((task) => !isDemoId(task.id))
+      .map((task) => ({
+        ...task,
+        assigneeId: task.assigneeId && isDemoId(task.assigneeId) ? undefined : task.assigneeId,
+        rotationOrder: task.rotationOrder.filter((id) => !isDemoId(id)),
+      })),
+    logs: cur.logs.filter((log) => !isDemoId(log.id) && !isDemoId(log.memberId)),
+  }));
   flatshareStore.set((cur) => {
     const presence: typeof cur.presence = {};
     for (const [mid, status] of Object.entries(cur.presence)) {
@@ -1280,14 +1306,6 @@ export async function removeDemo(): Promise<void> {
     }
     return {
       ...cur,
-      tasks: cur.tasks
-        .filter((task) => !isDemoId(task.id))
-        .map((task) => ({
-          ...task,
-          assigneeId: task.assigneeId && isDemoId(task.assigneeId) ? undefined : task.assigneeId,
-          rotationOrder: task.rotationOrder.filter((id) => !isDemoId(id)),
-        })),
-      logs: cur.logs.filter((log) => !isDemoId(log.id) && !isDemoId(log.memberId)),
       supplies: cur.supplies
         .filter((s) => !isDemoId(s.id))
         .map((s) => (s.lastBuyerId && isDemoId(s.lastBuyerId) ? { ...s, lastBuyerId: undefined } : s)),

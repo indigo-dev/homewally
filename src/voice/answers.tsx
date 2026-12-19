@@ -5,6 +5,10 @@ import { addDays, fmt, fmtTime, startOfDay } from '../lib/dates';
 import { describe, useWeather, useWeatherSettings } from '../lib/weather';
 import { BUILTIN, norm, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
+import { cleaningStore, daysUntilDue } from '../lib/cleaning';
+import { usePersisted } from '../lib/persisted';
+import { useMiniApps } from '../modules/miniAppsStore';
+import { isAnyModuleEnabled } from '../modules/registry';
 import { schoolFreeReason, useLocalEvents } from '../lib/localEvents';
 import { schoolHours, subjectMap } from '../lib/school';
 import { useGamesSettings, useRecords } from '../games/store';
@@ -19,7 +23,14 @@ import {
   type LiveJourney,
 } from '../lib/departures';
 import { fetchRoadRoute, formatDistanceKm, trafficSecretsStore, type LiveRoadRoute } from '../lib/roadRouting';
-import { EVERYONE, type EventsRequest, type TimetableQuestion, type TodosQuestion, type WeatherRequest } from './command';
+import {
+  EVERYONE,
+  type CleaningQuestion,
+  type EventsRequest,
+  type TimetableQuestion,
+  type TodosQuestion,
+  type WeatherRequest,
+} from './command';
 import { findMembers, joinAnd, numberWord, whoOf } from './apply';
 import { t } from '../i18n';
 
@@ -554,6 +565,72 @@ export function RouteAnswer({ query, speak }: { query: string; speak: (t: string
               {state.road.durationMin} min{state.road.delayMin > 0 ? ` (+${state.road.delayMin}')` : ''}
             </span>
           </li>
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** "Was muss heute geputzt werden?" / "Wer muss putzen?" */
+export function CleaningAnswer({ req, speak }: { req: CleaningQuestion; speak: (t: string) => void }) {
+  const { members, settings } = useStore();
+  const games = useGamesSettings();
+  const miniApps = useMiniApps();
+  const enabled = isAnyModuleEnabled('cleaning', settings.schoolEnabled, games.enabled, miniApps);
+  const { tasks } = usePersisted(cleaningStore);
+  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+  const who = findMembers(members, req.members);
+  const active = useMemo(() => {
+    const today = new Date();
+    return tasks
+      .filter((x) => x.active && (!who.length || (x.assigneeId && who.some((m) => m.id === x.assigneeId))))
+      .map((task) => ({ task, days: daysUntilDue(task.dueDate, today) }))
+      .sort((a, b) => a.days - b.days);
+  }, [tasks, who]);
+  const dueNow = active.filter((x) => x.days <= 0);
+  const shown = (dueNow.length ? dueNow : active).slice(0, 5);
+  const forWho = who.length ? t('voice.forWhom', { names: joinAnd(who.map((m) => m.name)) }) : '';
+
+  const text = useMemo(() => {
+    if (!enabled) return t('voice.moduleOff', { module: t('titles.cleaning') });
+    if (!active.length) return t('voice.cleaningNone', { who: forWho });
+    const formatEntry = ({ task }: { task: (typeof active)[number]['task'] }) => {
+      const m = task.assigneeId ? memberById.get(task.assigneeId)?.name : undefined;
+      return m ? `${task.title} (${m})` : task.title;
+    };
+    if (!dueNow.length) {
+      return t('voice.cleaningNoneDueNow', { who: forWho, next: formatEntry(active[0]) });
+    }
+    return t('voice.cleaningDueLine', { who: forWho, list: dueNow.slice(0, 4).map(formatEntry).join(', ') });
+  }, [enabled, active, dueNow, forWho, memberById]);
+  useSpeakOnce(text, speak);
+
+  return (
+    <div className="voice-answer events">
+      <div className="voice-answer-head">
+        <span className="voice-line-icon" aria-hidden>
+          🧽
+        </span>
+        <span>{text}</span>
+      </div>
+      {enabled && shown.length > 0 && (
+        <ul className="voice-events">
+          {shown.map(({ task, days }) => {
+            const m = task.assigneeId ? memberById.get(task.assigneeId) : undefined;
+            return (
+              <li key={task.id}>
+                <span className="voice-event-time">
+                  {days < 0
+                    ? t('cleaning.overdueDays', { n: Math.abs(days) })
+                    : days === 0
+                      ? t('common.today')
+                      : t('dashboard.inDays', { n: days })}
+                </span>
+                <span className="voice-event-title">{task.title}</span>
+                {m && <span className="voice-event-who">{m.name}</span>}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

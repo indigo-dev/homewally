@@ -262,9 +262,13 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
       { kind: 'item', name: 'Wasser', qty: 12 },
       { kind: 'item', name: 'Wasser', qty: 24 },
     ],
+    cleaning: [
+      { kind: 'task', title: 'Küche', frequency: 'weekly' },
+      { kind: 'task', title: 'Küche & Herd', frequency: 'weekly' },
+    ],
     flatshare: [
-      { kind: 'task', title: 'Küche', intervalDays: 7 },
-      { kind: 'task', title: 'Küche & Flur', intervalDays: 7 },
+      { kind: 'supply', name: 'Spüli', status: 'ok' },
+      { kind: 'supply', name: 'Spüli', status: 'low' },
     ],
     games: [
       { kind: 'record', key: 'gems', scores: { m1: 1200 } },
