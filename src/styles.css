@@ -3108,7 +3108,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    gap: 10px;
   }
   .module-nav-scroll {
     display: flex;
@@ -3123,7 +3123,8 @@
       overflow: hidden;
     }
     .module-nav-pinned {
-      padding: 6px 4px;
+      padding: 8px 4px;
+      gap: 10px;
       border-radius: 20px;
       background: color-mix(in srgb, var(--text) 4%, var(--surface));
       border: 1px solid var(--line);
@@ -3151,8 +3152,8 @@
       gap: 6px;
     }
     .module-nav.compact .module-nav-pinned {
-      gap: 2px;
-      padding: 5px 4px;
+      gap: 8px;
+      padding: 7px 4px;
     }
     .module-nav.compact .module-nav-scroll {
       gap: 2px;

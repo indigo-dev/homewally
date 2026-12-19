@@ -24,6 +24,78 @@
     padding: 0;
   }
 
+  .wapp-store-modal {
+    width: min(1040px, 95vw);
+    height: min(86vh, 820px);
+    max-height: 92vh;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--sheet, var(--surface));
+  }
+
+  .wapp-store-modal-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .wapp-store-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .wapp-store-modal-title h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+
+  .wapp-store-modal-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+  }
+
+  .wapp-store-modal-icon .ui-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .wapp-store-modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 18px 22px 26px;
+  }
+
+  @media (max-width: 640px) {
+    .wapp-store-modal {
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+
+    .wapp-store-modal-head {
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left));
+    }
+
+    .wapp-store-modal-body {
+      padding: 14px max(14px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+  }
+
   .wapps-store-header,
   .wapps-store-home,
   .wapps-store-header-link,

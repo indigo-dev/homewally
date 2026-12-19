@@ -9,6 +9,7 @@ import { MemberFilter, ModuleHeader } from './components/Header';
 import { MODULES, ModuleNav, navIndex, type ModuleId } from './components/ModuleNav';
 import { switchModule } from './lib/transition';
 import type { SettingsTab } from './settings/SettingsPanel';
+import type { WappStoreTarget } from './wapps/WappsStore';
 import type { FrameMode } from './frame/PhotoFrame';
 import { orderedSelectedIds, useFrameSettings, usePhotos } from './lib/frame';
 import { lazyNamed, preloadWhenIdle } from './lib/lazy';
@@ -73,6 +74,7 @@ const FlatshareModule = lazyNamed(() => import('./flatshare/FlatshareModule'), '
 const FrameModule = lazyNamed(() => import('./frame/FrameModule'), 'FrameModule');
 const PhotoFrame = lazyNamed(() => import('./frame/PhotoFrame'), 'PhotoFrame');
 const SettingsPanel = lazyNamed(() => import('./settings/SettingsPanel'), 'SettingsPanel');
+const WappsStoreModal = lazyNamed(() => import('./wapps/WappsStoreModal'), 'WappsStoreModal');
 const AppsModule = lazyNamed(() => import('./apps/AppsModule'), 'AppsModule');
 const GamesModule = lazyNamed(() => import('./games/GamesModule'), 'GamesModule');
 const MiniAppHost = lazyNamed(() => import('./modules/MiniAppHost'), 'MiniAppHost');
@@ -109,7 +111,14 @@ export function App() {
   const module = usePersisted(moduleStore);
   const onboarding = useOnboardingOpen(config);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() => members.length === 0 && !onboarding.open);
-  useOnboardingRequest(() => setSettingsOpen(false));
+  const [wappStoreOpen, setWappStoreOpen] = useState(false);
+  const [wappStoreTarget, setWappStoreTarget] = useState<WappStoreTarget | undefined>(undefined);
+  const wappStoreNonce = useRef(0);
+  useOnboardingRequest(() => {
+    setSettingsOpen(false);
+    setWappStoreOpen(false);
+  });
+  const overlayOpen = settingsOpen || wappStoreOpen;
   const [settingsView, setSettingsView] = useState<{ tab?: SettingsTab; revision: number }>({ revision: 0 });
   const [extSettingsTarget, setExtSettingsTarget] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -225,9 +234,9 @@ export function App() {
     });
   }, [power.sleepEnabled, power.trigger, power.wakeOnSound]);
 
-  // auto-sleep check every 15s (Android only, never while Settings or an active voice command is open)
+  // auto-sleep check every 15s (Android only, never while Settings, Wapps Store or an active voice command is open)
   useEffect(() => {
-    if (!capabilities.powerSaving || !power.sleepEnabled || settingsOpen || effectiveAsleep) return;
+    if (!capabilities.powerSaving || !power.sleepEnabled || overlayOpen || effectiveAsleep) return;
     const id = window.setInterval(() => {
       if (voiceActiveRef.current) {
         lastInteraction.current = Date.now();
@@ -238,7 +247,7 @@ export function App() {
       }
     }, 15_000);
     return () => window.clearInterval(id);
-  }, [power.sleepEnabled, power.sleepMinutes, settingsOpen, effectiveAsleep]);
+  }, [power.sleepEnabled, power.sleepMinutes, overlayOpen, effectiveAsleep]);
 
   const dimStandby = capabilities.powerSaving && effectiveAsleep && power.method === 'dim' && !(quietNow && power.sleepInQuietHours);
   useEffect(() => {
@@ -376,13 +385,13 @@ export function App() {
   useEffect(
     () =>
       onMinute(() => {
-        if (!settings.idleResetMinutes || settingsOpen || document.visibilityState !== 'visible') return;
+        if (!settings.idleResetMinutes || overlayOpen || document.visibilityState !== 'visible') return;
         if (Date.now() - lastInteraction.current < settings.idleResetMinutes * 60_000) return;
         setModule('dashboard');
         setDashEditing(false);
         resetMemberFilter();
       }),
-    [settings.idleResetMinutes, settingsOpen, resetMemberFilter],
+    [settings.idleResetMinutes, overlayOpen, resetMemberFilter],
   );
 
   // screensaver: the photo frame after inactivity
@@ -391,11 +400,11 @@ export function App() {
   useEffect(
     () =>
       onMinute(() => {
-        if (!frameCfg.screensaverMin || settingsOpen || frame || !canFrame) return;
+        if (!frameCfg.screensaverMin || overlayOpen || frame || !canFrame) return;
         if (Date.now() - lastInteraction.current < frameCfg.screensaverMin * 60_000) return;
         setFrame({ mode: 'screensaver' });
       }),
-    [frameCfg.screensaverMin, settingsOpen, frame, canFrame],
+    [frameCfg.screensaverMin, overlayOpen, frame, canFrame],
   );
 
   // Android Home button (only fires when already in HomeWally): close overlays and return to the overview
@@ -406,6 +415,7 @@ export function App() {
         lastInteraction.current = Date.now();
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         if (frame) setFrame(null);
+        if (wappStoreOpen) setWappStoreOpen(false);
         if (settingsOpen) {
           setSettingsOpen(false);
           setReloadKey((n) => n + 1);
@@ -413,7 +423,7 @@ export function App() {
         if (dashEditing) setDashEditing(false);
         goModule('dashboard');
       }),
-    [asleep, wakeUp, frame, settingsOpen, dashEditing, goModule],
+    [asleep, wakeUp, frame, wappStoreOpen, settingsOpen, dashEditing, goModule],
   );
 
   useEffect(
@@ -429,16 +439,33 @@ export function App() {
         }
         lastInteraction.current = Date.now();
         if (frame) setFrame(null);
+        else if (wappStoreOpen) setWappStoreOpen(false);
         else if (settingsOpen) {
           setSettingsOpen(false);
           setReloadKey((n) => n + 1);
         } else if (dashEditing) setDashEditing(false);
         else goModule('dashboard');
       }),
-    [bootActive, asleep, wakeUp, frame, settingsOpen, dashEditing, goModule],
+    [bootActive, asleep, wakeUp, frame, wappStoreOpen, settingsOpen, dashEditing, goModule],
   );
 
+  const openWappStore = (target?: { id: string; openPermissions?: boolean }) => {
+    setSettingsOpen(false);
+    if (target) {
+      wappStoreNonce.current += 1;
+      setWappStoreTarget({ ...target, nonce: wappStoreNonce.current });
+    } else {
+      setWappStoreTarget(undefined);
+    }
+    setWappStoreOpen(true);
+  };
+
   const openSettings = (tab?: SettingsTab) => {
+    if (tab === 'wappStore') {
+      openWappStore();
+      return;
+    }
+    setWappStoreOpen(false);
     setSettingsView((current) => ({ tab, revision: current.revision + 1 }));
     setSettingsOpen(true);
   };
@@ -466,7 +493,7 @@ export function App() {
 
   return (
     <div className="shell" data-module={module}>
-      <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} onOpenStore={() => openSettings('wappStore')} />
+      <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} onOpenStore={() => openWappStore()} />
       <div className="app">
         <ErrorBoundary label={errorLabel} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>
@@ -661,7 +688,7 @@ export function App() {
             }}
             onOpenWappStore={() => {
               setFrame(null);
-              openSettings('wappStore');
+              openWappStore();
             }}
             onStartScreensaver={startScreensaver}
             onStopScreensaver={stopScreensaver}
@@ -721,10 +748,7 @@ export function App() {
             key={settingsView.revision}
             initialTab={settingsView.tab}
             wakeWordTest={{ quiet: quietNow, voiceBusy: voiceActive, error: wakeTestError, onSessionChange: setWakeTestId }}
-            onOpenWapp={(id) => {
-              setSettingsOpen(false);
-              goModule(id);
-            }}
+            onOpenWappStore={(target) => openWappStore(target)}
             onOpenExtSettings={(extId) => {
               setSettingsOpen(false);
               goModule(toMiniAppModuleId(extId));
@@ -734,6 +758,18 @@ export function App() {
               setSettingsOpen(false);
               setReloadKey((n) => n + 1);
             }}
+          />
+        </Suspense>
+      )}
+      {wappStoreOpen && (
+        <Suspense fallback={null}>
+          <WappsStoreModal
+            target={wappStoreTarget}
+            onOpenModule={(id) => {
+              setWappStoreOpen(false);
+              goModule(id);
+            }}
+            onClose={() => setWappStoreOpen(false)}
           />
         </Suspense>
       )}

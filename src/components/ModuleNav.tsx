@@ -306,7 +306,8 @@ export function ModuleNav({
     ? ([dashboardItem].filter(Boolean) as NonNullable<typeof dashboardItem>[])
     : ([dashboardItem, appsItem].filter(Boolean) as NonNullable<typeof dashboardItem>[]);
   const scrollItems = isPhone ? [...sortableItems, ...(appsItem ? [appsItem] : [])] : sortableItems;
-  const totalCount = pinnedItems.length + scrollItems.length;
+  const scrollSlotCount = scrollItems.length + (isPhone && onOpenStore ? 1 : 0);
+  const totalCount = pinnedItems.length + scrollSlotCount;
   const compact = totalCount > 9;
   const phoneScroll = isPhone && totalCount > 6;
 
@@ -387,7 +388,7 @@ export function ModuleNav({
       el.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
-  }, [scrollItems.length, isPhone]);
+  }, [scrollSlotCount, isPhone]);
 
   const renderButton = (m: { id: ModuleId; icon: string; label: string; external?: boolean }) => (
     <button
@@ -452,9 +453,10 @@ export function ModuleNav({
         ref={scrollRef}
         className="module-nav-scroll"
         data-edge="none"
-        style={isPhone ? ({ '--scroll-count': Math.max(1, scrollItems.length) } as CSSProperties) : undefined}
+        style={isPhone ? ({ '--scroll-count': Math.max(1, scrollSlotCount) } as CSSProperties) : undefined}
       >
         {scrollItems.map(renderButton)}
+        {isPhone && addButton}
       </div>
     </nav>
   );

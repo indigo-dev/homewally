@@ -292,7 +292,8 @@
       backdrop-filter: blur(12px);
     }
     [data-style='clear'] .module-nav-pinned {
-      padding: 5px 4px;
+      padding: 8px 4px;
+      gap: 10px;
       border-radius: 26px;
       background: color-mix(in srgb, var(--text) 4%, transparent);
       border: 1px solid var(--glass-border);
@@ -623,7 +624,8 @@
       backdrop-filter: blur(10px);
     }
     [data-style='flow'] .module-nav-pinned {
-      padding: 5px 3px;
+      padding: 8px 4px;
+      gap: 10px;
       border-radius: 4px;
       background: var(--surface-2);
       border: 1px solid var(--panel-border);
@@ -946,7 +948,8 @@
       backdrop-filter: blur(12px);
     }
     [data-style='aurora'] .module-nav-pinned {
-      padding: 6px 3px;
+      padding: 8px 4px;
+      gap: 10px;
       border-radius: 18px;
       background: color-mix(in srgb, var(--accent) 6%, var(--surface));
       border: 1px solid var(--panel-border);
@@ -1217,7 +1220,8 @@
       border: none;
       border-bottom: 1px solid var(--line-strong);
       border-radius: 0;
-      padding: 2px 0 10px;
+      padding: 4px 0 12px;
+      gap: 10px;
     }
     [data-style='minimal'] .module-btn {
       width: 70px;
@@ -1541,7 +1545,8 @@
       box-shadow: var(--shadow);
     }
     [data-style='robot'] .module-nav-pinned {
-      padding: 5px 3px;
+      padding: 8px 4px;
+      gap: 10px;
       border-radius: 14px;
       background: var(--surface-2);
       border: 1px solid var(--panel-border);
@@ -1567,9 +1572,9 @@
   }
 
   /* =====================================================================================
-   MINIMUM  –  Nothing OS minimalism × TimeTiles dot-matrix (light: crisp paper white,
-   dark: pure OLED black), Doto dot-matrix displays & Geist UI, configurable accent
-   (default: Nothing Red #d71921)
+   DIGITAL (id: minimum)  –  Nothing OS minimalism × TimeTiles dot-matrix (light: crisp
+   paper white, dark: pure OLED black), Bitcount Single displays & Geist UI, configurable
+   accent (default: Nothing Red #d71921)
    ===================================================================================== */
   :root[data-style='minimum'] {
     --bg: #f2f2f3;
@@ -1592,7 +1597,7 @@
     --radius: 18px;
     --panel-border: #c8c8cf;
     --shadow: none;
-    --display: 'Doto Variable', 'Geist Mono Variable', ui-monospace, monospace;
+    --display: 'Bitcount Single Variable', 'Geist Mono Variable', ui-monospace, monospace;
     --mono: 'Geist Mono Variable', 'IBM Plex Mono', ui-monospace, monospace;
     --holiday: #b91c1c;
     --school-text: #1d4ed8;
@@ -1676,8 +1681,7 @@
   [data-style='minimum'] .sx-sub-avg,
   [data-style='minimum'] .sx-rc-avg {
     font-family: var(--display);
-    font-weight: 700;
-    font-variation-settings: 'ROND' 35;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.01em;
   }
@@ -1694,10 +1698,9 @@
   [data-style='minimum'] .ck-digital,
   [data-style='minimum'] .ck-bold {
     font-family: var(--display);
-    font-weight: 800;
-    font-variation-settings: 'ROND' 20;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.025em;
   }
   /* TimeTiles-style segmented dot track on Timer progress rings */
   [data-style='minimum'] .tm-ring-bg {
@@ -1759,7 +1762,7 @@
   }
   [data-style='minimum'] .settings-brand strong {
     font-family: var(--display);
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--text);
@@ -1897,7 +1900,8 @@
       box-shadow: none;
     }
     [data-style='minimum'] .module-nav-pinned {
-      padding: 6px 4px;
+      padding: 8px 4px;
+      gap: 10px;
       border-radius: 18px;
       background: var(--surface-2);
       border: 1px dashed var(--line-strong);

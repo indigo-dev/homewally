@@ -489,8 +489,8 @@
       overflow: hidden;
     }
     [data-style='wally'] .module-nav-pinned {
-      padding: 6px 3px 5px;
-      gap: 4px;
+      padding: 8px 4px;
+      gap: 10px;
       border-radius: 22px;
       background: color-mix(in srgb, var(--text) 4.5%, transparent);
       border: 1px solid var(--glass-border);
