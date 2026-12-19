@@ -736,14 +736,14 @@ export function CleaningModule() {
 
       {swapTask && (
         <Modal onClose={() => setSwapTask(null)} label={t('cleaning.swapTitle')}>
-          <div className="modal">
+          <div className="modal event-editor cl-dialog-compact">
             <div className="event-editor-head">
               <h2>{t('cleaning.swapTitle')}</h2>
               <button type="button" className="icon-btn" onClick={() => setSwapTask(null)} aria-label={t('common.close')}>
                 ✕
               </button>
             </div>
-            <p className="muted">{t('cleaning.swapHint', { title: swapTask.title })}</p>
+            <p className="muted cl-dialog-hint">{t('cleaning.swapHint', { title: swapTask.title })}</p>
             <div className="chip-row">
               {scopedMembers.map((m) => (
                 <button
@@ -781,14 +781,14 @@ export function CleaningModule() {
 
       {whoDidTask && (
         <Modal onClose={() => setWhoDidTask(null)} label={t('cleaning.whoDidTitle')}>
-          <div className="modal">
+          <div className="modal event-editor cl-dialog-compact">
             <div className="event-editor-head">
               <h2>{t('cleaning.whoDidTitle')}</h2>
               <button type="button" className="icon-btn" onClick={() => setWhoDidTask(null)} aria-label={t('common.close')}>
                 ✕
               </button>
             </div>
-            <p className="muted">{t('cleaning.whoDidHint', { title: whoDidTask.title })}</p>
+            <p className="muted cl-dialog-hint">{t('cleaning.whoDidHint', { title: whoDidTask.title })}</p>
             <div className="chip-row">
               {scopedMembers.map((m) => (
                 <button
@@ -812,36 +812,38 @@ export function CleaningModule() {
       {showFairnessModal && (
         <Modal onClose={() => setShowFairnessModal(false)} label={t('cleaning.fairnessBtn')}>
           <div className="modal cl-dialog-wide">
-            <div className="event-editor-head">
+            <div className="cl-dialog-head">
               <h2>⚖️ {t('cleaning.fairnessBtn')}</h2>
               <button type="button" className="icon-btn" onClick={() => setShowFairnessModal(false)} aria-label={t('common.close')}>
                 ✕
               </button>
             </div>
-            <p className="muted">
-              {t('cleaning.fairnessWindowSummary', { pts: fairness.totalPoints, n: fairness.totalCount })} · {fairness.balancePct} %
-            </p>
-            <div className="cl-fair-list">
-              {fairness.rows.map((row) => {
-                const m = memberById.get(row.memberId);
-                if (!m) return null;
-                return (
-                  <div key={row.memberId} className="cl-fair-row">
-                    <Avatar member={m} size={32} ring={false} />
-                    <div className="cl-fair-info">
-                      <div className="cl-fair-top">
-                        <strong>{m.name}</strong>
-                        <span className="muted small">
-                          {row.points} ★ · {t('cleaning.completedCount', { n: row.count })}
-                        </span>
-                      </div>
-                      <div className="cl-meter" aria-hidden>
-                        <i style={{ width: `${row.barPct}%`, background: m.color }} />
+            <div className="cl-dialog-body">
+              <p className="muted cl-dialog-hint">
+                {t('cleaning.fairnessWindowSummary', { pts: fairness.totalPoints, n: fairness.totalCount })} · {fairness.balancePct} %
+              </p>
+              <div className="cl-fair-list">
+                {fairness.rows.map((row) => {
+                  const m = memberById.get(row.memberId);
+                  if (!m) return null;
+                  return (
+                    <div key={row.memberId} className="cl-fair-row">
+                      <Avatar member={m} size={32} ring={false} />
+                      <div className="cl-fair-info">
+                        <div className="cl-fair-top">
+                          <strong>{m.name}</strong>
+                          <span className="muted small">
+                            {row.points} ★ · {t('cleaning.completedCount', { n: row.count })}
+                          </span>
+                        </div>
+                        <div className="cl-meter" aria-hidden>
+                          <i style={{ width: `${row.barPct}%`, background: m.color }} />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
         </Modal>
@@ -850,47 +852,53 @@ export function CleaningModule() {
       {showLogModal && (
         <Modal onClose={() => setShowLogModal(false)} label={t('cleaning.logBtn')}>
           <div className="modal cl-dialog-wide">
-            <div className="event-editor-head">
+            <div className="cl-dialog-head">
               <h2>📜 {t('cleaning.logBtn')}</h2>
               <button type="button" className="icon-btn" onClick={() => setShowLogModal(false)} aria-label={t('common.close')}>
                 ✕
               </button>
             </div>
-            {state.logs.length === 0 ? (
-              <p className="muted">{t('cleaning.logEmpty')}</p>
-            ) : (
-              <ul className="cl-recent-list cl-log-full">
-                {state.logs.slice(0, 40).map((entry) => {
-                  const who = memberById.get(entry.memberId);
-                  return (
-                    <li key={entry.id} className="cl-recent-item">
-                      <span className="cl-recent-ico" style={{ color: entry.color }}>
-                        <CleaningIcon icon={entry.icon} size={20} />
-                      </span>
-                      <div className="cl-recent-text">
-                        <strong>{entry.taskTitle}</strong>
-                        <span className="muted small">
-                          {who ? `${who.name} · ` : ''}
-                          {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short' })}
-                          {settings.fairnessEnabled ? ` · +${entry.points} ★` : ''}
+            <div className="cl-dialog-body">
+              {state.logs.length === 0 ? (
+                <p className="muted cl-dialog-empty">{t('cleaning.logEmpty')}</p>
+              ) : (
+                <ul className="cl-recent-list cl-log-full">
+                  {state.logs.slice(0, 40).map((entry) => {
+                    const who = memberById.get(entry.memberId);
+                    return (
+                      <li key={entry.id} className="cl-log-row">
+                        <span
+                          className="cl-log-ico"
+                          style={{ background: `color-mix(in srgb, ${entry.color} 15%, var(--surface))`, color: entry.color }}
+                        >
+                          <CleaningIcon icon={entry.icon} size={18} />
                         </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn small"
-                        onClick={() => {
-                          undoLog(entry.id);
-                          playSound('shopPop');
-                          haptic('tap');
-                        }}
-                      >
-                        {t('dashboard.undo')}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+                        <div className="cl-recent-text">
+                          <strong>{entry.taskTitle}</strong>
+                          <span className="muted small">
+                            {who ? `${who.name} · ` : ''}
+                            {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short' })}
+                            {settings.fairnessEnabled ? ` · +${entry.points} ★` : ''}
+                          </span>
+                        </div>
+                        {who && <Avatar member={who} size={24} ring={false} />}
+                        <button
+                          type="button"
+                          className="btn small"
+                          onClick={() => {
+                            undoLog(entry.id);
+                            playSound('shopPop');
+                            haptic('tap');
+                          }}
+                        >
+                          {t('dashboard.undo')}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
         </Modal>
       )}

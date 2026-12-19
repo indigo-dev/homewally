@@ -399,8 +399,24 @@
     gap: 8px;
   }
   .rm-log-full {
-    max-height: 60vh;
-    overflow-y: auto;
+    gap: 10px;
+  }
+  .rm-log-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .rm-log-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex: none;
+    display: grid;
+    place-items: center;
   }
   .rm-recent-item {
     display: flex;
@@ -516,9 +532,45 @@
   .rm-wizard {
     width: min(640px, 95vw);
   }
-  .rm-editor,
-  .rm-dialog-wide {
+  .rm-editor {
     width: min(560px, 95vw);
+  }
+  .rm-dialog-wide {
+    width: min(580px, 95vw);
+    max-height: 86vh;
+    background: var(--sheet, var(--surface));
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .rm-dialog-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .rm-dialog-head h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .rm-dialog-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .rm-dialog-empty {
+    margin: 24px 0;
+    text-align: center;
   }
   .rm-wiz-head {
     display: flex;

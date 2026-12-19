@@ -1029,14 +1029,25 @@
     gap: 28px;
     padding: 4px 4px 28px;
   }
+  .games-hs-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .games-hs-split.has-side {
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
+  }
+  @media (max-width: 960px) {
+    .games-hs-split.has-side {
+      grid-template-columns: 1fr;
+    }
+  }
   .games-hs-picker-sec {
     display: flex;
     flex-direction: column;
     gap: 14px;
-  }
-  .games-hs-picker-sec.has-scores {
-    padding-bottom: 26px;
-    border-bottom: 1px solid var(--line);
+    min-width: 0;
   }
   .games-sec-head-main h2 {
     margin: 0;
@@ -1050,13 +1061,52 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding-bottom: 26px;
-    border-bottom: 1px solid var(--line);
+    min-width: 0;
+  }
+  .games-hs-side {
+    position: sticky;
+    top: 4px;
+    padding: 16px 16px 18px;
+    border-radius: calc(var(--radius) * 1.12);
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .games-hs-side .games-hs-sec-head {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .games-hs-side .games-hs-podium {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .games-hs-side .games-hs-rank-card {
+    gap: 11px;
+    padding: 12px 13px;
+  }
+  @media (max-width: 960px) {
+    .games-hs-side {
+      position: static;
+    }
+    .games-hs-side .games-hs-sec-head {
+      flex-direction: row;
+      gap: 12px;
+    }
+    .games-hs-side .games-hs-podium {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+      gap: 12px;
+    }
+    .games-hs-side .games-hs-rank-card {
+      gap: 14px;
+      padding: 14px 16px;
+    }
   }
   .games-hs-games-sec {
     display: flex;
     flex-direction: column;
     gap: 14px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
   }
   .games-hs-sec-head {
     display: flex;
@@ -1095,8 +1145,8 @@
     text-align: center;
   }
   .games-hs-guest {
-    width: 42px;
-    height: 42px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     background: var(--surface);
     border: 1px solid var(--line);
@@ -1146,6 +1196,7 @@
     vertical-align: middle;
   }
   .games-hs-rank-score {
+    flex: none;
     display: flex;
     flex-direction: column;
     align-items: flex-end;

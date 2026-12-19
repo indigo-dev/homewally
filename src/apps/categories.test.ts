@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categorizeApp, groupAppsByCategory } from './categories';
+import { appsSettingsStore, categorizeApp, groupAppsByCategory, updateAppsSettings } from './categories';
 
 describe('Android app categorization', () => {
   it('prefers native Android ApplicationInfo categories when present', () => {
@@ -26,5 +26,14 @@ describe('Android app categorization', () => {
     ]);
     expect(groups.map((g) => g.meta.id)).toEqual(['media', 'communication']);
     expect(groups[0].apps.map((a) => a.label)).toEqual(['Netflix', 'Spotify']);
+  });
+
+  it('persists defaultView preference between all and categories with safe fallback', () => {
+    appsSettingsStore.restore({});
+    expect(appsSettingsStore.get().defaultView).toBe('all');
+    updateAppsSettings({ defaultView: 'categories' });
+    expect(appsSettingsStore.get().defaultView).toBe('categories');
+    appsSettingsStore.restore({ defaultView: 'invalid' });
+    expect(appsSettingsStore.get().defaultView).toBe('all');
   });
 });

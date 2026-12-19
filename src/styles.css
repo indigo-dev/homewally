@@ -2151,6 +2151,18 @@
     border-radius: 14px;
     padding: 0 16px;
   }
+  .set-footer-actions {
+    display: flex;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .set-footer-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
   .set-row {
     display: flex;
     align-items: center;

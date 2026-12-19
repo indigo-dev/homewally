@@ -163,6 +163,9 @@ export function SettingsPanel({
     return [...builtIn, ...external];
   }, [settings.schoolEnabled, games.enabled, miniApps, lang]);
 
+  const androidPlugin = useMemo(() => miniAppPlugins.find((p) => p.id === 'miniapp:apps'), [miniAppPlugins]);
+  const wappPlugins = useMemo(() => miniAppPlugins.filter((p) => p.id !== 'miniapp:apps'), [miniAppPlugins]);
+
   const activePlugin = isMiniAppSettingsTab(tab) ? miniAppPlugins.find((p) => p.id === tab) : undefined;
   const effectiveTab: PanelTab = isMiniAppSettingsTab(tab) && !activePlugin ? 'miniApps' : tab;
 
@@ -199,32 +202,47 @@ export function SettingsPanel({
               {g.tabs
                 .filter((x) => !hiddenInDemo(x.id))
                 .map((x) => (
-                  <button
-                    key={x.id}
-                    className={`settings-nav-item ${effectiveTab === x.id ? 'active' : ''}`}
-                    data-tab={x.id}
-                    onPointerEnter={() => void TAB_LOADERS[x.id].preload()}
-                    onClick={() => {
-                      if (x.id === 'calendars' && effectiveTab !== 'calendars') setCalSection('sources');
-                      setTab(x.id);
-                    }}
-                    aria-current={effectiveTab === x.id}
-                  >
-                    <span className="settings-nav-icon" aria-hidden>
-                      <GlyphIcon
-                        glyph={x.icon}
-                        name={(x.id === 'calendars' ? 'calendar' : x.id === 'templates' ? 'design' : x.id) as IconName}
-                      />
-                    </span>
-                    <span className="settings-nav-label">{t(`settings.tabs.${x.id}`)}</span>
-                  </button>
+                  <Fragment key={x.id}>
+                    <button
+                      className={`settings-nav-item ${effectiveTab === x.id ? 'active' : ''}`}
+                      data-tab={x.id}
+                      onPointerEnter={() => void TAB_LOADERS[x.id].preload()}
+                      onClick={() => {
+                        if (x.id === 'calendars' && effectiveTab !== 'calendars') setCalSection('sources');
+                        setTab(x.id);
+                      }}
+                      aria-current={effectiveTab === x.id}
+                    >
+                      <span className="settings-nav-icon" aria-hidden>
+                        <GlyphIcon
+                          glyph={x.icon}
+                          name={(x.id === 'calendars' ? 'calendar' : x.id === 'templates' ? 'design' : x.id) as IconName}
+                        />
+                      </span>
+                      <span className="settings-nav-label">{t(`settings.tabs.${x.id}`)}</span>
+                    </button>
+                    {x.id === 'device' && androidPlugin && (
+                      <button
+                        className={`settings-nav-item ${effectiveTab === androidPlugin.id ? 'active' : ''}`}
+                        data-tab={androidPlugin.id}
+                        onPointerEnter={() => void MiniAppSettingsTab.preload()}
+                        onClick={() => setTab(androidPlugin.id)}
+                        aria-current={effectiveTab === androidPlugin.id}
+                      >
+                        <span className="settings-nav-icon" aria-hidden>
+                          <GlyphIcon glyph={androidPlugin.icon} name={androidPlugin.iconName} />
+                        </span>
+                        <span className="settings-nav-label">{androidPlugin.label}</span>
+                      </button>
+                    )}
+                  </Fragment>
                 ))}
             </Fragment>
           ))}
-          {miniAppPlugins.length > 0 && (
+          {wappPlugins.length > 0 && (
             <>
               <div className="settings-nav-group">{t('settings.groups.miniApps')}</div>
-              {miniAppPlugins.map((p) => (
+              {wappPlugins.map((p) => (
                 <button
                   key={p.id}
                   className={`settings-nav-item ${tab === p.id ? 'active' : ''}`}

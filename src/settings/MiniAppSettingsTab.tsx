@@ -31,6 +31,8 @@ import { useCleaning } from '../lib/cleaning';
 import { useReminders } from '../lib/reminders';
 import { CLOCK_FACES, INTERVALS, SCREENSAVER, patchFrameSettings, useFrameSettings, type FrameFit } from '../lib/frame';
 import { Avatar } from '../components/Avatar';
+import { GlyphIcon } from '../components/Icon';
+import { updateAppsSettings, useAppsSettings, type AppsViewMode } from '../apps/categories';
 import { pickLocalized } from '../modules/manifest';
 import { missingWappPermissions, setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../modules/miniAppsStore';
 import type { MiniAppSettingsPluginId } from '../modules/registry';
@@ -1052,6 +1054,7 @@ function FlatshareSettingsPlugin() {
 }
 
 function AppsSettingsPlugin({ onOpenVoiceSettings }: { onOpenVoiceSettings?: () => void }) {
+  const appsSettings = useAppsSettings();
   const voice = useVoiceSettings();
   const voiceReady = isVoiceConfigured(voice);
   const [isHome, setIsHome] = useState<boolean | null>(null);
@@ -1080,8 +1083,33 @@ function AppsSettingsPlugin({ onOpenVoiceSettings }: { onOpenVoiceSettings?: () 
 
   if (!capabilities.appLauncher) return null;
 
+  const viewOptions: { id: AppsViewMode; label: string }[] = [
+    { id: 'all', label: t('apps.tabAll') },
+    { id: 'categories', label: t('apps.defaultViewByCategory') },
+  ];
+
   return (
     <div className="form">
+      <Group title={t('apps.viewSectionTitle')}>
+        <div className="set-card">
+          <Row label={t('apps.defaultViewTitle')} hint={t('apps.defaultViewHint')}>
+            <div className="segmented" role="radiogroup" aria-label={t('apps.defaultViewTitle')}>
+              {viewOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={appsSettings.defaultView === opt.id}
+                  className={appsSettings.defaultView === opt.id ? 'active' : ''}
+                  onClick={() => updateAppsSettings({ defaultView: opt.id })}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </Row>
+        </div>
+      </Group>
       <Group title={t('apps.integrationTitle')}>
         <div className="set-card">
           <Row label={t('apps.defaultLauncherTitle')} hint={isHome ? t('apps.isHomeHint') : t('apps.notHome')}>
@@ -1113,13 +1141,14 @@ function AppsSettingsPlugin({ onOpenVoiceSettings }: { onOpenVoiceSettings?: () 
               )
             )}
           </Row>
-          <Row label={t('apps.systemSettings')}>
-            <button type="button" className="btn" onClick={() => void openAndroidSettings().catch(() => {})}>
-              {t('apps.systemSettings')}
-            </button>
-          </Row>
         </div>
       </Group>
+      <div className="set-footer-actions">
+        <button type="button" className="btn" onClick={() => void openAndroidSettings().catch(() => {})}>
+          <GlyphIcon glyph="⚙" name="gear" />
+          <span>{t('apps.openSystemSettings')}</span>
+        </button>
+      </div>
     </div>
   );
 }

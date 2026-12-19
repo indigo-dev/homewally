@@ -454,8 +454,24 @@
     gap: 8px;
   }
   .cl-log-full {
-    max-height: 60vh;
-    overflow-y: auto;
+    gap: 10px;
+  }
+  .cl-log-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .cl-log-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex: none;
+    display: grid;
+    place-items: center;
   }
   .cl-recent-item {
     display: flex;
@@ -583,18 +599,62 @@
   }
 
   /* Modals & Editor */
+  .cl-dialog-compact {
+    width: min(460px, 95vw);
+  }
   .cl-dialog-wide {
-    width: min(560px, 95vw);
+    width: min(580px, 95vw);
+    max-height: 86vh;
+    background: var(--sheet, var(--surface));
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+  }
+  .cl-dialog-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .cl-dialog-head h2 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .cl-dialog-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .cl-dialog-hint {
+    margin: 0;
+  }
+  .cl-dialog-empty {
+    margin: 24px 0;
+    text-align: center;
   }
   .cl-fair-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
   }
   .cl-fair-row {
     display: flex;
     align-items: center;
     gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
   }
   .cl-fair-info {
     flex: 1;

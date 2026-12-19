@@ -206,4 +206,29 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     }
     expect(unclassified, 'Every new built-in Wapp must be classified in SYNC_DOMAINS or EXCLUDED_LOCAL_DOMAINS').toEqual([]);
   });
+
+  it('never renders bare unpadded className="modal" dialogs and ensures history modals define opaque padded bodies', () => {
+    const files = listTsxFiles(join(process.cwd(), 'src'));
+    const bareModals = [];
+    for (const rel of files) {
+      const src = readFileSync(join(process.cwd(), rel), 'utf8');
+      if (/className=["']modal["']/.test(src)) {
+        bareModals.push(`${rel}: bare className="modal" without padding/layout class`);
+      }
+    }
+    expect(bareModals).toEqual([]);
+
+    for (const [cssRel, dialogSel, headSel, bodySel] of [
+      ['src/reminders/reminders.css', '.rm-dialog-wide', '.rm-dialog-head', '.rm-dialog-body'],
+      ['src/cleaning/cleaning.css', '.cl-dialog-wide', '.cl-dialog-head', '.cl-dialog-body'],
+      ['src/finance/finance.css', '.finance-history-modal', '.fin-modal-head', '.fin-modal-scroll'],
+    ]) {
+      const css = readFileSync(join(process.cwd(), cssRel), 'utf8');
+      expect(css, `${cssRel} missing opaque --sheet surface on ${dialogSel}`).toMatch(
+        new RegExp(`${dialogSel.replace('.', '\\.')}\\s*\\{[^}]*--sheet`),
+      );
+      expect(css, `${cssRel} missing padding on ${headSel}`).toMatch(new RegExp(`${headSel.replace('.', '\\.')}\\s*\\{[^}]*padding:`));
+      expect(css, `${cssRel} missing padding on ${bodySel}`).toMatch(new RegExp(`${bodySel.replace('.', '\\.')}\\s*\\{[^}]*padding:`));
+    }
+  });
 });

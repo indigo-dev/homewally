@@ -70,8 +70,7 @@ export function RemindersModule() {
   const [view, setView] = useState<ReminderView>('upcoming');
   const [filterMemberId, setFilterMemberId] = useState<string>(() => (hasDeviceMemberItems && deviceMemberId ? deviceMemberId : 'all'));
   const [filterEntityId, setFilterEntityId] = useState<string | null>(null);
-  const effectiveMemberFilter =
-    filterMemberId === 'all' || filterMemberId === 'household' || memberIds.includes(filterMemberId) ? filterMemberId : 'all';
+  const effectiveMemberFilter = filterMemberId === 'all' || memberIds.includes(filterMemberId) ? filterMemberId : 'all';
   const effectiveEntityFilter = filterEntityId && entityById.has(filterEntityId) ? filterEntityId : null;
 
   const [showWizard, setShowWizard] = useState(false);
@@ -106,7 +105,6 @@ export function RemindersModule() {
   const filteredItems = useMemo(() => {
     return activeItems.filter(({ item, ownerId }) => {
       if (effectiveEntityFilter && item.entityId !== effectiveEntityFilter) return false;
-      if (effectiveMemberFilter === 'household') return !ownerId;
       if (effectiveMemberFilter !== 'all') return !ownerId || ownerId === effectiveMemberFilter;
       return true;
     });
@@ -354,17 +352,6 @@ export function RemindersModule() {
                     }}
                   >
                     {t('common.all')}
-                  </button>
-                  <button
-                    type="button"
-                    className={`chip ${effectiveMemberFilter === 'household' ? 'on tinted' : 'off'}`}
-                    aria-pressed={effectiveMemberFilter === 'household'}
-                    onClick={() => {
-                      haptic('tap');
-                      setFilterMemberId(effectiveMemberFilter === 'household' ? 'all' : 'household');
-                    }}
-                  >
-                    {t('reminders.householdLabel')}
                   </button>
                   {scopedMembers.map((m) => {
                     const on = effectiveMemberFilter === m.id;
@@ -680,39 +667,52 @@ export function RemindersModule() {
       {showLogModal && (
         <Modal onClose={() => setShowLogModal(false)} label={t('reminders.logBtn')}>
           <div className="modal rm-dialog-wide">
-            <div className="event-editor-head">
+            <div className="rm-dialog-head">
               <h2>📜 {t('reminders.logBtn')}</h2>
               <button type="button" className="icon-btn" onClick={() => setShowLogModal(false)} aria-label={t('common.close')}>
                 ✕
               </button>
             </div>
-            <ul className="rm-recent-list rm-log-full">
-              {state.logs.slice(0, 50).map((entry) => (
-                <li key={entry.id} className="rm-recent-item">
-                  <span className="rm-recent-ico" style={{ color: entry.color }}>
-                    <ReminderIcon kind={entry.entityKind} size={20} />
-                  </span>
-                  <div className="rm-recent-text">
-                    <strong>{entry.title}</strong>
-                    <span className="muted small">
-                      {entry.entityName ? `${entry.entityName} · ` : ''}
-                      {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn small"
-                    onClick={() => {
-                      undoLog(entry.id);
-                      playSound('shopPop');
-                      haptic('tap');
-                    }}
-                  >
-                    {t('dashboard.undo')}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="rm-dialog-body">
+              {state.logs.length === 0 ? (
+                <p className="muted rm-dialog-empty">{t('reminders.logEmpty')}</p>
+              ) : (
+                <ul className="rm-recent-list rm-log-full">
+                  {state.logs.slice(0, 50).map((entry) => {
+                    const who = entry.memberId ? memberById.get(entry.memberId) : undefined;
+                    return (
+                      <li key={entry.id} className="rm-log-row">
+                        <span
+                          className="rm-log-ico"
+                          style={{ background: `color-mix(in srgb, ${entry.color} 15%, var(--surface))`, color: entry.color }}
+                        >
+                          <ReminderIcon kind={entry.entityKind} size={18} />
+                        </span>
+                        <div className="rm-recent-text">
+                          <strong>{entry.title}</strong>
+                          <span className="muted small">
+                            {entry.entityName ? `${entry.entityName} · ` : ''}
+                            {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short', year: 'numeric' })}
+                          </span>
+                        </div>
+                        {who && <Avatar member={who} size={24} ring={false} />}
+                        <button
+                          type="button"
+                          className="btn small"
+                          onClick={() => {
+                            undoLog(entry.id);
+                            playSound('shopPop');
+                            haptic('tap');
+                          }}
+                        >
+                          {t('dashboard.undo')}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
         </Modal>
       )}
