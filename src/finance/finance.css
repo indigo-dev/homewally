@@ -40,6 +40,11 @@
     gap: 8px;
     min-height: 44px;
   }
+  .fin-tab-content {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
   .fin-tab-pill {
     display: inline-flex;
     align-items: center;

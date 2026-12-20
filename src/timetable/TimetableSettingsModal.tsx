@@ -12,6 +12,9 @@ import {
   SUBJECT_COLORS,
 } from '../lib/school';
 import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { personSegmentColors } from '../lib/colors';
+import { useIsDarkMode } from '../lib/hooks';
 import {
   isBasicSchoolFeature,
   isSchoolFeatureEnabled,
@@ -38,6 +41,7 @@ const FEATURE_ICONS: Record<SchoolFeatureId, string> = {
 /** Embeddable settings body for the School Wapp: member selection, general modular settings, and per-person tabs. */
 export function TimetableSettingsContent() {
   const { members, settings, updateSettings, patchMember } = useStore();
+  const dark = useIsDarkMode();
   const { syncSuppliesToShopping, setSyncSuppliesToShopping } = useSchoolExtras();
   const {
     settings: schoolSettings,
@@ -48,13 +52,12 @@ export function TimetableSettingsContent() {
   } = useSchoolSettings();
   const kids = members.filter((m) => m.timetable);
   const [kidId, setKidId] = useState<string | undefined>(kids[0]?.id);
+  const [confirmRemoveKid, setConfirmRemoveKid] = useState<Member | null>(null);
   const kid = kids.find((k) => k.id === kidId) ?? kids[0];
 
   const toggleStudent = (m: Member) => {
     if (m.timetable) {
-      if (confirm(t('settings.family.confirmDeleteTimetable', { name: m.name }))) {
-        patchMember(m.id, { timetable: undefined });
-      }
+      setConfirmRemoveKid(m);
     } else {
       patchMember(m.id, { timetable: newTimetable('grundschule') });
       setKidId(m.id);
@@ -96,15 +99,16 @@ export function TimetableSettingsContent() {
     <div className="form">
       {members.length > 0 && (
         <Group title={t('settings.school.studentsTitle')} note={t('settings.school.studentsNote')}>
-          <div className="chip-row">
+          <div className="chip-row" role="group" aria-label={t('settings.school.studentsTitle')}>
             {members.map((m) => {
               const on = Boolean(m.timetable);
+              const seg = on ? personSegmentColors(m.color, dark) : null;
               return (
                 <button
                   key={m.id}
                   type="button"
-                  className={`chip ${on ? 'on' : 'off'}`}
-                  style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 20%, var(--surface))` } : undefined}
+                  className={`chip ${on ? 'on' : ''}`}
+                  style={seg ? { background: seg.bg, borderColor: seg.bg, color: seg.fg } : undefined}
                   aria-pressed={on}
                   onClick={() => toggleStudent(m)}
                 >
@@ -138,7 +142,7 @@ export function TimetableSettingsContent() {
         <Group title={t('schoolExtras.tabTimetable')}>
           <div className="set-card">
             <Row label={t('settings.school.subjectDisplayTitle')} hint={t('settings.school.subjectDisplayHint')}>
-              <div className="segmented small" role="tablist" aria-label={t('settings.school.subjectDisplayTitle')}>
+              <div className="segmented small" role="radiogroup" aria-label={t('settings.school.subjectDisplayTitle')}>
                 {(
                   [
                     ['name', t('settings.school.subjectDisplayName')],
@@ -148,8 +152,8 @@ export function TimetableSettingsContent() {
                   <button
                     key={mode}
                     type="button"
-                    role="tab"
-                    aria-selected={schoolSettings.subjectDisplay === mode}
+                    role="radio"
+                    aria-checked={schoolSettings.subjectDisplay === mode}
                     className={schoolSettings.subjectDisplay === mode ? 'active' : ''}
                     onClick={() => updateSchoolSettings({ subjectDisplay: mode })}
                   >
@@ -199,6 +203,7 @@ export function TimetableSettingsContent() {
             <div className="set-person-tabs" role="tablist" aria-label={t('settings.school.perPersonSectionTitle')}>
               {kids.map((k) => {
                 const active = k.id === kid?.id;
+                const seg = personSegmentColors(k.color, dark);
                 return (
                   <button
                     key={k.id}
@@ -206,7 +211,7 @@ export function TimetableSettingsContent() {
                     role="tab"
                     aria-selected={active}
                     className={`set-person-tab${active ? ' active' : ''}`}
-                    style={{ '--person-c': k.color } as CSSProperties}
+                    style={{ '--person-c': seg.bg } as CSSProperties}
                     onClick={() => setKidId(k.id)}
                   >
                     <Avatar member={k} size={22} ring={false} />
@@ -220,11 +225,13 @@ export function TimetableSettingsContent() {
               <div className="set-person-panel" role="tabpanel" aria-label={kid.name}>
                 <div className="set-card">
                   <Row label={t('settings.school.schoolTypeFor', { name: kid.name })}>
-                    <div className="segmented small">
+                    <div className="segmented small" role="radiogroup" aria-label={t('settings.school.schoolTypeFor', { name: kid.name })}>
                       {(Object.keys(SCHOOL_TYPES) as (keyof typeof SCHOOL_TYPES)[]).map((type) => (
                         <button
                           key={type}
                           type="button"
+                          role="radio"
+                          aria-checked={kid.timetable?.schoolType === type}
                           className={kid.timetable?.schoolType === type ? 'active' : ''}
                           onClick={() => patchMember(kid.id, { timetable: { ...kid.timetable!, schoolType: type } })}
                         >
@@ -243,12 +250,26 @@ export function TimetableSettingsContent() {
           </>
         )}
       </section>
+      {confirmRemoveKid && (
+        <ConfirmDialog
+          title={t('common.remove')}
+          confirmLabel={t('common.remove')}
+          onConfirm={() => {
+            patchMember(confirmRemoveKid.id, { timetable: undefined });
+            setConfirmRemoveKid(null);
+          }}
+          onClose={() => setConfirmRemoveKid(null)}
+        >
+          <p>{t('settings.family.confirmDeleteTimetable', { name: confirmRemoveKid.name })}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
 
 function PeriodEditor({ kid, others }: { kid: Member; others: Member[] }) {
   const { patchMember } = useStore();
+  const [ask, setAsk] = useState<'removeLast' | 'defaults' | null>(null);
   const tt = kid.timetable!;
   const setPeriods = (periods: Period[]) => {
     const n = periods.length;
@@ -267,7 +288,10 @@ function PeriodEditor({ kid, others }: { kid: Member; others: Member[] }) {
   const removeLast = () => {
     const i = tt.periods.length - 1;
     const used = tt.cells.some((row) => row[i]);
-    if (used && !confirm(t('settings.school.confirmRemovePeriod', { n: i + 1 }))) return;
+    if (used) {
+      setAsk('removeLast');
+      return;
+    }
     setPeriods(tt.periods.slice(0, -1));
   };
 
@@ -304,18 +328,41 @@ function PeriodEditor({ kid, others }: { kid: Member; others: Member[] }) {
         <button className="btn" onClick={removeLast} disabled={tt.periods.length <= 1}>
           {t('settings.school.removePeriod')}
         </button>
-        <button
-          className="btn ghost"
-          onClick={() => confirm(t('settings.school.confirmDefaults')) && setPeriods(DEFAULT_PERIODS.map((p) => ({ ...p })))}
-        >
+        <button type="button" className="btn ghost" onClick={() => setAsk('defaults')}>
           {t('settings.school.defaults')}
         </button>
         {others.map((o) => (
-          <button key={o.id} className="btn ghost" onClick={() => setPeriods(o.timetable!.periods.map((p) => ({ ...p })))}>
+          <button key={o.id} type="button" className="btn ghost" onClick={() => setPeriods(o.timetable!.periods.map((p) => ({ ...p })))}>
             <Avatar member={o} size={22} ring={false} /> {t('settings.school.sameAs', { name: o.name })}
           </button>
         ))}
       </div>
+      {ask === 'removeLast' && (
+        <ConfirmDialog
+          title={t('settings.school.removePeriod')}
+          confirmLabel={t('common.remove')}
+          onConfirm={() => {
+            setPeriods(tt.periods.slice(0, -1));
+            setAsk(null);
+          }}
+          onClose={() => setAsk(null)}
+        >
+          <p>{t('settings.school.confirmRemovePeriod', { n: tt.periods.length })}</p>
+        </ConfirmDialog>
+      )}
+      {ask === 'defaults' && (
+        <ConfirmDialog
+          title={t('settings.school.defaults')}
+          confirmLabel={t('settings.school.defaults')}
+          onConfirm={() => {
+            setPeriods(DEFAULT_PERIODS.map((p) => ({ ...p })));
+            setAsk(null);
+          }}
+          onClose={() => setAsk(null)}
+        >
+          <p>{t('settings.school.confirmDefaults')}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
@@ -324,6 +371,7 @@ function SubjectEditor() {
   const { school, updateSchool, members, patchMember } = useStore();
   const [name, setName] = useState('');
   const [color, setColor] = useState(SUBJECT_COLORS[0]);
+  const [confirmSubject, setConfirmSubject] = useState<Subject | null>(null);
 
   const setColorOf = (s: Subject, c: string) => {
     if (school.custom.some((x) => x.id === s.id)) {
@@ -337,7 +385,6 @@ function SubjectEditor() {
   };
 
   const removeCustom = (s: Subject) => {
-    if (!confirm(t('settings.school.confirmDeleteSubject', { name: s.name }))) return;
     updateSchool({ custom: school.custom.filter((x) => x.id !== s.id) });
     for (const m of members) {
       const tt = m.timetable;
@@ -372,7 +419,7 @@ function SubjectEditor() {
                 onRename={(n) =>
                   updateSchool({ custom: school.custom.map((x) => (x.id === s.id ? { ...x, name: n, short: n.slice(0, 3) } : x)) })
                 }
-                onRemove={() => removeCustom(s)}
+                onRemove={() => setConfirmSubject(s)}
               />
             ))}
           </div>
@@ -395,6 +442,19 @@ function SubjectEditor() {
           </button>
         </div>
       </div>
+      {confirmSubject && (
+        <ConfirmDialog
+          title={t('common.remove')}
+          confirmLabel={t('common.remove')}
+          onConfirm={() => {
+            removeCustom(confirmSubject);
+            setConfirmSubject(null);
+          }}
+          onClose={() => setConfirmSubject(null)}
+        >
+          <p>{t('settings.school.confirmDeleteSubject', { name: confirmSubject.name })}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

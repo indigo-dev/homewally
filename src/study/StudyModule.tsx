@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { WappToolbar } from '../components/ViewTabs';
 import { GlyphIcon } from '../components/Icon';
 import { t } from '../i18n';
 import { useMinute, useToday } from '../lib/clock';
@@ -459,55 +460,36 @@ export function StudyModule() {
 
   return (
     <div className="std-mod">
-      <div className="std-toolbar">
-        {visibleTabs.length > 1 && (
-          <div className="segmented" role="tablist">
-            {visibleTabs.map((tb) => (
-              <button
-                key={tb}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === tb}
-                className={activeTab === tb ? 'active' : ''}
-                onClick={() => setTab(tb)}
-              >
-                {t(`study.tabs.${tb}`)}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div style={{ flex: 1 }} />
-
-        {activeTab === 'schedule' && (
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              haptic('tap');
-              setEditingCourse({
-                course: newCourse(Math.min(5, Math.max(1, today.getDay())), defaultMemberId, dayKey(today)),
-                isNew: true,
-              });
-            }}
-          >
-            {t('study.addCourseBtn')}
-          </button>
-        )}
-
-        {activeTab === 'deadlines' && (
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              haptic('tap');
-              setEditingDl({ dl: newDeadline(today, defaultMemberId), isNew: true });
-            }}
-          >
-            {t('study.addDeadlineBtn')}
-          </button>
-        )}
-      </div>
+      <WappToolbar
+        tabs={visibleTabs.map((tb) => ({ id: tb, label: t(`study.tabs.${tb}`) }))}
+        value={activeTab}
+        ariaLabel={t('titles.study')}
+        onChange={setTab}
+        primary={
+          activeTab === 'schedule'
+            ? {
+                label: t('study.addCourseBtn'),
+                icon: 'wappPlus',
+                onClick: () => {
+                  haptic('tap');
+                  setEditingCourse({
+                    course: newCourse(Math.min(5, Math.max(1, today.getDay())), defaultMemberId, dayKey(today)),
+                    isNew: true,
+                  });
+                },
+              }
+            : activeTab === 'deadlines'
+              ? {
+                  label: t('study.addDeadlineBtn'),
+                  icon: 'wappPlus',
+                  onClick: () => {
+                    haptic('tap');
+                    setEditingDl({ dl: newDeadline(today, defaultMemberId), isNew: true });
+                  },
+                }
+              : null
+        }
+      />
 
       <div className="std-scroll">
         {/* Tab 1 (Basic): Central Date-Aware Weekly Plan + Term KPIs */}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent } from 'react';
 import { Avatar } from '../components/Avatar';
 import { OverlayToast } from '../components/OverlayToast';
-import { ViewTabs } from '../components/ViewTabs';
+import { WappToolbar } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay, startOfWeek } from '../lib/dates';
@@ -418,36 +418,31 @@ export function WasteModule() {
 
   return (
     <div className="waste-mod">
-      <div className="waste-toolbar">
-        <ViewTabs<WasteView>
-          options={[
-            { id: 'upcoming', label: t('waste.tabUpcoming') },
-            { id: 'list', label: t('waste.tabList') },
-            { id: 'month', label: t('waste.tabMonth') },
-            { id: 'bins', label: t('waste.tabBins') },
-          ]}
-          value={tab}
-          ariaLabel={t('waste.settingsViewMode')}
-          onChange={setTab}
-        />
-
-        <div style={{ flex: 1 }} />
-
-        <input ref={fileRef} type="file" accept=".ics,text/calendar" hidden onChange={onIcsFile} />
-        <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
-          📥 {t('waste.importIcsBtn')}
-        </button>
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => {
+      <input ref={fileRef} type="file" accept=".ics,text/calendar" hidden onChange={onIcsFile} />
+      <WappToolbar<WasteView>
+        tabs={[
+          { id: 'upcoming', label: t('waste.tabUpcoming') },
+          { id: 'list', label: t('waste.tabList') },
+          { id: 'month', label: t('waste.tabMonth') },
+          { id: 'bins', label: t('waste.tabBins') },
+        ]}
+        value={tab}
+        ariaLabel={t('waste.settingsViewMode')}
+        onChange={setTab}
+        secondary={
+          <button type="button" className="btn waste-ics-btn" onClick={() => fileRef.current?.click()}>
+            📥 {t('waste.importIcsBtn')}
+          </button>
+        }
+        primary={{
+          label: t('waste.addBtn'),
+          icon: 'wappPlus',
+          onClick: () => {
             haptic('tap');
             setEditing({ bin: newWasteBin('residual', today, defaultNewMemberId), isNew: true });
-          }}
-        >
-          {t('waste.addBtn')}
-        </button>
-      </div>
+          },
+        }}
+      />
 
       {importMsg && (
         <OverlayToast tone="ok" onClose={() => setImportMsg(null)}>
@@ -612,147 +607,188 @@ export function WasteModule() {
                       </div>
                     </div>
 
-                    <div
-                      ref={viewportRef}
-                      className="waste-hcal-viewport"
-                      style={
-                        {
-                          '--active-bin-c': carouselItems[clampedActiveIdx]?.past
-                            ? 'var(--muted)'
-                            : (carouselItems[clampedActiveIdx]?.list[0]?.bin.color ?? 'var(--accent)'),
-                        } as CSSProperties
-                      }
-                    >
-                      <div className="waste-hcal-reticle" aria-hidden>
-                        <span className="waste-hcal-pointer waste-hcal-pointer-top" />
-                        <span className="waste-hcal-pointer waste-hcal-pointer-bot" />
-                      </div>
-                      <div className="waste-hcal-track" ref={hcalRef}>
-                        {carouselItems.map(({ ymd, list, past }, idx) => {
-                          const date = parseYmd(ymd);
-                          const days = daysUntil(today, ymd);
-                          const urgent = !past && days <= 1;
-                          const allOut = !past && list.length > 0 && list.every((c) => c.putOut);
-                          const primaryColor = list[0]?.bin.color ?? 'var(--accent)';
-                          const isMulti = list.length > 1;
-                          const isCenter = idx === clampedActiveIdx;
-                          return (
-                            <section
-                              key={ymd}
-                              ref={(el) => {
-                                cardRefs.current[idx] = el;
-                              }}
-                              data-center={isCenter ? '1' : '0'}
-                              className={`waste-hcal-card ${past ? 'is-past' : ''} ${urgent ? 'urgent' : ''} ${allOut ? 'all-out' : ''} ${isMulti ? 'is-multi' : ''}`}
-                              style={{ '--bin-c': primaryColor } as CSSProperties}
-                              onClick={() => {
-                                if (centerIdxRef.current !== idx) {
-                                  centerCard(idx);
-                                  haptic('tap');
-                                }
-                              }}
-                            >
-                              <div className="waste-hcal-aura" aria-hidden />
-                              <header className="waste-hcal-head">
-                                <div className="waste-hcal-date">
-                                  <strong className="waste-hcal-wd">{fmt(date, { weekday: 'long' })}</strong>
-                                  <div className="waste-hcal-date-row">
-                                    <span className="waste-hcal-day-num">{date.getDate()}.</span>
-                                    <span className="waste-hcal-mon">{fmt(date, { month: 'long' })}</span>
+                    <div className="waste-hcal-body">
+                      <div
+                        ref={viewportRef}
+                        className="waste-hcal-viewport"
+                        style={
+                          {
+                            '--active-bin-c': carouselItems[clampedActiveIdx]?.past
+                              ? 'var(--muted)'
+                              : (carouselItems[clampedActiveIdx]?.list[0]?.bin.color ?? 'var(--accent)'),
+                          } as CSSProperties
+                        }
+                      >
+                        <div className="waste-hcal-reticle" aria-hidden>
+                          <span className="waste-hcal-pointer waste-hcal-pointer-top" />
+                          <span className="waste-hcal-pointer waste-hcal-pointer-bot" />
+                        </div>
+                        <div className="waste-hcal-track" ref={hcalRef}>
+                          {carouselItems.map(({ ymd, list, past }, idx) => {
+                            const date = parseYmd(ymd);
+                            const days = daysUntil(today, ymd);
+                            const urgent = !past && days <= 1;
+                            const allOut = !past && list.length > 0 && list.every((c) => c.putOut);
+                            const primaryColor = list[0]?.bin.color ?? 'var(--accent)';
+                            const isMulti = list.length > 1;
+                            const isCenter = idx === clampedActiveIdx;
+                            return (
+                              <section
+                                key={ymd}
+                                ref={(el) => {
+                                  cardRefs.current[idx] = el;
+                                }}
+                                data-center={isCenter ? '1' : '0'}
+                                className={`waste-hcal-card ${past ? 'is-past' : ''} ${urgent ? 'urgent' : ''} ${allOut ? 'all-out' : ''} ${isMulti ? 'is-multi' : ''}`}
+                                style={{ '--bin-c': primaryColor } as CSSProperties}
+                                onClick={() => {
+                                  if (centerIdxRef.current !== idx) {
+                                    centerCard(idx);
+                                    haptic('tap');
+                                  }
+                                }}
+                              >
+                                <div className="waste-hcal-aura" aria-hidden />
+                                <header className="waste-hcal-head">
+                                  <div className="waste-hcal-date">
+                                    <strong className="waste-hcal-wd">{fmt(date, { weekday: 'long' })}</strong>
+                                    <div className="waste-hcal-date-row">
+                                      <span className="waste-hcal-day-num">{date.getDate()}.</span>
+                                      <span className="waste-hcal-mon">{fmt(date, { month: 'long' })}</span>
+                                    </div>
                                   </div>
-                                </div>
-                                <span className={`waste-hcal-cd ${past ? 'past' : urgent ? 'urgent' : ''} ${allOut ? 'done' : ''}`}>
-                                  {urgent && !allOut && <span className="waste-hcal-live-dot" aria-hidden />}
-                                  {countdownLabel(days)}
-                                </span>
-                              </header>
+                                  <span className={`waste-hcal-cd ${past ? 'past' : urgent ? 'urgent' : ''} ${allOut ? 'done' : ''}`}>
+                                    {urgent && !allOut && <span className="waste-hcal-live-dot" aria-hidden />}
+                                    {countdownLabel(days)}
+                                  </span>
+                                </header>
 
-                              <div className={`waste-hcal-bins ${isMulti ? 'multi' : 'single'}`}>
-                                {list.map((col) => {
-                                  const member = settings.assignMembers && col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
-                                  const origDate = col.shiftedFrom ?? col.date;
-                                  const svgSize = isMulti ? 76 : 124;
-                                  return (
-                                    <div
-                                      key={`${col.bin.id}:${col.date}`}
-                                      className={`waste-hcal-bin ${col.putOut ? 'is-out' : ''}`}
-                                      style={{ '--bin-c': col.bin.color } as CSSProperties}
-                                    >
-                                      <div className="waste-hcal-bin-hero">
-                                        <div className="waste-hcal-bin-stage">
-                                          <WasteBinSvg
-                                            color={col.bin.color}
-                                            bodyColor={wasteBinBodyColor(col.bin)}
-                                            kind={col.bin.kind}
-                                            emblem={col.bin.emblem}
-                                            size={svgSize}
-                                            putOut={past || col.putOut}
-                                          />
-                                          <span className="waste-hcal-floor" aria-hidden />
+                                <div className={`waste-hcal-bins ${isMulti ? 'multi' : 'single'}`}>
+                                  {list.map((col) => {
+                                    const member =
+                                      settings.assignMembers && col.bin.memberId ? memberById.get(col.bin.memberId) : undefined;
+                                    const origDate = col.shiftedFrom ?? col.date;
+                                    const svgSize = isMulti ? 76 : 124;
+                                    return (
+                                      <div
+                                        key={`${col.bin.id}:${col.date}`}
+                                        className={`waste-hcal-bin ${col.putOut ? 'is-out' : ''}`}
+                                        style={{ '--bin-c': col.bin.color } as CSSProperties}
+                                      >
+                                        <div className="waste-hcal-bin-hero">
+                                          <div className="waste-hcal-bin-stage">
+                                            <WasteBinSvg
+                                              color={col.bin.color}
+                                              bodyColor={wasteBinBodyColor(col.bin)}
+                                              kind={col.bin.kind}
+                                              emblem={col.bin.emblem}
+                                              size={svgSize}
+                                              putOut={past || col.putOut}
+                                            />
+                                            <span className="waste-hcal-floor" aria-hidden />
+                                          </div>
+                                          <div className="waste-hcal-bin-info">
+                                            <strong>{col.bin.name}</strong>
+                                            {(col.shiftedFrom || member) && (
+                                              <div className="waste-hcal-bin-meta">
+                                                {col.shiftedFrom && <span className="waste-shift-pill">{t('waste.shiftedBadge')}</span>}
+                                                {member && (
+                                                  <span className="waste-person-tag">
+                                                    <Avatar member={member} size={18} ring={false} />
+                                                    {member.name}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            )}
+                                            {col.bin.notes && <span className="muted small waste-hcal-note">{col.bin.notes}</span>}
+                                          </div>
                                         </div>
-                                        <div className="waste-hcal-bin-info">
-                                          <strong>{col.bin.name}</strong>
-                                          {(col.shiftedFrom || member) && (
-                                            <div className="waste-hcal-bin-meta">
-                                              {col.shiftedFrom && <span className="waste-shift-pill">{t('waste.shiftedBadge')}</span>}
-                                              {member && (
-                                                <span className="waste-person-tag">
-                                                  <Avatar member={member} size={18} ring={false} />
-                                                  {member.name}
+
+                                        <div className="waste-hcal-actions" onClick={(e) => e.stopPropagation()}>
+                                          {past ? (
+                                            <span className="waste-hcal-future-hint muted small">✓ {t('waste.collectedBadge')}</span>
+                                          ) : (
+                                            <>
+                                              {days <= 2 ? (
+                                                <button
+                                                  type="button"
+                                                  className={`btn waste-hcal-put-btn ${col.putOut ? 'is-done' : 'primary'}`}
+                                                  onClick={() => {
+                                                    const nowOut = togglePutOut(col.bin.id, col.date);
+                                                    playSound(nowOut ? 'todoDone' : 'shopPop');
+                                                    haptic('tap');
+                                                  }}
+                                                >
+                                                  {col.putOut ? `✓ ${t('waste.putOutDone')}` : t('waste.markPutOut')}
+                                                </button>
+                                              ) : (
+                                                <span className="waste-hcal-future-hint muted small">
+                                                  {fmt(date, { day: 'numeric', month: 'long' })}
                                                 </span>
                                               )}
-                                            </div>
-                                          )}
-                                          {col.bin.notes && <span className="muted small waste-hcal-note">{col.bin.notes}</span>}
-                                        </div>
-                                      </div>
-
-                                      <div className="waste-hcal-actions" onClick={(e) => e.stopPropagation()}>
-                                        {past ? (
-                                          <span className="waste-hcal-future-hint muted small">✓ {t('waste.collectedBadge')}</span>
-                                        ) : (
-                                          <>
-                                            {days <= 2 ? (
                                               <button
                                                 type="button"
-                                                className={`btn waste-hcal-put-btn ${col.putOut ? 'is-done' : 'primary'}`}
+                                                className="btn waste-hcal-shift-btn"
+                                                title={t('waste.shiftOneDayHint')}
                                                 onClick={() => {
-                                                  const nowOut = togglePutOut(col.bin.id, col.date);
-                                                  playSound(nowOut ? 'todoDone' : 'shopPop');
+                                                  const nextDay = dayKey(addDays(parseYmd(col.date), 1));
+                                                  shiftCollection(col.bin.id, origDate, nextDay);
+                                                  playSound('shopPop');
                                                   haptic('tap');
                                                 }}
                                               >
-                                                {col.putOut ? `✓ ${t('waste.putOutDone')}` : t('waste.markPutOut')}
+                                                +1d
                                               </button>
-                                            ) : (
-                                              <span className="waste-hcal-future-hint muted small">
-                                                {fmt(date, { day: 'numeric', month: 'long' })}
-                                              </span>
-                                            )}
-                                            <button
-                                              type="button"
-                                              className="btn waste-hcal-shift-btn"
-                                              title={t('waste.shiftOneDayHint')}
-                                              onClick={() => {
-                                                const nextDay = dayKey(addDays(parseYmd(col.date), 1));
-                                                shiftCollection(col.bin.id, origDate, nextDay);
-                                                playSound('shopPop');
-                                                haptic('tap');
-                                              }}
-                                            >
-                                              +1d
-                                            </button>
-                                          </>
-                                        )}
+                                            </>
+                                          )}
+                                        </div>
                                       </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </section>
-                          );
-                        })}
+                                    );
+                                  })}
+                                </div>
+                              </section>
+                            );
+                          })}
+                        </div>
                       </div>
+
+                      <aside className="waste-hcal-side" aria-label={t('waste.tabList')}>
+                        <div className="waste-hcal-side-head">
+                          <strong>{t('waste.tabList')}</strong>
+                        </div>
+                        <div className="waste-hcal-side-list">
+                          {carouselItems.map(({ ymd, list, past }, idx) => {
+                            if (past) return null;
+                            const date = parseYmd(ymd);
+                            const days = daysUntil(today, ymd);
+                            const selected = idx === clampedActiveIdx;
+                            const isFirstUpcoming = idx === firstUpcomingIdx;
+                            return (
+                              <button
+                                key={ymd}
+                                type="button"
+                                className={`waste-hcal-side-row ${selected ? 'active' : ''} ${isFirstUpcoming ? 'is-next' : ''}`}
+                                aria-current={selected ? 'true' : undefined}
+                                onClick={() => {
+                                  centerCard(idx);
+                                  haptic('tap');
+                                }}
+                              >
+                                <span className="waste-side-dots" aria-hidden>
+                                  {list.map((c) => (
+                                    <i key={c.bin.id} style={{ background: c.bin.color }} />
+                                  ))}
+                                </span>
+                                <span className="waste-side-main">
+                                  <strong>{list.map((c) => c.bin.name).join(' · ')}</strong>
+                                  <span className="muted small">{fmt(date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                                </span>
+                                <span className={`waste-side-cd ${isFirstUpcoming ? 'next' : ''}`}>{countdownLabel(days)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </aside>
                     </div>
                   </>
                 )}

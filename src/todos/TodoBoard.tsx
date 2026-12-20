@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { OverlayToast } from '../components/OverlayToast';
+import { WappToolbar, type ViewTabOption } from '../components/ViewTabs';
 import { softly } from '../lib/transition';
 import type { Member } from '../types';
 import { useStore } from '../store';
 import { startOfDay } from '../lib/dates';
 import { newTodo, useTodos, type Todo } from '../lib/todos';
+import { haptic } from '../lib/haptics';
 import './todos.css';
 import { Canvas } from './Canvas';
 import { Note } from './Note';
@@ -16,86 +19,133 @@ type Tab = 'open' | 'done';
 
 export function TodoBoard() {
   const now = useToday();
-  const { members, memberById, selectedIds, deviceMemberId } = useStore();
+  const { members, memberById, selectedIds, deviceMemberId, showAll } = useStore();
   const { todos, upsert, remove, toggleDone, clearDone, patchMany } = useTodos();
   const [tab, setTab] = useState<Tab>('open');
   const [editing, setEditing] = useState<Todo | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [toast, setToast] = useState<{ id: string; text: string; wasDone: boolean } | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
   const today = startOfDay(now);
 
-  const membersOf = (t: Todo) => t.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => !!m);
-  const visibleFor = (t: Todo) => selectedIds.size === 0 || t.memberIds.some((id) => selectedIds.has(id));
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
-  const open = useMemo(() => todos.filter((t) => !t.done), [todos]);
+  const membersOf = (item: Todo) => item.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => !!m);
+  const visibleFor = (item: Todo) => selectedIds.size === 0 || item.memberIds.some((id) => selectedIds.has(id));
+
+  const open = useMemo(() => todos.filter((x) => !x.done), [todos]);
   const done = useMemo(
-    () => todos.filter((t) => t.done && visibleFor(t)).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0)),
+    () => todos.filter((x) => x.done && visibleFor(x)).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [todos, selectedIds],
   );
   const openVisible = open.filter(visibleFor);
+
+  const handleToggle = (item: Todo) => {
+    haptic('tap');
+    softly(() => toggleDone(item.id), { items: true });
+    window.clearTimeout(toastTimer.current);
+    setToast({ id: item.id, text: item.text, wasDone: item.done });
+    toastTimer.current = window.setTimeout(() => setToast(null), 4200);
+  };
 
   const startNew = () => {
     const pre = selectedIds.size > 0 ? [...selectedIds] : deviceMemberId ? [deviceMemberId] : members.length === 1 ? [members[0].id] : [];
     setEditing(newTodo(pre));
   };
 
+  const tabOptions: ViewTabOption<Tab>[] = [
+    { id: 'open', label: t('todos.open', { n: openVisible.length }) },
+    { id: 'done', label: t('todos.done', { n: done.length }) },
+  ];
+
+  const secondaryAction =
+    tab === 'open' && openVisible.length > 1 ? (
+      <button
+        type="button"
+        className="btn todo-secondary-btn"
+        title={t('todos.tidyHint')}
+        onClick={() =>
+          softly(() => patchMany(Object.fromEntries(open.map((x) => [x.id, { x: undefined, y: undefined }]))), { items: true })
+        }
+      >
+        {t('todos.tidy')}
+      </button>
+    ) : tab === 'done' && done.length > 0 ? (
+      <button type="button" className="btn danger todo-secondary-btn" onClick={() => setConfirmClear(true)}>
+        {t('todos.clear')}
+      </button>
+    ) : null;
+
   return (
     <>
-      <div className="board-toolbar">
-        <div className="segmented small" role="tablist">
+      <WappToolbar
+        tabs={tabOptions}
+        value={tab}
+        ariaLabel={t('titles.todos')}
+        onChange={(next) => softly(() => setTab(next), { dir: next === 'done' ? 1 : -1, axis: 'x' })}
+        secondary={secondaryAction}
+        primary={{
+          label: t('todos.newNote'),
+          ariaLabel: t('todos.newTitle'),
+          icon: 'wappPlus',
+          onClick: startNew,
+          disabled: members.length === 0,
+        }}
+      />
+      {toast && (
+        <OverlayToast tone="ok">
+          <span>{t(toast.wasDone ? 'todos.reopenToast' : 'todos.doneToast', { text: toast.text })}</span>
           <button
-            role="tab"
-            aria-selected={tab === 'open'}
-            className={tab === 'open' ? 'active' : ''}
-            onClick={() => softly(() => setTab('open'), { dir: -1, axis: 'x' })}
+            type="button"
+            className="link"
+            onClick={() => {
+              window.clearTimeout(toastTimer.current);
+              softly(() => toggleDone(toast.id), { items: true });
+              setToast(null);
+            }}
           >
-            {t('todos.open', { n: openVisible.length })}
+            {t('dashboard.undo')}
           </button>
-          <button
-            role="tab"
-            aria-selected={tab === 'done'}
-            className={tab === 'done' ? 'active' : ''}
-            onClick={() => softly(() => setTab('done'), { dir: 1, axis: 'x' })}
-          >
-            {t('todos.done', { n: done.length })}
-          </button>
-        </div>
-        <span className="board-spacer" />
-        {tab === 'open' && openVisible.length > 1 && (
-          <button
-            className="btn"
-            title={t('todos.tidyHint')}
-            onClick={() =>
-              softly(() => patchMany(Object.fromEntries(open.map((x) => [x.id, { x: undefined, y: undefined }]))), { items: true })
-            }
-          >
-            {t('todos.tidy')}
-          </button>
-        )}
-        {tab === 'done' && done.length > 0 && (
-          <button className="btn danger" onClick={() => setConfirmClear(true)}>
-            {t('todos.clear')}
-          </button>
-        )}
-        <button className="btn primary" onClick={startNew} disabled={members.length === 0}>
-          {t('todos.newNote')}
-        </button>
-      </div>
+        </OverlayToast>
+      )}
       <main className="view todo-view" data-vt-section>
         {members.length === 0 ? (
-          <div className="todo-empty">{t('todos.noFamily')}</div>
+          <div className="todo-empty">
+            <div className="todo-empty-card">
+              <span className="todo-empty-orb" aria-hidden>
+                📌
+              </span>
+              <strong>{t('titles.todos')}</strong>
+              <span className="muted">{t('todos.noFamily')}</span>
+            </div>
+          </div>
         ) : tab === 'open' ? (
           <Canvas
             all={open}
             visible={openVisible}
             membersOf={membersOf}
             today={today}
+            filtered={selectedIds.size > 0}
+            onShowAll={showAll}
             onOpen={setEditing}
-            onToggle={(x) => softly(() => toggleDone(x.id), { items: true })}
+            onToggle={handleToggle}
             patchMany={patchMany}
           />
         ) : done.length === 0 ? (
-          <div className="todo-empty">{t('todos.nothingDone')}</div>
+          <div className="todo-empty">
+            <div className="todo-empty-card">
+              <span className="todo-empty-orb" aria-hidden>
+                ✓
+              </span>
+              <strong>{t('todos.nothingDone')}</strong>
+              {selectedIds.size > 0 && (
+                <button type="button" className="btn" onClick={showAll}>
+                  {t('todos.showAll')}
+                </button>
+              )}
+            </div>
+          </div>
         ) : (
           <div className="todo-done-grid">
             {done.map((x) => (
@@ -104,7 +154,7 @@ export function TodoBoard() {
                 todo={x}
                 members={membersOf(x)}
                 today={today}
-                onToggle={() => softly(() => toggleDone(x.id), { items: true })}
+                onToggle={() => handleToggle(x)}
                 onOpen={() => setEditing(x)}
               />
             ))}
@@ -143,5 +193,3 @@ export function TodoBoard() {
     </>
   );
 }
-
-/** Free board: drag a note to move it, pinch it (or drag its corner / ctrl+scroll) to resize it. */

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { OverlayToast } from '../components/OverlayToast';
+import { ViewTabs } from '../components/ViewTabs';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import {
@@ -200,21 +202,18 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
 
   return (
     <div className="fr">
+      {notice && <OverlayToast tone="info">{notice}</OverlayToast>}
       <section className="view">
-        {notice && (
-          <p className="fr-note warn" role="status">
-            {notice}
-          </p>
-        )}
         <div className="fr-head">
-          <div className="segmented small" role="tablist">
-            <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>
-              {t('frame.mine')}
-            </button>
-            <button className={tab === 'motifs' ? 'active' : ''} onClick={() => setTab('motifs')}>
-              {t('frame.discover')}
-            </button>
-          </div>
+          <ViewTabs<'mine' | 'motifs'>
+            options={[
+              { id: 'mine', label: t('frame.mine') },
+              { id: 'motifs', label: t('frame.discover') },
+            ]}
+            value={tab}
+            ariaLabel={t('titles.frame')}
+            onChange={setTab}
+          />
           {tab === 'mine' && !!photos?.length && (
             <>
               <span className="fr-head-info">{t('frame.inShow', { n: count, total: photos.length })}</span>

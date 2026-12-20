@@ -8,6 +8,8 @@ import type { WakeWordTestControls } from './WakeWordTest';
 import { lazyNamed, preloadWhenIdle } from '../lib/lazy';
 import { t, useLanguage } from '../i18n';
 import { externalWappIconName, GlyphIcon, type IconName } from '../components/Icon';
+import { moduleOrderStore, type ModuleId } from '../components/ModuleNav';
+import { usePersisted } from '../lib/persisted';
 import { useGamesSettings } from '../games/store';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -141,6 +143,7 @@ export function SettingsPanel({
   const { settings } = useStore();
   const games = useGamesSettings();
   const miniApps = useMiniApps();
+  const moduleOrder = usePersisted(moduleOrderStore);
   const lang = useLanguage();
 
   const miniAppPlugins = useMemo(() => {
@@ -148,6 +151,7 @@ export function SettingsPanel({
       (m) => m.hasSettingsPlugin && isAnyModuleEnabled(m.id, settings.schoolEnabled, games.enabled, miniApps),
     ).map((m) => ({
       id: `miniapp:${m.id as BuiltInMiniAppSettingsId}` as MiniAppSettingsTabId,
+      moduleId: m.id as ModuleId,
       icon: m.icon,
       iconName: BUILTIN_ICON_MAP[m.id as BuiltInMiniAppSettingsId],
       label: t(`nav.${m.id}`),
@@ -157,13 +161,20 @@ export function SettingsPanel({
       .filter((m) => m.enabled && m.manifest.hasSettings)
       .map((m) => ({
         id: `miniapp:ext:${m.manifest.id}` as MiniAppSettingsTabId,
+        moduleId: `ext:${m.manifest.id}` as ModuleId,
         icon: m.manifest.icon,
         iconName: externalWappIconName(m.manifest.id),
         label: pickLocalized(m.manifest.name, m.manifest.id, lang),
         note: pickLocalized(m.manifest.description, t('miniApps.appSettings'), lang),
       }));
-    return [...builtIn, ...external];
-  }, [settings.schoolEnabled, games.enabled, miniApps, lang]);
+    const all = [...builtIn, ...external];
+    const orderIdx = new Map<ModuleId, number>(moduleOrder.map((id, i) => [id, i]));
+    return all.sort((a, b) => {
+      const ia = orderIdx.get(a.moduleId) ?? Number.MAX_SAFE_INTEGER;
+      const ib = orderIdx.get(b.moduleId) ?? Number.MAX_SAFE_INTEGER;
+      return ia - ib;
+    });
+  }, [settings.schoolEnabled, games.enabled, miniApps, moduleOrder, lang]);
 
   const androidPlugin = useMemo(() => miniAppPlugins.find((p) => p.id === 'miniapp:apps'), [miniAppPlugins]);
   const wappPlugins = useMemo(() => miniAppPlugins.filter((p) => p.id !== 'miniapp:apps'), [miniAppPlugins]);
@@ -216,10 +227,7 @@ export function SettingsPanel({
                       aria-current={effectiveTab === x.id}
                     >
                       <span className="settings-nav-icon" aria-hidden>
-                        <GlyphIcon
-                          glyph={x.icon}
-                          name={(x.id === 'calendars' ? 'calendar' : x.id === 'templates' ? 'design' : x.id) as IconName}
-                        />
+                        <GlyphIcon glyph={x.icon} name={(x.id === 'calendars' ? 'calendar' : x.id) as IconName} />
                       </span>
                       <span className="settings-nav-label">{t(`settings.tabs.${x.id}`)}</span>
                     </button>
@@ -318,6 +326,7 @@ export function SettingsPanel({
                     onOpenExtSettings={onOpenExtSettings}
                     onOpenWappPermissions={(wappId) => onOpenWappStore({ id: wappId, openPermissions: true })}
                     onOpenVoiceSettings={() => setTab('voice')}
+                    onOpenSoundsSettings={() => setTab('sounds')}
                   />
                 )}
               </div>

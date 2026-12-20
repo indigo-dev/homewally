@@ -2,9 +2,11 @@ import { publicDemo } from '../lib/publicDemo';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Avatar, AvatarStack } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ModuleHeader } from '../components/Header';
 import { GlyphIcon } from '../components/Icon';
 import { Modal, useModalClose } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
+import { WappToolbar, type ViewTabOption } from '../components/ViewTabs';
 import { locale, t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { dayKey, fmt } from '../lib/dates';
@@ -81,7 +83,7 @@ function relativeDaysLabel(days: number): string {
   return t('finance.daysAgo', { n: Math.abs(days) });
 }
 
-export function FinanceModule() {
+export function FinanceModule({ onSettings }: { onSettings: () => void }) {
   const { settings } = useFinanceSettings();
   const visibleTabs = useMemo(() => visibleFinanceFeatures(settings), [settings]);
   const [tab, setTab] = useState<FinanceFeatureId>(() => defaultFinanceFeature(settings));
@@ -145,146 +147,129 @@ export function FinanceModule() {
 
   // Person filter list: all family members on Expenses, scoped allowance members on Allowance
   const filterPool = activeTab === 'allowance' ? scopedMembers : members;
+  const filterPoolIds = useMemo(() => filterPool.map((m) => m.id), [filterPool]);
   const effectiveFilterIds = useMemo(() => {
     const validIds = new Set(filterPool.map((m) => m.id));
     return filterMemberIds.filter((id) => validIds.has(id));
   }, [filterMemberIds, filterPool]);
+  const effectiveFilterSet = useMemo(() => new Set(effectiveFilterIds), [effectiveFilterIds]);
 
   const toggleFilterMember = (id: string) => {
     haptic('tap');
     setFilterMemberIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   };
 
-  return (
-    <div className="finance-module">
-      {/* Top Toolbar: Tabs + Contextual Primary Actions */}
-      <div className="finance-header">
-        {visibleTabs.length > 1 && (
-          <div className="segmented finance-tabs" role="tablist" aria-label={t('titles.finance')}>
-            {visibleTabs.map((id) => (
-              <button
-                type="button"
-                role="tab"
-                className={activeTab === id ? 'active' : ''}
-                aria-selected={activeTab === id}
-                key={id}
-                onClick={() => softly(() => setTab(id))}
-              >
-                <span>{t(`finance.${id}`)}</span>
-                {id === 'allowance' && openAllowanceCount > 0 && <span className="fin-tab-pill">{openAllowanceCount}</span>}
-                {id === 'allowance' && openAllowanceCount === 0 && openChoreCents > 0 && (
-                  <span className="fin-tab-pill ok">+{money(openChoreCents)}</span>
-                )}
-              </button>
-            ))}
-          </div>
+  const tabOptions: ViewTabOption<FinanceFeatureId>[] = visibleTabs.map((id) => ({
+    id,
+    label: t(`finance.${id}`),
+    content: (
+      <span className="fin-tab-content">
+        <span>{t(`finance.${id}`)}</span>
+        {id === 'allowance' && openAllowanceCount > 0 && <span className="fin-tab-pill">{openAllowanceCount}</span>}
+        {id === 'allowance' && openAllowanceCount === 0 && openChoreCents > 0 && (
+          <span className="fin-tab-pill ok">+{money(openChoreCents)}</span>
         )}
+      </span>
+    ),
+  }));
 
-        <div className="finance-header-actions">
-          {activeTab === 'expenses' ? (
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => {
-                haptic('tap');
-                setGroupModal('new');
-              }}
-            >
-              {t('finance.createGroupBtn')}
-            </button>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  haptic('tap');
-                  setAllowanceHistoryOpen(true);
-                }}
-              >
-                {t('finance.historyBtn')}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={!scopedMembers.length}
-                onClick={() => {
-                  haptic('tap');
-                  setBookChoreFor(effectiveFilterIds.length === 1 ? effectiveFilterIds[0] : '');
-                }}
-              >
-                {t('finance.addBonusBtn')}
-              </button>
-              {canAddPlan && (
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => {
-                    haptic('tap');
-                    setEditingPlan('new');
-                  }}
-                >
-                  {t('finance.addPlanShort')}
-                </button>
-              )}
-            </>
+  const primaryAction =
+    activeTab === 'expenses'
+      ? {
+          label: t('finance.createGroupBtn'),
+          icon: 'wappPlus' as const,
+          onClick: () => {
+            haptic('tap');
+            setGroupModal('new');
+          },
+        }
+      : canAddPlan
+        ? {
+            label: t('finance.addPlanShort'),
+            icon: 'wappPlus' as const,
+            onClick: () => {
+              haptic('tap');
+              setEditingPlan('new');
+            },
+          }
+        : null;
+
+  const secondaryActions =
+    activeTab === 'allowance' ? (
+      <>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            haptic('tap');
+            setAllowanceHistoryOpen(true);
+          }}
+        >
+          {t('finance.historyBtn')}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!scopedMembers.length}
+          onClick={() => {
+            haptic('tap');
+            setBookChoreFor(effectiveFilterIds.length === 1 ? effectiveFilterIds[0] : '');
+          }}
+        >
+          {t('finance.addBonusBtn')}
+        </button>
+      </>
+    ) : undefined;
+
+  return (
+    <>
+      <ModuleHeader
+        title={t('titles.finance')}
+        onSettings={onSettings}
+        memberScope={
+          filterPool.length > 1
+            ? {
+                mode: 'participants',
+                allowedIds: filterPoolIds,
+                strictParticipants: true,
+                selectedIds: effectiveFilterSet,
+                onSelectOnly: (id) => setFilterMemberIds((cur) => (cur.length === 1 && cur[0] === id ? [] : [id])),
+                onToggle: toggleFilterMember,
+                onShowAll: () => setFilterMemberIds([]),
+                multiSelect: true,
+              }
+            : undefined
+        }
+      />
+      <div className="finance-module">
+        <WappToolbar<FinanceFeatureId>
+          tabs={tabOptions}
+          value={activeTab}
+          ariaLabel={t('titles.finance')}
+          onChange={(id) => softly(() => setTab(id))}
+          secondary={secondaryActions}
+          primary={primaryAction}
+        />
+
+        <div className="finance-scroll">
+          {activeTab === 'expenses' && (
+            <Expenses filterMemberIds={effectiveFilterIds} groupModal={groupModal} setGroupModal={setGroupModal} />
+          )}
+          {activeTab === 'allowance' && (
+            <Allowances
+              scopedMembers={scopedMembers}
+              filterMemberIds={effectiveFilterIds}
+              historyOpen={allowanceHistoryOpen}
+              setHistoryOpen={setAllowanceHistoryOpen}
+              editingPlan={editingPlan}
+              setEditingPlan={setEditingPlan}
+              bookChoreFor={bookChoreFor}
+              setBookChoreFor={setBookChoreFor}
+            />
           )}
         </div>
       </div>
-
-      {/* Person Filter Bar (default: Alle; multi-select marks persons to filter groups / allowances) */}
-      {filterPool.length > 1 && (
-        <div className="fin-person-filter" role="group" aria-label={t('finance.filterByPerson')}>
-          <button
-            type="button"
-            className={`chip all ${effectiveFilterIds.length === 0 ? 'on' : 'off'}`}
-            aria-pressed={effectiveFilterIds.length === 0}
-            onClick={() => {
-              haptic('tap');
-              setFilterMemberIds([]);
-            }}
-          >
-            {t('common.all')}
-          </button>
-          {filterPool.map((person) => {
-            const on = effectiveFilterIds.includes(person.id);
-            return (
-              <button
-                type="button"
-                key={person.id}
-                className={`chip ${on ? 'on' : 'off'}`}
-                style={
-                  on ? { borderColor: person.color, background: `color-mix(in srgb, ${person.color} 22%, var(--surface))` } : undefined
-                }
-                aria-pressed={on}
-                onClick={() => toggleFilterMember(person.id)}
-              >
-                <Avatar member={person} size={24} ring={false} />
-                <span>{person.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="finance-scroll">
-        {activeTab === 'expenses' && (
-          <Expenses filterMemberIds={effectiveFilterIds} groupModal={groupModal} setGroupModal={setGroupModal} />
-        )}
-        {activeTab === 'allowance' && (
-          <Allowances
-            scopedMembers={scopedMembers}
-            filterMemberIds={effectiveFilterIds}
-            historyOpen={allowanceHistoryOpen}
-            setHistoryOpen={setAllowanceHistoryOpen}
-            editingPlan={editingPlan}
-            setEditingPlan={setEditingPlan}
-            bookChoreFor={bookChoreFor}
-            setBookChoreFor={setBookChoreFor}
-          />
-        )}
-      </div>
-    </div>
+    </>
   );
 }
 

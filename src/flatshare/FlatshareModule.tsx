@@ -1,5 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { ModuleHeader } from '../components/Header';
+import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
 import { t, useLanguage } from '../i18n';
@@ -40,7 +42,7 @@ const NOTE_COLOR_HEX: Record<FlatshareNoteColor, string> = {
 
 const RULE_EMOJIS = ['📌', '🌙', '🍳', '🔄', '📶', '🎵', '🪴', '🔑'];
 
-export function FlatshareModule() {
+export function FlatshareModule({ onSettings }: { onSettings: () => void }) {
   const lang = useLanguage();
   const { members, memberById } = useStore();
   const miniApps = useMiniApps();
@@ -85,337 +87,347 @@ export function FlatshareModule() {
     showToast(t('flatshare.addedToShopping', { name }));
   };
 
+  const addNoteLabel = t('flatshare.addNoteBtn').replace(/^\+\s*/, '');
+
   return (
-    <div className="wg-mod">
-      {isBoardEmpty && (
-        <div className="wg-toolbar">
-          <div style={{ flex: 1 }} />
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              seedFlatshareStarter(residentIds, lang);
-              playSound('eventSaved');
-              haptic('match');
-            }}
-          >
-            ✨ {t('flatshare.seedStarterBtn')}
-          </button>
-        </div>
-      )}
+    <>
+      <ModuleHeader
+        title={t('titles.flatshare')}
+        onSettings={onSettings}
+        actions={
+          <>
+            {isBoardEmpty && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  seedFlatshareStarter(residentIds, lang);
+                  playSound('eventSaved');
+                  haptic('match');
+                }}
+              >
+                ✨ {t('flatshare.seedStarterBtn')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn primary wapp-primary-btn"
+              aria-label={addNoteLabel}
+              onClick={() => {
+                haptic('tap');
+                setEditingNote('new');
+              }}
+            >
+              <Icon name="wappPlus" className="wapp-primary-icon" />
+              <span className="wapp-primary-label">{addNoteLabel}</span>
+            </button>
+          </>
+        }
+      />
+      <div className="wg-mod">
+        {toast && <OverlayToast tone="ok">{toast}</OverlayToast>}
 
-      {toast && <OverlayToast tone="ok">{toast}</OverlayToast>}
-
-      <div className="wg-scroll">
-        <div className="wg-section">
-          {/* Presence Hub ("Wer ist gerade da?") */}
-          {residents.length > 0 && (
-            <section className="wg-card wg-presence-hub">
-              <div className="wg-card-head">
-                <div>
-                  <h3>🚪 {t('flatshare.presenceTitle')}</h3>
-                  <span className="muted small">{t('flatshare.presenceHint')}</span>
+        <div className="wg-scroll">
+          <div className="wg-section">
+            {/* Presence Hub ("Wer ist gerade da?") */}
+            {residents.length > 0 && (
+              <section className="wg-card wg-presence-hub">
+                <div className="wg-card-head">
+                  <div>
+                    <h3>🚪 {t('flatshare.presenceTitle')}</h3>
+                    <span className="muted small">{t('flatshare.presenceHint')}</span>
+                  </div>
                 </div>
-              </div>
-              <div className="wg-presence-grid">
-                {residents.map((m) => {
-                  const cur = state.presence[m.id] ?? 'home';
-                  return (
-                    <div key={m.id} className="wg-presence-card" style={{ '--m-c': m.color } as CSSProperties}>
-                      <div className="wg-presence-who">
-                        <Avatar member={m} size={36} ring={false} />
-                        <div>
-                          <strong>{m.name}</strong>
-                          <span className="wg-presence-cur">
-                            {PRESENCE_EMOJI[cur]} {t(`flatshare.presence.${cur}`)}
-                          </span>
+                <div className="wg-presence-grid">
+                  {residents.map((m) => {
+                    const cur = state.presence[m.id] ?? 'home';
+                    return (
+                      <div key={m.id} className="wg-presence-card" style={{ '--m-c': m.color } as CSSProperties}>
+                        <div className="wg-presence-who">
+                          <Avatar member={m} size={36} ring={false} />
+                          <div>
+                            <strong>{m.name}</strong>
+                            <span className="wg-presence-cur">
+                              {PRESENCE_EMOJI[cur]} {t(`flatshare.presence.${cur}`)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="wg-presence-pills">
+                          {FLATSHARE_PRESENCES.map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              className={`wg-pres-btn ${cur === st ? 'on' : ''}`}
+                              title={t(`flatshare.presence.${st}`)}
+                              aria-pressed={cur === st}
+                              onClick={() => {
+                                setPresence(m.id, st);
+                                haptic('tap');
+                              }}
+                            >
+                              {PRESENCE_EMOJI[st]}
+                            </button>
+                          ))}
                         </div>
                       </div>
-                      <div className="wg-presence-pills">
-                        {FLATSHARE_PRESENCES.map((st) => (
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Post-it Pinboard */}
+            <section className="wg-card wg-pinboard-sec">
+              <div className="wg-card-head">
+                <div>
+                  <h3>📌 {t('flatshare.pinboardTitle')}</h3>
+                  <span className="muted small">{t('flatshare.pinboardHint')}</span>
+                </div>
+              </div>
+
+              {sortedNotes.length === 0 ? (
+                <div className="wg-empty compact">
+                  <span aria-hidden>📝</span>
+                  <span>{t('flatshare.pinboardEmpty')}</span>
+                </div>
+              ) : (
+                <div className="wg-pinboard">
+                  {sortedNotes.map((note, idx) => {
+                    const author = note.authorId ? memberById.get(note.authorId) : undefined;
+                    const hex = NOTE_COLOR_HEX[note.color];
+                    return (
+                      <article
+                        key={note.id}
+                        className={`wg-postit ${note.pinned ? 'pinned' : ''} tilt-${idx % 3}`}
+                        style={{ '--note-c': hex } as CSSProperties}
+                      >
+                        <div className="wg-postit-top">
                           <button
-                            key={st}
                             type="button"
-                            className={`wg-pres-btn ${cur === st ? 'on' : ''}`}
-                            title={t(`flatshare.presence.${st}`)}
-                            aria-pressed={cur === st}
+                            className={`wg-postit-pin ${note.pinned ? 'on' : ''}`}
+                            aria-label={t('flatshare.notePinLabel')}
+                            aria-pressed={Boolean(note.pinned)}
                             onClick={() => {
-                              setPresence(m.id, st);
+                              toggleNotePin(note.id);
                               haptic('tap');
                             }}
                           >
-                            {PRESENCE_EMOJI[st]}
+                            📌
                           </button>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+                          <span className="wg-postit-date muted small">
+                            {fmt(new Date(note.createdAt), { day: 'numeric', month: 'short' })}
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-btn small wg-postit-del"
+                            aria-label={t('common.delete')}
+                            onClick={() => {
+                              removeNote(note.id);
+                              playSound('shopPop');
+                              haptic('tap');
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
 
-          {/* Post-it Pinboard */}
-          <section className="wg-card wg-pinboard-sec">
-            <div className="wg-card-head">
-              <div>
-                <h3>📌 {t('flatshare.pinboardTitle')}</h3>
-                <span className="muted small">{t('flatshare.pinboardHint')}</span>
-              </div>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
-                  haptic('tap');
-                  setEditingNote('new');
-                }}
-              >
-                {t('flatshare.addNoteBtn')}
-              </button>
-            </div>
-
-            {sortedNotes.length === 0 ? (
-              <div className="wg-empty compact">
-                <span aria-hidden>📝</span>
-                <span>{t('flatshare.pinboardEmpty')}</span>
-              </div>
-            ) : (
-              <div className="wg-pinboard">
-                {sortedNotes.map((note, idx) => {
-                  const author = note.authorId ? memberById.get(note.authorId) : undefined;
-                  const hex = NOTE_COLOR_HEX[note.color];
-                  return (
-                    <article
-                      key={note.id}
-                      className={`wg-postit ${note.pinned ? 'pinned' : ''} tilt-${idx % 3}`}
-                      style={{ '--note-c': hex } as CSSProperties}
-                    >
-                      <div className="wg-postit-top">
                         <button
                           type="button"
-                          className={`wg-postit-pin ${note.pinned ? 'on' : ''}`}
-                          aria-label={t('flatshare.notePinLabel')}
-                          aria-pressed={Boolean(note.pinned)}
+                          className="wg-postit-body"
                           onClick={() => {
-                            toggleNotePin(note.id);
                             haptic('tap');
+                            setEditingNote(note);
                           }}
                         >
-                          📌
+                          {note.text}
                         </button>
-                        <span className="wg-postit-date muted small">
-                          {fmt(new Date(note.createdAt), { day: 'numeric', month: 'short' })}
+
+                        {author && (
+                          <div className="wg-postit-author">
+                            <Avatar member={author} size={22} ring={false} />
+                            <span>{author.name}</span>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Shared Basics & House Rules */}
+            <div className="wg-board-split">
+              <section className="wg-card">
+                <div className="wg-card-head">
+                  <div>
+                    <h3>🧻 {t('flatshare.suppliesTitle')}</h3>
+                    <span className="muted small">{t('flatshare.suppliesHint')}</span>
+                  </div>
+                </div>
+
+                <div className="wg-supply-grid">
+                  {state.supplies.map((s) => (
+                    <div key={s.id} className={`wg-supply-tile ${s.status}`}>
+                      <button
+                        type="button"
+                        className="wg-supply-main"
+                        onClick={() => {
+                          const next = toggleSupply(s.id);
+                          playSound(next === 'ok' ? 'todoDone' : 'shopPop');
+                          haptic('tap');
+                        }}
+                      >
+                        <span className="wg-supply-emoji" aria-hidden>
+                          {s.emoji}
                         </span>
-                        <button
-                          type="button"
-                          className="icon-btn small wg-postit-del"
-                          aria-label={t('common.delete')}
-                          onClick={() => {
-                            removeNote(note.id);
-                            playSound('shopPop');
-                            haptic('tap');
-                          }}
-                        >
+                        <div className="wg-supply-text">
+                          <strong>{s.name}</strong>
+                          <span className={`wg-supply-status ${s.status}`}>
+                            {s.status === 'low' ? `⚠ ${t('flatshare.supplyLow')}` : `✓ ${t('flatshare.supplyOk')}`}
+                          </span>
+                        </div>
+                      </button>
+                      <div className="wg-supply-btns">
+                        {s.status === 'low' && hasShopping && (
+                          <button
+                            type="button"
+                            className="btn small"
+                            title={t('flatshare.toShoppingBtn')}
+                            onClick={() => sendSupplyToShopping(s.id, s.name)}
+                          >
+                            🛒
+                          </button>
+                        )}
+                        <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
                           ✕
                         </button>
                       </div>
-
-                      <button
-                        type="button"
-                        className="wg-postit-body"
-                        onClick={() => {
-                          haptic('tap');
-                          setEditingNote(note);
-                        }}
-                      >
-                        {note.text}
-                      </button>
-
-                      {author && (
-                        <div className="wg-postit-author">
-                          <Avatar member={author} size={22} ring={false} />
-                          <span>{author.name}</span>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Shared Basics & House Rules */}
-          <div className="wg-board-split">
-            <section className="wg-card">
-              <div className="wg-card-head">
-                <div>
-                  <h3>🧻 {t('flatshare.suppliesTitle')}</h3>
-                  <span className="muted small">{t('flatshare.suppliesHint')}</span>
-                </div>
-              </div>
-
-              <div className="wg-supply-grid">
-                {state.supplies.map((s) => (
-                  <div key={s.id} className={`wg-supply-tile ${s.status}`}>
-                    <button
-                      type="button"
-                      className="wg-supply-main"
-                      onClick={() => {
-                        const next = toggleSupply(s.id);
-                        playSound(next === 'ok' ? 'todoDone' : 'shopPop');
-                        haptic('tap');
-                      }}
-                    >
-                      <span className="wg-supply-emoji" aria-hidden>
-                        {s.emoji}
-                      </span>
-                      <div className="wg-supply-text">
-                        <strong>{s.name}</strong>
-                        <span className={`wg-supply-status ${s.status}`}>
-                          {s.status === 'low' ? `⚠ ${t('flatshare.supplyLow')}` : `✓ ${t('flatshare.supplyOk')}`}
-                        </span>
-                      </div>
-                    </button>
-                    <div className="wg-supply-btns">
-                      {s.status === 'low' && hasShopping && (
-                        <button
-                          type="button"
-                          className="btn small"
-                          title={t('flatshare.toShoppingBtn')}
-                          onClick={() => sendSupplyToShopping(s.id, s.name)}
-                        >
-                          🛒
-                        </button>
-                      )}
-                      <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
-                        ✕
-                      </button>
                     </div>
-                  </div>
-                ))}
-              </div>
-
-              <form
-                className="wg-inline-add"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newSupplyName.trim()) return;
-                  addSupply(newSupplyName, '🧴');
-                  setNewSupplyName('');
-                  playSound('eventSaved');
-                  haptic('tap');
-                }}
-              >
-                <input
-                  type="text"
-                  value={newSupplyName}
-                  onChange={(e) => setNewSupplyName(e.target.value)}
-                  placeholder={t('flatshare.addSupplyPlaceholder')}
-                />
-                <button type="submit" className="btn" disabled={!newSupplyName.trim()}>
-                  {t('common.add')}
-                </button>
-              </form>
-            </section>
-
-            <section className="wg-card">
-              <div className="wg-card-head">
-                <div>
-                  <h3>📋 {t('flatshare.rulesTitle')}</h3>
-                  <span className="muted small">{t('flatshare.rulesHint')}</span>
-                </div>
-              </div>
-
-              {state.rules.length > 0 && (
-                <div className="wg-rules-grid">
-                  {state.rules.map((r) => (
-                    <article key={r.id} className="wg-rule-card">
-                      <span className="wg-rule-emoji" aria-hidden>
-                        {r.emoji}
-                      </span>
-                      <div className="wg-rule-text">
-                        <strong>{r.title}</strong>
-                        {r.body && <p className="muted small">{r.body}</p>}
-                      </div>
-                      <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeRule(r.id)}>
-                        ✕
-                      </button>
-                    </article>
                   ))}
                 </div>
-              )}
 
-              <form
-                className="wg-rule-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newRuleTitle.trim()) return;
-                  upsertRule({ title: newRuleTitle, body: newRuleBody, emoji: newRuleEmoji });
-                  setNewRuleTitle('');
-                  setNewRuleBody('');
-                  playSound('eventSaved');
-                  haptic('tap');
-                }}
-              >
-                <div className="wg-emoji-row">
-                  {RULE_EMOJIS.map((em) => (
-                    <button
-                      key={em}
-                      type="button"
-                      className={`wg-emoji-btn ${newRuleEmoji === em ? 'on' : ''}`}
-                      onClick={() => setNewRuleEmoji(em)}
-                    >
-                      {em}
-                    </button>
-                  ))}
-                </div>
-                <div className="wg-rule-inputs">
+                <form
+                  className="wg-inline-add"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newSupplyName.trim()) return;
+                    addSupply(newSupplyName, '🧴');
+                    setNewSupplyName('');
+                    playSound('eventSaved');
+                    haptic('tap');
+                  }}
+                >
                   <input
                     type="text"
-                    value={newRuleTitle}
-                    onChange={(e) => setNewRuleTitle(e.target.value)}
-                    placeholder={t('flatshare.ruleTitlePlaceholder')}
+                    value={newSupplyName}
+                    onChange={(e) => setNewSupplyName(e.target.value)}
+                    placeholder={t('flatshare.addSupplyPlaceholder')}
                   />
-                  <input
-                    type="text"
-                    value={newRuleBody}
-                    onChange={(e) => setNewRuleBody(e.target.value)}
-                    placeholder={t('flatshare.ruleBodyPlaceholder')}
-                  />
-                  <button type="submit" className="btn" disabled={!newRuleTitle.trim()}>
+                  <button type="submit" className="btn" disabled={!newSupplyName.trim()}>
                     {t('common.add')}
                   </button>
+                </form>
+              </section>
+
+              <section className="wg-card">
+                <div className="wg-card-head">
+                  <div>
+                    <h3>📋 {t('flatshare.rulesTitle')}</h3>
+                    <span className="muted small">{t('flatshare.rulesHint')}</span>
+                  </div>
                 </div>
-              </form>
-            </section>
+
+                {state.rules.length > 0 && (
+                  <div className="wg-rules-grid">
+                    {state.rules.map((r) => (
+                      <article key={r.id} className="wg-rule-card">
+                        <span className="wg-rule-emoji" aria-hidden>
+                          {r.emoji}
+                        </span>
+                        <div className="wg-rule-text">
+                          <strong>{r.title}</strong>
+                          {r.body && <p className="muted small">{r.body}</p>}
+                        </div>
+                        <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeRule(r.id)}>
+                          ✕
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                )}
+
+                <form
+                  className="wg-rule-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newRuleTitle.trim()) return;
+                    upsertRule({ title: newRuleTitle, body: newRuleBody, emoji: newRuleEmoji });
+                    setNewRuleTitle('');
+                    setNewRuleBody('');
+                    playSound('eventSaved');
+                    haptic('tap');
+                  }}
+                >
+                  <div className="wg-emoji-row">
+                    {RULE_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        className={`wg-emoji-btn ${newRuleEmoji === em ? 'on' : ''}`}
+                        onClick={() => setNewRuleEmoji(em)}
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="wg-rule-inputs">
+                    <input
+                      type="text"
+                      value={newRuleTitle}
+                      onChange={(e) => setNewRuleTitle(e.target.value)}
+                      placeholder={t('flatshare.ruleTitlePlaceholder')}
+                    />
+                    <input
+                      type="text"
+                      value={newRuleBody}
+                      onChange={(e) => setNewRuleBody(e.target.value)}
+                      placeholder={t('flatshare.ruleBodyPlaceholder')}
+                    />
+                    <button type="submit" className="btn" disabled={!newRuleTitle.trim()}>
+                      {t('common.add')}
+                    </button>
+                  </div>
+                </form>
+              </section>
+            </div>
           </div>
         </div>
-      </div>
 
-      {editingNote && (
-        <NoteDialog
-          initial={editingNote === 'new' ? null : editingNote}
-          residents={residents}
-          onSave={(draft) => {
-            upsertNote(draft);
-            playSound('eventSaved');
-            haptic('tap');
-            setEditingNote(null);
-          }}
-          onDelete={
-            editingNote !== 'new'
-              ? () => {
-                  removeNote(editingNote.id);
-                  playSound('shopPop');
-                  haptic('tap');
-                  setEditingNote(null);
-                }
-              : undefined
-          }
-          onClose={() => setEditingNote(null)}
-        />
-      )}
-    </div>
+        {editingNote && (
+          <NoteDialog
+            initial={editingNote === 'new' ? null : editingNote}
+            residents={residents}
+            onSave={(draft) => {
+              upsertNote(draft);
+              playSound('eventSaved');
+              haptic('tap');
+              setEditingNote(null);
+            }}
+            onDelete={
+              editingNote !== 'new'
+                ? () => {
+                    removeNote(editingNote.id);
+                    playSound('shopPop');
+                    haptic('tap');
+                    setEditingNote(null);
+                  }
+                : undefined
+            }
+            onClose={() => setEditingNote(null)}
+          />
+        )}
+      </div>
+    </>
   );
 }
 

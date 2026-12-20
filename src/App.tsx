@@ -5,7 +5,7 @@ import { useStore } from './store';
 import { oneOf, persisted, usePersisted } from './lib/persisted';
 import { useWakeLock } from './lib/hooks';
 import { onMinute, useMinute } from './lib/clock';
-import { MemberFilter, ModuleHeader } from './components/Header';
+import { ModuleHeader } from './components/Header';
 import { MODULES, ModuleNav, navIndex, type ModuleId } from './components/ModuleNav';
 import { switchModule } from './lib/transition';
 import type { SettingsTab } from './settings/SettingsPanel';
@@ -557,16 +557,14 @@ export function App() {
                 <WeatherModule />
               </>
             )}
-            {module === 'timetable' && (
-              <>
-                <ModuleHeader title={t('titles.timetable')} onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />
-                <TimetableModule onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />
-              </>
-            )}
+            {module === 'timetable' && <TimetableModule onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />}
             {module === 'todos' && (
               <>
-                <ModuleHeader title={t('titles.todos')} onSettings={() => openSettings(settingsTabForModule('todos', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} />
+                <ModuleHeader
+                  title={t('titles.todos')}
+                  memberScope={{ mode: 'family' }}
+                  onSettings={() => openSettings(settingsTabForModule('todos', miniApps))}
+                />
                 <TodoBoard />
               </>
             )}
@@ -590,8 +588,11 @@ export function App() {
             )}
             {module === 'meds' && (
               <>
-                <ModuleHeader title={t('titles.meds')} onSettings={() => openSettings(settingsTabForModule('meds', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} allowedIds={miniApps.builtInMembers?.meds} />
+                <ModuleHeader
+                  title={t('titles.meds')}
+                  memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.meds }}
+                  onSettings={() => openSettings(settingsTabForModule('meds', miniApps))}
+                />
                 <MedsModule />
               </>
             )}
@@ -601,12 +602,7 @@ export function App() {
                 <WasteModule />
               </>
             )}
-            {module === 'cycle' && (
-              <>
-                <ModuleHeader title={t('titles.cycle')} onSettings={() => openSettings(settingsTabForModule('cycle', miniApps))} />
-                <CycleModule />
-              </>
-            )}
+            {module === 'cycle' && <CycleModule onSettings={() => openSettings(settingsTabForModule('cycle', miniApps))} />}
             {module === 'meals' && (
               <>
                 <ModuleHeader title={t('titles.meals')} onSettings={() => openSettings(settingsTabForModule('meals', miniApps))} />
@@ -615,24 +611,25 @@ export function App() {
             )}
             {module === 'training' && (
               <>
-                <ModuleHeader title={t('titles.training')} onSettings={() => openSettings(settingsTabForModule('training', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} allowedIds={miniApps.builtInMembers?.training} />
+                <ModuleHeader
+                  title={t('titles.training')}
+                  memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.training }}
+                  onSettings={() => openSettings(settingsTabForModule('training', miniApps))}
+                />
                 <TrainingModule />
               </>
             )}
             {module === 'study' && (
               <>
-                <ModuleHeader title={t('titles.study')} onSettings={() => openSettings(settingsTabForModule('study', miniApps))} />
-                <MemberFilter issues={{}} onIssue={() => {}} allowedIds={miniApps.builtInMembers?.study} />
+                <ModuleHeader
+                  title={t('titles.study')}
+                  memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.study }}
+                  onSettings={() => openSettings(settingsTabForModule('study', miniApps))}
+                />
                 <StudyModule />
               </>
             )}
-            {module === 'timer' && (
-              <>
-                <ModuleHeader title={t('titles.timer')} onSettings={() => openSettings(settingsTabForModule('timer', miniApps))} />
-                <TimerModule />
-              </>
-            )}
+            {module === 'timer' && <TimerModule onSettings={() => openSettings(settingsTabForModule('timer', miniApps))} />}
             {module === 'departures' && (
               <>
                 <ModuleHeader
@@ -642,60 +639,30 @@ export function App() {
                 <DeparturesModule />
               </>
             )}
-            {module === 'finance' && (
-              <>
-                <ModuleHeader title={t('titles.finance')} onSettings={() => openSettings(settingsTabForModule('finance', miniApps))} />
-                <FinanceModule />
-              </>
-            )}
+            {module === 'finance' && <FinanceModule onSettings={() => openSettings(settingsTabForModule('finance', miniApps))} />}
             {module === 'prepping' && (
               <>
                 <ModuleHeader title={t('titles.prepping')} onSettings={() => openSettings(settingsTabForModule('prepping', miniApps))} />
                 <PreppingModule />
               </>
             )}
-            {module === 'cleaning' && (
-              <>
-                <ModuleHeader title={t('titles.cleaning')} onSettings={() => openSettings(settingsTabForModule('cleaning', miniApps))} />
-                <CleaningModule />
-              </>
-            )}
-            {module === 'reminders' && (
-              <>
-                <ModuleHeader title={t('titles.reminders')} onSettings={() => openSettings(settingsTabForModule('reminders', miniApps))} />
-                <RemindersModule />
-              </>
-            )}
+            {module === 'cleaning' && <CleaningModule onSettings={() => openSettings(settingsTabForModule('cleaning', miniApps))} />}
+            {module === 'reminders' && <RemindersModule onSettings={() => openSettings(settingsTabForModule('reminders', miniApps))} />}
             {module === 'pets' && (
               <>
                 <ModuleHeader title={t('titles.pets')} onSettings={() => openSettings(settingsTabForModule('pets', miniApps))} />
                 <PetsModule />
               </>
             )}
-            {module === 'health' && (
-              <>
-                <ModuleHeader title={t('titles.health')} onSettings={() => openSettings(settingsTabForModule('health', miniApps))} />
-                <HealthModule />
-              </>
-            )}
-            {module === 'flatshare' && (
-              <>
-                <ModuleHeader title={t('titles.flatshare')} onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} />
-                <FlatshareModule />
-              </>
-            )}
+            {module === 'health' && <HealthModule onSettings={() => openSettings(settingsTabForModule('health', miniApps))} />}
+            {module === 'flatshare' && <FlatshareModule onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} />}
             {module === 'apps' && capabilities.appLauncher && (
               <>
                 <ModuleHeader title={t('titles.apps')} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
                 <AppsModule />
               </>
             )}
-            {module === 'games' && (
-              <>
-                <ModuleHeader title={t('titles.games')} onSettings={() => openSettings(settingsTabForModule('games', miniApps))} />
-                <GamesModule onOpenSettings={() => openSettings(settingsTabForModule('games', miniApps))} />
-              </>
-            )}
+            {module === 'games' && <GamesModule onOpenSettings={() => openSettings(settingsTabForModule('games', miniApps))} />}
             {activeExtApp && (
               <>
                 <ModuleHeader

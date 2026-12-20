@@ -37,7 +37,7 @@ export function HolidaysTab() {
       <Group note={t('settings.holidays.note')}>
         <div className="set-card">
           <Row label={t('settings.holidays.region')}>
-            <select value={h.region} onChange={(e) => set({ region: e.target.value })}>
+            <select aria-label={t('settings.holidays.region')} value={h.region} onChange={(e) => set({ region: e.target.value })}>
               <option value="">{t('settings.holidays.none')}</option>
               {regions().map(([code, name]) => (
                 <option key={code} value={code}>

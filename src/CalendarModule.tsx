@@ -9,7 +9,7 @@ import { playSound } from './lib/sounds';
 import { useHolidayMarks } from './lib/holidays';
 import { clampDays } from './lib/config';
 import { useSwipe } from './lib/hooks';
-import { Header, MemberFilter } from './components/Header';
+import { Header } from './components/Header';
 import { EventDetail } from './components/EventDetail';
 import { EventEditor } from './components/EventEditor';
 import { TimeGridView } from './views/TimeGridView';
@@ -263,7 +263,9 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         }}
         onRefresh={() => setNonce((n) => n + 1)}
         onSettings={onSettings}
-        filter={<MemberFilter issues={memberIssues} onIssue={setBanner} />}
+        onCreateEvent={settings.localCalendarEnabled && members.length > 0 ? () => createEvent(date) : undefined}
+        memberIssues={memberIssues}
+        onMemberIssue={setBanner}
         away={!showsToday}
       />
       {banner && (

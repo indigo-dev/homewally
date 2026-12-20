@@ -226,13 +226,63 @@ export function normalizeHexColor(value: unknown): string | null {
   return `#${r}${r}${g}${g}${b}${b}`;
 }
 
-/** Picks crisp dark ink or pure white for text drawn on a solid hex fill (WCAG relative luminance). */
-export function contrastInk(hex: string): '#091100' | '#ffffff' {
+/** WCAG 2.1 relative luminance (0 = black, 1 = white) for a valid hex colour. */
+export function relativeLuminance(hex: string): number {
   const norm = normalizeHexColor(hex) ?? DEFAULT_ROBOT_ACCENT;
   const lin = [1, 3, 5].map((i) => {
     const c = parseInt(norm.slice(i, i + 2), 16) / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
-  const lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-  return lum > 0.38 ? '#091100' : '#ffffff';
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+/** WCAG 2.1 contrast ratio (1..21) between two hex colours. */
+export function contrastRatio(fgHex: string, bgHex: string): number {
+  const l1 = relativeLuminance(fgHex);
+  const l2 = relativeLuminance(bgHex);
+  const hi = Math.max(l1, l2);
+  const lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Picks crisp dark ink or pure white for text drawn on a solid hex fill (WCAG relative luminance). */
+export function contrastInk(hex: string): '#091100' | '#ffffff' {
+  return relativeLuminance(hex) > 0.38 ? '#091100' : '#ffffff';
+}
+
+const DARK_SEG_INK = '#0f172a' as const;
+const LIGHT_SEG_INK = '#ffffff' as const;
+const MIN_SEG_CONTRAST = 4.5;
+
+/**
+ * Resolves a solid person-segment fill + high-contrast text ink (WCAG AA >= 4.5:1)
+ * for the integrated person bar without mutating the stored user colour.
+ */
+export function personSegmentColors(hex: string, darkMode = false): { bg: string; fg: '#0f172a' | '#ffffff' } {
+  const norm = normalizeHexColor(hex);
+  if (!norm) return { bg: hex, fg: LIGHT_SEG_INK };
+
+  const cWhite = contrastRatio(LIGHT_SEG_INK, norm);
+  const cDark = contrastRatio(DARK_SEG_INK, norm);
+  if (cWhite >= MIN_SEG_CONTRAST || cDark >= MIN_SEG_CONTRAST) {
+    // Prefer white when both pass in dark mode or white is clearly stronger; otherwise pick higher contrast.
+    const fg = cDark >= cWhite ? DARK_SEG_INK : LIGHT_SEG_INK;
+    return { bg: norm, fg };
+  }
+
+  // Mid-luminance colour where neither ink quite reaches 4.5:1: gently nudge lightness while keeping exact hue.
+  const hsl = hexToHsl(norm);
+  if (!hsl) return { bg: norm, fg: cDark >= cWhite ? DARK_SEG_INK : LIGHT_SEG_INK };
+  const [h, s, l] = hsl;
+  const targetDarkText = darkMode ? cDark >= cWhite : cDark > cWhite * 1.15;
+  const fg = targetDarkText ? DARK_SEG_INK : LIGHT_SEG_INK;
+  const step = targetDarkText ? 2 : -2;
+  let curL = l;
+  let candidate = norm;
+  for (let i = 0; i < 20; i++) {
+    curL = Math.max(8, Math.min(92, curL + step));
+    candidate = hslToHex([h, s, curL]);
+    if (contrastRatio(fg, candidate) >= MIN_SEG_CONTRAST) return { bg: candidate, fg };
+  }
+  return { bg: candidate, fg };
 }

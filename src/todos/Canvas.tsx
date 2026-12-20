@@ -11,6 +11,8 @@ export function Canvas({
   visible,
   membersOf,
   today,
+  filtered = false,
+  onShowAll,
   onOpen,
   onToggle,
   patchMany,
@@ -19,6 +21,8 @@ export function Canvas({
   visible: Todo[];
   membersOf: (t: Todo) => Member[];
   today: Date;
+  filtered?: boolean;
+  onShowAll?: () => void;
   onOpen: (t: Todo) => void;
   onToggle: (t: Todo) => void;
   patchMany: (p: Record<string, Partial<Todo>>) => void;
@@ -273,8 +277,16 @@ export function Canvas({
       {visible.length === 0 && (
         <div className="todo-empty">
           <div className="todo-empty-card">
+            <span className="todo-empty-orb" aria-hidden>
+              📌
+            </span>
             <strong>{tr('todos.allDone')}</strong>
-            <span className="muted">{tr('todos.noneOpen')}</span>
+            <span className="muted">{filtered ? tr('todos.noneForFilter') : tr('todos.noneOpen')}</span>
+            {filtered && onShowAll && (
+              <button type="button" className="btn" onClick={onShowAll}>
+                {tr('todos.showAll')}
+              </button>
+            )}
           </div>
         </div>
       )}

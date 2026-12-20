@@ -2,6 +2,38 @@ import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { capabilities } from '../native/platform';
 import { setKeepAwake } from '../native/launcher';
 
+/** True on smartphone-sized viewports (matches `@media (max-width: 640px)`). */
+export function useIsPhone(): boolean {
+  const [phone, setPhone] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 640px)').matches : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 640px)');
+    const sync = () => setPhone(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return phone;
+}
+
+/** Tracks the resolved light/dark mode on `<html data-mode="...">`. */
+export function useIsDarkMode(): boolean {
+  const read = () => (typeof document !== 'undefined' ? document.documentElement.getAttribute('data-mode') === 'dark' : false);
+  const [dark, setDark] = useState(read);
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const root = document.documentElement;
+    const sync = () => setDark(root.getAttribute('data-mode') === 'dark');
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(root, { attributes: true, attributeFilter: ['data-mode'] });
+    return () => mo.disconnect();
+  }, []);
+  return dark;
+}
+
 /** Observes an element's size. Pass `'width'` to ignore vertical height animations (e.g. expanding toolbars). */
 export function useSize<T extends HTMLElement>(mode: 'both' | 'width' = 'both') {
   const ref = useRef<T>(null);

@@ -20,7 +20,8 @@ import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
-import { MemberChip } from '../components/Header';
+import { ModuleHeader } from '../components/Header';
+import { WappToolbar, type ViewTabOption } from '../components/ViewTabs';
 import { useMinute, useToday } from '../lib/clock';
 import {
   classTeachersForMember,
@@ -111,7 +112,8 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   const shown = picked.length ? picked : kids;
   // editing needs exactly one timetable
   const active = shown.length === 1 ? shown[0] : null;
-  const all = picked.length === 0;
+  const kidIds = useMemo(() => kids.map((k) => k.id), [kids]);
+  const chosenSet = useMemo(() => new Set(chosen), [chosen]);
 
   const { events: localList } = useLocalEvents();
   const monday = startOfWeek(addDays(startOfDay(today), today.getDay() === 6 ? 2 : today.getDay() === 0 ? 1 : 0), 1).getTime();
@@ -135,38 +137,41 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
 
   if (kids.length === 0) {
     return (
-      <main className="tt-empty-screen">
-        <div className="tt-empty">
-          <div className="tt-empty-orb" aria-hidden>
-            🎒
-          </div>
-          <h3>{t('timetable.none')}</h3>
-          <p className="muted">{t('settings.school.studentsNote')}</p>
-          {members.length > 0 && (
-            <div className="tt-empty-people">
-              {members.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className="chip"
-                  style={{ borderColor: m.color }}
-                  onClick={() => {
-                    haptic('tap');
-                    playSound('eventSaved');
-                    patchMember(m.id, { timetable: newTimetable('grundschule') });
-                  }}
-                >
-                  <Avatar member={m} size={24} ring={false} />
-                  <span>+ {m.name}</span>
-                </button>
-              ))}
+      <>
+        <ModuleHeader title={t('titles.timetable')} onSettings={onSettings} />
+        <main className="tt-empty-screen">
+          <div className="tt-empty">
+            <div className="tt-empty-orb" aria-hidden>
+              🎒
             </div>
-          )}
-          <button type="button" className="btn primary" onClick={onSettings}>
-            ⚙ {t('timetable.openSettings')}
-          </button>
-        </div>
-      </main>
+            <h3>{t('timetable.none')}</h3>
+            <p className="muted">{t('settings.school.studentsNote')}</p>
+            {members.length > 0 && (
+              <div className="tt-empty-people">
+                {members.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="chip"
+                    style={{ borderColor: m.color }}
+                    onClick={() => {
+                      haptic('tap');
+                      playSound('eventSaved');
+                      patchMember(m.id, { timetable: newTimetable('grundschule') });
+                    }}
+                  >
+                    <Avatar member={m} size={24} ring={false} />
+                    <span>+ {m.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <button type="button" className="btn primary" onClick={onSettings}>
+              ⚙ {t('timetable.openSettings')}
+            </button>
+          </div>
+        </main>
+      </>
     );
   }
 
@@ -187,68 +192,82 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     }
   };
 
+  const tabOptions: ViewTabOption<SchoolFeatureId>[] = visibleFeatures.map((id) => ({
+    id,
+    label: featureLabel(id),
+  }));
+
+  const timetableAction =
+    activeTab === 'timetable' && active
+      ? editing
+        ? {
+            label: t('common.done'),
+            icon: 'wappCheck' as const,
+            onClick: () => setEditing(false),
+          }
+        : {
+            label: t('timetable.edit'),
+            icon: 'edit' as const,
+            onClick: () => {
+              setBrush(subjectsFor(active.timetable!.schoolType, school, paintColor)[0]?.id ?? null);
+              setEditing(true);
+            },
+          }
+      : null;
+
+  const singleRowAction =
+    visibleFeatures.length <= 1 && timetableAction ? (
+      <button type="button" className={`btn ${editing ? 'primary' : ''}`} onClick={timetableAction.onClick}>
+        {timetableAction.label}
+      </button>
+    ) : undefined;
+
   return (
     <>
-      <div className="board-toolbar">
-        {visibleFeatures.length > 1 && (
-          <div className="segmented" role="tablist">
-            {visibleFeatures.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={activeTab === id}
-                className={activeTab === id ? 'active' : ''}
-                onClick={() => {
-                  if (id !== 'timetable') setEditing(false);
-                  setSchoolTab(id);
-                }}
-              >
-                {featureLabel(id)}
+      <ModuleHeader
+        title={t('titles.timetable')}
+        onSettings={onSettings}
+        actions={singleRowAction}
+        memberScope={
+          kids.length > 1
+            ? {
+                mode: 'participants',
+                allowedIds: kidIds,
+                strictParticipants: true,
+                selectedIds: chosenSet,
+                onSelectOnly: (id) => {
+                  if (!editing) chooseOnly(id);
+                },
+                onToggle: (id) => {
+                  if (!editing) toggleChosen(id);
+                },
+                onShowAll: () => {
+                  if (!editing) setChosen([]);
+                },
+                multiSelect: true,
+              }
+            : undefined
+        }
+      />
+      {visibleFeatures.length > 1 && (
+        <WappToolbar
+          tabs={tabOptions}
+          value={activeTab}
+          ariaLabel={t('titles.timetable')}
+          onChange={(id) => {
+            if (id !== 'timetable') setEditing(false);
+            setSchoolTab(id);
+          }}
+          primary={editing ? timetableAction : null}
+          secondary={
+            !editing && timetableAction ? (
+              <button type="button" className="btn" onClick={timetableAction.onClick}>
+                {timetableAction.label}
               </button>
-            ))}
-          </div>
-        )}
-        {kids.length > 1 && (
-          <nav className="filterbar" aria-label={t('timetable.kids')}>
-            <button className={`chip all ${all ? 'on' : ''}`} aria-pressed={all} onClick={() => setChosen([])} disabled={editing}>
-              {t('common.all')}
-            </button>
-            {kids.map((k) => {
-              const on = chosen.includes(k.id);
-              return (
-                <MemberChip
-                  key={k.id}
-                  member={k}
-                  active={on}
-                  dimmed={!all && !on}
-                  disabled={editing}
-                  onTap={() => chooseOnly(k.id)}
-                  onLongPress={() => toggleChosen(k.id)}
-                />
-              );
-            })}
-          </nav>
-        )}
-        <span className="board-spacer" />
-        {activeTab === 'timetable' &&
-          active &&
-          (editing ? (
-            <button className="btn primary" onClick={() => setEditing(false)}>
-              {t('common.done')}
-            </button>
-          ) : (
-            <button
-              className="btn"
-              onClick={() => {
-                setBrush(subjectsFor(active.timetable!.schoolType, school, paintColor)[0]?.id ?? null);
-                setEditing(true);
-              }}
-            >
-              {t('timetable.edit')}
-            </button>
-          ))}
-      </div>{' '}
+            ) : undefined
+          }
+        />
+      )}
       {activeTab === 'supplies' ? (
         <main className="sx-supplies-stage" data-vt-section>
           <SchoolSuppliesPanel kids={kids} selectedKidId={active?.id} />

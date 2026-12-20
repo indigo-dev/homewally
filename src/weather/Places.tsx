@@ -15,9 +15,29 @@ import {
 } from '../lib/weather';
 import { openAndroidSettings } from '../native/launcher';
 import { t } from '../i18n';
+import './weather.css';
+
+export function PlacesManager({ onAdded }: { onAdded?: () => void }) {
+  const { places, activeId } = useWeatherSettings();
+  return (
+    <div className="wx-places-inline">
+      {places.length > 0 && (
+        <>
+          <ul className="wx-places">
+            {places.map((p, i) => (
+              <PlaceRow key={p.id} place={p} home={i === 0} active={p.id === (activeId ?? places[0]?.id)} />
+            ))}
+          </ul>
+          <p className="wx-hint">{t('weather.homeHint')}</p>
+        </>
+      )}
+      <h3 className="wx-h">{t('weather.addPlace')}</h3>
+      <AddPlace first={places.length === 0} onAdded={onAdded} />
+    </div>
+  );
+}
 
 export function PlacesSheet({ onClose }: { onClose: () => void }) {
-  const { places, activeId } = useWeatherSettings();
   return (
     <Modal onClose={onClose} layerClass="wx-sheet-backdrop" label={t('weather.places')}>
       <div className="wx-sheet">
@@ -27,14 +47,7 @@ export function PlacesSheet({ onClose }: { onClose: () => void }) {
             {t('common.done')}
           </button>
         </div>
-        <ul className="wx-places">
-          {places.map((p, i) => (
-            <PlaceRow key={p.id} place={p} home={i === 0} active={p.id === (activeId ?? places[0]?.id)} />
-          ))}
-        </ul>
-        <p className="wx-hint">{t('weather.homeHint')}</p>
-        <h3 className="wx-h">{t('weather.addPlace')}</h3>
-        <AddPlace onAdded={onClose} />
+        <PlacesManager onAdded={onClose} />
       </div>
     </Modal>
   );

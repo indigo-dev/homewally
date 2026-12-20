@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useTapOrLongPress } from '../lib/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useIsDarkMode, useIsPhone, useTapOrLongPress } from '../lib/hooks';
 import type { Member, ViewMode } from '../types';
 import { fmt, fmtTime } from '../lib/dates';
 import { useMinute } from '../lib/clock';
+import { personSegmentColors } from '../lib/colors';
+import { haptic } from '../lib/haptics';
 import { useStore } from '../store';
-import { Avatar } from './Avatar';
-import { GlyphIcon } from './Icon';
+import { Avatar, AvatarStack } from './Avatar';
+import { GlyphIcon, Icon } from './Icon';
+import { ViewTabs, type ViewTabOption } from './ViewTabs';
 import { t } from '../i18n';
 
 const preloadSettings = () => {
@@ -13,6 +16,26 @@ const preloadSettings = () => {
 };
 
 const VIEWS: ViewMode[] = ['days', 'week', 'month', 'year', 'agenda'];
+
+export type MemberScopeMode = 'household' | 'family' | 'participants' | 'private';
+
+export interface MemberScopeConfig {
+  mode: MemberScopeMode;
+  /** Eligible member IDs for `participants` or `private` mode. */
+  allowedIds?: readonly string[];
+  /** When true, an empty `allowedIds` yields no members instead of falling back to all family members. */
+  strictParticipants?: boolean;
+  /** Optional controlled selection (used by `private` mode or custom participant views). */
+  selectedIds?: ReadonlySet<string>;
+  onSelectOnly?: (id: string) => void;
+  onToggle?: (id: string) => void;
+  onShowAll?: () => void;
+  /** Optional sync-warning badges per member (Calendar). */
+  issues?: Record<string, string>;
+  onIssue?: (message: string) => void;
+  /** Whether multi-select is allowed (defaults to true for family/participants, false for private). */
+  multiSelect?: boolean;
+}
 
 interface Props {
   title: string;
@@ -26,8 +49,10 @@ interface Props {
   onToday: () => void;
   onRefresh: () => void;
   onSettings: () => void;
-  /** person filter – shares the second row with the view switch, so the title gets the first row */
-  filter?: ReactNode;
+  onCreateEvent?: () => void;
+  /** calendar sync issues per member id */
+  memberIssues?: Record<string, string>;
+  onMemberIssue?: (message: string) => void;
   /** today is outside the visible range – when false, "Heute" appears selected like an active tab */
   away?: boolean;
 }
@@ -43,30 +68,48 @@ export function Header({
   onToday,
   onRefresh,
   onSettings,
-  filter,
+  onCreateEvent,
+  memberIssues,
+  onMemberIssue,
   away = false,
 }: Props) {
+  const headerRef = useRef<HTMLElement>(null);
+  const [headerWidth, setHeaderWidth] = useState(0);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const sync = () => setHeaderWidth(el.clientWidth);
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const isDaysActive = view === 'day' || view === 'days';
   const activeDays = view === 'day' ? 1 : multiDays;
-  const activeDaysLabel = t('calendar.nDays', { n: activeDays });
+  const activeTab: ViewMode = isDaysActive ? 'days' : view;
+  const viewOptions: ViewTabOption<ViewMode>[] = VIEWS.map((v) => ({
+    id: v,
+    label: v === 'days' ? t('calendar.nDays', { n: isDaysActive ? activeDays : multiDays }) : t(`calendar.views.${v}`),
+  }));
+
+  const availableForMemberBar = headerWidth > 0 ? Math.max(0, headerWidth - 340) : 0;
+  const addLabel = t('calendar.local.addBtn').replace(/^\+\s*/, '');
 
   return (
     <>
-      <header className="topbar cal-topbar">
+      <header ref={headerRef} className="topbar cal-topbar">
         <div className="topbar-left">
           <Title text={title} subscribeLive={subscribeLiveTitle} />
-          <div className="nav">
-            <button className={`btn ${away ? '' : 'today-active'}`} aria-pressed={!away} onClick={onToday}>
-              {t('common.today')}
-            </button>
-          </div>
         </div>
         <div className="topbar-right">
-          <Clock />
-          <button className={`icon-btn ${loading ? 'spin' : ''}`} onClick={onRefresh} aria-label={t('common.refresh')}>
+          <MemberScopeBar scope={{ mode: 'family', issues: memberIssues, onIssue: onMemberIssue }} availableWidth={availableForMemberBar} />
+          <button type="button" className={`icon-btn ${loading ? 'spin' : ''}`} onClick={onRefresh} aria-label={t('common.refresh')}>
             <GlyphIcon glyph="⟳" name="refresh" />
           </button>
           <button
+            type="button"
             className="icon-btn"
             onPointerEnter={preloadSettings}
             onPointerDown={preloadSettings}
@@ -77,43 +120,46 @@ export function Header({
           </button>
         </div>
       </header>
-      <div className="cal-bar">
-        {filter}
-        <div className="segmented" role="tablist">
-          {VIEWS.map((v) =>
-            v === 'days' && isDaysActive ? (
-              // active 1–6 days tab: − / + change the number of days (1 = single day view)
-              <span key={v} role="tab" aria-selected className="active seg-days">
-                <button
-                  className="seg-step"
-                  onClick={() => onMultiDays(activeDays - 1)}
-                  disabled={activeDays <= 1}
-                  aria-label={t('calendar.fewerDays')}
-                >
-                  −
-                </button>
-                <span>{activeDaysLabel}</span>
-                <button
-                  className="seg-step"
-                  onClick={() => onMultiDays(activeDays + 1)}
-                  disabled={activeDays >= 6}
-                  aria-label={t('calendar.moreDays')}
-                >
-                  +
-                </button>
-              </span>
-            ) : (
+      <div className="wapp-toolbar cal-toolbar">
+        <div className="cal-views-group">
+          <ViewTabs<ViewMode> options={viewOptions} value={activeTab} ariaLabel={t('nav.calendar')} onChange={onView} />
+          {isDaysActive && (
+            <div className="cal-day-stepper" role="group" aria-label={t('calendar.nDays', { n: activeDays })}>
               <button
-                key={v}
                 type="button"
-                role="tab"
-                aria-selected={v === 'days' ? isDaysActive : view === v}
-                className={(v === 'days' ? isDaysActive : view === v) ? 'active' : ''}
-                onClick={() => onView(v)}
+                className="cal-step-btn"
+                onClick={() => onMultiDays(activeDays - 1)}
+                disabled={activeDays <= 1}
+                aria-label={t('calendar.fewerDays')}
               >
-                {v === 'days' ? t('calendar.nDays', { n: multiDays }) : t(`calendar.views.${v}`)}
+                −
               </button>
-            ),
+              <button
+                type="button"
+                className="cal-step-btn"
+                onClick={() => onMultiDays(activeDays + 1)}
+                disabled={activeDays >= 6}
+                aria-label={t('calendar.moreDays')}
+              >
+                +
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="wapp-toolbar-actions">
+          <button type="button" className={`btn cal-today-btn ${away ? '' : 'today-active'}`} aria-pressed={!away} onClick={onToday}>
+            {t('common.today')}
+          </button>
+          {onCreateEvent && (
+            <button
+              type="button"
+              className="btn primary wapp-primary-btn"
+              aria-label={t('calendar.local.newTitle')}
+              onClick={onCreateEvent}
+            >
+              <Icon name="wappPlus" className="wapp-primary-icon" />
+              <span className="wapp-primary-label">{addLabel}</span>
+            </button>
           )}
         </div>
       </div>
@@ -144,7 +190,7 @@ function Title({ text, subscribeLive }: { text: string; subscribeLive?: (fn: (t:
   );
 }
 
-/** Time and date; the only part of the header that changes every minute. */
+/** Time and date; only rendered where explicitly requested (e.g. Calendar legacy header). */
 function Clock() {
   const now = useMinute();
   return (
@@ -155,27 +201,337 @@ function Clock() {
   );
 }
 
-/** Simple header for modules without date navigation (to-dos, ...). */
+/** Single segment inside the integrated tablet person bar (DESIGN_SYSTEM §2). */
+function MemberBarSegment({
+  member,
+  active,
+  darkMode,
+  allowMulti,
+  issue,
+  onIssue,
+  onTap,
+  onLongPress,
+}: {
+  member: Member;
+  active: boolean;
+  darkMode: boolean;
+  allowMulti: boolean;
+  issue?: string;
+  onIssue?: (message: string) => void;
+  onTap: () => void;
+  onLongPress: () => void;
+}) {
+  const press = useTapOrLongPress(onTap, allowMulti ? onLongPress : onTap);
+  const seg = active ? personSegmentColors(member.color, darkMode) : null;
+  return (
+    <span className="member-seg-wrap">
+      <button
+        type="button"
+        className={`member-seg ${active ? 'on' : ''}`}
+        style={seg ? { backgroundColor: seg.bg, color: seg.fg } : undefined}
+        aria-pressed={active}
+        {...press}
+      >
+        <Avatar member={member} size={28} ring={false} />
+        <span className="member-seg-name">{member.name}</span>
+      </button>
+      {issue && onIssue && (
+        <button
+          type="button"
+          className="warn-badge error"
+          title={issue}
+          onClick={() => onIssue(t('calendar.notLoaded', { name: member.name, issue }))}
+        >
+          !
+        </button>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Shared person selector for the Wapp header (DESIGN_SYSTEM §2):
+ * - Tablet: one cohesive integrated bar with solid harmonized person fill & style-accent "Alle".
+ * - Phone or tight width: compact dropdown button with avatar/stack + accessible multi-select menu.
+ */
+export function MemberScopeBar({
+  scope,
+  availableWidth = 0,
+}: {
+  scope: MemberScopeConfig;
+  /** Measured width budget in px inside the topbar (0 = unmeasured). */
+  availableWidth?: number;
+}) {
+  const { members: allMembers, selectedIds: storeSelectedIds, selectOnly, toggleSelected, showAll } = useStore();
+  const isPhone = useIsPhone();
+  const darkMode = useIsDarkMode();
+  const [open, setOpen] = useState(false);
+  const dropRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const barRef = useRef<HTMLElement>(null);
+  const [measuredBar, setMeasuredBar] = useState<{ key: string; width: number } | null>(null);
+
+  const eligibleMembers = useMemo(() => {
+    if (scope.mode === 'household') return [];
+    if (scope.mode === 'family') return allMembers;
+    if (scope.allowedIds && scope.allowedIds.length > 0) {
+      const allowed = new Set(scope.allowedIds);
+      return allMembers.filter((m) => allowed.has(m.id));
+    }
+    return scope.strictParticipants ? [] : allMembers;
+  }, [allMembers, scope.mode, scope.allowedIds, scope.strictParticipants]);
+
+  const eligibleIds = useMemo(() => new Set(eligibleMembers.map((m) => m.id)), [eligibleMembers]);
+  const memberKey = useMemo(() => eligibleMembers.map((m) => `${m.id}:${m.name}`).join('|'), [eligibleMembers]);
+
+  // Resolve active selection scoped to eligible members
+  const rawSelected = scope.selectedIds ?? storeSelectedIds;
+  const activeIds = useMemo(() => {
+    const out = new Set<string>();
+    for (const id of rawSelected) {
+      if (eligibleIds.has(id)) out.add(id);
+    }
+    if (scope.mode !== 'private' && eligibleMembers.length > 1 && out.size === eligibleMembers.length) {
+      return new Set<string>();
+    }
+    return out;
+  }, [rawSelected, eligibleIds, eligibleMembers.length, scope.mode]);
+
+  const all = activeIds.size === 0;
+  const allowMulti = scope.multiSelect ?? scope.mode !== 'private';
+  const picked = useMemo(() => eligibleMembers.filter((m) => activeIds.has(m.id)), [eligibleMembers, activeIds]);
+
+  const handleShowAll = useCallback(() => {
+    haptic('tap');
+    if (scope.onShowAll) scope.onShowAll();
+    else showAll();
+  }, [scope, showAll]);
+
+  const handleSelectOnly = useCallback(
+    (id: string) => {
+      haptic('tap');
+      if (scope.onSelectOnly) scope.onSelectOnly(id);
+      else selectOnly(id);
+    },
+    [scope, selectOnly],
+  );
+
+  const handleToggle = useCallback(
+    (id: string) => {
+      haptic('tap');
+      if (scope.onToggle) scope.onToggle(id);
+      else toggleSelected(id);
+    },
+    [scope, toggleSelected],
+  );
+
+  // Estimate natural bar width, refined with actual DOM measurement whenever rendered in bar mode
+  const estimatedBarWidth = useMemo(() => {
+    if (measuredBar && measuredBar.key === memberKey) return measuredBar.width;
+    return 12 + 86 + eligibleMembers.reduce((sum, m) => sum + 52 + Math.min(18, Math.max(3, m.name.length)) * 8.5, 0);
+  }, [eligibleMembers, memberKey, measuredBar]);
+
+  const useDropdown = isPhone || (availableWidth > 0 && estimatedBarWidth > availableWidth);
+
+  useLayoutEffect(() => {
+    if (!useDropdown && barRef.current) {
+      const w = Math.ceil(barRef.current.scrollWidth);
+      if (w > 0) setMeasuredBar((cur) => (cur && cur.key === memberKey && cur.width === w ? cur : { key: memberKey, width: w }));
+    }
+  }, [useDropdown, memberKey]);
+
+  // Close dropdown on outside pointerdown or Escape (restoring focus to trigger)
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (dropRef.current && !dropRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  if (scope.mode === 'household' || eligibleMembers.length === 0) return null;
+
+  if (!useDropdown) {
+    return (
+      <nav ref={barRef} className="member-bar" aria-label={t('calendar.memberFilter')}>
+        <button type="button" className={`member-seg member-seg-all ${all ? 'on' : ''}`} aria-pressed={all} onClick={handleShowAll}>
+          <Icon name="family" className="member-seg-icon" />
+          <span className="member-seg-name">{t('common.all')}</span>
+        </button>
+        {eligibleMembers.map((m) => (
+          <MemberBarSegment
+            key={m.id}
+            member={m}
+            active={activeIds.has(m.id)}
+            darkMode={darkMode}
+            allowMulti={allowMulti}
+            issue={scope.issues?.[m.id]}
+            onIssue={scope.onIssue}
+            onTap={() => handleSelectOnly(m.id)}
+            onLongPress={() => handleToggle(m.id)}
+          />
+        ))}
+      </nav>
+    );
+  }
+
+  const singlePicked = picked.length === 1 ? picked[0] : null;
+  const singleColors = singlePicked ? personSegmentColors(singlePicked.color, darkMode) : null;
+  const triggerAriaLabel = all
+    ? `${t('nav.memberSelect')}: ${t('common.all')}`
+    : singlePicked
+      ? `${t('nav.memberSelect')}: ${singlePicked.name}`
+      : `${t('nav.memberSelect')}: ${picked.map((m) => m.name).join(', ')}`;
+
+  return (
+    <div ref={dropRef} className={`member-drop ${open ? 'open' : ''}`}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`member-drop-btn ${singlePicked ? 'single' : picked.length > 1 ? 'multi' : ''}`}
+        style={singleColors ? { backgroundColor: singleColors.bg, color: singleColors.fg, borderColor: 'transparent' } : undefined}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={triggerAriaLabel}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {all ? (
+          <>
+            <Icon name="family" className="member-seg-icon" />
+            <span className="member-drop-label">{t('common.all')}</span>
+          </>
+        ) : singlePicked ? (
+          <>
+            <Avatar member={singlePicked} size={24} ring={false} />
+            <span className="member-drop-label">{singlePicked.name}</span>
+          </>
+        ) : (
+          <>
+            <AvatarStack members={picked.slice(0, 3)} size={22} />
+            <span className="member-drop-label">{picked.length}</span>
+          </>
+        )}
+        <Icon name="wappDown" className="member-drop-caret" />
+      </button>
+
+      {open && (
+        <div className="member-drop-menu" role="menu" aria-label={t('calendar.memberFilter')}>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={all}
+            className={`member-drop-item ${all ? 'on' : ''}`}
+            onClick={() => {
+              handleShowAll();
+              setOpen(false);
+              triggerRef.current?.focus();
+            }}
+          >
+            <span className="member-drop-all-icon">
+              <Icon name="family" />
+            </span>
+            <span className="member-drop-item-name">{t('common.all')}</span>
+            {all && <Icon name="wappCheck" className="member-drop-check" />}
+          </button>
+          {eligibleMembers.map((m) => {
+            const active = activeIds.has(m.id);
+            const issue = scope.issues?.[m.id];
+            return (
+              <div key={m.id} className={`member-drop-row ${active ? 'on' : ''}`}>
+                <button
+                  type="button"
+                  role={allowMulti ? 'menuitemcheckbox' : 'menuitemradio'}
+                  aria-checked={active}
+                  className={`member-drop-item ${active ? 'on' : ''}`}
+                  onClick={() => {
+                    handleSelectOnly(m.id);
+                    setOpen(false);
+                    triggerRef.current?.focus();
+                  }}
+                >
+                  <Avatar member={m} size={28} ring={false} />
+                  <span className="member-drop-item-name">{m.name}</span>
+                  {issue && scope.onIssue && <span className="member-drop-warn">!</span>}
+                  {active && !allowMulti && <Icon name="wappCheck" className="member-drop-check" />}
+                </button>
+                {allowMulti && eligibleMembers.length > 1 && (
+                  <button
+                    type="button"
+                    className={`member-drop-multi ${active ? 'on' : ''}`}
+                    aria-pressed={active}
+                    aria-label={t('nav.memberToggleMulti', { name: m.name })}
+                    onClick={() => handleToggle(m.id)}
+                  >
+                    {active && <Icon name="wappCheck" />}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Shared header for Wapps and Dashboard (DESIGN_SYSTEM §2):
+ * Title left · optional integrated person bar (or compact dropdown) · optional single-feature action · settings gear right.
+ * No clock/date repeated in Wapp headers by default.
+ */
 export function ModuleHeader({
   title,
   onSettings,
   actions,
-  clock = true,
+  memberScope,
+  clock = false,
 }: {
   title: ReactNode;
   onSettings: () => void;
   actions?: ReactNode;
+  memberScope?: MemberScopeConfig;
   clock?: boolean;
 }) {
+  const headerRef = useRef<HTMLElement>(null);
+  const [headerWidth, setHeaderWidth] = useState(0);
+
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el || !memberScope || memberScope.mode === 'household') return;
+    const sync = () => setHeaderWidth(el.clientWidth);
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [memberScope]);
+
+  // Reserve room for title + settings button + optional single-feature action + gaps
+  const reserved = 210 + (actions ? 150 : 0) + (clock ? 110 : 0) + 60;
+  const availableForMemberBar = headerWidth > 0 ? Math.max(0, headerWidth - reserved) : 0;
+
   return (
-    <header className="topbar">
+    <header ref={headerRef} className="topbar">
       <div className="topbar-left">
         <h1 className="title">{title}</h1>
       </div>
       <div className="topbar-right">
         {clock && <Clock />}
+        {memberScope && memberScope.mode !== 'household' && <MemberScopeBar scope={memberScope} availableWidth={availableForMemberBar} />}
         {actions}
         <button
+          type="button"
           className="icon-btn"
           onPointerEnter={preloadSettings}
           onPointerDown={preloadSettings}
@@ -189,8 +545,7 @@ export function ModuleHeader({
   );
 }
 
-/** Tap = only this person, long press = add/remove this person to/from the selection. */
-/** Person chip of the filter bars: tap = only this person, long press = add / remove. */
+/** Legacy person chip used by Calendar / unmigrated modules during incremental rollout. */
 export function MemberChip({
   member,
   active,
@@ -224,6 +579,7 @@ export function MemberChip({
   );
 }
 
+/** Legacy horizontal chip filter bar (kept for Calendar / unmigrated modules until migrated to MemberScopeBar). */
 export function MemberFilter({
   issues,
   onIssue,

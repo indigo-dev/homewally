@@ -1,10 +1,12 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { Avatar } from '../components/Avatar';
-import { Icon } from '../components/Icon';
+import { GlyphIcon, Icon } from '../components/Icon';
 import { t } from '../i18n';
 import { exportBackup } from '../lib/backup';
+import { personSegmentColors } from '../lib/colors';
 import { hasLocalSyncedData } from '../lib/familyDomainBridge';
 import { cloudPilot, guestPilot, pilot, regularFamily, usePilot } from '../lib/familyPilot';
+import { useIsDarkMode } from '../lib/hooks';
 import { BUILTIN } from '../lib/shopping';
 import { useStore } from '../store';
 import { Group, Row } from './controls';
@@ -60,6 +62,7 @@ function PrivacySummary({ expandedByDefault = false }: { expandedByDefault?: boo
 export function FamilyConnection() {
   const s = usePilot();
   const { config, members, deviceMemberId, setDeviceMember } = useStore();
+  const dark = useIsDarkMode();
   const [confirmId, setConfirmId] = useState('');
   const [rescan, setRescan] = useState(false);
   const [camera, setCamera] = useState(false);
@@ -585,28 +588,35 @@ export function FamilyConnection() {
               <Group title={t('settings.device.ownerTitle')} note={t('settings.device.ownerHint')}>
                 <div className="set-card">
                   <Row label={t('settings.device.ownerLabel')} hint={t('settings.device.ownerSubhint')}>
-                    <div className="chip-row" role="group" aria-label={t('settings.device.ownerTitle')}>
+                    <div className="chip-row" role="radiogroup" aria-label={t('settings.device.ownerTitle')}>
                       <button
                         type="button"
-                        className={`chip ${deviceMemberId === null ? 'on' : ''}`}
-                        aria-pressed={deviceMemberId === null}
+                        role="radio"
+                        aria-checked={deviceMemberId === null}
+                        className={`chip all ${deviceMemberId === null ? 'on' : ''}`}
                         onClick={() => setDeviceMember(null)}
                       >
-                        🏠 {t('settings.device.ownerAll')}
+                        <GlyphIcon glyph="🏠" name="home" />
+                        <span>{t('settings.device.ownerAll')}</span>
                       </button>
-                      {members.map((m) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className={`chip ${deviceMemberId === m.id ? 'on' : ''}`}
-                          style={{ '--c': m.color } as CSSProperties}
-                          aria-pressed={deviceMemberId === m.id}
-                          onClick={() => setDeviceMember(m.id)}
-                        >
-                          <Avatar member={m} size={22} ring={false} />
-                          {m.name}
-                        </button>
-                      ))}
+                      {members.map((m) => {
+                        const on = deviceMemberId === m.id;
+                        const seg = on ? personSegmentColors(m.color, dark) : null;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            className={`chip ${on ? 'on' : ''}`}
+                            style={seg ? { background: seg.bg, borderColor: seg.bg, color: seg.fg } : undefined}
+                            onClick={() => setDeviceMember(m.id)}
+                          >
+                            <Avatar member={m} size={22} ring={false} />
+                            <span>{m.name}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </Row>
                 </div>

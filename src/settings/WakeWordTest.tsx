@@ -1,6 +1,5 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { GlyphIcon } from '../components/Icon';
-import { Modal, useModalClose } from '../components/Modal';
 import { t } from '../i18n';
 import { uid } from '../lib/id';
 import { openAndroidSettings } from '../native/launcher';
@@ -22,16 +21,22 @@ export function WakeWordTest({ controls }: { controls: WakeWordTestControls }) {
   return (
     <>
       <Row label={t('settings.voice.wakeTest.title')} hint={t(`settings.voice.wakeTest.${hint}`)}>
-        <button type="button" className="btn" disabled={controls.quiet || controls.voiceBusy} onClick={() => setOpen(true)}>
-          {t('settings.voice.wakeTest.start')}
+        <button
+          type="button"
+          className={open ? 'btn primary' : 'btn'}
+          disabled={!open && (controls.quiet || controls.voiceBusy)}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? t('common.done') : t('settings.voice.wakeTest.start')}
         </button>
       </Row>
-      {open && <TestDialog controls={controls} onClose={() => setOpen(false)} />}
+      {open && <TestPanel controls={controls} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function TestDialog({ controls, onClose }: { controls: WakeWordTestControls; onClose: () => void }) {
+function TestPanel({ controls, onClose }: { controls: WakeWordTestControls; onClose: () => void }) {
   const [sessionId] = useState(uid);
   const [status, setStatus] = useState<'starting' | 'ready' | 'failed'>('starting');
   const [hits, setHits] = useState(0);
@@ -81,39 +86,28 @@ function TestDialog({ controls, onClose }: { controls: WakeWordTestControls; onC
 
   const statusKey = quiet ? 'quiet' : startError?.permission ? 'permission' : startError ? 'failed' : status;
   const detected = statusKey === 'ready' && hits > 0;
-  const title = t('settings.voice.wakeTest.title');
   return (
-    <Modal onClose={onClose} label={title}>
-      <div className="modal confirm-dialog wake-word-test">
-        <h2>{title}</h2>
-        <p>{t('settings.voice.wakeTest.instructions')}</p>
-        <div className="wake-word-test-result" data-detected={detected} role="status">
-          <span className="wake-word-test-orb" aria-hidden>
-            <GlyphIcon name="voice" glyph="🎙️" />
-          </span>
-          <div>
-            <strong>{t(`settings.voice.wakeTest.${detected ? 'detected' : statusKey}`)}</strong>
-            <div className="muted">{t('settings.voice.wakeTest.hits', { n: hits })}</div>
-          </div>
+    <div className="wake-word-test-inline">
+      <p className="muted">{t('settings.voice.wakeTest.instructions')}</p>
+      <div className="wake-word-test-result" data-detected={detected} role="status">
+        <span className="wake-word-test-orb" aria-hidden>
+          <GlyphIcon name="voice" glyph="🎙️" />
+        </span>
+        <div>
+          <strong>{t(`settings.voice.wakeTest.${detected ? 'detected' : statusKey}`)}</strong>
+          <div className="muted">{t('settings.voice.wakeTest.hits', { n: hits })}</div>
         </div>
-        <TestActions onClose={onClose} showSettings={!!startError?.permission} />
       </div>
-    </Modal>
-  );
-}
-
-function TestActions({ onClose, showSettings }: { onClose: () => void; showSettings: boolean }) {
-  const close = useModalClose(onClose);
-  return (
-    <div className="modal-actions confirm-actions">
-      {showSettings && (
-        <button type="button" className="btn" onClick={() => void openAndroidSettings('app')}>
-          {t('voice.openAppSettings')}
-        </button>
+      {startError?.permission && (
+        <div className="row-actions">
+          <button type="button" className="btn" onClick={() => void openAndroidSettings('app')}>
+            {t('voice.openAppSettings')}
+          </button>
+          <button type="button" className="btn primary" onClick={onClose}>
+            {t('common.done')}
+          </button>
+        </div>
       )}
-      <button type="button" className="btn primary" onClick={close} autoFocus>
-        {t('common.done')}
-      </button>
     </div>
   );
 }

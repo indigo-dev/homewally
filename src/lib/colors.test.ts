@@ -3,6 +3,7 @@ import {
   colorScheme,
   CONCEPT_ACCENTS,
   contrastInk,
+  contrastRatio,
   DEFAULT_CONCEPT_ACCENT,
   DEFAULT_MINIMUM_ACCENT,
   DEFAULT_ROBOT_ACCENT,
@@ -11,6 +12,8 @@ import {
   painter,
   PALETTE,
   paletteColors,
+  personSegmentColors,
+  relativeLuminance,
   ROBOT_ACCENTS,
   stylePalette,
 } from './colors';
@@ -86,5 +89,24 @@ describe('painter', () => {
   it('caches schemes and painters', () => {
     expect(colorScheme('wally')).toBe(colorScheme('wally'));
     expect(painter(colorScheme('muted'))).toBe(painter(colorScheme('muted')));
+  });
+});
+
+describe('personSegmentColors (DESIGN_SYSTEM §6)', () => {
+  it('computes WCAG relative luminance and contrast ratio accurately', () => {
+    expect(relativeLuminance('#000000')).toBeCloseTo(0, 4);
+    expect(relativeLuminance('#ffffff')).toBeCloseTo(1, 4);
+    expect(contrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 1);
+  });
+
+  it('guarantees >= 4.5:1 WCAG AA contrast for every palette colour in light and dark modes', () => {
+    for (const p of ['vivid', 'muted', 'wally'] as const) {
+      for (const hex of paletteColors(p)) {
+        for (const darkMode of [false, true]) {
+          const { bg, fg } = personSegmentColors(hex, darkMode);
+          expect(contrastRatio(fg, bg), `${p} ${hex} (dark=${darkMode}) -> ${bg}/${fg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
   });
 });

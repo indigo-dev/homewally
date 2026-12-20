@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
+import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay } from '../lib/dates';
@@ -183,41 +184,20 @@ export function PetsModule() {
 
   return (
     <div className="pet-mod">
-      <div className="pet-toolbar">
-        {state.pets.length > 0 && (
-          <div className="segmented" role="tablist" aria-label={t('titles.pets')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'care'}
-              className={view === 'care' ? 'active' : ''}
-              onClick={() => {
-                haptic('tap');
-                setView('care');
-              }}
-            >
-              {t('pets.views.care')}
-              {attentionCount > 0 ? ` · ${attentionCount}` : ''}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'profiles'}
-              className={view === 'profiles' ? 'active' : ''}
-              onClick={() => {
-                haptic('tap');
-                setView('profiles');
-              }}
-            >
-              {t('pets.views.profiles')} · {state.pets.length}
-            </button>
-          </div>
-        )}
-
-        <div style={{ flex: 1 }} />
-
-        <div className="pet-toolbar-actions">
-          {state.logs.length > 0 && (
+      <WappToolbar
+        tabs={
+          state.pets.length > 0
+            ? [
+                { id: 'care', label: `${t('pets.views.care')}${attentionCount > 0 ? ` · ${attentionCount}` : ''}` },
+                { id: 'profiles', label: `${t('pets.views.profiles')} · ${state.pets.length}` },
+              ]
+            : undefined
+        }
+        value={view}
+        ariaLabel={t('titles.pets')}
+        onChange={setView}
+        secondary={
+          state.logs.length > 0 ? (
             <button
               type="button"
               className="btn"
@@ -228,19 +208,17 @@ export function PetsModule() {
             >
               📜 {t('pets.logBtn')}
             </button>
-          )}
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              haptic('tap');
-              setShowWizard(true);
-            }}
-          >
-            {t('pets.addPetBtn')}
-          </button>
-        </div>
-      </div>
+          ) : undefined
+        }
+        primary={{
+          label: t('pets.addPetBtn'),
+          icon: 'wappPlus',
+          onClick: () => {
+            haptic('tap');
+            setShowWizard(true);
+          },
+        }}
+      />
 
       {toast && (
         <OverlayToast

@@ -13,6 +13,34 @@ const PATHS = {
   wappDown: <path d="m6 9 6 6 6-6" />,
   wappMore: <path strokeWidth="3" d="M5 12h.1m6.95 0h.1m6.95 0h.1" />,
   wappGrip: <path strokeWidth="2.75" d="M9 6h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 18h.1m5.9 0h.1" />,
+  home: (
+    <>
+      <path d="M3.5 10.5 12 3.5l8.5 7" />
+      <path d="M5.5 9.5V19.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5" />
+      <path d="M9.5 20.5v-5.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v5.5" />
+    </>
+  ),
+  launcherGrid: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.8" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.8" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.8" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.8" />
+    </>
+  ),
+  wappsGrid: (
+    <>
+      <rect x="3.5" y="3.5" width="4" height="4" rx="1" />
+      <rect x="10" y="3.5" width="4" height="4" rx="1" />
+      <rect x="16.5" y="3.5" width="4" height="4" rx="1" />
+      <rect x="3.5" y="10" width="4" height="4" rx="1" />
+      <rect x="10" y="10" width="4" height="4" rx="1" />
+      <rect x="16.5" y="10" width="4" height="4" rx="1" />
+      <rect x="3.5" y="16.5" width="4" height="4" rx="1" />
+      <rect x="10" y="16.5" width="4" height="4" rx="1" />
+      <rect x="16.5" y="16.5" width="4" height="4" rx="1" />
+    </>
+  ),
   back: <path d="M15 5l-7 7 7 7" />,
   forward: <path d="M9 5l7 7-7 7" />,
   refresh: <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />,
@@ -220,6 +248,12 @@ const PATHS = {
       <circle cx="7.6" cy="11" r="1" />
       <circle cx="10" cy="7.3" r="1" />
       <circle cx="14.6" cy="7.6" r="1" />
+    </>
+  ),
+  templates: (
+    <>
+      <path d="M12 3.5 13.7 8.3 18.5 10l-4.8 1.7L12 16.5l-1.7-4.8L5.5 10l4.8-1.7z" />
+      <path d="M18.5 15.5 19.3 17.7 21.5 18.5l-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" />
     </>
   ),
   view: (

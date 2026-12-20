@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useStore } from '../store';
-import { applyBackup, exportBackup, readBackupFile } from '../lib/backup';
+import { applyBackup, exportBackup, readBackupFile, type BackupPayload } from '../lib/backup';
 import { hasDemoData, loadDemo, removeDemo, resetApp, useDemoSummary, type DemoSummary } from '../lib/demoData';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Group } from './controls';
@@ -9,7 +9,7 @@ import { capabilities } from '../native/platform';
 
 /** what "remove demo data" deletes, one line per area */
 function demoParts(s: DemoSummary): string[] {
-  const parts = (['members', 'todos', 'shopping', 'places', 'photos'] as const)
+  const parts = (['members', 'todos', 'shopping', 'places', 'photos', 'other'] as const)
     .filter((k) => s[k] > 0)
     .map((k) => t(`settings.backup.demoParts.${k}`, { n: s[k] }));
   if (s.settings) parts.push(t('settings.backup.demoParts.settings'));
@@ -21,6 +21,7 @@ export function BackupTab() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [ask, setAsk] = useState<'demo' | 'reset' | null>(null);
+  const [pendingImport, setPendingImport] = useState<{ backup: BackupPayload; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const demo = useDemoSummary();
@@ -31,14 +32,22 @@ export function BackupTab() {
     try {
       const backup = await readBackupFile(f);
       const calendars = t('settings.backup.calendars', { n: backup.config.calendars.length });
-      if (!confirm(t('settings.backup.confirmImport', { n: backup.config.members.length, calendars }))) return;
-      applyBackup(backup, replaceConfig);
-      setMsg({ ok: true, text: t('settings.backup.imported') });
+      setPendingImport({
+        backup,
+        message: t('settings.backup.confirmImport', { n: backup.config.members.length, calendars }),
+      });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
       if (fileRef.current) fileRef.current.value = '';
     }
+  };
+
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    applyBackup(pendingImport.backup, replaceConfig);
+    setPendingImport(null);
+    setMsg({ ok: true, text: t('settings.backup.imported') });
   };
 
   const onRemoveDemo = async () => {
@@ -137,6 +146,16 @@ export function BackupTab() {
         </div>
       </Group>
 
+      {pendingImport && (
+        <ConfirmDialog
+          title={t('settings.backup.import')}
+          confirmLabel={t('settings.backup.import')}
+          onConfirm={confirmImport}
+          onClose={() => setPendingImport(null)}
+        >
+          <p>{pendingImport.message}</p>
+        </ConfirmDialog>
+      )}
       {ask === 'demo' && (
         <ConfirmDialog
           title={t('settings.backup.demoRemoveTitle')}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BirthdayEditor } from '../components/BirthdayEditor';
 import { Modal } from '../components/Modal';
-import { ViewTabs } from '../components/ViewTabs';
+import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import {
   birthdaysInYearByDay,
@@ -86,37 +86,32 @@ export function BirthdaysModule() {
 
   return (
     <div className="bday-mod">
-      <div className="bday-toolbar">
-        {tabOptions.length > 1 && (
-          <ViewTabs<BirthdayFeatureId>
-            options={tabOptions}
-            value={activeView}
-            ariaLabel={t('birthdays.defaultViewLabel')}
-            onChange={setView}
-          />
-        )}
-        <div className="bday-search-wrap">
-          <input
-            type="search"
-            className="bday-search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('birthdays.searchPlaceholder')}
-            aria-label={t('birthdays.searchPlaceholder')}
-          />
-        </div>
-        <div className="bday-toolbar-spacer" />
-        <button
-          type="button"
-          className="btn primary bday-add-btn"
-          onClick={() => {
+      <WappToolbar<BirthdayFeatureId>
+        tabs={tabOptions}
+        value={activeView}
+        ariaLabel={t('birthdays.defaultViewLabel')}
+        onChange={setView}
+        secondary={
+          <div className="bday-search-wrap">
+            <input
+              type="search"
+              className="bday-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('birthdays.searchPlaceholder')}
+              aria-label={t('birthdays.searchPlaceholder')}
+            />
+          </div>
+        }
+        primary={{
+          label: t('calendar.birthdays.addBtn'),
+          icon: 'wappPlus',
+          onClick: () => {
             haptic('tap');
             setEditing({ b: newBirthday(today), isNew: true });
-          }}
-        >
-          {t('calendar.birthdays.addBtn')}
-        </button>
-      </div>
+          },
+        }}
+      />
 
       <div className="bday-scroll">
         {birthdays.length === 0 ? (

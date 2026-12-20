@@ -220,10 +220,13 @@ describe('Wapp stores, order, and registry helpers', () => {
     storeMod.updateMiniAppWidget('study-timer', { metric: '25', unit: 'min', items: [{ text: 'Mathe', meta: '25m' }] });
     expect(storeMod.miniAppWidgetStore.get()['study-timer']).toMatchObject({ metric: '25', unit: 'min' });
 
-    // Older orders can contain the removed navigation shortcut.
-    navMod.moduleOrderStore.restore(['wappStore', 'shopping', 'todos']);
-    expect(navMod.moduleOrderStore.get().slice(0, 3)).toEqual(['shopping', 'todos', 'calendar']);
+    // Older orders can contain the removed navigation shortcut or newly pinned core targets (calendar).
+    navMod.moduleOrderStore.restore(['wappStore', 'shopping', 'todos', 'calendar']);
+    expect(navMod.moduleOrderStore.get().slice(0, 3)).toEqual(['shopping', 'todos', 'timetable']);
     expect(navMod.moduleOrderStore.get()).not.toContain('wappStore');
+    expect(navMod.moduleOrderStore.get()).not.toContain('calendar');
+    expect(navMod.navIndex('dashboard')).toBe(0);
+    expect(navMod.navIndex('calendar')).toBe(1);
 
     // Reordering helper swaps adjacent sortable entries cleanly
     const before = navMod.moduleOrderStore.get().slice(0, 3);

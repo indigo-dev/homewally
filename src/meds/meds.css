@@ -1139,8 +1139,214 @@
     .med-chip-dose,
     .med-stock-grid,
     .med-ring-fg,
-    .med-check {
+    .med-check,
+    .med-box-cell,
+    .med-box-dose {
       transition: none;
+    }
+  }
+
+  /* ---- DESIGN_SYSTEM §8: Signature Daily Pillbox (Tageskassette) ---- */
+  .med-pillbox {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) + 4px);
+    box-shadow: var(--shadow);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .med-pillbox-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .med-pillbox-head h3 {
+    margin: 2px 0 0;
+    font-size: 1.08rem;
+  }
+  .med-pillbox-tray {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+    gap: 10px;
+  }
+  .med-box-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-radius: calc(var(--radius) * 0.9);
+    background: var(--surface-2);
+    border: 1.5px solid var(--line);
+    text-align: left;
+    min-height: 92px;
+    transition:
+      border-color 0.18s ease,
+      background-color 0.18s ease,
+      box-shadow 0.18s ease,
+      transform 0.16s ease;
+  }
+  .med-box-cell.is-next {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  }
+  .med-box-cell.is-open {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 6px 20px -10px color-mix(in srgb, var(--accent) 45%, rgba(0, 0, 0, 0.25));
+  }
+  .med-box-cell.is-closed {
+    background: color-mix(in srgb, var(--ok) 7%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--ok) 35%, var(--line));
+  }
+  .med-box-cell.is-empty {
+    opacity: 0.62;
+  }
+  .med-box-cell:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .med-box-lid {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+  .med-box-slot-ico {
+    font-size: 1rem;
+    line-height: 1;
+  }
+  .med-box-slot-name {
+    font-weight: 750;
+    font-size: 0.9rem;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .med-box-badge {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 750;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .med-box-badge.next {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  .med-box-badge.ok {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #fff;
+  }
+  .med-box-well {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-height: 32px;
+  }
+  /* Neutral backing preserves Role A original pill colours (incl. white/black/bicolor) in both modes */
+  .med-box-pill-plate {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    display: inline-grid;
+    place-items: center;
+  }
+  .med-box-pill-plate.taken {
+    opacity: 0.48;
+  }
+  .med-box-drawer {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .med-box-empty {
+    margin: 4px 0;
+  }
+  .med-box-dose-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .med-box-dose {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    transition:
+      background-color 0.16s ease,
+      border-color 0.16s ease;
+  }
+  .med-box-dose.is-taken {
+    background: color-mix(in srgb, var(--ok) 9%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
+  }
+  .med-box-object-pad {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+  }
+  .med-box-dose-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .med-box-dose-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .med-box-dose-title strong {
+    font-size: 1rem;
+  }
+  .med-box-who {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.82rem;
+    font-weight: 650;
+    color: var(--muted);
+  }
+  .med-box-confirmed-btn {
+    border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+    color: var(--ok);
+    background: var(--surface);
+  }
+  @media (max-width: 640px) {
+    .med-pillbox {
+      padding: 12px;
+    }
+    .med-pillbox-hint {
+      display: none;
+    }
+    .med-box-dose {
+      flex-wrap: wrap;
+    }
+    .med-box-dose > .btn {
+      width: 100%;
     }
   }
 }

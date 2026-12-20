@@ -6,6 +6,9 @@ import { checkProxy, normalizeIcsUrl, proxyOf, testCalendarLink } from '../lib/e
 import { useLocalEvents } from '../lib/localEvents';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ViewTabs } from '../components/ViewTabs';
+import { personSegmentColors } from '../lib/colors';
+import { useIsDarkMode } from '../lib/hooks';
 import { Group, Row, Switch } from './controls';
 import { ViewTab } from './ViewTab';
 import { HolidaysTab } from './HolidaysTab';
@@ -44,19 +47,12 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
 
   return (
     <div className="form">
-      <div className="segmented design-sections" role="tablist" aria-label={t('settings.tabs.calendars')}>
-        {SECTIONS.map((s) => (
-          <button
-            key={s.id}
-            role="tab"
-            aria-selected={section === s.id}
-            className={section === s.id ? 'active' : ''}
-            onClick={() => setSection(s.id)}
-          >
-            {s.label()}
-          </button>
-        ))}
-      </div>
+      <ViewTabs<CalendarSection>
+        options={SECTIONS.map((s) => ({ id: s.id, label: s.label() }))}
+        value={section}
+        ariaLabel={t('settings.tabs.calendars')}
+        onChange={setSection}
+      />
 
       {section === 'view' && <ViewTab />}
       {section === 'holidays' && <HolidaysTab />}
@@ -71,14 +67,16 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
                   label={t('settings.calendars.localEnable')}
                 />
               </Row>
-              <Row
-                label={t('settings.calendars.localStored')}
-                hint={locals.length > 0 ? t('settings.calendars.localCount', { n: locals.length }) : t('settings.calendars.localEmpty')}
-              >
-                <button className="btn danger" disabled={locals.length === 0} onClick={() => setAskClearLocal(true)}>
-                  {t('settings.calendars.localClear')}
-                </button>
-              </Row>
+              {(settings.localCalendarEnabled || locals.length > 0) && (
+                <Row
+                  label={t('settings.calendars.localStored')}
+                  hint={locals.length > 0 ? t('settings.calendars.localCount', { n: locals.length }) : t('settings.calendars.localEmpty')}
+                >
+                  <button className="btn danger" disabled={locals.length === 0} onClick={() => setAskClearLocal(true)}>
+                    {t('settings.calendars.localClear')}
+                  </button>
+                </Row>
+              )}
             </div>
           </Group>
 
@@ -103,7 +101,7 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
               <span>{t('settings.calendars.proxy')}</span>
               <div className="copy-row">
                 <input
-                  style={{ flex: 1, minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px' }}
+                  className="copy-row-input"
                   value={proxy}
                   placeholder="https://homewally-ics-proxy.NAME.workers.dev"
                   onChange={(e) => setProxy(e.target.value)}
@@ -117,7 +115,6 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
               </div>
               <input
                 className="proxy-key"
-                style={{ minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px', marginTop: 8 }}
                 type="password"
                 value={proxyKey}
                 placeholder={t('settings.calendars.keyPlaceholder')}
@@ -249,7 +246,9 @@ function hostOf(url: string): string {
 
 function CalendarRow({ cal }: { cal: CalendarSource }) {
   const { members, patchCalendar, removeCalendar, toggleCalendarMember, settings } = useStore();
+  const dark = useIsDarkMode();
   const [test, setTest] = useState<TestState | null>(null);
+  const [askRemove, setAskRemove] = useState(false);
 
   const run = async () => {
     setTest({ busy: true });
@@ -265,13 +264,7 @@ function CalendarRow({ cal }: { cal: CalendarSource }) {
 
   return (
     <div className={`cal-row ${cal.enabled ? '' : 'disabled'}`}>
-      <input
-        type="checkbox"
-        checked={cal.enabled}
-        onChange={(e) => patchCalendar(cal.id, { enabled: e.target.checked })}
-        aria-label={t('settings.calendars.show')}
-        style={{ width: 22, height: 22, accentColor: 'var(--accent)' }}
-      />
+      <Switch checked={cal.enabled} onChange={(enabled) => patchCalendar(cal.id, { enabled })} label={t('settings.calendars.show')} />
       <div className="cal-name">
         <input
           value={cal.name}
@@ -287,34 +280,48 @@ function CalendarRow({ cal }: { cal: CalendarSource }) {
           {test && !test.busy && <span className={`badge ${test.ok ? 'ok' : 'err'}`}>{test.text}</span>}
         </span>
       </div>
-      <div className="assign" aria-label={t('settings.calendars.people')}>
+      <div className="assign" role="group" aria-label={t('settings.calendars.people')}>
         {members.map((m) => {
           const on = cal.memberIds.includes(m.id);
+          const seg = on ? personSegmentColors(m.color, dark) : null;
           return (
             <button
               key={m.id}
-              className={`assign-btn ${on ? 'on' : ''}`}
+              type="button"
+              className={`chip cal-assign-chip${on ? ' on' : ''}`}
+              style={seg ? { background: seg.bg, borderColor: seg.bg, color: seg.fg } : undefined}
               aria-pressed={on}
               title={on ? t('settings.calendars.unassign', { name: m.name }) : t('settings.calendars.assign', { name: m.name })}
               onClick={() => toggleCalendarMember(cal.id, m.id)}
             >
-              <Avatar member={m} size={34} ring={on} />
+              <Avatar member={m} size={22} ring={false} />
+              <span>{m.name}</span>
             </button>
           );
         })}
         {members.length === 0 && <span className="muted small">{t('settings.calendars.noPeople')}</span>}
       </div>
       <div className="row-actions">
-        <button className="btn" onClick={run} disabled={test?.busy}>
+        <button type="button" className="btn" onClick={run} disabled={test?.busy}>
           {t('settings.calendars.test')}
         </button>
-        <button
-          className="btn danger"
-          onClick={() => confirm(t('settings.calendars.confirmRemove', { name: cal.name })) && removeCalendar(cal.id)}
-        >
+        <button type="button" className="btn danger" aria-label={t('common.remove')} onClick={() => setAskRemove(true)}>
           ✕
         </button>
       </div>
+      {askRemove && (
+        <ConfirmDialog
+          title={t('common.remove')}
+          confirmLabel={t('common.remove')}
+          onConfirm={() => {
+            removeCalendar(cal.id);
+            setAskRemove(false);
+          }}
+          onClose={() => setAskRemove(false)}
+        >
+          <p>{t('settings.calendars.confirmRemove', { name: cal.name })}</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

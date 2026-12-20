@@ -5,6 +5,7 @@ import { onGameRequest } from '../lib/gamesNav';
 import { softly } from '../lib/transition';
 import { useStore } from '../store';
 import { Avatar } from '../components/Avatar';
+import { ModuleHeader } from '../components/Header';
 import { GlyphIcon } from '../components/Icon';
 import { Minefield } from './Minefield';
 import { TilePairs } from './TilePairs';
@@ -25,6 +26,7 @@ import {
   addPlaySeconds,
   clockTime,
   gate,
+  setPlayer,
   useGamesSettings,
   usePlayedToday,
   usePlayer,
@@ -126,22 +128,27 @@ export function GamesModule({ onOpenSettings }: { onOpenSettings?: () => void })
     return () => window.clearInterval(id);
   }, [game, open.open]);
 
+  const selectedPlayerSet = useMemo(() => (player !== GUEST ? new Set([player]) : new Set<string>()), [player]);
+
   if (!open.open) {
     return (
-      <main className="view games-locked">
-        <div className="games-locked-box">
-          <span className="games-locked-icon" aria-hidden>
-            {open.reason === 'hours' ? '🌙' : '⏳'}
-          </span>
-          <h2>{open.reason === 'hours' ? t('games.locked.hours', { from: cfg.from, to: cfg.to }) : t('games.locked.time')}</h2>
-          <p className="muted">{open.reason === 'hours' ? t('games.locked.hoursHint') : t('games.locked.timeHint')}</p>
-          {onOpenSettings && (
-            <button className="btn" onClick={onOpenSettings}>
-              <GlyphIcon glyph="⚙" name="gear" /> {t('games.settings')}
-            </button>
-          )}
-        </div>
-      </main>
+      <>
+        {onOpenSettings && <ModuleHeader title={t('titles.games')} onSettings={onOpenSettings} />}
+        <main className="view games-locked">
+          <div className="games-locked-box">
+            <span className="games-locked-icon" aria-hidden>
+              {open.reason === 'hours' ? '🌙' : '⏳'}
+            </span>
+            <h2>{open.reason === 'hours' ? t('games.locked.hours', { from: cfg.from, to: cfg.to }) : t('games.locked.time')}</h2>
+            <p className="muted">{open.reason === 'hours' ? t('games.locked.hoursHint') : t('games.locked.timeHint')}</p>
+            {onOpenSettings && (
+              <button className="btn" onClick={onOpenSettings}>
+                <GlyphIcon glyph="⚙" name="gear" /> {t('games.settings')}
+              </button>
+            )}
+          </div>
+        </main>
+      </>
     );
   }
 
@@ -167,155 +174,174 @@ export function GamesModule({ onOpenSettings }: { onOpenSettings?: () => void })
   const topCrowns = lb.ranking[0]?.crowns ?? 0;
 
   return (
-    <main className="view games-view" data-vt-section>
-      <div className="games-hs-scroll">
-        <div className={`games-hs-split ${lb.ranking.length > 0 ? 'has-side' : ''}`}>
-          {/* Section 1: Games in absolute focus */}
-          <section className="games-hs-picker-sec">
-            <div className="games-hs-sec-head games-sec-head-main">
-              <h2>🎮 {t('nav.games')}</h2>
-              <span className="muted small">{t('games.pick')}</span>
-              {open.minutesLeft !== null && (
-                <span className="game-stat muted games-time-left">{t('games.left', { n: open.minutesLeft })}</span>
-              )}
-            </div>
-
-            <div className="games-grid">
-              {GAMES.map((g) => {
-                const standing = leaderByGame.get(g.id);
-                const myBest = g.record(records, player);
-                const isLeading = standing?.leaders.some((l) => l.playerId === player);
-                return (
-                  <button key={g.id} className={`game-card game-card-${g.id}`} onClick={() => startGame(g.id)}>
-                    <span className={`game-art art-${g.id}`} aria-hidden>
-                      <GameArt id={g.id} />
-                    </span>
-                    <span className="game-card-name">{t(`games.${g.id}.name`)}</span>
-                    <span className="game-card-note">{t(`games.${g.id}.note`)}</span>
-                    <div className="game-card-foot">
-                      <span className="game-card-best">{myBest ?? t('games.noBest')}</span>
-                      {standing && (
-                        <span className={`game-card-crown ${isLeading ? 'me' : ''}`}>
-                          👑{' '}
-                          {isLeading
-                            ? t('games.highscores.youLead')
-                            : `${standing.leader.name} · ${formatRecordValue(standing.spec.format, standing.leader.value)}`}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Section 2: Overall Family Ranking (right sidebar on large screens, stacked on small screens) */}
-          {lb.ranking.length > 0 && (
-            <aside className="games-hs-overall games-hs-side" aria-label={t('games.highscores.overall')}>
-              <div className="games-hs-sec-head">
-                <h3>👑 {t('games.highscores.overall')}</h3>
-                <span className="muted small">{t('games.highscores.overallHint')}</span>
+    <>
+      {onOpenSettings && (
+        <ModuleHeader
+          title={t('titles.games')}
+          onSettings={onOpenSettings}
+          memberScope={
+            members.length > 0
+              ? {
+                  mode: 'family',
+                  selectedIds: selectedPlayerSet,
+                  onSelectOnly: (id) => setPlayer(id === player ? GUEST : id),
+                  onShowAll: () => setPlayer(GUEST),
+                  multiSelect: false,
+                }
+              : undefined
+          }
+        />
+      )}
+      <main className="view games-view" data-vt-section>
+        <div className="games-hs-scroll">
+          <div className={`games-hs-split ${lb.ranking.length > 0 ? 'has-side' : ''}`}>
+            {/* Section 1: Games in absolute focus */}
+            <section className="games-hs-picker-sec">
+              <div className="games-hs-sec-head games-sec-head-main">
+                <h2>🎮 {t('nav.games')}</h2>
+                <span className="muted small">{t('games.pick')}</span>
+                {open.minutesLeft !== null && (
+                  <span className="game-stat muted games-time-left">{t('games.left', { n: open.minutesLeft })}</span>
+                )}
               </div>
-              <div className="games-hs-podium">
-                {lb.ranking.map((r, idx) => {
-                  const gap = topCrowns - r.crowns;
-                  const isMe = r.playerId === player;
+
+              <div className="games-grid">
+                {GAMES.map((g) => {
+                  const standing = leaderByGame.get(g.id);
+                  const myBest = g.record(records, player);
+                  const isLeading = standing?.leaders.some((l) => l.playerId === player);
                   return (
-                    <div key={r.playerId} className={`games-hs-rank-card ${idx === 0 ? 'top' : ''}`}>
-                      <span className="games-hs-pos">{MEDALS[idx] ?? `${idx + 1}.`}</span>
-                      {r.member ? (
-                        <Avatar member={r.member} size={38} ring={false} />
-                      ) : (
-                        <span className="games-hs-guest" aria-hidden>
-                          👤
-                        </span>
-                      )}
-                      <div className="games-hs-rank-info">
-                        <div className="games-hs-name-row">
-                          <strong>{r.name}</strong>
-                          {isMe && <span className="games-hs-you">{t('games.highscores.you')}</span>}
-                        </div>
-                        <span className="muted small">
-                          {idx === 0
-                            ? t('games.highscores.leaderBadge')
-                            : gap === 0
-                              ? t('games.highscores.tiedTop')
-                              : t('games.highscores.crownsBehind', { n: gap })}
-                        </span>
+                    <button key={g.id} className={`game-card game-card-${g.id}`} onClick={() => startGame(g.id)}>
+                      <span className={`game-art art-${g.id}`} aria-hidden>
+                        <GameArt id={g.id} />
+                      </span>
+                      <span className="game-card-name">{t(`games.${g.id}.name`)}</span>
+                      <span className="game-card-note">{t(`games.${g.id}.note`)}</span>
+                      <div className="game-card-foot">
+                        <span className="game-card-best">{myBest ?? t('games.noBest')}</span>
+                        {standing && (
+                          <span className={`game-card-crown ${isLeading ? 'me' : ''}`}>
+                            👑{' '}
+                            {isLeading
+                              ? t('games.highscores.youLead')
+                              : `${standing.leader.name} · ${formatRecordValue(standing.spec.format, standing.leader.value)}`}
+                          </span>
+                        )}
                       </div>
-                      <div className="games-hs-rank-score">
-                        <strong>👑 {r.crowns}</strong>
-                        <span className="muted small">{t('games.highscores.playedCount', { n: r.boardsPlayed })}</span>
-                      </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
-            </aside>
+            </section>
+
+            {/* Section 2: Overall Family Ranking (right sidebar on large screens, stacked on small screens) */}
+            {lb.ranking.length > 0 && (
+              <aside className="games-hs-overall games-hs-side" aria-label={t('games.highscores.overall')}>
+                <div className="games-hs-sec-head">
+                  <h3>👑 {t('games.highscores.overall')}</h3>
+                  <span className="muted small">{t('games.highscores.overallHint')}</span>
+                </div>
+                <div className="games-hs-podium">
+                  {lb.ranking.map((r, idx) => {
+                    const gap = topCrowns - r.crowns;
+                    const isMe = r.playerId === player;
+                    return (
+                      <div key={r.playerId} className={`games-hs-rank-card ${idx === 0 ? 'top' : ''}`}>
+                        <span className="games-hs-pos">{MEDALS[idx] ?? `${idx + 1}.`}</span>
+                        {r.member ? (
+                          <Avatar member={r.member} size={38} ring={false} />
+                        ) : (
+                          <span className="games-hs-guest" aria-hidden>
+                            👤
+                          </span>
+                        )}
+                        <div className="games-hs-rank-info">
+                          <div className="games-hs-name-row">
+                            <strong>{r.name}</strong>
+                            {isMe && <span className="games-hs-you">{t('games.highscores.you')}</span>}
+                          </div>
+                          <span className="muted small">
+                            {idx === 0
+                              ? t('games.highscores.leaderBadge')
+                              : gap === 0
+                                ? t('games.highscores.tiedTop')
+                                : t('games.highscores.crownsBehind', { n: gap })}
+                          </span>
+                        </div>
+                        <div className="games-hs-rank-score">
+                          <strong>👑 {r.crowns}</strong>
+                          <span className="muted small">{t('games.highscores.playedCount', { n: r.boardsPlayed })}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </aside>
+            )}
+          </div>
+
+          {/* Section 3: Highscores by Game (no filter bar) */}
+          {lb.boards.length > 0 && (
+            <section className="games-hs-games-sec">
+              <div className="games-hs-sec-head">
+                <h3>🏅 {t('games.highscores.byGame')}</h3>
+                <span className="muted small">{t('games.highscores.byGameHint')}</span>
+              </div>
+              <div className="games-hs-boards">
+                {lb.boards.map((b) => {
+                  const bestVal = b.leader.value;
+                  return (
+                    <section key={b.spec.key} className="games-hs-board">
+                      <div className="games-hs-board-head">
+                        <span className="games-hs-board-icon" aria-hidden>
+                          {b.spec.icon}
+                        </span>
+                        <h4>{b.spec.label()}</h4>
+                        <button className="btn small games-hs-play" onClick={() => startGame(b.spec.gameId)}>
+                          {t('games.highscores.challenge')}
+                        </button>
+                      </div>
+                      <ol className="games-hs-entries">
+                        {b.entries.map((e, i) => {
+                          const diff = Math.abs(e.value - bestVal);
+                          const isLeader = e.value === bestVal;
+                          const isMe = e.playerId === player;
+                          const gapStr =
+                            !isLeader && diff > 0
+                              ? b.spec.format === 'time'
+                                ? `+${clockTime(diff)}`
+                                : b.spec.format === 'strokes'
+                                  ? `+${diff}`
+                                  : `−${diff.toLocaleString(locale())}`
+                              : null;
+                          return (
+                            <li key={e.playerId} className={`games-hs-entry ${isLeader ? 'lead' : ''}`}>
+                              <span className="games-hs-entry-pos">{MEDALS[i] ?? `${i + 1}.`}</span>
+                              {e.member ? (
+                                <Avatar member={e.member} size={28} ring={false} />
+                              ) : (
+                                <span className="games-hs-guest sm" aria-hidden>
+                                  👤
+                                </span>
+                              )}
+                              <span className="games-hs-entry-name">
+                                {e.name}
+                                {isMe && <span className="games-hs-you sm">{t('games.highscores.you')}</span>}
+                              </span>
+                              {gapStr && <span className="games-hs-entry-gap muted">{gapStr}</span>}
+                              <strong className="games-hs-entry-val">{formatRecordValue(b.spec.format, e.value)}</strong>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </section>
+                  );
+                })}
+              </div>
+            </section>
           )}
         </div>
-
-        {/* Section 3: Highscores by Game (no filter bar) */}
-        {lb.boards.length > 0 && (
-          <section className="games-hs-games-sec">
-            <div className="games-hs-sec-head">
-              <h3>🏅 {t('games.highscores.byGame')}</h3>
-              <span className="muted small">{t('games.highscores.byGameHint')}</span>
-            </div>
-            <div className="games-hs-boards">
-              {lb.boards.map((b) => {
-                const bestVal = b.leader.value;
-                return (
-                  <section key={b.spec.key} className="games-hs-board">
-                    <div className="games-hs-board-head">
-                      <span className="games-hs-board-icon" aria-hidden>
-                        {b.spec.icon}
-                      </span>
-                      <h4>{b.spec.label()}</h4>
-                      <button className="btn small games-hs-play" onClick={() => startGame(b.spec.gameId)}>
-                        {t('games.highscores.challenge')}
-                      </button>
-                    </div>
-                    <ol className="games-hs-entries">
-                      {b.entries.map((e, i) => {
-                        const diff = Math.abs(e.value - bestVal);
-                        const isLeader = e.value === bestVal;
-                        const isMe = e.playerId === player;
-                        const gapStr =
-                          !isLeader && diff > 0
-                            ? b.spec.format === 'time'
-                              ? `+${clockTime(diff)}`
-                              : b.spec.format === 'strokes'
-                                ? `+${diff}`
-                                : `−${diff.toLocaleString(locale())}`
-                            : null;
-                        return (
-                          <li key={e.playerId} className={`games-hs-entry ${isLeader ? 'lead' : ''}`}>
-                            <span className="games-hs-entry-pos">{MEDALS[i] ?? `${i + 1}.`}</span>
-                            {e.member ? (
-                              <Avatar member={e.member} size={28} ring={false} />
-                            ) : (
-                              <span className="games-hs-guest sm" aria-hidden>
-                                👤
-                              </span>
-                            )}
-                            <span className="games-hs-entry-name">
-                              {e.name}
-                              {isMe && <span className="games-hs-you sm">{t('games.highscores.you')}</span>}
-                            </span>
-                            {gapStr && <span className="games-hs-entry-gap muted">{gapStr}</span>}
-                            <strong className="games-hs-entry-val">{formatRecordValue(b.spec.format, e.value)}</strong>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </section>
-                );
-              })}
-            </div>
-          </section>
-        )}
-      </div>
-    </main>
+      </main>
+    </>
   );
 }

@@ -28,19 +28,32 @@ export function CycleWidget({ size }: WidgetProps) {
 function CycleLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
   const { logs, settings } = useCycle();
-  const { memberById, deviceMemberId } = useStore();
+  const { members, memberById, deviceMemberId } = useStore();
   const miniApps = useMiniApps();
   const now = useToday();
   const allowed = miniApps.builtInMembers?.cycle;
+  const eligibleMembers = allowed && allowed.length > 0 ? members.filter((m) => allowed.includes(m.id)) : members;
   const allowSet = allowed && allowed.length > 0 ? new Set(allowed) : null;
   const allowedLogs = allowSet ? logs.filter((l) => l.memberId && allowSet.has(l.memberId)) : logs;
   const preferredOwner = deviceMemberId && (!allowSet || allowSet.has(deviceMemberId)) ? deviceMemberId : undefined;
+  // On a shared family tablet without a dedicated device owner, stay discrete when multiple profiles exist.
+  const sharedNeutral = !preferredOwner && eligibleMembers.length > 1;
   const primaryMemberId =
     preferredOwner ??
     (allowSet ? (allowedLogs[0]?.memberId ?? allowed?.[0]) : allowedLogs.some((l) => !l.memberId) ? undefined : allowedLogs[0]?.memberId);
   const scoped = filterCycleLogs(allowedLogs, primaryMemberId);
   const member = primaryMemberId ? memberById.get(primaryMemberId) : undefined;
-  return <CycleView size={size} logs={scoped} settings={settings} now={now} member={member} onOpen={() => openModule('cycle')} />;
+  return (
+    <CycleView
+      size={size}
+      logs={scoped}
+      settings={settings}
+      now={now}
+      member={member}
+      neutralDiscrete={settings.discreetMode || sharedNeutral}
+      onOpen={() => openModule('cycle')}
+    />
+  );
 }
 
 function CycleView({
@@ -49,6 +62,7 @@ function CycleView({
   settings,
   now,
   member,
+  neutralDiscrete = false,
   onOpen,
 }: {
   size: WidgetProps['size'];
@@ -56,8 +70,22 @@ function CycleView({
   settings: CycleSettings;
   now: Date;
   member?: Member;
+  neutralDiscrete?: boolean;
   onOpen: () => void;
 }) {
+  // Neutral access in discreet mode or shared multi-profile wall tablets (DESIGN_SYSTEM §2 & §8)
+  if (neutralDiscrete) {
+    return (
+      <div className={`w-cyc ${size}`} style={{ '--cyc-c': 'var(--accent)' } as CSSProperties}>
+        <Head icon="🌸" iconName="cycle" title={t('nav.cycle')} />
+        <div className="w-cyc-body w-cyc-linear">
+          <strong>{t('cycle.discreetActive')}</strong>
+          <span className="muted small">{t('miniApps.widgetEmpty')}</span>
+        </div>
+      </div>
+    );
+  }
+
   const summary = analyzeCycle(logs, settings, now);
 
   if (!summary.currentDay) {
@@ -80,14 +108,10 @@ function CycleView({
           ? t('common.tomorrow')
           : t('dashboard.inDays', { n: summary.daysUntilNextPeriod });
 
-  const phaseColor = settings.discreetMode || !summary.phase ? 'var(--accent)' : PHASE_COLORS[summary.phase];
+  const phaseColor = !summary.phase ? 'var(--accent)' : PHASE_COLORS[summary.phase];
   const cycleLen = Math.max(1, summary.avgCycleLength || settings.defaultCycleLength || 28);
   const progressPct = Math.min(100, Math.max(4, Math.round((summary.currentDay / cycleLen) * 100)));
-  const phaseLabel = settings.discreetMode
-    ? t('cycle.discreetActive')
-    : summary.phase
-      ? t(`cycle.phases.${summary.phase}`)
-      : t('titles.cycle');
+  const phaseLabel = summary.phase ? t(`cycle.phases.${summary.phase}`) : t('titles.cycle');
 
   if (size === 's') {
     return (
@@ -111,12 +135,7 @@ function CycleView({
 
   return (
     <div className={`w-cyc ${size}`} style={{ '--cyc-c': phaseColor } as CSSProperties}>
-      <Head
-        icon="🌸"
-        iconName="cycle"
-        title={t('nav.cycle')}
-        meta={settings.discreetMode ? `🌸 ${summary.currentDay}` : `${t('cycle.cycleDayLabel')} ${summary.currentDay}`}
-      />
+      <Head icon="🌸" iconName="cycle" title={t('nav.cycle')} meta={`${t('cycle.cycleDayLabel')} ${summary.currentDay}`} />
       <div className="w-cyc-body">
         <div className="w-cyc-stat-box">
           <strong className="w-cyc-day-num">
@@ -137,7 +156,7 @@ function CycleView({
           )}
           <strong>{phaseLabel}</strong>
           <span className="muted small">
-            {settings.discreetMode ? t('cycle.discreetNext') : t('cycle.nextPeriod')}: {nextText}
+            {t('cycle.nextPeriod')}: {nextText}
           </span>
           {size === 'l' && <span className="muted small">{todayLogged ? `✓ ${t('cycle.todayLogged')}` : t('cycle.tapToLog')}</span>}
         </div>

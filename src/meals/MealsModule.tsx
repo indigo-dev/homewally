@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { OverlayToast } from '../components/OverlayToast';
+import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
@@ -333,32 +334,16 @@ export function MealsModule() {
 
   return (
     <div className="meal-mod">
-      <div className="meal-toolbar">
-        <div className="segmented" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'week'}
-            className={tab === 'week' ? 'active' : ''}
-            onClick={() => setTab('week')}
-          >
-            {t('meals.tabWeek')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'recipes'}
-            className={tab === 'recipes' ? 'active' : ''}
-            onClick={() => setTab('recipes')}
-          >
-            {t('meals.tabRecipes')} ({recipes.length})
-          </button>
-        </div>
-
-        <div style={{ flex: 1 }} />
-
-        {tab === 'week' && (
-          <>
+      <WappToolbar<MealsTab>
+        tabs={[
+          { id: 'week', label: t('meals.tabWeek') },
+          { id: 'recipes', label: `${t('meals.tabRecipes')} (${recipes.length})` },
+        ]}
+        value={tab}
+        ariaLabel={t('titles.meals')}
+        onChange={setTab}
+        secondary={
+          tab === 'week' ? (
             <button
               type="button"
               className="btn"
@@ -371,27 +356,27 @@ export function MealsModule() {
             >
               🎲 {t('meals.fillWeekBtn')}
             </button>
-            {hasShopping && weekIngredients.length > 0 && (
-              <button type="button" className="btn primary" onClick={sendWeekToShopping}>
-                🛒 {t('meals.shopWeekBtn', { n: weekIngredients.length })}
-              </button>
-            )}
-          </>
-        )}
-
-        {tab === 'recipes' && (
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              haptic('tap');
-              setEditing({ recipe: newRecipe(), isNew: true });
-            }}
-          >
-            {t('meals.addRecipeBtn')}
-          </button>
-        )}
-      </div>
+          ) : undefined
+        }
+        primary={
+          tab === 'week'
+            ? hasShopping && weekIngredients.length > 0
+              ? {
+                  label: t('meals.shopWeekBtn', { n: weekIngredients.length }),
+                  icon: 'shopping',
+                  onClick: sendWeekToShopping,
+                }
+              : null
+            : {
+                label: t('meals.addRecipeBtn'),
+                icon: 'wappPlus',
+                onClick: () => {
+                  haptic('tap');
+                  setEditing({ recipe: newRecipe(), isNew: true });
+                },
+              }
+        }
+      />
 
       {toast && (
         <OverlayToast tone="ok" onClose={() => setToast(null)}>

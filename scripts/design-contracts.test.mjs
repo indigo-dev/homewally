@@ -232,4 +232,56 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       expect(css, `${cssRel} missing padding on ${bodySel}`).toMatch(new RegExp(`${bodySel.replace('.', '\\.')}\\s*\\{[^}]*padding:`));
     }
   });
+
+  it('enforces DESIGN_SYSTEM §2 & §6 shared frame guardrails (unified accent, pinned core, opaque mobile sheet, Shopping exception)', () => {
+    const wallyCss = readFileSync(join(process.cwd(), 'src', 'wally.css'), 'utf8');
+    expect(wallyCss).not.toMatch(/\.shell\[data-module='[^']+'\]/);
+    expect(wallyCss).not.toMatch(/\.module-btn\[data-module='(?:calendar|todos|shopping|weather|timetable)'\]/);
+    expect(wallyCss).not.toMatch(/\.dw\.dw-(?:events|todos|shopping|weather)/);
+
+    const headerTsx = readFileSync(join(process.cwd(), 'src', 'components', 'Header.tsx'), 'utf8');
+    expect(headerTsx).toMatch(/clock\s*=\s*false/);
+    expect(headerTsx).toContain('MemberScopeBar');
+
+    const navTsx = readFileSync(join(process.cwd(), 'src', 'components', 'ModuleNav.tsx'), 'utf8');
+    expect(navTsx).toContain("id === 'calendar'");
+    expect(navTsx).toContain('module-nav-phone');
+    expect(navTsx).toContain('wapps-sheet');
+
+    const stylesCss = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8');
+    expect(stylesCss).toMatch(/\.member-drop-menu\s*\{[^}]*--sheet/);
+    expect(stylesCss).toMatch(/\.wapps-sheet\s*\{[^}]*--sheet/);
+
+    // Shopping exception: keeps its dedicated workspace & mobile List/Pantry segmented switcher
+    const shoppingTsx = readFileSync(join(process.cwd(), 'src', 'shopping', 'ShoppingModule.tsx'), 'utf8');
+    expect(shoppingTsx).toContain('segmented');
+  });
+
+  it('keeps Settings free of native confirm(), stacked weather/wakeword modals, and hardcoded switch colors', () => {
+    const settingsDir = join(process.cwd(), 'src', 'settings');
+    const files = [
+      ...readdirSync(settingsDir)
+        .filter((f) => f.endsWith('.tsx'))
+        .map((f) => join(settingsDir, f)),
+      join(process.cwd(), 'src', 'timetable', 'TimetableSettingsModal.tsx'),
+    ];
+    for (const file of files) {
+      const src = readFileSync(file, 'utf8');
+      expect(src, `${file} must use <ConfirmDialog /> instead of native confirm()`).not.toMatch(/\bconfirm\s*\(/);
+    }
+
+    const miniSettings = readFileSync(join(settingsDir, 'MiniAppSettingsTab.tsx'), 'utf8');
+    expect(miniSettings).not.toContain('<PlacesSheet');
+    expect(miniSettings).toContain('<PlacesManager');
+
+    const wakeTest = readFileSync(join(settingsDir, 'WakeWordTest.tsx'), 'utf8');
+    expect(wakeTest).not.toContain('<Modal');
+
+    const stylesCss = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8');
+    expect(stylesCss).toMatch(/\.switch input:checked \+ \.switch-track\s*\{\s*background:\s*var\(--ok/);
+
+    const featCss = readFileSync(join(settingsDir, 'feature-order.css'), 'utf8');
+    expect(featCss).toMatch(/\.feat-order-grip\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
+    expect(featCss).toMatch(/\.feat-order-step\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
+  });
 });

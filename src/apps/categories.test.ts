@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { appsSettingsStore, categorizeApp, groupAppsByCategory, updateAppsSettings } from './categories';
+import {
+  appsSettingsStore,
+  appsViewOrderOf,
+  categorizeApp,
+  groupAppsByCategory,
+  moveAppsViewInOrder,
+  moveAppsViewToIndex,
+  updateAppsSettings,
+} from './categories';
 
 describe('Android app categorization', () => {
   it('prefers native Android ApplicationInfo categories when present', () => {
@@ -35,5 +43,16 @@ describe('Android app categorization', () => {
     expect(appsSettingsStore.get().defaultView).toBe('categories');
     appsSettingsStore.restore({ defaultView: 'invalid' });
     expect(appsSettingsStore.get().defaultView).toBe('all');
+  });
+
+  it('derives and reorders Android drawer views so the first entry is the start view', () => {
+    appsSettingsStore.restore({});
+    expect(appsViewOrderOf(appsSettingsStore.get())).toEqual(['all', 'categories']);
+    moveAppsViewInOrder('categories', -1);
+    expect(appsSettingsStore.get().defaultView).toBe('categories');
+    expect(appsViewOrderOf(appsSettingsStore.get())).toEqual(['categories', 'all']);
+    moveAppsViewToIndex('all', 0);
+    expect(appsSettingsStore.get().defaultView).toBe('all');
+    expect(appsViewOrderOf(appsSettingsStore.get())).toEqual(['all', 'categories']);
   });
 });

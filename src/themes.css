@@ -1993,6 +1993,45 @@
     font-family: 'IBM Plex Mono', ui-monospace, monospace;
     border-radius: 4px;
   }
+
+  /* Shared frame refinements for glass, minimal, robot and minimum styles */
+  [data-style='clear'] .member-drop-menu,
+  [data-style='flow'] .member-drop-menu,
+  [data-style='aurora'] .member-drop-menu,
+  [data-style='clear'] .wapps-sheet,
+  [data-style='flow'] .wapps-sheet,
+  [data-style='aurora'] .wapps-sheet {
+    background: var(--sheet);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  [data-style='clear'] .phone-nav-btn {
+    border-radius: 999px;
+  }
+  [data-style='minimum'] .vtabs,
+  [data-style='minimum'] .vtabs-thumb {
+    border-radius: 999px;
+  }
+  [data-style='minimum'] .vtabs-btn,
+  [data-style='minimum'] .phone-nav-label {
+    font-family: var(--mono);
+  }
+  [data-style='robot'] .vtabs {
+    border-radius: 10px;
+  }
+  [data-style='robot'] .vtabs-thumb {
+    border-radius: 7px;
+  }
+  @media (max-width: 640px) {
+    [data-style='minimum'] .vtabs,
+    [data-style='robot'] .vtabs {
+      border-radius: 0;
+    }
+    [data-style='minimum'] .vtabs-thumb,
+    [data-style='robot'] .vtabs-thumb {
+      border-radius: 999px;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     [data-style='robot'] .btn,
     [data-style='robot'] .icon-btn,

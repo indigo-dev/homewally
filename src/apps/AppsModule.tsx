@@ -18,7 +18,14 @@ import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
 import { ViewTabs } from '../components/ViewTabs';
-import { groupAppsByCategory, updateAppsSettings, useAppsSettings, type AppCategoryId, type AppsViewMode } from './categories';
+import {
+  appsViewOrderOf,
+  groupAppsByCategory,
+  updateAppsSettings,
+  useAppsSettings,
+  type AppCategoryId,
+  type AppsViewMode,
+} from './categories';
 import { DeviceInfoModal } from './DeviceInfoModal';
 import './apps.css';
 import { t, locale } from '../i18n';
@@ -229,12 +236,12 @@ export function AppsModule() {
       <div className="apps-bar">
         <div className="apps-bar-left">
           <ViewTabs<AppsViewMode>
-            options={[
-              { id: 'all', label: t('apps.tabAll') },
-              { id: 'categories', label: t('apps.tabCategories') },
-            ]}
+            options={appsViewOrderOf(appsSettings).map((id) => ({
+              id,
+              label: id === 'all' ? t('apps.tabAll') : t('apps.tabCategories'),
+            }))}
             value={viewMode}
-            ariaLabel={t('apps.defaultViewTitle')}
+            ariaLabel={t('apps.viewSectionTitle')}
             onChange={setViewMode}
           />
         </div>

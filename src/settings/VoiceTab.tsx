@@ -384,8 +384,6 @@ export const VOICE_PROVIDER_LINKS: Record<VoiceProviderId, { consoleUrl: string;
   },
 };
 
-const inputStyle = { flex: 1, minHeight: 44, border: '1px solid var(--line-strong)', borderRadius: 10, padding: '0 12px' };
-
 export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls }) {
   const voice = useVoiceSettings();
   const [showCommands, setShowCommands] = useState(false);
@@ -491,7 +489,7 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
             <span>{keyLabel}</span>
             <div className="copy-row">
               <input
-                style={inputStyle}
+                className="copy-row-input"
                 type="password"
                 value={key}
                 placeholder={provider === 'openai' ? 'sk-…' : 'AIza…'}

@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
+import { WappToolbar } from '../components/ViewTabs';
 import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { fmt } from '../lib/dates';
@@ -210,44 +211,24 @@ export function PreppingModule() {
 
   return (
     <div className="prep-mod">
-      {(enabledFeatures.length > 1 || tab === 'inventory') && (
-        <div className="prep-toolbar">
-          {enabledFeatures.length > 1 && (
-            <div className="segmented" role="tablist" aria-label={t('titles.prepping')}>
-              {enabledFeatures.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === id}
-                  className={tab === id ? 'active' : ''}
-                  onClick={() => {
-                    haptic('tap');
-                    setSelectedTab(id);
-                  }}
-                >
-                  {t(`prepping.tabs.${id}`)}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div style={{ flex: 1 }} />
-
-          {tab === 'inventory' && (
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => {
-                haptic('tap');
-                setEditing({ item: newPrepItem(), isNew: true });
-              }}
-            >
-              {t('prepping.addItemBtn')}
-            </button>
-          )}
-        </div>
-      )}
+      <WappToolbar
+        tabs={enabledFeatures.map((id) => ({ id, label: t(`prepping.tabs.${id}`) }))}
+        value={tab}
+        ariaLabel={t('titles.prepping')}
+        onChange={setSelectedTab}
+        primary={
+          tab === 'inventory'
+            ? {
+                label: t('prepping.addItemBtn'),
+                icon: 'wappPlus',
+                onClick: () => {
+                  haptic('tap');
+                  setEditing({ item: newPrepItem(), isNew: true });
+                },
+              }
+            : null
+        }
+      />
 
       {toast && <OverlayToast tone="ok">{toast}</OverlayToast>}
 

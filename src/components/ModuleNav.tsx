@@ -1,7 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useGamesSettings } from '../games/store';
 import { useStore } from '../store';
-import { externalWappIconName, Icon } from './Icon';
+import { externalWappIconName, GlyphIcon, Icon } from './Icon';
+import { useIsPhone } from '../lib/hooks';
+import { haptic } from '../lib/haptics';
 import { arrayOf, persisted, usePersisted } from '../lib/persisted';
 import { capabilities } from '../native/platform';
 import { t, useLanguage } from '../i18n';
@@ -38,8 +41,8 @@ export type BuiltInModuleId =
 export type ModuleId = BuiltInModuleId | `miniapp:${string}`;
 
 /**
- * The dashboard always comes first. Installed Wapps can be reordered in Settings or by dragging their navigation buttons.
- * "Apps" (start other Android apps) only exists in the Android app.
+ * Core navigation targets (Dashboard, Calendar, and Android Launcher on supported devices) stay pinned.
+ * Installed Wapps can be reordered in Settings or by dragging their navigation buttons on tablets.
  */
 const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['dashboard', '🏠'],
@@ -78,8 +81,8 @@ export const MODULES: { id: BuiltInModuleId; label: string; icon: string }[] = M
 }));
 
 const ORDER_KEY = 'fc.moduleOrder';
-const PINNED: readonly BuiltInModuleId[] = capabilities.appLauncher ? ['dashboard', 'apps'] : ['dashboard'];
-const isPinned = (id: ModuleId) => id === 'dashboard' || (capabilities.appLauncher && id === 'apps');
+const PINNED: readonly BuiltInModuleId[] = capabilities.appLauncher ? ['dashboard', 'calendar', 'apps'] : ['dashboard', 'calendar'];
+const isPinned = (id: ModuleId) => id === 'dashboard' || id === 'calendar' || (capabilities.appLauncher && id === 'apps');
 const SORTABLE: BuiltInModuleId[] = MODULES.filter((m) => !isPinned(m.id)).map((m) => m.id);
 const MINIAPP_ORDER_RE = /^miniapp:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const HOLD_MS = 380;
@@ -135,21 +138,6 @@ export const navIndex = (id: ModuleId) => {
   return idx >= 0 ? idx + PINNED.length : orderStore.get().length + PINNED.length;
 };
 
-function useIsPhone(): boolean {
-  const [phone, setPhone] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 640px)').matches : false,
-  );
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 640px)');
-    const sync = () => setPhone(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-  return phone;
-}
-
 interface Drag {
   id: ModuleId;
   pointerId: number;
@@ -164,7 +152,11 @@ interface Drag {
   timer?: number;
 }
 
-/** App switcher: side rail on tablets (with sticky top capsule), bottom bar on phones. Long press (touch) or drag (mouse) reorders. */
+/**
+ * App switcher (DESIGN_SYSTEM §2):
+ * - Tablet: side rail with pinned core (Overview, Calendar, optional Android Launcher), independently scrolling active Wapps, and pinned Store button.
+ * - Phone: fixed, non-scrolling bottom bar with 4 (PWA) or 5 (Android Launcher) targets + compact Wapps bottom sheet.
+ */
 export function ModuleNav({
   active,
   onSelect,
@@ -183,9 +175,11 @@ export function ModuleNav({
   const lang = useLanguage();
   const isPhone = useIsPhone();
   const [dragging, setDragging] = useState<ModuleId | null>(null);
+  const [wappsSheetOpen, setWappsSheetOpen] = useState(false);
   const drag = useRef<Drag | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const wappsBtnRef = useRef<HTMLButtonElement>(null);
   const btns = useRef(new Map<ModuleId, HTMLButtonElement>());
   const swallowClick = useRef(false);
 
@@ -239,6 +233,21 @@ export function ModuleNav({
     return () => nav.removeEventListener('touchmove', block);
   }, [dragging]);
 
+  const sheetOpen = isPhone && wappsSheetOpen;
+
+  // Close phone Wapps sheet on Escape
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setWappsSheetOpen(false);
+        wappsBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sheetOpen]);
+
   const onPointerDown = (id: ModuleId) => (e: RPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse') onPreload?.(id);
     if (isPinned(id) || e.button !== 0) return;
@@ -255,7 +264,6 @@ export function ModuleNav({
       y: e.clientY,
       active: false,
     };
-    // touch / pen: hold to pick up (without capturing pointer yet so native touch scrolling works); mouse: just drag
     if (e.pointerType !== 'mouse') {
       d.timer = window.setTimeout(() => drag.current === d && start(d), HOLD_MS);
     } else {
@@ -272,11 +280,10 @@ export function ModuleNav({
     if (!d.active) {
       const dist = Math.hypot(d.x - d.startX, d.y - d.startY);
       if (e.pointerType === 'mouse' ? dist > 6 : false) start(d);
-      else if (dist > 10) finish(); // finger moved before the hold: no reorder
+      else if (dist > 10) finish();
       return;
     }
     place();
-    // new index: count the other sortable buttons whose centre lies before the pointer
     const v = vertical();
     const pos = v ? d.y : d.x;
     const others = order.filter((id) => id !== d.id);
@@ -290,7 +297,7 @@ export function ModuleNav({
     if (next.join() !== order.join()) setModuleOrder(next);
   };
 
-  // Core (`dashboard` + `calendar`) plus active Mini-Apps (built-in & installed `.wma`) in user order
+  // Core (`dashboard`, `calendar`, optional `apps`) + active Wapps in configured order
   const extItems = miniApps.installed.map((app) => ({
     id: toMiniAppModuleId(app.manifest.id),
     icon: app.manifest.icon,
@@ -303,6 +310,7 @@ export function ModuleNav({
   ]);
   const isEnabled = (id: ModuleId) => isAnyModuleEnabled(id, settings.schoolEnabled, games.enabled, miniApps);
   const dashboardItem = allById.get('dashboard');
+  const calendarItem = allById.get('calendar');
   const appsItem = capabilities.appLauncher && isEnabled('apps') ? allById.get('apps') : undefined;
   const orderedIds: ModuleId[] = [...new Set([...order, ...extItems.map((m) => m.id)])].filter((id) => !isPinned(id));
   const sortableItems = orderedIds
@@ -310,17 +318,11 @@ export function ModuleNav({
     .filter((m): m is NonNullable<typeof m> => Boolean(m))
     .filter((m) => isEnabled(m.id));
 
-  const pinnedItems = isPhone
-    ? ([dashboardItem].filter(Boolean) as NonNullable<typeof dashboardItem>[])
-    : ([dashboardItem, appsItem].filter(Boolean) as NonNullable<typeof dashboardItem>[]);
-  const scrollItems = isPhone ? [...sortableItems, ...(appsItem ? [appsItem] : [])] : sortableItems;
-  const scrollSlotCount = scrollItems.length + (isPhone && onOpenStore ? 1 : 0);
-  const totalCount = pinnedItems.length + scrollSlotCount;
+  const pinnedItems = [dashboardItem, calendarItem, appsItem].filter(Boolean) as NonNullable<typeof dashboardItem>[];
+  const totalCount = pinnedItems.length + sortableItems.length + (onOpenStore ? 1 : 0);
   const compact = totalCount > 9;
-  const phoneScroll = isPhone && totalCount > 6;
 
-  // Keep nav bar visual state in sync when the active module changes programmatically (e.g. Android Home / Back / Voice):
-  // clear stale focus & sticky WebView :hover on the previously tapped nav button and scroll back to top for Dashboard.
+  // Keep nav bar visual state in sync when the active module changes programmatically
   const prevActiveRef = useRef<ModuleId>(active);
   useEffect(() => {
     const prev = prevActiveRef.current;
@@ -336,7 +338,6 @@ export function ModuleNav({
     let releaseHoverRaf = 0;
     if (prevBtn) {
       prevBtn.blur();
-      // Force Chromium / Android WebView to drop sticky :hover and repaint the deactivated icon immediately.
       prevBtn.style.pointerEvents = 'none';
       releaseHoverRaf = window.requestAnimationFrame(() => {
         prevBtn.style.pointerEvents = '';
@@ -362,26 +363,18 @@ export function ModuleNav({
   }, [active]);
 
   useEffect(() => {
+    if (isPhone) return;
     const el = scrollRef.current;
     if (!el) return;
     let raf = 0;
     const sync = () => {
       raf = 0;
       let next = 'none';
-      if (isPhone) {
-        const overflow = el.scrollWidth - el.clientWidth > 6;
-        if (overflow) {
-          const atStart = el.scrollLeft <= 6;
-          const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 6;
-          next = !atStart && !atEnd ? 'both' : !atStart ? 'start' : !atEnd ? 'end' : 'none';
-        }
-      } else {
-        const overflow = el.scrollHeight - el.clientHeight > 6;
-        if (overflow) {
-          const atTop = el.scrollTop <= 6;
-          const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 6;
-          next = !atTop && !atBottom ? 'both' : !atTop ? 'top' : !atBottom ? 'bottom' : 'none';
-        }
+      const overflow = el.scrollHeight - el.clientHeight > 6;
+      if (overflow) {
+        const atTop = el.scrollTop <= 6;
+        const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 6;
+        next = !atTop && !atBottom ? 'both' : !atTop ? 'top' : !atBottom ? 'bottom' : 'none';
       }
       if (el.dataset.edge !== next) el.dataset.edge = next;
     };
@@ -396,7 +389,177 @@ export function ModuleNav({
       el.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
-  }, [scrollSlotCount, isPhone]);
+  }, [sortableItems.length, isPhone]);
+
+  if (isPhone) {
+    const isWappActive = !isPinned(active);
+    const wappsHighlighted = wappsSheetOpen || isWappActive;
+    const closeSheet = (restoreFocus = true) => {
+      setWappsSheetOpen(false);
+      if (restoreFocus) wappsBtnRef.current?.focus();
+    };
+
+    const sheet =
+      wappsSheetOpen && typeof document !== 'undefined'
+        ? createPortal(
+            <div className="wapps-sheet-backdrop" onClick={() => closeSheet(true)}>
+              <div className="wapps-sheet" role="dialog" aria-modal="true" aria-label={t('nav.wapps')} onClick={(e) => e.stopPropagation()}>
+                <div className="wapps-sheet-head">
+                  <span className="wapps-sheet-handle" aria-hidden />
+                  <div className="wapps-sheet-title-row">
+                    <h2>{t('nav.wapps')}</h2>
+                    <button
+                      type="button"
+                      className="icon-btn wapps-sheet-close"
+                      aria-label={t('common.close')}
+                      onClick={() => closeSheet(true)}
+                    >
+                      <GlyphIcon glyph="✕" name="wappClose" />
+                    </button>
+                  </div>
+                </div>
+                {sortableItems.length === 0 ? (
+                  <div className="wapps-sheet-empty">
+                    <p className="muted">{t('nav.noActiveWapps')}</p>
+                    {onOpenStore && (
+                      <button
+                        type="button"
+                        className="btn primary"
+                        onClick={() => {
+                          closeSheet(false);
+                          onOpenStore();
+                        }}
+                      >
+                        {t('nav.addWapp')}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="wapps-sheet-grid">
+                    {sortableItems.map((m) => {
+                      const current = active === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={`wapps-sheet-tile ${current ? 'active' : ''}`}
+                          aria-current={current ? 'page' : undefined}
+                          onPointerDown={() => onPreload?.(m.id)}
+                          onClick={() => {
+                            haptic('tap');
+                            setWappsSheetOpen(false);
+                            onSelect(m.id);
+                          }}
+                        >
+                          <span className="wapps-sheet-icon-box">
+                            <span className="ui-glyph" aria-hidden>
+                              {m.icon}
+                            </span>
+                            <Icon name={isMiniAppModuleId(m.id) ? externalWappIconName(miniAppIdOf(m.id)) : m.id} />
+                          </span>
+                          <span className="wapps-sheet-label">{m.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null;
+
+    return (
+      <>
+        <nav ref={navRef} className="module-nav module-nav-phone" aria-label={t('app.sections')}>
+          <button
+            type="button"
+            className={`phone-nav-btn ${active === 'dashboard' && !wappsSheetOpen ? 'active' : ''}`}
+            data-module="dashboard"
+            aria-label={t('nav.dashboard')}
+            aria-current={active === 'dashboard' ? 'page' : undefined}
+            onClick={() => {
+              haptic('tap');
+              setWappsSheetOpen(false);
+              onSelect('dashboard');
+            }}
+          >
+            <GlyphIcon glyph="🏠" name="home" />
+            <span className="phone-nav-label">{t('nav.dashboard')}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`phone-nav-btn ${active === 'calendar' && !wappsSheetOpen ? 'active' : ''}`}
+            data-module="calendar"
+            aria-label={t('nav.calendar')}
+            aria-current={active === 'calendar' ? 'page' : undefined}
+            onPointerDown={() => onPreload?.('calendar')}
+            onClick={() => {
+              haptic('tap');
+              setWappsSheetOpen(false);
+              onSelect('calendar');
+            }}
+          >
+            <GlyphIcon glyph="📅" name="calendar" />
+            <span className="phone-nav-label">{t('nav.calendar')}</span>
+          </button>
+
+          {appsItem && (
+            <button
+              type="button"
+              className={`phone-nav-btn ${active === 'apps' && !wappsSheetOpen ? 'active' : ''}`}
+              data-module="apps"
+              aria-label={appsItem.label}
+              aria-current={active === 'apps' ? 'page' : undefined}
+              onPointerDown={() => onPreload?.('apps')}
+              onClick={() => {
+                haptic('tap');
+                setWappsSheetOpen(false);
+                onSelect('apps');
+              }}
+            >
+              <GlyphIcon glyph="🤖" name="launcherGrid" />
+              <span className="phone-nav-label">{appsItem.label}</span>
+            </button>
+          )}
+
+          {onOpenStore && (
+            <button
+              type="button"
+              className="phone-nav-btn phone-nav-add"
+              aria-label={t('nav.addWapp')}
+              onClick={() => {
+                haptic('tap');
+                setWappsSheetOpen(false);
+                onOpenStore();
+              }}
+            >
+              <GlyphIcon glyph="+" name="wappPlus" />
+              <span className="phone-nav-label">{t('nav.addWapp')}</span>
+            </button>
+          )}
+
+          <button
+            ref={wappsBtnRef}
+            type="button"
+            className={`phone-nav-btn phone-nav-wapps ${wappsHighlighted ? 'active' : ''}`}
+            aria-label={t('nav.wapps')}
+            aria-expanded={wappsSheetOpen}
+            aria-haspopup="dialog"
+            onClick={() => {
+              haptic('tap');
+              setWappsSheetOpen((v) => !v);
+            }}
+          >
+            <GlyphIcon glyph="▦" name="wappsGrid" />
+            <span className="phone-nav-label">{t('nav.wapps')}</span>
+          </button>
+        </nav>
+        {sheet}
+      </>
+    );
+  }
 
   const renderButton = (m: { id: ModuleId; icon: string; label: string; external?: boolean }) => (
     <button
@@ -435,7 +598,7 @@ export function ModuleNav({
     <button
       type="button"
       className="module-btn module-btn-add"
-      aria-label={t('nav.wappStore')}
+      aria-label={t('nav.addWapp')}
       title={t('nav.wappStore')}
       onClick={onOpenStore}
     >
@@ -447,25 +610,13 @@ export function ModuleNav({
   ) : null;
 
   return (
-    <nav
-      ref={navRef}
-      className={`module-nav ${dragging ? 'sorting' : ''} ${compact ? 'compact' : ''} ${phoneScroll ? 'phone-scroll' : ''}`}
-      aria-label={t('app.sections')}
-    >
+    <nav ref={navRef} className={`module-nav ${dragging ? 'sorting' : ''} ${compact ? 'compact' : ''}`} aria-label={t('app.sections')}>
       <span className="module-nav-label">{t('app.family')}</span>
-      <div className="module-nav-pinned">
-        {pinnedItems.map(renderButton)}
-        {!isPhone && addButton}
+      <div className="module-nav-pinned">{pinnedItems.map(renderButton)}</div>
+      <div ref={scrollRef} className="module-nav-scroll" data-edge="none">
+        {sortableItems.map(renderButton)}
       </div>
-      <div
-        ref={scrollRef}
-        className="module-nav-scroll"
-        data-edge="none"
-        style={isPhone ? ({ '--scroll-count': Math.max(1, scrollSlotCount) } as CSSProperties) : undefined}
-      >
-        {scrollItems.map(renderButton)}
-        {isPhone && addButton}
-      </div>
+      {addButton && <div className="module-nav-foot">{addButton}</div>}
     </nav>
   );
 }

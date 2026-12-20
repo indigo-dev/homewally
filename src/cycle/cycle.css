@@ -22,6 +22,77 @@
     background: color-mix(in srgb, var(--ok) 14%, var(--surface-2));
     color: var(--ok);
   }
+  .cyc-local-row {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .cyc-private-gate {
+    margin: auto;
+    width: min(680px, 100%);
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+  }
+  .cyc-private-gate h2,
+  .cyc-private-gate p {
+    margin: 0;
+  }
+  .cyc-private-gate p {
+    max-width: 440px;
+  }
+  .cyc-private-orb {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 2.1rem;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    border: 1.5px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .cyc-private-grid {
+    margin-top: 8px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+    gap: 12px;
+  }
+  .cyc-private-card {
+    min-height: 124px;
+    padding: 18px 14px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition:
+      transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 0.16s ease;
+  }
+  .cyc-private-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .cyc-private-card:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cyc-private-card {
+      transition: none;
+    }
+    .cyc-private-card:hover {
+      transform: none;
+    }
+  }
   .cyc-scroll {
     flex: 1;
     min-height: 0;

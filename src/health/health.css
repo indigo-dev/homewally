@@ -21,13 +21,6 @@
     gap: 8px;
     flex-wrap: wrap;
   }
-  .hlth-member-bar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
   .hlth-scroll {
     flex: 1;
     min-height: 0;
@@ -65,9 +58,65 @@
     display: grid;
     place-items: center;
     font-size: 2.1rem;
-    background: color-mix(in srgb, var(--danger, #e11d48) 12%, var(--surface));
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
     border: 1.5px solid var(--line);
     box-shadow: var(--shadow);
+  }
+  .hlth-private-gate {
+    margin: auto;
+    width: min(680px, 100%);
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+  }
+  .hlth-private-gate h2,
+  .hlth-private-gate p {
+    margin: 0;
+  }
+  .hlth-private-gate p {
+    max-width: 440px;
+  }
+  .hlth-private-grid {
+    margin-top: 8px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+    gap: 12px;
+  }
+  .hlth-private-card {
+    min-height: 124px;
+    padding: 18px 14px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition:
+      transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+      border-color 0.16s ease;
+  }
+  .hlth-private-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .hlth-private-card:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hlth-private-card {
+      transition: none;
+    }
+    .hlth-private-card:hover {
+      transform: none;
+    }
   }
   .hlth-empty h3,
   .hlth-empty p {

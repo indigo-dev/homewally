@@ -1,7 +1,9 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { ModuleHeader } from '../components/Header';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
+import { WappToolbar } from '../components/ViewTabs';
 import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { dayKey, fmt, startOfDay } from '../lib/dates';
@@ -37,7 +39,7 @@ function formatEur(cents: number): string {
   return new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(cents / 100);
 }
 
-export function RemindersModule() {
+export function RemindersModule({ onSettings }: { onSettings: () => void }) {
   const lang = useLanguage();
   const today = useToday();
   const { members, memberById, deviceMemberId } = useStore();
@@ -220,502 +222,457 @@ export function RemindersModule() {
 
   const recentLogs = state.logs.slice(0, 5);
   const nextUpcoming = filteredItems[0];
+  const selectedMemberSet = useMemo(
+    () => (effectiveMemberFilter === 'all' ? new Set<string>() : new Set([effectiveMemberFilter])),
+    [effectiveMemberFilter],
+  );
 
   return (
-    <div className="rm-mod">
-      <div className="rm-toolbar">
-        {state.entities.length > 0 && (
-          <div className="segmented" role="tablist" aria-label={t('titles.reminders')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'upcoming'}
-              className={view === 'upcoming' ? 'active' : ''}
-              onClick={() => {
-                haptic('tap');
-                setView('upcoming');
-              }}
-            >
-              {t('reminders.views.upcoming')}
-              {attentionCount > 0 ? ` · ${attentionCount}` : ''}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'entities'}
-              className={view === 'entities' ? 'active' : ''}
-              onClick={() => {
-                haptic('tap');
-                setView('entities');
-              }}
-            >
-              {t('reminders.views.entities')} · {state.entities.length}
-            </button>
-          </div>
-        )}
-
-        <div style={{ flex: 1 }} />
-
-        <div className="rm-toolbar-actions">
-          {state.logs.length > 0 && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                haptic('tap');
-                setShowLogModal(true);
-              }}
-            >
-              📜 {t('reminders.logBtn')}
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              haptic('tap');
-              setShowWizard(true);
-            }}
-          >
-            {t('reminders.addBtn')}
-          </button>
-        </div>
-      </div>
-
-      {toast && (
-        <OverlayToast
-          tone="ok"
-          action={
-            toast.undoLogId ? (
-              <button
-                type="button"
-                className="btn small"
-                onClick={() => {
-                  if (toast.undoLogId) undoLog(toast.undoLogId);
-                  setToast(null);
-                  haptic('tap');
-                }}
-              >
-                {t('dashboard.undo')}
-              </button>
-            ) : undefined
+    <>
+      <ModuleHeader
+        title={t('titles.reminders')}
+        onSettings={onSettings}
+        memberScope={
+          scopedMembers.length > 0
+            ? {
+                mode: 'participants',
+                allowedIds: memberIds,
+                strictParticipants: true,
+                selectedIds: selectedMemberSet,
+                onSelectOnly: (id) => setFilterMemberId((cur) => (cur === id ? 'all' : id)),
+                onShowAll: () => setFilterMemberId('all'),
+                multiSelect: false,
+              }
+            : undefined
+        }
+      />
+      <div className="rm-mod">
+        <WappToolbar<ReminderView>
+          tabs={
+            state.entities.length > 0
+              ? [
+                  { id: 'upcoming', label: `${t('reminders.views.upcoming')}${attentionCount > 0 ? ` · ${attentionCount}` : ''}` },
+                  { id: 'entities', label: `${t('reminders.views.entities')} · ${state.entities.length}` },
+                ]
+              : undefined
           }
-        >
-          {toast.message}
-        </OverlayToast>
-      )}
-
-      <div className="rm-scroll">
-        {state.entities.length === 0 ? (
-          <div className="rm-empty">
-            <div className="rm-empty-orb" aria-hidden>
-              🔔
-            </div>
-            <h3>{t('reminders.emptyTitle')}</h3>
-            <p className="muted">{t('reminders.emptyHint')}</p>
-            <div className="rm-empty-actions">
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
-                  haptic('tap');
-                  setShowWizard(true);
-                }}
-              >
-                {t('reminders.setupFirstBtn')}
-              </button>
+          value={view}
+          ariaLabel={t('titles.reminders')}
+          onChange={setView}
+          secondary={
+            state.logs.length > 0 ? (
               <button
                 type="button"
                 className="btn"
                 onClick={() => {
-                  seedRemindersStarter(memberIds, lang, today);
-                  playSound('eventSaved');
-                  haptic('match');
+                  haptic('tap');
+                  setShowLogModal(true);
                 }}
               >
-                ✨ {t('reminders.seedStarterBtn')}
+                📜 {t('reminders.logBtn')}
               </button>
+            ) : undefined
+          }
+          primary={{
+            label: t('reminders.addBtn'),
+            icon: 'wappPlus',
+            onClick: () => {
+              haptic('tap');
+              setShowWizard(true);
+            },
+          }}
+        />
+
+        {toast && (
+          <OverlayToast
+            tone="ok"
+            action={
+              toast.undoLogId ? (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => {
+                    if (toast.undoLogId) undoLog(toast.undoLogId);
+                    setToast(null);
+                    haptic('tap');
+                  }}
+                >
+                  {t('dashboard.undo')}
+                </button>
+              ) : undefined
+            }
+          >
+            {toast.message}
+          </OverlayToast>
+        )}
+
+        <div className="rm-scroll">
+          {state.entities.length === 0 ? (
+            <div className="rm-empty">
+              <div className="rm-empty-orb" aria-hidden>
+                🔔
+              </div>
+              <h3>{t('reminders.emptyTitle')}</h3>
+              <p className="muted">{t('reminders.emptyHint')}</p>
+              <div className="rm-empty-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    seedRemindersStarter(memberIds, lang, today);
+                    playSound('eventSaved');
+                    haptic('match');
+                  }}
+                >
+                  ✨ {t('reminders.seedStarterBtn')}
+                </button>
+              </div>
             </div>
-          </div>
-        ) : view === 'upcoming' ? (
-          <div className="rm-split">
-            <div className="rm-main-col">
-              {scopedMembers.length > 0 && (
-                <div className="rm-member-bar" role="group" aria-label={t('reminders.filterMemberLabel')}>
-                  <button
-                    type="button"
-                    className={`chip ${effectiveMemberFilter === 'all' ? 'on' : 'off'}`}
-                    aria-pressed={effectiveMemberFilter === 'all'}
-                    onClick={() => {
-                      haptic('tap');
-                      setFilterMemberId('all');
-                    }}
-                  >
-                    {t('common.all')}
-                  </button>
-                  {scopedMembers.map((m) => {
-                    const on = effectiveMemberFilter === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        className={`chip ${on ? 'on' : 'off'}`}
-                        style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined}
-                        aria-pressed={on}
-                        onClick={() => {
-                          haptic('tap');
-                          setFilterMemberId(on ? 'all' : m.id);
-                        }}
-                      >
-                        <Avatar member={m} size={22} ring={false} />
-                        {m.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {effectiveEntityFilter && (
-                <div className="rm-active-filter">
-                  <span className="muted small">
-                    {t('reminders.filteredByEntity', { name: entityById.get(effectiveEntityFilter)?.name ?? '' })}
-                  </span>
-                  <button type="button" className="btn small" onClick={() => setFilterEntityId(null)}>
-                    {t('common.all')} ✕
-                  </button>
-                </div>
-              )}
-
-              {grouped.attention.length > 0 ? (
-                <section className="rm-group">
-                  <div className="rm-group-head">
-                    <h3>{t('reminders.groups.attention')}</h3>
-                    <span className="rm-group-count warn">{grouped.attention.length}</span>
-                  </div>
-                  <div className="rm-card-grid">{grouped.attention.map((row) => renderItemCard(row))}</div>
-                </section>
-              ) : (
-                <section className="rm-calm-banner">
-                  <span className="rm-calm-check" aria-hidden>
-                    ✓
-                  </span>
-                  <div>
-                    <strong>{t('reminders.allCalmTitle')}</strong>
+          ) : view === 'upcoming' ? (
+            <div className="rm-split">
+              <div className="rm-main-col">
+                {effectiveEntityFilter && (
+                  <div className="rm-active-filter">
                     <span className="muted small">
-                      {nextUpcoming
-                        ? t('reminders.nextCalmHint', {
-                            entity: nextUpcoming.entity.name,
-                            title: nextUpcoming.item.title,
-                            when: formatReminderCountdown(nextUpcoming.days),
-                          })
-                        : t('reminders.noActiveItems')}
+                      {t('reminders.filteredByEntity', { name: entityById.get(effectiveEntityFilter)?.name ?? '' })}
                     </span>
+                    <button type="button" className="btn small" onClick={() => setFilterEntityId(null)}>
+                      {t('common.all')} ✕
+                    </button>
                   </div>
-                </section>
-              )}
+                )}
 
-              {grouped.soon.length > 0 && (
-                <section className="rm-group">
-                  <div className="rm-group-head">
-                    <h3>{t('reminders.groups.soon')}</h3>
-                    <span className="rm-group-count">{grouped.soon.length}</span>
-                  </div>
-                  <div className="rm-card-grid">{grouped.soon.map((row) => renderItemCard(row))}</div>
-                </section>
-              )}
-
-              {grouped.later.length > 0 && (
-                <section className="rm-group">
-                  <div className="rm-group-head">
-                    <h3>{t('reminders.groups.later')}</h3>
-                    <span className="rm-group-count">{grouped.later.length}</span>
-                  </div>
-                  <div className="rm-card-grid">{grouped.later.map((row) => renderItemCard(row, true))}</div>
-                </section>
-              )}
-            </div>
-
-            <aside className="rm-side-col">
-              <section className="rm-side-card">
-                <div className="rm-side-head">
-                  <h4>{t('reminders.views.entities')}</h4>
-                  <button type="button" className="link small" onClick={() => setView('entities')}>
-                    {t('common.edit')}
-                  </button>
-                </div>
-                <div className="rm-entity-list">
-                  {state.entities.map((ent) => {
-                    const entItems = activeItems.filter((x) => x.item.entityId === ent.id);
-                    const entUrgent = entItems.filter((x) => x.urgency !== 'ok').length;
-                    const active = effectiveEntityFilter === ent.id;
-                    return (
-                      <button
-                        key={ent.id}
-                        type="button"
-                        className={`rm-entity-row ${active ? 'active' : ''}`}
-                        onClick={() => {
-                          haptic('tap');
-                          setFilterEntityId(active ? null : ent.id);
-                        }}
-                      >
-                        <span
-                          className="rm-entity-row-ico"
-                          style={{ background: `color-mix(in srgb, ${ent.color} 15%, var(--surface-2))`, color: ent.color }}
-                        >
-                          <ReminderIcon kind={ent.kind} size={18} />
-                        </span>
-                        <div className="rm-entity-row-meta">
-                          <strong>{ent.name}</strong>
-                          <span className="muted small">{t('reminders.itemCount', { n: entItems.length })}</span>
-                        </div>
-                        {entUrgent > 0 && <span className="rm-entity-badge warn">{entUrgent}</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {settings.costsEnabled && costs.count > 0 && (
-                <section className="rm-side-card">
-                  <div className="rm-side-head">
-                    <h4>💶 {t('reminders.costsSummaryTitle')}</h4>
-                  </div>
-                  <div className="rm-cost-stats">
-                    <div>
-                      <strong className="rm-cost-big">{formatEur(costs.monthlyCents)}</strong>
-                      <span className="muted small">{t('reminders.costPerMonth')}</span>
+                {grouped.attention.length > 0 ? (
+                  <section className="rm-group">
+                    <div className="rm-group-head">
+                      <h3>{t('reminders.groups.attention')}</h3>
+                      <span className="rm-group-count warn">{grouped.attention.length}</span>
                     </div>
-                    <div>
-                      <strong className="rm-cost-big">{formatEur(costs.yearlyCents)}</strong>
-                      <span className="muted small">{t('reminders.costPerYear')}</span>
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {recentLogs.length > 0 && (
-                <section className="rm-side-card">
-                  <div className="rm-side-head">
-                    <h4>{t('reminders.recentTitle')}</h4>
-                    {state.logs.length > 5 && (
-                      <button type="button" className="link small" onClick={() => setShowLogModal(true)}>
-                        {t('common.all')}
-                      </button>
-                    )}
-                  </div>
-                  <ul className="rm-recent-list">
-                    {recentLogs.map((entry) => (
-                      <li key={entry.id} className="rm-recent-item">
-                        <span className="rm-recent-ico" style={{ color: entry.color }}>
-                          <ReminderIcon kind={entry.entityKind} size={18} />
-                        </span>
-                        <div className="rm-recent-text">
-                          <strong>{entry.title}</strong>
-                          <span className="muted small">
-                            {entry.entityName ? `${entry.entityName} · ` : ''}
-                            {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short', year: 'numeric' })}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="icon-btn small"
-                          title={t('dashboard.undo')}
-                          aria-label={t('dashboard.undo')}
-                          onClick={() => {
-                            undoLog(entry.id);
-                            playSound('shopPop');
-                            haptic('tap');
-                          }}
-                        >
-                          ↩
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </aside>
-          </div>
-        ) : (
-          <div className="rm-entities-grid">
-            {state.entities.map((ent) => {
-              const entItems = activeItems.filter((x) => x.item.entityId === ent.id);
-              const owner = ent.memberId ? memberById.get(ent.memberId) : undefined;
-              return (
-                <section key={ent.id} className="rm-ent-card" style={{ '--ent-c': ent.color } as CSSProperties}>
-                  <div className="rm-ent-card-head">
-                    <span
-                      className="rm-ent-badge"
-                      style={{ background: `color-mix(in srgb, ${ent.color} 16%, var(--surface-2))`, color: ent.color }}
-                    >
-                      <ReminderIcon kind={ent.kind} size={24} />
+                    <div className="rm-card-grid">{grouped.attention.map((row) => renderItemCard(row))}</div>
+                  </section>
+                ) : (
+                  <section className="rm-calm-banner">
+                    <span className="rm-calm-check" aria-hidden>
+                      ✓
                     </span>
-                    <div className="rm-ent-head-text">
-                      <h3>{ent.name}</h3>
+                    <div>
+                      <strong>{t('reminders.allCalmTitle')}</strong>
                       <span className="muted small">
-                        {t(`reminders.kinds.${ent.kind}`)}
-                        {owner ? ` · ${owner.name}` : ''}
+                        {nextUpcoming
+                          ? t('reminders.nextCalmHint', {
+                              entity: nextUpcoming.entity.name,
+                              title: nextUpcoming.item.title,
+                              when: formatReminderCountdown(nextUpcoming.days),
+                            })
+                          : t('reminders.noActiveItems')}
                       </span>
                     </div>
-                    {owner && <Avatar member={owner} size={26} ring={false} />}
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={t('common.edit')}
-                      onClick={() => {
-                        haptic('tap');
-                        setEditingEntity(ent);
-                      }}
-                    >
-                      ✎
+                  </section>
+                )}
+
+                {grouped.soon.length > 0 && (
+                  <section className="rm-group">
+                    <div className="rm-group-head">
+                      <h3>{t('reminders.groups.soon')}</h3>
+                      <span className="rm-group-count">{grouped.soon.length}</span>
+                    </div>
+                    <div className="rm-card-grid">{grouped.soon.map((row) => renderItemCard(row))}</div>
+                  </section>
+                )}
+
+                {grouped.later.length > 0 && (
+                  <section className="rm-group">
+                    <div className="rm-group-head">
+                      <h3>{t('reminders.groups.later')}</h3>
+                      <span className="rm-group-count">{grouped.later.length}</span>
+                    </div>
+                    <div className="rm-card-grid">{grouped.later.map((row) => renderItemCard(row, true))}</div>
+                  </section>
+                )}
+              </div>
+
+              <aside className="rm-side-col">
+                <section className="rm-side-card">
+                  <div className="rm-side-head">
+                    <h4>{t('reminders.views.entities')}</h4>
+                    <button type="button" className="link small" onClick={() => setView('entities')}>
+                      {t('common.edit')}
                     </button>
                   </div>
-
-                  {entItems.length === 0 ? (
-                    <p className="muted small rm-ent-empty">{t('reminders.entityNoItems')}</p>
-                  ) : (
-                    <ul className="rm-ent-items">
-                      {entItems.map(({ item, days, urgency }) => {
-                        const itemOwner = effectiveMemberOf(item);
-                        const m = itemOwner && itemOwner !== ent.memberId ? memberById.get(itemOwner) : undefined;
-                        return (
-                          <li key={item.id} className="rm-ent-item-row">
-                            <button type="button" className="rm-ent-item-main" onClick={() => setEditingItem({ item, isNew: false })}>
-                              <span className="rm-ent-item-title">{item.title}</span>
-                              <span className="muted small">
-                                {fmt(parseYmd(item.dueDate), { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
-                                {t(`reminders.intervals.${item.interval}`)}
-                              </span>
-                            </button>
-                            {m && <Avatar member={m} size={20} ring={false} />}
-                            <span className={`rm-pill urg-${urgency}`}>{formatReminderCountdown(days)}</span>
-                            <button
-                              type="button"
-                              className="btn small"
-                              title={t('reminders.doneBtn')}
-                              aria-label={t('reminders.doneBtn')}
-                              onClick={() => handleComplete(item, ent)}
-                            >
-                              ✓
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-
-                  <div className="rm-ent-card-foot">
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={() => {
-                        haptic('tap');
-                        openNewItemForEntity(ent);
-                      }}
-                    >
-                      + {t('reminders.addItemBtn')}
-                    </button>
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {showWizard && (
-        <ReminderWizard
-          existingEntities={state.entities}
-          members={scopedMembers}
-          today={today}
-          onAttachToExisting={(ent) => {
-            setShowWizard(false);
-            openNewItemForEntity(ent);
-          }}
-          onCreate={(entDraft, itemDrafts) => {
-            createEntityWithReminders(entDraft, itemDrafts);
-            showToast(t('reminders.entityCreatedToast', { name: entDraft.name, n: itemDrafts.length }));
-          }}
-          onClose={() => setShowWizard(false)}
-        />
-      )}
-
-      {editingItem && (
-        <ReminderItemEditor
-          initial={editingItem.item}
-          isNew={editingItem.isNew}
-          entities={state.entities}
-          members={scopedMembers}
-          costsEnabled={settings.costsEnabled}
-          onSave={upsertItem}
-          onDelete={removeItem}
-          onClose={() => setEditingItem(null)}
-        />
-      )}
-
-      {editingEntity && (
-        <ReminderEntityEditor
-          entity={editingEntity}
-          members={scopedMembers}
-          itemCount={state.items.filter((i) => i.entityId === editingEntity.id && i.active).length}
-          onSave={upsertEntity}
-          onDelete={removeEntity}
-          onClose={() => setEditingEntity(null)}
-        />
-      )}
-
-      {showLogModal && (
-        <Modal onClose={() => setShowLogModal(false)} label={t('reminders.logBtn')}>
-          <div className="modal rm-dialog-wide">
-            <div className="rm-dialog-head">
-              <h2>📜 {t('reminders.logBtn')}</h2>
-              <button type="button" className="icon-btn" onClick={() => setShowLogModal(false)} aria-label={t('common.close')}>
-                ✕
-              </button>
-            </div>
-            <div className="rm-dialog-body">
-              {state.logs.length === 0 ? (
-                <p className="muted rm-dialog-empty">{t('reminders.logEmpty')}</p>
-              ) : (
-                <ul className="rm-recent-list rm-log-full">
-                  {state.logs.slice(0, 50).map((entry) => {
-                    const who = entry.memberId ? memberById.get(entry.memberId) : undefined;
-                    return (
-                      <li key={entry.id} className="rm-log-row">
-                        <span
-                          className="rm-log-ico"
-                          style={{ background: `color-mix(in srgb, ${entry.color} 15%, var(--surface))`, color: entry.color }}
-                        >
-                          <ReminderIcon kind={entry.entityKind} size={18} />
-                        </span>
-                        <div className="rm-recent-text">
-                          <strong>{entry.title}</strong>
-                          <span className="muted small">
-                            {entry.entityName ? `${entry.entityName} · ` : ''}
-                            {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short', year: 'numeric' })}
-                          </span>
-                        </div>
-                        {who && <Avatar member={who} size={24} ring={false} />}
+                  <div className="rm-entity-list">
+                    {state.entities.map((ent) => {
+                      const entItems = activeItems.filter((x) => x.item.entityId === ent.id);
+                      const entUrgent = entItems.filter((x) => x.urgency !== 'ok').length;
+                      const active = effectiveEntityFilter === ent.id;
+                      return (
                         <button
+                          key={ent.id}
                           type="button"
-                          className="btn small"
+                          className={`rm-entity-row ${active ? 'active' : ''}`}
                           onClick={() => {
-                            undoLog(entry.id);
-                            playSound('shopPop');
                             haptic('tap');
+                            setFilterEntityId(active ? null : ent.id);
                           }}
                         >
-                          {t('dashboard.undo')}
+                          <span
+                            className="rm-entity-row-ico"
+                            style={{ background: `color-mix(in srgb, ${ent.color} 15%, var(--surface-2))`, color: ent.color }}
+                          >
+                            <ReminderIcon kind={ent.kind} size={18} />
+                          </span>
+                          <div className="rm-entity-row-meta">
+                            <strong>{ent.name}</strong>
+                            <span className="muted small">{t('reminders.itemCount', { n: entItems.length })}</span>
+                          </div>
+                          {entUrgent > 0 && <span className="rm-entity-badge warn">{entUrgent}</span>}
                         </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {settings.costsEnabled && costs.count > 0 && (
+                  <section className="rm-side-card">
+                    <div className="rm-side-head">
+                      <h4>💶 {t('reminders.costsSummaryTitle')}</h4>
+                    </div>
+                    <div className="rm-cost-stats">
+                      <div>
+                        <strong className="rm-cost-big">{formatEur(costs.monthlyCents)}</strong>
+                        <span className="muted small">{t('reminders.costPerMonth')}</span>
+                      </div>
+                      <div>
+                        <strong className="rm-cost-big">{formatEur(costs.yearlyCents)}</strong>
+                        <span className="muted small">{t('reminders.costPerYear')}</span>
+                      </div>
+                    </div>
+                  </section>
+                )}
+
+                {recentLogs.length > 0 && (
+                  <section className="rm-side-card">
+                    <div className="rm-side-head">
+                      <h4>{t('reminders.recentTitle')}</h4>
+                      {state.logs.length > 5 && (
+                        <button type="button" className="link small" onClick={() => setShowLogModal(true)}>
+                          {t('common.all')}
+                        </button>
+                      )}
+                    </div>
+                    <ul className="rm-recent-list">
+                      {recentLogs.map((entry) => (
+                        <li key={entry.id} className="rm-recent-item">
+                          <span className="rm-recent-ico" style={{ color: entry.color }}>
+                            <ReminderIcon kind={entry.entityKind} size={18} />
+                          </span>
+                          <div className="rm-recent-text">
+                            <strong>{entry.title}</strong>
+                            <span className="muted small">
+                              {entry.entityName ? `${entry.entityName} · ` : ''}
+                              {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short', year: 'numeric' })}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="icon-btn small"
+                            title={t('dashboard.undo')}
+                            aria-label={t('dashboard.undo')}
+                            onClick={() => {
+                              undoLog(entry.id);
+                              playSound('shopPop');
+                              haptic('tap');
+                            }}
+                          >
+                            ↩
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </aside>
             </div>
-          </div>
-        </Modal>
-      )}
-    </div>
+          ) : (
+            <div className="rm-entities-grid">
+              {state.entities.map((ent) => {
+                const entItems = activeItems.filter((x) => x.item.entityId === ent.id);
+                const owner = ent.memberId ? memberById.get(ent.memberId) : undefined;
+                return (
+                  <section key={ent.id} className="rm-ent-card" style={{ '--ent-c': ent.color } as CSSProperties}>
+                    <div className="rm-ent-card-head">
+                      <span
+                        className="rm-ent-badge"
+                        style={{ background: `color-mix(in srgb, ${ent.color} 16%, var(--surface-2))`, color: ent.color }}
+                      >
+                        <ReminderIcon kind={ent.kind} size={24} />
+                      </span>
+                      <div className="rm-ent-head-text">
+                        <h3>{ent.name}</h3>
+                        <span className="muted small">
+                          {t(`reminders.kinds.${ent.kind}`)}
+                          {owner ? ` · ${owner.name}` : ''}
+                        </span>
+                      </div>
+                      {owner && <Avatar member={owner} size={26} ring={false} />}
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={t('common.edit')}
+                        onClick={() => {
+                          haptic('tap');
+                          setEditingEntity(ent);
+                        }}
+                      >
+                        ✎
+                      </button>
+                    </div>
+
+                    {entItems.length === 0 ? (
+                      <p className="muted small rm-ent-empty">{t('reminders.entityNoItems')}</p>
+                    ) : (
+                      <ul className="rm-ent-items">
+                        {entItems.map(({ item, days, urgency }) => {
+                          const itemOwner = effectiveMemberOf(item);
+                          const m = itemOwner && itemOwner !== ent.memberId ? memberById.get(itemOwner) : undefined;
+                          return (
+                            <li key={item.id} className="rm-ent-item-row">
+                              <button type="button" className="rm-ent-item-main" onClick={() => setEditingItem({ item, isNew: false })}>
+                                <span className="rm-ent-item-title">{item.title}</span>
+                                <span className="muted small">
+                                  {fmt(parseYmd(item.dueDate), { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
+                                  {t(`reminders.intervals.${item.interval}`)}
+                                </span>
+                              </button>
+                              {m && <Avatar member={m} size={20} ring={false} />}
+                              <span className={`rm-pill urg-${urgency}`}>{formatReminderCountdown(days)}</span>
+                              <button
+                                type="button"
+                                className="btn small"
+                                title={t('reminders.doneBtn')}
+                                aria-label={t('reminders.doneBtn')}
+                                onClick={() => handleComplete(item, ent)}
+                              >
+                                ✓
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+
+                    <div className="rm-ent-card-foot">
+                      <button
+                        type="button"
+                        className="btn small"
+                        onClick={() => {
+                          haptic('tap');
+                          openNewItemForEntity(ent);
+                        }}
+                      >
+                        + {t('reminders.addItemBtn')}
+                      </button>
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {showWizard && (
+          <ReminderWizard
+            existingEntities={state.entities}
+            members={scopedMembers}
+            today={today}
+            onAttachToExisting={(ent) => {
+              setShowWizard(false);
+              openNewItemForEntity(ent);
+            }}
+            onCreate={(entDraft, itemDrafts) => {
+              createEntityWithReminders(entDraft, itemDrafts);
+              showToast(t('reminders.entityCreatedToast', { name: entDraft.name, n: itemDrafts.length }));
+            }}
+            onClose={() => setShowWizard(false)}
+          />
+        )}
+
+        {editingItem && (
+          <ReminderItemEditor
+            initial={editingItem.item}
+            isNew={editingItem.isNew}
+            entities={state.entities}
+            members={scopedMembers}
+            costsEnabled={settings.costsEnabled}
+            onSave={upsertItem}
+            onDelete={removeItem}
+            onClose={() => setEditingItem(null)}
+          />
+        )}
+
+        {editingEntity && (
+          <ReminderEntityEditor
+            entity={editingEntity}
+            members={scopedMembers}
+            itemCount={state.items.filter((i) => i.entityId === editingEntity.id && i.active).length}
+            onSave={upsertEntity}
+            onDelete={removeEntity}
+            onClose={() => setEditingEntity(null)}
+          />
+        )}
+
+        {showLogModal && (
+          <Modal onClose={() => setShowLogModal(false)} label={t('reminders.logBtn')}>
+            <div className="modal rm-dialog-wide">
+              <div className="rm-dialog-head">
+                <h2>📜 {t('reminders.logBtn')}</h2>
+                <button type="button" className="icon-btn" onClick={() => setShowLogModal(false)} aria-label={t('common.close')}>
+                  ✕
+                </button>
+              </div>
+              <div className="rm-dialog-body">
+                {state.logs.length === 0 ? (
+                  <p className="muted rm-dialog-empty">{t('reminders.logEmpty')}</p>
+                ) : (
+                  <ul className="rm-recent-list rm-log-full">
+                    {state.logs.slice(0, 50).map((entry) => {
+                      const who = entry.memberId ? memberById.get(entry.memberId) : undefined;
+                      return (
+                        <li key={entry.id} className="rm-log-row">
+                          <span
+                            className="rm-log-ico"
+                            style={{ background: `color-mix(in srgb, ${entry.color} 15%, var(--surface))`, color: entry.color }}
+                          >
+                            <ReminderIcon kind={entry.entityKind} size={18} />
+                          </span>
+                          <div className="rm-recent-text">
+                            <strong>{entry.title}</strong>
+                            <span className="muted small">
+                              {entry.entityName ? `${entry.entityName} · ` : ''}
+                              {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short', year: 'numeric' })}
+                            </span>
+                          </div>
+                          {who && <Avatar member={who} size={24} ring={false} />}
+                          <button
+                            type="button"
+                            className="btn small"
+                            onClick={() => {
+                              undoLog(entry.id);
+                              playSound('shopPop');
+                              haptic('tap');
+                            }}
+                          >
+                            {t('dashboard.undo')}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </Modal>
+        )}
+      </div>
+    </>
   );
 }

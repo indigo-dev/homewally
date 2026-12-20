@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
-import { ViewTabs } from '../components/ViewTabs';
+import { OverlayToast } from '../components/OverlayToast';
+import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, fmtTime } from '../lib/dates';
@@ -73,6 +74,10 @@ export function MedsModule() {
   const activeTab: MedFeatureId = visibleFeatures.includes(tab) ? tab : visibleFeatures[0];
   const [editing, setEditing] = useState<{ med: Medication; isNew: boolean } | null>(null);
   const [shopAddedIds, setShopAddedIds] = useState<string[]>([]);
+  const [selectedPillboxSlot, setSelectedPillboxSlot] = useState<MedSlot | null>(null);
+  const [doseToast, setDoseToast] = useState<{ medId: string; medName: string; slot: MedSlot; ymd: string; taken: boolean } | null>(null);
+  const doseToastTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(doseToastTimer.current), []);
 
   // Carousel refs & state (mirrors Waste horizontal snap carousel)
   const trackRef = useRef<HTMLDivElement>(null);
@@ -334,25 +339,68 @@ export function MedsModule() {
     [visibleFeatures],
   );
 
+  const pillboxSlots = useMemo(() => {
+    if (!todayDay) return [];
+    const base: MedSlot[] = ['morning', 'noon', 'evening'];
+    if (todayDay.bySlot.night.length > 0) base.push('night');
+    return base;
+  }, [todayDay]);
+
+  const nextPendingSlot = useMemo<MedSlot | null>(() => {
+    if (!todayDay) return null;
+    for (const slot of pillboxSlots) {
+      if (todayDay.bySlot[slot].some((d) => !d.log)) return slot;
+    }
+    return pillboxSlots.find((s) => todayDay.bySlot[s].length > 0) ?? null;
+  }, [todayDay, pillboxSlots]);
+
+  const activePillboxSlot: MedSlot | null =
+    selectedPillboxSlot && pillboxSlots.includes(selectedPillboxSlot) ? selectedPillboxSlot : nextPendingSlot;
+
+  const confirmPillboxDose = (med: Medication, ymd: string, slot: MedSlot) => {
+    const taken = toggleDose(med.id, ymd, slot);
+    playSound(taken ? 'todoDone' : 'shopPop');
+    haptic(taken ? 'match' : 'tap');
+    window.clearTimeout(doseToastTimer.current);
+    setDoseToast({ medId: med.id, medName: med.name, slot, ymd, taken });
+    doseToastTimer.current = window.setTimeout(() => setDoseToast(null), 4200);
+  };
+
   return (
     <div className="med-mod">
-      <div className="med-toolbar">
-        {tabOptions.length > 1 && (
-          <ViewTabs<MedFeatureId> options={tabOptions} value={activeTab} ariaLabel={t('titles.meds')} onChange={setTab} />
-        )}
-
-        <div style={{ flex: 1 }} />
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => {
+      <WappToolbar<MedFeatureId>
+        tabs={tabOptions}
+        value={activeTab}
+        ariaLabel={t('titles.meds')}
+        onChange={setTab}
+        primary={{
+          label: t('meds.addBtn'),
+          icon: 'wappPlus',
+          onClick: () => {
             haptic('tap');
             setEditing({ med: newMedication(defaultNewMemberId), isNew: true });
-          }}
-        >
-          {t('meds.addBtn')}
-        </button>
-      </div>
+          },
+        }}
+      />
+
+      {doseToast && (
+        <OverlayToast tone="ok">
+          <span>
+            {doseToast.medName} · {doseToast.taken ? t('meds.pillboxConfirmed') : t('meds.pillboxUndo')}
+          </span>
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              window.clearTimeout(doseToastTimer.current);
+              toggleDose(doseToast.medId, doseToast.ymd, doseToast.slot);
+              setDoseToast(null);
+            }}
+          >
+            {t('meds.pillboxUndo')}
+          </button>
+        </OverlayToast>
+      )}
 
       <div className="med-scroll">
         {medications.length === 0 ? (
@@ -365,6 +413,114 @@ export function MedsModule() {
           </div>
         ) : activeTab === 'today' ? (
           <>
+            {/* Signature Daily Pillbox (DESIGN_SYSTEM §8): compartments open without changing status; conscious confirm closes & ticks */}
+            {todayDay && totalToday > 0 && (
+              <section className="med-pillbox" aria-label={t('meds.pillboxTitle')}>
+                <div className="med-pillbox-head">
+                  <div>
+                    <span className="med-kicker">{t('meds.pillboxTitle')}</span>
+                    <h3>{fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+                  </div>
+                  <span className="muted small med-pillbox-hint">{t('meds.pillboxOpenHint')}</span>
+                </div>
+
+                <div className="med-pillbox-tray" role="tablist" aria-label={t('meds.pillboxTitle')}>
+                  {pillboxSlots.map((slot) => {
+                    const meta = SLOT_META[slot];
+                    const items = todayDay.bySlot[slot];
+                    const doneCount = items.filter((x) => Boolean(x.log)).length;
+                    const allTaken = items.length > 0 && doneCount === items.length;
+                    const isNext = slot === nextPendingSlot && !allTaken;
+                    const isOpen = slot === activePillboxSlot;
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        role="tab"
+                        aria-selected={isOpen}
+                        className={`med-box-cell ${isOpen ? 'is-open' : ''} ${isNext ? 'is-next' : ''} ${allTaken ? 'is-closed' : ''} ${items.length === 0 ? 'is-empty' : ''}`}
+                        onClick={() => {
+                          haptic('tap');
+                          setSelectedPillboxSlot(slot);
+                        }}
+                      >
+                        <div className="med-box-lid">
+                          <span className="med-box-slot-ico" aria-hidden>
+                            {meta.icon}
+                          </span>
+                          <span className="med-box-slot-name">{t(`meds.slots.${slot}`)}</span>
+                          {allTaken ? (
+                            <span className="med-box-badge ok" aria-label={t('meds.pillboxConfirmed')}>
+                              ✓
+                            </span>
+                          ) : isNext ? (
+                            <span className="med-box-badge next">{t('meds.pillboxNext')}</span>
+                          ) : items.length > 0 ? (
+                            <span className="med-box-badge">
+                              {doneCount}/{items.length}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="med-box-well">
+                          {items.length === 0 ? (
+                            <span className="muted small">—</span>
+                          ) : (
+                            items.slice(0, 4).map(({ med, log }) => (
+                              <span key={med.id} className={`med-box-pill-plate ${log ? 'taken' : ''}`} title={med.name}>
+                                <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={24} />
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activePillboxSlot && (
+                  <div className="med-box-drawer" role="tabpanel">
+                    {todayDay.bySlot[activePillboxSlot].length === 0 ? (
+                      <p className="muted small med-box-empty">{t('meds.pillboxEmptySlot')}</p>
+                    ) : (
+                      <div className="med-box-dose-list">
+                        {todayDay.bySlot[activePillboxSlot].map(({ med, time, log }) => {
+                          const member = med.memberId ? memberById.get(med.memberId) : undefined;
+                          return (
+                            <div key={med.id} className={`med-box-dose ${log ? 'is-taken' : ''}`}>
+                              <span className="med-box-object-pad" aria-hidden>
+                                <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={34} />
+                              </span>
+                              <div className="med-box-dose-info">
+                                <div className="med-box-dose-title">
+                                  <strong>{med.name}</strong>
+                                  {member && (
+                                    <span className="med-box-who">
+                                      <Avatar member={member} size={22} ring={false} />
+                                      <span>{member.name}</span>
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="muted small">
+                                  {[med.dosage, log ? `✓ ${fmtTime(new Date(log.takenAt))}` : time].filter(Boolean).join(' · ')}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className={`btn ${log ? 'med-box-confirmed-btn' : 'primary'}`}
+                                aria-pressed={Boolean(log)}
+                                onClick={() => confirmPillboxDose(med, todayDay.ymd, activePillboxSlot)}
+                              >
+                                {log ? `✓ ${t('meds.pillboxConfirmed')}` : `✓ ${t('meds.pillboxConfirm')}`}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
             {/* Visual Health Cockpit Strip + Low-Stock Warning (ONLY in the first view) */}
             <div className="med-cockpit">
               <div className={`med-ring-card ${totalToday > 0 && takenToday === totalToday ? 'complete' : ''}`}>

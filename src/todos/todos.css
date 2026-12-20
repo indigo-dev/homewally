@@ -259,6 +259,17 @@
   .todo-empty-card strong {
     font-size: 1.15rem;
   }
+  .todo-empty-orb {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    display: grid;
+    place-items: center;
+    font-size: 1.7rem;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    color: var(--accent);
+    margin: 0 auto 4px;
+  }
   .todo-empty-card .btn {
     margin-top: 6px;
   }

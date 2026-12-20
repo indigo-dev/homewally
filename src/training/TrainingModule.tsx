@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { Avatar } from '../components/Avatar';
+import { WappToolbar } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
@@ -132,50 +133,33 @@ export function TrainingModule() {
     haptic('tap');
   };
 
-  const hasToolbar = visibleTabs.length > 1 || activeTab === 'plan';
-
   return (
     <div className="trn-mod">
-      {hasToolbar && (
-        <div className="trn-toolbar">
-          {visibleTabs.length > 1 && (
-            <div className="segmented" role="tablist">
-              {visibleTabs.map((tb) => (
-                <button
-                  key={tb}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tb}
-                  className={activeTab === tb ? 'active' : ''}
-                  onClick={() => setTab(tb)}
-                >
-                  {t(`training.tabs.${tb}`)}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div style={{ flex: 1 }} />
-
-          {activeTab === 'plan' && (
-            <>
-              <button type="button" className="btn" aria-expanded={quickOpen} onClick={() => setQuickOpen((o) => !o)}>
-                ⚡ {t('training.logAdHocBtn')}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
+      <WappToolbar
+        tabs={visibleTabs.map((tb) => ({ id: tb, label: t(`training.tabs.${tb}`) }))}
+        value={activeTab}
+        ariaLabel={t('titles.training')}
+        onChange={setTab}
+        secondary={
+          activeTab === 'plan' ? (
+            <button type="button" className="btn" aria-expanded={quickOpen} onClick={() => setQuickOpen((o) => !o)}>
+              ⚡ {t('training.logAdHocBtn')}
+            </button>
+          ) : undefined
+        }
+        primary={
+          activeTab === 'plan'
+            ? {
+                label: t('training.addPlanBtn'),
+                icon: 'wappPlus',
+                onClick: () => {
                   haptic('tap');
                   setEditing({ item: newPlanItem(today.getDay(), defaultMemberId), isNew: true });
-                }}
-              >
-                {t('training.addPlanBtn')}
-              </button>
-            </>
-          )}
-        </div>
-      )}
+                },
+              }
+            : null
+        }
+      />
 
       <div className="trn-scroll">
         {/* ================= UNIFIED PLAN VIEW (Week + Plan + Trends) ================= */}

@@ -544,8 +544,214 @@
     .tm-ring-fg,
     .tm-preset,
     .tm-timer-card,
-    .tm-clear-btn {
+    .tm-clear-btn,
+    .tm-dial-knob {
       transition: none;
+    }
+  }
+
+  /* ---- DESIGN_SYSTEM §8: Rotary Dial + 2-Column Wall-Tablet First Glance + History Modal ---- */
+  .tm-history-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .tm-split {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(300px, 0.92fr) minmax(0, 1.15fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .tm-right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+  .tm-dial-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 24px 24px;
+  }
+  .tm-dial-wrap {
+    position: relative;
+    width: min(244px, 100%);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+  }
+  .tm-dial-svg {
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    border-radius: 50%;
+  }
+  .tm-dial-svg:active {
+    cursor: grabbing;
+  }
+  .tm-dial-svg:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .tm-dial-plate {
+    fill: var(--surface-2);
+    stroke: var(--line);
+    stroke-width: 1.5;
+  }
+  .tm-dial-ticks line {
+    stroke: var(--line-strong);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    opacity: 0.6;
+  }
+  .tm-dial-ticks line.major {
+    stroke-width: 2.2;
+    opacity: 0.95;
+  }
+  .tm-dial-track {
+    fill: none;
+    stroke: color-mix(in srgb, var(--text) 8%, transparent);
+    stroke-width: 10;
+  }
+  .tm-dial-arc {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 10;
+    stroke-linecap: round;
+  }
+  .tm-dial-knob {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 3.5;
+    filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.22));
+    transition: transform 0.12s ease;
+  }
+  .tm-dial-knob-dot {
+    fill: var(--accent);
+  }
+  .tm-dial-readout {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .tm-dial-clock {
+    font-size: 2.55rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .tm-dial-unit {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .tm-dial-steps {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .tm-step-pill {
+    min-width: 46px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .tm-num-field {
+    width: 72px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1.5px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    text-align: center;
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .tm-num-field:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .tm-dial-form {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tm-start-btn {
+    width: 100%;
+    min-height: 48px;
+    font-size: 1rem;
+    font-weight: 800;
+  }
+  .tm-active-body {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .tm-ring-wrap.compact {
+    width: 128px;
+    height: 128px;
+    flex: none;
+  }
+  .tm-clock.sm {
+    font-size: 1.55rem;
+  }
+  .tm-history-modal {
+    width: min(580px, 100%);
+    max-height: min(82dvh, 680px);
+    display: flex;
+    flex-direction: column;
+    background: var(--sheet, var(--surface));
+    overflow: hidden;
+  }
+  .tm-history-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--line);
+    flex: none;
+  }
+  .tm-history-modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 20px 20px;
+  }
+  @media (max-width: 900px) {
+    .tm-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tm-dial-wrap {
+      width: 214px;
+    }
+    .tm-dial-clock {
+      font-size: 2.2rem;
     }
   }
 }

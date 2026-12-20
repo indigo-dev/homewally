@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { newMember } from '../lib/config';
 import { loadDemo } from '../lib/demoData';
 import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AvatarPicker, MemberColorPicker } from '../components/MemberAppearancePicker';
 import { t } from '../i18n';
 
@@ -66,6 +67,7 @@ export function FamilyTab({ onGoCalendars }: { onGoCalendars: () => void }) {
 
 function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; onGoCalendars: () => void; onDeleted: () => void }) {
   const { patchMember, removeMember, moveMember, calendars, config } = useStore();
+  const [askRemove, setAskRemove] = useState(false);
   // `member` is drawn in the palette of the style; the swatches edit the stored colour
   const rawColor = config.members.find((m) => m.id === member.id)?.color ?? member.color;
   const set = (patch: Partial<Member>) => patchMember(member.id, patch);
@@ -82,15 +84,7 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
           <button className="icon-btn" onClick={() => moveMember(member.id, 1)} aria-label={t('settings.family.down')}>
             ↓
           </button>
-          <button
-            className="btn danger"
-            onClick={() => {
-              if (confirm(t('settings.family.confirmRemove', { name: member.name }))) {
-                removeMember(member.id);
-                onDeleted();
-              }
-            }}
-          >
+          <button type="button" className="btn danger" onClick={() => setAskRemove(true)}>
             {t('common.remove')}
           </button>
         </div>
@@ -125,6 +119,20 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
             </button>
           </div>
         </div>
+      )}
+      {askRemove && (
+        <ConfirmDialog
+          title={t('common.remove')}
+          confirmLabel={t('common.remove')}
+          onConfirm={() => {
+            removeMember(member.id);
+            setAskRemove(false);
+            onDeleted();
+          }}
+          onClose={() => setAskRemove(false)}
+        >
+          <p>{t('settings.family.confirmRemove', { name: member.name })}</p>
+        </ConfirmDialog>
       )}
     </div>
   );

@@ -88,9 +88,9 @@
     white-space: nowrap;
   }
   .wx-pill.on {
-    background: var(--text);
-    border-color: var(--text);
-    color: var(--bg);
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
   }
   .wx-pill-now {
     display: inline-flex;

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useMemo, useState, type CSSProperties } from 'react';
 import { AvatarStack } from '../components/Avatar';
-import { GlyphIcon } from '../components/Icon';
+import { GlyphIcon, Icon } from '../components/Icon';
 import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { fmtTime } from '../lib/dates';
@@ -398,66 +398,71 @@ export function DeparturesModule() {
     </div>
   );
 
+  const addStopLabel = t('departures.addStopBtn').replace(/^\+\s*/, '');
+
   return (
     <div className="dep-mod">
-      <div className="dep-toolbar">
+      <div className="wapp-toolbar dep-toolbar">
         <span className="dep-live-pill">
           <i className={activeLoading ? 'pulse' : ''} />
           {activeUpdatedAt ? t('departures.updatedAt', { time: fmtTime(activeUpdatedAt) }) : t('departures.liveLabel')}
         </span>
 
-        <div style={{ flex: 1 }} />
+        <div className="wapp-toolbar-actions">
+          {roadRoutes.length > 0 && (
+            <button
+              type="button"
+              className="btn dep-secondary-btn"
+              onClick={() => {
+                haptic('tap');
+                setShowTrafficSettings(true);
+              }}
+            >
+              🚦 {t(`departures.providers.${trafficProvider}.short`)}
+            </button>
+          )}
 
-        {roadRoutes.length > 0 && (
+          {hasAny && (
+            <button
+              type="button"
+              className={`icon-btn ${activeLoading ? 'spin' : ''}`}
+              disabled={activeLoading}
+              aria-label={t('common.refresh')}
+              onClick={() => {
+                haptic('tap');
+                if (stops.length > 0) void stopLive.refresh(true);
+                if (transitRoutes.length > 0) void routeLive.refresh(true);
+                if (roadRoutes.length > 0) void roadLive.refresh(true);
+              }}
+            >
+              <GlyphIcon glyph="⟳" name="refresh" />
+            </button>
+          )}
+
           <button
             type="button"
-            className="btn"
+            className="btn dep-secondary-btn"
             onClick={() => {
               haptic('tap');
-              setShowTrafficSettings(true);
+              setEditingRoute({ isNew: true });
             }}
           >
-            🚦 {t(`departures.providers.${trafficProvider}.short`)}
+            {t('departures.addRouteBtn')}
           </button>
-        )}
 
-        {hasAny && (
           <button
             type="button"
-            className="btn"
-            disabled={activeLoading}
+            className="btn primary wapp-primary-btn"
+            aria-label={addStopLabel}
             onClick={() => {
               haptic('tap');
-              if (stops.length > 0) void stopLive.refresh(true);
-              if (transitRoutes.length > 0) void routeLive.refresh(true);
-              if (roadRoutes.length > 0) void roadLive.refresh(true);
+              setEditingStop({ isNew: true });
             }}
           >
-            ⟳ {t('common.refresh')}
+            <Icon name="wappPlus" className="wapp-primary-icon" />
+            <span className="wapp-primary-label">{addStopLabel}</span>
           </button>
-        )}
-
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            haptic('tap');
-            setEditingRoute({ isNew: true });
-          }}
-        >
-          {t('departures.addRouteBtn')}
-        </button>
-
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => {
-            haptic('tap');
-            setEditingStop({ isNew: true });
-          }}
-        >
-          {t('departures.addStopBtn')}
-        </button>
+        </div>
       </div>
 
       {activeError && (

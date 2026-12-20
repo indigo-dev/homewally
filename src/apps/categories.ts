@@ -21,6 +21,29 @@ export const appsSettingsStore = persisted<AppsSettings>('fc.apps.settings', (ra
 export const useAppsSettings = () => usePersisted(appsSettingsStore);
 export const updateAppsSettings = (patch: Partial<AppsSettings>) => appsSettingsStore.set((cur) => ({ ...cur, ...patch }));
 
+/** Ordered Android drawer views — the first entry is the start view. */
+export function appsViewOrderOf(s: Pick<AppsSettings, 'defaultView'>): AppsViewMode[] {
+  return s.defaultView === 'categories' ? ['categories', 'all'] : ['all', 'categories'];
+}
+
+export function moveAppsViewInOrder(id: AppsViewMode, delta: -1 | 1) {
+  const order = appsViewOrderOf(appsSettingsStore.get());
+  const i = order.indexOf(id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= order.length) return;
+  [order[i], order[j]] = [order[j], order[i]];
+  updateAppsSettings({ defaultView: order[0] });
+}
+
+export function moveAppsViewToIndex(id: AppsViewMode, toIndex: number) {
+  const order = appsViewOrderOf(appsSettingsStore.get());
+  const from = order.indexOf(id);
+  if (from < 0 || toIndex < 0 || toIndex >= order.length || from === toIndex) return;
+  order.splice(from, 1);
+  order.splice(toIndex, 0, id);
+  updateAppsSettings({ defaultView: order[0] });
+}
+
 export type AppCategoryId = 'media' | 'communication' | 'games' | 'productivity' | 'navigation' | 'tools' | 'more';
 
 export interface AppCategoryMeta {

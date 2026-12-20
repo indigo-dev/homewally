@@ -1,7 +1,9 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { ModuleHeader } from '../components/Header';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
+import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { fmt } from '../lib/dates';
@@ -33,7 +35,7 @@ interface ToastState {
   undoLogId?: string;
 }
 
-export function CleaningModule() {
+export function CleaningModule({ onSettings }: { onSettings: () => void }) {
   const lang = useLanguage();
   const today = useToday();
   const { members, memberById, deviceMemberId } = useStore();
@@ -339,296 +341,494 @@ export function CleaningModule() {
     : effectiveFilter !== 'all'
       ? effectiveFilter
       : scopedMembers[0]?.id;
+  const selectedMemberSet = useMemo(() => (effectiveFilter === 'all' ? new Set<string>() : new Set([effectiveFilter])), [effectiveFilter]);
 
   return (
-    <div className="cl-mod">
-      <div className="cl-toolbar">
-        {state.tasks.length > 0 && (
-          <div className="segmented" role="tablist" aria-label={t('titles.cleaning')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'upcoming'}
-              className={view === 'upcoming' ? 'active' : ''}
-              onClick={() => {
-                haptic('tap');
-                setView('upcoming');
-              }}
-            >
-              {t('cleaning.views.upcoming')}
-              {metrics.overdueCount + metrics.dueTodayCount > 0 ? ` · ${metrics.overdueCount + metrics.dueTodayCount}` : ''}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === 'people'}
-              className={view === 'people' ? 'active' : ''}
-              onClick={() => {
-                haptic('tap');
-                setView('people');
-              }}
-            >
-              {t('cleaning.views.people')}
-            </button>
-          </div>
-        )}
-
-        <div style={{ flex: 1 }} />
-
-        <div className="cl-toolbar-actions">
-          {settings.fairnessEnabled && state.tasks.length > 0 && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                haptic('tap');
-                setShowFairnessModal(true);
-              }}
-            >
-              ⚖️ {t('cleaning.fairnessBtn')}
-            </button>
-          )}
-          {state.logs.length > 0 && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                haptic('tap');
-                setShowLogModal(true);
-              }}
-            >
-              📜 {t('cleaning.logBtn')}
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              haptic('tap');
-              setEditing({ task: newCleaningTask(nextAssigneeForNew, today), isNew: true });
-            }}
-          >
-            {t('cleaning.addTaskBtn')}
-          </button>
-        </div>
-      </div>
-
-      {toast && (
-        <OverlayToast
-          tone="ok"
-          action={
-            toast.undoLogId ? (
-              <button
-                type="button"
-                className="btn small"
-                onClick={() => {
-                  if (toast.undoLogId) undoLog(toast.undoLogId);
-                  setToast(null);
-                  haptic('tap');
-                }}
-              >
-                {t('dashboard.undo')}
-              </button>
-            ) : undefined
+    <>
+      <ModuleHeader
+        title={t('titles.cleaning')}
+        onSettings={onSettings}
+        memberScope={
+          scopedMembers.length > 1
+            ? {
+                mode: 'participants',
+                allowedIds: memberIds,
+                strictParticipants: true,
+                selectedIds: selectedMemberSet,
+                onSelectOnly: (id) => setFilterMemberId((cur) => (cur === id ? 'all' : id)),
+                onShowAll: () => setFilterMemberId('all'),
+                multiSelect: false,
+              }
+            : undefined
+        }
+      />
+      <div className="cl-mod">
+        <WappToolbar<CleaningView>
+          tabs={
+            state.tasks.length > 0
+              ? [
+                  {
+                    id: 'upcoming',
+                    label: `${t('cleaning.views.upcoming')}${metrics.overdueCount + metrics.dueTodayCount > 0 ? ` · ${metrics.overdueCount + metrics.dueTodayCount}` : ''}`,
+                  },
+                  { id: 'people', label: t('cleaning.views.people') },
+                ]
+              : undefined
           }
-        >
-          {toast.message}
-        </OverlayToast>
-      )}
-
-      <div className="cl-scroll">
-        {state.tasks.length === 0 ? (
-          <div className="cl-empty">
-            <div className="cl-empty-orb" aria-hidden>
-              🧽
-            </div>
-            <h3>{t('cleaning.emptyTitle')}</h3>
-            <p className="muted">{t('cleaning.emptyHint')}</p>
-            <div className="cl-empty-actions">
-              <button
-                type="button"
-                className="btn primary"
-                onClick={() => {
-                  seedCleaningStarter(memberIds, lang, today);
-                  playSound('eventSaved');
-                  haptic('match');
-                }}
-              >
-                ✨ {t('cleaning.seedStarterBtn')}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  haptic('tap');
-                  setEditing({ task: newCleaningTask(scopedMembers[0]?.id, today), isNew: true });
-                }}
-              >
-                {t('cleaning.addTaskBtn')}
-              </button>
-            </div>
-          </div>
-        ) : view === 'upcoming' ? (
-          <div className="cl-split">
-            <div className="cl-main-col">
-              {scopedMembers.length > 1 && (
-                <div className="cl-member-bar" role="group" aria-label={t('cleaning.filterMemberLabel')}>
-                  <button
-                    type="button"
-                    className={`chip ${effectiveFilter === 'all' ? 'on' : 'off'}`}
-                    aria-pressed={effectiveFilter === 'all'}
-                    onClick={() => {
-                      haptic('tap');
-                      setFilterMemberId('all');
-                    }}
-                  >
-                    {t('common.all')}
-                  </button>
-                  {scopedMembers.map((m) => {
-                    const on = effectiveFilter === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        className={`chip ${on ? 'on' : 'off'}`}
-                        style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined}
-                        aria-pressed={on}
-                        onClick={() => {
-                          haptic('tap');
-                          setFilterMemberId(on ? 'all' : m.id);
-                        }}
-                      >
-                        <Avatar member={m} size={22} ring={false} />
-                        {m.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {grouped.now.length > 0 ? (
-                <section className="cl-group">
-                  <div className="cl-group-head">
-                    <h3>{t('cleaning.groups.now')}</h3>
-                    <span className="cl-group-count">{grouped.now.length}</span>
-                  </div>
-                  <div className="cl-card-grid">{grouped.now.map(({ task, days }) => renderTaskCard(task, days))}</div>
-                </section>
-              ) : (
-                <section className="cl-calm-banner">
-                  <span className="cl-calm-check" aria-hidden>
-                    ✓
-                  </span>
-                  <div>
-                    <strong>{t('cleaning.allCaughtUp')}</strong>
-                    <span className="muted small">{t('cleaning.allCaughtUpHint')}</span>
-                  </div>
-                </section>
-              )}
-
-              {grouped.week.length > 0 && (
-                <section className="cl-group">
-                  <div className="cl-group-head">
-                    <h3>{t('cleaning.groups.week')}</h3>
-                    <span className="cl-group-count">{grouped.week.length}</span>
-                  </div>
-                  <div className="cl-card-grid">{grouped.week.map(({ task, days }) => renderTaskCard(task, days))}</div>
-                </section>
-              )}
-
-              {grouped.later.length > 0 && (
-                <section className="cl-group">
-                  <div className="cl-group-head">
-                    <h3>{t('cleaning.groups.later')}</h3>
-                    <span className="cl-group-count">{grouped.later.length}</span>
-                  </div>
-                  <div className="cl-card-grid">{grouped.later.map(({ task, days }) => renderTaskCard(task, days))}</div>
-                </section>
-              )}
-            </div>
-
-            <aside className="cl-side-col">
-              {scopedMembers.length > 0 && (
-                <section className="cl-side-card">
-                  <div className="cl-side-head">
-                    <h4>{t('cleaning.peopleSummaryTitle')}</h4>
-                  </div>
-                  <div className="cl-people-list">
-                    {scopedMembers.map((m) => {
-                      const stats = memberTaskCounts.get(m.id) ?? { total: 0, dueNow: 0 };
-                      const fRow = fairnessByMember.get(m.id);
-                      const active = effectiveFilter === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className={`cl-person-row ${active ? 'active' : ''}`}
-                          onClick={() => {
-                            haptic('tap');
-                            setFilterMemberId(active ? 'all' : m.id);
-                          }}
-                        >
-                          <Avatar member={m} size={32} ring={false} />
-                          <div className="cl-person-meta">
-                            <strong>{m.name}</strong>
-                            <span className="muted small">
-                              {stats.dueNow > 0
-                                ? t('cleaning.memberDueNow', { n: stats.dueNow })
-                                : t('cleaning.memberTasksCount', { n: stats.total })}
-                              {settings.fairnessEnabled && fRow ? ` · ${fRow.points} ★` : ''}
-                            </span>
-                          </div>
-                          {stats.dueNow > 0 && <span className="cl-person-badge">{stats.dueNow}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
-
-              {settings.fairnessEnabled && (
+          value={view}
+          ariaLabel={t('titles.cleaning')}
+          onChange={setView}
+          secondary={
+            <>
+              {settings.fairnessEnabled && state.tasks.length > 0 && (
                 <button
                   type="button"
-                  className="cl-side-card cl-side-btn"
+                  className="btn"
                   onClick={() => {
                     haptic('tap');
                     setShowFairnessModal(true);
                   }}
                 >
-                  <div className="cl-side-head">
-                    <h4>⚖️ {t('cleaning.fairnessScoreLabel')}</h4>
-                    <strong className="cl-fairness-pct">{fairness.balancePct} %</strong>
-                  </div>
-                  <div className="cl-meter" aria-hidden>
-                    <i
-                      style={{
-                        width: `${fairness.balancePct}%`,
-                        background: fairness.balancePct >= 80 ? 'var(--ok)' : fairness.balancePct >= 55 ? '#f59e0b' : 'var(--accent)',
-                      }}
-                    />
-                  </div>
-                  <span className="muted small">
-                    {t('cleaning.fairnessWindowSummary', { pts: fairness.totalPoints, n: fairness.totalCount })}
-                  </span>
+                  ⚖️ {t('cleaning.fairnessBtn')}
                 </button>
               )}
+              {state.logs.length > 0 && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    haptic('tap');
+                    setShowLogModal(true);
+                  }}
+                >
+                  📜 {t('cleaning.logBtn')}
+                </button>
+              )}
+            </>
+          }
+          primary={{
+            label: t('cleaning.addTaskBtn'),
+            icon: 'wappPlus',
+            onClick: () => {
+              haptic('tap');
+              setEditing({ task: newCleaningTask(nextAssigneeForNew, today), isNew: true });
+            },
+          }}
+        />
 
-              {recentLogs.length > 0 && (
-                <section className="cl-side-card">
-                  <div className="cl-side-head">
-                    <h4>{t('cleaning.recentTitle')}</h4>
-                    {state.logs.length > 5 && (
-                      <button type="button" className="link small" onClick={() => setShowLogModal(true)}>
-                        {t('common.all')}
-                      </button>
-                    )}
-                  </div>
-                  <ul className="cl-recent-list">
-                    {recentLogs.map((entry) => {
+        {toast && (
+          <OverlayToast
+            tone="ok"
+            action={
+              toast.undoLogId ? (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => {
+                    if (toast.undoLogId) undoLog(toast.undoLogId);
+                    setToast(null);
+                    haptic('tap');
+                  }}
+                >
+                  {t('dashboard.undo')}
+                </button>
+              ) : undefined
+            }
+          >
+            {toast.message}
+          </OverlayToast>
+        )}
+
+        <div className="cl-scroll">
+          {state.tasks.length === 0 ? (
+            <div className="cl-empty">
+              <div className="cl-empty-orb" aria-hidden>
+                🧽
+              </div>
+              <h3>{t('cleaning.emptyTitle')}</h3>
+              <p className="muted">{t('cleaning.emptyHint')}</p>
+              <div className="cl-empty-actions">
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => {
+                    seedCleaningStarter(memberIds, lang, today);
+                    playSound('eventSaved');
+                    haptic('match');
+                  }}
+                >
+                  ✨ {t('cleaning.seedStarterBtn')}
+                </button>
+              </div>
+            </div>
+          ) : view === 'upcoming' ? (
+            <div className="cl-split">
+              <div className="cl-main-col">
+                {grouped.now.length > 0 ? (
+                  <section className="cl-group">
+                    <div className="cl-group-head">
+                      <h3>{t('cleaning.groups.now')}</h3>
+                      <span className="cl-group-count">{grouped.now.length}</span>
+                    </div>
+                    <div className="cl-card-grid">{grouped.now.map(({ task, days }) => renderTaskCard(task, days))}</div>
+                  </section>
+                ) : (
+                  <section className="cl-calm-banner">
+                    <span className="cl-calm-check" aria-hidden>
+                      ✓
+                    </span>
+                    <div>
+                      <strong>{t('cleaning.allCaughtUp')}</strong>
+                      <span className="muted small">{t('cleaning.allCaughtUpHint')}</span>
+                    </div>
+                  </section>
+                )}
+
+                {grouped.week.length > 0 && (
+                  <section className="cl-group">
+                    <div className="cl-group-head">
+                      <h3>{t('cleaning.groups.week')}</h3>
+                      <span className="cl-group-count">{grouped.week.length}</span>
+                    </div>
+                    <div className="cl-card-grid">{grouped.week.map(({ task, days }) => renderTaskCard(task, days))}</div>
+                  </section>
+                )}
+
+                {grouped.later.length > 0 && (
+                  <section className="cl-group">
+                    <div className="cl-group-head">
+                      <h3>{t('cleaning.groups.later')}</h3>
+                      <span className="cl-group-count">{grouped.later.length}</span>
+                    </div>
+                    <div className="cl-card-grid">{grouped.later.map(({ task, days }) => renderTaskCard(task, days))}</div>
+                  </section>
+                )}
+              </div>
+
+              <aside className="cl-side-col">
+                {scopedMembers.length > 0 && (
+                  <section className="cl-side-card">
+                    <div className="cl-side-head">
+                      <h4>{t('cleaning.peopleSummaryTitle')}</h4>
+                    </div>
+                    <div className="cl-people-list">
+                      {scopedMembers.map((m) => {
+                        const stats = memberTaskCounts.get(m.id) ?? { total: 0, dueNow: 0 };
+                        const fRow = fairnessByMember.get(m.id);
+                        const active = effectiveFilter === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className={`cl-person-row ${active ? 'active' : ''}`}
+                            onClick={() => {
+                              haptic('tap');
+                              setFilterMemberId(active ? 'all' : m.id);
+                            }}
+                          >
+                            <Avatar member={m} size={32} ring={false} />
+                            <div className="cl-person-meta">
+                              <strong>{m.name}</strong>
+                              <span className="muted small">
+                                {stats.dueNow > 0
+                                  ? t('cleaning.memberDueNow', { n: stats.dueNow })
+                                  : t('cleaning.memberTasksCount', { n: stats.total })}
+                                {settings.fairnessEnabled && fRow ? ` · ${fRow.points} ★` : ''}
+                              </span>
+                            </div>
+                            {stats.dueNow > 0 && <span className="cl-person-badge">{stats.dueNow}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
+                {settings.fairnessEnabled && (
+                  <button
+                    type="button"
+                    className="cl-side-card cl-side-btn"
+                    onClick={() => {
+                      haptic('tap');
+                      setShowFairnessModal(true);
+                    }}
+                  >
+                    <div className="cl-side-head">
+                      <h4>⚖️ {t('cleaning.fairnessScoreLabel')}</h4>
+                      <strong className="cl-fairness-pct">{fairness.balancePct} %</strong>
+                    </div>
+                    <div className="cl-meter" aria-hidden>
+                      <i
+                        style={{
+                          width: `${fairness.balancePct}%`,
+                          background: fairness.balancePct >= 80 ? 'var(--ok)' : fairness.balancePct >= 55 ? '#f59e0b' : 'var(--accent)',
+                        }}
+                      />
+                    </div>
+                    <span className="muted small">
+                      {t('cleaning.fairnessWindowSummary', { pts: fairness.totalPoints, n: fairness.totalCount })}
+                    </span>
+                  </button>
+                )}
+
+                {recentLogs.length > 0 && (
+                  <section className="cl-side-card">
+                    <div className="cl-side-head">
+                      <h4>{t('cleaning.recentTitle')}</h4>
+                      {state.logs.length > 5 && (
+                        <button type="button" className="link small" onClick={() => setShowLogModal(true)}>
+                          {t('common.all')}
+                        </button>
+                      )}
+                    </div>
+                    <ul className="cl-recent-list">
+                      {recentLogs.map((entry) => {
+                        const who = memberById.get(entry.memberId);
+                        return (
+                          <li key={entry.id} className="cl-recent-item">
+                            <span className="cl-recent-ico" style={{ color: entry.color }}>
+                              <CleaningIcon icon={entry.icon} size={18} />
+                            </span>
+                            <div className="cl-recent-text">
+                              <strong>{entry.taskTitle}</strong>
+                              <span className="muted small">
+                                {who ? `${who.name} · ` : ''}
+                                {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short' })}
+                                {settings.fairnessEnabled ? ` · +${entry.points} ★` : ''}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="icon-btn small"
+                              title={t('dashboard.undo')}
+                              aria-label={t('dashboard.undo')}
+                              onClick={() => {
+                                undoLog(entry.id);
+                                playSound('shopPop');
+                                haptic('tap');
+                              }}
+                            >
+                              ↩
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+              </aside>
+            </div>
+          ) : (
+            <div className="cl-swimlanes">
+              {swimlanes.map((lane) => {
+                const isOpen = lane.id === OPEN_LANE_ID;
+                const fRow = lane.member ? fairnessByMember.get(lane.member.id) : undefined;
+                return (
+                  <section
+                    key={lane.id}
+                    className={`cl-lane ${isOpen ? 'is-open' : ''} ${dragOverLane === lane.id ? 'drop-over' : ''}`}
+                    style={lane.member ? ({ '--lane-c': lane.member.color } as CSSProperties) : undefined}
+                    onDragOver={(e) => {
+                      if (!dragTaskId) return;
+                      e.preventDefault();
+                      if (dragOverLane !== lane.id) setDragOverLane(lane.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverLane === lane.id) setDragOverLane(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const dropped = state.tasks.find((x) => x.id === dragTaskId);
+                      setDragTaskId(null);
+                      setDragOverLane(null);
+                      if (!dropped) return;
+                      handleReassign(dropped, isOpen ? undefined : lane.id);
+                    }}
+                  >
+                    <div className="cl-lane-head">
+                      {lane.member ? (
+                        <Avatar member={lane.member} size={40} ring={false} />
+                      ) : (
+                        <span className="cl-lane-open-orb" aria-hidden>
+                          ✨
+                        </span>
+                      )}
+                      <div className="cl-lane-meta">
+                        <strong>{lane.member ? lane.member.name : t('cleaning.openLabel')}</strong>
+                        <span className="muted small">
+                          {isOpen
+                            ? t('cleaning.openLaneHint')
+                            : settings.fairnessEnabled && fRow
+                              ? `${fRow.points} ★ · ${t('cleaning.completedCount', { n: fRow.count })}`
+                              : t('cleaning.memberTasksCount', { n: lane.items.length })}
+                        </span>
+                      </div>
+                      <span className="cl-lane-count">{lane.items.length}</span>
+                    </div>
+                    <div className="cl-lane-track">
+                      {lane.items.length === 0 ? (
+                        <div className="cl-lane-empty muted small">{t('cleaning.laneEmpty')}</div>
+                      ) : (
+                        lane.items.map(({ task, days }) => renderTaskCard(task, days, true))
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {editing && (
+          <CleaningTaskEditor
+            initial={editing.task}
+            isNew={editing.isNew}
+            members={scopedMembers}
+            fairnessEnabled={settings.fairnessEnabled}
+            today={today}
+            onSave={upsertTask}
+            onDelete={removeTask}
+            onClose={() => setEditing(null)}
+          />
+        )}
+
+        {swapTask && (
+          <Modal onClose={() => setSwapTask(null)} label={t('cleaning.swapTitle')}>
+            <div className="modal event-editor cl-dialog-compact">
+              <div className="event-editor-head">
+                <h2>{t('cleaning.swapTitle')}</h2>
+                <button type="button" className="icon-btn" onClick={() => setSwapTask(null)} aria-label={t('common.close')}>
+                  ✕
+                </button>
+              </div>
+              <p className="muted cl-dialog-hint">{t('cleaning.swapHint', { title: swapTask.title })}</p>
+              <div className="chip-row">
+                {scopedMembers.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`chip ${swapTask.assigneeId === m.id ? 'on' : 'off'}`}
+                    style={
+                      swapTask.assigneeId === m.id
+                        ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` }
+                        : undefined
+                    }
+                    onClick={() => {
+                      handleReassign(swapTask, m.id);
+                      setSwapTask(null);
+                    }}
+                  >
+                    <Avatar member={m} size={24} ring={false} />
+                    {m.name}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={`chip ${!swapTask.assigneeId ? 'on tinted' : 'off'}`}
+                  onClick={() => {
+                    handleReassign(swapTask, undefined);
+                    setSwapTask(null);
+                  }}
+                >
+                  {t('cleaning.openLabel')}
+                </button>
+              </div>
+            </div>
+          </Modal>
+        )}
+
+        {whoDidTask && (
+          <Modal onClose={() => setWhoDidTask(null)} label={t('cleaning.whoDidTitle')}>
+            <div className="modal event-editor cl-dialog-compact">
+              <div className="event-editor-head">
+                <h2>{t('cleaning.whoDidTitle')}</h2>
+                <button type="button" className="icon-btn" onClick={() => setWhoDidTask(null)} aria-label={t('common.close')}>
+                  ✕
+                </button>
+              </div>
+              <p className="muted cl-dialog-hint">{t('cleaning.whoDidHint', { title: whoDidTask.title })}</p>
+              <div className="chip-row">
+                {scopedMembers.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="chip"
+                    onClick={() => {
+                      handleComplete(whoDidTask, m.id);
+                      setWhoDidTask(null);
+                    }}
+                  >
+                    <Avatar member={m} size={24} ring={false} />
+                    {m.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Modal>
+        )}
+
+        {showFairnessModal && (
+          <Modal onClose={() => setShowFairnessModal(false)} label={t('cleaning.fairnessBtn')}>
+            <div className="modal cl-dialog-wide">
+              <div className="cl-dialog-head">
+                <h2>⚖️ {t('cleaning.fairnessBtn')}</h2>
+                <button type="button" className="icon-btn" onClick={() => setShowFairnessModal(false)} aria-label={t('common.close')}>
+                  ✕
+                </button>
+              </div>
+              <div className="cl-dialog-body">
+                <p className="muted cl-dialog-hint">
+                  {t('cleaning.fairnessWindowSummary', { pts: fairness.totalPoints, n: fairness.totalCount })} · {fairness.balancePct} %
+                </p>
+                <div className="cl-fair-list">
+                  {fairness.rows.map((row) => {
+                    const m = memberById.get(row.memberId);
+                    if (!m) return null;
+                    return (
+                      <div key={row.memberId} className="cl-fair-row">
+                        <Avatar member={m} size={32} ring={false} />
+                        <div className="cl-fair-info">
+                          <div className="cl-fair-top">
+                            <strong>{m.name}</strong>
+                            <span className="muted small">
+                              {row.points} ★ · {t('cleaning.completedCount', { n: row.count })}
+                            </span>
+                          </div>
+                          <div className="cl-meter" aria-hidden>
+                            <i style={{ width: `${row.barPct}%`, background: m.color }} />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </Modal>
+        )}
+
+        {showLogModal && (
+          <Modal onClose={() => setShowLogModal(false)} label={t('cleaning.logBtn')}>
+            <div className="modal cl-dialog-wide">
+              <div className="cl-dialog-head">
+                <h2>📜 {t('cleaning.logBtn')}</h2>
+                <button type="button" className="icon-btn" onClick={() => setShowLogModal(false)} aria-label={t('common.close')}>
+                  ✕
+                </button>
+              </div>
+              <div className="cl-dialog-body">
+                {state.logs.length === 0 ? (
+                  <p className="muted cl-dialog-empty">{t('cleaning.logEmpty')}</p>
+                ) : (
+                  <ul className="cl-recent-list cl-log-full">
+                    {state.logs.slice(0, 40).map((entry) => {
                       const who = memberById.get(entry.memberId);
                       return (
-                        <li key={entry.id} className="cl-recent-item">
-                          <span className="cl-recent-ico" style={{ color: entry.color }}>
+                        <li key={entry.id} className="cl-log-row">
+                          <span
+                            className="cl-log-ico"
+                            style={{ background: `color-mix(in srgb, ${entry.color} 15%, var(--surface))`, color: entry.color }}
+                          >
                             <CleaningIcon icon={entry.icon} size={18} />
                           </span>
                           <div className="cl-recent-text">
@@ -639,269 +839,28 @@ export function CleaningModule() {
                               {settings.fairnessEnabled ? ` · +${entry.points} ★` : ''}
                             </span>
                           </div>
+                          {who && <Avatar member={who} size={24} ring={false} />}
                           <button
                             type="button"
-                            className="icon-btn small"
-                            title={t('dashboard.undo')}
-                            aria-label={t('dashboard.undo')}
+                            className="btn small"
                             onClick={() => {
                               undoLog(entry.id);
                               playSound('shopPop');
                               haptic('tap');
                             }}
                           >
-                            ↩
+                            {t('dashboard.undo')}
                           </button>
                         </li>
                       );
                     })}
                   </ul>
-                </section>
-              )}
-            </aside>
-          </div>
-        ) : (
-          <div className="cl-swimlanes">
-            {swimlanes.map((lane) => {
-              const isOpen = lane.id === OPEN_LANE_ID;
-              const fRow = lane.member ? fairnessByMember.get(lane.member.id) : undefined;
-              return (
-                <section
-                  key={lane.id}
-                  className={`cl-lane ${isOpen ? 'is-open' : ''} ${dragOverLane === lane.id ? 'drop-over' : ''}`}
-                  style={lane.member ? ({ '--lane-c': lane.member.color } as CSSProperties) : undefined}
-                  onDragOver={(e) => {
-                    if (!dragTaskId) return;
-                    e.preventDefault();
-                    if (dragOverLane !== lane.id) setDragOverLane(lane.id);
-                  }}
-                  onDragLeave={() => {
-                    if (dragOverLane === lane.id) setDragOverLane(null);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const dropped = state.tasks.find((x) => x.id === dragTaskId);
-                    setDragTaskId(null);
-                    setDragOverLane(null);
-                    if (!dropped) return;
-                    handleReassign(dropped, isOpen ? undefined : lane.id);
-                  }}
-                >
-                  <div className="cl-lane-head">
-                    {lane.member ? (
-                      <Avatar member={lane.member} size={40} ring={false} />
-                    ) : (
-                      <span className="cl-lane-open-orb" aria-hidden>
-                        ✨
-                      </span>
-                    )}
-                    <div className="cl-lane-meta">
-                      <strong>{lane.member ? lane.member.name : t('cleaning.openLabel')}</strong>
-                      <span className="muted small">
-                        {isOpen
-                          ? t('cleaning.openLaneHint')
-                          : settings.fairnessEnabled && fRow
-                            ? `${fRow.points} ★ · ${t('cleaning.completedCount', { n: fRow.count })}`
-                            : t('cleaning.memberTasksCount', { n: lane.items.length })}
-                      </span>
-                    </div>
-                    <span className="cl-lane-count">{lane.items.length}</span>
-                  </div>
-                  <div className="cl-lane-track">
-                    {lane.items.length === 0 ? (
-                      <div className="cl-lane-empty muted small">{t('cleaning.laneEmpty')}</div>
-                    ) : (
-                      lane.items.map(({ task, days }) => renderTaskCard(task, days, true))
-                    )}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {editing && (
-        <CleaningTaskEditor
-          initial={editing.task}
-          isNew={editing.isNew}
-          members={scopedMembers}
-          fairnessEnabled={settings.fairnessEnabled}
-          today={today}
-          onSave={upsertTask}
-          onDelete={removeTask}
-          onClose={() => setEditing(null)}
-        />
-      )}
-
-      {swapTask && (
-        <Modal onClose={() => setSwapTask(null)} label={t('cleaning.swapTitle')}>
-          <div className="modal event-editor cl-dialog-compact">
-            <div className="event-editor-head">
-              <h2>{t('cleaning.swapTitle')}</h2>
-              <button type="button" className="icon-btn" onClick={() => setSwapTask(null)} aria-label={t('common.close')}>
-                ✕
-              </button>
-            </div>
-            <p className="muted cl-dialog-hint">{t('cleaning.swapHint', { title: swapTask.title })}</p>
-            <div className="chip-row">
-              {scopedMembers.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`chip ${swapTask.assigneeId === m.id ? 'on' : 'off'}`}
-                  style={
-                    swapTask.assigneeId === m.id
-                      ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` }
-                      : undefined
-                  }
-                  onClick={() => {
-                    handleReassign(swapTask, m.id);
-                    setSwapTask(null);
-                  }}
-                >
-                  <Avatar member={m} size={24} ring={false} />
-                  {m.name}
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`chip ${!swapTask.assigneeId ? 'on tinted' : 'off'}`}
-                onClick={() => {
-                  handleReassign(swapTask, undefined);
-                  setSwapTask(null);
-                }}
-              >
-                {t('cleaning.openLabel')}
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {whoDidTask && (
-        <Modal onClose={() => setWhoDidTask(null)} label={t('cleaning.whoDidTitle')}>
-          <div className="modal event-editor cl-dialog-compact">
-            <div className="event-editor-head">
-              <h2>{t('cleaning.whoDidTitle')}</h2>
-              <button type="button" className="icon-btn" onClick={() => setWhoDidTask(null)} aria-label={t('common.close')}>
-                ✕
-              </button>
-            </div>
-            <p className="muted cl-dialog-hint">{t('cleaning.whoDidHint', { title: whoDidTask.title })}</p>
-            <div className="chip-row">
-              {scopedMembers.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className="chip"
-                  onClick={() => {
-                    handleComplete(whoDidTask, m.id);
-                    setWhoDidTask(null);
-                  }}
-                >
-                  <Avatar member={m} size={24} ring={false} />
-                  {m.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        </Modal>
-      )}
-
-      {showFairnessModal && (
-        <Modal onClose={() => setShowFairnessModal(false)} label={t('cleaning.fairnessBtn')}>
-          <div className="modal cl-dialog-wide">
-            <div className="cl-dialog-head">
-              <h2>⚖️ {t('cleaning.fairnessBtn')}</h2>
-              <button type="button" className="icon-btn" onClick={() => setShowFairnessModal(false)} aria-label={t('common.close')}>
-                ✕
-              </button>
-            </div>
-            <div className="cl-dialog-body">
-              <p className="muted cl-dialog-hint">
-                {t('cleaning.fairnessWindowSummary', { pts: fairness.totalPoints, n: fairness.totalCount })} · {fairness.balancePct} %
-              </p>
-              <div className="cl-fair-list">
-                {fairness.rows.map((row) => {
-                  const m = memberById.get(row.memberId);
-                  if (!m) return null;
-                  return (
-                    <div key={row.memberId} className="cl-fair-row">
-                      <Avatar member={m} size={32} ring={false} />
-                      <div className="cl-fair-info">
-                        <div className="cl-fair-top">
-                          <strong>{m.name}</strong>
-                          <span className="muted small">
-                            {row.points} ★ · {t('cleaning.completedCount', { n: row.count })}
-                          </span>
-                        </div>
-                        <div className="cl-meter" aria-hidden>
-                          <i style={{ width: `${row.barPct}%`, background: m.color }} />
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                )}
               </div>
             </div>
-          </div>
-        </Modal>
-      )}
-
-      {showLogModal && (
-        <Modal onClose={() => setShowLogModal(false)} label={t('cleaning.logBtn')}>
-          <div className="modal cl-dialog-wide">
-            <div className="cl-dialog-head">
-              <h2>📜 {t('cleaning.logBtn')}</h2>
-              <button type="button" className="icon-btn" onClick={() => setShowLogModal(false)} aria-label={t('common.close')}>
-                ✕
-              </button>
-            </div>
-            <div className="cl-dialog-body">
-              {state.logs.length === 0 ? (
-                <p className="muted cl-dialog-empty">{t('cleaning.logEmpty')}</p>
-              ) : (
-                <ul className="cl-recent-list cl-log-full">
-                  {state.logs.slice(0, 40).map((entry) => {
-                    const who = memberById.get(entry.memberId);
-                    return (
-                      <li key={entry.id} className="cl-log-row">
-                        <span
-                          className="cl-log-ico"
-                          style={{ background: `color-mix(in srgb, ${entry.color} 15%, var(--surface))`, color: entry.color }}
-                        >
-                          <CleaningIcon icon={entry.icon} size={18} />
-                        </span>
-                        <div className="cl-recent-text">
-                          <strong>{entry.taskTitle}</strong>
-                          <span className="muted small">
-                            {who ? `${who.name} · ` : ''}
-                            {fmt(parseYmd(entry.date), { day: 'numeric', month: 'short' })}
-                            {settings.fairnessEnabled ? ` · +${entry.points} ★` : ''}
-                          </span>
-                        </div>
-                        {who && <Avatar member={who} size={24} ring={false} />}
-                        <button
-                          type="button"
-                          className="btn small"
-                          onClick={() => {
-                            undoLog(entry.id);
-                            playSound('shopPop');
-                            haptic('tap');
-                          }}
-                        >
-                          {t('dashboard.undo')}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          </div>
-        </Modal>
-      )}
-    </div>
+          </Modal>
+        )}
+      </div>
+    </>
   );
 }
