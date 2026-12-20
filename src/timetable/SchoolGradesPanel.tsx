@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
@@ -99,6 +100,7 @@ export function SchoolGradesPanel({ kids, selectedKidId }: { kids: Member[]; sel
   const [rcTitle, setRcTitle] = useState('');
   const [rcDate, setRcDate] = useState(todayStr);
   const [rcGrades, setRcGrades] = useState<Record<string, number>>({});
+  const [confirmDeleteGrade, setConfirmDeleteGrade] = useState<{ id: string; title: string; value: number } | null>(null);
 
   const kidSubjects = useMemo(() => {
     if (!activeKid?.timetable) return [...subjects.values()];
@@ -331,11 +333,7 @@ export function SchoolGradesPanel({ kids, selectedKidId }: { kids: Member[]; sel
                         className="sx-grade-entry-chip"
                         style={{ '--g-c': gradeColor(g.value) } as CSSProperties}
                         title={`${g.title} (${g.date}) — ${t('schoolExtras.tapToDelete')}`}
-                        onClick={() => {
-                          if (confirm(t('schoolExtras.confirmDeleteGrade', { title: g.title, grade: formatGrade(g.value) }))) {
-                            removeGrade(g.id);
-                          }
-                        }}
+                        onClick={() => setConfirmDeleteGrade({ id: g.id, title: g.title, value: g.value })}
                       >
                         <span>{g.kind === 'oral' ? '💬' : g.kind === 'presentation' ? '🎤' : '📝'}</span>
                         <strong>{formatGrade(g.value)}</strong>
@@ -594,6 +592,19 @@ export function SchoolGradesPanel({ kids, selectedKidId }: { kids: Member[]; sel
             </div>
           </form>
         </Modal>
+      )}
+      {confirmDeleteGrade && (
+        <ConfirmDialog
+          title={t('common.remove')}
+          confirmLabel={t('common.remove')}
+          onConfirm={() => {
+            removeGrade(confirmDeleteGrade.id);
+            setConfirmDeleteGrade(null);
+          }}
+          onClose={() => setConfirmDeleteGrade(null)}
+        >
+          <p>{t('schoolExtras.confirmDeleteGrade', { title: confirmDeleteGrade.title, grade: formatGrade(confirmDeleteGrade.value) })}</p>
+        </ConfirmDialog>
       )}
     </div>
   );

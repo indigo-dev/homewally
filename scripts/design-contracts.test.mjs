@@ -257,22 +257,23 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     expect(shoppingTsx).toContain('segmented');
   });
 
-  it('keeps Settings free of native confirm(), stacked weather/wakeword modals, and hardcoded switch colors', () => {
-    const settingsDir = join(process.cwd(), 'src', 'settings');
-    const files = [
-      ...readdirSync(settingsDir)
-        .filter((f) => f.endsWith('.tsx'))
-        .map((f) => join(settingsDir, f)),
-      join(process.cwd(), 'src', 'timetable', 'TimetableSettingsModal.tsx'),
-    ];
-    for (const file of files) {
-      const src = readFileSync(file, 'utf8');
-      expect(src, `${file} must use <ConfirmDialog /> instead of native confirm()`).not.toMatch(/\bconfirm\s*\(/);
+  it('keeps the entire app free of native confirm()/alert()/prompt(), stacked settings modals, and hardcoded switch colors (DS-01..DS-11)', () => {
+    const allTsx = listTsxFiles(join(process.cwd(), 'src'));
+    const nativeDialogViolations = [];
+    for (const rel of allTsx) {
+      const src = readFileSync(join(process.cwd(), rel), 'utf8');
+      if (/\b(?:confirm|alert|prompt)\s*\(/.test(src)) {
+        nativeDialogViolations.push(`${rel}: uses native confirm/alert/prompt instead of <ConfirmDialog />`);
+      }
     }
+    expect(nativeDialogViolations).toEqual([]);
 
+    const settingsDir = join(process.cwd(), 'src', 'settings');
     const miniSettings = readFileSync(join(settingsDir, 'MiniAppSettingsTab.tsx'), 'utf8');
     expect(miniSettings).not.toContain('<PlacesSheet');
     expect(miniSettings).toContain('<PlacesManager');
+    // Option pickers in Settings must use radiogroup (or OptionGroup), never role="tablist"
+    expect(miniSettings).not.toMatch(/role=["']tablist["']/);
 
     const wakeTest = readFileSync(join(settingsDir, 'WakeWordTest.tsx'), 'utf8');
     expect(wakeTest).not.toContain('<Modal');
@@ -283,5 +284,15 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     const featCss = readFileSync(join(settingsDir, 'feature-order.css'), 'utf8');
     expect(featCss).toMatch(/\.feat-order-grip\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
     expect(featCss).toMatch(/\.feat-order-step\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
+
+    // Settings option pickers & person pickers use shared Pit-of-Success primitives (DS-06, DS-07)
+    for (const file of ['MiniAppSettingsTab.tsx', 'SoundsTab.tsx', 'VoiceTab.tsx', 'ViewTab.tsx']) {
+      const src = readFileSync(join(settingsDir, file), 'utf8');
+      expect(src, `${file} should use <OptionGroup /> instead of hand-rolled segmented radios`).not.toMatch(/className=["']segmented/);
+    }
+    for (const file of ['DeviceTab.tsx', 'FamilyConnection.tsx', 'CalendarsTab.tsx', 'MiniAppSettingsTab.tsx']) {
+      const src = readFileSync(join(settingsDir, file), 'utf8');
+      expect(src, `${file} should use <PersonPicker /> for harmonized person selection`).toContain('<PersonPicker');
+    }
   });
 });

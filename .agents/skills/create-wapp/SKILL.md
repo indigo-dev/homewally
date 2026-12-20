@@ -17,7 +17,7 @@ HomeWally supports two kinds of Wapps. **Default to an external `.wapp` Wapp** u
 | **External `.wapp` Wapp** *(default)* | Self-contained tools, trackers, timers, smart-home panels, family utilities | `wapps/<id>/` (packed to `<id>.wapp`) |
 | **Built-in Wapp** | Features needing direct Core stores, Android plugins, or custom calendar/weather hooks | `src/<id>/` + `src/modules/registry.ts` |
 
-Read [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md) and [AGENTS.md](../../../AGENTS.md) before designing or revising a Wapp. Both apply to built-in and external Wapps (all 8 styles, light/dark, DE/EN, touch targets ≥ 44 px, reduced motion, wall-tablet performance and centered empty states).
+Read [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md), [AGENTS.md](../../../AGENTS.md), and [specs/engineering.md](../../../specs/engineering.md) before designing or revising a Wapp. Both apply to built-in and external Wapps (all 8 styles, light/dark, DE/EN, touch targets ≥ 44 px, reduced motion, wall-tablet performance and centered empty states). Use the shared Pit-of-Success components (`<ModuleHeader>`, `<WappToolbar>`, `<ViewTabs>`, `<OptionGroup>`, `<PersonPicker>`, `<FeatureOrderList>`, `<ConfirmDialog>`, `<OverlayToast>`).
 
 ### Design decisions before coding
 
@@ -51,7 +51,7 @@ Before implementing **any** Wapp (external or built-in), explicitly design and v
 6. **Wapps Store Cover Image (Mandatory):**
    - Every new **Built-in Wapp** MUST ship a dedicated, high-craft 3:2 cover image at `wapps/_covers/<id>.jpg` (380×252 JPEG matching existing store covers; enforced by `src/wapps/catalog.test.ts`). Never leave a Wapp without a real cover image.
    - Every **External `.wapp`** package should also include a distinct icon and matching store cover/preview artwork when listed in the catalog (`wapps/catalog.json`).
-7. **Adaptives Responsive-Layout & Raumnutzung (`AGENTS.md` §7 – Pflicht ab Zeile 1):**
+7. **Adaptives Responsive-Layout & Raumnutzung ([specs/engineering.md](../../../specs/engineering.md) §6 – Pflicht ab Zeile 1):**
    - **Wall-Tablet Landscape (1280×800 / 16:10):** Cap the size of the focal element. Add a second column only when it helps the current task. Keep occasional tools such as timer history behind a button. Use seven aligned columns for a full week and limit the width of single-column lists.
    - **Narrow / Portrait / Short Viewports (`<= 860px`, `<= 520px`, `max-height: 640px`):** Always guard wide grid tracks with `minmax(min(100%, <N>px), 1fr)` (enforced by `scripts/responsive-css.test.mjs`), pin headers above `flex: 1; min-height: 0; overflow-y: auto` scroll containers, add `flex-wrap: wrap` + `min-width: 0` on toolbars/rows, and collapse multi-column modal grids in `@layer modules` at `<= 520px`.
 8. **Familien-Synchronisierung (Family Sync):**

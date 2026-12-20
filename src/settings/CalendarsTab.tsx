@@ -4,11 +4,9 @@ import { useStore } from '../store';
 import { linkHelp, newCalendar } from '../lib/config';
 import { checkProxy, normalizeIcsUrl, proxyOf, testCalendarLink } from '../lib/events';
 import { useLocalEvents } from '../lib/localEvents';
-import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { PersonPicker } from '../components/PersonPicker';
 import { ViewTabs } from '../components/ViewTabs';
-import { personSegmentColors } from '../lib/colors';
-import { useIsDarkMode } from '../lib/hooks';
 import { Group, Row, Switch } from './controls';
 import { ViewTab } from './ViewTab';
 import { HolidaysTab } from './HolidaysTab';
@@ -246,7 +244,6 @@ function hostOf(url: string): string {
 
 function CalendarRow({ cal }: { cal: CalendarSource }) {
   const { members, patchCalendar, removeCalendar, toggleCalendarMember, settings } = useStore();
-  const dark = useIsDarkMode();
   const [test, setTest] = useState<TestState | null>(null);
   const [askRemove, setAskRemove] = useState(false);
 
@@ -280,27 +277,22 @@ function CalendarRow({ cal }: { cal: CalendarSource }) {
           {test && !test.busy && <span className={`badge ${test.ok ? 'ok' : 'err'}`}>{test.text}</span>}
         </span>
       </div>
-      <div className="assign" role="group" aria-label={t('settings.calendars.people')}>
-        {members.map((m) => {
-          const on = cal.memberIds.includes(m.id);
-          const seg = on ? personSegmentColors(m.color, dark) : null;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              className={`chip cal-assign-chip${on ? ' on' : ''}`}
-              style={seg ? { background: seg.bg, borderColor: seg.bg, color: seg.fg } : undefined}
-              aria-pressed={on}
-              title={on ? t('settings.calendars.unassign', { name: m.name }) : t('settings.calendars.assign', { name: m.name })}
-              onClick={() => toggleCalendarMember(cal.id, m.id)}
-            >
-              <Avatar member={m} size={22} ring={false} />
-              <span>{m.name}</span>
-            </button>
-          );
-        })}
-        {members.length === 0 && <span className="muted small">{t('settings.calendars.noPeople')}</span>}
-      </div>
+      {members.length > 0 ? (
+        <PersonPicker
+          mode="multi"
+          className="assign"
+          chipClassName="cal-assign-chip"
+          members={members}
+          selectedIds={cal.memberIds}
+          label={t('settings.calendars.people')}
+          titleFor={(m, on) => (on ? t('settings.calendars.unassign', { name: m.name }) : t('settings.calendars.assign', { name: m.name }))}
+          onToggle={(m) => toggleCalendarMember(cal.id, m.id)}
+        />
+      ) : (
+        <div className="assign" aria-label={t('settings.calendars.people')}>
+          <span className="muted small">{t('settings.calendars.noPeople')}</span>
+        </div>
+      )}
       <div className="row-actions">
         <button type="button" className="btn" onClick={run} disabled={test?.busy}>
           {t('settings.calendars.test')}

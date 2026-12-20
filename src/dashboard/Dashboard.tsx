@@ -25,6 +25,7 @@ import { fmt } from '../lib/dates';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
 import type { ModuleId } from '../components/ModuleNav';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal } from '../components/Modal';
 import type { SettingsTab } from '../settings/SettingsPanel';
@@ -80,6 +81,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const [stageRef, stageSize] = useSize<HTMLDivElement>();
   const [gridRef, size] = useSize<HTMLDivElement>('width');
   const [gallery, setGallery] = useState(false);
+  const [askReset, setAskReset] = useState(false);
 
   /* ---------------- shared data for all widgets */
   const todayKey = dayKey(useToday());
@@ -477,7 +479,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
           <div className="dash-toolbar">
             <span className="dash-hint muted">{t('dashboard.hint')}</span>
             <span className="board-spacer" />
-            <button className="btn ghost" onClick={() => confirm(t('dashboard.confirmReset')) && resetLayout()}>
+            <button type="button" className="btn ghost" onClick={() => setAskReset(true)}>
               {t('common.reset')}
             </button>
             <button className="btn" onClick={() => setGallery(true)}>
@@ -606,6 +608,19 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
         </div>
       )}
       {gallery && <Gallery onClose={() => setGallery(false)} />}
+      {askReset && (
+        <ConfirmDialog
+          title={t('common.reset')}
+          confirmLabel={t('common.reset')}
+          onConfirm={() => {
+            resetLayout();
+            setAskReset(false);
+          }}
+          onClose={() => setAskReset(false)}
+        >
+          <p>{t('dashboard.confirmReset')}</p>
+        </ConfirmDialog>
+      )}
       {sizeMenu && menuWidget && (
         <SizeMenu
           widget={menuWidget}

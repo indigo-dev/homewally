@@ -291,3 +291,29 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 - [ ] Betroffene Widgets, Kalenderbezüge, Einstellungen und Plattformen mitprüfen. Technische Abnahme gemäß [AGENTS.md](AGENTS.md) durchführen.
 
 Bei einer Abweichung die konkrete Aufgabe, die gewählte Lösung und den Grund festhalten. Wenn ein neues Muster wiederholt gebraucht wird, diese Richtlinie und die zugehörigen Beispiele gemeinsam weiterentwickeln.
+
+---
+
+## 10. Verbindliche Regel-Matrix & Technische Durchsetzung
+
+Jede verbindliche Regel dieses Systems ist einer konkreten technischen Absicherung zugeordnet, damit Abweichungen nicht erst manuell auffallen:
+
+| ID | Regel | Verbindlicher Baustein / Wächter |
+| --- | --- | --- |
+| `DS-01` | Keine nativen Browser-Dialoge (`confirm`, `alert`, `prompt`) | `<ConfirmDialog>` · ESLint `no-restricted-globals` · `design-contracts.test.mjs` |
+| `DS-02` | Keine direkte `window.speechSynthesis`-Nutzung | `src/native/speech.ts` · ESLint `no-restricted-globals`/`no-restricted-properties` |
+| `DS-03` | Ein gemeinsamer Stilakzent (keine Wapp-`--hue` in Navigation/Kopf/Widgets) | `src/wally.css` · `design-contracts.test.mjs` |
+| `DS-04` | Deckende Flächen (`--sheet`) für Modals, Menüs, Sheets & Popover (Glas-Stile) | `<Modal>`, `<OverlayToast>` · `design-contracts.test.mjs` |
+| `DS-05` | Schwebende Rückmeldungen oben mittig statt Inline-Toasts | `<OverlayToast>` · `design-contracts.test.mjs` |
+| `DS-06` | Harmonisierte Personenfarben mit ≥ 4,5:1 Kontrast (Rolle B), keine Avatar-Ringe | `<PersonPicker>`, `<MemberScopeBar>`, `personSegmentColors()` · `colors.test.ts` |
+| `DS-07` | Options-Auswahlen mit korrekter `radiogroup`/`radio`-Semantik | `<OptionGroup>` · `design-contracts.test.mjs` |
+| `DS-08` | Reihenfolge bestimmt Startansicht (keine separate Default-View / Long-Press) | `<FeatureOrderList>` · `design-contracts.test.mjs` |
+| `DS-09` | Keine gestapelten Dialoge in den Einstellungen | Inline-Panels (`PlacesManager`, `WakeWordTest`) · `design-contracts.test.mjs` |
+| `DS-10` | Progressive Disclosure mit Master-Toggle in allen Einstellungen | `<Group>`, `<Row>`, `<Switch>` · Review & Settings-Audit |
+| `DS-11` | Touch-Ziele ≥ 44 × 44 px & kein horizontaler Überlauf (`360–1440 px`) | `responsive-css.test.mjs` · `design-contracts.test.mjs` · `npm run test:ui` |
+| `DS-12` | Einheitliches `<Head iconName>` & Innenabstand in allen Dashboard-Widgets | `dashboard.css` · `design-contracts.test.mjs` |
+| `DS-13` | Kein doppeltes Plus (`++`) auf Hinzufügen-Buttons | `design-contracts.test.mjs` |
+| `DS-14` | Ausnahme Einkauf bleibt unangetastet (`ShoppingModule`) | `design-contracts.test.mjs` |
+| `DS-15` | CSS-Kaskade `@layer app / modules / themes` & geschützte Grids | `responsive-css.test.mjs` |
+| `DS-16` | Zweisprachige Parität (`de` / `en`) & vollständige Sync-Klassifikation | `i18n.test.ts` · `design-contracts.test.mjs` |
+

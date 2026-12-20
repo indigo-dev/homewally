@@ -42,11 +42,9 @@ import {
   type SleepTrigger,
   type SoundSensitivity,
 } from '../lib/power';
-import { Avatar } from '../components/Avatar';
 import { GlyphIcon } from '../components/Icon';
+import { PersonPicker } from '../components/PersonPicker';
 import { appsViewOrderOf, moveAppsViewInOrder, moveAppsViewToIndex, useAppsSettings, type AppsViewMode } from '../apps/categories';
-import { personSegmentColors } from '../lib/colors';
-import { useIsDarkMode } from '../lib/hooks';
 import { useSoundSettings } from '../lib/sounds';
 import { pickLocalized } from '../modules/manifest';
 import { missingWappPermissions, setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../modules/miniAppsStore';
@@ -59,7 +57,7 @@ import { useStore } from '../store';
 import { TimetableSettingsContent } from '../timetable/TimetableSettingsModal';
 import { PlacesManager } from '../weather/Places';
 import { WeatherIconPicker } from '../weather/WeatherIconPicker';
-import { Group, Row, Stepper, Switch } from './controls';
+import { Group, OptionGroup, Row, Stepper, Switch } from './controls';
 import { FeatureOrderList, type FeatureOrderItem } from './FeatureOrderList';
 
 const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
@@ -170,7 +168,6 @@ function ShoppingSettingsPlugin() {
 function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) {
   const { members } = useStore();
   const miniApps = useMiniApps();
-  const dark = useIsDarkMode();
   if (members.length === 0) return null;
   const selected = miniApps.builtInMembers?.[appId] ?? [];
   const toggle = (id: string) => {
@@ -179,33 +176,15 @@ function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) {
   };
   return (
     <Group title={t('settings.miniApps.participantsTitle')} note={t('settings.miniApps.participantsNote')}>
-      <div className="chip-row" role="group" aria-label={t('settings.miniApps.participantsTitle')}>
-        <button
-          type="button"
-          className={`chip all ${selected.length === 0 ? 'on' : ''}`}
-          aria-pressed={selected.length === 0}
-          onClick={() => setBuiltInMiniAppMembers(appId, [])}
-        >
-          {t('common.all')}
-        </button>
-        {members.map((m) => {
-          const on = selected.includes(m.id);
-          const seg = on ? personSegmentColors(m.color, dark) : null;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              className={`chip ${on ? 'on' : ''}`}
-              style={seg ? { background: seg.bg, borderColor: seg.bg, color: seg.fg } : undefined}
-              aria-pressed={on}
-              onClick={() => toggle(m.id)}
-            >
-              <Avatar member={m} size={24} ring={false} />
-              <span>{m.name}</span>
-            </button>
-          );
-        })}
-      </div>
+      <PersonPicker
+        mode="multi"
+        members={members}
+        selectedIds={selected}
+        avatarSize={24}
+        label={t('settings.miniApps.participantsTitle')}
+        allOption={{ label: t('common.all'), onSelectAll: () => setBuiltInMiniAppMembers(appId, []) }}
+        onToggle={(m) => toggle(m.id)}
+      />
     </Group>
   );
 }
@@ -243,26 +222,15 @@ function MedsSettingsPlugin() {
           </Row>
           {settings.showInCalendar && (
             <Row label={t('meds.settingsCalendarMode')} hint={t('meds.settingsCalendarModeHint')}>
-              <div className="segmented small" role="radiogroup" aria-label={t('meds.settingsCalendarMode')}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.calendarMode === 'grouped'}
-                  className={settings.calendarMode === 'grouped' ? 'active' : ''}
-                  onClick={() => updateSettings({ calendarMode: 'grouped' })}
-                >
-                  {t('meds.calendarModeGrouped')}
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.calendarMode === 'individual'}
-                  className={settings.calendarMode === 'individual' ? 'active' : ''}
-                  onClick={() => updateSettings({ calendarMode: 'individual' })}
-                >
-                  {t('meds.calendarModeIndividual')}
-                </button>
-              </div>
+              <OptionGroup
+                label={t('meds.settingsCalendarMode')}
+                value={settings.calendarMode}
+                onChange={(calendarMode) => updateSettings({ calendarMode })}
+                options={[
+                  { value: 'grouped', label: t('meds.calendarModeGrouped') },
+                  { value: 'individual', label: t('meds.calendarModeIndividual') },
+                ]}
+              />
             </Row>
           )}
         </div>
@@ -512,26 +480,15 @@ function StudySettingsPlugin() {
       <Group title={t('study.settingsTermTitle')} note={t('study.settingsTermNote')}>
         <div className="set-card">
           <Row label={t('study.settingsTermType')}>
-            <div className="segmented small" role="radiogroup" aria-label={t('study.settingsTermType')}>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={settings.termType === 'semester'}
-                className={settings.termType === 'semester' ? 'active' : ''}
-                onClick={() => updateSettings({ termType: 'semester' })}
-              >
-                {t('study.termTypes.semester')}
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={settings.termType === 'trimester'}
-                className={settings.termType === 'trimester' ? 'active' : ''}
-                onClick={() => updateSettings({ termType: 'trimester' })}
-              >
-                {t('study.termTypes.trimester')}
-              </button>
-            </div>
+            <OptionGroup
+              label={t('study.settingsTermType')}
+              value={settings.termType}
+              onChange={(termType) => updateSettings({ termType })}
+              options={[
+                { value: 'semester', label: t('study.termTypes.semester') },
+                { value: 'trimester', label: t('study.termTypes.trimester') },
+              ]}
+            />
           </Row>
           <Row label={t('study.settingsTermName')}>
             <input
@@ -606,20 +563,12 @@ function FrameSettingsPlugin() {
             label={t('frame.screensaver')}
             hint={cfg.screensaverMin ? t('frame.screensaverOn', { n: cfg.screensaverMin }) : t('frame.screensaverOff')}
           >
-            <div className="segmented small" role="radiogroup" aria-label={t('frame.screensaver')}>
-              {SCREENSAVER.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="radio"
-                  aria-checked={cfg.screensaverMin === m}
-                  className={cfg.screensaverMin === m ? 'active' : ''}
-                  onClick={() => patchFrameSettings({ screensaverMin: m })}
-                >
-                  {m === 0 ? t('frame.off') : t('frame.minutes', { n: m })}
-                </button>
-              ))}
-            </div>
+            <OptionGroup
+              label={t('frame.screensaver')}
+              value={cfg.screensaverMin}
+              onChange={(screensaverMin) => patchFrameSettings({ screensaverMin })}
+              options={SCREENSAVER.map((m) => ({ value: m, label: m === 0 ? t('frame.off') : t('frame.minutes', { n: m }) }))}
+            />
           </Row>
         </div>
       </Group>
@@ -627,36 +576,20 @@ function FrameSettingsPlugin() {
       <Group title={t('frame.displayTitle')}>
         <div className="set-card">
           <Row label={t('frame.interval')}>
-            <div className="segmented small" role="radiogroup" aria-label={t('frame.interval')}>
-              {INTERVALS.map((item) => (
-                <button
-                  key={item.sec}
-                  type="button"
-                  role="radio"
-                  aria-checked={cfg.intervalSec === item.sec}
-                  className={cfg.intervalSec === item.sec ? 'active' : ''}
-                  onClick={() => patchFrameSettings({ intervalSec: item.sec })}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <OptionGroup
+              label={t('frame.interval')}
+              value={cfg.intervalSec}
+              onChange={(intervalSec) => patchFrameSettings({ intervalSec })}
+              options={INTERVALS.map((item) => ({ value: item.sec, label: item.label }))}
+            />
           </Row>
           <Row label={t('frame.fit')}>
-            <div className="segmented small" role="radiogroup" aria-label={t('frame.fit')}>
-              {FITS.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  role="radio"
-                  aria-checked={cfg.fit === f}
-                  className={cfg.fit === f ? 'active' : ''}
-                  onClick={() => patchFrameSettings({ fit: f })}
-                >
-                  {t(`frame.fits.${f}`)}
-                </button>
-              ))}
-            </div>
+            <OptionGroup
+              label={t('frame.fit')}
+              value={cfg.fit}
+              onChange={(fit) => patchFrameSettings({ fit })}
+              options={FITS.map((f) => ({ value: f, label: t(`frame.fits.${f}`) }))}
+            />
           </Row>
           {cfg.fit !== 'mat' && (
             <Row label={t('frame.zoom')}>
@@ -796,23 +729,15 @@ function DeparturesSettingsPlugin() {
       <Group title={t('departures.trafficTitle')} note={t('departures.trafficIntro')}>
         <div className="set-card">
           <Row label={t('departures.trafficTitle')}>
-            <div className="segmented small" role="radiogroup" aria-label={t('departures.trafficTitle')}>
-              {providers.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={trafficProvider === p}
-                  className={trafficProvider === p ? 'active' : ''}
-                  onClick={() => {
-                    clearRoadCache();
-                    setTrafficProvider(p);
-                  }}
-                >
-                  {t(`departures.providers.${p}.title`)}
-                </button>
-              ))}
-            </div>
+            <OptionGroup
+              label={t('departures.trafficTitle')}
+              value={trafficProvider}
+              onChange={(p) => {
+                clearRoadCache();
+                setTrafficProvider(p);
+              }}
+              options={providers.map((p) => ({ value: p, label: t(`departures.providers.${p}.title`) }))}
+            />
           </Row>
           {trafficProvider === 'tomtom' && (
             <Row label={t('departures.tomtomKeyLabel')} hint={t('departures.tomtomKeyHint')}>
@@ -939,20 +864,12 @@ function PreppingSettingsPlugin() {
       <Group title={t('titles.prepping')} note={t('settings.miniAppNotes.prepping')}>
         <div className="set-card">
           <Row label={t('prepping.settingsTargetDays')} hint={t('prepping.settingsTargetDaysHint')}>
-            <div className="segmented small" role="radiogroup" aria-label={t('prepping.settingsTargetDays')}>
-              {([3, 7, 10, 14] as const).map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.targetDays === days}
-                  className={settings.targetDays === days ? 'active' : ''}
-                  onClick={() => updateSettings({ targetDays: days })}
-                >
-                  {days}d
-                </button>
-              ))}
-            </div>
+            <OptionGroup
+              label={t('prepping.settingsTargetDays')}
+              value={settings.targetDays}
+              onChange={(targetDays) => updateSettings({ targetDays })}
+              options={([3, 7, 10, 14] as const).map((days) => ({ value: days, label: `${days}d` }))}
+            />
           </Row>
           <Row label={t('prepping.settingsHousehold')} hint={t('prepping.settingsHouseholdHint', { n: Math.max(1, members.length) })}>
             <Stepper
@@ -966,20 +883,12 @@ function PreppingSettingsPlugin() {
           {inventoryEnabled && (
             <>
               <Row label={t('prepping.settingsExpiryWarn')} hint={t('prepping.settingsExpiryWarnHint')}>
-                <div className="segmented small" role="radiogroup" aria-label={t('prepping.settingsExpiryWarn')}>
-                  {([14, 30, 60] as const).map((days) => (
-                    <button
-                      key={days}
-                      type="button"
-                      role="radio"
-                      aria-checked={settings.expiryWarnDays === days}
-                      className={settings.expiryWarnDays === days ? 'active' : ''}
-                      onClick={() => updateSettings({ expiryWarnDays: days })}
-                    >
-                      {days}d
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  label={t('prepping.settingsExpiryWarn')}
+                  value={settings.expiryWarnDays}
+                  onChange={(expiryWarnDays) => updateSettings({ expiryWarnDays })}
+                  options={([14, 30, 60] as const).map((days) => ({ value: days, label: `${days}d` }))}
+                />
               </Row>
               <Row label={t('prepping.settingsShowInCalendar')} hint={t('prepping.settingsShowInCalendarHint')}>
                 <Switch
@@ -1021,36 +930,23 @@ function CleaningSettingsPlugin() {
           {settings.fairnessEnabled && (
             <>
               <Row label={t('cleaning.settingsAssignMode')} hint={t('cleaning.settingsAssignModeHint')}>
-                <div className="segmented small" role="radiogroup" aria-label={t('cleaning.settingsAssignMode')}>
-                  {(['fairness', 'rotation'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      role="radio"
-                      aria-checked={settings.assignMode === mode}
-                      className={settings.assignMode === mode ? 'active' : ''}
-                      onClick={() => updateSettings({ assignMode: mode })}
-                    >
-                      {t(`cleaning.assignModes.${mode}`)}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  label={t('cleaning.settingsAssignMode')}
+                  value={settings.assignMode}
+                  onChange={(assignMode) => updateSettings({ assignMode })}
+                  options={(['fairness', 'rotation'] as const).map((mode) => ({ value: mode, label: t(`cleaning.assignModes.${mode}`) }))}
+                />
               </Row>
               <Row label={t('cleaning.settingsFairnessWindow')} hint={t('cleaning.settingsFairnessWindowHint')}>
-                <div className="segmented small" role="radiogroup" aria-label={t('cleaning.settingsFairnessWindow')}>
-                  {([30, 90, 0] as const).map((days) => (
-                    <button
-                      key={days}
-                      type="button"
-                      role="radio"
-                      aria-checked={settings.fairnessWindowDays === days}
-                      className={settings.fairnessWindowDays === days ? 'active' : ''}
-                      onClick={() => updateSettings({ fairnessWindowDays: days })}
-                    >
-                      {days === 0 ? t('cleaning.windowAll') : t('cleaning.windowDays', { n: days })}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  label={t('cleaning.settingsFairnessWindow')}
+                  value={settings.fairnessWindowDays}
+                  onChange={(fairnessWindowDays) => updateSettings({ fairnessWindowDays })}
+                  options={([30, 90, 0] as const).map((days) => ({
+                    value: days,
+                    label: days === 0 ? t('cleaning.windowAll') : t('cleaning.windowDays', { n: days }),
+                  }))}
+                />
               </Row>
             </>
           )}
@@ -1083,20 +979,12 @@ function RemindersSettingsPlugin() {
           </Row>
           {settings.nudgesEnabled && (
             <Row label={t('reminders.settingsNudgeHour')} hint={t('reminders.settingsNudgeHourHint')}>
-              <div className="segmented small" role="radiogroup" aria-label={t('reminders.settingsNudgeHour')}>
-                {([8, 9, 12, 18] as const).map((h) => (
-                  <button
-                    key={h}
-                    type="button"
-                    role="radio"
-                    aria-checked={settings.nudgeHour === h}
-                    className={settings.nudgeHour === h ? 'active' : ''}
-                    onClick={() => updateSettings({ nudgeHour: h })}
-                  >
-                    {String(h).padStart(2, '0')}:00
-                  </button>
-                ))}
-              </div>
+              <OptionGroup
+                label={t('reminders.settingsNudgeHour')}
+                value={settings.nudgeHour}
+                onChange={(nudgeHour) => updateSettings({ nudgeHour })}
+                options={([8, 9, 12, 18] as const).map((h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))}
+              />
             </Row>
           )}
           <Row label={t('reminders.settingsCostsEnabled')} hint={t('reminders.settingsCostsEnabledHint')}>
@@ -1332,36 +1220,24 @@ function PowerSavingGroup({ onOpenSoundsSettings }: { onOpenSoundsSettings?: () 
                 />
               </Row>
               <Row label={t('settings.device.powerTrigger')} hint={t('settings.device.powerTriggerHint')}>
-                <div className="segmented reminder-leads" role="radiogroup" aria-label={t('settings.device.powerTrigger')}>
-                  {SLEEP_TRIGGERS.map((tr) => (
-                    <button
-                      key={tr}
-                      type="button"
-                      role="radio"
-                      aria-checked={p.trigger === tr}
-                      className={p.trigger === tr ? 'active' : ''}
-                      onClick={() => updatePowerSettings({ trigger: tr })}
-                    >
-                      {triggerLabel[tr]}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  size="default"
+                  className="reminder-leads"
+                  label={t('settings.device.powerTrigger')}
+                  value={p.trigger}
+                  onChange={(trigger) => updatePowerSettings({ trigger })}
+                  options={SLEEP_TRIGGERS.map((tr) => ({ value: tr, label: triggerLabel[tr] }))}
+                />
               </Row>
               <Row label={t('settings.device.powerMethod')} hint={t('settings.device.powerMethodHint')}>
-                <div className="segmented reminder-leads" role="radiogroup" aria-label={t('settings.device.powerMethod')}>
-                  {SLEEP_METHODS.map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      role="radio"
-                      aria-checked={p.method === m}
-                      className={p.method === m ? 'active' : ''}
-                      onClick={() => updatePowerSettings({ method: m })}
-                    >
-                      {methodLabel[m]}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  size="default"
+                  className="reminder-leads"
+                  label={t('settings.device.powerMethod')}
+                  value={p.method}
+                  onChange={(method) => updatePowerSettings({ method })}
+                  options={SLEEP_METHODS.map((m) => ({ value: m, label: methodLabel[m] }))}
+                />
               </Row>
               {p.trigger === 'silence' && (
                 <>
@@ -1373,20 +1249,14 @@ function PowerSavingGroup({ onOpenSoundsSettings }: { onOpenSoundsSettings?: () 
                     />
                   </Row>
                   <Row label={t('settings.device.powerSensitivity')}>
-                    <div className="segmented reminder-leads" role="radiogroup" aria-label={t('settings.device.powerSensitivity')}>
-                      {SOUND_SENSITIVITIES.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          role="radio"
-                          aria-checked={p.soundSensitivity === s}
-                          className={p.soundSensitivity === s ? 'active' : ''}
-                          onClick={() => updatePowerSettings({ soundSensitivity: s })}
-                        >
-                          {sensLabel[s]}
-                        </button>
-                      ))}
-                    </div>
+                    <OptionGroup
+                      size="default"
+                      className="reminder-leads"
+                      label={t('settings.device.powerSensitivity')}
+                      value={p.soundSensitivity}
+                      onChange={(soundSensitivity) => updatePowerSettings({ soundSensitivity })}
+                      options={SOUND_SENSITIVITIES.map((s) => ({ value: s, label: sensLabel[s] }))}
+                    />
                   </Row>
                 </>
               )}
@@ -1427,20 +1297,16 @@ function TimerSettingsPlugin() {
       <Group title={t('timer.settingsTitle')} note={t('timer.settingsNote')}>
         <div className="set-card">
           <Row label={t('timer.settingsDefaultCat')} hint={t('timer.settingsDefaultCatHint')}>
-            <div className="segmented" role="radiogroup" aria-label={t('timer.settingsDefaultCat')}>
-              {TIMER_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.defaultCategory === cat.id}
-                  className={settings.defaultCategory === cat.id ? 'active' : ''}
-                  onClick={() => updateTimerSettings({ defaultCategory: cat.id as TimerCategoryId })}
-                >
-                  {cat.icon} {t(`timer.categories.${cat.id}`)}
-                </button>
-              ))}
-            </div>
+            <OptionGroup<TimerCategoryId>
+              size="default"
+              label={t('timer.settingsDefaultCat')}
+              value={settings.defaultCategory}
+              onChange={(defaultCategory) => updateTimerSettings({ defaultCategory })}
+              options={TIMER_CATEGORIES.map((cat) => ({
+                value: cat.id as TimerCategoryId,
+                label: `${cat.icon} ${t(`timer.categories.${cat.id}`)}`,
+              }))}
+            />
           </Row>
           <Row label={t('timer.settingsAutoStart')} hint={t('timer.settingsAutoStartHint')}>
             <Switch

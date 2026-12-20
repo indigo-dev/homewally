@@ -3244,11 +3244,13 @@
   }
   .module-btn {
     width: 72px;
+    min-height: 44px;
     padding: 10px 4px 8px;
     border-radius: 14px;
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 4px;
     color: var(--muted);
     font-size: 0.75rem;

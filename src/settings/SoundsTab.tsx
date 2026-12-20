@@ -1,5 +1,5 @@
 import { playSound, REMINDER_LEADS, updateSoundSettings, useSoundSettings } from '../lib/sounds';
-import { Group, Row, Stepper, Switch } from './controls';
+import { Group, OptionGroup, Row, Stepper, Switch } from './controls';
 import { t } from '../i18n';
 
 /** Sounds, quiet hours and calendar event reminders on this device. */
@@ -99,20 +99,17 @@ export function SoundsTab() {
           {s.remindersEnabled && (
             <>
               <Row label={t('settings.device.remindersLead')} hint={t('settings.device.remindersLeadHint')}>
-                <div className="segmented reminder-leads" role="radiogroup" aria-label={t('settings.device.remindersLead')}>
-                  {REMINDER_LEADS.map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      role="radio"
-                      aria-checked={s.reminderMinutes === m}
-                      className={s.reminderMinutes === m ? 'active' : ''}
-                      onClick={() => updateSoundSettings({ reminderMinutes: m })}
-                    >
-                      {m === 0 ? t('settings.device.remindersAtStart') : `${m} ${t('common.minutesShort')}`}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  size="default"
+                  className="reminder-leads"
+                  label={t('settings.device.remindersLead')}
+                  value={s.reminderMinutes}
+                  onChange={(reminderMinutes) => updateSoundSettings({ reminderMinutes })}
+                  options={REMINDER_LEADS.map((m) => ({
+                    value: m,
+                    label: m === 0 ? t('settings.device.remindersAtStart') : `${m} ${t('common.minutesShort')}`,
+                  }))}
+                />
               </Row>
               <Row label={t('settings.device.remindersSound')} hint={t('settings.device.remindersSoundHint')}>
                 <div className="sound-vol-row">

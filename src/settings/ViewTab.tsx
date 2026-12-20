@@ -1,5 +1,5 @@
 import { useStore } from '../store';
-import { Group, Row, Switch } from './controls';
+import { Group, OptionGroup, Row, Switch } from './controls';
 import { fmtHour } from '../lib/dates';
 import { t } from '../i18n';
 
@@ -11,25 +11,16 @@ export function ViewTab() {
       <Group>
         <div className="set-card">
           <Row label={t('settings.view.weekStarts')}>
-            <div className="segmented" role="radiogroup" aria-label={t('settings.view.weekStarts')}>
-              {(
-                [
-                  [1, t('settings.view.monday')],
-                  [0, t('settings.view.sunday')],
-                ] as [0 | 1, string][]
-              ).map(([v, l]) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.weekStartsOn === v}
-                  className={settings.weekStartsOn === v ? 'active' : ''}
-                  onClick={() => updateSettings({ weekStartsOn: v })}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
+            <OptionGroup<0 | 1>
+              size="default"
+              label={t('settings.view.weekStarts')}
+              value={settings.weekStartsOn}
+              onChange={(weekStartsOn) => updateSettings({ weekStartsOn })}
+              options={[
+                { value: 1, label: t('settings.view.monday') },
+                { value: 0, label: t('settings.view.sunday') },
+              ]}
+            />
           </Row>
           {settings.schoolEnabled && (
             <Row label={t('settings.view.showSchool')} hint={t('settings.view.showSchoolHint')}>

@@ -13,6 +13,7 @@ import {
 } from '../lib/school';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { PersonPicker } from '../components/PersonPicker';
 import { personSegmentColors } from '../lib/colors';
 import { useIsDarkMode } from '../lib/hooks';
 import {
@@ -23,7 +24,7 @@ import {
   type SchoolFeatureId,
   type SubjectDisplayMode,
 } from '../lib/schoolExtras';
-import { Group, Row, Switch } from '../settings/controls';
+import { Group, OptionGroup, Row, Switch } from '../settings/controls';
 import { FeatureOrderList, type FeatureOrderItem } from '../settings/FeatureOrderList';
 import { t } from '../i18n';
 
@@ -99,25 +100,14 @@ export function TimetableSettingsContent() {
     <div className="form">
       {members.length > 0 && (
         <Group title={t('settings.school.studentsTitle')} note={t('settings.school.studentsNote')}>
-          <div className="chip-row" role="group" aria-label={t('settings.school.studentsTitle')}>
-            {members.map((m) => {
-              const on = Boolean(m.timetable);
-              const seg = on ? personSegmentColors(m.color, dark) : null;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`chip ${on ? 'on' : ''}`}
-                  style={seg ? { background: seg.bg, borderColor: seg.bg, color: seg.fg } : undefined}
-                  aria-pressed={on}
-                  onClick={() => toggleStudent(m)}
-                >
-                  <Avatar member={m} size={24} ring={false} />
-                  <span>{m.name}</span>
-                </button>
-              );
-            })}
-          </div>
+          <PersonPicker
+            mode="multi"
+            members={members}
+            selectedIds={kids.map((k) => k.id)}
+            avatarSize={24}
+            label={t('settings.school.studentsTitle')}
+            onToggle={(m) => toggleStudent(m)}
+          />
         </Group>
       )}
 
@@ -142,25 +132,15 @@ export function TimetableSettingsContent() {
         <Group title={t('schoolExtras.tabTimetable')}>
           <div className="set-card">
             <Row label={t('settings.school.subjectDisplayTitle')} hint={t('settings.school.subjectDisplayHint')}>
-              <div className="segmented small" role="radiogroup" aria-label={t('settings.school.subjectDisplayTitle')}>
-                {(
-                  [
-                    ['name', t('settings.school.subjectDisplayName')],
-                    ['short', t('settings.school.subjectDisplayShort')],
-                  ] as [SubjectDisplayMode, string][]
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="radio"
-                    aria-checked={schoolSettings.subjectDisplay === mode}
-                    className={schoolSettings.subjectDisplay === mode ? 'active' : ''}
-                    onClick={() => updateSchoolSettings({ subjectDisplay: mode })}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <OptionGroup<SubjectDisplayMode>
+                label={t('settings.school.subjectDisplayTitle')}
+                value={schoolSettings.subjectDisplay}
+                onChange={(subjectDisplay) => updateSchoolSettings({ subjectDisplay })}
+                options={[
+                  { value: 'name', label: t('settings.school.subjectDisplayName') },
+                  { value: 'short', label: t('settings.school.subjectDisplayShort') },
+                ]}
+              />
             </Row>
             <Row label={t('settings.view.showSchool')} hint={t('settings.view.showSchoolHint')}>
               <Switch
@@ -225,20 +205,15 @@ export function TimetableSettingsContent() {
               <div className="set-person-panel" role="tabpanel" aria-label={kid.name}>
                 <div className="set-card">
                   <Row label={t('settings.school.schoolTypeFor', { name: kid.name })}>
-                    <div className="segmented small" role="radiogroup" aria-label={t('settings.school.schoolTypeFor', { name: kid.name })}>
-                      {(Object.keys(SCHOOL_TYPES) as (keyof typeof SCHOOL_TYPES)[]).map((type) => (
-                        <button
-                          key={type}
-                          type="button"
-                          role="radio"
-                          aria-checked={kid.timetable?.schoolType === type}
-                          className={kid.timetable?.schoolType === type ? 'active' : ''}
-                          onClick={() => patchMember(kid.id, { timetable: { ...kid.timetable!, schoolType: type } })}
-                        >
-                          {SCHOOL_TYPES[type]}
-                        </button>
-                      ))}
-                    </div>
+                    <OptionGroup<keyof typeof SCHOOL_TYPES>
+                      label={t('settings.school.schoolTypeFor', { name: kid.name })}
+                      value={kid.timetable.schoolType}
+                      onChange={(type) => patchMember(kid.id, { timetable: { ...kid.timetable!, schoolType: type } })}
+                      options={(Object.keys(SCHOOL_TYPES) as (keyof typeof SCHOOL_TYPES)[]).map((type) => ({
+                        value: type,
+                        label: SCHOOL_TYPES[type],
+                      }))}
+                    />
                   </Row>
                 </div>
                 <div className="field">

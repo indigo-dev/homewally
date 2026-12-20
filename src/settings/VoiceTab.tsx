@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Group, Row, Switch } from './controls';
+import { Group, OptionGroup, Row, Switch } from './controls';
 import { liveVoices, activeApiKey, updateVoiceSettings, useVoiceSettings, type VoiceProviderId } from '../voice/settings';
 import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
 import { liveModels } from '../voice/liveTypes';
@@ -467,20 +467,13 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
           <Group note={t('settings.voice.providerNote')}>
             <div className="set-card">
               <Row label={t('settings.voice.provider')} hint={liveModels[provider]}>
-                <div className="segmented" role="radiogroup" aria-label={t('settings.voice.provider')}>
-                  {PROVIDERS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={provider === p.id}
-                      className={provider === p.id ? 'active' : ''}
-                      onClick={() => switchProvider(p.id)}
-                    >
-                      {t(p.labelKey)}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  size="default"
+                  label={t('settings.voice.provider')}
+                  value={provider}
+                  onChange={switchProvider}
+                  options={PROVIDERS.map((p) => ({ value: p.id, label: t(p.labelKey) }))}
+                />
               </Row>
             </div>
           </Group>

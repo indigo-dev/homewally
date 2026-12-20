@@ -1,8 +1,6 @@
 import { memo, useMemo } from 'react';
-import { Avatar } from '../components/Avatar';
 import { GlyphIcon } from '../components/Icon';
-import { personSegmentColors } from '../lib/colors';
-import { useIsDarkMode } from '../lib/hooks';
+import { PersonPicker } from '../components/PersonPicker';
 import { useStore } from '../store';
 import { Group, Row, Stepper, Switch } from './controls';
 import { LANGUAGES, resolveLanguage, t, withLanguage, type LanguageSetting } from '../i18n';
@@ -25,7 +23,6 @@ const LanguageSample = memo(function LanguageSample({ setting }: { setting: Lang
 
 export function DeviceTab() {
   const { settings, updateSettings, members, deviceMemberId, setDeviceMember } = useStore();
-  const dark = useIsDarkMode();
   const options = useMemo<{ id: LanguageSetting; label: string; note: string }[]>(() => {
     const deviceName = LANGUAGES.find((l) => l.id === resolveLanguage('auto'))!.label;
     return [
@@ -39,36 +36,21 @@ export function DeviceTab() {
         <Group title={t('settings.device.ownerTitle')} note={t('settings.device.ownerHint')}>
           <div className="set-card">
             <Row label={t('settings.device.ownerLabel')} hint={t('settings.device.ownerSubhint')}>
-              <div className="chip-row" role="radiogroup" aria-label={t('settings.device.ownerTitle')}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={deviceMemberId === null}
-                  className={`chip all ${deviceMemberId === null ? 'on' : ''}`}
-                  onClick={() => setDeviceMember(null)}
-                >
-                  <GlyphIcon glyph="🏠" name="home" />
-                  <span>{t('settings.device.ownerAll')}</span>
-                </button>
-                {members.map((m) => {
-                  const on = deviceMemberId === m.id;
-                  const seg = on ? personSegmentColors(m.color, dark) : null;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      className={`chip ${on ? 'on' : ''}`}
-                      style={seg ? { background: seg.bg, borderColor: seg.bg, color: seg.fg } : undefined}
-                      onClick={() => setDeviceMember(m.id)}
-                    >
-                      <Avatar member={m} size={22} ring={false} />
-                      <span>{m.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <PersonPicker
+                mode="single"
+                members={members}
+                value={deviceMemberId}
+                onChange={setDeviceMember}
+                label={t('settings.device.ownerTitle')}
+                allOption={{
+                  label: (
+                    <>
+                      <GlyphIcon glyph="🏠" name="home" />
+                      <span>{t('settings.device.ownerAll')}</span>
+                    </>
+                  ),
+                }}
+              />
             </Row>
           </div>
         </Group>
