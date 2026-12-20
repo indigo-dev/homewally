@@ -140,6 +140,8 @@ Bei jedem neuen Dashboard-Widget – sowie bei funktionalen Erweiterungen besteh
 
 ## 7. Modulübergreifende Layout-, Höhen- & Überlauf-Richtlinien
 
+**[Ausnahme Einkauf](DESIGN_SYSTEM.md#ausnahme-einkauf).** Bei einem allgemeinen Redesign kommen nur die globale Navigation und der gemeinsame Wapp-Kopf für eine Angleichung infrage. Die Arbeitsfläche in `ShoppingModule` einschließlich des mobilen Umschalters „Liste / Vorrat“ bleibt erhalten. Bei Änderungen an gemeinsamen Styles insbesondere `.segmented`, `.filterbar` und `.chip` auf unbeabsichtigte Auswirkungen im Einkauf prüfen.
+
 **Große Layouts.** Die [Tablet Design Patterns](DESIGN_SYSTEM.md#tablet-design-patterns) und der [freigegebene Tablet-Kopf](docs/design/tablet-kopf.png) sind verbindlich. Eine gemeinsame Leiste mit Avatar und Namen je Person verwenden. Keine einzelnen Pillenrahmen oder Avatar-Ringe. Bei Enge ins kompakte Menü wechseln. Die aktive Funktion als neutrales, erhabenes Segment darstellen. Die Hauptaktion behält den Stilakzent.
 
 **Smartphone.** Die [Mobile Design Patterns](DESIGN_SYSTEM.md#mobile-design-patterns) und der [Referenz-Screenshot](docs/design/mobile-navigation.png) sind für den Rahmen verbindlich. Den gemeinsamen Kopf mit Titel, gegebenenfalls aufklappbarer Avatar-Auswahl und Einstellungen in einer Zeile halten. Darunter bei mehreren Funktionen unterstrichene Tabs und rechts die lokale Hauptaktion. Unten eine feste, nicht scrollende Navigation mit Übersicht, Kalender, optionalem Android-Launcher, Wapp hinzufügen und Wapps. Beim aktiven Ziel Symbol und Text hervorheben. Die charakteristische Arbeitsfläche jeder Wapp erhalten. Änderungen am Rahmen mit den Mobilprüfungen in Abschnitt 9 der Designrichtlinie absichern.

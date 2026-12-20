@@ -8,6 +8,8 @@ HomeWally hilft Familien und WGs, ihren Alltag auf einen Blick zu organisieren. 
 
 **Anwendung.** Vor dem Entwurf die Fragen in [Abschnitt 9](#9-entwurf-und-abnahme) beantworten. Die Regeln gelten unabhängig vom Stil. Die Beispiele in Abschnitt 8 illustrieren Entscheidungen und sind kein Auftrag, zusätzliche Funktionen zu bauen.
 
+**Verbindliche Ausnahme.** Für die [Einkaufs-Wapp](#ausnahme-einkauf) bleibt der bestehende Arbeitsbereich bei einer allgemeinen Neugestaltung erhalten.
+
 ## 1. Gemeinsamer Rahmen, eigener Charakter
 
 | Ebene | Was bleibt vertraut? | Was darf variieren? |
@@ -110,6 +112,18 @@ Die Leiste bleibt beim Scrollen sichtbar. Reihenfolge und Anzahl der Ziele sind 
 | Kurze Verwaltung | Sheet von unten oder eigene Vollbildansicht | Dialog | Dialog |
 
 Der Host stellt den gemeinsamen Rahmen für alle Wapps bereit. Integrierte Wapps nutzen die gemeinsamen Komponenten für Navigation, Kopf und Funktionswechsel. Externe Wapps ergänzen nur die fehlenden lokalen Bedienelemente. Beim Wechsel der Größe bleiben aktive Funktion, Auswahl und Arbeitsstand erhalten.
+
+### Ausnahme Einkauf
+
+**Einkauf behält seine bestehende Gestaltung und Bedienung.** Beim Planen tippt man auf ein Produkt im Vorrat und sieht sofort, was auf der Liste steht. Im Laden steht das schnelle Abhaken im Vordergrund. Beides gehört zu einem zusammenhängenden Arbeitsablauf.
+
+Nur die globale Navigation und der gemeinsame Wapp-Kopf mit Titel und Einstellungszugang kommen für eine Angleichung infrage. Auch dort die verfügbare Arbeitsfläche prüfen. Der gemeinsame Einkauf bleibt ohne Personenfilter. Unterhalb des Wapp-Kopfs gelten die folgenden Regeln vorrangig vor den allgemeinen Layout-, Tab- und Aktionsmustern.
+
+- **Auf breiten Flächen** stehen bei Schreibzugriff die Einkaufsliste links und der größere Vorrat rechts gleichzeitig zur Verfügung. Beide Bereiche behalten ihre eigenen Werkzeuge und Scrollpositionen. Keine zusätzliche Funktionszeile, kein vorgeschaltetes Cockpit und kein globales Artikel-Plus.
+- **Auf schmalen Flächen** bleibt der kompakte Umschalter „Liste“ mit Artikelzahl und „Vorrat“ erhalten. Er wechselt zwischen den beiden Arbeitsbereichen und behält seine eigene Gestaltung. Bei reinem Lesezugriff bleibt die Liste allein sichtbar.
+- **Im Arbeitsbereich** bleiben die bebilderten Produktkacheln, Abteilungsfarben und -filter, Suche, häufig gekaufte Artikel, Größenwahl und Bearbeitung im Vorrat erhalten. Antippen zum Hinzufügen und Erhöhen, die Minus-Taste, Abhaken mit Rückgängig, automatische Kacheldichte und die gruppierte Vollbildübersicht bleiben direkt nutzbar.
+
+Bei Änderungen an gemeinsamen Komponenten und Stilen prüfen, ob sie unbeabsichtigt den Umschalter, die Kategoriefilter oder die Kacheln verändern. Mit derselben Beispielliste vor und nach der Anpassung sichtbare Artikel, Lesbarkeit und Bedienwege vergleichen. Die Ausnahme betrifft das Redesign. Fehlerbehebungen, Barrierefreiheit und technische Qualitätsanforderungen bleiben gültig.
 
 ## 3. Einstieg, Übersicht und Vertiefung
 
@@ -215,7 +229,7 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 | Ausgaben | Aktueller gemeinsamer Stand und relevante Buchungen | Taschengeld-Zeitachse, Bonus und Auswertung |
 | Gesundheit | Diskrete Profilwahl, danach die persönliche Akte mit wichtigen Hinweisen | Impfpass, Vorsorge, Arzttermine und Details |
 | Spiele | Visuelle Spielauswahl, beim Spielstart eigener und Familienbestwert | Spiel im Vollbild, Regeln und Spielzeit |
-| Einkauf | Schnell abhaken und hinzufügen, nach Abteilungen gruppiert | Vorratspflege und Übernahme aus anderen Wapps |
+| [Einkauf](#ausnahme-einkauf) | Bestehende Liste und Vorrat beibehalten, bei Enge zwischen beiden wechseln | Vorratspflege, Vollbildübersicht und Übernahme aus anderen Wapps |
 | Medikamente | Nächste Einnahme mit Name, Dosis und Uhrzeit, optional als Tageskassette | Vorratshinweise, Hausapotheke und Verlauf |
 | Müll | Nächste Tonne mit Termin, durch Wischen wechseln | Synchronisierte Terminübersicht und „Meine Tonnen“ |
 | Zyklus | Diskreter Einstieg, danach aktueller Abschnitt im zeitlichen Verlauf | Kalender und Prognose |
@@ -269,6 +283,7 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 - [ ] Die Wapp behält ihren Charakter. Gesten haben Alternativen. Fokus, Touch-Ziele, Rückmeldungen und reduzierte Bewegung sind geprüft.
 - [ ] Große und kleine Ansichten mit realistischen Daten prüfen, etwa 1440 × 900, 1280 × 800, 1024 × 768, 390 × 844 und 360 px Breite. Quer- und Hochformat, geringe Höhe und lange deutsche wie englische Texte berücksichtigen.
 - [ ] Bei Änderungen am Tablet-Kopf mit der [Bildreferenz](docs/design/tablet-kopf.png) vergleichen. „Alle“, helle und dunkle Personenfarben, Mehrfachauswahl und den Wechsel ins kompakte Menü prüfen. Beim Personenwechsel bleibt der aktive Tab neutral erhaben und die Hauptaktion im Stilakzent. Beim Tabwechsel bleibt die Personenauswahl erhalten.
+- [ ] Bei gemeinsamen Layout- oder Stiländerungen die [Ausnahme Einkauf](#ausnahme-einkauf) auf Tablet und Smartphone prüfen. Liste und Vorrat, Mengenänderung, Abhaken und Vollbild bleiben im gewohnten Arbeitsablauf erreichbar.
 - [ ] Bei Änderungen am mobilen Rahmen die [Mobile Design Patterns](#mobile-design-patterns) bei 360, 390 und 430 px Breite prüfen. Automatisierte Screenshot-Vergleiche mit freigegebenen App-Aufnahmen je Stil und Modus absichern. Der Original-Screenshot dient als Strukturvorlage. Die To-do-Liste im Bild ist keine Pixelvorlage für die Pinnwand.
 - [ ] Im Mobiltest mit zwei und zwanzig aktiven Wapps prüfen, dass alle vier bzw. fünf Navigationsziele sichtbar bleiben. Personenmenü geschlossen und geöffnet, „Alle“, Einzel- und Mehrfachauswahl, Haushaltsansicht ohne Filter, beide Plus-Aktionen und den Rückweg aus der Wapp-Auswahl prüfen.
 - [ ] Leerzustand, wenige und viele Einträge, Filter ohne Treffer, Laden, Fehler und Offline-Verhalten sind für die relevanten Ansichten geprüft.
