@@ -60,10 +60,10 @@ import {
   parseMiniAppsState,
   updateBundledWappPermissions,
 } from '../modules/miniAppsStore';
-import { catalogModules } from './builtInCatalog';
-import { bundledCatalog, loadBundledWapp, parseWappsCatalog, publicWappUrl, wappStoreUrl } from './catalog';
+import { catalogModules, demoTarget } from './builtInCatalog';
+import { bundledCatalog, loadBundledWapp, parseWappsCatalog, publicWappUrl, wappDemoUrl, wappStoreUrl } from './catalog';
 import { filterWappEntries, installedWappsInOrder, readWappEntries } from './entries';
-import { installProgressAt, randomInstallDurationMs } from './WappsStore';
+import { everydayPicks, integrations, shelves, storeCatalog } from './discovery';
 import { externalWappIconName } from '../components/Icon';
 
 describe('included Wapps', () => {
@@ -104,6 +104,8 @@ describe('included Wapps', () => {
   it('combines installed, text and category filters and orders only installed Wapps', () => {
     const entries = readWappEntries();
     const installed = new Set(['finance', 'miniapp:sample-wapp'] as const);
+    const timer = entries.find((e) => e.id === 'timer')!;
+    expect(filterWappEntries(entries, timer.tagline!, '')).toEqual([timer]);
     expect(filterWappEntries(entries, '', '')).toEqual(entries);
     expect(filterWappEntries(entries, '', '', installed, 'all')).toEqual(entries);
     expect(filterWappEntries(entries, '', '', installed, 'notInstalled')).toEqual(
@@ -147,19 +149,43 @@ describe('included Wapps', () => {
 
   it('shares the public preview and resolves local cover URLs under the app base', () => {
     expect(publicWappUrl('timer').href).toBe('https://indigo-dev.github.io/homewally/wapps/timer/');
+    expect(wappDemoUrl('todos').href).toBe('https://indigo-dev.github.io/homewally/demo/?wapp=todos');
+    expect(wappDemoUrl('timer', 'https://example.test/homewally/').href).toBe('https://example.test/homewally/demo/?wapp=timer');
     expect(wappStoreUrl('previews/built-in/timer.jpg', 'https://example.test/homewally/').href).toBe(
       'https://example.test/homewally/wapps/previews/built-in/timer.jpg',
     );
   });
 
-  it('computes randomized install durations, smooth progress, and consistent external Wapp icons', () => {
-    expect(randomInstallDurationMs(() => 0)).toBeGreaterThanOrEqual(1000);
-    expect(randomInstallDurationMs(() => 1)).toBeLessThanOrEqual(2500);
-    expect(randomInstallDurationMs(() => 0.5)).toBeGreaterThan(randomInstallDurationMs(() => 0));
-    expect(installProgressAt(0, 1500)).toBe(0);
-    expect(installProgressAt(750, 1500)).toBeGreaterThan(50);
-    expect(installProgressAt(750, 1500)).toBeLessThan(100);
-    expect(installProgressAt(1500, 1500)).toBe(100);
+  it('covers every category once and only lists the Android launcher on supported devices or the public site', () => {
+    const entries = readWappEntries();
+    expect(shelves).toEqual(['family', 'home', 'focus', 'utilities']);
+    expect(entries.every((e) => shelves.includes(e.category))).toBe(true);
+    expect(storeCatalog(entries, false, false)).toEqual(entries.filter((e) => e.id !== 'apps'));
+    expect(storeCatalog(entries, false, true)).toEqual(entries);
+    expect(storeCatalog(entries, true, false)).toEqual(entries);
+  });
+
+  it('only suggests available everyday Wapps that have not yet been installed', () => {
+    const entries = readWappEntries();
+    expect(everydayPicks(entries, new Set()).map((e) => e.id)).toEqual(['shopping', 'todos', 'meals', 'weather', 'waste', 'timer']);
+    expect(everydayPicks(entries, new Set(['shopping']))[0].id).toBe('todos');
+    expect(everydayPicks(entries, new Set(catalogModules))).toEqual([]);
+    expect(everydayPicks([], new Set())).toEqual([]);
+  });
+
+  it('labels integrations and limits temporary demo links to built-in web modules', () => {
+    const entries = readWappEntries();
+    const labels = (id: string) => integrations(entries.find((e) => e.id === id)!);
+    expect(labels('todos')).toEqual(['widget', 'calendar', 'sync', 'voice']);
+    expect(labels('cycle')).not.toContain('sync');
+    expect(labels('weather')).not.toContain('calendar');
+    expect(labels('sample-wapp')).toEqual(['widget']);
+    for (const id of [null, '', 'apps', 'sample-wapp', 'miniapp:sample-wapp', 'unknown', 'calendar', '__proto__'])
+      expect(demoTarget(id)).toBeUndefined();
+    for (const id of catalogModules.filter((id) => id !== 'apps')) expect(demoTarget(id)).toBe(id);
+  });
+
+  it('uses consistent external Wapp icons', () => {
     expect(externalWappIconName('study-timer')).toBe('timer');
     expect(externalWappIconName('custom-app')).toBe('miniApps');
   });

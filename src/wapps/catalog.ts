@@ -53,8 +53,17 @@ export function wappStoreUrl(path = '', base = document.baseURI): URL {
   return new URL(path, new URL('wapps/', base));
 }
 
+const publicBase = 'https://indigo-dev.github.io/homewally/';
+
 export function publicWappUrl(id: string): URL {
-  return new URL(`${encodeURIComponent(id)}/`, 'https://indigo-dev.github.io/homewally/wapps/');
+  return wappStoreUrl(`${encodeURIComponent(id)}/`, publicBase);
+}
+
+/** Native and family builds do not ship the temporary demo page. */
+export function wappDemoUrl(id: string, base = publicBase): URL {
+  const url = new URL('demo/', base);
+  url.searchParams.set('wapp', id);
+  return url;
 }
 
 async function parseCatalogPackage(entry: CatalogWapp, bytes: Uint8Array) {

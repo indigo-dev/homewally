@@ -30,3 +30,8 @@ export const builtInCategories = {
 } as const satisfies Record<CatalogModule, WappCategory>;
 
 export const catalogModules = Object.keys(builtInCategories) as CatalogModule[];
+
+/** Only built-in Wapps that run in the temporary web demo can be deep-linked. */
+export function demoTarget(id: string | null) {
+  return catalogModules.find((module) => module !== 'apps' && module === id);
+}

@@ -11,6 +11,18 @@ it('matches only the demo entry under root or a project path', () => {
   for (const path of ['/', '/homewally/', '/homewally/demo-data/', '/homewally/demo/assets/main.js']) expect(isDemoPath(path)).toBe(false);
 });
 
+it.each([
+  ['/homewally/', '?wapp=timer', undefined],
+  ['/homewally/demo/', '?wapp=timer', 'timer'],
+  ['/homewally/demo/', '?wapp=apps', undefined],
+  ['/homewally/demo/', '?wapp=unknown', undefined],
+])('resolves a store link only in the temporary demo at %s%s', async (pathname, search, expected) => {
+  vi.resetModules();
+  vi.stubGlobal('document', { querySelector: () => null });
+  vi.stubGlobal('location', { pathname, search });
+  expect((await import('./publicDemo')).demoWapp).toBe(expected);
+});
+
 it('keeps edits and reminders out of both browser stores and ignores other tabs and family changes', async () => {
   vi.resetModules();
   const local = memoryStorage(),

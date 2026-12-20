@@ -1,667 +1,713 @@
 @layer modules {
   .wapps-page {
     height: 100%;
-    overflow: auto;
-    overscroll-behavior: contain;
+    overflow: hidden;
     background: var(--bg);
     color: var(--text);
   }
-
-  .wapps-store {
-    --store-panel: var(--sheet, var(--surface));
-    --store-tint: color-mix(in srgb, var(--accent) 10%, var(--store-panel));
-    --store-edge: color-mix(in srgb, var(--accent) 22%, var(--line));
-    width: min(100%, 73rem);
-    min-width: 0;
-    margin-inline: auto;
-    padding: clamp(0.75rem, 3vw, 2rem);
-    color: var(--text);
-    container-type: inline-size;
+  dialog.wapp-store-layer {
+    padding: clamp(12px, 3vmin, 32px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
-
-  .wapps-store--settings {
-    width: 100%;
+  .modal.wapp-store-modal {
+    width: min(100%, 1240px);
+    height: min(100%, 940px);
     padding: 0;
-  }
-
-  .wapp-store-modal {
-    width: min(1040px, 95vw);
-    height: min(86vh, 820px);
-    max-height: 92vh;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
     overflow: hidden;
     background: var(--sheet, var(--surface));
   }
-
-  .wapp-store-modal-head {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 14px 20px;
-    border-bottom: 1px solid var(--line);
+  .wapps-store {
+    --panel: var(--sheet, var(--surface));
+    --track: color-mix(in srgb, var(--text) 6%, var(--panel));
+    --pad: clamp(16px, 3vw, 36px);
+    --left: max(var(--pad), env(safe-area-inset-left));
+    --right: max(var(--pad), env(safe-area-inset-right));
+    container-type: inline-size;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    width: min(100%, 1240px);
+    height: 100%;
+    margin-inline: auto;
+    color: var(--text);
   }
-
-  .wapp-store-modal-title {
+  .wapp-store-modal-head,
+  .wapp-store-modal-head h2,
+  .wapps-store-home,
+  .wapps-store-tools,
+  .ws-row-head,
+  .ws-arrows,
+  .wapp-status-filter,
+  .ws-filter,
+  .wapps-store-search,
+  .wapps-store-detail-actions,
+  .ws-integrations,
+  .ws-integrations li {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
   }
-
-  .wapp-store-modal-title h2 {
-    margin: 0;
-    font-size: 1.15rem;
-    font-weight: 700;
+  .wapp-store-modal-head {
+    padding: 12px var(--right) 8px var(--left);
+    justify-content: space-between;
   }
-
-  .wapp-store-modal-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .wapp-store-modal-head h2,
+  .ws-row-head h3,
+  .wapps-store-detail-copy h1 {
+    margin: 0;
+    font-family: var(--display, inherit);
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+  }
+  .wapp-store-modal-head h2 {
+    font-size: clamp(1.25rem, 2.4vw, 1.8rem);
+  }
+  .wapps-store-home {
+    font-weight: 750;
+    color: inherit;
+    text-decoration: none;
+  }
+  .wapps-store .ui-icon,
+  .wapp-action .ui-icon {
+    flex: none;
+    width: 1.2em;
+    height: 1.2em;
+  }
+  .wapp-store-modal-head h2 .ui-icon {
     color: var(--accent);
   }
-
-  .wapp-store-modal-icon .ui-icon {
-    width: 22px;
-    height: 22px;
-  }
-
-  .wapp-store-modal-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 18px 22px 26px;
-  }
-
-  @media (max-width: 640px) {
-    .wapp-store-modal {
-      width: 100vw;
-      height: 100dvh;
-      max-height: 100dvh;
-      border-radius: 0;
-    }
-
-    .wapp-store-modal-head {
-      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left));
-    }
-
-    .wapp-store-modal-body {
-      padding: 14px max(14px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-    }
-  }
-
-  .wapps-store-header,
-  .wapps-store-home,
-  .wapps-store-header-link,
-  .wapps-store-detail-heading,
-  .wapps-store-detail-actions,
-  .wapps-store-card-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .wapps-store-header {
-    justify-content: space-between;
-    flex-wrap: wrap;
-    margin-bottom: clamp(1rem, 2.5vw, 2rem);
-    padding-block: 0 0.85rem;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .wapps-store-header a {
-    min-height: 44px;
-    color: var(--text);
-    text-decoration: none;
-    border-radius: 0.75rem;
-  }
-
-  .wapps-store-header-link {
-    gap: 0.45rem;
-    padding-inline: 0.8rem;
-    font-weight: 650;
-    background: var(--store-tint);
-    border: 1px solid var(--store-edge);
-    transition:
-      background-color 160ms ease,
-      border-color 160ms ease;
-  }
-
-  .wapps-store-home {
-    font-weight: 800;
-  }
-
-  .wapps-store h1,
-  .wapps-store h2,
-  .wapp-scanner h3 {
-    margin: 0;
-    color: var(--text);
-    font-family: var(--display, inherit);
-    line-height: 1.08;
-    overflow-wrap: anywhere;
-  }
-
-  .wapps-store h1 {
-    font-size: clamp(2rem, 6cqi, 3.65rem);
-    letter-spacing: -0.035em;
-  }
-
-  .wapps-store p,
-  .wapp-scanner p {
-    margin: 0;
-    color: var(--muted);
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-  }
-
-  .wapps-store-intro {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: clamp(0.7rem, 2.4cqi, 1.5rem);
-    padding: clamp(1rem, 3.4cqi, 2.15rem);
-    border: 1px solid var(--store-edge);
-    border-radius: clamp(1rem, 3cqi, 1.75rem);
-    background: radial-gradient(ellipse at 2% 5%, var(--store-tint), transparent 68%), var(--store-panel);
-  }
-
-  .wapps-store-intro-text p {
-    margin-top: 0.55rem;
-  }
-
-  .wapps-store-orb,
-  .wapps-store-app-icon {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 3rem;
-    aspect-ratio: 1;
-    color: var(--text);
-    background: color-mix(in srgb, var(--accent) 16%, var(--sheet, var(--surface)));
-    border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
-    border-radius: 0.95rem;
-    font-size: 1.55rem;
-  }
-
-  .wapps-store-intro .wapps-store-orb {
-    width: clamp(2.85rem, 7cqi, 4.65rem);
-  }
-
-  .wapps-store-intro .wapps-store-orb .ui-icon {
-    width: 54%;
-    height: 54%;
-  }
-
-  .wapps-store-tools,
-  .wapps-store-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.55rem;
-  }
-
-  .wapps-store-tools {
-    gap: 0.7rem 1rem;
-    margin-block: 1rem 1.35rem;
-  }
-
-  .wapps-store--settings .wapps-store-tools {
-    margin-top: 0;
-  }
-
-  .wapps-store--settings .wapps-store-filters {
-    width: 100%;
-  }
-
-  .wapp-status-filter {
-    display: flex;
-    flex-wrap: wrap;
-    max-width: 100%;
-    padding: 3px;
-    gap: 2px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    border-radius: 0.9rem;
-  }
-  .wapp-status-filter .wapp-filter {
-    flex: 1 1 auto;
-    border-radius: 0.65rem;
-    padding-inline: 0.65rem;
-    --action-fill: transparent;
-    --action-edge: transparent;
-  }
-  .wapp-status-filter .wapp-filter[aria-pressed='true'] {
-    --action-fill: var(--accent);
-    --action-edge: var(--accent);
-    color: var(--accent-text);
-  }
-
-  .wapps-store-search {
-    position: relative;
-    flex: 1 1 16rem;
-    min-width: 0;
-  }
-
-  .wapps-store-search > :is(.ui-icon, .ui-glyph) {
-    position: absolute;
-    inset-inline-start: 0.9rem;
-    inset-block-start: 50%;
-    transform: translateY(-50%);
-    pointer-events: none;
-    color: var(--muted);
-  }
-
-  .wapp-store-input {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    min-height: 46px;
-    padding: 10px 14px;
-    border: 1.5px solid var(--line);
-    border-radius: 0.85rem;
-    background: var(--sheet, var(--surface));
-    color: var(--text);
-    font: inherit;
-    transition:
-      border-color 160ms ease,
-      background-color 160ms ease;
-  }
-
-  .wapps-store-search .wapp-store-input {
-    padding-inline-start: 2.65rem;
-  }
-
+  .ws-text,
+  .ws-circle,
   .wapp-action,
-  .wapp-filter {
-    --action-fill: var(--sheet, var(--surface));
-    --action-edge: var(--line-strong, var(--line));
+  .wapp-status-filter button,
+  .wapps-store-card {
     display: inline-flex;
-    align-items: center;
     justify-content: center;
-    gap: 0.5rem;
+    align-items: center;
+    gap: 6px;
     min-height: 44px;
-    padding: 0.63rem 0.95rem;
-    border: 1px solid var(--action-edge);
-    border-radius: 0.85rem;
-    background: var(--action-fill);
-    color: var(--text);
+    border: 0;
+    padding: 0;
+    background: none;
     font: inherit;
-    font-weight: 740;
-    line-height: 1.25;
-    text-align: center;
-    text-decoration: none;
+    color: var(--text);
+    font-weight: 650;
     cursor: pointer;
+    text-decoration: none;
+    line-height: 1.3;
     transition:
-      background-color 160ms ease,
-      border-color 160ms ease,
-      box-shadow 160ms ease,
-      transform 160ms ease;
+      background-color 0.18s ease,
+      box-shadow 0.18s ease,
+      transform 0.18s ease;
   }
-
-  .wapp-action .ui-icon,
-  .wapps-store-header-link .ui-icon,
-  .wapps-store-installed .ui-icon,
-  .wapps-store-feedback .ui-icon {
-    width: 1.12rem;
-    height: 1.12rem;
+  .ws-text {
+    font-size: 0.92rem;
+  }
+  .ws-circle {
+    width: 44px;
     flex: none;
+    border-radius: 50%;
+    background: var(--track);
+    font-size: 1.15rem;
   }
-
+  .wapp-action {
+    padding: 10px 18px;
+    border: 1px solid var(--line-strong);
+    background: var(--sheet, var(--surface));
+    border-radius: min(16px, var(--radius));
+  }
   .wapp-action--accent {
-    --action-fill: var(--accent);
-    --action-edge: var(--accent);
+    background: var(--accent);
     color: var(--accent-text);
+    border-color: transparent;
   }
-
-  .wapp-action--danger {
-    --action-fill: transparent;
-    --action-edge: transparent;
-    justify-self: start;
-    align-self: flex-start;
+  .ws-remove {
     color: var(--danger);
   }
-
-  .wapp-action--icon {
-    width: 44px;
-    padding: 0;
-  }
-
-  .wapp-action--icon .ui-glyph {
-    font-size: 1.4rem;
-  }
-
-  .wapp-filter {
-    border-radius: 100vmax;
-    font-size: 0.88rem;
-  }
-
-  .wapp-filter[aria-pressed='true'] {
-    --action-fill: var(--store-tint);
-    --action-edge: var(--accent);
-  }
-
-  .wapp-action:disabled {
-    opacity: 0.55;
+  .wapp-action:disabled,
+  .wapps-store button:disabled {
+    opacity: 0.45;
     cursor: default;
   }
-
-  .wapp-action:not(:disabled):active,
-  .wapp-filter:active {
-    background: color-mix(in srgb, var(--action-fill) 88%, var(--text));
-    transform: scale(0.97);
-  }
-
+  .wapps-store :is(button, a, summary):focus-visible,
   .wapp-action:focus-visible,
-  .wapp-filter:focus-visible,
-  .wapp-store-input:focus-visible,
-  .wapps-store-header a:focus-visible {
+  .ws-filter:focus-within,
+  .wapps-store-search:focus-within {
     outline: 2px solid var(--accent);
-    outline-offset: 3px;
+    outline-offset: 2px;
   }
-
-  .wapp-store-input:focus {
-    border-color: var(--accent);
-  }
-
-  .wapps-store-grid {
-    display: grid;
-    gap: 1.05rem;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  }
-
-  .wapps-store-card,
-  .wapps-store-detail-hero,
-  .wapps-store-facts,
-  .wapps-store-qr {
-    border: 1px solid var(--store-edge);
-    border-radius: clamp(1rem, 2.4cqi, 1.5rem);
-    background: var(--store-panel);
-  }
-
-  .wapps-store-card {
-    position: relative;
-    display: grid;
-    grid-template-rows: auto 1fr;
-    overflow: hidden;
-    box-shadow: var(--shadow);
-    transition:
-      border-color 180ms ease,
-      box-shadow 180ms ease,
-      transform 180ms ease;
-  }
-
-  .wapps-store-card--featured,
-  .wapps-store-detail-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    grid-template-rows: auto;
-    background: radial-gradient(ellipse at 100% 100%, var(--store-tint), transparent 75%), var(--store-panel);
-  }
-
-  .wapps-store-card--featured {
-    grid-column: 1 / -1;
-  }
-
-  .wapps-store-card-media {
-    display: grid;
+  .ws-library,
+  .wapps-store-detail {
+    grid-area: 2/1;
     min-width: 0;
-    overflow: hidden;
-    background: var(--store-tint);
+    min-height: 0;
   }
-
-  .wapps-store-card-media img,
+  .ws-library {
+    --gap: clamp(12px, 1.55vw, 22px);
+    --cols: 5;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .ws-library[aria-hidden='true'] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .wapps-store-tools {
+    padding: 6px var(--right) 16px var(--left);
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .wapps-store-tools p {
+    margin: 0;
+    max-width: 38ch;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .wapp-status-filter {
+    background: var(--track);
+    padding: 4px;
+    gap: 2px;
+    border-radius: 16px;
+  }
+  .wapp-status-filter button {
+    padding: 0 18px;
+    border-radius: 13px;
+    color: var(--muted);
+  }
+  .wapp-status-filter button[aria-pressed='true'] {
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 2px 6px var(--line-strong);
+  }
+  .wapps-store-search,
+  .ws-filter {
+    height: 46px;
+    border-radius: 14px;
+    padding: 0 13px;
+    background: var(--track);
+    color: var(--muted);
+  }
+  .wapps-store-search {
+    margin-left: auto;
+    flex: 0 1 270px;
+    gap: 8px;
+  }
+  .wapp-store-input {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    min-width: 0;
+    outline: none;
+    border: none;
+    background: none;
+    box-shadow: none;
+    font: inherit;
+    color: var(--text);
+  }
+  .wapp-store-input::placeholder {
+    color: var(--muted);
+  }
+  .ws-filter {
+    position: relative;
+    font-size: 0.93rem;
+    color: var(--text);
+    font-weight: 600;
+    justify-content: space-between;
+  }
+  .ws-filter[data-active='true'] {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+  .ws-filter span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ws-filter select {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    font: inherit;
+  }
+  .wapp-store-modal-body,
+  .wapps-store-detail {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px var(--right) max(30px, env(safe-area-inset-bottom)) var(--left);
+  }
+  .ws-shelves {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(16px, 2.5vw, 32px);
+  }
+  .ws-row-head {
+    gap: 12px;
+    margin-bottom: 8px;
+    min-height: 44px;
+  }
+  .ws-row-head h3 {
+    margin-right: auto;
+    font-size: clamp(1.1rem, 1.8vw, 1.45rem);
+  }
+  .ws-row-head small {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 0.8em;
+  }
+  .ws-row-head .ws-text {
+    flex: none;
+  }
+  .ws-arrows {
+    gap: 6px;
+  }
+  .ws-arrows .ws-circle {
+    font-size: 0.95rem;
+  }
+  .ws-long {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .ws-short {
+    display: none;
+  }
+  .wapps-store-grid,
+  .ws-rail {
+    display: grid;
+    column-gap: var(--gap);
+    row-gap: 24px;
+    align-items: start;
+  }
+  .wapps-store-grid {
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  }
+  .ws-rail {
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% + var(--gap)) / var(--cols) - var(--gap));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    scroll-behavior: smooth;
+    padding: 5px;
+    margin: -5px;
+    scroll-padding-inline: 5px;
+    --start: transparent;
+    --end: transparent;
+    mask-image: linear-gradient(to right, var(--start), black 16px, black calc(100% - 16px), var(--end));
+  }
+  .ws-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .ws-rail[data-edge='start'],
+  .ws-rail[data-edge='both'] {
+    --start: black;
+  }
+  .ws-rail[data-edge='end'],
+  .ws-rail[data-edge='both'] {
+    --end: black;
+  }
+  .wapps-store-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 4px;
+    min-width: 0;
+    text-align: left;
+    scroll-snap-align: start;
+    border-radius: var(--radius);
+  }
+  .wapps-store-card-media,
   .wapps-store-cover {
     display: block;
     width: 100%;
-    height: 100%;
-    min-height: 0;
+    aspect-ratio: 3/2;
     object-fit: cover;
-    aspect-ratio: 3 / 2;
+    border-radius: clamp(14px, 1.55vw, 22px);
+    background: var(--track);
   }
-
-  .wapps-store-card-media img {
-    transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .wapps-store-card-body,
-  .wapps-store-detail-copy {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 0.85rem;
-    padding: clamp(1rem, 3.6cqi, 2.35rem);
-  }
-
-  .wapps-store-card-body > .wapps-store-detail-heading > div {
-    min-width: 0;
-  }
-
-  .wapps-store-detail-heading small {
-    display: block;
-    margin-bottom: 0.25rem;
-    color: var(--muted);
-    font-size: 0.87rem;
-    font-weight: 720;
-  }
-
-  .wapps-store-card h2 {
-    font-size: clamp(1.2rem, 3.8cqi, 2rem);
-    letter-spacing: -0.025em;
-  }
-
-  .wapps-store-card--featured h2 {
-    font-size: clamp(1.4rem, 5cqi, 2.85rem);
-  }
-
-  .wapps-store-card-actions,
-  .wapps-store-detail-actions {
-    flex-wrap: wrap;
-    width: 100%;
-  }
-
-  .wapps-store-author {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    color: var(--muted);
-    font-size: 0.875rem;
-  }
-
-  .wapps-store-card--interactive {
-    cursor: pointer;
-  }
-
-  .wapps-store-card--interactive:active {
-    transform: scale(0.99);
-  }
-
-  a.wapp-card-link::after {
-    position: absolute;
-    inset: 0;
-    content: '';
-  }
-
-  .wapps-store-card:focus-within {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-  }
-
-  .wapps-store-back {
-    margin-bottom: 0.9rem;
-  }
-
-  .wapps-store-detail-hero {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  .wapps-store-card-media {
+    position: relative;
     overflow: hidden;
-    box-shadow: var(--shadow);
+    margin-bottom: 6px;
+  }
+  .wapps-store-card-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .ws-tick {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    right: 9px;
+    top: 9px;
+    width: 27px;
+    height: 27px;
+    color: var(--text);
+    background: var(--panel);
+    border-radius: 50%;
+    box-shadow: 0 1px 5px var(--line-strong);
+  }
+  .ws-tick .ui-icon {
+    stroke-width: 2.6;
+    width: 17px;
+    height: 17px;
+  }
+  .ws-tick .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wapps-store-card strong,
+  .ws-caption {
+    padding-inline: 3px;
+    overflow-wrap: anywhere;
+  }
+  .wapps-store-card strong {
+    font-size: 1.08rem;
+    line-height: 1.25;
+  }
+  .ws-caption {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    color: var(--muted);
+    font-weight: 450;
+    font-size: 0.92rem;
+    line-height: 1.36;
+  }
+  .wapps-store-empty {
+    display: grid;
+    justify-items: center;
+    gap: 16px;
+    padding: clamp(24px, 8vh, 80px) 0;
+    text-align: center;
+  }
+  .wapps-store-empty > .ui-icon {
+    width: 42px;
+    height: 42px;
+    color: var(--muted);
   }
 
-  .wapps-store-detail-copy {
-    justify-content: center;
+  .ws-detail-inner {
+    max-width: 1050px;
+    margin: auto;
   }
-
-  .wapps-store-detail-copy > .wapps-store-detail-heading {
+  .wapps-store-detail-hero,
+  .ws-detail-lower {
+    display: grid;
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    gap: clamp(20px, 4vw, 48px);
+    align-items: center;
+  }
+  .wapps-store-detail-hero {
+    padding-block: 12px clamp(22px, 3vw, 36px);
+    border-bottom: 1px solid var(--line);
+  }
+  .wapps-store-detail-copy small,
+  .ws-preview figcaption {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .wapps-store-detail-copy h1 {
+    font-size: clamp(1.7rem, 3vw, 2.4rem);
+    margin: 7px 0 12px;
+  }
+  .wapps-store-detail-copy p {
+    margin: 0 0 18px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    max-width: 56ch;
+  }
+  .wapps-store-detail-actions,
+  .ws-integrations {
     flex-wrap: wrap;
   }
-
-  .wapps-store-detail-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-    gap: 0.8rem;
-    align-items: stretch;
-    margin-top: 1rem;
+  .ws-detail-lower {
+    padding-top: 24px;
+    align-items: start;
   }
-
-  .wapps-store-facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
-    align-content: center;
-    gap: 1rem 1.15rem;
+  .ws-meta:only-child {
+    grid-column: 1/-1;
+    width: min(100%, 720px);
+    margin: auto;
+  }
+  .ws-integrations {
+    margin: 0 0 16px;
+    padding: 0;
+    gap: 8px 18px;
+    list-style: none;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .ws-integrations li {
+    gap: 5px;
+  }
+  .ws-integrations .ui-icon {
+    color: var(--ok);
+  }
+  .ws-preview {
     margin: 0;
-    padding: clamp(0.95rem, 2.8cqi, 1.5rem);
   }
-
+  .ws-preview figcaption {
+    margin-bottom: 12px;
+  }
+  .ws-preview .dw {
+    height: 245px;
+    width: min(100%, 420px);
+    pointer-events: none;
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .ws-meta details {
+    border-top: 1px solid var(--line);
+  }
+  .ws-meta summary {
+    padding: 15px 0;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .ws-meta .wapps-store-detail-actions {
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+  .wapps-store-facts {
+    margin: 0 0 16px;
+  }
+  .wapps-store-facts div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    overflow-wrap: anywhere;
+  }
   .wapps-store-facts dt {
     color: var(--muted);
-    font-size: 0.84rem;
   }
-
-  .wapps-store-facts > :last-child {
-    grid-column: 1 / -1;
-  }
-
   .wapps-store-facts dd {
-    margin: 0.2rem 0 0;
-    overflow-wrap: anywhere;
-    font-weight: 700;
+    margin: 0;
+    text-align: right;
   }
-
   .wapps-store-qr {
     display: flex;
     align-items: center;
+    gap: 14px;
     flex-wrap: wrap;
-    gap: clamp(0.6rem, 2cqi, 1rem);
-    margin: 0;
-    padding: clamp(0.75rem, 2cqi, 1.15rem);
+    margin: 0 0 18px;
   }
-
-  .wapps-store-qr img {
-    display: block;
-    flex: none;
-    width: clamp(96px, 16cqi, 148px);
-    height: auto;
-    border-radius: 0.65rem;
-  }
-
   .wapps-store-qr figcaption {
-    min-width: 0;
-    display: grid;
-    gap: 0.4rem;
-    overflow-wrap: anywhere;
-  }
-
-  .wapps-store-qr figcaption span {
-    color: var(--muted);
-    font-size: 0.86rem;
+    flex: 1 1 145px;
     line-height: 1.45;
+    color: var(--muted);
   }
-
-  .wapps-store-empty {
-    min-height: 10rem;
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    gap: 0.8rem;
-    padding: 1rem;
-    text-align: center;
-  }
-
-  .wapps-store-installed {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    padding: 0.28rem 0.55rem;
-    border: 1px solid color-mix(in srgb, var(--ok) 30%, var(--line));
-    border-radius: 100vmax;
-    background: color-mix(in srgb, var(--ok) 10%, var(--store-panel));
-    color: var(--text);
-    font-size: 0.81rem;
-    font-weight: 720;
-  }
-
-  .wapps-store-detail-copy .wapps-store-feedback {
+  .wapps-store-qr a {
     display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
-    font-size: 0.9rem;
+    justify-content: flex-start;
   }
-
-  .wapps-store-detail-copy .wapps-store-feedback {
-    padding: 0.6rem 0.8rem;
-    border-radius: 0.75rem;
-    border: 1px solid var(--store-edge);
-    background: var(--store-tint);
-    color: var(--text);
+  .ws-library[aria-hidden='false'],
+  .wapps-store-detail,
+  .wapps-store-grid,
+  .ws-shelves,
+  .ws-meta details[open] > :not(summary) {
+    animation: ws-enter 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-
-  .wapps-store-installed .ui-icon,
-  .wapps-store-feedback--success .ui-icon {
-    color: var(--ok);
+  @keyframes ws-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
   }
-
-  .wapps-store-detail-copy .wapps-store-feedback--error {
-    border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+  @media (hover: hover) {
+    .wapps-store-card:hover img {
+      transform: scale(1.035);
+    }
+    .ws-text:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .ws-circle:not(:disabled):hover,
+    .wapp-action:not(:disabled):hover {
+      box-shadow: 0 2px 6px var(--line-strong);
+      transform: translateY(-1px);
+    }
+    .wapp-permission-row--toggle:not(:has(input:disabled)):hover {
+      background: var(--surface-2);
+    }
   }
-
-  .wapps-store-progress {
-    width: 100%;
-    max-width: 20rem;
-    display: grid;
-    gap: 0.4rem;
-    padding: 0.65rem 0.85rem;
-    border-radius: 0.85rem;
-    border: 1px solid var(--store-edge);
-    background: var(--surface-2);
-    animation: wapps-store-enter 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @container (max-width:1100px) {
+    .ws-library {
+      --cols: 4;
+    }
   }
-
-  .wapps-store-progress-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: 0.85rem;
-    color: var(--text);
+  @container (max-width:850px) {
+    .ws-library {
+      --cols: 3;
+    }
+    .wapps-store-tools p {
+      max-width: none;
+      flex-basis: 100%;
+    }
+    .wapps-store-search {
+      flex: 1 1 160px;
+    }
+    .wapp-status-filter button {
+      padding-inline: 12px;
+    }
   }
-
-  .wapps-store-progress-meta strong {
-    font-variant-numeric: tabular-nums;
-    font-weight: 800;
-    color: var(--text);
+  @container (max-width:690px) {
+    .ws-library {
+      --cols: 2;
+    }
+    .wapp-store-modal-head {
+      padding-block: 6px;
+    }
+    .wapp-store-modal-head h2 {
+      font-size: 1.17rem;
+    }
+    .wapps-store-home {
+      font-size: 0;
+      gap: 0;
+    }
+    .wapps-store-tools {
+      padding-block: 0 10px;
+      gap: 8px;
+    }
+    .wapp-status-filter {
+      flex-basis: 100%;
+      padding: 0;
+      gap: 20px;
+      border-radius: 0;
+      background: none;
+    }
+    .wapp-status-filter button,
+    .wapp-status-filter button[aria-pressed='true'] {
+      padding: 0 2px;
+      border-radius: 0;
+      border-bottom: 3px solid transparent;
+      box-shadow: none;
+      background: none;
+    }
+    .wapp-status-filter button[aria-pressed='true'] {
+      border-bottom-color: currentColor;
+    }
+    .wapps-store-search,
+    .ws-filter {
+      padding-inline: 10px;
+      height: 44px;
+      gap: 5px;
+    }
+    .wapps-store-search {
+      flex: 1 1 0;
+      font-size: 1rem;
+    }
+    .ws-filter {
+      max-width: 43%;
+      font-size: 0.87rem;
+    }
+    .wapp-store-modal-body,
+    .wapps-store-detail {
+      padding-top: 7px;
+    }
+    .ws-row-head {
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .ws-row-head .ws-text {
+      font-size: 0.85rem;
+      gap: 1px;
+    }
+    .ws-arrows {
+      gap: 2px;
+    }
+    .ws-arrows .ws-circle {
+      background: none;
+      width: 44px;
+    }
+    .wapps-store-card strong {
+      font-size: 1rem;
+    }
+    .ws-caption {
+      font-size: 0.87rem;
+      -webkit-line-clamp: 3;
+    }
+    .ws-tick {
+      right: 6px;
+      top: 6px;
+      width: 24px;
+      height: 24px;
+    }
+    .wapps-store-detail-hero,
+    .ws-detail-lower {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 18px;
+    }
+    .wapps-store-cover {
+      width: min(100%, 330px);
+      justify-self: center;
+    }
+    .wapps-store-detail-actions .wapp-action {
+      padding: 10px 12px;
+      font-size: 0.93rem;
+    }
+    .ws-preview .dw {
+      margin-inline: auto;
+    }
   }
-
-  .wapps-store-progress-track {
-    height: 8px;
-    border-radius: 999px;
-    overflow: hidden;
-    background: color-mix(in srgb, var(--text) 12%, transparent);
+  @container (max-width:420px) {
+    .ws-row-head h3 {
+      font-size: 1rem;
+    }
+    .ws-long {
+      display: none;
+    }
+    .ws-short {
+      display: inline;
+    }
+    .ws-shelf .ws-text {
+      min-width: 44px;
+      padding-inline: 8px;
+    }
+    .wapps-store-detail-actions .wapp-action {
+      flex: 1 1 auto;
+    }
   }
-
-  .wapps-store-progress-fill {
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
-    transition: width 70ms linear;
+  @media (max-width: 640px), (max-height: 520px) {
+    dialog.wapp-store-layer {
+      padding: 0;
+    }
+    .wapp-store-layer .modal.wapp-store-modal {
+      border-radius: 0 !important;
+      border: 0 !important;
+    }
+    .wapp-store-modal-head {
+      padding-top: max(6px, env(safe-area-inset-top));
+    }
   }
-
+  @media (prefers-reduced-motion: reduce) {
+    .ws-rail {
+      scroll-behavior: auto;
+    }
+    .wapps-store *,
+    .wapp-action,
+    .wapp-permission-row--toggle,
+    .wapp-permission-list .switch-track,
+    .wapp-permission-list .switch-track::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
   .wapp-permission-list {
     list-style: none;
     margin: 4px 0 2px;
@@ -720,97 +766,5 @@
     font-weight: 600;
     line-height: 1.2;
     white-space: nowrap;
-  }
-
-  .wapps-store-detail,
-  .wapps-store-grid,
-  .wapp-scanner-body > :first-child {
-    animation: wapps-store-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-
-  @keyframes wapps-store-enter {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .wapp-action:not(:disabled):hover,
-    .wapp-filter:hover,
-    .wapps-store-header-link:hover {
-      background: color-mix(in srgb, var(--action-fill, var(--store-tint)) 91%, var(--text));
-      border-color: var(--accent);
-    }
-
-    .wapp-action:not(:disabled):hover {
-      box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 17%, transparent);
-    }
-
-    .wapps-store-card:hover {
-      border-color: var(--accent);
-      transform: translateY(-3px);
-    }
-
-    .wapps-store-card:hover .wapps-store-card-media img {
-      transform: scale(1.035);
-    }
-
-    .wapp-permission-row--toggle:not(:has(input:disabled)):hover {
-      background: color-mix(in srgb, var(--text) 5%, transparent);
-    }
-  }
-
-  @container (max-width: 38rem) {
-    .wapps-store-card--featured,
-    .wapps-store-detail-hero,
-    .wapps-store-detail-columns {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .wapps-store-detail-hero .wapps-store-cover {
-      grid-row: 1;
-    }
-  }
-
-  @container (max-width: 30rem) {
-    .wapps-store-intro {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-
-    .wapps-store-intro .wapp-action {
-      grid-column: 1 / -1;
-      justify-self: start;
-    }
-  }
-
-  @media (max-width: 30rem) {
-    .wapp-scanner-header .wapps-store-app-icon {
-      width: 2.35rem;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .wapps-store-detail,
-    .wapps-store-grid,
-    .wapp-scanner-body > :first-child {
-      animation: none;
-    }
-
-    .wapp-action,
-    .wapp-filter,
-    .wapp-store-input,
-    .wapps-store-header-link,
-    .wapps-store-card,
-    .wapps-store-card-media img {
-      transition: none;
-      transform: none !important;
-    }
-
-    .wapp-permission-row--toggle,
-    .wapp-permission-list .switch-track,
-    .wapp-permission-list .switch-track::after {
-      transition: none;
-    }
   }
 }

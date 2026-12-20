@@ -5,6 +5,8 @@ import { t } from '../i18n';
 export type ToastTone = 'ok' | 'info' | 'warn' | 'danger';
 
 export interface OverlayToastProps {
+  /** A modal dialog lives in the browser's top layer, above document.body. */
+  portalTarget?: HTMLElement | null;
   children: ReactNode;
   tone?: ToastTone;
   action?: ReactNode;
@@ -22,7 +24,7 @@ const TONE_ICON: Record<ToastTone, string> = {
  * Floating top-center feedback toast (like EventReminders).
  * Rendered via portal into document.body so it never shifts page layout and stays unaffected by transformed ancestors.
  */
-export function OverlayToast({ children, tone = 'ok', action, onClose }: OverlayToastProps) {
+export function OverlayToast({ children, tone = 'ok', action, onClose, portalTarget }: OverlayToastProps) {
   const node = (
     <div className="app-toast-layer">
       <div className={`app-toast tone-${tone}`} role="status" aria-live="polite">
@@ -40,5 +42,5 @@ export function OverlayToast({ children, tone = 'ok', action, onClose }: Overlay
       </div>
     </div>
   );
-  return typeof document === 'undefined' ? node : createPortal(node, document.body);
+  return typeof document === 'undefined' ? node : createPortal(node, portalTarget ?? document.body);
 }

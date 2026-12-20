@@ -1,4 +1,4 @@
-import { publicDemo } from './lib/publicDemo';
+import { demoWapp, publicDemo } from './lib/publicDemo';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useGamesSettings } from './games/store';
 import { useStore } from './store';
@@ -46,7 +46,7 @@ const moduleStore = persisted<ModuleId>(
     return oneOf(
       raw,
       MODULES.map((m) => m.id),
-      'dashboard',
+      demoWapp ?? 'dashboard',
     );
   },
   { syncTabs: false },
@@ -121,6 +121,7 @@ export function App() {
   const onboarding = useOnboardingOpen(config);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() => members.length === 0 && !onboarding.open);
   const [wappStoreOpen, setWappStoreOpen] = useState(false);
+  const storeBack = useRef<(() => boolean) | null>(null);
   const [wappStoreTarget, setWappStoreTarget] = useState<WappStoreTarget | undefined>(undefined);
   const wappStoreNonce = useRef(0);
   useOnboardingRequest(() => {
@@ -448,8 +449,9 @@ export function App() {
         }
         lastInteraction.current = Date.now();
         if (frame) setFrame(null);
-        else if (wappStoreOpen) setWappStoreOpen(false);
-        else if (settingsOpen) {
+        else if (wappStoreOpen) {
+          if (!storeBack.current?.()) setWappStoreOpen(false);
+        } else if (settingsOpen) {
           setSettingsOpen(false);
           setReloadKey((n) => n + 1);
         } else if (dashEditing) setDashEditing(false);
@@ -797,6 +799,8 @@ export function App() {
       {wappStoreOpen && (
         <Suspense fallback={null}>
           <WappsStoreModal
+            backRef={storeBack}
+            onManage={() => openSettings('miniApps')}
             target={wappStoreTarget}
             onOpenModule={(id) => {
               setWappStoreOpen(false);
@@ -817,15 +821,19 @@ export function App() {
           />
         </Suspense>
       )}
-      <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />
-      <EventReminders
-        onOpenEvent={(ev) => {
-          setFrame(null);
-          setSettingsOpen(false);
-          requestCalendar({ date: ev.start, event: ev });
-          goModule('calendar');
-        }}
-      />
+      {module !== demoWapp && (
+        <>
+          <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />
+          <EventReminders
+            onOpenEvent={(ev) => {
+              setFrame(null);
+              setSettingsOpen(false);
+              requestCalendar({ date: ev.start, event: ev });
+              goModule('calendar');
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

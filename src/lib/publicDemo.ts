@@ -1,3 +1,5 @@
+import { demoTarget } from '../wapps/builtInCatalog';
+
 /** Selected before any stores are constructed. A reload always creates a fresh session. */
 export function isDemoPath(path: string) {
   return /\/demo(?:\/index\.html|\/)?$/.test(path);
@@ -7,6 +9,8 @@ export const publicDemo =
   typeof location !== 'undefined' &&
   (!!document.querySelector('meta[name=homewally-demo]') ||
     (isDemoPath(location.pathname) && !document.querySelector('meta[name=homewally-wapps-store]')));
+export const demoWapp = publicDemo ? demoTarget(new URLSearchParams(location.search).get('wapp')) : undefined;
+
 export function memoryStorage(): Storage {
   const m = new Map<string, string>();
   return {

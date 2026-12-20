@@ -10,6 +10,8 @@ export function useModalClose(fallback: () => void): () => void {
 }
 
 interface Props {
+  /** Return true when an inner view handled the back action. */
+  onBack?: () => boolean;
   onClose: () => void;
   /** class of the full-screen layer – it gives the dimmed backdrop and centres the content */
   layerClass?: string;
@@ -25,7 +27,7 @@ interface Props {
  * makes the rest of the page inert, keeps the focus inside and gives it back when it closes.
  * The `<dialog>` itself is the full-screen layer; the content is its child.
  */
-export function Modal({ onClose, layerClass = 'modal-backdrop', label, dismissible = true, children }: Props) {
+export function Modal({ onClose, onBack, layerClass = 'modal-backdrop', label, dismissible = true, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   // a tap closes only if it also started on the layer (not a text selection dragged out of the content)
   const downOnLayer = useRef(false);
@@ -73,6 +75,7 @@ export function Modal({ onClose, layerClass = 'modal-backdrop', label, dismissib
           if (e.target !== e.currentTarget) return;
           // Escape: animate out, then let React unmount the dialog
           e.preventDefault();
+          if (onBack?.()) return;
           requestClose();
         }}
         onPointerDown={(e) => {

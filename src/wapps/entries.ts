@@ -12,6 +12,7 @@ export interface StoreEntry {
   module: WappModuleId;
   name: string;
   description: string;
+  tagline?: string;
   icon: string;
   preview: string;
   category: WappCategory;
@@ -39,6 +40,7 @@ export function readWappEntries(lang = getLanguage()): StoreEntry[] {
       id: module,
       module,
       name: t(`nav.${module}`),
+      tagline: t(`wappsStore.taglines.${module}`),
       description: t(`settings.miniApps.descriptions.${module}`),
       icon: BUILTIN_MODULE_DEFS.find(({ id }) => id === module)?.icon ?? '📱',
       preview: `previews/built-in/${module}.jpg`,
@@ -66,7 +68,8 @@ export function filterWappEntries(
     (entry) =>
       (!installed || status === 'all' || installed.has(entry.module) === (status === 'installed')) &&
       (!category || category === entry.category) &&
-      (!needle || [entry.name, entry.description, entry.author].some((value) => value.toLocaleLowerCase(language).includes(needle))),
+      (!needle ||
+        [entry.name, entry.tagline, entry.description, entry.author].some((value) => value?.toLocaleLowerCase(language).includes(needle))),
   );
 }
 

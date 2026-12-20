@@ -8,7 +8,11 @@ Für Smartphones gelten die [Mobile Design Patterns mit Bildreferenz](../DESIGN_
 
 Für große Layouts gelten die [Tablet Design Patterns mit Bildreferenz](../DESIGN_SYSTEM.md#tablet-design-patterns). Im Kopf stehen Personen in einer gemeinsamen Leiste. Gewählte Personen erhalten eine deckende Füllung in ihrer harmonisierten Farbe. Die aktive Funktion hebt sich als neutrales, erhabenes Segment ab.
 
-In der Web-App und unter Android findest du den **Wapps Store** unter **Einstellungen → Wapps → Store**. Beide Builds bringen den Katalog und die Wapp-Pakete mit. Im Store kannst du Wapps installieren, filtern und deinstallieren. Im Reiter **Installiert** sortierst du die Wapps für die Hauptnavigation und kannst sie über **Verwalten** deinstallieren. Deine gespeicherten Inhalte sind bei einer Neuinstallation wieder verfügbar. Ein QR-Code zur Wapp führt zu ihrer öffentlichen Web-Vorschau.
+In der Web-App und unter Android findest du den **Wapps Store** unter **Einstellungen → Wapps → Store**. Beide Builds bringen den Katalog und die Wapp-Pakete mit. Unter **Entdecken** kannst du seitlich durch Themenreihen blättern, eine Kategorie über **Alle anzeigen** öffnen oder gezielt suchen. Wenn du aus einer Detailansicht zurückkehrst, behält der Store deine Position bei.
+
+Mit **Demo ausprobieren** öffnest du eine integrierte, webfähige Wapp in einer temporären Web-Sitzung mit Beispieldaten. Änderungen in der Demo verschwinden beim Neuladen. Unter **Wapp teilen** findest du den QR-Code für die öffentliche Vorschau.
+
+**Installiert** zeigt deine Wapps in der Reihenfolge der Hauptnavigation. Über **Verwalten** kannst du sie umsortieren oder deinstallieren. Deine gespeicherten Inhalte sind bei einer Neuinstallation wieder verfügbar.
 
 ---
 

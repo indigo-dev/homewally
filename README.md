@@ -77,8 +77,9 @@ The app speaks German and English (Settings → Device, or the device language).
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
 - **HomeWally Wally Apps (Wapps) & Wapps Store:** Overview and Calendar form the fixed core; every other area is a
-  modular **Wapp** that you can discover, install, uninstall and reorder in the integrated **Wapps Store**
-  (**Settings → Wapps → Store** and **Installed**). Both the Web/PWA and Android builds bundle the catalog and packages
+  modular **Wapp**. Open the **Wapps Store** to browse themed rows in **Discover** or search by name and category.
+  Select a built-in web Wapp to try it in a temporary demo with sample data. **Installed → Manage** opens the
+  navigation order and removal controls. Both the Web/PWA and Android builds bundle the catalog and packages
   locally (uninstalling preserves your saved content for later reinstalls), you can also install custom `.wapp` files,
   and QR codes on detail pages link to the public browse-only [Wapps Store](https://indigo-dev.github.io/homewally/wapps/).
   Built-in optional Wapps include:

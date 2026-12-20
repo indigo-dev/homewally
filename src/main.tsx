@@ -1,5 +1,5 @@
 import { usePilot, pilot, pilotEnabled } from './lib/familyPilot';
-import { publicDemo } from './lib/publicDemo';
+import { demoWapp, publicDemo } from './lib/publicDemo';
 import { markOnboardingDone } from './lib/onboarding';
 import { OverlayToast } from './components/OverlayToast';
 import { StrictMode, useEffect, useState, Suspense } from 'react';
@@ -35,7 +35,7 @@ import './wally.css';
 // set the style before the first paint (App.tsx keeps it in sync afterwards)
 document.documentElement.setAttribute('data-style', configStore.get().settings.style);
 const storePage = platform !== 'web' ? null : document.querySelector<HTMLMetaElement>('meta[name="homewally-wapps-store"]');
-const PublicWapps = lazyNamed(() => import('./wapps/WappsStore'), 'WappsStore');
+const PublicWapps = lazyNamed<'WappsStore', { page: string }>(() => import('./wapps/WappsStore'), 'WappsStore');
 if (storePage) {
   const { language, theme } = configStore.get().settings;
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -89,9 +89,13 @@ if (publicDemo) {
     if (event.persisted) location.reload();
   });
   void import('./lib/demoData')
-    .then(({ loadDemo }) => {
+    .then(async ({ loadDemo }) => {
       markOnboardingDone();
       loadDemo();
+      if (demoWapp) {
+        const { setBuiltInWappInstalled } = await import('./wapps/lifecycle');
+        setBuiltInWappInstalled(demoWapp, true);
+      }
       document.title = 'HomeWally · ' + t('demoSession.title');
       mount();
     })
