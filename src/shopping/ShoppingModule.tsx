@@ -3,7 +3,7 @@ import { shoppingSaved } from '../lib/shopping';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
 import { useShoppingCatalogExtras, useShoppingCategoryExtras, type ShoppingCategoryId } from '../modules/shoppingProviders';
-import { useTapOrLongPress, useSize } from '../lib/hooks';
+import { useSessionTab, useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -104,7 +104,7 @@ export function ShoppingModule() {
 function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   const title = shop.family ? t(shop.canWrite ? 'shopping.familyTitle' : 'shopping.familyReader') : t('shopping.title');
   const { paint } = useStore();
-  const [pane, setPane] = useState<Pane>('list');
+  const [pane, setPane] = useSessionTab<Pane>('shopping', 'list');
   const [query, setQuery] = useState('');
   const [editMode, setEditMode] = useState(false);
   /** pantry filter; empty = all departments */

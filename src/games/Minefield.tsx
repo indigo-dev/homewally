@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { LEVELS, emptyField, isLost, isWon, layMines, open, type Field, type Level } from './logic/mines';
 import { MINE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes, useRecords, type MineTheme } from './store';
@@ -188,19 +189,15 @@ export function Minefield({ player }: { player: string }) {
             settings={
               <div className="game-start-row">
                 <span>{t('games.difficulty')}</span>
-                <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
-                  {LEVELS.map((l) => (
-                    <button
-                      key={l.id}
-                      role="tab"
-                      aria-selected={l.id === level.id}
-                      className={l.id === level.id ? 'active' : ''}
-                      onClick={() => reset(l, false)}
-                    >
-                      {t(`games.mines.${l.id}`)}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  label={t('games.difficulty')}
+                  value={level.id}
+                  onChange={(id) => {
+                    const next = LEVELS.find((l) => l.id === id);
+                    if (next) reset(next, false);
+                  }}
+                  options={LEVELS.map((l) => ({ value: l.id, label: t(`games.mines.${l.id}`) }))}
+                />
               </div>
             }
           />

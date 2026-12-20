@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
-import { WappToolbar } from '../components/ViewTabs';
+import { ViewTabs, WappToolbar } from '../components/ViewTabs';
 import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { fmt } from '../lib/dates';
@@ -46,6 +46,7 @@ import {
   type PrepScenarioId,
 } from '../lib/preppingCatalog';
 import { playSound } from '../lib/sounds';
+import { useSessionTab } from '../lib/hooks';
 import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import { PrepIcon, ScenarioIcon } from './PrepIcon';
@@ -91,8 +92,7 @@ export function PreppingModule() {
 
   const enabledFeatures = useMemo(() => enabledPreppingFeatures(settings), [settings]);
   const defaultTab = useMemo(() => defaultPreppingFeature(settings), [settings]);
-  const [selectedTab, setSelectedTab] = useState<PreppingFeatureId>(() => defaultPreppingFeature(settings));
-  const tab: PreppingFeatureId = enabledFeatures.includes(selectedTab) ? selectedTab : defaultTab;
+  const [tab, setSelectedTab] = useSessionTab<PreppingFeatureId>('prepping', defaultTab, enabledFeatures);
 
   const [filterMode, setFilterMode] = useState<FilterMode>('type');
   const [typeFilter, setTypeFilter] = useState<'all' | PrepTypeGroupId>('all');
@@ -527,23 +527,18 @@ export function PreppingModule() {
           ) : (
             <>
               <div className="prep-filter-bar">
-                <div className="segmented small" role="tablist" aria-label={t('prepping.filterLabel')}>
-                  {(['type', 'location', 'status'] as const).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      role="tab"
-                      aria-selected={filterMode === mode}
-                      className={filterMode === mode ? 'active' : ''}
-                      onClick={() => {
-                        haptic('tap');
-                        setFilterMode(mode);
-                      }}
-                    >
-                      {t(`prepping.filterModes.${mode}`)}
-                    </button>
-                  ))}
-                </div>
+                <ViewTabs<'type' | 'location' | 'status'>
+                  ariaLabel={t('prepping.filterLabel')}
+                  value={filterMode}
+                  onChange={(mode) => {
+                    haptic('tap');
+                    setFilterMode(mode);
+                  }}
+                  options={(['type', 'location', 'status'] as const).map((mode) => ({
+                    id: mode,
+                    label: t(`prepping.filterModes.${mode}`),
+                  }))}
+                />
 
                 {filterMode === 'type' && (
                   <div className="chip-row" role="group" aria-label={t('prepping.filterModes.type')}>

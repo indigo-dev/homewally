@@ -19,6 +19,7 @@ import {
   type CleaningTask,
 } from '../lib/cleaning';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
@@ -53,7 +54,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
   const memberIds = useMemo(() => scopedMembers.map((m) => m.id), [scopedMembers]);
   const defaultFilter = deviceMemberId && memberIds.includes(deviceMemberId) ? deviceMemberId : 'all';
 
-  const [view, setView] = useState<CleaningView>('upcoming');
+  const [view, setView] = useSessionTab<CleaningView>('cleaning', 'upcoming');
   const [filterMemberId, setFilterMemberId] = useState<string>(() => defaultFilter);
   const effectiveFilter = filterMemberId === 'all' || memberIds.includes(filterMemberId) ? filterMemberId : 'all';
 

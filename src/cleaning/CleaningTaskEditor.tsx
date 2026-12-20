@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { fmt } from '../lib/dates';
 import {
@@ -180,13 +181,12 @@ export function CleaningTaskEditor({
 
             <div className="field">
               <span>{t('cleaning.frequencyLabel')}</span>
-              <div className="segmented small">
-                {CLEANING_FREQUENCIES.map((f) => (
-                  <button key={f} type="button" className={frequency === f ? 'active' : ''} onClick={() => handleFrequency(f)}>
-                    {t(`cleaning.freq.${f}`)}
-                  </button>
-                ))}
-              </div>
+              <OptionGroup
+                label={t('cleaning.frequencyLabel')}
+                value={frequency}
+                onChange={handleFrequency}
+                options={CLEANING_FREQUENCIES.map((f) => ({ value: f, label: t(`cleaning.freq.${f}`) }))}
+              />
             </div>
 
             {supportsWeekday(frequency) && (
@@ -228,22 +228,16 @@ export function CleaningTaskEditor({
               <>
                 <div className="field">
                   <span>{t('cleaning.responsibilityLabel')}</span>
-                  <div className="segmented small">
-                    {CLEANING_TASK_ASSIGN_MODES.map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        className={taskAssign === mode ? 'active' : ''}
-                        onClick={() => {
-                          setTaskAssign(mode);
-                          if (mode !== 'open' && !assigneeId && members[0]) setAssigneeId(members[0].id);
-                          haptic('tap');
-                        }}
-                      >
-                        {t(`cleaning.taskAssign.${mode}`)}
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup
+                    label={t('cleaning.responsibilityLabel')}
+                    value={taskAssign}
+                    onChange={(mode) => {
+                      setTaskAssign(mode);
+                      if (mode !== 'open' && !assigneeId && members[0]) setAssigneeId(members[0].id);
+                      haptic('tap');
+                    }}
+                    options={CLEANING_TASK_ASSIGN_MODES.map((mode) => ({ value: mode, label: t(`cleaning.taskAssign.${mode}`) }))}
+                  />
                 </div>
 
                 {taskAssign !== 'open' && (
@@ -303,13 +297,12 @@ export function CleaningTaskEditor({
             {fairnessEnabled && (
               <div className="field">
                 <span>{t('cleaning.pointsLabel')}</span>
-                <div className="segmented small">
-                  {[1, 2, 3, 4, 5].map((p) => (
-                    <button key={p} type="button" className={points === p ? 'active' : ''} onClick={() => setPoints(p)}>
-                      {p} ★
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  label={t('cleaning.pointsLabel')}
+                  value={points}
+                  onChange={setPoints}
+                  options={[1, 2, 3, 4, 5].map((p) => ({ value: p, label: `${p} ★` }))}
+                />
               </div>
             )}
 

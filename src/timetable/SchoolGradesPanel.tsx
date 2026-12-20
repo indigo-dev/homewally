@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { dayKey } from '../lib/dates';
@@ -431,21 +432,15 @@ export function SchoolGradesPanel({ kids, selectedKidId }: { kids: Member[]; sel
               </button>
             </div>
             <div className="event-editor-body">
-              <div className="segmented small" role="tablist">
-                {(['written', 'oral', 'presentation'] as SchoolGradeKind[]).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="tab"
-                    aria-selected={gKind === k}
-                    className={gKind === k ? 'active' : ''}
-                    onClick={() => setGKind(k)}
-                  >
-                    {k === 'written' ? '📝 ' : k === 'oral' ? '💬 ' : '🎤 '}
-                    {t(`schoolExtras.gradeKind.${k}`)}
-                  </button>
-                ))}
-              </div>
+              <OptionGroup<SchoolGradeKind>
+                label={t('schoolExtras.addGradeBtn')}
+                value={gKind}
+                onChange={setGKind}
+                options={(['written', 'oral', 'presentation'] as SchoolGradeKind[]).map((k) => ({
+                  value: k,
+                  label: `${k === 'written' ? '📝 ' : k === 'oral' ? '💬 ' : '🎤 '}${t(`schoolExtras.gradeKind.${k}`)}`,
+                }))}
+              />
               <div className="field">
                 <span>{t('schoolExtras.subjectLabel')}</span>
                 <div className="sx-sub-pills">

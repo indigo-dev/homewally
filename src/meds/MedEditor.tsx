@@ -2,6 +2,8 @@ import { useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
+import { ViewTabs } from '../components/ViewTabs';
 import { t } from '../i18n';
 import {
   DEFAULT_SLOT_TIMES,
@@ -177,14 +179,16 @@ export function MedEditor({
           {/* 3. Priority: Schedule & Time of day */}
           <div className="event-field">
             <span>{t('meds.scheduleKind')}</span>
-            <div className="segmented">
-              <button type="button" className={kind === 'daily' ? 'active' : ''} onClick={() => setKind('daily')}>
-                {t('meds.kindRegular')}
-              </button>
-              <button type="button" className={kind === 'prn' ? 'active' : ''} onClick={() => setKind('prn')}>
-                {t('meds.kindPrn')}
-              </button>
-            </div>
+            <OptionGroup
+              size="default"
+              label={t('meds.scheduleKind')}
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: 'daily', label: t('meds.kindRegular') },
+                { value: 'prn', label: t('meds.kindPrn') },
+              ]}
+            />
           </div>
 
           {kind === 'daily' && (
@@ -289,32 +293,18 @@ export function MedEditor({
           <div className="event-field med-appearance-sec">
             <div className="med-visual-head">
               <span>{t('meds.iconAndColor')}</span>
-              <div className="segmented small" role="tablist" aria-label={t('meds.iconAndColor')}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={visualMode === 'symbols'}
-                  className={visualMode === 'symbols' ? 'active' : ''}
-                  onClick={() => {
-                    haptic('tap');
-                    setVisualMode('symbols');
-                  }}
-                >
-                  {t('meds.modeSymbols')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={visualMode === 'designer'}
-                  className={visualMode === 'designer' ? 'active' : ''}
-                  onClick={() => {
-                    haptic('tap');
-                    setVisualMode('designer');
-                  }}
-                >
-                  ✨ {t('meds.modeDesigner')}
-                </button>
-              </div>
+              <ViewTabs<'symbols' | 'designer'>
+                ariaLabel={t('meds.iconAndColor')}
+                value={visualMode}
+                onChange={(next) => {
+                  haptic('tap');
+                  setVisualMode(next);
+                }}
+                options={[
+                  { id: 'symbols', label: t('meds.modeSymbols') },
+                  { id: 'designer', label: `✨ ${t('meds.modeDesigner')}` },
+                ]}
+              />
             </div>
 
             {visualMode === 'symbols' ? (

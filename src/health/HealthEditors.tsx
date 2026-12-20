@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { t, useLanguage } from '../i18n';
 import { dayKey, startOfDay } from '../lib/dates';
 import { haptic } from '../lib/haptics';
@@ -168,20 +169,13 @@ export function HealthProfileEditor({
 
           <div className="event-field">
             <span>{t('health.organDonorLabel')}</span>
-            <div className="segmented" role="radiogroup" aria-label={t('health.organDonorLabel')}>
-              {(['unset', 'yes', 'no'] as const).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  role="radio"
-                  aria-checked={organDonor === opt}
-                  className={organDonor === opt ? 'active' : ''}
-                  onClick={() => setOrganDonor(opt)}
-                >
-                  {t(`health.organDonor.${opt}`)}
-                </button>
-              ))}
-            </div>
+            <OptionGroup<'unset' | 'yes' | 'no'>
+              size="default"
+              label={t('health.organDonorLabel')}
+              value={organDonor}
+              onChange={setOrganDonor}
+              options={(['unset', 'yes', 'no'] as const).map((opt) => ({ value: opt, label: t(`health.organDonor.${opt}`) }))}
+            />
           </div>
 
           <label className="event-field">
@@ -320,26 +314,16 @@ export function VaccineEditor({
             </label>
             <div className="event-field">
               <span>{t('health.vaccineValidityLabel')}</span>
-              <div className="segmented" role="radiogroup" aria-label={t('health.vaccineValidityLabel')}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={!permanent}
-                  className={!permanent ? 'active' : ''}
-                  onClick={() => setPermanent(false)}
-                >
-                  {t('health.vaccineExpiring')}
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={permanent}
-                  className={permanent ? 'active' : ''}
-                  onClick={() => setPermanent(true)}
-                >
-                  {t('health.vaccinePermanent')}
-                </button>
-              </div>
+              <OptionGroup<'expiring' | 'permanent'>
+                size="default"
+                label={t('health.vaccineValidityLabel')}
+                value={permanent ? 'permanent' : 'expiring'}
+                onChange={(v) => setPermanent(v === 'permanent')}
+                options={[
+                  { value: 'expiring', label: t('health.vaccineExpiring') },
+                  { value: 'permanent', label: t('health.vaccinePermanent') },
+                ]}
+              />
             </div>
           </div>
 
@@ -449,26 +433,16 @@ export function AllergyEditor({
 
           <div className="event-field">
             <span>{t('health.allergyKindLabel')}</span>
-            <div className="segmented" role="radiogroup" aria-label={t('health.allergyKindLabel')}>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={kind === 'allergy'}
-                className={kind === 'allergy' ? 'active' : ''}
-                onClick={() => setKind('allergy')}
-              >
-                {t('health.kindAllergy')}
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={kind === 'intolerance'}
-                className={kind === 'intolerance' ? 'active' : ''}
-                onClick={() => setKind('intolerance')}
-              >
-                {t('health.kindIntolerance')}
-              </button>
-            </div>
+            <OptionGroup<'allergy' | 'intolerance'>
+              size="default"
+              label={t('health.allergyKindLabel')}
+              value={kind}
+              onChange={setKind}
+              options={[
+                { value: 'allergy', label: t('health.kindAllergy') },
+                { value: 'intolerance', label: t('health.kindIntolerance') },
+              ]}
+            />
           </div>
 
           <label className="event-field">
@@ -485,20 +459,13 @@ export function AllergyEditor({
 
           <div className="event-field">
             <span>{t('health.severityLabel')}</span>
-            <div className="segmented" role="radiogroup" aria-label={t('health.severityLabel')}>
-              {ALLERGY_SEVERITIES.map((sev) => (
-                <button
-                  key={sev}
-                  type="button"
-                  role="radio"
-                  aria-checked={severity === sev}
-                  className={severity === sev ? 'active' : ''}
-                  onClick={() => setSeverity(sev)}
-                >
-                  {t(`health.severities.${sev}`)}
-                </button>
-              ))}
-            </div>
+            <OptionGroup<AllergySeverity>
+              size="default"
+              label={t('health.severityLabel')}
+              value={severity}
+              onChange={setSeverity}
+              options={ALLERGY_SEVERITIES.map((sev) => ({ value: sev, label: t(`health.severities.${sev}`) }))}
+            />
           </div>
 
           <label className="event-field">

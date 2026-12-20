@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BIRTHDAY_GROUPS, nextBirthdayInfo, type Birthday, type BirthdayGroup } from '../lib/birthdays';
 import { dayKey, fmt } from '../lib/dates';
 import { Modal } from './Modal';
+import { ViewTabs } from './ViewTabs';
 import { ConfirmDialog } from './ConfirmDialog';
 import { t } from '../i18n';
 
@@ -90,14 +91,18 @@ export function BirthdayEditor({
         </div>
 
         {isNew && onSwitchToEvent && (
-          <div className="segmented event-kind-switch" role="tablist">
-            <button type="button" role="tab" aria-selected={false} onClick={onSwitchToEvent}>
-              {t('calendar.local.kindEvent')}
-            </button>
-            <button type="button" role="tab" aria-selected className="active">
-              🎂 {t('calendar.birthdays.kindBirthday')}
-            </button>
-          </div>
+          <ViewTabs<'event' | 'birthday'>
+            className="vtabs event-kind-switch"
+            ariaLabel={t('calendar.birthdays.newTitle')}
+            value="birthday"
+            onChange={(next) => {
+              if (next === 'event') onSwitchToEvent();
+            }}
+            options={[
+              { id: 'event', label: t('calendar.local.kindEvent') },
+              { id: 'birthday', label: `🎂 ${t('calendar.birthdays.kindBirthday')}` },
+            ]}
+          />
         )}
 
         <div className="event-editor-body">

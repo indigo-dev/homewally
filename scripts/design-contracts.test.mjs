@@ -17,26 +17,30 @@ function listTsxFiles(dir, relBase = 'src') {
 }
 
 describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
-  it('ensures every dashboard widget <Head> passes a Wapp iconName', () => {
-    const dir = join(process.cwd(), 'src', 'dashboard', 'widgets');
-    const files = readdirSync(dir).filter((f) => f.endsWith('Widget.tsx') || f.endsWith('Widgets.tsx'));
-    expect(files.length).toBeGreaterThan(15);
+  it('renders style-matched <GlyphIcon /> Wapp icons in the Widget Gallery (never raw emoji strings)', () => {
+    const gallery = readFileSync(join(process.cwd(), 'src', 'dashboard', 'WidgetGallery.tsx'), 'utf8');
+    expect(gallery).toContain('<GlyphIcon glyph={sec.icon} name={sec.iconName} />');
+    expect(gallery).not.toMatch(/>\s*\{sec\.icon\}\s*</);
+    expect(gallery).toMatch(/iconName:\s*meta\.id/);
 
-    const violations = [];
-    for (const file of files) {
-      const src = readFileSync(join(dir, file), 'utf8');
-      for (const match of src.matchAll(/<Head\b[^>]*>/g)) {
-        if (!match[0].includes('iconName=')) {
-          violations.push(`${file}: ${match[0]} is missing iconName=`);
-        }
+    // Every built-in Wapp must have a matching line-SVG icon in src/components/Icon.tsx
+    const iconTsx = readFileSync(join(process.cwd(), 'src', 'components', 'Icon.tsx'), 'utf8');
+    const missingIcons = [];
+    for (const mod of BUILTIN_MINI_APP_DEFS) {
+      if (!new RegExp(`\\b${mod.id}\\s*:`).test(iconTsx)) {
+        missingIcons.push(mod.id);
       }
     }
-    expect(violations).toEqual([]);
+    expect(missingIcons, 'Every built-in Wapp needs a design-matched SVG icon in Icon.tsx').toEqual([]);
   });
 
-  it('never hides .dw-head-icon on narrow dashboard tiles and enforces inner padding on widget bodies', () => {
+  it('omits top-left icons on dashboard widget headers and enforces inner padding on widget bodies', () => {
+    const shared = readFileSync(join(process.cwd(), 'src', 'dashboard', 'widgets', 'shared.tsx'), 'utf8');
+    expect(shared).not.toContain('dw-head-icon');
+
     const css = readFileSync(join(process.cwd(), 'src', 'dashboard', 'dashboard.css'), 'utf8');
-    expect(css).not.toMatch(/\.dw-head-icon\s*\{[^}]*display:\s*none/);
+    expect(css).not.toContain('.dw-head-icon');
+    expect(css).toMatch(/\.dw-wxc-tile\s+\.wx-tile-icon\s*\{[^}]*display:\s*none/);
 
     for (const selector of [
       '.dw-miniapp-body',
@@ -285,11 +289,29 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     expect(featCss).toMatch(/\.feat-order-grip\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
     expect(featCss).toMatch(/\.feat-order-step\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
 
-    // Settings option pickers & person pickers use shared Pit-of-Success primitives (DS-06, DS-07)
-    for (const file of ['MiniAppSettingsTab.tsx', 'SoundsTab.tsx', 'VoiceTab.tsx', 'ViewTab.tsx']) {
-      const src = readFileSync(join(settingsDir, file), 'utf8');
-      expect(src, `${file} should use <OptionGroup /> instead of hand-rolled segmented radios`).not.toMatch(/className=["']segmented/);
+    // App-wide Pit-of-Success guard (DS-07): raw .segmented and role="tablist" only allowed in shared primitives & documented exceptions
+    const allowedRawSegmented = new Set(['src/shopping/ShoppingModule.tsx']);
+    const allowedRawTablist = new Set([
+      'src/components/ViewTabs.tsx',
+      'src/components/OnboardingWizard.tsx',
+      'src/shopping/ShoppingModule.tsx',
+      'src/meds/MedsModule.tsx',
+      'src/timetable/TimetableSettingsModal.tsx',
+      'src/weather/WeatherModule.tsx',
+    ]);
+    const legacyTabViolations = [];
+    for (const rel of allTsx) {
+      const norm = rel.replace(/\\/g, '/');
+      const src = readFileSync(join(process.cwd(), rel), 'utf8');
+      if (!allowedRawSegmented.has(norm) && /className=(?:["'][^"']*\bsegmented\b|\{`[^`]*\bsegmented\b)/.test(src)) {
+        legacyTabViolations.push(`${norm}: raw .segmented control (use <ViewTabs /> or <OptionGroup />)`);
+      }
+      if (!allowedRawTablist.has(norm) && /role=["']tablist["']/.test(src)) {
+        legacyTabViolations.push(`${norm}: raw role="tablist" (use <ViewTabs /> for tabs or <OptionGroup /> for options)`);
+      }
     }
+    expect(legacyTabViolations).toEqual([]);
+
     for (const file of ['DeviceTab.tsx', 'FamilyConnection.tsx', 'CalendarsTab.tsx', 'MiniAppSettingsTab.tsx']) {
       const src = readFileSync(join(settingsDir, file), 'utf8');
       expect(src, `${file} should use <PersonPicker /> for harmonized person selection`).toContain('<PersonPicker');

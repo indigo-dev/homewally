@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import {
@@ -505,36 +506,22 @@ export function Paddle({ player }: { player: string }) {
               <>
                 <div className="game-start-row">
                   <span>{t('games.start.mode')}</span>
-                  <div className="segmented small" role="tablist">
-                    {(['duo', 'solo'] as const).map((m) => (
-                      <button
-                        key={m}
-                        role="tab"
-                        aria-selected={mode === m}
-                        className={mode === m ? 'active' : ''}
-                        onClick={() => (setMode(m), (duel.current = newDuel()))}
-                      >
-                        {t(`games.paddle.${m}`)}
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup<'duo' | 'solo'>
+                    label={t('games.start.mode')}
+                    value={mode}
+                    onChange={(m) => (setMode(m), (duel.current = newDuel()))}
+                    options={(['duo', 'solo'] as const).map((m) => ({ value: m, label: t(`games.paddle.${m}`) }))}
+                  />
                 </div>
                 {mode === 'solo' && (
                   <div className="game-start-row">
                     <span>{t('games.difficulty')}</span>
-                    <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
-                      {(['easy', 'medium', 'hard'] as const).map((d) => (
-                        <button
-                          key={d}
-                          role="tab"
-                          aria-selected={diff === d}
-                          className={diff === d ? 'active' : ''}
-                          onClick={() => (setDiff(d), (duel.current = newDuel()))}
-                        >
-                          {t(`games.mines.${d}`)}
-                        </button>
-                      ))}
-                    </div>
+                    <OptionGroup<'easy' | 'medium' | 'hard'>
+                      label={t('games.difficulty')}
+                      value={diff}
+                      onChange={(d) => (setDiff(d), (duel.current = newDuel()))}
+                      options={(['easy', 'medium', 'hard'] as const).map((d) => ({ value: d, label: t(`games.mines.${d}`) }))}
+                    />
                   </div>
                 )}
               </>

@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
   CATEGORY_META,
@@ -55,8 +56,7 @@ export function TrainingModule() {
   const todayKey = dayKey(today);
 
   const visibleTabs = useMemo(() => visibleTrainingFeatures(settings), [settings]);
-  const [tab, setTab] = useState<TrainingFeatureId>(() => defaultTrainingFeature(settings));
-  const activeTab: TrainingFeatureId = visibleTabs.includes(tab) ? tab : visibleTabs[0];
+  const [activeTab, setTab] = useSessionTab<TrainingFeatureId>('training', defaultTrainingFeature(settings), visibleTabs);
 
   const [editing, setEditing] = useState<{ item: WorkoutPlanItem; isNew: boolean } | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);

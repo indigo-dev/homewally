@@ -6,7 +6,7 @@ import { ModuleHeader } from '../components/Header';
 import { GlyphIcon } from '../components/Icon';
 import { Modal, useModalClose } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
-import { WappToolbar, type ViewTabOption } from '../components/ViewTabs';
+import { ViewTabs, WappToolbar, type ViewTabOption } from '../components/ViewTabs';
 import { locale, t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { dayKey, fmt } from '../lib/dates';
@@ -42,6 +42,7 @@ import {
 } from '../lib/finance';
 import { onFinanceTabRequest } from '../lib/financeNav';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { uid } from '../lib/id';
 import { parseYmd } from '../lib/localEvents';
 import { storage, usePersisted } from '../lib/persisted';
@@ -86,8 +87,7 @@ function relativeDaysLabel(days: number): string {
 export function FinanceModule({ onSettings }: { onSettings: () => void }) {
   const { settings } = useFinanceSettings();
   const visibleTabs = useMemo(() => visibleFinanceFeatures(settings), [settings]);
-  const [tab, setTab] = useState<FinanceFeatureId>(() => defaultFinanceFeature(settings));
-  const activeTab: FinanceFeatureId = visibleTabs.includes(tab) ? tab : visibleTabs[0];
+  const [activeTab, setTab] = useSessionTab<FinanceFeatureId>('finance', defaultFinanceFeature(settings), visibleTabs);
 
   const { plans, paid, choreLogs } = usePersisted(financeStore);
   const { members, memberById, deviceMemberId } = useStore();
@@ -122,7 +122,7 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
         const mapped: FinanceFeatureId = req === 'chores' ? 'allowance' : req;
         setTab(mapped);
       }),
-    [],
+    [setTab],
   );
 
   const openAllowanceCount = useMemo(
@@ -1564,26 +1564,15 @@ function GroupEditorModal({
         <h2>{title}</h2>
 
         {isNew && !publicDemo && (
-          <div className="segmented" role="tablist" aria-label={t('finance.groupTypeLabel')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={kind === 'local'}
-              className={kind === 'local' ? 'active' : ''}
-              onClick={() => setKind('local')}
-            >
-              {t('finance.groupTypeLocal')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={kind === 'splid'}
-              className={kind === 'splid' ? 'active' : ''}
-              onClick={() => setKind('splid')}
-            >
-              {t('finance.groupTypeSplid')}
-            </button>
-          </div>
+          <ViewTabs<'local' | 'splid'>
+            ariaLabel={t('finance.groupTypeLabel')}
+            value={kind}
+            onChange={setKind}
+            options={[
+              { id: 'local', label: t('finance.groupTypeLocal') },
+              { id: 'splid', label: t('finance.groupTypeSplid') },
+            ]}
+          />
         )}
 
         <fieldset>

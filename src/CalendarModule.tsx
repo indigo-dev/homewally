@@ -8,7 +8,7 @@ import { newLocalEvent, toYmd, useLocalEvents, type LocalEvent } from './lib/loc
 import { playSound } from './lib/sounds';
 import { useHolidayMarks } from './lib/holidays';
 import { clampDays } from './lib/config';
-import { useSwipe } from './lib/hooks';
+import { useSessionTab, useSwipe } from './lib/hooks';
 import { Header } from './components/Header';
 import { EventDetail } from './components/EventDetail';
 import { EventEditor } from './components/EventEditor';
@@ -34,8 +34,8 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const { events: localList, upsert: upsertLocal, remove: removeLocal } = useLocalEvents();
   const [liveDays, setLiveDays] = useState<number | null>(null);
   const nDays = liveDays ?? settings.multiDays;
-  const [view, setView] = useState<ViewMode>(settings.defaultView);
-  const [date, setDate] = useState(() => anchorForView(settings.defaultView, new Date(), settings.weekStartsOn));
+  const [view, setView] = useSessionTab<ViewMode>('calendar', settings.defaultView);
+  const [date, setDate] = useState(() => anchorForView(view, new Date(), settings.weekStartsOn));
   const pickYearCols = () => {
     if (typeof window === 'undefined') return 4;
     const w = window.innerWidth;
@@ -112,7 +112,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         setView(settings.defaultView);
         setDate(anchorForView(settings.defaultView, new Date(), settings.weekStartsOn));
       }),
-    [settings.idleResetMinutes, settings.defaultView, settings.weekStartsOn, settingsOpen],
+    [settings.idleResetMinutes, settings.defaultView, settings.weekStartsOn, settingsOpen, setView],
   );
 
   // the voice control: "geh in die Wochenansicht", "zeig mir den nächsten Monat"
@@ -129,7 +129,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
           else if (r.view) setDate((d) => anchorForView(r.view!, d, settings.weekStartsOn));
         });
       }),
-    [view, settings.weekStartsOn],
+    [view, settings.weekStartsOn, setView],
   );
 
   // date rollover at midnight: keep "today" current if the user is looking at today

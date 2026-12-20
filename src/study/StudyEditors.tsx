@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { dayKey, fmt } from '../lib/dates';
 import {
@@ -121,13 +122,13 @@ export function CourseEditor({
 
           <div className="event-field">
             <span>{t('study.courseKindLabel')}</span>
-            <div className="segmented">
-              {COURSE_KINDS.map((k) => (
-                <button key={k} type="button" className={kind === k ? 'active' : ''} onClick={() => setKind(k)}>
-                  {t(`study.courseKinds.${k}`)}
-                </button>
-              ))}
-            </div>
+            <OptionGroup
+              size="default"
+              label={t('study.courseKindLabel')}
+              value={kind}
+              onChange={setKind}
+              options={COURSE_KINDS.map((k) => ({ value: k, label: t(`study.courseKinds.${k}`) }))}
+            />
           </div>
 
           <div className="event-field">
@@ -149,23 +150,21 @@ export function CourseEditor({
 
           <div className="event-field">
             <span>{t('study.scheduleModeLabel')}</span>
-            <div className="segmented">
-              <button type="button" className={scheduleMode === 'weekly' ? 'active' : ''} onClick={() => setScheduleMode('weekly')}>
-                {t('study.scheduleModes.weekly')}
-              </button>
-              <button
-                type="button"
-                className={scheduleMode === 'dates' ? 'active' : ''}
-                onClick={() => {
-                  setScheduleMode('dates');
-                  if (dates.length === 0 && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
-                    setDates([dateInput]);
-                  }
-                }}
-              >
-                {t('study.scheduleModes.dates')}
-              </button>
-            </div>
+            <OptionGroup<'weekly' | 'dates'>
+              size="default"
+              label={t('study.scheduleModeLabel')}
+              value={scheduleMode}
+              onChange={(next) => {
+                setScheduleMode(next);
+                if (next === 'dates' && dates.length === 0 && /^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
+                  setDates([dateInput]);
+                }
+              }}
+              options={[
+                { value: 'weekly', label: t('study.scheduleModes.weekly') },
+                { value: 'dates', label: t('study.scheduleModes.dates') },
+              ]}
+            />
           </div>
 
           {scheduleMode === 'weekly' ? (

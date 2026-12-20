@@ -21,6 +21,7 @@ import {
 import { useToday } from '../lib/clock';
 import { addDays, fmt, isSameDay, startOfWeek, weekdayNames } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { useStore } from '../store';
 import './birthdays.css';
@@ -43,8 +44,7 @@ export function BirthdaysModule() {
   const { settings } = useBirthdaySettings();
   const today = useToday();
   const visibleFeatures = useMemo(() => visibleBirthdayFeatures(settings), [settings]);
-  const [view, setView] = useState<BirthdayFeatureId>(() => defaultBirthdayFeature(settings));
-  const activeView: BirthdayFeatureId = visibleFeatures.includes(view) ? view : visibleFeatures[0];
+  const [activeView, setView] = useSessionTab<BirthdayFeatureId>('birthdays', defaultBirthdayFeature(settings), visibleFeatures);
   const [query, setQuery] = useState('');
   const [calendarYear, setCalendarYear] = useState(() => today.getFullYear());
   const [dayPicker, setDayPicker] = useState<{ date: Date; entries: YearDayBirthday[] } | null>(null);

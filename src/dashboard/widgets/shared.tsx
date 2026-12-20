@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { GlyphIcon, type IconName } from '../../components/Icon';
+import type { IconName } from '../../components/Icon';
 import type { CalEvent, DayMarks, Member, Timetable } from '../../types';
 import type { WidgetInstance, WidgetSize } from '../../lib/dashboard';
 import type { ModuleId } from '../../components/ModuleNav';
@@ -81,14 +81,13 @@ export interface WidgetProps {
 /** Stops the tap from reaching the widget (which would open the module). */
 export const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
-export function Head({ icon, iconName, title, meta }: { icon?: string; iconName?: IconName; title: string; meta?: ReactNode }) {
+/**
+ * Shared widget header row (title + optional right-side meta badge).
+ * Top-left widget icons are intentionally omitted so tiles stay calm and legible across all sizes.
+ */
+export function Head({ title, meta }: { icon?: string; iconName?: IconName; title: string; meta?: ReactNode }) {
   return (
     <div className="dw-head">
-      {(icon || iconName) && (
-        <span className="dw-head-icon" aria-hidden>
-          {iconName ? <GlyphIcon glyph={icon ?? ''} name={iconName} /> : icon}
-        </span>
-      )}
       <span className="dw-head-title">{title}</span>
       {meta != null && <span className="dw-head-meta">{meta}</span>}
     </div>

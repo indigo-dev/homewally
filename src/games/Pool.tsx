@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
@@ -528,35 +529,24 @@ export function Pool({ player }: { player: string }) {
               <>
                 <div className="game-start-row">
                   <span>{t('games.start.mode')}</span>
-                  <div className="segmented small" role="tablist">
-                    {(['solo', 'duo'] as const).map((m) => (
-                      <button
-                        key={m}
-                        role="tab"
-                        aria-selected={mode === m}
-                        className={mode === m ? 'active' : ''}
-                        onClick={() => restart(m, rackSize, false)}
-                      >
-                        {m === 'solo' ? t('games.pool.solo') : t('games.paddle.duo')}
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup<'solo' | 'duo'>
+                    label={t('games.start.mode')}
+                    value={mode}
+                    onChange={(m) => restart(m, rackSize, false)}
+                    options={[
+                      { value: 'solo', label: t('games.pool.solo') },
+                      { value: 'duo', label: t('games.paddle.duo') },
+                    ]}
+                  />
                 </div>
                 <div className="game-start-row">
                   <span>{t('games.pool.rack')}</span>
-                  <div className="segmented small" role="tablist" aria-label={t('games.pool.rack')}>
-                    {([6, 10, 15] as const).map((sz) => (
-                      <button
-                        key={sz}
-                        role="tab"
-                        aria-selected={rackSize === sz}
-                        className={rackSize === sz ? 'active' : ''}
-                        onClick={() => restart(mode, sz, false)}
-                      >
-                        {t(`games.pool.rack${sz}`)}
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup<6 | 10 | 15>
+                    label={t('games.pool.rack')}
+                    value={rackSize}
+                    onChange={(sz) => restart(mode, sz, false)}
+                    options={([6, 10, 15] as const).map((sz) => ({ value: sz, label: t(`games.pool.rack${sz}`) }))}
+                  />
                 </div>
               </>
             }

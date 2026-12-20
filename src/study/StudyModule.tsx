@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { useMinute, useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
   DEADLINE_META,
@@ -408,8 +409,7 @@ export function StudyModule() {
   const today = useToday();
 
   const visibleTabs = useMemo(() => visibleStudyFeatures(settings), [settings]);
-  const [tab, setTab] = useState<StudyFeatureId>(() => defaultStudyFeature(settings));
-  const activeTab: StudyFeatureId = visibleTabs.includes(tab) ? tab : visibleTabs[0];
+  const [activeTab, setTab] = useSessionTab<StudyFeatureId>('study', defaultStudyFeature(settings), visibleTabs);
 
   const [editingCourse, setEditingCourse] = useState<{ course: StudyCourse; isNew: boolean } | null>(null);
   const [editingDl, setEditingDl] = useState<{ dl: StudyDeadline; isNew: boolean } | null>(null);

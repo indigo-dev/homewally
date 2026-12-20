@@ -1,6 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
+import { ViewTabs } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { fmt } from '../lib/dates';
 import { ALL_MEAL_SLOTS, planKey, type MealSlot, type PlannedMeal } from '../lib/meals';
@@ -68,20 +69,12 @@ export function MealSlotPicker({
             <span className="meal-kicker">{dateTitle}</span>
             <h2>🍽️ {t('meals.pickMeal')}</h2>
           </div>
-          <div className="segmented small" role="tablist" aria-label={t('meals.pickMeal')}>
-            {slots.map((s) => (
-              <button
-                key={s}
-                type="button"
-                role="tab"
-                aria-selected={slot === s}
-                className={slot === s ? 'active' : ''}
-                onClick={() => switchSlot(s)}
-              >
-                {t(`meals.slots.${s}`)}
-              </button>
-            ))}
-          </div>
+          <ViewTabs
+            ariaLabel={t('meals.pickMeal')}
+            value={slot}
+            onChange={switchSlot}
+            options={slots.map((s) => ({ id: s, label: t(`meals.slots.${s}`) }))}
+          />
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
             ✕
           </button>

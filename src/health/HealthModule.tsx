@@ -7,6 +7,7 @@ import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import {
   SPECIALTY_ICON,
   addHealthMonths,
@@ -65,8 +66,7 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
   const scopedMemberIds = useMemo(() => scopedMembers.map((m) => m.id), [scopedMembers]);
   const visibleTabs = useMemo(() => visibleHealthFeatures(settings), [settings]);
 
-  const [tab, setTab] = useState<HealthFeatureId>(() => visibleTabs[0]);
-  const activeTab: HealthFeatureId = visibleTabs.includes(tab) ? tab : visibleTabs[0];
+  const [activeTab, setTab] = useSessionTab<HealthFeatureId>('health', visibleTabs[0], visibleTabs);
 
   // Confidential records (DESIGN_SYSTEM §2): always start discrete ("Alle") — never auto-open the first profile.
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);

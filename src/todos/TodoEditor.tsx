@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar';
 
 import { noteStyle } from './layout';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 
 type DueChoice = 'none' | 'today' | 'tomorrow' | 'date';
@@ -85,23 +86,19 @@ export function TodoEditor({
         <div className="todo-editor-section">
           <div className="muted small">{t('todos.byWhen')}</div>
           <div className="todo-editor-due">
-            <div className="segmented small">
-              {(
-                [
-                  ['none', t('todos.noDue')],
-                  ['today', t('common.today')],
-                  ['tomorrow', t('common.tomorrow')],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  className={choice === id ? 'active' : ''}
-                  onClick={() => setDue(id === 'none' ? '' : id === 'today' ? todayKey : tomorrowKey)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <OptionGroup<'none' | 'today' | 'tomorrow' | 'date'>
+              label={t('todos.byWhen')}
+              value={choice}
+              onChange={(id) => {
+                if (id === 'date') return;
+                setDue(id === 'none' ? '' : id === 'today' ? todayKey : tomorrowKey);
+              }}
+              options={[
+                { value: 'none', label: t('todos.noDue') },
+                { value: 'today', label: t('common.today') },
+                { value: 'tomorrow', label: t('common.tomorrow') },
+              ]}
+            />
             <input
               type="date"
               className={`todo-date ${choice === 'date' ? 'active' : ''}`}

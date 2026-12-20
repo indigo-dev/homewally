@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { externalWappIconName, GlyphIcon, type IconName } from '../components/Icon';
 import { MODULES, moduleOrderStore, type ModuleId } from '../components/ModuleNav';
 import { useModalClose } from '../components/Modal';
 import { useGamesSettings } from '../games/store';
@@ -36,6 +37,7 @@ export interface GalleryCardItem {
 export interface GallerySection {
   id: string;
   icon: string;
+  iconName: IconName;
   title: string;
   items: GalleryCardItem[];
 }
@@ -108,6 +110,7 @@ export function buildGallerySections(opts: {
     sections.push({
       id: 'core-general',
       icon: '🏠',
+      iconName: 'home',
       title: t('dashboard.galleryGeneral'),
       items: generalItems,
     });
@@ -118,6 +121,7 @@ export function buildGallerySections(opts: {
     sections.push({
       id: 'core-calendar',
       icon: '📅',
+      iconName: 'calendar',
       title: t('nav.calendar'),
       items: calendarItems,
     });
@@ -147,6 +151,7 @@ export function buildGallerySections(opts: {
       sections.push({
         id: `mod-${miniAppIdOf(id)}`,
         icon: ext.manifest.icon,
+        iconName: externalWappIconName(ext.manifest.id),
         title: appTitle,
         items: spec.sizes.map((size) => ({
           key: `miniapp:${ext.manifest.id}:${size}`,
@@ -168,6 +173,7 @@ export function buildGallerySections(opts: {
     sections.push({
       id: `mod-${meta.id}`,
       icon: meta.icon,
+      iconName: meta.id,
       title: modMeta ? modMeta.label : t(`nav.${meta.id}`),
       items,
     });
@@ -313,7 +319,7 @@ export function WidgetGalleryBody({
               onClick={() => jumpTo(sec.id)}
             >
               <span className="dg-chip-icon" aria-hidden>
-                {sec.icon}
+                <GlyphIcon glyph={sec.icon} name={sec.iconName} />
               </span>
               <span>{sec.title}</span>
             </button>
@@ -336,7 +342,7 @@ export function WidgetGalleryBody({
             >
               <header className="dg-sec-head">
                 <span className="dg-sec-icon" aria-hidden>
-                  {sec.icon}
+                  <GlyphIcon glyph={sec.icon} name={sec.iconName} />
                 </span>
                 <h3 id={`dg-sec-${sec.id}`}>{sec.title}</h3>
               </header>

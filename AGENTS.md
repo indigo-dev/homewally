@@ -41,7 +41,7 @@ Diese Datei ist die kompakte Verfassung für **jede** Änderung in HomeWally. Al
    - **Mehrsprachigkeit:** 100 % über `t(...)` mit vollständiger Parität in `src/i18n/de.ts` & `src/i18n/en.ts`.
    - **Dual-Plattform:** PWA & Android (Capacitor 8) gemeinsam denken (`capabilities` / `isNative`); Android-exklusive UI im Web ausblenden.
    - **Sprachsteuerung:** Neue Ansichten, Spiele & Aktionen in `src/voice/`, `VOICE_COMMANDS.md` und `src/settings/VoiceTab.tsx` nachpflegen.
-   - **Widgets & Cover:** Widgets mit `<Head iconName={…} />`, Innenabstand, CSS in `src/dashboard/dashboard.css` & Vorschau in `previewData.ts`; Built-in-Wapps mit 3:2-Cover unter `wapps/_covers/<id>.jpg`.
+   - **Widgets & Cover:** Ruhiger Widget-Kopf (`<Head>` ohne Symbol links oben), Innenabstand, CSS in `src/dashboard/dashboard.css`, stilkonforme `<GlyphIcon />`-Symbole in der Widget-Auswahl & Vorschau in `previewData.ts`; Built-in-Wapps mit 3:2-Cover unter `wapps/_covers/<id>.jpg`.
 5. **Ergonomie, Touch & Performance:**
    - Interaktive Ziele mindestens `44 × 44 px`; Gesten immer mit Klick-/Tastatur-Alternative; `prefers-reduced-motion: reduce` respektieren.
    - CSS-Layer-Reihenfolge `app` → `modules` → `themes` einhalten; keine ungeschützten `minmax(>=280px, 1fr)`-Grids.

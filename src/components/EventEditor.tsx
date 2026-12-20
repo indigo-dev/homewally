@@ -5,6 +5,8 @@ import { fmt } from '../lib/dates';
 import { useStore } from '../store';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
+import { OptionGroup } from './OptionGroup';
+import { ViewTabs } from './ViewTabs';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Switch } from '../settings/controls';
 import { t } from '../i18n';
@@ -278,20 +280,13 @@ export function EventEditor({
         </div>
 
         {isNew && tabs.length > 1 && (
-          <div className="segmented event-kind-switch" role="tablist">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={kind === tab.id}
-                className={kind === tab.id ? 'active' : ''}
-                onClick={() => setKind(tab.id)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <ViewTabs
+            className="vtabs event-kind-switch"
+            ariaLabel={heading}
+            value={kind}
+            onChange={setKind}
+            options={tabs.map((tab) => ({ id: tab.id, label: tab.label }))}
+          />
         )}
 
         {kind === 'birthday' && (
@@ -501,20 +496,14 @@ export function EventEditor({
 
             <div className="event-field">
               <span>{t('calendar.local.repeatLabel')}</span>
-              <div className="segmented event-repeat" role="radiogroup" aria-label={t('calendar.local.repeatLabel')}>
-                {RECURRENCES.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    role="radio"
-                    aria-checked={repeat === r}
-                    className={repeat === r ? 'active' : ''}
-                    onClick={() => setRepeat(r)}
-                  >
-                    {t(`calendar.local.repeat.${r}`)}
-                  </button>
-                ))}
-              </div>
+              <OptionGroup
+                size="default"
+                className="event-repeat"
+                label={t('calendar.local.repeatLabel')}
+                value={repeat}
+                onChange={setRepeat}
+                options={RECURRENCES.map((r) => ({ value: r, label: t(`calendar.local.repeat.${r}`) }))}
+              />
             </div>
 
             {repeat !== 'none' && (

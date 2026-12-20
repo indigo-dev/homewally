@@ -17,6 +17,7 @@ import {
   schoolDayName,
 } from '../lib/school';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
@@ -82,8 +83,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   const { settings: schoolSettings } = useSchoolSettings();
   const visibleFeatures = useMemo(() => visibleSchoolFeatures(schoolSettings), [schoolSettings]);
   const teachersEnabled = isSchoolFeatureEnabled(schoolSettings, 'teachers');
-  const [schoolTab, setSchoolTab] = useState<SchoolFeatureId>(() => defaultSchoolFeature(schoolSettings));
-  const activeTab: SchoolFeatureId = visibleFeatures.includes(schoolTab) ? schoolTab : visibleFeatures[0];
+  const [activeTab, setSchoolTab] = useSessionTab<SchoolFeatureId>('timetable', defaultSchoolFeature(schoolSettings), visibleFeatures);
   const { teachers } = useSchoolExtras();
   const [editing, setEditing] = useState(false);
   const [brush, setBrush] = useState<string | null>(null);
@@ -101,7 +101,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
         setSchoolTab('timetable');
         setEditing(false);
       }),
-    [],
+    [setSchoolTab],
   );
 
   // same logic as the person filter elsewhere: tap = only this child (again = all), long press = add / remove

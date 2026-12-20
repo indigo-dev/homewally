@@ -65,7 +65,7 @@ Jedes Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig
 
 - Sinnvolle Größenvarianten (`s` 1×1, `m` 2×1, `t` 1×2, `l` 2×2, `xl` 3×2) mit echtem Informations-Mehrwert pro Stufe prüfen; Normal- und Bearbeitungsmodus testen.
 - **Inneres Padding:** Alle Widgets (außer Full-Bleed wie `PhotosWidget`) benötigen konsistentes inneres Padding (`padding: 2px 14px 12px`).
-- **Einheitliches `<Head>` mit `iconName`:** In allen Größen links oben `<GlyphIcon />` anzeigen, niemals per `display: none` ausblenden (`scripts/design-contracts.test.mjs`).
+- **Einheitliches `<Head>` ohne Symbol links oben:** Dashboard-Widgets zeigen im Kopf links oben kein Symbol (nur Titel + optionales rechtes Meta-Badge); auch eingebettete Wetter-Cockpit-Kacheln blenden ihr Kopf-Symbol im Dashboard aus. In der Widget-Auswahl (`WidgetGallery.tsx`) werden für alle Wapp-Kategorien stilkonforme `<GlyphIcon />`-Symbole verwendet (`scripts/design-contracts.test.mjs`).
 - **Initial-Bundle-CSS:** Widget-Styles gehören in `src/dashboard/dashboard.css`, nie nur in lazy Modul-CSS.
 - **Vorschau & Registrierung:** Statische zweisprachige Vorschau in `src/dashboard/previewData.ts`; vollständige Registrierung in `src/lib/dashboard.ts`, `src/dashboard/widgets/index.tsx`, `src/i18n/*` und `src/lib/demoData.test.ts`.
 - Große Zahlen/Timer in die `--display`-Selektoren von `src/wally.css` und `src/themes.css` aufnehmen.

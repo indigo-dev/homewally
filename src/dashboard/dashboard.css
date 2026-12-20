@@ -362,20 +362,6 @@
     letter-spacing: 0.04em;
     color: var(--muted);
   }
-  .dw-head-icon {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1rem;
-    line-height: 1;
-    text-transform: none;
-    color: var(--accent);
-  }
-  .dw-head-icon .ui-icon {
-    width: 16px;
-    height: 16px;
-  }
   /* titles may take two lines (they wrap between words, never inside one) */
   .dw-head-title {
     flex: 1;
@@ -387,7 +373,7 @@
     overflow: hidden;
     line-height: 1.15;
   }
-  /* narrow widgets: keep the Wapp icon visible top-left, just slightly more compact */
+  /* narrow widgets: compact header padding */
   .dw-inner {
     container: dw / size;
   }
@@ -395,13 +381,6 @@
     .dw-head {
       gap: 6px;
       padding: 10px 12px 4px;
-    }
-    .dw-head-icon {
-      font-size: 0.9rem;
-    }
-    .dw-head-icon .ui-icon {
-      width: 14px;
-      height: 14px;
     }
   }
   .dw-head-meta {
@@ -987,6 +966,9 @@
     padding: 12px 14px 12px;
     gap: 5px;
     overflow: hidden;
+  }
+  .dw-wxc-tile .wx-tile-icon {
+    display: none;
   }
   .dw-wxc-tile .wx-big {
     font-size: clamp(1.3rem, 9cqmin, 1.75rem);
@@ -1682,8 +1664,15 @@
     color: var(--accent-text);
   }
   .dg-chip-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 0.96rem;
     line-height: 1;
+  }
+  .dg-chip-icon .ui-icon {
+    width: 15px;
+    height: 15px;
   }
   .dg-scroll {
     flex: 1;
@@ -1711,8 +1700,16 @@
     border-bottom: 1px solid var(--line);
   }
   .dg-sec-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 1.15rem;
     line-height: 1;
+    color: var(--accent);
+  }
+  .dg-sec-icon .ui-icon {
+    width: 18px;
+    height: 18px;
   }
   .dg-sec-head h3 {
     margin: 0;

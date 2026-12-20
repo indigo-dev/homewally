@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
@@ -764,35 +765,24 @@ export function Minigolf({ player }: { player: string }) {
               <>
                 <div className="game-start-row">
                   <span>{t('games.start.mode')}</span>
-                  <div className="segmented small" role="tablist">
-                    {(['solo', 'duo'] as const).map((m) => (
-                      <button
-                        key={m}
-                        role="tab"
-                        aria-selected={mode === m}
-                        className={mode === m ? 'active' : ''}
-                        onClick={() => restart(m, courseLength, false)}
-                      >
-                        {m === 'solo' ? t('games.pool.solo') : t('games.paddle.duo')}
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup<'solo' | 'duo'>
+                    label={t('games.start.mode')}
+                    value={mode}
+                    onChange={(m) => restart(m, courseLength, false)}
+                    options={[
+                      { value: 'solo', label: t('games.pool.solo') },
+                      { value: 'duo', label: t('games.paddle.duo') },
+                    ]}
+                  />
                 </div>
                 <div className="game-start-row">
                   <span>{t('games.minigolf.holes')}</span>
-                  <div className="segmented small" role="tablist" aria-label={t('games.minigolf.holes')}>
-                    {MG_COURSE_LENGTHS.map((len) => (
-                      <button
-                        key={len}
-                        role="tab"
-                        aria-selected={courseLength === len}
-                        className={courseLength === len ? 'active' : ''}
-                        onClick={() => restart(mode, len, false)}
-                      >
-                        {t('games.minigolf.holesCount', { n: len })}
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup
+                    label={t('games.minigolf.holes')}
+                    value={courseLength}
+                    onChange={(len) => restart(mode, len, false)}
+                    options={MG_COURSE_LENGTHS.map((len) => ({ value: len, label: t('games.minigolf.holesCount', { n: len }) }))}
+                  />
                 </div>
               </>
             }

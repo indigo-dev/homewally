@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { createWakeLockCounter } from './hooks';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearSessionTabs, createWakeLockCounter, resolveInitialSessionTab, writeSessionTab } from './hooks';
 
 describe('createWakeLockCounter', () => {
   it('keeps native wake lock enabled until every holder releases it (regression: PhotoFrame unmount)', () => {
@@ -42,5 +42,44 @@ describe('createWakeLockCounter', () => {
     lock.acquire();
     lock.sync();
     expect(apply).toHaveBeenLastCalledWith(true);
+  });
+});
+
+describe('session tab persistence (useSessionTab helpers)', () => {
+  beforeEach(() => clearSessionTabs());
+
+  it('remembers the last selected tab across Wapp switches in the same session', () => {
+    expect(resolveInitialSessionTab('meds', 'today', ['today', 'plan', 'stock'])).toBe('today');
+    writeSessionTab('meds', 'plan');
+
+    // Switching away to another Wapp and back restores the previously picked tab
+    expect(resolveInitialSessionTab('calendar', 'week')).toBe('week');
+    writeSessionTab('calendar', 'month');
+    expect(resolveInitialSessionTab('meds', 'today', ['today', 'plan', 'stock'])).toBe('plan');
+    expect(resolveInitialSessionTab('calendar', 'week')).toBe('month');
+  });
+
+  it('falls back to the start view when a previously selected tab is disabled in Settings', () => {
+    expect(resolveInitialSessionTab('meds', 'today', ['today', 'plan', 'stock'])).toBe('today');
+    writeSessionTab('meds', 'stock');
+
+    expect(resolveInitialSessionTab('meds', 'today', ['today', 'plan'])).toBe('today');
+  });
+
+  it('adopts a newly configured start view when feature order changes in Settings', () => {
+    expect(resolveInitialSessionTab('waste', 'upcoming')).toBe('upcoming');
+    writeSessionTab('waste', 'bins');
+
+    // User drags calendar to first position in Settings
+    expect(resolveInitialSessionTab('waste', 'calendar')).toBe('calendar');
+  });
+
+  it('resets cleanly when the session ends (clearSessionTabs)', () => {
+    resolveInitialSessionTab('todos', 'open');
+    writeSessionTab('todos', 'done');
+    expect(resolveInitialSessionTab('todos', 'open')).toBe('done');
+
+    clearSessionTabs();
+    expect(resolveInitialSessionTab('todos', 'open')).toBe('open');
   });
 });

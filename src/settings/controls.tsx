@@ -92,42 +92,4 @@ export function FragmentRow({ dt, dd }: { dt: string; dd: string }) {
   );
 }
 
-export interface OptionGroupItem<T extends string | number> {
-  value: T;
-  label: ReactNode;
-}
-
-/** Accessible single-choice segmented option picker enforcing `role="radiogroup"` / `role="radio"` (DESIGN_SYSTEM DS-07). */
-export function OptionGroup<T extends string | number>({
-  options,
-  value,
-  onChange,
-  label,
-  size = 'small',
-  className = '',
-}: {
-  options: readonly OptionGroupItem<T>[];
-  value: T;
-  onChange: (value: T) => void;
-  label: string;
-  size?: 'default' | 'small';
-  className?: string;
-}) {
-  const cls = ['segmented', size === 'small' ? 'small' : '', className].filter(Boolean).join(' ');
-  return (
-    <div className={cls} role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button
-          key={String(o.value)}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          className={value === o.value ? 'active' : ''}
-          onClick={() => onChange(o.value)}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
+export { OptionGroup, type OptionGroupItem } from '../components/OptionGroup';

@@ -2708,16 +2708,6 @@
     gap: 10px;
     margin-top: 8px;
   }
-  .avatar-pack-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .avatar-pack-tabs .chip.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
-  }
   .avatar-tone-bar {
     display: flex;
     align-items: center;
@@ -3255,30 +3245,40 @@
     color: var(--muted);
     font-size: 0.75rem;
     font-weight: 600;
+    transition:
+      background-color 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+      color 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+      transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .module-btn:active {
+    transform: scale(0.95);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .module-btn:not(.active):hover {
+      background: color-mix(in srgb, var(--text) 7%, transparent);
+      color: var(--text);
+    }
+    .module-btn:not(.active):hover .module-icon {
+      filter: none;
+      opacity: 1;
+    }
   }
   .module-btn-add {
     justify-content: center;
     gap: 0;
     color: var(--muted);
-    transition:
-      background 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
-      color 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
-      transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .module-btn-add:hover {
-    background: color-mix(in srgb, var(--text) 7%, transparent);
-    color: var(--text);
-  }
-  .module-btn-add:active {
-    transform: scale(0.95);
   }
   .module-btn-add .module-icon {
     filter: none;
     opacity: 0.82;
   }
   @media (prefers-reduced-motion: reduce) {
-    .module-btn-add {
+    .module-btn {
       transition: none;
+    }
+    .module-btn:active {
+      transform: none;
     }
   }
   .module-icon {
@@ -4223,12 +4223,6 @@
       opacity: var(--vt-op);
       transform: var(--vt-in);
     }
-  }
-  .module-btn {
-    transition:
-      background-color 0.25s,
-      color 0.25s,
-      box-shadow 0.25s;
   }
 
   /* Einstellungen → Design: sub-sections as tabs + compact flat cards */
@@ -5257,6 +5251,7 @@
   .member-seg:focus-visible,
   .member-drop-btn:focus-visible,
   .vtabs-btn:focus-visible,
+  .opt-group-btn:focus-visible,
   .phone-nav-btn:focus-visible {
     outline: 3px solid var(--accent);
     outline-offset: 2px;
@@ -5501,6 +5496,69 @@
     transition: color 0.16s ease;
   }
   .vtabs-btn.active {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  /* Shared single-choice OptionGroup (neutral elevated sliding pill across all 8 styles × 2 modes, DS-07) */
+  .opt-group {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .opt-group::-webkit-scrollbar {
+    display: none;
+  }
+  .opt-group-thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    border-radius: 10px;
+    background: var(--seg-thumb, var(--surface));
+    box-shadow:
+      0 2px 8px -2px rgba(0, 0, 0, 0.12),
+      0 1px 2px rgba(0, 0, 0, 0.06);
+    pointer-events: none;
+    z-index: 0;
+  }
+  :root[data-mode='dark'] .opt-group-thumb {
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 3px 10px -2px rgba(0, 0, 0, 0.42);
+  }
+  .opt-group.opt-group-ready .opt-group-thumb {
+    transition:
+      transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+      width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .opt-group-btn {
+    position: relative;
+    z-index: 1;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 0.16s ease;
+  }
+  .opt-group.small .opt-group-btn {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 0.88rem;
+  }
+  .opt-group-btn.active {
     color: var(--text);
     font-weight: 700;
   }
@@ -5773,6 +5831,8 @@
     .member-drop-multi::before,
     .vtabs.vtabs-ready .vtabs-thumb,
     .vtabs-btn,
+    .opt-group.opt-group-ready .opt-group-thumb,
+    .opt-group-btn,
     .phone-nav-btn,
     .wapps-sheet-backdrop,
     .wapps-sheet {

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { OverlayToast } from '../components/OverlayToast';
 import { ViewTabs } from '../components/ViewTabs';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
   INTERVALS,
@@ -77,7 +79,7 @@ const FITS: FrameFit[] = ['cover', 'contain', 'mat'];
 export function FrameModule({ onStart }: { onStart: (startId?: string) => void }) {
   const rawPhotos = usePhotos();
   const cfg = useFrameSettings();
-  const [tab, setTab] = useState<Tab>('mine');
+  const [tab, setTab] = useSessionTab<Tab>('frame', 'mine');
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
   const [notice, setNotice] = useState('');
   const [menuPhotoId, setMenuPhotoId] = useState<string | null>(null);
@@ -404,14 +406,15 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
 
             <div className="fr-field">
               <span>{t('frame.order')}</span>
-              <div className="segmented small">
-                <button className={cfg.order === 'seq' ? 'active' : ''} onClick={() => patchFrameSettings({ order: 'seq' })}>
-                  {t('frame.seq')}
-                </button>
-                <button className={cfg.order === 'shuffle' ? 'active' : ''} onClick={() => patchFrameSettings({ order: 'shuffle' })}>
-                  {t('frame.shuffle')}
-                </button>
-              </div>
+              <OptionGroup<'seq' | 'shuffle'>
+                label={t('frame.order')}
+                value={cfg.order}
+                onChange={(order) => patchFrameSettings({ order })}
+                options={[
+                  { value: 'seq', label: t('frame.seq') },
+                  { value: 'shuffle', label: t('frame.shuffle') },
+                ]}
+              />
             </div>
 
             <div className="fr-field">

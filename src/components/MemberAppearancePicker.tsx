@@ -16,6 +16,8 @@ import { PALETTE, paletteColors, stylePalette } from '../lib/colors';
 import { EMOJIS, imageFileToAvatar } from '../lib/config';
 import { useStore } from '../store';
 import type { Avatar as AvatarValue } from '../types';
+import { OptionGroup } from './OptionGroup';
+import { ViewTabs } from './ViewTabs';
 
 export function MemberColorPicker({
   value,
@@ -97,46 +99,43 @@ export function AvatarPicker({
     }
   };
 
+  const avatarKind: 'initials' | 'symbols' | 'image' =
+    value.type === 'initials' ? 'initials' : value.type === 'image' ? 'image' : 'symbols';
+
   return (
     <div className="field">
       <span>{t('settings.family.avatar')}</span>
-      <div className="segmented small">
-        <button type="button" className={value.type === 'initials' ? 'active' : ''} onClick={() => onChange({ type: 'initials' })}>
-          {t('settings.family.initials')}
-        </button>
-        <button
-          type="button"
-          className={value.type === 'emoji' || value.type === 'svg' ? 'active' : ''}
-          onClick={() => {
+      <OptionGroup<'initials' | 'symbols' | 'image'>
+        label={t('settings.family.avatar')}
+        value={avatarKind}
+        onChange={(next) => {
+          if (next === 'initials') onChange({ type: 'initials' });
+          else if (next === 'image') fileRef.current?.click();
+          else {
             if (value.type === 'emoji' || value.type === 'svg') return;
             onChange({ type: 'svg', pack: 'illustrated', id: ILLUSTRATED_AVATARS[0].id });
             setPack('illustrated');
-          }}
-        >
-          {t('settings.family.symbolsAndPacks')}
-        </button>
-        <button type="button" className={value.type === 'image' ? 'active' : ''} onClick={() => fileRef.current?.click()}>
-          {t('settings.family.photo')}
-        </button>
-      </div>
+          }
+        }}
+        options={[
+          { value: 'initials', label: t('settings.family.initials') },
+          { value: 'symbols', label: t('settings.family.symbolsAndPacks') },
+          { value: 'image', label: t('settings.family.photo') },
+        ]}
+      />
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
       {(value.type === 'emoji' || value.type === 'svg') && (
         <div className="avatar-packs-box">
-          <div className="avatar-pack-tabs" role="tablist" aria-label={t('settings.family.avatarPackLabel')}>
-            {AVATAR_PACK_ORDER.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="tab"
-                aria-selected={pack === p.id}
-                className={`chip small ${pack === p.id ? 'on' : ''}`}
-                onClick={() => setPack(p.id)}
-              >
-                <span aria-hidden>{p.icon}</span>
-                <span>{t(`settings.family.avatarPacks.${p.id}`)}</span>
-              </button>
-            ))}
-          </div>
+          <ViewTabs<AvatarPackId>
+            className="vtabs avatar-pack-tabs"
+            ariaLabel={t('settings.family.avatarPackLabel')}
+            value={pack}
+            onChange={setPack}
+            options={AVATAR_PACK_ORDER.map((p) => ({
+              id: p.id,
+              label: `${p.icon} ${t(`settings.family.avatarPacks.${p.id}`)}`,
+            }))}
+          />
           {pack === 'illustrated' || pack === 'geometric' ? (
             <div className="emoji-grid avatar-svg-grid">
               {(pack === 'illustrated' ? ILLUSTRATED_AVATARS : GEOMETRIC_AVATARS).map((item) => {

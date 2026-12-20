@@ -7,6 +7,7 @@ import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import {
   formatPetCountdown,
   parsePetYmd,
@@ -39,7 +40,7 @@ export function PetsModule() {
   const petById = useMemo(() => new Map(state.pets.map((p) => [p.id, p])), [state.pets]);
   const memberIds = useMemo(() => members.map((m) => m.id), [members]);
 
-  const [view, setView] = useState<PetsView>('care');
+  const [view, setView] = useSessionTab<PetsView>('pets', 'care');
   const [filterPetId, setFilterPetId] = useState<string | null>(null);
   const effectivePetFilter = filterPetId && petById.has(filterPetId) ? filterPetId : null;
 

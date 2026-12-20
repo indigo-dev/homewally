@@ -109,4 +109,21 @@ describe('personSegmentColors (DESIGN_SYSTEM §6)', () => {
       }
     }
   });
+
+  it('uses crisp white text on saturated pink & blue fills and dark ink on bright yellow & lime fills', () => {
+    for (const saturated of ['#ec4899', '#0ea5e9', '#3b82f6', '#f43f5e', '#10b981', '#a855f7']) {
+      for (const darkMode of [false, true]) {
+        const res = personSegmentColors(saturated, darkMode);
+        expect(res.fg, `${saturated} (dark=${darkMode})`).toBe('#ffffff');
+        expect(contrastRatio(res.fg, res.bg)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for (const bright of ['#eab308', '#f59e0b', '#84cc16', '#f5c400', '#c2f000']) {
+      for (const darkMode of [false, true]) {
+        const res = personSegmentColors(bright, darkMode);
+        expect(res.fg, `${bright} (dark=${darkMode})`).toBe('#0f172a');
+        expect(contrastRatio(res.fg, res.bg)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 });

@@ -1,6 +1,73 @@
-import { useEffect, useRef, useState, type TouchEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react';
 import { capabilities } from '../native/platform';
 import { setKeepAwake } from '../native/launcher';
+
+const sessionTabs = new Map<string, string>();
+const sessionTabDefaults = new Map<string, string>();
+
+/** Resets all in-memory session tabs (used in tests or explicit session reset). */
+export function clearSessionTabs(): void {
+  sessionTabs.clear();
+  sessionTabDefaults.clear();
+}
+
+/**
+ * Pure resolver behind `useSessionTab` so session-tab behaviour is unit-testable without a DOM.
+ * Restores the last selected tab for `key` during the app session, unless the configured start
+ * view (`initial`) changed or `allowed` no longer includes the stored tab.
+ */
+export function resolveInitialSessionTab<T extends string>(key: string, initial: T, allowed?: readonly T[]): T {
+  const prevDefault = sessionTabDefaults.get(key);
+  sessionTabDefaults.set(key, initial);
+  if (prevDefault !== undefined && prevDefault !== initial) {
+    sessionTabs.set(key, initial);
+    return initial;
+  }
+  const saved = sessionTabs.get(key) as T | undefined;
+  if (saved !== undefined && (!allowed || allowed.includes(saved))) {
+    return saved;
+  }
+  sessionTabs.set(key, initial);
+  return initial;
+}
+
+/** Writes a session tab directly into the in-memory session map. */
+export function writeSessionTab<T extends string>(key: string, value: T): void {
+  sessionTabs.set(key, value);
+}
+
+/**
+ * Remembers the last selected tab of a Wapp in memory for the current app session
+ * (survives switching between Wapps, resets when the app closes or reloads).
+ */
+export function useSessionTab<T extends string>(
+  key: string,
+  initial: T,
+  allowed?: readonly T[],
+): [T, (next: T | ((prev: T) => T)) => void] {
+  const [value, setValue] = useState<T>(() => resolveInitialSessionTab(key, initial, allowed));
+  const [seenInitial, setSeenInitial] = useState<T>(initial);
+  if (seenInitial !== initial) {
+    setSeenInitial(initial);
+    sessionTabDefaults.set(key, initial);
+    sessionTabs.set(key, initial);
+    setValue(initial);
+  }
+
+  const setTab = useCallback(
+    (next: T | ((prev: T) => T)) => {
+      setValue((prev) => {
+        const resolved = typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
+        sessionTabs.set(key, resolved);
+        return resolved;
+      });
+    },
+    [key],
+  );
+
+  const effective = allowed && allowed.length > 0 && !allowed.includes(value) ? (allowed.includes(initial) ? initial : allowed[0]) : value;
+  return [effective, setTab];
+}
 
 /** True on smartphone-sized viewports (matches `@media (max-width: 640px)`). */
 export function useIsPhone(): boolean {

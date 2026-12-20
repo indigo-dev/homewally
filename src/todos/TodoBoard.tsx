@@ -8,6 +8,7 @@ import { useStore } from '../store';
 import { startOfDay } from '../lib/dates';
 import { newTodo, useTodos, type Todo } from '../lib/todos';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import './todos.css';
 import { Canvas } from './Canvas';
 import { Note } from './Note';
@@ -21,7 +22,7 @@ export function TodoBoard() {
   const now = useToday();
   const { members, memberById, selectedIds, deviceMemberId, showAll } = useStore();
   const { todos, upsert, remove, toggleDone, clearDone, patchMany } = useTodos();
-  const [tab, setTab] = useState<Tab>('open');
+  const [tab, setTab] = useSessionTab<Tab>('todos', 'open');
   const [editing, setEditing] = useState<Todo | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [toast, setToast] = useState<{ id: string; text: string; wasDone: boolean } | null>(null);

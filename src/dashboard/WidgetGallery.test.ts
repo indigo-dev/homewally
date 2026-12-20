@@ -30,6 +30,17 @@ describe('buildGallerySections', () => {
       'mod-frame',
       'mod-timetable',
     ]);
+    expect(sections.map((s) => s.iconName)).toEqual([
+      'home',
+      'calendar',
+      'weather',
+      'shopping',
+      'birthdays',
+      'todos',
+      'games',
+      'frame',
+      'timetable',
+    ]);
   });
 
   it('lists every size of every weather cockpit widget individually', () => {

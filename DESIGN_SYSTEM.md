@@ -216,7 +216,7 @@ Bei einer schwarzen Tonne mit gelbem Deckel bleiben Körper und Deckel getrennt.
 - **Leer, wenige, viele.** Bei fehlenden Daten ein zentriertes Symbol, kurzer Titel und nächster Schritt. Keine doppelte Hinzufügen-Aktion. Bei wenigen Einträgen Ruhe bewahren, bei vielen gruppieren und den Arbeitsbereich begrenzen. Eine leere Auswahl von einem leeren Datenbestand unterscheiden.
 - **Laden, offline, Fehler.** Platz stabil halten, vorhandene Daten mit Zeitstand sichtbar lassen, wenn zulässig. Fehlende Berechtigungen und Fehler mit konkretem Ausweg erklären. Entwürfe erhalten und Eingabefehler am Feld zeigen.
 - **Vollbild.** Spiele, Standby oder Karten dürfen den Rahmen bewusst ausblenden. Der Rückweg bleibt leicht auffindbar und stellt den vorherigen Kontext wieder her.
-- **Dashboard und Widgets.** Das Dashboard behält seine eigenständige Komposition. Ein Widget beantwortet die wichtigste Frage in seiner Größe und öffnet den passenden Kontext. Einheitlicher Kopf mit Wapp-Symbol, Innenabstand, Personenbezug und realistische Vorschau gelten in allen angebotenen Größen. Größere Varianten ergänzen sinnvolle Information. Im Bearbeitungsmodus bleiben Raster und Bedienung stabil.
+- **Dashboard und Widgets.** Das Dashboard behält seine eigenständige Komposition. Ein Widget beantwortet die wichtigste Frage in seiner Größe und öffnet den passenden Kontext. Ruhiger, einheitlicher Kopf ohne Symbol links oben, Innenabstand, Personenbezug und realistische Vorschau gelten in allen angebotenen Größen. In der Widget-Auswahl tragen alle Wapp-Bereiche ihre stilkonformen Symbole (`<GlyphIcon />`). Größere Varianten ergänzen sinnvolle Information. Im Bearbeitungsmodus bleiben Raster und Bedienung stabil.
 
 ## 8. Referenzen für die 23 Wapps
 
@@ -311,7 +311,7 @@ Jede verbindliche Regel dieses Systems ist einer konkreten technischen Absicheru
 | `DS-09` | Keine gestapelten Dialoge in den Einstellungen | Inline-Panels (`PlacesManager`, `WakeWordTest`) · `design-contracts.test.mjs` |
 | `DS-10` | Progressive Disclosure mit Master-Toggle in allen Einstellungen | `<Group>`, `<Row>`, `<Switch>` · Review & Settings-Audit |
 | `DS-11` | Touch-Ziele ≥ 44 × 44 px & kein horizontaler Überlauf (`360–1440 px`) | `responsive-css.test.mjs` · `design-contracts.test.mjs` · `npm run test:ui` |
-| `DS-12` | Einheitliches `<Head iconName>` & Innenabstand in allen Dashboard-Widgets | `dashboard.css` · `design-contracts.test.mjs` |
+| `DS-12` | Ruhiger `<Head>` ohne Symbol links oben, Innenabstand in Widgets & stilkonforme `<GlyphIcon>`-Symbole in der Widget-Auswahl | `dashboard.css` · `WidgetGallery.tsx` · `design-contracts.test.mjs` |
 | `DS-13` | Kein doppeltes Plus (`++`) auf Hinzufügen-Buttons | `design-contracts.test.mjs` |
 | `DS-14` | Ausnahme Einkauf bleibt unangetastet (`ShoppingModule`) | `design-contracts.test.mjs` |
 | `DS-15` | CSS-Kaskade `@layer app / modules / themes` & geschützte Grids | `responsive-css.test.mjs` |

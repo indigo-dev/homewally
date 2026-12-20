@@ -6,6 +6,7 @@ import { Modal } from '../components/Modal';
 import { ViewTabs } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
   addTimer,
@@ -174,7 +175,7 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
   const { activeTimers, sessions } = useTimer();
   const settings = useTimerSettings();
 
-  const [activeCategory, setActiveCategory] = useState<TimerCategoryId>(settings.defaultCategory);
+  const [activeCategory, setActiveCategory] = useSessionTab<TimerCategoryId>('timer', settings.defaultCategory);
   const [customLabel, setCustomLabel] = useState('');
   const [customMinutes, setCustomMinutes] = useState(15);
   const [showHistory, setShowHistory] = useState(false);

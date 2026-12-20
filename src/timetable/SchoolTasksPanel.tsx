@@ -1,6 +1,8 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
+import { ViewTabs } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay } from '../lib/dates';
@@ -219,30 +221,20 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
   return (
     <div className="sx-wrap">
       <div className="sx-task-top">
-        <div className="sx-filter-pills" role="tablist" aria-label={t('schoolExtras.tabTasks')}>
-          {(
-            [
-              ['all', t('common.all')],
-              ['exam', `📝 ${t('schoolExtras.examsShort')}`],
-              ['presentation', `🎤 ${t('schoolExtras.presentationsShort')}`],
-              ['homework', `📚 ${t('schoolExtras.homeworkTitle')}`],
-            ] as [TaskFilter, string][]
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={filter === id}
-              className={`chip ${filter === id ? 'on' : 'off'}`}
-              onClick={() => {
-                haptic('tap');
-                setFilter(id);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ViewTabs<TaskFilter>
+          ariaLabel={t('schoolExtras.tabTasks')}
+          value={filter}
+          onChange={(id) => {
+            haptic('tap');
+            setFilter(id);
+          }}
+          options={[
+            { id: 'all', label: t('common.all') },
+            { id: 'exam', label: `📝 ${t('schoolExtras.examsShort')}` },
+            { id: 'presentation', label: `🎤 ${t('schoolExtras.presentationsShort')}` },
+            { id: 'homework', label: `📚 ${t('schoolExtras.homeworkTitle')}` },
+          ]}
+        />
         <div className="sx-task-actions">
           <button type="button" className="btn" onClick={openHwCreator}>
             + 📚 {t('schoolExtras.addHomeworkBtn')}
@@ -525,26 +517,15 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
               </button>
             </div>
             <div className="event-editor-body">
-              <div className="segmented small" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={examKind === 'exam'}
-                  className={examKind === 'exam' ? 'active' : ''}
-                  onClick={() => setExamKind('exam')}
-                >
-                  📝 {t('schoolExtras.exam')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={examKind === 'presentation'}
-                  className={examKind === 'presentation' ? 'active' : ''}
-                  onClick={() => setExamKind('presentation')}
-                >
-                  🎤 {t('schoolExtras.presentation')}
-                </button>
-              </div>
+              <OptionGroup<'exam' | 'presentation'>
+                label={t('schoolExtras.exam')}
+                value={examKind}
+                onChange={setExamKind}
+                options={[
+                  { value: 'exam', label: `📝 ${t('schoolExtras.exam')}` },
+                  { value: 'presentation', label: `🎤 ${t('schoolExtras.presentation')}` },
+                ]}
+              />
               {kids.length > 0 && (
                 <div className="field">
                   <span>{t('timetable.kids')}</span>
@@ -612,38 +593,30 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
                   <div className="sx-plan-grid">
                     <div className="field">
                       <span>{t('schoolExtras.planStartLabel')}</span>
-                      <div className="segmented small">
-                        {[3, 5, 7, 10].map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            className={planDaysBefore === d ? 'active' : ''}
-                            onClick={() => setPlanDaysBefore(d)}
-                          >
-                            {d}d
-                          </button>
-                        ))}
-                      </div>
+                      <OptionGroup
+                        label={t('schoolExtras.planStartLabel')}
+                        value={planDaysBefore}
+                        onChange={setPlanDaysBefore}
+                        options={[3, 5, 7, 10].map((d) => ({ value: d, label: `${d}d` }))}
+                      />
                     </div>
                     <div className="field">
                       <span>{t('schoolExtras.planSessionsLabel')}</span>
-                      <div className="segmented small">
-                        {[2, 3, 4, 5].map((n) => (
-                          <button key={n} type="button" className={planSessions === n ? 'active' : ''} onClick={() => setPlanSessions(n)}>
-                            {n}×
-                          </button>
-                        ))}
-                      </div>
+                      <OptionGroup
+                        label={t('schoolExtras.planSessionsLabel')}
+                        value={planSessions}
+                        onChange={setPlanSessions}
+                        options={[2, 3, 4, 5].map((n) => ({ value: n, label: `${n}×` }))}
+                      />
                     </div>
                     <div className="field">
                       <span>{t('schoolExtras.planDurationLabel')}</span>
-                      <div className="segmented small">
-                        {[20, 30, 45, 60].map((m) => (
-                          <button key={m} type="button" className={planDuration === m ? 'active' : ''} onClick={() => setPlanDuration(m)}>
-                            {m}m
-                          </button>
-                        ))}
-                      </div>
+                      <OptionGroup
+                        label={t('schoolExtras.planDurationLabel')}
+                        value={planDuration}
+                        onChange={setPlanDuration}
+                        options={[20, 30, 45, 60].map((m) => ({ value: m, label: `${m}m` }))}
+                      />
                     </div>
                     <label className="field">
                       <span>{t('schoolExtras.planTimeLabel')}</span>
@@ -757,33 +730,30 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
               <div className="sx-plan-grid">
                 <div className="field">
                   <span>{t('schoolExtras.planStartLabel')}</span>
-                  <div className="segmented small">
-                    {[3, 5, 7, 10].map((d) => (
-                      <button key={d} type="button" className={planDaysBefore === d ? 'active' : ''} onClick={() => setPlanDaysBefore(d)}>
-                        {d}d
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup
+                    label={t('schoolExtras.planStartLabel')}
+                    value={planDaysBefore}
+                    onChange={setPlanDaysBefore}
+                    options={[3, 5, 7, 10].map((d) => ({ value: d, label: `${d}d` }))}
+                  />
                 </div>
                 <div className="field">
                   <span>{t('schoolExtras.planSessionsLabel')}</span>
-                  <div className="segmented small">
-                    {[2, 3, 4, 5].map((n) => (
-                      <button key={n} type="button" className={planSessions === n ? 'active' : ''} onClick={() => setPlanSessions(n)}>
-                        {n}×
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup
+                    label={t('schoolExtras.planSessionsLabel')}
+                    value={planSessions}
+                    onChange={setPlanSessions}
+                    options={[2, 3, 4, 5].map((n) => ({ value: n, label: `${n}×` }))}
+                  />
                 </div>
                 <div className="field">
                   <span>{t('schoolExtras.planDurationLabel')}</span>
-                  <div className="segmented small">
-                    {[20, 30, 45, 60].map((m) => (
-                      <button key={m} type="button" className={planDuration === m ? 'active' : ''} onClick={() => setPlanDuration(m)}>
-                        {m}m
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup
+                    label={t('schoolExtras.planDurationLabel')}
+                    value={planDuration}
+                    onChange={setPlanDuration}
+                    options={[20, 30, 45, 60].map((m) => ({ value: m, label: `${m}m` }))}
+                  />
                 </div>
                 <label className="field">
                   <span>{t('schoolExtras.planTimeLabel')}</span>

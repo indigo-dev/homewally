@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { t, useLanguage } from '../i18n';
 import { addDays, dayKey, startOfDay } from '../lib/dates';
 import { haptic } from '../lib/haptics';
@@ -279,20 +280,16 @@ export function PetWizard({
               {fields.livingMode && (
                 <div className="event-field">
                   <span>{t('pets.livingLabel')}</span>
-                  <div className="segmented" role="radiogroup" aria-label={t('pets.livingLabel')}>
-                    {(['indoor', 'outdoor', 'both'] as PetLivingMode[]).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        role="radio"
-                        aria-checked={livingMode === mode}
-                        className={livingMode === mode ? 'active' : ''}
-                        onClick={() => setLivingMode(mode)}
-                      >
-                        {t(`pets.livingModes.${mode}`)}
-                      </button>
-                    ))}
-                  </div>
+                  <OptionGroup<PetLivingMode>
+                    size="default"
+                    label={t('pets.livingLabel')}
+                    value={livingMode}
+                    onChange={setLivingMode}
+                    options={(['indoor', 'outdoor', 'both'] as PetLivingMode[]).map((mode) => ({
+                      value: mode,
+                      label: t(`pets.livingModes.${mode}`),
+                    }))}
+                  />
                 </div>
               )}
 
@@ -616,20 +613,16 @@ export function PetProfileEditor({
             {fields.livingMode && (
               <div className="event-field">
                 <span>{t('pets.livingLabel')}</span>
-                <div className="segmented" role="radiogroup" aria-label={t('pets.livingLabel')}>
-                  {(['indoor', 'outdoor', 'both'] as PetLivingMode[]).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      role="radio"
-                      aria-checked={livingMode === mode}
-                      className={livingMode === mode ? 'active' : ''}
-                      onClick={() => setLivingMode(mode)}
-                    >
-                      {t(`pets.livingModes.${mode}`)}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup<PetLivingMode>
+                  size="default"
+                  label={t('pets.livingLabel')}
+                  value={livingMode}
+                  onChange={setLivingMode}
+                  options={(['indoor', 'outdoor', 'both'] as PetLivingMode[]).map((mode) => ({
+                    value: mode,
+                    label: t(`pets.livingModes.${mode}`),
+                  }))}
+                />
               </div>
             )}
 

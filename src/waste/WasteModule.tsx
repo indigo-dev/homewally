@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
   WASTE_PRESETS,
@@ -81,12 +82,7 @@ export function WasteModule() {
   const paintFrameRef = useRef<() => void>(() => {});
   const [activeIdx, setActiveIdx] = useState(0);
 
-  const [tab, setTab] = useState<WasteView>(() => settings.defaultView);
-  const [seenDefaultView, setSeenDefaultView] = useState<WasteView>(() => settings.defaultView);
-  if (seenDefaultView !== settings.defaultView) {
-    setSeenDefaultView(settings.defaultView);
-    setTab(settings.defaultView);
-  }
+  const [tab, setTab] = useSessionTab<WasteView>('waste', settings.defaultView);
   const [monthOffset, setMonthOffset] = useState(0);
   const [editing, setEditing] = useState<{ bin: WasteBin; isNew: boolean } | null>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);

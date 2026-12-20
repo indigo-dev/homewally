@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
@@ -298,19 +299,15 @@ export function TilePairs({ player }: { player: string }) {
             settings={
               <div className="game-start-row">
                 <span>{t('games.difficulty')}</span>
-                <div className="segmented small" role="tablist" aria-label={t('games.difficulty')}>
-                  {TILE_LEVELS.map((l) => (
-                    <button
-                      key={l.id}
-                      role="tab"
-                      aria-selected={l.id === level.id}
-                      className={l.id === level.id ? 'active' : ''}
-                      onClick={() => restart(l, false)}
-                    >
-                      {t(`games.mines.${l.id}`)}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup
+                  label={t('games.difficulty')}
+                  value={level.id}
+                  onChange={(id) => {
+                    const next = TILE_LEVELS.find((l) => l.id === id);
+                    if (next) restart(next, false);
+                  }}
+                  options={TILE_LEVELS.map((l) => ({ value: l.id, label: t(`games.mines.${l.id}`) }))}
+                />
               </div>
             }
           />

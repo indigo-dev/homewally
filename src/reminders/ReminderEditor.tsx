@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import {
   REMINDER_INTERVALS,
@@ -164,13 +165,12 @@ export function ReminderItemEditor({
 
             <div className="field">
               <span>{t('reminders.leadLabel')}</span>
-              <div className="segmented small">
-                {REMINDER_LEAD_OPTIONS.map((d) => (
-                  <button key={d} type="button" className={leadDays === d ? 'active' : ''} onClick={() => setLeadDays(d)}>
-                    {t(`reminders.leads.d${d}`)}
-                  </button>
-                ))}
-              </div>
+              <OptionGroup
+                label={t('reminders.leadLabel')}
+                value={leadDays}
+                onChange={setLeadDays}
+                options={REMINDER_LEAD_OPTIONS.map((d) => ({ value: d, label: t(`reminders.leads.d${d}`) }))}
+              />
             </div>
 
             {members.length > 0 && (
@@ -235,13 +235,12 @@ export function ReminderItemEditor({
                     </label>
                     <div className="field">
                       <span>{t('reminders.costCycleLabel')}</span>
-                      <div className="segmented small">
-                        {(['monthly', 'yearly'] as const).map((c) => (
-                          <button key={c} type="button" className={costCycle === c ? 'active' : ''} onClick={() => setCostCycle(c)}>
-                            {t(`reminders.costCycles.${c}`)}
-                          </button>
-                        ))}
-                      </div>
+                      <OptionGroup<'monthly' | 'yearly'>
+                        label={t('reminders.costCycleLabel')}
+                        value={costCycle}
+                        onChange={setCostCycle}
+                        options={(['monthly', 'yearly'] as const).map((c) => ({ value: c, label: t(`reminders.costCycles.${c}`) }))}
+                      />
                     </div>
                   </div>
                 )}

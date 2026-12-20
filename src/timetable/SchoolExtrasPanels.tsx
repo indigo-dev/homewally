@@ -2,6 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { ViewTabs } from '../components/ViewTabs';
 import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { dayKey, fmt, startOfDay } from '../lib/dates';
@@ -155,26 +156,16 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
 
   return (
     <div className="sx-shop-shell">
-      <div className="sx-shop-switch segmented" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={pane === 'list'}
-          className={pane === 'list' ? 'active' : ''}
-          onClick={() => setPane('list')}
-        >
-          🎒 {t('schoolExtras.neededTitle')} {needed.length > 0 ? `· ${needed.length}` : ''}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={pane === 'pantry'}
-          className={pane === 'pantry' ? 'active' : ''}
-          onClick={() => setPane('pantry')}
-        >
-          ✏️ {t('schoolExtras.pantryTitle')}
-        </button>
-      </div>
+      <ViewTabs<'list' | 'pantry'>
+        className="vtabs sx-shop-switch"
+        ariaLabel={t('schoolExtras.tabSupplies')}
+        value={pane}
+        onChange={setPane}
+        options={[
+          { id: 'list', label: `🎒 ${t('schoolExtras.neededTitle')}${needed.length > 0 ? ` · ${needed.length}` : ''}` },
+          { id: 'pantry', label: `✏️ ${t('schoolExtras.pantryTitle')}` },
+        ]}
+      />
 
       <div className={`sx-shop-split sx-show-${pane}`}>
         {/* Left column: Active selection ("Zu besorgen") – mirrors Shopping List */}

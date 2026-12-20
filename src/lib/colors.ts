@@ -253,33 +253,35 @@ export function contrastInk(hex: string): '#091100' | '#ffffff' {
 const DARK_SEG_INK = '#0f172a' as const;
 const LIGHT_SEG_INK = '#ffffff' as const;
 const MIN_SEG_CONTRAST = 4.5;
+const DARK_INK_LUMINANCE_THRESHOLD = 0.38;
 
 /**
  * Resolves a solid person-segment fill + high-contrast text ink (WCAG AA >= 4.5:1)
  * for the integrated person bar without mutating the stored user colour.
+ *
+ * Uses perceptual luminance (matching `contrastInk`): genuinely light fills (yellow,
+ * lime, bright pastels) pair with dark ink, whereas saturated mid-to-dark colours
+ * (pink, sky/royal blue, green, orange, purple, red) pair with pure white text and
+ * gently deepen lightness if needed to guarantee WCAG AA >= 4.5:1.
  */
-export function personSegmentColors(hex: string, darkMode = false): { bg: string; fg: '#0f172a' | '#ffffff' } {
+export function personSegmentColors(hex: string, _darkMode = false): { bg: string; fg: '#0f172a' | '#ffffff' } {
   const norm = normalizeHexColor(hex);
   if (!norm) return { bg: hex, fg: LIGHT_SEG_INK };
 
-  const cWhite = contrastRatio(LIGHT_SEG_INK, norm);
-  const cDark = contrastRatio(DARK_SEG_INK, norm);
-  if (cWhite >= MIN_SEG_CONTRAST || cDark >= MIN_SEG_CONTRAST) {
-    // Prefer white when both pass in dark mode or white is clearly stronger; otherwise pick higher contrast.
-    const fg = cDark >= cWhite ? DARK_SEG_INK : LIGHT_SEG_INK;
+  const preferDarkText = relativeLuminance(norm) > DARK_INK_LUMINANCE_THRESHOLD;
+  const fg = preferDarkText ? DARK_SEG_INK : LIGHT_SEG_INK;
+  if (contrastRatio(fg, norm) >= MIN_SEG_CONTRAST) {
     return { bg: norm, fg };
   }
 
-  // Mid-luminance colour where neither ink quite reaches 4.5:1: gently nudge lightness while keeping exact hue.
+  // Gently nudge HSL lightness (keeping the exact hue) until WCAG AA >= 4.5:1 is met.
   const hsl = hexToHsl(norm);
-  if (!hsl) return { bg: norm, fg: cDark >= cWhite ? DARK_SEG_INK : LIGHT_SEG_INK };
+  if (!hsl) return { bg: norm, fg };
   const [h, s, l] = hsl;
-  const targetDarkText = darkMode ? cDark >= cWhite : cDark > cWhite * 1.15;
-  const fg = targetDarkText ? DARK_SEG_INK : LIGHT_SEG_INK;
-  const step = targetDarkText ? 2 : -2;
+  const step = preferDarkText ? 2 : -2;
   let curL = l;
   let candidate = norm;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 25; i++) {
     curL = Math.max(8, Math.min(92, curL + step));
     candidate = hslToHex([h, s, curL]);
     if (contrastRatio(fg, candidate) >= MIN_SEG_CONTRAST) return { bg: candidate, fg };

@@ -6,6 +6,7 @@ import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, fmtTime } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import {
   MED_SLOTS,
   adherenceSummary,
@@ -70,8 +71,7 @@ export function MedsModule() {
   const todayKey = dayKey(today);
 
   const visibleFeatures = useMemo(() => visibleMedFeatures(settings), [settings]);
-  const [tab, setTab] = useState<MedFeatureId>(() => defaultMedFeature(settings));
-  const activeTab: MedFeatureId = visibleFeatures.includes(tab) ? tab : visibleFeatures[0];
+  const [activeTab, setTab] = useSessionTab<MedFeatureId>('meds', defaultMedFeature(settings), visibleFeatures);
   const [editing, setEditing] = useState<{ med: Medication; isNew: boolean } | null>(null);
   const [shopAddedIds, setShopAddedIds] = useState<string[]>([]);
   const [selectedPillboxSlot, setSelectedPillboxSlot] = useState<MedSlot | null>(null);

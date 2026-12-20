@@ -20,6 +20,7 @@ import {
   type ReminderItem,
 } from '../lib/reminders';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
@@ -69,7 +70,7 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
     [deviceMemberId, memberIds, state.items, entityById],
   );
 
-  const [view, setView] = useState<ReminderView>('upcoming');
+  const [view, setView] = useSessionTab<ReminderView>('reminders', 'upcoming');
   const [filterMemberId, setFilterMemberId] = useState<string>(() => (hasDeviceMemberItems && deviceMemberId ? deviceMemberId : 'all'));
   const [filterEntityId, setFilterEntityId] = useState<string | null>(null);
   const effectiveMemberFilter = filterMemberId === 'all' || memberIds.includes(filterMemberId) ? filterMemberId : 'all';

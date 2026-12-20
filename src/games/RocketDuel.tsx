@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
@@ -751,19 +752,12 @@ export function RocketDuel({ player }: { player: string }) {
             settings={
               <div className="game-start-row">
                 <span>{t('games.start.mode')}</span>
-                <div className="segmented small" role="tablist">
-                  {(['duo', 'solo'] as const).map((m) => (
-                    <button
-                      key={m}
-                      role="tab"
-                      aria-selected={mode === m}
-                      className={mode === m ? 'active' : ''}
-                      onClick={() => restart(m, 1, false)}
-                    >
-                      {t(`games.paddle.${m}`)}
-                    </button>
-                  ))}
-                </div>
+                <OptionGroup<'duo' | 'solo'>
+                  label={t('games.start.mode')}
+                  value={mode}
+                  onChange={(m) => restart(m, 1, false)}
+                  options={(['duo', 'solo'] as const).map((m) => ({ value: m, label: t(`games.paddle.${m}`) }))}
+                />
               </div>
             }
           />

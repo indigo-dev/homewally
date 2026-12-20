@@ -13,7 +13,7 @@ import {
 } from '../native/launcher';
 import { isVoiceConfigured, useVoiceSettings } from '../voice/settings';
 import { addAppTile } from '../lib/dashboard';
-import { useTapOrLongPress } from '../lib/hooks';
+import { useSessionTab, useTapOrLongPress } from '../lib/hooks';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
@@ -111,12 +111,7 @@ export function AppsModule() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
-  const [viewMode, setViewMode] = useState<AppsViewMode>(() => appsSettings.defaultView);
-  const [seenDefaultView, setSeenDefaultView] = useState<AppsViewMode>(() => appsSettings.defaultView);
-  if (seenDefaultView !== appsSettings.defaultView) {
-    setSeenDefaultView(appsSettings.defaultView);
-    setViewMode(appsSettings.defaultView);
-  }
+  const [viewMode, setViewMode] = useSessionTab<AppsViewMode>('apps', appsSettings.defaultView);
   const voice = useVoiceSettings();
   const voiceReady = isVoiceConfigured(voice);
   const [isHome, setIsHome] = useState(true);

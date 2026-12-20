@@ -6,6 +6,7 @@ import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useSessionTab } from '../lib/hooks';
 import {
   allRecipes,
   collectIngredientsForDays,
@@ -38,7 +39,7 @@ export function MealsModule() {
   const today = useToday();
   const todayKey = dayKey(today);
 
-  const [tab, setTab] = useState<MealsTab>('week');
+  const [tab, setTab] = useSessionTab<MealsTab>('meals', 'week');
   const [weekOffset, setWeekOffset] = useState(0);
   const [picking, setPicking] = useState<{ ymd: string; slot: MealSlot } | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);

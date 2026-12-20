@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
+import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { dayKey } from '../lib/dates';
 import {
@@ -240,13 +241,14 @@ export function WasteEditor({
           {/* Schedule rhythm */}
           <div className="event-field">
             <span>{t('waste.rhythmLabel')}</span>
-            <div className="segmented waste-rhythm-seg">
-              {SCHEDULE_KINDS.map((sk) => (
-                <button key={sk} type="button" className={schedKind === sk ? 'active' : ''} onClick={() => setSchedKind(sk)}>
-                  {t(`waste.rhythms.${sk}`)}
-                </button>
-              ))}
-            </div>
+            <OptionGroup
+              size="default"
+              className="waste-rhythm-seg"
+              label={t('waste.rhythmLabel')}
+              value={schedKind}
+              onChange={setSchedKind}
+              options={SCHEDULE_KINDS.map((sk) => ({ value: sk, label: t(`waste.rhythms.${sk}`) }))}
+            />
           </div>
 
           {(schedKind === 'weekly' || schedKind === 'biweekly' || schedKind === 'fourweekly') && (
