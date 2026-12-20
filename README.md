@@ -99,6 +99,7 @@ The app speaks German and English (Settings → Device, or the device language).
   - **Emergency Prep:** supply inventory with expiry tracking, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
   - **Flatshare (WG-Plan):** fair cleaning rota with effort points (1–5 ★), smart fairness or fixed rotation, 1-tap swap & undo, transparent fairness scoreboard & activity log, live flatmate presence board, shared basics with shopping list sync, house rules and calendar integration.
   - See the [Wapp SDK guide](docs/WAPPS.md), the bundled universal [Timer Wapp](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
+  - Explore the [earlier Wapp layout study](docs/wapp-layout/README.md) with an offline prototype of all 23 built-in Wapps.
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
   can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
@@ -106,11 +107,13 @@ The app speaks German and English (Settings → Device, or the device language).
 
 ## Design
 
+The [HomeWally design guidelines](DESIGN_SYSTEM.md) govern new and revised screens, Wapps and widgets. They define shared controls, room for distinctive interactions and how colours work across styles. Existing screens may still differ from the guidelines.
+
 - **Persona templates** (Settings → Templates): 6 curated household presets (**Family with kids**, **Focus & Everyday**,
   **Health & Balance**, **Study & Campus**, **Sport & Fitness**, **Comfort & Seniors**) that configure visual style,
   matching Wapps and a balanced 6×3 dashboard layout in one tap without overwriting light/dark mode or touching personal data.
 - **Styles & light/dark mode** (Settings → Design): **HomeWally** is the app's own design and the default – night
-  indigo or daylight, the five-colour spectrum of the logo (every area has its colour), a warm roof gradient for actions
+  indigo or daylight, the five-colour spectrum of the logo (the current implementation still uses area colours), a warm roof gradient for actions
   and Plus Jakarta Sans. The other styles (Simple, Frosty, Concept, Aurora,
   Retro, Robot — with configurable accent colour for Concept & Robot) are still available. Light/dark follows the device or is set by hand.
 - **Colours follow the style:** people, subjects and shopping departments keep the colour they were given, but each

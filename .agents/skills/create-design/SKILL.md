@@ -5,6 +5,10 @@ description: Erstellt HomeWally-Stile oder ändert das globale Designsystem, Tok
 
 # HomeWally-Design
 
+Prüfe für jeden Stil den [Tablet-Kopf](../../../DESIGN_SYSTEM.md#tablet-design-patterns). Eine gewählte Person füllt ihr ganzes Segment mit der harmonisierten Personenfarbe, ohne Avatar-Ring. „Alle“ und die Hauptaktion nutzen den Stilakzent. Der aktive Funktions-Tab bleibt neutral und hebt sich in beiden Modi durch seine erhabene Fläche ab.
+
+Lies zuerst [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md). Die Regeln für Aufbau, Interaktion und Farbrollen gelten für jeden Stil. Prüfe am selben Beispiel mit mehreren Personen, Kategorien, einem zweifarbigen Objekt und einer Warnung, wie der Stil die Hierarchie erhält. Harmonisiere Personen- und Kategoriefarben nur bei der Darstellung. Bewahre die Originalfarben der Objekte. Für Navigation, Hauptaktionen und Widget-Köpfe gilt der zentrale Stilakzent ohne Wapp-spezifische Palette.
+
 Lies die Design-, Layout- und Performance-Regeln in AGENTS.md. Ermittle vor dem Entwurf alle Registrierungsstellen mit einer Suche nach dem Stil aurora und den Attributen data-style und data-mode. Vergleiche src/themes.css mit src/wally.css. Ändere einen bestehenden Stil nur im eigenen Geltungsbereich.
 
 1. Definiere die gestalterische Idee anhand einer realen Dashboard-Ansicht und eines Dialogs. Lege für light und dark Flächen, Akzent und Gegenfarbe, Kontrast, Typografie, Radien, Linien, Schatten und Fokus fest. Glas braucht deckende Dialoge. Schriften lokal bündeln und Nutzungsrechte dokumentieren.

@@ -1,6 +1,6 @@
 # Contributing to HomeWally
 
-Use the [Wapp guide](docs/WAPPS.md) to create a Wapp. Read [AGENTS.md](AGENTS.md) before changing the core. Work on a branch and submit a pull request with tests and a short description. Run npm ci, npm run check and npm run build first. Use synthetic data for tests and screenshots.
+Follow the [HomeWally design guidelines](DESIGN_SYSTEM.md) for all UI work, including the design brief and review checklist in section 9. Use the [Wapp guide](docs/WAPPS.md) to create a Wapp. Read [AGENTS.md](AGENTS.md) before changing the core. Work on a branch and submit a pull request with tests and a short description. Run npm ci, npm run check and npm run build first. Use synthetic data for tests and screenshots.
 
 Only submit code and assets that you can contribute under the [project license](LICENSE). By submitting original work you offer it under those terms. Identify any third-party components and preserve their license notices. Do not include real credentials, invitation codes or private calendar links.
 

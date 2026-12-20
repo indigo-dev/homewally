@@ -2,6 +2,12 @@
 
 HomeWally besteht aus einem festen **Kern** (**Übersicht** & **Kalender** inkl. Personenfilter, Themes, Sounds, Sprachsteuerung und Backup) und modularen **Wapps**.
 
+Für Gestaltung und Bedienung gelten die [verbindlichen HomeWally-Designrichtlinien](../DESIGN_SYSTEM.md). Beantworte vor der Umsetzung die Entwurfsfragen in Abschnitt 9 und prüfe das Ergebnis anhand der Abnahmeliste. Die [frühere Layoutstudie](wapp-layout/README.md) enthält eine interaktive Offline-Vorschau. Die folgende SDK-Dokumentation beschreibt den aktuellen Funktionsumfang.
+
+Für Smartphones gelten die [Mobile Design Patterns mit Bildreferenz](../DESIGN_SYSTEM.md#mobile-design-patterns). Der Host verantwortet die feste untere Navigation und die Wapp-Auswahl. Externe Wapps duplizieren diese Leiste nicht. Ihr eigener Inhalt behält seine charakteristische Bedienung.
+
+Für große Layouts gelten die [Tablet Design Patterns mit Bildreferenz](../DESIGN_SYSTEM.md#tablet-design-patterns). Im Kopf stehen Personen in einer gemeinsamen Leiste. Gewählte Personen erhalten eine deckende Füllung in ihrer harmonisierten Farbe. Die aktive Funktion hebt sich als neutrales, erhabenes Segment ab.
+
 In der Web-App und unter Android findest du den **Wapps Store** unter **Einstellungen → Wapps → Store**. Beide Builds bringen den Katalog und die Wapp-Pakete mit. Im Store kannst du Wapps installieren, filtern und deinstallieren. Im Reiter **Installiert** sortierst du die Wapps für die Hauptnavigation und kannst sie über **Verwalten** deinstallieren. Deine gespeicherten Inhalte sind bei einer Neuinstallation wieder verfügbar. Ein QR-Code zur Wapp führt zu ihrer öffentlichen Web-Vorschau.
 
 ---
@@ -146,7 +152,9 @@ Erstelle eine vollständige HomeWally Wally App (Wapp) als eigenständigen Ordne
 
 Zweck der Wapp: [HIER DEINE IDEE BESCHREIBEN, z. B. "Vokabel-Trainer für Englisch mit Tagesziel" oder "Pflanzen-Gießplan"]
 
-Halte dich strikt an das HomeWally Wally App (Wapp)-Format (Schema v1) und alle Qualitätsstandards:
+Beschreibe vor der Umsetzung kurz die Hauptaufgabe, den ersten Blick, das prägende Element, seine Bedienung, die Personenwahl und die führende Farbrolle. Zeige, wie sich die Ansicht auf Tablet und Smartphone anpasst und welche Inhalte erst auf Abruf erscheinen. Beachte DESIGN_SYSTEM.md, sofern im Projekt verfügbar.
+
+Halte dich an das HomeWally Wally App (Wapp)-Format (Schema v1) und die folgenden Qualitätsstandards.
 1. `manifest.json`:
    - `schemaVersion`: 1
    - `id`: eindeutiger kleingeschriebener Slug (3-40 Zeichen, a-z, 0-9, -)
@@ -159,16 +167,17 @@ Halte dich strikt an das HomeWally Wally App (Wapp)-Format (Schema v1) und alle 
    - Keine externen CDNs, keine inline `<script>`-Blöcke mit externen URLs, kein direktes `fetch()` (nur `await window.HomeWally.fetch(url)` falls `"network"` + `allowedHosts` angegeben sind). Alle Assets lokal im Ordner referenzieren (`app.css`, `app.js`).
 3. Familienbezug & Personen-Zuordnung:
    - Prüfe vorab explizit: Gilt die Wapp für den ganzen Haushalt (neutral, kein unnötiger Personenfilter) oder für einzelne/ausgewählte Familienmitglieder?
-   - Bei Personenbezug `"family:read"` nutzen (`await HomeWally.family.list()`) und Personen IMMER als taktile Avatar-Pills mit Personenfarbe und Avatar/Initialen darstellen – niemals als `<select>`-Dropdown. Gelöschte oder fehlende Mitglieder sauber abfangen.
+   - Bei Personenbezug `"family:read"` nutzen (`await HomeWally.family.list()`). Im Editor Avatar-Pills zur Zuordnung verwenden. Im großen Kopf die gemeinsame Personenleiste mit deckender Personenfüllung ohne Avatar-Ringe und bei Enge das Avatar-Menü nutzen. Native `<select>`-Felder für Personen vermeiden. Gelöschte oder fehlende Mitglieder sauber abfangen.
 4. Export, Backup, Persistenz & Sync-Vorbereitung:
    - Sämtliche Daten und Einstellungen ausschließlich über `await HomeWally.storage.get(...)` / `.set(...)` / `.remove(...)` speichern (kein `localStorage`!). Dadurch sind alle Wapp-Daten automatisch im HomeWally-Export/-Import und Werksreset enthalten.
    - Klare, abwärtskompatible JSON-Struktur mit stabilen Eintrags-IDs (keine geheimen Schlüssel, keine großen Base64-Bilder, Demo-/Beispieleinträge klar unterscheidbar), damit Daten sauber gesichert und künftig synchronisiert werden können; bei umfangreichen Einstellungen ein eigenes Einstellungs-Panel per `HomeWally.onOpenSettings(...)` inkl. sauberer Reset-Option anbieten.
 5. Dashboard-Widget:
    - Beim Start und nach jeder relevanten Datenänderung `await HomeWally.widget.update({ metric, unit, label, badge, items: [{ text, meta, done }], updatedAt: Date.now() })` aufrufen, damit das Widget in allen freigegebenen Größenstufen aussagekräftig und aktuell bleibt.
 6. Demo- & Starter-Daten:
-   - Die Wapp darf nach der Installation nicht wie eine nackte leere Seite wirken: Liefere sinnvolle, zweisprachige (`de`/`en`) Starter-Presets bzw. Beispiel-Vorlagen mit (und falls die Wapp eigene Einträge verwaltet, zusätzlich einen ruhigen zentrierten Empty State mit direktem Knopf für „Beispieldaten laden“ / „Ersten Eintrag anlegen“ sowie eine Möglichkeit, Beispieldaten wieder sauber zu entfernen).
+   - Starte mit sinnvollen zweisprachigen Vorlagen oder Beispieldaten, die sich sauber entfernen lassen. Im zentrierten Leerzustand kann „Beispieldaten laden“ angeboten werden. Eine bereits sichtbare Hinzufügen-Aktion darf dort kein zweites Mal erscheinen.
 7. UI, Design & Barrierefreiheit:
-   - Visuell klar und hochwertig (Karten, Ringe/Balken, klare Hierarchie) statt schlichter Textlisten.
+   - Nutze den gemeinsamen Rahmen des Hosts und ein prägendes Element für die Hauptaufgabe. Zeige Kern und wichtigste Handlung am Wand-Tablet ohne Seitenscrollen. Biete für direkte Gesten eine einfache Alternative an. Gelegentlich benötigte Werkzeuge bleiben auf Abruf.
+   - Nutze den gemeinsamen Bedienakzent ohne Wapp-eigene Akzentfarbe. Harmonisiere Personen- und Kategoriefarben nur bei der Darstellung. Objekte behalten ihre Originalfarben. Kennzeichne Zustände zusätzlich mit Symbol oder Text.
    - Ausschließlich HomeWally CSS-Custom-Properties nutzen: `var(--bg)`, `var(--surface)`, `var(--surface-2)`, `var(--sheet)`, `var(--text)`, `var(--muted)`, `var(--accent)`, `var(--accent-text)`, `var(--line)`, `var(--line-strong)`, `var(--ok)`, `var(--danger)`, `var(--radius)`, `var(--shadow)`, `var(--display)`, `var(--mono)`. Dialoge/Sheets immer mit deckendem `var(--sheet, var(--surface))` für Glas-Themes (`aurora`, `clear`, `flow`).
    - Touch-optimiert für Querformat-Tablets (große Buttons >= 44px, keine horizontalen Scrollbalken), responsive auf schmaleren Screens, `prefers-reduced-motion: reduce` respektieren.
    - Vollständig zweisprachig (`HomeWally.language` -> `'de'` / `'en'`, Live-Update über `HomeWally.onThemeChange`).

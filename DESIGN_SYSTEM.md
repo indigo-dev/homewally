@@ -1,0 +1,278 @@
+# HomeWally · Verbindliche Designrichtlinien
+
+> Jede Wapp soll sich vertraut bedienen lassen und gleichzeitig etwas Eigenes zu entdecken bieten.
+
+HomeWally hilft Familien und WGs, ihren Alltag auf einen Blick zu organisieren. Am Wand-Tablet soll man im Vorbeigehen erkennen, was ansteht, für wen es gilt und was man als Nächstes tun kann.
+
+**Geltung.** Diese Richtlinie gilt für neue und überarbeitete Ansichten im Kern, in integrierten und externen Wapps, Widgets und Einstellungen, in der PWA und unter Android. Sie beschreibt das Zielbild. Bestehende Abweichungen werden bei der Überarbeitung des jeweiligen Bereichs berücksichtigt. Verbindliche Bildreferenzen gibt es für [große Layouts](#tablet-design-patterns) und [Smartphones](#mobile-design-patterns). Weitere Studien und Screenshots dienen der Anschauung, sofern sie hier nicht ausdrücklich als verbindlich gekennzeichnet sind. Für die technische Umsetzung und Tests gilt ergänzend [AGENTS.md](AGENTS.md). Externe Wapps nutzen die verfügbaren [SDK-Schnittstellen](docs/WAPPS.md).
+
+**Anwendung.** Vor dem Entwurf die Fragen in [Abschnitt 9](#9-entwurf-und-abnahme) beantworten. Die Regeln gelten unabhängig vom Stil. Die Beispiele in Abschnitt 8 illustrieren Entscheidungen und sind kein Auftrag, zusätzliche Funktionen zu bauen.
+
+## 1. Gemeinsamer Rahmen, eigener Charakter
+
+| Ebene | Was bleibt vertraut? | Was darf variieren? |
+| --- | --- | --- |
+| Rahmen | Navigation, Titel, Personenwahl, Einstellungen, Funktionswechsel, Ort der Hauptaktion | Sichtbare Funktionen und Platzbedarf |
+| Bedienung | Auswählen, hinzufügen, bearbeiten, bestätigen, abbrechen, zurückkehren, Rückmeldung | Fachlich passende Verben und direkte Gesten |
+| Hauptinhalt | Eine erkennbare Hauptaufgabe mit klarer Blickführung | Anordnung, Maßstab, Objekte, Tiefe und Bewegung |
+
+**Jede Wapp hat ein prägendes Element.** Es macht ihren Nutzen verständlich und darf Freude bereiten. Pro Ansicht führt ein Motiv. Ein Dialog oder eine Detailseite kann ganz ruhig bleiben. Drei Ausprägungen sind gleichwertig.
+
+- **Information.** Wetter und Dashboard überzeugen durch die Komposition der Inhalte. Die vertraute Übersicht ist hier bereits der besondere Moment.
+- **Objekt.** Form und Farbe der Tonne machen die nächste Abholung sofort erkennbar. Ein Griff zur Seite blättert zum nächsten Termin.
+- **Raum und Mechanik.** Die To-do-Pinnwand lebt davon, dass man Zettel selbst platziert, verschiebt und in der Größe verändert. Diese Freiheit bleibt erhalten. Filter und Bearbeitung folgen dem gemeinsamen Rahmen.
+
+**Die Mechanik der Wirklichkeit dient als Vorbild.** Ein Drehregler verändert die Zeit, ein Zettel folgt dem Finger, ein Fach kann sich schließen. Plastizität entsteht durch Form, dezente Kanten, Überlagerung, Licht und nachvollziehbare Bewegung. Holzmaserung, Leder, fotorealistische Kulissen und dekorative Animationen vermeiden. Ein Detail ist gelungen, wenn es das Erkennen, Bedienen oder Erinnern erleichtert. Keine gegenständliche Metapher erzwingen.
+
+## 2. Aufbau und Orientierung
+
+Auf großen Tablets bleibt der Kern links erreichbar. Übersicht und Kalender haben feste Plätze, der Launcher erscheint auf unterstützten Geräten. Die sortierbaren aktiven Wapps scrollen separat, auch bei 20 Einträgen. Der Zugang zu weiteren Wapps bleibt eindeutig erreichbar. Auf dem Smartphone rücken die wichtigsten Ziele nach unten, die Wapp-Auswahl bleibt direkt zugänglich.
+
+| Bereich | Anordnung und Verhalten |
+| --- | --- |
+| Kopf | Titel links. Bei Personenbezug rechts die einzige Personenwahl, ganz rechts die Wapp-Einstellungen. |
+| Funktionszeile | Aktive Funktionen links in der konfigurierten Reihenfolge. Rechts höchstens eine hervorgehobene Hauptaktion, etwa „Timer starten“ oder „+ Aufgabe“. |
+| Eine Funktion | Funktionszeile entfällt. Eine notwendige Kopfaktion rückt in den Kopf. Eine direkte Aktion am Objekt braucht kein Duplikat oben. |
+| Inhalt | Der Blick fällt zuerst auf die Hauptaufgabe. Hilfreicher Kontext folgt daneben oder darunter. Übergänge zu Details sind am zugehörigen Inhalt erkennbar. |
+
+Kopf und benötigte Werkzeuge bleiben beim Scrollen erreichbar. Leere Zeilen entfallen. Bei Enge Beschriftungen sinnvoll kompakt darstellen und Funktionen erreichbar halten. Ein Plus pro Hinzufügen-Aktion genügt. Externe Wapps ergänzen nur die Teile, die der Host nicht bereits zeigt.
+
+**Personenwahl.** Zuerst klären, wem die Daten gehören. Die Auswahl im Kopf steuert die Sicht. Die Zuordnung im Editor legt fest, wem ein Eintrag gehört.
+
+- **Haushalt** wie Müll, Wetter und gemeinsamer Einkauf kommt ohne wirkungslosen Personenfilter aus. Ein zuvor gewählter Familienkontext bleibt erhalten.
+- **Familie** wie Kalender und To-dos bietet jederzeit „Alle“ und einzelne Personen an. „Alle“ zeigt alle zulässigen Einträge. Ein Personenfilter zeigt die eigenen und die für diese Person relevanten gemeinsamen Einträge.
+- **Teilnehmerkreis** wie Schule, Training oder Medikamente wird in den Wapp-Einstellungen festgelegt (`builtInMembers.<id>`). Nur freigeschaltete Personen erscheinen in der Auswahl. Fehlt die Teilnahme, führt ein Hinweis zur Einrichtung. Bei einem leeren Filter hilft die Rückkehr zu „Alle“, soweit zulässig.
+- **Vertrauliche Profile** erfordern eine bewusste Auswahl. „Alle“ bleibt diskret. Keine automatische Öffnung der ersten Akte. Die gleiche Diskretion gilt für Widgets, Vorschauen, Kalender und Sprachausgabe.
+
+Personen mit Avatar und möglichst Namen zeigen, Gruppen mit Avatarstapel. Die Personenwahl sitzt im Kopf. Bei ausreichender Breite erscheint die integrierte Leiste, bei Enge öffnet eine kompakte Taste das Avatar-Menü. Eine zweite Profilzeile und native `<select>`-Felder für Personen entfallen. Integrierte Wapps verwenden `Avatar`, `AvatarStack` und die gemeinsame Personenwahl.
+
+### Tablet Design Patterns
+
+**Verbindliche Referenz für große Layouts.** Der [freigegebene Tablet-Kopf](docs/design/tablet-kopf.png) zeigt die drei Entscheidungen, die auf einen Blick unterscheidbar sein müssen. Finn ist ausgewählt, „Aufgaben“ ist geöffnet und „+ Aufgabe“ legt einen Eintrag an. Die konkrete Farbpalette, Schrift und Beschriftung folgen dem Stil und der Wapp.
+
+![Tablet-Kopf mit Finn in seiner grünen Personenfarbe, erhabenem Tab Aufgaben und violetter Hauptaktion + Aufgabe](docs/design/tablet-kopf.png)
+
+#### Integrierte Personenleiste
+
+- **Eine gemeinsame Fläche.** Rechts neben dem Titel und vor den Einstellungen stehen „Alle“ und die verfügbaren Personen in einer zusammenhängenden, abgerundeten Leiste. Jedes Segment zeigt Avatar und Namen. Nur die Auswahl erhält eine eigene Füllung. Einzelne Rahmen, Schatten pro Person und farbige Avatar-Ringe entfallen.
+- **Person ausgewählt.** Die stilgerecht harmonisierte Personenfarbe aus Abschnitt 6 füllt das gesamte Segment hinter Avatar und Namen deckend aus. Die Schrift wechselt je nach tatsächlicher Füllung zwischen hell und dunkel. Die gewählte Person bleibt zusätzlich durch die Form des gefüllten Segments und kräftigere Schrift erkennbar. Tastaturfokus bleibt separat sichtbar.
+- **„Alle“ ausgewählt.** Das Segment mit Gruppensymbol und „Alle“ trägt den zentralen Stilakzent. Die Hauptaktion behält diesen Akzent bei jedem Personenwechsel.
+- **Weitere Personen.** Ihre Farbe erscheint dezent im Avatar-Hintergrund. Namen und Avatare bleiben gut lesbar und wirken weiterhin bedienbar. Bei unterstützter Mehrfachauswahl erhält jede ausgewählte Person ihre eigene Füllung. „Alle“ und einzelne Auswahlen schließen einander aus.
+- **Platzbedarf.** Sobald Titel, vollständige Leiste und Einstellungen nicht mehr gemeinsam in eine Zeile passen, übernimmt das kompakte Personenmenü die aktuelle Auswahl. Touch-Ziele bleiben mindestens 44 × 44 CSS-Pixel groß. Bei Haushalts-Wapps ohne Personenbezug entfällt die Leiste.
+
+#### Erhabene Funktions-Tabs
+
+Bei mehreren Funktionen steht links in der zweiten Zeile ein zusammenhängender Umschalter. Rechts steht die Hauptaktion mit Symbol und Beschriftung. Die Reihenfolge folgt den Wapp-Einstellungen.
+
+- **Grundfläche.** Eine zurückhaltend abgesetzte, abgerundete Fläche fasst die Tabs zusammen. Inaktive Beschriftungen stehen direkt darauf und bleiben gut lesbar.
+- **Aktive Funktion.** Ein leicht erhabenes, abgerundetes Rechteck mit kräftiger Schrift und weichem Schatten hebt den gewählten Tab hervor. Im hellen Modus liegt eine helle Fläche auf einer leicht abgedunkelten Leiste. Im dunklen Modus erzeugen abgestufte Oberflächen und eine dezente Kante denselben Tiefeneindruck. Die Fläche bleibt neutral, unabhängig von Person und Bedienakzent.
+- **Wechsel.** Die erhabene Fläche gleitet kurz und ruhig zum gewählten Tab. Beschriftungen, Leiste und Hauptaktion bleiben an ihrem Platz. Bei reduzierter Bewegung erfolgt der Wechsel direkt. Auf Smartphones gilt die Unterstreichung aus den Mobile Design Patterns.
+
+### Mobile Design Patterns
+
+**Verbindliche Referenz für den Smartphone-Rahmen.** Der [Original-Screenshot aus Paper](docs/design/mobile-navigation.png) legt die Anordnung von Kopfzeile, Funktionszeile und unterer Navigation sowie die Kennzeichnung der aktiven Elemente fest. Farben und Schrift folgen dem gewählten Stil. Die Statusleiste übernimmt das Gerät. Der mittlere Bereich bleibt der jeweiligen Wapp vorbehalten. Bei To-dos bleibt dort die bewegliche, skalierbare Pinnwand erhalten. Die abgebildete Aufgabenliste dient nur als Beispielinhalt.
+
+<a href="docs/design/mobile-navigation.png"><img src="docs/design/mobile-navigation.png" width="300" alt="Mobile To-dos mit Titel, Personenmenü Alle und Einstellungen oben, unterstrichenem Tab Offen und lokalem Plus darunter sowie fester Navigation mit hervorgehobenem Ziel Wapps unten"></a>
+
+#### Kopf und Funktionszeile
+
+1. **Eine Kopfzeile.** Links steht der Titel. Rechts daneben folgen bei Personenbezug der kompakte Auswahlknopf und ganz rechts die Wapp-Einstellungen. Uhrzeit und Datum aus der Systemleiste werden im Wapp-Kopf nicht wiederholt. Ein fachlich relevantes Datum wie der ausgewählte Kalendertag bleibt beim Inhalt.
+2. **Personenwahl als Dropdown.** Die abgerundete Taste zeigt Gruppensymbol, „Alle“ und Pfeil nach unten. Bei einer Person zeigt sie Avatar und Namen, bei Mehrfachauswahl Avatarstapel und Anzahl. Antippen öffnet direkt an der Taste ein Menü mit Avataren, Namen und sichtbarer Auswahl. Bestehende Mehrfachauswahl bleibt auch ohne langes Drücken bedienbar. Teilnehmerkreis und Diskretion gelten wie oben. Bei Haushalts-Wapps entfällt die Taste.
+3. **Funktionen direkt darunter.** Links stehen die aktiven Funktionen in der eingestellten Reihenfolge. Eine Unterstreichung markiert die gewählte Funktion. Rechts bleibt die lokale Hauptaktion als kompakte, abgerundete Symboltaste erreichbar. Bei „Offen / Erledigt“ öffnet das Plus einen neuen Zettel. Bei vielen Funktionen darf nur der Tab-Bereich horizontal scrollen. Bei einer Funktion gilt die Ein-Zeilen-Regel aus Abschnitt 2.
+4. **Bei Enge.** Lange Namen zuerst auf Avatar und kurze Beschriftung verdichten. Der vollständige Name bleibt im Menü und für Screenreader verfügbar. Titel und Bedienelemente dürfen sich weder überlagern noch die Personenwahl in eine eigene Zeile drücken. Symboltasten erhalten eindeutige zugängliche Namen und mindestens 44 × 44 CSS-Pixel große Touch-Ziele.
+
+#### Feste Navigation am unteren Rand
+
+Die Leiste bleibt beim Scrollen sichtbar. Reihenfolge und Anzahl der Ziele sind unabhängig davon, ob zwei oder zwanzig Wapps aktiv sind. Alle verfügbaren Ziele passen gleichzeitig in eine Zeile. Die Leiste selbst scrollt nie.
+
+| Von links nach rechts | Symbol | Wirkung |
+| --- | --- | --- |
+| Übersicht | Haus | Dashboard öffnen |
+| Kalender | Kalenderblatt | Zentralen Kalender öffnen |
+| Android-Launcher | Vier Quadrate | Geräte-Apps öffnen, nur bei verfügbarem und aktiviertem Launcher |
+| Wapp hinzufügen | Plus | Wapp-Store öffnen |
+| Wapps | Neun Felder | Aktive Wapps in ihrer konfigurierten Reihenfolge zur Auswahl zeigen |
+
+- In der PWA und ohne Launcher verteilen sich die vier übrigen Ziele über die volle Breite. Es bleibt kein leerer Platz.
+- Das aktive Ziel erhält eine abgerundete, getönte Fläche mit Symbol und Text. Die übrigen Ziele zeigen jeweils ein Symbol mit zugänglichem Namen. In einer geöffneten Wapp bleibt „Wapps“ hervorgehoben. Der Titel oben nennt die konkrete Wapp.
+- **Die beiden Pluszeichen haben verschiedene Aufgaben.** Oben entsteht ein Inhalt der aktuellen Wapp, unten wird eine Wapp hinzugefügt. Die zugänglichen Namen unterscheiden zum Beispiel „Neuer Zettel“ und „Wapp hinzufügen“.
+- „Wapps“ öffnet eine kompakte Auswahl von unten. Hier darf die Sammlung scrollen. Schließen ohne Wechsel stellt den vorherigen Fokus und die bisherige Ansicht wieder her. Systemränder und Gestenbereich freihalten. Der letzte Inhalt bleibt oberhalb der Leiste erreichbar. Für bewusstes Vollbild gilt Abschnitt 7.
+
+#### Übergang zwischen Gerätegrößen
+
+| Bereich | Smartphone | Kleines Tablet | Wand-Tablet |
+| --- | --- | --- | --- |
+| Navigation | Fest unten | Kompakte Seitenleiste | Seitenleiste mit festem Kern |
+| Personenwahl | Dropdown im Kopf | Integrierte Leiste oder Dropdown nach Platz | Integrierte Leiste mit Personenfüllung, bei Enge Dropdown |
+| Funktionswechsel | Unterstrichener Tab | Erhabene Segmente im Tablet-Layout | Erhabene Segmente |
+| Hauptaktion | Symbol mit zugänglichem Namen | Symbol und Text, soweit Platz | Symbol und Text |
+| Ergänzende Übersicht | Auf Abruf | Nach Platz und Nutzen | Neben dem Kern, wenn hilfreich |
+| Kurze Verwaltung | Sheet von unten oder eigene Vollbildansicht | Dialog | Dialog |
+
+Der Host stellt den gemeinsamen Rahmen für alle Wapps bereit. Integrierte Wapps nutzen die gemeinsamen Komponenten für Navigation, Kopf und Funktionswechsel. Externe Wapps ergänzen nur die fehlenden lokalen Bedienelemente. Beim Wechsel der Größe bleiben aktive Funktion, Auswahl und Arbeitsstand erhalten.
+
+## 3. Einstieg, Übersicht und Vertiefung
+
+**Die erste aktive Funktion in der eingestellten Reihenfolge ist die Startansicht.** Basisfunktionen bleiben aktiv. Optionale Funktionen werden in den Wapp-Einstellungen zugeschaltet und zusammen mit den Basisfunktionen sortiert. Eine separate Startauswahl entfällt. Jede Funktion, die nach vorn rücken kann, braucht einen verständlichen Einstieg. Ein gezielter Aufruf aus Widget, Kalender oder Sprachsteuerung darf direkt zum passenden Tag, Objekt oder Detail führen.
+
+Eine Wapp kann eine Übersicht, mehrere Arbeitsansichten, Details und Verwaltung enthalten. Das passende Layout wird **je Funktion** gewählt. Schule kann eine Woche für Unterricht, eine Checkliste zum Packen und eine Liste für Arbeiten verwenden. Diese Ansichten teilen sich Orientierung und Bedienung.
+
+| Priorität | Frage | Platz |
+| --- | --- | --- |
+| 1 · Kern | Was ist jetzt wichtig oder direkt zu tun? | Sofort sichtbar und bedienbar |
+| 2 · Kontext | Was hilft bei der aktuellen Entscheidung oder beim nächsten Schritt? | Dezent im selben Blickfeld, bei Enge auf Abruf |
+| 3 · Vertiefung | Was brauche ich gelegentlich zur Erklärung oder Nachvollziehbarkeit? | Über das Objekt oder eine benannte Aktion |
+| 4 · Verwaltung | Was richte ich ein, pflege oder ändere ich selten? | Eigener Zugang gemäß Abschnitt 4 |
+
+**Ein Einstieg darf ein kleines Cockpit sein.** Es verbindet Kern und Umfeld, wenn mehrere Informationen gemeinsam eine Entscheidung ermöglichen. Bei Vorsorge könnte oben sichtbar sein, was fehlt, was bald abläuft und welcher Schritt zuerst hilft. Ein Tipp führt unmittelbar zu den betroffenen Vorräten. Der Notfallplan bleibt direkt erreichbar. Jede Kennzahl muss eine konkrete Frage beantworten. Eine Übersicht mit eigenem Zweck kann selbst eine sortierbare Funktion sein. Eine vorgeschaltete Übersichtsseite ist kein Standard.
+
+**Platz allein rechtfertigt keinen Inhalt.** Beim Timer helfen laufende Countdowns und häufige Zeiten beim nächsten Start. Ein Verlauf erklärt Vergangenes und bleibt hinter „Verlauf“. Beim Müll hilft der Blick auf die nächsten Termine bereits heute bei der Planung.
+
+## 4. Funktionen, Werkzeuge, Verwaltung und Einstellungen
+
+| Entscheidung | Passende Form | Beispiel |
+| --- | --- | --- |
+| Würde jemand die Wapp gezielt dafür öffnen und länger darin arbeiten? | Eigene Funktion mit Platz für ihren Arbeitsablauf | Stundenplan, Rezeptbibliothek, Hausapotheke |
+| Ist es ein einzelner direkter Schritt? | Benannte Aktion am Inhalt oder im Kopf | Aufgabe hinzufügen, Timer pausieren |
+| Muss man kurz etwas nachsehen, auswählen oder ändern und dann zurück? | Dialog oder Sheet mit klarem Abschluss | Timer-Verlauf, Terminimport, Eintrag bearbeiten |
+| Werden wenige Objekte gelegentlich gepflegt? | Benannte Verwaltung im Dialog als Ausgangspunkt | „Meine Tonnen“ |
+| Ändert sich das Verhalten der Wapp dauerhaft? | Wapp-Einstellungen am Zahnrad | Vorabenderinnerung, Ton, Teilnahme, Funktionsreihenfolge |
+
+**Inhalte werden in der Wapp gepflegt.** Für „Meine Tonnen“ bietet sich eine kompakte Übersicht mit den vorhandenen Tonnen und einer Hinzufügen-Aktion an. Die Auswahl öffnet den Designer in derselben Dialogebene, mit Rückweg zur Übersicht. Keine gestapelten Dialoge. Wird die Pflege selbst zur regelmäßigen Arbeit mit Suche, Vergleich oder vielen Datensätzen, erhält sie eine eigene Ansicht.
+
+**Einstellungen zeigen Abhängigkeiten schrittweise.** Allgemeines steht zuerst, danach folgen personenbezogene Einstellungen in Avatar-Tabs. Jede optionale Funktion beginnt mit ihrer Grundentscheidung. Unteroptionen erscheinen erst bei aktivierter Funktion und erfüllten Voraussetzungen. Das gilt auch für weitere Unterebenen. Ein fehlender Zugang wird dort erklärt, wo man ihn einrichten kann.
+
+Zurück oder Abbrechen führt zur vorherigen Auswahl, Position und zum auslösenden Element. Bei Änderungen bleibt der Kontext erhalten, soweit das bearbeitete Objekt noch existiert.
+
+## 5. Raum, Zeit und Scrollen
+
+**Ziel auf 12–15-Zoll-Tablets ist ein vollständiger erster Blick ohne Seitenscrollen.** Titel, Kontext, Hauptinhalt und wichtigste Handlung passen bei typischer Belegung ins sichtbare Feld. Auf 10-Zoll-Geräten und Smartphones bleiben Kern und Handlung zuerst erreichbar. Lesbarkeit und sichere Bedienung haben Vorrang. Umfangreiche Daten dürfen innerhalb ihrer klar begrenzten Arbeitsfläche scrollen.
+
+1. Zuerst lesbare Größen, Abstände und gut erreichbare Bedienelemente sichern. Für das Hauptobjekt eine sinnvolle Maximalgröße wählen.
+2. Bei mehr Platz die Gliederung verbessern. Wenn es nützt, eine ergänzende Übersicht danebenstellen. Freie Fläche darf bleiben.
+3. Bei Enge ergänzende Inhalte verdichten, auf Abruf anbieten oder in eine Folgeansicht verschieben. Weder Text noch Touch-Ziele unter die lesbare Größe drücken. Kein Abschneiden wichtiger Informationen.
+4. Eine vollständige Woche ab 1180 px in sieben ausgerichteten Spalten zeigen. Bei Enge etwa einen Tagesstreifen mit Agenda verwenden. Eine willkürliche Aufteilung in vier und drei Tage vermeiden.
+
+**Die Scrollrichtung folgt der Aufgabe.** Zeitlich geordnete Nachbarn wie Stunden, Tage oder Abholungen können horizontal durchblättert werden. Der aktuelle Zeitpunkt, die Richtung und weitere Inhalte müssen erkennbar sein. Pfeile oder antippbare Ziele ergänzen Wischen. Wo der Vergleich zählt, die Einträge gleichzeitig zeigen. Listen, Akten und Verläufe laufen meist vertikal. Pro Arbeitsfläche eine eindeutige Scrollrichtung, keine konkurrierenden verschachtelten Gesten. Eine frei bearbeitbare Pinnwand erhält einen eigenen klar begrenzten Raum.
+
+**Beispiel Müll.** Die nächste Abholung steht groß und mittig im Fokusbereich. Beim Ziehen folgt die Tonne unmittelbar dem Finger. Nach dem Loslassen rastet sie ruhig und etwas langsamer beim nächsten Termin ein. Auf breiten Displays kann rechts eine kompakte vertikale Terminübersicht stehen. Tippen und Wischen ändern dieselbe Auswahl. Die tatsächlich nächste Abholung behält ihre eigene Kennzeichnung. Auf schmalen Geräten öffnet „Alle Termine“ dieselbe Übersicht.
+
+## 6. Farbe und visuelle Hierarchie
+
+**Jede Farbe beantwortet eine Frage.** Pro Ansicht führt eine inhaltliche Farbrolle. Der gewählte Stil bestimmt die gemeinsame Umgebung. Die übrigen Farben werden in Fläche und Intensität zurückgenommen. Ein dringender Zustand darf die Aufmerksamkeit vorübergehend übernehmen.
+
+| Rolle | Bedeutung | Verbindliche Anwendung |
+| --- | --- | --- |
+| 1 · Stil | In welcher Umgebung bin ich? | Der Stil definiert Grundflächen, Schrift, Kontrast, Linien, Rundungen, Licht und Schatten. Große Flächen bleiben ruhig. |
+| 2 · Bedienakzent | Was kann ich tun? | Ein gemeinsamer Akzent des gewählten Stils für Navigation, Fokus, „Alle“ und Hauptaktionen. Ein global konfigurierbarer Stilakzent ist möglich. Keine eigene Bedienfarbe pro Wapp, auch bei Kopfzeilen und Widgets. |
+| 3 · Personen · B | Wem gehört es? | Die gewählte Farbe bleibt erkennbar und wird bei der Darstellung an den Stil angepasst. Primärer Träger ist der Avatar. In der integrierten Personenleiste füllt sie das gesamte ausgewählte Personensegment. |
+| 4 · Kategorien · B | Um welche Art geht es? | Fächer, Abteilungen und Kategorien werden wie Personen harmonisiert. Ein Symbol, schmaler Rand oder eine dezente Tönung reicht meist aus. |
+| 5 · Objekte · A | Wie sieht es wirklich aus? | Die vom Nutzer gewählte Originalfarbe bleibt am Gegenstand erhalten, auch bei zweifarbigen Objekten und in dunklen oder reduzierten Stilen. |
+| 6 · Zustand | Muss ich handeln? | Erledigt mit Haken und gegebenenfalls Grün, Aufmerksamkeit mit Hinweis und gegebenenfalls Bernstein, Gefahr oder Fehler mit eindeutigem Zeichen und Rot. Inaktiv wird zurückgenommen. Die Auswahl folgt dem jeweiligen Bedienelement aus Abschnitt 2. |
+
+### B · Personen und Kategorien stilgerecht darstellen
+
+Die gespeicherte Farbe bleibt unverändert. Beim Zeichnen werden Helligkeit und Sättigung zentral auf Stil, Modus und Kontrast abgestimmt. Die Farbfamilie und Unterscheidbarkeit bleiben erhalten. Ein Stilwechsel ist reversibel. Gleiche Identitäten erscheinen innerhalb eines Stils überall gleich, auch in Kalender, Wapp und Widget.
+
+Integrierte Wapps nutzen die zentrale Farblogik in [src/lib/colors.ts](src/lib/colors.ts). `painter(scheme)` unterstützt Palettenplätze, `.shade(...)` die Anpassung freier Farbtöne ohne Zuordnung zu einem Palettenplatz. Keine lokalen Ersatzpaletten. Eine für die Darstellung berechnete Farbe wird nie als neue Nutzerwahl gespeichert.
+
+- **Klein und präzise.** Avatar, Fachsymbol oder Markierung dürfen kräftig sein. Dasselbe Merkmal pro Eintrag möglichst nur einmal farbig kennzeichnen.
+- **Je größer die Fläche, desto sanfter die Tönung.** Als Ausgangspunkt für große Flächen etwa 8–15 % Farbe im hellen und 12–20 % im dunklen Modus in die Oberfläche mischen. Das sind Entwurfswerte. Der tatsächlich lesbare Kontrast entscheidet.
+- **Konflikte über Form und Platz lösen.** Im Familienkalender führt die Person, die Kategorie kann ein Symbol sein. Im Stundenplan eines Kindes führt das Fach, das Profil bleibt oben sichtbar. Bei mehreren Kindern geben Avatare die Zuordnung an. Eine Zettelfarbe kann eine Kategorie ausdrücken. Eine freie Papierfarbe folgt der ruhigen Stilpalette.
+
+### A · Objektfarben originalgetreu erhalten
+
+Bei einer schwarzen Tonne mit gelbem Deckel bleiben Körper und Deckel getrennt. Bei einer zweifarbigen Kapsel bleiben beide Hälften erhalten. Die Grundfarben durchlaufen keine Stilpalette. Für Sichtbarkeit sorgen eine neutrale Unterlage, Kontur, Kante oder dezente Schattierung. Ein weißes Objekt muss auf heller Fläche ebenso lesbar sein wie ein schwarzes im Dunkelmodus. Die Objektfarbe bleibt auf das Objekt begrenzt.
+
+**Entscheidungshilfe.** Würde ein anderer Farbton das Wiedererkennen des realen Gegenstands erschweren? Dann gilt A. Dient die Farbe der Zuordnung, gilt B. So bleibt etwa der Tonnendeckel gelb, während die Kategorie „Verpackungen“ in einer Auswertung harmonisiert werden darf.
+
+**Wenn mehrere Rollen zusammentreffen.** Bei einer roten Kapsel für eine Person mit violettem Avatar bleibt die Kapsel rot. Der Avatar zeigt die Person. Die Handlung trägt den Stilakzent. Eine ausstehende Bestätigung wird mit Text und Symbol am Fach kenntlich. Rot am Objekt allein bedeutet keine Warnung. Auch bei identischen Farbtönen müssen Rolle und Zustand verständlich bleiben.
+
+### Stile und Kontrast
+
+- Alle acht Stile (`wally`, `classic`, `clear`, `flow`, `aurora`, `minimal`, `robot`, `minimum`) unterstützen Hell und Dunkel. Rollen und Bedienorte bleiben stabil. Bestehende bereichsspezifische `--hue`-Akzente sind Altbestand und keine Vorlage für neue Bedienfarben.
+- Grundflächen, Text und Aktionen beziehen ihre Werte aus den zentralen Design-Tokens. Solide aktive Standard-Chips nutzen `--accent` mit `--accent-text`. Für ausgewählte Personen in der integrierten Leiste gilt die Personenfüllung mit kontrastgeprüfter Schrift. Getönte aktive Chips ohne Avatar erhalten `.tinted` und `--text`. Dialoge und Menüs liegen auf deckendem `--sheet`, besonders bei Glas-Stilen.
+- Information immer zusätzlich durch Form, Position, Symbol oder Text vermitteln. Im gerenderten Zustand mindestens 4,5:1 für normalen Text und 3:1 für große Schrift sowie wesentliche Bedienelemente und Zustandsmarkierungen anstreben. Kontrast auf dem tatsächlichen Hintergrund prüfen, einschließlich Auswahl, Fokus und Tönungen.
+
+## 7. Bedienung, Zustände und Übergänge
+
+- **Touch und Zugänglichkeit.** Interaktive Ziele mindestens 44 × 44 CSS-Pixel groß anlegen. Aus Armeslänge lesbar gestalten. Für Wischen, Ziehen, Drehen und Skalieren eine einfache Alternative anbieten, etwa Pfeile, Zeitangabe oder Größenwahl. Tastaturfokus sichtbar halten, Bedienelemente zugänglich benennen. Keine wesentliche Funktion nur über Hover oder langes Drücken.
+- **Bewegung.** Direkte Manipulation reagiert sofort. Kurze weiche Übergänge von typischerweise 160–320 ms erklären Öffnen, Schließen und Umordnen. Große Objekte dürfen bewusster einrasten. Bei reduzierter Bewegung bleibt die Funktion vollständig erhalten. Auf günstigen Wand-Tablets ohne dauernde Effekte und unnötige Neuberechnungen arbeiten.
+- **Rückmeldung.** Änderungen direkt am betroffenen Element zeigen. Kurze Bestätigungen und Rückgängig-Aktionen erscheinen oben mittig als schwebendes Overlay ohne Layoutsprung. Ton, Haptik und Sprache berücksichtigen Einstellungen, Ruhezeiten und Diskretion. Folgenreiche Aktionen brauchen eine eindeutige Bestätigung oder einen sicheren Rückweg.
+- **Leer, wenige, viele.** Bei fehlenden Daten ein zentriertes Symbol, kurzer Titel und nächster Schritt. Keine doppelte Hinzufügen-Aktion. Bei wenigen Einträgen Ruhe bewahren, bei vielen gruppieren und den Arbeitsbereich begrenzen. Eine leere Auswahl von einem leeren Datenbestand unterscheiden.
+- **Laden, offline, Fehler.** Platz stabil halten, vorhandene Daten mit Zeitstand sichtbar lassen, wenn zulässig. Fehlende Berechtigungen und Fehler mit konkretem Ausweg erklären. Entwürfe erhalten und Eingabefehler am Feld zeigen.
+- **Vollbild.** Spiele, Standby oder Karten dürfen den Rahmen bewusst ausblenden. Der Rückweg bleibt leicht auffindbar und stellt den vorherigen Kontext wieder her.
+- **Dashboard und Widgets.** Das Dashboard behält seine eigenständige Komposition. Ein Widget beantwortet die wichtigste Frage in seiner Größe und öffnet den passenden Kontext. Einheitlicher Kopf mit Wapp-Symbol, Innenabstand, Personenbezug und realistische Vorschau gelten in allen angebotenen Größen. Größere Varianten ergänzen sinnvolle Information. Im Bearbeitungsmodus bleiben Raster und Bedienung stabil.
+
+## 8. Referenzen für die 23 Wapps
+
+Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlichen Ergebnissen führen. Sie beschreibt mögliche Einstiege bei passender Funktionsreihenfolge. Bewährte Stärken wie die Pinnwand, die plastischen Tonnen und die Wetterdarstellung bleiben erhalten. Die übrigen Ideen sind Entwurfsbeispiele.
+
+| Wapp | Was zuerst ins Auge fällt | Was bei Bedarf folgt |
+| --- | --- | --- |
+| To-dos | Frei platzierbare, verschiebbare und skalierbare Zettel mit klarer Zuständigkeit | Checkliste am Zettel, Routinen und Bearbeitung |
+| Geburtstage | Nächster Anlass als Kalenderblatt mit Person und Countdown | Jahresausblick und Geschenkideen |
+| Ausgaben | Aktueller gemeinsamer Stand und relevante Buchungen | Taschengeld-Zeitachse, Bonus und Auswertung |
+| Gesundheit | Diskrete Profilwahl, danach die persönliche Akte mit wichtigen Hinweisen | Impfpass, Vorsorge, Arzttermine und Details |
+| Spiele | Visuelle Spielauswahl, beim Spielstart eigener und Familienbestwert | Spiel im Vollbild, Regeln und Spielzeit |
+| Einkauf | Schnell abhaken und hinzufügen, nach Abteilungen gruppiert | Vorratspflege und Übernahme aus anderen Wapps |
+| Medikamente | Nächste Einnahme mit Name, Dosis und Uhrzeit, optional als Tageskassette | Vorratshinweise, Hausapotheke und Verlauf |
+| Müll | Nächste Tonne mit Termin, durch Wischen wechseln | Synchronisierte Terminübersicht und „Meine Tonnen“ |
+| Zyklus | Diskreter Einstieg, danach aktueller Abschnitt im zeitlichen Verlauf | Kalender und Prognose |
+| Essen | Nächste Mahlzeit im Wochenplan | Rezeptgalerie und Zutaten für den Einkauf |
+| Vorsorge | Cockpit mit Lücken, Ablaufdaten und direktem Zugang zum Notfallplan | Inventar, Checklisten und Offline-Leitfäden |
+| Putzplan | Heutige Zuständigkeit und nächster Wechsel | Checklisten, Rotation und optionale Verteilungsauswertung |
+| Reminder | Nächste Frist am erkennbaren Objekt | Objektakte, Wiederholungen und Erinnerungsstufen |
+| Haustiere | Tierporträt mit nächster Pflegeaufgabe | Tierartspezifische Akte und Kontakte |
+| WG | Anwesenheit und aktuelle Mitteilungen | Pinnwand, Vorräte und Hausregeln |
+| Standby | Vorschau für Uhr, Foto oder Kombination | Bewusst gestartetes Vollbild und Rückkehr per Berührung |
+| Schule | Stundenplan mit erkennbarem nächsten Fach | Arbeiten, Schulmittel und Packliste |
+| Training | Nächste Einheit mit direktem Start | Trainingsplan, Aktivitäten und persönliche Verläufe |
+| Studium | Nächste Veranstaltung und nahe Frist | Semesterplan, Fortschritt und Fokus-Timer |
+| Timer | Einstellbare Zeit, Start und laufende Countdowns | Häufige Zeiten im Kontext, Verlauf per Taste |
+| Abfahrten | Abfahrtstafel mit nächster Verbindung und Zeit bis zum Aufbruch | Route, Verkehr und Karte |
+| Wetter | Bewährte aktuelle Wetterlage mit passendem zeitlichem Ausblick | Radar, Wind, Luft und UV |
+| Android | Schnellstart über vertraute App-Symbole auf Android | Launcher- und Kiosk-Einstellungen, in der PWA ausgeblendet |
+
+**Entwurf für den Timer.** Beim Drehen eines Zeitreglers ändert sich die große Zeitangabe unmittelbar. Tasten oder direkte Eingabe erlauben präzise Korrekturen. Start und Pause sitzen beim jeweiligen Countdown. Mehrere aktive Timer bleiben unterscheidbar.
+
+**Entwurf für Medikamente.** Eine moderne Tageskassette könnte Morgen, Mittag und Abend durch Position, Symbol und Text gliedern. Das nächste Fach ist hervorgehoben. Erst eine bewusste Bestätigung schließt es und setzt einen Haken. Öffnen und Durchblättern verändern keinen Einnahmestatus. Name, Dosis und Zeit bleiben unabhängig von der Illustration lesbar. Ein knapper Vorrat erscheint als gezielter Hinweis.
+
+## 9. Entwurf und Abnahme
+
+**Vor der Umsetzung** die folgenden neun Fragen knapp im Entwurf, in der Aufgabe oder im Pull Request beantworten. Vorhandene Produktentscheidungen übernehmen. Bei kleinen Änderungen genügen die betroffenen Punkte.
+
+1. Welche Aufgabe erfüllt die Wapp, für wen und in welchem Nutzungskontext?
+2. Was erkennt man beim ersten Blick und was kann man sofort tun?
+3. Welche reale Handlung oder vertraute Darstellung hilft beim Verstehen?
+4. Welches Element prägt die Ansicht und welche Farbrolle führt darin?
+5. Wie bedient man es direkt und welche Alternative gibt es zur Geste?
+6. Was übernimmt der gemeinsame Rahmen einschließlich Personenwahl und Einstellungen?
+7. Was hilft im Blickfeld, was liegt hinter einer Aktion und wie kommt man zurück?
+8. Wie nutzt die Ansicht zusätzlichen Platz und was bleibt auf dem Smartphone sichtbar?
+9. Welches kleine Detail macht die Wapp unverwechselbar und welchen Nutzen hat es?
+
+**Entwürfe und Referenzen.** Die folgenden fünf Bereiche lassen sich direkt im Repository mit Screenshots und lauffähigen Beispielen pflegen. Paper ist optional. Erst die Struktur mit realistischen Beispielinhalten klären, danach Farbe und Bewegung prüfen. Eine kurze Notiz am Entwurf beschreibt die Geste, den Folgezustand und den Rückweg.
+
+| Seite | Inhalt |
+| --- | --- |
+| Foundations | Rahmen, Typografie, Abstände und Farbrollen im Hell- und Dunkelmodus |
+| Interaction Patterns | Personenwahl, Funktionswechsel, Hinzufügen, Dialog, Zurück und Rückmeldung |
+| Signature Experiences | Zuerst Pinnwand, Müll, Medikamentenkassette und Gesundheitsakte als unterschiedlich gelagerte Beispiele |
+| Responsive Patterns | Dieselbe Aufgabe auf großem Tablet, kleinem Tablet und Smartphone mit identischen Daten |
+| Wapp Library | Freigegebene Beispiele je Funktion mit Varianten, Zuständen und begründeten Entscheidungen |
+
+**Abnahme einer neuen oder geänderten Oberfläche**
+
+- [ ] Der erste Blick beantwortet die Hauptfrage. Auf dem typischen Wand-Tablet sind Kern und Hauptaktion ohne Seitenscrollen erreichbar. Zusätzliche Inhalte helfen nachweisbar bei der Aufgabe.
+- [ ] Rahmen, Personenbezug, erste aktive Funktion, direkter Einstieg und Rückweg funktionieren. Privates bleibt auch auf gemeinsam genutzten Flächen geschützt.
+- [ ] Die Wapp behält ihren Charakter. Gesten haben Alternativen. Fokus, Touch-Ziele, Rückmeldungen und reduzierte Bewegung sind geprüft.
+- [ ] Große und kleine Ansichten mit realistischen Daten prüfen, etwa 1440 × 900, 1280 × 800, 1024 × 768, 390 × 844 und 360 px Breite. Quer- und Hochformat, geringe Höhe und lange deutsche wie englische Texte berücksichtigen.
+- [ ] Bei Änderungen am Tablet-Kopf mit der [Bildreferenz](docs/design/tablet-kopf.png) vergleichen. „Alle“, helle und dunkle Personenfarben, Mehrfachauswahl und den Wechsel ins kompakte Menü prüfen. Beim Personenwechsel bleibt der aktive Tab neutral erhaben und die Hauptaktion im Stilakzent. Beim Tabwechsel bleibt die Personenauswahl erhalten.
+- [ ] Bei Änderungen am mobilen Rahmen die [Mobile Design Patterns](#mobile-design-patterns) bei 360, 390 und 430 px Breite prüfen. Automatisierte Screenshot-Vergleiche mit freigegebenen App-Aufnahmen je Stil und Modus absichern. Der Original-Screenshot dient als Strukturvorlage. Die To-do-Liste im Bild ist keine Pixelvorlage für die Pinnwand.
+- [ ] Im Mobiltest mit zwei und zwanzig aktiven Wapps prüfen, dass alle vier bzw. fünf Navigationsziele sichtbar bleiben. Personenmenü geschlossen und geöffnet, „Alle“, Einzel- und Mehrfachauswahl, Haushaltsansicht ohne Filter, beide Plus-Aktionen und den Rückweg aus der Wapp-Auswahl prüfen.
+- [ ] Leerzustand, wenige und viele Einträge, Filter ohne Treffer, Laden, Fehler und Offline-Verhalten sind für die relevanten Ansichten geprüft.
+- [ ] Alle acht Stile in beiden Modi prüfen. Mehrere Personen, Kategorien, ein zweifarbiges Objekt und einen auffälligen Status kombinieren, soweit fachlich passend. A und B, Lesekontrast und Verständlichkeit ohne Farbe kontrollieren.
+- [ ] Betroffene Widgets, Kalenderbezüge, Einstellungen und Plattformen mitprüfen. Technische Abnahme gemäß [AGENTS.md](AGENTS.md) durchführen.
+
+Bei einer Abweichung die konkrete Aufgabe, die gewählte Lösung und den Grund festhalten. Wenn ein neues Muster wiederholt gebraucht wird, diese Richtlinie und die zugehörigen Beispiele gemeinsam weiterentwickeln.

@@ -2,11 +2,15 @@
 
 Diese Datei definiert verbindliche Qualitäts- und Architektur-Anforderungen für **jede** Änderung und jedes neue Feature in diesem Repository. Alle Punkte müssen vor Abschluss einer Aufgabe geprüft und umgesetzt sein – ohne dass der Nutzer erneut danach fragen muss.
 
+**Vor jeder UI-Arbeit [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) lesen.** Die Richtlinie ist für Kern, integrierte und externe Wapps, Widgets und Einstellungen verbindlich. Die relevanten Entwurfsfragen aus Abschnitt 9 vor der Umsetzung beantworten und die Abnahmeliste danach prüfen. Frühere Layoutstudien dienen der Anschauung.
+
 ---
 
 ## 0. Leitprinzip: Einfachheit (Simplicity)
 
 Unser oberstes Produkt- und Design-Credo für HomeWally und jede neue oder überarbeitete Wapp ist **Einfachheit**:
+
+- **Vertrauter Rahmen, eigener Charakter.** Bedienorte, Personenwahl und Rückwege bleiben einheitlich. Pro Ansicht führt eine Aufgabe. Bewährte Mechaniken wie das freie Verschieben und Skalieren von To-do-Zetteln und das Blättern zwischen plastischen Tonnen bleiben erhalten. Die passende Darstellung wird für jede Funktion einzeln gewählt.
 
 - **Einfach starten:** Jede Wapp beginnt schlank mit den wesentlichen Basis-Funktionen. Optionale Erweiterungen werden bewusst erst in den Einstellungen zugeschaltet statt Nutzer mit Funktionsfülle zu erschlagen.
 - **Komplexität abstrahieren statt durchreichen:** Wir machen komplizierte Dinge einfach. Wir verlieren uns nicht in Detail-Reglern, unnötigen Filterleisten, Stat-Boxen oder überladenen Optionen – wir abstrahieren Komplexität weg und finden Lösungen, die Anspruchsvolles selbstverständlich und mühelos wirken lassen.
@@ -18,6 +22,8 @@ Unser oberstes Produkt- und Design-Credo für HomeWally und jede neue oder über
 
 ## 1. Alle Designs (Stile) sowie Hell- und Dunkelmodus
 
+**Farbrollen gemäß [Designrichtlinie, Abschnitt 6](DESIGN_SYSTEM.md#6-farbe-und-visuelle-hierarchie).** Der Stil bestimmt die Umgebung und den gemeinsamen Bedienakzent. Keine Wapp-spezifischen Akzente für Navigation, Aktionen, Kopfzeilen oder Widgets. Personen- und Kategoriefarben werden ausschließlich bei der Darstellung zentral harmonisiert (B). Reale Objekte behalten ihre gewählten Originalfarben und Farbkombinationen (A). Zustände zusätzlich durch Symbol oder Text vermitteln. Pro Ansicht führt eine inhaltliche Farbrolle.
+
 HomeWally unterstützt **8 Stile** (`<html data-style="...">`: `wally`, `classic`, `clear`, `flow`, `aurora`, `minimal`, `robot`, `minimum`) und **2 Farbmodi** (`<html data-mode="light|dark">`).
 
 - **Nur Design-Tokens verwenden:** Keine hartcodierten hellen/dunklen Hintergrund- oder Textfarben (`#fff`, `#000`, `rgba(0,0,0,...)`), außer gezielt mit geprüfter Kontrastwirkung in beiden Modi. Immer CSS-Custom-Properties nutzen: `--bg`, `--surface`, `--surface-2`, `--sheet`, `--tint-base`, `--line`, `--line-strong`, `--text`, `--muted`, `--accent`, `--accent-text`, `--today`, `--today-text`, `--ok`, `--danger`, `--radius`, `--shadow`.
@@ -27,7 +33,7 @@ HomeWally unterstützt **8 Stile** (`<html data-style="...">`: `wally`, `classic
 - **CSS-Kaskadenschichten (`@layer`) einhalten:** Die Reihenfolge `app`, `modules`, `themes` (in `index.html` definiert) respektieren. Modul-CSS gehört in `@layer modules`, Theme-Overrides in `src/themes.css` bzw. `src/wally.css` (`@layer themes`), damit Stile nicht durch ungeschichtete Regeln überschrieben werden.
 - **Schriftarten & Typografie-Tokens durchgängig einhalten:** Jedes Design definiert eine eigene Grundschrift sowie ggf. `--display`- und `--mono`-Schriftarten (`src/themes.css` / `src/wally.css`). In Modulen, Widgets (insbesondere Uhr, Countdown, Wetter, Akku) und Formular-Controls niemals starre Fremd-Schriftarten hartcodieren; neue große Zahlen-, Zeit-, Temperatur- oder Überschrift-Klassen müssen in den jeweiligen Display-/Mono-Selektoren aller Stile eingetragen werden.
 - **Icons & Glyphen:** In Nicht-`classic`-Stilen werden `.ui-glyph` ausgeblendet und `.ui-icon` (SVG mit `stroke: currentColor`) eingeblendet. Neue Icons über `src/components/Icon.tsx` bereitstellen, damit sie sich automatisch an Stil und Modus anpassen.
-- **Aktive Filter-Pillen & getönte Chips (Kontrast-Pflicht):** Solide aktive `.chip.on`-Pillen nutzen `var(--accent)` + `var(--accent-text)`. Sobald eine `.chip.on`-Pille jedoch einen **getönten** Hintergrund (`color-mix(..., var(--surface))`) ohne `<Avatar>` erhält (z. B. Verkehrsmittel-, Fach- oder Kategorie-Auswahl), **muss** sie die Klasse `.tinted` tragen, damit sie in allen Stilen sowie im Hell- und Dunkelmodus deckenden Textkontrast (`color: var(--text)`) behält und niemals invertierten Text auf hellem Grund erbt.
+- **Aktive Filter und Kontrast.** Solide aktive Standard-Chips (`.chip.on`) verwenden `var(--accent)` und `var(--accent-text)`. In der integrierten Personenleiste gilt das für „Alle“. Ausgewählte Personensegmente verwenden die harmonisierte Personenfarbe als deckende Füllung mit kontrastgeprüfter Schrift. Getönte aktive Chips ohne `<Avatar>` (z. B. Verkehrsmittel, Fach oder Kategorie) müssen die Klasse `.tinted` tragen, damit `color: var(--text)` in allen Stilen und Modi erhalten bleibt.
 - **Systemleisten & Vollbild:** Bei Änderungen an Vollbild-Overlays, Hintergründen oder Theme-Wechseln sicherstellen, dass `meta[name="theme-color"]` (PWA) und `setSystemBars` (Android in `src/App.tsx` / `AppLauncherPlugin.java`) farblich und beim Icon-Kontrast konsistent bleiben.
 - **Wand-Tablet-Ergonomie (Landscape & Touch):** Großzügige Touch-Ziele, gute Lesbarkeit aus Armeslänge und konsistente Abstände (siehe auch Abschnitt 7 zu modulübergreifenden Layout-Richtlinien).
 
@@ -127,12 +133,18 @@ Bei jedem neuen Dashboard-Widget – sowie bei funktionalen Erweiterungen besteh
 - **Konsistentes Wapp-Symbol links oben in `<Head>` (Pflicht):** Jedes Info- und Wapp-Widget zeigt in **allen** Größenvarianten (auch `s` 1×1 und im Leerzustand) immer die `<Head>`-Kopfzeile mit dem jeweiligen Wapp-Symbol links oben (`icon` + `iconName` passend zu `ModuleNav` / `src/components/Icon.tsx`). Das Symbol wird über `<GlyphIcon />` gerendert (im `classic`-Stil als Emoji, in allen modernen Stilen als identisches SVG-Linien-Icon bzw. im `wally`-Stil im getönten Squircle) und darf auf schmalen Kacheln niemals per `display: none` ausgeblendet, sondern höchstens behutsam kompakt skaliert werden (automatisch mitgeprüft in `scripts/design-contracts.test.mjs`).
 - **Widget-CSS im Initial-Bundle (Pflicht):** Alle Dashboard-Widget-Klassen (`.w-*` / `.dw-*`) gehören in `src/dashboard/dashboard.css` – **niemals** nur in lazy geladene Modul-CSS-Dateien, damit Widgets schon beim ersten Dashboard-Start vollständig gestylt sind.
 - **Widget-Galerie-Vorschau (Pflicht):** Jedes Widget muss statische, zweisprachige Vorschau-Daten über `preview` aus `src/dashboard/previewData.ts` (`DashPreview`) unterstützen, damit in der Widget-Galerie niemals leere Zustände oder Lade-Spinner erscheinen.
-- **Familienbezug & Theme-Farben:** Personenbezogene Widgets zeigen `<Avatar />` / `<AvatarStack />` und respektieren das Wapp-Personen-Scoping (`builtInMembers.<id>`). In `src/wally.css` die `--hue`-Akzentfarbe ergänzen und große Kennzahlen/Timer in die `--display`-Selektoren (`src/wally.css` & `src/themes.css`) aufnehmen.
+- **Familienbezug und Farben.** Personenbezogene Widgets zeigen `<Avatar />` / `<AvatarStack />` und respektieren den Teilnehmerkreis (`builtInMembers.<id>`). Den gemeinsamen Stilakzent verwenden. Große Kennzahlen und Timer in die `--display`-Selektoren (`src/wally.css` und `src/themes.css`) aufnehmen.
 - **Vollständige Registrierung:** Bei neuen Widgets `WidgetType` & `DEFS` in `src/lib/dashboard.ts`, Renderer in `src/dashboard/widgets/index.tsx`, Vorschau in `src/dashboard/previewData.ts`, i18n-Einträge (`dashboard.widgets.<type>`) sowie echte Demo-Assertions in `src/lib/demoData.test.ts` aktualisieren.
 
 ---
 
 ## 7. Modulübergreifende Layout-, Höhen- & Überlauf-Richtlinien
+
+**Große Layouts.** Die [Tablet Design Patterns](DESIGN_SYSTEM.md#tablet-design-patterns) und der [freigegebene Tablet-Kopf](docs/design/tablet-kopf.png) sind verbindlich. Eine gemeinsame Leiste mit Avatar und Namen je Person verwenden. Keine einzelnen Pillenrahmen oder Avatar-Ringe. Bei Enge ins kompakte Menü wechseln. Die aktive Funktion als neutrales, erhabenes Segment darstellen. Die Hauptaktion behält den Stilakzent.
+
+**Smartphone.** Die [Mobile Design Patterns](DESIGN_SYSTEM.md#mobile-design-patterns) und der [Referenz-Screenshot](docs/design/mobile-navigation.png) sind für den Rahmen verbindlich. Den gemeinsamen Kopf mit Titel, gegebenenfalls aufklappbarer Avatar-Auswahl und Einstellungen in einer Zeile halten. Darunter bei mehreren Funktionen unterstrichene Tabs und rechts die lokale Hauptaktion. Unten eine feste, nicht scrollende Navigation mit Übersicht, Kalender, optionalem Android-Launcher, Wapp hinzufügen und Wapps. Beim aktiven Ziel Symbol und Text hervorheben. Die charakteristische Arbeitsfläche jeder Wapp erhalten. Änderungen am Rahmen mit den Mobilprüfungen in Abschnitt 9 der Designrichtlinie absichern.
+
+**Erster Blick am Wand-Tablet.** Kern und Hauptaktion bei typischer Belegung ohne Seitenscrollen zeigen. Die Größe des Hauptobjekts begrenzen. Freien Raum für lesbare Gliederung und hilfreichen Kontext nutzen. Gelegentliche Werkzeuge wie der Timer-Verlauf bleiben auf Abruf. Zeitliche Folgen dürfen bewusst horizontal navigierbar sein, mit erkennbarer Fortsetzung und Alternative zur Wischgeste.
 
 Die strengen Layout-Regeln des Dashboards (Höhe/Länge, Raster-Stabilität, saubere Grenzen) gelten **überall** in der gesamten App – also genauso im Wetter-Modul, Kalender, Einkaufsliste, To-dos, Stundenplan, Fotorahmen, Spielecke, Apps, Einstellungen und in jedem neuen Modul.
 
@@ -157,6 +169,8 @@ Die strengen Layout-Regeln des Dashboards (Höhe/Länge, Raster-Stabilität, sau
 ---
 
 ## 8. Weiche Animationen & Übergänge
+
+Direkt bewegte Objekte folgen dem Finger unmittelbar. Große Objekte wie Tonnen können nach dem Loslassen bewusst langsamer einrasten. Bei reduzierter Bewegung entfällt die Nachlaufanimation.
 
 HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtbaren Zustandswechsel und Übergänge müssen weich animiert sein (kein hartes Aufpoppen oder abruptes Wegspringen).
 
@@ -188,6 +202,8 @@ HomeWally soll sich ruhig, hochwertig und flüssig anfühlen – **alle** sichtb
 ---
 
 ## 10. Allgemeine Projekt-Standards
+
+Jede als Einstieg wählbare Funktion muss die Hauptaufgabe sofort erkennbar machen. Kurze Werkzeuge und überschaubare Objektverwaltung in einer Dialogebene halten. Längere eigenständige Arbeitsabläufe erhalten eine eigene Ansicht. Inhalte in der Wapp pflegen, dauerhaftes Verhalten in den Einstellungen konfigurieren.
 
 - **Audio-Feedback:** Bei passenden Nutzeraktionen (z. B. Abhaken, Anlegen, Löschen) konsistent `src/lib/sounds.ts` anbinden (respektiert Stummschaltung und Ruhezeit).
 - **Modulare Wapp-Funktionen (Basis vs. Erweitert), modulare Einstellungen & Sortierung statt Default-View (Pflicht-Designmuster):**
@@ -241,7 +257,7 @@ HomeWally ist ein sichtbares Wand-Tablet-Dashboard – jede neue Wapp, Unteransi
   - **Visuell zuerst erfassbar:** Klare Hierarchie, aussagekräftige Icons/Embleme, dezente Farbcodierung (`color-mix(...)` auf Design-Tokens), taktile Karten mit Akzentbalken, Fortschrittsringe/-balken, SVG-Charts/Heatmaps, Kalenderblätter oder illustrierte Schnell-Kacheln.
   - **Aus Armeslänge intuitiv:** Status, Typ, Dringlichkeit, Fortschritt und Kategorien auf einen Blick (am Wand-Tablet auch für Kinder und ältere Familienmitglieder) erkennbar machen – Text unterstützt das Bild, ersetzt es nicht. Wo sinnvoll, sollen Nutzer aus einem kuratierten Icon-/Farb-Pack das passende Symbol selbst zuordnen können (mit intelligentem, automatischem Standard-Symbol als Fallback).
   - **Wapps-Store-Cover-Bild (Pflicht für jede Wapp):** Jede neue Built-in-Wapp **muss** ein eigenes, hochwertiges 3:2-Cover-Bild unter `wapps/_covers/<id>.jpg` (typisch 380×252 px, sauber komprimiertes JPEG im Stil der bestehenden Cover, automatisch abgesichert durch `src/wapps/catalog.test.ts`) besitzen – niemals fehlende oder Platzhalter-Grafiken. Externe `.wapp`-Pakete definieren ebenfalls ein aussagekräftiges Icon bzw. Vorschau-Cover für den Store.
-  - **Customizing, Individualisierung & liebevolle Spielereien (HomeWally-DNA):** HomeWally lebt ausdrücklich von durchdachten, vermeintlich „unnützen“ Detail-Spielereien, die ein hohes Maß an Individualisierung, Wiedererkennung und Freude am Wand-Tablet schaffen (z. B. der **Tonnen-Designer** im Müllkalender für komplett farbige vs. schwarze Tonnen mit farbigem Deckel, der **Tabletten- & Kapsel-Designer** bei Medikamenten mit Form/Struktur/Zweifarbigkeit, individuelle Avatar-Packs, Spiel-Themes, eigene Akzentfarben). Solche visuellen Personalisierungs-Extras sind aktiv erwünscht – immer **optional mit sofort gut aussehendem Standard**, abwärtskompatibel im Backup und sauber in alle Designs integriert.
+  - **Customizing, Individualisierung & liebevolle Spielereien (HomeWally-DNA):** HomeWally lebt ausdrücklich von durchdachten, vermeintlich „unnützen“ Detail-Spielereien, die ein hohes Maß an Individualisierung, Wiedererkennung und Freude am Wand-Tablet schaffen (z. B. der **Tonnen-Designer** im Müllkalender für komplett farbige vs. schwarze Tonnen mit farbigem Deckel, der **Tabletten- & Kapsel-Designer** bei Medikamenten mit Form/Struktur/Zweifarbigkeit, individuelle Avatar-Packs, Spiel-Themes, ein globaler Stilakzent nach Nutzerwahl). Solche visuellen Personalisierungs-Extras sind aktiv erwünscht – immer **optional mit sofort gut aussehendem Standard**, abwärtskompatibel im Backup und sauber in alle Designs integriert.
   - Moderne, ruhige UI-Techniken (CSS Grid/Subgrid, Container-Anpassung, `color-mix`, SVG-Grafiken, sanfte Hover-/Active-Zustände) nutzen und konsequent über alle Designs sowie Hell-/Dunkelmodus absichern.
 - **Personen-Darstellung & Avatare (ausnahmslos Pflicht):**
   - **Immer Avatare verwenden:** Überall dort, wo Familienmitglieder oder Personen vorkommen (Karten, Listen, Banner, Zuordnungen, Badges, Dialoge, Filter), **muss** `<Avatar />` / `<AvatarStack />` aus `src/components/Avatar.tsx` (inkl. Personenfarbe) verwendet werden – niemals nur nackte Namen oder anonyme Punkte.
