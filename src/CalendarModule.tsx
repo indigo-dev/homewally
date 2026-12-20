@@ -154,7 +154,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         setDate(anchorForView(v, d, settings.weekStartsOn));
       });
     },
-    [settings.weekStartsOn],
+    [settings.weekStartsOn, setView],
   );
 
   const visible = useMemo(
@@ -190,7 +190,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         }
       }
     },
-    [settings.multiDays, updateSettings],
+    [settings.multiDays, updateSettings, setView],
   );
 
   // is today currently visible on screen?
