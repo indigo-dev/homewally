@@ -31,7 +31,7 @@ import { ViewTabs } from '../components/ViewTabs';
 import { GlyphIcon } from '../components/Icon';
 import { PageEditor } from './PageEditor';
 import { usePersisted } from '../lib/persisted';
-import { useWeatherSettings } from '../lib/weather';
+import { setActivePlace, useWeatherSettings } from '../lib/weather';
 import { onDashboardPageRequest, onDashboardScreenRequest } from '../lib/dashboardNav';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal } from '../components/Modal';
@@ -465,6 +465,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       return;
     }
     const mod = widgetDef(w.type).module;
+    if (mod === 'weather' && places[0]) setActivePlace(places[0].id);
     if (mod) openModule(mod);
   };
 
@@ -684,7 +685,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                   onKeyDown={(e) => {
                     if (!target || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
                     e.preventDefault();
-                    if (!e.repeat) openModule(target);
+                    if (!e.repeat) onClick(w)();
                   }}
                   onContextMenu={(e) => e.preventDefault()}
                 >

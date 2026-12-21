@@ -132,24 +132,267 @@
     text-transform: uppercase;
     color: var(--muted);
   }
+  .wx-place-picker {
+    display: none;
+  }
+  .wx-freshness {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 2px 6px;
+  }
+  .wx-stamp-ok:before {
+    content: '· ';
+  }
+  .wx-stamp {
+    margin-left: auto;
+    max-width: 40%;
+    white-space: normal;
+    text-align: right;
+  }
+  .wx-refresh {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .wx-pill {
+    max-width: 100%;
+  }
+  .wx-pill-name,
+  .wx-place-picker > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wx-pills {
+    flex: 0 1 auto;
+  }
+  .wx-pill-add {
+    flex: none;
+  }
+  .wx-pill .ui-icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .wx-place-list {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wx-place-list button {
+    min-height: 48px;
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    text-align: left;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .wx-place-list small {
+    display: block;
+    color: var(--muted);
+  }
+  .wx-place-list button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--accent) 15%, var(--sheet, var(--surface)));
+    color: var(--text);
+  }
+  .wx-places .btn,
+  .wx-places .wx-place-name,
+  .wx-hits button,
+  .wx-sheet .btn {
+    min-height: 44px;
+  }
+  .wx-places .wx-place-name {
+    overflow-wrap: anywhere;
+  }
+  .wx-scroll {
+    gap: 10px;
+    padding-bottom: 8px;
+  }
   .wx-board {
     --tl-line: var(--accent);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'now' 'week' 'tl' 'tiles';
+    grid-template-rows: auto auto auto auto;
     gap: 12px;
   }
+  .wx-board > .wx-now {
+    grid-area: now;
+  }
+  .wx-board > .wx-tl {
+    grid-area: tl;
+  }
+  .wx-board > .wx-week {
+    grid-area: week;
+  }
   .wx-tiles {
+    grid-area: tiles;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
-  @container wx (min-width: 640px) {
+  .wx-now-temp {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .wx-step,
+  .wx-now-reset {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 999px;
+  }
+  .wx-step {
+    background: var(--surface-2);
+  }
+  .wx-step:disabled {
+    opacity: 0.38;
+  }
+  .wx-step .ui-icon,
+  .wx-summary .ui-icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  .wx-now-reset {
+    margin-left: 8px;
+    padding: 0 8px;
+    vertical-align: middle;
+    line-height: 1.2;
+    font-family: inherit;
+    font-weight: 650;
+    letter-spacing: normal;
+    font-size: 0.86rem;
+  }
+  .wx-board .wx-alert-chip {
+    min-height: 44px;
+    max-width: 100%;
+  }
+  .wx-board .wx-tl {
+    padding-top: 6px;
+  }
+  .wx-board .wx-tl-grid {
+    grid-template-columns: repeat(var(--n), minmax(44px, 1fr));
+    min-height: 206px;
+  }
+  .wx-board .wx-tl-col {
+    grid-template-rows: 16px 30px minmax(60px, 1fr) 34px 13px 16px;
+  }
+  .wx-board .wx-tl-head {
+    align-items: center;
+    padding: 0 8px 2px 16px;
+    min-height: 44px;
+    gap: 6px;
+  }
+  .wx-tl-steps {
+    display: flex;
+    flex: none;
+    gap: 4px;
+  }
+  .wx-tl-steps .wx-step {
+    background: none;
+  }
+  .wx-tl-hint {
+    margin-left: auto;
+  }
+  .wx-days {
+    display: contents;
+  }
+  .wx-board .wx-week {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+    min-width: 0;
+  }
+  .wx-board .wx-days {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 4px;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 8px) / 3);
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+  }
+  .wx-board .wx-wd {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: 'name name' 'symbol symbol' 'min max' 'rain rain';
+    justify-items: center;
+    gap: 2px;
+    padding: 6px 2px;
+    scroll-snap-align: start;
+  }
+  .wx-board .wx-wd-name {
+    grid-area: name;
+    font-size: 0.84rem;
+  }
+  .wx-board .wx-wd-icon {
+    grid-area: symbol;
+    width: 26px;
+    height: 26px;
+  }
+  .wx-board .wx-wd-min {
+    grid-area: min;
+    justify-self: end;
+    padding-right: 3px;
+  }
+  .wx-board .wx-wd-max {
+    grid-area: max;
+    justify-self: start;
+    padding-left: 3px;
+  }
+  .wx-board .wx-wd-rain {
+    grid-area: rain;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-direction: row;
+    font-size: 0.77rem;
+    min-height: 1.2em;
+  }
+  .wx-board .wx-wd-name small,
+  .wx-board .wx-wd-bar,
+  .wx-board .wx-wd-rain small {
+    display: none;
+  }
+  .wx-board .wx-wd + .wx-wd:not(.on) {
+    box-shadow: none;
+  }
+  .wx-day-steps {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+  }
+  .wx-board :is(.wx-wd, .wx-tl-col):focus-visible {
+    outline-offset: -3px;
+  }
+  @container wx (min-width:620px) {
+    .wx-board .wx-days {
+      grid-auto-columns: minmax(0, 1fr);
+    }
     .wx-tiles {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
-  /* tablet portrait: the now card uses its width – sky on the left, the next two hours on the right */
-  @container wx (min-width: 640px) and (max-width: 999.98px) {
+  @container wx (min-width:560px) and (max-width:799.98px) {
+    .wx-board .wx-now-icon {
+      font-size: 4.7rem;
+    }
+    .wx-board .wx-now-temp {
+      font-size: 3.6rem;
+    }
+    .wx-board .wx-nc-text {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
     .wx-board > .wx-now {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
@@ -160,46 +403,224 @@
       margin-top: 0;
     }
     .wx-board .wx-now-alerts {
-      grid-column: 1 / -1;
+      grid-column: 1/-1;
     }
   }
-  @container wx (min-width: 1000px) {
-    /* landscape: the board fills the screen. The tiles get what is left below the top row, but at most
-       two rows of square tiles (like the dashboard); on a tall screen the rest goes to the top row, where
-       the now card and the hour chart can use it. --tile is the width of one tile (3 of them in 2 of the
-       3 columns). */
+  @container wx (min-width:800px) {
     .wx-board {
-      --tile: calc(((100cqw - 28px) * 2 / 3 - 12px) / 3);
-      /* fill the viewport when there is spare room, but always grow to fit the content so the
-         bottom tiles never overlap the credit line and the 7-day card never clips its rows */
       flex: 1 0 auto;
-      min-height: 560px;
-      grid-template-columns: minmax(300px, 4fr) minmax(0, 4fr) minmax(0, 4fr);
-      /* neither row may collapse below its content; on tall screens the tiles cap at two square rows */
-      grid-template-rows: minmax(max-content, 1fr) minmax(max-content, calc(2 * var(--tile) + 12px));
-      grid-template-areas:
-        'now tl tl'
-        'tiles tiles week';
+      grid-template-columns: minmax(310px, 1fr) minmax(0, 2fr);
+      grid-template-areas: 'now tl' 'week week' 'tiles tiles';
+      grid-template-rows: auto auto 1fr;
+      gap: 14px;
     }
-    .wx-wd {
-      min-height: 0;
-    }
-    .wx-now {
-      grid-area: now;
-    }
-    /* a taller now card: the sky in the middle, the next two hours at the bottom */
-    .wx-now > .wx-now-main {
+    .wx-board .wx-now-main {
       flex: 1;
     }
-    .wx-tl {
-      grid-area: tl;
+    .wx-board .wx-week {
+      padding: 8px;
     }
+    .wx-board .wx-wd {
+      gap: 3px;
+      padding: 10px 6px;
+    }
+    .wx-board .wx-wd-name {
+      font-size: 1rem;
+    }
+    .wx-board .wx-wd-icon {
+      width: 38px;
+      height: 38px;
+    }
+    .wx-board .wx-wd-rain small {
+      display: inline;
+      font-size: 0.75rem;
+    }
+  }
+  @container wx (min-width:1000px) {
     .wx-tiles {
-      grid-area: tiles;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
     }
-    .wx-week {
-      grid-area: week;
+  }
+  @container wx (max-width:559.98px) {
+    .wx-board .wx-now {
+      padding: 16px;
+      gap: 12px;
+    }
+    .wx-board .wx-nc {
+      margin-top: 0;
+      padding: 10px;
+    }
+    .wx-board .wx-now-temp {
+      font-size: 3.1rem;
+    }
+    .wx-board .wx-now-icon {
+      width: 64px;
+      height: 64px;
+    }
+    .wx-board .wx-now-sub {
+      font-size: 0.8rem;
+    }
+    .wx-board .wx-nc-bars {
+      height: 20px;
+    }
+    .wx-board .wx-tl-hint {
+      display: none;
+    }
+  }
+  @media (max-height: 760px) {
+    @container wx (max-width:559.98px) {
+      .wx-board {
+        gap: 8px;
+      }
+      .wx-board .wx-now {
+        padding: 12px;
+        gap: 6px;
+      }
+      .wx-board .wx-nc-bars {
+        height: 12px;
+      }
+      .wx-board .wx-now-temp {
+        font-size: 2.5rem;
+      }
+      .wx-board .wx-wd {
+        padding-block: 3px;
+      }
+      .wx-board .wx-now-main {
+        padding: 0;
+      }
+      .wx-board .wx-nc {
+        padding-block: 6px;
+      }
+      .wx-board .wx-now-text {
+        margin-top: 4px;
+      }
+      .wx-board .wx-tl {
+        padding-block: 0 6px;
+      }
+      .wx-board .wx-tl-grid {
+        min-height: 178px;
+      }
+      .wx-board .wx-tl-col {
+        grid-template-rows: 16px 26px minmax(48px, 1fr) 26px 13px 16px;
+      }
+      .wx-board .wx-tl-curve {
+        top: 56px;
+        height: calc(100% - 129px);
+      }
+    }
+  }
+  .wx-detail {
+    width: min(460px, 100%);
+    background: var(--sheet, var(--surface));
+    padding: 12px;
+  }
+  .wx-detail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline-start: 14px;
+  }
+  .wx-detail-head .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .wx-detail .wx-tile {
+    box-shadow: none;
+    background: none;
+    border: none;
+    gap: 14px;
+  }
+  .wx-detail .wx-tile-head h3 {
+    font-size: 1rem;
+    white-space: normal;
+  }
+  .wx-detail .wx-mini-bars {
+    min-height: 88px;
+  }
+  .wx-detail,
+  .wx-alert-sheet {
+    --lvl-1: #3ba55c;
+    --lvl-2: #e0a800;
+    --lvl-3: #ec6a1c;
+    --lvl-4: #c3304f;
+    --rain: #3b82f6;
+  }
+  .wx-alert-sheet {
+    background: var(--sheet, var(--surface));
+  }
+  .wx-summary .wx-tile-head {
+    width: 100%;
+    margin: 0;
+    gap: 5px;
+  }
+  .wx-summary-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.71rem;
+    font-weight: 800;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .wx-summary .wx-big {
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+  .wx-summary-note {
+    font-size: 0.86rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .wx-summary-chart {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 56px;
+    margin-top: auto;
+  }
+  .wx-summary-chart .wx-mini-bars {
+    height: 100%;
+    min-height: 0;
+    gap: 4px;
+  }
+  .wx-summary-chart :is(.wx-meter, .wx-sun-bar, .wx-uvbar, .wx-aqi-bar) {
+    width: 100%;
+    height: 9px;
+    margin: 0;
+  }
+  .wx-board .wx-summary {
+    align-items: stretch;
+    justify-content: center;
+    text-align: left;
+    gap: 8px;
+    padding: 16px 12px;
+    min-height: 165px;
+    min-width: 0;
+  }
+  .wx-board .wx-summary-chart {
+    margin-top: 0;
+  }
+  @media (hover: hover) {
+    .wx-board .wx-summary:hover,
+    .wx-step:enabled:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    }
+    .wx-now-reset:hover {
+      background: color-mix(in srgb, currentColor 16%, transparent);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wx-board .wx-summary,
+    .wx-step,
+    .wx-wd,
+    .wx-now-reset,
+    .wx-pill {
+      transition:
+        background 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
     }
   }
   .wx-tl,
@@ -1307,7 +1728,7 @@
     gap: 6px;
   }
   .wx-place-tools .btn {
-    min-height: 38px;
+    min-height: 44px;
     padding: 0 12px;
     font-size: 0.85rem;
   }
@@ -1374,32 +1795,32 @@
     padding-left: 1.3em;
   }
 
-  @container wx (max-width: 400px) {
-    .wx-tiles {
-      grid-template-columns: 1fr;
-    }
-    .wx-wd {
-      grid-template-columns: minmax(3.8em, 1fr) 1.9rem minmax(2.4em, 0.7fr) 2.2em minmax(28px, 1.1fr) 2.2em;
-      gap: 4px;
-      padding: 2px 6px;
-      font-size: 0.88rem;
-    }
-  }
   @media (max-width: 760px) {
-    .wx-top {
-      flex-wrap: wrap;
+    .wx-pills,
+    .wx-pill-add {
+      display: none;
+    }
+    .wx-place-picker {
+      display: flex;
+      flex: 0 1 auto;
+      min-width: 0;
+      min-height: 44px;
     }
     .wx-stamp {
-      order: -1;
-      width: 100%;
-      justify-content: space-between;
+      max-width: 62%;
+      font-size: 0.74rem;
+      white-space: normal;
+    }
+    .wx-freshness {
+      flex-direction: column;
+    }
+    .wx-stamp-ok:before {
+      content: none;
+    }
+    .wx-places .wx-place-tools {
       flex-wrap: wrap;
     }
-    .wx-week {
-      padding: 4px 10px;
-    }
   }
-
   /* ---------------------------------------------------------------- Wetter im Kalender */
   .wx-chip {
     position: relative;

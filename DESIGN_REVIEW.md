@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Nächster gemeinsamer Schritt** · 02 Wetter · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
+**Nächster gemeinsamer Schritt** · [03 To-dos](#reihenfolge-und-fortschritt) · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand nach der WG-Tafel** · Vier Bereiche sind umgesetzt und im Browser nachgeprüft. Bei 24 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
+**Stand nach Wetter** · Fünf Bereiche sind umgesetzt und im Browser nachgeprüft. Bei 23 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
 
 ### Erledigt
 
@@ -17,12 +17,12 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **15 · [Medikamente](#15-medikamente).** M1–M4 umgesetzt. Teilnehmerkreis, Doppeltipp, Zuordnung und Auswertung geprüft. Tageskassette nach Person gruppiert, Plan und Vorrat zusammengeführt, Verlauf in den Dialog verlegt (`976817d`, `ccd4db0`).
 - [x] **01 · [Dashboard](#01-dashboard).** D1–D3 umgesetzt. Widget-Inhalte im Editor gesperrt, Medikamentenfächer, WG-Zettel, Timer und To-dos überarbeitet. Seitenverwaltung, Verschieben, Neustart und Sicherung geprüft (`976817d`, `ba75bbe`).
 - [x] **01 · [Feste Tablet-Matrix](#sichtbare-widgets-beim-formatwechsel).** Quer- und Hochformat mit eigenen Positionen je Rastergröße umgesetzt. Überzählige Widgets bleiben auf weiteren Bildschirmen derselben Seite erreichbar. Getrennte Anordnungen nach Drehen und Neuladen geprüft.
-
-- [x] **13 · [WG](#nachprüfung-der-wg-tafel).** W1–W5 umgesetzt. Statuswahl, gemeinsame Zettel, Vorräte, Abmachungen, Rückgängig und Widget mit unterschiedlicher Belegung geprüft.
+- [x] **13 · [WG](#nachprüfung-der-wg-tafel).** W1–W5 umgesetzt. Statuswahl, gemeinsame Zettel, Vorräte, Abmachungen, Rückgängig und Widget mit unterschiedlicher Belegung geprüft (`70588a8`).
+- [x] **02 · [Wetter](#nachprüfung-wetter).** WX1–WX6 umgesetzt. Datenstand, Tageswechsel, Ortswahl, Stundenkurve, Detaildialoge und Widgets auf Tablet und Smartphone geprüft.
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **Phase 1 fortsetzen.** Nach der WG folgen Wetter, To-dos, Müll, Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Bei To-dos die Zettelpositionen nach Formatwechsel einbeziehen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
+- [ ] **Phase 1 fortsetzen.** Als Nächstes folgen To-dos, Müll, Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Bei To-dos die Zettelpositionen nach Formatwechsel einbeziehen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
 
@@ -66,7 +66,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | | **1 · Grundlagen und Referenzen** | | |
 | 00 | [Globaler Rahmen](#00-globaler-rahmen) | Navigation, Kopf, Personen, Tabs, Aktionen und Abstände | Nachprüfung · Browser bestanden, Gerät offen |
 | 01 | [Dashboard](#01-dashboard) | Informationshierarchie, Widgets und feste Tablet-Matrix | Nachprüfung · Browser bestanden, Gerät offen |
-| 02 | Wetter | Bewährter Charakter und Informationsdichte | Offen |
+| 02 | [Wetter](#02-wetter) | Bewährter Charakter und Informationsdichte | [WX1–WX6 umgesetzt und nachgeprüft](#nachprüfung-wetter) |
 | 03 | To-dos | Bewegliche Zettel, Zuständigkeiten und Übersicht | Offen |
 | 04 | Müll | Plastische Tonnen, Wischen und Terminübersicht | Offen |
 | 05 | Timer | Direkte Zeitwahl, laufende Timer und Verlauf auf Abruf | Offen |
@@ -365,3 +365,65 @@ Vorläufige Einzelnoten von 1 bis 5. Die Befunde zur Protokollierung und zum Tei
 | Ästhetik | 4 · ruhige Komposition | 4 · klare Fachformen und Objekte | 3 · viele parallele Symbole und Kreuze |
 
 **Übergreifend.** Neben der jeweiligen Wapp immer den Weg aus dem Widget, den Bearbeitungsmodus und die Rückkehr prüfen. Innenflächen separat auf Überlauf testen. Beim nächsten Durchgang sind dieselben Fälle für Teilnehmerwechsel, Doppeltipp, Tastatur, lange Namen, leere Daten und 360 px die Abnahmekriterien.
+
+## 02 Wetter
+
+**Ziel.** Beim Vorbeigehen erkennen, ob es gleich regnet. Für einen Ausflug morgen mit wenigen Handgriffen den Nachmittag prüfen. Der Ort und der Zeitpunkt müssen bei jedem Schritt eindeutig sein.
+
+**Ausgangslage auf `70588a8`.** Gleiche fiktive Berliner Wetterlage am 10. Juni um 11:30 Uhr. Wally hell auf [1280 × 800](docs/design/weather/normal1280.png) und [390 × 844](docs/design/weather/normal390.png). Kein Abruf echter Standort- oder Wetterdaten.
+
+<a href="docs/design/weather/normal1280.png"><img src="docs/design/weather/normal1280.png" width="72%" alt="Aktuelle Wetterkarte und Stundenkurve über sechs Detailkarten und der teilweise sichtbaren Wochenliste"></a>
+<a href="docs/design/weather/normal390.png"><img src="docs/design/weather/normal390.png" width="21%" alt="Mobil sind Wetter und Stunden sichtbar, die Woche liegt unter allen sechs Detailkarten"></a>
+
+**Beibehalten.** Himmelsfarbe, Wettersymbol, Temperatur und der Satz zum nächsten Regen beantworten die erste Frage sofort. Die Balken zeigen, wann der Regen einsetzt und wie lange er voraussichtlich bleibt. Die Kurve stellt Temperatur, Regen und Wind für dieselbe Stunde gegenüber. Auf breiten Geräten erlaubt die Ortsleiste einen schnellen Vergleich. Das [Hauptwidget in vier Größen](docs/design/weather/widget.png) greift diese Darstellung gut auf.
+
+### Befunde und Prioritäten
+
+| Befund | Empfehlung und Nachprüfung |
+| --- | --- |
+| **WX1 · Datenstand, hohe Priorität.** Wenn alle gespeicherten Tage abgelaufen sind, erscheint beim Öffnen eine [technische Fehlerseite](docs/design/weather/expired390.png). In [Forecast](src/weather/Forecast.tsx) wird vor der Prüfung auf einen vorhandenen Tag bereits `day.date` gelesen. Mit [Daten vom Vortag](docs/design/weather/old390.png) und fehlgeschlagener Aktualisierung steht dort „Stand 11:29 · offline · keine Warnungen“. | Alte Daten beim Einstieg abfangen, Aktualisierung ermöglichen. Datum und Alter sichtbar kennzeichnen. Ohne aktuelle Warnabfrage den Warnstatus als unbekannt ausweisen. In der [Ortssuche](src/weather/Places.tsx) einen [Netzfehler](docs/design/weather/search.png) von einer leeren Trefferliste unterscheiden. |
+| **WX2 · Tagesgrenze, hohe Priorität.** In der [24-Stunden-Kurve ab heute](docs/design/weather/late.png) liefert „Morgen, 01:00“ 2,5 mm und 75 % als Tageswerte. Über [Morgen → 01:00](docs/design/weather/tomorrow.png) stehen beim selben Zeitpunkt 0,0 mm und 10 %. Die Stundenwerte stimmen überein. | Tagesdaten und Kurven der Detailkarten vom Datum der gewählten Stunde ableiten. Die laufende 24-Stunden-Kurve beim Überschreiten von Mitternacht stehen lassen. Beide Wege müssen dieselben Werte ergeben. |
+| **WX3 · Ortskontext.** Ein Tipp auf das Heimatort-Widget „Berlin 21°“ öffnete den zuletzt gewählten Ort Hamburg mit 14°. Nach Neuladen mit sieben Orten lag der [aktive Ort](docs/design/weather/reload.png) auf dem 390-px-Display außerhalb des sichtbaren Bereichs. | Ein Wetterwidget öffnet den angezeigten Ort. Beim normalen Wapp-Aufruf bleibt der zuletzt gewählte Ort erhalten. Den aktiven Ort immer ins sichtbare Feld holen. |
+| **WX4 · Spezialwidgets.** Auf [1280 × 800](docs/design/weather/dashboard-detail1280.png) überschneiden sich im Windwidget Beschreibung und Verlauf. Bei Sonne wird der Sonnenuntergang abgeschnitten. Auf [390 × 844](docs/design/weather/dashboard-detail390.png) kollidieren weitere Beschriftungen. Das mittlere Wochenwidget trägt „7 Tage“, zeigt laut [Renderer](src/dashboard/widgets/WeatherCockpitWidgets.tsx) aber nur drei. | Bei 1 × 1 je ein Kernwert und eine passende Grafik, etwa Windrichtung mit Geschwindigkeit oder Sonnenlauf mit nächstem Ereignis. Im mittleren Wochenwidget „3 Tage“ oder „Ausblick“. Bei jeder Größe auf Überlappungen innerhalb der Kachel prüfen. |
+| **WX5 · Morgen planen.** Bei 390 px beginnt die Woche bei y = 2294 px. Nach [Tipp auf Morgen](docs/design/weather/afterday.png) bleibt die Woche im Blick, die geänderte Kurve liegt weit oberhalb. Bei 1280 × 800 sind nur vier Tage vollständig sichtbar, bei 1024 × 768 zunächst keiner. | Woche und Stunden zusammenführen. Aktueller Himmel bleibt ausdrücklich „Jetzt“. Auswahl von Tag und Stunde steuert die Detailwerte. „Jetzt“ bringt zum aktuellen Zeitpunkt zurück. |
+| **WX6 · Bedienung.** Stundenspalten sind 38 px breit, Warnungen 30 px hoch. In der Ortsverwaltung messen Ortsnamen 25–26 px und Aktionen 38 px in der Höhe. | Mindestens 44 × 44 px je Ziel. Horizontale Zeitachsen mit erkennbarer Fortsetzung, Pfeilen und Tastaturzugang. Aktive Auswahl auch beim Drehen sichtbar halten. |
+
+### Layoutprobe zur Diskussion
+
+<a href="docs/design/weather/demo1280.png"><img src="docs/design/weather/demo1280.png" width="72%" alt="Entwurf mit sieben Tagen unter der Stundenkurve und sechs kompakten Messwerten"></a>
+<a href="docs/design/weather/demo390.png"><img src="docs/design/weather/demo390.png" width="21%" alt="Entwurf mit Ortsmenü, Wetter, drei Tagen und Stundenkurve"></a>
+
+**Tablet.** Oben bleibt das bestehende Paar aus Wetterkarte und Stundenkurve. Darunter stehen sieben Tage nebeneinander und sechs kompakte Messwerte mit ihren eigenen Grafiken. Bei 1280 × 800 sank der zusätzliche vertikale Scrollweg von 258 auf 0 px. Für die kompakten Werte würde ein Tipp die ausführliche Darstellung mit Verlauf öffnen. Warnungen haben Vorrang, auch wenn dadurch gescrollt werden muss.
+
+**Smartphone.** Ortsmenü und Aktualität teilen sich eine Zeile. Zwischen Wetterkarte und Kurve liegen drei direkt wählbare Tage mit Pfeil zu den weiteren Tagen. So bleiben auch bei [360 × 740](docs/design/weather/demo360.png) alle drei Bereiche im Blick. Die sechs Detailkarten folgen darunter. Der Preis für die kürzere Ortszeile ist ein zusätzlicher Tipp zum Ortswechsel.
+
+Die Bilder zeigen die ursprüngliche statische Layoutprobe im lokalen Browser. Die [umgesetzte Version](#nachprüfung-wetter) folgt unten. Die Messwerte gelten für die gezeigten Beispieldaten ohne Warnungen.
+
+### Bewertung vor dem Umbau
+
+| Kriterium | Note | Begründung |
+| --- | --- | --- |
+| Orientierung | 4 | Aktuelles Wetter sofort lesbar, aktiver Ort bei langer Liste teils unsichtbar |
+| Fokus | 4 | Nächster Regen klar, Planung für morgen mobil weit entfernt |
+| Einfachheit | 3 | Alle Detailgrafiken liegen vor der mobilen Wochenwahl |
+| Eigenständigkeit | 5 | Wetterhimmel, Regenbalken und Temperaturkurve erklären die Wetterlage zusammen |
+| Konsistenz | 2 | Ort beim Widget-Einstieg und Tageswerte über Mitternacht weichen ab |
+| Raumnutzung | 3 | Tablet zeigt die Woche nur teilweise, Smartphone erfordert lange Wege |
+| Interaktion | 3 | Stunden direkt wählbar, kleine Ziele und Rückweg zur Kurve erschweren den Wechsel |
+| Ästhetik | 4 | Klare Hierarchie oben, zu dichte Spezialwidgets |
+
+**Prüfumfang.** Lokaler Edge-Build mit simulierten Daten und blockierten externen Aufrufen. 256 Geometrieprüfungen der Wapp über acht Formate von 360 × 740 bis 1440 × 900 einschließlich 844 × 390 und 768 × 1024, acht Stile, zwei Modi und zwei Belegungen (DE mit drei Orten, EN mit sieben langen Ortsnamen und drei Testwarnungen). Keine horizontale Überbreite der Arbeitsfläche. Auswahl von „Morgen, 15:00“ überstand den Formatwechsel. Umbenennen, Heimatort ändern, Löschen nach Bestätigung und Warnungsdialog mit Escape funktionierten. Widgets separat stichprobenartig im Browser geprüft. Offen bleiben echte Wetterdienste, GPS, andere Zeitzonen, vollständiger Tastaturdurchlauf und Android am Gerät.
+
+### Nachprüfung Wetter
+
+<a href="docs/design/weather/tablet.png"><img src="docs/design/weather/tablet.png" width="72%" alt="Wetter auf dem Tablet mit Stundenkurve, sieben Tagen und sechs kompakten Messwerten"></a>
+<a href="docs/design/weather/phone.png"><img src="docs/design/weather/phone.png" width="21%" alt="Wetter auf dem Smartphone mit Ortsmenü, drei Tagen und Stundenkurve"></a>
+
+- **WX1 · Verlässliche Angaben.** [Ältere Daten](docs/design/weather/cached.png) tragen Datum und Uhrzeit. Bei fehlender oder veralteter Warnabfrage bleibt der Warnstatus ausdrücklich ungewiss. Bei [abgelaufener Vorhersage](docs/design/weather/expired.png) bleiben Ortswahl und Aktualisierung erreichbar. Eine fehlgeschlagene Ortssuche lässt sich von einer Suche ohne Treffer unterscheiden.
+- **WX2 · Tageswechsel.** Bei „Morgen, 01:00“ ergeben die laufende 24-Stunden-Kurve und die direkte Tageswahl im Test beide 0 mm und 10 % für morgen. Die Kurve bleibt beim Überschreiten von Mitternacht stehen. „Jetzt“ bringt Auswahl und Zeitleiste zurück.
+- **WX3 · Ortswechsel.** Der normale Einstieg zeigt den zuletzt gewählten Ort. Alle neun Wetterwidgets führen zum Heimatort. Im Test öffneten Tipp und Eingabetaste Berlin, obwohl zuvor Hamburg ausgewählt war. Nach dem Drehen bleibt auch der siebte Ort erreichbar.
+- **WX4 · [Widgets](docs/design/weather/widgets.png).** Wind, Niederschlag, Luft, Sonne, UV und Luftqualität verwenden dieselben kompakten Grafiken wie die Wapp. Das mittlere Wochenwidget heißt „Ausblick“. Das große Wetterwidget zeigt nur vollständige Tageszeilen. Auf schmalen Flächen rücken Himmel und Vorhersage untereinander.
+- **WX5 · Vorhersage.** Auf 1280 × 800 und 1440 × 900 passen Wetterhimmel, Kurve, sieben Tage und sechs Werte in allen acht Stilen ohne vertikales Scrollen auf den Bildschirm, wenn keine Warnungen vorliegen. Bei 1024 × 768 bleiben die sieben Tage im Blick. Auf dem [kleinen Smartphone](docs/design/weather/phone360.png) stehen drei Tage vor der Kurve, weitere Tage sind horizontal erreichbar. Warnungen haben Vorrang. Die Messwerte darunter öffnen jeweils einen [Detaildialog](docs/design/weather/wind.png).
+- **WX6 · Bedienung.** Wischen, Pfeile und Tastatur bedienen die Zeitachsen. Die [Auswahl für morgen um 15 Uhr](docs/design/weather/selected.png) blieb beim Wechsel von 390 auf 1280 und zurück auf 360 px erhalten. Alle sechs Detaildialoge ließen sich bei 360 px öffnen und mit Escape schließen. Stunden, Warnungen und Ortsaktionen haben mindestens 44 px große Touch-Ziele.
+
+**Prüfumfang.** Lokaler Edge-Build mit simulierten Daten. Je 256 Kombinationen für die Wapp, die Spezialwidgets und das Hauptwidget über acht Formate, acht Stile, zwei Modi und zwei Testbelegungen in Deutsch und Englisch. Die dauerhafte UI-Prüfung deckt auch die Tageswahl, den Winddialog und die Rückkehr zu „Jetzt“ ab. Echte Wetterdienste, GPS, abweichende Ortszeitzonen und die Bedienung am Android-Gerät bleiben für die Geräteabnahme offen.

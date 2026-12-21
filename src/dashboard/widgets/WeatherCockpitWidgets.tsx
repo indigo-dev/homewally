@@ -1,9 +1,10 @@
 import '../../weather/weather.css';
-import { dayKey } from '../../lib/dates';
-import { useHomeWeather, type WeatherData } from '../../lib/weather';
+import { useMemo } from 'react';
+import { WeatherSummary } from '../../weather/WeatherSummary';
+import { forecastWindow, localIso, weatherIsStale, useHomeWeather, type WeatherData } from '../../lib/weather';
 import { useMinute } from '../../lib/clock';
 import { t } from '../../i18n';
-import { AirTile, PrecipTile, QualityTile, SunTile, Timeline, UvTile, Week, WindTile } from '../../weather/WeatherTiles';
+import { Timeline, Week } from '../../weather/WeatherTiles';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
 
 type CockpitKind = 'wind' | 'precip' | 'air' | 'sun' | 'uv' | 'quality' | 'hourly' | 'week';
@@ -60,6 +61,8 @@ function CockpitView({
   error: string | null;
   openWeather: () => void;
 }) {
+  const hourKey = localIso(now).slice(0, 13);
+  const window = useMemo(() => data && forecastWindow(data, hourKey), [data, hourKey]);
   if (!hasPlace) {
     return (
       <Empty action={t('dashboard.setPlace')} onAction={openWeather}>
@@ -69,20 +72,13 @@ function CockpitView({
   }
   if (!data) return <Empty>{error ?? t('dashboard.weatherLoading')}</Empty>;
 
-  const today = dayKey(now);
-  const days = data.days.filter((d) => d.date >= today).slice(0, 7);
-  const day = days[0] ?? data.days[0];
-  const hourKey = `${today}T${String(now.getHours()).padStart(2, '0')}`;
-  const startIdx = Math.max(
-    0,
-    data.hours.findIndex((h) => h.time.startsWith(hourKey)),
-  );
-  const hour = data.hours[startIdx] ?? data.hours[0];
-  if (!day || !hour) return <Empty>{t('dashboard.weatherLoading')}</Empty>;
-
+  if (!window) return <Empty>{t('weather.expired')}</Empty>;
+  if (error || weatherIsStale(data, now)) return <Empty>{t('weather.stale')}</Empty>;
+  const { days, day, hour, dayHours } = window;
+  const today = day.date;
   if (kind === 'hourly') {
     const count = size === 'm' ? 8 : size === 'l' ? 12 : 16;
-    const hours = data.hours.slice(startIdx, startIdx + count);
+    const hours = window.hours.slice(0, count);
     return (
       <div className={`dw-wxc dw-wxc-hourly ${size}`}>
         <Head icon="⛅" iconName="weather" title={t('weather.hourly')} />
@@ -105,22 +101,15 @@ function CockpitView({
     const visible = size === 'm' ? days.slice(0, 3) : days;
     return (
       <div className={`dw-wxc dw-wxc-week ${size}`}>
-        <Head icon="⛅" iconName="weather" title={t('weather.sevenDays')} />
+        <Head icon="⛅" iconName="weather" title={t(visible.length === 7 ? 'weather.sevenDays' : 'weather.outlook')} />
         <Week days={visible} today={today} interactive={false} showHead={false} />
       </div>
     );
   }
 
-  const dayHours = data.hours.filter((h) => h.time.startsWith(day.date));
-
   return (
     <div className={`dw-wxc dw-wxc-tile dw-wxc-${kind}`}>
-      {kind === 'wind' && <WindTile hour={hour} day={day} hours={dayHours} />}
-      {kind === 'precip' && <PrecipTile hour={hour} day={day} hours={dayHours} />}
-      {kind === 'air' && <AirTile hour={hour} data={data} />}
-      {kind === 'sun' && <SunTile day={day} at={now} />}
-      {kind === 'uv' && <UvTile hour={hour} day={day} data={data} />}
-      {kind === 'quality' && <QualityTile data={data} hour={hour} day={day} today={today} />}
+      <WeatherSummary kind={kind} data={data} hour={hour} day={day} hours={dayHours} at={now} />
     </div>
   );
 }

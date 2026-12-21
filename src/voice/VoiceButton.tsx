@@ -1,3 +1,4 @@
+import { requestWeatherDetail } from '../lib/weatherNav';
 import { pilotItem } from '../lib/familyShopping';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
@@ -326,6 +327,7 @@ export function VoiceButton({
       } else {
         const who = resolveShowMembers(members, cmd);
         if (module === 'meds' && cmd.show.medView) requestMedView(cmd.show.medView);
+        if (module === 'weather' && cmd.show.weatherView) requestWeatherDetail(cmd.show.weatherView);
         if (module === 'flatshare' && cmd.show.flatshareView) requestFlatshareView(cmd.show.flatshareView);
         // "Stundenplan von Jan": update person filter and explicitly target TimetableModule (never overwrite global filter for games)
         if (module !== 'games' && who.length) selectMembers(who.map((m) => m.id));

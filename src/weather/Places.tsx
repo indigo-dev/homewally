@@ -37,9 +37,20 @@ export function PlacesManager({ onAdded }: { onAdded?: () => void }) {
   );
 }
 
-export function PlacesSheet({ onClose }: { onClose: () => void }) {
+export function PlacesSheet({ onClose, picking = false }: { onClose: () => void; picking?: boolean }) {
+  const { places, activeId } = useWeatherSettings();
+  const [list, setList] = useState(picking);
   return (
-    <Modal onClose={onClose} layerClass="wx-sheet-backdrop" label={t('weather.places')}>
+    <Modal
+      onBack={() => {
+        if (!picking || list) return false;
+        setList(true);
+        return true;
+      }}
+      onClose={onClose}
+      layerClass="wx-sheet-backdrop"
+      label={t('weather.places')}
+    >
       <div className="wx-sheet">
         <div className="wx-sheet-head">
           <h2>{t('weather.places')}</h2>
@@ -47,7 +58,30 @@ export function PlacesSheet({ onClose }: { onClose: () => void }) {
             {t('common.done')}
           </button>
         </div>
-        <PlacesManager onAdded={onClose} />
+        {list ? (
+          <div className="wx-place-list">
+            {places.map((p, i) => (
+              <button
+                type="button"
+                key={p.id}
+                aria-pressed={p.id === (activeId ?? places[0]?.id)}
+                onClick={() => {
+                  setActivePlace(p.id);
+                  onClose();
+                }}
+              >
+                {i === 0 && <span aria-label={t('weather.home')}>🏠 </span>}
+                {p.name}
+                {p.region && <small>{p.region}</small>}
+              </button>
+            ))}
+            <button type="button" className="btn" onClick={() => setList(false)}>
+              {t('weather.managePlaces')}
+            </button>
+          </div>
+        ) : (
+          <PlacesManager onAdded={onClose} />
+        )}
       </div>
     </Modal>
   );
@@ -106,7 +140,7 @@ function PlaceRow({ place, home, active }: { place: Place; home: boolean; active
 
 export function AddPlace({ first = false, onAdded }: { first?: boolean; onAdded?: () => void }) {
   const [query, setQuery] = useState('');
-  const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [hits, setHits] = useState<SearchHit[] | 'error' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; help?: string[]; canOpenSettings?: boolean } | null>(null);
 
@@ -117,8 +151,12 @@ export function AddPlace({ first = false, onAdded }: { first?: boolean; onAdded?
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => {
       searchPlaces(q, ctrl.signal)
-        .then((h) => setHits(h))
-        .catch((e) => e.name !== 'AbortError' && setHits([]));
+        .then((h) => {
+          if (!ctrl.signal.aborted) setHits(h);
+        })
+        .catch(() => {
+          if (!ctrl.signal.aborted) setHits('error');
+        });
     }, 300);
     return () => {
       window.clearTimeout(timer);
@@ -182,25 +220,35 @@ export function AddPlace({ first = false, onAdded }: { first?: boolean; onAdded?
         type="search"
         placeholder={t('weather.search')}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setHits(null);
+          setQuery(e.target.value);
+        }}
         enterKeyHint="search"
         autoComplete="off"
         aria-label={t('weather.searchLabel')}
       />
-      {hits && query.trim().length >= 2 && (
-        <ul className="wx-hits">
-          {hits.length === 0 && (
-            <li className="muted wx-nohit">{/^\d+$/.test(query.trim()) ? t('weather.postcode') : t('weather.noHit')}</li>
-          )}
-          {hits.map((h) => (
-            <li key={`${h.lat},${h.lon}`}>
-              <button onClick={() => pick(h)}>
-                {h.name}
-                {h.region && <small>{h.region}</small>}
-              </button>
-            </li>
-          ))}
-        </ul>
+      {hits === 'error' ? (
+        <p className="wx-error" role="alert">
+          {t('weather.searchFailed')}
+        </p>
+      ) : (
+        hits &&
+        query.trim().length >= 2 && (
+          <ul className="wx-hits">
+            {hits.length === 0 && (
+              <li className="muted wx-nohit">{/^\d+$/.test(query.trim()) ? t('weather.postcode') : t('weather.noHit')}</li>
+            )}
+            {hits.map((h) => (
+              <li key={`${h.lat},${h.lon}`}>
+                <button onClick={() => pick(h)}>
+                  {h.name}
+                  {h.region && <small>{h.region}</small>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
       )}
     </div>
   );

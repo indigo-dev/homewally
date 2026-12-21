@@ -161,6 +161,42 @@ export interface WeatherData {
   warnCell?: string;
 }
 
+/** Keep the displayed window separate from the calendar date of the selected hour. */
+export function forecastWindow(data: WeatherData, hourKey: string, selectedDay: string | null = null, selectedTime: string | null = null) {
+  const today = hourKey.slice(0, 10);
+  const days = data.days.filter((d) => d.date >= today).slice(0, 7);
+  if (days[0]?.date !== today) return null;
+  const timelineDay = days.find((d) => d.date === selectedDay) ?? days[0];
+  const rolling = timelineDay.date === today;
+  const hours = rolling
+    ? data.hours.filter((h) => h.time >= hourKey && h.time.slice(0, 10) <= days[days.length - 1].date).slice(0, 24)
+    : data.hours.filter((h) => h.time.startsWith(timelineDay.date));
+  const hour =
+    hours.find((h) => h.time === selectedTime) ?? (!rolling ? hours.find((h) => h.time.endsWith('T12:00')) : undefined) ?? hours[0];
+  if (!hour) return null;
+  const day = days.find((d) => hour.time.startsWith(d.date));
+  if (!day) return null;
+  return {
+    days,
+    timelineDay,
+    rolling,
+    hours,
+    hour,
+    day,
+    dayHours: data.hours.filter((h) => h.time.startsWith(day.date)),
+    isNow: hour.time.startsWith(hourKey),
+  };
+}
+
+export function weatherIsStale(data: WeatherData, now: Date) {
+  // The provider's observation time is local to the place. Compare fetch and device dates instead.
+  return !Number.isFinite(data.fetchedAt) || now.getTime() - data.fetchedAt >= STALE_MS || dayKey(new Date(data.fetchedAt)) !== dayKey(now);
+}
+
+export function canShowWeather(data: WeatherData, today: string) {
+  return data.days.some((d) => d.date === today) && data.hours.some((h) => h.time.startsWith(today));
+}
+
 /* ------------------------------------------------------------------ settings */
 
 const KEY = 'fc.weather';
@@ -598,8 +634,19 @@ function entry(id: string): Entry {
   let e = cache.get(id);
   if (!e) {
     const data = storage.read(DATA_KEY + id);
-    // only data of this version is ever stored under DATA_KEY
-    e = { data: isRecord(data) ? (data as unknown as WeatherData) : null, loading: false, lastTry: 0 };
+    // A partial cache must not prevent a new request or break the first render.
+    const valid =
+      isRecord(data) &&
+      Number.isFinite(data.fetchedAt) &&
+      isRecord(data.current) &&
+      typeof data.current.time === 'string' &&
+      Array.isArray(data.days) &&
+      data.days.length > 0 &&
+      data.days.every((d) => isRecord(d) && typeof d.date === 'string') &&
+      Array.isArray(data.hours) &&
+      data.hours.length > 0 &&
+      data.hours.every((h) => isRecord(h) && typeof h.time === 'string');
+    e = { data: valid ? (data as unknown as WeatherData) : null, loading: false, lastTry: 0 };
     cache.set(id, e);
   }
   return e;
@@ -623,7 +670,7 @@ export async function refresh(place: Place, force = false) {
   if (e.loading) return;
   const now = Date.now();
   if (!force) {
-    if (e.data && now - e.data.fetchedAt < STALE_MS) return;
+    if (e.data && !weatherIsStale(e.data, new Date(now))) return;
     if (e.error && now - e.lastTry < RETRY_MS) return;
   }
   put(place.id, { loading: true, lastTry: now });

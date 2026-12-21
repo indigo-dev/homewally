@@ -109,6 +109,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     module: 'weather',
     titleKey: 'settings.voice.commands.weather.title',
     items: [
+      {
+        id: 'detail',
+        labelKey: 'settings.voice.commands.weather.detail.label',
+        exampleKey: 'settings.voice.commands.weather.detail.example',
+      },
       { id: 'ask', labelKey: 'settings.voice.commands.weather.ask.label', exampleKey: 'settings.voice.commands.weather.ask.example' },
     ],
   },

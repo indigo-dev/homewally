@@ -193,6 +193,25 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, mobile: cfg.mobile, deviceScaleFactor: 1 }, sessionId);
     await evaluate('await paint()');
   };
+  if (mod === 'weather') {
+    await evaluate(`
+      const board=find('.wx-scroll');
+      if(board.scrollWidth>board.clientWidth+1) throw new Error('Weather board wider than its viewport');
+      const days=[...document.querySelectorAll('.wx-wd')];
+      const summaries=[...document.querySelectorAll('.wx-summary')];
+      if(days.length!==7||summaries.length!==6)throw new Error('Missing forecast days or cards');
+      if(Math.min(...[...days,...summaries,find('.wx-tl-col')].map(e=>Math.min(e.offsetWidth,e.offsetHeight)))<44)throw new Error('Small weather touch target');
+      if(days[1].getBoundingClientRect().bottom>board.getBoundingClientRect().bottom)throw new Error('Tomorrow not in the first viewport');
+      if(innerWidth>=1180&&board.scrollHeight>board.clientHeight+1)throw new Error('Weather board exceeds tablet viewport');
+      days[1].click();await paint();
+      if(!find('.wx-tiles').getAttribute('aria-label').includes('Morgen')||!find('.wx-summary.wx-tile-precip').textContent.includes('0,0')) throw new Error('Weather date mismatch');
+      await click('.wx-summary.wx-tile-wind');
+      find('dialog .wx-tile-wind');
+      await click('.wx-detail-head button');
+      await click('.wx-now-reset');
+      if(find('.wx-wd.on')!==days[0])throw new Error('Weather did not return to today');
+    `);
+  }
   if (mod === 'flatshare') {
     await evaluate(`
       const board=find('.wg-scroll');
@@ -448,7 +467,7 @@ async function main() {
       { name: 'phone-minimum-dark', width: 360, height: 740, mobile: true, style: 'minimum', mode: 'dark' },
     ];
 
-    const modulesToCheck = ['dashboard', 'calendar', 'todos', 'shopping', 'timer', 'waste', 'meds', 'flatshare'];
+    const modulesToCheck = ['dashboard', 'calendar', 'todos', 'shopping', 'timer', 'waste', 'meds', 'flatshare', 'weather'];
 
     for (const cfg of matrix) {
       await cdp.send(
@@ -458,7 +477,65 @@ async function main() {
       );
 
       // The public demo does not install all test targets. Seed only this disposable profile.
+      // Local calendar dates avoid a UTC day shift in the forecast near midnight.
+      const days = Array.from({ length: 7 }, (_, i) => {
+        const date = new Date();
+        date.setDate(date.getDate() + i);
+        const key = date.toLocaleDateString('sv-SE');
+        return {
+          date: key,
+          code: 2,
+          min: 11,
+          max: 21,
+          feelsMin: 10,
+          feelsMax: 20,
+          rainProb: i ? 10 : 75,
+          rainSum: i ? 0 : 2.5,
+          rainHours: i ? 0 : 2,
+          snowSum: 0,
+          uvMax: 6,
+          sunrise: key + 'T06:00',
+          sunset: key + 'T20:00',
+          sunshine: 28800,
+          daylight: 50400,
+          windMax: 15,
+          gustsMax: 24,
+          windDir: 225,
+        };
+      });
+      const hours = days.flatMap((day) =>
+        Array.from({ length: 24 }, (_, i) => ({
+          time: day.date + 'T' + String(i).padStart(2, '0') + ':00',
+          temp: 18,
+          feels: 17,
+          code: 2,
+          isDay: i >= 6 && i < 20,
+          rainProb: day.rainProb,
+          rain: 0,
+          snow: 0,
+          wind: 12,
+          gusts: 20,
+          windDir: 225,
+          humidity: 57,
+          dewPoint: 11,
+          pressure: 1010,
+          visibility: 12000,
+          cloud: 35,
+          uv: 3,
+        })),
+      );
       const fixture = {
+        weather: { places: [{ id: 'home', name: 'Berlin', lat: 52, lon: 13 }] },
+        'weather.v3.home': {
+          fetchedAt: Date.now(),
+          current: { ...hours[new Date().getHours()], precipitation: 0 },
+          days,
+          hours,
+          alerts: [],
+          nowcast: null,
+          pollen: null,
+          air: null,
+        },
         'config.v1': {
           schemaVersion: 3,
           settings: { language: 'de', style: cfg.style, theme: cfg.mode },
@@ -473,7 +550,7 @@ async function main() {
         module: 'dashboard',
         selectedMembers: [],
         miniapps: {
-          builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true, flatshare: true },
+          builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true, flatshare: true, weather: true },
           builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },
         },
         flatshare: {

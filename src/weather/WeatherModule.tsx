@@ -1,7 +1,19 @@
-import { useState } from 'react';
+import { useStrip } from './useStrip';
+import { onWeatherDetailRequest, type WeatherDetail } from '../lib/weatherNav';
+import { useEffect, useState } from 'react';
 import { softly } from '../lib/transition';
 
-import { activeAlerts, deg, refresh, setActivePlace, useWeather, useWeatherSettings, type Place } from '../lib/weather';
+import {
+  canShowWeather,
+  weatherIsStale,
+  activeAlerts,
+  deg,
+  refresh,
+  setActivePlace,
+  useWeather,
+  useWeatherSettings,
+  type Place,
+} from '../lib/weather';
 import { WxIcon } from './WxIcon';
 import { GlyphIcon } from '../components/Icon';
 import './weather.css';
@@ -9,9 +21,13 @@ import { Forecast } from './Forecast';
 import { AddPlace, PlacesSheet } from './Places';
 import { useMinute } from '../lib/clock';
 import { t } from '../i18n';
-import { fmtTime } from '../lib/dates';
+import { dayKey, fmt, fmtTime } from '../lib/dates';
 
-const clock = (ms: number) => fmtTime(new Date(ms));
+function stamp(ms: number, now: Date) {
+  if (!Number.isFinite(ms)) return '–';
+  const date = new Date(ms);
+  return dayKey(date) === dayKey(now) ? fmtTime(date) : fmt(date, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
 
 /** Weather of the chosen place. Places are tabs on top; settings live in Settings -> Mini-Apps -> Weather. */
 export function WeatherModule() {
@@ -19,7 +35,10 @@ export function WeatherModule() {
   const { places, activeId } = useWeatherSettings();
   const place = places.find((p) => p.id === activeId) ?? places[0];
   const { data, loading, error } = useWeather(place);
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState<'list' | 'manage' | null>(null);
+  const [detail, setDetail] = useState<WeatherDetail | null>(null);
+  const { ref: placesRef } = useStrip(places.indexOf(place), 'places', places.length);
+  useEffect(() => onWeatherDetailRequest(setDetail), []);
 
   if (!place) {
     return (
@@ -36,25 +55,42 @@ export function WeatherModule() {
     );
   }
 
+  const stale = !!data && (!!error || weatherIsStale(data, now));
+  const usable = data && canShowWeather(data, dayKey(now));
   const alerts = data ? activeAlerts(data, now) : [];
 
   return (
     <div className="wx">
       <div className="wx-top">
-        <div className="wx-pills" role="tablist" aria-label={t('weather.places')}>
+        <button type="button" className="wx-pill wx-place-picker" aria-haspopup="dialog" onClick={() => setSheet('list')}>
+          <span>{place.name}</span>
+          <GlyphIcon name="wappDown" glyph="⌄" />
+        </button>
+        <div className="wx-pills" ref={placesRef} role="group" aria-label={t('weather.places')}>
           {places.map((p, i) => (
-            <PlacePill key={p.id} place={p} home={i === 0} active={p.id === place.id} />
+            <PlacePill key={p.id} place={p} home={i === 0} now={now} active={p.id === place.id} />
           ))}
-          <button className="wx-pill wx-pill-add" onClick={() => setSheet(true)} aria-label={t('weather.managePlaces')}>
-            <span aria-hidden>＋</span>
-            <span className="wx-pill-add-t">{t('weather.places')}</span>
-          </button>
         </div>
+        <button
+          className="wx-pill wx-pill-add"
+          aria-haspopup="dialog"
+          onClick={() => setSheet('manage')}
+          aria-label={t('weather.managePlaces')}
+        >
+          <span aria-hidden>＋</span>
+          <span className="wx-pill-add-t">{t('weather.places')}</span>
+        </button>
         <div className="wx-stamp">
-          <span>
-            {data ? t('weather.updated', { time: clock(data.fetchedAt) }) : ''}
-            {error && data ? t('weather.offlineShort') : ''}
-            {data?.alerts && alerts.length === 0 && <span className="wx-stamp-ok">{t('weather.noAlerts')}</span>}
+          <span className="wx-freshness">
+            {data && (
+              <span>
+                {t('weather.updated', { time: stamp(data.fetchedAt, now) })}
+                {stale ? ' · ' + t('weather.stale') : ''}
+              </span>
+            )}
+            {data && (stale || !data.alerts || !alerts.length) && (
+              <span className="wx-stamp-ok">{t(stale || !data.alerts ? 'weather.alertsUnknown' : 'weather.noAlerts')}</span>
+            )}
           </span>
           <button
             className={`icon-btn wx-refresh ${loading ? 'spin' : ''}`}
@@ -66,11 +102,11 @@ export function WeatherModule() {
           </button>
         </div>
       </div>
-      <div className="wx-scroll" data-vt-section>
-        {data ? (
-          <Forecast key={place.id} data={data} now={now} />
+      <div key={place.id} className="wx-scroll" data-vt-section>
+        {data && usable ? (
+          <Forecast data={data} now={now} stale={stale} detail={detail} onDetail={setDetail} />
         ) : (
-          <div className="wx-empty">{error ?? (loading ? t('dashboard.weatherLoading') : '')}</div>
+          <div className="wx-empty">{loading ? t('dashboard.weatherLoading') : data ? t('weather.expired') : error}</div>
         )}
         <p className="wx-credit">
           {t('weather.credit1')}{' '}
@@ -84,23 +120,22 @@ export function WeatherModule() {
           {t('weather.credit3')}
         </p>
       </div>
-      {sheet && <PlacesSheet onClose={() => setSheet(false)} />}
+      {sheet && <PlacesSheet picking={sheet === 'list'} onClose={() => setSheet(null)} />}
     </div>
   );
 }
 
-function PlacePill({ place, home, active }: { place: Place; home: boolean; active: boolean }) {
+function PlacePill({ place, home, active, now }: { now: Date; place: Place; home: boolean; active: boolean }) {
   const { data } = useWeather(place);
   return (
     <button
-      role="tab"
-      aria-selected={active}
+      aria-pressed={active}
       className={`wx-pill ${active ? 'on' : ''}`}
       onClick={() => !active && softly(() => setActivePlace(place.id))}
     >
       {home && <span aria-label={t('weather.home')}>🏠</span>}
       <span className="wx-pill-name">{place.name}</span>
-      {data && (
+      {data && !weatherIsStale(data, now) && (
         <span className="wx-pill-now">
           <WxIcon code={data.current.code} isDay={data.current.isDay} />
           {deg(data.current.temp)}

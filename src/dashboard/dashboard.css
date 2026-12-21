@@ -1061,6 +1061,7 @@
     padding: 2px 4px 0;
   }
   .dw-days2 {
+    container: forecast-days / size;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -1139,28 +1140,63 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  /* large, low: fewer days */
-  @container dw (max-height: 479px) {
-    .dw-wx.l .dw-d:nth-child(n + 5),
-    .dw-wx.xl .dw-d:nth-child(n + 6) {
-      display: none;
+  /* When the dashboard collapses to two columns, XL has the same width as L. */
+  @container dw (max-width: 425px) {
+    .dw-wx.xl {
+      flex-direction: column;
     }
+    .dw-wx.xl .dw-sky {
+      width: auto;
+    }
+  }
+  @container dw (max-height: 479px) {
     .dw-wx.l .dw-sky-feels {
       display: none;
     }
   }
-  @container dw (max-height: 399px) {
-    .dw-wx.l .dw-d:nth-child(n + 4),
-    .dw-wx.xl .dw-d:nth-child(n + 5) {
-      display: none;
-    }
+  @container dw (max-height: 440px) {
     .dw-wx.l .dw-nc {
       display: none;
     }
   }
-  @container dw (max-height: 319px) {
-    .dw-wx.l .dw-d:nth-child(n + 3),
-    .dw-wx.xl .dw-d:nth-child(n + 4) {
+  @container dw (max-height: 440px) and (max-width: 425px) {
+    .dw-wx.xl .dw-sky-feels,
+    .dw-wx.xl .dw-nc {
+      display: none;
+    }
+    .dw-wx:is(.l, .xl) .dw-sky {
+      gap: 5px;
+      padding-block: 8px;
+    }
+  }
+  /* Only show whole rows in the space left below the sky and hourly curve. */
+  @container forecast-days (max-height: 131px) {
+    .dw-d:nth-child(6) {
+      display: none;
+    }
+  }
+  @container forecast-days (max-height: 109px) {
+    .dw-d:nth-child(5) {
+      display: none;
+    }
+  }
+  @container forecast-days (max-height: 87px) {
+    .dw-d:nth-child(4) {
+      display: none;
+    }
+  }
+  @container forecast-days (max-height: 65px) {
+    .dw-d:nth-child(3) {
+      display: none;
+    }
+  }
+  @container forecast-days (max-height: 43px) {
+    .dw-d:nth-child(2) {
+      display: none;
+    }
+  }
+  @container forecast-days (max-height: 21px) {
+    .dw-d:nth-child(1) {
       display: none;
     }
   }
@@ -1180,70 +1216,63 @@
     min-width: 0;
     overflow: hidden;
   }
-  .dw-wxc-tile > .wx-tile {
-    flex: 1;
-    min-height: 0;
+  .dw-wxc-tile .wx-summary {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
     height: 100%;
-    padding: 12px 14px 12px;
-    gap: 5px;
-    overflow: hidden;
+    padding: 12px 14px;
+    min-width: 0;
+    gap: 6px;
   }
   .dw-wxc-tile .wx-tile-icon {
     display: none;
   }
-  .dw-wxc-tile .wx-big {
-    font-size: clamp(1.3rem, 9cqmin, 1.75rem);
+  .dw-wxc-tile .wx-summary-name {
+    font-size: clamp(0.65rem, 7.4cqw, 0.82rem);
+    letter-spacing: normal;
   }
-  .dw-wxc-tile .wx-tile-foot {
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+  .dw-wxc-tile .wx-summary .wx-big {
+    font-size: clamp(1.02rem, 13cqw, 1.56rem);
+    gap: 4px;
   }
-  @container dw (max-height: 220px) {
-    .dw-wxc-tile > .wx-tile {
-      padding: 10px 12px 9px;
-      gap: 4px;
-    }
-    .dw-wxc-tile .wx-tile-viz:not(.wx-sun-viz):not(.wx-pollutant-grid) {
+  .dw-wxc-tile .wx-summary-note {
+    font-size: 0.76rem;
+    line-height: 1.24;
+  }
+  .dw-wxc-tile .wx-summary-chart {
+    margin-top: 0;
+    height: clamp(26px, 24cqh, 60px);
+    min-height: 0;
+  }
+  .dw-wxc-tile .wx-mini-track {
+    min-height: 0;
+  }
+  @container dw (max-height:180px) {
+    .dw-wxc-tile .wx-mini-lbl {
       display: none;
     }
-    .dw-wxc-tile .wx-sun-share,
-    .dw-wxc-tile .wx-sun-noon,
-    .dw-wxc-tile .wx-stat-sub,
-    .dw-wxc-tile .wx-stat-card .wx-meter {
-      display: none;
+    .dw-wxc-tile .wx-summary-chart {
+      height: clamp(10px, 16cqh, 25px);
     }
-    .dw-wxc-tile .wx-sun-viz {
-      padding: 4px 6px;
+    .dw-wxc-tile .wx-summary {
       gap: 4px;
-    }
-    .dw-wxc-tile .wx-sun-times {
-      grid-template-columns: 1fr 1fr;
-    }
-    .dw-wxc-tile .wx-pollutant-grid {
-      padding: 5px 8px;
-      gap: 4px 8px;
-    }
-    .dw-wxc-tile .wx-stat-card {
-      padding: 4px 6px;
-    }
-    .dw-wxc-tile .wx-tile-foot {
-      padding-top: 4px;
-      font-size: 0.66rem;
-      -webkit-line-clamp: 1;
-    }
-    .dw-wxc-tile .wx-tile-line {
-      font-size: 0.72rem;
-    }
-    .dw-wxc-tile .wx-stats {
-      gap: 4px 6px;
-    }
-    .dw-wxc-tile .wx-stats dd {
-      font-size: 0.9rem;
+      padding-block: 10px;
     }
   }
-  /* Hourly timeline widget (m 2x1, l 2x2, xl 3x2) */
+  @container dw (max-height:145px) {
+    .dw-wxc-tile .wx-summary-note {
+      font-size: 0.7rem;
+    }
+    .dw-wxc-tile .wx-summary .wx-big {
+      font-size: 1rem;
+    }
+    .dw-wxc-tile .wx-summary {
+      gap: 3px;
+      padding-block: 8px;
+    }
+  }
   .dw-wxc-hourly > .wx-tl {
     flex: 1;
     min-height: 0;
@@ -1286,6 +1315,23 @@
   .dw-wxc-hourly.m .wx-tl-curve {
     top: 42px;
     height: calc(100% - 76px);
+  }
+  @container dw (max-height:175px) {
+    .dw-wxc-hourly.m .wx-tl-col {
+      grid-template-rows: 14px 18px minmax(0, 1fr) 10px 12px;
+      row-gap: 1px;
+      padding: 1px 0;
+    }
+    .dw-wxc-hourly.m .wx-tl-curve {
+      top: 35px;
+      height: calc(100% - 60px);
+    }
+    .dw-wxc-hourly.m .wx-tl-icon {
+      font-size: 0.95rem;
+    }
+    .dw-wxc-hourly.m .wx-tl-prob {
+      font-size: 0.6rem;
+    }
   }
   /* 7-day forecast widget (m 2x1, l 2x2, xl 3x2) */
   .dw-wxc-week > .wx-week {

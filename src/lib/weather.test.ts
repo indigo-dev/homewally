@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { bucketDayHours } from '../weather/WeatherTiles';
 import {
   activeAlerts,
+  forecastWindow,
+  canShowWeather,
+  weatherIsStale,
   airAt,
   aqiLevel,
   beaufort,
@@ -19,6 +22,66 @@ import {
   type Quarter,
   type WeatherData,
 } from './weather';
+
+describe('weather timeline and cache', () => {
+  const today = '2026-06-10',
+    tomorrow = '2026-06-11',
+    key = today + 'T11';
+  const now = new Date(key + ':30');
+  const cached = {
+    fetchedAt: now.getTime(),
+    current: { time: key + ':00' },
+    days: [
+      { date: today, rainSum: 2.5 },
+      { date: tomorrow, rainSum: 0 },
+    ],
+    hours: [today, tomorrow].flatMap((date) =>
+      Array.from({ length: 24 }, (_, i) => ({ time: date + 'T' + String(i).padStart(2, '0') + ':00' })),
+    ),
+  } as WeatherData;
+
+  it('uses the same day for an hour reached from the rolling forecast or the following day', () => {
+    const time = tomorrow + 'T01:00';
+    const rolling = forecastWindow(cached, key, null, time)!;
+    const picked = forecastWindow(cached, key, tomorrow, time)!;
+    expect(rolling.rolling).toBe(true);
+    expect(rolling.hours).toHaveLength(24);
+    expect(rolling.timelineDay.date).toBe(today);
+    expect(rolling.day).toEqual({ date: tomorrow, rainSum: 0 });
+    expect(rolling.hour).toEqual(picked.hour);
+    expect(rolling.day).toEqual(picked.day);
+    expect(rolling.dayHours).toEqual(picked.hours);
+    expect(rolling.isNow).toBe(false);
+    expect(picked.rolling).toBe(false);
+  });
+
+  it('defaults to now or noon, including after a selected day expired', () => {
+    expect(forecastWindow(cached, key)?.isNow).toBe(true);
+    expect(forecastWindow(cached, key, tomorrow)?.hour.time).toBe(tomorrow + 'T12:00');
+    expect(forecastWindow(cached, tomorrow + 'T02', today, key + ':00')?.hour.time).toBe(tomorrow + 'T02:00');
+    expect(forecastWindow(cached, tomorrow + 'T23')?.hours).toHaveLength(1);
+  });
+  it('handles old forecasts and missing days or hours without dereferencing an absent day', () => {
+    for (const data of [
+      { ...cached, days: [] },
+      { ...cached, hours: [] },
+      { ...cached, days: cached.days.slice(1) },
+    ]) {
+      expect(canShowWeather(data, today)).toBe(false);
+      expect(forecastWindow(data, key)).toBeNull();
+    }
+    expect(forecastWindow(cached, '2026-06-20T01')).toBeNull();
+    expect(canShowWeather(cached, today)).toBe(true);
+  });
+  it('never treats an old observation or a missing timestamp as a fresh warning check', () => {
+    expect(weatherIsStale(cached, now)).toBe(false);
+    expect(weatherIsStale(cached, new Date(+now + 20 * 60_000))).toBe(true);
+    expect(weatherIsStale({ ...cached, fetchedAt: NaN }, now)).toBe(true);
+    const shortlyAfterMidnight = new Date(tomorrow + 'T00:01');
+    expect(weatherIsStale({ ...cached, fetchedAt: new Date(today + 'T23:59').getTime() }, shortlyAfterMidnight)).toBe(true);
+    expect(weatherIsStale({ ...cached, fetchedAt: shortlyAfterMidnight.getTime() }, shortlyAfterMidnight)).toBe(false);
+  });
+});
 
 describe('weather helpers', () => {
   it('describe gives a night symbol for clear skies at night', () => {

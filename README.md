@@ -62,8 +62,9 @@ The app speaks German and English (Settings → Device, or the device language).
   right on the overview, or clear the entire list with one click (with confirmation, Undo and voice command). The list
   dynamically picks the best tile density for the available vertical space, and offers a balanced multi-column **fullscreen**
   view for taking a quick phone photo.
-- **Weather:** several places as tabs (search or current location), the next hours (tap an hour for details), the coming
-  days, official DWD warnings, pollen and UV index.
+- **Weather:** compare places on a tablet or switch places from the phone menu. Select a day or hour, then tap a
+  reading for wind, rain, humidity, sun, UV or air quality and pollen. **Now** restores the current forecast.
+  Weather widgets open the home location. Cached forecasts show their age and flag unavailable warning data.
 - **Photos & screensaver:** an album on the device and a slideshow with clock faces (also a word clock) and today's
   events. After a set idle time – or with a tap on the clock – it runs as the screensaver.
 - **Games corner (optional):** small family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,

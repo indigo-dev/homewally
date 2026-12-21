@@ -1,8 +1,12 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useRef, useState, type CSSProperties } from 'react';
 import { softly } from '../lib/transition';
 import { dateFormat, dayKey } from '../lib/dates';
 import { locale, t } from '../i18n';
-import { Modal } from '../components/Modal';
+import { WeatherSummary, detailTitle } from './WeatherSummary';
+import { WEATHER_DETAILS, type WeatherDetail } from '../lib/weatherNav';
+import { forecastWindow, localIso } from '../lib/weather';
+import { GlyphIcon } from '../components/Icon';
+import { Modal, useModalClose } from '../components/Modal';
 import { SEVERITY_LABEL, activeAlerts, deg, describe, fmtTime, nowcast, type Alert, type Day, type WeatherData } from '../lib/weather';
 import { skyOf, weatherKey } from '../lib/weatherIcons';
 import { WxIcon } from './WxIcon';
@@ -19,70 +23,113 @@ import { AirTile, PrecipTile, QualityTile, SunTile, Timeline, UvTile, Week, Wind
 const SEVERITY_ORDER = ['minor', 'moderate', 'severe', 'extreme'];
 const num = (v: number, digits = 1) => v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const mm = (v: number) => `${num(v)} mm`;
-const hourOf = (iso: string) => Number(iso.slice(11, 13));
+interface ForecastProps {
+  data: WeatherData;
+  now: Date;
+  stale: boolean;
+  detail: WeatherDetail | null;
+  onDetail: (view: WeatherDetail | null) => void;
+}
 
-export function Forecast({ data, now }: { data: WeatherData; now: Date }) {
-  const today = dayKey(now);
-  const days = data.days.filter((d) => d.date >= today).slice(0, 7);
-  const [dayIdx, setDayIdx] = useState(0);
-  const [hourSel, setHourSel] = useState<string | null>(null);
-  const day = days[dayIdx] ?? days[0];
-
-  // today: the next 24 hours from now; another day: that whole day
-  const hourKey = `${today}T${String(now.getHours()).padStart(2, '0')}`;
-  const hours = useMemo(() => {
-    if (dayIdx === 0) {
-      const start = Math.max(
-        0,
-        data.hours.findIndex((h) => h.time.startsWith(hourKey)),
-      );
-      return data.hours.slice(start, start + 24);
-    }
-    return data.hours.filter((h) => h.time.startsWith(day.date));
-  }, [data.hours, dayIdx, day.date, hourKey]);
-
-  // default selection: now (today) or noon (other days)
-  const fallback = dayIdx === 0 ? hours[0] : (hours.find((h) => hourOf(h.time) === 12) ?? hours[0]);
-  const hour = hours.find((h) => h.time === hourSel) ?? fallback;
-  const isNow = dayIdx === 0 && hour === hours[0];
+export function Forecast({ data, now, stale, detail, onDetail }: ForecastProps) {
+  const board = useRef<HTMLDivElement>(null);
+  const [selectedDay, setDay] = useState<string | null>(null);
+  const [selectedTime, setTime] = useState<string | null>(null);
+  const hourKey = localIso(now).slice(0, 13);
+  const window = useMemo(() => forecastWindow(data, hourKey, selectedDay, selectedTime), [data, hourKey, selectedDay, selectedTime]);
+  if (!window) return <div className="wx-empty">{t('weather.expired')}</div>;
+  const { day, dayHours, hour, days, timelineDay, rolling, hours, isNow } = window;
+  const today = hourKey.slice(0, 10);
+  const when = isNow ? t('weather.now') : t('weather.hourDetail', { day: dayLabel(day.date, today), time: fmtTime(hour.time) });
+  const at = isNow ? now : new Date(hour.time);
   const pickDay = (i: number) => {
-    if (i === dayIdx) return;
+    const next = days[i];
+    if (!next) return;
+    if (i === 0) board.current?.querySelectorAll('.wx-days,.wx-tl-scroll').forEach((el) => el.scrollTo({ left: 0 }));
     softly(
       () => {
-        setDayIdx(i);
-        setHourSel(null);
+        setDay(i === 0 ? null : next.date);
+        setTime(null);
       },
-      { dir: i > dayIdx ? 1 : -1, axis: 'x' },
+      { dir: next.date > timelineDay.date ? 1 : -1, axis: 'x' },
     );
   };
-
-  const dayHours = useMemo(() => data.hours.filter((h) => h.time.startsWith(day.date)), [data.hours, day.date]);
-
-  if (!day || !hour) return null;
-  const when = isNow
-    ? t('weather.now')
-    : t('weather.hourDetail', { day: dayLabel(hour.time.slice(0, 10), today), time: fmtTime(hour.time) });
-
   return (
-    <div className="wx-board">
-      <NowCard data={data} now={now} today={days[0]} />
-      <Timeline hours={hours} selected={hour.time} onSelect={setHourSel} isToday={dayIdx === 0} today={today} day={day} />
-      <div className="wx-tiles" aria-label={t('weather.valuesFor', { when })}>
-        <WindTile hour={hour} day={day} hours={dayHours} when={isNow ? null : when} />
-        <PrecipTile hour={hour} day={day} hours={dayHours} when={isNow ? null : when} />
-        <AirTile hour={hour} data={data} when={isNow ? null : when} />
-        <SunTile day={day} at={isNow ? now : new Date(hour.time)} />
-        <UvTile hour={hour} day={day} data={data} when={isNow ? null : when} />
-        <QualityTile data={data} hour={hour} day={day} today={today} when={isNow ? null : when} />
+    <div
+      ref={board}
+      className="wx-board"
+      onKeyDown={(e) => {
+        if (!(e.target instanceof HTMLButtonElement) || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+        const row = e.target.closest('.wx-days,.wx-tl-grid');
+        if (!row) return;
+        e.preventDefault();
+        const adjacent = e.key === 'ArrowRight' ? e.target.nextElementSibling : e.target.previousElementSibling;
+        if (adjacent instanceof HTMLButtonElement) {
+          adjacent.focus();
+          adjacent.click();
+        }
+      }}
+    >
+      <NowCard data={data} now={now} today={days[0]} stale={stale} onNow={() => pickDay(0)} />
+      <Week days={days} today={today} active={days.indexOf(day)} onPick={pickDay} showHead={false} />
+      <Timeline
+        selectedLabel={isNow ? undefined : when}
+        hours={hours}
+        selected={hour.time}
+        onSelect={setTime}
+        isToday={rolling}
+        today={today}
+        day={timelineDay}
+      />
+      <div className="wx-tiles" role="group" aria-label={t('weather.valuesFor', { when })}>
+        {WEATHER_DETAILS.map((kind) => (
+          <WeatherSummary key={kind} kind={kind} data={data} hour={hour} day={day} hours={dayHours} at={at} onOpen={() => onDetail(kind)} />
+        ))}
       </div>
-      <Week days={days} today={today} active={dayIdx} onPick={pickDay} />
+      {detail && (
+        <Modal label={detailTitle(detail)} onClose={() => onDetail(null)}>
+          <div className="modal wx-detail">
+            <div className="wx-detail-head">
+              <strong>{when}</strong>
+              <DetailClose onClose={() => onDetail(null)} />
+            </div>
+            {detail === 'wind' && <WindTile hour={hour} day={day} hours={dayHours} />}
+            {detail === 'precip' && <PrecipTile hour={hour} day={day} hours={dayHours} />}
+            {detail === 'air' && <AirTile hour={hour} data={data} />}
+            {detail === 'sun' && <SunTile day={day} at={at} />}
+            {detail === 'uv' && <UvTile hour={hour} day={day} data={data} />}
+            {detail === 'quality' && <QualityTile data={data} hour={hour} day={day} />}
+          </div>
+        </Modal>
+      )}
     </div>
+  );
+}
+
+function DetailClose({ onClose }: { onClose: () => void }) {
+  const close = useModalClose(onClose);
+  return (
+    <button type="button" className="icon-btn" onClick={close} aria-label={t('common.close')}>
+      <GlyphIcon name="wappClose" glyph="×" />
+    </button>
   );
 }
 
 /* ------------------------------------------------------------------ now */
 
-function NowCard({ data, now, today }: { data: WeatherData; now: Date; today: Day | undefined }) {
+function NowCard({
+  data,
+  now,
+  today,
+  stale,
+  onNow,
+}: {
+  stale: boolean;
+  onNow: () => void;
+  data: WeatherData;
+  now: Date;
+  today: Day | undefined;
+}) {
   const cur = data.current;
   const [open, setOpen] = useState<Alert | null>(null);
   const alerts = activeAlerts(data, now).sort(
@@ -93,7 +140,12 @@ function NowCard({ data, now, today }: { data: WeatherData; now: Date; today: Da
       <div className="wx-now-main">
         <WxIcon code={cur.code} isDay={cur.isDay} className="wx-now-icon" />
         <div className="wx-now-read">
-          <div className="wx-now-temp">{deg(cur.temp)}</div>
+          <div className="wx-now-temp">
+            {deg(cur.temp)}
+            <button type="button" className="wx-now-reset" onClick={onNow} aria-label={t('weather.toNow')}>
+              {stale ? t('weather.stale') : t('weather.now')}
+            </button>
+          </div>
           <div className="wx-now-text">{describe(cur.code, cur.isDay).text}</div>
           {today && (
             <div className="wx-now-sub">

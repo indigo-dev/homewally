@@ -22,6 +22,23 @@ import { BUILTIN, type ListEntry, type ShopItem } from '../lib/shopping';
 import type { Todo } from '../lib/todos';
 import type { Member } from '../types';
 
+it('routes each weather detail once before or after loading and ignores unrelated views', async () => {
+  const { WEATHER_DETAILS, onWeatherDetailRequest, requestWeatherDetail } = await import('../lib/weatherNav');
+  const received: string[] = [];
+  requestWeatherDetail('wind');
+  const stop = onWeatherDetailRequest((view) => received.push(view));
+  for (const weatherView of WEATHER_DETAILS) {
+    const view = parseCommand({ show: { module: 'weather', weatherView } }).show?.weatherView;
+    expect(view).toBe(weatherView);
+    if (view && view !== 'wind') requestWeatherDetail(view);
+  }
+  stop();
+  onWeatherDetailRequest((view) => received.push(view))();
+  expect(received).toEqual(WEATHER_DETAILS);
+  expect(parseCommand({ show: { module: 'timer', weatherView: 'uv' } }).show?.weatherView).toBeUndefined();
+  expect(parseCommand({ show: { module: 'weather', weatherView: 'storm' } }).show?.weatherView).toBeUndefined();
+});
+
 const member = (id: string, name: string): Member => ({ id, name, color: '#000', avatar: { type: 'initials' } });
 const todo = (id: string, text: string, memberIds: string[], done = false): Todo => ({ id, text, memberIds, done, createdAt: 0 });
 const cmd = (patch: Partial<Command>): Command => ({ ...parseCommand({ transcript: 'x' }), ...patch });

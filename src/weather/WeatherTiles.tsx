@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useStrip } from './useStrip';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { dayKey, fmt, hourLabel } from '../lib/dates';
 import { locale, t } from '../i18n';
 import {
@@ -71,6 +72,7 @@ export function Timeline({
   showHint = true,
   showHead = true,
   autoScroll = true,
+  selectedLabel,
 }: {
   hours: Hour[];
   selected?: string | null;
@@ -82,8 +84,13 @@ export function Timeline({
   showHint?: boolean;
   showHead?: boolean;
   autoScroll?: boolean;
+  selectedLabel?: string;
 }) {
-  const scroller = useRef<HTMLDivElement>(null);
+  const { ref, edges, arrow } = useStrip(
+    interactive && autoScroll ? hours.findIndex((h) => h.time === selected) : -1,
+    'hours',
+    hours.length,
+  );
   const gradId = `wx-tl-fill-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const temps = hours.map((h) => h.temp);
   const lo = temps.length ? Math.min(...temps) : 0;
@@ -98,24 +105,27 @@ export function Timeline({
   const maxI = temps.indexOf(hi);
   const minI = temps.indexOf(lo);
 
-  // another day: start the view in the morning
-  useEffect(() => {
-    if (!autoScroll) return;
-    const el = scroller.current;
-    if (!el) return;
-    const col = el.querySelectorAll<HTMLElement>('.wx-tl-col')[isToday ? 0 : 6];
-    el.scrollTo({ left: col ? col.offsetLeft - 8 : 0, behavior: 'smooth' });
-  }, [autoScroll, isToday, day.date]);
-
   return (
     <section className="wx-tl">
       {showHead && (
         <header className="wx-tl-head">
-          <h3 className="wx-h">{isToday ? t('weather.hourly') : t('weather.hourlyDay', { day: dayLabel(day.date, today, true) })}</h3>
+          <h3 className="wx-h" aria-live="polite">
+            {selectedLabel
+              ? t('weather.hourlyDay', { day: selectedLabel })
+              : isToday
+                ? t('weather.hourly')
+                : t('weather.hourlyDay', { day: dayLabel(day.date, today, true) })}
+          </h3>
           {showHint && <span className="wx-tl-hint">{t('weather.tapHint')}</span>}
+          {interactive && !!edges && (
+            <span className="wx-tl-steps">
+              {arrow(-1)}
+              {arrow(1)}
+            </span>
+          )}
         </header>
       )}
-      <div className="wx-tl-scroll" ref={scroller}>
+      <div className="wx-tl-scroll" ref={ref}>
         <div className="wx-tl-grid" style={{ '--n': hours.length } as CSSProperties}>
           <svg className="wx-tl-curve" viewBox={`0 0 ${Math.max(1, hours.length)} 100`} preserveAspectRatio="none" aria-hidden>
             <defs>
@@ -221,7 +231,7 @@ const TILE_ICONS: Record<string, ReactNode> = {
   quality: <path d="M12 21c-4-2-7-5.5-7-10V5l7-2.5L19 5v6c0 4.5-3 8-7 10zM8.5 12l2.5 2.5 4.5-5" />,
 };
 
-function TileIcon({ kind }: { kind: string }) {
+export function TileIcon({ kind }: { kind: string }) {
   return (
     <svg className="wx-tile-icon" viewBox="0 0 24 24" aria-hidden>
       {TILE_ICONS[kind]}
@@ -604,21 +614,9 @@ const POLLUTANT_LIMITS = [
   { key: 'o3', label: 'O₃', max: 180 },
 ] as const;
 
-export function QualityTile({
-  data,
-  hour,
-  day,
-  today,
-  when = null,
-}: {
-  data: WeatherData;
-  hour: Hour;
-  day: Day;
-  today: string;
-  when?: string | null;
-}) {
+export function QualityTile({ data, hour, day, when = null }: { data: WeatherData; hour: Hour; day: Day; when?: string | null }) {
   const air = airAt(data.air, hour.time);
-  const pollenDay = data.pollen?.find((d) => d.date === day.date) ?? (day.date === today ? data.pollen?.[0] : undefined);
+  const pollenDay = data.pollen?.find((d) => d.date === day.date);
   const flying = pollenDay
     ? POLLEN_TYPES.map((x) => ({ ...x, level: pollenLevel(x.id, pollenDay.values[x.id]) }))
         .filter((x) => x.level > 0)
@@ -692,46 +690,61 @@ export function Week({
   interactive?: boolean;
   showHead?: boolean;
 }) {
+  const { ref, edges, arrow } = useStrip(interactive ? (active ?? 0) : -1, 'days', days.length);
   const lo = days.length ? Math.min(...days.map((d) => d.min)) : 0;
   const hi = days.length ? Math.max(...days.map((d) => d.max)) : 10;
   const span = Math.max(1, hi - lo);
   return (
     <section className="wx-week" aria-label={t('weather.weekTitle')}>
-      {showHead && <h3 className="wx-h wx-week-head">{t('weather.sevenDays')}</h3>}
-      {days.map((d, i) => {
-        const isActive = active !== undefined && i === active;
-        const style = { '--from': (d.min - lo) / span, '--to': (hi - d.max) / span } as CSSProperties;
-        const inner = (
-          <>
-            <span className="wx-wd-name">
-              {dayLabel(d.date, today)}
-              <small>☀ {hours1(d.sunshine)} h</small>
-            </span>
-            <WxIcon code={d.code} className="wx-wd-icon" title={describe(d.code).text} />
-            <span className={`wx-wd-rain ${d.rainProb >= 30 ? 'on' : ''}`}>
-              {d.rainProb >= 10 ? `${d.rainProb} %` : ''}
-              {d.rainProb >= 10 && d.rainSum >= 0.1 && <small>{mm(d.rainSum)}</small>}
-            </span>
-            <span className="wx-wd-min">{deg(d.min)}</span>
-            <span className="wx-wd-bar" aria-hidden>
-              <i />
-            </span>
-            <span className="wx-wd-max">{deg(d.max)}</span>
-          </>
-        );
-        if (!interactive || !onPick) {
-          return (
-            <div key={d.date} className={`wx-wd ${isActive ? 'on' : ''}`} style={style}>
-              {inner}
-            </div>
+      <div className="wx-days" ref={ref}>
+        {showHead && <h3 className="wx-h wx-week-head">{t('weather.sevenDays')}</h3>}
+        {days.map((d, i) => {
+          const isActive = active !== undefined && i === active;
+          const style = { '--from': (d.min - lo) / span, '--to': (hi - d.max) / span } as CSSProperties;
+          const inner = (
+            <>
+              <span className="wx-wd-name">
+                {dayLabel(d.date, today)}
+                <small>☀ {hours1(d.sunshine)} h</small>
+              </span>
+              <WxIcon code={d.code} className="wx-wd-icon" title={describe(d.code).text} />
+              <span className={`wx-wd-rain ${d.rainProb >= 30 ? 'on' : ''}`}>
+                {d.rainProb >= 10 ? `${d.rainProb} %` : ''}
+                {d.rainProb >= 10 && d.rainSum >= 0.1 && <small>{mm(d.rainSum)}</small>}
+              </span>
+              <span className="wx-wd-min">{deg(d.min)}</span>
+              <span className="wx-wd-bar" aria-hidden>
+                <i />
+              </span>
+              <span className="wx-wd-max">{deg(d.max)}</span>
+            </>
           );
-        }
-        return (
-          <button key={d.date} className={`wx-wd ${isActive ? 'on' : ''}`} aria-pressed={isActive} onClick={() => onPick(i)} style={style}>
-            {inner}
-          </button>
-        );
-      })}
+          if (!interactive || !onPick) {
+            return (
+              <div key={d.date} className={`wx-wd ${isActive ? 'on' : ''}`} style={style}>
+                {inner}
+              </div>
+            );
+          }
+          return (
+            <button
+              key={d.date}
+              className={`wx-wd ${isActive ? 'on' : ''}`}
+              aria-pressed={isActive}
+              onClick={() => onPick(i)}
+              style={style}
+            >
+              {inner}
+            </button>
+          );
+        })}
+      </div>
+      {interactive && !!edges && (
+        <div className="wx-day-steps">
+          {!!(edges & 1) && arrow(-1)}
+          {!!(edges & 2) && arrow(1)}
+        </div>
+      )}
     </section>
   );
 }

@@ -1,6 +1,18 @@
 import type { CSSProperties } from 'react';
 import { dayKey, fmt, hourLabel } from '../../lib/dates';
-import { activeAlerts, deg, describe, fmtTime, nowcast, useHomeWeather, type Day, type Hour, type WeatherData } from '../../lib/weather';
+import {
+  canShowWeather,
+  weatherIsStale,
+  activeAlerts,
+  deg,
+  describe,
+  fmtTime,
+  nowcast,
+  useHomeWeather,
+  type Day,
+  type Hour,
+  type WeatherData,
+} from '../../lib/weather';
 import { skyOf, weatherKey } from '../../lib/weatherIcons';
 import { WxIcon } from '../../weather/WxIcon';
 import { Empty, useDash, type WidgetProps } from './shared';
@@ -74,6 +86,13 @@ function WeatherWidgetView({
   if (!data) return <Empty>{error ?? t('dashboard.weatherLoading')}</Empty>;
 
   const todayKey = dayKey(now);
+  if (!canShowWeather(data, todayKey)) return <Empty>{t('weather.expired')}</Empty>;
+  if (error || weatherIsStale(data, now))
+    return (
+      <Empty>
+        {placeName} · {t('weather.stale')}
+      </Empty>
+    );
   const today = data.days.find((d) => d.date === todayKey) ?? data.days[0];
   const hourKey = `${todayKey}T${String(now.getHours()).padStart(2, '0')}`;
   const hours = data.hours.filter((h) => h.time.slice(0, 13) >= hourKey).slice(0, size === 'm' ? 6 : 8);
