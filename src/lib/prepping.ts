@@ -5,6 +5,7 @@ import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
+import { normalizeNinaArs } from './nina';
 
 const KEY = 'fc.prepping';
 const SETTINGS_KEY = 'fc.prepping.settings';
@@ -143,6 +144,12 @@ export interface PreppingSettings {
   features: PreppingFeatures;
   /** Order of enabled views; the first enabled entry is the default view */
   featureOrder: PreppingFeatureId[];
+  /** Optional official German BBK/NINA civil protection alerts */
+  ninaEnabled?: boolean;
+  /** 12-digit German ARS region code (Amtlicher Regionalschlüssel) */
+  ninaArs?: string;
+  /** Display label for the chosen NINA region */
+  ninaRegionName?: string;
 }
 
 export type ExpiryStatus = 'none' | 'ok' | 'soon' | 'expired';
@@ -329,6 +336,9 @@ export function sanitizePreppingSettings(raw: unknown): PreppingSettings {
   for (const id of PREPPING_FEATURE_ORDER) {
     if (!seen.has(id)) featureOrder.push(id);
   }
+  const ninaEnabled = raw.ninaEnabled === true;
+  const ninaArs = normalizeNinaArs(raw.ninaArs);
+  const ninaRegionName = typeof raw.ninaRegionName === 'string' && raw.ninaRegionName.trim() ? raw.ninaRegionName.trim() : undefined;
   return {
     targetDays,
     householdOverride,
@@ -336,6 +346,9 @@ export function sanitizePreppingSettings(raw: unknown): PreppingSettings {
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
     features,
     featureOrder,
+    ...(ninaEnabled ? { ninaEnabled: true } : {}),
+    ...(ninaArs ? { ninaArs } : {}),
+    ...(ninaRegionName ? { ninaRegionName } : {}),
   };
 }
 

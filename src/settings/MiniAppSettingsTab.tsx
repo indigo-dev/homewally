@@ -27,6 +27,7 @@ import {
   type FinanceFeatureId,
 } from '../lib/finance';
 import { isPreppingFeatureEnabled, usePrepping, type PreppingFeatureId } from '../lib/prepping';
+import { NINA_REGION_PRESETS, normalizeNinaArs } from '../lib/nina';
 import { useCleaning } from '../lib/cleaning';
 import { useReminders } from '../lib/reminders';
 import { usePets } from '../lib/pets';
@@ -906,6 +907,63 @@ function PreppingSettingsPlugin() {
                   checked={settings.showInCalendar}
                   onChange={(showInCalendar) => updateSettings({ showInCalendar })}
                   label={t('prepping.settingsShowInCalendar')}
+                />
+              </Row>
+            </>
+          )}
+        </div>
+      </Group>
+
+      <Group title={t('prepping.ninaSettingsTitle')} note={t('prepping.ninaSettingsNote')}>
+        <div className="set-card">
+          <Row label={t('prepping.ninaEnableLabel')} hint={t('prepping.ninaEnableHint')}>
+            <Switch
+              checked={Boolean(settings.ninaEnabled)}
+              onChange={(ninaEnabled) =>
+                updateSettings({
+                  ninaEnabled,
+                  ...(ninaEnabled && !settings.ninaArs
+                    ? { ninaArs: NINA_REGION_PRESETS[0].ars, ninaRegionName: NINA_REGION_PRESETS[0].name }
+                    : {}),
+                })
+              }
+              label={t('prepping.ninaEnableLabel')}
+            />
+          </Row>
+          {settings.ninaEnabled && (
+            <>
+              <Row label={t('prepping.ninaRegionPreset')} hint={t('prepping.ninaRegionPresetHint')}>
+                <select
+                  aria-label={t('prepping.ninaRegionPreset')}
+                  value={NINA_REGION_PRESETS.some((p) => p.ars === settings.ninaArs) ? (settings.ninaArs ?? '') : ''}
+                  onChange={(e) => {
+                    const preset = NINA_REGION_PRESETS.find((p) => p.ars === e.target.value);
+                    if (preset) updateSettings({ ninaArs: preset.ars, ninaRegionName: preset.name });
+                  }}
+                >
+                  <option value="">{t('prepping.ninaRegionCustom')}</option>
+                  {NINA_REGION_PRESETS.map((p) => (
+                    <option key={p.ars} value={p.ars}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+              <Row label={t('prepping.ninaArsLabel')} hint={t('prepping.ninaArsHint')}>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={settings.ninaArs ?? ''}
+                  placeholder="053150000000"
+                  aria-label={t('prepping.ninaArsLabel')}
+                  onChange={(e) => {
+                    const norm = normalizeNinaArs(e.target.value);
+                    const preset = norm ? NINA_REGION_PRESETS.find((p) => p.ars === norm) : undefined;
+                    updateSettings({
+                      ninaArs: norm ?? (e.target.value.trim() ? e.target.value.trim() : undefined),
+                      ninaRegionName: preset?.name ?? (norm ? norm.slice(0, 5) : undefined),
+                    });
+                  }}
                 />
               </Row>
             </>

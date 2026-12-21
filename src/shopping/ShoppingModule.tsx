@@ -5,15 +5,17 @@ import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId,
 import { useShoppingCatalogExtras, useShoppingCategoryExtras, type ShoppingCategoryId } from '../modules/shoppingProviders';
 import { useSessionTab, useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
+import { BarcodeScanModal } from '../components/BarcodeScanModal';
 import { Modal } from '../components/Modal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { OverlayToast } from '../components/OverlayToast';
+import { lookupOpenFoodFacts } from '../lib/openFoodFacts';
 import { pickListDensity, planFullscreenLayout, PANTRY_SIZES, stepPantrySize, type PantrySize } from './layout';
 import type { Paint } from '../lib/colors';
 import { useStore } from '../store';
 import { arrayOf, oneOf, persisted, usePersisted } from '../lib/persisted';
 import './shopping.css';
-import { t, locale } from '../i18n';
+import { getLanguage, t, locale } from '../i18n';
 
 type Pane = 'list' | 'pantry';
 
@@ -114,6 +116,9 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [undo, setUndo] = useState<UndoAction | null>(null);
   const [creating, setCreating] = useState<{ name: string; cat: CategoryId } | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanErr, setScanErr] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmItem, setConfirmItem] = useState<ShopItem | null>(null);
@@ -341,6 +346,32 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
     if (isNew) markFresh(item.id);
   };
 
+  const handleBarcode = async (raw: string) => {
+    if (scanBusy) return;
+    setScanBusy(true);
+    setScanErr(null);
+    try {
+      const product = await lookupOpenFoodFacts(raw, getLanguage());
+      if (!product) {
+        setScanErr(t('prepping.barcodeNotFound'));
+        return;
+      }
+      setScanOpen(false);
+      const existing = items.find((i) => norm(i.name) === norm(product.name));
+      if (existing) {
+        if (shop.add(existing.id)) markFresh(existing.id);
+      } else if (shop.family) {
+        setQuery(product.name);
+      } else {
+        setCreating({ name: product.name, cat: product.shoppingCategory });
+      }
+    } catch {
+      setScanErr(t('prepping.barcodeError'));
+    } finally {
+      setScanBusy(false);
+    }
+  };
+
   return (
     <>
       {shop.canWrite && (
@@ -537,6 +568,20 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
                 </button>
               </div>
               {!shop.family && (
+                <button
+                  type="button"
+                  className="btn"
+                  aria-label={t('prepping.scanBarcodeBtn')}
+                  title={t('prepping.scanBarcodeBtn')}
+                  onClick={() => {
+                    setScanErr(null);
+                    setScanOpen(true);
+                  }}
+                >
+                  {t('prepping.scanBarcodeShort')}
+                </button>
+              )}
+              {!shop.family && (
                 <button className={`btn ${editMode ? 'primary' : ''}`} onClick={() => setEditMode((v) => !v)}>
                   {editMode ? t('common.done') : t('common.edit')}
                 </button>
@@ -652,6 +697,23 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
           </section>
         )}
       </div>
+      {scanOpen && (
+        <BarcodeScanModal
+          mode="barcode"
+          title={t('prepping.scanBarcodeTitle')}
+          hint={t('prepping.scanBarcodeHint')}
+          manualLabel={t('prepping.barcodeInputLabel')}
+          manualPlaceholder="4001724819806"
+          confirmLabel={t('prepping.barcodeLookupBtn')}
+          busy={scanBusy}
+          error={scanErr}
+          onDetected={(code) => void handleBarcode(code)}
+          onClose={() => {
+            setScanOpen(false);
+            setScanErr(null);
+          }}
+        />
+      )}
       {creating && (
         <ItemEditor
           initial={creating}

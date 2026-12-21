@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { BirthdayEditor } from '../components/BirthdayEditor';
 import { Modal } from '../components/Modal';
+import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import {
@@ -22,7 +23,11 @@ import { useToday } from '../lib/clock';
 import { addDays, fmt, isSameDay, startOfWeek, weekdayNames } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
+import { uid } from '../lib/id';
 import { playSound } from '../lib/sounds';
+import { parseVcardBirthdays, planBirthdayImport, type ImportedBirthday } from '../lib/vcard';
+import { readAndroidBirthdayContacts } from '../native/contacts';
+import { capabilities } from '../native/platform';
 import { useStore } from '../store';
 import './birthdays.css';
 
@@ -50,6 +55,87 @@ export function BirthdaysModule() {
   const [dayPicker, setDayPicker] = useState<{ date: Date; entries: YearDayBirthday[] } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ b: Birthday; isNew: boolean } | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCandidates, setImportCandidates] = useState<ImportedBirthday[] | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; error?: boolean } | null>(null);
+  const vcfRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3600);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  const importPlan = useMemo(
+    () => (importCandidates ? planBirthdayImport(birthdays, importCandidates) : null),
+    [birthdays, importCandidates],
+  );
+
+  const onVcfFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportError(null);
+    try {
+      const parsed = parseVcardBirthdays(await file.text());
+      if (!parsed.length) {
+        setImportCandidates(null);
+        setImportError(t('birthdays.importEmpty'));
+        return;
+      }
+      setImportCandidates(parsed);
+    } catch {
+      setImportError(t('birthdays.importError'));
+    }
+  };
+
+  const loadAndroidContacts = async () => {
+    if (importBusy) return;
+    setImportBusy(true);
+    setImportError(null);
+    const res = await readAndroidBirthdayContacts();
+    setImportBusy(false);
+    if (!res.ok) {
+      setImportError(res.reason === 'denied' ? t('birthdays.importContactsDenied') : t('birthdays.importError'));
+      return;
+    }
+    if (!res.contacts.length) {
+      setImportCandidates(null);
+      setImportError(t('birthdays.importEmpty'));
+      return;
+    }
+    setImportCandidates(res.contacts);
+  };
+
+  const applyBirthdayImport = () => {
+    if (!importPlan) return;
+    const now = Date.now();
+    for (const item of importPlan.toAdd) {
+      upsert({
+        id: uid(),
+        name: item.name,
+        month: item.month,
+        day: item.day,
+        ...(item.year ? { year: item.year } : {}),
+        createdAt: now,
+      });
+    }
+    for (const enrich of importPlan.toEnrichYear) {
+      const existing = birthdays.find((b) => b.id === enrich.id);
+      if (existing) upsert({ ...existing, year: enrich.year });
+    }
+    const added = importPlan.toAdd.length + importPlan.toEnrichYear.length;
+    setImportOpen(false);
+    setImportCandidates(null);
+    setImportError(null);
+    if (added > 0) {
+      playSound('eventSaved');
+      haptic('tap');
+      setToast({ message: t('birthdays.importDone', { n: added }) });
+    }
+  };
 
   const upcomingAll = useMemo(() => sortBirthdaysUpcoming(birthdays, today), [birthdays, today]);
 
@@ -86,6 +172,7 @@ export function BirthdaysModule() {
 
   return (
     <div className="bday-mod">
+      <input hidden ref={vcfRef} type="file" accept=".vcf,text/vcard,text/x-vcard" onChange={onVcfFile} />
       <WappToolbar<BirthdayFeatureId>
         tabs={tabOptions}
         value={activeView}
@@ -103,6 +190,20 @@ export function BirthdaysModule() {
             />
           </div>
         }
+        secondary={
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              haptic('tap');
+              setImportCandidates(null);
+              setImportError(null);
+              setImportOpen(true);
+            }}
+          >
+            {t('birthdays.importBtn')}
+          </button>
+        }
         primary={{
           label: t('calendar.birthdays.addBtn'),
           icon: 'wappPlus',
@@ -113,6 +214,12 @@ export function BirthdaysModule() {
         }}
       />
 
+      {toast && (
+        <OverlayToast tone={toast.error ? 'warn' : 'ok'} onClose={() => setToast(null)}>
+          {toast.message}
+        </OverlayToast>
+      )}
+
       <div className="bday-scroll">
         {birthdays.length === 0 ? (
           <div className="bday-empty">
@@ -121,6 +228,19 @@ export function BirthdaysModule() {
             </span>
             <h3>{t('birthdays.emptyTitle')}</h3>
             <p className="muted">{t('birthdays.emptyHint')}</p>
+            <div className="bday-empty-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setImportCandidates(null);
+                  setImportError(null);
+                  setImportOpen(true);
+                }}
+              >
+                {t('birthdays.importBtn')}
+              </button>
+            </div>
           </div>
         ) : filteredUpcoming.length === 0 ? (
           <p className="muted bday-no-match">{t('birthdays.noMatches')}</p>
@@ -282,6 +402,101 @@ export function BirthdaysModule() {
             playSound('eventSaved');
           }}
         />
+      )}
+
+      {importOpen && (
+        <Modal
+          onClose={() => {
+            setImportOpen(false);
+            setImportCandidates(null);
+            setImportError(null);
+          }}
+          label={t('birthdays.importTitle')}
+        >
+          <div className="modal event-editor bday-import-modal">
+            <div className="event-editor-head">
+              <h2>{t('birthdays.importTitle')}</h2>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={t('common.close')}
+                onClick={() => {
+                  setImportOpen(false);
+                  setImportCandidates(null);
+                  setImportError(null);
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="event-editor-body">
+              <p className="muted small">{t('birthdays.importHint')}</p>
+              <div className="bday-import-sources">
+                <button type="button" className="btn" onClick={() => vcfRef.current?.click()}>
+                  {t('birthdays.importVcfBtn')}
+                </button>
+                {capabilities.nativeContacts && (
+                  <button type="button" className="btn" disabled={importBusy} onClick={() => void loadAndroidContacts()}>
+                    {importBusy ? t('birthdays.importLoading') : t('birthdays.importContactsBtn')}
+                  </button>
+                )}
+              </div>
+              {importError && (
+                <p className="bday-import-err" role="alert">
+                  {importError}
+                </p>
+              )}
+              {importPlan && (
+                <div className="bday-import-preview">
+                  <p className="small" role="status">
+                    {t('birthdays.importSummary', {
+                      added: importPlan.toAdd.length + importPlan.toEnrichYear.length,
+                      skipped: importPlan.skipped,
+                    })}
+                  </p>
+                  {importPlan.toAdd.length > 0 && (
+                    <ul className="bday-import-list">
+                      {importPlan.toAdd.slice(0, 12).map((item) => (
+                        <li key={`${item.name}-${item.month}-${item.day}`}>
+                          <strong>{item.name}</strong>
+                          <span className="muted small">
+                            {fmt(new Date(item.year ?? 2000, item.month - 1, item.day), {
+                              day: 'numeric',
+                              month: 'short',
+                              ...(item.year ? { year: 'numeric' } : {}),
+                            })}
+                          </span>
+                        </li>
+                      ))}
+                      {importPlan.toAdd.length > 12 && <li className="muted small">+{importPlan.toAdd.length - 12} …</li>}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="event-editor-foot">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setImportOpen(false);
+                  setImportCandidates(null);
+                  setImportError(null);
+                }}
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!importPlan || importPlan.toAdd.length + importPlan.toEnrichYear.length === 0}
+                onClick={applyBirthdayImport}
+              >
+                {t('birthdays.importConfirmBtn')}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {editing && (

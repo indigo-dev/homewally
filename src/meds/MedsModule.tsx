@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { BarcodeScanModal } from '../components/BarcodeScanModal';
 import { Modal, useModalClose } from '../components/Modal';
 import { GlyphIcon, type IconName } from '../components/Icon';
+import { parseBmpXml } from '../lib/bmp';
 import { onMedViewRequest } from '../lib/medsNav';
 import { Avatar } from '../components/Avatar';
 import { OverlayToast } from '../components/OverlayToast';
@@ -138,6 +140,14 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
     initialSlot ? 'today' : undefined,
   );
   const [editing, setEditing] = useState<{ med: Medication; isNew: boolean } | null>(null);
+  const [bmpOpen, setBmpOpen] = useState(false);
+  const [bmpError, setBmpError] = useState<string | null>(null);
+  const [bmpToast, setBmpToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!bmpToast) return;
+    const id = window.setTimeout(() => setBmpToast(null), 3600);
+    return () => window.clearTimeout(id);
+  }, [bmpToast]);
   const [shopAddedIds, setShopAddedIds] = useState<string[]>([]);
   const [selectedPillboxSlot, setSelectedPillboxSlot] = useState<MedSlot | null>(initialSlot ?? null);
   const [doseToast, setDoseToast] = useState<{ medId: string; medName: string; slot: MedSlot; ymd: string; taken: boolean } | null>(null);
@@ -241,18 +251,32 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
           if (tab === 'today') goDay(0);
         }}
         secondary={
-          historyEnabled && (
+          activeTab === 'plan' ? (
             <button
               type="button"
-              className="btn med-history-trigger"
-              aria-label={t('meds.tabHistory')}
-              title={t('meds.tabHistory')}
-              aria-haspopup="dialog"
-              onClick={() => setHistoryOpen(true)}
+              className="btn"
+              onClick={() => {
+                haptic('tap');
+                setBmpError(null);
+                setBmpOpen(true);
+              }}
             >
-              <GlyphIcon name="history" glyph="◷" />
-              <span className="med-history-label">{t('meds.tabHistory')}</span>
+              {t('meds.bmpScanBtn')}
             </button>
+          ) : (
+            historyEnabled && (
+              <button
+                type="button"
+                className="btn med-history-trigger"
+                aria-label={t('meds.tabHistory')}
+                title={t('meds.tabHistory')}
+                aria-haspopup="dialog"
+                onClick={() => setHistoryOpen(true)}
+              >
+                <GlyphIcon name="history" glyph="◷" />
+                <span className="med-history-label">{t('meds.tabHistory')}</span>
+              </button>
+            )
           )
         }
         primary={{
@@ -264,6 +288,12 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
           },
         }}
       />
+
+      {bmpToast && (
+        <OverlayToast tone="ok" onClose={() => setBmpToast(null)}>
+          {bmpToast}
+        </OverlayToast>
+      )}
 
       {doseToast &&
         filteredMeds.some((m) => m.id === doseToast.medId) &&
@@ -691,6 +721,42 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
           <MedicationHistory medications={filteredMeds} logs={logs} onClose={() => setHistoryOpen(false)} />
         </Modal>
       )}
+      {bmpOpen && (
+        <BarcodeScanModal
+          mode="bmp"
+          title={t('meds.bmpScanTitle')}
+          hint={t('meds.bmpScanHint')}
+          manualLabel={t('meds.bmpXmlLabel')}
+          manualPlaceholder='<MP v="025">…</MP>'
+          confirmLabel={t('meds.bmpImportBtn')}
+          error={bmpError}
+          onDetected={(raw) => {
+            const parsed = parseBmpXml(raw, defaultNewMemberId);
+            if (!parsed.length) {
+              setBmpError(t('meds.bmpInvalid'));
+              return;
+            }
+            const existingNames = new Set(medications.map((m) => m.name.trim().toLowerCase()));
+            let added = 0;
+            for (const med of parsed) {
+              if (existingNames.has(med.name.trim().toLowerCase())) continue;
+              existingNames.add(med.name.trim().toLowerCase());
+              upsert(med);
+              added += 1;
+            }
+            setBmpOpen(false);
+            setBmpError(null);
+            playSound('eventSaved');
+            haptic('tap');
+            setBmpToast(t('meds.bmpImported', { n: added }));
+          }}
+          onClose={() => {
+            setBmpOpen(false);
+            setBmpError(null);
+          }}
+        />
+      )}
+
       {editing && (
         <MedEditor
           initial={editing.med}

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { t } from '../../i18n';
+import { t, useLanguage } from '../../i18n';
 import { useToday } from '../../lib/clock';
+import { useNinaAlerts } from '../../lib/nina';
 import { usePersisted } from '../../lib/persisted';
 import {
   PREP_CATEGORY_COLORS,
@@ -37,9 +38,11 @@ export function PreppingWidget({ size }: WidgetProps) {
 
 function PreppingLive({ size, memberCount }: { size: WidgetProps['size']; memberCount: number }) {
   const { openModule } = useDash();
+  const lang = useLanguage();
   const state = usePersisted(preppingStore);
   const settings = usePersisted(preppingSettingsStore);
   const today = useToday();
+  const { alerts: ninaAlerts } = useNinaAlerts(Boolean(settings.ninaEnabled), settings.ninaArs, lang);
   return (
     <PreppingView
       size={size}
@@ -47,6 +50,7 @@ function PreppingLive({ size, memberCount }: { size: WidgetProps['size']; member
       settings={settings}
       memberCount={memberCount}
       today={today}
+      ninaAlertCount={ninaAlerts.length}
       onOpen={() => openModule('prepping')}
     />
   );
@@ -58,6 +62,7 @@ function PreppingView({
   settings,
   memberCount,
   today,
+  ninaAlertCount = 0,
   onOpen,
 }: {
   size: WidgetProps['size'];
@@ -65,6 +70,7 @@ function PreppingView({
   settings: PreppingSettings;
   memberCount: number;
   today: Date;
+  ninaAlertCount?: number;
   onOpen: () => void;
 }) {
   const readiness = useMemo(
@@ -98,7 +104,7 @@ function PreppingView({
     );
   }
 
-  const alertCount = readiness.expiredCount + readiness.soonCount;
+  const alertCount = readiness.expiredCount + readiness.soonCount + ninaAlertCount;
   const scoreTone = readiness.scorePct >= 75 ? 'ok' : readiness.scorePct >= 40 ? 'warn' : 'danger';
 
   if (size === 's') {

@@ -40,13 +40,13 @@ Keine OAuth-Flows, keine proprietären API-Keys, minimaler Wartungsaufwand:
 
 - [x] **1.1 · Rezept-URL-Import (`meals`):** `Schema.org`/JSON-LD-Parser für Rezept-Websites (Titel, Zutaten, Portionen, Schritte). Unter Android direkt via `nativeRequest` + optional Android Share-Intent (`ACTION_SEND`, „Teilen → HomeWally“); in der PWA via Copy-Paste / optional eigenem Worker.
 - [x] **1.2 · Müllkalender Live-ICS-Abo (`waste`):** Kommunale ICS-Abo-URL zusätzlich zum bestehenden `.ics`-Datei-Upload über die vorhandene ICS-Fetch-/Worker-Pipeline ([`src/lib/events.ts`](../src/lib/events.ts)) und `importWasteFromIcs` ([`src/lib/waste.ts`](../src/lib/waste.ts)).
-- [ ] **1.3 · Geburtstage-Import (`birthdays`):**
+- [x] **1.3 · Geburtstage-Import (`birthdays`):**
   - **1.3a:** Lokaler vCard-Datei-Import (`.vcf`) in Android & PWA.
   - **1.3b:** Direkter Import/Abgleich aus dem Android-Adressbuch via `ContactsContract` (Android-exklusiv, opt-in Laufzeitberechtigung).
-- [ ] **1.4 · Schul- & Uni-ICS-Import (`study` / `timetable`):** Abgabefristen & Prüfungen aus Moodle/Canvas/ILIAS (`study`) sowie Schul-Stundenpläne (`timetable`) per ICS-Feed oder Datei-Import.
-- [ ] **1.5 · BBK / NINA-Warnungen (`prepping` / `dashboard`):** Offizielle kostenlose Bundes-Warn-API (`warnung.bund.de` – NINA, Katwarn, Biwapp, MOWAS) im Notvorrat-Modul und optional als dezenter Dashboard-Hinweis (DACH/DE-Ortsbezug wie DWD/Bright Sky).
-- [ ] **1.6 · Bundeseinheitlicher Medikationsplan scannen (`meds`):** Lokaler DataMatrix-Scan nach offener KBV-XML-Spezifikation (BMP) zum direkten Anlegen von Medikamenten, Dosierungen und Einnahmezeiten – 100 % offline ohne Cloud.
-- [ ] **1.7 · OpenFoodFacts Barcode-Scan (`shopping` / `prepping`):** EAN-Barcode-Scan gegen die offene OpenFoodFacts-API (`world.openfoodfacts.org`) für schnelles Erfassen von Einkaufs-, Vorrats- und Notvorratsartikeln.
+- [x] **1.4 · Schul- & Uni-ICS-Import (`study` / `timetable`):** Abgabefristen & Prüfungen aus Moodle/Canvas/ILIAS (`study`) sowie Schul-Stundenpläne (`timetable`) per ICS-Feed oder Datei-Import.
+- [x] **1.5 · BBK / NINA-Warnungen (`prepping` / `dashboard`):** Offizielle kostenlose Bundes-Warn-API (`warnung.bund.de` – NINA, Katwarn, Biwapp, MOWAS) im Notvorrat-Modul und optional als dezenter Dashboard-Hinweis (DACH/DE-Ortsbezug wie DWD/Bright Sky).
+- [x] **1.6 · Bundeseinheitlicher Medikationsplan scannen (`meds`):** Lokaler DataMatrix-Scan nach offener KBV-XML-Spezifikation (BMP) zum direkten Anlegen von Medikamenten, Dosierungen und Einnahmezeiten – 100 % offline ohne Cloud.
+- [x] **1.7 · OpenFoodFacts Barcode-Scan (`shopping` / `prepping`):** EAN-Barcode-Scan gegen die offene OpenFoodFacts-API (`world.openfoodfacts.org`) für schnelles Erfassen von Einkaufs-, Vorrats- und Notvorratsartikeln.
 
 ### Welle 2 · Die großen Ökosystem-Brücken
 Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:

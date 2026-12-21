@@ -901,6 +901,49 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  .bday-empty-actions,
+  .bday-import-sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .bday-import-modal .btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .bday-import-err {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--danger) 12%, var(--sheet, var(--surface)));
+    color: var(--danger);
+    font-size: 0.88rem;
+  }
+  .bday-import-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bday-import-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .bday-import-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
   @media (prefers-reduced-motion: reduce) {
     .bday-hero,
     .bday-card,

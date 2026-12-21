@@ -110,4 +110,6 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- uninstalling apps from the long-press menu in the Apps drawer (Android asks to confirm) -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- optional opt-in birthday import from Android Contacts -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 </manifest>

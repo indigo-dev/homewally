@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { IcsImportModal } from '../components/IcsImportModal';
+import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar } from '../components/ViewTabs';
 import { GlyphIcon } from '../components/Icon';
 import { t } from '../i18n';
+import { parseStudyIcs } from '../lib/academicIcs';
 import { useMinute, useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfDay, startOfWeek } from '../lib/dates';
+import { proxyOf } from '../lib/events';
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
@@ -404,7 +408,15 @@ function StudyPlanView({
 
 export function StudyModule() {
   const { state, settings, upsertCourse, removeCourse, upsertDeadline, removeDeadline, stepDeadlineProgress, logSession } = useStudy();
-  const { memberById, selectedIds } = useStore();
+  const { config, memberById, selectedIds } = useStore();
+  const proxy = useMemo(() => proxyOf(config.settings), [config.settings]);
+  const [icsOpen, setIcsOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3600);
+    return () => window.clearTimeout(id);
+  }, [toast]);
   const miniApps = useMiniApps();
   const today = useToday();
 
@@ -465,6 +477,20 @@ export function StudyModule() {
         value={activeTab}
         ariaLabel={t('titles.study')}
         onChange={setTab}
+        secondary={
+          activeTab === 'schedule' || activeTab === 'deadlines' ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                haptic('tap');
+                setIcsOpen(true);
+              }}
+            >
+              {t('study.importIcsBtn')}
+            </button>
+          ) : undefined
+        }
         primary={
           activeTab === 'schedule'
             ? {
@@ -490,6 +516,12 @@ export function StudyModule() {
               : null
         }
       />
+
+      {toast && (
+        <OverlayToast tone="ok" onClose={() => setToast(null)}>
+          {toast}
+        </OverlayToast>
+      )}
 
       <div className="std-scroll">
         {/* Tab 1 (Basic): Central Date-Aware Weekly Plan + Term KPIs */}
@@ -690,6 +722,26 @@ export function StudyModule() {
           </section>
         )}
       </div>
+
+      {icsOpen && (
+        <IcsImportModal
+          title={t('study.importIcsTitle')}
+          hint={t('study.importIcsHint')}
+          proxy={proxy}
+          onClose={() => setIcsOpen(false)}
+          onIcsLoaded={(icsText) => {
+            const plan = parseStudyIcs(icsText, state, defaultMemberId, today);
+            if (!plan.deadlines.length && !plan.courses.length) return t('study.importIcsEmpty');
+            for (const c of plan.courses) upsertCourse(c);
+            for (const d of plan.deadlines) upsertDeadline(d);
+            setIcsOpen(false);
+            playSound('eventSaved');
+            haptic('tap');
+            setToast(t('study.importIcsDone', { courses: plan.courses.length, deadlines: plan.deadlines.length }));
+            return null;
+          }}
+        />
+      )}
 
       {editingCourse && (
         <CourseEditor

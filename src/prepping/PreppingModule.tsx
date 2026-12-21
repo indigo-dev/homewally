@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Avatar } from '../components/Avatar';
+import { BarcodeScanModal } from '../components/BarcodeScanModal';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
 import { ViewTabs, WappToolbar } from '../components/ViewTabs';
@@ -8,6 +9,8 @@ import { useToday } from '../lib/clock';
 import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { uid } from '../lib/id';
+import { useNinaAlerts } from '../lib/nina';
+import { lookupOpenFoodFacts } from '../lib/openFoodFacts';
 import {
   PREP_CATEGORY_COLORS,
   PREP_LOCATIONS,
@@ -108,6 +111,43 @@ export function PreppingModule() {
   const [customCat, setCustomCat] = useState<PrepCategory>('tools');
   const [customMemberId, setCustomMemberId] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanErr, setScanErr] = useState<string | null>(null);
+  const {
+    alerts: ninaAlerts,
+    loading: ninaLoading,
+    failed: ninaFailed,
+  } = useNinaAlerts(Boolean(settings.ninaEnabled), settings.ninaArs, lang);
+
+  const handleBarcode = async (raw: string) => {
+    if (scanBusy) return;
+    setScanBusy(true);
+    setScanErr(null);
+    try {
+      const product = await lookupOpenFoodFacts(raw, lang);
+      if (!product) {
+        setScanErr(t('prepping.barcodeNotFound'));
+        return;
+      }
+      setScanOpen(false);
+      const draft = newPrepItem(product.prepCategory);
+      setEditing({
+        item: {
+          ...draft,
+          name: product.brand ? `${product.brand} ${product.name}` : product.name,
+          unit: product.prepUnit,
+          notes: product.quantityText ? `${product.quantityText} · EAN ${product.barcode}` : `EAN ${product.barcode}`,
+        },
+        isNew: true,
+      });
+      haptic('tap');
+    } catch {
+      setScanErr(t('prepping.barcodeError'));
+    } finally {
+      setScanBusy(false);
+    }
+  };
 
   const scenarios = useMemo(() => getPrepScenarios(lang), [lang]);
   const guideChecks = useMemo(() => getPrepGuideChecklist(lang), [lang]);
@@ -216,6 +256,21 @@ export function PreppingModule() {
         value={tab}
         ariaLabel={t('titles.prepping')}
         onChange={setSelectedTab}
+        secondary={
+          tab === 'inventory' ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                haptic('tap');
+                setScanErr(null);
+                setScanOpen(true);
+              }}
+            >
+              {t('prepping.scanBarcodeBtn')}
+            </button>
+          ) : undefined
+        }
         primary={
           tab === 'inventory'
             ? {
@@ -236,6 +291,36 @@ export function PreppingModule() {
         {/* ===================== TAB 1: EMERGENCY DASHBOARD ===================== */}
         {tab === 'dashboard' && (
           <div className="prep-dash-stack">
+            {settings.ninaEnabled && settings.ninaArs && (
+              <section className="prep-kpi-card" aria-label={t('prepping.ninaSectionTitle')}>
+                <div className="prep-kpi-head">
+                  <span className="prep-kicker">
+                    🚨 {t('prepping.ninaSectionTitle')}
+                    {settings.ninaRegionName ? ` · ${settings.ninaRegionName}` : ''}
+                  </span>
+                  {ninaAlerts.length > 0 ? (
+                    <span className="prep-pill warn">{ninaAlerts.length}</span>
+                  ) : !ninaLoading && !ninaFailed ? (
+                    <span className="prep-pill ok">✓ {t('prepping.ninaAllClear')}</span>
+                  ) : null}
+                </div>
+                {ninaLoading ? (
+                  <span className="muted small">{t('waste.icsSubLoading')}</span>
+                ) : ninaFailed ? (
+                  <span className="muted small">{t('prepping.ninaOffline')}</span>
+                ) : ninaAlerts.length > 0 ? (
+                  <ul style={{ margin: '6px 0 0', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {ninaAlerts.slice(0, 4).map((a) => (
+                      <li key={a.id} className="small">
+                        <strong>{a.title}</strong> <span className="muted">({a.provider})</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="muted small">{t('prepping.ninaNoAlerts')}</span>
+                )}
+              </section>
+            )}
             {/* Segment 1: Top KPI Row (Readiness, Water, Supply Stock, Expiry Watch) */}
             <section className="prep-cockpit" aria-label={t('prepping.cockpitLabel')}>
               <div className="prep-kpi-card">
@@ -921,6 +1006,24 @@ export function PreppingModule() {
             setEditingHouse(false);
           }}
           onClose={() => setEditingHouse(false)}
+        />
+      )}
+
+      {scanOpen && (
+        <BarcodeScanModal
+          mode="barcode"
+          title={t('prepping.scanBarcodeTitle')}
+          hint={t('prepping.scanBarcodeHint')}
+          manualLabel={t('prepping.barcodeInputLabel')}
+          manualPlaceholder="4001724819806"
+          confirmLabel={t('prepping.barcodeLookupBtn')}
+          busy={scanBusy}
+          error={scanErr}
+          onDetected={(code) => void handleBarcode(code)}
+          onClose={() => {
+            setScanOpen(false);
+            setScanErr(null);
+          }}
         />
       )}
 

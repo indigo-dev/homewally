@@ -20,6 +20,7 @@ export function capabilitiesFor(host: Platform) {
     wakeWord: android,
     nativeSpeech: android,
     nativeFilePicker: android,
+    nativeContacts: android,
     nativeHttp: android || host === 'ios',
     wappNetwork: host === 'web',
   });

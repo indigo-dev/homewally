@@ -22,7 +22,11 @@ import { playSound } from '../lib/sounds';
 import { contrastInk } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
+import { IcsImportModal } from '../components/IcsImportModal';
+import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar, type ViewTabOption } from '../components/ViewTabs';
+import { parseTimetableIcs } from '../lib/academicIcs';
+import { proxyOf } from '../lib/events';
 import { useMinute, useToday } from '../lib/clock';
 import {
   classTeachersForMember,
@@ -68,7 +72,15 @@ function schoolWeek(now: Date, marks: Map<string, DayMarks>): DayInfo[] {
 
 export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   const today = useToday();
-  const { members, school, updateMember, patchMember, updateSchool, selectedIds, settings, paint: paintColor } = useStore();
+  const { config, members, school, updateMember, patchMember, updateSchool, selectedIds, settings, paint: paintColor } = useStore();
+  const proxy = useMemo(() => proxyOf(config.settings), [config.settings]);
+  const [icsOpen, setIcsOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3600);
+    return () => window.clearTimeout(id);
+  }, [toast]);
   const kids = members.filter((m) => m.timetable);
   // chosen children, empty = all; starts with the children picked in the person filter
   const fromFilter = () => kids.filter((k) => selectedIds.has(k.id)).map((k) => k.id);
@@ -260,7 +272,18 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           }}
           primary={editing ? timetableAction : null}
           secondary={
-            !editing && timetableAction ? (
+            editing && active ? (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  haptic('tap');
+                  setIcsOpen(true);
+                }}
+              >
+                {t('timetable.importIcsBtn')}
+              </button>
+            ) : !editing && timetableAction ? (
               <button type="button" className="btn" onClick={timetableAction.onClick}>
                 {timetableAction.label}
               </button>
@@ -308,6 +331,33 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
             ))}
           </div>
         </main>
+      )}
+      {toast && (
+        <OverlayToast tone="ok" onClose={() => setToast(null)}>
+          {toast}
+        </OverlayToast>
+      )}
+      {icsOpen && active && active.timetable && (
+        <IcsImportModal
+          title={t('timetable.importIcsTitle')}
+          hint={t('timetable.importIcsHint')}
+          proxy={proxy}
+          onClose={() => setIcsOpen(false)}
+          onIcsLoaded={(icsText) => {
+            const subs = subjectsFor(active.timetable!.schoolType, school, paintColor);
+            const res = parseTimetableIcs(icsText, active.timetable!, subs, today);
+            if (!res.matchedLessons) return t('timetable.importIcsEmpty');
+            if (res.newSubjects.length) {
+              updateSchool({ custom: [...school.custom, ...res.newSubjects] });
+            }
+            patchMember(active.id, { timetable: { ...active.timetable!, cells: res.cells } });
+            setIcsOpen(false);
+            playSound('eventSaved');
+            haptic('tap');
+            setToast(t('timetable.importIcsDone', { n: res.matchedLessons }));
+            return null;
+          }}
+        />
       )}
       {activeTab === 'timetable' && editing && active && (
         <Palette

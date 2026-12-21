@@ -58,6 +58,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppLauncherPlugin.class);
+        registerPlugin(ContactsPlugin.class);
         registerPlugin(SpeechPlugin.class);
         registerPlugin(WakeWordPlugin.class);
         super.onCreate(savedInstanceState);
