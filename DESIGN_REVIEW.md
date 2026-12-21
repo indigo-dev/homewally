@@ -1,10 +1,29 @@
 # HomeWally · Design-Review
 
-**Aktuell** · [Erste gemeinsame Prüfrunde](#erste-gemeinsame-prüfrunde) auf `98996b7` · [Dashboard](#01-dashboard) → [Medikamente](#15-medikamente) → [WG](#13-wg) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
+**Nächster gemeinsamer Schritt** · [WG](#13-wg) · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
 Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/design/tablet-kopf.png) und die [Smartphone-Referenz](docs/design/mobile-navigation.png). Die Bilder legen die Struktur fest. Die To-do-Pinnwand bleibt frei beweglich. Für [Einkauf](DESIGN_SYSTEM.md#ausnahme-einkauf) schützen wir den bestehenden Arbeitsablauf. Wenn eine Regel der Bedienung im Weg steht, dokumentieren wir den Konflikt und entscheiden gemeinsam über eine Anpassung.
+
+## Arbeitsplan
+
+**Stand nach dem Dashboard-Update** · Drei Bereiche sind umgesetzt und im Browser nachgeprüft. Für die WG liegen die ersten Befunde vor. Bei 24 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
+
+### Erledigt
+
+- [x] **Grundlage.** Gemeinsame [Gestaltungsregeln](DESIGN_SYSTEM.md) für Tablet und Smartphone, Farbrollen, eigenständige Wapps und die Ausnahme für den Einkauf festgelegt. Die Umstellung der 23 Wapps und der Einstellungen (`902451a`) sowie der Umbau des Wapps Store (`963177d`) sind die Grundlage der Einzelreviews.
+- [x] **00 · [Globaler Rahmen](#00-globaler-rahmen).** R1–R5 umgesetzt. Personenwahl, aktive Tabs, Platz für Hauptaktionen, Tastaturfokus und Touch-Flächen nachgeprüft (`98996b7`).
+- [x] **15 · [Medikamente](#15-medikamente).** M1–M4 umgesetzt. Teilnehmerkreis, Doppeltipp, Zuordnung und Auswertung geprüft. Tageskassette nach Person gruppiert, Plan und Vorrat zusammengeführt, Verlauf in den Dialog verlegt (`976817d`, `ccd4db0`).
+- [x] **01 · [Dashboard](#01-dashboard).** D1–D3 umgesetzt. Widget-Inhalte im Editor gesperrt, Medikamentenfächer, WG-Zettel, Timer und To-dos überarbeitet. Seitenverwaltung, Verschieben, Neustart und Sicherung geprüft (`976817d`, `ba75bbe`).
+
+### Noch zu entscheiden und zu prüfen
+
+- [ ] **Dashboard auf dem Wand-Tablet.** Soll jede Seite strikt auf einen Bildschirm begrenzt sein? Der [Größenvergleich](#sichtbare-widgets-beim-formatwechsel) zeigt, wann das aktuelle Raster scrollt. Vor der Umsetzung klären, wie zweizeilige Widgets, freie Plätze und bisherige Positionen beim Wechsel auf ein kleineres Format erhalten bleiben.
+- [ ] **13 · [WG](#13-wg) als Nächstes besprechen.** Zuerst klären, wie Wapp und Widget fehlende Anwesenheitsangaben behandeln (W1). Dann die kompakte Statuswahl und die Sichtbarkeit der ersten Nachricht bei 360 und 390 px vergleichen (W2). Überbreite bei Vorräten und Regeln beheben (W3), Verwaltung und sicheres Löschen festlegen (W4). Nach der Umsetzung dieselben Fälle mit leeren und befüllten Daten prüfen.
+- [ ] **Phase 1 fortsetzen.** Nach der WG folgen Wetter, To-dos, Müll, Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Bei To-dos die Zettelpositionen nach Formatwechsel einbeziehen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
+- [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
+- [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
 
 ## Ablauf je Bereich
 
@@ -45,7 +64,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | --- | --- | --- | --- |
 | | **1 · Grundlagen und Referenzen** | | |
 | 00 | [Globaler Rahmen](#00-globaler-rahmen) | Navigation, Kopf, Personen, Tabs, Aktionen und Abstände | Nachprüfung · Browser bestanden, Gerät offen |
-| 01 | [Dashboard](#01-dashboard) | Informationshierarchie und Zusammenspiel der Widgets | Im Review |
+| 01 | [Dashboard](#01-dashboard) | Informationshierarchie und Zusammenspiel der Widgets | Nachprüfung · Browser bestanden, Seitenhöhe und Gerät offen |
 | 02 | Wetter | Bewährter Charakter und Informationsdichte | Offen |
 | 03 | To-dos | Bewegliche Zettel, Zuständigkeiten und Übersicht | Offen |
 | 04 | Müll | Plastische Tonnen, Wischen und Terminübersicht | Offen |
@@ -58,10 +77,10 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 10 | Putzplan | Zuständigkeiten und Rotation | Offen |
 | 11 | Reminder | Fristen und erkennbare Objekte | Offen |
 | 12 | Haustiere | Individueller Charakter und Pflegeaufgaben | Offen |
-| 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | Im Review |
+| 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | Im Review · W1–W4 als Nächstes besprechen |
 | 14 | Ausgaben | Gemeinsamer Stand und finanzielle Zusammenhänge | Offen |
 | | **3 · Persönliche und sensible Bereiche** | | |
-| 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | Im Review |
+| 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | Nachprüfung · Browser bestanden, Gerät offen |
 | 16 | Gesundheit | Diskretion und persönliche Akte | Offen |
 | 17 | Zyklus | Privatsphäre und zeitliche Darstellung | Offen |
 | 18 | Vorsorge / Notfall | Handlungsfähiges Cockpit und schneller Zugriff | Offen |
@@ -166,9 +185,7 @@ Die Befunde aus dem ersten Durchgang sind nach ihrer Auswirkung auf die Bedienun
 
 ## Erste gemeinsame Prüfrunde
 
-**Im Review · Stand `98996b7`.** Wir ziehen Medikamente und WG vor. Die Nummern im Plan bleiben stabil. Diese Runde enthält Beobachtungen und Vorschläge. Für die Abnahme fehlen die gemeinsame Entscheidung und ein erneuter Durchlauf nach der Umsetzung.
-
-**Priorität für die nächste Änderung.** Zuerst müssen Einträge zur richtigen Person gehören und Bestätigungen eindeutig sein. Danach kommen die Lesbarkeit der Kassette und die mobile WG-Tafel. Die Anordnung des Dashboards kann bleiben.
+**Ausgangsbefunde auf `98996b7`.** Medikamente und WG wurden vorgezogen. Die Nummern im Plan bleiben stabil. Den aktuellen Stand der Entscheidungen und Nachprüfungen zeigt der [Arbeitsplan](#arbeitsplan).
 
 ### Vergleichsdaten und Prüfumfang
 
@@ -203,6 +220,8 @@ Lokaler Produktionsbuild in Edge, fiktive Familie, Montag, 21. Dezember 2026 um 
 
 ### Gestalterische Nachprüfung des Dashboards
 
+**Wie viel passt auf eine Seite?** Das [Raster](src/dashboard/geometry.ts) richtet die Spalten nach der verfügbaren Rasterbreite aus. Ab 960 px sind es sechs, ab 560 px vier, darunter zwei. Bei vier und sechs Spalten verteilt es die Höhe auf ganze Zeilen mit mindestens 118 px Höhe. Ein Widget kann zwei Zeilen belegen und dadurch über die Bildschirmkante reichen. Die Anzahl und Position der Widgets bestimmen den Platzbedarf. Überzählige Zeilen bleiben vertikal erreichbar. Bei zwei Spalten bestimmt die Breite die Zeilenhöhe, mindestens 130 px. Weitere Seiten legt die Familie selbst an.
+
 <a href="docs/design/dashboard/tablet.png"><img src="docs/design/dashboard/tablet.png" width="72%" alt="Überarbeitetes Dashboard mit Tageskassette, WG-Nachricht, To-do-Zetteln und Timer im Ring"></a>
 <a href="docs/design/dashboard/pages.png"><img src="docs/design/dashboard/pages.png" width="21%" alt="Mobiles Dashboard mit den Seiten Übersicht und Haushalt"></a>
 
@@ -210,6 +229,19 @@ Lokaler Produktionsbuild in Edge, fiktive Familie, Montag, 21. Dezember 2026 um 
 - **D3 · Bearbeitung.** Im [mobilen Editor](docs/design/dashboard/editor.png) bleiben „Widget“ und „Fertig“ zusammen. Entfernen und Größenmenü haben eigene 44 px große Bedienflächen unter der Vorschau. Die Verwaltung liegt unter „…“. Bei nur einer Seite entfällt die Reiterleiste.
 - **Seiten und Platz.** Das vorhandene Raster bleibt die erste Seite. Weitere Seiten lassen sich frei benennen und sortieren. Im [Größenmenü](docs/design/dashboard/transfer.png) kann ein Widget die Seite wechseln. Die Anordnung auf der Zielseite bleibt unabhängig. Wenn weitere Kacheln unter dem sichtbaren Bereich liegen, erscheint am unteren Rand ein Pfeil. Pro Seite fragt nur ein Wetterwidget nach einem fehlenden Ort.
 - **Lokale Browserprüfung mit Testdaten.** Bei 360, 390, 1024, 1280 und 1440 px in allen acht Stilen, jeweils hell und dunkel, lagen die geprüften Medikamentenzeilen, Fächer, WG-Nachrichten und Personenleisten innerhalb ihrer Kacheln. Bei 390 und 1280 px wurden Seiten angelegt, gewechselt, umbenannt, umsortiert und gelöscht, Widgets verschoben und die Startseite nach Neuladen geprüft. Größenmenü zusätzlich per Tastatur geprüft.
+
+### Sichtbare Widgets beim Formatwechsel
+
+Messung zu `ba75bbe` in Edge mit dem unveränderten [Vergleichsraster](#vergleichsdaten-und-prüfumfang) aus acht Widgets in Wally hell. Im zweiten Durchgang kam eine leere Seite hinzu. Die Reiter sind dann sichtbar, alle acht Widgets bleiben auf der ersten Seite. Die Maße geben CSS-Pixel an.
+
+| Bildschirm | Spalten | Zeilenhöhe bei einer Seite | Ganz / teilweise sichtbar | Scrollweg bei einer Seite | Scrollweg mit Reitern |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1280 × 800 | 6 | 170 | 8 / 0 | 0 | 0 |
+| 1024 × 768 | 4 | 219 | 4 / 2 | 461 | 411 |
+| 768 × 1024 | 4 | 146 | 8 / 0 | 0 | 0 |
+| 390 × 844 | 2 | 159 | 3 / 1 | 830 | 901 |
+
+Die Zahl der ganz und teilweise sichtbaren Widgets blieb in beiden Durchgängen gleich. Bei 1024 × 768 benötigen die acht Widgets fünf Rasterzeilen. Drei passen auf den Bildschirm. Zwei hohe Widgets reichen über die dritte Zeile hinaus. Nach dem Drehen ins Hochformat ist die komplette Anordnung sichtbar.
 
 ## 15 Medikamente
 
@@ -239,7 +271,7 @@ Die Bilder und Befunde oben zeigen den Stand vor der Korrektur. Die Nachprüfung
 - **M3** · Bei eingeschränktem Kreis ist eine gültige Person erforderlich. Ältere unzugeordnete Einträge lassen sich unter „Alle“ im Plan zuordnen. Sind nur solche Einträge vorhanden, erscheinen sie direkt.
 - **M4** · Eine protokollierte von einer fälligen Einnahme ergibt 100 %. Ohne fällige oder bestätigte Einnahmen entfällt die Quote. Nach Planänderungen bleiben protokollierte Einnahmen erhalten. Frühere Versäumnisse lassen sich ohne den alten Plan nicht zuverlässig ermitteln.
 
-Offen für die Gestaltungsrunde bleiben D2, die Größen und Anordnung der Bedienelemente aus D3 sowie die folgende Aufteilung.
+Die spätere [gestalterische Nachprüfung](#gestalterische-nachprüfung-des-dashboards) dokumentiert D2 und die Bedienelemente aus D3. Die folgende Gegenüberstellung zeigt die ursprünglichen Befunde und die Umsetzung für Medikamente.
 
 ### Aufteilung und Bedienung
 
