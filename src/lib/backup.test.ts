@@ -681,7 +681,15 @@ describe('full backup export & import', () => {
     });
     medsStore.set({
       medications: [
-        { id: 'med1', name: 'Vitamin C', dosage: '500 mg', active: true, schedule: { kind: 'daily', slots: ['morning'] }, createdAt: 1 },
+        {
+          id: 'med1',
+          name: 'Vitamin C',
+          dosage: '500 mg',
+          active: true,
+          schedule: { kind: 'daily', slots: ['morning'] },
+          createdAt: 1,
+          scheduleFrom: 12345,
+        },
       ],
       logs: [],
       settings: { showInCalendar: false, calendarMode: 'individual' },
@@ -826,6 +834,7 @@ describe('full backup export & import', () => {
       enabledFeatures: { upcoming: true, year: true },
     });
     expect(medsStore.get().medications[0].name).toBe('Vitamin C');
+    expect(medsStore.get().medications[0].scheduleFrom).toBe(12345);
     expect(schoolExtrasStore.get().supplies[0].name).toBe('Heft A4');
     expect(schoolSettingsStore.get().subjectDisplay).toBe('short');
     expect(schoolSettingsStore.get().featureOrder[0]).toBe('teachers');

@@ -59,6 +59,13 @@ describe('session tab persistence (useSessionTab helpers)', () => {
     expect(resolveInitialSessionTab('calendar', 'week')).toBe('month');
   });
 
+  it('honors widget links across a reordered start view and rejects disabled destinations', () => {
+    resolveInitialSessionTab('meds', 'today');
+    expect(resolveInitialSessionTab('meds', 'history', ['today', 'history'], 'today')).toBe('today');
+    expect(resolveInitialSessionTab('meds', 'history', ['today', 'history'])).toBe('today');
+    expect(resolveInitialSessionTab('meds', 'today', ['today'], 'history')).toBe('today');
+  });
+
   it('falls back to the start view when a previously selected tab is disabled in Settings', () => {
     expect(resolveInitialSessionTab('meds', 'today', ['today', 'plan', 'stock'])).toBe('today');
     writeSessionTab('meds', 'stock');

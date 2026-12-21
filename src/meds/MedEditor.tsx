@@ -26,7 +26,7 @@ import {
 import { haptic } from '../lib/haptics';
 import { MedIcon } from './MedIcon';
 import { useStore } from '../store';
-import { scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
+import { useMiniApps } from '../modules/miniAppsStore';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 
@@ -45,7 +45,8 @@ export function MedEditor({
 }) {
   const { members: allMembers } = useStore();
   const miniApps = useMiniApps();
-  const members = scopedMiniAppMembers(miniApps, 'meds', allMembers);
+  const participants = miniApps.builtInMembers?.meds;
+  const members = participants?.length ? allMembers.filter((m) => participants.includes(m.id)) : allMembers;
   const [name, setName] = useState(initial.name);
   const [dosage, setDosage] = useState(initial.dosage);
   const [visualMode, setVisualMode] = useState<'symbols' | 'designer'>(() => (initial.pillDesign ? 'designer' : 'symbols'));
@@ -75,7 +76,8 @@ export function MedEditor({
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
   };
 
-  const canSave = name.trim().length > 0 && (kind === 'prn' || slots.length > 0);
+  const needsPerson = Boolean(participants?.length) && !members.some((m) => m.id === memberId);
+  const canSave = !needsPerson && name.trim().length > 0 && (kind === 'prn' || slots.length > 0);
 
   const activeDesign: MedPillDesign | undefined =
     visualMode === 'designer'
@@ -141,18 +143,21 @@ export function MedEditor({
           </div>
 
           {/* 2. Priority: Person */}
-          {members.length > 0 && (
+          {(members.length > 0 || needsPerson) && (
             <div className="event-field">
               <span>{t('meds.personLabel')}</span>
+              {needsPerson && <span className="muted small">{t('meds.chooseParticipant')}</span>}
               <div className="med-member-pills" role="group" aria-label={t('meds.personLabel')}>
-                <button
-                  type="button"
-                  className={`chip ${memberId === '' ? 'on' : 'off'}`}
-                  aria-pressed={memberId === ''}
-                  onClick={() => setMemberId('')}
-                >
-                  {t('meds.personNone')}
-                </button>
+                {!participants?.length && (
+                  <button
+                    type="button"
+                    className={`chip ${memberId === '' ? 'on' : 'off'}`}
+                    aria-pressed={memberId === ''}
+                    onClick={() => setMemberId('')}
+                  >
+                    {t('meds.personNone')}
+                  </button>
+                )}
                 {members.map((m) => {
                   const on = memberId === m.id;
                   return (

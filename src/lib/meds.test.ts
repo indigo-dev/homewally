@@ -4,6 +4,9 @@ import {
   BASIC_MED_FEATURES,
   MED_ICON_IDS,
   adherenceSummary,
+  medHistory,
+  visibleMedications,
+  toggleMedicationActive,
   defaultMedFeature,
   dueDosesForDay,
   expandMedEvents,
@@ -26,13 +29,108 @@ import {
   type Medication,
 } from './meds';
 import { getCalendarProviders } from '../modules/calendarProviders';
-import { isBuiltInMiniAppEnabled } from '../modules/miniAppsStore';
+import { isBuiltInMiniAppEnabled, miniAppsStore, setBuiltInMiniAppMembers } from '../modules/miniAppsStore';
 import { getShoppingCatalogProviders } from '../modules/shoppingProviders';
 
 describe('medications Mini-App logic', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', fakeStorage());
+    miniAppsStore.restore({});
     medsStore.set({ medications: [], logs: [], settings: { showInCalendar: true, calendarMode: 'grouped' } });
+  });
+
+  const daily: Medication = {
+    id: 'daily',
+    name: 'Morning',
+    memberId: 'mia',
+    dosage: '1',
+    active: true,
+    createdAt: 1,
+    schedule: { kind: 'daily', slots: ['morning'] },
+    stock: { remaining: 10, perDose: 1, lowThreshold: 3 },
+  };
+  const day = new Date(2026, 4, 10, 11, 40);
+
+  it('intersects participants with a view or device and refreshes the providers without deleting data', () => {
+    const outsider = { ...daily, id: 'other', memberId: 'lina', name: 'Hidden' };
+    const unassigned = { ...daily, id: 'legacy', memberId: undefined };
+    const meds = [daily, outsider, unassigned];
+    meds.forEach((m) => upsertMedication(m));
+    const allowed = ['mia', 'ben'];
+    setBuiltInMiniAppMembers('meds', allowed);
+    expect(visibleMedications(meds, allowed)).toEqual([daily]);
+    expect(visibleMedications(meds, allowed, new Set(['lina']))).toEqual([]);
+    expect(visibleMedications(meds, allowed, new Set(['mia', 'lina']))).toEqual([daily]);
+    expect(visibleMedications(meds, [], new Set())).toEqual(meds);
+    const calendar = getCalendarProviders().find((p) => p.moduleId === 'meds')!;
+    const catalog = getShoppingCatalogProviders().find((p) => p.moduleId === 'meds')!;
+    const range = { start: new Date(2026, 4, 10), end: new Date(2026, 4, 11) };
+    expect(calendar.expand(range).map((e) => e.memberIds)).toEqual([['mia']]);
+    expect(catalog.getItems().map((item) => item.name)).toEqual(['Morning']);
+    expect(toggleDoseTaken('other', '2026-05-10', 'morning', day.getTime())).toBe(false);
+    logPrnDose('other', '2026-05-10', day.getTime());
+    refillMedication('other', 20);
+    toggleMedicationActive('other');
+    expect(medsStore.get().logs).toHaveLength(0);
+    expect(medsStore.get().medications).toEqual(meds);
+    setBuiltInMiniAppMembers('meds', []);
+    expect(calendar.expand(range)).toHaveLength(3);
+    expect(catalog.getItems()).toHaveLength(3);
+  });
+
+  it('requires a participant when restricted and allows old unassigned records to be repaired', () => {
+    const legacy = { ...daily, memberId: undefined };
+    upsertMedication(legacy);
+    setBuiltInMiniAppMembers('meds', ['mia', 'ben']);
+    upsertMedication({ ...legacy, id: 'new' });
+    upsertMedication({ ...legacy, memberId: 'lina' });
+    expect(medsStore.get().medications).toEqual([legacy]);
+    upsertMedication(daily);
+    expect(medsStore.get().medications[0].memberId).toBe('mia');
+    expect(medsStore.get().medications[0].scheduleFrom).toBeDefined();
+  });
+
+  it('scores only recorded or already due doses since the plan began', () => {
+    const med: Medication = {
+      ...daily,
+      createdAt: new Date(2026, 4, 10, 9).getTime(),
+      schedule: { kind: 'daily', slots: ['morning', 'noon', 'evening'], times: { noon: '11:45' } },
+    };
+    expect(dueDosesForDay([med], [], new Date(2026, 4, 9))).toEqual([]);
+    expect(adherenceSummary([med], [], day)).toEqual({ taken: 0, scheduled: 0, pct: null });
+    const log = { id: 'l', medId: med.id, date: '2026-05-10', slot: 'morning' as const, takenAt: day.getTime() };
+    expect(adherenceSummary([med], [log], day)).toEqual({ taken: 1, scheduled: 1, pct: 100 });
+    const later = new Date(2026, 4, 10, 11, 45);
+    expect(adherenceSummary([med], [log], later)).toEqual({ taken: 1, scheduled: 2, pct: 50 });
+    const early = { ...log, id: 'early', slot: 'evening' as const };
+    expect(adherenceSummary([med], [early], day)).toEqual({ taken: 1, scheduled: 1, pct: 100 });
+    expect(
+      medHistory([med], [log], day)
+        .rows.slice(1)
+        .every((row) => row.total === 0),
+    ).toBe(true);
+    expect(adherenceSummary([med], [{ ...log, slot: 'prn' }], day).pct).toBeNull();
+  });
+
+  it('does not project a changed or restarted plan backwards and keeps earlier confirmations', () => {
+    upsertMedication(daily);
+    toggleDoseTaken(daily.id, '2026-05-10', 'morning', day.getTime());
+    upsertMedication({ ...daily, name: 'Renamed' });
+    expect(medsStore.get().medications[0].scheduleFrom).toBeUndefined();
+    const spy = vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 4, 11, 10).getTime());
+    try {
+      upsertMedication({ ...daily, schedule: { kind: 'daily', slots: ['evening'] } });
+      medsStore.reload();
+      const { medications, logs } = medsStore.get();
+      expect(medications[0].scheduleFrom).toBe(Date.now());
+      expect(adherenceSummary(medications, logs, new Date(Date.now()))).toEqual({ scheduled: 1, taken: 1, pct: 100 });
+      toggleMedicationActive(daily.id);
+      spy.mockReturnValue(new Date(2026, 4, 13, 9).getTime());
+      toggleMedicationActive(daily.id);
+      expect(adherenceSummary(medsStore.get().medications, logs, new Date(Date.now())).scheduled).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('starts disabled by default on fresh installs and can be enabled explicitly', () => {

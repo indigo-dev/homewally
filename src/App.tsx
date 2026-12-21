@@ -4,6 +4,7 @@ import { useGamesSettings } from './games/store';
 import { useStore } from './store';
 import { oneOf, persisted, usePersisted } from './lib/persisted';
 import { useWakeLock } from './lib/hooks';
+import type { MedSlot } from './lib/meds';
 import { onMinute, useMinute } from './lib/clock';
 import { ModuleHeader } from './components/Header';
 import { MODULES, ModuleNav, navIndex, type ModuleId } from './components/ModuleNav';
@@ -141,6 +142,7 @@ export function App() {
   const [extSettingsTarget, setExtSettingsTarget] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [dashEditing, setDashEditing] = useState(false);
+  const [medSlot, setMedSlot] = useState<MedSlot>();
   const [mountedAt] = useState(Date.now);
   const lastInteraction = useRef(mountedAt);
   const frameCfg = useFrameSettings();
@@ -285,13 +287,14 @@ export function App() {
 
   /** switches the area with the cross-fade (rail, widgets, voice, links) */
   const goModule = useCallback(
-    (id: ModuleId) => {
+    (id: ModuleId, slot?: MedSlot) => {
       if (id === module) return;
       const loader = isMiniAppModuleId(id) ? MiniAppHost : MODULE_LOADER[id];
       const ready = loader ? loader.isLoaded() : true;
       if (loader && !ready) loader.preload().catch(() => {});
       switchModule(
         () => {
+          setMedSlot(id === 'meds' ? slot : undefined);
           setModule(id);
           setDashEditing(false);
         },
@@ -603,7 +606,7 @@ export function App() {
                   memberScope={{ mode: 'participants', allowedIds: miniApps.builtInMembers?.meds }}
                   onSettings={() => openSettings(settingsTabForModule('meds', miniApps))}
                 />
-                <MedsModule />
+                <MedsModule initialSlot={medSlot} />
               </>
             )}
             {module === 'waste' && (

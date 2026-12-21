@@ -4,6 +4,7 @@ import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { registerShoppingCatalogProvider } from '../modules/shoppingProviders';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import { t } from '../i18n';
 
 const KEY = 'fc.meds';
@@ -120,6 +121,23 @@ export interface Medication {
   schedule: MedSchedule;
   stock?: MedStock;
   createdAt: number;
+  /** Earliest instant for which the current plan is known after a change or restart. */
+  scheduleFrom?: number;
+}
+
+/** An empty participant list means the whole household. Device and view filters may only narrow it. */
+export function medParticipantAllowed(memberId: string | undefined, participants?: readonly string[]): boolean {
+  return !participants?.length || (!!memberId && participants.includes(memberId));
+}
+
+export function visibleMedications(meds: Medication[], participants?: readonly string[], selected?: ReadonlySet<string>) {
+  return meds.filter(
+    (m) => medParticipantAllowed(m.memberId, participants) && (!selected?.size || (!!m.memberId && selected.has(m.memberId))),
+  );
+}
+
+function allowedNow(med: Medication) {
+  return medParticipantAllowed(med.memberId, miniAppsStore.get().builtInMembers?.meds);
 }
 
 /** Smart pictorial default when a legacy medication has no explicit icon yet. */
@@ -322,6 +340,7 @@ function parseMedication(raw: unknown): Medication | null {
     schedule: parseSchedule(raw.schedule),
     stock: parseStock(raw.stock),
     createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+    scheduleFrom: typeof raw.scheduleFrom === 'number' && Number.isFinite(raw.scheduleFrom) ? raw.scheduleFrom : undefined,
   };
 }
 
@@ -378,16 +397,41 @@ export function newMedication(memberId?: string): Medication {
   };
 }
 
+function samePlan(a: Medication, b: Medication) {
+  return (
+    a.memberId === b.memberId &&
+    a.schedule.kind === b.schedule.kind &&
+    a.active === b.active &&
+    MED_SLOTS.every(
+      (slot) =>
+        a.schedule.slots.includes(slot) === b.schedule.slots.includes(slot) &&
+        (!a.schedule.slots.includes(slot) || slotTimeOf(a, slot) === slotTimeOf(b, slot)),
+    ) &&
+    [0, 1, 2, 3, 4, 5, 6].every(
+      (day) => (!a.schedule.days?.length || a.schedule.days.includes(day)) === (!b.schedule.days?.length || b.schedule.days.includes(day)),
+    )
+  );
+}
+
 export function upsertMedication(med: Medication): void {
-  medsStore.set((s) => ({
-    ...s,
-    medications: s.medications.some((x) => x.id === med.id)
-      ? s.medications.map((x) => (x.id === med.id ? med : x))
-      : [...s.medications, med],
-  }));
+  if (!allowedNow(med)) return;
+  medsStore.set((s) => {
+    const previous = s.medications.find((m) => m.id === med.id);
+    if (!previous) return { ...s, medications: [...s.medications, med] };
+    // A legacy unassigned record can be repaired, but never reassign another participant's hidden entry.
+    if (previous.memberId && !allowedNow(previous)) return s;
+    const updated = {
+      ...med,
+      createdAt: previous.createdAt,
+      scheduleFrom: samePlan(previous, med) ? previous.scheduleFrom : Date.now(),
+    };
+    return { ...s, medications: s.medications.map((m) => (m.id === med.id ? updated : m)) };
+  });
 }
 
 export function removeMedication(id: string): void {
+  const med = medsStore.get().medications.find((m) => m.id === id);
+  if (!med || (med.memberId && !allowedNow(med))) return;
   medsStore.set((s) => ({
     ...s,
     medications: s.medications.filter((x) => x.id !== id),
@@ -398,7 +442,7 @@ export function removeMedication(id: string): void {
 export function toggleMedicationActive(id: string): void {
   medsStore.set((s) => ({
     ...s,
-    medications: s.medications.map((x) => (x.id === id ? { ...x, active: !x.active } : x)),
+    medications: s.medications.map((x) => (x.id === id && allowedNow(x) ? { ...x, active: !x.active, scheduleFrom: Date.now() } : x)),
   }));
 }
 
@@ -408,7 +452,7 @@ export function toggleDoseTaken(medId: string, date: string, slot: MedSlot, now 
   medsStore.set((s) => {
     const existing = s.logs.find((l) => l.medId === medId && l.date === date && l.slot === slot);
     const med = s.medications.find((m) => m.id === medId);
-    if (!med) return s;
+    if (!med || !allowedNow(med)) return s;
     const delta = existing
       ? (existing.stockDeducted ?? med.stock?.perDose ?? 0)
       : med.stock
@@ -447,7 +491,7 @@ export function toggleDoseTaken(medId: string, date: string, slot: MedSlot, now 
 export function logPrnDose(medId: string, date: string, now = Date.now()): void {
   medsStore.set((s) => {
     const med = s.medications.find((m) => m.id === medId);
-    if (!med) return s;
+    if (!med || !allowedNow(med)) return s;
     const delta = med.stock ? med.stock.perDose : 0;
     const entry: MedLog = { id: uid(), medId, date, slot: 'prn', takenAt: now };
     return {
@@ -469,7 +513,9 @@ export function refillMedication(medId: string, amount: number): void {
   medsStore.set((s) => ({
     ...s,
     medications: s.medications.map((m) =>
-      m.id === medId && m.stock ? { ...m, stock: { ...m.stock, remaining: Math.round((m.stock.remaining + amount) * 10) / 10 } } : m,
+      m.id === medId && m.stock && allowedNow(m)
+        ? { ...m, stock: { ...m.stock, remaining: Math.round((m.stock.remaining + amount) * 10) / 10 } }
+        : m,
     ),
   }));
 }
@@ -598,6 +644,7 @@ export function slotTimeOf(med: Medication, slot: MedSlot): string {
 
 export function isMedScheduledOnDay(med: Medication, date: Date): boolean {
   if (!med.active || med.schedule.kind !== 'daily') return false;
+  if (date < startOfDay(new Date(med.scheduleFrom ?? med.createdAt))) return false;
   if (!med.schedule.days || med.schedule.days.length === 0) return true;
   return med.schedule.days.includes(date.getDay());
 }
@@ -635,32 +682,41 @@ export function lowStockMeds(medications: Medication[]): Medication[] {
   return medications.filter((m) => m.active && m.stock !== undefined && m.stock.remaining <= m.stock.lowThreshold);
 }
 
-export function adherenceSummary(
-  medications: Medication[],
-  logs: MedLog[],
-  today: Date,
-  days = 14,
-): { taken: number; scheduled: number; pct: number } {
-  const base = startOfDay(today);
-  let scheduled = 0;
-  let taken = 0;
-  for (let i = 0; i < days; i++) {
-    const d = addDays(base, -i);
-    const doses = dueDosesForDay(medications, logs, d);
-    scheduled += doses.length;
-    taken += doses.filter((x) => Boolean(x.log)).length;
-  }
-  const pct = scheduled > 0 ? Math.round((taken / scheduled) * 100) : 100;
-  return { taken, scheduled, pct };
+/** Only score slots that have fallen due under the known plan, or were explicitly recorded early. */
+export function medHistory(medications: Medication[], logs: MedLog[], now: Date, days = 14) {
+  const base = startOfDay(now);
+  const known = new Set(medications.map((m) => m.id));
+  const rows = Array.from({ length: days }, (_, i) => {
+    const date = addDays(base, -i);
+    const key = dayKey(date);
+    const recorded = logs.filter((l) => l.date === key && known.has(l.medId));
+    const prnCount = recorded.filter((l) => l.slot === 'prn').length;
+    // Keep actual logs when a pause or a schedule edit made the old plan unknowable.
+    const taken = new Set(recorded.filter((l) => l.slot !== 'prn').map((l) => JSON.stringify([l.medId, l.slot]))).size;
+    const missed = dueDosesForDay(medications, recorded, date).filter(({ med, time, log }) => {
+      if (log) return false;
+      const [hour, minute] = time.split(':').map(Number);
+      const due = new Date(date).setHours(hour, minute, 0, 0);
+      return due >= (med.scheduleFrom ?? med.createdAt) && due <= now.getTime();
+    }).length;
+    return { date, total: taken + missed, taken, prnCount };
+  });
+  const scheduled = rows.reduce((sum, row) => sum + row.total, 0);
+  const taken = rows.reduce((sum, row) => sum + row.taken, 0);
+  return { rows, summary: { taken, scheduled, pct: scheduled ? Math.round((taken / scheduled) * 100) : null } };
+}
+
+export function adherenceSummary(medications: Medication[], logs: MedLog[], now: Date, days = 14) {
+  return medHistory(medications, logs, now, days).summary;
 }
 
 /**
  * Expands scheduled medications into timed calendar events overlapping `range`.
  * Respects `settings.showInCalendar` and `settings.calendarMode` ('grouped' per person & slot, or 'individual').
  */
-export function expandMedEvents(state: MedsState, range: DateRange): CalEvent[] {
+export function expandMedEvents(state: MedsState, range: DateRange, participants?: readonly string[]): CalEvent[] {
   if (!state.settings.showInCalendar) return [];
-  const active = state.medications.filter((m) => m.active && m.schedule.kind === 'daily');
+  const active = visibleMedications(state.medications, participants).filter((m) => m.active && m.schedule.kind === 'daily');
   if (active.length === 0) return [];
 
   const out: CalEvent[] = [];
@@ -734,7 +790,7 @@ registerCalendarProvider({
   moduleId: 'meds',
   subscribe: (fn) => medsStore.subscribe(fn),
   getSnapshot: () => medsStore.get(),
-  expand: (range) => expandMedEvents(medsStore.get(), range),
+  expand: (range) => expandMedEvents(medsStore.get(), range, miniAppsStore.get().builtInMembers?.meds),
 });
 
 registerShoppingCatalogProvider({
@@ -744,7 +800,7 @@ registerShoppingCatalogProvider({
   getItems: () =>
     medsStore
       .get()
-      .medications.filter((m) => m.active)
+      .medications.filter((m) => m.active && allowedNow(m))
       .map((m) => ({
         id: medShoppingItemId(m.id),
         name: m.name,

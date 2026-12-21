@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Stand** · Version 0.16.1 · Ausgangspunkt `57f2de7` · **Aktuell** · [00 Globaler Rahmen](#00-globaler-rahmen) · **Danach** · 01 Dashboard
+**Aktuell** · [Erste gemeinsame Prüfrunde](#erste-gemeinsame-prüfrunde) auf `98996b7` · [Dashboard](#01-dashboard) → [Medikamente](#15-medikamente) → [WG](#13-wg) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -45,7 +45,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | --- | --- | --- | --- |
 | | **1 · Grundlagen und Referenzen** | | |
 | 00 | [Globaler Rahmen](#00-globaler-rahmen) | Navigation, Kopf, Personen, Tabs, Aktionen und Abstände | Nachprüfung · Browser bestanden, Gerät offen |
-| 01 | Dashboard | Informationshierarchie und Zusammenspiel der Widgets | Offen |
+| 01 | [Dashboard](#01-dashboard) | Informationshierarchie und Zusammenspiel der Widgets | Im Review |
 | 02 | Wetter | Bewährter Charakter und Informationsdichte | Offen |
 | 03 | To-dos | Bewegliche Zettel, Zuständigkeiten und Übersicht | Offen |
 | 04 | Müll | Plastische Tonnen, Wischen und Terminübersicht | Offen |
@@ -58,10 +58,10 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 10 | Putzplan | Zuständigkeiten und Rotation | Offen |
 | 11 | Reminder | Fristen und erkennbare Objekte | Offen |
 | 12 | Haustiere | Individueller Charakter und Pflegeaufgaben | Offen |
-| 13 | WG | Anwesenheit und Mitteilungen | Offen |
+| 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | Im Review |
 | 14 | Ausgaben | Gemeinsamer Stand und finanzielle Zusammenhänge | Offen |
 | | **3 · Persönliche und sensible Bereiche** | | |
-| 15 | Medikamente | Eindeutige nächste Einnahme und Tagesstruktur | Offen |
+| 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | Im Review |
 | 16 | Gesundheit | Diskretion und persönliche Akte | Offen |
 | 17 | Zyklus | Privatsphäre und zeitliche Darstellung | Offen |
 | 18 | Vorsorge / Notfall | Handlungsfähiges Cockpit und schneller Zugriff | Offen |
@@ -163,3 +163,115 @@ Die Befunde aus dem ersten Durchgang sind nach ihrer Auswirkung auf die Bedienun
 **Prüfprotokoll.** Der [UI-Test](scripts/ui-smoke.mjs) startet mit isolierten Beispieldaten, prüft das erreichte Ziel und beide Maße der Touch-Flächen. Vier Kombinationen mit je sieben Ansichten und den Einstellungen bestanden. Die separate To-do-Messung mit 360, 390, 430 und 1280 px ergab in allen 64 Kombinationen aus Breite, Stil und Modus vollständig sichtbare Tabs und keine Überbreite der Navigation. Bei 1024 px und acht langen Namen wechselt der Kopf weiterhin ins Menü. Bei aktivierter Bewegung blieben die Mehrfachauswahl beim Tabwechsel und die beiden Plus-Aktionen korrekt. Im Einkauf funktionierten Vorrat, Mengenänderung, Vollbild und Abhaken bei 360 und 1280 px.
 
 **Abnahme am Gerät bleibt offen.** Die [fünf Android-Ziele](docs/design/review-frame/after-android.png) passten in der Browsersimulation bei 360 px in allen acht Stilen. Das simulierte Zurück-Ereignis schloss die Auswahl im Kalender. Gestenränder, Lesbarkeit aus Armeslänge und Bewegungsqualität auf einem echten Wand-Tablet sind noch zu prüfen. Die Aufnahmen dokumentieren die Nachprüfung. Die gestalterische Freigabe und die endgültigen Noten bleiben offen. Die Pinnwandpositionen gehören in Review 03.
+
+## Erste gemeinsame Prüfrunde
+
+**Im Review · Stand `98996b7`.** Wir ziehen Medikamente und WG vor. Die Nummern im Plan bleiben stabil. Diese Runde enthält Beobachtungen und Vorschläge. Für die Abnahme fehlen die gemeinsame Entscheidung und ein erneuter Durchlauf nach der Umsetzung.
+
+**Priorität für die nächste Änderung.** Zuerst müssen Einträge zur richtigen Person gehören und Bestätigungen eindeutig sein. Danach kommen die Lesbarkeit der Kassette und die mobile WG-Tafel. Die Anordnung des Dashboards kann bleiben.
+
+### Vergleichsdaten und Prüfumfang
+
+Lokaler Produktionsbuild in Edge, fiktive Familie, Montag, 21. Dezember 2026 um 11:40 Uhr. Die Hauptbilder zeigen Wally hell. Die Tablet- und Handyaufnahmen lassen sich jeweils in voller Größe öffnen.
+
+- **Dashboard** · Für den direkten Vergleich acht Widgets in dieser Reihenfolge verwenden. Uhr, Medikamente und WG jeweils 2 × 1, Termine 2 × 2, To-dos und Einkauf jeweils 1 × 2, Familie und Timer jeweils 2 × 1. Das [Standardraster ohne eingerichteten Wetterort](docs/design/review-98996b7/dashboarddefault.png) wurde getrennt betrachtet.
+- **Medikamente** · Mia und Ben nehmen teil. Morgens ist Mias Eintrag bestätigt. Offen sind Bens Augentropfen um 12:30 Uhr, Mias Magnesium mit knappem Vorrat um 18:30 Uhr und Bens Abendkapsel um 21:30 Uhr. Hinzu kommen ein Bedarfseintrag und bewusst ein Testfall für Lina außerhalb des Teilnehmerkreises. Im Testdatensatz heißt dieser „Test außerhalb“. Die Wapp zählt folgerichtig vier geplante Einnahmen für Mia und Ben.
+- **WG** · Mia, Ben und Lina nehmen teil. Finn gehört zum Haushalt, aber nicht zur WG. Drei verschiedene Status, zwei Zettel, davon einer angepinnt, vier Vorräte, davon zwei knapp, und eine Regel. Zusätzlich ein frischer Start ohne Status und ein Durchlauf mit 17 Zetteln.
+- **Messung** · Für jeden Bereich sieben Formate von 360 × 740 bis 1440 × 900 einschließlich 844 × 390, acht Stile, Hell und Dunkel. Das ergibt 336 Geometrieprüfungen. Kein Dokument war breiter als der Bildschirm. Innerhalb der WG-Tafel gab es trotzdem horizontalen Überlauf. Die Bewertungen beziehen sich auf die getesteten Aufgaben, nicht auf eine vollständige Freigabe aller Kombinationen.
+- **Grenzen** · Die Testprofile hatten keine externen Datenverbindungen. Einzelne englische Ansichten, leere und umfangreiche Daten, Wechsel der Ausrichtung und reduzierte Bewegung wurden geprüft. Offen bleiben echte Android-Hardware, Betrachtungsabstand, Sprachsteuerung, Synchronisation, vollständiger Offline-Neustart und systematische Kontrastprüfung.
+
+## 01 Dashboard
+
+**Zielbild.** Im Vorbeigehen erkenne ich die nächste Aufgabe und die betroffene Person. Von der Übersicht komme ich direkt zur richtigen Stelle. Beim Anordnen der Widgets bleiben die Inhalte unverändert.
+
+<a href="docs/design/review-98996b7/dashboard1280.png"><img src="docs/design/review-98996b7/dashboard1280.png" width="72%" alt="Dashboard mit Uhr, Medikamenten, WG, Terminen und Haushaltswidgets auf dem Tablet"></a>
+<a href="docs/design/review-98996b7/dashboard390.png"><img src="docs/design/review-98996b7/dashboard390.png" width="21%" alt="Dieselbe Reihenfolge auf dem Smartphone"></a>
+
+**Beibehalten.** Der ruhige Aufbau trägt. Bei 1280 × 800 und 1440 × 900 passt das Vergleichsraster ohne Scrollen. Mobil bleiben Uhr, Medikamente und WG auf den ersten Blick sichtbar. Die Köpfe führen in die richtigen Wapps. Beide Wapps bieten vier Größen in der Galerie. Vergrößern des Medikamentenwidgets, Tausch von Uhr und WG, Formatwechsel und Hinzufügen eines neunten Widgets gelangen.
+
+**Überdenken.** Der dringendste Fehler steckt im Übergang zur Wapp. Das Widget zeigt **1/5**, die Wapp **1/4**. Die kleinere Zahl ist hier richtig. Der Eintrag von Lina erscheint außerdem bei den Terminen und im Kalender. Die konkreten Prüfungen stehen unter [M1](#15-medikamente).
+
+| Befund | Empfehlung und Nachprüfung |
+| --- | --- |
+| D1 · Im [Bearbeitungsmodus](docs/design/review-98996b7/dashboard-key.png) mit Tab bis zur ersten Medikamentenzeile gehen und Enter drücken. Das Protokoll wächst von einer auf zwei Einnahmen. Die Sperre per `pointer-events` erfasst die Tastatur nicht. | Widget-Inhalt während der Bearbeitung über `inert` sperren. Entfernen, Größe und Anordnung bleiben erreichbar. Tastatur und Touch dürfen dabei keine Fachdaten ändern. |
+| D2 · Im [Größenvergleich](docs/design/review-98996b7/dashboardsizes.png) bleiben in der 1 × 2-Kachel bei 1280 px nur 5 px pro Medikamentenname. In 2 × 1 werden bei 390 und 1280 px alle drei angezeigten Namen gekürzt. | Die schmale Kachel nach der verfügbaren Breite aufbauen. Eine nächste Einnahme mit Name, Person und Zeit, darunter die Anzahl weiterer Einträge. Keine Aktion an einem unlesbaren Namen. Die große Variante darf mehrere Zeilen zeigen. |
+| D3 · Im [mobilen Editor](docs/design/review-98996b7/dashboard-mobile-edit.png) rutscht „Fertig“ allein in die nächste Zeile. Entfernen misst 30 × 30 px, die Größenwahl ist 34 px hoch. Der gefüllten WG-Kachel fehlt ein fokussierbarer Einstieg. | „Widget“ und „Fertig“ zusammenhalten, Zurücksetzen nachrangig anbieten. Mindestens 44 × 44 px und per Tab erreichbare, benannte Wapp-Einstiege vorsehen. |
+
+**Potenzial.** Bei 1024 × 768 braucht dasselbe Raster rund 460 px zusätzlichen Scrollweg. Ein knapper Hinweis auf weitere Widgets am unteren Rand wäre hilfreicher als eine starre Verkleinerung aller Inhalte. Im Standardraster lassen sich die beiden identischen Aufforderungen zum Einrichten des Wetterorts zusammenfassen.
+
+**Entscheidungsvorschlag.** Raster und freie Anordnung erhalten. Die Medikamentenkachel führt zur passenden Einnahme. Erst in der Wapp wird sie bestätigt. Das WG-Widget zeigt die wichtigste Nachricht und öffnet die Tafel.
+
+## 15 Medikamente
+
+**Zielbild.** Für wen steht was in welcher Menge und zu welcher Uhrzeit an? Eine bewusste Bestätigung darf genau den sichtbaren Eintrag verändern.
+
+<a href="docs/design/review-98996b7/meds1280.png"><img src="docs/design/review-98996b7/meds1280.png" width="72%" alt="Medikamentenkassette für Mia und Ben mit vier Tageszeiten und einer offenen Mittagsdosis"></a>
+<a href="docs/design/review-98996b7/meds390.png"><img src="docs/design/review-98996b7/meds390.png" width="21%" alt="Auf dem Smartphone ist der Name des nächsten Fachs verdeckt"></a>
+
+**Beibehalten.** Die Tageskassette übersetzt die vertraute Bewegung des Öffnens gut ins Digitale. Der Fachwechsel allein ließ Protokoll und Vorrat unverändert. Eine einzelne Bestätigung reduzierte den Testvorrat von 16 auf 15. „Rückgängig“ stellte Protokoll und Vorrat wieder her. Zukünftige Einträge im Tageskarussell waren gesperrt. Der Verlauf ließ sich auch als erste Funktion öffnen.
+
+### Vor der gestalterischen Freigabe klären
+
+| Befund und Reproduktion | Vorschlag und Abnahmekriterium |
+| --- | --- |
+| **M1 · Teilnehmerkreis.** Bei „Alle“ mit den Teilnehmern Mia und Ben zeigt das [Widget](src/dashboard/widgets/MedsWidget.tsx) auch Linas Eintrag. Ein Tipp auf dessen Zeile erzeugte einen Protokolleintrag und senkte den Vorrat von 10 auf 9. Der [Kalender](src/lib/meds.ts) zeigt den ausgeschlossenen Testeintrag ebenfalls. | Den zulässigen Kreis zentral bestimmen und vor Anzeige und Änderung prüfen. Dasselbe Szenario muss in Widget, Terminvorschau, Kalender und Wapp ohne Linas Eintrag auskommen. Gerätezuordnung und eingeschränkte Auswahl gesondert testen. |
+| **M2 · Zwei Bestätigungen.** Frisch öffnen, ohne ein Fach zu wählen. Zweimal an derselben Stelle auf „Einnahme bestätigen“ tippen, mit rund 190 ms Pause. Bei 1280 und 390 px wechselte die Schaltfläche nach Bens Eintrag sofort zu Mia. [Beide waren anschließend bestätigt](docs/design/review-98996b7/meds-double390.png). Der Hinweis bezog sich nur auf die letzte Änderung. | Das bestätigte Fach stabil stehen lassen. Die nächste Einnahme erst nach gezielter Auswahl aktivieren. Auch ein schneller Doppeltipp darf nur den ursprünglich sichtbaren Eintrag verändern. Eine reine Zeitverzögerung reicht dafür nicht. |
+| **M3 · Neuer Eintrag verschwindet.** Mit zwei Teilnehmern, ohne Medikamente und mit „Alle“ starten. Im Editor die Vorgabe „Keine bestimmte Person“ belassen und täglich morgens speichern. Im Speicher liegt ein Eintrag, in [Plan und Tagesansicht](docs/design/review-98996b7/meds-unassigned.png) erscheint keiner. | Bei einem eingeschränkten Teilnehmerkreis vor dem Speichern eine gültige Person verlangen oder eine ausdrücklich sichtbare gemeinsame Zuordnung anbieten. Bereits unzugeordnete Einträge in der Verwaltung auffindbar machen. |
+| **M4 · Rückwirkende Bewertung.** Heute einen täglichen Eintrag für Ben anlegen und die einzige Einnahme bestätigen. Die Anzeige meldet [1/1 und zugleich 7 %](docs/design/review-98996b7/meds-new-confirm.png). Die Berechnung in [adherenceSummary](src/lib/meds.ts) wendet den heutigen Plan auf alle 14 Tage an. | Nur tatsächlich geplante Zeiträume auswerten. Vor dem Startdatum und vor dem Fälligkeitstermin keine Versäumnisse zählen. Fehlt eine belastbare Historie, die vorhandenen Einträge zeigen und die Quote weglassen. |
+
+### Funktionale Nachprüfung von Dashboard und Medikamenten
+
+Die Bilder und Befunde oben zeigen den Stand vor der Korrektur. Die Nachprüfung erfolgte lokal mit Testdaten im Browser bei 390 und 1280 px.
+
+- **D1 und Tastaturzugang aus D3** · Beim Bearbeiten sind Widget-Inhalte für Touch und Tastatur gesperrt. Im Normalbetrieb öffnen Enter und Leertaste die Wapp einer fokussierten Kachel, einschließlich WG.
+- **M1** · Widget, Terminvorschau, Kalender und Wapp berücksichtigen den Teilnehmerkreis. Eine Widget-Zeile öffnet das zugehörige Fach. Erst die Bestätigung in der Wapp verändert Protokoll und Vorrat.
+- **M2** · Das bestätigte Fach bleibt offen. Zwei Tipps im Abstand von rund 190 ms erzeugten einen Eintrag. „Rückgängig“ stellte Protokoll und Vorrat wieder her.
+- **M3** · Bei eingeschränktem Kreis ist eine gültige Person erforderlich. Ältere unzugeordnete Einträge lassen sich unter „Alle“ im Plan zuordnen. Sind nur solche Einträge vorhanden, erscheinen sie direkt.
+- **M4** · Eine protokollierte von einer fälligen Einnahme ergibt 100 %. Ohne fällige oder bestätigte Einnahmen entfällt die Quote. Nach Planänderungen bleiben protokollierte Einnahmen erhalten. Frühere Versäumnisse lassen sich ohne den alten Plan nicht zuverlässig ermitteln.
+
+Offen für die Gestaltungsrunde bleiben D2, die Größen und Anordnung der Bedienelemente aus D3 sowie die folgende Aufteilung.
+
+### Aufteilung und Bedienung
+
+- **Optimieren.** Bei 390 px bleiben im Wally-Stil für „Mittags“ 9 px von benötigten 54 px. Bei 390 und 430 px ist die aktive Beschriftung in allen 16 Stil-Modus-Kombinationen gekürzt. Bei [360 × 740](docs/design/review-98996b7/meds360.png) stehen vier Fächer untereinander. Die Bestätigung beginnt bei y = 695 px, die untere Navigation bereits bei y = 677 px. Ein kompaktes Raster mit zwei Spalten und einem eigenen Platz für den Status soll die nächste Einnahme samt Bestätigung ohne Scrollen zeigen.
+- **Überdenken.** Unter der Kassette folgen Tagesfortschritt, 14-Tage-Auswertung, Vorratswarnung, Tageskarussell, Bedarf und Plan. Auf 390 px beginnt der Plan erst bei y = 1677 px. Bei vielen Einträgen wächst bereits das offene Fach über den Bildschirm hinaus.
+- **Potenzial.** „Heute“ bündelt Kassette, einen knappen Fortschritt und nur relevante Vorratswarnungen. „Plan & Vorrat“ erhält einen direkten Zugang. Die Rückschau gehört in „Verlauf“. Andere Tage bleiben über die Datumsauswahl erreichbar. Die Pfeile dafür von 36 auf mindestens 44 px vergrößern.
+
+**Entscheidungsvorschlag.** Die Kassette bleibt das prägende Element. Zuerst M1 bis M4 und D1 absichern, dann den Einstieg auf „Heute“ konzentrieren. Dabei die bestehende Funktionsreihenfolge und die Abschaltbarkeit des Verlaufs erhalten.
+
+## 13 WG
+
+**Zielbild.** Wer ist gerade da und welche Nachricht soll ich vor dem Gehen sehen? Der aktuelle Status und der erste wichtige Zettel gehören gemeinsam in den ersten Blick.
+
+<a href="docs/design/review-98996b7/flatshare1280.png"><img src="docs/design/review-98996b7/flatshare1280.png" width="72%" alt="Drei Personen, zwei Zettel und darunter Vorräte und Regeln auf der WG-Tafel"></a>
+<a href="docs/design/review-98996b7/flatshare390.png"><img src="docs/design/review-98996b7/flatshare390.png" width="21%" alt="Die Statusauswahl nimmt auf dem Smartphone fast den gesamten Einstieg ein"></a>
+
+**Beibehalten.** Auf dem Tablet passen drei Personen und zwei aktuelle Zettel gut zusammen. Pins und farbige Zettel geben der WG einen eigenen Charakter. Der Test umfasste Statuswechsel, Notiz anlegen, bearbeiten, anpinnen und löschen, Vorrat und Regel hinzufügen sowie Toilettenpapier auf die Einkaufsliste übernehmen. Ein ungespeicherter Entwurf überstand den Formatwechsel. Abbrechen erhielt den ursprünglichen Text.
+
+| Befund | Empfehlung und Nachprüfung |
+| --- | --- |
+| W1 · Im [frischen Zustand](docs/design/review-98996b7/flatshare-first.png) zeigt die Tafel ohne Statusangabe alle drei Personen als „Zuhause“. Auch das [Widget](src/dashboard/widgets/FlatshareWidget.tsx) zählt fehlende Angaben als anwesend. „WG-Vorlagen laden“ verdrängt den Wapp-Titel. | Fehlende Angaben als „Unbekannt“ behandeln. Erst ein gewählter Status zählt. Vorlagen direkt bei der leeren Pinnwand oder den Vorräten anbieten. |
+| W2 · Die drei Personenkarten bieten ständig 15 Statusknöpfe an. Bei 390 px nimmt der Bereich 471 px Höhe ein. Bei 360 × 740 beginnt die erste Nachricht unterhalb der Navigation. Die Statusknöpfe sind 38 px hoch, der Pin misst 29 × 24 px. | Pro Person zunächst Avatar, Name und Status als eine gut treffbare Taste zeigen. Antippen öffnet die fünf beschrifteten Möglichkeiten für diese Person. Der angepinnte Zettel soll bei drei Personen bis einschließlich Autor sichtbar sein. Auf großen Flächen kann die direkte Auswahl bleiben. |
+| W3 · Bei [360 px](docs/design/review-98996b7/wg360-unten.png) ist die untere Karte rund 375 px breit. Je nach Stil läuft der innere Bereich um 37–55 px über, bei 390 px um 7–25 px. Teile der Löschknöpfe liegen außerhalb der sichtbaren Fläche. | Das einspaltige [Raster](src/flatshare/flatshare.css) und seine Eingabefelder müssen schrumpfen können. Artikel umbrechen, Aktionen mit mindestens 44 px im sichtbaren Bereich halten. Ein Test nur auf Dokumentbreite übersieht den Fehler. |
+| W4 · Ein Tipp auf das Kreuz entfernte den Zettel unmittelbar. Es gab weder Rückfrage noch Undo. Vorräte und Regeln zeigen ebenfalls dauerhafte Löschknöpfe und offene Eingaben. | Löschen in die Bearbeitung verlagern und Rückgängig anbieten. Vorräte und Regeln in der Übersicht knapp zusammenfassen. Die Verwaltung öffnet sich erst auf Wunsch. |
+
+**Potenzial.** Auf dem Smartphone reicht eine kompakte Anwesenheitsleiste über der Pinnwand. Eine kleine Zeile „2 Vorräte knapp“ bringt direkt zur Einkaufshilfe. Die Hausregeln bleiben erreichbar, ohne bei jedem Besuch alle Eingabefelder zu zeigen.
+
+**Entscheidungsvorschlag.** Die WG bleibt eine gemeinsame Tafel. Die wichtigsten Zettel bekommen mobil mehr Raum, den aktiven Status ändert man direkt an der jeweiligen Person.
+
+## Bewertung der ersten Prüfrunde
+
+Vorläufige Einzelnoten von 1 bis 5. Die Befunde zur Protokollierung und zum Teilnehmerkreis haben Vorrang vor jeder gestalterischen Note.
+
+| Kriterium | Dashboard | Medikamente | WG |
+| --- | --- | --- | --- |
+| Orientierung | 4 · Uhr und Gruppen klar | 3 · aktives Fach teils unlesbar | 3 · Status ohne Angabe irreführend |
+| Fokus | 4 · nächste Aufgaben oben | 3 · Kassette klar, Rückschau konkurriert | 3 · Statuswahl verdrängt Nachrichten |
+| Einfachheit | 4 · direkter Einstieg | 2 · mehrere Darstellungen desselben Tages | 3 · Verwaltung ständig offen |
+| Eigenständigkeit | 5 · frei kombinierbares Raster | 5 · verständliche Tageskassette | 4 · Zettel und Anwesenheit ergänzen sich |
+| Konsistenz | 2 · andere Teilnehmer als in der Wapp | 2 · neuer Eintrag fehlt im Plan | 4 · Bewohner und Autoren stimmen im Test überein |
+| Raumnutzung | 3 · schmale Kacheln verlieren Inhalte | 2 · Bestätigung bei 360 px außerhalb | 2 · Überbreite und lange Statusliste |
+| Interaktion | 2 · Eingaben im Editor verändern Fachdaten | 1 · Doppeltipp verändert zweite Person | 2 · kleine Ziele und direktes Löschen |
+| Ästhetik | 4 · ruhige Komposition | 4 · klare Fachformen und Objekte | 3 · viele parallele Symbole und Kreuze |
+
+**Übergreifend.** Neben der jeweiligen Wapp immer den Weg aus dem Widget, den Bearbeitungsmodus und die Rückkehr prüfen. Innenflächen separat auf Überlauf testen. Beim nächsten Durchgang sind dieselben Fälle für Teilnehmerwechsel, Doppeltipp, Tastatur, lange Namen, leere Daten und 360 px die Abnahmekriterien.

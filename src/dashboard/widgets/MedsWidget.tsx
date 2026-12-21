@@ -1,11 +1,20 @@
 import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
-import { dayKey, fmtTime } from '../../lib/dates';
-import { haptic } from '../../lib/haptics';
-import { dueDosesForDay, lowStockMeds, medColorOf, medIconOf, useMeds, type MedLog, type MedSlot, type Medication } from '../../lib/meds';
+import { fmtTime } from '../../lib/dates';
+import {
+  dueDosesForDay,
+  lowStockMeds,
+  medColorOf,
+  medIconOf,
+  useMeds,
+  visibleMedications,
+  type MedLog,
+  type MedSlot,
+  type Medication,
+} from '../../lib/meds';
 import { MedIcon } from '../../meds/MedIcon';
-import { playSound } from '../../lib/sounds';
+import { effectiveMiniAppMemberIds, useMiniApps } from '../../modules/miniAppsStore';
 import { useStore } from '../../store';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
@@ -27,10 +36,12 @@ export function MedsWidget({ size }: WidgetProps) {
 
 function MedsLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
-  const { medications, logs, toggleDose } = useMeds();
-  const { deviceMemberId } = useStore();
+  const { medications, logs } = useMeds();
+  const { deviceMemberId, selectedIds, selectMembers } = useStore();
+  const miniApps = useMiniApps();
   const now = useToday();
-  const scopedMeds = deviceMemberId ? medications.filter((m) => m.memberId === deviceMemberId) : medications;
+  const selected = deviceMemberId ? new Set([deviceMemberId]) : effectiveMiniAppMemberIds(miniApps, 'meds', selectedIds);
+  const scopedMeds = visibleMedications(medications, miniApps.builtInMembers?.meds, selected);
   return (
     <MedsView
       size={size}
@@ -38,10 +49,9 @@ function MedsLive({ size }: { size: WidgetProps['size'] }) {
       logs={logs}
       now={now}
       onOpen={() => openModule('meds')}
-      onToggle={(medId, slot) => {
-        const taken = toggleDose(medId, dayKey(now), slot);
-        playSound(taken ? 'todoDone' : 'shopPop');
-        haptic('tap');
+      onDose={(slot) => {
+        if (deviceMemberId) selectMembers([deviceMemberId]);
+        openModule('meds', slot);
       }}
     />
   );
@@ -53,20 +63,26 @@ function MedsView({
   logs,
   now,
   onOpen,
-  onToggle,
+  onDose,
 }: {
   size: WidgetProps['size'];
   medications: Medication[];
   logs: MedLog[];
   now: Date;
   onOpen: () => void;
-  onToggle?: (medId: string, slot: MedSlot) => void;
+  onDose?: (slot: MedSlot) => void;
 }) {
   const { memberById } = useStore();
   const doses = dueDosesForDay(medications, logs, now);
   const low = lowStockMeds(medications);
   const takenCount = doses.filter((d) => Boolean(d.log)).length;
   const pending = doses.filter((d) => !d.log);
+  const doseLabel = (dose: (typeof doses)[number]) =>
+    t('meds.openDose', {
+      name: dose.med.name,
+      person: (dose.med.memberId && memberById.get(dose.med.memberId)?.name) || t('meds.personNone'),
+      time: dose.time,
+    });
 
   if (medications.filter((m) => m.active).length === 0) {
     return (
@@ -117,9 +133,10 @@ function MedsView({
                 key={`${d.med.id}:${d.slot}`}
                 type="button"
                 className={`dw-med-row ${d.log ? 'taken' : ''}`}
+                aria-label={doseLabel(d)}
                 onClick={(e) => {
                   stop(e);
-                  onToggle?.(d.med.id, d.slot);
+                  onDose?.(d.slot);
                 }}
               >
                 <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
@@ -154,9 +171,10 @@ function MedsView({
             key={`${d.med.id}:${d.slot}`}
             type="button"
             className={`dw-med-row ${d.log ? 'taken' : ''}`}
+            aria-label={doseLabel(d)}
             onClick={(e) => {
               stop(e);
-              onToggle?.(d.med.id, d.slot);
+              onDose?.(d.slot);
             }}
           >
             <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>

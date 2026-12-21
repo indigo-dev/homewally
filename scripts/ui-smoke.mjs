@@ -193,6 +193,53 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, mobile: cfg.mobile, deviceScaleFactor: 1 }, sessionId);
     await evaluate('await paint()');
   };
+  if (mod === 'dashboard') {
+    await evaluate(`
+      const state = () => JSON.parse(localStorage.getItem('fc.meds'));
+      if (find('.dash').innerText.includes('Outside') || !find('.dw-meds-sum').innerText.includes('0/2'))
+        throw new Error('Medication participant filter lost on dashboard');
+      await click('.topbar-right .icon-btn:first-child');
+      const row = find('.dash.editing .dw-med-row');
+      row.focus();
+      if (document.activeElement === row || !row.closest('[inert]')) throw new Error('Live control reachable in dashboard editor');
+      await click('.dash-toolbar .primary');
+      await click('.dw-med-row:last-child');
+      for (let i=0;i<80 && !document.querySelector('.med-box-dose');i++) await paint();
+      if (!find('.med-box-dose').innerText.includes('Evening') || state().logs.length)
+        throw new Error('Widget did not open the selected dose read-only');
+      await click('.module-nav [data-module="dashboard"]');
+      for (let i=0;i<80 && !document.querySelector('.dash');i++) await paint();
+      const tile = find('.dash .dw-meds');
+      tile.focus();
+      if (document.activeElement !== tile) throw new Error('Widget is unreachable by keyboard');
+      tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      for (let i=0;i<80 && !document.querySelector('.med-box-dose');i++) await paint();
+      if (!find('.med-box-dose').innerText.includes('Morning')) throw new Error('Expected automatic first pending slot');
+      const confirm = '.med-box-dose .btn';
+      await click(confirm);
+      await click(confirm);
+      if (!find('.med-box-dose').innerText.includes('Morning') || state().logs.length !== 1 ||
+          state().logs[0].medId !== 'morning' || state().medications[0].stock.remaining !== 9)
+        throw new Error('Repeated confirmation affected the wrong dose or stock');
+      await click('.app-toast .link');
+      if (state().logs.length || state().medications[0].stock.remaining !== 10)
+        throw new Error('Dose undo failed');
+      await click('.med-mod .wapp-primary-btn');
+      const name = find('.med-editor .event-editor-grid input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(name, 'Test');
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+      await paint();
+      const save = find('.med-editor .event-editor-foot .primary');
+      if (!save.disabled || document.querySelectorAll('.med-member-pills .chip').length !== 2)
+        throw new Error('Restricted medication allowed without an eligible participant');
+      await click('.med-member-pills .chip:first-child');
+      if (save.disabled) throw new Error('Cannot save a valid medication');
+      await click('.med-editor .event-editor-head .icon-btn');
+      await click('.module-nav [data-module="dashboard"]');
+      for (let i=0;i<80 && !document.querySelector('.dash');i++) await paint();
+      find('.dash');
+    `);
+  }
   if (cfg.mobile && mod === 'calendar') {
     await evaluate(`
       await click('.member-drop-btn');
@@ -314,7 +361,7 @@ async function main() {
         'config.v1': {
           schemaVersion: 3,
           settings: { language: 'de', style: cfg.style, theme: cfg.mode },
-          members: ['Mia', 'Maximilian-Jonathan'].map((name, i) => ({
+          members: ['Mia', 'Lina', 'Maximilian-Jonathan'].map((name, i) => ({
             id: 'm' + i,
             name,
             color: '#327ac7',
@@ -323,11 +370,31 @@ async function main() {
         },
         onboarding: { done: true },
         module: 'dashboard',
-        miniapps: { builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true } },
+        selectedMembers: [],
+        miniapps: {
+          builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true },
+          builtInMembers: { meds: ['m0', 'm2'] },
+        },
+        dashboard: [
+          { id: 'dose', type: 'meds', size: 'm' },
+          { id: 'events', type: 'events', size: 'l' },
+        ],
+        meds: {
+          medications: ['Morning', 'Evening', 'Outside'].map((name, i) => ({
+            id: name.toLowerCase(),
+            name,
+            memberId: ['m0', 'm2', 'm1'][i],
+            active: true,
+            createdAt: 1,
+            stock: { remaining: 10, perDose: 1, lowThreshold: 1 },
+            schedule: { kind: 'daily', slots: [i === 1 ? 'evening' : 'morning'] },
+          })),
+          logs: [],
+        },
         todos: ['Offen', 'Zweiter Zettel', 'Erledigt'].map((text, i) => ({
           id: 't' + i,
           text,
-          memberIds: ['m1'],
+          memberIds: ['m2'],
           done: i === 2,
           createdAt: Date.now() - i,
         })),

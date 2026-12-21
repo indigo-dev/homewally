@@ -16,9 +16,14 @@ export function clearSessionTabs(): void {
  * Restores the last selected tab for `key` during the app session, unless the configured start
  * view (`initial`) changed or `allowed` no longer includes the stored tab.
  */
-export function resolveInitialSessionTab<T extends string>(key: string, initial: T, allowed?: readonly T[]): T {
+export function resolveInitialSessionTab<T extends string>(key: string, initial: T, allowed?: readonly T[], requested?: T): T {
   const prevDefault = sessionTabDefaults.get(key);
   sessionTabDefaults.set(key, initial);
+  // An explicit deep link takes precedence even after a change of feature order.
+  if (requested !== undefined && (!allowed || allowed.includes(requested))) {
+    sessionTabs.set(key, requested);
+    return requested;
+  }
   if (prevDefault !== undefined && prevDefault !== initial) {
     sessionTabs.set(key, initial);
     return initial;
@@ -44,8 +49,9 @@ export function useSessionTab<T extends string>(
   key: string,
   initial: T,
   allowed?: readonly T[],
+  requested?: T,
 ): [T, (next: T | ((prev: T) => T)) => void] {
-  const [value, setValue] = useState<T>(() => resolveInitialSessionTab(key, initial, allowed));
+  const [value, setValue] = useState<T>(() => resolveInitialSessionTab(key, initial, allowed, requested));
   const [seenInitial, setSeenInitial] = useState<T>(initial);
   if (seenInitial !== initial) {
     setSeenInitial(initial);

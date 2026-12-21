@@ -24,7 +24,6 @@ import { sortBirthdaysUpcoming, useBirthdays } from '../lib/birthdays';
 import { fmt } from '../lib/dates';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
-import type { ModuleId } from '../components/ModuleNav';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal } from '../components/Modal';
@@ -52,7 +51,7 @@ interface Props {
   reloadKey: number;
   editing: boolean;
   onEditing: (on: boolean) => void;
-  openModule: (id: ModuleId) => void;
+  openModule: DashData['openModule'];
   startFrame: (startId?: string) => void;
   /** tap on the clock: the screensaver exactly as set up in the photo frame */
   startScreensaver: () => void;
@@ -503,6 +502,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
               // wiggle angle so the corners move ~1.2px whatever the widget's size
               const halfDiag = Math.hypot(span * cellW + (span - 1) * GAP, s.h * rowH + (s.h - 1) * GAP) / 2;
               const wig = Math.min(0.9, Math.max(0.12, (1.2 / halfDiag) * (180 / Math.PI)));
+              const target = !editing && widgetDef(w.type).module;
               return (
                 <section
                   key={w.id}
@@ -519,9 +519,16 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                   }
                   onPointerDown={onPointerDown(w)}
                   onClick={onClick(w)}
+                  tabIndex={target ? 0 : undefined}
+                  aria-label={target ? widgetDef(w.type).title : undefined}
+                  onKeyDown={(e) => {
+                    if (!target || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                    e.preventDefault();
+                    if (!e.repeat) openModule(target);
+                  }}
                   onContextMenu={(e) => e.preventDefault()}
                 >
-                  <div className="dw-inner">
+                  <div className="dw-inner" inert={editing}>
                     <ErrorBoundary label={widgetDef(w.type).title} compact>
                       <Comp size={w.size} widget={w} />
                     </ErrorBoundary>
@@ -590,6 +597,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       {drag && dragged && (
         <div
           ref={ghostRef}
+          inert
           className={`dw dw-${dragged.type} size-${dragged.size} dw-ghost`}
           style={{
             left: 0,

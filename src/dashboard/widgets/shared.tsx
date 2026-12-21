@@ -7,7 +7,7 @@ import type { SettingsTab } from '../../settings/SettingsPanel';
 import type { Place, WeatherData } from '../../lib/weather';
 import type { Holiday } from '../../lib/holidays';
 import type { Birthday } from '../../lib/birthdays';
-import type { MedLog, Medication } from '../../lib/meds';
+import type { MedLog, MedSlot, Medication } from '../../lib/meds';
 import type { WasteState } from '../../lib/waste';
 import type { CycleDayLog, CycleSettings } from '../../lib/cycle';
 import type { MealsSettings, MealsState } from '../../lib/meals';
@@ -62,7 +62,7 @@ export interface DashData {
   shopping: ReturnType<typeof useShopping>;
   /** holiday marks for the next weeks */
   marks: Map<string, DayMarks>;
-  openModule: (id: ModuleId) => void;
+  openModule: (id: ModuleId, slot?: MedSlot) => void;
   startFrame: (startId?: string) => void;
   openSettings: (tab?: SettingsTab) => void;
   /** static preview context used inside the visual Widget Gallery */
