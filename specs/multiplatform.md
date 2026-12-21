@@ -1,6 +1,6 @@
 # HomeWally · Plattformarchitektur
 
-Stand 18.12.2026 · [Roadmap](roadmap.md) · [Backend](backend.md) · [Familienabgleich](family-sync.md)
+Stand 21.12.2026 · [Roadmap](roadmap.md) · [Backend](backend.md) · [Familienabgleich](family-sync.md) · [Integrationen](integrations.md)
 
 | Plattform | Stand | Besonderheiten |
 |---|---|---|

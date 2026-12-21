@@ -1,6 +1,6 @@
 # HomeWally · Technische Roadmap
 
-Stand 18.12.2026 · [Plattformen](multiplatform.md) · [Backend](backend.md) · [Familienabgleich](family-sync.md)
+Stand 21.12.2026 · [Plattformen](multiplatform.md) · [Backend](backend.md) · [Familienabgleich](family-sync.md) · [Integrationen](integrations.md)
 
 ## Ziel
 

@@ -13,6 +13,7 @@ Diese Datei ist die kompakte Verfassung für **jede** Änderung in HomeWally. Al
 | **Familien-Synchronisierung & Backends** | [specs/family-sync.md](specs/family-sync.md) · [specs/backend.md](specs/backend.md) · Skills `setup-family-sync`, `create-backend` |
 | **Neue Wapp / neues Design erstellen** | Skills `create-wapp`, `create-design` (`.agents/skills/`) |
 | **Plattform-Architektur (PWA & Android)** | [specs/multiplatform.md](specs/multiplatform.md) |
+| **Optionale Drittanbieter- & OS-Integrationen** | [specs/integrations.md](specs/integrations.md) |
 
 **Vor jeder UI-Arbeit [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) lesen** (insbesondere die 9 Entwurfsfragen + Abnahmeliste in §9 sowie die Regel-Matrix in §10).
 
