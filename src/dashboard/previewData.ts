@@ -224,10 +224,9 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       { id: 'p-t4', text: isDe ? 'Fahrrad aufpumpen' : 'Pump bike tires', memberIds: m1, done: false, createdAt: 4 },
     ],
     upsert: noop,
-    toggleDone: noop,
+    setDone: () => false,
     remove: noop,
     clearDone: noop,
-    patchMany: noop,
   };
 
   const shopping: DashData['shopping'] = {

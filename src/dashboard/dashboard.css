@@ -1558,58 +1558,190 @@
   }
 
   /* ---------------- To-dos */
+  .dw-notes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 10px;
+    max-height: 180px;
+  }
+  .dw-notes .dw-none {
+    grid-column: 1/-1;
+    grid-row: 1/-1;
+  }
+  .dw-todos .dw-undo {
+    min-height: 44px;
+  }
+  .dw-todos.l .dw-notes {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    max-height: 362px;
+  }
+  .dw-todos.t .dw-notes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    max-height: 445px;
+    gap: 7px;
+  }
   .dw-todo {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 3px 0;
+    display: grid;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr) 36px;
+    grid-template-rows: 40px minmax(0, 1fr) auto;
+    border-radius: 12px;
     min-width: 0;
+    min-height: 0;
+    padding: 4px 9px 9px;
+    container: task / size;
+  }
+  .dw-todo::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    border-radius: 6px;
+    background: var(--note-strip);
+  }
+  .dw-todo .avatar-stack {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    max-width: 100%;
+    overflow: hidden;
+    padding-block: 2px;
   }
   .dw-check {
-    flex: none;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    border: 2px solid var(--line-strong);
+    position: relative;
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+    align-self: center;
+    margin-right: -8px;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
+    background: none;
+    border: 0;
   }
   .dw-check-mark {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--note-c) 72%, var(--line-strong));
+    background: var(--surface);
     font-weight: 800;
-    opacity: 0;
-    transition: opacity 0.15s;
+    color: transparent;
+    transition: color 0.15s;
   }
   .dw-todo.leaving .dw-check-mark {
-    opacity: 1;
-  }
-  .dw-todo-text {
-    flex: 1;
-    min-width: 0;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    color: var(--text);
   }
   .dw-todo.leaving .dw-todo-text {
     text-decoration: line-through;
   }
+  .dw-todo-text {
+    grid-column: 1/-1;
+    grid-row: 2;
+    font-weight: 650;
+    font-size: clamp(0.85rem, 10cqw, 1rem);
+    line-height: 1.2;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+  }
   .dw-due {
-    flex: none;
-    font-size: 0.72rem;
+    grid-column: 1/-1;
+    grid-row: 3;
+    justify-self: start;
+    font-size: 0.73rem;
     font-weight: 700;
-    color: var(--muted);
+    color: var(--text);
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 2px 7px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
   .dw-due.today {
-    color: var(--accent);
+    color: color-mix(in srgb, var(--accent) 62%, var(--text));
   }
   .dw-due.late {
-    color: var(--danger);
+    color: color-mix(in srgb, var(--danger) 78%, var(--text));
   }
-  .dw-todo-dot {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
+  @container dw (max-height:390px) {
+    .dw-todos.t .dw-notes {
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      max-height: 325px;
+    }
+    .dw-todos.t .dw-todo:nth-child(n + 3) {
+      display: none;
+    }
+  }
+  @container dw (max-height:180px) {
+    .dw-todo-count .dw-count-num {
+      font-size: clamp(1.45rem, 20cqh, 2.1rem);
+    }
+    .dw-todo-count .dw-count-hint {
+      margin-top: 3px;
+    }
+    .dw-todo-count .dw-count-label {
+      font-size: 0.77rem;
+    }
+    .dw-todos.m .dw-notes {
+      gap: 7px;
+      padding: 0 10px 8px;
+    }
+    .dw-todos.m .dw-todo {
+      padding: 1px 8px 5px;
+      grid-template-rows: 34px minmax(0, 1fr) auto;
+    }
+    .dw-todos.m .dw-check {
+      align-self: start;
+    }
+  }
+  @container task (max-height:118px) {
+    .dw-todo-text {
+      font-size: 0.82rem;
+      -webkit-line-clamp: 2;
+    }
+    .dw-due {
+      font-size: 0.7rem;
+      padding-block: 1px;
+    }
+  }
+  @container task (max-height:82px) {
+    .dw-due {
+      grid-row: 1;
+      align-self: center;
+      grid-column: 1;
+      padding-inline: 4px;
+    }
+    .dw-todo:has(.dw-due) .avatar-stack {
+      display: none;
+    }
+    .dw-todo-text {
+      white-space: nowrap;
+      display: block;
+      text-overflow: ellipsis;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dw-todo.leaving {
+      animation: none;
+    }
+    .dw-check-mark {
+      transition: none;
+    }
   }
 
   /* ---------------- Einkauf */
@@ -4040,58 +4172,6 @@
       -webkit-line-clamp: 1;
     }
   }
-  .dw-todos.t .dw-todo-text {
-    grid-column: 1/-1;
-    grid-row: 1;
-    font-size: 0.88rem;
-    line-height: 1.2;
-    display: -webkit-box;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-  .dw-todos.t .dw-todo {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: 7px 8px 2px;
-    min-height: 46px;
-    gap: 5px;
-    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
-    border-radius: 8px;
-    margin-bottom: 5px;
-  }
-  .dw-todos.t .dw-due {
-    grid-column: 1;
-    grid-row: 2;
-    padding-left: 34px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .dw-todos.t .dw-check {
-    position: relative;
-    grid-column: 1;
-    grid-row: 2;
-    width: 24px;
-    height: 24px;
-    margin: 8px 0;
-  }
-  .dw-todos.t .dw-check::after {
-    content: '';
-    position: absolute;
-    inset: -12px;
-  }
-  .dw-todos.t .dw-scroll {
-    mask-image: none;
-  }
-  @container dw (max-height:313px) {
-    .dw-todos.t .dw-todo:nth-child(n + 3) {
-      display: none;
-    }
-  }
-
   /* ---- Timer Widget ---- */
   .w-timer {
     display: flex;

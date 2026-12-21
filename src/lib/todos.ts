@@ -41,7 +41,18 @@ export function useTodoSettings() {
   return { settings: usePersisted(todoSettingsStore), updateSettings: updateTodoSettings };
 }
 
+export interface NotePosition {
+  x: number;
+  y: number;
+  size: number;
+  z?: number;
+  /** Check occupancy once when a note returns, without disturbing intentional stacks. */
+  returning?: boolean;
+}
+
 export interface Todo {
+  /** Device-local layouts. x/y/size/z below are the legacy family board. */
+  boards?: Record<string, NotePosition>;
   id: string;
   text: string;
   /** May be unassigned after a member was removed. */
@@ -69,12 +80,38 @@ export const todos = persisted<Todo[]>(KEY, (raw) => arrayOf(raw, isTodo));
 
 export function pruneTodosMember(memberId: string): void {
   todos.set((items) =>
-    items.some((item) => item.memberIds.includes(memberId))
-      ? items.map((item) =>
-          item.memberIds.includes(memberId) ? { ...item, memberIds: item.memberIds.filter((id) => id !== memberId) } : item,
-        )
-      : items,
+    items.map((item) => {
+      if (!item.memberIds.includes(memberId)) return item;
+      return withMembers(
+        item,
+        item.memberIds.filter((id) => id !== memberId),
+      );
+    }),
   );
+}
+
+export function withMembers(item: Todo, memberIds: string[]): Todo {
+  if (!item.boards) return { ...item, memberIds };
+  return {
+    ...item,
+    memberIds,
+    boards: Object.fromEntries(
+      Object.entries(item.boards).filter(([key]) => {
+        const i = key.indexOf(':');
+        return i < 0 || memberIds.includes(key.slice(i + 1));
+      }),
+    ),
+  };
+}
+
+/** Keep all old placements as candidates, including on devices receiving a sync update. */
+export function returningTodo(item: Todo): Todo {
+  // A completed note from an older backup may still have only the original x/y pair.
+  const boards = { ...item.boards };
+  if (item.x != null && item.y != null && !Object.keys(boards).some((k) => !k.includes(':'))) {
+    boards.wide = { x: item.x, y: item.y, size: item.size ?? 1, z: item.z };
+  }
+  return { ...item, boards: Object.fromEntries(Object.entries(boards).map(([k, p]) => [k, { ...p, returning: true }])) };
 }
 
 export function newTodo(memberIds: string[]): Todo {
@@ -84,32 +121,46 @@ export function newTodo(memberIds: string[]): Todo {
 /* actions – module functions, so they are stable for React */
 
 function upsert(t: Todo) {
-  todos.set((cur) => (cur.some((x) => x.id === t.id) ? cur.map((x) => (x.id === t.id ? t : x)) : [...cur, t]));
+  todos.set((cur) =>
+    cur.some((x) => x.id === t.id)
+      ? cur.map((x) => {
+          if (x.id !== t.id) return x;
+          const updated = withMembers({ ...t, boards: x.boards }, t.memberIds);
+          return x.done && !t.done ? returningTodo(updated) : updated;
+        })
+      : [...cur, t],
+  );
 }
 function remove(id: string) {
   todos.set((cur) => cur.filter((x) => x.id !== id));
 }
-function toggleDone(id: string) {
-  let becameDone = false;
+
+export function setTodoDone(id: string, done: boolean) {
+  const item = todos.get().find((x) => x.id === id);
+  if (!item || item.done === done) return false;
+  const next = { ...item, done, doneAt: done ? Date.now() : undefined };
+  todos.set((cur) => cur.map((x) => (x.id === id ? (done ? next : returningTodo(next)) : x)));
+  if (done) playSound('todoDone');
+  return true;
+}
+
+export function savePositions(key: string, positions: Record<string, NotePosition>) {
+  const member = key.includes(':') ? key.slice(key.indexOf(':') + 1) : null;
   todos.set((cur) =>
-    cur.map((x) => {
-      if (x.id !== id) return x;
-      if (!x.done) becameDone = true;
-      return { ...x, done: !x.done, doneAt: x.done ? undefined : Date.now() };
+    cur.map((item) => {
+      if (!Object.hasOwn(positions, item.id) || item.done || (member && !item.memberIds.includes(member))) return item;
+      return { ...item, boards: { ...item.boards, [key]: positions[item.id] } };
     }),
   );
-  if (becameDone) playSound('todoDone');
 }
-function patchMany(patches: Record<string, Partial<Todo>>) {
-  todos.set((cur) => cur.map((x) => (patches[x.id] ? { ...x, ...patches[x.id] } : x)));
-}
-function clearDone() {
-  todos.set((cur) => cur.filter((x) => !x.done));
+
+export function clearDone(ids: ReadonlySet<string>) {
+  todos.set((cur) => cur.filter((x) => !x.done || !ids.has(x.id)));
 }
 
 /** The family's to-dos (per device; other tabs stay in sync). */
 export function useTodos() {
-  return { todos: usePersisted(todos), upsert, remove, toggleDone, clearDone, patchMany };
+  return { todos: usePersisted(todos), upsert, remove, setDone: setTodoDone, clearDone };
 }
 
 /** YYYY-MM-DD of a local date */

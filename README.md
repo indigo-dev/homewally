@@ -56,7 +56,7 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Timetable:** per child Mon–Fri × periods with bell times and coloured subjects (presets for primary and secondary
   school, custom subjects possible), filled in with a paint mode. Today and the current period are highlighted, holidays
   greyed out.
-- **To-dos:** a free pin board with notes per person; move them around, pinch to resize, tick them off.
+- **To-dos:** a free pinboard with separate arrangements for the family and each person on phones and tablets in portrait or landscape. Drag or pinch a note, use the arrow and +/− keys, or change its position and size in the editor. Tidying only affects the current board. The dashboard shows the next tasks and lets you check them off directly.
   When space is tight, open **… → More actions** to tidy up or clear completed notes. The tabs and add button stay in view.
 - **Shopping:** a pantry of everyday items to tap onto the list, sorted by department; tick items off in the store or
   right on the overview, or clear the entire list with one click (with confirmation, Undo and voice command). The list

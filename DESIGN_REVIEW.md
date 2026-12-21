@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Nächster gemeinsamer Schritt** · [03 To-dos](#reihenfolge-und-fortschritt) · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
+**Nächster gemeinsamer Schritt** · [04 Müll](#reihenfolge-und-fortschritt) · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand nach Wetter** · Fünf Bereiche sind umgesetzt und im Browser nachgeprüft. Bei 23 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
+**Stand nach To-dos** · Sechs Bereiche sind umgesetzt und im Browser nachgeprüft. Bei 22 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
 
 ### Erledigt
 
@@ -18,11 +18,12 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **01 · [Dashboard](#01-dashboard).** D1–D3 umgesetzt. Widget-Inhalte im Editor gesperrt, Medikamentenfächer, WG-Zettel, Timer und To-dos überarbeitet. Seitenverwaltung, Verschieben, Neustart und Sicherung geprüft (`976817d`, `ba75bbe`).
 - [x] **01 · [Feste Tablet-Matrix](#sichtbare-widgets-beim-formatwechsel).** Quer- und Hochformat mit eigenen Positionen je Rastergröße umgesetzt. Überzählige Widgets bleiben auf weiteren Bildschirmen derselben Seite erreichbar. Getrennte Anordnungen nach Drehen und Neuladen geprüft.
 - [x] **13 · [WG](#nachprüfung-der-wg-tafel).** W1–W5 umgesetzt. Statuswahl, gemeinsame Zettel, Vorräte, Abmachungen, Rückgängig und Widget mit unterschiedlicher Belegung geprüft (`70588a8`).
-- [x] **02 · [Wetter](#nachprüfung-wetter).** WX1–WX6 umgesetzt. Datenstand, Tageswechsel, Ortswahl, Stundenkurve, Detaildialoge und Widgets auf Tablet und Smartphone geprüft.
+- [x] **02 · [Wetter](#nachprüfung-wetter).** WX1–WX6 umgesetzt. Datenstand, Tageswechsel, Ortswahl, Stundenkurve, Detaildialoge und Widgets auf Tablet und Smartphone geprüft (`ef2f349`).
+- [x] **03 · [To-dos](#nachprüfung-to-dos).** T1–T6 umgesetzt. Eigene Anordnungen je Person und Format, gefiltertes Löschen, Wiederöffnen, Rückgängig und vier Widgetgrößen geprüft.
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **Phase 1 fortsetzen.** Als Nächstes folgen To-dos, Müll, Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Bei To-dos die Zettelpositionen nach Formatwechsel einbeziehen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
+- [ ] **Phase 1 fortsetzen.** Als Nächstes folgen Müll, Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
 
@@ -67,7 +68,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 00 | [Globaler Rahmen](#00-globaler-rahmen) | Navigation, Kopf, Personen, Tabs, Aktionen und Abstände | Nachprüfung · Browser bestanden, Gerät offen |
 | 01 | [Dashboard](#01-dashboard) | Informationshierarchie, Widgets und feste Tablet-Matrix | Nachprüfung · Browser bestanden, Gerät offen |
 | 02 | [Wetter](#02-wetter) | Bewährter Charakter und Informationsdichte | [WX1–WX6 umgesetzt und nachgeprüft](#nachprüfung-wetter) |
-| 03 | To-dos | Bewegliche Zettel, Zuständigkeiten und Übersicht | Offen |
+| 03 | [To-dos](#03-to-dos) | Bewegliche Zettel, Zuständigkeiten und Übersicht | [T1–T6 umgesetzt und nachgeprüft](#nachprüfung-to-dos) |
 | 04 | Müll | Plastische Tonnen, Wischen und Terminübersicht | Offen |
 | 05 | Timer | Direkte Zeitwahl, laufende Timer und Verlauf auf Abruf | Offen |
 | 06 | Einkauf | Liste und Vorrat, schnelle Bedienung im Laden | Offen |
@@ -427,3 +428,78 @@ Die Bilder zeigen die ursprüngliche statische Layoutprobe im lokalen Browser. D
 - **WX6 · Bedienung.** Wischen, Pfeile und Tastatur bedienen die Zeitachsen. Die [Auswahl für morgen um 15 Uhr](docs/design/weather/selected.png) blieb beim Wechsel von 390 auf 1280 und zurück auf 360 px erhalten. Alle sechs Detaildialoge ließen sich bei 360 px öffnen und mit Escape schließen. Stunden, Warnungen und Ortsaktionen haben mindestens 44 px große Touch-Ziele.
 
 **Prüfumfang.** Lokaler Edge-Build mit simulierten Daten. Je 256 Kombinationen für die Wapp, die Spezialwidgets und das Hauptwidget über acht Formate, acht Stile, zwei Modi und zwei Testbelegungen in Deutsch und Englisch. Die dauerhafte UI-Prüfung deckt auch die Tageswahl, den Winddialog und die Rückkehr zu „Jetzt“ ab. Echte Wetterdienste, GPS, abweichende Ortszeitzonen und die Bedienung am Android-Gerät bleiben für die Geräteabnahme offen.
+
+## 03 To-dos
+
+**Ziel.** Beim Vorbeigehen sehen, wer sich heute worum kümmert. Ein Zettel lässt sich direkt abhaken, an eine vertraute Stelle schieben oder durch Vergrößern hervorheben. Nach einem Personen- oder Formatwechsel soll man ihn zuverlässig wiederfinden.
+
+**Ausgangslage auf `ef2f349`.** Vier fiktive Familienmitglieder, acht offene und vier erledigte Aufgaben, darunter eine gemeinsame und eine überfällige Aufgabe. Gleicher Inhalt in Wally hell, jeweils beim ersten Öffnen.
+
+<a href="docs/design/todos/normal1280.png"><img src="docs/design/todos/normal1280.png" width="72%" alt="Tablet mit acht offenen Zetteln in zwei Reihen und Platz zum Verschieben"></a>
+<a href="docs/design/todos/normal390.png"><img src="docs/design/todos/normal390.png" width="21%" alt="Smartphone mit acht offenen Zetteln in zwei Spalten"></a>
+
+**Beibehalten.** Die freie Fläche ist Arbeitsraum. Punktmuster, farbige Oberkante, Avatare und Datumsmarken geben den Zetteln Charakter. Der Familienfilter zeigt auch gemeinsam zugewiesene Aufgaben. [Verschieben und Vergrößern](docs/design/todos/freely.png) per Maus und Strg + Mausrad blieben nach Neuladen erhalten. Abhaken und Rückgängig funktionierten mit einem einzelnen Tipp in Wapp und Widget. Kalender und Erinnerung bleiben in den Einstellungen.
+
+### Funktionale Befunde
+
+| Priorität und Beobachtung | Empfehlung |
+| --- | --- |
+| **T1 · Unbeabsichtigtes Löschen.** Bei „Mia · Erledigt · 1“ entfernte [Alle entfernen](docs/design/todos/clear.png) nach Bestätigung vier von vier erledigten Zetteln. [Die Ansicht](src/todos/TodoBoard.tsx) zählt gefiltert, [clearDone](src/lib/todos.ts) löscht familienweit. Beim Bearbeiten löscht bereits ein Tipp den einzelnen Zettel ohne Rückgängig. | Zuerst korrigieren. Im Dialog Person und Anzahl nennen. Ausschließlich die beim Öffnen bestätigten IDs löschen, die noch erledigt sind. Bei gemeinsamen Aufgaben auf die Wirkung für alle hinweisen. Einzelnes Löschen rückgängig machen können. |
+| **T2 · Versteckte Aufgaben.** Nach „Bruno ausführen“ abhaken, „Tisch decken“ anlegen und Bruno wieder öffnen standen [neun offene Zettel, acht sichtbar](docs/design/todos/covered.png). Beide lagen exakt auf (14, 14). Ein Tipp traf den oberen. | Alten Platz wiederverwenden, wenn frei. Sonst den nächsten freien Platz wählen und den zurückgeholten Zettel kurz hervorheben. Selbst gewählte Überlappungen respektieren. |
+| **T3 · Filter und Format.** „Aufräumen“ bei Mia veränderte auch die Positionen von fünf ausgeblendeten Zetteln. Beim Drehen von 1280 × 800 auf [768 × 1024](docs/design/todos/freely768.png) blieben manuell platzierte Zettel außerhalb des Blickfelds. Bei acht automatisch platzierten Zetteln waren nach dem Wechsel auf [390 × 844](docs/design/todos/rot390.png) nur zwei vollständig zu sehen. Bei Mia lagen [beide Treffer außerhalb](docs/design/todos/blank.png). [Canvas](src/todos/Canvas.tsx) platziert nur bei fehlenden Koordinaten neu. | Freie Positionen je Format erhalten. Personenwechsel bringt Treffer in Sichtweite. Aufräumen immer auf die aktuelle Ansicht begrenzen und rückgängig machen können. |
+| **T4 · Falscher Einstieg.** Ein neuer Zettel im Tab „Erledigt“ war gespeichert, aber [unsichtbar](docs/design/todos/newhidden.png). Nach Rückkehr über das Widget mit offenen Aufgaben erschien erneut [Erledigt](docs/design/todos/tabback.png). | Nach dem Anlegen den neuen Zettel zeigen. Wenn eine geänderte Zuordnung ihn ausblendet, einen direkten Weg zu „Alle“ anbieten. Über das Widget gezielt „Offen“ aufrufen. |
+| **T5 · Widget meldet falschen Erfolg.** Der [Doppelklick](docs/design/todos/double.png) auf „Bruno ausführen“ zeigte „erledigt“, der Zettel blieb offen. Das [Widget](src/dashboard/widgets/TodosWidget.tsx) löst nach 350 ms zweimal einen Statuswechsel aus. | Ab dem ersten Tipp sperren, den gewünschten Zielzustand einmal setzen und erst die tatsächliche Änderung bestätigen. Rückgängig stellt den vorherigen Zustand wieder her. |
+| **T6 · Bedienung.** Die Häkchen messen am Tablet 32 px, bei 390 px Breite 24 px, bei [360 px](docs/design/todos/normal360.png) knapp 22 px. Enter auf dem Häkchen öffnete die Bearbeitung. Eine Tastaturalternative für Größe und Position fehlt. | Mindestens 44 × 44 px Trefferfläche unabhängig von der Zettelgröße. Häkchen und Bearbeitung getrennt fokussieren und mit der Aufgabe benennen. Größenwahl und Verschieben auch über Zettelaktionen und Tastatur anbieten. |
+
+### Gestaltung zur Diskussion
+
+**Pinnwand.** Drei Wege sind denkbar. A behält ein gemeinsames Koordinatensystem und ergänzt „Alles zeigen“. Das bewahrt räumliche Beziehungen, verkleinert aber Schrift und Bedienelemente. B ordnet bei jedem Formatwechsel automatisch neu und verliert die gewählte Position. **Empfehlung C** übernimmt das Prinzip der Dashboard-Seiten. Jede Breitenklasse bekommt eine eigene Anordnung auf dem Gerät. Beim ersten Wechsel werden freie Plätze gesucht, beim Zurückdrehen stehen die Zettel wieder am vertrauten Ort. Manuelles Verschieben, Skalieren und Überlagern bleiben möglich. Bei [vielen Zetteln](docs/design/todos/many1024.png) wächst die automatische Anordnung nach unten. Die Daten der Aufgabe bleiben gemeinsam.
+
+**Personenwahl.** „Alle“ ist die Familienpinnwand. Eine einzelne Person bekommt ihre Zettel beim ersten Aufruf kompakt zusammengestellt. Änderungen der Anordnung dort lassen die Familienansicht unberührt. Gemeinsam zugewiesene Zettel bleiben dieselbe Aufgabe. Bei Mehrfachfiltern genügt eine temporäre Anordnung. So entstehen keine gespeicherten Varianten für jede mögliche Kombination.
+
+<a href="docs/design/todos/blank.png"><img src="docs/design/todos/blank.png" width="27%" alt="Ist-Zustand bei Mia nach Formatwechsel mit zwei Treffern außerhalb der sichtbaren Fläche"></a>
+<a href="docs/design/todos/demoMia.png"><img src="docs/design/todos/demoMia.png" width="27%" alt="Layoutprobe mit Mias beiden Zetteln nebeneinander"></a>
+<a href="docs/design/todos/demo390.png"><img src="docs/design/todos/demo390.png" width="27%" alt="Layoutprobe mit acht Zetteln, lesbareren Terminen und größeren Avataren"></a>
+
+**Smartphone.** Links der heutige Zustand bei Mia, mittig die vorgeschlagene Ansicht und rechts „Alle“. Zwei Spalten bleiben der Ausgangspunkt. Die Schrift und die Avatare bekommen eine Untergrenze. Termine bleiben lesbar, auch wenn der Zettel verkleinert wird. In der [Bearbeitung](docs/design/todos/edit390.png) „Ohne Termin“ statt des doppeldeutigen „Offen“ verwenden und Speichern und Abbrechen zusammenhalten.
+
+**Erledigt.** Als Tab beibehalten, solange die Familie dort Aufgaben direkt wieder öffnet. Diese Handlung unterscheidet den Bereich von einem reinen Verlauf. Keine zusätzliche Chronik, Statistik oder dauerhafte zweite Übersicht neben der Pinnwand.
+
+**Widget.** Bei [1280 × 800](docs/design/todos/dashboard1280.png) kürzt das mittlere Widget alle acht Titel, auf dem [Smartphone](docs/design/todos/dashboard390.png) bleibt teilweise ein Buchstabe. Vorschlag für die vier Größen in der Reihenfolge des Bildes unten. S zählt offene und fällige Aufgaben. M zeigt zwei lesbare Zettel. T behält zwei bis drei untereinander. L zeigt vier in zwei Spalten. Die Gesamtzahl bleibt sichtbar. Dringlichkeit bestimmt die Reihenfolge, die tatsächliche Höhe die Zahl vollständiger Zettel. Große Trefferflächen ermöglichen direktes Abhaken. Ein Tipp auf die übrige Fläche öffnet die offenen Aufgaben.
+
+<a href="docs/design/todos/demowidgets.png"><img src="docs/design/todos/demowidgets.png" width="84%" alt="Widget-Probe mit Anzahl, zwei kurzen Zetteln, drei übereinander und vier im Raster"></a>
+
+Diese Bilder zeigen die ursprünglichen statischen Layoutproben. Die [umgesetzte Version](#nachprüfung-to-dos) folgt unten.
+
+### Bewertung vor der Entscheidung
+
+| Kriterium | / 5 | Begründung |
+| --- | ---: | --- |
+| Orientierung | 4 | Zuständigkeit und Termin direkt am Zettel. Der Zähler kann sichtbaren Inhalt versprechen, den man erst suchen muss. |
+| Fokus | 4 | Die Aufgabe führt. Fälliges kann außerhalb des Bildschirms liegen. |
+| Einfachheit | 4 | Kurzer Weg zum Anlegen und Abhaken. Der Umfang von Sammelaktionen ist unklar. |
+| Eigenständigkeit | 5 | Verschieben, Größe und Überlagerung haben einen praktischen Nutzen. |
+| Konsistenz | 2 | Filter, Sammelaktionen und Einstieg über das Widget widersprechen sich. |
+| Raumnutzung | 3 | Gute erste Platzierung, deutliche Lücken beim Formatwechsel. |
+| Interaktion | 2 | Direkte Bedienung funktioniert grundsätzlich. Löschumfang, Doppeltipp und Tastatur sind kritisch. |
+| Ästhetik | 4 | Ruhige, gut erkennbare Zettel. Kleine Schrift und stark gekürzte Widget-Titel stören. |
+
+**Prüfumfang.** Lokaler Edge-Build mit isolierten Testprofilen und blockierten externen Aufrufen. 256 Geometrieprüfungen der Pinnwand über acht Formate von 360 × 740 bis 1440 × 900 einschließlich 844 × 390, acht Stile, zwei Modi und zwei Belegungen (DE mit acht, EN mit 32 offenen Zetteln). Bei frischer Platzierung keine horizontale Überbreite. Leerzustand, Einzelzettel, Formatwechsel, Bearbeiten, Löschen, Wiederöffnen, Rückgängig, Tastatur und alle vier Widgetgrößen separat geprüft. Echte Zweifingergeste, Android-Systemränder und System-Zurück, Familien-Sync, Kalenderübergabe und gesprochene Befehle bleiben für die Nachprüfung offen.
+
+### Nachprüfung To-dos
+
+<a href="docs/design/todos/tablet.png"><img src="docs/design/todos/tablet.png" width="72%" alt="Umgesetzte Familienpinnwand mit acht frei verschiebbaren Zetteln"></a>
+<a href="docs/design/todos/phone.png"><img src="docs/design/todos/phone.png" width="21%" alt="Umgesetzte mobile Pinnwand mit zwei Spalten"></a>
+
+**Entscheidung.** Variante C. „Alle“ und jede einzelne Person behalten ihre eigenen Anordnungen auf dem jeweiligen Gerät. Hochformat, Querformat und Smartphone haben getrennte Plätze und Größen. Ein besonders niedriges Querformat bekommt eine eigene Anordnung, damit es die des Wand-Tablets nicht überschreibt. Mehrfachauswahl bleibt temporär. Ein gemeinsamer Zettel ist weiter eine Aufgabe. „Erledigt“ bleibt zum Wiederöffnen direkt zugänglich. Die Übersicht und Bearbeitung folgen dem gemeinsamen Rahmen.
+
+| Fall | Nachprüfung |
+| --- | --- |
+| T1 · Löschen | Bei [Mia mit einem erledigten Zettel](docs/design/todos/confirm.png) blieben drei von vier erledigten Zetteln erhalten. Nur die bestätigten IDs kommen infrage. Inzwischen wieder geöffnete Aufgaben werden übersprungen. Einzelnes Löschen ließ sich rückgängig machen. |
+| T2 · Wiederöffnen | Nach „Tisch decken“ kehrte [„Bruno ausführen“](docs/design/todos/reopened.png) an einen freien Platz zurück. Beide Häkchen waren getrennt erreichbar. Bei einem freien alten Platz bleibt die Position erhalten. |
+| T3 · Anordnung | Nach dem Drehen waren bei [Mia](docs/design/todos/mia.png) beide Treffer sichtbar. Die persönliche Anordnung überstand Aufräumen mit Rückgängig, Formatwechsel und Neuladen. Die Familienpositionen blieben erhalten. Test mit zwei ausgewählten Personen ohne gespeichertes Kombinationslayout. |
+| T4 · Einstieg | Anlegen aus „Erledigt“ zeigte den neuen offenen Zettel. Das Dashboard öffnete „Offen“ auch nach vorherigem Besuch von „Erledigt“. Bei geänderter Zuständigkeit wechselt die Wapp bei Bedarf auf „Alle“, damit der gespeicherte Zettel direkt sichtbar bleibt. |
+| T5 · [Widgets](docs/design/todos/widgets.png) | S zählt, M zeigt zwei, T je nach Höhe zwei bis drei und L vier der dringendsten Zettel. Doppelklick ergab genau einen Abschluss, Rückgängig öffnete den Zettel erneut. [Smartphone-Vergleich](docs/design/todos/widgets-phone.png). |
+| T6 · Bedienung | Die Häkchen messen 44 × 44 px, auch auf [360 × 740](docs/design/todos/phone360.png). Enter auf dem Häkchen erledigte die Aufgabe ohne Editor. Verschieben und Skalieren funktionieren per Geste, Pfeiltasten und +/− sowie in [Position und Größe](docs/design/todos/position.png). |
+
+**Prüfumfang.** Lokaler Edge-Build mit fiktiven Daten. Je 256 Geometrieprüfungen für Pinnwand und Widgets über acht Formate, acht Stile, zwei Modi und zwei Sprachen. Bei frischer Platzierung keine horizontale Überbreite. Acht Testzettel waren auf allen drei Smartphone-Breiten vollständig im Blick. Lange Texte haben eine begrenzte Vorschau und lassen sich im Editor vollständig lesen. Mit 32 Zetteln wächst die Pinnwand nach unten. Zweifingergeste, Ziehen und Tippen mit simulierten Touch-Eingaben geprüft. Die dauerhafte UI-Prüfung umfasst Tastaturverschieben, Abhaken und Rückgängig. Sicherung und Trennung der lokalen Positionen von geteilten Aufgabendaten sind automatisiert geprüft. Android-Gerät, Live-Synchronisierung zwischen Geräten und gesprochene Befehle bleiben für die Geräteabnahme offen.

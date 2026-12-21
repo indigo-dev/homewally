@@ -3,7 +3,7 @@ import { vtItem } from '../lib/transition';
 import type { Todo } from '../lib/todos';
 import { AvatarStack } from '../components/Avatar';
 
-import { dueInfo, noteStyle } from './layout';
+import { dueInfo, noteStyle, noteHeight, noteWidth } from './layout';
 import { t } from '../i18n';
 
 export function Note({
@@ -29,10 +29,22 @@ export function Note({
   const len = Math.max(todo.text.length, longestWord > 15 ? 91 : longestWord > 11 ? 46 : 0);
   return (
     <div
-      className={`note vt-item ${todo.done ? 'done' : ''} ${due?.tone === 'late' ? 'late' : ''}`}
-      style={{ ...noteStyle(members), ...vtItem(`note-${todo.id}`), zoom: size }}
-      onClick={onOpen}
+      className={`note vt-item ${resizable && size < 0.76 ? 'compact' : ''} ${todo.done ? 'done' : ''} ${due?.tone === 'late' ? 'late' : ''}`}
+      style={{
+        ...noteStyle(members),
+        ...vtItem(`note-${todo.id}`),
+        ...(resizable ? { width: noteWidth(size), height: noteHeight(size), fontSize: Math.max(15, Math.min(32, 18 * size)) } : {}),
+      }}
     >
+      <button
+        type="button"
+        className="note-edit"
+        aria-label={t('todos.editNote', { text: todo.text })}
+        aria-keyshortcuts={resizable ? 'ArrowUp ArrowDown ArrowLeft ArrowRight + -' : undefined}
+        onClick={(event) => {
+          if (!resizable || event.detail === 0) onOpen?.();
+        }}
+      />
       <div className="note-head">
         <AvatarStack members={members} size={24} />
         <button
@@ -41,7 +53,7 @@ export function Note({
             e.stopPropagation();
             onToggle();
           }}
-          aria-label={todo.done ? t('todos.reopen') : t('todos.markDone')}
+          aria-label={(todo.done ? t('todos.reopen') : t('todos.markDone')) + ' · ' + todo.text}
           aria-pressed={todo.done}
         >
           <svg viewBox="0 0 24 24" aria-hidden>

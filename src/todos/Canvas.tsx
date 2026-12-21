@@ -1,14 +1,28 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import type { Member } from '../types';
 import type { Todo } from '../lib/todos';
 
-import { autoPlace, clampSize, NOTE_H, NOTE_W, PAD, type Gesture, type Live } from './layout';
+import {
+  adjustPosition,
+  fitPosition,
+  noteWidth,
+  noteHeight,
+  clampSize,
+  NOTE_H,
+  NOTE_W,
+  PAD,
+  type Gesture,
+  type Live,
+  type Positions,
+} from './layout';
 import { Note } from './Note';
 import { t as tr } from '../i18n';
 
 export function Canvas({
-  all,
-  visible,
+  visible: items,
+  positions,
+  width,
+  reveal,
   membersOf,
   today,
   filtered = false,
@@ -17,7 +31,9 @@ export function Canvas({
   onToggle,
   patchMany,
 }: {
-  all: Todo[];
+  positions: Positions;
+  width: number;
+  reveal?: { id: string };
   visible: Todo[];
   membersOf: (t: Todo) => Member[];
   today: Date;
@@ -25,35 +41,35 @@ export function Canvas({
   onShowAll?: () => void;
   onOpen: (t: Todo) => void;
   onToggle: (t: Todo) => void;
-  patchMany: (p: Record<string, Partial<Todo>>) => void;
+  patchMany: (p: Positions) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const visible = useMemo(() => items.map((t) => ({ ...t, ...positions[t.id] })), [items, positions]);
   const [live, setLive] = useState<Live | null>(null);
   const liveRef = useRef<Live | null>(null);
   const rafRef = useRef<number | null>(null);
   const wheelTimerRef = useRef<number | null>(null);
   const wheelPendingRef = useRef<Record<string, number>>({});
   const gesture = useRef<Gesture | null>(null);
-  const allRef = useRef(all);
+  const visibleRef = useRef(visible);
   useLayoutEffect(() => {
-    allRef.current = all;
+    visibleRef.current = visible;
   });
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
-
-  // new notes (and "Aufräumen") get a free spot
-  useEffect(() => {
-    if (width <= 0 || !all.some((t) => t.x == null || t.y == null)) return;
-    patchMany(autoPlace(all, width));
-  }, [all, width, patchMany]);
+    const slots = Array.from(el.querySelectorAll<HTMLElement>('[data-note]'));
+    const target = slots.find((n) => n.dataset.note === reveal?.id);
+    const first = slots.reduce<HTMLElement | undefined>((a, b) => (!a || b.offsetTop < a.offsetTop ? b : a), undefined);
+    (target ?? first)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (target && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      target.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], {
+        duration: 310,
+        easing: 'ease-out',
+      });
+    }
+  }, [reveal, width]);
 
   const setLiveBoth = (l: Live | null) => {
     if (rafRef.current != null) {
@@ -73,7 +89,7 @@ export function Canvas({
     }
   };
   const posOf = (t: Todo): Live => ({ id: t.id, x: t.x ?? 0, y: t.y ?? 0, size: t.size ?? 1, z: t.z ?? 0 });
-  const topZ = () => Math.max(0, ...allRef.current.map((t) => t.z ?? 0)) + 1;
+  const topZ = () => Math.max(0, ...visibleRef.current.map((t) => t.z ?? 0)) + 1;
 
   // native listeners: no page scroll / Safari page zoom while a note is held; ctrl+wheel (trackpad pinch) resizes
   useEffect(() => {
@@ -89,15 +105,18 @@ export function Canvas({
       const ids = Object.keys(pending);
       if (!ids.length) return;
       wheelPendingRef.current = {};
-      const patch: Record<string, Partial<Todo>> = {};
-      for (const id of ids) patch[id] = { size: Math.round(pending[id] * 100) / 100 };
+      const patch: Positions = Object.create(null);
+      for (const id of ids) {
+        const task = visibleRef.current.find((x) => x.id === id);
+        if (task) patch[id] = fitPosition({ ...posOf(task), size: pending[id] }, width);
+      }
       patchMany(patch);
       if (!gesture.current) setLiveBoth(null);
     };
     const wheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-note]')?.dataset.note;
-      const t = id && allRef.current.find((x) => x.id === id);
+      const t = id && visibleRef.current.find((x) => x.id === id);
       e.preventDefault();
       if (!t) return;
       const base = wheelPendingRef.current[t.id] ?? t.size ?? 1;
@@ -123,7 +142,7 @@ export function Canvas({
         rafRef.current = null;
       }
     };
-  }, [patchMany]);
+  }, [patchMany, width]);
 
   // capture fails for pointers the browser no longer knows (e.g. already lifted) – the gesture still works
   const capture = (pointerId: number) => {
@@ -163,9 +182,9 @@ export function Canvas({
     }
     if (e.button !== 0) return;
     const target = e.target as HTMLElement;
-    if (target.closest('button')) return;
+    if (target.closest('.note-check')) return;
     const id = target.closest<HTMLElement>('[data-note]')?.dataset.note;
-    const t = id && allRef.current.find((x) => x.id === id);
+    const t = id && visibleRef.current.find((x) => x.id === id);
     if (!t) return;
     e.preventDefault();
     capture(e.pointerId);
@@ -227,11 +246,11 @@ export function Canvas({
     const l = liveRef.current;
     if (g.mode === 'press') {
       if (!cancelled) {
-        const t = allRef.current.find((x) => x.id === g.id);
+        const t = visibleRef.current.find((x) => x.id === g.id);
         if (t) onOpen(t);
       }
-    } else if (l) {
-      patchMany({ [l.id]: { x: Math.round(l.x), y: Math.round(l.y), size: Math.round(l.size * 100) / 100, z: l.z } });
+    } else if (l && !cancelled) {
+      patchMany({ [l.id]: fitPosition(l, width) });
     }
     setLiveBoth(null);
   };
@@ -240,9 +259,9 @@ export function Canvas({
   let planeW = 0;
   let planeH = 0;
   for (const t of visible) {
-    const p = live?.id === t.id ? live : posOf(t);
-    planeW = Math.max(planeW, p.x + NOTE_W * p.size + PAD);
-    planeH = Math.max(planeH, p.y + NOTE_H * p.size + PAD);
+    const p = live?.id === t.id ? fitPosition(live, width) : posOf(t);
+    planeW = Math.max(planeW, p.x + noteWidth(p.size));
+    planeH = Math.max(planeH, p.y + noteHeight(p.size) + PAD);
   }
 
   return (
@@ -256,20 +275,32 @@ export function Canvas({
     >
       <div className="todo-plane" style={{ width: planeW, height: planeH }}>
         {visible.map((t) => {
-          if (t.x == null || t.y == null) return null; // placed on the next render
-          const p = live?.id === t.id ? live : posOf(t);
+          const p = live?.id === t.id ? fitPosition(live, width) : posOf(t);
           return (
             <div
               key={t.id}
               data-note={t.id}
               className={`note-slot ${live?.id === t.id ? 'lifted' : ''}`}
               style={{ left: p.x, top: p.y, zIndex: live?.id === t.id ? 100000 : p.z }}
-              role="button"
-              tabIndex={0}
-              aria-label={tr('todos.editNote', { text: t.text })}
-              onKeyDown={(e) => e.key === 'Enter' && onOpen(t)}
+              onKeyDown={(e) => {
+                if ((e.target as HTMLElement).closest('.note-check')) return;
+                const next = adjustPosition(p, e.key, width);
+                if (!next) return;
+                e.preventDefault();
+                patchMany({ [t.id]: { ...next, z: topZ() } });
+                const slot = e.currentTarget;
+                requestAnimationFrame(() => slot.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+              }}
             >
-              <Note todo={t} members={membersOf(t)} today={today} size={p.size} onToggle={() => onToggle(t)} resizable />
+              <Note
+                onOpen={() => onOpen(t)}
+                todo={t}
+                members={membersOf(t)}
+                today={today}
+                size={p.size}
+                onToggle={() => onToggle(t)}
+                resizable
+              />
             </div>
           );
         })}

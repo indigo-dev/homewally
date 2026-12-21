@@ -423,7 +423,18 @@ describe('full backup export & import', () => {
     cfg.calendars = [{ id: 'c1', name: 'Familie', url: 'https://example.com/a.ics', memberIds: ['m1'], enabled: true }];
     cfg.school = { colors: { ma: '#ff0000' }, custom: [{ id: 'ag', name: 'Robotik', short: 'Rob', color: '#00aa88' }] };
 
-    m.todosMod.todos.set([{ id: 't1', text: 'Milch kaufen', memberIds: ['m1'], done: false, createdAt: 1000, x: 40, y: 60 }]);
+    m.todosMod.todos.set([
+      {
+        id: 't1',
+        text: 'Milch kaufen',
+        memberIds: ['m1'],
+        done: false,
+        createdAt: 1000,
+        x: 40,
+        y: 60,
+        boards: { wide: { x: 40, y: 60, size: 1.2 }, 'phone:m1': { x: 10, y: 15, size: 0.75 } },
+      },
+    ]);
     m.localMod.localEvents.set([
       {
         id: 'le1',
@@ -521,6 +532,7 @@ describe('full backup export & import', () => {
     expect(appliedConfig.school.custom[0].name).toBe('Robotik');
     expect(target.todosMod.todos.get()).toHaveLength(1);
     expect(target.todosMod.todos.get()[0].text).toBe('Milch kaufen');
+    expect(target.todosMod.todos.get()[0].boards).toEqual({ wide: { x: 40, y: 60, size: 1.2 }, 'phone:m1': { x: 10, y: 15, size: 0.75 } });
     expect(target.localMod.localEvents.get()).toHaveLength(1);
     expect(target.localMod.localEvents.get()[0]).toMatchObject({ title: 'Fußballtraining', repeat: 'weekly', startTime: '15:00' });
     expect(target.bdayMod.birthdays.get()).toHaveLength(1);

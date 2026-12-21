@@ -3,7 +3,7 @@ import { useStore } from '../store';
 import { addDays, dayKey, startOfDay } from '../lib/dates';
 import { proxyOf, useEvents } from '../lib/events';
 import { useHolidayMarks } from '../lib/holidays';
-import { useSessionTab, useSize } from '../lib/hooks';
+import { useSessionTab, useSize, writeSessionTab } from '../lib/hooks';
 import { useTodos } from '../lib/todos';
 import { useShopping } from '../lib/shopping';
 import { useGamesSettings } from '../games/store';
@@ -67,7 +67,7 @@ interface Props {
 }
 
 export function Dashboard({ reloadKey, editing, onEditing, openModule, startFrame, startScreensaver, openSettings }: Props) {
-  const { members, calendars, settings, deviceMemberId } = useStore();
+  const { members, calendars, settings, deviceMemberId, resetMemberFilter } = useStore();
   const gamesSettings = useGamesSettings();
   const miniApps = useMiniApps();
   const documentLayout = usePersisted(dashboardLayout);
@@ -465,6 +465,10 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       return;
     }
     const mod = widgetDef(w.type).module;
+    if (mod === 'todos') {
+      writeSessionTab('todos', 'open');
+      resetMemberFilter();
+    }
     if (mod === 'weather' && places[0]) setActivePlace(places[0].id);
     if (mod) openModule(mod);
   };

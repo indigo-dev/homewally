@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { addDays } from '../lib/dates';
-import { dayKey, type Todo } from '../lib/todos';
+import { dayKey, type Todo, type NotePosition } from '../lib/todos';
 import { Avatar } from '../components/Avatar';
 
-import { noteStyle } from './layout';
+import { noteStyle, adjustPosition } from './layout';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
@@ -16,17 +16,23 @@ export function TodoEditor({
   isNew,
   today,
   onSave,
+  position,
+  width,
   onDelete,
   onClose,
 }: {
   todo: Todo;
   isNew: boolean;
   today: Date;
-  onSave: (t: Todo) => void;
+  position?: NotePosition;
+  width: number;
+  onSave: (t: Todo, position?: NotePosition) => void;
   onDelete: () => void;
   onClose: () => void;
 }) {
   const { members } = useStore();
+  const [move, setMove] = useState<{ base: NotePosition; next: NotePosition }>();
+  const draft = move?.base === position ? move?.next : undefined;
   const [text, setText] = useState(todo.text);
   const [memberIds, setMemberIds] = useState(todo.memberIds);
   const [due, setDue] = useState(todo.due ?? '');
@@ -38,7 +44,7 @@ export function TodoEditor({
   const choice: DueChoice = !due ? 'none' : due === todayKey ? 'today' : due === tomorrowKey ? 'tomorrow' : 'date';
   const valid = text.trim().length > 0 && memberIds.some((id) => members.some((m) => m.id === id));
   const toggle = (id: string) => setMemberIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-  const save = () => valid && onSave({ ...todo, text: text.trim(), memberIds, due: due || undefined });
+  const save = () => valid && onSave({ ...todo, text: text.trim(), memberIds, due: due || undefined }, draft);
   const preview = members.filter((m) => memberIds.includes(m.id));
 
   return (
@@ -108,6 +114,40 @@ export function TodoEditor({
             />
           </div>
         </div>
+        {position && (
+          <details className="todo-position">
+            <summary>{t('todos.position')}</summary>
+            <div>
+              {(
+                [
+                  ['ArrowLeft', '←', 'left'],
+                  ['ArrowUp', '↑', 'up'],
+                  ['ArrowDown', '↓', 'down'],
+                  ['ArrowRight', '→', 'right'],
+                  ['-', '−', 'smaller'],
+                  ['+', '+', 'larger'],
+                ] as const
+              ).map(([key, glyph, label]) => (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  key={key}
+                  aria-label={t(`todos.${label}`)}
+                  title={t(`todos.${label}`)}
+                  onClick={() => {
+                    const next = adjustPosition(draft ?? position, key, width);
+                    if (next) setMove({ base: position, next });
+                  }}
+                >
+                  {glyph}
+                </button>
+              ))}
+            </div>
+            <output>
+              {t('todos.placement', { x: (draft ?? position).x, y: (draft ?? position).y, n: Math.round((draft ?? position).size * 100) })}
+            </output>
+          </details>
+        )}
         <div className="modal-actions todo-editor-actions">
           {!isNew && (
             <button className="btn danger" onClick={onDelete}>

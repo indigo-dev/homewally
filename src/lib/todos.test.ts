@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expandTodoEvents, pruneTodosMember, todos, type Todo } from './todos';
+import { clearDone, setTodoDone, savePositions, expandTodoEvents, pruneTodosMember, todos, type Todo } from './todos';
 import { getCalendarProviders } from '../modules/calendarProviders';
 
 describe('todos calendar & morning reminder provider', () => {
@@ -41,5 +41,31 @@ describe('todos calendar & morning reminder provider', () => {
   it('returns nothing when showInCalendar is disabled and registers as a calendar provider', () => {
     expect(expandTodoEvents(sample, { showInCalendar: false, remindMorning: true, remindTime: '09:00' }, range)).toEqual([]);
     expect(getCalendarProviders().some((p) => p.moduleId === 'todos')).toBe(true);
+  });
+});
+
+describe('shared tasks and local board positions', () => {
+  const item: Todo = { id: 'a', text: 'Task', memberIds: ['m1', 'm2'], done: true, createdAt: 0 };
+  it('only removes confirmed IDs that are still done', () => {
+    todos.set([item, { ...item, id: 'b' }, { ...item, id: 'c', memberIds: ['m2'] }]);
+    expect(setTodoDone('b', false)).toBe(true);
+    expect(setTodoDone('b', false)).toBe(false);
+    clearDone(new Set(['a', 'b']));
+    expect(todos.get().map((t) => t.id)).toEqual(['b', 'c']);
+    expect(setTodoDone('a', true)).toBe(false);
+    expect(setTodoDone('b', true)).toBe(true);
+    expect(setTodoDone('b', true)).toBe(false);
+    expect(todos.get()[0].done).toBe(true);
+  });
+  it('keeps old coordinates and individual layouts independent, removes orphaned scopes', () => {
+    todos.restore([{ ...item, done: false, x: 42, y: 16 }]);
+    for (const key of ['wide', 'phone', 'wide:m1', 'portrait:m2']) savePositions(key, { a: { x: key.length, y: 0, size: 1 } });
+    pruneTodosMember('m1');
+    todos.reload();
+    expect(todos.get()[0]).toMatchObject({ x: 42, y: 16, memberIds: ['m2'] });
+    expect(Object.keys(todos.get()[0].boards!)).toEqual(['wide', 'phone', 'portrait:m2']);
+    setTodoDone('a', true);
+    setTodoDone('a', false);
+    expect(todos.get()[0].boards?.phone.returning).toBe(true);
   });
 });

@@ -373,6 +373,24 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.member-drop-btn');
     `);
   }
+  if (mod === 'todos') {
+    await evaluate(`
+      await paint();
+      const board=find('.todo-canvas');
+      const check=find('.note-check');
+      if(board.scrollWidth>board.clientWidth+1||Math.min(check.offsetWidth,check.offsetHeight)<44)
+        throw new Error('Unreachable note or small target');
+      const note=find('.note-edit'),slot=note.closest('[data-note]');
+      const left=slot.offsetLeft;
+      note.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+      await paint();
+      if(slot.offsetLeft<=left)throw new Error('Cannot move note by keyboard');
+      await click('.note-check');
+      if(document.querySelector('.todo-editor')||document.querySelectorAll('.note-check').length!==1)throw new Error('Wrong note action');
+      await click('.app-toast-action button');
+      if(document.querySelectorAll('.note-check').length!==2)throw new Error('Note undo failed');
+    `);
+  }
   if (cfg.mobile && mod === 'todos') {
     await evaluate(`
       await click('.vtabs-btn:last-child');

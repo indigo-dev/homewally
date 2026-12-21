@@ -73,7 +73,7 @@ import {
   type SchoolTeacher,
 } from './schoolExtras';
 import { studyStore, type StudyCourse, type StudyDeadline, type StudySession, type StudyState } from './study';
-import { todos, type Todo } from './todos';
+import { todos, returningTodo, withMembers, type Todo } from './todos';
 import { trainingStore, type TrainingState, type WeightEntry, type WorkoutLog, type WorkoutPlanItem } from './training';
 import { wasteStore, type WasteBin, type WasteState } from './waste';
 import { weatherSettings, type Place } from './weather';
@@ -290,9 +290,11 @@ function createTodosAdapter(): DomainStoreAdapter {
             if (remote && typeof remote.text === 'string') {
               seen.add(item.id);
               next.push({
-                ...item,
+                ...withMembers(
+                  item.done && !remote.done ? returningTodo(item) : item,
+                  Array.isArray(remote.memberIds) ? remote.memberIds : [],
+                ),
                 text: remote.text,
-                memberIds: Array.isArray(remote.memberIds) ? remote.memberIds : [],
                 due: remote.due,
                 done: Boolean(remote.done),
                 doneAt: remote.done ? remote.doneAt : undefined,

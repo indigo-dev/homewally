@@ -138,6 +138,7 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
       y: 180,
       size: 1.4,
       z: 9,
+      boards: { 'phone:m1': { x: 5, y: 72, size: 1 } },
     };
     const sharedTodo = toSharedTodo(todo, linkMap);
     expect(sharedTodo).toEqual({ id: 't1', payload: { text: 'Brot backen', memberIds: ['fam-1'], due: '2026-12-21', done: false } });

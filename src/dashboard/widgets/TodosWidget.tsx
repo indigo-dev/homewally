@@ -1,16 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AvatarStack } from '../../components/Avatar';
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
 import { addDays, dayKey, fmt } from '../../lib/dates';
+import { noteStyle, sortOpen } from '../../todos/layout';
 import type { Todo } from '../../lib/todos';
 import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { useToday } from '../../lib/clock';
 import { t } from '../../i18n';
-
-function sortTodos(list: Todo[]): Todo[] {
-  return [...list].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.createdAt - b.createdAt);
-}
 
 function dueLabel(due: string | undefined, now: Date): { text: string; cls: string } | null {
   if (!due) return null;
@@ -21,32 +18,44 @@ function dueLabel(due: string | undefined, now: Date): { text: string; cls: stri
   return { text: fmt(new Date(due + 'T12:00'), { day: 'numeric', month: 'numeric' }), cls: '' };
 }
 
-export function TodosWidget({ size }: WidgetProps) {
-  const { todos } = useDash();
-  const now = useToday();
+export function TodosWidget({ size, widget }: WidgetProps) {
+  const { todos, preview } = useDash();
+  const today = useToday();
+  const now = preview?.now ?? today;
   const { memberById, deviceMemberId } = useStore();
   const [setUndo, undoNode] = useUndo();
   const [leaving, setLeaving] = useState<string[]>([]);
-  const open = sortTodos(todos.todos.filter((x) => !x.done && x.text.trim() && (!deviceMemberId || x.memberIds.includes(deviceMemberId))));
+  const pending = useRef(new Set<string>());
+  const open = useMemo(
+    () =>
+      todos.todos
+        .filter((x) => !x.done && x.text.trim() && (preview || !deviceMemberId || x.memberIds.includes(deviceMemberId)))
+        .sort(sortOpen),
+    [todos.todos, deviceMemberId, preview],
+  );
   const dueToday = open.filter((x) => x.due && x.due <= dayKey(now)).length;
 
   const check = (todo: Todo) => {
+    if (preview || pending.current.has(todo.id)) return;
+    pending.current.add(todo.id);
     setLeaving((l) => [...l, todo.id]);
     setTimeout(() => {
       softly(
         () => {
-          todos.toggleDone(todo.id);
+          pending.current.delete(todo.id);
+          if (todos.setDone(todo.id, true)) {
+            setUndo({ label: t('dashboard.todoDone', { text: todo.text }), fn: () => todos.setDone(todo.id, false) });
+          }
           setLeaving((l) => l.filter((x) => x !== todo.id));
         },
         { items: true },
       );
-      setUndo({ label: t('dashboard.todoDone', { text: todo.text }), fn: () => todos.toggleDone(todo.id) });
     }, 350);
   };
 
   if (size === 's') {
     return (
-      <div className="dw-count">
+      <div className="dw-count dw-todo-count">
         <Head icon="📌" iconName="todos" title={t('dashboard.widgets.todos.title')} />
         <div className="dw-count-num">{open.length}</div>
         <div className="dw-count-label">{t('dashboard.openTasks', { n: open.length })}</div>
@@ -59,20 +68,21 @@ export function TodosWidget({ size }: WidgetProps) {
   return (
     <div className={`dw-todos ${size}`}>
       <Head icon="📌" iconName="todos" title={t('dashboard.widgets.todos.title')} meta={open.length || undefined} />
-      <div className={`dw-body dw-scroll ${size === 'm' ? 'two-col' : ''}`}>
+      <div className="dw-body dw-notes">
         {open.length === 0 && <div className="dw-none">{t('dashboard.allDone')}</div>}
-        {(size === 't' ? open.slice(0, 3) : open).map((todo) => {
+        {open.slice(0, size === 't' ? 3 : size === 'm' ? 2 : 4).map((todo) => {
           const ms = todo.memberIds.map((id) => memberById.get(id)!).filter(Boolean);
           const due = dueLabel(todo.due, now);
           return (
             <div
               key={todo.id}
               className={`dw-todo vt-item ${leaving.includes(todo.id) ? 'leaving' : ''}`}
-              style={vtItem(`dw-todo-${todo.id}`)}
+              style={{ ...noteStyle(ms), ...vtItem(`dw-todo-${widget?.id}-${todo.id}`) }}
             >
               <button
                 className="dw-check"
-                style={{ borderColor: ms[0]?.color }}
+                type="button"
+                aria-disabled={leaving.includes(todo.id)}
                 aria-label={t('dashboard.check', { name: todo.text })}
                 onClick={(e) => {
                   stop(e);
@@ -81,7 +91,9 @@ export function TodosWidget({ size }: WidgetProps) {
               >
                 <span className="dw-check-mark">✓</span>
               </button>
-              <span className="dw-todo-text">{todo.text}</span>
+              <span title={todo.text} className="dw-todo-text">
+                {todo.text}
+              </span>
               {due && <span className={`dw-due ${due.cls}`}>{due.text}</span>}
               {ms.length > 0 && <AvatarStack members={ms} size={20} />}
             </div>
