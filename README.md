@@ -58,6 +58,7 @@ The app speaks German and English (Settings → Device, or the device language).
   greyed out.
 - **To-dos:** a free pinboard with separate arrangements for the family and each person on phones and tablets in portrait or landscape. Drag or pinch a note, use the arrow and +/− keys, or change its position and size in the editor. Tidying only affects the current board. The dashboard shows the next tasks and lets you check them off directly.
   When space is tight, open **… → More actions** to tidy up or clear completed notes. The tabs and add button stay in view.
+- **Waste calendar** — Swipe between collection days, check each bin separately and see the day's progress on the dashboard. Use **All dates** on phones or the side list on tablets. Move a collection from its card and undo the move if needed. **My bins** groups setup and ICS import. Review matches and confirm any schedule replacements before importing.
 - **Shopping:** a pantry of everyday items to tap onto the list, sorted by department; tick items off in the store or
   right on the overview, or clear the entire list with one click (with confirmation, Undo and voice command). The list
   dynamically picks the best tile density for the available vertical space, and offers a balanced multi-column **fullscreen**

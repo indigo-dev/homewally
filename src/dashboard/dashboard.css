@@ -3189,7 +3189,6 @@
   .w-waste {
     display: flex;
     flex-direction: column;
-    gap: 8px;
     height: 100%;
     min-height: 0;
   }
@@ -3198,53 +3197,166 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
     justify-content: center;
-    gap: 4px;
+    align-items: center;
+    gap: 3px;
     padding: 2px 14px 12px;
     text-align: center;
   }
-  .w-waste-s strong {
-    font-size: 0.94rem;
-    line-height: 1.15;
+  .w-waste-s > div {
+    display: flex;
+    min-height: 0;
+  }
+  .w-waste-s svg {
+    height: min(54px, 35cqh);
+    width: min(54px, 34cqw);
+    max-height: 100%;
+  }
+  .w-waste-s strong,
+  .w-waste-row strong {
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.92rem;
+    line-height: 1.2;
+  }
+  .w-waste-s .small {
+    line-height: 1.16;
+    font-size: 0.79rem;
   }
   .w-waste-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    padding: 2px 14px 12px;
     flex: 1;
     min-height: 0;
-    padding: 2px 14px 12px;
-    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    container: waste-list / size;
   }
   .w-waste-row {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 6px 8px;
-    border-radius: calc(var(--radius) * 0.75);
-    background: color-mix(in srgb, var(--bin-c, var(--accent)) 10%, var(--surface-2));
-    border-left: 3px solid var(--bin-c, var(--accent));
+    flex: none;
+    min-height: 44px;
   }
-  .w-waste-row.is-out {
-    opacity: 0.72;
-    border-left-color: var(--ok);
+  .w-waste-row > svg {
+    flex: none;
   }
-  .w-waste-row-main {
+  .w-waste-row strong {
     flex: 1;
-    min-width: 0;
+  }
+  .w-waste-row .btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 12px;
+    font-size: 0.82rem;
+  }
+  .w-waste-row .done {
+    color: var(--ok);
+  }
+  .w-waste-next {
     display: flex;
     flex-direction: column;
-  }
-  .w-waste-row-main strong {
+    border-top: 1px solid var(--line);
+    margin-top: 5px;
+    padding-top: 8px;
+    gap: 3px;
     font-size: 0.86rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .w-waste-next .w-waste-row {
+    min-height: 34px;
+  }
+  .w-waste.m .w-waste-next:not(.single) {
+    display: none;
+  }
+  .w-waste.m .w-waste-next {
+    padding-top: 4px;
+    margin: 0;
+  }
+  .w-waste-next span {
     white-space: nowrap;
   }
-  .w-waste-row-main span {
-    font-size: 0.74rem;
-    color: var(--muted);
+  .w-waste-summary,
+  .w-waste-more {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @container waste-list (max-height:244px) {
+    .w-waste-more {
+      display: none;
+    }
+  }
+  @container waste-list (max-height:225px) {
+    .w-waste-next .w-waste-row:nth-child(3) {
+      display: none;
+    }
+  }
+  @container waste-list (max-height:190px) {
+    .w-waste.l .w-waste-next:not(.single) {
+      display: none;
+    }
+  }
+  @container waste-list (max-height:166px) {
+    .w-waste-summary,
+    .w-waste-next b {
+      display: none;
+    }
+  }
+  @container waste-list (max-height:91px) {
+    .w-waste-next {
+      display: none;
+    }
+  }
+  @container waste-list (max-width:299px) {
+    .w-waste-row {
+      gap: 5px;
+    }
+    .w-waste-row .btn {
+      padding-inline: 7px;
+    }
+    .w-waste-row > svg {
+      width: 32px;
+    }
+    .w-waste-row strong {
+      font-size: 0.84rem;
+    }
+  }
+  @container dw (max-height:142px) {
+    .w-waste .dw-head {
+      padding-block: 6px 3px;
+    }
+    .w-waste-list {
+      gap: 1px;
+      padding-block: 0 6px;
+    }
+  }
+  @container dw (max-height:126px) {
+    .w-waste.m .w-waste-list {
+      flex-direction: row;
+      gap: 8px;
+    }
+    .w-waste.m .w-waste-list > .w-waste-row {
+      flex: 1;
+      min-width: 0;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 2px;
+    }
+    .w-waste.m .w-waste-list > .w-waste-row .btn {
+      width: 100%;
+    }
+    .w-waste.m .w-waste-list > .w-waste-row > svg {
+      width: 26px;
+      height: 26px;
+    }
+    .w-waste.m .w-waste-next {
+      display: none;
+    }
   }
 
   /* ---- Cycle Widget & Wheel SVG ---- */

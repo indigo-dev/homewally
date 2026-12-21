@@ -98,6 +98,20 @@ export function WasteEditor({
     });
   };
 
+  if (askDelete && onDelete)
+    return (
+      <ConfirmDialog
+        title={t('waste.deleteTitle')}
+        confirmLabel={t('common.delete')}
+        onConfirm={() => {
+          setAskDelete(false);
+          onDelete();
+        }}
+        onClose={() => setAskDelete(false)}
+      >
+        <p>{t('waste.deleteConfirm', { name: name || initial.name })}</p>
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={isNew ? t('waste.newTitle') : t('waste.editTitle')}>
       <div className="modal event-editor waste-editor">
@@ -106,8 +120,8 @@ export function WasteEditor({
             <WasteBinSvg color={color} bodyColor={effectiveBody} kind={kind} emblem={emblem} size={38} />
             <h2>{isNew ? t('waste.newTitle') : t('waste.editTitle')}</h2>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
-            ✕
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.back')}>
+            ‹
           </button>
         </div>
 
@@ -370,20 +384,6 @@ export function WasteEditor({
           </button>
         </div>
       </div>
-
-      {askDelete && onDelete && (
-        <ConfirmDialog
-          title={t('waste.deleteTitle')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            setAskDelete(false);
-            onDelete();
-          }}
-          onClose={() => setAskDelete(false)}
-        >
-          <p>{t('waste.deleteConfirm', { name: name || initial.name })}</p>
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }

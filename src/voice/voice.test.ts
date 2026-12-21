@@ -39,6 +39,23 @@ it('routes each weather detail once before or after loading and ignores unrelate
   expect(parseCommand({ show: { module: 'weather', weatherView: 'storm' } }).show?.weatherView).toBeUndefined();
 });
 
+it('routes waste navigation once, including before lazy mount, without applying changes', async () => {
+  const { WASTE_DESTINATIONS, onWasteRequest, requestWasteView } = await import('../lib/wasteNav');
+  const got: string[] = [];
+  requestWasteView('upcoming');
+  const stop = onWasteRequest((v) => got.push(v));
+  for (const wasteView of WASTE_DESTINATIONS) {
+    const parsed = parseCommand({ show: { module: 'waste', wasteView } }).show;
+    expect(parsed?.wasteView).toBe(wasteView);
+    if (wasteView !== 'upcoming') requestWasteView(wasteView);
+  }
+  stop();
+  onWasteRequest((v) => got.push(v))();
+  expect(got).toEqual(WASTE_DESTINATIONS);
+  expect(parseCommand({ show: { module: 'timer', wasteView: 'month' } }).show?.wasteView).toBeUndefined();
+  expect(parseCommand({ show: { module: 'waste', wasteView: 'delete' } }).show?.wasteView).toBeUndefined();
+});
+
 const member = (id: string, name: string): Member => ({ id, name, color: '#000', avatar: { type: 'initials' } });
 const todo = (id: string, text: string, memberIds: string[], done = false): Todo => ({ id, text, memberIds, done, createdAt: 0 });
 const cmd = (patch: Partial<Command>): Command => ({ ...parseCommand({ transcript: 'x' }), ...patch });

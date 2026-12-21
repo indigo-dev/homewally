@@ -742,8 +742,18 @@ describe('full backup export & import', () => {
       subjectDisplay: 'short',
     });
     wasteStore.set({
-      bins: [{ id: 'bin1', kind: 'paper', name: 'Papier', color: '#2563eb', active: true, schedule: { kind: 'weekly', weekday: 2 } }],
-      putOut: {},
+      bins: [
+        {
+          id: 'bin1',
+          kind: 'paper',
+          name: 'Papier',
+          color: '#2563eb',
+          active: true,
+          schedule: { kind: 'weekly', weekday: 2 },
+          overrides: { '2026-06-09': '2026-06-10' },
+        },
+      ],
+      putOut: { 'bin1:2026-06-10': '2026-06-09T18:00:00Z' },
     });
     wasteSettingsStore.set({
       showInCalendar: false,
@@ -873,6 +883,8 @@ describe('full backup export & import', () => {
     expect(schoolSettingsStore.get().featureOrder[0]).toBe('teachers');
     expect(schoolSettingsStore.get().enabledFeatures.tasks).toBe(true);
     expect(wasteStore.get().bins[0].name).toBe('Papier');
+    expect(wasteStore.get().bins[0].overrides).toEqual({ '2026-06-09': '2026-06-10' });
+    expect(wasteStore.get().putOut['bin1:2026-06-10']).toBe('2026-06-09T18:00:00Z');
     expect(wasteSettingsStore.get()).toMatchObject({ remindTime: '20:00', defaultView: 'month', assignMembers: true });
     expect(cycleStore.get().logs[0].date).toBe('2026-12-01');
     expect(cycleSettingsStore.get().discreetMode).toBe(true);

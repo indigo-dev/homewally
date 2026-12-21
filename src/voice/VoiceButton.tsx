@@ -1,3 +1,4 @@
+import { requestWasteView } from '../lib/wasteNav';
 import { requestWeatherDetail } from '../lib/weatherNav';
 import { pilotItem } from '../lib/familyShopping';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -327,6 +328,7 @@ export function VoiceButton({
       } else {
         const who = resolveShowMembers(members, cmd);
         if (module === 'meds' && cmd.show.medView) requestMedView(cmd.show.medView);
+        if (module === 'waste') requestWasteView(cmd.show.wasteView ?? 'upcoming');
         if (module === 'weather' && cmd.show.weatherView) requestWeatherDetail(cmd.show.weatherView);
         if (module === 'flatshare' && cmd.show.flatshareView) requestFlatshareView(cmd.show.flatshareView);
         // "Stundenplan von Jan": update person filter and explicitly target TimetableModule (never overwrite global filter for games)
@@ -342,7 +344,7 @@ export function VoiceButton({
           requestGame(resolvedGame ?? null);
         }
         onOpenModule(module);
-        const label = moduleLabel(module);
+        const label = module === 'waste' && cmd.show.wasteView ? t(`waste.voice.${cmd.show.wasteView}`) : moduleLabel(module);
         const gameLabel = module === 'games' && resolvedGame ? t(`games.${resolvedGame}.name`) : undefined;
         shown = gameLabel
           ? t('voice.opened', { module: gameLabel })

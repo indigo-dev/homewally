@@ -36,6 +36,15 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     items: [{ id: 'draftMeal', labelKey: 'voice.mealLabel', exampleKey: 'voice.mealExample' }],
   },
   {
+    id: 'waste',
+    icon: '🗑️',
+    module: 'waste',
+    titleKey: 'settings.voice.commands.waste.title',
+    items: [
+      { id: 'views', labelKey: 'settings.voice.commands.waste.views.label', exampleKey: 'settings.voice.commands.waste.views.example' },
+    ],
+  },
+  {
     id: 'conversation',
     icon: '🎙️',
     titleKey: 'voice.title',

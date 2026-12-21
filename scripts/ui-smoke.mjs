@@ -424,6 +424,27 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await resize(cfg.width, cfg.height);
     await evaluate("find('.phone-nav-wapps[aria-expanded=false]')");
   }
+  if (mod === 'waste') {
+    await evaluate(`
+      const box = find('.waste-day.current .waste-items');
+      const actions = [...box.querySelectorAll('.waste-check')];
+      const bounds = box.getBoundingClientRect();
+      if (actions.length !== 2 || actions.some(btn => btn.offsetHeight < 44 || btn.getBoundingClientRect().bottom > bounds.bottom + 1))
+        throw new Error('Second waste action clipped');
+      if (actions[0].getAttribute('aria-pressed') !== 'false') throw new Error('Missing open bin');
+      await click('.waste-check');
+      if (box.querySelectorAll('.waste-check.done').length !== 2) throw new Error('Waste status did not update');
+      await click('.waste-more');
+      if (!find('.waste-dialog .btn.primary').disabled) throw new Error('Duplicate collection date accepted');
+      await click('.waste-dialog .event-editor-foot .btn');
+      await click('.waste-manage');
+      await click('.waste-bin-foot button:last-child');
+      if (document.querySelectorAll('dialog[open]').length !== 1) throw new Error('Waste editor stacked dialogs');
+      await click('.waste-editor .icon-btn');
+      await click('.waste-dialog .icon-btn');
+      for (let i=0;i<80 && document.querySelector('.waste-dialog');i++) await paint();
+    `);
+  }
   if (!cfg.mobile && mod === 'waste') {
     await evaluate("await click('.vtabs-btn:last-child')");
     await resize(390, 844);
@@ -570,6 +591,16 @@ async function main() {
         miniapps: {
           builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true, flatshare: true, weather: true },
           builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },
+        },
+        waste: {
+          bins: ['Altpapier', 'Gelbe Tonne'].map((name, i) => ({
+            id: 'bin' + i,
+            name,
+            kind: i ? 'plastic' : 'paper',
+            active: true,
+            schedule: { kind: 'dates', customDates: [days[1].date, days[2].date] },
+          })),
+          putOut: { ['bin0:' + days[1].date]: new Date().toISOString() },
         },
         flatshare: {
           notes: ['Paket liegt im Flur', 'Freitag Pasta-Abend in der WG'].map((text, i) => ({

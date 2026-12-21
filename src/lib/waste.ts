@@ -44,7 +44,7 @@ export interface WasteBin {
   id: string;
   kind: WasteBinKind;
   name: string;
-  /** Primary / lid colour (also used for calendar dots and card accents). */
+  /** Primary / lid colour, also used for calendar dots. */
   color: string;
   /** Visual variant: full-coloured bin, coloured lid on black/grey body, or custom two-tone. */
   binStyle?: WasteBinStyle;
@@ -83,7 +83,7 @@ export interface WasteSettings {
   remindEveningBefore: boolean;
   /** HH:MM local time for the evening-before reminder (default 19:00) */
   remindTime: string;
-  /** Default tab opened when entering the Waste module (configurable in settings or via long-press). */
+  /** Legacy preference retained for backup compatibility. */
   defaultView: WasteView;
   /** Optional assignment of bins to individual family members (default false -> neutral "All" in calendar). */
   assignMembers: boolean;
@@ -137,7 +137,7 @@ export function defaultWasteSettings(): WasteSettings {
   };
 }
 
-function parseYmd(ymd: string): Date {
+export function parseYmd(ymd: string): Date {
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
@@ -310,18 +310,25 @@ export function collectionsInRange(state: WasteState, range: DateRange, memberId
   const startKey = dayKey(start);
   const endKey = dayKey(end);
 
-  // Scan slightly wider (±7d) so holiday shifts moving into the range are captured
-  const scanStart = addDays(start, -7);
-  const scanEnd = addDays(end, 7);
-
   const out: WasteCollection[] = [];
   const seen = new Set<string>();
 
   for (const bin of bins) {
     const overrides = bin.overrides ?? {};
-    for (let d = new Date(scanStart); d < scanEnd; d = addDays(d, 1)) {
-      const ymd = dayKey(d);
-      if (!baseMatchesDay(bin, d, ymd)) continue;
+    // Include original dates of moves into the range, even across months.
+    const candidates = new Set<string>();
+    if (bin.schedule.kind === 'dates') {
+      for (const date of bin.schedule.customDates ?? []) if (date >= startKey && date < endKey && isWasteDate(date)) candidates.add(date);
+    } else {
+      for (let d = start; d < end; d = addDays(d, 1)) {
+        const key = dayKey(d);
+        if (baseMatchesDay(bin, d, key)) candidates.add(key);
+      }
+    }
+    for (const [source, target] of Object.entries(overrides)) {
+      if (target && target >= startKey && target < endKey && baseMatchesDay(bin, parseYmd(source), source)) candidates.add(source);
+    }
+    for (const ymd of candidates) {
       let effective = ymd;
       let shiftedFrom: string | undefined;
       if (Object.prototype.hasOwnProperty.call(overrides, ymd)) {
@@ -379,14 +386,107 @@ export function recentPastCollectionDays(
   return entries.slice(-maxGroups);
 }
 
-export function nextCollectionForBin(state: WasteState, binId: string, today: Date, horizonDays = 90): WasteCollection | null {
-  const bin = state.bins.find((b) => b.id === binId && b.active);
+export interface WasteDay {
+  date: string;
+  list: WasteCollection[];
+  out: number;
+}
+
+export function wasteDaysUntil(today: Date, date: string) {
+  return daysBetweenYmd(dayKey(today), date);
+}
+
+export function wasteCountdown(today: Date, date: string, full = false) {
+  const days = wasteDaysUntil(today, date);
+  if (days === 0) return t('common.today');
+  if (days === 1) return t('common.tomorrow');
+  return t(full ? 'waste.inDays' : 'dashboard.inDays', { n: days });
+}
+
+export function canMarkWaste(today: Date, date: string, putOut: boolean) {
+  const days = wasteDaysUntil(today, date);
+  return days >= 0 && (days <= 2 || putOut);
+}
+
+export function wasteStatus(day: WasteDay) {
+  return day.out === day.list.length ? t('waste.putOutDone') : t('waste.progress', { count: day.out, total: day.list.length });
+}
+
+// Keep the carousel short. Even a single explicit date beyond the normal window
+// must remain reachable. Recurrences repeat within 31 days unless overridden.
+export function wasteDays(state: WasteState, today: Date): WasteDay[] {
+  const upcoming = upcomingCollections(state, today);
+  const seen = new Set(upcoming.map((c) => c.bin.id));
+  const extra = new Set<string>();
+  const end = dayKey(addDays(today, 35));
+  for (const bin of state.bins) {
+    if (!bin.active) continue;
+    for (const target of Object.values(bin.overrides ?? {})) if (target && target >= end && isWasteDate(target)) extra.add(target);
+    if (seen.has(bin.id)) continue;
+    const next = nextCollectionForBin(state, bin.id, today);
+    if (next) extra.add(next.date);
+  }
+  for (const date of extra) upcoming.push(...upcomingCollections(state, parseYmd(date), 1));
+  const byDay = new Map<string, WasteDay>();
+  for (const c of upcoming) {
+    const group = byDay.get(c.date) ?? { date: c.date, list: [], out: 0 };
+    group.list.push(c);
+    if (c.putOut) group.out++;
+    byDay.set(c.date, group);
+  }
+  return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function nextCollectionForBin(state: WasteState, binId: string, today: Date, horizonDays?: number): WasteCollection | null {
+  const bin = state.bins.find((b) => b.active && b.id === binId);
   if (!bin) return null;
-  const list = collectionsInRange(
-    { bins: [bin], putOut: state.putOut },
-    { start: startOfDay(today), end: addDays(startOfDay(today), horizonDays) },
-  );
-  return list[0] ?? null;
+  const single = { bins: [bin], putOut: state.putOut };
+  const start = startOfDay(today);
+  if (horizonDays !== undefined) return upcomingCollections(single, start, horizonDays)[0] ?? null;
+  if (bin.schedule.kind === 'dates') {
+    const key = dayKey(start);
+    const dates = (bin.schedule.customDates ?? [])
+      .map((d) => (bin.overrides?.[d] === undefined ? d : bin.overrides[d]))
+      .filter((d): d is string => !!d && d >= key && isWasteDate(d))
+      .sort();
+    return dates.length ? (upcomingCollections(single, parseYmd(dates[0]), 1)[0] ?? null) : null;
+  }
+  // Each skipped occurrence can delay the next regular date by one period.
+  const end = Object.keys(bin.overrides ?? {}).length;
+  for (let i = 0; i <= end; i++) {
+    const next = upcomingCollections(single, addDays(start, i * 35), 35)[0];
+    if (next) return next;
+  }
+  return null;
+}
+
+export type WasteMove = { binId: string; original: string; from: string; to: string };
+export function moveWaste(state: WasteState, move: WasteMove): WasteState | null {
+  const { binId, original, from, to } = move;
+  const bin = state.bins.find((b) => b.id === binId && b.active);
+  if (!bin || to === from || !isWasteDate(to) || !isWasteDate(original) || !baseMatchesDay(bin, parseYmd(original), original)) return null;
+  const current = bin.overrides?.[original];
+  if ((current === undefined ? original : current) !== from) return null;
+  const single = { bins: [bin], putOut: state.putOut };
+  const target = putOutKey(binId, to);
+  if (upcomingCollections(single, parseYmd(to), 1).length || state.putOut[target]) return null;
+  const overrides = { ...bin.overrides };
+  if (to === original) delete overrides[original];
+  else overrides[original] = to;
+  const putOut = { ...state.putOut };
+  const source = putOutKey(binId, from);
+  if (putOut[source]) {
+    putOut[target] = putOut[source];
+    delete putOut[source];
+  }
+  return {
+    bins: state.bins.map((b) => (b === bin ? { ...b, overrides: Object.keys(overrides).length ? overrides : undefined } : b)),
+    putOut,
+  };
+}
+
+export function isWasteDate(value: string) {
+  return YMD_RE.test(value) && dayKey(parseYmd(value)) === value;
 }
 
 export function pruneWasteMember(memberId: string): void {
@@ -422,66 +522,82 @@ const KIND_KEYWORDS: [WasteBinKind, RegExp][] = [
   ['residual', /(restmüll|restabfall|hausmüll|graue?\s*tonne|schwarze?\s*tonne|residual|general\s*waste|trash)/i],
 ];
 
-export function detectWasteKind(title: string): WasteBinKind {
-  for (const [kind, re] of KIND_KEYWORDS) {
-    if (re.test(title)) return kind;
-  }
-  return 'residual';
+export function detectWasteKind(title: string): WasteBinKind | undefined {
+  const matches = KIND_KEYWORDS.filter(([, re]) => re.test(title));
+  return matches.length === 1 ? matches[0][0] : undefined;
 }
 
-/**
- * Parses a municipal waste `.ics` file over the next 14 months, groups dates by detected bin kind,
- * and merges them into the store (creating missing bins or updating existing 'dates' bins).
- */
-export function importWasteFromIcs(icsText: string, now = new Date()): { binsUpdated: number; datesImported: number } {
-  const from = addDays(startOfDay(now), -7);
-  const to = addDays(startOfDay(now), 430);
-  const events = parseIcs(icsText, from, to);
-  if (events.length === 0) return { binsUpdated: 0, datesImported: 0 };
+export interface WasteImportRow {
+  title: string;
+  dates: string[];
+  target: string;
+  replace: boolean;
+}
 
-  const byKind = new Map<WasteBinKind, { dates: Set<string>; sampleTitle: string }>();
+export function previewWasteImport(icsText: string, bins: WasteBin[], now = new Date()): WasteImportRow[] {
+  const events = parseIcs(icsText, addDays(startOfDay(now), -7), addDays(startOfDay(now), 430));
+  const grouped = new Map<string, Set<string>>();
   for (const ev of events) {
-    const kind = detectWasteKind(ev.title);
-    const ymd = dayKey(ev.start);
-    const entry = byKind.get(kind);
-    if (entry) entry.dates.add(ymd);
-    else byKind.set(kind, { dates: new Set([ymd]), sampleTitle: ev.title.trim() });
+    const title = ev.title.trim();
+    const group = grouped.get(title) ?? new Set<string>();
+    group.add(dayKey(ev.start));
+    grouped.set(title, group);
   }
-
-  let datesImported = 0;
-  let binsUpdated = 0;
-
-  wasteStore.set((cur) => {
-    const bins = [...cur.bins];
-    for (const [kind, info] of byKind) {
-      const sorted = [...info.dates].sort();
-      datesImported += sorted.length;
-      binsUpdated += 1;
-      const existingIdx = bins.findIndex((b) => b.kind === kind);
-      if (existingIdx >= 0) {
-        const existing = bins[existingIdx];
-        const merged = [...new Set([...(existing.schedule.customDates ?? []), ...sorted])].sort();
-        bins[existingIdx] = {
-          ...existing,
-          active: true,
-          schedule: { kind: 'dates', customDates: merged },
-        };
-      } else {
-        const preset = WASTE_PRESETS[kind];
-        bins.push({
-          id: uid(),
-          kind,
-          name: t(`waste.kinds.${kind}`) || info.sampleTitle,
-          color: preset.color,
-          active: true,
-          schedule: { kind: 'dates', customDates: sorted },
-        });
-      }
-    }
-    return { ...cur, bins };
+  return [...grouped].map(([title, dates]) => {
+    const kind = detectWasteKind(title);
+    const matches = bins.filter((b) => b.kind === kind);
+    const target = !kind || matches.length > 1 ? '' : matches.length ? 'bin:' + matches[0].id : 'new:' + kind;
+    return { title, dates: [...dates].sort(), target, replace: false };
   });
+}
 
-  return { binsUpdated, datesImported };
+// Plan and apply through the same function so that counts and conflicts in
+// the preview reflect exactly what will be written, even for repeated rows.
+export function planWasteImport(state: WasteState, rows: WasteImportRow[]) {
+  const targets = new Map<string, Set<string>>();
+  let blocked = false;
+  for (const row of rows) {
+    if (row.target === 'skip') continue;
+    const bin = state.bins.find((b) => 'bin:' + b.id === row.target);
+    const kind = WASTE_KINDS.find((k) => 'new:' + k === row.target);
+    if ((!bin && !kind) || (bin && bin.schedule.kind !== 'dates' && !row.replace)) {
+      blocked = true;
+      continue;
+    }
+    const group = targets.get(row.target) ?? new Set<string>();
+    for (const date of row.dates) if (isWasteDate(date)) group.add(date);
+    targets.set(row.target, group);
+  }
+  const bins = [...state.bins];
+  let datesImported = 0,
+    binsUpdated = 0;
+  for (const [target, dates] of targets) {
+    const index = bins.findIndex((b) => 'bin:' + b.id === target);
+    const existing = bins[index];
+    const previous = new Set(existing?.schedule.kind === 'dates' ? existing.schedule.customDates : []);
+    // A shifted collection already occupies its effective date. Importing the
+    // published correction again must not create a second underlying occurrence.
+    const shifted = new Set([...previous].map((date) => existing?.overrides?.[date]));
+    const added = [...dates].filter((date) => !previous.has(date) && !shifted.has(date));
+    if (!added.length) continue;
+    const schedule: WasteSchedule = { kind: 'dates', customDates: [...previous, ...added].sort() };
+    if (existing) {
+      bins[index] = { ...existing, schedule };
+    } else {
+      const kind = WASTE_KINDS.find((k) => 'new:' + k === target)!;
+      bins.push({ id: target, kind, name: t(`waste.kinds.${kind}`), color: WASTE_PRESETS[kind].color, active: true, schedule });
+    }
+    datesImported += added.length;
+    binsUpdated++;
+  }
+  return { bins, blocked, binsUpdated, datesImported };
+}
+
+export function applyWasteImport(state: WasteState, rows: WasteImportRow[]) {
+  const plan = planWasteImport(state, rows);
+  if (plan.blocked || !plan.binsUpdated || wasteStore.get() !== state) return false;
+  wasteStore.set({ ...state, bins: plan.bins.map((b, i) => (i < state.bins.length ? b : { ...b, id: uid() })) });
+  return true;
 }
 
 /* ------------------------------------------------------------------ React hook */
@@ -531,19 +647,6 @@ export function useWaste() {
     return nowOut;
   }, []);
 
-  const shiftCollection = useCallback((binId: string, originalYmd: string, newYmd: string | null) => {
-    wasteStore.set((cur) => ({
-      ...cur,
-      bins: cur.bins.map((b) => {
-        if (b.id !== binId) return b;
-        const overrides = { ...(b.overrides ?? {}) };
-        if (newYmd === originalYmd) delete overrides[originalYmd];
-        else overrides[originalYmd] = newYmd;
-        return { ...b, overrides: Object.keys(overrides).length ? overrides : undefined };
-      }),
-    }));
-  }, []);
-
   const addQuickSet = useCallback((kinds: WasteBinKind[], today = new Date()) => {
     wasteStore.set((cur) => {
       const existingKinds = new Set(cur.bins.map((b) => b.kind));
@@ -560,7 +663,6 @@ export function useWaste() {
     removeBin,
     toggleActive,
     togglePutOut,
-    shiftCollection,
     addQuickSet,
   };
 }
@@ -649,9 +751,7 @@ registerCalendarProvider({
   getSnapshot: () => {
     const st = wasteStore.get();
     const cfg = wasteSettingsStore.get();
-    return `${st.bins.length}:${cfg.showInCalendar}:${cfg.remindEveningBefore}:${cfg.remindTime}:${cfg.assignMembers}:${st.bins
-      .map((b) => `${b.id}:${b.active}:${b.schedule.kind}:${b.memberId ?? ''}:${Object.keys(b.overrides ?? {}).length}`)
-      .join('|')}`;
+    return JSON.stringify([cfg, st.bins]);
   },
   expand: (range) => expandWasteEvents(wasteStore.get(), wasteSettingsStore.get(), range),
 });

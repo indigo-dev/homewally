@@ -5,7 +5,13 @@ import {
   defaultWasteState,
   detectWasteKind,
   expandWasteEvents,
-  importWasteFromIcs,
+  previewWasteImport,
+  applyWasteImport,
+  planWasteImport,
+  canMarkWaste,
+  moveWaste,
+  wasteDays,
+  wasteStatus,
   pruneWasteMember,
   recentPastCollectionDays,
   sanitizeWasteSettings,
@@ -21,6 +27,99 @@ import {
 beforeEach(() => {
   wasteStore.set(defaultWasteState());
   wasteSettingsStore.set(defaultWasteSettings());
+});
+describe('waste day review', () => {
+  const today = new Date(2026, 5, 10);
+  const paper = {
+    id: 'p',
+    kind: 'paper',
+    active: true,
+    name: 'Paper',
+    color: 'blue',
+    schedule: { kind: 'dates', customDates: ['2026-06-11', '2026-06-12'] },
+  } as const;
+  function sample(): WasteState {
+    return {
+      bins: [{ ...paper, schedule: { kind: 'dates', customDates: [...paper.schedule.customDates] } }],
+      putOut: { 'p:2026-06-11': 'marked' },
+    };
+  }
+  it('groups only identical days, includes sparse dates and skips past and paused bins', () => {
+    const state = sample();
+    const bin = state.bins[0];
+    state.bins.push(
+      { ...bin, id: 'b', schedule: { kind: 'dates', customDates: ['2026-06-10', '2026-06-11'] } },
+      { ...bin, id: 'far', schedule: { kind: 'dates', customDates: ['2027-10-10'] } },
+      { ...bin, id: 'paused', active: false },
+    );
+    const days = wasteDays(state, today);
+    expect(days.map((d) => d.date)).toEqual(['2026-06-10', '2026-06-11', '2026-06-12', '2027-10-10']);
+    expect(days[1].list).toHaveLength(2);
+    expect(days[1].out).toBe(1);
+    expect(wasteStatus(days[1])).toContain('1');
+    expect(wasteStatus(days[1])).toContain('2');
+    expect(wasteDays(state, new Date(2028, 0, 1))).toEqual([]);
+    expect(canMarkWaste(today, '2026-06-12', false)).toBe(true);
+    expect(canMarkWaste(today, '2026-06-13', false)).toBe(false);
+    expect(canMarkWaste(today, '2026-06-13', true)).toBe(true);
+    expect(canMarkWaste(today, '2026-06-09', true)).toBe(false);
+  });
+  it('moves the mark atomically, rejects collisions and stale undo, and supports distant moves', () => {
+    const state = sample();
+    const change = { binId: 'p', original: '2026-06-11', from: '2026-06-11', to: '2026-08-03' };
+    for (const to of ['2026-06-12', '2026-06-11', '2026-06-31', 'bad']) expect(moveWaste(state, { ...change, to })).toBeNull();
+    const moved = moveWaste(state, change)!;
+    expect(moved.putOut).toEqual({ 'p:2026-08-03': 'marked' });
+    expect(wasteDays(moved, new Date(2026, 7, 2))[0].list[0]).toMatchObject({
+      date: change.to,
+      shiftedFrom: change.original,
+      putOut: true,
+    });
+    expect(wasteDays(moved, today).map((d) => d.date)).toEqual(['2026-06-12', change.to]);
+    const correction = { title: 'Paper', dates: [change.to], target: 'bin:p', replace: false };
+    expect(planWasteImport(moved, [correction]).datesImported).toBe(0);
+    const undo = { ...change, from: change.to, to: change.from };
+    const again = moveWaste(moved, { ...undo, to: '2026-08-05' })!;
+    expect(moveWaste(again, undo)).toBeNull();
+    expect(moveWaste(moved, undo)).toEqual(state);
+    expect(expandWasteEvents(moved, defaultWasteSettings(), { start: new Date(2026, 7, 2), end: new Date(2026, 7, 4) })).toHaveLength(2);
+  });
+  it('counts unique changes per target and ignores skipped and invalid entries', () => {
+    const state = sample();
+    const row = { title: 'Paper', dates: ['2026-06-11', '2026-06-18', '2026-06-31'], target: 'bin:p', replace: false };
+    const plan = planWasteImport(state, [row, row, { ...row, target: 'skip' }]);
+    expect(plan).toMatchObject({ datesImported: 1, binsUpdated: 1, blocked: false });
+    expect(plan.bins[0].schedule.customDates).toEqual(['2026-06-11', '2026-06-12', '2026-06-18']);
+    expect(previewWasteImport('no calendar', state.bins, today)).toEqual([]);
+    expect(planWasteImport(state, [{ ...row, target: 'bin:gone' }]).blocked).toBe(true);
+  });
+  it('requires explicit mapping and permission to replace a rhythm and never resumes a paused bin', () => {
+    const state = sample();
+    state.bins[0].schedule = { kind: 'weekly', weekday: 1 };
+    state.bins[0].active = false;
+    wasteStore.set(state);
+    const file = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:test',
+      'DTSTART;VALUE=DATE:20260611',
+      'DTEND;VALUE=DATE:20260612',
+      'SUMMARY:Paper',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    expect(previewWasteImport(file.replace('Paper', 'Unknown'), state.bins, today)[0].target).toBe('');
+    expect(previewWasteImport(file, [...state.bins, ...state.bins], today)[0].target).toBe('');
+    const rows = previewWasteImport(file, state.bins, today);
+    expect(applyWasteImport(state, rows)).toBe(false);
+    expect(wasteStore.get().bins[0].schedule.kind).toBe('weekly');
+    rows[0].replace = true;
+    expect(applyWasteImport(state, rows)).toBe(true);
+    expect(wasteStore.get().bins[0]).toMatchObject({ active: false, schedule: { kind: 'dates', customDates: ['2026-06-11'] } });
+    expect(applyWasteImport(state, rows)).toBe(false);
+    expect(planWasteImport(wasteStore.get(), rows).datesImported).toBe(0);
+  });
 });
 
 describe('waste schedules & overrides', () => {
@@ -159,7 +258,12 @@ describe('waste ICS import', () => {
       'END:VCALENDAR',
     ].join('\r\n');
 
-    const res = importWasteFromIcs(ics, new Date(2026, 6, 1));
+    const state = wasteStore.get();
+    const rows = previewWasteImport(ics, state.bins, new Date(2026, 6, 1));
+    const res = planWasteImport(state, rows);
+    expect(applyWasteImport(state, rows)).toBe(true);
+    const repeat = previewWasteImport(ics, wasteStore.get().bins, new Date(2026, 6, 1));
+    expect(planWasteImport(wasteStore.get(), repeat)).toMatchObject({ datesImported: 0, binsUpdated: 0 });
     expect(res.binsUpdated).toBe(2);
     expect(res.datesImported).toBe(2);
     const kinds = wasteStore

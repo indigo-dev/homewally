@@ -1,50 +1,46 @@
-import type { CSSProperties } from 'react';
+import { useMemo, useState } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
-import { fmt, startOfDay } from '../../lib/dates';
+import { fmt } from '../../lib/dates';
 import { haptic } from '../../lib/haptics';
 import { playSound } from '../../lib/sounds';
-import { upcomingCollections, useWaste, wasteBinBodyColor, type WasteState } from '../../lib/waste';
+import {
+  canMarkWaste,
+  parseYmd,
+  useWaste,
+  useWasteSettings,
+  wasteBinBodyColor,
+  wasteCountdown,
+  wasteDays,
+  wasteStatus,
+  type WasteCollection,
+  type WasteDay,
+  type WasteState,
+} from '../../lib/waste';
+import { requestWasteView } from '../../lib/wasteNav';
 import { useStore } from '../../store';
 import { WasteBinSvg } from '../../waste/WasteBinSvg';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
-function parseYmd(ymd: string): Date {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-function daysUntil(today: Date, ymd: string): number {
-  return Math.round((startOfDay(parseYmd(ymd)).getTime() - startOfDay(today).getTime()) / 86_400_000);
-}
-
-function countdownLabel(days: number): string {
-  if (days === 0) return t('common.today');
-  if (days === 1) return t('common.tomorrow');
-  return t('dashboard.inDays', { n: days });
-}
-
 export function WasteWidget({ size }: WidgetProps) {
-  const { preview, openModule } = useDash();
-  if (preview) {
-    return <WasteView size={size} state={preview.waste} now={preview.now} onOpen={() => openModule('waste')} />;
-  }
+  const { preview } = useDash();
+  if (preview) return <WasteView size={size} state={preview.waste} now={preview.now} assign />;
   return <WasteLive size={size} />;
 }
 
-function WasteLive({ size }: { size: WidgetProps['size'] }) {
-  const { openModule } = useDash();
+function WasteLive({ size }: WidgetProps) {
   const { state, togglePutOut } = useWaste();
+  const { settings } = useWasteSettings();
   const now = useToday();
   return (
     <WasteView
       size={size}
       state={state}
       now={now}
-      onOpen={() => openModule('waste')}
-      onToggle={(binId, ymd) => {
-        const out = togglePutOut(binId, ymd);
+      assign={settings.assignMembers}
+      toggle={(c) => {
+        const out = togglePutOut(c.bin.id, c.date);
         playSound(out ? 'todoDone' : 'shopPop');
         haptic('tap');
       }}
@@ -52,114 +48,106 @@ function WasteLive({ size }: { size: WidgetProps['size'] }) {
   );
 }
 
-function WasteView({
-  size,
-  state,
-  now,
-  onOpen,
-  onToggle,
-}: {
-  size: WidgetProps['size'];
+interface Props extends Pick<WidgetProps, 'size'> {
   state: WasteState;
   now: Date;
-  onOpen: () => void;
-  onToggle?: (binId: string, ymd: string) => void;
-}) {
-  const { memberById } = useStore();
-  const cols = upcomingCollections(state, now, 35);
+  assign: boolean;
+  toggle?: (col: WasteCollection) => void;
+}
 
-  if (state.bins.filter((b) => b.active).length === 0) {
+function WasteView({ size, state, now, assign, toggle }: Props) {
+  const { openModule } = useDash();
+  const days = useMemo(() => wasteDays(state, now), [state, now]);
+  const day = days[0];
+  if (!day)
     return (
       <div className="w-waste">
         <Head icon="🗑️" iconName="waste" title={t('nav.waste')} />
-        <Empty action={t('waste.addBtn')} onAction={onOpen}>
-          {t('waste.widgetEmpty')}
+        <Empty
+          action={t('waste.tabBins')}
+          onAction={() => {
+            requestWasteView('bins');
+            openModule('waste');
+          }}
+        >
+          {t(!state.bins.length ? 'waste.widgetEmpty' : state.bins.some((b) => b.active) ? 'waste.noneUpcoming' : 'waste.paused')}
         </Empty>
       </div>
     );
-  }
+  return <DayWidget key={day.date} size={size} now={now} assign={assign} toggle={toggle} day={day} following={days.slice(1, 3)} />;
+}
 
-  const next = cols[0];
-
-  if (size === 's') {
-    if (!next) {
-      return (
-        <div className="w-waste">
-          <Head icon="🗑️" iconName="waste" title={t('nav.waste')} />
-          <Empty>{t('waste.noneUpcoming')}</Empty>
-        </div>
-      );
-    }
-    const days = daysUntil(now, next.date);
-    return (
-      <div className="w-waste">
-        <Head icon="🗑️" iconName="waste" title={t('nav.waste')} />
-        <div className="w-waste-s">
-          <WasteBinSvg
-            color={next.bin.color}
-            bodyColor={wasteBinBodyColor(next.bin)}
-            kind={next.bin.kind}
-            emblem={next.bin.emblem}
-            size={46}
-            putOut={next.putOut}
-          />
-          <strong>{next.bin.name}</strong>
-          <span className="muted small">{next.putOut ? `✓ ${t('waste.putOutDone')}` : countdownLabel(days)}</span>
-        </div>
-      </div>
-    );
-  }
-
-  const limit = size === 'm' ? 2 : 5;
-  const shown = cols.slice(0, limit);
-
+function DayWidget({ size, now, assign, toggle, day, following }: Omit<Props, 'state'> & { day: WasteDay; following: WasteDay[] }) {
+  const { memberById } = useStore();
+  const [outside] = useState(() => new Set(day.list.filter((c) => c.putOut).map((c) => c.bin.id)));
+  const sorted = [...day.list].sort((a, b) => Number(outside.has(a.bin.id)) - Number(outside.has(b.bin.id)));
+  const first = sorted[0];
+  const single = sorted.length === 1;
+  const when = wasteCountdown(now, day.date);
+  const more = sorted.length > 2 ? t('waste.more', { n: sorted.length - 2 }) : undefined;
+  const meta = more ? when + ' · +' + (sorted.length - 2) : when;
+  const date = (d: WasteDay) => fmt(parseYmd(d.date), { weekday: 'short', day: 'numeric', month: 'short' });
+  const icon = (c: WasteCollection, n: number) => (
+    <WasteBinSvg key={c.bin.id} {...c.bin} bodyColor={wasteBinBodyColor(c.bin)} size={n} putOut={c.putOut} />
+  );
   return (
-    <div className="w-waste">
-      <Head icon="🗑️" iconName="waste" title={t('nav.waste')} meta={next ? countdownLabel(daysUntil(now, next.date)) : undefined} />
-      <div className="w-waste-list">
-        {shown.map((col) => {
-          const days = daysUntil(now, col.date);
-          const dateLabel = fmt(parseYmd(col.date), { weekday: 'short', day: 'numeric', month: 'short' });
-          return (
-            <div
-              key={`${col.bin.id}:${col.date}`}
-              className={`w-waste-row ${col.putOut ? 'is-out' : ''}`}
-              style={{ '--bin-c': col.bin.color } as CSSProperties}
-            >
-              <WasteBinSvg
-                color={col.bin.color}
-                bodyColor={wasteBinBodyColor(col.bin)}
-                kind={col.bin.kind}
-                emblem={col.bin.emblem}
-                size={28}
-                putOut={col.putOut}
-              />
-              <div className="w-waste-row-main">
-                <strong>{col.bin.name}</strong>
-                <span>
-                  {dateLabel} · {countdownLabel(days)}
-                </span>
-              </div>
-              {col.bin.memberId && memberById.get(col.bin.memberId) && (
-                <Avatar member={memberById.get(col.bin.memberId)!} size={22} ring={false} />
-              )}
-              {days <= 1 && onToggle && (
-                <button
-                  type="button"
-                  className={`btn small ${col.putOut ? '' : 'primary'}`}
-                  onPointerDown={stop}
-                  onClick={(e) => {
-                    stop(e);
-                    onToggle(col.bin.id, col.date);
-                  }}
-                >
-                  {col.putOut ? '✓' : t('waste.outShort')}
-                </button>
-              )}
+    <div className={'w-waste ' + size}>
+      <Head icon="🗑️" iconName="waste" title={t('nav.waste')} meta={size === 's' ? undefined : meta} />
+      {size === 's' ? (
+        <div className="w-waste-s">
+          <div>{sorted.slice(0, 2).map((c) => icon(c, 54))}</div>
+          <strong>{single ? first.bin.name : when}</strong>
+          <span className="muted small">{single ? (first.putOut ? '✓ ' + when : when) : wasteStatus(day)}</span>
+        </div>
+      ) : (
+        <div className="w-waste-list">
+          {size === 'l' && (
+            <div className="w-waste-summary muted small">
+              {date(day)}
+              {!single && ' · ' + wasteStatus(day)}
             </div>
-          );
-        })}
-      </div>
+          )}
+          {sorted.slice(0, 2).map((c) => {
+            const member = assign && c.bin.memberId ? memberById.get(c.bin.memberId) : undefined;
+            return (
+              <div key={c.bin.id} className="w-waste-row">
+                {icon(c, 40)}
+                <strong>{c.bin.name}</strong>
+                {member && <Avatar member={member} size={22} ring={false} />}
+                {canMarkWaste(now, c.date, c.putOut) && (
+                  <button
+                    type="button"
+                    className={'btn small ' + (c.putOut ? 'done' : 'primary')}
+                    aria-pressed={c.putOut}
+                    aria-label={c.bin.name + ' · ' + t(c.putOut ? 'waste.putOutDone' : 'waste.markPutOut')}
+                    onPointerDown={stop}
+                    onClick={(e) => {
+                      stop(e);
+                      toggle?.(c);
+                    }}
+                  >
+                    {c.putOut ? '✓ ' : ''}
+                    <span>{t(c.putOut ? 'waste.outShort' : 'waste.markPutOut')}</span>
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {size === 'l' && more && <span className="w-waste-more muted small">{more}</span>}
+          {following.length > 0 && (
+            <div className={'w-waste-next' + (single ? ' single' : '')}>
+              {size === 'l' && <b>{t('waste.after')}</b>}
+              {following.slice(0, size === 'l' ? 2 : 1).map((d) => (
+                <div key={d.date} className="w-waste-row">
+                  {icon(d.list[0], 32)}
+                  <strong>{d.list.map((c) => c.bin.name).join(' · ')}</strong>
+                  <span className="muted small">{date(d)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

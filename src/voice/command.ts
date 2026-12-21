@@ -1,3 +1,4 @@
+import { WASTE_DESTINATIONS, type WasteDestination } from '../lib/wasteNav';
 import { WEATHER_DETAILS, weatherDetail, type WeatherDetail } from '../lib/weatherNav';
 import { CATEGORIES, type CategoryId } from '../lib/shopping';
 import { RECURRENCES, type Recurrence } from '../lib/localEvents';
@@ -170,6 +171,7 @@ export interface ShowRequest {
   /** games only: specific game to start directly */
   game?: GameId;
   medView?: import('../lib/medsNav').MedView;
+  wasteView?: WasteDestination;
   weatherView?: WeatherDetail;
   flatshareView?: import('../lib/flatshareNav').BoardView;
   dashboardPage?: string;
@@ -384,6 +386,7 @@ export const ACTION_ARGUMENTS = {
     type: 'OBJECT',
     properties: {
       module: { type: 'STRING', enum: [...MODULE_IDS, 'none'] },
+      wasteView: { type: 'STRING', enum: [...WASTE_DESTINATIONS], description: 'Waste calendar navigation only' },
       weatherView: {
         type: 'STRING',
         enum: [...WEATHER_DETAILS],
@@ -540,6 +543,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  „Zeig die Haustiere“, „Öffne Haustiere“ → show.module "pets".',
     '  „Zeig die Gesundheit“, „Öffne den Impfpass“, „Zeig die Arzttermine“ → show.module "health".',
     '  „Öffne die WG-Tafel“, „Zeig die WG“ → show.module "flatshare".',
+    '  „Zeig die nächste Müllabholung / alle Abholtermine / den Müllmonat / meine Tonnen / den Müllimport / Mülltermin verschieben“ → show.module "waste", wasteView "upcoming" / "list" / "month" / "bins" / "import" / "shift". Nur öffnen, nie selbst verschieben oder importieren.',
     '  „Öffne Wind / Niederschlag / Luftfeuchte / Sonnenlauf / UV-Index / Luftqualität“ → show.module "weather", weatherView "wind" / "precip" / "air" / "sun" / "uv" / "quality". Nur zur Navigation.',
     '  „Zeig die WG-Vorräte“, „Öffne die WG-Abmachungen“ → show.module "flatshare", flatshareView "supplies" bzw. "rules".',
     '  „Zeig die Tageskassette“, „Öffne den Medikamentenplan“, „Zeig den Medikamentenverlauf“ → show.module "meds", medView "today", "plan" bzw. "history". Nur öffnen.',
@@ -643,6 +647,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  “Show my pets”, “Open pets” → show.module "pets".',
     '  “Show health”, “Open vaccination records”, “Show doctor appointments” → show.module "health".',
     '  “Open flatshare”, “Show the flatshare board” → show.module "flatshare".',
+    '  “Show next bin collection / all collection dates / waste month / my bins / waste import / move bin collection” → show.module "waste", wasteView "upcoming" / "list" / "month" / "bins" / "import" / "shift". Navigation only, never change dates or import automatically.',
     '  “Open wind / precipitation / humidity / sun / UV index / air quality” → show.module "weather", weatherView "wind" / "precip" / "air" / "sun" / "uv" / "quality". Navigation only.',
     '  “Show flatshare supplies”, “Open the house rules” → show.module "flatshare", flatshareView "supplies" or "rules".',
     '  “Show the daily pillbox”, “Open the medication plan”, “Show medication history” → show.module "meds", medView "today", "plan" or "history", respectively. Navigation only.',
@@ -717,6 +722,7 @@ function parseShow(raw: unknown): ShowRequest | undefined {
     date: calendar ? ymdOr(raw.date) : undefined,
     game: module === 'games' ? validGame : undefined,
     dashboardPage: module === 'dashboard' ? str(raw.dashboardPage)?.trim() || undefined : undefined,
+    wasteView: module === 'waste' ? WASTE_DESTINATIONS.find((v) => v === raw.wasteView) : undefined,
     weatherView: module === 'weather' ? weatherDetail(raw.weatherView) : undefined,
     flatshareView:
       module === 'flatshare' && (raw.flatshareView === 'supplies' || raw.flatshareView === 'rules') ? raw.flatshareView : undefined,

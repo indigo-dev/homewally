@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Nächster gemeinsamer Schritt** · [04 Müll](#reihenfolge-und-fortschritt) · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
+**Nächster gemeinsamer Schritt** · [05 Timer](#reihenfolge-und-fortschritt) · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand nach To-dos** · Sechs Bereiche sind umgesetzt und im Browser nachgeprüft. Bei 22 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
+**Stand nach Müll** · Sieben Bereiche sind umgesetzt und im Browser nachgeprüft. Bei 21 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
 
 ### Erledigt
 
@@ -19,11 +19,12 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **01 · [Feste Tablet-Matrix](#sichtbare-widgets-beim-formatwechsel).** Quer- und Hochformat mit eigenen Positionen je Rastergröße umgesetzt. Überzählige Widgets bleiben auf weiteren Bildschirmen derselben Seite erreichbar. Getrennte Anordnungen nach Drehen und Neuladen geprüft.
 - [x] **13 · [WG](#nachprüfung-der-wg-tafel).** W1–W5 umgesetzt. Statuswahl, gemeinsame Zettel, Vorräte, Abmachungen, Rückgängig und Widget mit unterschiedlicher Belegung geprüft (`70588a8`).
 - [x] **02 · [Wetter](#nachprüfung-wetter).** WX1–WX6 umgesetzt. Datenstand, Tageswechsel, Ortswahl, Stundenkurve, Detaildialoge und Widgets auf Tablet und Smartphone geprüft (`ef2f349`).
-- [x] **03 · [To-dos](#nachprüfung-to-dos).** T1–T6 umgesetzt. Eigene Anordnungen je Person und Format, gefiltertes Löschen, Wiederöffnen, Rückgängig und vier Widgetgrößen geprüft.
+- [x] **03 · [To-dos](#nachprüfung-to-dos).** T1–T6 umgesetzt. Eigene Anordnungen je Person und Format, gefiltertes Löschen, Wiederöffnen, Rückgängig und vier Widgetgrößen geprüft (`7555783`).
+- [x] **04 · [Müll](#nachprüfung-müll).** MU1–MU6 umgesetzt. Tageskarten, Terminübersicht, Tonnenverwaltung, Kalenderimport, Verschieben und drei Widgetgrößen nachgeprüft.
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **Phase 1 fortsetzen.** Als Nächstes folgen Müll, Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
+- [ ] **Phase 1 fortsetzen.** Als Nächstes folgen Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
 
@@ -69,7 +70,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 01 | [Dashboard](#01-dashboard) | Informationshierarchie, Widgets und feste Tablet-Matrix | Nachprüfung · Browser bestanden, Gerät offen |
 | 02 | [Wetter](#02-wetter) | Bewährter Charakter und Informationsdichte | [WX1–WX6 umgesetzt und nachgeprüft](#nachprüfung-wetter) |
 | 03 | [To-dos](#03-to-dos) | Bewegliche Zettel, Zuständigkeiten und Übersicht | [T1–T6 umgesetzt und nachgeprüft](#nachprüfung-to-dos) |
-| 04 | Müll | Plastische Tonnen, Wischen und Terminübersicht | Offen |
+| 04 | [Müll](#04-müll) | Plastische Tonnen, Wischen und Terminübersicht | [MU1–MU6 umgesetzt und nachgeprüft](#nachprüfung-müll) |
 | 05 | Timer | Direkte Zeitwahl, laufende Timer und Verlauf auf Abruf | Offen |
 | 06 | Einkauf | Liste und Vorrat, schnelle Bedienung im Laden | Offen |
 | 07 | Kalender | Zeitliche Orientierung und Personenfarben | Offen |
@@ -503,3 +504,91 @@ Diese Bilder zeigen die ursprünglichen statischen Layoutproben. Die [umgesetzte
 | T6 · Bedienung | Die Häkchen messen 44 × 44 px, auch auf [360 × 740](docs/design/todos/phone360.png). Enter auf dem Häkchen erledigte die Aufgabe ohne Editor. Verschieben und Skalieren funktionieren per Geste, Pfeiltasten und +/− sowie in [Position und Größe](docs/design/todos/position.png). |
 
 **Prüfumfang.** Lokaler Edge-Build mit fiktiven Daten. Je 256 Geometrieprüfungen für Pinnwand und Widgets über acht Formate, acht Stile, zwei Modi und zwei Sprachen. Bei frischer Platzierung keine horizontale Überbreite. Acht Testzettel waren auf allen drei Smartphone-Breiten vollständig im Blick. Lange Texte haben eine begrenzte Vorschau und lassen sich im Editor vollständig lesen. Mit 32 Zetteln wächst die Pinnwand nach unten. Zweifingergeste, Ziehen und Tippen mit simulierten Touch-Eingaben geprüft. Die dauerhafte UI-Prüfung umfasst Tastaturverschieben, Abhaken und Rückgängig. Sicherung und Trennung der lokalen Positionen von geteilten Aufgabendaten sind automatisiert geprüft. Android-Gerät, Live-Synchronisierung zwischen Geräten und gesprochene Befehle bleiben für die Geräteabnahme offen.
+
+## 04 Müll
+
+**Ausgangspunkt des Reviews · `7555783`.** Welche Tonne muss als Nächstes raus, wann und wer kümmert sich darum? Stehen mehrere Tonnen an, muss sofort erkennbar sein, welche noch fehlt. Die große Tonne und das ruhige Wischen sind das stärkste Element dieser Wapp.
+
+### Stand vor dem Umbau
+
+<a href="docs/design/waste/normal1280.png"><img src="docs/design/waste/normal1280.png" width="72%" alt="Aktuelle Tablet-Ansicht mit gelbem Deckel und Terminliste"></a>
+<a href="docs/design/waste/normal390.png"><img src="docs/design/waste/normal390.png" width="21%" alt="Aktueller Müllkalender auf 390 px"></a>
+
+**Beibehalten.** Deckel, Körper und Symbol machen die echte Tonne erkennbar. Zuständigkeit und Hinweis gehören direkt dazu. Ein Haushaltskalender braucht keinen Personenfilter. Wischen, Pfeile und die Terminliste steuern dieselbe Auswahl. Im Test führte eine Wischbewegung von der gelben Tonne zum Altpapier. Die [Auswahl Restmüll](docs/design/waste/later.png) blieb beim Drehen erhalten. Auf dem Tablet lohnt sich die Übersicht rechts.
+
+**Vereinfachen.** „Nächste Abholungen“ steht zweimal über der Karte. Auf 390 px verbraucht die zusätzliche Zeile mit Zusammenfassung und Navigation rund 100 px Höhe. Die erste anstehende Abholung startet bei „4 / 16“, weil drei vergangene Tage mitzählen. Die Farbe des Deckels wiederholt sich in Rahmen, Leuchten, Markierungen und Datumsfeld. „+ Tonne“ und „ICS importieren“ bekommen dauerhaft viel Platz, obwohl sie vor allem beim Einrichten helfen.
+
+### Befunde und Abnahmekriterien
+
+| Fall | Beobachtung im aktuellen Stand | Ziel für die Nachprüfung |
+| --- | --- | --- |
+| MU1 · Bedienung, hoch | Bei [zwei Tonnen auf 360 × 740](docs/design/waste/pair360.png) stand Altpapier schon draußen. Die offene Aktion für die gelbe Tonne begann bei y = 785 px und blieb auch nach vertikalem Wischen unerreichbar. Bei [844 × 390](docs/design/waste/normal844.png) lag schon die erste Aktion unter dem Bildschirm. | Zwei Tonnen im Hochformat mit eigenen, mindestens 44 px großen Aktionen. Flaches Querformat mit Tonne neben den Angaben. Bei [vielen Tonnen](docs/design/waste/many390.png) darf die Tagesliste vertikal scrollen, der Tageswechsel bleibt horizontal erreichbar. |
+| MU2 · Datum und Status, hoch | [Altpapier heute und gelbe Tonne morgen](docs/design/waste/today.png) wurden gemeinsam als „Heute“ angekündigt. Ein [rein vergangener Termin](docs/design/waste/past390.png) trug ohne Bestätigung ein Häkchen und „Abgeholt“. | Pro Datum getrennt gruppieren. Vergangen, rausgestellt und tatsächlich abgeholt unterscheiden. Ohne kommenden Termin einen ehrlichen Leerzustand zeigen. |
+| MU3 · Kalenderimport, hoch | Eine Testdatei mit einem Restmülltermin [ersetzte den zweiwöchigen Rhythmus](docs/design/waste/ics.png) und aktivierte die pausierte Tonne. Der zweite Import meldete erneut einen hinzugefügten Termin, obwohl keiner hinzukam. Die Zuordnung nimmt die erste Tonne derselben Art. | Vorab Zuordnung und Auswirkungen zeigen. Unklare Treffer klären, Pausen erhalten, Rhythmus nur nach ausdrücklicher Auswahl ersetzen. Beim erneuten Import nur echte Änderungen zählen und Singular korrekt bilden. |
+| MU4 · Verschieben, hoch | „+1d“ verschob den [11. auf den 12. Juni](docs/design/waste/shift.png) sofort. „Rausgestellt“ blieb am alten Datum gespeichert. Bei bereits belegtem Folgetag wurden [zwei Abholungen derselben Tonne zu einer](docs/design/waste/merge.png). | Über „…“ einen Termin mit altem und neuem Datum verschieben. Konflikt vor dem Speichern zeigen, Status mitnehmen und Rückgängig anbieten. |
+| MU5 · Übersicht und Reichweite | Ein Termin [in 26 Tagen](docs/design/waste/short390.png) fehlte in der [Liste](docs/design/waste/shortlist.png), ein Termin [in 46 Tagen](docs/design/waste/far390.png) auch auf der Karte. Liste und Karussell verwenden 21 bzw. 35 Tage. Beim Blättern bis zum [letzten Termin](docs/design/waste/last.png) lag die Auswahl rund 99 px unter dem sichtbaren Listenende. | Den nächsten bekannten Termin auch bei großen Abständen zeigen. Karte, Übersicht und Widgets aus denselben Abholtagen ableiten. Gewählte Zeile nachführen und jederzeit zur nächsten Abholung zurückkehren können. |
+| MU6 · Dashboard, hoch | [S meldete „Rausgestellt“](docs/design/waste/dashpair390.png), obwohl die gelbe Tonne noch fehlte. M schnitt die zweite Zeile ab. [Ohne nahen Termin](docs/design/waste/dashfar.png) zeigten M und L nur den Kopf. [Pausierte Tonnen](docs/design/waste/dashpaused.png) wirkten wie ein leerer Haushalt. [Deaktivierte Zuständigkeiten](docs/design/waste/dashhidden.png) ließen Avatare sichtbar. Nach Besuch von „Meine Tonnen“ öffnete die Kachel wieder die Verwaltung. | Den ganzen nächsten Tag berücksichtigen. Gleiche Freigabe für „Rausstellen“ in Widget und Wapp, Zuständigkeiten respektieren. Unterschiedliche Leerzustände für fehlende, pausierte und terminlose Tonnen. Vom Widget zur gezeigten Abholung springen. |
+
+Relevante Stellen im Code sind [Zusammenfassung und Tageskarten](src/waste/WasteModule.tsx), [Import und Verschiebungen](src/lib/waste.ts) und [Widget](src/dashboard/widgets/WasteWidget.tsx).
+
+### Entscheidung zum Aufbau
+
+| Variante | Vorteil | Abwägung |
+| --- | --- | --- |
+| A · Vier Tabs behalten | Direkter Zugang zu Liste, Monat und Verwaltung. Wenig Umgewöhnung. | Auf dem Smartphone konkurrieren weiterhin vier Ziele mit den Aktionen. Auf dem Tablet erscheint dieselbe Liste an zwei Stellen. |
+| **B · Abholungen und Monat** | **Empfehlung.** Wischen für den nächsten Tag, synchronisierte Übersicht zum gezielten Springen, Monat für die längerfristige Planung. „Meine Tonnen“ bleibt als benannter Button erreichbar. | Zum Import und Anlegen kommt nach der Einrichtung ein Tipp hinzu. Auf kleinen Geräten öffnet „Alle Termine“ die Übersicht. |
+| C · Nur Abholungen | Maximale Fläche für die Tonnen. | Der Monat wäre nur über eine weitere Aktion erreichbar. Das erschwert den Vergleich mehrerer Wochen. |
+
+**Variante B als statische Layoutprobe.** Die folgenden Bilder verwenden die vorhandenen HomeWally-Komponenten und Beispieldaten. Sie zeigen den Vorschlag vor der Umsetzung. Die [Nachprüfung](#nachprüfung-müll) zeigt das Ergebnis.
+
+<a href="docs/design/waste/demo1280.png"><img src="docs/design/waste/demo1280.png" width="72%" alt="Entwurf B mit großer Tonne und Terminübersicht"></a>
+<a href="docs/design/waste/demo390.png"><img src="docs/design/waste/demo390.png" width="21%" alt="Entwurf B mit einer Tonne und Alle Termine"></a>
+
+- **Ein Abholtag pro Karte.** „Morgen“ und das genaue Datum einmal zeigen. Eine Tonne darf groß sein. Bei zwei Tonnen zuerst die offene Aufgabe und „1 von 2 draußen“ zeigen. Während des Abhakens bleibt die Reihenfolge stabil. Bei mehr Tonnen die Zahl der noch offenen Aufgaben sichtbar halten.
+- **Blättern.** Die Karte folgt dem Finger und rastet ruhig ein. Pfeile und Zähler unter der Karte zählen nur kommende Tage. Beim Vorblättern bleibt der tatsächlich nächste Tag in der Übersicht gekennzeichnet. Auf dem Smartphone führt „Zur nächsten Abholung“ zurück. Vergangenes bleibt über den Monat erreichbar.
+- **Farbe.** Echte Farben auf Deckel und Körper, dezente Schatten für Tiefe. Stilakzent für Aktion und Auswahl, Personenfarbe am Avatar, Häkchen und Text für den Status.
+- **Verwaltung.** „Meine Tonnen“ öffnet die [Tonnenübersicht](docs/design/waste/bins390.png) als Dialog. Anlegen, Pausieren und Kalenderimport gehören dorthin. Der [Designer](docs/design/waste/editor390.png) öffnet sich in derselben Ebene mit Rückweg zur Übersicht. Beim ersten Start bleiben Schnellstart und Import direkt erreichbar. Die [Monatsansicht](docs/design/waste/month390.png) bleibt ein eigener Tab.
+
+### Zwei Tonnen am selben Tag und Widgets
+
+Links der Ausgangszustand auf 360 px, daneben der Vorschlag mit denselben Tonnen. Rechts der Widgetvergleich mit denselben Daten.
+
+<a href="docs/design/waste/pair360.png"><img src="docs/design/waste/pair360.png" width="23%" alt="Ist-Zustand mit unerreichbarer gelber Tonne"></a>
+<a href="docs/design/waste/demo360.png"><img src="docs/design/waste/demo360.png" width="23%" alt="Entwurf mit beiden Tonnen und beiden Aktionen"></a>
+<a href="docs/design/waste/dashpair390.png"><img src="docs/design/waste/dashpair390.png" width="23%" alt="Bestehende Müllwidgets"></a>
+<a href="docs/design/waste/demowidgets.png"><img src="docs/design/waste/demowidgets.png" width="23%" alt="Widgetentwürfe mit gemeinsamem Tagesstatus"></a>
+
+**S** zeigt beide Miniaturtonnen, Zeitpunkt und gemeinsamen Fortschritt. **M** bietet zwei vollständige Aktionen. **L** ergänzt die folgenden Termine. Wenn die Anzahl die sichtbaren Plätze übersteigt, führt eine kurze Angabe wie „2 weitere“ zum vollständigen Tag. Die vorhandene direkte Rückmeldung zwischen Widget und Wapp bleibt erhalten.
+
+### Bewertung Müll vor der Umsetzung
+
+| Kriterium | Punkte | Begründung |
+| --- | --- | --- |
+| Orientierung | 3/5 | Die Tonne ist eindeutig. Der Start bei 4 von 16 und das vermischte Datum irritieren. |
+| Fokus | 3/5 | Die Einzelkarte funktioniert gut. Bei mehreren Tonnen kann genau die offene Aufgabe verschwinden. |
+| Einfachheit | 3/5 | Liste und Verwaltung beanspruchen dauerhaft Platz. |
+| Eigenständigkeit | 5/5 | Zweifarbige Tonnen, Deckel und Wischen passen zum Alltag. |
+| Konsistenz | 2/5 | Wapp und Widgets weichen bei Terminen, Personen und Status voneinander ab. |
+| Raumnutzung | 2/5 | Gute Tablet-Aufteilung, erhebliche Höhenprobleme auf kleinen Bildschirmen. |
+| Interaktion | 2/5 | Blättern funktioniert gut. Verschieben und Import können bestehende Daten unerwartet verändern. |
+| Ästhetik | 4/5 | Anschauliche Objekte. Mehrere farbige Hervorhebungen lenken von der Tonne ab. |
+
+**Prüfumfang.** Lokaler Edge-Build mit fiktiven Daten am 10. Juni 2026. 256 Geometrieprüfungen der Hauptansicht über acht Formate, acht Stile, zwei Modi und zwei Belegungen (Deutsch mit vier Tonnen, Englisch mit acht Tonnen und langen Texten). Keine horizontale Überbreite der Seite. Die Höhenprobleme blieben unabhängig davon bestehen. Zusätzlich Touch-Simulation, Drehen, Umschalten, leere und pausierte Haushalte, Einzeltermine, lokaler ICS-Test und Stichproben der Widgets S, M und L. Offen bleiben echte Android-Hardware, kommunale Originaldateien, Live-Synchronisierung, Sprachbedienung sowie Kalender- und Erinnerungsabgleich. Die statischen Entwürfe sind keine Funktionsprüfung.
+
+### Nachprüfung Müll
+
+**Variante B ist umgesetzt.** „Abholungen“ und „Monat“ sind die beiden Tabs. Eine einzelne Tonne steht auf [Tablet](docs/design/waste/single-tablet.png) und [Smartphone](docs/design/waste/single-phone.png) im Mittelpunkt. Auf dem Tablet folgt die Übersicht rechts der Auswahl. Auf dem Smartphone öffnet „Alle Termine“ dieselbe Übersicht. Bei mehr als zwei Tonnen scrollt die Liste innerhalb des Tages. Der Kalender zeigt vergangene Termine ohne erfundene Bestätigung.
+
+<a href="docs/design/waste/tablet.png"><img src="docs/design/waste/tablet.png" width="72%" alt="Zwei Tonnen und gemeinsame Terminauswahl im Tablet-Build"></a>
+<a href="docs/design/waste/phone.png"><img src="docs/design/waste/phone.png" width="21%" alt="Beide Aktionen auf 360 × 740 px erreichbar"></a>
+
+| Fall | Nachprüfung |
+| --- | --- |
+| MU1 · Bedienung | Beide Tonnen und Aktionen passen auch ins [flache Querformat](docs/design/waste/landscape.png). Bei acht Tonnen war auch die letzte Aktion nach vertikalem Wischen erreichbar. Simuliertes horizontales Wischen wechselte [zum Altpapier](docs/design/waste/swiped.png). [Meine Tonnen](docs/design/waste/manage.png), Editor und Löschbestätigung belegen jeweils nur eine Dialogebene. |
+| MU2 · Datum und Status | Jeder Tag hat eine eigene Karte. Die erste Abholung startet bei 1. Tests trennen heute, morgen, vergangene und pausierte Einträge. |
+| MU3 · ICS | Die [Vorschau](docs/design/waste/preview.png) wartete vor dem Ersetzen des Rhythmus auf Bestätigung. Nach dem Import blieb Restmüll pausiert. Derselbe Import ergab anschließend keine neuen Termine. Unbekannte oder mehrdeutige Zuordnungen erfordern eine Auswahl. |
+| MU4 · Verschieben | Im Browser wanderte die Markierung vom 11. auf den 12. Juni und per Rückgängig wieder zurück. Bei [belegtem Ziel](docs/design/waste/conflict.png) blieb Speichern gesperrt. Tests prüfen auch weiter entfernte Ziele, Kalender, Vorabend-Erinnerung, Sicherung und veraltete Rücknahmen. |
+| MU5 · Übersicht | Tag aus der Liste ausgewählt, Smartphone auf Tablet gedreht, letzten Termin und Rückkehr zur nächsten Abholung geprüft. Der gemeinsame Ausblick zeigt 35 Tage, dazu die nächste bekannte Abholung weiter entfernter Tonnen und spätere Verschiebungen. |
+| MU6 · Dashboard | [S, M und L](docs/design/waste/widgets.png) unterscheiden „1 von 2 draußen“ von [vollständig rausgestellt](docs/design/waste/complete.png). Abhaken aus M aktualisierte den Tagesstatus. Im Bearbeitungsmodus waren die Widget-Aktionen gesperrt. Der Widget-Einstieg führte nach vorherigem Monatsbesuch zurück zur nächsten Abholung. Ohne Zuständigkeiten waren keine Avatare sichtbar. |
+
+**Prüfumfang.** Je 256 Geometrieprüfungen der Tageskarte und der drei Widgets zusammen mit zwei gleichzeitig fälligen Tonnen. Acht Formate, acht Stile, zwei Modi und beide Sprachen im lokalen Edge-Build. Keine abgeschnittenen Aktionen in dieser Matrix. Der dauerhafte Browser-Test prüft zusätzlich die zweite Aktion, eine Terminkollision und den Wechsel in den Designer. Für die Geräteabnahme bleiben Android-Hardware, eine reale kommunale Datei, Live-Synchronisierung und gesprochene Befehle offen.
