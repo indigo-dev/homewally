@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Nächster gemeinsamer Schritt** · [WG](#13-wg) · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
+**Nächster gemeinsamer Schritt** · 02 Wetter · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand nach dem Dashboard-Update** · Drei Bereiche sind umgesetzt und im Browser nachgeprüft. Für die WG liegen die ersten Befunde vor. Bei 24 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
+**Stand nach der WG-Tafel** · Vier Bereiche sind umgesetzt und im Browser nachgeprüft. Bei 24 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
 
 ### Erledigt
 
@@ -16,12 +16,12 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **00 · [Globaler Rahmen](#00-globaler-rahmen).** R1–R5 umgesetzt. Personenwahl, aktive Tabs, Platz für Hauptaktionen, Tastaturfokus und Touch-Flächen nachgeprüft (`98996b7`).
 - [x] **15 · [Medikamente](#15-medikamente).** M1–M4 umgesetzt. Teilnehmerkreis, Doppeltipp, Zuordnung und Auswertung geprüft. Tageskassette nach Person gruppiert, Plan und Vorrat zusammengeführt, Verlauf in den Dialog verlegt (`976817d`, `ccd4db0`).
 - [x] **01 · [Dashboard](#01-dashboard).** D1–D3 umgesetzt. Widget-Inhalte im Editor gesperrt, Medikamentenfächer, WG-Zettel, Timer und To-dos überarbeitet. Seitenverwaltung, Verschieben, Neustart und Sicherung geprüft (`976817d`, `ba75bbe`).
-
 - [x] **01 · [Feste Tablet-Matrix](#sichtbare-widgets-beim-formatwechsel).** Quer- und Hochformat mit eigenen Positionen je Rastergröße umgesetzt. Überzählige Widgets bleiben auf weiteren Bildschirmen derselben Seite erreichbar. Getrennte Anordnungen nach Drehen und Neuladen geprüft.
+
+- [x] **13 · [WG](#nachprüfung-der-wg-tafel).** W1–W5 umgesetzt. Statuswahl, gemeinsame Zettel, Vorräte, Abmachungen, Rückgängig und Widget mit unterschiedlicher Belegung geprüft.
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **13 · [WG](#13-wg) als Nächstes besprechen.** Zuerst klären, wie Wapp und Widget fehlende Anwesenheitsangaben behandeln (W1). Dann die kompakte Statuswahl und die Sichtbarkeit der ersten Nachricht bei 360 und 390 px vergleichen (W2). Überbreite bei Vorräten und Regeln beheben (W3), Verwaltung und sicheres Löschen festlegen (W4). Nach der Umsetzung dieselben Fälle mit leeren und befüllten Daten prüfen.
 - [ ] **Phase 1 fortsetzen.** Nach der WG folgen Wetter, To-dos, Müll, Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Bei To-dos die Zettelpositionen nach Formatwechsel einbeziehen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
@@ -78,7 +78,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 10 | Putzplan | Zuständigkeiten und Rotation | Offen |
 | 11 | Reminder | Fristen und erkennbare Objekte | Offen |
 | 12 | Haustiere | Individueller Charakter und Pflegeaufgaben | Offen |
-| 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | Im Review · W1–W4 als Nächstes besprechen |
+| 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | [Nachprüfung](#nachprüfung-der-wg-tafel) · W1–W5 im Browser geprüft |
 | 14 | Ausgaben | Gemeinsamer Stand und finanzielle Zusammenhänge | Offen |
 | | **3 · Persönliche und sensible Bereiche** | | |
 | 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | Nachprüfung · Browser bestanden, Gerät offen |
@@ -313,10 +313,41 @@ Weitere Referenzen mit Beispieldaten zeigen [Plan und Vorrat](docs/design/medica
 | W2 · Die drei Personenkarten bieten ständig 15 Statusknöpfe an. Bei 390 px nimmt der Bereich 471 px Höhe ein. Bei 360 × 740 beginnt die erste Nachricht unterhalb der Navigation. Die Statusknöpfe sind 38 px hoch, der Pin misst 29 × 24 px. | Pro Person zunächst Avatar, Name und Status als eine gut treffbare Taste zeigen. Antippen öffnet die fünf beschrifteten Möglichkeiten für diese Person. Der angepinnte Zettel soll bei drei Personen bis einschließlich Autor sichtbar sein. Auf großen Flächen kann die direkte Auswahl bleiben. |
 | W3 · Bei [360 px](docs/design/review-98996b7/wg360-unten.png) ist die untere Karte rund 375 px breit. Je nach Stil läuft der innere Bereich um 37–55 px über, bei 390 px um 7–25 px. Teile der Löschknöpfe liegen außerhalb der sichtbaren Fläche. | Das einspaltige [Raster](src/flatshare/flatshare.css) und seine Eingabefelder müssen schrumpfen können. Artikel umbrechen, Aktionen mit mindestens 44 px im sichtbaren Bereich halten. Ein Test nur auf Dokumentbreite übersieht den Fehler. |
 | W4 · Ein Tipp auf das Kreuz entfernte den Zettel unmittelbar. Es gab weder Rückfrage noch Undo. Vorräte und Regeln zeigen ebenfalls dauerhafte Löschknöpfe und offene Eingaben. | Löschen in die Bearbeitung verlagern und Rückgängig anbieten. Vorräte und Regeln in der Übersicht knapp zusammenfassen. Die Verwaltung öffnet sich erst auf Wunsch. |
+| W5 · Auf einem Ben zugeordneten Gerät wurde bei einem vorhandenen Zettel ohne persönlichen Absender im [Editor](src/flatshare/FlatshareModule.tsx) Ben vorausgewählt. Unverändertes Speichern schrieb Ben als Autor in die Daten. | Geräteperson nur bei neuen Notizen vorschlagen. Beim Bearbeiten bleibt „Alle“ erhalten, bis jemand die Auswahl ausdrücklich ändert. Bei einem persönlichen Zettel darf sich der Autor beim Bearbeiten auf einem fremden Gerät ebenfalls nicht ändern. |
 
 **Potenzial.** Auf dem Smartphone reicht eine kompakte Anwesenheitsleiste über der Pinnwand. Eine kleine Zeile „2 Vorräte knapp“ bringt direkt zur Einkaufshilfe. Die Hausregeln bleiben erreichbar, ohne bei jedem Besuch alle Eingabefelder zu zeigen.
 
 **Entscheidungsvorschlag.** Die WG bleibt eine gemeinsame Tafel. Die wichtigsten Zettel bekommen mobil mehr Raum, den aktiven Status ändert man direkt an der jeweiligen Person.
+
+### WG im Direktvergleich
+
+Lokaler Browserlauf auf `d42ff3a` mit denselben drei Bewohnern und zwei Nachrichten. Die Entwürfe sind statische Layoutproben im Browser. Die umgesetzten Ansichten folgen in der [Nachprüfung](#nachprüfung-der-wg-tafel).
+
+| 390 × 844 · vor dem Umbau | 390 × 844 · Vorschlag |
+| --- | --- |
+| <img src="docs/design/wg/current-390.png" width="300" alt="Statusauswahl mit 15 Knöpfen und angeschnittenem Zettel"> | <img src="docs/design/wg/proposal-390.png" width="300" alt="Drei Statuszeilen, zwei vollständige Nachrichten und knappe Vorräte"> |
+
+**Smartphone.** Die Statuswahl belegt bei 360 und 390 px Breite vor dem Umbau 471 px, im Entwurf 172 px. Die erste Nachricht beginnt bei y = 260 statt 664 px. Bei [360 × 740](docs/design/wg/proposal-360.png) sind beide Zettel samt Absender im ersten Blick lesbar. Ein Tipp auf die Personenzeile soll die beschrifteten Möglichkeiten öffnen. Der zusätzliche Tipp beim Wechsel spart zwölf ständig sichtbare Schaltflächen bei drei Personen.
+
+**Tablet.** [Vor dem Umbau](docs/design/wg/current-tablet.png) und [Vorschlag](docs/design/wg/proposal-tablet.png) bei 1280 × 800. Oben steht der Status jeder Person. Links bleiben die farbigen Zettel mit Pin, Datum und Autor. Rechts stehen knappe Vorräte mit Einkaufsaktion und die Abmachungen. Die vollständigen Listen und Eingaben öffnen sich auf Wunsch. Im Hochformat folgt dieser Bereich unter den Nachrichten.
+
+**Funktionale Nachprüfung.** Auf einer frischen Tafel meldeten Wapp und kleines Widget alle drei Personen als zuhause, obwohl kein Status gespeichert war. Bei 360 px betrug die innere Überbreite 49 px, bei 390 px 19 px. Das Kreuz entfernte eine Testnotiz sofort. Statuswechsel, Notizentwurf beim Drehen, Speichern, Bearbeiten und Anpinnen funktionierten. Der Einkauf bestätigte die Übergabe. W5 trat beim erneuten Speichern einer gemeinsamen Notiz auf.
+
+**Vorschlag aus der ersten Prüfrunde.** „Zuhause“ und „Besuch da“ zählen aktuell als anwesend. „Lernen / Ruhe“ sagt wenig über den Aufenthaltsort aus. Vorschlag für die kompakte Anzeige im Widget ist „1 zuhause gemeldet“. Bei fehlenden Angaben „Kein Status“ zeigen und ein Zurücksetzen ermöglichen. Vor Freigabe mit vier oder mehr Personen, langen Namen, Status ohne Angabe, Gerätezuordnung und eingeschränktem Bewohnerkreis prüfen.
+
+### Nachprüfung der WG-Tafel
+
+<a href="docs/design/wg/tablet.png"><img src="docs/design/wg/tablet.png" width="72%" alt="Die WG-Tafel im Querformat mit Statusleiste, zwei Zetteln und Übersicht rechts"></a>
+<a href="docs/design/wg/phone.png"><img src="docs/design/wg/phone.png" width="21%" alt="Auf 360 Pixeln sind beide Nachrichten samt Autor und Datum sichtbar"></a>
+
+- **W1 · Status.** Ohne Meldung zeigen Tafel und Widget „Kein Status“. Die [Auswahl](docs/design/wg/status.png) erlaubt auch das Zurücksetzen. Nur „Zuhause“ und „Besuch da“ zählen für die Zahl der zuhause gemeldeten Personen im eingestellten Bewohnerkreis. Vorlagen stehen auf der leeren Tafel.
+- **W2 · Einstieg.** Bei 360 × 740 und 390 × 844 in Wally hell belegen drei Statuszeilen 172 px. Die erste Nachricht beginnt bei y = 261 bzw. 260 px. Beide Testzettel sind vollständig lesbar. Ab vier Bewohnern lässt sich die Personenleiste auf dem Smartphone seitlich verschieben. Im Querformat bei 1024 × 768 und 1280 × 800 passt die Beispieltafel ohne Scrollen. Im [Tablet-Hochformat](docs/design/wg/portrait.png) folgen die Zusatzinformationen unter der Pinnwand.
+- **W3 · Breite.** Die innere Überbreite beträgt bei 360 und 390 px jeweils 0 px. Für die Tafel wurden fünf Breiten von 360 bis 1280 px in acht Stilen, jeweils hell und dunkel, geprüft. Ein Durchlauf mit drei Personen und zwei Zetteln auf Deutsch, ein weiterer mit acht langen Namen und 17 Zetteln auf Englisch. Keine Überlagerung mit der Statusleiste. Pin und Einkauf sind mindestens 44 × 44 px groß.
+- **W4 · Verwaltung.** Bis zu drei knappe Vorräte mit Einkaufsaktion und zwei Abmachungen sind direkt sichtbar. Die vollständigen Listen öffnen sich im Dialog. Anlegen, Ändern, Löschen und Rückgängig für alle drei Arten von Einträgen sowie Übergabe an den Einkauf im Browser geprüft.
+- **W5 · Absender.** Ein gemeinsamer Zettel blieb auf Bens Gerät nach dem Speichern bei „Alle“. Für eine neue Nachricht war Ben vorausgewählt. Ein Entwurf blieb beim Drehen erhalten.
+- **[Widget](docs/design/wg/widgets.png).** Die kleinste Kachel zeigt die Zahl der zuhause gemeldeten Personen und ihre Avatare. Größere Kacheln zeigen Status und vorrangig die angeheftete Nachricht in ihrer Zettelfarbe. Bei wenig Höhe haben lesbare Nachrichten Vorrang vor weiteren Namen.
+
+Offen bleiben der Praxistest am Android-Wand-Tablet und die Spracheingabe am Gerät.
 
 ## Bewertung der ersten Prüfrunde
 

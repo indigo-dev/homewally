@@ -3834,6 +3834,25 @@
     background: color-mix(in srgb, var(--danger) 18%, transparent);
     color: var(--danger);
   }
+  .dw-flatshare .w-wg-foot {
+    white-space: nowrap;
+  }
+  .dw-flatshare .w-wg-avatars > * + * {
+    margin-left: -6px;
+  }
+  .dw-flatshare .w-wg-m .w-wg-pres-strip {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  @container dw (max-width:150px) {
+    .dw-flatshare .w-wg-foot {
+      font-size: 0.7rem;
+      gap: 2px;
+    }
+    .dw-flatshare .w-wg-avatars > * + * {
+      margin-left: -9px;
+    }
+  }
   .w-wg-avatars {
     display: inline-flex;
     align-items: center;
@@ -3928,12 +3947,38 @@
   .w-wg-t .w-wg-pres-chip {
     max-width: 100%;
   }
-  .w-wg-t .w-wg-row.w-wg-pinned {
-    min-height: 0;
-    height: auto;
+  .w-wg-board-body .w-wg-row {
+    flex-shrink: 0;
   }
   .w-wg-t .w-wg-pinned .w-wg-row-name {
     -webkit-line-clamp: 3;
+  }
+  /* Keep each note and its text together when a tablet row is shallow. */
+  @container dw (max-height:405px) {
+    .w-wg-l .w-wg-pres-name {
+      display: none;
+    }
+    .w-wg-board-body .w-wg-pres-strip {
+      gap: 4px;
+    }
+    .w-wg-board-body .w-wg-pres-chip {
+      gap: 2px;
+      padding-inline: 2px 4px;
+    }
+    .w-wg-l .w-wg-pinned:nth-child(3) {
+      display: none;
+    }
+    .w-wg-t .w-wg-pinned .w-wg-row-name {
+      -webkit-line-clamp: 2;
+    }
+  }
+  @container dw (max-height:345px) {
+    .w-wg-t .w-wg-pres-name {
+      display: none;
+    }
+    .w-wg-board-body .w-wg-row {
+      padding-block: 4px;
+    }
   }
   @container dw (max-height:145px) {
     .w-wg-m .w-wg-board-m {

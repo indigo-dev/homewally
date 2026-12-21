@@ -198,11 +198,36 @@ export function seedFlatshareStarter(memberIds: readonly string[], lang = getLan
   }));
 }
 
-export function setMemberPresence(memberId: string, status: FlatsharePresence): void {
-  flatshareStore.set((cur) => ({
-    ...cur,
-    presence: { ...cur.presence, [memberId]: status },
-  }));
+export function setMemberPresence(memberId: string, status: FlatsharePresence | null): void {
+  if (!memberId || (status !== null && !PRESENCE_SET.has(status))) return;
+  flatshareStore.set((cur) => {
+    const presence = { ...cur.presence };
+    // Missing is a cleared status, also for older backups and family sync.
+    if (status === null) delete presence[memberId];
+    else presence[memberId] = status;
+    return { ...cur, presence };
+  });
+}
+
+export function flatshareResidents<T extends { id: string }>(members: T[], allowed?: readonly string[]) {
+  return allowed?.length ? members.filter((m) => allowed.includes(m.id)) : members;
+}
+
+export function presenceSummary<T extends { id: string }>(members: readonly T[], presence: FlatshareState['presence']) {
+  const atHome = members.filter(({ id }) => presence[id] === 'home' || presence[id] === 'guests');
+  return {
+    reported: members.filter(({ id }) => PRESENCE_SET.has(presence[id])).length,
+    atHome,
+  };
+}
+
+export function initialNoteAuthor(note: FlatshareNote | undefined, deviceId: string | null, residents: readonly { id: string }[]) {
+  if (note) return note.authorId ?? null;
+  return residents.some((m) => m.id === deviceId) ? deviceId : null;
+}
+
+export function boardNotes(notes: readonly FlatshareNote[]) {
+  return [...notes].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt);
 }
 
 export function toggleFlatshareSupply(id: string, buyerId?: string): 'ok' | 'low' {
@@ -219,11 +244,15 @@ export function toggleFlatshareSupply(id: string, buyerId?: string): 'ok' | 'low
 }
 
 export function addFlatshareSupply(name: string, emoji = '🧴'): void {
-  const clean = name.trim();
-  if (!clean) return;
+  saveFlatshareSupply({ name, emoji, status: 'low' });
+}
+
+export function saveFlatshareSupply(supply: Omit<FlatshareSupply, 'id'> & { id?: string }) {
+  const entry = sanitizeSupply({ ...supply, id: supply.id ?? uid() });
+  if (!entry) return;
   flatshareStore.set((cur) => ({
     ...cur,
-    supplies: [...cur.supplies, { id: uid(), name: clean, emoji, status: 'low' }],
+    supplies: supply.id ? cur.supplies.map((s) => (s.id === entry.id ? entry : s)) : [...cur.supplies, entry],
   }));
 }
 
@@ -276,6 +305,24 @@ export function toggleFlatshareNotePin(id: string): void {
 
 export function removeFlatshareNote(id: string): void {
   flatshareStore.set((cur) => ({ ...cur, notes: cur.notes.filter((n) => n.id !== id) }));
+}
+
+/** Undo restores only this item. Never roll back edits from another member. */
+export function deleteBoardItem(kind: 'notes' | 'supplies' | 'rules', id: string) {
+  const list = flatshareStore.get()[kind];
+  const index = list.findIndex((item) => item.id === id);
+  if (index < 0) return;
+  const item = list[index];
+  if (kind === 'notes') removeFlatshareNote(id);
+  else if (kind === 'supplies') removeFlatshareSupply(id);
+  else removeFlatshareRule(id);
+  return () =>
+    flatshareStore.set((current) => {
+      const entries = [...current[kind]];
+      if (entries.some((entry) => entry.id === id)) return current;
+      entries.splice(index, 0, item);
+      return { ...current, [kind]: entries };
+    });
 }
 
 export function pruneFlatshareMember(memberId: string): void {

@@ -49,6 +49,7 @@ import { useTapOrLongPress } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { requestFinanceTab } from '../lib/financeNav';
 import { requestMedView } from '../lib/medsNav';
+import { requestFlatshareView } from '../lib/flatshareNav';
 import { requestDashboardPage, requestDashboardScreen } from '../lib/dashboardNav';
 import { isMedFeatureEnabled, medsStore } from '../lib/meds';
 
@@ -325,6 +326,7 @@ export function VoiceButton({
       } else {
         const who = resolveShowMembers(members, cmd);
         if (module === 'meds' && cmd.show.medView) requestMedView(cmd.show.medView);
+        if (module === 'flatshare' && cmd.show.flatshareView) requestFlatshareView(cmd.show.flatshareView);
         // "Stundenplan von Jan": update person filter and explicitly target TimetableModule (never overwrite global filter for games)
         if (module !== 'games' && who.length) selectMembers(who.map((m) => m.id));
         if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });

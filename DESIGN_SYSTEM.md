@@ -269,7 +269,7 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 | Putzplan | Heutige Zuständigkeit und nächster Wechsel | Checklisten, Rotation und optionale Verteilungsauswertung |
 | Reminder | Nächste Frist am erkennbaren Objekt | Objektakte, Wiederholungen und Erinnerungsstufen |
 | Haustiere | Tierporträt mit nächster Pflegeaufgabe | Tierartspezifische Akte und Kontakte |
-| WG | Anwesenheit und aktuelle Mitteilungen | Pinnwand, Vorräte und Hausregeln |
+| WG | Gemeldeter Status je Person, farbige Pinnwand, knappe Vorräte und kurze Abmachungen | Statuswahl pro Person, vollständige Vorräte und Abmachungen im Dialog |
 | Standby | Vorschau für Uhr, Foto oder Kombination | Bewusst gestartetes Vollbild und Rückkehr per Berührung |
 | Schule | Stundenplan mit erkennbarem nächsten Fach | Arbeiten, Schulmittel und Packliste |
 | Training | Nächste Einheit mit direktem Start | Trainingsplan, Aktivitäten und persönliche Verläufe |

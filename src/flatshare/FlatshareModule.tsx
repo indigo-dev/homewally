@@ -1,9 +1,10 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
-import { Icon } from '../components/Icon';
-import { Modal } from '../components/Modal';
+import { GlyphIcon, Icon } from '../components/Icon';
+import { Modal, useModalClose } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
+import { PersonPicker } from '../components/PersonPicker';
 import { t, useLanguage } from '../i18n';
 import { fmt } from '../lib/dates';
 import {
@@ -11,536 +12,400 @@ import {
   FLATSHARE_PRESENCES,
   NOTE_COLOR_HEX,
   PRESENCE_EMOJI,
+  boardNotes,
+  deleteBoardItem,
+  flatshareResidents,
   flatshareShoppingItemId,
+  initialNoteAuthor,
   seedFlatshareStarter,
+  setMemberPresence,
+  upsertFlatshareNote,
   useFlatshare,
   type FlatshareNote,
-  type FlatshareNoteColor,
+  type FlatshareSupply,
+  type FlatshareState,
 } from '../lib/flatshare';
+import { onFlatshareViewRequest, type BoardView } from '../lib/flatshareNav';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import type { Member } from '../types';
+import { BoardManager, ShoppingButton } from './BoardManager';
 import './flatshare.css';
 
-const RULE_EMOJIS = ['📌', '🌙', '🍳', '🔄', '📶', '🎵', '🪴', '🔑'];
+type Panel = { kind: 'note'; note?: FlatshareNote } | { kind: 'presence'; member: Member } | { kind: BoardView };
+type Notice = { text: string; undo?: () => void };
 
 export function FlatshareModule({ onSettings }: { onSettings: () => void }) {
   const lang = useLanguage();
   const { members, memberById } = useStore();
-  const miniApps = useMiniApps();
+  const allowed = useMiniApps().builtInMembers?.flatshare;
+  const residents = useMemo(() => flatshareResidents(members, allowed), [members, allowed]);
   const hasShopping = useHasShoppingSink(true);
-  const { state, setPresence, toggleSupply, addSupply, removeSupply, upsertRule, removeRule, upsertNote, toggleNotePin, removeNote } =
-    useFlatshare();
+  const { state, toggleNotePin } = useFlatshare();
+  const notes = useMemo(() => boardNotes(state.notes), [state.notes]);
+  const low = useMemo(() => state.supplies.filter((s) => s.status === 'low'), [state.supplies]);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
+  useEffect(() => onFlatshareViewRequest((kind) => setPanel((current) => current ?? { kind })), []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), notice.undo ? 7000 : 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
-  // Respect Wapp member scoping (`builtInMembers.flatshare`)
-  const residents = useMemo(() => {
-    const allowed = miniApps.builtInMembers?.flatshare;
-    if (!allowed || allowed.length === 0) return members;
-    const filtered = members.filter((m) => allowed.includes(m.id));
-    return filtered.length > 0 ? filtered : members;
-  }, [members, miniApps.builtInMembers?.flatshare]);
-
-  const residentIds = useMemo(() => residents.map((r) => r.id), [residents]);
-
-  const [editingNote, setEditingNote] = useState<FlatshareNote | 'new' | null>(null);
-  const [newSupplyName, setNewSupplyName] = useState('');
-  const [newRuleTitle, setNewRuleTitle] = useState('');
-  const [newRuleBody, setNewRuleBody] = useState('');
-  const [newRuleEmoji, setNewRuleEmoji] = useState('📌');
-  const [toast, setToast] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3200);
-  };
-
-  const sortedNotes = useMemo(
-    () => [...state.notes].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt - a.createdAt),
-    [state.notes],
-  );
-
-  const isBoardEmpty = state.notes.length === 0 && state.supplies.length === 0 && state.rules.length === 0;
-
-  const sendSupplyToShopping = (supplyId: string, name: string) => {
-    if (!hasShopping) return;
-    if (!addToShoppingSink(flatshareShoppingItemId(supplyId), 1)) return;
-    playSound('shopPop');
+  const remove = (kind: 'notes' | 'rules' | 'supplies', id: string) => {
+    const undo = deleteBoardItem(kind, id);
+    if (!undo) return;
     haptic('tap');
-    showToast(t('flatshare.addedToShopping', { name }));
+    playSound('shopPop');
+    setNotice({ text: t(`flatshare.deleted.${kind}`), undo });
   };
-
+  const shop = hasShopping
+    ? (s: FlatshareSupply) => {
+        if (!addToShoppingSink(flatshareShoppingItemId(s.id), 1)) return;
+        playSound('shopPop');
+        haptic('tap');
+        setNotice({ text: t('flatshare.addedToShopping', { name: s.name }) });
+      }
+    : undefined;
+  const close = () => setPanel(null);
   const addNoteLabel = t('flatshare.addNoteBtn').replace(/^\+\s*/, '');
-
   return (
     <>
       <ModuleHeader
         title={t('titles.flatshare')}
         onSettings={onSettings}
         actions={
-          <>
-            {isBoardEmpty && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  seedFlatshareStarter(residentIds, lang);
-                  playSound('eventSaved');
-                  haptic('match');
-                }}
-              >
-                ✨ {t('flatshare.seedStarterBtn')}
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn primary wapp-primary-btn"
-              aria-label={addNoteLabel}
-              onClick={() => {
-                haptic('tap');
-                setEditingNote('new');
-              }}
-            >
-              <Icon name="wappPlus" className="wapp-primary-icon" />
-              <span className="wapp-primary-label">{addNoteLabel}</span>
-            </button>
-          </>
+          <button
+            type="button"
+            className="btn primary wapp-primary-btn"
+            aria-label={addNoteLabel}
+            onClick={() => {
+              haptic('tap');
+              setPanel({ kind: 'note' });
+            }}
+          >
+            <Icon name="wappPlus" className="wapp-primary-icon" />
+            <span className="wapp-primary-label">{addNoteLabel}</span>
+          </button>
         }
       />
       <div className="wg-mod">
-        {toast && <OverlayToast tone="ok">{toast}</OverlayToast>}
-
         <div className="wg-scroll">
           <div className="wg-section">
-            {/* Presence Hub ("Wer ist gerade da?") */}
             {residents.length > 0 && (
-              <section className="wg-card wg-presence-hub">
-                <div className="wg-card-head">
-                  <div>
-                    <h3>🚪 {t('flatshare.presenceTitle')}</h3>
-                    <span className="muted small">{t('flatshare.presenceHint')}</span>
-                  </div>
-                </div>
-                <div className="wg-presence-grid">
-                  {residents.map((m) => {
-                    const cur = state.presence[m.id] ?? 'home';
-                    return (
-                      <div key={m.id} className="wg-presence-card" style={{ '--m-c': m.color } as CSSProperties}>
-                        <div className="wg-presence-who">
-                          <Avatar member={m} size={36} ring={false} />
-                          <div>
-                            <strong>{m.name}</strong>
-                            <span className="wg-presence-cur">
-                              {PRESENCE_EMOJI[cur]} {t(`flatshare.presence.${cur}`)}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="wg-presence-pills">
-                          {FLATSHARE_PRESENCES.map((st) => (
-                            <button
-                              key={st}
-                              type="button"
-                              className={`wg-pres-btn ${cur === st ? 'on' : ''}`}
-                              title={t(`flatshare.presence.${st}`)}
-                              aria-pressed={cur === st}
-                              onClick={() => {
-                                setPresence(m.id, st);
-                                haptic('tap');
-                              }}
-                            >
-                              {PRESENCE_EMOJI[st]}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+              <section
+                className={`wg-card wg-presence-hub ${residents.length > 3 ? 'many' : ''}`}
+                aria-label={t('flatshare.presenceTitle')}
+              >
+                {residents.map((m) => {
+                  const current = state.presence[m.id];
+                  return (
+                    <button
+                      type="button"
+                      key={m.id}
+                      className="wg-presence-card"
+                      aria-haspopup="dialog"
+                      onClick={() => setPanel({ kind: 'presence', member: m })}
+                    >
+                      <Avatar member={m} size={36} ring={false} />
+                      <strong>{m.name}</strong>
+                      <span className="wg-presence-cur">
+                        {current ? (
+                          <>
+                            <span aria-hidden>{PRESENCE_EMOJI[current]}</span> {t(`flatshare.presence.${current}`)}
+                          </>
+                        ) : (
+                          t('flatshare.noStatus')
+                        )}
+                      </span>
+                      <GlyphIcon name="wappDown" glyph="⌄" />
+                    </button>
+                  );
+                })}
               </section>
             )}
-
-            {/* Post-it Pinboard */}
-            <section className="wg-card wg-pinboard-sec">
-              <div className="wg-card-head">
-                <div>
-                  <h3>📌 {t('flatshare.pinboardTitle')}</h3>
-                  <span className="muted small">{t('flatshare.pinboardHint')}</span>
-                </div>
-              </div>
-
-              {sortedNotes.length === 0 ? (
-                <div className="wg-empty compact">
-                  <span aria-hidden>📝</span>
-                  <span>{t('flatshare.pinboardEmpty')}</span>
-                </div>
-              ) : (
-                <div className="wg-pinboard">
-                  {sortedNotes.map((note, idx) => {
-                    const author = note.authorId ? memberById.get(note.authorId) : undefined;
-                    const hex = NOTE_COLOR_HEX[note.color];
-                    return (
-                      <article
-                        key={note.id}
-                        className={`wg-postit ${note.pinned ? 'pinned' : ''} tilt-${idx % 3}`}
-                        style={{ '--note-c': hex } as CSSProperties}
-                      >
-                        <div className="wg-postit-top">
-                          <button
-                            type="button"
-                            className={`wg-postit-pin ${note.pinned ? 'on' : ''}`}
-                            aria-label={t('flatshare.notePinLabel')}
-                            aria-pressed={Boolean(note.pinned)}
-                            onClick={() => {
-                              toggleNotePin(note.id);
-                              haptic('tap');
-                            }}
-                          >
-                            📌
-                          </button>
-                          <span className="wg-postit-date muted small">
-                            {fmt(new Date(note.createdAt), { day: 'numeric', month: 'short' })}
-                          </span>
-                          <button
-                            type="button"
-                            className="icon-btn small wg-postit-del"
-                            aria-label={t('common.delete')}
-                            onClick={() => {
-                              removeNote(note.id);
-                              playSound('shopPop');
-                              haptic('tap');
-                            }}
-                          >
-                            ✕
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          className="wg-postit-body"
-                          onClick={() => {
-                            haptic('tap');
-                            setEditingNote(note);
-                          }}
-                        >
-                          {note.text}
-                        </button>
-
-                        {author && (
-                          <div className="wg-postit-author">
-                            <Avatar member={author} size={22} ring={false} />
-                            <span>{author.name}</span>
-                          </div>
-                        )}
-                      </article>
-                    );
-                  })}
+            <section className="wg-pinboard" aria-label={t('flatshare.pinboardTitle')}>
+              {notes.length === 0 && (
+                <div className="wg-card wg-empty">
+                  <strong>{t('flatshare.pinboardTitle')}</strong>
+                  <span className="muted">{t('flatshare.pinboardEmpty')}</span>
+                  {!state.supplies.length && !state.rules.length && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        seedFlatshareStarter(
+                          residents.map((m) => m.id),
+                          lang,
+                        );
+                        playSound('eventSaved');
+                        haptic('match');
+                      }}
+                    >
+                      {t('flatshare.seedStarterBtn')}
+                    </button>
+                  )}
                 </div>
               )}
-            </section>
-
-            {/* Shared Basics & House Rules */}
-            <div className="wg-board-split">
-              <section className="wg-card">
-                <div className="wg-card-head">
-                  <div>
-                    <h3>🧻 {t('flatshare.suppliesTitle')}</h3>
-                    <span className="muted small">{t('flatshare.suppliesHint')}</span>
-                  </div>
-                </div>
-
-                <div className="wg-supply-grid">
-                  {state.supplies.map((s) => (
-                    <div key={s.id} className={`wg-supply-tile ${s.status}`}>
-                      <button
-                        type="button"
-                        className="wg-supply-main"
-                        onClick={() => {
-                          const next = toggleSupply(s.id);
-                          playSound(next === 'ok' ? 'todoDone' : 'shopPop');
-                          haptic('tap');
-                        }}
-                      >
-                        <span className="wg-supply-emoji" aria-hidden>
-                          {s.emoji}
-                        </span>
-                        <div className="wg-supply-text">
-                          <strong>{s.name}</strong>
-                          <span className={`wg-supply-status ${s.status}`}>
-                            {s.status === 'low' ? `⚠ ${t('flatshare.supplyLow')}` : `✓ ${t('flatshare.supplyOk')}`}
-                          </span>
-                        </div>
-                      </button>
-                      <div className="wg-supply-btns">
-                        {s.status === 'low' && hasShopping && (
-                          <button
-                            type="button"
-                            className="btn small"
-                            title={t('flatshare.toShoppingBtn')}
-                            onClick={() => sendSupplyToShopping(s.id, s.name)}
-                          >
-                            🛒
-                          </button>
-                        )}
-                        <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
-                          ✕
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <form
-                  className="wg-inline-add"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!newSupplyName.trim()) return;
-                    addSupply(newSupplyName, '🧴');
-                    setNewSupplyName('');
-                    playSound('eventSaved');
-                    haptic('tap');
-                  }}
-                >
-                  <input
-                    type="text"
-                    value={newSupplyName}
-                    onChange={(e) => setNewSupplyName(e.target.value)}
-                    placeholder={t('flatshare.addSupplyPlaceholder')}
-                  />
-                  <button type="submit" className="btn" disabled={!newSupplyName.trim()}>
-                    {t('common.add')}
-                  </button>
-                </form>
-              </section>
-
-              <section className="wg-card">
-                <div className="wg-card-head">
-                  <div>
-                    <h3>📋 {t('flatshare.rulesTitle')}</h3>
-                    <span className="muted small">{t('flatshare.rulesHint')}</span>
-                  </div>
-                </div>
-
-                {state.rules.length > 0 && (
-                  <div className="wg-rules-grid">
-                    {state.rules.map((r) => (
-                      <article key={r.id} className="wg-rule-card">
-                        <span className="wg-rule-emoji" aria-hidden>
-                          {r.emoji}
-                        </span>
-                        <div className="wg-rule-text">
-                          <strong>{r.title}</strong>
-                          {r.body && <p className="muted small">{r.body}</p>}
-                        </div>
-                        <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeRule(r.id)}>
-                          ✕
-                        </button>
-                      </article>
-                    ))}
-                  </div>
-                )}
-
-                <form
-                  className="wg-rule-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!newRuleTitle.trim()) return;
-                    upsertRule({ title: newRuleTitle, body: newRuleBody, emoji: newRuleEmoji });
-                    setNewRuleTitle('');
-                    setNewRuleBody('');
-                    playSound('eventSaved');
-                    haptic('tap');
-                  }}
-                >
-                  <div className="wg-emoji-row">
-                    {RULE_EMOJIS.map((em) => (
-                      <button
-                        key={em}
-                        type="button"
-                        className={`wg-emoji-btn ${newRuleEmoji === em ? 'on' : ''}`}
-                        onClick={() => setNewRuleEmoji(em)}
-                      >
-                        {em}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="wg-rule-inputs">
-                    <input
-                      type="text"
-                      value={newRuleTitle}
-                      onChange={(e) => setNewRuleTitle(e.target.value)}
-                      placeholder={t('flatshare.ruleTitlePlaceholder')}
-                    />
-                    <input
-                      type="text"
-                      value={newRuleBody}
-                      onChange={(e) => setNewRuleBody(e.target.value)}
-                      placeholder={t('flatshare.ruleBodyPlaceholder')}
-                    />
-                    <button type="submit" className="btn" disabled={!newRuleTitle.trim()}>
-                      {t('common.add')}
+              {notes.map((note) => {
+                const author = note.authorId ? memberById.get(note.authorId) : undefined;
+                return (
+                  <article
+                    key={note.id}
+                    className={`wg-postit ${note.pinned ? 'pinned' : ''}`}
+                    style={{ '--note-c': NOTE_COLOR_HEX[note.color] } as CSSProperties}
+                  >
+                    <button
+                      type="button"
+                      className="wg-postit-body"
+                      aria-haspopup="dialog"
+                      onClick={() => setPanel({ kind: 'note', note })}
+                    >
+                      <span className="wg-note-text">{note.text}</span>
+                      <span className="wg-postit-author">
+                        {author && <Avatar member={author} size={22} ring={false} />}
+                        <span>{author?.name ?? t('common.all')}</span>
+                        <span className="wg-postit-date">{fmt(new Date(note.createdAt), { day: 'numeric', month: 'short' })}</span>
+                      </span>
                     </button>
+                    <button
+                      className="wg-postit-pin"
+                      type="button"
+                      aria-label={t('flatshare.notePinLabel') + ' · ' + note.text}
+                      aria-pressed={!!note.pinned}
+                      onClick={() => {
+                        toggleNotePin(note.id);
+                        haptic('tap');
+                      }}
+                    >
+                      📌
+                    </button>
+                  </article>
+                );
+              })}
+            </section>
+            <aside className="wg-extras">
+              <section className="wg-card wg-stock">
+                <h3>
+                  {t('flatshare.suppliesTitle')}
+                  {low.length > 0 && <small>{t('flatshare.lowCount', { n: low.length })}</small>}
+                </h3>
+                {!low.length && <span className="muted">{t(state.supplies.length ? 'flatshare.stockOk' : 'flatshare.emptySupplies')}</span>}
+                {low.slice(0, 3).map((s) => (
+                  <div className="wg-extra-row" key={s.id}>
+                    <span aria-hidden>{s.emoji}</span>
+                    <strong>{s.name}</strong>
+                    {shop && <ShoppingButton item={s} onShop={shop} />}
                   </div>
-                </form>
+                ))}
+                <button type="button" className="wg-all" aria-haspopup="dialog" onClick={() => setPanel({ kind: 'supplies' })}>
+                  {t('flatshare.allSupplies')}
+                  <GlyphIcon name="wappRight" glyph="›" />
+                </button>
               </section>
-            </div>
+              <section className="wg-card wg-rules">
+                <h3>{t('flatshare.rulesTitle')}</h3>
+                {!state.rules.length && <span className="muted">{t('flatshare.emptyRules')}</span>}
+                {state.rules.slice(0, 2).map((r) => (
+                  <div className="wg-extra-row" key={r.id}>
+                    <span aria-hidden>{r.emoji}</span>
+                    <strong>{r.title}</strong>
+                  </div>
+                ))}
+                <button type="button" className="wg-all" aria-haspopup="dialog" onClick={() => setPanel({ kind: 'rules' })}>
+                  {t('flatshare.allRules')}
+                  <GlyphIcon name="wappRight" glyph="›" />
+                </button>
+              </section>
+            </aside>
           </div>
         </div>
-
-        {editingNote && (
-          <NoteDialog
-            initial={editingNote === 'new' ? null : editingNote}
-            residents={residents}
-            onSave={(draft) => {
-              upsertNote(draft);
-              playSound('eventSaved');
-              haptic('tap');
-              setEditingNote(null);
-            }}
-            onDelete={
-              editingNote !== 'new'
-                ? () => {
-                    removeNote(editingNote.id);
-                    playSound('shopPop');
+        {panel && (panel.kind === 'supplies' || panel.kind === 'rules') && (
+          <BoardManager kind={panel.kind} state={state} onClose={close} onShop={shop} onDelete={remove} onDialog={setDialog} />
+        )}
+        {panel?.kind === 'presence' && (
+          <Modal label={panel.member.name} onClose={close}>
+            <Presence member={panel.member} state={state} onClose={close} />
+          </Modal>
+        )}
+        {panel?.kind === 'note' && (
+          <Modal onClose={close} label={t(panel.note ? 'flatshare.editNoteTitle' : 'flatshare.newNoteTitle')}>
+            <NoteEditor initial={panel.note} residents={residents} onClose={close} onDelete={(id) => remove('notes', id)} />
+          </Modal>
+        )}
+        {notice && (
+          <OverlayToast
+            portalTarget={dialog}
+            onClose={() => setNotice(null)}
+            action={
+              notice.undo && (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    notice.undo?.();
                     haptic('tap');
-                    setEditingNote(null);
-                  }
-                : undefined
+                    setNotice(null);
+                  }}
+                >
+                  {t('common.undo')}
+                </button>
+              )
             }
-            onClose={() => setEditingNote(null)}
-          />
+          >
+            {notice.text}
+          </OverlayToast>
         )}
       </div>
     </>
   );
 }
 
-function NoteDialog({
-  initial,
-  residents,
-  onSave,
-  onDelete,
-  onClose,
-}: {
-  initial: FlatshareNote | null;
-  residents: readonly Member[];
-  onSave: (draft: Omit<FlatshareNote, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
-  onDelete?: () => void;
-  onClose: () => void;
-}) {
-  const { deviceMemberId } = useStore();
-  const defaultAuthor = deviceMemberId && residents.some((r) => r.id === deviceMemberId) ? deviceMemberId : '';
-  const [text, setText] = useState(initial?.text ?? '');
-  const [color, setColor] = useState<FlatshareNoteColor>(initial?.color ?? 'amber');
-  const [authorId, setAuthorId] = useState<string>(initial?.authorId ?? defaultAuthor);
-  const [pinned, setPinned] = useState<boolean>(Boolean(initial?.pinned));
-
-  const canSave = text.trim().length > 0;
+function Presence({ member, state, onClose }: { member: Member; state: FlatshareState; onClose: () => void }) {
+  const close = useModalClose(onClose);
 
   return (
-    <Modal onClose={onClose} label={initial ? t('flatshare.editNoteTitle') : t('flatshare.newNoteTitle')}>
-      <div className="modal event-editor wg-editor">
-        <div className="event-editor-head">
-          <h2>📌 {initial ? t('flatshare.editNoteTitle') : t('flatshare.newNoteTitle')}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
-            ✕
-          </button>
-        </div>
-        <div className="event-editor-body">
-          <label className="event-field">
-            <span>{t('flatshare.noteTextLabel')}</span>
-            <textarea
-              rows={4}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={t('flatshare.noteTextPlaceholder')}
-              autoFocus
-            />
-          </label>
-
-          <div className="event-field">
-            <span>{t('flatshare.noteColorLabel')}</span>
-            <div className="wg-swatches" role="radiogroup" aria-label={t('flatshare.noteColorLabel')}>
-              {FLATSHARE_NOTE_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  role="radio"
-                  aria-checked={color === c}
-                  aria-label={c}
-                  className={`wg-swatch ${color === c ? 'on' : ''}`}
-                  style={{ background: NOTE_COLOR_HEX[c] }}
-                  onClick={() => {
-                    haptic('tap');
-                    setColor(c);
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-
-          {residents.length > 0 && (
-            <div className="event-field">
-              <span>{t('flatshare.noteAuthorLabel')}</span>
-              <div className="chip-row">
-                <button type="button" className={`chip small ${authorId === '' ? 'on' : 'off'}`} onClick={() => setAuthorId('')}>
-                  {t('common.all')}
-                </button>
-                {residents.map((m) => {
-                  const on = authorId === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`chip small ${on ? 'on' : 'off'}`}
-                      style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined}
-                      onClick={() => setAuthorId(m.id)}
-                    >
-                      <Avatar member={m} size={22} ring={false} />
-                      <span>{m.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <label className="wg-pin-check">
-            <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
-            <span>📌 {t('flatshare.notePinLabel')}</span>
-          </label>
-        </div>
-
-        <div className="event-editor-foot">
-          {onDelete && (
-            <button type="button" className="btn danger" onClick={onDelete}>
-              {t('common.delete')}
+    <div className="modal wg-dialog wg-status">
+      <header>
+        <Avatar member={member} size={36} ring={false} />
+        <h2>{member.name}</h2>
+        <button className="icon-btn" type="button" onClick={close} aria-label={t('common.close')}>
+          <GlyphIcon name="wappClose" glyph="×" />
+        </button>
+      </header>
+      <div className="wg-dialog-body">
+        {[...FLATSHARE_PRESENCES, null].map((st) => {
+          const active = (state.presence[member.id] ?? null) === st;
+          return (
+            <button
+              type="button"
+              key={st ?? 'none'}
+              className="wg-pres-btn"
+              aria-pressed={active}
+              onClick={() => {
+                setMemberPresence(member.id, st);
+                haptic('tap');
+                close();
+              }}
+            >
+              <span aria-hidden>{st ? PRESENCE_EMOJI[st] : '–'}</span>
+              {st ? t(`flatshare.presence.${st}`) : t('flatshare.noStatus')}
+              {active && <GlyphIcon name="wappCheck" glyph="✓" />}
             </button>
-          )}
-          <div style={{ flex: 1 }} />
-          <button type="button" className="btn" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function NoteEditor({
+  initial,
+  residents,
+  onClose,
+  onDelete,
+}: {
+  initial?: FlatshareNote;
+  residents: Member[];
+  onClose: () => void;
+  onDelete: (id: string) => void;
+}) {
+  const close = useModalClose(onClose);
+  const { deviceMemberId } = useStore();
+
+  const [authorId, setAuthorId] = useState(() => initialNoteAuthor(initial, deviceMemberId, residents));
+  const [text, setText] = useState(initial?.text ?? '');
+  const [color, setColor] = useState(initial?.color ?? 'amber');
+  const [pinned, setPinned] = useState(!!initial?.pinned);
+  return (
+    <div className="modal event-editor wg-editor">
+      <div className="event-editor-head">
+        <h2>{t(initial ? 'flatshare.editNoteTitle' : 'flatshare.newNoteTitle')}</h2>
+        <button type="button" className="icon-btn" onClick={close} aria-label={t('common.close')}>
+          <GlyphIcon name="wappClose" glyph="×" />
+        </button>
+      </div>
+      <div className="event-editor-body">
+        <label className="event-field">
+          <span>{t('flatshare.noteTextLabel')}</span>
+          <textarea
+            rows={4}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t('flatshare.noteTextPlaceholder')}
+            autoFocus
+          />
+        </label>
+        <div className="event-field">
+          <span>{t('flatshare.noteColorLabel')}</span>
+          <div className="wg-swatches" role="radiogroup" aria-label={t('flatshare.noteColorLabel')}>
+            {FLATSHARE_NOTE_COLORS.map((c) => (
+              <button
+                type="button"
+                key={c}
+                className="wg-swatch"
+                role="radio"
+                aria-label={t(`flatshare.colors.${c}`)}
+                aria-checked={color === c}
+                style={{ '--note-c': NOTE_COLOR_HEX[c] } as CSSProperties}
+                onClick={() => setColor(c)}
+              />
+            ))}
+          </div>
+        </div>
+        {residents.length > 0 && (
+          <div className="event-field">
+            <span>{t('flatshare.noteAuthorLabel')}</span>
+            <PersonPicker
+              mode="single"
+              label={t('flatshare.noteAuthorLabel')}
+              members={residents}
+              value={authorId}
+              onChange={setAuthorId}
+              allOption={{ label: t('common.all') }}
+            />
+          </div>
+        )}
+        <label className="wg-pin-check">
+          <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
+          {t('flatshare.notePinLabel')}
+        </label>
+      </div>
+      <div className="event-editor-foot">
+        {initial && (
           <button
             type="button"
-            className="btn primary"
-            disabled={!canSave}
-            onClick={() =>
-              onSave({
-                id: initial?.id,
-                createdAt: initial?.createdAt,
-                text,
-                color,
-                authorId: authorId || undefined,
-                pinned,
-              })
-            }
+            className="btn danger"
+            onClick={() => {
+              onDelete(initial.id);
+              close();
+            }}
           >
-            {t('common.save')}
+            {t('common.delete')}
           </button>
-        </div>
+        )}
+        <button type="button" className="btn" onClick={close}>
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={!text.trim()}
+          onClick={() => {
+            upsertFlatshareNote({ id: initial?.id, createdAt: initial?.createdAt, text, color, authorId: authorId ?? undefined, pinned });
+            playSound('eventSaved');
+            haptic('tap');
+            close();
+          }}
+        >
+          {t('common.save')}
+        </button>
       </div>
-    </Modal>
+    </div>
   );
 }

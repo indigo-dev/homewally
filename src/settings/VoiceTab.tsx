@@ -311,6 +311,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
         labelKey: 'settings.voice.commands.navigation.flatshare.label',
         exampleKey: 'settings.voice.commands.navigation.flatshare.example',
       },
+      {
+        id: 'flatshareView',
+        labelKey: 'settings.voice.commands.navigation.flatshareView.label',
+        exampleKey: 'settings.voice.commands.navigation.flatshareView.example',
+      },
     ],
   },
   {

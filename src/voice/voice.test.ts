@@ -745,6 +745,22 @@ describe('provider selection and local actions', () => {
     }
   });
 
+  it('routes flatshare lists on first load and on the open board, without accepting unrelated views', async () => {
+    const { onFlatshareViewRequest, requestFlatshareView } = await import('../lib/flatshareNav');
+    const views: string[] = [];
+    const parse = (flatshareView: string, module = 'flatshare') => parseCommand({ show: { module, flatshareView } }).show?.flatshareView;
+    expect(parse('supplies')).toBe('supplies');
+    expect(parse('rules')).toBe('rules');
+    expect(parse('rules', 'timer')).toBeUndefined();
+    expect(parse('stock')).toBeUndefined();
+    requestFlatshareView('supplies');
+    const stop = onFlatshareViewRequest((view) => views.push(view));
+    requestFlatshareView('rules');
+    stop();
+    onFlatshareViewRequest((view) => views.push(view))();
+    expect(views).toEqual(['supplies', 'rules']);
+  });
+
   it('routes medication navigation once, including while the Wapp is loading', async () => {
     const { requestMedView, onMedViewRequest } = await import('../lib/medsNav');
     const views: string[] = [];

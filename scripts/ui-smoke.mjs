@@ -193,6 +193,26 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, mobile: cfg.mobile, deviceScaleFactor: 1 }, sessionId);
     await evaluate('await paint()');
   };
+  if (mod === 'flatshare') {
+    await evaluate(`
+      const board=find('.wg-scroll');
+      if(board.scrollWidth>board.clientWidth+1) throw new Error('WG board overflows horizontally');
+      const statuses=[...document.querySelectorAll('.wg-presence-cur')];
+      if(statuses.length!==3||statuses.some(el=>el.textContent.trim()!=='Kein Status')) throw new Error('Missing WG status was inferred');
+      const notes=[...document.querySelectorAll('.wg-postit-author')];
+      if(notes.length!==2||notes.some(el=>el.getBoundingClientRect().bottom>board.getBoundingClientRect().bottom)) throw new Error('WG notes below the fold');
+      const pin=find('.wg-postit-pin');
+      if(Math.min(pin.offsetWidth,pin.offsetHeight)<44) throw new Error('WG pin too small');
+      await click('.wg-presence-card');
+      if(document.querySelectorAll('.wg-pres-btn').length!==6) throw new Error('Missing WG status options');
+      await click('.wg-pres-btn:first-child');
+      if(!find('.wg-presence-cur').textContent.includes('Zuhause')) throw new Error('WG status unchanged');
+      await click('.wg-stock .wg-all');
+      const list=find('.wg-manager .wg-dialog-body');
+      if(list.scrollWidth>list.clientWidth+1) throw new Error('WG manager overflows horizontally');
+      await click('.wg-manager header .icon-btn:last-child');
+    `);
+  }
   if (mod === 'dashboard') {
     if (!cfg.mobile) {
       // 20 cells fill a portrait matrix. In landscape the last tile must be
@@ -428,7 +448,7 @@ async function main() {
       { name: 'phone-minimum-dark', width: 360, height: 740, mobile: true, style: 'minimum', mode: 'dark' },
     ];
 
-    const modulesToCheck = ['dashboard', 'calendar', 'todos', 'shopping', 'timer', 'waste', 'meds'];
+    const modulesToCheck = ['dashboard', 'calendar', 'todos', 'shopping', 'timer', 'waste', 'meds', 'flatshare'];
 
     for (const cfg of matrix) {
       await cdp.send(
@@ -453,8 +473,20 @@ async function main() {
         module: 'dashboard',
         selectedMembers: [],
         miniapps: {
-          builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true },
-          builtInMembers: { meds: ['m0', 'm2'] },
+          builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true, flatshare: true },
+          builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },
+        },
+        flatshare: {
+          notes: ['Paket liegt im Flur', 'Freitag Pasta-Abend in der WG'].map((text, i) => ({
+            id: 'n' + i,
+            text,
+            pinned: i === 0,
+            color: i ? 'sky' : 'amber',
+            createdAt: Date.now(),
+          })),
+          supplies: [{ id: 's', name: 'Spülmittel und Spülmaschinentabs', emoji: '🧴', status: 'low' }],
+          rules: [],
+          presence: {},
         },
         dashboard: [
           { id: 'dose', type: 'meds', size: 'm' },

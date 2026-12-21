@@ -109,7 +109,9 @@ The app speaks German and English (Settings → Device, or the device language).
     and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
   - **Emergency Prep:** supply inventory with expiry tracking, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
-  - **Flatshare (WG-Plan):** fair cleaning rota with effort points (1–5 ★), smart fairness or fixed rotation, 1-tap swap & undo, transparent fairness scoreboard & activity log, live flatmate presence board, shared basics with shopping list sync, house rules and calendar integration.
+  - **Flatshare board:** tap a flatmate to set or clear their status. The widget counts only people marked at home or hosting guests.
+    Pin shared or signed notes, send low supplies to the shopping list and open **All supplies** or **All house rules** to manage entries.
+    Delete from the editor and use **Undo** to restore an entry.
   - See the [Wapp SDK guide](docs/WAPPS.md), the bundled universal [Timer Wapp](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
   - Explore the [earlier Wapp layout study](docs/wapp-layout/README.md) with an offline prototype of all 23 built-in Wapps.
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself

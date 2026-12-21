@@ -1,1021 +1,524 @@
 @layer modules {
-  .wg-mod {
-    flex: 1;
+  .wg-mod,
+  .wg-scroll,
+  .wg-section,
+  .wg-card,
+  .wg-extras,
+  .wg-dialog,
+  .wg-item-form,
+  .wg-dialog-body {
+    min-width: 0;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 0 2px;
   }
-  .wg-toolbar {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .wg-toolbar-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
+  .wg-mod,
   .wg-scroll {
     flex: 1;
-    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .wg-mod {
+    padding-inline: 2px;
+    container: board / inline-size;
+  }
+  .wg-scroll {
     overflow-y: auto;
     overscroll-behavior: contain;
-    transform: translateZ(0);
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    padding: 2px 2px 28px;
+    padding: 2px 2px 24px;
   }
-
-  /* Cockpit Banner (4-column KPI row on Cleaning tab) */
-  .wg-cockpit {
+  .wg-section,
+  .wg-pinboard,
+  .wg-extras {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
   }
-  @media (max-width: 1080px) {
-    .wg-cockpit {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (max-width: 560px) {
-    .wg-cockpit {
-      grid-template-columns: 1fr;
-    }
-  }
-  .wg-kpi-card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 14px 16px;
-    border-radius: calc(var(--radius) * 1.12);
-    background: var(--surface);
-    border: 1.5px solid var(--line);
-    box-shadow: var(--shadow);
-    text-align: left;
-    color: var(--text);
-  }
-  .wg-kpi-btn {
-    cursor: pointer;
-    transition: border-color 0.16s ease;
-  }
-  .wg-kpi-btn:hover {
-    border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
-  }
-  .wg-kpi-card.warn-red {
-    border-color: color-mix(in srgb, var(--danger) 46%, var(--line));
-    background: color-mix(in srgb, var(--danger) 6%, var(--surface));
-  }
-  .wg-kpi-card.warn-amber {
-    border-color: color-mix(in srgb, #f59e0b 46%, var(--line));
-    background: color-mix(in srgb, #f59e0b 6%, var(--surface));
-  }
-  .wg-kpi-card.ok {
-    border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
-  }
-  .wg-kpi-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .wg-kicker {
-    font-size: 0.78rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-  }
-  .wg-kpi-big {
-    font-family: var(--display, inherit);
-    font-size: 1.8rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-  .wg-next-person {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 1rem;
-  }
-  .wg-meter {
-    height: 7px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text) 10%, transparent);
-    overflow: hidden;
-  }
-  .wg-meter i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    transition: width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
   .wg-section {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    flex: none;
+    width: 100%;
+    margin-inline: auto;
+    max-width: 1640px;
   }
-
-  /* Empty State */
-  .wg-empty {
-    margin: auto;
-    text-align: center;
-    max-width: 480px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 36px 20px;
-  }
-  .wg-empty.compact {
-    padding: 20px 14px;
-    flex-direction: row;
-    justify-content: center;
-    color: var(--muted);
-  }
-  .wg-empty-orb {
-    width: 74px;
-    height: 74px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    font-size: 2.2rem;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-    border: 1.5px solid var(--line);
-    box-shadow: var(--shadow);
-  }
-  .wg-empty h3 {
-    margin: 4px 0 0;
-  }
-  .wg-empty p {
-    margin: 0;
-  }
-  .wg-empty-actions {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    justify-content: center;
-    margin-top: 6px;
-  }
-
-  /* ---- Swimlanes (Persons vertical + "Offen" lane, recurring chores horizontal) ---- */
-  .wg-swimlanes {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .wg-lane {
-    display: grid;
-    grid-template-columns: 205px minmax(0, 1fr);
-    gap: 14px;
-    align-items: stretch;
-    padding: 12px 14px;
-    border-radius: calc(var(--radius) * 1.15);
+  .wg-card {
     background: var(--surface);
-    border: 1.5px solid color-mix(in srgb, var(--lane-c, var(--line)) 28%, var(--line));
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) * 1.15);
     box-shadow: var(--shadow);
-    transition:
-      border-color 0.16s ease,
-      background-color 0.16s ease;
+    overflow-wrap: anywhere;
   }
-  .wg-lane.is-open {
-    border-style: dashed;
-    background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
-  }
-  .wg-lane.drop-over {
-    border-color: var(--accent);
-    border-style: solid;
-    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  }
-  @media (max-width: 780px) {
-    .wg-lane {
-      grid-template-columns: 1fr;
-    }
-  }
-  .wg-lane-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-right: 12px;
-    border-right: 1px solid var(--line);
-    min-width: 0;
-  }
-  @media (max-width: 780px) {
-    .wg-lane-head {
-      padding-right: 0;
-      padding-bottom: 10px;
-      border-right: 0;
-      border-bottom: 1px solid var(--line);
-    }
-  }
-  .wg-lane-open-orb {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    flex: none;
+  .wg-presence-hub {
+    grid-column: 1/-1;
     display: grid;
-    place-items: center;
-    font-size: 1.15rem;
-    background: var(--surface-2);
-    border: 1px dashed var(--line-strong);
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 16px;
   }
-  .wg-lane-meta {
-    flex: 1;
+  .wg-presence-card {
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .wg-lane-meta strong {
-    font-size: 0.96rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .wg-lane-count {
-    flex: none;
-    min-width: 26px;
-    height: 26px;
-    padding: 0 7px;
-    border-radius: 999px;
-    display: grid;
-    place-items: center;
-    font-size: 0.78rem;
-    font-weight: 800;
-    background: var(--surface-2);
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .wg-lane-track {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: stretch;
-    min-width: 0;
-  }
-  .wg-lane-empty {
+    min-height: 56px;
     display: flex;
     align-items: center;
-    padding: 6px 4px;
+    gap: 9px;
+    padding: 10px 0;
+    text-align: left;
+    overflow-wrap: anywhere;
   }
-  .wg-lane-card {
-    position: relative;
-    overflow: hidden;
-    flex: 1 1 260px;
-    max-width: 380px;
-    min-width: min(100%, 245px);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px 13px 11px 17px;
-    border-radius: calc(var(--radius) * 0.98);
-    background: var(--surface-2);
-    border: 1.5px solid color-mix(in srgb, var(--task-c, var(--accent)) 28%, var(--line));
-    cursor: grab;
-  }
-  .wg-lane-card:active {
-    cursor: grabbing;
-  }
-  .wg-lane-card.overdue {
-    border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
-    background: color-mix(in srgb, var(--danger) 5%, var(--surface-2));
-  }
-  .wg-lane-card.overdue .wg-task-bar {
-    background: var(--danger);
-  }
-  .wg-lane-card-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .wg-task-ico.sm {
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
-  }
-  .wg-lane-card-actions {
-    margin-top: auto;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-top: 8px;
+  .wg-presence-card + .wg-presence-card {
     border-top: 1px solid var(--line);
   }
-  .wg-lane-card-actions .wg-done-btn {
-    flex: 1 1 105px;
-    min-height: 36px;
+  .wg-presence-card strong {
+    min-width: 0;
   }
-  .wg-lane-card-actions .wg-mini-btn {
-    min-height: 36px;
-    min-width: 36px;
-    padding: 0 10px;
+  .wg-presence-cur {
+    margin-left: auto;
+    text-align: right;
+    font-size: 0.85rem;
+    font-weight: 550;
+    flex-shrink: 0;
+    max-width: 54%;
   }
-  .wg-dialog-wide {
-    width: min(560px, 95vw);
+  .wg-presence-card .ui-icon,
+  .wg-all .ui-icon,
+  .wg-rule-main .ui-icon,
+  .wg-pres-btn .ui-icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
   }
-
-  /* ---- Post-it Pinboard ---- */
+  .wg-presence-card .ui-icon {
+    color: var(--muted);
+  }
   .wg-pinboard {
+    padding: 2px;
+    gap: 16px;
+    align-items: stretch;
+  }
+  .wg-empty {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-    gap: 14px;
-    padding: 14px;
-    border-radius: calc(var(--radius) * 1.05);
-    background: var(--surface-2);
-    border: 1.5px dashed var(--line-strong);
+    justify-items: center;
+    gap: 12px;
+    padding: 28px 18px;
+    text-align: center;
+    grid-column: 1/-1;
   }
   .wg-postit {
     position: relative;
     display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-height: 152px;
-    padding: 12px 14px 13px;
-    border-radius: 16px;
-    background: color-mix(in srgb, var(--note-c, #f59e0b) 18%, var(--surface));
-    border: 1.5px solid color-mix(in srgb, var(--note-c, #f59e0b) 42%, var(--line));
-    box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.35);
-    transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+    min-width: 0;
+    min-height: 144px;
+    background: color-mix(in srgb, var(--note-c) 18%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--note-c) 42%, var(--line));
+    border-radius: calc(var(--radius) * 0.9);
+    box-shadow: 0 5px 12px var(--line);
+    transform: rotate(-0.5deg);
   }
-  .wg-postit.tilt-0 {
-    transform: rotate(-0.55deg);
-  }
-  .wg-postit.tilt-1 {
-    transform: rotate(0.55deg);
-  }
-  .wg-postit:hover {
-    transform: rotate(0deg) translateY(-2px);
+  .wg-postit:nth-child(even) {
+    transform: rotate(0.5deg);
   }
   .wg-postit.pinned {
     box-shadow:
-      0 0 0 2px color-mix(in srgb, var(--note-c, #f59e0b) 40%, transparent),
-      0 12px 26px -16px rgba(0, 0, 0, 0.38);
-  }
-  .wg-postit-top {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .wg-postit-pin {
-    border: 0;
-    background: transparent;
-    padding: 2px 4px;
-    border-radius: 8px;
-    font-size: 0.95rem;
-    cursor: pointer;
-    opacity: 0.42;
-    transition: opacity 0.14s ease;
-  }
-  .wg-postit-pin.on,
-  .wg-postit-pin:hover {
-    opacity: 1;
-  }
-  .wg-postit-date {
-    margin-left: auto;
-  }
-  .wg-postit-del {
-    opacity: 0.72;
+      0 0 0 2px color-mix(in srgb, var(--note-c) 40%, transparent),
+      0 6px 12px var(--line);
   }
   .wg-postit-body {
     flex: 1;
-    border: 0;
-    background: transparent;
-    padding: 0;
-    text-align: left;
-    color: var(--text);
-    font: inherit;
-    font-size: 0.96rem;
-    font-weight: 700;
-    line-height: 1.42;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-  }
-  .wg-postit-author {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--muted);
-    padding-top: 6px;
-    border-top: 1px solid color-mix(in srgb, var(--note-c, #f59e0b) 24%, var(--line));
-  }
-  .wg-pin-check {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 700;
-    font-size: 0.9rem;
-    cursor: pointer;
-  }
-
-  /* Chore Cards Grid */
-  .wg-task-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
-    gap: 14px;
-  }
-  .wg-task-card {
-    position: relative;
-    overflow: hidden;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 16px 16px 14px 20px;
-    border-radius: calc(var(--radius) * 1.2);
-    background: var(--surface);
-    border: 1.5px solid color-mix(in srgb, var(--task-c, var(--accent)) 28%, var(--line));
-    box-shadow: var(--shadow);
+    padding: 18px 17px 14px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    border-radius: inherit;
   }
-  .wg-task-card.overdue {
-    border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+  .wg-note-text {
+    margin-block: auto;
+    white-space: pre-wrap;
+    line-height: 1.42;
+    font-size: 1.05rem;
+    font-weight: 700;
+    padding-right: 35px;
   }
-  .wg-task-bar {
+  .wg-postit-pin {
     position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 6px;
-    background: var(--task-c, var(--accent));
-    z-index: 2;
-  }
-  .wg-task-card.overdue .wg-task-bar {
-    background: var(--danger);
-  }
-  .wg-task-aura {
-    pointer-events: none;
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 92px;
-    background: radial-gradient(85% 110% at 15% 0%, color-mix(in srgb, var(--task-c, var(--accent)) 14%, transparent) 0%, transparent 100%);
-    z-index: 0;
-  }
-  .wg-task-head,
-  .wg-assignee-row,
-  .wg-steps,
-  .wg-task-note,
-  .wg-task-actions {
-    position: relative;
-    z-index: 1;
-  }
-  .wg-task-head {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-  }
-  .wg-task-ico {
-    width: 46px;
-    height: 46px;
-    border-radius: 14px;
-    flex: none;
+    top: 3px;
+    right: 5px;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--task-c, var(--accent)) 16%, var(--surface-2));
-    color: var(--task-c, var(--accent));
+    opacity: 0.38;
+    font-size: 1.04rem;
   }
-  .wg-task-title-col {
-    flex: 1;
+  .wg-postit-pin[aria-pressed='true'],
+  .wg-postit-pin:focus-visible {
+    opacity: 1;
+  }
+  .wg-postit-author {
+    display: flex;
+    align-items: center;
+    gap: 7px;
     min-width: 0;
+    width: 100%;
+    font-size: 0.86rem;
+    font-weight: 650;
+    color: var(--muted);
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--note-c) 24%, var(--line));
+  }
+  .wg-postit-date {
+    margin-left: auto;
+    font-size: 0.78rem;
+    font-weight: 550;
+    flex: none;
+  }
+  .wg-extras {
+    gap: 14px;
+  }
+  .wg-extras .wg-card {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    padding: 14px 18px 8px;
   }
-  .wg-task-title-col strong {
-    font-size: 1.06rem;
-    line-height: 1.2;
-  }
-  .wg-task-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .wg-pts-pill,
-  .wg-freq-pill {
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    background: var(--surface-2);
-    color: var(--muted);
-  }
-  .wg-due-badge {
-    flex: none;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 800;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    color: var(--text);
-  }
-  .wg-due-badge.overdue {
-    background: color-mix(in srgb, var(--danger) 18%, var(--surface));
-    border-color: color-mix(in srgb, var(--danger) 48%, transparent);
-    color: var(--danger);
-  }
-  .wg-due-badge.soon {
-    background: color-mix(in srgb, #f59e0b 20%, var(--surface));
-    border-color: color-mix(in srgb, #f59e0b 48%, transparent);
-    color: var(--text);
-  }
-
-  .wg-assignee-row {
+  .wg-extras h3,
+  .wg-all,
+  .wg-extra-row,
+  .wg-manager-row,
+  .wg-supply-main,
+  .wg-pres-btn,
+  .wg-dialog header,
+  .wg-dialog footer {
     display: flex;
     align-items: center;
+    gap: 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .wg-extras h3 {
+    margin: 0 0 6px;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px 10px;
-    padding: 8px 10px;
+    font-size: 1.08rem;
+  }
+  .wg-extras h3 small {
+    font-size: 0.85rem;
+    color: var(--accent);
+  }
+  .wg-all {
+    min-height: 44px;
+    width: 100%;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--accent);
+    border-top: 1px solid var(--line);
+    justify-content: space-between;
+  }
+  .wg-extra-row {
+    min-height: 48px;
+    font-size: 0.92rem;
+  }
+  .wg-extra-row strong {
+    font-weight: 620;
+    min-width: 0;
+  }
+  .wg-shop {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    margin-left: auto;
     border-radius: 14px;
     background: var(--surface-2);
-    border: 1px solid var(--line);
-  }
-  .wg-assignee-main {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-  .wg-assignee-main > div {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    line-height: 1.15;
-  }
-  .wg-next-up {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--muted);
-  }
-
-  .wg-steps {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .wg-step-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-    color: var(--text);
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .wg-step-pill.done {
-    border-color: color-mix(in srgb, var(--ok) 45%, transparent);
-    background: color-mix(in srgb, var(--ok) 15%, var(--surface));
-    color: var(--ok);
-    text-decoration: line-through;
-  }
-  .wg-task-note {
-    margin: 0;
-  }
-
-  .wg-task-actions {
-    margin-top: auto;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
-  }
-  .wg-done-btn {
-    flex: 1 1 130px;
-    min-height: 44px;
-    border-radius: 999px;
-    font-weight: 800;
-  }
-  .wg-mini-btn {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 12px;
-    border-radius: 999px;
-    font-weight: 700;
-  }
-
-  /* Fairness & History Cards */
-  .wg-fairness-layout {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-    gap: 14px;
-    align-items: start;
-  }
-  .wg-card {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px 18px;
-    border-radius: calc(var(--radius) * 1.18);
-    background: var(--surface);
-    border: 1.5px solid var(--line);
-    box-shadow: var(--shadow);
-  }
-  .wg-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .wg-card-head h3 {
-    margin: 0 0 2px;
-    font-size: 1.04rem;
-  }
-  .wg-avg-pill {
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 800;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    font-variant-numeric: tabular-nums;
-  }
-  .wg-board-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .wg-fair-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .wg-fair-main {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .wg-fair-top {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .wg-fair-pts {
-    margin-left: auto;
-    font-size: 0.84rem;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .wg-fair-pts strong {
-    color: var(--text);
-  }
-  .wg-fair-status {
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    background: var(--surface-2);
-    color: var(--muted);
-  }
-  .wg-fair-status.leader {
-    background: color-mix(in srgb, var(--ok) 16%, var(--surface));
-    color: var(--ok);
-  }
-  .wg-fair-status.next {
-    background: color-mix(in srgb, #f59e0b 18%, var(--surface));
-    color: #d97706;
-  }
-  .wg-fair-bar-track {
-    height: 9px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text) 10%, transparent);
-    overflow: hidden;
-  }
-  .wg-fair-bar-track i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    transition: width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .wg-log-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .wg-log-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    border-radius: 13px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-  }
-  .wg-log-ico {
-    flex: none;
     display: grid;
     place-items: center;
   }
-  .wg-log-info {
+  .wg-shop .ui-icon {
+    height: 20px;
+    width: 20px;
+  }
+
+  @container board (max-width:560px) {
+    .wg-presence-hub.many {
+      display: flex;
+      gap: 12px;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      padding: 0 12px;
+      mask-image: linear-gradient(to right, transparent, currentColor 10px, currentColor calc(100% - 14px), transparent);
+    }
+    .wg-presence-hub.many .wg-presence-card {
+      flex: none;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      max-width: 200px;
+      gap: 4px 8px;
+      border-top: none;
+      scroll-snap-align: center;
+    }
+    .wg-presence-hub.many .wg-presence-cur {
+      max-width: none;
+      grid-column: 1/-1;
+      margin: 0;
+      text-align: left;
+    }
+    .wg-presence-hub.many .wg-presence-card :is(.ui-icon, .ui-glyph) {
+      grid-row: 1;
+      grid-column: 3;
+    }
+  }
+  @container board (min-width:561px) {
+    .wg-presence-hub {
+      padding: 12px 10px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+      row-gap: 8px;
+    }
+    .wg-presence-card {
+      padding: 6px 14px;
+    }
+    .wg-presence-card + .wg-presence-card {
+      border-top: none;
+      border-left: 1px solid var(--line);
+    }
+    .wg-pinboard,
+    .wg-extras {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container board (min-width:561px) and (max-width:829px) {
+    .wg-presence-hub {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    }
+    .wg-presence-card {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 6px;
+      padding: 4px 10px;
+    }
+    .wg-presence-cur {
+      margin: 0;
+      max-width: none;
+      grid-column: 1/-1;
+      text-align: left;
+    }
+    .wg-presence-card :is(.ui-icon, .ui-glyph) {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+  @container board (min-width:830px) {
+    .wg-section {
+      grid-template-columns: minmax(0, 2fr) minmax(292px, 1fr);
+      gap: 24px;
+    }
+    .wg-pinboard {
+      gap: 22px;
+    }
+    .wg-postit {
+      min-height: 190px;
+    }
+    .wg-postit-body {
+      padding: 24px;
+    }
+    .wg-note-text {
+      font-size: clamp(1.05rem, 1.75cqi, 1.25rem);
+    }
+    .wg-extras {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+  }
+  .wg-dialog,
+  .wg-editor {
+    background: var(--sheet, var(--surface));
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  .wg-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(520px, 100%);
+    padding: 18px;
+    gap: 14px;
+  }
+  .wg-dialog header h2 {
     flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
+    margin: 0;
+    font-size: 1.25rem;
   }
-  .wg-log-info strong {
-    font-size: 0.9rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .wg-status {
+    width: min(390px, 100%);
   }
-
-  /* WG Board: Presence, Supplies, Rules */
-  .wg-presence-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-    gap: 10px;
-  }
-  .wg-presence-card {
+  .wg-dialog-body,
+  .wg-item-form {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 12px 14px;
-    border-radius: 16px;
-    background: var(--surface-2);
-    border: 1px solid color-mix(in srgb, var(--m-c, var(--line)) 30%, var(--line));
   }
-  .wg-presence-who {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  .wg-editor .event-editor-body,
+  .wg-dialog-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
   }
-  .wg-presence-who > div {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  .wg-editor .event-editor-body > *,
+  .wg-dialog-body > * {
+    flex: none;
   }
-  .wg-presence-cur {
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--muted);
+  .wg-dialog footer,
+  .wg-editor .event-editor-foot {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
   }
-  .wg-presence-pills {
-    display: flex;
-    gap: 6px;
+  .wg-dialog .danger,
+  .wg-editor .danger {
+    margin-right: auto;
+  }
+  .wg-dialog :is(.btn, .icon-btn, input[type='text']),
+  .wg-editor :is(.btn, .icon-btn, .chip),
+  .wg-empty .btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .wg-dialog .icon-btn {
+    flex: none;
   }
   .wg-pres-btn {
-    flex: 1;
-    min-height: 38px;
-    border-radius: 11px;
-    border: 1.5px solid var(--line);
-    background: var(--surface);
-    font-size: 1.1rem;
-    cursor: pointer;
+    padding: 10px 14px;
+    min-height: 48px;
+    border-radius: 14px;
+    font-weight: 620;
   }
-  .wg-pres-btn.on {
-    border-color: var(--m-c, var(--accent));
-    background: color-mix(in srgb, var(--m-c, var(--accent)) 20%, var(--surface));
+  .wg-pres-btn[aria-pressed='true'],
+  .wg-emoji-row [aria-pressed='true'] {
+    background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+    color: var(--text);
   }
-
-  .wg-supply-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-    gap: 10px;
+  .wg-pres-btn :is(.ui-icon, .ui-glyph) {
+    margin-left: auto;
   }
-  .wg-supply-tile {
-    display: flex;
-    align-items: center;
+  .wg-manager-row {
+    width: 100%;
     gap: 8px;
-    padding: 8px 10px;
-    border-radius: 15px;
-    background: var(--surface-2);
-    border: 1.5px solid var(--line);
+    padding: 6px 0;
+    min-height: 52px;
+    font-weight: 650;
   }
-  .wg-supply-tile.low {
-    border-color: color-mix(in srgb, #f59e0b 55%, var(--line));
-    background: color-mix(in srgb, #f59e0b 10%, var(--surface-2));
+  .wg-manager-row + .wg-manager-row {
+    border-top: 1px solid var(--line);
   }
   .wg-supply-main {
     flex: 1;
+    min-height: 44px;
+  }
+  .wg-manager-row span:nth-child(2) {
     min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    border: 0;
-    background: transparent;
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-    padding: 4px 0;
-  }
-  .wg-supply-emoji {
-    font-size: 1.45rem;
-    flex: none;
-  }
-  .wg-supply-text {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .wg-supply-text strong {
-    font-size: 0.92rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .wg-supply-status {
-    font-size: 0.74rem;
-    font-weight: 700;
-  }
-  .wg-supply-status.ok {
-    color: var(--ok);
-  }
-  .wg-supply-status.low {
-    color: #d97706;
-  }
-  .wg-supply-btns {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    flex: none;
-  }
-
-  .wg-board-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 14px;
-    align-items: start;
-  }
-  .wg-inline-add,
-  .wg-rule-inputs {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    max-width: 560px;
-  }
-  @media (max-width: 960px) {
-    .wg-board-split {
-      grid-template-columns: 1fr;
-    }
-  }
-  .wg-inline-add input,
-  .wg-rule-inputs input {
-    flex: 1 1 180px;
-    padding: 10px 14px;
-    border-radius: 12px;
-    border: 1.5px solid var(--line);
-    background: var(--surface-2);
-    color: var(--text);
-    font: inherit;
-  }
-  .wg-inline-add input:focus,
-  .wg-rule-inputs input:focus {
-    outline: none;
-    border-color: var(--accent);
-  }
-
-  .wg-rules-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-    gap: 10px;
-  }
-  .wg-rule-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 12px 14px;
-    border-radius: 15px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-  }
-  .wg-rule-emoji {
-    font-size: 1.4rem;
-    flex: none;
-  }
-  .wg-rule-text {
     flex: 1;
-    min-width: 0;
   }
-  .wg-rule-text p {
-    margin: 4px 0 0;
+  .wg-manager-row small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    margin-top: 3px;
   }
-  .wg-rule-form {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .wg-emoji-row {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .wg-emoji-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
-    border: 1.5px solid var(--line);
-    background: var(--surface-2);
-    font-size: 1.05rem;
-    cursor: pointer;
-  }
-  .wg-emoji-btn.on {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-  }
-
-  /* Editor Modal */
-  .wg-editor-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .wg-editor-ico {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-  }
-  .wg-icon-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-    gap: 8px;
-  }
-  .wg-icon-pick {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 9px 6px;
-    border-radius: 13px;
-    border: 1.5px solid var(--line);
-    background: var(--surface-2);
-    color: var(--text);
-    font-size: 0.72rem;
+  .wg-supply-main[aria-pressed='true'] small {
+    color: var(--accent);
     font-weight: 700;
-    cursor: pointer;
   }
-  .wg-icon-pick svg {
-    color: var(--ic-c, var(--accent));
-  }
-  .wg-icon-pick.on {
-    border-color: var(--ic-c, var(--accent));
-    background: color-mix(in srgb, var(--ic-c, var(--accent)) 18%, var(--surface));
-  }
-  .wg-swatches {
+  .wg-emoji-row,
+  .wg-swatches,
+  .wg-pin-check,
+  .wg-editor .chip-row {
     display: flex;
-    gap: 8px;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
   }
+  .wg-editor .chip {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+  }
+  .wg-emoji-row button,
   .wg-swatch {
+    display: grid;
+    place-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+  }
+  .wg-swatch::before {
+    content: '';
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    border: 2.5px solid transparent;
+    background: var(--note-c);
+  }
+  .wg-swatch[aria-checked='true'] {
+    outline: 2px solid var(--text);
+    outline-offset: -2px;
+    border-radius: 50%;
+  }
+  .wg-pin-check {
+    min-height: 44px;
     cursor: pointer;
   }
-  .wg-swatch.on {
-    border-color: var(--text);
-    transform: scale(1.1);
+  .wg-pin-check input {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--accent);
   }
-  .wg-editor textarea {
-    padding: 10px 14px;
-    border-radius: 12px;
-    border: 1.5px solid var(--line);
-    background: var(--surface-2);
-    color: var(--text);
-    font: inherit;
-    resize: vertical;
+  @media (max-width: 520px) {
+    .wg-editor,
+    .wg-dialog {
+      padding: 14px;
+    }
+    .wg-dialog footer .btn,
+    .wg-editor .event-editor-foot .btn {
+      padding-inline: 10px;
+      font-size: 0.88rem;
+    }
   }
-  .wg-editor textarea:focus {
-    outline: none;
-    border-color: var(--accent);
+  @media (hover: hover) {
+    .wg-postit:hover {
+      transform: translateY(-2px);
+    }
+    .wg-pres-btn:hover,
+    .wg-presence-card:hover,
+    .wg-shop:hover {
+      background: var(--surface-2);
+    }
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .wg-meter i,
-    .wg-fair-bar-track i,
-    .wg-kpi-btn,
-    .wg-lane,
+  @media (prefers-reduced-motion: no-preference) {
     .wg-postit,
-    .wg-postit-pin {
-      transition: none;
-      transform: none;
+    .wg-postit-pin,
+    .wg-pres-btn,
+    .wg-presence-card,
+    .wg-shop,
+    .wg-swatch,
+    .wg-emoji-row button {
+      transition:
+        transform 0.2s ease,
+        opacity 0.18s ease,
+        background-color 0.2s ease,
+        box-shadow 0.2s ease;
+    }
+    .wg-postit,
+    .wg-dialog-body,
+    .wg-manager-row,
+    .wg-extra-row,
+    .wg-presence-cur {
+      animation: wg-enter 0.2s ease-out;
+    }
+  }
+  @keyframes wg-enter {
+    from {
+      opacity: 0;
+      translate: 0 4px;
     }
   }
 }
