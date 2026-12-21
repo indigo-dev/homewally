@@ -51,6 +51,9 @@ import { pickLocalized } from '../modules/manifest';
 import { missingWappPermissions, setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../modules/miniAppsStore';
 import type { MiniAppSettingsPluginId } from '../modules/registry';
 import { capabilities } from '../native/platform';
+import { disconnectAndroidPhotoFolder, pickAndroidPhotoFolder, syncAndroidPhotoFolder, useAndroidPhotoFolder } from '../native/photoFolder';
+import { syncWebDavPhotos, useWebDavPhotos } from '../lib/webdavPhotos';
+import { syncHealthConnectTraining, useHealthConnectSettings } from '../native/healthConnect';
 import { isDefaultAssistant, isDefaultLauncher, openAndroidSettings } from '../native/launcher';
 import { isVoiceConfigured, useVoiceSettings } from '../voice/settings';
 import { SymbolPicker } from '../shopping/SymbolPicker';
@@ -382,8 +385,30 @@ function MealsSettingsPlugin() {
 }
 
 function TrainingSettingsPlugin() {
+  const { members } = useStore();
   const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useTraining();
+  const { state: hc, update: updateHc } = useHealthConnectSettings();
+  const [hcBusy, setHcBusy] = useState(false);
+  const [hcStatus, setHcStatus] = useState<string | null>(null);
   const weightEnabled = isTrainingFeatureEnabled(settings, 'weight');
+
+  const syncHealthConnect = async () => {
+    setHcBusy(true);
+    setHcStatus(null);
+    const res = await syncHealthConnectTraining(30);
+    setHcBusy(false);
+    if (!res.ok) {
+      setHcStatus(
+        res.reason === 'requires_android_14'
+          ? t('training.hcRequiresAndroid14')
+          : res.reason === 'denied'
+            ? t('training.hcDenied')
+            : t('training.hcError'),
+      );
+      return;
+    }
+    setHcStatus(t('training.hcSynced', { workouts: res.workoutsAdded, weights: res.weightsUpdated }));
+  };
   const featureItems: FeatureOrderItem<TrainingFeatureId>[] = trainingFeatureOrderOf(settings).map((id) => ({
     id,
     label: t(`training.tabs.${id}`),
@@ -458,6 +483,36 @@ function TrainingSettingsPlugin() {
                   }}
                 />
               </Row>
+            )}
+          </div>
+        </Group>
+      )}
+      {capabilities.healthConnect && (
+        <Group title={t('training.hcTitle')} note={t('training.hcNote')}>
+          <div className="set-card">
+            <Row label={t('training.hcEnable')} hint={t('training.hcEnableHint')}>
+              <Switch checked={hc.enabled} onChange={(enabled) => updateHc({ enabled })} label={t('training.hcEnable')} />
+            </Row>
+            {hc.enabled && (
+              <>
+                {members.length > 0 && (
+                  <Row label={t('training.hcMember')} hint={t('training.hcMemberHint')}>
+                    <PersonPicker
+                      mode="single"
+                      members={members}
+                      value={hc.memberId ?? null}
+                      onChange={(memberId) => updateHc({ memberId: memberId ?? undefined })}
+                      allOption={{ label: t('common.all') }}
+                      label={t('training.hcMember')}
+                    />
+                  </Row>
+                )}
+                <Row label={t('training.hcSyncLabel')} hint={hcStatus ?? undefined}>
+                  <button type="button" className="btn primary" disabled={hcBusy} onClick={() => void syncHealthConnect()}>
+                    {hcBusy ? t('waste.icsSubLoading') : t('training.hcSyncBtn')}
+                  </button>
+                </Row>
+              </>
             )}
           </div>
         </Group>
@@ -567,6 +622,55 @@ function WeatherSettingsPlugin() {
 
 function FrameSettingsPlugin() {
   const cfg = useFrameSettings();
+  const folder = useAndroidPhotoFolder();
+  const { state: dav, update: updateDav } = useWebDavPhotos();
+  const [folderBusy, setFolderBusy] = useState(false);
+  const [folderStatus, setFolderStatus] = useState<string | null>(null);
+  const [davBusy, setDavBusy] = useState(false);
+  const [davStatus, setDavStatus] = useState<string | null>(null);
+
+  const pickFolder = async () => {
+    setFolderBusy(true);
+    setFolderStatus(null);
+    try {
+      const ok = await pickAndroidPhotoFolder();
+      if (ok) {
+        const added = await syncAndroidPhotoFolder();
+        setFolderStatus(t('frame.folderSynced', { n: added }));
+      }
+    } catch {
+      setFolderStatus(t('frame.syncFailed'));
+    } finally {
+      setFolderBusy(false);
+    }
+  };
+
+  const syncFolder = async () => {
+    setFolderBusy(true);
+    setFolderStatus(null);
+    try {
+      const added = await syncAndroidPhotoFolder();
+      setFolderStatus(t('frame.folderSynced', { n: added }));
+    } catch {
+      setFolderStatus(t('frame.syncFailed'));
+    } finally {
+      setFolderBusy(false);
+    }
+  };
+
+  const syncDav = async () => {
+    setDavBusy(true);
+    setDavStatus(null);
+    try {
+      const added = await syncWebDavPhotos();
+      setDavStatus(t('frame.folderSynced', { n: added }));
+    } catch (e) {
+      setDavStatus(e instanceof Error && e.message ? e.message : t('frame.syncFailed'));
+    } finally {
+      setDavBusy(false);
+    }
+  };
+
   return (
     <div className="form">
       <Group title={t('frame.screensaver')}>
@@ -622,6 +726,78 @@ function FrameSettingsPlugin() {
               ))}
             </select>
           </Row>
+        </div>
+      </Group>
+
+      {capabilities.nativePhotoFolder && (
+        <Group title={t('frame.folderTitle')} note={t('frame.folderNote')}>
+          <div className="set-card">
+            <Row label={folder.uri ? folder.name || t('frame.folderActive') : t('frame.folderNone')} hint={folderStatus ?? undefined}>
+              <div className="row-actions">
+                <button type="button" className="btn" disabled={folderBusy} onClick={() => void pickFolder()}>
+                  {t('frame.folderPickBtn')}
+                </button>
+                {folder.uri && (
+                  <>
+                    <button type="button" className="btn primary" disabled={folderBusy} onClick={() => void syncFolder()}>
+                      {folderBusy ? t('waste.icsSubLoading') : t('frame.syncNowBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn danger"
+                      onClick={() => {
+                        disconnectAndroidPhotoFolder();
+                        setFolderStatus(null);
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </>
+                )}
+              </div>
+            </Row>
+          </div>
+        </Group>
+      )}
+
+      <Group title={t('frame.webdavTitle')} note={t('frame.webdavNote')}>
+        <div className="set-card">
+          <Row label={t('frame.webdavEnable')} hint={t('frame.webdavEnableHint')}>
+            <Switch checked={dav.enabled} onChange={(enabled) => updateDav({ enabled })} label={t('frame.webdavEnable')} />
+          </Row>
+          {dav.enabled && (
+            <>
+              <Row label={t('frame.webdavUrl')}>
+                <input
+                  type="url"
+                  value={dav.url}
+                  placeholder="https://cloud.example.de/remote.php/dav/files/user/Familie/"
+                  aria-label={t('frame.webdavUrl')}
+                  onChange={(e) => updateDav({ url: e.target.value })}
+                />
+              </Row>
+              <Row label={t('settings.calendars.davUserLabel')}>
+                <input
+                  value={dav.username}
+                  aria-label={t('settings.calendars.davUserLabel')}
+                  onChange={(e) => updateDav({ username: e.target.value })}
+                />
+              </Row>
+              <Row label={t('settings.calendars.davPassLabel')}>
+                <input
+                  type="password"
+                  value={dav.password}
+                  aria-label={t('settings.calendars.davPassLabel')}
+                  onChange={(e) => updateDav({ password: e.target.value })}
+                />
+              </Row>
+              <Row label={t('frame.webdavSyncLabel')} hint={davStatus ?? undefined}>
+                <button type="button" className="btn primary" disabled={davBusy || !dav.url.trim()} onClick={() => void syncDav()}>
+                  {davBusy ? t('waste.icsSubLoading') : t('frame.syncNowBtn')}
+                </button>
+              </Row>
+            </>
+          )}
         </div>
       </Group>
     </div>

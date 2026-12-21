@@ -50,6 +50,15 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
+            <!-- Android Health Connect privacy rationale & permissions usage hooks -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -66,6 +75,10 @@
             android:name=".WakeWordService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <receiver
+            android:name=".ReminderAlarmReceiver"
+            android:exported="false" />
     </application>
 
     <!--
@@ -112,4 +125,11 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- optional opt-in birthday import from Android Contacts -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- optional two-way Android CalendarContract bridge -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- optional Android Health Connect read access for Training (workouts, weight, body fat) -->
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
 </manifest>

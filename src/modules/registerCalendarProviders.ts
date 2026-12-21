@@ -2,6 +2,7 @@
  * Registers all built-in Mini-App calendar providers so enabled Mini-Apps automatically
  * contribute events to the Calendar without coupling Calendar core to any specific Mini-App.
  */
+import '../lib/externalCalendarProvider';
 import '../lib/birthdays';
 import '../lib/meds';
 import '../lib/schoolExtras';

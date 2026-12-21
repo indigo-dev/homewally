@@ -1,0 +1,152 @@
+package io.github.indigodev.homewally;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.util.Base64;
+
+import androidx.activity.result.ActivityResult;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Lets the user pick a persistent Android folder (SAF) and import new images into HomeWally's photo frame.
+ * Works offline with folders synced by Syncthing, Nextcloud app, or FolderSync.
+ * Counterpart in web app: src/native/photoFolder.ts
+ */
+@CapacitorPlugin(name = "PhotoFolderBridge")
+public class PhotoFolderPlugin extends Plugin {
+
+    private static final int MAX_DIM = 1600;
+    private static final int MAX_BATCH = 40;
+
+    @PluginMethod
+    public void pickFolder(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(call, intent, "pickFolderResult");
+    }
+
+    @ActivityCallback
+    private void pickFolderResult(PluginCall call, ActivityResult result) {
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            JSObject canceled = new JSObject();
+            canceled.put("picked", false);
+            call.resolve(canceled);
+            return;
+        }
+        Uri treeUri = result.getData().getData();
+        try {
+            getContext().getContentResolver().takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception ignored) {
+            // Some providers do not support persistable grants; continue with session grant
+        }
+        String docId = DocumentsContract.getTreeDocumentId(treeUri);
+        String name = docId != null && docId.contains(":") ? docId.substring(docId.indexOf(':') + 1) : treeUri.getLastPathSegment();
+        JSObject out = new JSObject();
+        out.put("picked", true);
+        out.put("uri", treeUri.toString());
+        out.put("name", name != null && !name.isEmpty() ? name : "Ordner");
+        call.resolve(out);
+    }
+
+    @PluginMethod
+    public void syncFolderImages(PluginCall call) {
+        String uriStr = call.getString("uri", "");
+        if (uriStr.isEmpty()) {
+            call.reject("missing_uri");
+            return;
+        }
+        Set<String> known = new HashSet<>();
+        JSArray knownArr = call.getArray("knownIds");
+        if (knownArr != null) {
+            for (int i = 0; i < knownArr.length(); i++) {
+                String k = knownArr.optString(i, "");
+                if (!k.isEmpty()) known.add(k);
+            }
+        }
+
+        Uri treeUri = Uri.parse(uriStr);
+        String treeDocId = DocumentsContract.getTreeDocumentId(treeUri);
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId);
+
+        String[] projection = new String[] {
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        };
+
+        JSArray images = new JSArray();
+        try (Cursor cursor = getContext().getContentResolver().query(childrenUri, projection, null, null, null)) {
+            if (cursor != null) {
+                while (cursor.moveToNext() && images.length() < MAX_BATCH) {
+                    String docId = cursor.getString(0);
+                    String name = cursor.getString(1);
+                    String mime = cursor.getString(2);
+                    if (docId == null || mime == null || !mime.startsWith("image/")) continue;
+                    if (known.contains(docId)) continue;
+
+                    Uri docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+                    String base64 = readDownscaledJpeg(docUri);
+                    if (base64 == null) continue;
+
+                    JSObject img = new JSObject();
+                    img.put("id", docId);
+                    img.put("name", name != null ? name : "photo.jpg");
+                    img.put("base64", base64);
+                    images.put(img);
+                }
+            }
+            JSObject res = new JSObject();
+            res.put("images", images);
+            call.resolve(res);
+        } catch (Exception e) {
+            call.reject("folder_sync_failed", e);
+        }
+    }
+
+    private String readDownscaledJpeg(Uri uri) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream is = getContext().getContentResolver().openInputStream(uri)) {
+                if (is == null) return null;
+                BitmapFactory.decodeStream(is, null, bounds);
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+            int sample = 1;
+            int maxSide = Math.max(bounds.outWidth, bounds.outHeight);
+            while (maxSide / sample > MAX_DIM) sample *= 2;
+
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            Bitmap bmp;
+            try (InputStream is = getContext().getContentResolver().openInputStream(uri)) {
+                if (is == null) return null;
+                bmp = BitmapFactory.decodeStream(is, null, opts);
+            }
+            if (bmp == null) return null;
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            bmp.compress(Bitmap.CompressFormat.JPEG, 86, baos);
+            bmp.recycle();
+            return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+}

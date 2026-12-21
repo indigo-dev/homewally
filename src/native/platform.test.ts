@@ -32,6 +32,11 @@ describe('host selection', () => {
         'systemBars',
         'nativeSpeech',
         'nativeFilePicker',
+        'nativeContacts',
+        'nativeCalendar',
+        'nativePhotoFolder',
+        'healthConnect',
+        'nativeNotifications',
         'wakeWord',
       ] as const)
         expect(flags[key]).toBe(host === 'android');

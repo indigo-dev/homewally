@@ -1,10 +1,31 @@
+import { useState } from 'react';
 import { playSound, REMINDER_LEADS, updateSoundSettings, useSoundSettings } from '../lib/sounds';
+import { buildCurrentLocalNotifications, useLocalNotificationSettings } from '../lib/localNotifications';
+import { clearAndroidLocalNotifications, syncAndroidLocalNotifications } from '../native/notifications';
+import { capabilities } from '../native/platform';
 import { Group, OptionGroup, Row, Stepper, Switch } from './controls';
 import { t } from '../i18n';
 
 /** Sounds, quiet hours and calendar event reminders on this device. */
 export function SoundsTab() {
   const s = useSoundSettings();
+  const { settings: localNotif, update: updateLocalNotif } = useLocalNotificationSettings();
+  const [notifStatus, setNotifStatus] = useState<string | null>(null);
+
+  const syncNativeNotifs = async (enabled: boolean) => {
+    if (!enabled) {
+      await clearAndroidLocalNotifications();
+      setNotifStatus(null);
+      return;
+    }
+    const items = buildCurrentLocalNotifications();
+    const res = await syncAndroidLocalNotifications(items);
+    if (!res.ok) {
+      setNotifStatus(res.reason === 'denied' ? t('settings.device.androidNotifDenied') : t('settings.device.androidNotifError'));
+      return;
+    }
+    setNotifStatus(t('settings.device.androidNotifScheduled', { n: res.scheduled }));
+  };
   return (
     <div className="form">
       <Group title={t('settings.device.soundsTitle')} note={t('settings.device.soundsNote')}>
@@ -136,6 +157,67 @@ export function SoundsTab() {
           )}
         </div>
       </Group>
+
+      {capabilities.nativeNotifications && (
+        <Group title={t('settings.device.androidNotifTitle')} note={t('settings.device.androidNotifNote')}>
+          <div className="set-card">
+            <Row label={t('settings.device.androidNotifEnable')} hint={notifStatus ?? t('settings.device.androidNotifEnableHint')}>
+              <Switch
+                checked={localNotif.enabled}
+                onChange={(enabled) => {
+                  updateLocalNotif({ enabled });
+                  void syncNativeNotifs(enabled);
+                }}
+                label={t('settings.device.androidNotifEnable')}
+              />
+            </Row>
+            {localNotif.enabled && (
+              <>
+                <Row label={t('titles.reminders')}>
+                  <Switch
+                    checked={localNotif.reminders}
+                    onChange={(reminders) => {
+                      updateLocalNotif({ reminders });
+                      void syncNativeNotifs(true);
+                    }}
+                    label={t('titles.reminders')}
+                  />
+                </Row>
+                <Row label={t('titles.waste')}>
+                  <Switch
+                    checked={localNotif.waste}
+                    onChange={(waste) => {
+                      updateLocalNotif({ waste });
+                      void syncNativeNotifs(true);
+                    }}
+                    label={t('titles.waste')}
+                  />
+                </Row>
+                <Row label={t('titles.meds')}>
+                  <Switch
+                    checked={localNotif.meds}
+                    onChange={(meds) => {
+                      updateLocalNotif({ meds });
+                      void syncNativeNotifs(true);
+                    }}
+                    label={t('titles.meds')}
+                  />
+                </Row>
+                <Row label={t('titles.birthdays')}>
+                  <Switch
+                    checked={localNotif.birthdays}
+                    onChange={(birthdays) => {
+                      updateLocalNotif({ birthdays });
+                      void syncNativeNotifs(true);
+                    }}
+                    label={t('titles.birthdays')}
+                  />
+                </Row>
+              </>
+            )}
+          </div>
+        </Group>
+      )}
     </div>
   );
 }

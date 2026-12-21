@@ -11,6 +11,20 @@ import { Group, Row, Switch } from './controls';
 import { ViewTab } from './ViewTab';
 import { HolidaysTab } from './HolidaysTab';
 import { capabilities } from '../native/platform';
+import { listAndroidCalendars, syncAndroidCalendarEvents, useNativeCalendars } from '../native/calendarBridge';
+import {
+  fetchCalDavTodos,
+  fetchCardDavBirthdays,
+  normalizeDavUrl,
+  syncCalDavAccount,
+  useDavAccounts,
+  type DavAccount,
+  type DavAccountKind,
+} from '../lib/davClient';
+import { birthdays as birthdaysStore } from '../lib/birthdays';
+import { planBirthdayImport } from '../lib/vcard';
+import { newTodo, todos as todosStore } from '../lib/todos';
+import { uid } from '../lib/id';
 import { t } from '../i18n';
 
 export type CalendarSection = 'sources' | 'view' | 'holidays';
@@ -140,9 +154,263 @@ export function CalendarsTab({ initialSection = 'sources' }: { initialSection?: 
             {calendars.length === 0 && <p className="muted cal-empty">{t('settings.calendars.empty')}</p>}
             <AddCalendar />
           </div>
+
+          {capabilities.nativeCalendar && <AndroidCalendarSection />}
+          <DavAccountsSection />
         </>
       )}
     </div>
+  );
+}
+
+function AndroidCalendarSection() {
+  const { state, update } = useNativeCalendars();
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+
+  const loadList = async () => {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const list = await listAndroidCalendars();
+      setStatus(t('settings.calendars.nativeLoaded', { n: list.length }));
+    } catch {
+      setStatus(t('settings.calendars.nativeDenied'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const syncNow = async () => {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const count = await syncAndroidCalendarEvents();
+      setStatus(t('settings.calendars.nativeSynced', { n: count }));
+    } catch {
+      setStatus(t('settings.calendars.nativeDenied'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleCal = (id: string) => {
+    const next = state.selectedIds.includes(id) ? state.selectedIds.filter((x) => x !== id) : [...state.selectedIds, id];
+    update({ selectedIds: next });
+  };
+
+  const writable = state.cachedCalendars.filter((c) => c.writable);
+
+  return (
+    <Group title={t('settings.calendars.nativeCalTitle')} note={t('settings.calendars.nativeCalNote')}>
+      <div className="set-card">
+        <Row label={t('settings.calendars.nativeCalEnable')} hint={t('settings.calendars.nativeCalEnableHint')}>
+          <Switch checked={state.enabled} onChange={(enabled) => update({ enabled })} label={t('settings.calendars.nativeCalEnable')} />
+        </Row>
+        {state.enabled && (
+          <>
+            <Row label={t('settings.calendars.nativeCalDiscover')} hint={status ?? undefined}>
+              <div className="row-actions">
+                <button type="button" className="btn" disabled={busy} onClick={() => void loadList()}>
+                  {t('settings.calendars.nativeCalLoadBtn')}
+                </button>
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busy || state.selectedIds.length === 0}
+                  onClick={() => void syncNow()}
+                >
+                  {t('settings.calendars.nativeCalSyncBtn')}
+                </button>
+              </div>
+            </Row>
+            {state.cachedCalendars.map((cal) => (
+              <Row key={cal.id} label={cal.name} hint={cal.accountName || undefined}>
+                <Switch checked={state.selectedIds.includes(cal.id)} onChange={() => toggleCal(cal.id)} label={cal.name} />
+              </Row>
+            ))}
+            {writable.length > 0 && (
+              <Row label={t('settings.calendars.nativeCalWriteTarget')} hint={t('settings.calendars.nativeCalWriteHint')}>
+                <select
+                  aria-label={t('settings.calendars.nativeCalWriteTarget')}
+                  value={state.defaultWriteCalendarId ?? ''}
+                  onChange={(e) => update({ defaultWriteCalendarId: e.target.value || undefined })}
+                >
+                  <option value="">–</option>
+                  {writable.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+            )}
+          </>
+        )}
+      </div>
+    </Group>
+  );
+}
+
+async function runDavAccountSync(acc: DavAccount): Promise<string> {
+  if (acc.kind === 'caldav') {
+    const count = await syncCalDavAccount(acc);
+    return t('settings.calendars.davSyncedEvents', { n: count });
+  }
+  if (acc.kind === 'vtodo') {
+    const items = await fetchCalDavTodos(acc);
+    let added = 0;
+    todosStore.set((cur) => {
+      const existingTexts = new Set(cur.map((x) => x.text.trim().toLowerCase()));
+      const next = [...cur];
+      for (const item of items) {
+        if (existingTexts.has(item.text.trim().toLowerCase())) continue;
+        existingTexts.add(item.text.trim().toLowerCase());
+        const base = newTodo([]);
+        next.push({ ...base, text: item.text, done: item.done, ...(item.due ? { due: item.due } : {}) });
+        added += 1;
+      }
+      return next;
+    });
+    return t('settings.calendars.davSyncedTodos', { n: added });
+  }
+  const contacts = await fetchCardDavBirthdays(acc);
+  const plan = planBirthdayImport(birthdaysStore.get(), contacts);
+  const createdAt = Date.now();
+  if (plan.toAdd.length || plan.toEnrichYear.length) {
+    birthdaysStore.set((cur) => {
+      const enriched = cur.map((b) => {
+        const hit = plan.toEnrichYear.find((e) => e.id === b.id);
+        return hit ? { ...b, year: hit.year } : b;
+      });
+      return [
+        ...enriched,
+        ...plan.toAdd.map((item) => ({
+          id: uid(),
+          name: item.name,
+          month: item.month,
+          day: item.day,
+          ...(item.year ? { year: item.year } : {}),
+          createdAt,
+        })),
+      ];
+    });
+  }
+  return t('settings.calendars.davSyncedBirthdays', { n: plan.toAdd.length + plan.toEnrichYear.length });
+}
+
+function DavAccountsSection() {
+  const { state, setEnabled, upsertAccount, removeAccount } = useDavAccounts();
+  const [label, setLabel] = useState('');
+  const [kind, setKind] = useState<DavAccountKind>('caldav');
+  const [url, setUrl] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+
+  const addAccount = () => {
+    const cleanUrl = normalizeDavUrl(url);
+    if (!cleanUrl) {
+      setStatus(t('settings.calendars.fullLink'));
+      return;
+    }
+    upsertAccount({
+      id: uid(),
+      label: label.trim() || new URL(cleanUrl).hostname,
+      kind,
+      url: cleanUrl,
+      username: username.trim(),
+      password,
+      enabled: true,
+    });
+    setLabel('');
+    setUrl('');
+    setUsername('');
+    setPassword('');
+    setStatus(t('settings.calendars.davAdded'));
+  };
+
+  const syncAccount = async (acc: DavAccount) => {
+    setBusyId(acc.id);
+    setStatus(null);
+    try {
+      setStatus(await runDavAccountSync(acc));
+    } catch (e) {
+      setStatus(e instanceof Error && e.message ? e.message : t('events.unreachable'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <Group title={t('settings.calendars.davTitle')} note={t('settings.calendars.davNote')}>
+      <div className="set-card">
+        <Row label={t('settings.calendars.davEnable')} hint={t('settings.calendars.davEnableHint')}>
+          <Switch checked={state.enabled} onChange={setEnabled} label={t('settings.calendars.davEnable')} />
+        </Row>
+        {state.enabled && (
+          <>
+            {state.accounts.map((acc) => (
+              <Row key={acc.id} label={`${acc.label} (${acc.kind.toUpperCase()})`} hint={acc.url}>
+                <div className="row-actions">
+                  <button type="button" className="btn" disabled={busyId === acc.id} onClick={() => void syncAccount(acc)}>
+                    {busyId === acc.id ? t('waste.icsSubLoading') : t('settings.calendars.davSyncBtn')}
+                  </button>
+                  <button type="button" className="btn danger" aria-label={t('common.remove')} onClick={() => removeAccount(acc.id)}>
+                    ✕
+                  </button>
+                </div>
+              </Row>
+            ))}
+            <div className="add-box">
+              <div className="field-row">
+                <label className="field">
+                  <span>{t('settings.calendars.davKindLabel')}</span>
+                  <select value={kind} onChange={(e) => setKind(e.target.value as DavAccountKind)}>
+                    <option value="caldav">{t('settings.calendars.davKindCaldav')}</option>
+                    <option value="vtodo">{t('settings.calendars.davKindVtodo')}</option>
+                    <option value="carddav">{t('settings.calendars.davKindCarddav')}</option>
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{t('settings.calendars.nameOptional')}</span>
+                  <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nextcloud / iCloud" />
+                </label>
+              </div>
+              <label className="field">
+                <span>{t('settings.calendars.davUrlLabel')}</span>
+                <input
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://cloud.example.de/remote.php/dav/calendars/user/family/"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+              </label>
+              <div className="field-row">
+                <label className="field">
+                  <span>{t('settings.calendars.davUserLabel')}</span>
+                  <input value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="off" autoCorrect="off" />
+                </label>
+                <label className="field">
+                  <span>{t('settings.calendars.davPassLabel')}</span>
+                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                </label>
+              </div>
+              <div className="row-actions">
+                <button type="button" className="btn primary" disabled={!url.trim()} onClick={addAccount}>
+                  {t('common.add')}
+                </button>
+                {status && <span className="muted small">{status}</span>}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </Group>
   );
 }
 

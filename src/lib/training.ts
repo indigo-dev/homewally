@@ -44,6 +44,9 @@ export interface WorkoutLog {
   feeling?: WorkoutFeeling;
   memberId?: string;
   notes?: string;
+  /** Optional external integration provenance for idempotent deduplication (e.g. 'health_connect') */
+  source?: string;
+  externalId?: string;
   loggedAt: number;
 }
 
@@ -195,6 +198,8 @@ function sanitizeLog(v: unknown): WorkoutLog | null {
     feeling,
     memberId: typeof v.memberId === 'string' && v.memberId ? v.memberId : undefined,
     notes: typeof v.notes === 'string' && v.notes.trim() ? v.notes.trim() : undefined,
+    ...(typeof v.source === 'string' && v.source.trim() ? { source: v.source.trim() } : {}),
+    ...(typeof v.externalId === 'string' && v.externalId.trim() ? { externalId: v.externalId.trim() } : {}),
     loggedAt: typeof v.loggedAt === 'number' && Number.isFinite(v.loggedAt) ? v.loggedAt : Date.now(),
   };
 }
@@ -429,6 +434,96 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
     weightDelta30d,
     latestBodyFat,
     bodyFatDelta30d,
+  };
+}
+
+export interface HealthConnectWorkoutInput {
+  externalId?: string;
+  date: string;
+  title: string;
+  category: WorkoutCategory;
+  durationMin: number;
+  loggedAt?: number;
+}
+
+export interface HealthConnectWeightInput {
+  date: string;
+  kg: number;
+  bodyFatPct?: number;
+}
+
+export interface HealthConnectSyncPayload {
+  workouts?: HealthConnectWorkoutInput[];
+  weights?: HealthConnectWeightInput[];
+}
+
+/**
+ * Idempotently merges Android Health Connect workouts and weight/body-fat records into `TrainingState`.
+ * Deduplicates by `externalId` (or `date|title|durationMin`) so repeated syncs never create duplicates.
+ */
+export function mergeHealthConnectData(
+  state: TrainingState,
+  payload: HealthConnectSyncPayload,
+  memberId?: string,
+): { next: TrainingState; workoutsAdded: number; weightsUpdated: number } {
+  const existingExternalIds = new Set(state.logs.map((l) => l.externalId).filter((x): x is string => Boolean(x)));
+  const existingSignatures = new Set(
+    state.logs.map((l) => `${l.date}|${l.title.trim().toLowerCase()}|${l.durationMin}|${l.memberId ?? ''}`),
+  );
+
+  const addedLogs: WorkoutLog[] = [];
+  for (const w of payload.workouts ?? []) {
+    if (!YMD_RE.test(w.date) || !w.title.trim()) continue;
+    const extId = w.externalId?.trim() || undefined;
+    const cat: WorkoutCategory = CAT_SET.has(w.category) ? w.category : 'sport';
+    const dur = Math.max(1, Math.min(360, Math.round(w.durationMin || 30)));
+    const sig = `${w.date}|${w.title.trim().toLowerCase()}|${dur}|${memberId ?? ''}`;
+    if ((extId && existingExternalIds.has(extId)) || existingSignatures.has(sig)) continue;
+    if (extId) existingExternalIds.add(extId);
+    existingSignatures.add(sig);
+    addedLogs.push({
+      id: uid(),
+      date: w.date,
+      title: w.title.trim(),
+      category: cat,
+      durationMin: dur,
+      ...(memberId ? { memberId } : {}),
+      source: 'health_connect',
+      ...(extId ? { externalId: extId } : {}),
+      loggedAt: typeof w.loggedAt === 'number' && Number.isFinite(w.loggedAt) ? w.loggedAt : Date.now(),
+    });
+  }
+
+  let weights = [...state.weights];
+  let weightsUpdated = 0;
+  for (const w of payload.weights ?? []) {
+    if (!YMD_RE.test(w.date) || typeof w.kg !== 'number' || !Number.isFinite(w.kg)) continue;
+    const kg = Math.round(Math.max(20, Math.min(300, w.kg)) * 10) / 10;
+    const bodyFatPct =
+      typeof w.bodyFatPct === 'number' && Number.isFinite(w.bodyFatPct) && w.bodyFatPct >= 3 && w.bodyFatPct <= 65
+        ? Math.round(w.bodyFatPct * 10) / 10
+        : undefined;
+    const idx = weights.findIndex((e) => e.date === w.date && (e.memberId ?? '') === (memberId ?? ''));
+    if (idx >= 0) {
+      const cur = weights[idx];
+      if (cur.kg === kg && (bodyFatPct === undefined || cur.bodyFatPct === bodyFatPct)) continue;
+      weights[idx] = { ...cur, kg, ...(bodyFatPct !== undefined ? { bodyFatPct } : {}) };
+      weightsUpdated += 1;
+    } else {
+      weights.push({ date: w.date, kg, ...(bodyFatPct !== undefined ? { bodyFatPct } : {}), ...(memberId ? { memberId } : {}) });
+      weightsUpdated += 1;
+    }
+  }
+  weights = weights.sort((a, b) => a.date.localeCompare(b.date));
+
+  return {
+    next: {
+      ...state,
+      logs: [...state.logs, ...addedLogs],
+      weights,
+    },
+    workoutsAdded: addedLogs.length,
+    weightsUpdated,
   };
 }
 

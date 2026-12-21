@@ -21,6 +21,10 @@ export function capabilitiesFor(host: Platform) {
     nativeSpeech: android,
     nativeFilePicker: android,
     nativeContacts: android,
+    nativeCalendar: android,
+    nativePhotoFolder: android,
+    healthConnect: android,
+    nativeNotifications: android,
     nativeHttp: android || host === 'ios',
     wappNetwork: host === 'web',
   });

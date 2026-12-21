@@ -1,0 +1,197 @@
+import { t } from '../i18n';
+import { birthdays, type Birthday } from './birthdays';
+import { addDays, startOfDay } from './dates';
+import { medsStore, slotTimeOf, type Medication } from './meds';
+import { isRecord, persisted, usePersisted } from './persisted';
+import { remindersStore, type ReminderItem } from './reminders';
+import { isQuietTime, soundSettings, type SoundSettings } from './sounds';
+import { collectionsInRange, parseYmd, wasteSettingsStore, wasteStore, type WasteSettings, type WasteState } from './waste';
+
+export interface LocalNotificationSettings {
+  enabled: boolean;
+  reminders: boolean;
+  waste: boolean;
+  meds: boolean;
+  birthdays: boolean;
+}
+
+export interface ScheduledLocalNotification {
+  id: number;
+  title: string;
+  body: string;
+  triggerAtMs: number;
+}
+
+export function defaultLocalNotificationSettings(): LocalNotificationSettings {
+  return {
+    enabled: false,
+    reminders: true,
+    waste: true,
+    meds: true,
+    birthdays: true,
+  };
+}
+
+export function sanitizeLocalNotificationSettings(raw: unknown): LocalNotificationSettings {
+  const def = defaultLocalNotificationSettings();
+  if (!isRecord(raw)) return def;
+  return {
+    enabled: raw.enabled === true,
+    reminders: typeof raw.reminders === 'boolean' ? raw.reminders : def.reminders,
+    waste: typeof raw.waste === 'boolean' ? raw.waste : def.waste,
+    meds: typeof raw.meds === 'boolean' ? raw.meds : def.meds,
+    birthdays: typeof raw.birthdays === 'boolean' ? raw.birthdays : def.birthdays,
+  };
+}
+
+export const localNotificationSettingsStore = persisted<LocalNotificationSettings>(
+  'fc.localNotifications',
+  sanitizeLocalNotificationSettings,
+);
+
+export function useLocalNotificationSettings() {
+  const settings = usePersisted(localNotificationSettingsStore);
+  return {
+    settings,
+    update: (patch: Partial<LocalNotificationSettings>) =>
+      localNotificationSettingsStore.set((cur) => sanitizeLocalNotificationSettings({ ...cur, ...patch })),
+  };
+}
+
+function stableAlarmId(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 2_000_000_000) + 1;
+}
+
+function parseHm(hm: string, fallbackH = 9, fallbackM = 0): [number, number] {
+  const [h, m] = hm.split(':').map(Number);
+  return [Number.isFinite(h) ? h : fallbackH, Number.isFinite(m) ? m : fallbackM];
+}
+
+export interface NotificationPlannerInput {
+  settings: LocalNotificationSettings;
+  sounds: SoundSettings;
+  reminders: readonly ReminderItem[];
+  waste: WasteState;
+  wasteSettings: WasteSettings;
+  meds: readonly Medication[];
+  birthdays: readonly Birthday[];
+}
+
+/**
+ * Computes the next upcoming OS-local Android notifications across Reminders, Waste (evening before),
+ * Medications (daily slots) and Birthdays (09:00), respecting quiet hours and capping at 48 alarms.
+ */
+export function planUpcomingLocalNotifications(
+  input: NotificationPlannerInput,
+  now = new Date(),
+  horizonDays = 7,
+): ScheduledLocalNotification[] {
+  if (!input.settings.enabled) return [];
+
+  const nowMs = now.getTime();
+  const start = startOfDay(now);
+  const end = addDays(start, horizonDays + 1);
+  const endMs = end.getTime();
+  const out: ScheduledLocalNotification[] = [];
+
+  const push = (key: string, title: string, body: string, when: Date) => {
+    const ms = when.getTime();
+    if (ms <= nowMs || ms > endMs) return;
+    if (isQuietTime(input.sounds, when)) return;
+    out.push({ id: stableAlarmId(key), title, body, triggerAtMs: ms });
+  };
+
+  if (input.settings.reminders) {
+    for (const r of input.reminders) {
+      if (!r.active || !r.dueDate) continue;
+      const d = parseYmd(r.dueDate);
+      push(
+        `rem:${r.id}:${r.dueDate}`,
+        `🔔 ${r.title}`,
+        r.notes ?? t('titles.reminders'),
+        new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 0),
+      );
+    }
+  }
+
+  if (input.settings.waste && input.waste.bins.length > 0) {
+    const [hh, mm] = parseHm(input.wasteSettings.remindTime, 19, 0);
+    const cols = collectionsInRange(input.waste, { start, end: addDays(end, 1) });
+    const byDate = new Map<string, string[]>();
+    for (const c of cols) {
+      const list = byDate.get(c.date) ?? [];
+      list.push(c.bin.name);
+      byDate.set(c.date, list);
+    }
+    for (const [ymd, names] of byDate) {
+      const ev = addDays(parseYmd(ymd), -1);
+      push(
+        `waste:${ymd}`,
+        t('waste.eveningReminderTitle', { bins: names.join(', ') }),
+        t('titles.waste'),
+        new Date(ev.getFullYear(), ev.getMonth(), ev.getDate(), hh, mm),
+      );
+    }
+  }
+
+  if (input.settings.meds) {
+    for (let dayOffset = 0; dayOffset <= Math.min(horizonDays, 3); dayOffset++) {
+      const day = addDays(start, dayOffset);
+      const wd = day.getDay();
+      for (const med of input.meds) {
+        if (!med.active || med.schedule.kind !== 'daily') continue;
+        if (med.schedule.days?.length && !med.schedule.days.includes(wd)) continue;
+        for (const slot of med.schedule.slots) {
+          const [hh, mm] = parseHm(slotTimeOf(med, slot), 8, 0);
+          push(
+            `med:${med.id}:${dayOffset}:${slot}`,
+            `💊 ${med.name}`,
+            med.dosage,
+            new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm),
+          );
+        }
+      }
+    }
+  }
+
+  if (input.settings.birthdays) {
+    for (let dayOffset = 0; dayOffset <= horizonDays; dayOffset++) {
+      const day = addDays(start, dayOffset);
+      const month = day.getMonth() + 1;
+      const dom = day.getDate();
+      for (const b of input.birthdays) {
+        if (b.month === month && b.day === dom) {
+          push(
+            `bday:${b.id}:${day.getFullYear()}`,
+            `🎂 ${b.name}`,
+            t('birthdays.today'),
+            new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0),
+          );
+        }
+      }
+    }
+  }
+
+  return out.sort((a, b) => a.triggerAtMs - b.triggerAtMs).slice(0, 48);
+}
+
+/** Collects current stores and plans upcoming OS-local Android notifications. */
+export function buildCurrentLocalNotifications(now = new Date()): ScheduledLocalNotification[] {
+  return planUpcomingLocalNotifications(
+    {
+      settings: localNotificationSettingsStore.get(),
+      sounds: soundSettings.get(),
+      reminders: remindersStore.get().items,
+      waste: wasteStore.get(),
+      wasteSettings: wasteSettingsStore.get(),
+      meds: medsStore.get().medications,
+      birthdays: birthdays.get(),
+    },
+    now,
+  );
+}

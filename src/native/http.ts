@@ -11,6 +11,10 @@ interface RequestOptions {
   data?: Record<string, unknown>;
 }
 
+interface CustomRequestOptions extends Omit<RequestOptions, 'data'> {
+  data?: Record<string, unknown> | string;
+}
+
 /** Host transport only. Browser relay selection and service-specific errors stay with callers. */
 export async function nativeRequest(method: 'get' | 'post', options: RequestOptions): Promise<{ status: number; data: unknown }> {
   if (capabilities.nativeHttp) {
@@ -19,6 +23,23 @@ export async function nativeRequest(method: 'get' | 'post', options: RequestOpti
   }
   if (hasWindowsBridge()) {
     return windowsNativeRequest(method, options);
+  }
+  throw new Error('Native HTTP unavailable');
+}
+
+/** Arbitrary HTTP/WebDAV methods (PROPFIND, REPORT, PUT, DELETE) directly via CapacitorHttp on native hosts. */
+export async function nativeCustomRequest(method: string, options: CustomRequestOptions): Promise<{ status: number; data: unknown }> {
+  if (capabilities.nativeHttp) {
+    const { status, data } = await CapacitorHttp.request({
+      method: method.toUpperCase(),
+      url: options.url,
+      headers: options.headers,
+      data: options.data,
+      responseType: options.responseType,
+      connectTimeout: options.connectTimeout ?? 12_000,
+      readTimeout: options.readTimeout ?? 12_000,
+    });
+    return { status, data };
   }
   throw new Error('Native HTTP unavailable');
 }

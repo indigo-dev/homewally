@@ -24,7 +24,13 @@ import { requestTimetable } from './lib/timetableNav';
 import { EventReminders } from './components/EventReminders';
 import { LifeReminderBanner } from './reminders/LifeReminderBanner';
 import { useBatteryMonitor } from './lib/battery';
-import { isQuietTime, useSoundSettings } from './lib/sounds';
+import { isQuietTime, soundSettings, useSoundSettings } from './lib/sounds';
+import { buildCurrentLocalNotifications, localNotificationSettingsStore } from './lib/localNotifications';
+import { remindersStore } from './lib/reminders';
+import { wasteStore, wasteSettingsStore } from './lib/waste';
+import { medsStore } from './lib/meds';
+import { birthdays as birthdaysStore } from './lib/birthdays';
+import { syncAndroidLocalNotifications } from './native/notifications';
 import { useOnboardingOpen, useOnboardingRequest } from './lib/onboarding';
 import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
@@ -428,6 +434,33 @@ export function App() {
       }),
     [frameCfg.screensaverMin, overlayOpen, frame, canFrame],
   );
+
+  // Keep native Android OS-local notifications synchronized whenever relevant stores change
+  useEffect(() => {
+    if (!capabilities.nativeNotifications) return;
+    let timer = 0;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (!localNotificationSettingsStore.get().enabled) return;
+        void syncAndroidLocalNotifications(buildCurrentLocalNotifications());
+      }, 600);
+    };
+    schedule();
+    const unsubs = [
+      localNotificationSettingsStore.subscribe(schedule),
+      soundSettings.subscribe(schedule),
+      remindersStore.subscribe(schedule),
+      wasteStore.subscribe(schedule),
+      wasteSettingsStore.subscribe(schedule),
+      medsStore.subscribe(schedule),
+      birthdaysStore.subscribe(schedule),
+    ];
+    return () => {
+      window.clearTimeout(timer);
+      unsubs.forEach((u) => u());
+    };
+  }, []);
 
   // Android Share-Intent (ACTION_SEND): open Meal Plan recipe URL import when a link is shared to HomeWally
   useEffect(() => {

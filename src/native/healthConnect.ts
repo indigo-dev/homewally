@@ -1,0 +1,60 @@
+import { registerPlugin } from '@capacitor/core';
+import { isRecord, persisted, usePersisted } from '../lib/persisted';
+import { mergeHealthConnectData, trainingStore, type HealthConnectSyncPayload } from '../lib/training';
+import { capabilities } from './platform';
+
+interface HealthConnectBridgePlugin {
+  syncTraining(opts?: { days?: number }): Promise<HealthConnectSyncPayload>;
+}
+
+const HealthConnectBridge = registerPlugin<HealthConnectBridgePlugin>('HealthConnectBridge');
+
+/** Device-local Android Health Connect settings (never exported in backups or Family Sync). */
+export interface HealthConnectSettings {
+  enabled: boolean;
+  memberId?: string;
+  lastSyncedAt?: number;
+}
+
+function sanitizeHcSettings(raw: unknown): HealthConnectSettings {
+  if (!isRecord(raw)) return { enabled: false };
+  return {
+    enabled: raw.enabled === true,
+    ...(typeof raw.memberId === 'string' && raw.memberId ? { memberId: raw.memberId } : {}),
+    ...(typeof raw.lastSyncedAt === 'number' && Number.isFinite(raw.lastSyncedAt) ? { lastSyncedAt: raw.lastSyncedAt } : {}),
+  };
+}
+
+export const healthConnectStore = persisted<HealthConnectSettings>('fc.training.healthConnect', sanitizeHcSettings);
+
+export function useHealthConnectSettings() {
+  const state = usePersisted(healthConnectStore);
+  return {
+    state,
+    update: (patch: Partial<HealthConnectSettings>) => healthConnectStore.set((cur) => sanitizeHcSettings({ ...cur, ...patch })),
+  };
+}
+
+export type HealthConnectSyncResult =
+  | { ok: true; workoutsAdded: number; weightsUpdated: number }
+  | { ok: false; reason: 'unsupported' | 'requires_android_14' | 'denied' | 'error' };
+
+/** Reads recent workouts & weight readings from Android Health Connect and merges them into trainingStore. */
+export async function syncHealthConnectTraining(days = 30): Promise<HealthConnectSyncResult> {
+  if (!capabilities.healthConnect) return { ok: false, reason: 'unsupported' };
+  const cfg = healthConnectStore.get();
+  try {
+    const payload = await HealthConnectBridge.syncTraining({ days });
+    const merged = mergeHealthConnectData(trainingStore.get(), payload, cfg.memberId);
+    if (merged.workoutsAdded > 0 || merged.weightsUpdated > 0) {
+      trainingStore.set(merged.next);
+    }
+    healthConnectStore.set((cur) => ({ ...cur, lastSyncedAt: Date.now() }));
+    return { ok: true, workoutsAdded: merged.workoutsAdded, weightsUpdated: merged.weightsUpdated };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.toLowerCase() : '';
+    if (msg.includes('requires_android_14')) return { ok: false, reason: 'requires_android_14' };
+    if (msg.includes('denied') || msg.includes('permission')) return { ok: false, reason: 'denied' };
+    return { ok: false, reason: 'error' };
+  }
+}

@@ -34,7 +34,8 @@ The app speaks German and English (Settings → Device, or the device language).
 | **Voice control (Gemini / OpenAI) & TTS** | Native Android TTS + optional offline **“OK Wally”** wake word | Web Audio / provider audio (no offline wake word) |
 | **Home-screen launcher, Apps drawer, battery monitor & screen power saving** | Included | Not available (Android OS only) |
 | **Backup & file picker** | Native Android folder/cloud document picker | Browser save dialog or download |
-| **Planned native OS bridges** (`CalendarContract`, `ContactsContract`, Health Connect, local photo folders, OS notifications) | Planned ([specs/integrations.md](specs/integrations.md)) | Android only (synced data still shows via Family sync) |
+| **Native OS bridges** (`CalendarContract`, `ContactsContract`, Health Connect, local photo folders, offline OS notifications) | Included (Android-native) | Android only (synced data still shows via Family sync) |
+| **Open standards & self-hosted** (CalDAV/CardDAV, Nextcloud/WebDAV photo folders, vCard, Study/School ICS, BBK/NINA alerts, BMP scan, OpenFoodFacts barcode) | Direct out of the box (incl. local LAN) | Available (browser CORS limits apply to DAV/remote pages without proxy) |
 
 ## What's inside
 

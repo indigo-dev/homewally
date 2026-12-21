@@ -8,6 +8,7 @@ import {
   expandTrainingEvents,
   isBasicTrainingFeature,
   isTrainingFeatureEnabled,
+  mergeHealthConnectData,
   pruneTrainingMember,
   sanitizeTrainingSettings,
   trainingSettingsStore,
@@ -107,5 +108,26 @@ describe('training calendar expansion & member pruning', () => {
     pruneTrainingMember('m-del');
     expect(trainingStore.get().plan[0].memberId).toBeUndefined();
     expect(trainingStore.get().weights).toHaveLength(0);
+  });
+
+  it('merges Android Health Connect workouts and weights idempotently with deduplication', () => {
+    const payload = {
+      workouts: [
+        { externalId: 'hc-1', date: '2026-06-15', title: 'Morning Run', category: 'cardio' as const, durationMin: 35, loggedAt: 100 },
+        { externalId: 'hc-2', date: '2026-06-16', title: 'Kraft', category: 'strength' as const, durationMin: 50, loggedAt: 200 },
+      ],
+      weights: [{ date: '2026-06-15', kg: 76.4, bodyFatPct: 18.2 }],
+    };
+
+    const first = mergeHealthConnectData(defaultTrainingState(), payload, 'm1');
+    expect(first.workoutsAdded).toBe(2);
+    expect(first.weightsUpdated).toBe(1);
+    expect(first.next.logs[0]).toMatchObject({ source: 'health_connect', externalId: 'hc-1', memberId: 'm1' });
+    expect(first.next.weights[0]).toEqual({ date: '2026-06-15', kg: 76.4, bodyFatPct: 18.2, memberId: 'm1' });
+
+    const second = mergeHealthConnectData(first.next, payload, 'm1');
+    expect(second.workoutsAdded).toBe(0);
+    expect(second.weightsUpdated).toBe(0);
+    expect(second.next.logs).toHaveLength(2);
   });
 });

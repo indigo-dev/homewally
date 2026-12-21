@@ -51,14 +51,14 @@ Keine OAuth-Flows, keine proprietären API-Keys, minimaler Wartungsaufwand:
 ### Welle 2 · Die großen Ökosystem-Brücken
 Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:
 
-- [ ] **2.1 · Zwei-Wege-Kalender, Aufgaben & Kontakte (`calendar`, `todos`, `birthdays`):**
+- [x] **2.1 · Zwei-Wege-Kalender, Aufgaben & Kontakte (`calendar`, `todos`, `birthdays`):**
   - **2.1a · Android `CalendarContract` (Two-Way):** Direktes Lesen und Schreiben in alle am Android-Gerät synchronisierten Systemkalender (Google Calendar, Outlook, DAVx⁵/Nextcloud) – ohne OAuth, ohne Client-Secrets und ohne Google-CASA-Audit.
   - **2.1b · Direkter CalDAV- & CardDAV-Client:** Unterstützung offener Server (Nextcloud, Apple iCloud per App-Passwort, Posteo, Mailbox.org, Radicale) für Kalender, `VTODO`-Aufgaben und Kontakte (Android direkt inkl. lokalem LAN; PWA nur mit CORS/eigenem Worker).
-- [ ] **2.3 · Automatische Foto-Alben für den Bilderrahmen (`frame`):**
+- [x] **2.3 · Automatische Foto-Alben für den Bilderrahmen (`frame`):**
   - **2.3a · Lokaler Android-Geräteordner (`MediaStore` / SAF):** Automatischer Abgleich eines gewählten Ordners auf dem Gerät (100 % offline, kompatibel mit Syncthing, Nextcloud-App, FolderSync).
   - **2.3c · Nextcloud / WebDAV-Ordner:** Direktes Laden von Familienalben aus einem Nextcloud-/NAS-Ordner.
-- [ ] **2.4 · Android Health Connect (`training`):** Zentrales Auslesen von Workouts (`ExerciseSessionRecord`), Gewicht (`WeightRecord`) und Körperfett (`BodyFatRecord`) aus Android Health Connect (deckt Garmin, Samsung Health, Google Fit, Fitbit, Polar, Strava, Withings- & Renpho-Waagen über eine API ab). Auf dem Android-Smartphone eingelesen → über den bestehenden Family-Sync (`training` in `SYNC_DOMAINS`) automatisch am Wand-Tablet sichtbar. *Vor Play-Store-Rollout ist die verpflichtende Health-Connect-Deklaration in der Play Console einzureichen.*
-- [ ] **2.6 · Native Android-Benachrichtigungen (`reminders`, `waste`, `meds`, `birthdays`):** OS-lokale Android-Systembenachrichtigungen (`AlarmManager` / Hintergrund-Planung) direkt aus HomeWally – komplett ohne externe Push-Dienste.
+- [x] **2.4 · Android Health Connect (`training`):** Zentrales Auslesen von Workouts (`ExerciseSessionRecord`), Gewicht (`WeightRecord`) und Körperfett (`BodyFatRecord`) aus Android Health Connect (deckt Garmin, Samsung Health, Google Fit, Fitbit, Polar, Strava, Withings- & Renpho-Waagen über eine API ab). Auf dem Android-Smartphone eingelesen → über den bestehenden Family-Sync (`training` in `SYNC_DOMAINS`) automatisch am Wand-Tablet sichtbar. *Vor Play-Store-Rollout ist die verpflichtende Health-Connect-Deklaration in der Play Console einzureichen.*
+- [x] **2.6 · Native Android-Benachrichtigungen (`reminders`, `waste`, `meds`, `birthdays`):** OS-lokale Android-Systembenachrichtigungen (`AlarmManager` / Hintergrund-Planung) direkt aus HomeWally – komplett ohne externe Push-Dienste.
 
 ### Welle 3 · Selektive Spezial-Integration
 - [ ] **3.4 · WebUntis (`timetable`):** Stundenplan sowie **Vertretungsplan / Stundenausfall** morgens auf dem Wand-Tablet. Wird wegen uneinheitlicher Schul-Konfigurationen (Passwort, App-Secret/QR, SSO) mit klarem Beta- und Funktionshinweis ausgeliefert.
