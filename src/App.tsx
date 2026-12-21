@@ -19,6 +19,7 @@ import { GlyphIcon } from './components/Icon';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { VoiceButton } from './voice/VoiceButton';
 import { requestCalendar } from './lib/calendarNav';
+import { requestMealImportUrl } from './lib/mealsNav';
 import { requestTimetable } from './lib/timetableNav';
 import { EventReminders } from './components/EventReminders';
 import { LifeReminderBanner } from './reminders/LifeReminderBanner';
@@ -29,7 +30,7 @@ import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } fro
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
 import { startBootDismiss } from './lib/boot';
 import { capabilities } from './native/platform';
-import { onAndroidBack, onAndroidHome, setSystemBars } from './native/launcher';
+import { consumeSharedUrl, onAndroidBack, onAndroidHome, onSharedUrl, setSystemBars } from './native/launcher';
 import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen } from './native/wakeword';
 import { DEFAULT_CONCEPT_ACCENT, DEFAULT_MINIMUM_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
 import { t, useLanguage } from './i18n';
@@ -427,6 +428,25 @@ export function App() {
       }),
     [frameCfg.screensaverMin, overlayOpen, frame, canFrame],
   );
+
+  // Android Share-Intent (ACTION_SEND): open Meal Plan recipe URL import when a link is shared to HomeWally
+  useEffect(() => {
+    const handleShared = () => {
+      void consumeSharedUrl().then((url) => {
+        if (!url) return;
+        if (!isAnyModuleEnabled('meals', settings.schoolEnabled, games.enabled, miniApps)) return;
+        if (asleep) wakeUp();
+        lastInteraction.current = Date.now();
+        if (frame) setFrame(null);
+        if (wappStoreOpen) setWappStoreOpen(false);
+        if (settingsOpen) setSettingsOpen(false);
+        requestMealImportUrl(url);
+        goModule('meals');
+      });
+    };
+    handleShared();
+    return onSharedUrl(handleShared);
+  }, [asleep, wakeUp, frame, wappStoreOpen, settingsOpen, settings.schoolEnabled, games.enabled, miniApps, goModule]);
 
   // Android Home button (only fires when already in HomeWally): close overlays and return to the overview
   useEffect(

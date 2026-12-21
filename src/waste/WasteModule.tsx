@@ -8,13 +8,16 @@ import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import {
+  WASTE_ICS_SYNC_INTERVAL_MS,
   WASTE_PRESETS,
   collectionsInRange,
   moveWaste,
   newWasteBin,
   nextCollectionForBin,
   parseYmd,
+  planWasteImport,
   previewWasteImport,
+  syncWasteFromIcs,
   useWaste,
   useWasteSettings,
   wasteBinBodyColor,
@@ -27,12 +30,13 @@ import {
   type WasteImportRow,
   type WasteMove,
 } from '../lib/waste';
+import { fetchIcs, proxyOf } from '../lib/events';
 import { onWasteRequest, type WasteDestination } from '../lib/wasteNav';
 import { useStore } from '../store';
 import { WasteBinSvg } from './WasteBinSvg';
 import { WasteEditor } from './WasteEditor';
 import { WasteCarousel, WasteList } from './WasteCarousel';
-import { ImportDialog, ShiftDialog, WasteDialog, scheduleSummary } from './WasteDialogs';
+import { IcsSubscriptionDialog, ImportDialog, ShiftDialog, WasteDialog, scheduleSummary } from './WasteDialogs';
 import './waste.css';
 
 const QUICK_SET: WasteBinKind[] = ['residual', 'paper', 'plastic', 'bio'];
@@ -41,16 +45,26 @@ type Panel =
   | 'bins'
   | 'list'
   | 'import'
+  | 'icsUrl'
   | 'choose'
   | { bin: WasteBin; isNew: boolean }
   | { shift: WasteCollection }
-  | { rows: WasteImportRow[] }
+  | { rows: WasteImportRow[]; subscribeUrl?: string }
   | null;
+
+function formatIcsHost(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
 
 export function WasteModule() {
   const { state, bins, upsertBin, removeBin, toggleActive, togglePutOut, addQuickSet } = useWaste();
-  const { settings } = useWasteSettings();
-  const { memberById } = useStore();
+  const { settings, update: updateSettings } = useWasteSettings();
+  const { config, memberById } = useStore();
+  const proxy = useMemo(() => proxyOf(config.settings), [config.settings]);
   const today = useToday();
   const todayKey = dayKey(today);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -58,8 +72,10 @@ export function WasteModule() {
   const [monthOffset, setMonthOffset] = useState(0);
   const [selected, setSelected] = useState('');
   const [panel, setPanel] = useState<Panel>(null);
+  const [syncingIcs, setSyncingIcs] = useState(false);
   const [notice, setNotice] = useState<{ message: string; undo?: WasteMove; error?: boolean } | null>(null);
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
+  const bgSyncDoneRef = useRef<string | null>(null);
   const days = useMemo(() => wasteDays(state, today), [state, today]);
   const index = Math.max(
     0,
@@ -90,6 +106,64 @@ export function WasteModule() {
     const timer = setTimeout(() => setNotice(null), notice.undo ? 7000 : 3600);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  // Quiet background sync for a configured municipal ICS subscription (at most every 12 hours).
+  useEffect(() => {
+    const url = settings.icsUrl;
+    if (!url || bgSyncDoneRef.current === url) return;
+    if (settings.icsLastSyncedAt && Date.now() - settings.icsLastSyncedAt < WASTE_ICS_SYNC_INTERVAL_MS) return;
+    bgSyncDoneRef.current = url;
+    let cancelled = false;
+    fetchIcs(proxy, url, false)
+      .then((text) => {
+        if (cancelled) return;
+        const res = syncWasteFromIcs(text, wasteStore.get(), today);
+        updateSettings({ icsLastSyncedAt: Date.now() });
+        if (res.applied && res.datesImported > 0) {
+          setNotice({
+            message: t('waste.icsSubUpdated', {
+              dates: t('waste.datesCount', { n: res.datesImported }),
+              bins: t('waste.binCount', { n: res.binsUpdated }),
+            }),
+          });
+        }
+      })
+      .catch(() => {
+        /* Offline or proxy unavailable: keep existing local dates silently */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [proxy, settings.icsLastSyncedAt, settings.icsUrl, today, updateSettings]);
+
+  const refreshIcsSubscription = async () => {
+    const url = settings.icsUrl;
+    if (!url || syncingIcs) return;
+    setSyncingIcs(true);
+    try {
+      const text = await fetchIcs(proxy, url, true);
+      const res = syncWasteFromIcs(text, wasteStore.get(), today);
+      updateSettings({ icsLastSyncedAt: Date.now() });
+      if (res.applied && res.datesImported > 0) {
+        setNotice({
+          message: t('waste.icsSubUpdated', {
+            dates: t('waste.datesCount', { n: res.datesImported }),
+            bins: t('waste.binCount', { n: res.binsUpdated }),
+          }),
+        });
+        playSound('eventSaved');
+        haptic('tap');
+      } else if (res.needsReview && res.rows.length > 0) {
+        setPanel({ rows: res.rows, subscribeUrl: url });
+      } else {
+        setNotice({ message: t('waste.icsSubUpToDate') });
+      }
+    } catch (e) {
+      setNotice({ message: e instanceof Error && e.message ? e.message : t('waste.icsError'), error: true });
+    } finally {
+      setSyncingIcs(false);
+    }
+  };
   useEffect(
     () =>
       onWasteRequest((view: WasteDestination) => {
@@ -229,6 +303,9 @@ export function WasteModule() {
               <button type="button" className="btn" onClick={openFile}>
                 {t('waste.importIcsBtn')}
               </button>
+              <button type="button" className="btn" onClick={() => setPanel('icsUrl')}>
+                {t('waste.icsSubBtn')}
+              </button>
             </div>
           </div>
         </div>
@@ -342,11 +419,45 @@ export function WasteModule() {
           state={state}
           close={bins.length ? manage : close}
           done={(message) => {
+            if (panel.subscribeUrl) {
+              updateSettings({ icsUrl: panel.subscribeUrl, icsLastSyncedAt: Date.now() });
+              bgSyncDoneRef.current = panel.subscribeUrl;
+            }
             close();
             setSelected('');
             setTab('upcoming');
             setNotice({ message });
             playSound('eventSaved');
+            haptic('tap');
+          }}
+        />
+      )}
+      {panel === 'icsUrl' && (
+        <IcsSubscriptionDialog
+          currentUrl={settings.icsUrl}
+          proxy={proxy}
+          bins={bins}
+          today={today}
+          back={bins.length > 0}
+          close={bins.length ? manage : close}
+          onLoaded={(url, rows) => {
+            const plan = planWasteImport(state, rows);
+            if (!plan.blocked && plan.datesImported === 0) {
+              updateSettings({ icsUrl: url, icsLastSyncedAt: Date.now() });
+              bgSyncDoneRef.current = url;
+              setPanel(bins.length ? 'bins' : null);
+              setNotice({ message: t('waste.icsSubSaved') });
+              playSound('eventSaved');
+              haptic('tap');
+            } else {
+              setPanel({ rows, subscribeUrl: url });
+            }
+          }}
+          onDisconnect={() => {
+            updateSettings({ icsUrl: undefined, icsLastSyncedAt: undefined });
+            bgSyncDoneRef.current = null;
+            setPanel(bins.length ? 'bins' : null);
+            setNotice({ message: t('waste.icsSubDisconnected') });
             haptic('tap');
           }}
         />
@@ -357,6 +468,9 @@ export function WasteModule() {
             <button className="btn" type="button" onClick={openFile}>
               {t('waste.importIcsBtn')}
             </button>
+            <button className="btn" type="button" onClick={() => setPanel('icsUrl')}>
+              {t('waste.icsSubBtn')}
+            </button>
             {panel === 'bins' && (
               <button className="btn primary" type="button" onClick={add}>
                 {t('waste.addBtn')}
@@ -365,6 +479,30 @@ export function WasteModule() {
           </div>
           {panel === 'bins' ? (
             <div className="event-editor-body">
+              {settings.icsUrl && (
+                <div className="waste-ics-banner">
+                  <div className="waste-ics-meta">
+                    <strong>{t('waste.icsSubActive', { host: formatIcsHost(settings.icsUrl) })}</strong>
+                    {settings.icsLastSyncedAt && (
+                      <span className="muted small">
+                        {t('waste.icsSubLastSync', {
+                          time: fmt(new Date(settings.icsLastSyncedAt), {
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          }),
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="waste-ics-acts">
+                    <button type="button" className="btn small" disabled={syncingIcs} onClick={() => void refreshIcsSubscription()}>
+                      {syncingIcs ? t('waste.icsSubLoading') : t('waste.icsSubRefresh')}
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="waste-bins-grid">
                 {bins.map((bin, i) => {
                   const next = binNext[i];

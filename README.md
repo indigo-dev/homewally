@@ -14,10 +14,27 @@ Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#
 Your shared living wall calendar: a digital family hub for a tablet on the wall. It runs entirely in the browser, with
 no sign-in and no server of your own. Website: <https://indigo-dev.github.io/homewally/>
 
-The same code also ships as the Android app and home-screen launcher **HomeWally** (see [Android app](#android-app)).
+The same code also ships as the Android app and home-screen launcher **HomeWally** (see [Android app](#android-app) and [Android vs. PWA feature overview](#android-vs-pwa-feature-overview)).
 The app speaks German and English (Settings → Device, or the device language).
 
 <img width="1501" height="892" alt="image" src="https://github.com/user-attachments/assets/bc3116d1-fa53-48ef-b988-11b33ce20410" />
+
+## Android vs. PWA feature overview
+
+**Android is HomeWally's full-feature edition.** The installable Web/PWA version shares the same UI, Wapps and optional family sync, but browser security limits (CORS and missing OS APIs) mean some integrations are slimmed down in the browser or require self-hosted extras such as your own free [Cloudflare Worker](#proxy-cloudflare-worker-one-time-free). See [optional integrations](specs/integrations.md) for the full integration roadmap.
+
+| Area / feature | Android app (full-feature) | Web / PWA |
+|---|---|---|
+| **Core & all 23 built-in Wapps** (standalone & offline) | Included | Included |
+| **Family sync** (own private Firebase Spark project) | Included | Included (HTTPS builds) |
+| **Subscribed calendars (ICS) & live waste ICS** | Direct out of the box (no proxy) | Requires your own [Cloudflare Worker](#proxy-cloudflare-worker-one-time-free) (local `.ics` file import works without it) |
+| **Recipe URL import (`Schema.org` / JSON-LD)** | Direct out of the box | Copy-paste HTML/JSON-LD or direct fetch when CORS allows |
+| **Splid expenses (read-only)** | Direct (with native build credentials) | Requires your own [Cloudflare Worker](#splid-configuration) |
+| **Weather, holidays, transit & route map** | Direct | Direct (optional TomTom / Google Routes key stays local) |
+| **Voice control (Gemini / OpenAI) & TTS** | Native Android TTS + optional offline **“OK Wally”** wake word | Web Audio / provider audio (no offline wake word) |
+| **Home-screen launcher, Apps drawer, battery monitor & screen power saving** | Included | Not available (Android OS only) |
+| **Backup & file picker** | Native Android folder/cloud document picker | Browser save dialog or download |
+| **Planned native OS bridges** (`CalendarContract`, `ContactsContract`, Health Connect, local photo folders, OS notifications) | Planned ([specs/integrations.md](specs/integrations.md)) | Android only (synced data still shows via Family sync) |
 
 ## What's inside
 

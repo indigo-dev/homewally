@@ -33,13 +33,13 @@ Analog zu [`src/modules/calendarProviders.ts`](../src/modules/calendarProviders.
 ## 3. Abgestimmter Umsetzungsplan
 
 ### Vorab · Transparenz & Dokumentation
-- [ ] **0.1 · `README.md` Feature-Übersicht (Android vs. PWA):** Transparente Vergleichsmatrix aller Kernfunktionen und Integrationen (Android Full-Feature out-of-the-box vs. PWA ggf. abgespeckt / mit eigenem Cloudflare Worker).
+- [x] **0.1 · `README.md` Feature-Übersicht (Android vs. PWA):** Transparente Vergleichsmatrix aller Kernfunktionen und Integrationen (Android Full-Feature out-of-the-box vs. PWA ggf. abgespeckt / mit eigenem Cloudflare Worker).
 
 ### Welle 1 · Zero-Maintenance Quick Wins
 Keine OAuth-Flows, keine proprietären API-Keys, minimaler Wartungsaufwand:
 
-- [ ] **1.1 · Rezept-URL-Import (`meals`):** `Schema.org`/JSON-LD-Parser für Rezept-Websites (Titel, Zutaten, Portionen, Schritte). Unter Android direkt via `nativeRequest` + optional Android Share-Intent (`ACTION_SEND`, „Teilen → HomeWally“); in der PWA via Copy-Paste / optional eigenem Worker.
-- [ ] **1.2 · Müllkalender Live-ICS-Abo (`waste`):** Kommunale ICS-Abo-URL zusätzlich zum bestehenden `.ics`-Datei-Upload über die vorhandene ICS-Fetch-/Worker-Pipeline ([`src/lib/events.ts`](../src/lib/events.ts)) und `importWasteFromIcs` ([`src/lib/waste.ts`](../src/lib/waste.ts)).
+- [x] **1.1 · Rezept-URL-Import (`meals`):** `Schema.org`/JSON-LD-Parser für Rezept-Websites (Titel, Zutaten, Portionen, Schritte). Unter Android direkt via `nativeRequest` + optional Android Share-Intent (`ACTION_SEND`, „Teilen → HomeWally“); in der PWA via Copy-Paste / optional eigenem Worker.
+- [x] **1.2 · Müllkalender Live-ICS-Abo (`waste`):** Kommunale ICS-Abo-URL zusätzlich zum bestehenden `.ics`-Datei-Upload über die vorhandene ICS-Fetch-/Worker-Pipeline ([`src/lib/events.ts`](../src/lib/events.ts)) und `importWasteFromIcs` ([`src/lib/waste.ts`](../src/lib/waste.ts)).
 - [ ] **1.3 · Geburtstage-Import (`birthdays`):**
   - **1.3a:** Lokaler vCard-Datei-Import (`.vcf`) in Android & PWA.
   - **1.3b:** Direkter Import/Abgleich aus dem Android-Adressbuch via `ContactsContract` (Android-exklusiv, opt-in Laufzeitberechtigung).

@@ -81,6 +81,14 @@ public class AppLauncherPlugin extends Plugin {
         call.resolve(result);
     }
 
+    @PluginMethod
+    public void consumeSharedUrl(PluginCall call) {
+        JSObject result = new JSObject();
+        String url = MainActivity.consumePendingSharedUrl();
+        if (url != null) result.put("url", url);
+        call.resolve(result);
+    }
+
     @Override
     public void load() {
         // tell the web app when apps are installed or removed, so its list stays current

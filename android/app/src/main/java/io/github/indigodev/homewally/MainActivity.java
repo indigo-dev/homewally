@@ -33,17 +33,25 @@ public class MainActivity extends BridgeActivity {
     private static long lastRenderRecoveryMs = 0L;
     private static int rapidRecoveryCount = 0;
     private static volatile boolean pendingAssistLaunch = false;
+    private static volatile String pendingSharedUrl = null;
 
     private boolean isResumed = false;
     private boolean inForeground = false;
     private long pausedAtMs = 0L;
     private boolean pendingHomeEvent = false;
     private boolean pendingAssistEvent = false;
+    private boolean pendingShareEvent = false;
     private boolean renderRecoveryScheduled = false;
 
     static boolean consumePendingAssistLaunch() {
         boolean value = pendingAssistLaunch;
         pendingAssistLaunch = false;
+        return value;
+    }
+
+    static String consumePendingSharedUrl() {
+        String value = pendingSharedUrl;
+        pendingSharedUrl = null;
         return value;
     }
 
@@ -72,6 +80,10 @@ public class MainActivity extends BridgeActivity {
         applyWakeIntent(getIntent());
         if (isAssistIntent(getIntent())) {
             pendingAssistLaunch = true;
+        }
+        String sharedUrl = extractSharedUrl(getIntent());
+        if (sharedUrl != null) {
+            pendingSharedUrl = sharedUrl;
         }
 
         // Prevent Android's floating text-selection toolbar from popping up on long-press of app tiles,
@@ -162,6 +174,10 @@ public class MainActivity extends BridgeActivity {
             pendingAssistEvent = false;
             dispatchAssistEvent();
         }
+        if (pendingShareEvent) {
+            pendingShareEvent = false;
+            dispatchShareEvent();
+        }
     }
 
     @Override
@@ -200,6 +216,16 @@ public class MainActivity extends BridgeActivity {
                 dispatchAssistEvent();
             } else {
                 pendingAssistEvent = true;
+            }
+            return;
+        }
+        String sharedUrl = extractSharedUrl(intent);
+        if (sharedUrl != null) {
+            pendingSharedUrl = sharedUrl;
+            if (isResumed) {
+                dispatchShareEvent();
+            } else {
+                pendingShareEvent = true;
             }
             return;
         }
@@ -248,6 +274,31 @@ public class MainActivity extends BridgeActivity {
             });
         } else {
             getBridge().triggerWindowJSEvent("homewallyassist");
+        }
+    }
+
+    private static String extractSharedUrl(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return null;
+        CharSequence extra = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if (extra == null) return null;
+        String text = extra.toString();
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("https?://[^\\s<>\"'`]+", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
+        if (!matcher.find()) return null;
+        String url = matcher.group().replaceAll("[),.;!?]+$", "");
+        return url.isEmpty() ? null : url;
+    }
+
+    private void dispatchShareEvent() {
+        if (getBridge() == null) return;
+        WebView webView = getBridge().getWebView();
+        if (webView != null) {
+            webView.post(() -> {
+                if (getBridge() != null && !isFinishing() && !isDestroyed()) {
+                    getBridge().triggerWindowJSEvent("homewallyshare");
+                }
+            });
+        } else {
+            getBridge().triggerWindowJSEvent("homewallyshare");
         }
     }
 

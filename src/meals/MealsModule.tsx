@@ -18,12 +18,14 @@ import {
   type MealSlot,
 } from '../lib/meals';
 import { MEAL_TAGS, recipeTotalMin, type MealTag, type Recipe } from '../lib/mealsCatalog';
+import { onMealImportUrl } from '../lib/mealsNav';
 import { playSound } from '../lib/sounds';
 import { shoppingSinkSaved, addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import { MealSlotPicker } from './MealSlotPicker';
 import { RecipeDetailModal } from './RecipeDetailModal';
 import { RecipeEditor } from './RecipeEditor';
+import { RecipeImportDialog } from './RecipeImportDialog';
 import './meals.css';
 
 type MealsTab = 'week' | 'recipes';
@@ -44,6 +46,7 @@ export function MealsModule() {
   const [picking, setPicking] = useState<{ ymd: string; slot: MealSlot } | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ recipe: Recipe; isNew: boolean } | null>(null);
+  const [importing, setImporting] = useState<{ url?: string; autoLoad?: boolean } | null>(null);
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState<MealTag | 'all' | 'fav' | 'mine'>('all');
   const [toast, setToast] = useState<string | null>(null);
@@ -53,6 +56,15 @@ export function MealsModule() {
     const id = window.setTimeout(() => setToast(null), 3400);
     return () => window.clearTimeout(id);
   }, [toast]);
+
+  useEffect(
+    () =>
+      onMealImportUrl((url) => {
+        setTab('recipes');
+        setImporting({ url, autoLoad: true });
+      }),
+    [setTab],
+  );
 
   const recipes = useMemo(() => allRecipes(state, lang), [state, lang]);
   const recipeById = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
@@ -357,7 +369,18 @@ export function MealsModule() {
             >
               🎲 {t('meals.fillWeekBtn')}
             </button>
-          ) : undefined
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                haptic('tap');
+                setImporting({});
+              }}
+            >
+              🔗 {t('meals.importUrlBtn')}
+            </button>
+          )
         }
         primary={
           tab === 'week'
@@ -737,6 +760,19 @@ export function MealsModule() {
                 }
           }
           onClose={() => setViewingId(null)}
+        />
+      )}
+
+      {importing && (
+        <RecipeImportDialog
+          initialUrl={importing.url}
+          autoLoad={importing.autoLoad}
+          onImported={(recipe) => {
+            setImporting(null);
+            setEditing({ recipe, isNew: true });
+            haptic('tap');
+          }}
+          onClose={() => setImporting(null)}
         />
       )}
 

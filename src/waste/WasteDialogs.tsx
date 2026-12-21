@@ -2,12 +2,16 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, useModalClose } from '../components/Modal';
 import { t } from '../i18n';
 import { addDays, dayKey, fmt } from '../lib/dates';
+import { fetchIcs, type Proxy } from '../lib/events';
+import { capabilities } from '../native/platform';
 import {
   WASTE_KINDS,
   applyWasteImport,
   moveWaste,
+  normalizeWasteIcsUrl,
   parseYmd,
   planWasteImport,
+  previewWasteImport,
   type WasteBin,
   type WasteCollection,
   type WasteImportRow,
@@ -194,6 +198,93 @@ export function ImportDialog({
           }}
         >
           {t('waste.importIcsBtn')}
+        </button>
+      </div>
+    </WasteDialog>
+  );
+}
+
+export function IcsSubscriptionDialog({
+  currentUrl,
+  proxy,
+  bins,
+  today,
+  back,
+  close,
+  onLoaded,
+  onDisconnect,
+}: {
+  currentUrl?: string;
+  proxy: Proxy;
+  bins: WasteBin[];
+  today: Date;
+  back: boolean;
+  close: () => void;
+  onLoaded: (url: string, rows: WasteImportRow[]) => void;
+  onDisconnect: () => void;
+}) {
+  const [urlInput, setUrlInput] = useState(currentUrl ?? '');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const normalized = normalizeWasteIcsUrl(urlInput);
+
+  const loadFeed = async () => {
+    if (!normalized || loading) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const text = await fetchIcs(proxy, normalized, true);
+      const rows = previewWasteImport(text, bins, today);
+      if (!rows.length) {
+        setError(t('waste.icsEmpty'));
+        return;
+      }
+      onLoaded(normalized, rows);
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : t('waste.icsError'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <WasteDialog title={t('waste.icsSubTitle')} close={close} back={back}>
+      <div className="event-editor-body">
+        <p className="muted small">{t(capabilities.nativeHttp ? 'waste.icsSubHintNative' : 'waste.icsSubHintWeb')}</p>
+        {!capabilities.nativeHttp && !proxy.url.trim() && <p className="muted small">{t('waste.icsSubNoProxy')}</p>}
+        <label className="event-field">
+          <span>{t('waste.icsSubUrlLabel')}</span>
+          <input
+            type="url"
+            value={urlInput}
+            onChange={(e) => {
+              setUrlInput(e.target.value);
+              if (error) setError(null);
+            }}
+            placeholder={t('waste.icsSubUrlPlaceholder')}
+            autoFocus
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void loadFeed();
+              }
+            }}
+          />
+        </label>
+        {error && (
+          <p className="waste-ics-err" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="event-editor-foot">
+        {currentUrl && (
+          <button type="button" className="btn" disabled={loading} onClick={onDisconnect}>
+            {t('waste.icsSubDisconnect')}
+          </button>
+        )}
+        <button type="button" className="btn primary" disabled={!normalized || loading} onClick={() => void loadFeed()}>
+          {loading ? t('waste.icsSubLoading') : t('waste.icsSubLoadBtn')}
         </button>
       </div>
     </WasteDialog>

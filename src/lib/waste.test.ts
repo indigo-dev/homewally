@@ -10,6 +10,8 @@ import {
   planWasteImport,
   canMarkWaste,
   moveWaste,
+  normalizeWasteIcsUrl,
+  syncWasteFromIcs,
   wasteDays,
   wasteStatus,
   pruneWasteMember,
@@ -394,5 +396,88 @@ describe('waste calendar expansion & member pruning', () => {
     expect(sanitized.bins[0].bodyColor).toBeUndefined();
     expect(sanitized.bins[1].binStyle).toBe('custom');
     expect(sanitized.bins[1].bodyColor).toBe('#475569');
+  });
+});
+
+describe('waste live ICS subscription', () => {
+  it('normalizes and sanitizes municipal ICS URLs and sync timestamps', () => {
+    expect(normalizeWasteIcsUrl('  webcal://stadt.example.de/abfall.ics  ')).toBe('https://stadt.example.de/abfall.ics');
+    expect(normalizeWasteIcsUrl('webcals://stadt.example.de/abfall.ics')).toBe('https://stadt.example.de/abfall.ics');
+    expect(normalizeWasteIcsUrl('javascript:alert(1)')).toBeUndefined();
+    expect(normalizeWasteIcsUrl('not a url')).toBeUndefined();
+
+    const s = sanitizeWasteSettings({
+      icsUrl: 'webcal://stadt.example.de/muell.ics',
+      icsLastSyncedAt: 1700000000123.4,
+    });
+    expect(s.icsUrl).toBe('https://stadt.example.de/muell.ics');
+    expect(s.icsLastSyncedAt).toBe(1700000000123);
+
+    const bad = sanitizeWasteSettings({ icsUrl: 'ftp://bad.example/file.ics', icsLastSyncedAt: 1700000000000 });
+    expect(bad.icsUrl).toBeUndefined();
+    expect(bad.icsLastSyncedAt).toBeUndefined();
+  });
+
+  it('quietly appends new dates for date-based bins without overwriting rhythmic schedules', () => {
+    const initial: WasteState = {
+      bins: [
+        {
+          id: 'b-paper',
+          kind: 'paper',
+          name: 'Papier',
+          color: '#2563eb',
+          active: true,
+          schedule: { kind: 'dates', customDates: ['2026-07-10'] },
+        },
+        {
+          id: 'b-bio',
+          kind: 'bio',
+          name: 'Biomüll',
+          color: '#16a34a',
+          active: true,
+          schedule: { kind: 'weekly', weekday: 1 },
+        },
+      ],
+      putOut: {},
+    };
+    wasteStore.set(initial);
+
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:p1',
+      'DTSTART;VALUE=DATE:20260710',
+      'DTEND;VALUE=DATE:20260711',
+      'SUMMARY:Altpapier',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:p2',
+      'DTSTART;VALUE=DATE:20260807',
+      'DTEND;VALUE=DATE:20260808',
+      'SUMMARY:Altpapier',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:b1',
+      'DTSTART;VALUE=DATE:20260713',
+      'DTEND;VALUE=DATE:20260714',
+      'SUMMARY:Biomüll',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+
+    const res = syncWasteFromIcs(ics, wasteStore.get(), new Date(2026, 6, 1));
+    expect(res.applied).toBe(true);
+    expect(res.datesImported).toBe(1);
+    expect(res.binsUpdated).toBe(1);
+    // Rhythmic Bio bin must NOT be silently overwritten, so needsReview is flagged
+    expect(res.needsReview).toBe(true);
+    expect(wasteStore.get().bins[0].schedule.customDates).toEqual(['2026-07-10', '2026-08-07']);
+    expect(wasteStore.get().bins[1].schedule.kind).toBe('weekly');
+
+    // Second run with same feed imports 0 new dates
+    const second = syncWasteFromIcs(ics, wasteStore.get(), new Date(2026, 6, 1));
+    expect(second.applied).toBe(false);
+    expect(second.datesImported).toBe(0);
   });
 });

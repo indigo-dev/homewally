@@ -49,6 +49,7 @@ export interface BatteryStatus {
 
 interface AppLauncherPlugin {
   consumeRecoveryStart(): Promise<{ dashboard: boolean }>;
+  consumeSharedUrl(): Promise<{ url?: string }>;
   getApps(opts?: { icons?: boolean }): Promise<{ apps: InstalledApp[] }>;
   getAppIcon(opts: { packageName: string; activity?: string }): Promise<{ icon: string; size: number }>;
   launch(opts: { packageName: string; activity?: string }): Promise<void>;
@@ -75,6 +76,16 @@ export async function shouldRecoverDashboard(): Promise<boolean> {
     return (await AppLauncher.consumeRecoveryStart()).dashboard === true;
   } catch {
     return false;
+  }
+}
+
+export async function consumeSharedUrl(): Promise<string | null> {
+  if (!capabilities.appLauncher) return null;
+  try {
+    const url = (await AppLauncher.consumeSharedUrl()).url;
+    return typeof url === 'string' && url.trim() ? url.trim() : null;
+  } catch {
+    return null;
   }
 }
 
@@ -237,4 +248,11 @@ export function onAndroidHome(fn: () => void): () => void {
   if (platform !== 'android') return () => {};
   window.addEventListener('homewallyhome', fn);
   return () => window.removeEventListener('homewallyhome', fn);
+}
+
+/** Fires when another Android app shares a link (ACTION_SEND) to HomeWally while it is already running. */
+export function onSharedUrl(fn: () => void): () => void {
+  if (platform !== 'android') return () => {};
+  window.addEventListener('homewallyshare', fn);
+  return () => window.removeEventListener('homewallyshare', fn);
 }

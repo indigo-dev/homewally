@@ -1295,6 +1295,32 @@
     font-size: 0.72rem;
     color: var(--muted);
   }
+  .meal-import-dialog .btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .meal-import-err {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--danger) 12%, var(--sheet, var(--surface)));
+    color: var(--danger);
+    font-size: 0.88rem;
+  }
+  .meal-import-toggle {
+    align-self: flex-start;
+  }
+  .meal-import-paste {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .meal-import-paste textarea {
+    width: 100%;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    resize: vertical;
+  }
   @media (prefers-reduced-motion: reduce) {
     .meal-slot-card,
     .meal-tab,

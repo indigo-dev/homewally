@@ -87,6 +87,26 @@ export interface WasteSettings {
   defaultView: WasteView;
   /** Optional assignment of bins to individual family members (default false -> neutral "All" in calendar). */
   assignMembers: boolean;
+  /** Optional live municipal ICS subscription URL (webcal:// normalized to https://). */
+  icsUrl?: string;
+  /** Epoch ms timestamp of the last successful live ICS sync. */
+  icsLastSyncedAt?: number;
+}
+
+export const WASTE_ICS_SYNC_INTERVAL_MS = 12 * 60 * 60_000;
+
+/** Normalizes and validates a municipal ICS subscription URL (http/https/webcal). */
+export function normalizeWasteIcsUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().replace(/^webcals?:\/\//i, 'https://');
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
 }
 
 export const WASTE_PRESETS: Record<WasteBinKind, WastePreset> = {
@@ -227,12 +247,19 @@ export function sanitizeWasteSettings(raw: unknown): WasteSettings {
   } else if (raw.viewMode === 'horizontal') {
     defaultView = 'upcoming';
   }
+  const icsUrl = normalizeWasteIcsUrl(raw.icsUrl);
+  const icsLastSyncedAt =
+    icsUrl && typeof raw.icsLastSyncedAt === 'number' && Number.isFinite(raw.icsLastSyncedAt) && raw.icsLastSyncedAt > 0
+      ? Math.round(raw.icsLastSyncedAt)
+      : undefined;
   return {
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
     remindEveningBefore: typeof raw.remindEveningBefore === 'boolean' ? raw.remindEveningBefore : def.remindEveningBefore,
     remindTime: typeof raw.remindTime === 'string' && HM_RE.test(raw.remindTime) ? raw.remindTime : def.remindTime,
     defaultView,
     assignMembers: typeof raw.assignMembers === 'boolean' ? raw.assignMembers : def.assignMembers,
+    ...(icsUrl ? { icsUrl } : {}),
+    ...(icsLastSyncedAt ? { icsLastSyncedAt } : {}),
   };
 }
 
@@ -598,6 +625,49 @@ export function applyWasteImport(state: WasteState, rows: WasteImportRow[]) {
   if (plan.blocked || !plan.binsUpdated || wasteStore.get() !== state) return false;
   wasteStore.set({ ...state, bins: plan.bins.map((b, i) => (i < state.bins.length ? b : { ...b, id: uid() })) });
   return true;
+}
+
+export interface WasteIcsSyncResult {
+  applied: boolean;
+  datesImported: number;
+  binsUpdated: number;
+  needsReview: boolean;
+  rows: WasteImportRow[];
+}
+
+/**
+ * Quietly applies new collection dates from a subscribed municipal ICS feed for bins that already
+ * use explicit `dates` schedules. Unmatched titles, new bins, or non-`dates` schedules are never
+ * overwritten silently and instead set `needsReview: true`.
+ */
+export function syncWasteFromIcs(icsText: string, state: WasteState, now = new Date()): WasteIcsSyncResult {
+  const rows = previewWasteImport(icsText, state.bins, now);
+  if (!rows.length) return { applied: false, datesImported: 0, binsUpdated: 0, needsReview: false, rows };
+
+  const safeRows: WasteImportRow[] = [];
+  let needsReview = false;
+  for (const row of rows) {
+    const bin = row.target.startsWith('bin:') ? state.bins.find((b) => 'bin:' + b.id === row.target) : undefined;
+    if (bin && bin.schedule.kind === 'dates') {
+      safeRows.push(row);
+    } else {
+      needsReview = true;
+    }
+  }
+
+  if (!safeRows.length) return { applied: false, datesImported: 0, binsUpdated: 0, needsReview, rows };
+  const plan = planWasteImport(state, safeRows);
+  if (plan.blocked || !plan.binsUpdated) {
+    return { applied: false, datesImported: 0, binsUpdated: 0, needsReview, rows };
+  }
+  const applied = applyWasteImport(state, safeRows);
+  return {
+    applied,
+    datesImported: applied ? plan.datesImported : 0,
+    binsUpdated: applied ? plan.binsUpdated : 0,
+    needsReview,
+    rows,
+  };
 }
 
 /* ------------------------------------------------------------------ React hook */
