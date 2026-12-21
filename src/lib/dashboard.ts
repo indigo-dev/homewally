@@ -151,7 +151,7 @@ export interface WidgetInstance {
   miniAppId?: string;
   /** only for type 'birthdayPerson' */
   birthdayId?: string;
-  /** cell placed by hand, per column count ('6', '4', '2'); without one the widget fills the first free place */
+  /** Manual cell by matrix (e.g. '6x3') or legacy column count. Rows continue across screens. */
   pos?: Record<string, { x: number; y: number }>;
 }
 
@@ -336,19 +336,11 @@ export function moveWidget(id: string, targetId: string, pageId?: string) {
   });
 }
 
-/**
- * Fixes the cells of the given widgets for this column count (after moving one by hand). The list is
- * sorted into reading order, so the other column counts follow the new arrangement roughly.
- */
-export function setPositions(cols: number, cells: Record<string, { x: number; y: number }>, pageId?: string) {
+/** A move in one matrix must not reorder the automatic layout in another. */
+export function setPositions(cols: number | string, cells: Record<string, { x: number; y: number }>, pageId?: string) {
   editWidgets(pageId, (l) => {
     const key = String(cols);
-    const placed = l.map((w) => (cells[w.id] ? { ...w, pos: { ...w.pos, [key]: cells[w.id] } } : w));
-    const rank = (w: WidgetInstance) => (cells[w.id] ? cells[w.id].y * 1000 + cells[w.id].x : Infinity);
-    return placed
-      .map((w, i) => ({ w, i }))
-      .sort((a, b) => rank(a.w) - rank(b.w) || a.i - b.i)
-      .map(({ w }) => w);
+    return l.map((w) => (cells[w.id] ? { ...w, pos: { ...w.pos, [key]: cells[w.id] } } : w));
   });
 }
 

@@ -5,6 +5,16 @@ const ratio = (g: { cellW: number; rowH: number }) => g.rowH / g.cellW;
 const rowsIn = (height: number, rowH: number) => Math.round((height + GAP) / (rowH + GAP));
 
 describe('gridGeometry', () => {
+  it('uses the available tablet area for a landscape or portrait matrix', () => {
+    expect(gridGeometry(1120, 724)).toMatchObject({ cols: 6, rows: 3 });
+    expect(gridGeometry(860, 692)).toMatchObject({ cols: 6, rows: 3 });
+    expect(gridGeometry(650, 948)).toMatchObject({ cols: 4, rows: 5 });
+    expect(gridGeometry(650, 868)).toMatchObject({ cols: 4, rows: 5 });
+    expect(gridGeometry(650, 540)).toMatchObject({ cols: 4, rows: 3 });
+    expect(gridGeometry(390, 750).rows).toBe(0);
+    expect(gridGeometry(700, 300).rows).toBe(0);
+  });
+
   it('keeps 3 rows on a landscape wall tablet', () => {
     const g = gridGeometry(1200, 700);
     expect(g.cols).toBe(6);

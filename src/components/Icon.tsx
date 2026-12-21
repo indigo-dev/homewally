@@ -16,6 +16,8 @@ const PATHS = {
   wappPlus: <path d="M12 5v14M5 12h14" />,
   wappUp: <path d="m6 15 6-6 6 6" />,
   wappDown: <path d="m6 9 6 6 6-6" />,
+  wappLeft: <path d="m15 6-6 6 6 6" />,
+  wappRight: <path d="m9 6 6 6-6 6" />,
   wappMore: <path strokeWidth="3" d="M5 12h.1m6.95 0h.1m6.95 0h.1" />,
   wappGrip: <path strokeWidth="2.75" d="M9 6h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 18h.1m5.9 0h.1" />,
   home: (

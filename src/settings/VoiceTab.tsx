@@ -148,6 +148,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
         exampleKey: 'settings.voice.commands.navigation.dashboardPage.example',
       },
       {
+        id: 'dashboardScreen',
+        labelKey: 'settings.voice.commands.navigation.dashboardScreen.label',
+        exampleKey: 'settings.voice.commands.navigation.dashboardScreen.example',
+      },
+      {
         id: 'member',
         labelKey: 'settings.voice.commands.navigation.member.label',
         exampleKey: 'settings.voice.commands.navigation.member.example',

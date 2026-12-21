@@ -86,6 +86,37 @@
   .dash.paged {
     touch-action: pan-y pinch-zoom;
   }
+  .dash.matrix {
+    overflow: clip;
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  }
+  .dash.matrix .dash-empty {
+    grid-row: 1 / -1;
+    padding-block: 0;
+  }
+  .dash-screens {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    gap: 16px;
+    height: 48px;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .dash-screens .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .dash-screens .icon-btn:disabled {
+    opacity: 0.35;
+  }
+  .dash-screens .ui-icon {
+    width: 20px;
+    height: 20px;
+  }
   .dash-page-tabs {
     flex: none;
     min-width: 0;
@@ -2797,7 +2828,7 @@
     padding: 10px 0;
     gap: 8px;
   }
-  @container dw (max-width:300px) {
+  @container dw (max-width:270px) {
     .dw-meds:is(.m, .l) .dw-med-who > span:last-child,
     .dw-med-slot small {
       display: none;

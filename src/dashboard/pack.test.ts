@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrange, fitsAt, freeCells, rowsOf } from './pack';
+import { arrange, fitsAt, freeCells, packScreens, rowsOf } from './pack';
 
 const s = { w: 1, h: 1 };
 const m = { w: 2, h: 1 };
@@ -7,6 +7,48 @@ const l = { w: 2, h: 2 };
 const t = { w: 1, h: 2 };
 
 describe('dashboard arrangement', () => {
+  it('keeps tall widgets whole, filling earlier gaps with later small widgets', () => {
+    const screens = packScreens([l, l, l, t, m, m, m], 6, 3);
+    expect(screens).toHaveLength(2);
+    expect(screens[0].entries.map((e) => e.index)).toEqual([0, 1, 2, 4, 5, 6]);
+    expect(screens[1]).toEqual({ offset: 3, entries: [{ index: 3, cell: { x: 0, y: 0 } }] });
+  });
+
+  it('retains valid placements, repacks crossing boxes and skips empty screens', () => {
+    const screens = packScreens(
+      [
+        { ...l, pos: { x: 0, y: 2 } },
+        { ...m, pos: { x: 4, y: 10 } },
+      ],
+      6,
+      3,
+    );
+    expect(screens).toEqual([
+      { offset: 0, entries: [{ index: 0, cell: { x: 0, y: 0 } }] },
+      { offset: 9, entries: [{ index: 1, cell: { x: 4, y: 1 } }] },
+    ]);
+    expect(packScreens([], 4, 5)).toEqual([{ offset: 0, entries: [] }]);
+    expect(packScreens([l, t, m, m, m], 2, 0)).toHaveLength(1);
+    expect(() => packScreens([l], 4, 1)).toThrow(RangeError);
+  });
+
+  it.each([
+    [6, 3],
+    [4, 5],
+    [4, 2],
+  ])('packs every widget exactly once within %i × %i', (cols, rows) => {
+    const items = Array.from({ length: 80 }, (_, i) => [s, t, l, m, { w: 3, h: 2 }][i % 5]);
+    const screens = packScreens(items, cols, rows);
+    const indices = screens.flatMap((screen) => screen.entries.map((e) => e.index));
+    expect(indices.sort((a, b) => a - b)).toEqual(items.map((_, i) => i));
+    for (const { entries } of screens) {
+      const boxes = entries.map((e) => items[e.index]);
+      const cells = entries.map((e) => e.cell);
+      expect(rowsOf(boxes, cells)).toBeLessThanOrEqual(rows);
+      expect(cells.every((cell, i) => fitsAt(boxes, cells, i, cell, cols))).toBe(true);
+    }
+  });
+
   it('fills like grid-auto-flow: row dense when nothing is placed by hand', () => {
     expect(arrange([l, s, s, m], 4)).toEqual([
       { x: 0, y: 0 },

@@ -2,6 +2,19 @@ import { pageTitle, pagesOf } from './dashboard';
 import { writeSessionTab } from './hooks';
 
 const listeners = new Set<(id: string) => void>();
+type ScreenStep = 'previous' | 'next';
+let stepScreen: ((direction: ScreenStep) => boolean) | undefined;
+
+/** Automatic screens exist only on the visible dashboard, depending on the current viewport. */
+export function onDashboardScreenRequest(step: (direction: ScreenStep) => boolean) {
+  stepScreen = step;
+  return () => {
+    if (stepScreen === step) stepScreen = undefined;
+  };
+}
+export function requestDashboardScreen(direction: ScreenStep) {
+  return stepScreen?.(direction) ?? false;
+}
 
 export function requestDashboardPage(query: string) {
   const key = query.trim().toLocaleLowerCase();

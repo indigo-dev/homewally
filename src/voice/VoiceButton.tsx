@@ -49,7 +49,7 @@ import { useTapOrLongPress } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { requestFinanceTab } from '../lib/financeNav';
 import { requestMedView } from '../lib/medsNav';
-import { requestDashboardPage } from '../lib/dashboardNav';
+import { requestDashboardPage, requestDashboardScreen } from '../lib/dashboardNav';
 import { isMedFeatureEnabled, medsStore } from '../lib/meds';
 
 type Phase =
@@ -305,6 +305,15 @@ export function VoiceButton({
         const msg = t('voice.moduleOff', { module: moduleLabel(module) });
         applied.lines.push({ icon: MODULES.find((m) => m.id === module)?.icon ?? '🧩', text: msg });
         applied.speech.push(msg);
+      } else if (module === 'dashboard' && cmd.show.dashboardScreen) {
+        const direction = cmd.show.dashboardScreen;
+        if (requestDashboardScreen(direction)) {
+          shown = t(direction === 'next' ? 'dashboard.nextScreen' : 'dashboard.previousScreen');
+        } else {
+          const msg = t('dashboard.noScreen');
+          applied.lines.push({ icon: '🏠', text: msg });
+          applied.speech.push(msg);
+        }
       } else if (module === 'dashboard' && cmd.show.dashboardPage && !requestDashboardPage(cmd.show.dashboardPage)) {
         const msg = t('dashboard.unknownPage');
         applied.lines.push({ icon: '🏠', text: msg });

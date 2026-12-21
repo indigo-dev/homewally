@@ -704,6 +704,25 @@ describe('provider selection and local actions', () => {
     expect(isEmpty(command)).toBe(false);
   });
 
+  it('steps through the visible dashboard only and gives explicit page names priority', async () => {
+    const { requestDashboardScreen, onDashboardScreenRequest } = await import('../lib/dashboardNav');
+    const step = (direction: string, module = 'dashboard', dashboardPage?: string) =>
+      parseCommand({ show: { module, dashboardScreen: direction, dashboardPage } }).show?.dashboardScreen;
+    expect(step('next')).toBe('next');
+    expect(step('previous')).toBe('previous');
+    expect(step('unknown')).toBeUndefined();
+    expect(step('next', 'timer')).toBeUndefined();
+    expect(step('next', 'dashboard', 'Home')).toBeUndefined();
+    const stop = onDashboardScreenRequest((direction) => direction === 'next');
+    try {
+      expect(requestDashboardScreen('next')).toBe(true);
+      expect(requestDashboardScreen('previous')).toBe(false);
+    } finally {
+      stop();
+    }
+    expect(requestDashboardScreen('next')).toBe(false);
+  });
+
   it('opens a dashboard page by name or number without modifying the layout', async () => {
     const { dashboardLayout, addDashboardPage } = await import('../lib/dashboard');
     const { requestDashboardPage, onDashboardPageRequest } = await import('../lib/dashboardNav');

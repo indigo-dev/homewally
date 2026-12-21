@@ -1,34 +1,26 @@
-/*
- * Size of the dashboard grid. The columns follow the width; the rows follow the height so that the
- * cells stay roughly square: as many whole rows as fit, stretched a little to fill the screen exactly.
- * A wall tablet in landscape gets 3 rows as before, a tall window more – instead of cells twice as high
- * as they are wide.
- */
-
+/** The dashboard measures the usable area inside the app frame, in CSS pixels. */
 export const GAP = 12;
-
-/** smallest row height; below it the grid scrolls */
-const MIN_ROW = 118;
-/** a cell may be at most this much lower than wide */
-const FLATTEST = 0.9;
-
-export function columnsFor(width: number): number {
-  return width >= 960 ? 6 : width >= 560 ? 4 : 2;
-}
 
 export interface GridGeometry {
   cols: number;
   cellW: number;
   rowH: number;
+  /** Zero leaves the phone grid vertically scrollable. */
+  rows: number;
 }
 
 export function gridGeometry(width: number, height: number): GridGeometry {
-  const cols = columnsFor(width);
+  const cols = width < 560 ? 2 : width >= 840 && width > height ? 6 : 4;
   const cellW = (width - GAP * (cols - 1)) / cols;
-  // phones scroll anyway: cells a little wider than high
-  if (cols === 2) return { cols, cellW, rowH: Math.round(Math.max(130, cellW * 0.95)) };
-  // as many whole rows as fit without cells flatter than 0.9 × their width; the rest stretches them a little
-  const rows = Math.max(2, Math.floor((height + GAP) / (cellW * FLATTEST + GAP)));
-  const rowH = (height - GAP * (rows - 1)) / rows;
-  return { cols, cellW, rowH: Math.round(Math.max(MIN_ROW, rowH)) };
+  // A phone or a very short split window cannot fit two usable rows.
+  if (cols === 2 || height < 360) return { cols, cellW, rows: 0, rowH: Math.round(Math.max(130, cellW * 0.95)) };
+
+  // Leave room for the screen controls even when absent. Adding a widget or
+  // entering edit mode must never change how many rows a screen can hold.
+  const capacity = Math.floor((height - 48 + GAP) / (148 + GAP));
+  const preferred = cols === 6 ? 3 : height > width ? 5 : 4;
+  // On large displays add rows instead of stretching a row far beyond its width.
+  const extra = Math.floor((height + GAP) / (Math.max(200, cellW * 0.95) + GAP));
+  const rows = Math.min(capacity, Math.max(preferred, extra));
+  return { cols, cellW, rows, rowH: (height - GAP * (rows - 1)) / rows };
 }

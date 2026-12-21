@@ -194,6 +194,51 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await evaluate('await paint()');
   };
   if (mod === 'dashboard') {
+    if (!cfg.mobile) {
+      // 20 cells fill a portrait matrix. In landscape the last tile must be
+      // reachable on a second screen without changing the saved layout.
+      const saved = await evaluate("return localStorage.getItem('fc.dashboard')");
+      for (const [width, height] of [
+        [1024, 768],
+        [768, 1024],
+        [1024, 768],
+      ]) {
+        await resize(width, height);
+        const actual = await evaluate(`
+          await paint();
+          const grid = find('.dash.matrix');
+          const ids = [];
+          const readScreen = () => {
+            const r = grid.getBoundingClientRect();
+            if (grid.scrollHeight > grid.clientHeight + 1) throw new Error('Matrix scrolls');
+            for (const tile of grid.querySelectorAll(':scope > [data-wid]')) {
+              const b = tile.getBoundingClientRect();
+              if (b.top < r.top-1 || b.left < r.left-1 || b.right > r.right+1 || b.bottom > r.bottom+1)
+                throw new Error('Partial widget on tablet: '+tile.dataset.wid);
+              ids.push(tile.dataset.wid);
+            }
+          };
+          readScreen();
+          const pager = document.querySelector('.dash-screens');
+          if (innerWidth > innerHeight) {
+            await click('.dash-screens button:last-child');
+            readScreen();
+            await click('.dash-screens button:first-child');
+          } else if (pager) throw new Error('20 cells should fit in portrait');
+          return {ids:ids.sort(), layout:localStorage.getItem('fc.dashboard')};
+        `);
+        if (
+          actual.layout !== saved ||
+          actual.ids.join() !==
+            JSON.parse(saved)
+              .map((w) => w.id)
+              .sort()
+              .join()
+        )
+          throw new Error('Dashboard rotation changed or lost widgets');
+      }
+      await resize(cfg.width, cfg.height);
+    }
     await evaluate(`
       const state = () => JSON.parse(localStorage.getItem('fc.meds'));
       if (find('.dash').innerText.includes('Outside') || !find('.dw-meds-sum').innerText.includes('0/2'))
@@ -414,6 +459,7 @@ async function main() {
         dashboard: [
           { id: 'dose', type: 'meds', size: 'm' },
           { id: 'events', type: 'events', size: 'l' },
+          ...(!cfg.mobile ? Array.from({ length: 7 }, (_, i) => ({ id: 'clock' + i, type: 'clock', size: 'm' })) : []),
         ],
         meds: {
           medications: ['Morning', 'Evening', 'Outside'].map((name, i) => ({

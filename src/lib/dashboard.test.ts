@@ -28,6 +28,19 @@ describe('dashboard layout', () => {
     expect(layoutOf().map((w) => w.type)).toEqual(['clock', 'todos']);
   });
 
+  it('keeps automatic order and manual positions independent across rotations and phone edits', async () => {
+    const d = await load([
+      { id: 'a', type: 'clock', size: 'm' },
+      { id: 'b', type: 'timer', size: 'm' },
+    ]);
+    d.setPositions('6x3', { a: { x: 4, y: 2 }, b: { x: 0, y: 0 } });
+    d.setPositions('4x5', { a: { x: 0, y: 0 }, b: { x: 0, y: 1 } });
+    d.setPositions(2, { a: { x: 0, y: 1 }, b: { x: 0, y: 0 } });
+    d.dashboardLayout.reload();
+    expect(d.pagesOf()[0].widgets.map((w) => w.id)).toEqual(['a', 'b']);
+    expect(d.pagesOf()[0].widgets[0].pos).toEqual({ '6x3': { x: 4, y: 2 }, '4x5': { x: 0, y: 0 }, 2: { x: 0, y: 1 } });
+  });
+
   it('moves, resizes and removes widgets', async () => {
     const d = await load([
       { id: 'a', type: 'clock', size: 's' },

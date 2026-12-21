@@ -31,6 +31,10 @@ The app speaks German and English (Settings → Device, or the device language).
     reorder, reset or delete individual pages. Use a widget's size menu to **Move to page**.
     Tap a page name or swipe horizontally outside edit mode to switch pages. The first page opens at startup.
     Your existing layout becomes the first page. Pages stay on this device and are included in backups.
+  - Tablets fit whole widgets on screen, typically in a 6 × 3 landscape or 4 × 5 portrait grid. Each grid remembers
+    where you placed the widgets. Rotate back to restore the previous arrangement. Widget sizes and the set of widgets
+    on each named page are shared across orientations. If a page needs more space, swipe horizontally or use the arrows
+    below the grid to see the rest. Phones and very short windows scroll vertically.
 - **Calendar:** 1–6 days (steppable right in the tab), rolling week, continuous month (scrolling week by week) and
   year (scrolling row by row), plus agenda; swipe/scroll smoothly with snap and pinch to zoom.
   - **Subscribed calendars (ICS):** Google, Outlook.com, Microsoft 365, iCloud or any iCal link; no sign-in, nothing

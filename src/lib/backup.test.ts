@@ -70,13 +70,15 @@ describe('backup destination', () => {
   it('restores named dashboard pages, empty pages and hand-placed widgets from a JSON backup', async () => {
     const { backup, dashMod } = await loadModules();
     dashMod.dashboardLayout.restore([{ id: 'm', type: 'meds', size: 'm', pos: { 6: { x: 2, y: 1 } } }]);
+    dashMod.setPositions('6x3', { m: { x: 0, y: 4 } });
+    dashMod.setPositions('4x5', { m: { x: 2, y: 3 } });
     dashMod.addDashboardPage('Haushalt');
     const expected = dashMod.pagesOf();
     const saved = JSON.parse(JSON.stringify(backup.buildBackup(defaultConfig())));
     dashMod.dashboardLayout.restore([]);
     backup.applyBackup(backup.parseBackup(saved), vi.fn());
     expect(dashMod.pagesOf()).toEqual(expected);
-    expect(dashMod.pagesOf()[0].widgets[0].pos).toEqual({ 6: { x: 2, y: 1 } });
+    expect(dashMod.pagesOf()[0].widgets[0].pos).toEqual({ 6: { x: 2, y: 1 }, '6x3': { x: 0, y: 4 }, '4x5': { x: 2, y: 3 } });
     expect(dashMod.pagesOf()[1]).toMatchObject({ name: 'Haushalt', widgets: [] });
   });
 

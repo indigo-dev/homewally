@@ -17,9 +17,10 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **15 · [Medikamente](#15-medikamente).** M1–M4 umgesetzt. Teilnehmerkreis, Doppeltipp, Zuordnung und Auswertung geprüft. Tageskassette nach Person gruppiert, Plan und Vorrat zusammengeführt, Verlauf in den Dialog verlegt (`976817d`, `ccd4db0`).
 - [x] **01 · [Dashboard](#01-dashboard).** D1–D3 umgesetzt. Widget-Inhalte im Editor gesperrt, Medikamentenfächer, WG-Zettel, Timer und To-dos überarbeitet. Seitenverwaltung, Verschieben, Neustart und Sicherung geprüft (`976817d`, `ba75bbe`).
 
+- [x] **01 · [Feste Tablet-Matrix](#sichtbare-widgets-beim-formatwechsel).** Quer- und Hochformat mit eigenen Positionen je Rastergröße umgesetzt. Überzählige Widgets bleiben auf weiteren Bildschirmen derselben Seite erreichbar. Getrennte Anordnungen nach Drehen und Neuladen geprüft.
+
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **Dashboard auf dem Wand-Tablet.** Soll jede Seite strikt auf einen Bildschirm begrenzt sein? Der [Größenvergleich](#sichtbare-widgets-beim-formatwechsel) zeigt, wann das aktuelle Raster scrollt. Vor der Umsetzung klären, wie zweizeilige Widgets, freie Plätze und bisherige Positionen beim Wechsel auf ein kleineres Format erhalten bleiben.
 - [ ] **13 · [WG](#13-wg) als Nächstes besprechen.** Zuerst klären, wie Wapp und Widget fehlende Anwesenheitsangaben behandeln (W1). Dann die kompakte Statuswahl und die Sichtbarkeit der ersten Nachricht bei 360 und 390 px vergleichen (W2). Überbreite bei Vorräten und Regeln beheben (W3), Verwaltung und sicheres Löschen festlegen (W4). Nach der Umsetzung dieselben Fälle mit leeren und befüllten Daten prüfen.
 - [ ] **Phase 1 fortsetzen.** Nach der WG folgen Wetter, To-dos, Müll, Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Bei To-dos die Zettelpositionen nach Formatwechsel einbeziehen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -64,7 +65,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | --- | --- | --- | --- |
 | | **1 · Grundlagen und Referenzen** | | |
 | 00 | [Globaler Rahmen](#00-globaler-rahmen) | Navigation, Kopf, Personen, Tabs, Aktionen und Abstände | Nachprüfung · Browser bestanden, Gerät offen |
-| 01 | [Dashboard](#01-dashboard) | Informationshierarchie und Zusammenspiel der Widgets | Nachprüfung · Browser bestanden, Seitenhöhe und Gerät offen |
+| 01 | [Dashboard](#01-dashboard) | Informationshierarchie, Widgets und feste Tablet-Matrix | Nachprüfung · Browser bestanden, Gerät offen |
 | 02 | Wetter | Bewährter Charakter und Informationsdichte | Offen |
 | 03 | To-dos | Bewegliche Zettel, Zuständigkeiten und Übersicht | Offen |
 | 04 | Müll | Plastische Tonnen, Wischen und Terminübersicht | Offen |
@@ -220,7 +221,7 @@ Lokaler Produktionsbuild in Edge, fiktive Familie, Montag, 21. Dezember 2026 um 
 
 ### Gestalterische Nachprüfung des Dashboards
 
-**Wie viel passt auf eine Seite?** Das [Raster](src/dashboard/geometry.ts) richtet die Spalten nach der verfügbaren Rasterbreite aus. Ab 960 px sind es sechs, ab 560 px vier, darunter zwei. Bei vier und sechs Spalten verteilt es die Höhe auf ganze Zeilen mit mindestens 118 px Höhe. Ein Widget kann zwei Zeilen belegen und dadurch über die Bildschirmkante reichen. Die Anzahl und Position der Widgets bestimmen den Platzbedarf. Überzählige Zeilen bleiben vertikal erreichbar. Bei zwei Spalten bestimmt die Breite die Zeilenhöhe, mindestens 130 px. Weitere Seiten legt die Familie selbst an.
+**Stand vor der festen Matrix.** Bei der ersten Umsetzung der Dashboard-Seiten konnten hohe Widgets über die Bildschirmkante reichen. Die folgenden Bilder dokumentieren diesen Zwischenstand. Der [Formatvergleich](#sichtbare-widgets-beim-formatwechsel) zeigt das Ergebnis nach der Umstellung.
 
 <a href="docs/design/dashboard/tablet.png"><img src="docs/design/dashboard/tablet.png" width="72%" alt="Überarbeitetes Dashboard mit Tageskassette, WG-Nachricht, To-do-Zetteln und Timer im Ring"></a>
 <a href="docs/design/dashboard/pages.png"><img src="docs/design/dashboard/pages.png" width="21%" alt="Mobiles Dashboard mit den Seiten Übersicht und Haushalt"></a>
@@ -232,6 +233,15 @@ Lokaler Produktionsbuild in Edge, fiktive Familie, Montag, 21. Dezember 2026 um 
 
 ### Sichtbare Widgets beim Formatwechsel
 
+**Nach der Umstellung.** Das [Raster](src/dashboard/geometry.ts) zeigt am Tablet nur vollständige Widgets. Die acht Vergleichswidgets passen bei 1024 × 768, 1280 × 800 und 1440 × 900 in sechs Spalten und drei Zeilen. Bei 768 × 1024 stehen vier Spalten und fünf Zeilen zur Verfügung. In allen vier Fällen beträgt der vertikale Scrollweg 0 px, auch mit sichtbaren Seitenreitern. Bei 390 × 844 bleibt der Scrollweg wie zuvor.
+
+<a href="docs/design/dashboard/landscape.png"><img src="docs/design/dashboard/landscape.png" width="60%" alt="Alle acht Widgets im Querformat bei 1024 × 768"></a>
+<a href="docs/design/dashboard/portrait.png"><img src="docs/design/dashboard/portrait.png" width="34%" alt="Dieselben Widgets im Hochformat bei 768 × 1024"></a>
+
+**Bedienprobe.** Uhr und Medikamente im Querformat getauscht, im Hochformat Uhr und WG. Beide Varianten blieben nach erneutem Drehen und Neuladen erhalten. Mit 16 Widgets waren per Wischgeste alle Kacheln auf zwei [Bildschirmen derselben Seite](docs/design/dashboard/overflow.png) erreichbar. Im Editor funktionierten die Pfeile. Bei 390 px erschienen dieselben Widgets in einem durchgehend scrollbaren Raster.
+
+**Vorheriger Stand zum Vergleich**
+
 Messung zu `ba75bbe` in Edge mit dem unveränderten [Vergleichsraster](#vergleichsdaten-und-prüfumfang) aus acht Widgets in Wally hell. Im zweiten Durchgang kam eine leere Seite hinzu. Die Reiter sind dann sichtbar, alle acht Widgets bleiben auf der ersten Seite. Die Maße geben CSS-Pixel an.
 
 | Bildschirm | Spalten | Zeilenhöhe bei einer Seite | Ganz / teilweise sichtbar | Scrollweg bei einer Seite | Scrollweg mit Reitern |
@@ -241,7 +251,7 @@ Messung zu `ba75bbe` in Edge mit dem unveränderten [Vergleichsraster](#vergleic
 | 768 × 1024 | 4 | 146 | 8 / 0 | 0 | 0 |
 | 390 × 844 | 2 | 159 | 3 / 1 | 830 | 901 |
 
-Die Zahl der ganz und teilweise sichtbaren Widgets blieb in beiden Durchgängen gleich. Bei 1024 × 768 benötigen die acht Widgets fünf Rasterzeilen. Drei passen auf den Bildschirm. Zwei hohe Widgets reichen über die dritte Zeile hinaus. Nach dem Drehen ins Hochformat ist die komplette Anordnung sichtbar.
+Die Zahl der ganz und teilweise sichtbaren Widgets blieb in beiden Durchgängen gleich. Bei 1024 × 768 benötigten die acht Widgets fünf Rasterzeilen. Drei passten auf den Bildschirm. Zwei hohe Widgets reichten über die dritte Zeile hinaus.
 
 ## 15 Medikamente
 

@@ -610,6 +610,10 @@ export const de = {
   },
   dashboard: {
     pages: 'Seiten verwalten',
+    previousScreen: 'Vorherige Widgets',
+    nextScreen: 'Weitere Widgets',
+    screenCount: 'Bildschirm {current} von {total}',
+    noScreen: 'Hier kann ich die Widgets nicht weiterblättern.',
     pageName: 'Name der Seite',
     newPage: 'Neue Seite',
     duplicatePage: 'Dieser Name ist bereits vergeben.',
@@ -2641,6 +2645,10 @@ export const de = {
           open: { label: 'Gesundheit öffnen', example: '„Zeig die Gesundheit“ · „Öffne den Impfpass“' },
         },
         navigation: {
+          dashboardScreen: {
+            label: 'Widgets auf der offenen Dashboard-Seite durchblättern',
+            example: '„Zeig die nächsten Widgets“ · „Zeig die vorherigen Widgets“',
+          },
           dashboardPage: {
             label: 'Dashboard-Seite öffnen',
             example: '„Zeig die Dashboard-Seite Haushalt“ · „Öffne Seite zwei der Übersicht“',

@@ -607,6 +607,10 @@ export const en: Messages = {
   },
   dashboard: {
     pages: 'Manage pages',
+    previousScreen: 'Previous widgets',
+    nextScreen: 'More widgets',
+    screenCount: 'Screen {current} of {total}',
+    noScreen: 'I can’t move through the widgets in that direction here.',
     pageName: 'Page name',
     newPage: 'New page',
     duplicatePage: 'This name is already in use.',
@@ -2619,6 +2623,10 @@ export const en: Messages = {
         },
         navigation: {
           dashboardPage: { label: 'Open dashboard page', example: '“Show dashboard page Household” · “Open dashboard page two”' },
+          dashboardScreen: {
+            label: 'Browse widgets on the current dashboard page',
+            example: '“Show the next widgets” · “Show the previous widgets”',
+          },
           meds: { label: 'Open medications', example: '“Show the daily pillbox” · “Open the medication plan” · “Show medication history”' },
           wappStore: { label: 'Open the Wapps Store', example: 'Open the Wapps Store' },
           finance: { label: 'Open expenses', example: '“Show allowance” · “Show chores” · “Open expenses”' },

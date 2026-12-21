@@ -32,7 +32,7 @@ import { GlyphIcon } from '../components/Icon';
 import { PageEditor } from './PageEditor';
 import { usePersisted } from '../lib/persisted';
 import { useWeatherSettings } from '../lib/weather';
-import { onDashboardPageRequest } from '../lib/dashboardNav';
+import { onDashboardPageRequest, onDashboardScreenRequest } from '../lib/dashboardNav';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal } from '../components/Modal';
 import type { SettingsTab } from '../settings/SettingsPanel';
@@ -44,7 +44,7 @@ import { t } from '../i18n';
 import { launchApp } from '../native/launcher';
 import { AppPicker } from '../apps/AppPicker';
 import { GAP, gridGeometry } from './geometry';
-import { arrange, fitsAt, freeCells, rowsOf, type Cell } from './pack';
+import { packScreens, fitsAt, freeCells, rowsOf, type Cell } from './pack';
 
 const LONG_PRESS_MS = 550;
 /** short hold in edit mode on touch so swiping still scrolls a full dashboard */
@@ -85,7 +85,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const { places } = useWeatherSettings();
   useEffect(() => onDashboardPageRequest(setPageId), [setPageId]);
   // disabled Mini-Apps keep their widgets in storage, just hidden (they come back when re-enabled)
-  const layout = useMemo(
+  const widgets = useMemo(
     () =>
       stored.filter((w) => {
         if (w.type === 'miniapp') {
@@ -99,9 +99,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     [stored, settings.schoolEnabled, gamesSettings.enabled, miniApps],
   );
   const [stageRef, stageSize] = useSize<HTMLDivElement>();
-  const [gridRef, size] = useSize<HTMLDivElement>('width');
+  const [gridRef, size] = useSize<HTMLDivElement>();
   const [gallery, setGallery] = useState(false);
-  const weatherPrompt = places.length ? undefined : layout.find((w) => WIDGET_OWNER_MODULE[w.type] === 'weather')?.id;
+  const weatherPrompt = places.length ? undefined : widgets.find((w) => WIDGET_OWNER_MODULE[w.type] === 'weather')?.id;
 
   /* ---------------- shared data for all widgets */
   const todayKey = dayKey(useToday());
@@ -147,27 +147,55 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   );
 
   /* ---------------- grid geometry */
-  // height comes from the outer stage (minus .dash's net 10px vertical padding) so showing the edit
-  // toolbar never shrinks the measured height and never stretches the rows in edit mode
-  const gridHeight = stageSize.height > 0 ? Math.max(0, stageSize.height - 10) : size.height;
-  const { cols, cellW, rowH } = gridGeometry(size.width, gridHeight);
-  // where every widget sits (hand-placed ones keep their cell), and the free cells in between
-  const boxes = useMemo(() => layout.map((w) => ({ w: Math.min(SIZES[w.size].w, cols), h: SIZES[w.size].h })), [layout, cols]);
-  const cells = useMemo(
+  // Measure the stable stage for capacity and the actual grid for drag coordinates.
+  const { cols, cellW, rows, rowH: baseHeight } = gridGeometry(size.width, stageSize.height - 10);
+  const matrix = rows ? `${cols}x${rows}` : String(cols);
+  const rowH = rows ? (size.height - GAP * (rows - 1)) / rows : baseHeight;
+  const screens = useMemo(
     () =>
-      arrange(
-        layout.map((w, i) => ({ ...boxes[i], pos: w.pos?.[String(cols)] })),
+      packScreens(
+        widgets.map((w) => ({
+          ...SIZES[w.size],
+          pos: w.pos?.[matrix] ?? w.pos?.[String(cols)],
+        })),
         cols,
+        rows,
       ),
-    [layout, boxes, cols],
+    [widgets, matrix, cols, rows],
   );
-  const rows = rowsOf(boxes, cells);
-  // while editing one empty row more at the bottom, to move a widget there
-  const free = editing ? freeCells(boxes, cells, cols, rows + 1) : [];
-  // the drag handler is set up once; it reads the current arrangement from here
-  const geo = useRef({ layout, boxes, cells, cols, cellW, rowH, pageId: page.id });
+  // Use a widget as the anchor so rotation and returning from a Wapp keep its context.
+  const [anchor, setAnchor] = useSessionTab<string>('dashboardScreen', '');
+  const screenIndex = Math.max(
+    0,
+    screens.findIndex((s) => s.entries.some((e) => widgets[e.index].id === anchor)),
+  );
+  const screen = screens[screenIndex];
+  const layout = useMemo(() => screen.entries.map((e) => widgets[e.index]), [screen, widgets]);
+  const cells = useMemo(() => screen.entries.map((e) => e.cell), [screen]);
+  const boxes = useMemo(() => layout.map((w) => ({ w: Math.min(SIZES[w.size].w, cols), h: SIZES[w.size].h })), [layout, cols]);
+  const free = editing ? freeCells(boxes, cells, cols, rows || rowsOf(boxes, cells) + 1) : [];
+  const canPage = hasPages || screens.length > 1;
+  const goToScreen = (index: number) => {
+    const first = screens[index]?.entries[0];
+    if (first) setAnchor(widgets[first.index].id);
+  };
+  const lastStored = useRef({ id: page.id, stored });
   useLayoutEffect(() => {
-    geo.current = { layout, boxes, cells, cols, cellW, rowH, pageId: page.id };
+    const prev = lastStored.current;
+    lastStored.current = { id: page.id, stored };
+    if (
+      editing &&
+      prev.id === page.id &&
+      stored.length === prev.stored.length + 1 &&
+      stored.slice(0, -1).every((w, i) => w.id === prev.stored[i].id)
+    )
+      setAnchor(stored[stored.length - 1].id);
+  }, [page.id, stored, editing, setAnchor]);
+
+  const geometry = { layout, boxes, cells, cols, cellW, rowH, pageId: page.id, rows, matrix, offset: screen.offset };
+  const geo = useRef(geometry);
+  useLayoutEffect(() => {
+    geo.current = geometry;
   });
 
   /* ---------------- long press, drag & drop */
@@ -227,15 +255,24 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       if (idx < 0) return;
       const cur = g.cells[idx];
       if (cur.x === cell.x && cur.y === cell.y) return;
-      const fixed = Object.fromEntries(g.layout.map((w, i) => [w.id, g.cells[i]]));
+      if (g.rows && cell.y + g.boxes[idx].h > g.rows) return;
+      const save = (changes: Record<string, Cell>) => {
+        const fixed = Object.fromEntries(
+          g.layout.map((w, i) => {
+            const at = changes[w.id] ?? g.cells[i];
+            return [w.id, { x: at.x, y: at.y + g.offset }];
+          }),
+        );
+        setPositions(g.matrix, fixed, g.pageId);
+      };
       if (fitsAt(g.boxes, g.cells, idx, cell, g.cols)) {
-        setPositions(g.cols, { ...fixed, [id]: cell }, g.pageId);
+        save({ [id]: cell });
         return;
       }
       const other = g.cells.findIndex(
         (c, i) => i !== idx && c.x === cell.x && c.y === cell.y && g.boxes[i].w === g.boxes[idx].w && g.boxes[i].h === g.boxes[idx].h,
       );
-      if (other >= 0) setPositions(g.cols, { ...fixed, [id]: cell, [g.layout[other].id]: cur }, g.pageId);
+      if (other >= 0) save({ [id]: cell, [g.layout[other].id]: cur });
     };
     // the cell under the dragged widget's top-left corner: free → it moves there,
     // a widget of the same size → the two swap places
@@ -255,6 +292,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
         x: Math.max(0, Math.min(g.cols - g.boxes[idx].w, Math.round(gx / (g.cellW + GAP)))),
         y: Math.max(0, Math.round(gy / (g.rowH + GAP))),
       };
+      if (g.rows) cell.y = Math.min(cell.y, g.rows - g.boxes[idx].h);
       const key = `${cell.x},${cell.y}`;
       if (key === lastTarget.current) return;
       lastTarget.current = key;
@@ -305,7 +343,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       dragPos.current = { x: curX, y: curY };
       dragId.current = id;
       setDrag({ id, x: curX, y: curY, offX: originX - r.left, offY: originY - r.top, w: r.width, h: r.height });
-      startAutoScroll();
+      if (!geo.current.rows) startAutoScroll();
       return true;
     };
     beginDragRef.current = beginDrag;
@@ -441,10 +479,23 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
 
   /* ---------------- smooth layout changes (FLIP): widgets glide from their old place and size */
   const flipBoxes = useRef(new Map<string, { x: number; y: number; w: number; h: number; size: WidgetSize }>());
-  const previousPage = useRef(page.id);
+  const screenKey = JSON.stringify([page.id, matrix, screen.offset]);
+  const previousPage = useRef(screenKey);
   useLayoutEffect(() => {
-    if (previousPage.current === page.id) return;
-    previousPage.current = page.id;
+    if (previousPage.current === screenKey) return;
+    previousPage.current = screenKey;
+    setSizeMenu(null);
+    endPress();
+    swipe.current = null;
+    if (dragId.current) {
+      window.clearTimeout(dwell.current);
+      dwell.current = 0;
+      dragId.current = null;
+      dragOff.current = null;
+      dragPos.current = null;
+      gridMetricsRef.current = null;
+      setDrag(null);
+    }
     flipBoxes.current.clear();
     const grid = gridRef.current;
     if (!grid) return;
@@ -457,11 +508,11 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
         ],
         { duration: 210, easing: 'ease-out' },
       );
-  }, [page.id, gridRef]);
+  }, [screenKey, gridRef]);
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
-    if (!grid || editing) return;
+    if (!grid || editing || rows) return;
     const update = () => grid.parentElement?.classList.toggle('has-more', grid.scrollHeight - grid.clientHeight - grid.scrollTop > 10);
     update();
     const observer = new ResizeObserver(update);
@@ -472,7 +523,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       grid.removeEventListener('scroll', update);
       grid.parentElement?.classList.remove('has-more');
     };
-  }, [editing, gridRef, layout, cols, rowH]);
+  }, [editing, gridRef, layout, cols, rowH, rows]);
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
@@ -494,7 +545,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
             ],
             { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' },
           );
-          el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+          if (!rows) el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
         }
         return;
       }
@@ -520,9 +571,19 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       }
     });
     flipBoxes.current = next;
-  }, [layout, cols, rowH, size.width, gridRef]);
+  }, [layout, cols, rows, size.width, gridRef]);
 
   const dragged = drag && layout.find((w) => w.id === drag.id);
+
+  useEffect(() =>
+    onDashboardScreenRequest((direction) => {
+      if (editing) return false;
+      const target = screenIndex + (direction === 'next' ? 1 : -1);
+      if (!screens[target]) return false;
+      goToScreen(target);
+      return true;
+    }),
+  );
 
   return (
     <DashCtx.Provider value={data}>
@@ -567,7 +628,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
         <main
           onTouchStart={(e) => {
             const touch = e.touches[0];
-            swipe.current = hasPages && !editing && e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+            swipe.current = canPage && !editing && e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
           }}
           onTouchCancel={() => {
             swipe.current = null;
@@ -581,12 +642,16 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
             if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(touch.clientY - start.y) * 1.6) return;
             endPress();
             suppressClick.current = true;
-            const target = pages[pages.indexOf(page) + (dx < 0 ? 1 : -1)];
-            if (target) setPageId(target.id);
+            const delta = dx < 0 ? 1 : -1;
+            if (screens[screenIndex + delta]) goToScreen(screenIndex + delta);
+            else {
+              const target = pages[pages.indexOf(page) + delta];
+              if (target) setPageId(target.id);
+            }
           }}
           ref={gridRef}
-          className={`dash ${hasPages ? 'paged' : ''} ${editing ? 'editing' : ''} ${drag ? 'dragging' : ''}`}
-          style={{ '--cols': cols, '--row': `${rowH}px`, '--gap': `${GAP}px` } as CSSProperties}
+          className={`dash ${rows ? 'matrix' : ''} ${canPage ? 'paged' : ''} ${editing ? 'editing' : ''} ${drag ? 'dragging' : ''}`}
+          style={{ '--cols': cols, '--rows': rows, '--row': `${rowH}px`, '--gap': `${GAP}px` } as CSSProperties}
         >
           {size.width > 0 &&
             layout.map((w, i) => {
@@ -642,6 +707,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                         aria-label={t('dashboard.removeWidget', { title: widgetDef(w.type).title })}
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (w.id === anchor) setAnchor(layout.find((item) => item.id !== w.id)?.id ?? '');
                           removeWidget(w.id, page.id);
                         }}
                       >
@@ -695,6 +761,31 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
             </div>
           )}
         </main>
+        {screens.length > 1 && (
+          <div className="dash-screens">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('dashboard.previousScreen')}
+              disabled={!!drag || screenIndex === 0}
+              onClick={() => goToScreen(screenIndex - 1)}
+            >
+              <GlyphIcon name="wappLeft" glyph="‹" />
+            </button>
+            <span aria-live="polite" aria-atomic="true">
+              {t('dashboard.screenCount', { current: screenIndex + 1, total: screens.length })}
+            </span>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('dashboard.nextScreen')}
+              disabled={!!drag || screenIndex === screens.length - 1}
+              onClick={() => goToScreen(screenIndex + 1)}
+            >
+              <GlyphIcon name="wappRight" glyph="›" />
+            </button>
+          </div>
+        )}
       </div>
       {drag && dragged && (
         <div
@@ -725,10 +816,12 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
           destinations={pages.filter((p) => p.id !== page.id)}
           onTransfer={(to) => {
             transferWidget(menuWidget.id, page.id, to);
+            setAnchor(menuWidget.id);
             setPageId(to);
           }}
           anchor={sizeMenu.rect}
           onPick={(s) => {
+            setAnchor(menuWidget.id);
             resizeWidget(menuWidget.id, s, page.id);
             setSizeMenu(null);
           }}

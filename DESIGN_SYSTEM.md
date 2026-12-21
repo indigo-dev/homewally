@@ -230,7 +230,12 @@ Bei einer schwarzen Tonne mit gelbem Deckel bleiben Körper und Deckel getrennt.
 
 ### Dashboard-Seiten und Größen der Widgets
 
-Eine Seite bündelt, was die Familie gemeinsam im Blick haben möchte. Die erste Seite öffnet sich beim Start. Solange es nur eine Seite gibt, bleibt die Seitenleiste mit den Reitern ausgeblendet. Ab der zweiten Seite wechseln benannte Reiter oder eine horizontale Wischgeste die Seite. Beim Bearbeiten bleiben die Reiter erreichbar und die Wischgeste pausiert. Das Raster jeder Seite bleibt frei anordenbar. Reicht die Höhe nicht aus, weist ein dezenter Pfeil auf weitere Inhalte darunter hin.
+Eine Seite bündelt, was die Familie gemeinsam im Blick haben möchte. Die erste Seite öffnet sich beim Start. Ab der zweiten benannten Seite erscheinen Reiter. Beim Bearbeiten bleiben die Reiter erreichbar und die Wischgeste pausiert.
+
+- **Tablet.** Eine feste Matrix füllt die verfügbare Fläche ohne vertikales Scrollen. Typisch sind 6 × 3 Felder quer und 4 × 5 hochkant. Entscheidend ist der Platz innerhalb des App-Rahmens. Bei wenig Höhe reduziert sich die Zeilenzahl. Auf besonders großen Flächen können weitere Zeilen hinzukommen.
+- **Vollständige Widgets.** Eine Kachel steht immer vollständig auf einem Bildschirm. Reicht der Platz einer benannten Seite nicht, folgen weitere Bildschirme derselben Seite. Wischen, die beiden Pfeile unter dem Raster und eine Positionsangabe erschließen sie. Die Pfeile funktionieren auch beim Bearbeiten. Der zusätzliche Bildschirm entfällt, sobald alle Widgets wieder zusammenpassen.
+- **Drehen.** Die Seite, ihre Widgets und deren Größen bleiben gleich. Die Positionen gelten jeweils für eine Rastergröße. Beim ersten Wechsel belegen die Widgets freie Plätze in der gespeicherten Reihenfolge. Alte manuelle Positionen werden übernommen, soweit sie passen. Zurückdrehen stellt die vorherige Anordnung wieder her. Drehen allein verändert keine gespeicherten Daten.
+- **Smartphone und sehr niedrige Fenster.** Unter 560 px nutzbarer Breite oder 360 px nutzbarer Höhe bleibt das Raster vertikal scrollbar. Ein dezenter Pfeil weist auf weitere Inhalte darunter hin.
 
 Die Wapp ist am Inhalt erkennbar. Ein Timer zeigt seine Restzeit im Ring, die WG ihre angeheftete Nachricht in der gewählten Zettelfarbe und Medikamente die Tageskassette. Personen, Objektfarben und Status haben dieselbe Bedeutung wie in der Wapp. Die nächste Handlung hat Vorrang vor Zusatzinformationen. Verlauf und Verwaltung bleiben in der Wapp. Fehlt mehreren Widgets derselben Seite dieselbe Einrichtung, genügt eine Aufforderung.
 
