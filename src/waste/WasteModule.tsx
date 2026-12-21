@@ -426,9 +426,11 @@ export function WasteModule() {
         ariaLabel={t('waste.settingsViewMode')}
         onChange={setTab}
         secondary={
-          <button type="button" className="btn waste-ics-btn" onClick={() => fileRef.current?.click()}>
-            📥 {t('waste.importIcsBtn')}
-          </button>
+          bins.length > 0 && (
+            <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
+              📥 {t('waste.importIcsBtn')}
+            </button>
+          )
         }
         primary={{
           label: t('waste.addBtn'),

@@ -329,8 +329,8 @@
     flex: none;
   }
   .cal-step-btn {
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
     border-radius: 9px;
     font-size: 1.1rem;
     font-weight: 700;
@@ -5180,7 +5180,7 @@
   }
 
   /* ---------------------------------------------------------------- DESIGN_SYSTEM §2: Shared Wapp Frame */
-  .topbar:not(.cal-topbar) {
+  .topbar {
     flex-wrap: nowrap;
   }
   .topbar-right {
@@ -5215,11 +5215,19 @@
     position: relative;
     display: inline-flex;
   }
+  .member-seg-wrap .warn-badge {
+    position: static;
+    min-width: 44px;
+    height: 44px;
+    justify-content: center;
+    box-shadow: none;
+  }
   .member-seg {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    min-height: 38px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 3px 13px 3px 5px;
     border-radius: 999px;
     color: var(--text);
@@ -5304,7 +5312,8 @@
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
-    min-width: 224px;
+    width: max-content;
+    min-width: min(224px, calc(100vw - 24px));
     max-width: min(300px, calc(100vw - 24px));
     max-height: min(62dvh, 360px);
     overflow-y: auto;
@@ -5320,6 +5329,7 @@
     animation: hwPopIn 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .member-drop-row {
+    flex: none;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -5358,9 +5368,8 @@
   .member-drop-item-name {
     flex: 1;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .member-drop-check {
     width: 18px;
@@ -5428,6 +5437,58 @@
     flex: none;
     margin-left: auto;
   }
+  .wapp-toolbar-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .wapp-extras {
+    position: relative;
+    flex: none;
+  }
+  .wapp-extras:has(.wapp-extra-items:empty) {
+    display: none;
+  }
+  .wapp-extra-items {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    width: max-content;
+  }
+  .wapp-extras.compact .wapp-extra-items {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    visibility: hidden;
+  }
+  .wapp-extras.open .wapp-extra-items {
+    visibility: visible;
+    z-index: 90;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 6px;
+    min-width: 168px;
+    max-width: calc(100vw - 24px);
+    max-height: 56dvh;
+    overflow-y: auto;
+    background: var(--sheet, var(--surface));
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    animation: hwPopIn 0.16s ease;
+  }
+  .wapp-extras.open .btn {
+    text-align: left;
+    white-space: normal;
+  }
+  .vtabs.more-left {
+    --fade-left: 10px;
+  }
+  .vtabs.more-right {
+    --fade-right: 10px;
+  }
+  .vtabs:is(.more-left, .more-right) {
+    mask-image: linear-gradient(to right, transparent, black var(--fade-left, 0px), black calc(100% - var(--fade-right, 0px)), transparent);
+  }
   .wapp-primary-btn {
     display: inline-flex;
     align-items: center;
@@ -5486,7 +5547,8 @@
   .vtabs-btn {
     position: relative;
     z-index: 1;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0 16px;
     border-radius: 10px;
     font-weight: 600;
@@ -5617,6 +5679,24 @@
     }
   }
 
+  @media (max-width: 430px) {
+    .vtabs-btn {
+      padding-inline: 7px;
+    }
+    .cal-topbar .member-drop-btn {
+      max-width: 104px;
+      gap: 4px;
+    }
+    .cal-topbar .member-drop-btn.multi {
+      max-width: 118px;
+    }
+  }
+  @media (max-width: 360px) {
+    .cal-topbar .member-drop-btn.single .member-drop-label {
+      display: none;
+    }
+  }
+
   /* Tablet pinned store footer */
   @media (min-width: 641px) {
     .module-nav-foot {
@@ -5660,11 +5740,6 @@
       color 0.18s ease,
       flex-grow 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .phone-nav-btn .ui-icon {
-    width: 22px;
-    height: 22px;
-    flex: none;
-  }
   .phone-nav-btn .ui-glyph {
     font-size: 1.25rem;
     line-height: 1;
@@ -5677,6 +5752,7 @@
   }
   .phone-nav-btn.active {
     flex: 1.65 1 0;
+    min-width: max-content;
     padding: 0 13px;
     background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
     color: var(--text);
@@ -5691,6 +5767,7 @@
   /* Phone Wapps bottom sheet */
   .wapps-sheet-backdrop {
     position: fixed;
+    padding: 0;
     inset: 0;
     z-index: 120;
     background: rgba(10, 12, 24, 0.44);
@@ -5736,9 +5813,13 @@
     font-size: 1.12rem;
     font-weight: 800;
   }
+  .wapps-sheet-backdrop.closing {
+    opacity: 0;
+    transition: opacity 0.17s ease-in;
+  }
   .wapps-sheet-close {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
   .wapps-sheet-empty {
     display: flex;
@@ -5828,6 +5909,7 @@
     .member-drop-btn,
     .member-drop-caret,
     .member-drop-menu,
+    .wapp-extras.open .wapp-extra-items,
     .member-drop-multi::before,
     .vtabs.vtabs-ready .vtabs-thumb,
     .vtabs-btn,

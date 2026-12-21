@@ -2,12 +2,14 @@
 /**
  * Zero-dependency headless browser UI smoke test (DESIGN_SYSTEM §9 & DS-11).
  * Serves `dist/` locally on an ephemeral port and drives Edge/Chrome via CDP to verify:
- *  - Zero uncaught exceptions or console errors across Tablet (1440x900) and Phone (390x844)
+ *  - Zero uncaught exceptions or console errors across Tablet and Phone (down to 360px)
  *  - Zero horizontal overflow across core views (Dashboard, Calendar, To-dos, Shopping, Timer, Meds, Settings)
- *  - Touch targets >= 44px on primary navigation and settings tabs
+ *  - Touch targets >= 44px across the shared frame and settings tabs
+ *  - Active tab after resize, long names, compact actions and sheet focus
  *  - Opaque dialog surface (`--sheet`) even in glass themes (`aurora` dark)
  */
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -77,7 +79,8 @@ function launchBrowser(bin, userDataDir) {
       [
         '--headless=new',
         '--remote-debugging-port=0',
-        '--remote-allow-origins=*',
+        // A Windows Edge relaunch detaches the DevTools stderr pipe.
+        '--edge-skip-compat-layer-relaunch',
         '--disable-gpu',
         '--no-first-run',
         '--no-default-browser-check',
@@ -86,7 +89,7 @@ function launchBrowser(bin, userDataDir) {
         `--user-data-dir=${userDataDir}`,
         'about:blank',
       ],
-      { stdio: ['ignore', 'ignore', 'pipe'] },
+      { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true },
     );
 
     let stderr = '';
@@ -170,6 +173,84 @@ async function evalJs(cdp, sessionId, expression) {
   return res.result?.value;
 }
 
+async function checkFrame(cdp, sessionId, cfg, mod) {
+  const evaluate = (source) =>
+    evalJs(
+      cdp,
+      sessionId,
+      `(async () => {
+    const find = (selector) => {
+      const el = document.querySelector(selector);
+      if (!el) throw new Error('Missing ' + selector);
+      return el;
+    };
+    const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const click = async selector => { find(selector).click(); await paint(); };
+    ${source}
+  })()`,
+    );
+  const resize = async (width, height) => {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, mobile: cfg.mobile, deviceScaleFactor: 1 }, sessionId);
+    await evaluate('await paint()');
+  };
+  if (cfg.mobile && mod === 'calendar') {
+    await evaluate(`
+      await click('.member-drop-btn');
+      await click('.member-drop-row:last-child .member-drop-item');
+      await click('.member-drop-btn');
+      const menu = find('.member-drop-menu').getBoundingClientRect();
+      const name = find('.member-drop-row:last-child .member-drop-item-name');
+      const title = find('.cal-topbar .title');
+      if (menu.left < 0 || menu.right > innerWidth || name.scrollWidth > name.clientWidth || title.scrollWidth > title.clientWidth)
+        throw new Error('Calendar title or person menu clipped');
+      await click('.member-drop-btn');
+    `);
+  }
+  if (cfg.mobile && mod === 'todos') {
+    await evaluate(`
+      await click('.vtabs-btn:last-child');
+      const tabs = find('.vtabs');
+      if (tabs.scrollWidth > tabs.clientWidth || find('.wapp-primary-btn').offsetWidth < 44)
+        throw new Error('To-do tabs or primary action squeezed');
+      if (innerWidth <= 360) {
+        await click('.wapp-more');
+        if (!find('.wapp-extra-items .danger').matches(':focus')) throw new Error('Secondary action unreachable');
+        await click('.wapp-more');
+      }
+      find('.phone-nav-wapps').focus();
+      await click('.phone-nav-wapps');
+      const close = find('.wapps-sheet-close');
+      if (!close.matches(':focus') || close.offsetWidth < 44 || close.offsetHeight < 44)
+        throw new Error('Invalid Wapps sheet focus or close target');
+    `);
+    const key = async (key, code, modifiers = 0) => {
+      for (const type of ['keyDown', 'keyUp']) {
+        await cdp.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, modifiers }, sessionId);
+      }
+    };
+    await key('Tab', 9, 8);
+    await evaluate("find('.wapps-sheet-tile:last-child:focus')");
+    await key('Tab', 9);
+    await evaluate("find('.wapps-sheet-close:focus')");
+    await key('Escape', 27);
+    await evaluate("await paint();find('.phone-nav-wapps:focus');await click('.phone-nav-wapps')");
+    await resize(1024, 768);
+    await evaluate("find('.module-nav-scroll')");
+    await resize(cfg.width, cfg.height);
+    await evaluate("find('.phone-nav-wapps[aria-expanded=false]')");
+  }
+  if (!cfg.mobile && mod === 'waste') {
+    await evaluate("await click('.vtabs-btn:last-child')");
+    await resize(390, 844);
+    await evaluate(`
+      const strip = find('.vtabs').getBoundingClientRect();
+      const tab = find('.vtabs-btn.active:last-child').getBoundingClientRect();
+      if (tab.left < strip.left - 1 || tab.right > strip.right + 1) throw new Error('Selected tab lost after resize');
+    `);
+    await resize(cfg.width, cfg.height);
+  }
+}
+
 async function main() {
   if (!existsSync(join(DIST_DIR, 'index.html'))) {
     console.error('dist/index.html missing — run `npm run build` before `npm run test:ui`.');
@@ -209,15 +290,17 @@ async function main() {
 
     await cdp.send('Page.enable', {}, sessionId);
     await cdp.send('Runtime.enable', {}, sessionId);
+    await cdp.send('Network.setBypassServiceWorker', { bypass: true }, sessionId);
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
 
     const matrix = [
       { name: 'tablet-wally-light', width: 1440, height: 900, mobile: false, style: 'wally', mode: 'light' },
       { name: 'tablet-aurora-dark', width: 1440, height: 900, mobile: false, style: 'aurora', mode: 'dark' },
       { name: 'phone-wally-light', width: 390, height: 844, mobile: true, style: 'wally', mode: 'light' },
-      { name: 'phone-minimum-dark', width: 390, height: 844, mobile: true, style: 'minimum', mode: 'dark' },
+      { name: 'phone-minimum-dark', width: 360, height: 740, mobile: true, style: 'minimum', mode: 'dark' },
     ];
 
-    const modulesToCheck = ['dashboard', 'calendar', 'todos', 'shopping', 'timer', 'meds'];
+    const modulesToCheck = ['dashboard', 'calendar', 'todos', 'shopping', 'timer', 'waste', 'meds'];
 
     for (const cfg of matrix) {
       await cdp.send(
@@ -226,21 +309,53 @@ async function main() {
         sessionId,
       );
 
-      // Boot clean /demo/ session so demo family data is populated without onboarding blocking
-      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/demo/` }, sessionId);
-      await sleep(900);
-
-      // Apply target style & mode directly for this matrix check
+      // The public demo does not install all test targets. Seed only this disposable profile.
+      const fixture = {
+        'config.v1': {
+          schemaVersion: 3,
+          settings: { language: 'de', style: cfg.style, theme: cfg.mode },
+          members: ['Mia', 'Maximilian-Jonathan'].map((name, i) => ({
+            id: 'm' + i,
+            name,
+            color: '#327ac7',
+            avatar: { type: 'emoji', value: '🌻' },
+          })),
+        },
+        onboarding: { done: true },
+        module: 'dashboard',
+        miniapps: { builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true } },
+        todos: ['Offen', 'Zweiter Zettel', 'Erledigt'].map((text, i) => ({
+          id: 't' + i,
+          text,
+          memberIds: ['m1'],
+          done: i === 2,
+          createdAt: Date.now() - i,
+        })),
+      };
+      const { identifier } = await cdp.send(
+        'Page.addScriptToEvaluateOnNewDocument',
+        {
+          source: `
+        if (location.origin === 'http://127.0.0.1:${port}') {
+          for (const [key,value] of Object.entries(${JSON.stringify(fixture)})) localStorage.setItem('fc.'+key,JSON.stringify(value));
+        }`,
+        },
+        sessionId,
+      );
+      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/` }, sessionId);
+      await sleep(500);
+      await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }, sessionId);
       await evalJs(
         cdp,
         sessionId,
-        `(() => {
-          document.documentElement.dataset.style = ${JSON.stringify(cfg.style)};
-          document.documentElement.dataset.mode = ${JSON.stringify(cfg.mode)};
-          return true;
-        })()`,
+        `(async()=>{
+        for(let i=0;i<80;i++){
+          if(document.querySelector('.shell') && !document.getElementById('hw-boot'))return;
+          await new Promise(resolve=>setTimeout(resolve,100));
+        }
+        throw new Error('HomeWally startup timeout');
+      })()`,
       );
-      await sleep(150);
 
       for (const mod of modulesToCheck) {
         // Navigate via tablet rail or mobile bottom bar / Wapps sheet
@@ -249,7 +364,7 @@ async function main() {
           sessionId,
           `(async () => {
             const clickMod = (id) => {
-              const btn = document.querySelector('.module-btn[data-module="' + id + '"], .wapps-sheet-tile[data-module="' + id + '"]');
+              const btn = document.querySelector('.module-btn[data-module="' + id + '"], .phone-nav-btn[data-module="' + id + '"], .wapps-sheet-tile[data-module="' + id + '"]');
               if (btn) { btn.click(); return true; }
               return false;
             };
@@ -263,20 +378,27 @@ async function main() {
             return false;
           })()`,
         );
-        if (!switched) continue;
         await sleep(350);
+        const reached = await evalJs(cdp, sessionId, "document.querySelector('.shell')?.dataset.module");
+        if (!switched || reached !== mod) throw new Error(`[${cfg.name}] Expected ${mod}, reached ${reached}`);
 
+        await checkFrame(cdp, sessionId, cfg, mod);
         const audit = await evalJs(
           cdp,
           sessionId,
           `(() => {
             const overflow = document.documentElement.scrollWidth - window.innerWidth;
+            const nav = document.querySelector('.module-nav-phone');
+            if(nav && nav.scrollWidth > nav.clientWidth) throw new Error('Bottom navigation clipped');
+            if(document.documentElement.dataset.style !== '${cfg.style}' || document.documentElement.dataset.mode !== '${cfg.mode}')
+              throw new Error('Unexpected style or mode');
             const smallTargets = [];
-            const navButtons = document.querySelectorAll('.module-nav-phone button, .module-btn');
+            const navButtons = document.querySelectorAll('.module-nav button, .topbar button, .wapp-toolbar button, .vtabs-btn');
             for (const el of navButtons) {
               const r = el.getBoundingClientRect();
               if (r.width === 0 || r.height === 0) continue;
-              if (r.height < 42) smallTargets.push({ text: (el.textContent || '').trim().slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) });
+              if (getComputedStyle(el).visibility === 'hidden') continue;
+              if (el.offsetWidth < 44 || el.offsetHeight < 44) smallTargets.push({ text: (el.textContent || '').trim().slice(0, 24), w: el.offsetWidth, h: el.offsetHeight });
             }
             return { overflow, smallTargets };
           })()`,
@@ -313,7 +435,7 @@ async function main() {
           for (const el of modal.querySelectorAll('.settings-nav-item, .settings-brand')) {
             const r = el.getBoundingClientRect();
             if (r.width === 0 || r.height === 0) continue;
-            if (r.height < 42) smallNav.push({ text: (el.textContent || '').trim().slice(0, 24), h: Math.round(r.height) });
+            if (el.offsetWidth < 44 || el.offsetHeight < 44) smallNav.push({ text: (el.textContent || '').trim().slice(0, 24), w: el.offsetWidth, h: el.offsetHeight });
           }
           const done = modal.querySelector('.settings-head .btn.primary');
           done?.click();
@@ -342,7 +464,8 @@ async function main() {
 
     if (failures.length > 0) {
       console.error('UI smoke check FAILED:\n' + failures.map((f) => `  - ${f}`).join('\n'));
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
 
     console.log(
@@ -350,9 +473,9 @@ async function main() {
     );
   } finally {
     cdp?.close();
-    if (browser?.proc) {
-      browser.proc.kill();
-      await sleep(250);
+    if (browser?.proc && browser.proc.exitCode === null) {
+      const closed = once(browser.proc, 'exit');
+      if (browser.proc.kill()) await closed;
     }
     server.close();
     try {

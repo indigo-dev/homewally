@@ -261,6 +261,7 @@ export const en: Messages = {
     addWapp: 'Add Wapp',
     wapps: 'Wapps',
     noActiveWapps: 'No additional active Wapps yet.',
+    moreActions: 'More actions',
     memberSelect: 'Select person',
     memberCount: '{n} people',
     memberToggleMulti: 'Add or remove {name} from selection',

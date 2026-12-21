@@ -264,6 +264,7 @@ export const de = {
     addWapp: 'Wapp hinzufügen',
     wapps: 'Wapps',
     noActiveWapps: 'Noch keine weiteren Wapps aktiv.',
+    moreActions: 'Weitere Aktionen',
     memberSelect: 'Person auswählen',
     memberCount: '{n} Personen',
     memberToggleMulti: '{name} zur Auswahl hinzufügen oder entfernen',

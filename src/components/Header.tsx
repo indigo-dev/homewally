@@ -10,6 +10,7 @@ import { Avatar, AvatarStack } from './Avatar';
 import { GlyphIcon, Icon } from './Icon';
 import { ViewTabs, type ViewTabOption } from './ViewTabs';
 import { t } from '../i18n';
+import { menuInset } from './frameLayout';
 
 const preloadSettings = () => {
   void import('../settings/SettingsPanel').catch(() => {});
@@ -94,7 +95,7 @@ export function Header({
     label: v === 'days' ? t('calendar.nDays', { n: isDaysActive ? activeDays : multiDays }) : t(`calendar.views.${v}`),
   }));
 
-  const availableForMemberBar = headerWidth > 0 ? Math.max(0, headerWidth - 340) : 0;
+  const availableForMemberBar = headerWidth > 0 ? Math.max(1, headerWidth - 340) : 0;
   const addLabel = t('calendar.local.addBtn').replace(/^\+\s*/, '');
 
   return (
@@ -175,10 +176,12 @@ function Title({ text, subscribeLive }: { text: string; subscribeLive?: (fn: (t:
     [subscribeLive, text],
   );
 
-  const shown = override && override.forText === text ? override.value : text;
+  const phone = useIsPhone();
+  const full = override && override.forText === text ? override.value : text;
+  const shown = phone ? full.replace(/\s*–\s*/g, '–') : full;
   const m = /^(.*\S)\s+(\d{4})$/.exec(shown);
   return (
-    <h1 className="title">
+    <h1 className="title" aria-label={full}>
       {m ? (
         <>
           {m[1]} <span className="title-year">{m[2]}</span>
@@ -267,6 +270,7 @@ export function MemberScopeBar({
   const darkMode = useIsDarkMode();
   const [open, setOpen] = useState(false);
   const dropRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const barRef = useRef<HTMLElement>(null);
   const [measuredBar, setMeasuredBar] = useState<{ key: string; width: number } | null>(null);
@@ -332,6 +336,25 @@ export function MemberScopeBar({
   }, [eligibleMembers, memberKey, measuredBar]);
 
   const useDropdown = isPhone || (availableWidth > 0 && estimatedBarWidth > availableWidth);
+  if (open && !useDropdown) setOpen(false);
+
+  useLayoutEffect(() => {
+    const anchor = dropRef.current;
+    const menu = menuRef.current;
+    if (!open || !anchor || !menu) return;
+    const position = () => {
+      menu.style.right = menuInset(anchor.getBoundingClientRect().right, menu.offsetWidth, window.innerWidth) + 'px';
+    };
+    position();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(position);
+    observer?.observe(anchor);
+    observer?.observe(menu);
+    window.addEventListener('resize', position);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', position);
+    };
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!useDropdown && barRef.current) {
@@ -426,7 +449,7 @@ export function MemberScopeBar({
       </button>
 
       {open && (
-        <div className="member-drop-menu" role="menu" aria-label={t('calendar.memberFilter')}>
+        <div ref={menuRef} className="member-drop-menu" role="menu" aria-label={t('calendar.memberFilter')}>
           <button
             type="button"
             role="menuitemradio"
@@ -519,7 +542,7 @@ export function ModuleHeader({
 
   // Reserve room for title + settings button + optional single-feature action + gaps
   const reserved = 210 + (actions ? 150 : 0) + (clock ? 110 : 0) + 60;
-  const availableForMemberBar = headerWidth > 0 ? Math.max(0, headerWidth - reserved) : 0;
+  const availableForMemberBar = headerWidth > 0 ? Math.max(1, headerWidth - reserved) : 0;
 
   return (
     <header ref={headerRef} className="topbar">

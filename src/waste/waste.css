@@ -126,11 +126,6 @@
       display: none;
     }
   }
-  @media (max-width: 640px) {
-    .waste-ics-btn {
-      display: none;
-    }
-  }
 
   /* ---- Empty / Quick Start ---- */
   .waste-empty {

@@ -49,6 +49,7 @@ The app speaks German and English (Settings → Device, or the device language).
   school, custom subjects possible), filled in with a paint mode. Today and the current period are highlighted, holidays
   greyed out.
 - **To-dos:** a free pin board with notes per person; move them around, pinch to resize, tick them off.
+  When space is tight, open **… → More actions** to tidy up or clear completed notes. The tabs and add button stay in view.
 - **Shopping:** a pantry of everyday items to tap onto the list, sorted by department; tick items off in the store or
   right on the overview, or clear the entire list with one click (with confirmation, Undo and voice command). The list
   dynamically picks the best tile density for the available vertical space, and offers a balanced multi-column **fullscreen**

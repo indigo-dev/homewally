@@ -1,6 +1,13 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { haptic } from '../lib/haptics';
 import { Icon, type IconName } from './Icon';
+import { tabScrollLeft } from './frameLayout';
+import { ToolbarExtras } from './ToolbarExtras';
+
+function updateEdges(list: HTMLElement) {
+  list.classList.toggle('more-left', list.scrollLeft > 1);
+  list.classList.toggle('more-right', list.scrollWidth - list.clientWidth - list.scrollLeft > 1);
+}
 
 export interface ViewTabOption<T extends string> {
   id: T;
@@ -41,6 +48,9 @@ export function ViewTabs<T extends string>({
     }
     const left = btn.offsetLeft;
     const width = btn.offsetWidth;
+    const scroll = tabScrollLeft(list.scrollLeft, list.clientWidth, list.scrollWidth, left, width);
+    if (Math.abs(list.scrollLeft - scroll) > 0.5) list.scrollLeft = scroll;
+    updateEdges(list);
     setThumb((cur) => (cur && cur.left === left && cur.width === width ? cur : { left, width }));
   };
 
@@ -58,6 +68,7 @@ export function ViewTabs<T extends string>({
     }
     const ro = new ResizeObserver(measure);
     ro.observe(list);
+    btnRefs.current.forEach((button) => ro.observe(button));
     return () => {
       if (raf) cancelAnimationFrame(raf);
       ro.disconnect();
@@ -68,7 +79,13 @@ export function ViewTabs<T extends string>({
   if (options.length === 0) return null;
 
   return (
-    <div ref={listRef} className={`${className}${ready ? ' vtabs-ready' : ''}`} role="tablist" aria-label={ariaLabel}>
+    <div
+      ref={listRef}
+      onScroll={(e) => updateEdges(e.currentTarget)}
+      className={`${className}${ready ? ' vtabs-ready' : ''}`}
+      role="tablist"
+      aria-label={ariaLabel}
+    >
       {thumb && (
         <span className="vtabs-thumb" aria-hidden style={{ transform: `translateX(${thumb.left}px)`, width: `${thumb.width}px` }} />
       )}
@@ -117,6 +134,7 @@ export function WappToolbar<T extends string>({
   ariaLabel,
   onChange,
   secondary,
+  search,
   primary,
   className = '',
 }: {
@@ -125,11 +143,12 @@ export function WappToolbar<T extends string>({
   ariaLabel?: string;
   onChange?: (next: T) => void;
   secondary?: ReactNode;
+  search?: ReactNode;
   primary?: WappPrimaryAction | null;
   className?: string;
 }) {
   const showTabs = Boolean(tabs && tabs.length > 1 && value !== undefined && onChange);
-  if (!showTabs && !secondary && !primary) return null;
+  if (!showTabs && !secondary && !search && !primary) return null;
 
   const cleanLabel = primary ? primary.label.replace(/^\+\s*/, '') : '';
   const iconName = primary?.icon ?? 'wappPlus';
@@ -140,7 +159,8 @@ export function WappToolbar<T extends string>({
         <ViewTabs options={tabs} value={value} ariaLabel={ariaLabel} onChange={onChange} />
       )}
       <div className="wapp-toolbar-actions">
-        {secondary}
+        {search}
+        {secondary && <ToolbarExtras key={value}>{secondary}</ToolbarExtras>}
         {primary && (
           <button
             type="button"

@@ -91,7 +91,7 @@ export function BirthdaysModule() {
         value={activeView}
         ariaLabel={t('birthdays.defaultViewLabel')}
         onChange={setView}
-        secondary={
+        search={
           <div className="bday-search-wrap">
             <input
               type="search"

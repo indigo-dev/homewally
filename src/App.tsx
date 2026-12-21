@@ -37,6 +37,14 @@ import { useMiniApps } from './modules/miniAppsStore';
 import { ensureTimerWatcher, setTimerMemberNameResolver } from './timer/store';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, settingsTabForModule, toMiniAppModuleId } from './modules/registry';
 
+function dismissFrameOverlay() {
+  const dismiss = document.querySelector<HTMLButtonElement>(
+    '.wapps-sheet-close, .member-drop-btn[aria-expanded="true"], .wapp-more[aria-expanded="true"]',
+  );
+  dismiss?.click();
+  return Boolean(dismiss);
+}
+
 /** the open module, per device */
 const MINIAPP_MODULE_RE = /^miniapp:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const moduleStore = persisted<ModuleId>(
@@ -423,6 +431,7 @@ export function App() {
       onAndroidHome(() => {
         if (asleep) wakeUp();
         lastInteraction.current = Date.now();
+        dismissFrameOverlay();
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         if (frame) setFrame(null);
         if (wappStoreOpen) setWappStoreOpen(false);
@@ -448,6 +457,7 @@ export function App() {
           return;
         }
         lastInteraction.current = Date.now();
+        if (dismissFrameOverlay()) return;
         if (frame) setFrame(null);
         else if (wappStoreOpen) {
           if (!storeBack.current?.()) setWappStoreOpen(false);

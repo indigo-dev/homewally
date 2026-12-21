@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { Modal, useModalClose } from './Modal';
 import { useGamesSettings } from '../games/store';
 import { useStore } from '../store';
 import { externalWappIconName, GlyphIcon, Icon } from './Icon';
@@ -233,20 +234,13 @@ export function ModuleNav({
     return () => nav.removeEventListener('touchmove', block);
   }, [dragging]);
 
-  const sheetOpen = isPhone && wappsSheetOpen;
+  // Returning from the tablet rail starts with a closed sheet.
+  if (!isPhone && wappsSheetOpen) setWappsSheetOpen(false);
 
-  // Close phone Wapps sheet on Escape
-  useEffect(() => {
-    if (!sheetOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setWappsSheetOpen(false);
-        wappsBtnRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [sheetOpen]);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (wappsSheetOpen) closeRef.current?.focus({ preventScroll: true });
+  }, [wappsSheetOpen]);
 
   const onPointerDown = (id: ModuleId) => (e: RPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse') onPreload?.(id);
@@ -402,20 +396,25 @@ export function ModuleNav({
     const sheet =
       wappsSheetOpen && typeof document !== 'undefined'
         ? createPortal(
-            <div className="wapps-sheet-backdrop" onClick={() => closeSheet(true)}>
-              <div className="wapps-sheet" role="dialog" aria-modal="true" aria-label={t('nav.wapps')} onClick={(e) => e.stopPropagation()}>
+            <Modal layerClass="wapps-sheet-backdrop" label={t('nav.wapps')} onClose={() => closeSheet()}>
+              <div
+                className="wapps-sheet"
+                onKeyDown={(e) => {
+                  if (e.key !== 'Tab') return;
+                  const buttons = e.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled');
+                  const first = buttons[0];
+                  const last = buttons[buttons.length - 1];
+                  if (e.target === (e.shiftKey ? first : last)) {
+                    e.preventDefault();
+                    (e.shiftKey ? last : first).focus();
+                  }
+                }}
+              >
                 <div className="wapps-sheet-head">
                   <span className="wapps-sheet-handle" aria-hidden />
                   <div className="wapps-sheet-title-row">
                     <h2>{t('nav.wapps')}</h2>
-                    <button
-                      type="button"
-                      className="icon-btn wapps-sheet-close"
-                      aria-label={t('common.close')}
-                      onClick={() => closeSheet(true)}
-                    >
-                      <GlyphIcon glyph="✕" name="wappClose" />
-                    </button>
+                    <SheetCloseButton ref={closeRef} onClose={closeSheet} />
                   </div>
                 </div>
                 {sortableItems.length === 0 ? (
@@ -443,6 +442,7 @@ export function ModuleNav({
                           key={m.id}
                           type="button"
                           className={`wapps-sheet-tile ${current ? 'active' : ''}`}
+                          data-module={m.id}
                           aria-current={current ? 'page' : undefined}
                           onPointerDown={() => onPreload?.(m.id)}
                           onClick={() => {
@@ -464,7 +464,7 @@ export function ModuleNav({
                   </div>
                 )}
               </div>
-            </div>,
+            </Modal>,
             document.body,
           )
         : null;
@@ -618,5 +618,14 @@ export function ModuleNav({
       </div>
       {addButton && <div className="module-nav-foot">{addButton}</div>}
     </nav>
+  );
+}
+
+function SheetCloseButton({ ref, onClose }: { ref: React.Ref<HTMLButtonElement>; onClose: () => void }) {
+  const close = useModalClose(onClose);
+  return (
+    <button ref={ref} type="button" className="icon-btn wapps-sheet-close" aria-label={t('common.close')} onClick={close}>
+      <GlyphIcon glyph="✕" name="wappClose" />
+    </button>
   );
 }

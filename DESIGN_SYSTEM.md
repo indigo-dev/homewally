@@ -69,6 +69,7 @@ Bei mehreren Funktionen steht links in der zweiten Zeile ein zusammenhängender 
 - **Grundfläche.** Eine zurückhaltend abgesetzte, abgerundete Fläche fasst die Tabs zusammen. Inaktive Beschriftungen stehen direkt darauf und bleiben gut lesbar.
 - **Aktive Funktion.** Ein leicht erhabenes, abgerundetes Rechteck mit kräftiger Schrift und weichem Schatten hebt den gewählten Tab hervor. Im hellen Modus liegt eine helle Fläche auf einer leicht abgedunkelten Leiste. Im dunklen Modus erzeugen abgestufte Oberflächen und eine dezente Kante denselben Tiefeneindruck. Die Fläche bleibt neutral, unabhängig von Person und Bedienakzent.
 - **Wechsel.** Die erhabene Fläche gleitet kurz und ruhig zum gewählten Tab. Beschriftungen, Leiste und Hauptaktion bleiben an ihrem Platz. Bei reduzierter Bewegung erfolgt der Wechsel direkt. Auf Smartphones gilt die Unterstreichung aus den Mobile Design Patterns.
+- **Sichtbarkeit.** Personen- und Funktionssegmente haben mindestens 44 × 44 CSS-Pixel Bedienfläche. Bei Auswahl, Größenwechsel oder veränderter Beschriftung rückt der aktive Tab vollständig in den sichtbaren Bereich. Nur die Tab-Leiste bewegt sich. Weiche Kanten zeigen weitere Funktionen an. Manuelles Wischen bleibt frei.
 
 ### Mobile Design Patterns
 
@@ -83,6 +84,9 @@ Bei mehreren Funktionen steht links in der zweiten Zeile ein zusammenhängender 
 3. **Funktionen direkt darunter.** Links stehen die aktiven Funktionen in der eingestellten Reihenfolge. Eine Unterstreichung markiert die gewählte Funktion. Rechts bleibt die lokale Hauptaktion als kompakte, abgerundete Symboltaste erreichbar. Bei „Offen / Erledigt“ öffnet das Plus einen neuen Zettel. Bei vielen Funktionen darf nur der Tab-Bereich horizontal scrollen. Bei einer Funktion gilt die Ein-Zeilen-Regel aus Abschnitt 2.
 4. **Bei Enge.** Lange Namen zuerst auf Avatar und kurze Beschriftung verdichten. Der vollständige Name bleibt im Menü und für Screenreader verfügbar. Titel und Bedienelemente dürfen sich weder überlagern noch die Personenwahl in eine eigene Zeile drücken. Symboltasten erhalten eindeutige zugängliche Namen und mindestens 44 × 44 CSS-Pixel große Touch-Ziele.
 
+5. **Weitere Aktionen.** Tabs und Hauptaktion haben Vorrang. Passen die Nebenaktionen daneben, bleiben sie direkt erreichbar. Bei Platzmangel öffnet „…“ das lokale Menü „Weitere Aktionen“. Im To-do-Beispiel bleiben bei 360 px „Offen“ und „Erledigt“ samt Zählern und das Plus sichtbar. „Aufräumen“ und „Alle entfernen“ sind im Menü erreichbar. Eine bestehende Sicherheitsabfrage bleibt erhalten.
+6. **Kalender.** Der Zeitraum bleibt einschließlich Monat und Jahr lesbar. Bei sehr wenig Platz darf der Personenknopf nur Avatar und Pfeil zeigen. Das geöffnete Menü bleibt innerhalb der Bildschirmränder und zeigt auch lange Namen vollständig.
+
 #### Feste Navigation am unteren Rand
 
 Die Leiste bleibt beim Scrollen sichtbar. Reihenfolge und Anzahl der Ziele sind unabhängig davon, ob zwei oder zwanzig Wapps aktiv sind. Alle verfügbaren Ziele passen gleichzeitig in eine Zeile. Die Leiste selbst scrollt nie.
@@ -96,9 +100,11 @@ Die Leiste bleibt beim Scrollen sichtbar. Reihenfolge und Anzahl der Ziele sind 
 | Wapps | Neun Felder | Aktive Wapps in ihrer konfigurierten Reihenfolge zur Auswahl zeigen |
 
 - In der PWA und ohne Launcher verteilen sich die vier übrigen Ziele über die volle Breite. Es bleibt kein leerer Platz.
+- Die SVG-Symbole messen 22 × 22 CSS-Pixel. Die Höhe der Leiste bleibt gleich, einschließlich des Platzes für die Gestenzone.
 - Das aktive Ziel erhält eine abgerundete, getönte Fläche mit Symbol und Text. Die übrigen Ziele zeigen jeweils ein Symbol mit zugänglichem Namen. In einer geöffneten Wapp bleibt „Wapps“ hervorgehoben. Der Titel oben nennt die konkrete Wapp.
 - **Die beiden Pluszeichen haben verschiedene Aufgaben.** Oben entsteht ein Inhalt der aktuellen Wapp, unten wird eine Wapp hinzugefügt. Die zugänglichen Namen unterscheiden zum Beispiel „Neuer Zettel“ und „Wapp hinzufügen“.
 - „Wapps“ öffnet eine kompakte Auswahl von unten. Hier darf die Sammlung scrollen. Schließen ohne Wechsel stellt den vorherigen Fokus und die bisherige Ansicht wieder her. Systemränder und Gestenbereich freihalten. Der letzte Inhalt bleibt oberhalb der Leiste erreichbar. Für bewusstes Vollbild gilt Abschnitt 7.
+- Beim Öffnen erhält „Schließen“ den Fokus. Tab und Umschalt+Tab bleiben in der Auswahl. Escape oder Zurück führt wieder zur Taste „Wapps“. Beim Übergang zur Seitenleiste schließt die Auswahl und bleibt auch bei der Rückkehr geschlossen.
 
 #### Übergang zwischen Gerätegrößen
 
@@ -310,7 +316,7 @@ Jede verbindliche Regel dieses Systems ist einer konkreten technischen Absicheru
 | `DS-08` | Reihenfolge bestimmt Startansicht (keine separate Default-View / Long-Press) | `<FeatureOrderList>` · `design-contracts.test.mjs` |
 | `DS-09` | Keine gestapelten Dialoge in den Einstellungen | Inline-Panels (`PlacesManager`, `WakeWordTest`) · `design-contracts.test.mjs` |
 | `DS-10` | Progressive Disclosure mit Master-Toggle in allen Einstellungen | `<Group>`, `<Row>`, `<Switch>` · Review & Settings-Audit |
-| `DS-11` | Touch-Ziele ≥ 44 × 44 px & kein horizontaler Überlauf (`360–1440 px`) | `responsive-css.test.mjs` · `design-contracts.test.mjs` · `npm run test:ui` |
+| `DS-11` | Touch-Ziele ≥ 44 × 44 px, aktive Tabs sichtbar, kein horizontaler Seitenüberlauf (`360–1440 px`) | `responsive-css.test.mjs` · `design-contracts.test.mjs` · `frameLayout.test.ts` · `npm run test:ui` |
 | `DS-12` | Ruhiger `<Head>` ohne Symbol links oben, Innenabstand in Widgets & stilkonforme `<GlyphIcon>`-Symbole in der Widget-Auswahl | `dashboard.css` · `WidgetGallery.tsx` · `design-contracts.test.mjs` |
 | `DS-13` | Kein doppeltes Plus (`++`) auf Hinzufügen-Buttons | `design-contracts.test.mjs` |
 | `DS-14` | Ausnahme Einkauf bleibt unangetastet (`ShoppingModule`) | `design-contracts.test.mjs` |
