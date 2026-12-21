@@ -704,6 +704,24 @@ describe('provider selection and local actions', () => {
     expect(isEmpty(command)).toBe(false);
   });
 
+  it('routes medication navigation once, including while the Wapp is loading', async () => {
+    const { requestMedView, onMedViewRequest } = await import('../lib/medsNav');
+    const views: string[] = [];
+    requestMedView('plan');
+    const stop = onMedViewRequest((view) => views.push(view));
+    for (const medView of ['today', 'plan', 'history'] as const) {
+      const command = parseCommand({ show: { module: 'meds', medView } });
+      expect(command.show?.medView).toBe(medView);
+      expect(isQuiet(command)).toBe(true);
+      requestMedView(medView);
+    }
+    stop();
+    onMedViewRequest((view) => views.push(view))();
+    expect(views).toEqual(['plan', 'today', 'plan', 'history']);
+    expect(parseCommand({ show: { module: 'meds', medView: 'confirm' } }).show?.medView).toBeUndefined();
+    expect(parseCommand({ show: { module: 'calendar', medView: 'plan' } }).show?.medView).toBeUndefined();
+  });
+
   it('opens any finance tab without a spoken answer', () => {
     for (const financeTab of ['allowance', 'chores', 'expenses']) {
       const command = parseCommand({ transcript: 'Ausgaben öffnen', show: { module: 'finance', financeTab } });

@@ -193,9 +193,9 @@ function MedsSettingsPlugin() {
   const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useMeds();
   const featureItems: FeatureOrderItem<MedFeatureId>[] = medFeatureOrderOf(settings).map((id) => ({
     id,
-    label: id === 'today' ? t('meds.tabOverview') : t('meds.tabHistory'),
-    hint: id === 'today' ? t('meds.featureHints.today') : t('meds.featureHints.history'),
-    icon: id === 'today' ? '💊' : '📊',
+    label: id === 'today' ? t('meds.tabToday') : t('meds.tabPlan'),
+    hint: t(`meds.featureHints.${id}`),
+    icon: id === 'today' ? '💊' : '📦',
     basic: isBasicMedFeature(id),
     enabled: isMedFeatureEnabled(settings, id),
   }));
@@ -210,6 +210,17 @@ function MedsSettingsPlugin() {
           onMoveBy={moveFeatureInOrder}
           onMoveTo={moveFeatureToIndex}
         />
+      </Group>
+      <Group title={t('meds.tabHistory')}>
+        <div className="set-card">
+          <Row label={t('meds.showHistory')} hint={t('meds.featureHints.history')}>
+            <Switch
+              checked={isMedFeatureEnabled(settings, 'history')}
+              onChange={(v) => setFeatureEnabled('history', v)}
+              label={t('meds.showHistory')}
+            />
+          </Row>
+        </div>
       </Group>
       <Group title={t('meds.settingsCalendarTitle')} note={t('meds.settingsCalendarNote')}>
         <div className="set-card">

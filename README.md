@@ -84,7 +84,8 @@ The app speaks German and English (Settings → Device, or the device language).
   locally (uninstalling preserves your saved content for later reinstalls), you can also install custom `.wapp` files,
   and QR codes on detail pages link to the public browse-only [Wapps Store](https://indigo-dev.github.io/homewally/wapps/).
   Built-in optional Wapps include:
-  - **Medications:** open a dose from the dashboard and confirm it in the daily pillbox. Undo restores the previous stock.
+  - **Medications:** open a dose from the dashboard or choose a compartment in **Today**. The family pillbox groups doses by person. Confirm each dose individually. Undo restores the previous stock.
+    Swipe or use the arrows to change days. Future dates are read-only. Manage medications in **Plan & stock** and open **History** for the last 14 days. The history button can be hidden in settings.
     When the Wapp is limited to specific people, each medication needs an owner. Select **All** to assign older entries in **Plan & stock**.
   - **Waste Calendar:** pickup schedule with SVG wheelie bins, choice between compact multi-column list and a
     horizontally scrolling bin calendar (Settings → Waste Calendar), ICS import, calendar sync and evening-before reminders.

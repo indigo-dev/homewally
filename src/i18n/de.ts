@@ -2628,6 +2628,10 @@ export const de = {
           open: { label: 'Gesundheit öffnen', example: '„Zeig die Gesundheit“ · „Öffne den Impfpass“' },
         },
         navigation: {
+          meds: {
+            label: 'Medikamente öffnen',
+            example: '„Zeig die Tageskassette“ · „Öffne den Medikamentenplan“ · „Zeig den Medikamentenverlauf“',
+          },
           wappStore: { label: 'Wapps Store öffnen', example: 'Öffne den Wapps Store' },
           finance: { label: 'Ausgaben öffnen', example: '„Zeig das Taschengeld“ · „Zeig die Hausarbeiten“ · „Öffne die Ausgaben“' },
           prepping: { label: 'Notfallvorsorge öffnen', example: '„Öffne die Notfallvorsorge“ · „Was tun bei Stromausfall?“' },
@@ -2889,7 +2893,12 @@ export const de = {
     pickPersonEmpty: 'Lege zuerst einen Geburtstag in der Geburtstage-Wapp an.',
   },
   meds: {
-    tabOverview: 'Heute & Vorrat',
+    showHistory: 'Verlauf anzeigen',
+    historyOff: 'Der Medikamentenverlauf ist in den Einstellungen ausgeschaltet.',
+    dailyCount: '{taken} von {total} bestätigt',
+    preview: 'Vorschau',
+    recordPast: 'Nachtragen',
+    noneDay: 'An diesem Tag sind keine Einnahmen geplant.',
     tabToday: 'Heute',
     tabPlan: 'Plan & Vorrat',
     tabHistory: 'Verlauf',
@@ -2906,8 +2915,9 @@ export const de = {
     prevDay: 'Vorheriger Tag',
     nextDay: 'Nächster Tag',
     featureHints: {
-      today: 'Tages-Karussell mit Einnahmen (3 Tage zurück & Vorschau) sowie Plan und Vorrat.',
-      history: 'Reine 14-Tage-Verlaufsübersicht der Einnahmen.',
+      today: 'Tageskassette, Bedarfsmedikamente und Hinweise zu knappen Vorräten.',
+      plan: 'Medikamente, Einnahmezeiten und Vorräte verwalten.',
+      history: 'Die Auswertung der letzten 14 Tage per Taste öffnen. Beim Ausblenden bleiben Einträge erhalten.',
     },
     addBtn: '+ Medikament',
     newTitle: 'Neues Medikament',

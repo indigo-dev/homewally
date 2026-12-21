@@ -2,18 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
 import {
   BASIC_MED_FEATURES,
+  newMedication,
   MED_ICON_IDS,
   adherenceSummary,
   medHistory,
   visibleMedications,
   toggleMedicationActive,
   defaultMedFeature,
+  groupDosesByPerson,
   dueDosesForDay,
   expandMedEvents,
   isMedFeatureEnabled,
   logPrnDose,
   lowStockMeds,
-  medCarouselDays,
+  pillboxDay,
   medColorOf,
   medIconOf,
   medShoppingItemId,
@@ -331,7 +333,7 @@ describe('medications Mini-App logic', () => {
     });
   });
 
-  it('builds a day carousel with 3 past days, today as start card, and upcoming days split evenly across all 4 slots', () => {
+  it('resolves past, current and preview days with all four compartments', () => {
     const today = new Date(2026, 4, 10);
     upsertMedication({
       id: 'm1',
@@ -343,31 +345,46 @@ describe('medications Mini-App logic', () => {
     });
     toggleDoseTaken('m1', '2026-05-10', 'morning', today.getTime());
 
-    const days = medCarouselDays(medsStore.get().medications, medsStore.get().logs, today, 3, 5);
-    expect(days).toHaveLength(9);
-    expect(days[0]).toMatchObject({ ymd: '2026-05-07', offset: -3, kind: 'past' });
-    expect(days[3]).toMatchObject({ ymd: '2026-05-10', offset: 0, kind: 'today', total: 2, taken: 1 });
-    expect(days[3].bySlot.morning).toHaveLength(1);
-    expect(days[3].bySlot.noon).toHaveLength(0);
-    expect(days[3].bySlot.evening).toHaveLength(1);
-    expect(days[3].bySlot.night).toHaveLength(0);
-    expect(days[4]).toMatchObject({ ymd: '2026-05-11', offset: 1, kind: 'future', total: 2, taken: 0 });
+    const { medications, logs } = medsStore.get();
+    const day = pillboxDay(medications, logs, today);
+    expect(pillboxDay(medications, logs, today, -3)).toMatchObject({ ymd: '2026-05-07', offset: -3, kind: 'past' });
+    expect(day).toMatchObject({ ymd: '2026-05-10', offset: 0, kind: 'today', total: 2, taken: 1 });
+    expect(day.bySlot.morning).toHaveLength(1);
+    expect(day.bySlot.noon).toHaveLength(0);
+    expect(day.bySlot.evening).toHaveLength(1);
+    expect(day.bySlot.night).toHaveLength(0);
+    expect(pillboxDay(medications, logs, today, 1)).toMatchObject({ ymd: '2026-05-11', offset: 1, kind: 'future', total: 2, taken: 0 });
   });
 
-  it('locks basic today view and derives start view from modular feature order', () => {
-    expect(BASIC_MED_FEATURES).toEqual(['today']);
-    medsStore.restore({ medications: [], logs: [], settings: { showInCalendar: true, calendarMode: 'grouped' } });
-    expect(visibleMedFeatures(medsStore.get().settings)).toEqual(['today', 'history']);
-    expect(defaultMedFeature(medsStore.get().settings)).toBe('today');
+  it('migrates the former history tab to a preference, independent of both locked views', () => {
+    medsStore.restore({ settings: { featureOrder: ['history', 'today'], enabledFeatures: { history: false } } });
+    const settings = () => medsStore.get().settings;
+    expect(visibleMedFeatures(settings())).toEqual(['today', 'plan']);
+    expect(BASIC_MED_FEATURES).toEqual(['today', 'plan']);
+    expect(isMedFeatureEnabled(settings(), 'history')).toBe(false);
+    setMedFeatureEnabled('plan', false);
+    moveMedFeatureToIndex('plan', 0);
+    setMedFeatureEnabled('history', true);
+    medsStore.reload();
+    expect(defaultMedFeature(settings())).toBe('plan');
+    expect(visibleMedFeatures(settings())).toEqual(['plan', 'today']);
+    expect(isMedFeatureEnabled(settings(), 'history')).toBe(true);
+    medsStore.restore({ settings: { featureOrder: ['history'] } });
+    expect(defaultMedFeature(settings())).toBe('today');
+    expect(isMedFeatureEnabled(settings(), 'history')).toBe(true);
+  });
 
-    setMedFeatureEnabled('today', false);
-    expect(isMedFeatureEnabled(medsStore.get().settings, 'today')).toBe(true);
-
-    moveMedFeatureToIndex('history', 0);
-    expect(defaultMedFeature(medsStore.get().settings)).toBe('history');
-
-    setMedFeatureEnabled('history', false);
-    expect(visibleMedFeatures(medsStore.get().settings)).toEqual(['today']);
-    expect(defaultMedFeature(medsStore.get().settings)).toBe('today');
+  it('groups the open compartment by person, keeping the time order and unassigned doses', () => {
+    const doses = ['mia', 'ben', 'mia', undefined].map((memberId, i) => ({
+      med: { ...newMedication(memberId), id: String(i) },
+      time: '08:0' + i,
+      slot: 'morning' as const,
+    }));
+    expect(groupDosesByPerson(doses)).toEqual([
+      { memberId: 'mia', items: [doses[0], doses[2]] },
+      { memberId: 'ben', items: [doses[1]] },
+      { memberId: undefined, items: [doses[3]] },
+    ]);
+    expect(groupDosesByPerson([])).toEqual([]);
   });
 });

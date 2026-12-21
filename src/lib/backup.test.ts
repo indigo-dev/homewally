@@ -692,7 +692,12 @@ describe('full backup export & import', () => {
         },
       ],
       logs: [],
-      settings: { showInCalendar: false, calendarMode: 'individual' },
+      settings: {
+        showInCalendar: false,
+        calendarMode: 'individual',
+        featureOrder: ['plan', 'today'],
+        enabledFeatures: { today: true, plan: true, history: false },
+      },
     });
     schoolExtrasStore.set({
       supplies: [{ id: 'sup1', name: 'Heft A4', status: 'needed', createdAt: 1 }],
@@ -835,6 +840,7 @@ describe('full backup export & import', () => {
     });
     expect(medsStore.get().medications[0].name).toBe('Vitamin C');
     expect(medsStore.get().medications[0].scheduleFrom).toBe(12345);
+    expect(medsStore.get().settings).toMatchObject({ featureOrder: ['plan', 'today'], enabledFeatures: { history: false } });
     expect(schoolExtrasStore.get().supplies[0].name).toBe('Heft A4');
     expect(schoolSettingsStore.get().subjectDisplay).toBe('short');
     expect(schoolSettingsStore.get().featureOrder[0]).toBe('teachers');

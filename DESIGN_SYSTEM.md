@@ -150,6 +150,10 @@ Eine Wapp kann eine Übersicht, mehrere Arbeitsansichten, Details und Verwaltung
 
 ## 4. Funktionen, Werkzeuge, Verwaltung und Einstellungen
 
+**Verlauf ist eine sekundäre Funktion (verbindlich).** Historie, Protokolle und rückblickende Statistiken zur Nachvollziehbarkeit öffnen sich bei Bedarf über eine benannte Taste wie „Verlauf“ in einem Dialog oder Sheet. Sie erhalten keinen eigenen Tab, keinen Platz in der Funktionsreihenfolge und keine Startansicht. Die Rückkehr erhält Auswahl, Position und Fokus. Eine optionale Anzeige lässt sich separat in den Einstellungen ausblenden, ohne Einträge zu löschen.
+
+Eine Ausnahme setzt voraus, dass die Auswertung vergangener Daten selbst die Kernaufgabe der Wapp ist. Diese Entscheidung muss im Design-Review begründet werden. Der aktuelle Stand und die nächste Aktion dürfen im Blickfeld bleiben, etwa „1 von 4 bestätigt“ in der Tageskassette. Die 14-Tage-Auswertung gehört in den Verlaufsdialog.
+
 | Entscheidung | Passende Form | Beispiel |
 | --- | --- | --- |
 | Würde jemand die Wapp gezielt dafür öffnen und länger darin arbeiten? | Eigene Funktion mit Platz für ihren Arbeitsablauf | Stundenplan, Rezeptbibliothek, Hausapotheke |
@@ -236,7 +240,7 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 | Gesundheit | Diskrete Profilwahl, danach die persönliche Akte mit wichtigen Hinweisen | Impfpass, Vorsorge, Arzttermine und Details |
 | Spiele | Visuelle Spielauswahl, beim Spielstart eigener und Familienbestwert | Spiel im Vollbild, Regeln und Spielzeit |
 | [Einkauf](#ausnahme-einkauf) | Bestehende Liste und Vorrat beibehalten, bei Enge zwischen beiden wechseln | Vorratspflege, Vollbildübersicht und Übernahme aus anderen Wapps |
-| Medikamente | Nächste Einnahme mit Name, Dosis und Uhrzeit, optional als Tageskassette | Vorratshinweise, Hausapotheke und Verlauf |
+| Medikamente | „Heute“ mit gemeinsamer Tageskassette, Personengruppen und Tagesfortschritt | „Plan & Vorrat“ als zweite Funktion, Verlauf über eine Taste im Dialog |
 | Müll | Nächste Tonne mit Termin, durch Wischen wechseln | Synchronisierte Terminübersicht und „Meine Tonnen“ |
 | Zyklus | Diskreter Einstieg, danach aktueller Abschnitt im zeitlichen Verlauf | Kalender und Prognose |
 | Essen | Nächste Mahlzeit im Wochenplan | Rezeptgalerie und Zutaten für den Einkauf |
@@ -256,7 +260,7 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 
 **Entwurf für den Timer.** Beim Drehen eines Zeitreglers ändert sich die große Zeitangabe unmittelbar. Tasten oder direkte Eingabe erlauben präzise Korrekturen. Start und Pause sitzen beim jeweiligen Countdown. Mehrere aktive Timer bleiben unterscheidbar.
 
-**Entwurf für Medikamente.** Eine moderne Tageskassette könnte Morgen, Mittag und Abend durch Position, Symbol und Text gliedern. Das nächste Fach ist hervorgehoben. Erst eine bewusste Bestätigung schließt es und setzt einen Haken. Öffnen und Durchblättern verändern keinen Einnahmestatus. Name, Dosis und Zeit bleiben unabhängig von der Illustration lesbar. Ein knapper Vorrat erscheint als gezielter Hinweis.
+**Medikamente.** „Heute“ zeigt eine gemeinsame Tageskassette. Auf dem Tablet liegen die Fächer nebeneinander, mobil in einem zweispaltigen Raster. Die Tageszeit bleibt vollständig lesbar und hat einen eigenen Platz über dem Inhalt und dem Status. Das offene Fach gruppiert die Einnahmen nach Person. Name, Dosis und Uhrzeit bleiben unabhängig von der Illustration lesbar. Erst die bewusste Bestätigung der letzten offenen Einnahme schließt den Deckel. Die Details bleiben stehen, damit ein zweiter Tipp keine andere Person trifft. Wischen und Pfeile wechseln das Datum, „Heute“ führt zurück. Zukünftige Tage dienen ausschließlich der Vorschau. Bedarf und knapper Vorrat erscheinen nur bei Relevanz. „Plan & Vorrat“ bündelt die laufende Pflege. Die Verlaufsanzeige ist separat abschaltbar.
 
 ## 9. Entwurf und Abnahme
 
@@ -322,4 +326,5 @@ Jede verbindliche Regel dieses Systems ist einer konkreten technischen Absicheru
 | `DS-14` | Ausnahme Einkauf bleibt unangetastet (`ShoppingModule`) | `design-contracts.test.mjs` |
 | `DS-15` | CSS-Kaskade `@layer app / modules / themes` & geschützte Grids | `responsive-css.test.mjs` |
 | `DS-16` | Zweisprachige Parität (`de` / `en`) & vollständige Sync-Klassifikation | `i18n.test.ts` · `design-contracts.test.mjs` |
+| `DS-17` | Verlauf auf Abruf per Taste und Dialog oder Sheet, außerhalb der Funktionsreihenfolge | Review nach §4, `meds.test.ts` und `npm run test:ui` für Medikamente |
 

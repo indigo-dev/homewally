@@ -215,6 +215,22 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       tile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       for (let i=0;i<80 && !document.querySelector('.med-box-dose');i++) await paint();
       if (!find('.med-box-dose').innerText.includes('Morning')) throw new Error('Expected automatic first pending slot');
+      const initialMeds = JSON.stringify(state());
+      const tabs = [...document.querySelectorAll('.med-mod .vtabs-btn')];
+      if (tabs.length !== 2 || tabs.some(tab=>tab.textContent.includes('Verlauf'))) throw new Error('History must stay outside the tab list');
+      await click('.med-date button:last-child');
+      if (document.querySelector('.med-box-dose .btn') || !find('.med-preview')) throw new Error('Future date must be read only');
+      await click('.med-return');
+      await click('.med-mod .vtabs-btn:last-child');
+      find('.med-plan-grid');
+      await click('.med-history-trigger');
+      find('dialog[open] .med-dots-strip');
+      await click('.med-history-dialog .icon-btn');
+      for (let i=0;i<50 && document.querySelector('.med-history-dialog');i++) await paint();
+      if (document.querySelector('.med-history-dialog') || tabs[1].getAttribute('aria-selected') !== 'true')
+        throw new Error('Closing history lost the plan context');
+      await click('.med-mod .vtabs-btn:first-of-type');
+      if (JSON.stringify(state()) !== initialMeds) throw new Error('Navigation changed doses or supplies');
       const confirm = '.med-box-dose .btn';
       await click(confirm);
       await click(confirm);

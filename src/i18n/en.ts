@@ -2605,6 +2605,7 @@ export const en: Messages = {
           open: { label: 'Open health', example: '“Show health” · “Open vaccination records”' },
         },
         navigation: {
+          meds: { label: 'Open medications', example: '“Show the daily pillbox” · “Open the medication plan” · “Show medication history”' },
           wappStore: { label: 'Open the Wapps Store', example: 'Open the Wapps Store' },
           finance: { label: 'Open expenses', example: '“Show allowance” · “Show chores” · “Open expenses”' },
           prepping: { label: 'Open emergency prep', example: '“Open emergency prep” · “What to do in a power outage?”' },
@@ -2866,7 +2867,12 @@ export const en: Messages = {
     pickPersonEmpty: 'Add a birthday in the Birthdays Wapp first.',
   },
   meds: {
-    tabOverview: 'Today & stock',
+    showHistory: 'Show history',
+    historyOff: 'Medication history is turned off in settings.',
+    dailyCount: '{taken} of {total} confirmed',
+    preview: 'Preview',
+    recordPast: 'Record past dose',
+    noneDay: 'No doses scheduled for this day.',
     tabToday: 'Today',
     tabPlan: 'Plan & stock',
     tabHistory: 'History',
@@ -2883,8 +2889,9 @@ export const en: Messages = {
     prevDay: 'Previous day',
     nextDay: 'Next day',
     featureHints: {
-      today: 'Day carousel with doses (3 past days & upcoming) plus plan and stock.',
-      history: 'Dedicated 14-day dose history view.',
+      today: 'Daily pillbox, as-needed medications and low stock alerts.',
+      plan: 'Manage medications, dose times and stock.',
+      history: 'Open the last 14 days from the history button. Hiding it keeps your records.',
     },
     addBtn: '+ Medication',
     newTitle: 'New medication',

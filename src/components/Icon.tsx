@@ -1,5 +1,10 @@
 /** Line icons for the modern styles. The classic style keeps its emoji / text glyphs (see `.ui-glyph`). */
 const PATHS = {
+  history: <path d="M3 5v5h5M3.3 10a9 9 0 1 1 1.8 7.8M12 7v5l3 2" />,
+  dawn: <path d="M3 18h18M6 21h12M6 15a6 6 0 0 1 12 0M12 3v2M3 7l2 2m16-2-2 2" />,
+  midday: <path d="M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />,
+  dusk: <path d="M3 17h18M6 21h12M6 17a6 6 0 0 1 12 0M12 2v6m-3-3 3 3 3-3" />,
+  moon: <path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" />,
   wappStore: <path d="M4 10h16v10H4zM7 10V7a5 5 0 0 1 10 0v3M4 14h16" />,
   wappQr: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h4v4h-3M14 20h1m5-6h1" />,
   wappSearch: <path d="M16 16l4 4M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0z" />,

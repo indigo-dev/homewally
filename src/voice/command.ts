@@ -168,6 +168,7 @@ export interface ShowRequest {
   date?: string;
   /** games only: specific game to start directly */
   game?: GameId;
+  medView?: import('../lib/medsNav').MedView;
   financeTab?: 'allowance' | 'chores' | 'expenses';
 }
 
@@ -378,6 +379,11 @@ export const ACTION_ARGUMENTS = {
     type: 'OBJECT',
     properties: {
       module: { type: 'STRING', enum: [...MODULE_IDS, 'none'] },
+      medView: {
+        type: 'STRING',
+        enum: ['today', 'plan', 'history'],
+        description: 'Medications only: open daily pillbox, plan and stock, or history dialog',
+      },
       financeTab: { type: 'STRING', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
       members: {
         ...NAMES,
@@ -513,6 +519,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  „Zeig die Haustiere“, „Öffne Haustiere“ → show.module "pets".',
     '  „Zeig die Gesundheit“, „Öffne den Impfpass“, „Zeig die Arzttermine“ → show.module "health".',
     '  „Öffne die WG-Tafel“, „Zeig die WG“ → show.module "flatshare".',
+    '  „Zeig die Tageskassette“, „Öffne den Medikamentenplan“, „Zeig den Medikamentenverlauf“ → show.module "meds", medView "today", "plan" bzw. "history". Nur öffnen.',
     '  „Öffne den Timer“, „Zeig meine Timer“ → show.module "timer".',
     '- Relative Angaben wie "morgen", "übermorgen", "nächsten Dienstag" in Daten (YYYY-MM-DD) umrechnen.',
     '- Abonnierte externe Kalender können nicht geändert oder gelöscht werden; lokale Termine schon.',
@@ -611,6 +618,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  “Show my pets”, “Open pets” → show.module "pets".',
     '  “Show health”, “Open vaccination records”, “Show doctor appointments” → show.module "health".',
     '  “Open flatshare”, “Show the flatshare board” → show.module "flatshare".',
+    '  “Show the daily pillbox”, “Open the medication plan”, “Show medication history” → show.module "meds", medView "today", "plan" or "history", respectively. Navigation only.',
     '  “Open the timer”, “Show my timers” → show.module "timer".',
     '- Convert relative dates like "tomorrow", "the day after tomorrow", "next Tuesday" into dates (YYYY-MM-DD).',
     '- Subscribed external calendars cannot be edited or deleted; local family events can.',
@@ -679,6 +687,8 @@ function parseShow(raw: unknown): ShowRequest | undefined {
     view: calendar && VIEW_IDS.includes(view) ? view : undefined,
     date: calendar ? ymdOr(raw.date) : undefined,
     game: module === 'games' ? validGame : undefined,
+    medView:
+      module === 'meds' && (raw.medView === 'today' || raw.medView === 'plan' || raw.medView === 'history') ? raw.medView : undefined,
     financeTab:
       module === 'finance' && (raw.financeTab === 'allowance' || raw.financeTab === 'chores' || raw.financeTab === 'expenses')
         ? raw.financeTab

@@ -61,9 +61,9 @@ describe('session tab persistence (useSessionTab helpers)', () => {
 
   it('honors widget links across a reordered start view and rejects disabled destinations', () => {
     resolveInitialSessionTab('meds', 'today');
-    expect(resolveInitialSessionTab('meds', 'history', ['today', 'history'], 'today')).toBe('today');
-    expect(resolveInitialSessionTab('meds', 'history', ['today', 'history'])).toBe('today');
-    expect(resolveInitialSessionTab('meds', 'today', ['today'], 'history')).toBe('today');
+    expect(resolveInitialSessionTab('meds', 'plan', ['today', 'plan'], 'today')).toBe('today');
+    expect(resolveInitialSessionTab('meds', 'plan', ['today', 'plan'])).toBe('today');
+    expect(resolveInitialSessionTab('meds', 'today', ['today'], 'plan')).toBe('today');
   });
 
   it('falls back to the start view when a previously selected tab is disabled in Settings', () => {

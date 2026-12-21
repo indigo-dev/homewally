@@ -182,18 +182,20 @@ export interface MedLog {
   stockDeducted?: number;
 }
 
-export const MED_FEATURES = ['today', 'history'] as const;
+export const MED_FEATURES = ['today', 'plan'] as const;
 export type MedFeatureId = (typeof MED_FEATURES)[number];
 
 /** Basic features that are always active and can never be disabled. */
-export const BASIC_MED_FEATURES: readonly MedFeatureId[] = ['today'];
+export const BASIC_MED_FEATURES: readonly MedFeatureId[] = MED_FEATURES;
+type MedOption = MedFeatureId | 'history';
 
-export function isBasicMedFeature(id: MedFeatureId): boolean {
-  return BASIC_MED_FEATURES.includes(id);
+export function isBasicMedFeature(id: MedOption): id is MedFeatureId {
+  return id !== 'history';
 }
 
-export const DEFAULT_MED_ENABLED_FEATURES: Record<MedFeatureId, boolean> = {
+export const DEFAULT_MED_ENABLED_FEATURES: Record<MedOption, boolean> = {
   today: true,
+  plan: true,
   history: true,
 };
 
@@ -202,8 +204,8 @@ export interface MedSettings {
   calendarMode: 'grouped' | 'individual';
   /** Ordered list of Meds views; the first enabled view becomes the start view. */
   featureOrder?: MedFeatureId[];
-  /** Per-feature enabled toggles. Basic feature (`today`) is always forced `true`. */
-  enabledFeatures?: Record<MedFeatureId, boolean>;
+  /** Per-feature enabled toggles. Both views are locked on. Keep the legacy history preference for the dialog. */
+  enabledFeatures?: Record<MedOption, boolean>;
 }
 
 export interface MedsState {
@@ -241,24 +243,18 @@ function normalizeMedFeatureOrder(raw: unknown): MedFeatureId[] {
   return out;
 }
 
-function normalizeMedEnabledFeatures(raw: unknown): Record<MedFeatureId, boolean> {
+function normalizeMedEnabledFeatures(raw: unknown): Record<MedOption, boolean> {
   const rec = isRecord(raw) ? raw : {};
-  const next: Record<MedFeatureId, boolean> = { ...DEFAULT_MED_ENABLED_FEATURES };
-  for (const id of MED_FEATURES) {
-    if (isBasicMedFeature(id)) next[id] = true;
-    else if (typeof rec[id] === 'boolean') next[id] = rec[id];
-  }
-  return next;
+  return { ...DEFAULT_MED_ENABLED_FEATURES, history: rec.history !== false };
 }
 
 export function medFeatureOrderOf(settings: MedSettings): MedFeatureId[] {
   return normalizeMedFeatureOrder(settings.featureOrder);
 }
 
-export function isMedFeatureEnabled(settings: MedSettings, id: MedFeatureId): boolean {
+export function isMedFeatureEnabled(settings: MedSettings, id: MedOption): boolean {
   if (isBasicMedFeature(id)) return true;
-  if (!settings.enabledFeatures) return DEFAULT_MED_ENABLED_FEATURES[id];
-  return settings.enabledFeatures[id] === true;
+  return settings.enabledFeatures?.history !== false;
 }
 
 export function visibleMedFeatures(settings: MedSettings): MedFeatureId[] {
@@ -534,7 +530,7 @@ export function updateMedSettings(patch: Partial<MedSettings>): void {
   }));
 }
 
-export function setMedFeatureEnabled(id: MedFeatureId, enabled: boolean): void {
+export function setMedFeatureEnabled(id: MedOption, enabled: boolean): void {
   if (isBasicMedFeature(id)) return;
   updateMedSettings({
     enabledFeatures: {
@@ -594,7 +590,7 @@ export function useMeds() {
 
 export const medShoppingItemId = (medId: string) => `ext:meds:${medId}`;
 
-export interface MedCarouselDay {
+export interface PillboxDay {
   date: Date;
   ymd: string;
   offset: number;
@@ -604,38 +600,27 @@ export interface MedCarouselDay {
   taken: number;
 }
 
-/** Builds a horizontal day carousel centered on `today` with `pastDays` (default 3) to the left and `futureDays` (default 7) to the right. */
-export function medCarouselDays(
-  medications: Medication[],
-  logs: MedLog[],
-  today = new Date(),
-  pastDays = 3,
-  futureDays = 7,
-): MedCarouselDay[] {
-  const base = startOfDay(today);
-  const out: MedCarouselDay[] = [];
-  for (let offset = -pastDays; offset <= futureDays; offset++) {
-    const date = addDays(base, offset);
-    const doses = dueDosesForDay(medications, logs, date);
-    const bySlot: Record<MedSlot, ScheduledDose[]> = {
-      morning: [],
-      noon: [],
-      evening: [],
-      night: [],
-    };
-    for (const d of doses) bySlot[d.slot].push(d);
-    const taken = doses.filter((d) => Boolean(d.log)).length;
-    out.push({
-      date,
-      ymd: dayKey(date),
-      offset,
-      kind: offset < 0 ? 'past' : offset === 0 ? 'today' : 'future',
-      bySlot,
-      total: doses.length,
-      taken,
-    });
-  }
-  return out;
+/** Resolve just the visible day. Browsing never changes a dose or stock. */
+export function pillboxDay(medications: Medication[], logs: MedLog[], today: Date, offset = 0): PillboxDay {
+  const date = addDays(startOfDay(today), offset);
+  const doses = dueDosesForDay(medications, logs, date);
+  const bySlot: Record<MedSlot, ScheduledDose[]> = {
+    morning: [],
+    noon: [],
+    evening: [],
+    night: [],
+  };
+  for (const d of doses) bySlot[d.slot].push(d);
+  const taken = doses.filter((d) => Boolean(d.log)).length;
+  return {
+    date,
+    ymd: dayKey(date),
+    offset,
+    kind: offset < 0 ? 'past' : offset === 0 ? 'today' : 'future',
+    bySlot,
+    total: doses.length,
+    taken,
+  };
 }
 
 export function slotTimeOf(med: Medication, slot: MedSlot): string {
@@ -654,6 +639,18 @@ export interface ScheduledDose {
   slot: MedSlot;
   time: string;
   log?: MedLog;
+}
+
+/** Keep the first scheduled time as the group order and the original order within each person. */
+export function groupDosesByPerson(doses: ScheduledDose[]) {
+  const groups = new Map<string | undefined, ScheduledDose[]>();
+  for (const dose of doses) {
+    const id = dose.med.memberId;
+    const group = groups.get(id);
+    if (group) group.push(dose);
+    else groups.set(id, [dose]);
+  }
+  return Array.from(groups, ([memberId, items]) => ({ memberId, items }));
 }
 
 export function dueDosesForDay(medications: Medication[], logs: MedLog[], date: Date): ScheduledDose[] {

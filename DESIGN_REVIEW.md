@@ -237,7 +237,14 @@ Offen für die Gestaltungsrunde bleiben D2, die Größen und Anordnung der Bedie
 - **Überdenken.** Unter der Kassette folgen Tagesfortschritt, 14-Tage-Auswertung, Vorratswarnung, Tageskarussell, Bedarf und Plan. Auf 390 px beginnt der Plan erst bei y = 1677 px. Bei vielen Einträgen wächst bereits das offene Fach über den Bildschirm hinaus.
 - **Potenzial.** „Heute“ bündelt Kassette, einen knappen Fortschritt und nur relevante Vorratswarnungen. „Plan & Vorrat“ erhält einen direkten Zugang. Die Rückschau gehört in „Verlauf“. Andere Tage bleiben über die Datumsauswahl erreichbar. Die Pfeile dafür von 36 auf mindestens 44 px vergrößern.
 
-**Entscheidungsvorschlag.** Die Kassette bleibt das prägende Element. Zuerst M1 bis M4 und D1 absichern, dann den Einstieg auf „Heute“ konzentrieren. Dabei die bestehende Funktionsreihenfolge und die Abschaltbarkeit des Verlaufs erhalten.
+**Umgesetzt nach dem Review.** „Heute“ und „Plan & Vorrat“ sind die beiden sortierbaren Basisfunktionen. Der abschaltbare Verlauf öffnet die 14-Tage-Auswertung im Dialog gemäß [DS-17](DESIGN_SYSTEM.md#4-funktionen-werkzeuge-verwaltung-und-einstellungen). Eine frühere Startansicht „Verlauf“ fällt auf „Heute“ zurück.
+
+Die gemeinsame Tageskassette gruppiert im offenen Fach nach Person. Tageszeit, Inhalt und Status haben getrennte Plätze. Ein vollständiges Fach schließt optisch, die bestätigten Einträge bleiben zum Prüfen und Rückgängigmachen stehen. Die Datumsnavigation wechselt die Kassette per Taste oder Wischgeste zwischen drei vergangenen und sieben kommenden Tagen. „Heute“ führt direkt zurück. Nachtragen ist nur für vergangene Tage erreichbar, die Vorschau bleibt schreibgeschützt.
+
+<a href="docs/design/medications/tablet.png"><img src="docs/design/medications/tablet.png" width="72%" alt="Zwei Personen im selben Fach auf dem Tablet"></a>
+<a href="docs/design/medications/phone.png"><img src="docs/design/medications/phone.png" width="21%" alt="Vier Fächer und die erste Bestätigung bei 360 Pixel Breite"></a>
+
+Weitere Referenzen mit Beispieldaten zeigen [Plan und Vorrat](docs/design/medications/plan.png) und den [Verlauf im dunklen Glas-Stil](docs/design/medications/history.png).
 
 ## 13 WG
 

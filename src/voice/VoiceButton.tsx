@@ -48,6 +48,8 @@ import { consumePendingAssist, onAndroidAssist, onWakeWord, setWakeWordPaused } 
 import { useTapOrLongPress } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { requestFinanceTab } from '../lib/financeNav';
+import { requestMedView } from '../lib/medsNav';
+import { isMedFeatureEnabled, medsStore } from '../lib/meds';
 
 type Phase =
   | { s: 'idle' }
@@ -302,8 +304,13 @@ export function VoiceButton({
         const msg = t('voice.moduleOff', { module: moduleLabel(module) });
         applied.lines.push({ icon: MODULES.find((m) => m.id === module)?.icon ?? '🧩', text: msg });
         applied.speech.push(msg);
+      } else if (module === 'meds' && cmd.show.medView === 'history' && !isMedFeatureEnabled(medsStore.get().settings, 'history')) {
+        const msg = t('meds.historyOff');
+        applied.lines.push({ icon: '💊', text: msg });
+        applied.speech.push(msg);
       } else {
         const who = resolveShowMembers(members, cmd);
+        if (module === 'meds' && cmd.show.medView) requestMedView(cmd.show.medView);
         // "Stundenplan von Jan": update person filter and explicitly target TimetableModule (never overwrite global filter for games)
         if (module !== 'games' && who.length) selectMembers(who.map((m) => m.id));
         if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
