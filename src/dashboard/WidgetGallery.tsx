@@ -183,10 +183,12 @@ export function buildGallerySections(opts: {
 }
 
 export function WidgetGalleryBody({
+  pageId,
   onPickApp,
   onPickBirthdayPerson,
   onClose,
 }: {
+  pageId: string;
   onPickApp: () => void;
   onPickBirthdayPerson: (size: WidgetSize) => void;
   onClose: () => void;
@@ -285,9 +287,9 @@ export function WidgetGalleryBody({
       return;
     }
     if (item.type === 'miniapp' && item.miniAppId) {
-      addMiniAppWidget(item.miniAppId, item.size);
+      addMiniAppWidget(item.miniAppId, item.size, pageId);
     } else {
-      addWidget(item.type, item.size);
+      addWidget(item.type, item.size, pageId);
     }
     smoothClose();
   };

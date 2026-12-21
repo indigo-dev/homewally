@@ -11,6 +11,22 @@ export const FLATSHARE_PRESENCES: readonly FlatsharePresence[] = ['home', 'uni',
 export const FLATSHARE_NOTE_COLORS = ['amber', 'rose', 'sky', 'emerald', 'violet'] as const;
 export type FlatshareNoteColor = (typeof FLATSHARE_NOTE_COLORS)[number];
 
+export const PRESENCE_EMOJI: Record<FlatsharePresence, string> = {
+  home: '🏠',
+  uni: '📚',
+  focus: '🤫',
+  away: '✈️',
+  guests: '🎉',
+};
+
+export const NOTE_COLOR_HEX: Record<FlatshareNoteColor, string> = {
+  amber: '#f59e0b',
+  rose: '#f43f5e',
+  sky: '#0ea5e9',
+  emerald: '#10b981',
+  violet: '#8b5cf6',
+};
+
 export interface FlatshareNote {
   id: string;
   text: string;

@@ -609,8 +609,21 @@ export const de = {
     widgetAttentionPill: '{n} bald dran',
   },
   dashboard: {
+    pages: 'Seiten verwalten',
+    pageName: 'Name der Seite',
+    newPage: 'Neue Seite',
+    duplicatePage: 'Dieser Name ist bereits vergeben.',
+    removePage: 'Seite löschen',
+    renamePage: 'Seite umbenennen',
+    resetPage: 'Seite zurücksetzen',
+    pageEarlier: '{name} nach vorne',
+    pageLater: '{name} nach hinten',
+    confirmDeletePage: '„{name}“ und ihre Widgets löschen? Die Inhalte der Wapps bleiben erhalten.',
+    confirmResetPage: 'Auf „{name}“ die Widgets durch die Standardanordnung ersetzen?',
+    moveToPage: 'Auf Seite verschieben',
+    unknownPage: 'Diese Seite gibt es auf der Übersicht nicht.',
+    moreDoses: '+{n} weitere',
     hint: 'Kurz halten zum Verschieben · Größe über den Knopf unten rechts',
-    confirmReset: 'Standard-Anordnung wiederherstellen?',
     addWidget: '＋ Widget',
     empty: 'Das Dashboard ist leer.',
     addWidgetLong: '＋ Widget hinzufügen',
@@ -2628,6 +2641,10 @@ export const de = {
           open: { label: 'Gesundheit öffnen', example: '„Zeig die Gesundheit“ · „Öffne den Impfpass“' },
         },
         navigation: {
+          dashboardPage: {
+            label: 'Dashboard-Seite öffnen',
+            example: '„Zeig die Dashboard-Seite Haushalt“ · „Öffne Seite zwei der Übersicht“',
+          },
           meds: {
             label: 'Medikamente öffnen',
             example: '„Zeig die Tageskassette“ · „Öffne den Medikamentenplan“ · „Zeig den Medikamentenverlauf“',
@@ -3952,7 +3969,7 @@ export const de = {
     applyBtn: 'Vorlage anwenden',
     confirmTitle: 'Vorlage „{name}“ anwenden?',
     confirmBody:
-      'Design, aktive Wapps und das Dashboard-Raster werden passend eingerichtet. Alle deine Termine, Aufgaben, Personen und Daten bleiben vollständig erhalten.',
+      'Die Vorlage ändert Design und aktive Wapps und ersetzt die Widgets auf der ersten Dashboard-Seite. Weitere Seiten und deine persönlichen Daten bleiben erhalten.',
     appliedToast: 'Vorlage „{name}“ wurde angewendet.',
     family: {
       title: 'Familie mit Kindern',

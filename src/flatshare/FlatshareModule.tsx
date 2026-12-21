@@ -9,12 +9,13 @@ import { fmt } from '../lib/dates';
 import {
   FLATSHARE_NOTE_COLORS,
   FLATSHARE_PRESENCES,
+  NOTE_COLOR_HEX,
+  PRESENCE_EMOJI,
   flatshareShoppingItemId,
   seedFlatshareStarter,
   useFlatshare,
   type FlatshareNote,
   type FlatshareNoteColor,
-  type FlatsharePresence,
 } from '../lib/flatshare';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
@@ -23,22 +24,6 @@ import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProvid
 import { useStore } from '../store';
 import type { Member } from '../types';
 import './flatshare.css';
-
-const PRESENCE_EMOJI: Record<FlatsharePresence, string> = {
-  home: '🏠',
-  uni: '📚',
-  focus: '🤫',
-  away: '✈️',
-  guests: '🎉',
-};
-
-const NOTE_COLOR_HEX: Record<FlatshareNoteColor, string> = {
-  amber: '#f59e0b',
-  rose: '#f43f5e',
-  sky: '#0ea5e9',
-  emerald: '#10b981',
-  violet: '#8b5cf6',
-};
 
 const RULE_EMOJIS = ['📌', '🌙', '🍳', '🔄', '📶', '🎵', '🪴', '🔑'];
 

@@ -1,8 +1,9 @@
 import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
-import { fmtTime } from '../../lib/dates';
+import { GlyphIcon } from '../../components/Icon';
 import {
+  MED_SLOTS,
   dueDosesForDay,
   lowStockMeds,
   medColorOf,
@@ -95,103 +96,90 @@ function MedsView({
     );
   }
 
-  if (size === 's') {
-    const next = pending[0];
-    return (
-      <div className="dw-count dw-meds s">
-        <Head icon="💊" iconName="meds" title={t('nav.meds')} meta={low.length > 0 ? `⚠️ ${low.length}` : undefined} />
-        <div className="dw-count-num">
-          {takenCount}/{doses.length}
-        </div>
-        <div className="dw-count-label">{next ? `${next.time} · ${next.med.name}` : t('meds.allTakenToday')}</div>
-      </div>
-    );
-  }
-
-  if (size === 'm') {
-    const list = (pending.length ? pending : doses).slice(0, 3);
-    return (
-      <div className="dw-meds m">
-        <Head
-          icon="💊"
-          iconName="meds"
-          title={t('nav.meds')}
-          meta={low.length > 0 ? `⚠️ ${low.length}` : `${takenCount}/${doses.length}`}
-        />
-        <div className="dw-meds-split">
-          <div className="dw-meds-sum">
-            <div className="dw-cd-num">
-              {takenCount}/{doses.length}
-            </div>
-            <div className="dw-cd-label">
-              {pending.length === 0 ? t('meds.allTakenToday') : t('meds.pendingCount', { n: pending.length })}
-            </div>
-          </div>
-          <div className="dw-meds-side">
-            {list.map((d) => (
-              <button
-                key={`${d.med.id}:${d.slot}`}
-                type="button"
-                className={`dw-med-row ${d.log ? 'taken' : ''}`}
-                aria-label={doseLabel(d)}
-                onClick={(e) => {
-                  stop(e);
-                  onDose?.(d.slot);
-                }}
-              >
-                <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
-                  {d.log ? '✓' : ''}
-                </span>
-                <MedIcon icon={medIconOf(d.med)} color={medColorOf(d.med)} design={d.med.pillDesign} size={20} className="dw-med-ico" />
-                {d.med.memberId && memberById.get(d.med.memberId) && (
-                  <Avatar member={memberById.get(d.med.memberId)!} size={20} ring={false} />
-                )}
-                <span className="dw-med-name">{d.med.name}</span>
-                <span className="dw-med-time muted">{d.log ? fmtTime(new Date(d.log.takenAt)) : d.time}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const limit = size === 't' ? 5 : 6;
+  const tray = size === 'm' || size === 'l';
+  const limit = size === 'l' ? 3 : size === 't' ? 2 : 1;
+  const next = pending[0];
   return (
     <div className={`dw-meds ${size}`}>
       <Head
         icon="💊"
         iconName="meds"
         title={t('nav.meds')}
-        meta={low.length > 0 ? `⚠️ ${low.length} · ${takenCount}/${doses.length}` : `${takenCount}/${doses.length}`}
+        meta={
+          tray && doses.length ? (
+            <span className="dw-meds-sum">
+              {takenCount}/{doses.length}
+            </span>
+          ) : undefined
+        }
       />
-      <div className="dw-body dw-scroll dw-meds-list">
-        {doses.slice(0, limit).map((d) => (
-          <button
-            key={`${d.med.id}:${d.slot}`}
-            type="button"
-            className={`dw-med-row ${d.log ? 'taken' : ''}`}
-            aria-label={doseLabel(d)}
-            onClick={(e) => {
-              stop(e);
-              onDose?.(d.slot);
-            }}
-          >
-            <span className={`dw-med-dot ${d.log ? 'on' : ''}`} aria-hidden>
-              {d.log ? '✓' : ''}
-            </span>
-            <MedIcon icon={medIconOf(d.med)} color={medColorOf(d.med)} design={d.med.pillDesign} size={22} className="dw-med-ico" />
-            {d.med.memberId && memberById.get(d.med.memberId) && <Avatar member={memberById.get(d.med.memberId)!} size={22} ring={false} />}
-            <span className="dw-med-info">
-              <span className="dw-med-name">{d.med.name}</span>
-              <small className="muted">
-                {t(`meds.slots.${d.slot}`)}
-                {d.med.dosage ? ` · ${d.med.dosage}` : ''}
-              </small>
-            </span>
-            <span className="dw-med-time muted">{d.log ? fmtTime(new Date(d.log.takenAt)) : d.time}</span>
-          </button>
-        ))}
+      <div className="dw-body dw-med-content">
+        {tray && doses.length > 0 && (
+          <div className="dw-med-tray">
+            {MED_SLOTS.map((slot) => {
+              const items = doses.filter((d) => d.slot === slot);
+              const first = items.find((d) => !d.log);
+              const completed = items.length > 0 && !first;
+              const label = t(`meds.slots.${slot}`);
+              return (
+                <button
+                  key={slot}
+                  type="button"
+                  className={`dw-med-slot${completed ? ' complete' : ''}${slot === next?.slot ? ' next' : ''}`}
+                  aria-label={
+                    label + ' · ' + (first ? doseLabel(first) : completed ? t('meds.pillboxConfirmed') : t('meds.pillboxEmptySlot'))
+                  }
+                  disabled={!items.length}
+                  onClick={(e) => {
+                    stop(e);
+                    onDose?.(slot);
+                  }}
+                >
+                  {first ? (
+                    <MedIcon icon={medIconOf(first.med)} color={medColorOf(first.med)} design={first.med.pillDesign} size={24} />
+                  ) : completed ? (
+                    <GlyphIcon name="wappCheck" glyph="✓" />
+                  ) : (
+                    '–'
+                  )}
+                  {size === 'l' && <small>{label}</small>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {!next && <div className="dw-med-status">{doses.length ? t('meds.allTakenToday') : t('meds.noneToday')}</div>}
+        {pending.slice(0, limit).map((d) => {
+          const member = d.med.memberId ? memberById.get(d.med.memberId) : undefined;
+          return (
+            <button
+              className="dw-med-row"
+              key={d.med.id + ':' + d.slot}
+              type="button"
+              aria-label={doseLabel(d)}
+              onClick={(e) => {
+                stop(e);
+                onDose?.(d.slot);
+              }}
+            >
+              <span className="dw-med-who">
+                {member && <Avatar member={member} size={22} ring={false} />}
+                <span>{member?.name}</span>
+              </span>
+              <span className="dw-med-info">
+                <strong>{d.med.name}</strong>
+                {(size === 'l' || size === 't') && d.med.dosage && <small>{d.med.dosage}</small>}
+              </span>
+              <span className="dw-med-time">{d.time}</span>
+            </button>
+          );
+        })}
+        {size !== 's' && (
+          <div className="dw-med-foot muted">
+            {pending.length > limit && <span>{t('dashboard.moreDoses', { n: pending.length - limit })}</span>}
+            {low.length > 0 && <span title={t('meds.lowStockBanner', { n: low.length })}>⚠ {low.length}</span>}
+          </div>
+        )}
       </div>
     </div>
   );

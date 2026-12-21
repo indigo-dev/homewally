@@ -9,8 +9,7 @@ import {
 import type { Settings, UiStyle } from '../types';
 import { bundledCatalog } from '../wapps/catalog';
 import { DEFAULT_ROBOT_ACCENT } from './colors';
-import { dashboardLayout, type WidgetSize, type WidgetType } from './dashboard';
-import { uid } from './id';
+import { applyDashboardTemplate, type WidgetSize, type WidgetType } from './dashboard';
 
 export type PersonaId = 'family' | 'focus' | 'wellness' | 'study' | 'sport' | 'comfort' | 'scratch' | 'allIn';
 
@@ -324,6 +323,6 @@ export function applyPersona(id: PersonaId, updateSettings: (patch: Partial<Sett
     miniAppWidgetStore.set({});
   }
   updateGamesSettings({ enabled: persona.gamesEnabled });
-  dashboardLayout.set(persona.layout.map(([type, size]) => ({ id: uid(), type, size })));
+  applyDashboardTemplate(persona.layout);
   return persona;
 }

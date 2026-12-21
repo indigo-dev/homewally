@@ -67,6 +67,19 @@ describe('backup destination', () => {
     vi.useRealTimers();
   });
 
+  it('restores named dashboard pages, empty pages and hand-placed widgets from a JSON backup', async () => {
+    const { backup, dashMod } = await loadModules();
+    dashMod.dashboardLayout.restore([{ id: 'm', type: 'meds', size: 'm', pos: { 6: { x: 2, y: 1 } } }]);
+    dashMod.addDashboardPage('Haushalt');
+    const expected = dashMod.pagesOf();
+    const saved = JSON.parse(JSON.stringify(backup.buildBackup(defaultConfig())));
+    dashMod.dashboardLayout.restore([]);
+    backup.applyBackup(backup.parseBackup(saved), vi.fn());
+    expect(dashMod.pagesOf()).toEqual(expected);
+    expect(dashMod.pagesOf()[0].widgets[0].pos).toEqual({ 6: { x: 2, y: 1 } });
+    expect(dashMod.pagesOf()[1]).toMatchObject({ name: 'Haushalt', widgets: [] });
+  });
+
   it('keeps pilot binding and the separate family copy outside private backups and imports', async () => {
     const { backup, shoppingMod } = await loadModules();
     const privateState = { list: [{ itemId: 'bread', qty: 4, addedAt: 20 }], hidden: [], custom: [], bought: {} };

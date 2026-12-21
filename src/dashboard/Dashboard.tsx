@@ -3,7 +3,7 @@ import { useStore } from '../store';
 import { addDays, dayKey, startOfDay } from '../lib/dates';
 import { proxyOf, useEvents } from '../lib/events';
 import { useHolidayMarks } from '../lib/holidays';
-import { useSize } from '../lib/hooks';
+import { useSessionTab, useSize } from '../lib/hooks';
 import { useTodos } from '../lib/todos';
 import { useShopping } from '../lib/shopping';
 import { useGamesSettings } from '../games/store';
@@ -12,10 +12,13 @@ import {
   addBirthdayPersonWidget,
   setPositions,
   removeWidget,
-  resetLayout,
+  dashboardLayout,
+  pagesOf,
+  pageTitle,
+  transferWidget,
+  type DashboardPage,
   resizeWidget,
   SIZES,
-  useLayout,
   widgetDef,
   type WidgetInstance,
   type WidgetSize,
@@ -24,7 +27,12 @@ import { sortBirthdaysUpcoming, useBirthdays } from '../lib/birthdays';
 import { fmt } from '../lib/dates';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
-import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ViewTabs } from '../components/ViewTabs';
+import { GlyphIcon } from '../components/Icon';
+import { PageEditor } from './PageEditor';
+import { usePersisted } from '../lib/persisted';
+import { useWeatherSettings } from '../lib/weather';
+import { onDashboardPageRequest } from '../lib/dashboardNav';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal } from '../components/Modal';
 import type { SettingsTab } from '../settings/SettingsPanel';
@@ -62,7 +70,20 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const { members, calendars, settings, deviceMemberId } = useStore();
   const gamesSettings = useGamesSettings();
   const miniApps = useMiniApps();
-  const stored = useLayout();
+  const documentLayout = usePersisted(dashboardLayout);
+  const pages = useMemo(() => pagesOf(documentLayout), [documentLayout]);
+  const [pageId, setPageId] = useSessionTab<string>(
+    'dashboardPages',
+    '',
+    pages.map((p) => p.id),
+  );
+  const page = pages.find((p) => p.id === pageId) ?? pages[0];
+  const stored = page.widgets;
+  const [managePages, setManagePages] = useState(false);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const hasPages = pages.length > 1;
+  const { places } = useWeatherSettings();
+  useEffect(() => onDashboardPageRequest(setPageId), [setPageId]);
   // disabled Mini-Apps keep their widgets in storage, just hidden (they come back when re-enabled)
   const layout = useMemo(
     () =>
@@ -80,7 +101,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const [stageRef, stageSize] = useSize<HTMLDivElement>();
   const [gridRef, size] = useSize<HTMLDivElement>('width');
   const [gallery, setGallery] = useState(false);
-  const [askReset, setAskReset] = useState(false);
+  const weatherPrompt = places.length ? undefined : layout.find((w) => WIDGET_OWNER_MODULE[w.type] === 'weather')?.id;
 
   /* ---------------- shared data for all widgets */
   const todayKey = dayKey(useToday());
@@ -144,9 +165,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   // while editing one empty row more at the bottom, to move a widget there
   const free = editing ? freeCells(boxes, cells, cols, rows + 1) : [];
   // the drag handler is set up once; it reads the current arrangement from here
-  const geo = useRef({ layout, boxes, cells, cols, cellW, rowH });
+  const geo = useRef({ layout, boxes, cells, cols, cellW, rowH, pageId: page.id });
   useLayoutEffect(() => {
-    geo.current = { layout, boxes, cells, cols, cellW, rowH };
+    geo.current = { layout, boxes, cells, cols, cellW, rowH, pageId: page.id };
   });
 
   /* ---------------- long press, drag & drop */
@@ -208,13 +229,13 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       if (cur.x === cell.x && cur.y === cell.y) return;
       const fixed = Object.fromEntries(g.layout.map((w, i) => [w.id, g.cells[i]]));
       if (fitsAt(g.boxes, g.cells, idx, cell, g.cols)) {
-        setPositions(g.cols, { ...fixed, [id]: cell });
+        setPositions(g.cols, { ...fixed, [id]: cell }, g.pageId);
         return;
       }
       const other = g.cells.findIndex(
         (c, i) => i !== idx && c.x === cell.x && c.y === cell.y && g.boxes[i].w === g.boxes[idx].w && g.boxes[i].h === g.boxes[idx].h,
       );
-      if (other >= 0) setPositions(g.cols, { ...fixed, [id]: cell, [g.layout[other].id]: cur });
+      if (other >= 0) setPositions(g.cols, { ...fixed, [id]: cell, [g.layout[other].id]: cur }, g.pageId);
     };
     // the cell under the dragged widget's top-left corner: free → it moves there,
     // a widget of the same size → the two swap places
@@ -420,6 +441,38 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
 
   /* ---------------- smooth layout changes (FLIP): widgets glide from their old place and size */
   const flipBoxes = useRef(new Map<string, { x: number; y: number; w: number; h: number; size: WidgetSize }>());
+  const previousPage = useRef(page.id);
+  useLayoutEffect(() => {
+    if (previousPage.current === page.id) return;
+    previousPage.current = page.id;
+    flipBoxes.current.clear();
+    const grid = gridRef.current;
+    if (!grid) return;
+    grid.scrollTop = 0;
+    if (grid.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      grid.animate(
+        [
+          { opacity: 0.35, translate: '10px 0' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        { duration: 210, easing: 'ease-out' },
+      );
+  }, [page.id, gridRef]);
+
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || editing) return;
+    const update = () => grid.parentElement?.classList.toggle('has-more', grid.scrollHeight - grid.clientHeight - grid.scrollTop > 10);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(grid);
+    grid.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer.disconnect();
+      grid.removeEventListener('scroll', update);
+      grid.parentElement?.classList.remove('has-more');
+    };
+  }, [editing, gridRef, layout, cols, rowH]);
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
@@ -473,13 +526,35 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
 
   return (
     <DashCtx.Provider value={data}>
+      {hasPages && (
+        <div className="dash-page-tabs">
+          <ViewTabs
+            options={pages.map((p) => ({ id: p.id, label: pageTitle(p) }))}
+            value={page.id}
+            ariaLabel={t('dashboard.pages')}
+            onChange={(id) => {
+              if (!drag) {
+                setSizeMenu(null);
+                setPageId(id);
+              }
+            }}
+          />
+        </div>
+      )}
       <div ref={stageRef} className="dash-stage">
         <div className={`dash-toolbar-wrap ${editing ? 'open' : ''}`} aria-hidden={!editing} inert={!editing}>
           <div className="dash-toolbar">
             <span className="dash-hint muted">{t('dashboard.hint')}</span>
             <span className="board-spacer" />
-            <button type="button" className="btn ghost" onClick={() => setAskReset(true)}>
-              {t('common.reset')}
+            <button
+              type="button"
+              className="icon-btn dash-more"
+              aria-label={t('dashboard.pages')}
+              title={t('dashboard.pages')}
+              aria-haspopup="dialog"
+              onClick={() => setManagePages(true)}
+            >
+              <GlyphIcon name="wappMore" glyph="•••" />
             </button>
             <button className="btn" onClick={() => setGallery(true)}>
               {t('dashboard.addWidget')}
@@ -490,8 +565,27 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
           </div>
         </div>
         <main
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            swipe.current = hasPages && !editing && e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+          }}
+          onTouchCancel={() => {
+            swipe.current = null;
+          }}
+          onTouchEnd={(e) => {
+            const start = swipe.current;
+            swipe.current = null;
+            if (!start || editing || e.touches.length) return;
+            const touch = e.changedTouches[0];
+            const dx = touch.clientX - start.x;
+            if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(touch.clientY - start.y) * 1.6) return;
+            endPress();
+            suppressClick.current = true;
+            const target = pages[pages.indexOf(page) + (dx < 0 ? 1 : -1)];
+            if (target) setPageId(target.id);
+          }}
           ref={gridRef}
-          className={`dash ${editing ? 'editing' : ''} ${drag ? 'dragging' : ''}`}
+          className={`dash ${hasPages ? 'paged' : ''} ${editing ? 'editing' : ''} ${drag ? 'dragging' : ''}`}
           style={{ '--cols': cols, '--row': `${rowH}px`, '--gap': `${GAP}px` } as CSSProperties}
         >
           {size.width > 0 &&
@@ -515,6 +609,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                       gridRow: `${cells[i].y + 1} / span ${s.h}`,
                       '--i': i,
                       '--wig': `${wig.toFixed(3)}deg`,
+                      '--edit-scale': 1 - 52 / (rowH * s.h + (s.h - 1) * GAP),
                     } as CSSProperties
                   }
                   onPointerDown={onPointerDown(w)}
@@ -530,7 +625,14 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                 >
                   <div className="dw-inner" inert={editing}>
                     <ErrorBoundary label={widgetDef(w.type).title} compact>
-                      <Comp size={w.size} widget={w} />
+                      {weatherPrompt && w.id !== weatherPrompt && WIDGET_OWNER_MODULE[w.type] === 'weather' ? (
+                        <div className="dash-weather-wait">
+                          <strong>{widgetDef(w.type).title}</strong>
+                          <span aria-hidden>—</span>
+                        </div>
+                      ) : (
+                        <Comp size={w.size} widget={w} />
+                      )}
                     </ErrorBoundary>
                   </div>
                   {editing && (
@@ -540,14 +642,14 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                         aria-label={t('dashboard.removeWidget', { title: widgetDef(w.type).title })}
                         onClick={(e) => {
                           e.stopPropagation();
-                          removeWidget(w.id);
+                          removeWidget(w.id, page.id);
                         }}
                       >
                         <svg className="dw-remove-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
                           <line x1="2.2" y1="6" x2="9.8" y2="6" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
                         </svg>
                       </button>
-                      {widgetDef(w.type).sizes.length > 1 && (
+                      {(hasPages || widgetDef(w.type).sizes.length > 1) && (
                         <button
                           className="dw-edit-btn dw-resize"
                           aria-label={t('dashboard.resize', { size: SIZES[w.size].label, w: s.w, h: s.h })}
@@ -578,7 +680,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                 style={{ gridColumn: `${c.x + 1} / span 1`, gridRow: `${c.y + 1} / span 1` }}
               />
             ))}
-          {size.width > 0 && layout.length === 0 && (
+          {!editing && size.width > 0 && layout.length === 0 && (
             <div className="dash-empty">
               <p>{t('dashboard.empty')}</p>
               <button
@@ -615,26 +717,19 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
           </div>
         </div>
       )}
-      {gallery && <Gallery onClose={() => setGallery(false)} />}
-      {askReset && (
-        <ConfirmDialog
-          title={t('common.reset')}
-          confirmLabel={t('common.reset')}
-          onConfirm={() => {
-            resetLayout();
-            setAskReset(false);
-          }}
-          onClose={() => setAskReset(false)}
-        >
-          <p>{t('dashboard.confirmReset')}</p>
-        </ConfirmDialog>
-      )}
+      {gallery && <Gallery pageId={page.id} onClose={() => setGallery(false)} />}
+      {managePages && <PageEditor pages={pages} page={page} onSelect={setPageId} onClose={() => setManagePages(false)} />}
       {sizeMenu && menuWidget && (
         <SizeMenu
           widget={menuWidget}
+          destinations={pages.filter((p) => p.id !== page.id)}
+          onTransfer={(to) => {
+            transferWidget(menuWidget.id, page.id, to);
+            setPageId(to);
+          }}
           anchor={sizeMenu.rect}
           onPick={(s) => {
-            resizeWidget(menuWidget.id, s);
+            resizeWidget(menuWidget.id, s, page.id);
             setSizeMenu(null);
           }}
           onClose={() => setSizeMenu(null)}
@@ -661,11 +756,15 @@ const MENU_CLOSE_MS = 140;
 
 /** pick one of the sizes the widget offers – shown next to the size button, outside the wiggling grid */
 function SizeMenu({
+  destinations,
+  onTransfer,
   widget,
   anchor,
   onPick,
   onClose,
 }: {
+  destinations: DashboardPage[];
+  onTransfer: (id: string) => void;
   widget: WidgetInstance;
   anchor: DOMRect;
   onPick: (s: WidgetSize) => void;
@@ -676,12 +775,21 @@ function SizeMenu({
   const extSpec =
     widget.type === 'miniapp' ? miniApps.installed.find((m) => m.manifest.id === widget.miniAppId)?.manifest.widget : undefined;
   const sizes = extSpec?.sizes.length ? extSpec.sizes : def.sizes;
-  const height = 44 + sizes.length * 54;
+  const height = Math.min(window.innerHeight - 16, 44 + sizes.length * 54 + (destinations.length ? 44 + destinations.length * 48 : 0));
   const below = anchor.bottom + 8 + height < window.innerHeight;
   const top = below ? anchor.bottom + 8 : Math.max(8, anchor.top - 8 - height);
   const left = Math.min(window.innerWidth - MENU_W - 8, Math.max(8, anchor.right - MENU_W));
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const trigger = document.activeElement;
+    menuRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
@@ -711,9 +819,19 @@ function SizeMenu({
       <div className="size-menu-backdrop" onPointerDown={() => requestClose()} />
       <div
         className={`size-menu ${closing ? 'closing' : ''}`}
+        ref={menuRef}
         role="menu"
+        onKeyDown={(e) => {
+          if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Tab'].includes(e.key)) return;
+          e.preventDefault();
+          const items = Array.from(e.currentTarget.querySelectorAll('button'));
+          const index = items.indexOf(e.target as HTMLButtonElement);
+          const delta = e.key === 'ArrowUp' || e.shiftKey ? -1 : 1;
+          const target = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (index + delta + items.length) % items.length;
+          items[target]?.focus();
+        }}
         aria-label={t('dashboard.sizeOf', { title: def.title })}
-        style={{ top, left, '--origin': below ? 'top right' : 'bottom right' } as CSSProperties}
+        style={{ top, left, maxHeight: `calc(100dvh - ${top + 8}px)`, '--origin': below ? 'top right' : 'bottom right' } as CSSProperties}
       >
         <div className="size-menu-title">{t('dashboard.sizeTitle', { title: def.title })}</div>
         {sizes.map((s) => (
@@ -733,12 +851,28 @@ function SizeMenu({
             </span>
           </button>
         ))}
+        {destinations.length > 0 && (
+          <>
+            <div className="size-menu-title">{t('dashboard.moveToPage')}</div>
+            {destinations.map((p) => (
+              <button
+                type="button"
+                className="size-opt dash-transfer"
+                role="menuitem"
+                key={p.id}
+                onClick={() => requestClose(() => onTransfer(p.id))}
+              >
+                {pageTitle(p)}
+              </button>
+            ))}
+          </>
+        )}
       </div>
     </>
   );
 }
 
-function Gallery({ onClose }: { onClose: () => void }) {
+function Gallery({ pageId, onClose }: { pageId: string; onClose: () => void }) {
   // app tiles & person-pinned birthday countdowns: pick target first
   const [pickingApp, setPickingApp] = useState(false);
   const [pickingBdaySize, setPickingBdaySize] = useState<WidgetSize | null>(null);
@@ -747,7 +881,7 @@ function Gallery({ onClose }: { onClose: () => void }) {
       <AppPicker
         onClose={() => setPickingApp(false)}
         onPick={(app) => {
-          addAppTile(app);
+          addAppTile(app, pageId);
           onClose();
         }}
       />
@@ -757,7 +891,7 @@ function Gallery({ onClose }: { onClose: () => void }) {
       <BirthdayPersonPicker
         onClose={() => setPickingBdaySize(null)}
         onPick={(birthdayId) => {
-          addBirthdayPersonWidget(birthdayId, pickingBdaySize);
+          addBirthdayPersonWidget(birthdayId, pickingBdaySize, pageId);
           onClose();
         }}
       />
@@ -765,6 +899,7 @@ function Gallery({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} layerClass="dash-gallery-backdrop" label={t('dashboard.gallery')}>
       <WidgetGalleryBody
+        pageId={pageId}
         onPickApp={() => setPickingApp(true)}
         onPickBirthdayPerson={(size) => setPickingBdaySize(size)}
         onClose={onClose}

@@ -203,7 +203,7 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       row.focus();
       if (document.activeElement === row || !row.closest('[inert]')) throw new Error('Live control reachable in dashboard editor');
       await click('.dash-toolbar .primary');
-      await click('.dw-med-row:last-child');
+      await click('.dw-med-slot:nth-child(3)');
       for (let i=0;i<80 && !document.querySelector('.med-box-dose');i++) await paint();
       if (!find('.med-box-dose').innerText.includes('Evening') || state().logs.length)
         throw new Error('Widget did not open the selected dose read-only');
@@ -254,6 +254,26 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.module-nav [data-module="dashboard"]');
       for (let i=0;i<80 && !document.querySelector('.dash');i++) await paint();
       find('.dash');
+      await click('.topbar-right .icon-btn:first-child');
+      const finishPageDialog = async () => {
+        await click('.dash-page-dialog form .primary');
+        for (let i=0;i<80 && document.querySelector('.dash-page-dialog');i++) await paint();
+      };
+      await click('.dash-more');
+      await click('.dash-add-page');
+      const input = find('.dash-page-dialog input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Haushalt');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await paint();
+      await finishPageDialog();
+      if (find('.dash-page-tabs [aria-selected="true"]').textContent !== 'Haushalt' || document.querySelector('.dash .dw'))
+        throw new Error('Expected a new empty dashboard page');
+      await click('.dash-more');
+      await click('.dash-delete-page');
+      await finishPageDialog();
+      if (document.querySelector('.dash-page-tabs') || !document.querySelector('.dash .dw-meds'))
+        throw new Error('Deleting the empty page did not return to the original layout');
+      await click('.dash-toolbar .primary');
     `);
   }
   if (cfg.mobile && mod === 'calendar') {

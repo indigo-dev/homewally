@@ -1,13 +1,13 @@
 import { publicDemo } from '../lib/publicDemo';
 import { uid } from './id';
-import { arrayOf, isRecord, persisted, usePersisted } from './persisted';
+import { arrayOf, isRecord, persisted } from './persisted';
 import { t } from '../i18n';
 import { capabilities } from '../native/platform';
 import type { ModuleId } from '../components/ModuleNav';
 
 /**
- * Dashboard layout: an ordered list of widgets, each with a size step. The grid packs them densely
- * in that order. Stored per device in localStorage `fc.dashboard` (like photos and weather places).
+ * Each page packs its own ordered widgets and manual positions. Pages live in
+ * the device-local fc.dashboard backup field, never in family synchronization.
  */
 
 export type WidgetType =
@@ -208,47 +208,124 @@ const isWidget = (w: unknown): w is WidgetInstance =>
   (w.type !== 'miniapp' || (typeof w.miniAppId === 'string' && w.miniAppId.length > 0)) &&
   (w.type !== 'birthdayPerson' || (typeof w.birthdayId === 'string' && w.birthdayId.length > 0));
 
-/** nothing stored yet = the default layout */
-export const dashboardLayout = persisted<WidgetInstance[]>(KEY, (raw) =>
-  Array.isArray(raw) ? arrayOf(raw, isWidget).map(cleanPos) : defaults(),
-);
-const layout = dashboardLayout;
-
-export function useLayout(): WidgetInstance[] {
-  return usePersisted(layout);
+export interface DashboardPage {
+  id: string;
+  name: string;
+  widgets: WidgetInstance[];
 }
 
-export function addWidget(type: WidgetType, size: WidgetSize) {
-  layout.set((l) => [...l, { id: uid(), type, size }]);
+// Keep the original format until pages are customized. A single write covers
+// both sides of a transfer, including empty pages and per-device positions.
+type DashboardLayout = WidgetInstance[] | { pages: DashboardPage[] };
+const FIRST_PAGE = 'home';
+const cleanWidgets = (raw: unknown[]) => arrayOf(raw, isWidget).map(cleanPos);
+export const dashboardLayout = persisted<DashboardLayout>(KEY, (raw) => {
+  if (Array.isArray(raw)) return cleanWidgets(raw);
+  if (!isRecord(raw) || !Array.isArray(raw.pages)) return defaults();
+  const pages: DashboardPage[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw.pages) {
+    if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id.trim() || seen.has(entry.id) || !Array.isArray(entry.widgets))
+      continue;
+    seen.add(entry.id);
+    pages.push({ id: entry.id, name: typeof entry.name === 'string' ? entry.name.trim() : '', widgets: cleanWidgets(entry.widgets) });
+  }
+  return pages.length ? { pages } : defaults();
+});
+
+export function pagesOf(layout: DashboardLayout = dashboardLayout.get()): DashboardPage[] {
+  return Array.isArray(layout) ? [{ id: FIRST_PAGE, name: '', widgets: layout }] : layout.pages;
+}
+
+export function pageTitle(page: DashboardPage) {
+  return page.name || t('nav.dashboard');
+}
+
+function editWidgets(pageId: string | undefined, edit: (list: WidgetInstance[]) => WidgetInstance[]) {
+  dashboardLayout.set((layout) => {
+    const pages = pagesOf(layout);
+    const target = pageId ?? pages[0].id;
+    if (Array.isArray(layout)) return target === FIRST_PAGE ? edit(layout) : layout;
+    return { pages: pages.map((p) => (p.id === target ? { ...p, widgets: edit(p.widgets) } : p)) };
+  });
+}
+
+export function dashboardPageNameTaken(pages: DashboardPage[], name: string, exceptId?: string) {
+  const key = name.trim().toLocaleLowerCase();
+  return pages.some((p) => p.id !== exceptId && pageTitle(p).toLocaleLowerCase() === key);
+}
+
+export function addDashboardPage(name: string) {
+  const page = { id: uid(), name: name.trim(), widgets: [] };
+  if (!page.name || dashboardPageNameTaken(pagesOf(), page.name)) return;
+  dashboardLayout.set((layout) => ({ pages: [...pagesOf(layout), page] }));
+  return page.id;
+}
+export function renameDashboardPage(id: string, name: string) {
+  if (!name.trim() || dashboardPageNameTaken(pagesOf(), name, id)) return;
+  dashboardLayout.set((layout) => ({ pages: pagesOf(layout).map((p) => (p.id === id ? { ...p, name: name.trim() } : p)) }));
+}
+export function moveDashboardPage(id: string, delta: -1 | 1) {
+  dashboardLayout.set((layout) => {
+    const pages = [...pagesOf(layout)];
+    const from = pages.findIndex((p) => p.id === id);
+    if (from < 0 || !pages[from + delta]) return layout;
+    pages.splice(from + delta, 0, ...pages.splice(from, 1));
+    return { pages };
+  });
+}
+export function removeDashboardPage(id: string) {
+  dashboardLayout.set((layout) => {
+    const pages = pagesOf(layout);
+    return pages.length > 1 ? { pages: pages.filter((p) => p.id !== id) } : layout;
+  });
+}
+export function transferWidget(id: string, from: string, to: string) {
+  dashboardLayout.set((layout) => {
+    const pages = pagesOf(layout);
+    const widget = pages.find((p) => p.id === from)?.widgets.find((w) => w.id === id);
+    const dest = pages.find((p) => p.id === to);
+    if (!widget || !dest || dest.widgets.some((w) => w.id === id)) return layout;
+    const { pos: _, ...moved } = widget;
+    return {
+      pages: pages.map((p) =>
+        p.id === from ? { ...p, widgets: p.widgets.filter((w) => w.id !== id) } : p === dest ? { ...p, widgets: [...p.widgets, moved] } : p,
+      ),
+    };
+  });
+}
+
+export function addWidget(type: WidgetType, size: WidgetSize, pageId?: string) {
+  editWidgets(pageId, (l) => [...l, { id: uid(), type, size }]);
 }
 
 /** adds a 1×1 tile that starts an Android app */
-export function addAppTile(app: AppLink) {
+export function addAppTile(app: AppLink, pageId?: string) {
   const { packageName, activity, label } = app;
-  layout.set((l) => [...l, { id: uid(), type: 'app', size: 's', app: { packageName, activity, label } }]);
+  editWidgets(pageId, (l) => [...l, { id: uid(), type: 'app', size: 's', app: { packageName, activity, label } }]);
 }
 
 /** adds a dashboard widget for an installed `.wma` Mini-App */
-export function addMiniAppWidget(miniAppId: string, size: WidgetSize) {
-  layout.set((l) => [...l, { id: uid(), type: 'miniapp', size, miniAppId }]);
+export function addMiniAppWidget(miniAppId: string, size: WidgetSize, pageId?: string) {
+  editWidgets(pageId, (l) => [...l, { id: uid(), type: 'miniapp', size, miniAppId }]);
 }
 
 /** adds a birthday countdown widget pinned to a specific person */
-export function addBirthdayPersonWidget(birthdayId: string, size: WidgetSize = 's') {
-  layout.set((l) => [...l, { id: uid(), type: 'birthdayPerson', size, birthdayId }]);
+export function addBirthdayPersonWidget(birthdayId: string, size: WidgetSize = 's', pageId?: string) {
+  editWidgets(pageId, (l) => [...l, { id: uid(), type: 'birthdayPerson', size, birthdayId }]);
 }
 
-export function removeWidget(id: string) {
-  layout.set((l) => l.filter((w) => w.id !== id));
+export function removeWidget(id: string, pageId?: string) {
+  editWidgets(pageId, (l) => l.filter((w) => w.id !== id));
 }
 
-export function resizeWidget(id: string, size: WidgetSize) {
-  layout.set((l) => l.map((w) => (w.id === id ? { ...w, size } : w)));
+export function resizeWidget(id: string, size: WidgetSize, pageId?: string) {
+  editWidgets(pageId, (l) => l.map((w) => (w.id === id ? { ...w, size } : w)));
 }
 
 /** moves widget `id` to the position of `targetId` */
-export function moveWidget(id: string, targetId: string) {
-  layout.set((l) => {
+export function moveWidget(id: string, targetId: string, pageId?: string) {
+  editWidgets(pageId, (l) => {
     const from = l.findIndex((w) => w.id === id);
     const to = l.findIndex((w) => w.id === targetId);
     if (from < 0 || to < 0 || from === to) return l;
@@ -263,8 +340,8 @@ export function moveWidget(id: string, targetId: string) {
  * Fixes the cells of the given widgets for this column count (after moving one by hand). The list is
  * sorted into reading order, so the other column counts follow the new arrangement roughly.
  */
-export function setPositions(cols: number, cells: Record<string, { x: number; y: number }>) {
-  layout.set((l) => {
+export function setPositions(cols: number, cells: Record<string, { x: number; y: number }>, pageId?: string) {
+  editWidgets(pageId, (l) => {
     const key = String(cols);
     const placed = l.map((w) => (cells[w.id] ? { ...w, pos: { ...w.pos, [key]: cells[w.id] } } : w));
     const rank = (w: WidgetInstance) => (cells[w.id] ? cells[w.id].y * 1000 + cells[w.id].x : Infinity);
@@ -275,6 +352,11 @@ export function setPositions(cols: number, cells: Record<string, { x: number; y:
   });
 }
 
-export function resetLayout() {
-  layout.set(defaults());
+/** Templates replace only the first page, preserving other user-created grids. */
+export function applyDashboardTemplate(layout: readonly (readonly [WidgetType, WidgetSize])[]) {
+  editWidgets(undefined, () => layout.map(([type, size]) => ({ id: uid(), type, size })));
+}
+
+export function resetLayout(pageId?: string) {
+  editWidgets(pageId, defaults);
 }

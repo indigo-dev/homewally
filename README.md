@@ -27,6 +27,10 @@ The app speaks German and English (Settings → Device, or the device language).
   shortcut tiles** and a **battery monitor** (1×1, 2×1 and 1×2 with colour-coded level, charging ETA and a 24-hour
   curve). Widgets come in several sizes; long-press (or the pencil) to move, resize, add or remove them, like on a
   phone's home screen. Tapping a widget opens its area; tapping the clock starts the screensaver.
+  - To split the dashboard into pages, tap the pencil, then **… → New page**. This menu also lets you rename,
+    reorder, reset or delete individual pages. Use a widget's size menu to **Move to page**.
+    Tap a page name or swipe horizontally outside edit mode to switch pages. The first page opens at startup.
+    Your existing layout becomes the first page. Pages stay on this device and are included in backups.
 - **Calendar:** 1–6 days (steppable right in the tab), rolling week, continuous month (scrolling week by week) and
   year (scrolling row by row), plus agenda; swipe/scroll smoothly with snap and pinch to zoom.
   - **Subscribed calendars (ICS):** Google, Outlook.com, Microsoft 365, iCloud or any iCal link; no sign-in, nothing

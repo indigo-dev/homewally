@@ -37,9 +37,11 @@ export function HolidaysWidget({ size }: WidgetProps) {
     return (
       <div className={`dw-countdown ${size}`}>
         <Head icon="🏖️" iconName="holidays" title={t('dashboard.widgets.holidays.title')} />
-        <Empty action={t('dashboard.chooseRegion')} onAction={() => openSettings('holidays')}>
-          {t('dashboard.widgets.holidays.title')}
-        </Empty>
+        <div className="dw-empty">
+          <button type="button" className="dw-link" onClick={() => openSettings('holidays')}>
+            {t('dashboard.chooseRegion')}
+          </button>
+        </div>
       </div>
     );
   if (!list)

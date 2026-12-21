@@ -54,11 +54,17 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       '.w-std-list',
       '.w-dep-s',
       '.w-dep-list',
-      '.w-timer-s',
-      '.w-timer-list',
+      '.dw-body',
     ]) {
       const esc = selector.replace('.', '\\.');
       expect(css, `Missing inner padding on ${selector} in dashboard.css`).toMatch(new RegExp(`${esc}\\s*\\{[^}]*padding:`));
+    }
+    for (const [file, body] of [
+      ['TimerWidget', 'w-timer-face'],
+      ['MedsWidget', 'dw-med-content'],
+    ]) {
+      const source = readFileSync(join(process.cwd(), 'src', 'dashboard', 'widgets', file + '.tsx'), 'utf8');
+      expect(source).toContain(`className="dw-body ${body}"`);
     }
   });
 

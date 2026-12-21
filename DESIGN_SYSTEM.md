@@ -228,6 +228,22 @@ Bei einer schwarzen Tonne mit gelbem Deckel bleiben Körper und Deckel getrennt.
 - **Vollbild.** Spiele, Standby oder Karten dürfen den Rahmen bewusst ausblenden. Der Rückweg bleibt leicht auffindbar und stellt den vorherigen Kontext wieder her.
 - **Dashboard und Widgets.** Das Dashboard behält seine eigenständige Komposition. Ein Widget beantwortet die wichtigste Frage in seiner Größe und öffnet den passenden Kontext. Ruhiger, einheitlicher Kopf ohne Symbol links oben, Innenabstand, Personenbezug und realistische Vorschau gelten in allen angebotenen Größen. In der Widget-Auswahl tragen alle Wapp-Bereiche ihre stilkonformen Symbole (`<GlyphIcon />`). Größere Varianten ergänzen sinnvolle Information. Im Bearbeitungsmodus bleiben Raster und Bedienung stabil.
 
+### Dashboard-Seiten und Größen der Widgets
+
+Eine Seite bündelt, was die Familie gemeinsam im Blick haben möchte. Die erste Seite öffnet sich beim Start. Solange es nur eine Seite gibt, bleibt die Seitenleiste mit den Reitern ausgeblendet. Ab der zweiten Seite wechseln benannte Reiter oder eine horizontale Wischgeste die Seite. Beim Bearbeiten bleiben die Reiter erreichbar und die Wischgeste pausiert. Das Raster jeder Seite bleibt frei anordenbar. Reicht die Höhe nicht aus, weist ein dezenter Pfeil auf weitere Inhalte darunter hin.
+
+Die Wapp ist am Inhalt erkennbar. Ein Timer zeigt seine Restzeit im Ring, die WG ihre angeheftete Nachricht in der gewählten Zettelfarbe und Medikamente die Tageskassette. Personen, Objektfarben und Status haben dieselbe Bedeutung wie in der Wapp. Die nächste Handlung hat Vorrang vor Zusatzinformationen. Verlauf und Verwaltung bleiben in der Wapp. Fehlt mehreren Widgets derselben Seite dieselbe Einrichtung, genügt eine Aufforderung.
+
+| Größe | Leitfrage für die Gestaltung |
+| --- | --- |
+| 1 × 1 | Welche einzelne Information brauche ich jetzt? |
+| 2 × 1 | Wie zeigt das vertraute Objekt der Wapp den aktuellen Stand und den nächsten Schritt? |
+| 1 × 2 | Welche wenigen Einträge sind untereinander gut lesbar, auch mit Person und Uhrzeit? |
+| 2 × 2 | Welche kleine Übersicht hilft bei der nächsten Entscheidung? |
+| 3 × 2 | Welcher zusätzliche Vergleich rechtfertigt diese Breite? |
+
+Nur Größen mit erkennbarem Nutzen anbieten. Bei Platzmangel zuerst Zusatzdetails reduzieren. Die nächste Aufgabe und ihre Zuordnung müssen lesbar bleiben. Ein Tipp auf ein Medikamentenfach öffnet den passenden Tagesabschnitt. Die Bestätigung erfolgt erst in der Wapp. Bei der Bearbeitung sind die Inhalte für Touch und Tastatur gesperrt. Entfernen und Größenmenü haben eigene, mindestens 44 × 44 px große Ziele.
+
 ## 8. Referenzen für die 23 Wapps
 
 Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlichen Ergebnissen führen. Sie beschreibt mögliche Einstiege bei passender Funktionsreihenfolge. Bewährte Stärken wie die Pinnwand, die plastischen Tonnen und die Wetterdarstellung bleiben erhalten. Die übrigen Ideen sind Entwurfsbeispiele.

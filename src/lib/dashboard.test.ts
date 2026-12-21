@@ -42,6 +42,54 @@ describe('dashboard layout', () => {
     expect(layoutOf().map((w) => w.id)).toEqual(['c', 'b']);
   });
 
+  it('keeps an existing layout on page one and scopes edits, transfers and resets to their page', async () => {
+    const widget = { id: 'a', type: 'clock', size: 's', pos: { '6': { x: 2, y: 0 } } };
+    const d = await load([widget]);
+    const home = d.pagesOf()[0].id;
+    const other = d.addDashboardPage(' Home office ')!;
+    expect(d.addDashboardPage('home office')).toBeUndefined();
+    expect(d.addDashboardPage(' ')).toBeUndefined();
+    d.addWidget('meds', 'm', other);
+    const meds = d.pagesOf()[1].widgets[0];
+    d.resizeWidget(meds.id, 'l', other);
+    d.setPositions(4, { [meds.id]: { x: 1, y: 2 } }, other);
+    expect(d.pagesOf()[0].widgets).toEqual([widget]);
+    expect(d.pagesOf()[1].widgets[0]).toMatchObject({ size: 'l', pos: { 4: { x: 1, y: 2 } } });
+    d.transferWidget('a', home, 'unknown');
+    expect(d.pagesOf()[0].widgets).toEqual([widget]);
+    d.transferWidget('a', home, other);
+    d.dashboardLayout.reload();
+    expect(d.pagesOf()[0].widgets).toEqual([]);
+    expect(d.pagesOf()[1].widgets[1]).toEqual({ id: 'a', type: 'clock', size: 's' });
+    d.renameDashboardPage(other, 'Work');
+    d.moveDashboardPage(other, -1);
+    expect(d.pagesOf()[0].name).toBe('Work');
+    d.resetLayout(home);
+    expect(d.pagesOf()[0].widgets).toHaveLength(2);
+    expect(d.pagesOf()[1].widgets.length).toBeGreaterThan(2);
+    d.removeDashboardPage(home);
+    d.removeDashboardPage(other);
+    expect(d.pagesOf().map((p) => p.name)).toEqual(['Work']);
+  });
+
+  it('ignores malformed pages and retains valid empty pages and widget dimensions', async () => {
+    const d = await load({
+      pages: [
+        null,
+        {},
+        { id: 'x', name: 4, widgets: [] },
+        { id: 'x', name: 'duplicate', widgets: [] },
+        { id: 'y', name: 'Y', widgets: [{ id: 'd', type: 'meds', size: 'xl' }] },
+      ],
+    });
+    expect(d.pagesOf()).toEqual([
+      { id: 'x', name: '', widgets: [] },
+      { id: 'y', name: 'Y', widgets: [] },
+    ]);
+    d.dashboardLayout.restore({ pages: [] });
+    expect(d.pagesOf()).toHaveLength(1);
+  });
+
   it('starts with the default layout on a new device', async () => {
     const d = await load();
     d.resetLayout();

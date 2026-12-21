@@ -61,7 +61,7 @@ export function TodosWidget({ size }: WidgetProps) {
       <Head icon="📌" iconName="todos" title={t('dashboard.widgets.todos.title')} meta={open.length || undefined} />
       <div className={`dw-body dw-scroll ${size === 'm' ? 'two-col' : ''}`}>
         {open.length === 0 && <div className="dw-none">{t('dashboard.allDone')}</div>}
-        {open.map((todo) => {
+        {(size === 't' ? open.slice(0, 3) : open).map((todo) => {
           const ms = todo.memberIds.map((id) => memberById.get(id)!).filter(Boolean);
           const due = dueLabel(todo.due, now);
           return (

@@ -1,20 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
-import { flatshareStore, type FlatsharePresence, type FlatshareState } from '../../lib/flatshare';
+import { flatshareStore, NOTE_COLOR_HEX, PRESENCE_EMOJI, type FlatshareState } from '../../lib/flatshare';
 import { usePersisted } from '../../lib/persisted';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { useStore } from '../../store';
 import type { Member } from '../../types';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
-
-const PRESENCE_EMOJI: Record<FlatsharePresence, string> = {
-  home: '🏠',
-  uni: '📚',
-  focus: '🤫',
-  away: '✈️',
-  guests: '🎉',
-};
 
 export function FlatshareWidget({ size }: WidgetProps) {
   const { preview, openModule } = useDash();
@@ -98,7 +90,7 @@ function FlatshareView({
             </span>
             <span className="w-wg-avatars">
               {members.slice(0, 3).map((m) => (
-                <Avatar key={m.id} member={m} size={18} />
+                <Avatar key={m.id} member={m} size={18} ring={false} />
               ))}
             </span>
           </div>
@@ -115,13 +107,7 @@ function FlatshareView({
           icon="🔑"
           iconName="flatshare"
           title={t('nav.flatshare')}
-          meta={
-            lowSupplies.length > 0 ? (
-              <span className="w-wg-pill warn">🧻 {lowSupplies.length}</span>
-            ) : (
-              <span className="w-wg-pill ok">🏠 {homeCount}</span>
-            )
-          }
+          meta={lowSupplies.length > 0 ? `🧻 ${lowSupplies.length}` : `🏠 ${homeCount}`}
         />
         <div className="w-wg-board-m">
           <div className="w-wg-pres-strip">
@@ -129,14 +115,16 @@ function FlatshareView({
               const st = state.presence[m.id] ?? 'home';
               return (
                 <span key={m.id} className="w-wg-pres-chip" title={`${m.name}: ${t(`flatshare.presence.${st}`)}`}>
-                  <Avatar member={m} size={20} />
+                  <Avatar member={m} size={20} ring={false} />
                   <span aria-hidden>{PRESENCE_EMOJI[st]}</span>
                 </span>
               );
             })}
           </div>
           {topNote ? (
-            <p className="w-wg-note-line">📌 {topNote.text}</p>
+            <p className="w-wg-note-line w-wg-pinned" style={{ '--note-c': NOTE_COLOR_HEX[topNote.color] } as CSSProperties}>
+              <span>{topNote.text}</span>
+            </p>
           ) : lowSupplies.length > 0 ? (
             <p className="w-wg-note-line">🧻 {lowSupplies.map((s) => s.name).join(', ')}</p>
           ) : (
@@ -153,21 +141,16 @@ function FlatshareView({
         icon="🔑"
         iconName="flatshare"
         title={t('nav.flatshare')}
-        meta={
-          <span className={`w-wg-pill ${lowSupplies.length > 0 ? 'warn' : 'ok'}`}>
-            🏠 {homeCount}
-            {lowSupplies.length > 0 ? ` · 🧻 ${lowSupplies.length}` : ''}
-          </span>
-        }
+        meta={lowSupplies.length > 0 ? `${size === 't' ? '' : '🏠 ' + homeCount + ' · '}🧻 ${lowSupplies.length}` : `🏠 ${homeCount}`}
       />
       <div className="w-wg-board-body">
         {members.length > 0 && (
           <div className="w-wg-pres-strip">
-            {members.slice(0, 5).map((m) => {
+            {members.slice(0, size === 't' ? 2 : 5).map((m) => {
               const st = state.presence[m.id] ?? 'home';
               return (
                 <span key={m.id} className="w-wg-pres-chip">
-                  <Avatar member={m} size={20} />
+                  <Avatar member={m} size={20} ring={false} />
                   <span className="w-wg-pres-name">{m.name}</span>
                   <span aria-hidden>{PRESENCE_EMOJI[st]}</span>
                 </span>
@@ -177,8 +160,7 @@ function FlatshareView({
         )}
         <ul className="w-wg-list">
           {sortedNotes.slice(0, size === 't' ? 2 : 3).map((n) => (
-            <li key={n.id} className="w-wg-row">
-              <span aria-hidden>{n.pinned ? '📌' : '📝'}</span>
+            <li key={n.id} className="w-wg-row w-wg-pinned" style={{ '--note-c': NOTE_COLOR_HEX[n.color] } as CSSProperties}>
               <span className="w-wg-row-name">{n.text}</span>
             </li>
           ))}
@@ -186,7 +168,9 @@ function FlatshareView({
             <li key={s.id} className="w-wg-row">
               <span aria-hidden>{s.emoji}</span>
               <span className="w-wg-row-name">{s.name}</span>
-              <span className="w-wg-row-badge warn">{t('flatshare.supplyLow')}</span>
+              <span className="w-wg-row-badge warn">
+                {size === 't' ? <span aria-label={t('flatshare.supplyLow')}>↓</span> : t('flatshare.supplyLow')}
+              </span>
             </li>
           ))}
         </ul>

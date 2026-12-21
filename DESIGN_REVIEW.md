@@ -201,6 +201,16 @@ Lokaler Produktionsbuild in Edge, fiktive Familie, Montag, 21. Dezember 2026 um 
 
 **Entscheidungsvorschlag.** Raster und freie Anordnung erhalten. Die Medikamentenkachel führt zur passenden Einnahme. Erst in der Wapp wird sie bestätigt. Das WG-Widget zeigt die wichtigste Nachricht und öffnet die Tafel.
 
+### Gestalterische Nachprüfung des Dashboards
+
+<a href="docs/design/dashboard/tablet.png"><img src="docs/design/dashboard/tablet.png" width="72%" alt="Überarbeitetes Dashboard mit Tageskassette, WG-Nachricht, To-do-Zetteln und Timer im Ring"></a>
+<a href="docs/design/dashboard/pages.png"><img src="docs/design/dashboard/pages.png" width="21%" alt="Mobiles Dashboard mit den Seiten Übersicht und Haushalt"></a>
+
+- **D2 · Größen und Wiedererkennung.** Die [vier Größen von Medikamenten und WG](docs/design/dashboard/sizes.png) zeigen unterschiedliche Ausschnitte. Bei Medikamenten steht die nächste offene Einnahme im Mittelpunkt. Die schmale Variante stellt Namen unter Person und Uhrzeit. Die breiten Varianten übernehmen die vier Fächer der Tageskassette. Ein Tipp auf ein belegtes Fach öffnet den passenden Tagesabschnitt ohne Buchung. WG übernimmt die Zettelfarbe und priorisiert die angeheftete Nachricht. Timer und hohe To-do-Kachel zeigen Ring und Zettel.
+- **D3 · Bearbeitung.** Im [mobilen Editor](docs/design/dashboard/editor.png) bleiben „Widget“ und „Fertig“ zusammen. Entfernen und Größenmenü haben eigene 44 px große Bedienflächen unter der Vorschau. Die Verwaltung liegt unter „…“. Bei nur einer Seite entfällt die Reiterleiste.
+- **Seiten und Platz.** Das vorhandene Raster bleibt die erste Seite. Weitere Seiten lassen sich frei benennen und sortieren. Im [Größenmenü](docs/design/dashboard/transfer.png) kann ein Widget die Seite wechseln. Die Anordnung auf der Zielseite bleibt unabhängig. Wenn weitere Kacheln unter dem sichtbaren Bereich liegen, erscheint am unteren Rand ein Pfeil. Pro Seite fragt nur ein Wetterwidget nach einem fehlenden Ort.
+- **Lokale Browserprüfung mit Testdaten.** Bei 360, 390, 1024, 1280 und 1440 px in allen acht Stilen, jeweils hell und dunkel, lagen die geprüften Medikamentenzeilen, Fächer, WG-Nachrichten und Personenleisten innerhalb ihrer Kacheln. Bei 390 und 1280 px wurden Seiten angelegt, gewechselt, umbenannt, umsortiert und gelöscht, Widgets verschoben und die Startseite nach Neuladen geprüft. Größenmenü zusätzlich per Tastatur geprüft.
+
 ## 15 Medikamente
 
 **Zielbild.** Für wen steht was in welcher Menge und zu welcher Uhrzeit an? Eine bewusste Bestätigung darf genau den sichtbaren Eintrag verändern.

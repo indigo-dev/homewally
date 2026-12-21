@@ -3,7 +3,7 @@ import { gamesSettingsStore } from '../games/store';
 import { TOGGLEABLE_BUILTIN_IDS, miniAppsStore } from '../modules/miniAppsStore';
 import { bundledCatalog } from '../wapps/catalog';
 import { DEFAULT_ROBOT_ACCENT } from './colors';
-import { SIZES, dashboardLayout, widgetDef } from './dashboard';
+import { SIZES, addDashboardPage, addWidget, pagesOf, removeDashboardPage, widgetDef } from './dashboard';
 import { PERSONAS, applyPersona, getPersona, personaAccent } from './personas';
 
 describe('persona templates', () => {
@@ -32,7 +32,7 @@ describe('persona templates', () => {
     expect(miniAppsStore.get().builtInEnabled.departures).toBe(true);
     expect(miniAppsStore.get().builtInEnabled.cycle).toBe(false);
     expect(gamesSettingsStore.get().enabled).toBe(false);
-    expect(dashboardLayout.get().some((w) => w.type === 'study')).toBe(true);
+    expect(pagesOf()[0].widgets.some((w) => w.type === 'study')).toBe(true);
   });
 
   it('supports All In (every built-in & bundled Wapp enabled) and From Scratch (core only, zero widgets)', () => {
@@ -45,7 +45,7 @@ describe('persona templates', () => {
       expect(miniAppsStore.get().builtInEnabled[id], `allIn should enable ${id}`).toBe(true);
     }
     expect(miniAppsStore.get().installed.map((m) => m.manifest.id)).toEqual(bundledCatalog.map((c) => c.manifest.id));
-    expect(dashboardLayout.get().length).toBeGreaterThan(0);
+    expect(pagesOf()[0].widgets.length).toBeGreaterThan(0);
 
     updateSettings.mockClear();
     applyPersona('scratch', updateSettings);
@@ -57,7 +57,17 @@ describe('persona templates', () => {
     }
     expect(TOGGLEABLE_BUILTIN_IDS).not.toContain('apps');
     expect(miniAppsStore.get().installed).toEqual([]);
-    expect(dashboardLayout.get()).toEqual([]);
+    expect(pagesOf()[0].widgets).toEqual([]);
+  });
+
+  it('keeps additional dashboard pages intact when applying a template', () => {
+    const id = addDashboardPage('Kitchen')!;
+    addWidget('timer', 'm', id);
+    const kitchen = pagesOf()[1];
+    applyPersona('family', vi.fn());
+    expect(pagesOf()[1]).toEqual(kitchen);
+    expect(pagesOf()[0].widgets.length).toBeGreaterThan(0);
+    removeDashboardPage(id);
   });
 
   it('matches brand colors, unified family icon, and inherits active robotAccent for the Sport persona', () => {

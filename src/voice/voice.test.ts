@@ -704,6 +704,28 @@ describe('provider selection and local actions', () => {
     expect(isEmpty(command)).toBe(false);
   });
 
+  it('opens a dashboard page by name or number without modifying the layout', async () => {
+    const { dashboardLayout, addDashboardPage } = await import('../lib/dashboard');
+    const { requestDashboardPage, onDashboardPageRequest } = await import('../lib/dashboardNav');
+    const before = dashboardLayout.get();
+    const id = addDashboardPage('Haushalt')!;
+    const selected: string[] = [];
+    const stop = onDashboardPageRequest((page) => selected.push(page));
+    try {
+      const request = parseCommand({ show: { module: 'dashboard', dashboardPage: ' Haushalt ' } });
+      expect(request.show?.dashboardPage).toBe('Haushalt');
+      expect(isQuiet(request)).toBe(true);
+      expect(requestDashboardPage('haushalt')).toBe(true);
+      expect(requestDashboardPage('2')).toBe(true);
+      expect(requestDashboardPage('unknown')).toBe(false);
+      expect(selected).toEqual([id, id]);
+      expect(parseCommand({ show: { module: 'timer', dashboardPage: '2' } }).show?.dashboardPage).toBeUndefined();
+    } finally {
+      stop();
+      dashboardLayout.set(before);
+    }
+  });
+
   it('routes medication navigation once, including while the Wapp is loading', async () => {
     const { requestMedView, onMedViewRequest } = await import('../lib/medsNav');
     const views: string[] = [];
