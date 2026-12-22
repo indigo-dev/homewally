@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Zur Entscheidung: [24 · Standby](#24--standby)** · Zuletzt [23 · Spiele nachgeprüft](#nachprüfung-spiele) · Lokal auf `main` · Basis `064dffa` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 26 · Wapps Store** · [Android lokal simuliert](#25--android) · Standby läuft laut Nutzer, vertiefte Nachprüfung separat · Lokal auf `main` · Basis `064dffa` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 24 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 4 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 26 von 28 Bereichen umgesetzt, davon 24 im Browser nachgeprüft, Standby teilweise geprüft und Android simuliert. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -62,7 +62,8 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 - [x] **21 · Studium.** Variante A und ST1–ST7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-studium).
 - [x] **22 · [Abfahrten](#22--abfahrten).** Variante A und AB1–AB7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-abfahrten).
 - [x] **23 · [Spiele](#23--spiele).** Variante A und SP1–SP7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-spiele).
-- [ ] **24 · Standby.** Bilderrahmen, Abdunkeln und Rückkehr auch bei laufender Spielrunde prüfen. Entwürfe vor Umsetzung abstimmen.
+- [x] **24 · Standby.** A umgesetzt, vertiefte Nachprüfung separat.
+- [x] **25 · Android.** A umgesetzt, Geräteabnahme separat.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -147,7 +148,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | | **5 · Sonderfälle** | | |
 | 23 | [Spiele](#23--spiele) | Auswahl, Spielstart und Übergang ins Spiel | SP1–SP7 · A umgesetzt · [nachgeprüft](#nachprüfung-spiele) |
 | 24 | [Standby](#24--standby) | Atmosphäre, Vollbild und Rückkehr | A umgesetzt · Teilprüfung |
-| 25 | Android | Launcher und Gerätebedienung | Offen |
+| 25 | [Android](#25--android) | Launcher und Gerätebedienung | A umgesetzt · lokal simuliert |
 | 26 | Wapps Store | Entdecken, Ausprobieren und Verwalten | Offen |
 | 27 | Einstellungen | Verständlichkeit und schrittweise Freigabe von Optionen | Offen |
 
@@ -1490,3 +1491,17 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **ST5 · Energie, hohes Risiko.** [Getrennte Zeitgeber](src/App.tsx) erlauben einen Rahmenstart trotz Schlafzustand. Abdunkeln priorisieren, Bildwechsel im Schlaf stoppen und beim Aufwachen keinen zweiten automatischen Bildschirm verlangen. Manuell gestartete Anzeige erhalten.
 
 **A · ST1–ST5 lokal umgesetzt.** [Tablet](docs/design/standby/after1280.png) · [Mobil](docs/design/standby/after390.png) · [Quer](docs/design/standby/after740.png). In der Startansicht ohne Fotos in allen drei Formaten keine sichtbare Taste unter 44 × 44 px. Vollbilduhr geöffnet und per Escape verlassen. Noch offen: Fotoauswahl und Widget, Sortieren, Fokus und Spielpause im Zusammenspiel, Android-Dimmung, Ruhezeit und Aufwecken per Geräusch.
+
+## 25 · Android
+
+**Quelltextprüfung, keine Geräteabnahme.** Im [Launcher](src/apps/AppsModule.tsx) stehen bis zu zwei Rollenhinweise vor der Suche. Geräteinfo und Systemeinstellungen konkurrieren mit dem App-Start. Das [1×1-Widget](src/dashboard/widgets/AppWidget.tsx) hat einen Buchstabenersatz, aber das [Dashboard](src/dashboard/Dashboard.tsx) verwirft Startfehler.
+
+**A · Raster behalten:** `Android  [Gerät ⋯]` → `[Apps suchen]` → `[Alle | Kategorien]  [Verwalten]` → Originalsymbole mit Namen. **B · Liste:** `[Symbol] Name … [⋯]` je Zeile. B erleichtert lange Namen, zeigt aber weniger Apps.
+
+- **AN1:** A, Suche mobil über die volle Breite, auf Tablet neben den Tabs. Ansichtsreihenfolge erhalten.
+- **AN2:** Geräteinfo, System und optionale Standardrollen bündeln. Keine automatische Änderung einer Android-Rolle.
+- **AN3:** Verwalten als explizite Alternative zum langen Drücken. System-Apps schützen, Deinstallation nur im Android-Dialog, Abbruch nicht als Erfolg melden.
+- **AN4:** Ladefehler mit Wiederholen von Aktionsfehlern trennen. Startfehler auch beim Widget als Toast anzeigen. Verknüpfung nicht automatisch löschen oder nach Anzeigename ersetzen.
+- **AN5:** Zurück schließt erst Dialog, Verwaltung und Suche, dann Rückkehr zum Dashboard. Nach App-Wechsel Filter und Position erhalten. Auf Hardware mit Systemgesten, Tastatur, Rollenwechsel, Paketänderung und Widget prüfen. PWA ohne Android-Aktionen belassen.
+
+**Nachprüfung · A und AN1–AN5 lokal umgesetzt.** [Tablet](docs/design/android/after1280.png) · [Mobil](docs/design/android/after390.png) · [Quer](docs/design/android/after740.png). Acht simulierte Apps mit Buchstaben statt nativer Symbole, kein horizontaler Überlauf im Raster. Nach „Kamera“ gesucht, Verwaltung geöffnet, bei System-App keine Deinstallation angeboten. Drei simulierte Zurück-Ereignisse schlossen Menü, Verwaltung und Suche; alle acht Apps wieder sichtbar. Keine native Geräteabnahme. `npm run check` (935 Tests), Build und UI-Smoke bestanden.

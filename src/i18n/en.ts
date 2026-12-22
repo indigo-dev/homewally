@@ -2078,6 +2078,8 @@ export const en: Messages = {
     openSystemSettings: 'Open Android Settings',
     viewSectionTitle: 'App drawer',
     deviceBtn: 'Device',
+    manage: 'Manage',
+    settingsFailed: 'Could not open Android settings.',
     tabAll: 'All',
     tabCategories: 'Categories',
     defaultViewByCategory: 'By category',

@@ -2094,6 +2094,8 @@ export const de = {
     openSystemSettings: 'Zu den Android-Einstellungen',
     viewSectionTitle: 'App-Übersicht',
     deviceBtn: 'Gerät',
+    manage: 'Verwalten',
+    settingsFailed: 'Android-Einstellungen konnten nicht geöffnet werden.',
     tabAll: 'Alle',
     tabCategories: 'Kategorien',
     defaultViewByCategory: 'Nach Kategorie',

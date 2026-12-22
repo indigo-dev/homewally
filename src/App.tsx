@@ -141,6 +141,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() => members.length === 0 && !onboarding.open);
   const [wappStoreOpen, setWappStoreOpen] = useState(false);
   const storeBack = useRef<(() => boolean) | null>(null);
+  const appsBack = useRef<(() => boolean) | null>(null);
   const [wappStoreTarget, setWappStoreTarget] = useState<WappStoreTarget | undefined>(undefined);
   const wappStoreNonce = useRef(0);
   useOnboardingRequest(() => {
@@ -538,6 +539,7 @@ export function App() {
           setReloadKey((n) => n + 1);
         } else if (dashEditing) setDashEditing(false);
         else if (gameNavigation.current) gameNavigation.current.back();
+        else if (appsBack.current?.()) return;
         else goModule('dashboard');
       }),
     [bootActive, asleep, wakeUp, frame, wappStoreOpen, settingsOpen, dashEditing, goModule],
@@ -736,7 +738,7 @@ export function App() {
             {module === 'apps' && capabilities.appLauncher && (
               <>
                 <ModuleHeader title={t('titles.apps')} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
-                <AppsModule />
+                <AppsModule backRef={appsBack} />
               </>
             )}
             {module === 'games' && (

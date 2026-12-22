@@ -55,6 +55,7 @@ import './dashboard.css';
 import { useToday } from '../lib/clock';
 import { t } from '../i18n';
 import { launchApp } from '../native/launcher';
+import { OverlayToast } from '../components/OverlayToast';
 import { AppPicker } from '../apps/AppPicker';
 import { GAP, gridGeometry } from './geometry';
 import { packScreens, fitsAt, freeCells, rowsOf, type Cell } from './pack';
@@ -93,6 +94,12 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const page = pages.find((p) => p.id === pageId) ?? pages[0];
   const stored = page.widgets;
   const [managePages, setManagePages] = useState(false);
+  const [launchError, setLaunchError] = useState('');
+  useEffect(() => {
+    if (!launchError) return;
+    const timer = window.setTimeout(() => setLaunchError(''), 4000);
+    return () => window.clearTimeout(timer);
+  }, [launchError]);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const hasPages = pages.length > 1;
   const { places } = useWeatherSettings();
@@ -479,7 +486,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     if (editing) return;
     if (w.type === 'clock') return startScreensaver();
     if (w.type === 'app') {
-      if (w.app) launchApp(w.app).catch(() => {});
+      const app = w.app;
+      if (app) launchApp(app).catch(() => setLaunchError(t('apps.startFailed', { name: app.label })));
       return;
     }
     const mod = widgetDef(w.type).module;
@@ -637,6 +645,11 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
 
   return (
     <DashCtx.Provider value={data}>
+      {launchError && (
+        <OverlayToast tone="danger" onClose={() => setLaunchError('')}>
+          {launchError}
+        </OverlayToast>
+      )}
       {hasPages && (
         <div className="dash-page-tabs">
           <ViewTabs
