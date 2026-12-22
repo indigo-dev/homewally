@@ -18,7 +18,7 @@ import { requestTimetable } from '../lib/timetableNav';
 import { requestTraining } from '../lib/trainingNav';
 import { requestStudy } from '../lib/studyNav';
 import { requestGame } from '../lib/gamesNav';
-import { setPlayer, useGamesSettings } from '../games/store';
+import { useGamesSettings } from '../games/store';
 import { addTimer, cancelTimer } from '../timer/store';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { pickLocalized } from '../modules/manifest';
@@ -357,8 +357,8 @@ export function VoiceButton({
         }
         const resolvedGame = module === 'games' ? (game ?? resolveGameFromText(cmd.transcript)) : undefined;
         if (module === 'games') {
-          if (who.length === 1) setPlayer(who[0].id);
-          requestGame(resolvedGame ?? null);
+          const records = /\b(rekorde?|highscores?|rangliste|records?|leaderboard)\b/i.test(cmd.transcript);
+          requestGame(resolvedGame ?? (records ? 'records' : null), who.length === 1 ? who[0].id : undefined);
         }
         onOpenModule(module);
         const label = module === 'waste' && cmd.show.wasteView ? t(`waste.voice.${cmd.show.wasteView}`) : moduleLabel(module);
@@ -416,8 +416,7 @@ export function VoiceButton({
             transcript: cmd.transcript,
             show: { module: 'games', members: [], game: fallbackGame },
           });
-          if (who.length === 1) setPlayer(who[0].id);
-          requestGame(fallbackGame);
+          requestGame(fallbackGame, who.length === 1 ? who[0].id : undefined);
           onOpenModule('games');
           shown = t('voice.opened', { module: t(`games.${fallbackGame}.name`) });
         }

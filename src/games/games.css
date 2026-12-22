@@ -100,29 +100,6 @@
     font-size: 0.82rem;
     color: var(--muted);
   }
-  .game-card-foot {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 6px;
-    width: 100%;
-  }
-  .game-card-best {
-    font-size: 0.74rem;
-    font-weight: 800;
-    color: var(--accent);
-  }
-  .game-card-crown {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .game-card-crown.me {
-    color: var(--ok);
-  }
   /* previews */
   .a-open {
     fill: color-mix(in srgb, var(--text) 8%, transparent);
@@ -1029,101 +1006,11 @@
     gap: 28px;
     padding: 4px 4px 28px;
   }
-  .games-hs-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 22px;
-    align-items: start;
-  }
-  .games-hs-split.has-side {
-    grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
-  }
-  @media (max-width: 960px) {
-    .games-hs-split.has-side {
-      grid-template-columns: 1fr;
-    }
-  }
-  .games-hs-picker-sec {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    min-width: 0;
-  }
-  .games-sec-head-main h2 {
-    margin: 0;
-    font-size: 1.24rem;
-    font-weight: 800;
-  }
-  .games-time-left {
-    margin-left: auto;
-  }
   .games-hs-overall {
     display: flex;
     flex-direction: column;
     gap: 14px;
     min-width: 0;
-  }
-  .games-hs-side {
-    position: sticky;
-    top: 4px;
-    padding: 16px 16px 18px;
-    border-radius: calc(var(--radius) * 1.12);
-    background: var(--surface);
-    border: 1.5px solid var(--line);
-    box-shadow: var(--shadow);
-  }
-  .games-hs-side .games-hs-sec-head {
-    flex-direction: column;
-    gap: 4px;
-  }
-  .games-hs-side .games-hs-podium {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .games-hs-side .games-hs-rank-card {
-    gap: 11px;
-    padding: 12px 13px;
-  }
-  @media (max-width: 960px) {
-    .games-hs-side {
-      position: static;
-    }
-    .games-hs-side .games-hs-sec-head {
-      flex-direction: row;
-      gap: 12px;
-    }
-    .games-hs-side .games-hs-podium {
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-      gap: 12px;
-    }
-    .games-hs-side .games-hs-rank-card {
-      gap: 14px;
-      padding: 14px 16px;
-    }
-  }
-  .games-hs-games-sec {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding-top: 24px;
-    border-top: 1px solid var(--line);
-  }
-  .games-hs-sec-head {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding-inline: 2px;
-  }
-  .games-hs-sec-head h3 {
-    margin: 0;
-    font-size: 1.06rem;
-    font-weight: 800;
-  }
-  .games-hs-podium {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
-    gap: 14px;
   }
   .games-hs-rank-card {
     display: flex;
@@ -1236,7 +1123,7 @@
     font-weight: 800;
   }
   .games-hs-play {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 12px;
     font-size: 0.8rem;
   }
@@ -1424,199 +1311,265 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .game-start {
-    position: absolute;
-    inset: 0;
-    z-index: 650;
-    display: grid;
-    place-items: center;
-    padding: 16px;
-    overflow: auto;
-    overscroll-behavior: contain;
-    background: color-mix(in srgb, var(--bg) 68%, transparent);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    animation: game-in 0.22s ease both;
-  }
-  .game-start-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 18px;
-    width: min(820px, 94vw);
-    max-height: 100%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 22px 26px 24px;
-    border-radius: var(--radius);
-    background: var(--sheet, var(--surface));
-    border: 1.5px solid var(--line-strong);
-    box-shadow: var(--shadow);
-    text-align: center;
-    animation: game-pop 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  @media (max-height: 820px) and (min-width: 721px) {
-    .game-start-card {
-      gap: 12px;
-      padding: 16px 24px 18px;
-    }
-    .game-start-hero {
-      gap: 6px;
-    }
-    .game-start-cover {
-      width: min(176px, 40vw);
-    }
-  }
-  .game-start-hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-  }
-  .game-start-cover {
-    width: min(240px, 62vw);
-    height: auto;
-    aspect-ratio: 120 / 80;
-    margin-bottom: 0;
-    border-radius: calc(var(--radius) * 0.78);
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
-  }
-  .game-start-head {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    max-width: 100%;
-  }
-  .game-start-head h3 {
-    margin: 0;
-    font-size: 1.42rem;
-    line-height: 1.2;
-  }
-  .game-start-subrow {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    max-width: 100%;
-  }
-  .game-start-subrow > p {
-    margin: 0;
-    font-size: 0.9rem;
-  }
-  .game-start-info-btn {
-    position: relative;
-    flex: none;
-    width: 24px;
-    height: 24px;
-    border-radius: 999px;
-    border: 1.5px solid var(--line-strong);
-    background: var(--surface-2);
-    color: var(--muted);
-    font: inherit;
-    font-size: 0.78rem;
-    font-weight: 800;
-    font-style: italic;
-    line-height: 1;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    transition:
-      background-color 0.16s ease,
-      border-color 0.16s ease,
-      color 0.16s ease,
-      transform 0.12s ease;
-  }
-  /* Generous touch target around the compact visual circle */
-  .game-start-info-btn::after {
-    content: '';
-    position: absolute;
-    inset: -8px;
-  }
-  .game-start-info-btn:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .game-start-info-btn:active {
-    transform: scale(0.92);
-  }
-  .game-start-info-btn.open {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
-  }
-  .game-start-info-btn:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .game-start-info-pop {
-    position: absolute;
-    top: calc(100% + 10px);
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 30;
-    width: min(360px, calc(90vw - 48px));
-    padding: 14px 16px;
-    border-radius: calc(var(--radius) * 0.78);
-    background: var(--sheet, var(--surface));
-    border: 1.5px solid var(--line-strong);
-    box-shadow: var(--shadow);
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    animation: game-info-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  .game-start-info-pop-head {
+
+  .games-toolbar,
+  .games-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .games-toolbar .wapp-toolbar {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  .games-view .btn,
+  .games-view .chip,
+  .games-view .opt-group-btn,
+  .games-view .game-theme-pill {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .games-view .game-bar .btn {
+    padding-inline: 12px;
+  }
+  .games-view .game-bar {
+    gap: 6px;
+  }
+  .games-view .game-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .game-card .game-art {
+    aspect-ratio: 2.3;
+    max-height: clamp(76px, 12vh, 116px);
+  }
+  .games-hs-podium {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
     gap: 10px;
   }
-  .game-start-info-pop-head strong {
-    font-size: 0.84rem;
-    font-weight: 800;
-    color: var(--text);
+  .games-hs-sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
   }
-  .game-start-info-close {
-    width: 28px;
-    height: 28px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-    color: var(--muted);
-    font-size: 0.78rem;
+  .games-hs-sec-head h3 {
+    margin: 0;
+  }
+  .game-start {
+    position: absolute;
+    inset: 0;
     display: grid;
     place-items: center;
-    cursor: pointer;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .game-start-card {
+    width: min(100%, 600px);
+    max-height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px;
+    overflow-wrap: anywhere;
+  }
+  .game-start-hero {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  .game-start-cover {
+    width: 24%;
+    max-width: 124px;
     flex: none;
-  }
-  .game-start-info-pop p {
     margin: 0;
-    font-size: 0.86rem;
-    line-height: 1.45;
-    color: var(--text);
   }
-  @keyframes game-info-in {
-    from {
-      opacity: 0;
-      transform: translateX(-50%) translateY(-4px) scale(0.97);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0) scale(1);
-    }
+  .game-start-head h3,
+  .game-start-head p {
+    margin: 0;
+  }
+  .game-start-head p {
+    font-size: 0.88rem;
   }
   .game-start-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+    padding: 3px;
+  }
+  .game-start-body > * {
+    flex: none;
+    min-width: 0;
+  }
+  .game-start-btn {
+    flex: none;
+  }
+  .game-start-settings {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 14px 18px;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .game-start-settings .opt-group {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .game-start-settings .opt-group-btn {
+    padding-inline: 9px;
+  }
+  .game-start-body details,
+  .round-pause details {
+    border-top: 1px solid var(--line);
+  }
+  .games-view summary {
+    cursor: pointer;
+    padding: 12px 0;
+    font-weight: 700;
+    min-height: 44px;
+  }
+  .game-start-card .game-start-area-scores {
+    padding: 10px;
+  }
+  .game-start-card .game-start-scores .game-result-stat dd {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .game-start-player .chip {
+    max-width: 100%;
+    white-space: normal;
+  }
+  @media (max-height: 480px) {
+    .games-view {
+      padding: 6px 10px;
+      gap: 4px;
+    }
+    .game-start-cover,
+    .game-start-head p {
+      display: none;
+    }
+    .game-start-card {
+      gap: 6px;
+    }
+    .game-start-card .game-start-body {
+      gap: 6px;
+    }
+    .games-view .game-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      flex: none;
+    }
+    .games-view .game-bar > * {
+      flex-shrink: 0;
+    }
+    .games-view .game-bar .game-pause {
+      position: sticky;
+      right: 0;
+      background: var(--sheet, var(--surface));
+      z-index: 2;
+    }
+  }
+  .shell:has(.round-active) > .module-nav {
+    display: none;
+  }
+  .shell:has(.round-active) > .app {
+    position: fixed;
+    inset: 0;
+    max-width: none;
+    padding: 0;
+  }
+  .games-view.round-active {
+    margin: 0;
+    border-radius: 0;
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+  .round-content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .round-content[inert] * {
+    animation-play-state: paused;
+  }
+  .round-time {
+    text-align: center;
+    font-size: 0.9rem;
+  }
+  .round-pause {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+    overflow: auto;
+    padding: 14px;
+  }
+  .round-pause section {
+    width: min(100%, 420px);
+    background: var(--sheet, var(--surface));
+    padding: 22px;
+    border-radius: var(--radius);
+    display: grid;
+    gap: 14px;
+    overflow-wrap: anywhere;
+  }
+  .round-pause h2 {
+    margin: 0;
+  }
+  .game-aim > div {
+    position: fixed;
+    inset: auto 50% 12px auto;
+    transform: translateX(50%);
+    z-index: 800;
+    display: grid;
+    gap: 10px;
+    padding: 16px;
+    background: var(--sheet, var(--surface));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    width: min(90vw, 340px);
+    max-height: 70dvh;
+    overflow: auto;
+    box-shadow: var(--shadow);
+  }
+  .game-aim input {
+    display: block;
+    min-height: 44px;
     width: 100%;
-    text-align: left;
+    accent-color: var(--accent);
+  }
+  .game-stage.board-zoom {
+    display: block;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .board-zoom .mines-grid {
+    width: max(100cqw, calc(var(--w) * 48px));
+    margin: auto;
+  }
+  .board-zoom .gems-board {
+    width: max(400px, min(100cqw, 100cqh));
+    margin: auto;
+  }
+  .board-zoom .gems-board,
+  .board-zoom .gem {
+    touch-action: pan-x pan-y;
+  }
+  .board-zoom .tiles-board {
+    margin: auto;
+  }
+  .games-view .game-result-card {
+    max-height: 100%;
+    overflow: auto;
+    min-width: 0;
+    max-width: min(100%, 410px);
   }
   .game-start-panel {
     display: flex;
@@ -1628,27 +1581,6 @@
     border-radius: calc(var(--radius) * 0.72);
     background: var(--surface-2);
     border: 1px solid var(--line);
-  }
-  .game-start-area-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-    height: 100%;
-  }
-  .game-start-area-controls .game-start-settings {
-    flex: 1;
-    justify-content: center;
-  }
-  .game-start-area-controls.no-controls {
-    justify-content: flex-end;
-  }
-  .game-start-section-label {
-    font-size: 0.76rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--muted);
   }
   .game-start-empty-note {
     margin: 0;
@@ -1677,10 +1609,11 @@
     gap: 8px;
   }
   .game-start-player .chip {
-    min-height: 40px;
+    min-height: 44px;
     font-size: 0.88rem;
   }
   .game-start-scores {
+    margin: 0;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
     gap: 10px;
@@ -1697,34 +1630,6 @@
   .game-start-scores .game-result-stat dd {
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .game-start-podium {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 7px;
-    width: 100%;
-  }
-  .game-start-rank {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    font-size: 0.78rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .game-start-rank.me {
-    border-color: var(--line-strong);
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  }
-  .game-start-rank-name {
-    max-width: 80px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .game-start-settings {
     gap: 12px;
@@ -1792,33 +1697,6 @@
     min-height: 50px;
     font-size: 1.04rem;
     font-weight: 800;
-  }
-  @media (max-width: 720px) {
-    .game-start-card {
-      width: min(460px, 94vw);
-      padding: 20px 18px 22px;
-      gap: 16px;
-    }
-    .game-start-cover {
-      width: min(220px, 64vw);
-    }
-    .game-start-body {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 12px;
-    }
-    .game-start-area-scores {
-      order: 1;
-    }
-    .game-start-area-theme {
-      order: 2;
-    }
-    .game-start-area-player {
-      order: 3;
-    }
-    .game-start-area-controls {
-      order: 4;
-      height: auto;
-    }
   }
   .game-ammo {
     display: inline-flex;
@@ -2423,13 +2301,11 @@
     .tile,
     .gem,
     .gem-svg,
-    .game-theme-pill,
-    .game-start-info-btn {
+    .game-theme-pill {
       transition: none;
     }
     .game-start,
     .game-start-card,
-    .game-start-info-pop,
     .game-combo,
     .tile.hint,
     .tile.mismatch,

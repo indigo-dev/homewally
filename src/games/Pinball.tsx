@@ -1,3 +1,5 @@
+import { useRound } from './round';
+import { RoundButton } from './RoundButton';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
@@ -195,6 +197,7 @@ export function Pinball({ player }: { player: string }) {
   const records = useRecords();
   const best = records.pinball?.[player];
 
+  const paused = useRound(started, hud.over);
   useEffect(() => {
     const el = canvasRef.current;
     return () => releaseCanvas(el);
@@ -704,6 +707,10 @@ export function Pinball({ player }: { player: string }) {
 
   // Main animation loop
   useEffect(() => {
+    if (paused) {
+      clearInput();
+      return;
+    }
     draw();
     if (!started || hud.over) return;
     let raf = 0;
@@ -764,12 +771,16 @@ export function Pinball({ player }: { player: string }) {
 
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [started, hud.over, player, draw, handleEvents, syncHud]);
+  }, [paused, started, hud.over, player, draw, handleEvents, syncHud]);
 
   // Keyboard controls
   useEffect(() => {
+    if (paused) {
+      return;
+    }
     if (!started || hud.over) return;
     const onDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLButtonElement && e.target.classList.contains('game-pause')) return;
       if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ShiftLeft' || e.code === 'KeyZ' || e.code === 'KeyY') {
         e.preventDefault();
         inputRef.current.keyLeft = true;
@@ -802,7 +813,7 @@ export function Pinball({ player }: { player: string }) {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
-  }, [started, hud.over, firePlunger, doNudge]);
+  }, [paused, started, hud.over, firePlunger, doNudge]);
 
   // Multi-touch directly on playfield stage (left half = left flipper, right half = right flipper, shooter chute = plunger)
   const onStageDown = (e: RPointerEvent<HTMLDivElement>) => {
@@ -831,11 +842,11 @@ export function Pinball({ player }: { player: string }) {
     inp.touchRightIds.delete(e.pointerId);
     if (inp.touchLaneId === e.pointerId) {
       inp.touchLaneId = null;
-      firePlunger();
+      if (e.type !== 'pointercancel') firePlunger();
     }
   };
 
-  const restart = (keepStarted = true) => {
+  function clearInput() {
     const inp = inputRef.current;
     inp.keyLeft = false;
     inp.keyRight = false;
@@ -846,6 +857,9 @@ export function Pinball({ player }: { player: string }) {
     inp.touchLeftIds.clear();
     inp.touchRightIds.clear();
     inp.touchLaneId = null;
+  }
+  const restart = (keepStarted = true) => {
+    clearInput();
     fxRef.current = { sparks: [], rings: [], pops: [], banner: null };
     gameRef.current = newPinballGame();
     setStarted(keepStarted);
@@ -872,9 +886,7 @@ export function Pinball({ player }: { player: string }) {
           {hud.ballSaver && !hud.multiball && <span className="game-power p-shield">🛡</span>}
           <span className="game-spacer" />
           {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
-          <button className="btn" onClick={() => restart(false)}>
-            ⚙ {t('games.start.menu')}
-          </button>
+          <RoundButton />
         </div>
       )}
 

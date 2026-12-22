@@ -31,6 +31,7 @@ export interface MemberScopeConfig {
   onSelectOnly?: (id: string) => void;
   onToggle?: (id: string) => void;
   onShowAll?: () => void;
+  allLabel?: string;
   /** Optional sync-warning badges per member (Calendar). */
   issues?: Record<string, string>;
   onIssue?: (message: string) => void;
@@ -389,7 +390,7 @@ export function MemberScopeBar({
       <nav ref={barRef} className="member-bar" aria-label={t('calendar.memberFilter')}>
         <button type="button" className={`member-seg member-seg-all ${all ? 'on' : ''}`} aria-pressed={all} onClick={handleShowAll}>
           <Icon name="family" className="member-seg-icon" />
-          <span className="member-seg-name">{t('common.all')}</span>
+          <span className="member-seg-name">{scope.allLabel ?? t('common.all')}</span>
         </button>
         {eligibleMembers.map((m) => (
           <MemberBarSegment
@@ -411,7 +412,7 @@ export function MemberScopeBar({
   const singlePicked = picked.length === 1 ? picked[0] : null;
   const singleColors = singlePicked ? personSegmentColors(singlePicked.color, darkMode) : null;
   const triggerAriaLabel = all
-    ? `${t('nav.memberSelect')}: ${t('common.all')}`
+    ? `${t('nav.memberSelect')}: ${scope.allLabel ?? t('common.all')}`
     : singlePicked
       ? `${t('nav.memberSelect')}: ${singlePicked.name}`
       : `${t('nav.memberSelect')}: ${picked.map((m) => m.name).join(', ')}`;
@@ -431,7 +432,7 @@ export function MemberScopeBar({
         {all ? (
           <>
             <Icon name="family" className="member-seg-icon" />
-            <span className="member-drop-label">{t('common.all')}</span>
+            <span className="member-drop-label">{scope.allLabel ?? t('common.all')}</span>
           </>
         ) : singlePicked ? (
           <>
@@ -463,7 +464,7 @@ export function MemberScopeBar({
             <span className="member-drop-all-icon">
               <Icon name="family" />
             </span>
-            <span className="member-drop-item-name">{t('common.all')}</span>
+            <span className="member-drop-item-name">{scope.allLabel ?? t('common.all')}</span>
             {all && <Icon name="wappCheck" className="member-drop-check" />}
           </button>
           {eligibleMembers.map((m) => {

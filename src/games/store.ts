@@ -126,7 +126,10 @@ const usageStore = persisted<{ date: string; seconds: number }>(
   'fc.games.usage',
   (raw) => {
     const v = isRecord(raw) ? raw : {};
-    return { date: typeof v.date === 'string' ? v.date : '', seconds: int(v.seconds, 0, 0, 86400) };
+    return {
+      date: typeof v.date === 'string' ? v.date : '',
+      seconds: typeof v.seconds === 'number' && Number.isFinite(v.seconds) ? Math.max(0, Math.min(86400, v.seconds)) : 0,
+    };
   },
   { syncTabs: false },
 );
@@ -134,6 +137,15 @@ const usageStore = persisted<{ date: string; seconds: number }>(
 export function addPlaySeconds(seconds: number, now = new Date()) {
   const today = dayKey(now);
   usageStore.set((u) => ({ date: today, seconds: (u.date === today ? u.seconds : 0) + seconds }));
+}
+
+export function remainingSeconds(s: GamesSettings, now: Date, played: number) {
+  const limit = s.dailyMinutes ? s.dailyMinutes * 60 - played : Infinity;
+  if (s.from === s.to || (s.from === 0 && s.to === 24)) return limit;
+  const closing = new Date(now);
+  closing.setHours(s.to, 0, 0, 0);
+  if (closing <= now) closing.setDate(closing.getDate() + 1);
+  return Math.min(limit, (closing.getTime() - now.getTime()) / 1000);
 }
 
 export function usePlayedToday(now: Date): number {

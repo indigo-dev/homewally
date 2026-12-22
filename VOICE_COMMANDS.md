@@ -144,3 +144,4 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 | --- | --- | --- | --- |
 | Spiel direkt starten (Minenfeld, Steinpaare, Juwelenreihe, Paddel-Duell, Steinebrecher, Raketen-Duell, Billard, Minigolf, Flipper, Wolkenhüpfer, Flatterflug, Kleine Dinge) | `show` (`games`, `game`) | „Starte Kleine Dinge“, „Starte Wolkenhüpfer“, „Flatterflug spielen“, „Starte Flipper“, „Öffne Billard“ | “Start Little things”, “Start Sky hopper”, “Play Flappy wing”, “Start Pinball”, “Open Billiards” |
 | Familien-Highscores & Spitzenreiter abfragen | `askHighscores` | „Wer führt bei den Spielen?“, „Wie stehen die Highscores?“, „Wer hat den Rekord bei Juwelenreihe?“ | “Who leads in the games?”, “What are the family highscores?”, “Who holds the record in Gem row?” |
+| Rekorde öffnen | `show` (`games`) | „Öffne die Spiele-Rekorde“ | “Open the games leaderboard” |

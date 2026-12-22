@@ -1,3 +1,5 @@
+import { useRound } from './round';
+import { RoundButton } from './RoundButton';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
@@ -106,8 +108,8 @@ interface PaddleFx {
 }
 
 /** Paddle duel: two players (one side of the tablet each, multi-touch) or against the tablet. */
-export function Paddle({ player }: { player: string }) {
-  const [mode, setMode] = useState<Mode>('duo');
+export function Paddle({ player, initialBoard }: { player: string; initialBoard?: string }) {
+  const [mode, setMode] = useState<Mode>(initialBoard ? 'solo' : 'duo');
   const [diff, setDiff] = useState<Diff>('easy');
   const [phase, setPhase] = useState<'ready' | 'play' | 'over'>('ready');
   const [won, setWon] = useState<'left' | 'right' | null>(null);
@@ -125,6 +127,7 @@ export function Paddle({ player }: { player: string }) {
   });
   const wins = useRecords().paddle?.[player] ?? 0;
 
+  const paused = useRound(phase !== 'ready', phase === 'over');
   useEffect(() => {
     const c = canvas.current;
     const css = c ? getComputedStyle(c) : null;
@@ -350,6 +353,9 @@ export function Paddle({ player }: { player: string }) {
 
   // the game loop – only while playing and visible
   useEffect(() => {
+    if (paused) {
+      return;
+    }
     if (phase !== 'play') {
       draw();
       return;
@@ -422,7 +428,7 @@ export function Paddle({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() reads the latest refs; restarting the loop on every render is not wanted
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, mode, diff, themes.paddle, size.width, size.height]);
+  }, [paused, phase, mode, diff, themes.paddle, size.width, size.height]);
 
   // fingers: the left half moves the left paddle, the right half the right one (solo: everything moves left)
   const onPointer = (e: RPointerEvent<HTMLDivElement>) => {
@@ -437,6 +443,19 @@ export function Paddle({ player }: { player: string }) {
     duel.current = right ? { ...duel.current, right: y } : { ...duel.current, left: y };
   };
 
+  useEffect(() => {
+    if (paused || phase !== 'play') return;
+    const move = (e: KeyboardEvent) => {
+      const right = mode === 'duo' && e.key.startsWith('Arrow');
+      const side = right ? 'right' : 'left';
+      const delta = e.key === 'ArrowUp' || e.code === 'KeyW' ? -6 : e.key === 'ArrowDown' || e.code === 'KeyS' ? 6 : 0;
+      if (!delta) return;
+      e.preventDefault();
+      duel.current = { ...duel.current, [side]: clampPaddle(duel.current[side] + delta) };
+    };
+    window.addEventListener('keydown', move);
+    return () => window.removeEventListener('keydown', move);
+  }, [paused, phase, mode]);
   const resetToSetup = () => {
     playSound('gameSelect');
     haptic('tap');
@@ -476,9 +495,7 @@ export function Paddle({ player }: { player: string }) {
         <div className="game-bar">
           {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
           <span className="game-spacer" />
-          <button className="btn" onClick={resetToSetup}>
-            ⚙ {t('games.start.menu')}
-          </button>
+          <RoundButton />
         </div>
       )}
       <div className="game-stage paddle-stage" ref={wrapRef} onPointerDown={onPointer} onPointerMove={onPointer}>

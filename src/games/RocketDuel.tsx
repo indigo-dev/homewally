@@ -1,3 +1,6 @@
+import { useRound } from './round';
+import { RoundButton } from './RoundButton';
+import { AimControls } from './AimControls';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
@@ -96,9 +99,9 @@ const STARS = Array.from({ length: 24 }, (_, i) => ({
 }));
 
 /** Artillery rocket duel with Angry-Birds-style slingshot aim directly from the active character. */
-export function RocketDuel({ player }: { player: string }) {
+export function RocketDuel({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [started, setStarted] = useState(false);
-  const [mode, setMode] = useState<Mode>('duo');
+  const [mode, setMode] = useState<Mode>(initialBoard ? 'solo' : 'duo');
   const [stage, setStage] = useState(1);
   const [selectedAmmo, setSelectedAmmo] = useState<AmmoType>('standard');
   const [over, setOver] = useState<{ winner: Turn; record: boolean } | null>(null);
@@ -125,6 +128,7 @@ export function RocketDuel({ player }: { player: string }) {
   const fontRef = useRef('system-ui, sans-serif');
   const wins = useRecords().rockets?.[player] ?? 0;
 
+  const paused = useRound(started, !!over);
   useEffect(() => {
     themeRef.current = themes.rockets;
     if (canvasRef.current) {
@@ -471,6 +475,10 @@ export function RocketDuel({ player }: { player: string }) {
 
   // Physics loop (only advances active projectiles & explosion effects)
   useEffect(() => {
+    if (paused) {
+      dragRef.current = null;
+      return;
+    }
     if (!started || over) {
       draw();
       return;
@@ -577,10 +585,13 @@ export function RocketDuel({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() uses refs directly so the loop never tears down mid-flight
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, stage, size.width, size.height, player, wins, over, started, themes.rockets]);
+  }, [paused, mode, stage, size.width, size.height, player, wins, over, started, themes.rockets]);
 
   // Solo AI turn trigger
   useEffect(() => {
+    if (paused) {
+      return;
+    }
     window.clearTimeout(aiTimerRef.current);
     if (!started || mode !== 'solo' || over || hud.turn !== 'right' || matchRef.current.rocket || matchRef.current.bomblets?.length) return;
     aiTimerRef.current = window.setTimeout(() => {
@@ -595,7 +606,7 @@ export function RocketDuel({ player }: { player: string }) {
       haptic('tap');
     }, 650);
     return () => window.clearTimeout(aiTimerRef.current);
-  }, [started, mode, stage, hud.turn, over, hud.hp]);
+  }, [paused, started, mode, stage, hud.turn, over, hud.hp]);
 
   const toField = (clientX: number, clientY: number, rect: DOMRect) => {
     const { s, ox, oy } = geometry();
@@ -630,6 +641,9 @@ export function RocketDuel({ player }: { player: string }) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
+    shoot(drag);
+  };
+  const shoot = (drag: { anchorX: number; anchorY: number; x: number; y: number }) => {
     const m = matchRef.current;
     const shot = pullToVelocity(drag.anchorX, drag.anchorY, drag.x, drag.y);
     if (!shot.valid || m.rocket || m.bomblets?.length || over) return;
@@ -716,9 +730,19 @@ export function RocketDuel({ player }: { player: string }) {
           )}
           <span className="game-spacer" />
           {mode === 'solo' && <span className="game-stat muted">{t('games.paddle.wins', { n: wins })}</span>}
-          <button className="btn" onClick={() => restart(mode, 1, false)}>
-            ⚙ {t('games.start.menu')}
-          </button>
+          {canPickAmmo && (
+            <AimControls
+              key={hud.turn}
+              angle={hud.turn === 'left' ? 45 : 135}
+              maxPull={MAX_PULL}
+              onShoot={(dx, dy) => {
+                const m = matchRef.current;
+                const a = playerPos(m.terrain, m.turn);
+                shoot({ anchorX: a.x, anchorY: a.y, x: a.x + dx, y: a.y + dy });
+              }}
+            />
+          )}
+          <RoundButton />
         </div>
       )}
       <div
@@ -727,7 +751,9 @@ export function RocketDuel({ player }: { player: string }) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
       >
         <canvas
           ref={canvasRef}

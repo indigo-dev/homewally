@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 23 · Spiele** · Zuletzt [22 · Abfahrten nachgeprüft](#nachprüfung-abfahrten) · Lokal auf `main` · Basis `bc55108` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 24 · Standby** · Zuletzt [23 · Spiele nachgeprüft](#nachprüfung-spiele) · Lokal auf `main` · Basis `064dffa` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 23 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 5 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 24 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 4 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -61,7 +61,8 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 - [x] **20 · Training.** Variante A und TR1–TR7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-training).
 - [x] **21 · Studium.** Variante A und ST1–ST7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-studium).
 - [x] **22 · [Abfahrten](#22--abfahrten).** Variante A und AB1–AB7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-abfahrten).
-- [ ] **23 · Spiele.** Auswahl, Start, Unterbrechung, Vollbild und Rückkehr einschließlich Widgets prüfen. Entwürfe vor der Umsetzung abstimmen.
+- [x] **23 · [Spiele](#23--spiele).** Variante A und SP1–SP7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-spiele).
+- [ ] **24 · Standby.** Bilderrahmen, Abdunkeln und Rückkehr auch bei laufender Spielrunde prüfen. Entwürfe vor Umsetzung abstimmen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -144,7 +145,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 21 | [Studium](#21--studium) | Veranstaltungen, Fristen und Fortschritt | ST1–ST7 · A · [nachgeprüft](#nachprüfung-studium) |
 | 22 | [Abfahrten](#22--abfahrten) | Nächste Verbindung und Zeit zum Aufbrechen | AB1–AB7 · A · [nachgeprüft](#nachprüfung-abfahrten) |
 | | **5 · Sonderfälle** | | |
-| 23 | Spiele | Auswahl, Spielstart und Übergang ins Spiel | Offen |
+| 23 | [Spiele](#23--spiele) | Auswahl, Spielstart und Übergang ins Spiel | SP1–SP7 · A umgesetzt · [nachgeprüft](#nachprüfung-spiele) |
 | 24 | Standby | Atmosphäre, Vollbild und Rückkehr | Offen |
 | 25 | Android | Launcher und Gerätebedienung | Offen |
 | 26 | Wapps Store | Entdecken, Ausprobieren und Verwalten | Offen |
@@ -1434,3 +1435,44 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **Bedienung.** Je 256 Kombinationen für Wapp und Dashboard. Keine gemessenen Überläufe der geprüften Karten, Beispieltexte oder Widgetinhalte, keine geprüfte Taste unter 44 × 44 px. Die erste erreichbare Fahrt lag im ersten Blickfeld. Nach Schließen der [Karte](docs/design/departures/afterMap.png) erhielt die gewählte Alternative wieder den Fokus. Speichertasten und Kartendetails bei 360 × 740, 390 × 844 und 740 × 360 erreichbar.
 
 **Offen:** Reale Verkehrs- und Kartendienste, Standortberechtigungen und System-Zurück auf Android, gesprochene Audioausgabe sowie Live-Sync. Der lokale Browserlauf verwendete ausschließlich simulierte Anbieterantworten.
+
+## 23 · Spiele
+
+**Ziel.** Ein Spiel am Motiv erkennen, für die richtige Person und Stufe starten und bei einer Unterbrechung weder Zeit noch die Runde verlieren. Rekorde müssen auch im kleinen Widget fair vergleichbar sein.
+
+**Ist-Zustand · `064dffa`.** [Tablet](docs/design/games/tablet.png) · [Smartphone](docs/design/games/phone.png) · [Gast ohne Rekorde](docs/design/games/guest.png) · [Widgets S/M/T/L](docs/design/games/widgets.png) · [Widgets mobil](docs/design/games/widgetsPhone.png). Lokales Chrome, externe Anfragen blockiert, reduzierte Bewegung, fiktive Familie. Lea, Ben und Mira führen mit je zwei Spitzenplätzen. Lea hat im Minenfeld auf Schwer 1:58 erreicht, Ben auf Leicht 0:29. Die Auswahl stellt beides ohne Stufenangabe nebeneinander.
+
+| Kriterium | Ausgangslage |
+| --- | --- |
+| Orientierung | 3/5 · Motive schnell erkennbar, „Alle“ steht beim Spielen als Gast für die falsche Rolle. |
+| Fokus | 2/5 · [Start mobil](docs/design/games/startPhone.png): Design und Podium vor der Hauptaktion. |
+| Einfachheit | 3/5 · Einheitlicher [Start](docs/design/games/start.png), aber [Regeln](docs/design/games/rules.png) hinter kleinem Info-Symbol. |
+| Eigenständigkeit | 5/5 · Zwölf individuelle Motive und wählbare Spielwelten erhalten. |
+| Konsistenz | 2/5 · Bei Gleichstand widersprechen sich Medaillen, Widget und Rangtext. |
+| Raumnutzung | 2/5 · [Im Querformat](docs/design/games/landscape.png) nehmen Navigation und zwei Leisten dem Spielfeld Platz. |
+| Interaktion | 2/5 · Keine gemeinsame Pause, Rückkehr verliert Position und Fokus. |
+| Ästhetik | 4/5 · Starke Illustrationen, aber viele konkurrierende Hinweise und wiederholte Überschriften. |
+
+**Messung.** Je 256 Kombinationen für Auswahl mit Rekorden, Minenfeld-Start und Dashboard (acht Formate 360–1440 px, acht Stile, hell/dunkel, DE/EN). Auswahl und Start jeweils in 256 Fällen mit mindestens einer Taste unter 44 × 44 px. Beim Start 172 Fälle mit horizontalem Überlauf, in 160 war die Unterkante von „Spielen“ nicht direkt sichtbar. Im Dashboard in allen 256 Proben mindestens ein gekürzter Beispieltext über die vier Größen hinweg. Separat alle zwölf Startseiten geprüft: bei 390 × 844 und 740 × 360 jedes Mal Scrollen nötig, bei 1280 × 800 nie. Minenfeld bei 390 × 844: Taste beginnt bei y = 1003 px.
+
+**A · Spielauswahl zuerst (empfohlen).** [Tablet](docs/design/games/tabletA.png) · [Smartphone](docs/design/games/phoneA.png) · [Rekorde](docs/design/games/scoresA.png) · [Rekorde mobil](docs/design/games/phonescoresA.png). Alle zwölf Motive passen auf das Beispieltablet. Der zweite Tab zeigt Rang und einzelne Wettbewerbe. **B · Rang vor kompakter Liste.** [Tablet](docs/design/games/tabletB.png) · [Smartphone](docs/design/games/phoneB.png). Gut zum Lesen der Namen, aber kleinere Motive und mehr Gewicht auf Wettbewerb. Gemeinsame Entwürfe: [Start](docs/design/games/startA.png) · [Start mobil](docs/design/games/phonestartA.png) · [Pause](docs/design/games/pauseA.png) · [Pause mobil](docs/design/games/phonepauseA.png) · [Widgets](docs/design/games/widgetsA.png). Statische Entwürfe, keine Produktänderung.
+
+| Empfehlung | Risiko und Gegenmaßnahme |
+| --- | --- |
+| SP1 · Auswahl | **Mittel.** Bei erstem Rekord ändert die Rangspalte das Raster. Stabile Auswahl und eigener Tab „Rekorde“, Gast statt „Alle“, Restzeit nur bei Limit. Beim Zurückgehen Tab, Position und Fokus erhalten: im Versuch fiel die Scrollposition von 1081 auf 0 px. |
+| SP2 · Start | **Mittel.** Person, Solo/Duell, Stufe und passende Bestwerte vor „Spielen“. Taste auch quer erreichbar halten, Anleitung und Design aufklappbar. Person für die Runde festhalten, Zweispieler-Modus ohne Einzelrekord erhalten. |
+| SP3 · Vergleichbare Rekorde | **Hoch.** „Spielen“ bei [Minenfeld · Schwer](docs/design/games/scores.png) öffnete Leicht. [Die Auswahl](src/games/GamesModule.tsx) übergibt nur die Spiel-ID. Exakte Stufe, Bahnenzahl oder Billardvariante bis zum Start übernehmen, beide Werte aus derselben Kategorie lesen. Bestehende Rekordschlüssel und Backup erhalten. |
+| SP4 · Rang und Widgets | **Mittel.** Das [Ranking](src/games/leaderboard.ts) zählt korrekt, M/L verteilen trotzdem Gold, Silber und Bronze. Gleiche Werte erhalten denselben Rang, auch auf Startseite und Einzeltafeln. S zeigt geteilte Führung, M eine Auswahl, T/L weitere Ergebnisse mit eindeutiger Stufe. Bei Platzmangel Anzahl statt abgeschnittener Namen; Widget öffnet Rekorde, leer die Auswahl. Sprachansage für Gleichstände beibehalten. |
+| SP5 · Spielzeit | **Hoch.** Vor „Spielen“ stieg der Verbrauch von 420 auf 430 Sekunden. Bei 1794 von 1800 Sekunden ersetzte die [Sperre](docs/design/games/locked.png) das Spiel bei 1804. Nur aktive sichtbare Runden zählen, auch kurze Teilintervalle. Vor Ablauf warnen, pünktlich sperren, keine unfertigen Rekorde. [Gerätelimit](docs/design/games/settings.png) und Öffnungszeiten weiter durchsetzen; keine Verlängerung durch Pause oder Sprachstart. |
+| SP6 · Vollbild und Pause | **Hoch.** [Laufende Runde](docs/design/games/play.png): Escape pausiert nicht, „Alle Spiele“ verwirft die Runde. Navigation nur im Spiel ausblenden. Pause, Zurück und Hintergrund stoppen Spieluhren, Physik, Eingaben und Ton; Feld abdecken, bewusst fortsetzen. Bei Abbruch bestätigen, auch bei Spielwechsel per Sprache. Kein Versprechen einer Wiederherstellung nach Prozessende. |
+| SP7 · Eingaben | **Hoch, Codebefund.** [Billard](src/games/Pool.tsx) und [Minigolf](src/games/Minigolf.tsx) behandeln `pointercancel` wie Loslassen und können einen gültigen Zug ausführen. Abbruch verwirft die Geste. Beschriftete Steuerung mit 44-px-Zielen, Tastatur- und Tippalternativen für Ziehen und Markieren, vergrößerbare enge Raster. Bestehende Ton-, Ruhezeit-, Haptik- und Bewegungseinstellungen respektieren. |
+
+### Nachprüfung Spiele
+
+**Variante A · SP1–SP4.** [Tablet](docs/design/games/afterTablet.png) · [Smartphone](docs/design/games/afterPhone.png) · [Gast](docs/design/games/afterGuest.png) · [Rekorde](docs/design/games/afterScores.png) · [Widgets S/M/T/L](docs/design/games/afterWidgets.png). Die Auswahl bleibt unabhängig von der Rangliste. Gleiche Ergebnisse teilen sich den Platz. Der Start aus einem Rekord übernimmt die genaue Kategorie, etwa „Minenfeld · Schwer“. Im Duell entfällt der Einzelrekord. Beim Zurückkehren bleiben Tab, Scrollposition und Fokus erhalten.
+
+**SP5–SP7.** Nur sichtbare, aktive Spielzeit zählt, einschließlich Sekundenbruchteilen. Vorbereitung und [Pause](docs/design/games/afterPause.png) verbrauchen keine Zeit. [Warnung](docs/design/games/afterWarning.png), [Sperre](docs/design/games/afterLocked.png) und Tageswechsel mit simulierter Uhr geprüft. Die [Runde](docs/design/games/afterPlay.png) bleibt während der Pause erhalten. Über die Sprachsteuerungsbrücke einen Wechsel von Lea zu Ben angefordert: Abbrechen erhielt Leas geöffnetes Minenfeld, Bestätigen öffnete Bens Paddel-Duell. [Zielsteuerung](docs/design/games/afterAim.png), abgebrochene Ziehgesten und [Rasterzoom](docs/design/games/afterZoom.png) geprüft.
+
+**Nachweis.** Alle zwölf Spiele bei 390 × 844, 740 × 360 und 1280 × 800 ohne Scrollen [gestartet](docs/design/games/afterStart.png), auch [quer](docs/design/games/afterLandscape.png), pausiert und nach Bestätigung verlassen. In der wiederholten Browser-Matrix für Auswahl, Start und Dashboard keine Beanstandungen bei den geprüften Größen und Überläufen. Vergrößerte Minenfeld-Zellen in 13 Stichproben mindestens 45 px. `npm run check` (935 Tests, 120 Dateien), `npm run build` und `npm run test:ui` bestanden.
+
+**Offen:** Auf Android System-Zurück, Home, native Unterbrechungen, Gestenränder, Ton und Haptik prüfen. Nach Beenden des App-Prozesses ist die laufende Runde nicht wiederherstellbar.

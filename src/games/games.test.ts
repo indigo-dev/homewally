@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createGameClock } from './round';
 import { LEVELS, emptyField, isLost, isWon, layMines, neighbours, open } from './logic/mines';
 import { KINDS, LAYOUT, TILE_LEVELS, findPair, isFree, newDeal, reshuffle, shouldIgnoreTileClick } from './logic/tiles';
 import {
@@ -55,7 +56,7 @@ import {
   thingsStageSpec,
   visibleTargets,
 } from './logic/things';
-import { GAME_IDS, gate, parseGamesSettings, parseGamesThemes, type GamesSettings } from './store';
+import { GAME_IDS, gate, parseGamesSettings, parseGamesThemes, remainingSeconds, type GamesSettings } from './store';
 
 /** a small seeded random, so the tests are repeatable */
 function seeded(seed: number) {
@@ -549,6 +550,35 @@ describe('games settings', () => {
 describe('opening hours and play time', () => {
   const s = (p: Partial<GamesSettings>): GamesSettings => ({ enabled: true, dailyMinutes: 0, from: 0, to: 24, ...p });
   const at = (h: number) => new Date(2026, 10, 23, h, 30);
+  it('warns for the earlier boundary and respects overnight hours and partial seconds', () => {
+    const hours = s({ from: 20, to: 8, dailyMinutes: 60 });
+    expect(remainingSeconds(hours, at(7), 0)).toBe(1800);
+    expect(remainingSeconds(hours, at(23), 3599.75)).toBe(0.25);
+    expect(remainingSeconds(s({ from: 20, to: 8 }), at(23), 0)).toBe(8.5 * 3600);
+  });
+  it('stops elapsed time and resumes a pending cascade with only its remaining delay', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('window', globalThis);
+    try {
+      const clock = createGameClock();
+      const done = vi.fn();
+      const start = clock.now();
+      const task = clock.sleep(320).then(done);
+      vi.advanceTimersByTime(120);
+      clock.setPaused(true);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(clock.now() - start).toBe(120);
+      clock.setPaused(false);
+      await vi.advanceTimersByTimeAsync(199);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await task;
+      expect(done).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
   it('is open without limits, closed outside the hours and after the daily time', () => {
     expect(gate(s({}), at(3), 99999)).toEqual({ open: true, minutesLeft: null });
     expect(gate(s({ from: 14, to: 19 }), at(12), 0)).toEqual({ open: false, reason: 'hours' });

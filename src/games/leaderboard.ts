@@ -104,7 +104,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     lowerIsBetter: true,
     format: 'strokes',
     label: () => `${t('games.pool.name')} · ${t('games.pool.rack10')}`,
-    shortLabel: () => t('games.pool.name'),
+    shortLabel: () => `${t('games.pool.name')} (${t('games.pool.rack10')})`,
   },
   {
     key: 'pool:full',
@@ -167,7 +167,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
     lowerIsBetter: true,
     format: 'time',
     label: () => `${t('games.tiles.name')} · ${t('games.mines.hard')}`,
-    shortLabel: () => t('games.tiles.name'),
+    shortLabel: () => `${t('games.tiles.name')} (${t('games.mines.hard')})`,
   },
   {
     key: 'mines:easy',
@@ -199,6 +199,7 @@ export const GAME_BOARDS: readonly BoardSpec[] = [
 ];
 
 export interface BoardEntry {
+  rank: number;
   playerId: string;
   name: string;
   member?: Member;
@@ -216,6 +217,7 @@ export interface BoardStanding {
 }
 
 export interface PlayerRanking {
+  rank: number;
   playerId: string;
   name: string;
   member?: Member;
@@ -263,7 +265,7 @@ export function buildLeaderboard(records: Records, members: Member[]): FamilyLea
   const ensureStat = (playerId: string, name: string, member?: Member) => {
     let s = stats.get(playerId);
     if (!s) {
-      s = { playerId, name, member, crowns: 0, boardsPlayed: 0 };
+      s = { playerId, name, member, rank: 0, crowns: 0, boardsPlayed: 0 };
       stats.set(playerId, s);
     }
     return s;
@@ -276,11 +278,11 @@ export function buildLeaderboard(records: Records, members: Member[]): FamilyLea
     for (const [playerId, value] of Object.entries(raw)) {
       if (typeof value !== 'number' || !Number.isFinite(value)) continue;
       if (playerId === GUEST) {
-        entries.push({ playerId, name: t('games.guest'), value });
+        entries.push({ playerId, name: t('games.guest'), value, rank: 0 });
       } else {
         const member = byId.get(playerId);
         if (!member) continue;
-        entries.push({ playerId, name: member.name, member, value });
+        entries.push({ playerId, name: member.name, member, value, rank: 0 });
       }
     }
     if (!entries.length) continue;
@@ -290,6 +292,7 @@ export function buildLeaderboard(records: Records, members: Member[]): FamilyLea
       return diff !== 0 ? diff : a.name.localeCompare(b.name, locale());
     });
 
+    assignRanks(entries, (e) => e.value);
     const bestVal = entries[0].value;
     const leaders = entries.filter((e) => e.value === bestVal);
     for (const e of entries) {
@@ -312,8 +315,15 @@ export function buildLeaderboard(records: Records, members: Member[]): FamilyLea
   const ranking = [...stats.values()].sort(
     (a, b) => b.crowns - a.crowns || b.boardsPlayed - a.boardsPlayed || a.name.localeCompare(b.name, locale()),
   );
+  assignRanks(ranking, (r) => r.crowns);
   const topCrowns = ranking[0]?.crowns ?? 0;
   const champions = topCrowns > 0 ? ranking.filter((r) => r.crowns === topCrowns) : [];
 
   return { boards, ranking, champions };
+}
+
+function assignRanks<T extends { rank: number }>(sorted: T[], score: (item: T) => number) {
+  sorted.forEach((item, i) => {
+    item.rank = i > 0 && score(item) === score(sorted[i - 1]) ? sorted[i - 1].rank : i + 1;
+  });
 }

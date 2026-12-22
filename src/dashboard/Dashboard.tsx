@@ -7,6 +7,7 @@ import { useSessionTab, useSize, writeSessionTab } from '../lib/hooks';
 import { useTodos } from '../lib/todos';
 import { useShopping } from '../lib/shopping';
 import { useGamesSettings } from '../games/store';
+import { requestGame } from '../lib/gamesNav';
 import {
   addAppTile,
   addBirthdayPersonWidget,
@@ -482,6 +483,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       return;
     }
     const mod = widgetDef(w.type).module;
+    if (mod === 'games') requestGame('records');
     if (mod === 'study') {
       const allowed = miniApps.builtInMembers?.study;
       if (deviceMemberId && allowed?.length && !allowed.includes(deviceMemberId)) return;

@@ -1,3 +1,6 @@
+import { useRound } from './round';
+import { RoundButton } from './RoundButton';
+import { AimControls } from './AimControls';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
@@ -96,10 +99,10 @@ const MINIGOLF_VISUALS: Record<MinigolfTheme, MinigolfVisual> = {
 };
 
 /** Modern Mini Golf course (3 / 6 / 9 holes) with slingshot putting, sand traps, water hazards, and moving gates. */
-export function Minigolf({ player }: { player: string }) {
+export function Minigolf({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [started, setStarted] = useState(false);
   const [mode, setMode] = useState<Mode>('solo');
-  const [courseLength, setCourseLength] = useState<MinigolfLength>(3);
+  const [courseLength, setCourseLength] = useState<MinigolfLength>(initialBoard === 'minigolf:9' ? 9 : initialBoard === 'minigolf' ? 6 : 3);
   const [over, setOver] = useState<{
     won: boolean;
     title: string;
@@ -133,6 +136,7 @@ export function Minigolf({ player }: { player: string }) {
   const recordKey = courseLength === 6 ? 'minigolf' : `minigolf:${courseLength}`;
   const best = records[recordKey]?.[player];
 
+  const paused = useRound(started, !!over);
   useEffect(() => {
     const c = canvasRef.current;
     const css = c ? getComputedStyle(c) : null;
@@ -496,6 +500,10 @@ export function Minigolf({ player }: { player: string }) {
   };
 
   useEffect(() => {
+    if (paused) {
+      dragRef.current = null;
+      return;
+    }
     if (!started || over) {
       draw();
       return;
@@ -636,7 +644,7 @@ export function Minigolf({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() reads refs directly so active putts never stutter
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started, mode, courseLength, themes.minigolf, over, size.width, size.height, player]);
+  }, [paused, started, mode, courseLength, themes.minigolf, over, size.width, size.height, player]);
 
   const toField = (clientX: number, clientY: number, rect: DOMRect) => {
     const { s, ox, oy } = geometry();
@@ -668,9 +676,12 @@ export function Minigolf({ player }: { player: string }) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
+    shoot(drag.x, drag.y);
+  };
+  const shoot = (x: number, y: number) => {
     const m = matchRef.current;
     const b = m.balls[m.turn];
-    const shot = pullPuttShot(b.x, b.y, drag.x, drag.y);
+    const shot = pullPuttShot(b.x, b.y, x, y);
     if (!shot.valid || m.moving || over) return;
 
     const nextBalls: [typeof b, typeof b] = [{ ...m.balls[0] }, { ...m.balls[1] }];
@@ -724,9 +735,17 @@ export function Minigolf({ player }: { player: string }) {
           )}
           <span className="game-spacer" />
           {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
-          <button className="btn" onClick={() => restart(mode, courseLength, false)}>
-            ⚙ {t('games.start.menu')}
-          </button>
+          {!over && (
+            <AimControls
+              maxPull={MG_MAX_PULL}
+              onShoot={(dx, dy) => {
+                const m = matchRef.current;
+                const b = m.balls[m.turn];
+                shoot(b.x + dx, b.y + dy);
+              }}
+            />
+          )}
+          <RoundButton />
         </div>
       )}
       <div
@@ -735,7 +754,9 @@ export function Minigolf({ player }: { player: string }) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
       >
         <canvas
           ref={canvasRef}

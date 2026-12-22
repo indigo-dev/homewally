@@ -1,10 +1,12 @@
+import { useRound, useGameClock } from './round';
+import { RoundButton } from './RoundButton';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
 import { LEVELS, emptyField, isLost, isWon, layMines, open, type Field, type Level } from './logic/mines';
 import { MINE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes, useRecords, type MineTheme } from './store';
 import { GameStart, GameThemePicker, Result } from './shared';
-import { nowMs } from './time';
+
 import { useSize } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
@@ -19,12 +21,13 @@ const MINE_THEME_SWATCHES: Record<MineTheme, [string, string]> = {
 const HOLD_MS = 420;
 
 /** Minefield: tap opens, long press (or right-click) toggles a flag. Record = best time per level. */
-export function Minefield({ player }: { player: string }) {
+export function Minefield({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [startedGame, setStartedGame] = useState(false);
-  const [level, setLevel] = useState<Level>(LEVELS[0]);
-  const [fields, setFields] = useState<Field[]>(() => emptyField(LEVELS[0].w, LEVELS[0].h));
+  const [mark, setMark] = useState(false);
+  const [level, setLevel] = useState<Level>(() => LEVELS.find((l) => `mines:${l.id}` === initialBoard) ?? LEVELS[0]);
+  const [fields, setFields] = useState<Field[]>(() => emptyField(level.w, level.h));
   const [started, setStarted] = useState<number | null>(null);
-  const [now, setNow] = useState(() => nowMs());
+  const [now, setNow] = useState(0);
   const [end, setEnd] = useState<{ won: boolean; seconds: number; record: boolean } | null>(null);
   const hold = useRef<{ timer: number; fired: boolean; firedAt: number } | null>(null);
   const records = useRecords();
@@ -37,7 +40,7 @@ export function Minefield({ player }: { player: string }) {
 
   useEffect(() => () => clearHold(), []);
   /** size of the running game (fixed at the first tap, so turning the device never breaks a game) */
-  const [gameDims, setGameDims] = useState({ w: LEVELS[0].w, h: LEVELS[0].h });
+  const [gameDims, setGameDims] = useState({ w: level.w, h: level.h });
   // on a portrait screen a wide field is turned upright: the same fields, but much larger to tap
   const portrait = stage.height > stage.width * 1.15;
   const want = portrait && level.w > level.h ? { w: level.h, h: level.w } : { w: level.w, h: level.h };
@@ -51,6 +54,7 @@ export function Minefield({ player }: { player: string }) {
     hold.current = null;
     playSound('gameSelect');
     haptic('tap');
+    setMark(false);
     setLevel(l);
     setFields(emptyField(l.w, l.h));
     setStarted(null);
@@ -59,11 +63,19 @@ export function Minefield({ player }: { player: string }) {
   };
 
   // the clock runs while playing
+  const paused = useRound(startedGame, !!end);
+  const [zoom, setZoom] = useState(false);
+  const { now: nowMs } = useGameClock(paused);
   useEffect(() => {
+    if (paused) {
+      clearHold();
+      hold.current = null;
+      return;
+    }
     if (started === null || end) return;
     const id = window.setInterval(() => setNow(nowMs()), 250);
     return () => window.clearInterval(id);
-  }, [started, end]);
+  }, [paused, nowMs, started, end]);
   const seconds = started === null ? 0 : Math.max(0, Math.floor((now - started) / 1000));
 
   const finish = (next: Field[]) => {
@@ -118,12 +130,21 @@ export function Minefield({ player }: { player: string }) {
           <span className="game-stat">⏱ {clockTime(seconds)}</span>
           <span className="game-spacer" />
           {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
-          <button className="btn" onClick={() => reset(level, false)}>
-            ⚙ {t('games.start.menu')}
+          <button
+            className={mark ? 'btn primary' : 'btn'}
+            disabled={started === null || !!end}
+            aria-pressed={mark}
+            onClick={() => setMark(!mark)}
+          >
+            ⚑ {t('games.mark')}
           </button>
+          <button className={zoom ? 'btn primary' : 'btn'} aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
+            {t(zoom ? 'games.fit' : 'games.zoom')}
+          </button>
+          <RoundButton />
         </div>
       )}
-      <div className="game-stage" ref={stageRef}>
+      <div className={`game-stage ${zoom && startedGame && !end ? 'board-zoom' : ''}`} ref={stageRef}>
         <div
           className="mines-grid"
           style={{ '--w': dims.w, '--h': dims.h } as CSSProperties}
@@ -164,9 +185,10 @@ export function Minefield({ player }: { player: string }) {
                   return;
                 }
                 hold.current = null;
-                tap(i);
+                if (mark) toggleFlag(i);
+                else tap(i);
               }}
-              aria-label={f.open ? (f.mine ? '💣' : String(f.n)) : f.flag ? '⚑' : ''}
+              aria-label={f.open ? (f.mine ? '💣' : String(f.n)) : f.flag ? '⚑' : t('games.cell', { n: i + 1 })}
             >
               {f.open ? (f.mine ? '💣' : f.n || '') : f.flag ? '⚑' : ''}
             </button>

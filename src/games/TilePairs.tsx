@@ -1,3 +1,5 @@
+import { useRound, useGameClock } from './round';
+import { RoundButton } from './RoundButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
@@ -8,7 +10,6 @@ import { TILE_THEMES, clockTime, submitResult, updateGamesThemes, useGamesThemes
 import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { GameStart, GameThemePicker, Result } from './shared';
-import { nowMs } from './time';
 
 const TILE_THEME_SWATCHES: Record<TileTheme, [string, string]> = {
   classic: ['#fffdf8', '#c9c1ad'],
@@ -28,17 +29,17 @@ interface TileBurst {
 }
 
 /** Tile pairs: take away two equal free tiles. Record = best time per board size. */
-export function TilePairs({ player }: { player: string }) {
+export function TilePairs({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [startedGame, setStartedGame] = useState(false);
-  const [level, setLevel] = useState<TileLevel>(TILE_LEVELS[0]);
-  const [tiles, setTiles] = useState<Map<number, number>>(() => newDeal(Math.random, TILE_LEVELS[0].layout, TILE_LEVELS[0].kinds));
+  const [level, setLevel] = useState<TileLevel>(() => TILE_LEVELS.find((l) => l.recordKey === initialBoard) ?? TILE_LEVELS[0]);
+  const [tiles, setTiles] = useState<Map<number, number>>(() => newDeal(Math.random, level.layout, level.kinds));
   const [history, setHistory] = useState<[number, number, number][]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [mismatch, setMismatch] = useState<Set<number>>(new Set());
   const [bursts, setBursts] = useState<TileBurst[]>([]);
   const [hint, setHint] = useState<[number, number] | null>(null);
-  const [started, setStarted] = useState(() => Date.now());
-  const [now, setNow] = useState(() => Date.now());
+  const [started, setStarted] = useState(0);
+  const [now, setNow] = useState(0);
   const [end, setEnd] = useState<{ seconds: number; record: boolean } | null>(null);
   const [stageRef, size] = useSize<HTMLDivElement>();
   const suppressClickUntil = useRef(0);
@@ -49,11 +50,17 @@ export function TilePairs({ player }: { player: string }) {
   const themes = useGamesThemes();
   const best = records[level.recordKey]?.[player];
 
+  const paused = useRound(startedGame, !!end);
+  const [zoom, setZoom] = useState(false);
+  const { now: nowMs } = useGameClock(paused);
   useEffect(() => {
+    if (paused) {
+      return;
+    }
     if (!startedGame || end) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    const id = window.setInterval(() => setNow(nowMs()), 1000);
     return () => window.clearInterval(id);
-  }, [startedGame, end]);
+  }, [paused, nowMs, startedGame, end]);
 
   useEffect(() => {
     const timers = burstTimers.current;
@@ -161,7 +168,7 @@ export function TilePairs({ player }: { player: string }) {
   };
 
   // the board as large as the stage allows
-  const u = Math.max(8, Math.min(size.width / (level.cols + 1), size.height / (level.rows * TALL + 1.2)));
+  const u = Math.max(zoom ? 23 : 8, Math.min(size.width / (level.cols + 1), size.height / (level.rows * TALL + 1.2)));
   const depth = u * 0.16;
   const levelIdx = TILE_LEVELS.findIndex((l) => l.id === level.id);
   const nextLevel = levelIdx >= 0 && levelIdx < TILE_LEVELS.length - 1 ? TILE_LEVELS[levelIdx + 1] : null;
@@ -200,12 +207,13 @@ export function TilePairs({ player }: { player: string }) {
           <span className="game-stat">{t('games.tiles.left', { n: tiles.size })}</span>
           <span className="game-stat">⏱ {clockTime(Math.floor(((end ? started + end.seconds * 1000 : now) - started) / 1000))}</span>
           {best !== undefined && <span className="game-stat muted">{t('games.bestTime', { time: clockTime(best) })}</span>}
-          <button className="btn" onClick={() => restart(level, false)}>
-            ⚙ {t('games.start.menu')}
+          <button className={zoom ? 'btn primary' : 'btn'} aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
+            {t(zoom ? 'games.fit' : 'games.zoom')}
           </button>
+          <RoundButton />
         </div>
       )}
-      <div className="game-stage" ref={stageRef}>
+      <div className={`game-stage ${zoom && startedGame && !end ? 'board-zoom' : ''}`} ref={stageRef}>
         <div className="tiles-board" style={{ width: level.cols * u + depth * 3, height: level.rows * TALL * u + depth * 3 }}>
           {[...tiles].map(([i, kind]) => {
             const s = level.layout[i];
@@ -225,13 +233,13 @@ export function TilePairs({ player }: { player: string }) {
                   fontSize: u * 1.25,
                 }}
                 onPointerDown={(e) => {
-                  if (e.button !== 0) return;
+                  if (zoom || e.button !== 0) return;
                   e.stopPropagation();
                   suppressClickUntil.current = performance.now() + 500;
                   tap(i);
                 }}
                 onClick={(e) => {
-                  if (shouldIgnoreTileClick(e.detail, performance.now(), suppressClickUntil.current)) return;
+                  if (!zoom && shouldIgnoreTileClick(e.detail, performance.now(), suppressClickUntil.current)) return;
                   tap(i);
                 }}
                 aria-label={PICTURES[kind]}

@@ -1,3 +1,5 @@
+import { useRound } from './round';
+import { RoundButton } from './RoundButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
@@ -215,6 +217,7 @@ export function FlappyWing({ player }: { player: string }) {
     font: 'system-ui, sans-serif',
   });
 
+  const paused = useRound(started, hud.over);
   useEffect(() => {
     const el = wrapRef.current;
     const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
@@ -635,9 +638,12 @@ export function FlappyWing({ player }: { player: string }) {
 
   // Keyboard flap
   useEffect(() => {
+    if (paused) {
+      return;
+    }
     if (!started) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || e.target instanceof HTMLButtonElement) return;
       if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === 'Enter') {
         e.preventDefault();
         triggerFlap();
@@ -645,10 +651,13 @@ export function FlappyWing({ player }: { player: string }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [started, triggerFlap]);
+  }, [paused, started, triggerFlap]);
 
   // Main 60fps loop
   useEffect(() => {
+    if (paused) {
+      return;
+    }
     if (!started) return;
     let raf = 0;
     let last = performance.now();
@@ -691,7 +700,7 @@ export function FlappyWing({ player }: { player: string }) {
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [started, player, draw, handleEvents, syncHud]);
+  }, [paused, started, player, draw, handleEvents, syncHud]);
 
   const restart = (keepStarted: boolean) => {
     fxRef.current = { particles: [], pops: [], flash: 0 };
@@ -712,9 +721,7 @@ export function FlappyWing({ player }: { player: string }) {
           <span className="game-stat">★ {hud.stars}</span>
           <span className="game-spacer" />
           {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
-          <button className="btn" onClick={() => restart(false)}>
-            ⚙ {t('games.start.menu')}
-          </button>
+          <RoundButton />
         </div>
       )}
 

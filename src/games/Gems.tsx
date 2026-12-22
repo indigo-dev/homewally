@@ -1,3 +1,5 @@
+import { useRound, useGameClock } from './round';
+import { RoundButton } from './RoundButton';
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { t } from '../i18n';
 import {
@@ -29,8 +31,6 @@ const GEM_THEME_SWATCHES: Record<GemTheme, [string, string]> = {
   space: ['#1e1b4b', '#38bdf8'],
   pastel: ['#fda4af', '#93c5fd'],
 };
-
-const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
 const THEME_PALETTES: Record<GemTheme, readonly string[]> = {
   jewels: ['#f43f5e', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6', '#ec4899'],
@@ -240,6 +240,9 @@ export function Gems({ player }: { player: string }) {
   const palette = THEME_PALETTES[themes.gems];
   const best = useRecords().gems?.[player];
 
+  const paused = useRound(started, !!end || !!stageClear);
+  const [zoom, setZoom] = useState(false);
+  const { sleep } = useGameClock(paused);
   useEffect(() => {
     alive.current = true;
     const runs = runIdRef;
@@ -251,10 +254,15 @@ export function Gems({ player }: { player: string }) {
 
   // after a quiet while: show a possible move
   useEffect(() => {
+    if (paused) {
+      swipe.current = null;
+      swiped.current = false;
+      return;
+    }
     if (!started || end || stageClear) return;
     const id = window.setTimeout(() => setHint(findMove(kindsOf(board), SIZE, board)), 9000);
     return () => window.clearTimeout(id);
-  }, [board, started, end, stageClear]);
+  }, [paused, board, started, end, stageClear]);
 
   const resolve = async (
     myRun: number,
@@ -424,6 +432,7 @@ export function Gems({ player }: { player: string }) {
   };
 
   const onDown = (i: number) => (e: RPointerEvent) => {
+    if (zoom) return;
     const boardEl = (e.currentTarget as HTMLElement).parentElement;
     const cell = (boardEl ? boardEl.getBoundingClientRect().width : 320) / SIZE;
     swipe.current = { i, x: e.clientX, y: e.clientY, cell, done: false };
@@ -496,12 +505,13 @@ export function Gems({ player }: { player: string }) {
           {combo > 1 && <span className="game-combo">×{combo}</span>}
           <span className="game-spacer" />
           {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
-          <button className="btn" onClick={openSetup}>
-            ⚙ {t('games.start.menu')}
+          <button className={zoom ? 'btn primary' : 'btn'} aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
+            {t(zoom ? 'games.fit' : 'games.zoom')}
           </button>
+          <RoundButton />
         </div>
       )}
-      <div className="game-stage">
+      <div className={`game-stage ${zoom && started && !(!!end || !!stageClear) ? 'board-zoom' : ''}`}>
         <div
           className={`gems-board ${fx && fx.chain > 1 ? 'combo-flash' : ''}`}
           onPointerMove={onMove}

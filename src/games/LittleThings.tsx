@@ -1,3 +1,5 @@
+import { useRound } from './round';
+import { RoundButton } from './RoundButton';
 import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
@@ -195,6 +197,7 @@ export function LittleThings({ player }: { player: string }) {
     font: 'system-ui, sans-serif',
   });
 
+  const paused = useRound(started, hud.stageComplete);
   useEffect(() => {
     const el = wrapRef.current;
     const font = el ? getComputedStyle(el).fontFamily || 'system-ui, sans-serif' : 'system-ui, sans-serif';
@@ -400,6 +403,10 @@ export function LittleThings({ player }: { player: string }) {
 
   // Smooth animation loop (camera lerp, hint pulse, sparkles, popups)
   useEffect(() => {
+    if (paused) {
+      dragRef.current.id = null;
+      return;
+    }
     if (!started) return;
     let raf = 0;
     let last = performance.now();
@@ -435,7 +442,7 @@ export function LittleThings({ player }: { player: string }) {
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [started, draw]);
+  }, [paused, started, draw]);
 
   const toggleZoom = () => {
     const cam = camRef.current;
@@ -450,6 +457,12 @@ export function LittleThings({ player }: { player: string }) {
     syncHud(gameRef.current, hud.record, nextZoom > 1.05);
   };
 
+  const pan = (dx: number, dy: number) => {
+    const cam = camRef.current;
+    const next = clampCamera(cam.targetCx + dx, cam.targetCy + dy, cam.targetZoom);
+    cam.targetCx = next.cx;
+    cam.targetCy = next.cy;
+  };
   const triggerHint = () => {
     if (!started || gameRef.current.stageComplete) return;
     const res = requestHint(gameRef.current);
@@ -586,12 +599,26 @@ export function LittleThings({ player }: { player: string }) {
             <button type="button" className={`btn small ${hud.zoomed ? 'primary' : ''}`} onClick={toggleZoom}>
               🔍 {hud.zoomed ? '2×' : '1×'}
             </button>
+            {hud.zoomed && (
+              <>
+                <button className="btn" aria-label={t('games.moveLeft')} onClick={() => pan(-15, 0)}>
+                  ←
+                </button>
+                <button className="btn" aria-label={t('games.moveUp')} onClick={() => pan(0, -15)}>
+                  ↑
+                </button>
+                <button className="btn" aria-label={t('games.moveDown')} onClick={() => pan(0, 15)}>
+                  ↓
+                </button>
+                <button className="btn" aria-label={t('games.moveRight')} onClick={() => pan(15, 0)}>
+                  →
+                </button>
+              </>
+            )}
             <button type="button" className="btn small" onClick={triggerHint} disabled={hud.stageComplete}>
               💡 {t('games.things.hintBtn')}
             </button>
-            <button className="btn small" onClick={() => restart(false)}>
-              ⚙ {t('games.start.menu')}
-            </button>
+            <RoundButton />
           </div>
 
           <div className="things-targets" role="list" aria-label={t('games.things.findList')}>

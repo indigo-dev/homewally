@@ -1,3 +1,6 @@
+import { useRound } from './round';
+import { RoundButton } from './RoundButton';
+import { AimControls } from './AimControls';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
@@ -55,21 +58,21 @@ const POOL_VISUALS: Record<PoolTheme, PoolVisual & { neon?: boolean }> = {
 };
 
 /** Pocket billiards with direct slingshot cue pull on the cue ball (solo few-strokes challenge or duo turn-based). */
-export function Pool({ player }: { player: string }) {
+export function Pool({ player, initialBoard }: { player: string; initialBoard?: string }) {
   const [started, setStarted] = useState(false);
   const [mode, setMode] = useState<Mode>('solo');
-  const [rackSize, setRackSize] = useState<PoolRackSize>(6);
+  const [rackSize, setRackSize] = useState<PoolRackSize>(initialBoard === 'pool:full' ? 15 : initialBoard === 'pool' ? 10 : 6);
   const [over, setOver] = useState<{ won: boolean; title: string; text: string; record: boolean; stats?: ResultStat[] } | null>(null);
   const [hud, setHud] = useState(() => ({
     strokes: 0,
     scores: [0, 0] as [number, number],
     turn: 'left' as 'left' | 'right',
-    leftBalls: 6,
+    leftBalls: Number(rackSize),
     foul: false,
   }));
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const matchRef = useRef<PoolMatch>(newPoolMatch(6));
+  const matchRef = useRef<PoolMatch>(newPoolMatch(rackSize));
   const dragRef = useRef<{ pointerId: number; x: number; y: number; rect: DOMRect } | null>(null);
   const ringsRef = useRef<Ring[]>([]);
   const themes = useGamesThemes();
@@ -82,6 +85,7 @@ export function Pool({ player }: { player: string }) {
   const nextRack: PoolRackSize | null = rackSize === 6 ? 10 : rackSize === 10 ? 15 : null;
   const best = records[recordKey]?.[player];
 
+  const paused = useRound(started, !!over);
   useEffect(() => {
     const c = canvasRef.current;
     const css = c ? getComputedStyle(c) : null;
@@ -313,6 +317,10 @@ export function Pool({ player }: { player: string }) {
   };
 
   useEffect(() => {
+    if (paused) {
+      dragRef.current = null;
+      return;
+    }
     if (!started || over) {
       draw();
       return;
@@ -413,7 +421,7 @@ export function Pool({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() uses refs directly so physics stays uninterrupted
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started, mode, rackSize, themes.pool, over, size.width, size.height, player]);
+  }, [paused, started, mode, rackSize, themes.pool, over, size.width, size.height, player]);
 
   const toField = (clientX: number, clientY: number, rect: DOMRect) => {
     const { s, ox, oy } = geometry();
@@ -445,9 +453,12 @@ export function Pool({ player }: { player: string }) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragRef.current = null;
+    shoot(drag.x, drag.y);
+  };
+  const shoot = (x: number, y: number) => {
     const m = matchRef.current;
     const cue = m.balls[0];
-    const shot = pullCueShot(cue.x, cue.y, drag.x, drag.y);
+    const shot = pullCueShot(cue.x, cue.y, x, y);
     if (!shot.valid || m.moving || over) return;
     const nextBalls = m.balls.map((b, idx) => (idx === 0 ? { ...b, vx: shot.vx, vy: shot.vy } : b));
     matchRef.current = { ...m, balls: nextBalls, strokes: m.strokes + 1, moving: true, pocketedThisTurn: 0, cueFoul: false };
@@ -492,9 +503,16 @@ export function Pool({ player }: { player: string }) {
           {hud.foul && <span className="game-stat warn">{t('games.pool.foul')}</span>}
           <span className="game-spacer" />
           {mode === 'solo' && best !== undefined && <span className="game-stat muted">{t('games.pool.best', { n: best })}</span>}
-          <button className="btn" onClick={() => restart(mode, rackSize, false)}>
-            ⚙ {t('games.start.menu')}
-          </button>
+          {!over && (
+            <AimControls
+              maxPull={MAX_PULL}
+              onShoot={(dx, dy) => {
+                const cue = matchRef.current.balls[0];
+                shoot(cue.x + dx, cue.y + dy);
+              }}
+            />
+          )}
+          <RoundButton />
         </div>
       )}
       <div
@@ -503,7 +521,9 @@ export function Pool({ player }: { player: string }) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
       >
         <canvas
           ref={canvasRef}

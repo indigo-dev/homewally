@@ -6,25 +6,27 @@ import type { GameId } from '../games/store';
  */
 
 let hasPending = false;
-let pending: GameId | null = null;
-const listeners = new Set<(id: GameId | null) => void>();
+type GameTarget = GameId | 'records' | null;
+let pending: { target: GameTarget; player?: string } = { target: null };
+type GameListener = (id: GameTarget, player?: string) => void;
+const listeners = new Set<GameListener>();
 
 function deliver() {
   if (!hasPending || !listeners.size) return;
-  const id = pending;
+  const { target, player } = pending;
   hasPending = false;
-  pending = null;
-  listeners.forEach((fn) => fn(id));
+  pending = { target: null };
+  listeners.forEach((fn) => fn(target, player));
 }
 
-export function requestGame(gameId: GameId | null) {
+export function requestGame(gameId: GameTarget, player?: string) {
   hasPending = true;
-  pending = gameId;
+  pending = { target: gameId, player };
   deliver();
 }
 
 /** GamesModule listens here; a request made before mount arrives right away. */
-export function onGameRequest(fn: (gameId: GameId | null) => void): () => void {
+export function onGameRequest(fn: GameListener): () => void {
   listeners.add(fn);
   deliver();
   return () => listeners.delete(fn);

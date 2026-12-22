@@ -1,3 +1,5 @@
+import { useRound } from './round';
+import { RoundButton } from './RoundButton';
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { t } from '../i18n';
 import { useSize } from '../lib/hooks';
@@ -434,7 +436,12 @@ export function BrickBreaker({ player }: { player: string }) {
   };
 
   // Main 60fps simulation loop
+  const paused = useRound(started, hud.over || !!stageClear);
   useEffect(() => {
+    if (paused) {
+      dragRef.current = null;
+      return;
+    }
     if (!started || hud.over || stageClear) {
       dragRef.current = null;
       draw();
@@ -559,7 +566,7 @@ export function BrickBreaker({ player }: { player: string }) {
     return () => cancelAnimationFrame(raf);
     // draw() reads refs directly so the animation loop never restarts on HUD updates
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started, hud.over, stageClear, themes.bricks, size.width, size.height, player]);
+  }, [paused, started, hud.over, stageClear, themes.bricks, size.width, size.height, player]);
 
   const launch = () => {
     const g = gameRef.current;
@@ -570,6 +577,10 @@ export function BrickBreaker({ player }: { player: string }) {
     syncHud(gameRef.current);
   };
 
+  const move = (delta: number) => {
+    const g = gameRef.current;
+    gameRef.current = { ...g, paddleX: dragBrickPaddle(g.paddleX, delta, g.paddleW) };
+  };
   const onPointerDown = (e: RPointerEvent<HTMLDivElement>) => {
     if (!started || hud.over || stageClear || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -584,8 +595,7 @@ export function BrickBreaker({ player }: { player: string }) {
     const dxPx = e.clientX - drag.lastClientX;
     drag.lastClientX = e.clientX;
     if (Math.abs(dxPx) > 1.5) drag.moved = true;
-    const g = gameRef.current;
-    gameRef.current = { ...g, paddleX: dragBrickPaddle(g.paddleX, dxPx / s, g.paddleW) };
+    move(dxPx / s);
   };
 
   const onPointerUp = (e: RPointerEvent<HTMLDivElement>) => {
@@ -621,9 +631,22 @@ export function BrickBreaker({ player }: { player: string }) {
           {hud.wide > 0 && <span className="game-power p-wide">↔ {hud.wide}s</span>}
           <span className="game-spacer" />
           {best !== undefined && <span className="game-stat muted">{t('games.bestScore', { n: best })}</span>}
-          <button className="btn" onClick={() => restart(false)}>
-            ⚙ {t('games.start.menu')}
-          </button>
+          {!hud.over && !stageClear && (
+            <>
+              <button className="btn" aria-label={t('games.moveLeft')} onClick={() => move(-10)}>
+                ←
+              </button>
+              {!hud.launched && (
+                <button className="btn" onClick={launch}>
+                  {t('games.shoot')}
+                </button>
+              )}
+              <button className="btn" aria-label={t('games.moveRight')} onClick={() => move(10)}>
+                →
+              </button>
+            </>
+          )}
+          <RoundButton />
         </div>
       )}
       <div
@@ -632,7 +655,9 @@ export function BrickBreaker({ player }: { player: string }) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
       >
         <canvas
           ref={canvasRef}

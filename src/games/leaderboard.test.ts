@@ -41,6 +41,7 @@ describe('buildLeaderboard', () => {
     // paddle: Anna & Clara tied at 4 wins, Ben is runner-up with 1
     expect(lb.boards[1].leaders.map((l) => l.playerId)).toEqual(['a', 'c']);
     expect(lb.boards[1].runnerUp?.playerId).toBe('b');
+    expect(lb.boards[1].entries.map((e) => e.rank)).toEqual([1, 1, 3]);
 
     // tiles (lower is better): Ben (72s) beats Anna (95s)
     expect(lb.boards[2].leader.playerId).toBe('b');
@@ -50,6 +51,7 @@ describe('buildLeaderboard', () => {
 
     // Overall crowns: Ben = 2 (gems, tiles), Clara = 2 (paddle, mines:easy), Anna = 1 (paddle)
     expect(lb.champions.map((c) => c.playerId)).toEqual(['b', 'c']);
+    expect(lb.ranking.map((r) => r.rank)).toEqual([1, 1, 3]);
     expect(lb.ranking.map((r) => [r.playerId, r.crowns])).toEqual([
       ['b', 2],
       ['c', 2],

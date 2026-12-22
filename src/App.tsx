@@ -297,6 +297,7 @@ export function App() {
   }, [module, games.enabled, settings.schoolEnabled, miniApps]);
 
   const leaveTimetable = useRef<((next: () => void) => void) | null>(null);
+  const gameNavigation = useRef<{ leave: (next: () => void) => void; back: () => void } | null>(null);
   /** switches the area with the cross-fade (rail, widgets, voice, links) */
   const goModule = useCallback(
     (id: ModuleId, slot?: MedSlot) => {
@@ -315,6 +316,7 @@ export function App() {
           { ready },
         );
       if (module === 'timetable' && leaveTimetable.current) leaveTimetable.current(navigate);
+      else if (module === 'games' && gameNavigation.current) gameNavigation.current.leave(navigate);
       else navigate();
     },
     [module],
@@ -534,6 +536,7 @@ export function App() {
           setSettingsOpen(false);
           setReloadKey((n) => n + 1);
         } else if (dashEditing) setDashEditing(false);
+        else if (gameNavigation.current) gameNavigation.current.back();
         else goModule('dashboard');
       }),
     [bootActive, asleep, wakeUp, frame, wappStoreOpen, settingsOpen, dashEditing, goModule],
@@ -735,7 +738,13 @@ export function App() {
                 <AppsModule />
               </>
             )}
-            {module === 'games' && <GamesModule onOpenSettings={() => openSettings(settingsTabForModule('games', miniApps))} />}
+            {module === 'games' && (
+              <GamesModule
+                navigation={gameNavigation}
+                interrupted={effectiveAsleep || !!frame || settingsOpen || wappStoreOpen || voiceActive}
+                onOpenSettings={() => openSettings(settingsTabForModule('games', miniApps))}
+              />
+            )}
             {activeExtApp && (
               <>
                 <ModuleHeader

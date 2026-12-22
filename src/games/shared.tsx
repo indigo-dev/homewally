@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { useStore } from '../store';
 import { playSound } from '../lib/sounds';
@@ -33,43 +33,16 @@ export function GameStart({
   const themes = useGamesThemes();
   const activeTheme = themes[gameId];
   const { members } = useStore();
-  const [showHint, setShowHint] = useState(false);
-  const infoWrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!showHint) return;
-    const onPointerDown = (ev: PointerEvent) => {
-      if (infoWrapRef.current && !infoWrapRef.current.contains(ev.target as Node)) {
-        setShowHint(false);
-      }
-    };
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') setShowHint(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [showHint]);
-
-  const { myBest, leaderText, topEntries } = useMemo(() => {
-    if (recordKey === null) return { myBest: null, leaderText: null, topEntries: [] };
+  const { myBest, leaderText } = useMemo(() => {
+    if (recordKey === null) return { myBest: null, leaderText: null };
     const lb = buildLeaderboard(records, members);
     const matchingBoards = lb.boards.filter((b) => (recordKey ? b.spec.key === recordKey : b.spec.gameId === gameId));
     const board = matchingBoards[0];
-    if (!board) return { myBest: null, leaderText: null, topEntries: [] };
+    if (!board) return { myBest: null, leaderText: null };
     const mine = board.entries.find((e) => e.playerId === player);
     return {
       myBest: mine ? formatRecordValue(board.spec.format, mine.value) : null,
-      leaderText: `${board.leader.name} · ${formatRecordValue(board.spec.format, board.leader.value)}`,
-      topEntries: board.entries.slice(0, 3).map((e) => ({
-        playerId: e.playerId,
-        name: e.name,
-        member: e.member,
-        value: formatRecordValue(board.spec.format, e.value),
-      })),
+      leaderText: `${board.leaders.map((l) => l.name).join(' & ')} · ${formatRecordValue(board.spec.format, board.leader.value)}`,
     };
   }, [records, members, gameId, recordKey, player]);
 
@@ -82,107 +55,56 @@ export function GameStart({
           </div>
           <div className="game-start-head">
             <h3>{t(`games.${gameId}.name`)}</h3>
-            <div className="game-start-subrow" ref={infoWrapRef}>
-              <p className="muted">{t(`games.${gameId}.note`)}</p>
-              {hint && (
-                <>
-                  <button
-                    type="button"
-                    className={`game-start-info-btn ${showHint ? 'open' : ''}`}
-                    aria-expanded={showHint}
-                    aria-label={t('games.start.howToPlay')}
-                    title={t('games.start.howToPlay')}
-                    onClick={() => {
-                      playSound('gameSelect', { pitch: showHint ? 0.96 : 1.08 });
-                      haptic('tap');
-                      setShowHint((v) => !v);
-                    }}
-                  >
-                    i
-                  </button>
-                  {showHint && (
-                    <div className="game-start-info-pop" role="region" aria-label={t('games.start.howToPlay')}>
-                      <div className="game-start-info-pop-head">
-                        <strong>{t('games.start.howToPlay')}</strong>
-                        <button
-                          type="button"
-                          className="game-start-info-close"
-                          aria-label={t('common.close')}
-                          onClick={() => setShowHint(false)}
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      <p>{hint}</p>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
+            <p className="muted">{t(`games.${gameId}.note`)}</p>
           </div>
         </div>
-
         <div className="game-start-body">
+          <div className="game-start-player">
+            <PlayerPicker player={player} />
+          </div>
+          {controls && <div className="game-start-settings">{controls}</div>}
           <section className="game-start-panel game-start-area-scores" aria-label={t('games.start.records')}>
-            <span className="game-start-section-label">{t('games.start.records')}</span>
             {recordKey === null ? (
               <p className="game-start-empty-note muted">{t('games.start.duoNoRecord')}</p>
             ) : (
-              <>
-                <div className="game-start-scores">
-                  <div className="game-result-stat hi">
-                    <dt>{t('games.start.myRecord')}</dt>
-                    <dd>{myBest ?? '—'}</dd>
-                  </div>
-                  {leaderText && (
-                    <div className="game-result-stat">
-                      <dt>👑 {t('games.start.topRecord')}</dt>
-                      <dd>{leaderText}</dd>
-                    </div>
-                  )}
+              <dl className="game-start-scores">
+                <div className="game-result-stat hi">
+                  <dt>{t('games.start.myRecord')}</dt>
+                  <dd>{myBest ?? '—'}</dd>
                 </div>
-                {topEntries.length > 1 && (
-                  <div className="game-start-podium" aria-label={t('games.start.topRecord')}>
-                    {topEntries.map((entry, idx) => (
-                      <span key={entry.playerId} className={`game-start-rank ${entry.playerId === player ? 'me' : ''}`}>
-                        <span aria-hidden>{idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</span>
-                        {entry.member && <Avatar member={entry.member} size={18} ring={false} />}
-                        <span className="game-start-rank-name">{entry.name}</span>
-                        <strong>{entry.value}</strong>
-                      </span>
-                    ))}
+                {leaderText && (
+                  <div className="game-result-stat">
+                    <dt>👑 {t('games.start.topRecord')}</dt>
+                    <dd>{leaderText}</dd>
                   </div>
                 )}
-              </>
+              </dl>
             )}
           </section>
-
-          <div className="game-start-panel game-start-player game-start-area-player">
-            <PlayerPicker player={player} />
-          </div>
-
-          {theme && (
-            <section className="game-start-panel game-start-area-theme" aria-label={t('games.theme')}>
-              <span className="game-start-section-label">{t('games.theme')}</span>
-              {theme}
-            </section>
+          {hint && (
+            <details>
+              <summary>{t('games.start.howToPlay')}</summary>
+              {hint}
+            </details>
           )}
-
-          <div className={`game-start-area-controls ${controls ? '' : 'no-controls'}`}>
-            {controls && <div className="game-start-panel game-start-settings">{controls}</div>}
-            <button
-              type="button"
-              className="btn primary game-start-btn"
-              onClick={() => {
-                playSound('gameStart');
-                haptic('hit');
-                onStart();
-              }}
-            >
-              ▶ {t('games.start.play')}
-            </button>
-          </div>
+          {theme && (
+            <details>
+              <summary>{t('games.theme')}</summary>
+              {theme}
+            </details>
+          )}
         </div>
+        <button
+          type="button"
+          className="btn primary game-start-btn"
+          onClick={() => {
+            playSound('gameStart');
+            haptic('hit');
+            onStart();
+          }}
+        >
+          ▶ {t('games.start.play')}
+        </button>
       </div>
     </div>
   );
@@ -326,7 +248,7 @@ export function PlayerPicker({ player }: { player: string }) {
             style={player === m.id ? { background: `color-mix(in srgb, ${m.color} 26%, var(--surface))`, borderColor: m.color } : undefined}
             onClick={() => pick(m.id)}
           >
-            <Avatar member={m} size={28} />
+            <Avatar member={m} size={28} ring={false} />
             {m.name}
           </button>
         ))}
