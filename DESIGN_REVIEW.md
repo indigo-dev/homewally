@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 24 · Standby** · Zuletzt [23 · Spiele nachgeprüft](#nachprüfung-spiele) · Lokal auf `main` · Basis `064dffa` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Zur Entscheidung: [24 · Standby](#24--standby)** · Zuletzt [23 · Spiele nachgeprüft](#nachprüfung-spiele) · Lokal auf `main` · Basis `064dffa` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -146,7 +146,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 22 | [Abfahrten](#22--abfahrten) | Nächste Verbindung und Zeit zum Aufbrechen | AB1–AB7 · A · [nachgeprüft](#nachprüfung-abfahrten) |
 | | **5 · Sonderfälle** | | |
 | 23 | [Spiele](#23--spiele) | Auswahl, Spielstart und Übergang ins Spiel | SP1–SP7 · A umgesetzt · [nachgeprüft](#nachprüfung-spiele) |
-| 24 | Standby | Atmosphäre, Vollbild und Rückkehr | Offen |
+| 24 | [Standby](#24--standby) | Atmosphäre, Vollbild und Rückkehr | A umgesetzt · Teilprüfung |
 | 25 | Android | Launcher und Gerätebedienung | Offen |
 | 26 | Wapps Store | Entdecken, Ausprobieren und Verwalten | Offen |
 | 27 | Einstellungen | Verständlichkeit und schrittweise Freigabe von Optionen | Offen |
@@ -1476,3 +1476,17 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 **Nachweis.** Alle zwölf Spiele bei 390 × 844, 740 × 360 und 1280 × 800 ohne Scrollen [gestartet](docs/design/games/afterStart.png), auch [quer](docs/design/games/afterLandscape.png), pausiert und nach Bestätigung verlassen. In der wiederholten Browser-Matrix für Auswahl, Start und Dashboard keine Beanstandungen bei den geprüften Größen und Überläufen. Vergrößerte Minenfeld-Zellen in 13 Stichproben mindestens 45 px. `npm run check` (935 Tests, 120 Dateien), `npm run build` und `npm run test:ui` bestanden.
 
 **Offen:** Auf Android System-Zurück, Home, native Unterbrechungen, Gestenränder, Ton und Haptik prüfen. Nach Beenden des App-Prozesses ist die laufende Runde nicht wiederherstellbar.
+
+## 24 · Standby
+
+**Ist-Zustand ohne Fotos.** [Tablet](docs/design/standby/ist1280.png) · [Mobil](docs/design/standby/ist390.png) · [Quer](docs/design/standby/ist740.png) · [Vollbilduhr](docs/design/standby/clock.png). Die Uhr funktioniert ohne Bilder. Der Einstellungsbereich zeigt von 1709 px nur 591 px, mobil 255 von 1539 px und quer 51 von 1327 px. Je 15 gerenderte Schaltflächen unterschreiten in mindestens einer Richtung 44 px.
+
+**Statische Entwürfe.** [A · Vorschau zuerst](docs/design/standby/A.png) macht das Ergebnis vor dem Start sichtbar. [B · Sammlung zuerst](docs/design/standby/B.png) verkürzt den Weg zum Import. Die fünf Minuten sind ein Beispiel, keine Änderung des Standardwerts.
+
+- **ST1 · A.** Mobil eine Scrollfläche, auf dem Tablet Vorschau und Sammlung nebeneinander. Aktuellen Modus und Startzeitpunkt nennen.
+- **ST2 · Bedienung.** Optionen nach Bedarf öffnen, mindestens 44 × 44 px, Sortieren auch ohne Ziehen. Auswahl und Reihenfolge erhalten.
+- **ST3 · Foto-Widget, hohes Risiko.** [Codebefund](src/dashboard/widgets/PhotosWidget.tsx): Bei leerer Auswahl erscheinen alle lokalen Fotos im Wechsel. Stattdessen „Fotos auswählen“ anbieten; bei Auswahl die Reihenfolge des Rahmens verwenden.
+- **ST4 · Rückkehr.** Manuell Bedienung beim Start kurz zeigen, bei Tastaturfokus sichtbar halten. Automatisch mit einem Tipp zurück, ohne die darunterliegende Aktion auszulösen. Spiel bleibt pausiert.
+- **ST5 · Energie, hohes Risiko.** [Getrennte Zeitgeber](src/App.tsx) erlauben einen Rahmenstart trotz Schlafzustand. Abdunkeln priorisieren, Bildwechsel im Schlaf stoppen und beim Aufwachen keinen zweiten automatischen Bildschirm verlangen. Manuell gestartete Anzeige erhalten.
+
+**A · ST1–ST5 lokal umgesetzt.** [Tablet](docs/design/standby/after1280.png) · [Mobil](docs/design/standby/after390.png) · [Quer](docs/design/standby/after740.png). In der Startansicht ohne Fotos in allen drei Formaten keine sichtbare Taste unter 44 × 44 px. Vollbilduhr geöffnet und per Escape verlassen. Noch offen: Fotoauswahl und Widget, Sortieren, Fokus und Spielpause im Zusammenspiel, Android-Dimmung, Ruhezeit und Aufwecken per Geräusch.

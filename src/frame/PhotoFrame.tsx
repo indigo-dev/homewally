@@ -76,7 +76,7 @@ export function PhotoFrame({
   const [index, setIndex] = useState(0);
   const [slides, setSlides] = useState<Slide[]>([]);
   const slidesRef = useRef<Slide[]>([]);
-  const [controls, setControls] = useState(false);
+  const [controls, setControls] = useState(mode === 'manual');
   const keyRef = useRef(0);
   const controlsTimer = useRef<number | undefined>(undefined);
 
@@ -153,13 +153,22 @@ export function PhotoFrame({
     window.clearTimeout(controlsTimer.current);
     controlsTimer.current = window.setTimeout(() => setControls(false), CONTROLS_MS);
   };
-  useEffect(() => () => window.clearTimeout(controlsTimer.current), []);
+  useEffect(() => {
+    const previous = document.activeElement;
+    rootRef.current?.focus();
+    if (mode === 'manual') controlsTimer.current = window.setTimeout(() => setControls(false), CONTROLS_MS);
+    return () => {
+      window.clearTimeout(controlsTimer.current);
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    };
+  }, [mode, rootRef]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      else if (mode === 'screensaver') onClose();
-      else if (e.key === 'ArrowRight') go(1);
+      if (mode === 'screensaver' || e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'ArrowRight') go(1);
       else if (e.key === 'ArrowLeft') go(-1);
     };
     window.addEventListener('keydown', onKey);
@@ -187,6 +196,7 @@ export function PhotoFrame({
   return (
     <div
       ref={rootRef}
+      tabIndex={-1}
       className={`pf pf-${noPhotos ? 'solo' : cfg.fit} pf-layout-${layout} pf-mode-${mode} ${cornerClock ? 'pf-with-clock' : ''} ${
         controls ? 'pf-controls-on' : ''
       } ${closing ? 'pf-closing' : ''}`}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { usePhotoImage, useFrameSettings, usePhotos } from '../../lib/frame';
+import { orderedSelectedIds, usePhotoImage, useFrameSettings, usePhotos } from '../../lib/frame';
 import { Empty, stop, useDash, type WidgetProps } from './shared';
 import { t } from '../../i18n';
 
@@ -13,15 +13,15 @@ export function PhotosWidget({ size }: WidgetProps) {
   const { startFrame, openModule, preview } = useDash();
   const photos = usePhotos();
   const cfg = useFrameSettings();
-  const selected = (photos ?? []).filter((p) => cfg.selected.includes(p.id));
-  const pool = selected.length ? selected : (photos ?? []);
-  const [i, setI] = useState(() => Math.floor(Math.random() * 1000));
+  const pool = orderedSelectedIds(photos ?? [], cfg);
+  const [i, setI] = useState(0);
   useEffect(() => {
+    if (pool.length < 2) return;
     const t = setInterval(() => setI((n) => n + 1), 20_000);
     return () => clearInterval(t);
-  }, []);
+  }, [pool.length]);
   const photo = pool.length ? pool[i % pool.length] : undefined;
-  const image = usePhotoImage(photo?.id, size === 'l' || size === 'xl' ? 'full' : 'thumb');
+  const image = usePhotoImage(photo, size === 'l' || size === 'xl' ? 'full' : 'thumb');
 
   if (preview && !photo) {
     return (
@@ -34,21 +34,20 @@ export function PhotosWidget({ size }: WidgetProps) {
   if (photos === null) return <Empty>{t('dashboard.loading')}</Empty>;
   if (!photo)
     return (
-      <Empty action={t('dashboard.addPhotos')} onAction={() => openModule('frame')}>
-        {t('dashboard.noPhotos')}
+      <Empty action={photos.length ? t('frame.choosePhotos') : t('dashboard.addPhotos')} onAction={() => openModule('frame')}>
+        {photos.length ? t('frame.selectHint') : t('dashboard.noPhotos')}
       </Empty>
     );
   return (
     <div
       className="dw-photo"
       onClick={(e) => {
-        if (!selected.length) return; // no slideshow selection: the tap opens the module
         stop(e);
-        startFrame(photo.id);
+        startFrame(photo);
       }}
     >
-      <img key={photo.id} src={image?.url} alt="" draggable={false} />
-      {selected.length > 0 && <span className="dw-photo-play">{t('dashboard.slideshow')}</span>}
+      <img key={photo} src={image?.url} alt="" draggable={false} />
+      <span className="dw-photo-play">{t('dashboard.slideshow')}</span>
     </div>
   );
 }

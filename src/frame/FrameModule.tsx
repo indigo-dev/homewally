@@ -31,6 +31,7 @@ import {
   type Motif,
 } from '../lib/frame';
 import { Clock } from './Clocks';
+import { useMinute } from '../lib/clock';
 import './frame.css';
 import { t } from '../i18n';
 
@@ -201,6 +202,9 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
   };
 
   const menuPhotoActive = menuPhotoId ? selected.has(menuPhotoId) : false;
+  const menuIndex = photos?.findIndex((p) => p.id === menuPhotoId) ?? -1;
+  const preview = usePhotoImage(clockOnly ? undefined : photos?.find((p) => selected.has(p.id))?.id, 'thumb');
+  const now = useMinute();
 
   return (
     <div className="fr">
@@ -335,9 +339,15 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
                             className="fr-grip"
                             aria-label={t('frame.dragReorder')}
                             title={t('frame.dragReorder')}
+                            onClick={(e) => {
+                              if (e.detail === 0) setMenuPhotoId(p.id);
+                            }}
                             onPointerDown={(e) => onGripPointerDown(e, p.id)}
                             onPointerMove={onGripPointerMove}
-                            onPointerUp={(e) => finishGripDrag(e, true)}
+                            onPointerUp={(e) => {
+                              if (touchDrag.current?.targetId === p.id) setMenuPhotoId(p.id);
+                              finishGripDrag(e, true);
+                            }}
                             onPointerCancel={(e) => finishGripDrag(e, false)}
                             onLostPointerCapture={(e) => finishGripDrag(e, false)}
                           >
@@ -358,6 +368,15 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
 
       <aside className="view fr-side">
         <div className="fr-side-head">
+          {(clockOnly || count > 0) && (
+            <div className="fr-preview" aria-hidden>
+              {preview && <img src={preview.url} alt="" style={{ objectFit: cfg.fit === 'cover' ? 'cover' : 'contain' }} />}
+              {cfg.clockFace !== 'none' && <Clock face={cfg.clockFace} now={now} seconds={cfg.seconds} />}
+            </div>
+          )}
+          <span className="fr-hint">
+            {t('frame.screensaver')}: {cfg.screensaverMin ? t('frame.minutes', { n: cfg.screensaverMin }) : t('frame.off')}
+          </span>
           <button className="btn primary fr-start" disabled={count === 0 && !clockOnly} onClick={() => onStart()}>
             {clockOnly ? t('frame.showClock') : count === 1 ? t('frame.showPhoto') : t('frame.startShow')}
           </button>
@@ -366,8 +385,8 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
 
         <div className="fr-side-scroll">
           {/* 1. Screensaver right at the top */}
-          <div className="fr-section">
-            <div className="fr-section-head">{t('frame.screensaver')}</div>
+          <details className="fr-section">
+            <summary className="fr-section-head">{t('frame.screensaver')}</summary>
             <div className="fr-field">
               <div className="fr-chips">
                 {SCREENSAVER.map((m) => (
@@ -380,15 +399,12 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
                   </button>
                 ))}
               </div>
-              <p className="fr-hint">
-                {cfg.screensaverMin ? t('frame.screensaverOn', { n: cfg.screensaverMin }) : t('frame.screensaverOff')}
-              </p>
             </div>
-          </div>
+          </details>
 
           {/* 2. Slideshow */}
-          <div className="fr-section">
-            <div className="fr-section-head">{t('frame.sectionSlideshow')}</div>
+          <details className="fr-section">
+            <summary className="fr-section-head">{t('frame.sectionSlideshow')}</summary>
             <div className="fr-field">
               <span>{t('frame.interval')}</span>
               <div className="fr-chips">
@@ -446,11 +462,11 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
                 />
               </label>
             </div>
-          </div>
+          </details>
 
           {/* 3. Date, Weather & Events as own section above Clocks */}
-          <div className="fr-section">
-            <div className="fr-section-head">{t('frame.sectionInfo')}</div>
+          <details className="fr-section">
+            <summary className="fr-section-head">{t('frame.sectionInfo')}</summary>
             <div className="fr-field fr-toggles-list">
               <label className="fr-toggle">
                 {t('frame.date')}
@@ -465,12 +481,13 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
                 <input type="checkbox" checked={cfg.events} onChange={(e) => patchFrameSettings({ events: e.target.checked })} />
               </label>
             </div>
-          </div>
+          </details>
 
           {/* 4. Clocks */}
-          <div className="fr-section">
+          <details className="fr-section">
+            <summary className="fr-section-head">{t('frame.clock')}</summary>
             <ClockSettings />
-          </div>
+          </details>
         </div>
       </aside>
 
@@ -485,6 +502,24 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
               </span>
             </div>
             <div className="fr-action-btns">
+              {menuIndex >= 0 &&
+                [-1, 1].map((step) => {
+                  const target = photos?.[menuIndex + step];
+                  return (
+                    target && (
+                      <button
+                        key={step}
+                        className="btn"
+                        onClick={() => {
+                          commitReorder(menuPhotoId, target.id);
+                          setMenuPhotoId(null);
+                        }}
+                      >
+                        {step < 0 ? t('frame.earlier') : t('frame.later')}
+                      </button>
+                    )
+                  );
+                })}
               <button
                 type="button"
                 className="btn primary"
@@ -555,7 +590,6 @@ function ClockSettings() {
   );
   return (
     <>
-      <div className="fr-section-head">{t('frame.clock')}</div>
       <div className="fr-field">
         <div className="fr-cks" role="radiogroup" aria-label={t('frame.clock')}>
           {faceCard('none', t('frame.noClock'))}

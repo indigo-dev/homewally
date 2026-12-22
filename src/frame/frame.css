@@ -188,6 +188,7 @@
     pointer-events: none;
     transition: opacity 0.3s;
   }
+  .pf-ui:focus-within,
   .pf-controls-on .pf-ui {
     opacity: 1;
   }
@@ -656,17 +657,75 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  @media (max-width: 760px) {
+  .fr-preview {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    height: clamp(90px, 20vh, 180px);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 42px;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .fr-preview img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+  }
+  .fr-preview img ~ * {
+    background: var(--sheet, var(--surface));
+    border-radius: 12px;
+    padding: 6px;
+  }
+  .fr-preview .ck-analog {
+    width: 2em;
+    height: 2em;
+  }
+  .fr-preview .ck-words {
+    font-size: 16px;
+  }
+  .fr button,
+  .fr .fr-toggle,
+  .fr summary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .fr summary {
+    cursor: pointer;
+    align-content: center;
+  }
+  .fr details.fr-section {
+    display: block;
+    flex: none;
+    padding-block: 4px;
+  }
+  .fr details > .fr-field {
+    margin-block: 12px;
+  }
+  @media (max-width: 760px), (max-height: 540px) {
     .fr {
-      grid-template-columns: 1fr;
-      grid-template-rows: auto minmax(0, 1fr);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .fr > .view,
+    .fr .fr-scroll,
+    .fr .fr-side-scroll {
+      flex: none;
+      overflow: visible;
+      height: auto;
+      max-height: none;
     }
     .fr-fits {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .fr-side {
       flex: none;
-      max-height: 46vh;
+      max-height: none;
       order: -1;
     }
     .fr-grid {

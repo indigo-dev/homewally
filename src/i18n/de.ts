@@ -1713,6 +1713,9 @@ export const de = {
     settings: 'Einkauf-Einstellungen',
   },
   frame: {
+    choosePhotos: 'Fotos auswählen',
+    earlier: 'Nach vorne',
+    later: 'Nach hinten',
     fits: {
       cover: 'Füllen',
       contain: 'Ganzes Foto',

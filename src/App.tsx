@@ -274,6 +274,7 @@ export function App() {
         return;
       }
       if (Date.now() - lastInteraction.current >= power.sleepMinutes * 60_000) {
+        setFrame((current) => (current?.mode === 'screensaver' ? null : current));
         setAsleep(true);
       }
     }, 15_000);
@@ -442,11 +443,11 @@ export function App() {
   useEffect(
     () =>
       onMinute(() => {
-        if (!frameCfg.screensaverMin || overlayOpen || frame || !canFrame) return;
+        if (!frameCfg.screensaverMin || overlayOpen || frame || !canFrame || effectiveAsleep || voiceActiveRef.current) return;
         if (Date.now() - lastInteraction.current < frameCfg.screensaverMin * 60_000) return;
         setFrame({ mode: 'screensaver' });
       }),
-    [frameCfg.screensaverMin, overlayOpen, frame, canFrame],
+    [frameCfg.screensaverMin, overlayOpen, frame, canFrame, effectiveAsleep],
   );
 
   // Keep native Android OS-local notifications synchronized whenever relevant stores change
@@ -812,7 +813,7 @@ export function App() {
           }}
         />
       )}
-      {frame && canFrame && (
+      {frame && canFrame && !effectiveAsleep && (
         <ErrorBoundary label={t('titles.frame')} fallback={null} retrySec={0} onError={() => setFrame(null)}>
           <Suspense fallback={null}>
             <PhotoFrame

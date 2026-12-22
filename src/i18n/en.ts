@@ -1699,6 +1699,9 @@ export const en: Messages = {
     settings: 'Shopping settings',
   },
   frame: {
+    choosePhotos: 'Select photos',
+    earlier: 'Move earlier',
+    later: 'Move later',
     fits: {
       cover: 'Fill',
       contain: 'Whole photo',
