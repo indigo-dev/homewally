@@ -58,7 +58,7 @@ export function AppWappsStore({
   );
 }
 
-type Feedback = 'installSuccess' | 'installFailed' | 'uninstallSuccess' | 'permissionsSaved';
+type Feedback = 'installSuccess' | 'installFailed' | 'uninstallSuccess' | 'permissionsSaved' | 'permissionsFailed';
 
 export function WappsStore({ page, app, target }: { page?: string; app?: AppActions; target?: WappStoreTarget }) {
   const lang = useLanguage();
@@ -84,7 +84,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
 
   useEffect(() => {
     if (!feedback) return;
-    const timer = window.setTimeout(() => setFeedback(undefined), feedback === 'installFailed' ? 5000 : 2400);
+    const timer = window.setTimeout(() => setFeedback(undefined), feedback.endsWith('Failed') ? 5000 : 2400);
     return () => window.clearTimeout(timer);
   }, [feedback]);
 
@@ -122,13 +122,14 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
     setBusy(true);
     setFeedback(undefined);
     try {
-      await work();
+      const animate = success === 'installSuccess' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      await Promise.all([work(), animate && new Promise((resolve) => window.setTimeout(resolve, 850))]);
+      setPending(null);
       playSound('eventSaved');
       setFeedback(success);
     } catch {
-      setFeedback('installFailed');
+      setFeedback(success === 'permissionsSaved' ? 'permissionsFailed' : 'installFailed');
     } finally {
-      setPending(null);
       setBusy(false);
     }
   }
@@ -177,7 +178,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
           {t('wappsStore.title')}
         </h2>
         {app && (
-          <button className="ws-circle" onClick={app.onClose} aria-label={t('common.close')}>
+          <button className="ws-circle" disabled={busy} onClick={app.onClose} aria-label={t('common.close')}>
             <GlyphIcon glyph="×" name="wappClose" />
           </button>
         )}
@@ -201,7 +202,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
             key={detail.id}
             entry={detail}
             available={!!app}
-            installed={installed}
+            installed={installed && !(busy && pending !== 'permissions')}
             required={isWappRequired(detail.module)}
             busy={busy}
             onAction={action}
@@ -213,6 +214,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
         ))}
       {pending && detail?.pack && (
         <WappInstallDialog
+          error={feedback === 'permissionsFailed' || feedback === 'installFailed' ? t(`wappsStore.${feedback}`) : undefined}
           manifest={detail.pack.manifest}
           initialPermissions={app?.permissions(detail.id)}
           editPermissions={pending === 'permissions'}
@@ -222,7 +224,10 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
             else void perform(() => installBundledWapp(detail.id, perms), 'installSuccess');
           }}
           onClose={() => {
-            if (!busy) setPending(null);
+            if (!busy) {
+              setPending(null);
+              setFeedback(undefined);
+            }
           }}
         />
       )}
@@ -236,7 +241,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
           }}
         />
       )}
-      {feedback && (
+      {feedback && !pending && (
         <OverlayToast portalTarget={dialog} tone={feedback === 'installFailed' ? 'danger' : 'ok'} onClose={() => setFeedback(undefined)}>
           {t(`wappsStore.${feedback}`)}
         </OverlayToast>

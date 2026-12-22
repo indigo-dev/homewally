@@ -7,7 +7,7 @@ import { everydayPicks, shelves } from './discovery';
 import { filterWappEntries, installedWappsInOrder, type StoreEntry, type WappModuleId } from './entries';
 
 type PickWapp = (id: string, button: HTMLElement) => void;
-type Filter = WappCategory | '' | 'notInstalled';
+type Filter = WappCategory | '';
 type Props = {
   entries: StoreEntry[];
   installed?: ReadonlySet<WappModuleId>;
@@ -23,26 +23,22 @@ export function StoreBrowse({ entries, installed, order, onManage, onPick, conce
   const [filter, setFilter] = useState<Filter>('');
   const body = useRef<HTMLDivElement>(null);
   const [picks] = useState(() => (installed ? everydayPicks(entries, installed).map((e) => e.id) : []));
-  const selected = filter === 'notInstalled' ? '' : filter;
+  const [missing, setMissing] = useState(false);
+  const onlyMissing = !library && missing;
   const source = library && installed && order ? installedWappsInOrder(entries, installed, order) : entries;
-  const visible = filterWappEntries(
-    source,
-    query,
-    selected,
-    installed,
-    filter === 'notInstalled' ? 'notInstalled' : library ? 'installed' : 'all',
-  );
-  const grouped = !library && !query.trim() && !filter;
+  const visible = filterWappEntries(source, query, filter, installed, onlyMissing ? 'notInstalled' : library ? 'installed' : 'all');
+  const grouped = !library && !query.trim() && !filter && !onlyMissing;
   const highlight = picks.flatMap((id) => visible.filter((e) => e.id === id));
   const noInstalled = library && !installed?.size;
   const reset = (nextLibrary = library, nextFilter: Filter = '') => {
     setLibrary(nextLibrary);
     setQuery('');
+    setMissing(false);
     setFilter(nextFilter);
   };
   useLayoutEffect(() => {
     if (body.current) body.current.scrollTop = 0;
-  }, [library, filter, query]);
+  }, [library, filter, query, onlyMissing]);
   const card = (entry: StoreEntry) => (
     <StoreCard key={entry.id} entry={entry} installed={!!installed?.has(entry.module)} external={!installed} onPick={onPick} />
   );
@@ -54,7 +50,7 @@ export function StoreBrowse({ entries, installed, order, onManage, onPick, conce
             <button
               aria-pressed={!library}
               onClick={() => {
-                if (library) reset(false);
+                setLibrary(false);
               }}
             >
               {t('wappsStore.discover')}
@@ -62,7 +58,7 @@ export function StoreBrowse({ entries, installed, order, onManage, onPick, conce
             <button
               aria-pressed={library}
               onClick={() => {
-                if (!library) reset(true);
+                setLibrary(true);
               }}
             >
               {t('wappsStore.installed')}
@@ -83,17 +79,10 @@ export function StoreBrowse({ entries, installed, order, onManage, onPick, conce
           />
         </label>
         <label className="ws-filter" data-active={!!filter}>
-          <span>
-            {filter === 'notInstalled'
-              ? t('wappsStore.notInstalled')
-              : filter
-                ? t(`wappsStore.categories.${filter}`)
-                : t('wappsStore.category')}
-          </span>
+          <span>{filter ? t(`wappsStore.categories.${filter}`) : t('wappsStore.category')}</span>
           <GlyphIcon glyph="⌄" name="wappDown" />
           <select aria-label={t('wappsStore.category')} value={filter} onChange={(e) => setFilter(e.currentTarget.value as Filter)}>
             <option value="">{t('wappsStore.allCategories')}</option>
-            {!library && installed && <option value="notInstalled">{t('wappsStore.notInstalled')}</option>}
             {shelves.map((cat) => (
               <option key={cat} value={cat}>
                 {t(`wappsStore.categories.${cat}`)}
@@ -101,12 +90,18 @@ export function StoreBrowse({ entries, installed, order, onManage, onPick, conce
             ))}
           </select>
         </label>
+        {installed && !library && (
+          <button className="wapp-action ws-missing" aria-pressed={missing} onClick={() => setMissing(!missing)}>
+            {missing ? '✓ ' : ''}
+            {t('wappsStore.notInstalled')}
+          </button>
+        )}
       </div>
       <div className="wapp-store-modal-body" ref={body}>
         {grouped ? (
           <div className="ws-shelves">
             {!!highlight.length && (
-              <Shelf heading={t('wappsStore.everyday')} onAll={() => reset(false, 'notInstalled')}>
+              <Shelf heading={t('wappsStore.everyday')} onAll={() => setMissing(true)}>
                 {highlight.map(card)}
               </Shelf>
             )}
@@ -125,7 +120,7 @@ export function StoreBrowse({ entries, installed, order, onManage, onPick, conce
               <h3 aria-live="polite">
                 {query.trim()
                   ? t('wappsStore.results')
-                  : filter === 'notInstalled'
+                  : onlyMissing
                     ? t('wappsStore.notInstalled')
                     : filter
                       ? t(`wappsStore.categories.${filter}`)
@@ -138,10 +133,10 @@ export function StoreBrowse({ entries, installed, order, onManage, onPick, conce
                   {t('wappsStore.manage')}
                 </button>
               )}
-              {!library && visible.length > 0 && (
-                <button className="ws-text" onClick={() => reset(false)}>
+              {(query || filter || onlyMissing) && visible.length > 0 && (
+                <button className="ws-text" onClick={() => reset()}>
                   <GlyphIcon glyph="‹" name="back" />
-                  {t('wappsStore.discover')}
+                  {t('common.reset')}
                 </button>
               )}
             </div>

@@ -286,7 +286,10 @@ export const de = {
     next: '{name} – weitere Wapps',
     results: 'Suchergebnisse',
     widgetPreview: 'Dashboard-Vorschau mit Beispieldaten',
-    tryDemo: 'Demo ausprobieren',
+    tryDemo: 'Mit Beispieldaten testen',
+    permissionsFailed: 'Berechtigungen konnten nicht gespeichert werden. Bitte erneut versuchen.',
+    removePackageNote:
+      'Das Paket und sein Widget-Zustand werden entfernt. Bei erneuter Installation musst du die Berechtigungen neu wählen.',
     info: 'Technische Details',
     integrations: { widget: 'Dashboard-Widget', calendar: 'Kalender', sync: 'Familien-Sync', voice: 'Sprachstart' },
     taglines: {
@@ -334,7 +337,7 @@ export const de = {
     installFailed: 'Die Wapp konnte nicht installiert werden.',
     uninstall: 'Deinstallieren',
     uninstallTitle: '„{name}“ deinstallieren?',
-    uninstallNote: 'Die Wapp verschwindet aus der Navigation. Deine gespeicherten Inhalte sind bei einer Neuinstallation wieder verfügbar.',
+    uninstallNote: 'Die integrierte Wapp wird deaktiviert und verschwindet aus der Navigation. Deine Inhalte bleiben gespeichert.',
     uninstallSuccess: 'Die Wapp wurde deinstalliert.',
     permissionsSaved: 'Die Berechtigungen wurden gespeichert.',
     share: 'Wapp teilen',

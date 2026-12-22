@@ -52,7 +52,7 @@ export function WappDetail({ entry, available, installed, required, busy, onActi
             {entry.androidOnly && <p>{t(required ? 'wappsStore.requiredOnAndroid' : 'wappsStore.requiresAndroid')}</p>}
             <div className="wapps-store-detail-actions">
               {available && (
-                <button className="wapp-action wapp-action--accent" onClick={onAction} disabled={busy}>
+                <button className="wapp-action wapp-action--accent" aria-busy={busy && !installed} onClick={onAction} disabled={busy}>
                   <GlyphIcon glyph={installed ? '›' : '+'} name={installed ? 'forward' : 'wappPlus'} />
                   {t(busy && !installed ? 'wappsStore.installing' : installed ? 'wappsStore.open' : 'wappsStore.install')}
                 </button>

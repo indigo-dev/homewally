@@ -24,7 +24,7 @@ export function WappUninstallDialog({
         onUninstalled();
       }}
     >
-      <p>{t('wappsStore.uninstallNote')}</p>
+      <p>{t(entry.pack ? 'wappsStore.removePackageNote' : 'wappsStore.uninstallNote')}</p>
     </ConfirmDialog>
   );
 }

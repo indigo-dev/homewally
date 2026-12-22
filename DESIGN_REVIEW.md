@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 26 · Wapps Store** · [Android lokal simuliert](#25--android) · Standby läuft laut Nutzer, vertiefte Nachprüfung separat · Lokal auf `main` · Basis `064dffa` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 27 · Einstellungen** · [Wapps Store](#26--wapps-store) · Standby läuft laut Nutzer, vertiefte Nachprüfung separat · Lokal auf `main` · Basis `064dffa` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 26 von 28 Bereichen umgesetzt, davon 24 im Browser nachgeprüft, Standby teilweise geprüft und Android simuliert. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 27 von 28 Bereichen umgesetzt, davon 25 im Browser nachgeprüft, Standby teilweise geprüft und Android simuliert. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -149,7 +149,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 23 | [Spiele](#23--spiele) | Auswahl, Spielstart und Übergang ins Spiel | SP1–SP7 · A umgesetzt · [nachgeprüft](#nachprüfung-spiele) |
 | 24 | [Standby](#24--standby) | Atmosphäre, Vollbild und Rückkehr | A umgesetzt · Teilprüfung |
 | 25 | [Android](#25--android) | Launcher und Gerätebedienung | A umgesetzt · lokal simuliert |
-| 26 | Wapps Store | Entdecken, Ausprobieren und Verwalten | Offen |
+| 26 | [Wapps Store](#26--wapps-store) | Entdecken, Ausprobieren und Verwalten | A umgesetzt · nachgeprüft |
 | 27 | Einstellungen | Verständlichkeit und schrittweise Freigabe von Optionen | Offen |
 
 Nach Phase 1 prüfen wir gemeinsam, welche wiederkehrenden Befunde den Rahmen betreffen. Am Ende wiederholen wir die wichtigsten Wapp-Wechsel und vergleichen die freigegebenen Ansichten mit denselben Daten.
@@ -1505,3 +1505,14 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **AN5:** Zurück schließt erst Dialog, Verwaltung und Suche, dann Rückkehr zum Dashboard. Nach App-Wechsel Filter und Position erhalten. Auf Hardware mit Systemgesten, Tastatur, Rollenwechsel, Paketänderung und Widget prüfen. PWA ohne Android-Aktionen belassen.
 
 **Nachprüfung · A und AN1–AN5 lokal umgesetzt.** [Tablet](docs/design/android/after1280.png) · [Mobil](docs/design/android/after390.png) · [Quer](docs/design/android/after740.png). Acht simulierte Apps mit Buchstaben statt nativer Symbole, kein horizontaler Überlauf im Raster. Nach „Kamera“ gesucht, Verwaltung geöffnet, bei System-App keine Deinstallation angeboten. Drei simulierte Zurück-Ereignisse schlossen Menü, Verwaltung und Suche; alle acht Apps wieder sichtbar. Keine native Geräteabnahme. `npm run check` (935 Tests), Build und UI-Smoke bestanden.
+## 26 · Wapps Store
+
+**Ist:** [Tablet](docs/design/store/ist1280.png) · [Mobil](docs/design/store/ist390.png) · [Timer](docs/design/store/detail.png). Lokal bei 1280 × 800 und 390 × 844 keine sichtbaren Katalogbuttons unter 44 × 44 px. Escape aus dem Detail erhielt die Suche „Timer“. [A · Themenreihen](docs/design/store/A.png) bewahrt die Orientierung, [B · Raster](docs/design/store/B.png) vermeidet horizontales Blättern. Statische Entwürfe.
+
+- **WS1:** A behalten, „Nicht installiert“ unabhängig von Kategorie kombinierbar machen. Bei knapper Höhe Filter zusammenfassen.
+- **WS2:** Suche und Kategorie beim Statuswechsel erhalten, Filter gemeinsam zurücksetzen. Rückkehrposition und Fokus erhalten.
+- **WS3:** Demo mit Beispieldaten von Installation und Öffnen trennen. Widget-Vorschau als Beispiel kennzeichnen.
+- **WS4:** Fehler beim Speichern von Berechtigungen nicht als Installationsfehler melden. Auswahl für erneuten Versuch erhalten, keine zusätzlichen Rechte gewähren.
+- **WS5:** Entfernen je Typ erklären. Eingebaute Wapps werden deaktiviert, bei Paketen entfernt `uninstallBundledWapp` auch den Widget-Zustand. Keine pauschale Wiederherstellungszusage. Pflicht-Wapps schützen.
+
+**Nachprüfung · A und WS1–WS5 umgesetzt.** [Tablet](docs/design/store/after1280.png) · [Mobil](docs/design/store/after390.png) · [Installation](docs/design/store/progress.png). Im lokalen Testprofil „Medikamente“ aus „Nicht installiert“ gewählt. Während der Installation war die Taste gesperrt, anschließend erschien „Wapp öffnen“. Die Animation zeigt Aktivität, keinen gemessenen Download. Bei reduzierter Bewegung entfällt die Mindestdauer von 850 ms. „Timer“ blieb beim Tabwechsel erhalten. Paketfehler und erneute Rechtevergabe nicht im Browser simuliert.
