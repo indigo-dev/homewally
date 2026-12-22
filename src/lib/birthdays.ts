@@ -1,5 +1,5 @@
 import type { CalEvent, DateRange } from '../types';
-import { addDays, startOfDay } from './dates';
+import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 import { registerCalendarProvider } from '../modules/calendarProviders';
@@ -140,6 +140,24 @@ function parseList(raw: unknown): Birthday[] {
 
 export const birthdays = persisted<Birthday[]>(KEY, parseList);
 
+let requestedBirthday: { id: string; year?: number } | undefined;
+
+export function requestBirthday(id: string, year?: number) {
+  requestedBirthday = { id, year };
+}
+
+export function pendingBirthdayRequest() {
+  return requestedBirthday;
+}
+
+export function clearBirthdayRequest() {
+  requestedBirthday = undefined;
+}
+
+export function upcomingCelebration(b: Birthday, today: Date) {
+  return b.celebration && b.celebration.date >= dayKey(today) ? b.celebration : undefined;
+}
+
 export function newBirthday(date = new Date()): Birthday {
   return {
     id: uid(),
@@ -224,6 +242,25 @@ export function archiveGiftIdea(birthdayId: string, giftId: string, year = new D
       return { ...b, gifts: nextGifts.length ? nextGifts : undefined, pastGifts: nextPast };
     }),
   );
+}
+
+/** Undo only the affected gift, preserving newer edits to other gifts and birthday fields. */
+export function changeGiftWithUndo(birthday: Birthday, giftId: string, archiveYear?: number) {
+  const index = birthday.gifts?.findIndex((g) => g.id === giftId) ?? -1;
+  const gift = birthday.gifts?.[index];
+  if (!gift || !birthdays.get().includes(birthday)) return;
+  if (archiveYear !== undefined) archiveGiftIdea(birthday.id, giftId, archiveYear);
+  else removeGiftIdea(birthday.id, giftId);
+  const archived = archiveYear === undefined ? undefined : birthdays.get().find((b) => b.id === birthday.id)?.pastGifts?.[0];
+  return () => {
+    const current = birthdays.get().find((b) => b.id === birthday.id);
+    if (!current || current.gifts?.some((g) => g.id === giftId) || (archived && !current.pastGifts?.includes(archived))) return false;
+    const gifts = [...(current.gifts ?? [])];
+    gifts.splice(index, 0, gift);
+    const pastGifts = current.pastGifts?.filter((g) => g !== archived);
+    upsertBirthday({ ...current, gifts, pastGifts: pastGifts?.length ? pastGifts : undefined });
+    return true;
+  };
 }
 
 export const BIRTHDAY_FEATURES = ['upcoming', 'year'] as const;
@@ -404,12 +441,12 @@ function birthdayDateInYear(b: Birthday, year: number): Date {
   return new Date(year, b.month - 1, Math.min(b.day, lastDay));
 }
 
-/** Computes the next occurrence, countdown in days, upcoming age, and milestone flag for a birthday. */
-export function nextBirthdayInfo(b: Birthday, now = new Date()): UpcomingBirthday {
+/** The selected year may be in the past; without a year always use the next occurrence. */
+export function nextBirthdayInfo(b: Birthday, now = new Date(), year?: number): UpcomingBirthday {
   const today = startOfDay(now);
-  let targetYear = today.getFullYear();
+  let targetYear = year ?? today.getFullYear();
   let date = birthdayDateInYear(b, targetYear);
-  if (date < today) {
+  if (year === undefined && date < today) {
     targetYear += 1;
     date = birthdayDateInYear(b, targetYear);
   }
@@ -534,6 +571,7 @@ export function expandBirthdays(items: Birthday[], range: DateRange): CalEvent[]
       if (end > range.start && start < range.end) {
         out.push({
           key: `bday-party:${b.id}|${cel.date}`,
+          birthdayCelebration: true,
           birthdayId: b.id,
           sourceModuleId: 'birthdays',
           title: t('birthdays.celebrationEventTitle', { name: b.name }),

@@ -23,7 +23,9 @@ import {
   type WidgetInstance,
   type WidgetSize,
 } from '../lib/dashboard';
-import { sortBirthdaysUpcoming, useBirthdays } from '../lib/birthdays';
+import { requestBirthday, sortBirthdaysUpcoming, useBirthdays } from '../lib/birthdays';
+import { mealsSettingsStore, mealsStore, upcomingMeals } from '../lib/meals';
+import { requestMeal } from '../lib/mealsNav';
 import { fmt } from '../lib/dates';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { WIDGET_OWNER_MODULE, isAnyModuleEnabled, toMiniAppModuleId } from '../modules/registry';
@@ -465,6 +467,12 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       return;
     }
     const mod = widgetDef(w.type).module;
+    if (mod === 'meals') {
+      const now = new Date();
+      const first = upcomingMeals(mealsStore.get(), mealsSettingsStore.get(), now)[0];
+      requestMeal(first?.date ?? now, first?.slot);
+    }
+    if (w.type === 'birthdayPerson' && w.birthdayId) requestBirthday(w.birthdayId);
     if (mod === 'shopping') writeSessionTab('shopping', 'list');
     if (mod === 'todos') {
       writeSessionTab('todos', 'open');

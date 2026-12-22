@@ -1,62 +1,69 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
-import { useToday } from '../lib/clock';
+import { useMinute } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
 import {
   allRecipes,
+  applyDinners,
   collectIngredientsForDays,
+  collectMealPurchases,
   createRecipeFork,
+  dinnerSuggestions,
+  mealSlots,
   newRecipe,
   planKey,
-  resolveMealIngredientShoppingId,
+  prioritySlot,
+  updateMeal,
   useMeals,
+  type MealPurchase,
   type MealSlot,
+  type PlannedMeal,
 } from '../lib/meals';
-import { MEAL_TAGS, recipeTotalMin, type MealTag, type Recipe } from '../lib/mealsCatalog';
-import { onMealImportUrl } from '../lib/mealsNav';
+import { recipeTotalMin, type Recipe } from '../lib/mealsCatalog';
+import { clearMealRequest, onMealImportUrl, pendingMeal, type MealTarget } from '../lib/mealsNav';
 import { playSound } from '../lib/sounds';
-import { shoppingSinkSaved, addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
+import { useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
-import { MealSlotPicker } from './MealSlotPicker';
+import { MealShopping } from './MealShopping';
+import { filterRecipes, MealSlotPicker, RecipeSearch, type RecipeFilter } from './MealSlotPicker';
 import { RecipeDetailModal } from './RecipeDetailModal';
 import { RecipeEditor } from './RecipeEditor';
 import { RecipeImportDialog } from './RecipeImportDialog';
 import './meals.css';
 
 type MealsTab = 'week' | 'recipes';
-const CAROUSEL_ANIM_MS = 420;
-const WHEEL_THRESHOLD = 44;
-const WHEEL_COOLDOWN_MS = 320;
+type Notice = { message: string; error?: boolean; undo?: () => boolean };
 
 export function MealsModule() {
   const lang = useLanguage();
-  const { state, settings, upsertRecipe, removeRecipe, toggleFavorite, setPlannedMeal, fillWeekRandomly } = useMeals();
-  const { memberById } = useStore();
+  const { state, settings, upsertRecipe, removeRecipe, toggleFavorite } = useMeals();
+  const { memberById, settings: app } = useStore();
   const hasShopping = useHasShoppingSink();
-  const today = useToday();
-  const todayKey = dayKey(today);
-
-  const [tab, setTab] = useSessionTab<MealsTab>('meals', 'week');
-  const [weekOffset, setWeekOffset] = useState(0);
-  const [picking, setPicking] = useState<{ ymd: string; slot: MealSlot } | null>(null);
+  const now = useMinute();
+  const todayKey = dayKey(now);
+  const [target, setTarget] = useState<MealTarget | undefined>(pendingMeal);
+  const [tab, setTab] = useSessionTab<MealsTab>('meals', 'week', undefined, target ? 'week' : undefined);
+  const [picking, setPicking] = useState<{ date: Date; slot: MealSlot; key: string; current?: PlannedMeal } | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ recipe: Recipe; isNew: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ recipe: Recipe; source?: Recipe } | null>(null);
   const [importing, setImporting] = useState<{ url?: string; autoLoad?: boolean } | null>(null);
+  const [shopping, setShopping] = useState<{ items: MealPurchase[]; title: string } | null>(null);
+  const [suggestions, setSuggestions] = useState<ReturnType<typeof dinnerSuggestions> | null>(null);
   const [query, setQuery] = useState('');
-  const [tagFilter, setTagFilter] = useState<MealTag | 'all' | 'fav' | 'mine'>('all');
-  const [toast, setToast] = useState<string | null>(null);
-
+  const [filter, setFilter] = useState<RecipeFilter>('all');
+  const [notice, setNotice] = useState<Notice | null>(null);
+  useEffect(clearMealRequest, []);
   useEffect(() => {
-    if (!toast) return;
-    const id = window.setTimeout(() => setToast(null), 3400);
-    return () => window.clearTimeout(id);
-  }, [toast]);
-
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), notice.undo ? 8000 : 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   useEffect(
     () =>
       onMealImportUrl((url) => {
@@ -67,283 +74,88 @@ export function MealsModule() {
   );
 
   const recipes = useMemo(() => allRecipes(state, lang), [state, lang]);
-  const recipeById = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
-
-  const activeSlots = useMemo<MealSlot[]>(
-    () => (settings.showBreakfast ? ['breakfast', 'lunch', 'dinner'] : ['lunch', 'dinner']),
-    [settings.showBreakfast],
-  );
-
-  const weekStart = useMemo(() => addDays(startOfWeek(today, 1), weekOffset * 7), [today, weekOffset]);
-  const weekDays = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, i) => {
-        const date = addDays(weekStart, i);
-        return { date, ymd: dayKey(date), isToday: dayKey(date) === todayKey };
-      }),
-    [weekStart, todayKey],
-  );
-  const weekYmds = useMemo(() => weekDays.map((d) => d.ymd), [weekDays]);
-  const todayIdxInWeek = useMemo(() => weekDays.findIndex((d) => d.isToday), [weekDays]);
-  const defaultDayIdx = weekOffset === 0 && todayIdxInWeek >= 0 ? todayIdxInWeek : 0;
-
-  // Horizontal day carousel state & refs (matches Waste carousel's calm 60fps glide & wheel pacing)
-  const [activeDayIdx, setActiveDayIdx] = useState(defaultDayIdx);
-  const hcalRef = useRef<HTMLDivElement | null>(null);
-  const viewportRef = useRef<HTMLDivElement | null>(null);
-  const cardRefs = useRef<(HTMLElement | null)[]>([]);
-  const centerIdxRef = useRef(defaultDayIdx);
-  const animRafRef = useRef(0);
-  const paintFrameRef = useRef<() => void>(() => {});
-  const weekDaysRef = useRef(weekDays);
+  const byId = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
+  const filtered = useMemo(() => filterRecipes(recipes, query, filter), [recipes, query, filter]);
+  const slots = useMemo(() => mealSlots(settings), [settings]);
+  const selected = target?.date ?? now;
+  const selectedKey = dayKey(selected);
+  const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    weekDaysRef.current = weekDays;
-  }, [weekDays]);
+    if (tab === 'week') scroll.current?.scrollTo(0, 0);
+  }, [selectedKey, tab]);
+  const start = startOfWeek(selected, app.weekStartsOn);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const week = days.map(dayKey);
+  const ingredients = tab === 'week' && hasShopping ? collectIngredientsForDays(state, week, slots, lang) : [];
+  const dateLabel = (d: Date) => fmt(d, { day: 'numeric', month: 'short' });
+  const range = `${dateLabel(start)} – ${dateLabel(days[6])}`;
+  const priority =
+    target?.slot && slots.includes(target.slot)
+      ? target.slot
+      : selectedKey === todayKey
+        ? prioritySlot(now, settings)
+        : (slots.find((s) => state.plan[planKey(selectedKey, s)]) ?? slots[0]);
+  const focus = state.plan[planKey(selectedKey, priority)];
+  const focusRecipe = focus?.recipeId ? byId.get(focus.recipeId) : undefined;
+  const viewing = viewingId ? byId.get(viewingId) : undefined;
+  const edit = (r: Recipe) => setEditing({ recipe: r, source: state.recipes.find((item) => item.id === r.id) });
+  const fork = (r: Recipe) => setEditing({ recipe: createRecipeFork(r, t('meals.variantSuffix')) });
+  const shop = (r: Recipe) => setShopping({ title: r.name, items: collectMealPurchases(r.ingredients) });
+  const changed = () => setNotice({ message: t('meals.changed'), error: true });
 
-  const cancelCarouselAnim = useCallback(() => {
-    if (animRafRef.current) {
-      cancelAnimationFrame(animRafRef.current);
-      animRafRef.current = 0;
-    }
-    const track = hcalRef.current;
-    if (track && track.style.scrollSnapType === 'none') {
-      track.style.scrollSnapType = '';
-    }
-  }, []);
-
-  const centerCard = useCallback(
-    (idx: number, instant = false) => {
-      const track = hcalRef.current;
-      const card = cardRefs.current[idx];
-      if (!track || !card) return;
-      cancelCarouselAnim();
-      const targetLeft = Math.max(0, card.offsetLeft + card.offsetWidth / 2 - track.clientWidth / 2);
-      const reduced = instant || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const startLeft = track.scrollLeft;
-      const distance = targetLeft - startLeft;
-
-      if (reduced || Math.abs(distance) < 1) {
-        track.scrollLeft = targetLeft;
-        paintFrameRef.current();
-        centerIdxRef.current = idx;
-        setActiveDayIdx(idx);
-        return;
-      }
-
-      track.style.scrollSnapType = 'none';
-      const startTime = performance.now();
-      const step = (now: number) => {
-        const elapsed = now - startTime;
-        const p = Math.min(1, elapsed / CAROUSEL_ANIM_MS);
-        const eased = 1 - Math.pow(1 - p, 3);
-        track.scrollLeft = startLeft + distance * eased;
-        paintFrameRef.current();
-        if (p < 1) {
-          animRafRef.current = requestAnimationFrame(step);
-        } else {
-          animRafRef.current = 0;
-          track.scrollLeft = targetLeft;
-          track.style.scrollSnapType = '';
-          paintFrameRef.current();
-          centerIdxRef.current = idx;
-          setActiveDayIdx(idx);
-        }
-      };
-      animRafRef.current = requestAnimationFrame(step);
-    },
-    [cancelCarouselAnim],
-  );
-
-  const stepDay = useCallback(
-    (dir: -1 | 1) => {
-      const next = Math.max(0, Math.min(6, centerIdxRef.current + dir));
-      if (next === centerIdxRef.current) return;
-      centerCard(next);
+  function showMeal(date: Date, slot: MealSlot, highlight = false) {
+    const key = planKey(dayKey(date), slot);
+    const current = state.plan[key];
+    const recipe = current?.recipeId ? byId.get(current.recipeId) : undefined;
+    const cook = current?.cookMemberId ? memberById.get(current.cookMemberId) : undefined;
+    const pick = () => {
       haptic('tap');
-    },
-    [centerCard],
-  );
-
-  useEffect(() => {
-    if (tab !== 'week') return;
-    const track = hcalRef.current;
-    const viewport = viewportRef.current;
-    if (!track) return;
-
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    let centers: number[] = [];
-    let stepPx = 360;
-    let raf = 0;
-    let settleTimer: number | undefined;
-    let wheelAcc = 0;
-    let lastWheelStep = 0;
-
-    const measure = () => {
-      const n = weekDaysRef.current.length;
-      centers = new Array<number>(n);
-      for (let i = 0; i < n; i++) {
-        const el = cardRefs.current[i];
-        centers[i] = el ? el.offsetLeft + el.offsetWidth / 2 : 0;
-      }
-      if (n >= 2 && centers[1] > centers[0]) stepPx = centers[1] - centers[0];
-      else if (cardRefs.current[0]) stepPx = Math.max(280, cardRefs.current[0].offsetWidth + 16);
+      setPicking({ date, slot, key, current });
     };
-
-    const paintFrame = () => {
-      raf = 0;
-      const n = weekDaysRef.current.length;
-      if (n === 0) return;
-      if (centers.length !== n) measure();
-
-      const mid = track.scrollLeft + track.clientWidth / 2;
-      let best = 0;
-      let bestDist = Infinity;
-
-      for (let i = 0; i < n; i++) {
-        const el = cardRefs.current[i];
-        if (!el) continue;
-        const distPx = Math.abs(centers[i] - mid);
-        if (distPx < bestDist) {
-          bestDist = distPx;
-          best = i;
-        }
-        if (reducedMotion) {
-          el.style.transform = distPx < stepPx * 0.5 ? 'scale(1)' : 'scale(0.92)';
-          el.style.opacity = distPx < stepPx * 0.5 ? '1' : '0.72';
-        } else {
-          const d = Math.min(1.8, distPx / stepPx);
-          const near = Math.min(1, d);
-          const far = Math.max(0, d - 1);
-          const scale = 1 - 0.11 * near - 0.04 * far;
-          const opacity = 1 - 0.26 * near - 0.16 * far;
-          el.style.transform = `scale(${scale.toFixed(4)})`;
-          el.style.opacity = opacity.toFixed(3);
-        }
-      }
-
-      if (best !== centerIdxRef.current) {
-        const prevEl = cardRefs.current[centerIdxRef.current];
-        if (prevEl) prevEl.dataset.center = '0';
-        const nextEl = cardRefs.current[best];
-        if (nextEl) nextEl.dataset.center = '1';
-        centerIdxRef.current = best;
-        if (viewport) {
-          const dayColor = nextEl?.style.getPropertyValue('--day-c') || 'var(--accent)';
-          viewport.style.setProperty('--active-day-c', dayColor);
-        }
-      }
-    };
-    paintFrameRef.current = paintFrame;
-
-    const scheduleSettle = () => {
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(() => {
-        if (!animRafRef.current) {
-          setActiveDayIdx((prev) => (prev === centerIdxRef.current ? prev : centerIdxRef.current));
-        }
-      }, 110);
-    };
-
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(paintFrame);
-      scheduleSettle();
-    };
-
-    const onWheel = (ev: WheelEvent) => {
-      const delta = Math.abs(ev.deltaX) >= Math.abs(ev.deltaY) ? ev.deltaX : ev.deltaY;
-      if (Math.abs(delta) < 1) return;
-      ev.preventDefault();
-      const now = performance.now();
-      if (now - lastWheelStep < WHEEL_COOLDOWN_MS) return;
-      wheelAcc += delta;
-      if (Math.abs(wheelAcc) >= WHEEL_THRESHOLD) {
-        const dir: -1 | 1 = wheelAcc > 0 ? 1 : -1;
-        wheelAcc = 0;
-        lastWheelStep = now;
-        const next = Math.max(0, Math.min(weekDaysRef.current.length - 1, centerIdxRef.current + dir));
-        if (next !== centerIdxRef.current) centerCard(next);
-      }
-    };
-
-    const onPointerDown = () => cancelCarouselAnim();
-    const ro = new ResizeObserver(() => {
-      measure();
-      if (!raf) raf = requestAnimationFrame(paintFrame);
-    });
-    ro.observe(track);
-
-    track.addEventListener('scroll', onScroll, { passive: true });
-    track.addEventListener('wheel', onWheel, { passive: false });
-    track.addEventListener('pointerdown', onPointerDown, { passive: true });
-
-    const initRaf = requestAnimationFrame(() => {
-      measure();
-      centerCard(defaultDayIdx, true);
-    });
-
-    return () => {
-      cancelAnimationFrame(initRaf);
-      if (raf) cancelAnimationFrame(raf);
-      window.clearTimeout(settleTimer);
-      cancelCarouselAnim();
-      ro.disconnect();
-      track.removeEventListener('scroll', onScroll);
-      track.removeEventListener('wheel', onWheel);
-      track.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [tab, weekOffset, defaultDayIdx, centerCard, cancelCarouselAnim]);
-
-  const weekIngredients = useMemo(
-    () => collectIngredientsForDays(state, weekYmds, activeSlots, lang),
-    [state, weekYmds, activeSlots, lang],
-  );
-
-  const filteredRecipes = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return recipes
-      .filter((r) => {
-        if (tagFilter === 'fav' && !r.favorite) return false;
-        if (tagFilter === 'mine' && r.builtIn) return false;
-        if (tagFilter !== 'all' && tagFilter !== 'fav' && tagFilter !== 'mine' && !r.tags.includes(tagFilter)) return false;
-        if (!q) return true;
-        return r.name.toLowerCase().includes(q) || r.ingredients.some((i) => i.name.toLowerCase().includes(q));
-      })
-      .sort(
-        (a, b) =>
-          Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)) ||
-          Number(!a.builtIn) - Number(!b.builtIn) ||
-          a.name.localeCompare(b.name),
-      );
-  }, [recipes, query, tagFilter]);
-
-  const sendRecipeToShopping = async (rec: Recipe) => {
-    let added = 0;
-    for (const ing of rec.ingredients) {
-      if (addToShoppingSink(resolveMealIngredientShoppingId(ing.name), 1)) added += 1;
-    }
-    if (added > 0 && (await shoppingSinkSaved())) {
-      playSound('shopPop');
-      haptic('tap');
-      setToast(t('meals.addedToShopping', { n: added }));
-    }
-  };
-
-  const sendWeekToShopping = async () => {
-    let added = 0;
-    for (const ing of weekIngredients) {
-      if (addToShoppingSink(ing.id, 1)) added += 1;
-    }
-    if (added > 0 && (await shoppingSinkSaved())) {
-      playSound('shopPop');
-      haptic('tap');
-      setToast(t('meals.addedToShopping', { n: added }));
-    }
-  };
-
-  const forkAndEdit = (source: Recipe) => {
-    haptic('tap');
-    setEditing({ recipe: createRecipeFork(source, t('meals.variantSuffix')), isNew: true });
-  };
+    return (
+      <article key={key} className={`meal-panel ${highlight ? 'priority' : ''}`}>
+        <div className="meal-plan-row">
+          <b>{t(`meals.slots.${slot}`)}</b>
+          {cook && (
+            <span className="meal-cook-tag">
+              <Avatar member={cook} size={22} ring={false} />
+              {cook.name}
+            </span>
+          )}
+        </div>
+        {current ? (
+          <>
+            <button className="meal-dish" onClick={recipe ? () => setViewingId(recipe.id) : pick}>
+              <span aria-hidden>{recipe?.emoji ?? '🍽️'}</span>
+              <span>
+                <strong>{recipe?.name ?? current.customTitle ?? t('meals.missingRecipe')}</strong>
+                {recipe && (
+                  <small>
+                    {t('meals.minutesVal', { n: recipeTotalMin(recipe) })} · {recipe.servings} {t('meals.servingsLabel')}
+                  </small>
+                )}
+              </span>
+            </button>
+            {current.notes && <small>{current.notes}</small>}
+            <div className="meal-plan-row">
+              <button className="btn" onClick={pick}>
+                {t('common.edit')}
+              </button>
+              {recipe && (
+                <button className={`btn ${highlight ? 'primary' : ''}`} onClick={() => setViewingId(recipe.id)}>
+                  {t('meals.openRecipe')}
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <button className="btn" onClick={pick}>
+            + {t('meals.pickMeal')}
+          </button>
+        )}
+      </article>
+    );
+  }
 
   return (
     <div className="meal-mod">
@@ -358,354 +170,204 @@ export function MealsModule() {
         secondary={
           tab === 'week' ? (
             <button
-              type="button"
               className="btn"
               onClick={() => {
-                fillWeekRandomly(weekYmds, 'dinner');
-                playSound('eventSaved');
-                haptic('tap');
-                setToast(t('meals.weekFilledToast'));
+                const options = dinnerSuggestions(state, days, now);
+                if (options.length) setSuggestions(options);
+                else setNotice({ message: t('meals.noDinners') });
               }}
             >
               🎲 {t('meals.fillWeekBtn')}
             </button>
           ) : (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                haptic('tap');
-                setImporting({});
-              }}
-            >
+            <button className="btn" onClick={() => setImporting({})}>
               🔗 {t('meals.importUrlBtn')}
             </button>
           )
         }
         primary={
-          tab === 'week'
-            ? hasShopping && weekIngredients.length > 0
+          tab === 'recipes'
+            ? { label: t('meals.addRecipeBtn'), icon: 'wappPlus', onClick: () => setEditing({ recipe: newRecipe() }) }
+            : ingredients.length
               ? {
-                  label: t('meals.shopWeekBtn', { n: weekIngredients.length }),
+                  label: t('meals.shopWeekBtn', { n: ingredients.length }),
                   icon: 'shopping',
-                  onClick: sendWeekToShopping,
+                  onClick: () => setShopping({ items: ingredients, title: range }),
                 }
               : null
-            : {
-                label: t('meals.addRecipeBtn'),
-                icon: 'wappPlus',
-                onClick: () => {
-                  haptic('tap');
-                  setEditing({ recipe: newRecipe(), isNew: true });
-                },
-              }
         }
       />
-
-      {toast && (
-        <OverlayToast tone="ok" onClose={() => setToast(null)}>
-          {toast}
+      {notice && (
+        <OverlayToast
+          tone={notice.error ? 'warn' : notice.undo ? 'ok' : 'info'}
+          onClose={() => setNotice(null)}
+          action={
+            notice.undo && (
+              <button
+                className="btn"
+                onClick={() => {
+                  if (notice.undo?.()) setNotice(null);
+                  else changed();
+                }}
+              >
+                {t('common.undo')}
+              </button>
+            )
+          }
+        >
+          {notice.message}
         </OverlayToast>
       )}
-
-      <div className={`meal-scroll ${tab === 'week' ? 'is-hcal' : ''}`}>
-        {tab === 'week' && (
-          <div className="meal-hcal-stage">
-            <div className="meal-hcal-bar">
-              <div className="meal-week-nav">
-                <button type="button" className="icon-btn" aria-label={t('common.back')} onClick={() => setWeekOffset((n) => n - 1)}>
-                  ‹
+      <div className="meal-scroll" ref={scroll} key={tab}>
+        {tab === 'week' ? (
+          <>
+            <div className="meal-week-nav">
+              <button className="icon-btn" aria-label={t('meals.previousWeek')} onClick={() => setTarget({ date: addDays(selected, -7) })}>
+                ‹
+              </button>
+              <strong>{range}</strong>
+              <button className="icon-btn" aria-label={t('meals.nextWeek')} onClick={() => setTarget({ date: addDays(selected, 7) })}>
+                ›
+              </button>
+              {target && (
+                <button className="btn" onClick={() => setTarget(undefined)}>
+                  {t('common.today')}
                 </button>
-                <h3>
-                  {fmt(weekDays[0].date, { day: 'numeric', month: 'short' })} – {fmt(weekDays[6].date, { day: 'numeric', month: 'short' })}
-                </h3>
-                <button type="button" className="icon-btn" aria-label={t('common.forward')} onClick={() => setWeekOffset((n) => n + 1)}>
-                  ›
-                </button>
-                {(weekOffset !== 0 || (todayIdxInWeek >= 0 && activeDayIdx !== todayIdxInWeek)) && (
-                  <button
-                    type="button"
-                    className="btn small"
-                    onClick={() => {
-                      if (weekOffset !== 0) {
-                        setWeekOffset(0);
-                      } else if (todayIdxInWeek >= 0) {
-                        centerCard(todayIdxInWeek);
-                        haptic('tap');
-                      }
-                    }}
-                  >
-                    {t('common.today')}
-                  </button>
-                )}
-              </div>
-
-              <div className="meal-hcal-nav">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={t('common.back')}
-                  disabled={activeDayIdx <= 0}
-                  onClick={() => stepDay(-1)}
-                >
-                  ‹
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={t('common.forward')}
-                  disabled={activeDayIdx >= weekDays.length - 1}
-                  onClick={() => stepDay(1)}
-                >
-                  ›
-                </button>
-              </div>
+              )}
             </div>
-
-            <div ref={viewportRef} className="meal-hcal-viewport">
-              <div className="meal-hcal-reticle" aria-hidden>
-                <span className="meal-hcal-pointer meal-hcal-pointer-top" />
-                <span className="meal-hcal-pointer meal-hcal-pointer-bot" />
-              </div>
-
-              <div className="meal-hcal-track" ref={hcalRef}>
-                {weekDays.map((day, idx) => {
-                  const isCenter = idx === activeDayIdx;
-                  const firstPlanned = activeSlots
-                    .map((slot) => state.plan[planKey(day.ymd, slot)])
-                    .find((p) => p?.recipeId || p?.customTitle);
-                  const firstRec = firstPlanned?.recipeId ? recipeById.get(firstPlanned.recipeId) : undefined;
-                  const dayColor = firstRec?.color ?? 'var(--accent)';
-
+            <div className="meal-days">
+              {days.map((date, i) => {
+                const key = week[i];
+                return (
+                  <button
+                    key={key}
+                    aria-pressed={key === selectedKey}
+                    aria-current={key === todayKey ? 'date' : undefined}
+                    aria-label={`${fmt(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${slots.map((s) => `${t(`meals.slots.${s}`)}: ${t(state.plan[planKey(key, s)] ? 'meals.planned' : 'meals.free')}`).join(', ')}`}
+                    onClick={() => setTarget(key === todayKey ? undefined : { date })}
+                  >
+                    {fmt(date, { weekday: 'short' })}
+                    <strong>{date.getDate()}</strong>
+                    <small aria-hidden>{slots.map((s) => (state.plan[planKey(key, s)] ? '●' : '○')).join('')}</small>
+                  </button>
+                );
+              })}
+            </div>
+            <small className="meal-legend">
+              ● {t('meals.planned')} · ○ {t('meals.free')} · {slots.map((s) => t(`meals.slots.${s}`)).join(' / ')}
+            </small>
+            <div className="meal-columns">
+              <section>
+                <h3>
+                  {selectedKey === todayKey ? `${t('common.today')} · ` : ''}
+                  {fmt(selected, { weekday: 'long', day: 'numeric', month: 'short' })}
+                </h3>
+                {showMeal(selected, priority, true)}
+                {slots.filter((s) => s !== priority).map((s) => showMeal(selected, s))}
+              </section>
+              <section>
+                <h3>{t('meals.nextDays')}</h3>
+                {[1, 2].map((i) => {
+                  const date = addDays(selected, i);
                   return (
-                    <section
-                      key={day.ymd}
-                      ref={(el) => {
-                        cardRefs.current[idx] = el;
-                      }}
-                      data-center={isCenter ? '1' : '0'}
-                      className={`meal-hcal-card ${day.isToday ? 'today' : ''}`}
-                      style={{ '--day-c': dayColor } as CSSProperties}
-                      onClick={() => {
-                        if (idx !== centerIdxRef.current) {
-                          centerCard(idx);
-                          haptic('tap');
-                        }
-                      }}
-                    >
-                      <span className="meal-hcal-aura" aria-hidden />
-                      <header className="meal-hcal-head">
-                        <div className="meal-hcal-date-row">
-                          <span className="meal-hcal-day-num">{day.date.getDate()}.</span>
-                          <div className="meal-hcal-date-copy">
-                            <span className="meal-hcal-wd">{fmt(day.date, { weekday: 'long' })}</span>
-                            <span className="muted small">{fmt(day.date, { month: 'long', year: 'numeric' })}</span>
-                          </div>
-                        </div>
-                        {day.isToday && <span className="meal-today-badge">{t('common.today')}</span>}
-                      </header>
-
-                      <div className="meal-hcal-slots">
-                        {activeSlots.map((slot) => {
-                          const planned = state.plan[planKey(day.ymd, slot)];
-                          const rec = planned?.recipeId ? recipeById.get(planned.recipeId) : undefined;
-                          const cook = planned?.cookMemberId ? memberById.get(planned.cookMemberId) : undefined;
-                          const title = rec?.name ?? planned?.customTitle;
-
-                          if (!title) {
-                            return (
-                              <button
-                                key={slot}
-                                type="button"
-                                className="meal-hcal-slot-empty"
-                                onClick={(ev) => {
-                                  if (idx !== centerIdxRef.current) return;
-                                  ev.stopPropagation();
-                                  haptic('tap');
-                                  setPicking({ ymd: day.ymd, slot });
-                                }}
-                              >
-                                <span className="meal-slot-kicker">{t(`meals.slots.${slot}`)}</span>
-                                <span className="meal-hcal-empty-cta">+ {t('meals.pickMeal')}</span>
-                              </button>
-                            );
-                          }
-
-                          return (
-                            <div
-                              key={slot}
-                              className="meal-hcal-slot filled"
-                              style={{ '--mc': rec?.color ?? cook?.color ?? 'var(--accent)' } as CSSProperties}
-                            >
-                              <button
-                                type="button"
-                                className="meal-hcal-slot-tap"
-                                onClick={(ev) => {
-                                  if (idx !== centerIdxRef.current) return;
-                                  ev.stopPropagation();
-                                  haptic('tap');
-                                  setPicking({ ymd: day.ymd, slot });
-                                }}
-                              >
-                                <span className="meal-hcal-orb" aria-hidden>
-                                  {rec?.emoji ?? '🍽️'}
-                                </span>
-                                <div className="meal-hcal-slot-text">
-                                  <span className="meal-slot-kicker">{t(`meals.slots.${slot}`)}</span>
-                                  <strong className="meal-hcal-slot-name">{title}</strong>
-                                  <div className="meal-slot-meta">
-                                    {rec && <span className="muted small">⏱ {recipeTotalMin(rec)} min</span>}
-                                    {cook && (
-                                      <span className="meal-cook-tag">
-                                        <Avatar member={cook} size={18} ring={false} />
-                                        {cook.name}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </button>
-
-                              <div className="meal-hcal-slot-acts">
-                                {rec && (
-                                  <button
-                                    type="button"
-                                    className="meal-hcal-slot-act"
-                                    title={t('meals.openRecipe')}
-                                    aria-label={t('meals.openRecipe')}
-                                    onClick={(ev) => {
-                                      if (idx !== centerIdxRef.current) return;
-                                      ev.stopPropagation();
-                                      haptic('tap');
-                                      setViewingId(rec.id);
-                                    }}
-                                  >
-                                    📖
-                                  </button>
-                                )}
-                                {rec && hasShopping && (
-                                  <button
-                                    type="button"
-                                    className="meal-hcal-slot-act"
-                                    title={t('meals.shopRecipeHint')}
-                                    aria-label={t('meals.shopRecipeHint')}
-                                    onClick={(ev) => {
-                                      if (idx !== centerIdxRef.current) return;
-                                      ev.stopPropagation();
-                                      sendRecipeToShopping(rec);
-                                    }}
-                                  >
-                                    🛒
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
+                    <article className="meal-panel" key={dayKey(date)}>
+                      <strong>{fmt(date, { weekday: 'long', day: 'numeric', month: 'short' })}</strong>
+                      {slots.map((slot) => {
+                        const key = planKey(dayKey(date), slot);
+                        const current = state.plan[key];
+                        const recipe = current?.recipeId ? byId.get(current.recipeId) : undefined;
+                        return (
+                          <button
+                            key={slot}
+                            className="meal-follow"
+                            onClick={() => (current ? setTarget({ date, slot }) : setPicking({ date, slot, key }))}
+                          >
+                            <small>{t(`meals.slots.${slot}`)}</small>
+                            {current
+                              ? `${recipe?.emoji ?? '🍽️'} ${recipe?.name ?? current.customTitle ?? t('meals.missingRecipe')}`
+                              : `+ ${t('meals.pickMeal')}`}
+                          </button>
+                        );
+                      })}
+                    </article>
                   );
                 })}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {tab === 'recipes' && (
-          <div className="meal-repo">
-            <div className="meal-repo-bar">
-              <input
-                type="search"
-                className="meal-search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('meals.searchPlaceholder')}
-              />
-              <div className="meal-tag-row">
-                <button type="button" className={`chip small ${tagFilter === 'all' ? 'on' : ''}`} onClick={() => setTagFilter('all')}>
-                  {t('common.all')}
-                </button>
-                <button type="button" className={`chip small ${tagFilter === 'fav' ? 'on' : ''}`} onClick={() => setTagFilter('fav')}>
-                  ❤️ {t('meals.favorites')}
-                </button>
-                <button type="button" className={`chip small ${tagFilter === 'mine' ? 'on' : ''}`} onClick={() => setTagFilter('mine')}>
-                  ✨ {t('meals.myRecipes')}
-                </button>
-                {MEAL_TAGS.map((tg) => (
-                  <button key={tg} type="button" className={`chip small ${tagFilter === tg ? 'on' : ''}`} onClick={() => setTagFilter(tg)}>
-                    {t(`meals.tags.${tg}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="meal-recipe-grid">
-              {filteredRecipes.map((rec) => (
-                <article
-                  key={rec.id}
-                  className="meal-rec-card meal-rec-card--clickable"
-                  style={{ '--mc': rec.color } as CSSProperties}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    haptic('tap');
-                    setViewingId(rec.id);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setViewingId(rec.id);
-                    }
-                  }}
-                >
-                  <div className="meal-rec-head">
-                    <span className="meal-rec-orb" aria-hidden>
-                      {rec.emoji}
-                    </span>
-                    <div className="meal-rec-title">
-                      <strong>{rec.name}</strong>
-                      <div className="meal-rec-badges">
-                        <span className="meal-badge">⏱ {recipeTotalMin(rec)} min</span>
-                        <span className="meal-badge">🍽️ {rec.servings}</span>
-                        {rec.forkedFromName && <span className="meal-badge fork">⑂ {t('meals.variantBadge')}</span>}
+              </section>
+              {focusRecipe && (
+                <section className="meal-cooking">
+                  <h3>{t('meals.recipeOverview')}</h3>
+                  <article className="meal-panel">
+                    <strong>
+                      {focusRecipe.emoji} {focusRecipe.name}
+                    </strong>
+                    <small>
+                      {t('meals.prepTime')} · {t('meals.minutesVal', { n: focusRecipe.prepMin })}
+                      {!!focusRecipe.cookMin && ` · ${t('meals.cookTime')} · ${t('meals.minutesVal', { n: focusRecipe.cookMin })}`}
+                    </small>
+                    {focusRecipe.ingredients.map((ing, i) => (
+                      <div className="meal-plan-row" key={i}>
+                        {ing.name}
+                        <b>{ing.amount}</b>
                       </div>
-                    </div>
+                    ))}
+                    {hasShopping && focusRecipe.ingredients.length > 0 && (
+                      <button className="btn" onClick={() => shop(focusRecipe)}>
+                        {t('meals.shopRecipeHint')}
+                      </button>
+                    )}
+                  </article>
+                </section>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="meal-repo">
+            <RecipeSearch {...{ query, setQuery, filter, setFilter }} />
+            {!filtered.length && <p role="status">{t('meals.noMatches')}</p>}
+            <div className="meal-recipe-grid">
+              {filtered.map((r) => (
+                <article className="meal-rec-card" key={r.id} style={{ '--mc': r.color } as CSSProperties}>
+                  <div className="meal-rec-head">
+                    <button className="meal-dish" onClick={() => setViewingId(r.id)}>
+                      <span className="meal-rec-orb" aria-hidden>
+                        {r.emoji}
+                      </span>
+                      <span>
+                        <strong>{r.name}</strong>
+                        <small>
+                          {t('meals.minutesVal', { n: recipeTotalMin(r) })} · {r.servings} {t('meals.servingsLabel')}
+                          {r.forkedFromName && ` · ${t('meals.variantBadge')}`}
+                        </small>
+                      </span>
+                    </button>
                     <button
-                      type="button"
-                      className={`meal-fav-btn ${rec.favorite ? 'on' : ''}`}
-                      aria-label={t('meals.favorites')}
-                      aria-pressed={Boolean(rec.favorite)}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleFavorite(rec.id);
-                        haptic('tap');
-                      }}
+                      className={`meal-fav-btn ${r.favorite ? 'on' : ''}`}
+                      aria-label={`${t('meals.favorites')}: ${r.name}`}
+                      aria-pressed={!!r.favorite}
+                      onClick={() => toggleFavorite(r.id)}
                     >
-                      {rec.favorite ? '❤️' : '🤍'}
+                      {r.favorite ? '❤️' : '🤍'}
                     </button>
                   </div>
-
-                  {rec.ingredients.length > 0 && (
-                    <div className="meal-rec-ings">
-                      {rec.ingredients.slice(0, 6).map((ing, idx) => (
-                        <span key={`${ing.name}-${idx}`} className="meal-rec-ing">
-                          {ing.name}
-                        </span>
-                      ))}
-                      {rec.ingredients.length > 6 && <span className="meal-rec-ing muted">+{rec.ingredients.length - 6}</span>}
-                    </div>
-                  )}
-
-                  <div className="meal-rec-foot" onClick={(e) => e.stopPropagation()}>
-                    {hasShopping && rec.ingredients.length > 0 && (
-                      <button type="button" className="btn small" onClick={() => sendRecipeToShopping(rec)}>
+                  <div className="meal-rec-ings">
+                    {r.ingredients.slice(0, 6).map((ing, i) => (
+                      <span key={i} className="meal-rec-ing">
+                        {ing.name}
+                      </span>
+                    ))}
+                    {r.ingredients.length > 6 && <span className="meal-rec-ing">+{r.ingredients.length - 6}</span>}
+                  </div>
+                  <div className="meal-rec-foot">
+                    {hasShopping && r.ingredients.length > 0 && (
+                      <button className="btn small" onClick={() => shop(r)}>
                         🛒 {t('meals.shopShort')}
                       </button>
                     )}
-                    <button type="button" className="btn small" onClick={() => forkAndEdit(rec)}>
+                    <button className="btn small" onClick={() => fork(r)}>
                       ⑂ {t('meals.forkBtn')}
                     </button>
-                    {!rec.builtIn && (
-                      <button type="button" className="btn small" onClick={() => setEditing({ recipe: rec, isNew: false })}>
+                    {!r.builtIn && (
+                      <button className="btn small" onClick={() => edit(r)}>
                         {t('common.edit')}
                       </button>
                     )}
@@ -716,83 +378,119 @@ export function MealsModule() {
           </div>
         )}
       </div>
-
+      {suggestions && (
+        <Modal label={t('meals.fillWeekBtn')} onClose={() => setSuggestions(null)}>
+          <div className="modal meal-picker">
+            <div className="meal-picker-head">
+              <h2>{t('meals.fillWeekBtn')}</h2>
+            </div>
+            <div className="meal-pick-scroll">
+              {suggestions.map(({ date, key, recipe }) => (
+                <div className="meal-purchase" key={key}>
+                  <b>{dateLabel(date)}</b>
+                  {state.plan[key] || dayKey(date) < todayKey || !byId.has(recipe.id) ? t('meals.changed') : recipe.name}
+                </div>
+              ))}
+            </div>
+            <div className="meal-picker-foot">
+              <button className="btn" onClick={() => setSuggestions(null)}>
+                {t('common.cancel')}
+              </button>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  const { count, undo } = applyDinners(suggestions, new Date());
+                  setSuggestions(null);
+                  if (count) {
+                    playSound('eventSaved');
+                    setNotice({ message: t('meals.weekFilledToast', { n: count }), undo });
+                  } else changed();
+                }}
+              >
+                {t('common.save')}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {picking && (
         <MealSlotPicker
-          ymd={picking.ymd}
-          initialSlot={picking.slot}
-          plan={state.plan}
-          slots={activeSlots}
+          {...picking}
           recipes={recipes}
-          onPick={(slot, meal) => {
-            setPlannedMeal(picking.ymd, slot, meal);
-            playSound('eventSaved');
-            haptic('tap');
-            setPicking(null);
-          }}
-          onClear={(slot) => {
-            setPlannedMeal(picking.ymd, slot, null);
-            playSound('shopPop');
-            setPicking(null);
-          }}
+          stale={picking.current !== state.plan[picking.key] || !slots.includes(picking.slot)}
           onClose={() => setPicking(null)}
+          onSave={(meal) => {
+            const { key, current } = picking;
+            setPicking(null);
+            if (!updateMeal(key, current, meal)) {
+              changed();
+              return;
+            }
+            playSound(meal ? 'eventSaved' : 'shopPop');
+            setNotice({ message: t(meal ? 'meals.saved' : 'meals.removed'), undo: () => updateMeal(key, meal, current) });
+          }}
         />
       )}
-
-      {viewingId && recipeById.get(viewingId) && (
+      {viewing && (
         <RecipeDetailModal
-          recipe={recipeById.get(viewingId)!}
+          key={viewing.id}
+          recipe={viewing}
           hasShopping={hasShopping}
-          onToggleFavorite={() => toggleFavorite(viewingId)}
-          onShop={() => sendRecipeToShopping(recipeById.get(viewingId)!)}
+          onToggleFavorite={() => toggleFavorite(viewing.id)}
           onFork={() => {
-            const rec = recipeById.get(viewingId)!;
             setViewingId(null);
-            forkAndEdit(rec);
+            fork(viewing);
           }}
           onEdit={
-            recipeById.get(viewingId)!.builtIn
+            viewing.builtIn
               ? undefined
               : () => {
-                  const rec = recipeById.get(viewingId)!;
                   setViewingId(null);
-                  setEditing({ recipe: rec, isNew: false });
+                  edit(viewing);
                 }
           }
           onClose={() => setViewingId(null)}
         />
       )}
-
+      {shopping && (
+        <MealShopping
+          {...shopping}
+          onClose={() => setShopping(null)}
+          onResult={(message, error) => {
+            setShopping(null);
+            setNotice({ message, error });
+          }}
+        />
+      )}
       {importing && (
         <RecipeImportDialog
+          {...importing}
           initialUrl={importing.url}
-          autoLoad={importing.autoLoad}
           onImported={(recipe) => {
             setImporting(null);
-            setEditing({ recipe, isNew: true });
-            haptic('tap');
+            setEditing({ recipe });
           }}
           onClose={() => setImporting(null)}
         />
       )}
-
       {editing && (
         <RecipeEditor
           initial={editing.recipe}
-          isNew={editing.isNew}
-          onSave={(r) => {
-            upsertRecipe(r);
+          isNew={!editing.source}
+          stale={!!editing.source && !state.recipes.includes(editing.source)}
+          uses={Object.values(state.plan).filter((p) => p.recipeId === editing.recipe.id).length}
+          onSave={(recipe) => {
+            upsertRecipe(recipe);
             playSound('eventSaved');
-            haptic('tap');
             setEditing(null);
           }}
           onDelete={
-            editing.isNew
-              ? undefined
-              : () => {
+            editing.source
+              ? () => {
                   removeRecipe(editing.recipe.id);
                   setEditing(null);
                 }
+              : undefined
           }
           onClose={() => setEditing(null)}
         />

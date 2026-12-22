@@ -2871,12 +2871,38 @@
     border-left: 0;
   }
   .dw-bday.today .dw-cd-num {
-    color: var(--bday, #ec4899);
+    color: var(--accent);
+  }
+  .dw-bday .dw-head-title,
+  .dw-bday .dw-cd-label {
+    overflow-wrap: anywhere;
+  }
+  .dw-bday .dw-cd-label {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .dw-bday-first {
+    padding: 0 12px 5px;
+    color: var(--accent);
+    font-size: 0.9rem;
   }
   .dw-bday-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-auto-rows: 3rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin: 0 10px 8px;
+    overflow: hidden;
+  }
+  .dw-bday-list.compact {
+    grid-auto-rows: 1.7rem;
+  }
+  .dw-bday-list.compact .dw-bday-row {
+    padding: 0 6px;
   }
   .dw-bday-row {
     display: flex;
@@ -2889,13 +2915,41 @@
     min-width: 0;
   }
   .dw-bday-row.today {
-    background: color-mix(in srgb, var(--bday, #ec4899) 14%, var(--surface-2));
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
   }
   .dw-bday-row-main {
+    flex: 1;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 1px 4px;
+  }
+  .dw-bday-list:not(.compact) .dw-bday-badge {
+    grid-area: 2/2/3/4;
+    justify-self: end;
+    padding: 0 4px;
+  }
+  .dw-bday-list:not(.compact) small {
+    grid-area: 1/2/2/4;
+    justify-self: end;
+  }
+  .dw-bday-row-sub {
+    grid-row: 2;
+  }
+  .dw-bday-list:not(.compact) .dw-bday-row-main:not(:has(.dw-bday-badge)) .dw-bday-row-sub {
+    grid-column: 1/-1;
+  }
+  .dw-bday.t .dw-bday-list {
+    grid-auto-rows: 3.9rem;
+  }
+  .dw-bday.t .dw-bday-row-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.12;
   }
   .dw-bday-row-name {
     font-size: 0.84rem;
@@ -2921,13 +2975,8 @@
     border: 1px solid var(--line);
   }
   .dw-bday-badge.soon {
-    color: var(--bday, #ec4899);
-    border-color: color-mix(in srgb, var(--bday, #ec4899) 35%, var(--line));
-  }
-  .dw-bday-badge.today {
-    background: var(--bday, #ec4899);
-    border-color: var(--bday, #ec4899);
-    color: #fff;
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
   }
   .dw-bday-person-date {
     font-size: 0.84rem;
@@ -3267,24 +3316,9 @@
     height: 100%;
     min-height: 0;
   }
-  .w-meal-s {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    padding: 2px 14px 12px;
-    text-align: center;
-  }
   .w-meal-emoji {
-    font-size: 2.1rem;
+    font-size: 1.3rem;
     line-height: 1;
-  }
-  .w-meal-s strong {
-    font-size: 0.9rem;
-    line-height: 1.15;
   }
   .w-meal-list {
     display: flex;
@@ -3296,6 +3330,12 @@
     overflow: hidden;
   }
   .w-meal-row {
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    flex: none;
+    min-height: 44px;
+    height: 60px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -3313,12 +3353,62 @@
   .w-meal-row-main strong {
     font-size: 0.85rem;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
   }
   .w-meal-row-main span {
     font-size: 0.72rem;
     color: var(--muted);
+  }
+  .w-meal:not(.s) .compact .w-meal-row {
+    height: 44px;
+    padding-block: 2px;
+  }
+  .w-meal:not(.s) .compact strong {
+    -webkit-line-clamp: 1;
+  }
+  .w-meal-s {
+    padding: 0 9px 9px;
+  }
+  .w-meal.s .w-meal-row {
+    height: 100%;
+    flex-direction: column;
+    text-align: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 3px;
+  }
+  .w-meal.s .w-meal-row-main {
+    flex: none;
+    max-width: 100%;
+    gap: 3px;
+  }
+  .w-meal-cook {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 0.74rem;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .w-meal.s .compact .w-meal-emoji {
+    display: none;
+  }
+  .w-meal .dw-empty {
+    padding: 0;
+    font-size: 0.8rem;
+  }
+  @container dw (max-height:145px) {
+    .w-meal.s .w-meal-cook {
+      display: none;
+    }
+    .w-meal {
+      gap: 0;
+    }
   }
 
   /* ---- Waste Widget ---- */

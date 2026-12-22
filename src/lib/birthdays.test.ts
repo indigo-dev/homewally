@@ -7,6 +7,8 @@ import {
   birthdaySettingsStore,
   birthdays,
   birthdaysInYearByDay,
+  changeGiftWithUndo,
+  upcomingCelebration,
   cycleGiftStatus,
   defaultBirthdayFeature,
   expandBirthdays,
@@ -26,6 +28,40 @@ describe('birthdays Mini-App logic', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', fakeStorage());
     birthdays.set([]);
+  });
+
+  it('keeps the selected occurrence separate from the next birthday and the one-off party', () => {
+    const b = {
+      id: 'b',
+      name: 'Ben',
+      year: 2000,
+      month: 2,
+      day: 29,
+      createdAt: 1,
+      celebration: { date: '2026-02-27', showInCalendar: true },
+    };
+    const today = new Date(2026, 1, 28);
+    expect(nextBirthdayInfo(b, today)).toMatchObject({ age: 26, isToday: true });
+    expect(nextBirthdayInfo(b, today, 2024)).toMatchObject({ date: new Date(2024, 1, 29), age: 24, isToday: false });
+    expect(nextBirthdayInfo(b, today, 2027)).toMatchObject({ date: new Date(2027, 1, 28), age: 27, isToday: false });
+    expect(upcomingCelebration(b, today)).toBeUndefined();
+    expect(upcomingCelebration(b, new Date(2026, 1, 27, 12))).toEqual(b.celebration);
+    const events = expandBirthdays([b], { start: new Date(2026, 1, 27), end: new Date(2026, 2, 1) });
+    expect(events.filter((e) => e.birthdayCelebration)).toMatchObject([{ birthdayId: 'b', allDay: true, start: new Date(2026, 1, 27) }]);
+  });
+
+  it.each([undefined, 2026])('restores a complete gift without undoing newer edits (archive: %s)', (year) => {
+    const gift = { id: 'g', title: 'Kurs', status: 'wrapped' as const, price: '45 €', note: 'Sa' };
+    const original = { id: 'b', name: 'Anna', month: 12, day: 22, createdAt: 1, gifts: [gift], pastGifts: [{ title: 'Kurs', year: 2026 }] };
+    birthdays.set([original]);
+    const undo = changeGiftWithUndo(original, 'g', year);
+    expect(birthdays.get()[0].gifts).toBeUndefined();
+    addGiftIdea('b', 'Buch');
+    expect(undo?.()).toBe(true);
+    expect(birthdays.get()[0].gifts).toMatchObject([gift, { title: 'Buch' }]);
+    expect(birthdays.get()[0].pastGifts).toEqual(original.pastGifts);
+    expect(undo?.()).toBe(false);
+    expect(changeGiftWithUndo(original, 'g', year)).toBeUndefined();
   });
 
   it('expands yearly birthdays and clamps Feb 29 in non-leap years', () => {

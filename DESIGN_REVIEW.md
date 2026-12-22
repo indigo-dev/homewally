@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Zuletzt nachgeprüft: [07 · Kalender](#nachprüfung-kalender)** · Lokale Änderungen auf `main` · Basis `2a953a8` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Zuletzt geprüft: [09 · Essen](#nachprüfung-essen) · Als Nächstes: 10 · Putzplan** · Lokale Änderungen auf `main` · Basis `2a953a8` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · Zehn Bereiche sind umgesetzt und im Browser nachgeprüft, 18 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · Zwölf von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 16 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -24,6 +24,8 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **05 · [Timer](#nachprüfung-timer).** Variante B und Widgets umgesetzt. Ablauf, Platzgrenze, Startoptionen, Bedienung und Verlauf nachgeprüft. Zusammen mit den beiden Absicherungen für Medikamente in `2a953a8`.
 - [x] **06 · [Einkauf](#nachprüfung-einkauf).** E1–E5 und Widgetvariante B lokal umgesetzt und im Browser nachgeprüft. Rollenwechsel mit lokalem Adapter simuliert.
 - [x] **07 · [Kalender](#nachprüfung-kalender).** K1–K6 und Variante A einschließlich „Termine“ und „Familie heute“ lokal umgesetzt und im Browser nachgeprüft.
+- [x] **08 · [Geburtstage](#nachprüfung-geburtstage).** G1–G6 und Variante A mit gemeinsamem Tageskopf, Jahresausblick und beiden Widgettypen lokal umgesetzt und im Browser nachgeprüft.
+- [x] **09 · [Essen](#nachprüfung-essen).** ES1–ES6 und Variante A mit Tagesfokus, Wochenleiste, Rezeptbuch, Einkaufsvorschau und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 
 ### Nachprüfung der Integrationen
 
@@ -47,6 +49,8 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 - **Android-Erinnerungen.** [Die Planung](src/lib/localNotifications.ts) verwendet den dauerhaften Teilnehmerkreis über [visibleMedications](src/lib/meds.ts), nicht die aktuelle Ansicht. [Die App](src/App.tsx) plant auch bei Änderung des Kreises neu. Den Wechsel vom ganzen Haushalt zu einer Person mit Testdaten geprüft. Auf Android noch nachweisen, dass die [Brücke](android/app/src/main/java/io/github/indigodev/homewally/NotificationsPlugin.java) bereits geplante Hinweise ausgeschlossener Personen entfernt und die übrigen erhält.
 
 ### Noch zu entscheiden und zu prüfen
+
+- [ ] **10 Putzplan.** Zuständigkeiten, Rotation und Widgets untersuchen, Entwürfe vor der Umsetzung abstimmen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -99,8 +103,8 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 06 | [Einkauf](#06-einkauf) | Liste und Vorrat, schnelle Bedienung im Laden | [E1–E5 und B nachgeprüft](#nachprüfung-einkauf) · Gerät offen |
 | 07 | [Kalender](#07-kalender) | Zeitliche Orientierung und Personenfarben | [K1–K6 und A nachgeprüft](#nachprüfung-kalender) · Gerät offen |
 | | **2 · Alltag und Haushalt** | | |
-| 08 | Geburtstage | Nächster Anlass und Jahresausblick | Offen |
-| 09 | Essen | Wochenplanung, Rezepte und Einkauf | Offen |
+| 08 | [Geburtstage](#08-geburtstage) | Nächster Anlass und Jahresausblick | G1–G6 · A · [nachgeprüft](#nachprüfung-geburtstage) |
+| 09 | [Essen](#09-essen) | Wochenplanung, Rezepte und Einkauf | ES1–ES6 · A · [nachgeprüft](#nachprüfung-essen) |
 | 10 | Putzplan | Zuständigkeiten und Rotation | Offen |
 | 11 | Reminder | Fristen und erkennbare Objekte | Offen |
 | 12 | Haustiere | Individueller Charakter und Pflegeaufgaben | Offen |
@@ -809,3 +813,99 @@ Der Zusatz erscheint nur im Konfliktfall. Abbrechen ändert nichts. Nach der Bes
 - **K6.** [Familie Tablet](docs/design/calendar/familyTablet.png), [mobil](docs/design/calendar/familyPhone.png), [L/XL](docs/design/calendar/familyXLAfter.png). Die Restzahl zählt Personen statt Termine. [Alle vier Personen](docs/design/calendar/familyAll.png) sind auch aus M erreichbar.
 
 **Umfang.** 768 lokale Geometrieproben: Woche und beide Widgettypen, acht Stile × zwei Modi, DE/EN und acht Formate von 360 × 740 bis 1440 × 900 einschließlich Querformat. Geprüft wurden horizontale Überbreiten, sichtbare Widgetzeilen und Bedienflächen von Wochenleiste, Agenda, Restzahlen und Pfeilen. Kein Ersatz für eine Sichtabnahme jeder Kombination. Offen bleiben Android, reale Kalenderquellen und Synchronisationskonflikte, gesprochene Befehle sowie die vollständige Geräteabnahme mit Schulstunden und Gesten.
+
+## 08 Geburtstage
+
+**Ziel.** Wem gratulieren wir heute, wann ist die Feier und wie alt wird die Person im gewählten Jahr? Lokaler Produktionsbuild, Wally hell, 22. Dezember 2026, acht fiktive Geburtstage. Anna und Ben haben heute Geburtstag, Clara morgen. Anna hat noch eine Feier vom 24.12.2025 gespeichert, Ben feiert heute um 16 Uhr.
+
+<a href="docs/design/birthdays/tablet.png"><img src="docs/design/birthdays/tablet.png" width="72%" alt="Tablet: Anna steht allein im Mittelpunkt, Ben unter Dezember"></a>
+<a href="docs/design/birthdays/phone.png"><img src="docs/design/birthdays/phone.png" width="21%" alt="Smartphone: drei Bedienzeilen und zwei unterschiedlich gewichtete heutige Geburtstage"></a>
+
+**Erster Blick.** Anna fällt sofort auf. Ben hat genauso heute Geburtstag, steht aber neben den kommenden Anlässen. „Dezember · 3“ zählt nur die übrigen drei. Auf dem Smartphone belegt das Plus eine eigene Zeile. Die Feier vom Vorjahr wirkt wie der nächste Termin.
+
+**Beibehalten.** Persönlicher Charakter, Monatsgruppen, [Suche](docs/design/birthdays/search.png), verdeckte Geschenkideen, [optionale Jahresansicht und Kalenderfreigabe](docs/design/birthdays/settings.png). Die Regel für den 29. Februar bleibt: Jonas erscheint 2027 am 28. Februar. [Leerzustand](docs/design/birthdays/empty.png) und [Import](docs/design/birthdays/import.png) bieten einen direkten Einstieg; im Web nur die tatsächlich verfügbare vCard-Quelle erklären.
+
+**Bewertung des Ist-Zustands.** Orientierung **3** – zweite Person leicht zu übersehen. Fokus **3** – eine Person dominiert unabhängig von der Zahl der Geburtstage. Einfachheit **3** – Jahresliste mobil weit entfernt. Eigenständigkeit **4** – festlich und persönlich. Konsistenz **2** – Alter wechselt beim Öffnen. Raumnutzung **3** – großzügiges Tablet, eigener Plus-Streifen mobil. Interaktion **2** – Geschenkaktionen klein und ohne Rücknahme. Ästhetik **3** – viele wiederholte Heute-Hinweise und farbige Marken.
+
+### Funktionsrisiken und Empfehlungen
+
+1. **G1 · Feierdatum und Uhrzeit.** Die [Feier von 2025](docs/design/birthdays/time.png) steht ohne Jahr in Vorschau und Widget. Beginn 16:00, Ende 15:00 ließ sich speichern. Dabei entfiel die Endzeit; mit demselben Datensatz auf den Testtag gelegt zeigte der Kalender 16:00–18:00. Vergangene Feiern nur im Detail mit Jahr und „Vergangen“ anzeigen, nie automatisch fortschreiben oder löschen. Ende ohne Beginn und Ende vor oder gleich Beginn erklären und Speichern sperren. Bei bewusst leerem Ende die zweistündige Kalenderdauer vorab nennen.
+2. **G2 · Jahresbezug erhalten.** [2027: Liste „wird 31“, Detail „Heute! · wird 30“](docs/design/birthdays/yearDetail.png). Die Detailansicht berechnet immer das nächste Vorkommen. Den gewählten Geburtstag mit Jahr, Alter und passendem Anlass aus Jahresliste, Raster und Mehrfachauswahl übernehmen. Geburtstag und einmalige Feier getrennt behandeln. Auch vergangene Jahre und Schaltjahre prüfen.
+3. **G3 · Geschenke und Löschumfang.** [Archivieren und Entfernen](docs/design/birthdays/gifts.png) liegen als 30 × 30 px große Nachbarn zusammen. Ein Tipp auf × entfernte den Töpferkurs sofort. Das Archiv bewahrt nur Titel und Jahr. Ziele auf mindestens 44 px vergrößern, beide Aktionen mit vollständiger Rücknahme absichern, Geschenknamen nicht im Toast verraten. [Geburtstag löschen](docs/design/birthdays/delete.png) öffnete zwei Dialoge gleichzeitig. Stattdessen Editorzustand erhalten und nur eine Bestätigung zeigen, die Feier, Ideen und Archiv einschließt. Bei zwischenzeitlich geändertem Datensatz erst erneut prüfen.
+4. **G4 · Alle am selben Tag gleich gewichten.** Den frühesten Tag gruppieren, jede Person einzeln erreichbar machen. Danach nur verbleibende Anlässe zeigen, Monatszahlen eindeutig beschriften. Mobil Suche und Plus nebeneinander, Import im bestehenden Menü. Stilakzent statt eines zweiten Navigationsakzents.
+5. **G5 · Jahresausblick mobil.** Auf [390 × 844](docs/design/birthdays/yearPhone.png) begann die Namensliste bei y = 3766 px. Zwölf Monatsziele mit Anzahl und direktem Sprung zu Namen, Raster auf Abruf. [Tablet](docs/design/birthdays/year.png) mit Raster und paralleler Liste erhalten. Suchtreffer und gewähltes Jahr beim Zurückkehren bewahren.
+6. **G6 · Widgets und Einstieg.** [Alle sechs Varianten](docs/design/birthdays/widgets.png), [mobil](docs/design/birthdays/widgetsPhone.png), [L und persönliches M](docs/design/birthdays/pinned.png). S zeigt nur Anna, M führt Ben unter „Demnächst“, T kürzt Namen, L schneidet Jonas an. Gemeinsamen Tag samt Anzahl priorisieren, vollständige Zeilen und Restzahl nach Platz. Persönliche Widgets ohne doppelte Namen und Altersangaben. [Maximilians Countdown](docs/design/birthdays/countdown.png) öffnete [Annas Übersicht](docs/design/birthdays/landing.png) statt seiner Details. Personenwidget und [Kalendereinstieg](docs/design/birthdays/calendar.png) per stabiler ID gezielt öffnen. Bei fehlender Person keine andere einsetzen.
+
+### Entwürfe und Entscheidung
+
+![Statische Varianten für gemeinsame oder getrennte Tageskarten, Jahresausblick und Widgets](docs/design/birthdays/entwurf.png)
+
+**A – Empfehlung.** Ein gemeinsamer Tageskopf, darunter gleichwertige Personenzeilen. Datum und „Heute“ nur einmal. Bei einem Geburtstag bleibt die Einzelkarte erhalten. **B – Alternative.** Gleich große Einzelkarten mit eigenem Heute-Hinweis; stärker voneinander getrennt, aber mehr Platzbedarf. Der mittlere Entwurf zeigt bewusst 2027, die Tages- und Widgetentwürfe 2026.
+
+**Entscheidung.** G1–G6 mit Variante A freigegeben.
+
+### Nachprüfung Geburtstage
+
+Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Testdatum wie im Ist-Vergleich. Externe Browseranfragen blockiert.
+
+<a href="docs/design/birthdays/afterTablet.png"><img src="docs/design/birthdays/afterTablet.png" width="54%" alt="Gemeinsamer Tageskopf mit Anna und Ben"></a>
+<a href="docs/design/birthdays/afterPhone.png"><img src="docs/design/birthdays/afterPhone.png" width="21%" alt="Suche neben Plus und gleichwertige Geburtstage"></a>
+<a href="docs/design/birthdays/afterYearPhone.png"><img src="docs/design/birthdays/afterYearPhone.png" width="21%" alt="Monatssprünge und Jahresliste auf dem Smartphone"></a>
+
+- **G1 und G2.** [Annas Detail 2027](docs/design/birthdays/afterYearDetail.png) zeigt „wird 31“. Die Feier vom 24.12.2025 ist als vergangen markiert und fehlt in den Vorschauen. Ende vor oder gleich Beginn und Ende ohne Beginn sperren Speichern. Bei leerem Ende wird die Kalenderdauer von zwei Stunden erklärt. Jahresliste, Mehrfachauswahl, Vorjahr, 29. Februar 2028 und Rückkehr zur gefilterten Liste geprüft.
+- **G3.** Archivieren und Entfernen mit [Rückgängig](docs/design/birthdays/afterUndo.png) geprüft. Der Hinweis nennt keine Geschenkinhalte. Rücknahme gilt acht Sekunden für die letzte Aktion im offenen Detail. Die [Löschbestätigung](docs/design/birthdays/afterDelete.png) ersetzt den Editor, Abbrechen erhält den Entwurf. Eine simulierte Änderung aus einem zweiten Tab sperrte die Bestätigung.
+- **G4 und G5.** Anna und Ben sind getrennt erreichbar und erscheinen nicht erneut unter Dezember. Auf 390 × 844 beginnt die Namensliste bei **470 statt 3766 px**. Mobil führen Monatstasten zu den Namen, das Raster lässt sich einblenden. Auf dem [Tablet](docs/design/birthdays/afterYear.png) stehen Raster und Liste nebeneinander.
+- **G6.** [Alle sechs Widgetvarianten](docs/design/birthdays/afterWidgets.png) und [Smartphone](docs/design/birthdays/afterWidgetsPhone.png): gemeinsamer Tag, ganze Zeilen und Restzahl. Maximilians Countdown und Bens Kalenderfeier öffneten jeweils die richtige Person. Bei fehlender ID wurde kein fremdes Detail geöffnet.
+
+**Nachweis.** `npm run check` (883 Tests), `npm run build` und `npm run test:ui` bestanden. 768 Geometrieproben (Tagesansicht, geöffnetes Jahresraster und Dashboard × acht Formate × acht Stile × zwei Modi × DE/EN). Nach Korrektur von 6 px Überbreite bei 360 px keine erfassten Überbreiten, zu kleinen geprüften Bedienelemente oder überlaufenden Widgetzeilen. Keine vollständige Funktionsabnahme von Import, Sprache, Familien-Sync oder Android-Kontakten. Echte Android-Geräteabnahme bleibt offen.
+
+## 09 Essen
+
+**Ziel.** Was essen wir als Nächstes, wer kocht und was fehlt noch? Am Wand-Tablet soll die Familie das im Vorbeigehen sehen. Am Telefon soll sie ein Gericht einplanen oder nur die Zuständigkeit ändern können, ohne das Rezept neu zu wählen.
+
+**Ist-Zustand.** Lokaler Produktionsbuild, isoliertes Chrome-Profil, externe Anfragen blockiert. Wally hell, Dienstag 22. Dezember 2026, 17:15 Uhr. Vier fiktive Personen, 25 Rezepte, Mittagspasta von Ben, abends Mias Kartoffelsuppe. Die Suppe steht auch am Donnerstag im Plan.
+
+<a href="docs/design/meals/tablet.png"><img src="docs/design/meals/tablet.png" width="70%" alt="Tablet: Dienstag im Karussell, Nachbartage angeschnitten"></a>
+<a href="docs/design/meals/phone.png"><img src="docs/design/meals/phone.png" width="24%" alt="Smartphone: zwei Pfeilpaare, ein Tag und gekürzter Rezeptname"></a>
+
+**Erster Eindruck.** Das Karussell zeigt den heutigen Tag deutlich, aber nicht die Woche. Am Tablet nehmen zwei blasse, angeschnittene Nachbartage viel Platz ein. Am Telefon stehen zwei gleich beschriftete Pfeilpaare übereinander. Trotz hoher Karten ist der Pastaname abgeschnitten. Um 17:15 dominiert noch das Mittagessen.
+
+**Beibehalten:** Gerichtssymbole, kochende Person, Freitext für „Bei Oma“, [Rezeptvarianten](docs/design/meals/recipesTablet.png), [abhakbare Zutaten und Schritte](docs/design/meals/detailTablet.png). **Optimieren:** weniger Filter vor den Treffern, gut lesbare Namen und eindeutige Gesamtzeit. **Überdenken:** sofortiges Ersetzen und ungeprüftes Übertragen. **Potenzial:** Tabletfläche für Zutaten und nächste Tage verwenden. **Übergreifend:** dieselbe Mahlzeit in Plan, Kalender und Widget öffnen. Die geschützte Einkaufsarbeitsfläche einschließlich „Liste / Vorrat“ bleibt unverändert.
+
+**Bewertung vor Umsetzung.** Orientierung **3** – heute deutlich, Woche schwer überblickbar. Fokus **2** – nächste Mahlzeit nicht hervorgehoben. Einfachheit **2** – Filtern verdrängt die Gerichte. Eigenständigkeit **4** – persönliche Rezeptkarten und Kochschritte. Konsistenz **2** – wechselnde Zeitangabe und verlorener Tag beim Einstieg. Raumnutzung **2** – große Karten, wenig sichtbare Planung. Interaktion **2** – abgeschnittene Aktionen, uneindeutiges Speichern. Ästhetik **3** – anschauliche Speisen, konkurrierende Rahmen und Farben.
+
+### Befunde, Funktionsrisiken und Empfehlungen
+
+1. **ES1 · Wochenplan und Vorschläge.** Wochen- und Tageswechsel trennen: eine Wochennavigation mit sieben direkt anwählbaren Tagen, Belegung auch ohne Farbe zeigen. Beim [leeren Plan](docs/design/meals/empty.png) direkt zum Planen einladen. „Woche füllen“ trug am Dienstag auch am vergangenen Montag ein Gericht ein. Bei voller Woche kam erneut die Erfolgsmeldung. Stattdessen freie Abende ab heute vorab zeigen, nur bestätigte freie Plätze belegen, Änderungen seit Öffnen berücksichtigen und nur tatsächlich eingefügte Einträge rückgängig machen.
+2. **ES2 · Gericht und Person.** Auf [360 × 740](docs/design/meals/smallPicker.png) blieben in Wally hell 28 px Rezeptliste, die Fußzeile ragte 43 px über den Dialog hinaus. Auch [quer](docs/design/meals/pickerLandscape.png) passt keine ganze Karte. Die [Auswahl](docs/design/meals/picker.png) zeigt für die Suppe 10 statt [35 Minuten insgesamt](docs/design/meals/detail.png). Ben wählen und „Schließen“ behielt Mia; erneuter Tipp auf dieselbe Suppe speicherte Ben, entfernte aber die Plan-Notiz „Ohne Pfeffer“. Empfehlung: Mahlzeit eindeutig benennen, Personenauswahl kompakt, Suche direkt, Filter und Freitext auf Abruf, [keine Treffer](docs/design/meals/noResults.png) erklären. Änderungen gemeinsam speichern oder abbrechen, Notizen erhalten, Entfernen rücknehmbar machen. Bei zwischenzeitlicher Änderung nicht überschreiben.
+3. **ES3 · Rezeptbuch und Planintegrität.** Die [Löschbestätigung](docs/design/meals/delete.png) öffnete einen zweiten Dialog und nannte beide Verwendungen nicht. Nach Löschen blieben zwei Verweise auf `soup` gespeichert, [sichtbar war ein leerer Plan](docs/design/meals/deleted.png). [Zufallsplanung](docs/design/meals/fill.png) übersprang den scheinbar freien Dienstag. Empfehlung: ein Dialog mit Anzahl und Folgen, betroffene Mahlzeiten bei Bestätigung als Freitext mit Name, Person und Notiz erhalten. Bereits fehlende Rezepte als reparierbar kennzeichnen. [Editor](docs/design/meals/editor.png) bei Abbruch erhalten. Im [Rezeptbuch](docs/design/meals/recipes.png) öffnete Enter auf dem 32 × 32 px großen Herz das Rezept. Nach Bearbeiten und Speichern blieb ein abgewähltes Lieblingsrezept markiert (`favorite` und `favoriteIds`). Favoriten abwärtskompatibel vereinheitlichen, Karten- und Nebenaktionen trennen, mindestens 44 px. Filter bündeln und die [Kochansicht quer](docs/design/meals/landscape.png) weniger durch Kopf und Fuß einengen.
+4. **ES4 · Einkauf vorab prüfen.** Im isolierten [Wochenbeispiel](docs/design/meals/weekShop.png) war die Suppe zweimal geplant. Die [Übertragung](docs/design/meals/shopResult.png) bündelte Kartoffeln und Milch korrekt nach Artikel, übergab aber je 1 ohne Angabe des Bedarfs. Ein zweiter Tipp erhöhte beide auf 2. Im Rezept wurden auch [abgehakte Kartoffeln](docs/design/meals/checked.png) übertragen, die Meldung lag hinter dem Dialog. Empfehlung: eine prüfbare Auswahl in Essen, Rezeptbedarf etwa „2 × 800 g“ getrennt von Stückzahlen anzeigen. Vorhandene und abgehakte Zutaten abwählbar und zunächst nicht ausgewählt, keine automatische Umrechnung in Packungen. Mehrfachtipps sperren, Schreibrechte vor Übernahme prüfen, Teilerfolge und Fehler sichtbar melden. Kein Umbau von Einkauf.
+5. **ES5 · Widgets S/M/L.** [Tablet](docs/design/meals/widgets.png) und [Telefon](docs/design/meals/widgetsPhone.png): S zeigte um 17:15 Mittagspasta, mobil war der Avatar unten angeschnitten. M und L kürzten den Namen trotz freier Höhe. Bei alleiniger Samstagsplanung meldeten [alle Größen](docs/design/meals/emptyWidgets.png) am Dienstag „Noch keine Mahlzeiten geplant“, weil nur vier Tage betrachtet werden. „Woche füllen“ öffnet nur die Wapp. Empfehlung: nächste sieben Tage, Tag und Mahlzeit nennen, S auf die nächste Mahlzeit ausrichten, M/L mit ganzen Zeilen und Restzahl. Leertext zeitlich begrenzen und „Plan öffnen“ anbieten. Vorschlag für Plan und Widgets ohne gespeicherte Essenszeiten: ab 10 Uhr Mittag, ab 15 Uhr Abend priorisieren, frühere Mahlzeiten im Plan erreichbar lassen. Das ist eine Anzeigepriorität, keine automatische Erledigung.
+6. **ES6 · Kontext bewahren.** Sowohl das [Donnerstagswidget](docs/design/meals/future.png) als auch der [Donnerstagstermin](docs/design/meals/calendarDetail.png) öffneten Dienstag; beim Widget sogar [zwei leere Felder](docs/design/meals/landing.png). Datum und Mahlzeit übergeben, auch über Wochengrenzen. Bei entferntem Gericht den richtigen Tag statt eines Ersatzrezepts zeigen. Das in den [Einstellungen](docs/design/meals/settings.png) ausgeblendete Frühstück blieb im [Kalender](docs/design/meals/calendar.png) sichtbar. Empfehlung: vorhandene Frühstückspläne behalten, bei deaktiviertem Frühstück in allen Vorschauen und im Kalender ausblenden; beim Einschalten [wieder anzeigen](docs/design/meals/breakfast.png).
+
+**Messumfang.** 256 Geometrieproben der [Gerichtsauswahl mit Frühstück](docs/design/meals/breakfastPicker.png) und vier Personen: acht Formate × acht Stile × zwei Modi × DE/EN. In 96 Fällen war der Listenbereich niedriger als eine Rezeptkarte (360 × 740, 740 × 360 und 844 × 390). Bei 360 px überlief der Dialog in 26 von 32 Fällen. Die erste Personenauswahl „Offen“ blieb in allen 256 Fällen unter 44 px Höhe. Stichproben der übrigen Ansichten, keine vollständige Funktionsmatrix. [URL-Import](docs/design/meals/import.png) nur geöffnet, keine externe Übernahme. Live-Sync, Sprache und Android-Gerät offen.
+
+### Entwürfe und Entscheidung
+
+![A Tagesfokus mit Wochenleiste, B Wochenliste, Widget, Gerichtsauswahl und Einkaufsvorschau](docs/design/meals/entwurf.png)
+
+**A – Empfehlung.** Die nächste Mahlzeit steht im Mittelpunkt, sieben Tage bleiben direkt erreichbar. Das Tablet ergänzt Folgegerichte und Kochinformationen. **B – Alternative.** Eine Liste zeigt die ganze Woche mit freien Plätzen, dafür weniger Rezeptdetails auf den ersten Blick. Die Varianten sind Alternativen für den Wochenplan, keine zusätzliche Startansicht.
+
+![Tablet-Entwurf A mit Wochenleiste, Tagesplan, Ausblick und Zutaten](docs/design/meals/entwurfTablet.png)
+
+**Entscheidung.** Variante A „Tagesfokus mit Wochenleiste“ und ES1–ES6 freigegeben. Die beiden Bilder oben sind Entwürfe, die folgenden Aufnahmen zeigen die Umsetzung.
+
+### Nachprüfung Essen
+
+<a href="docs/design/meals/afterTablet.png"><img src="docs/design/meals/afterTablet.png" width="70%" alt="Tablet mit Wochenleiste, heutigem Abendessen, Folgetagen und Zutaten"></a>
+<a href="docs/design/meals/afterPhone.png"><img src="docs/design/meals/afterPhone.png" width="24%" alt="Smartphone mit Wochenleiste und Tagesplan"></a>
+
+- **ES1 · Planung.** Im [leeren Plan](docs/design/meals/afterEmpty.png) direkt ein Gericht wählen. [Abendvorschläge](docs/design/meals/afterFill.png) ließen Montag und das belegte Dienstagabendessen aus. Rücknahme stellte den Ausgangsplan wieder her. Regressionstests sichern zusätzlich zwischenzeitlich belegte und nachträglich bearbeitete Plätze ab.
+- **ES2 · Auswahl.** [360 × 740](docs/design/meals/afterSmall.png) und [844 × 390](docs/design/meals/afterLandscape.png): erste Karte vollständig sichtbar, Gesamtzeit 35 Minuten. Wechsel von Mia zu Ben behielt „Ohne Pfeffer“. In der Folgewoche auf Englisch leere Suche, Freitext, Entfernen und Rücknahme geprüft.
+- **ES3 · Rezepte.** Enter auf dem Herz im [Rezeptbuch](docs/design/meals/afterRecipes.png) änderte nur den Favoriten. [Eine Bestätigung](docs/design/meals/afterDelete.png) nannte beide Verwendungen. [Nach dem Löschen](docs/design/meals/afterDeleted.png) blieben Gericht, Person und Notiz im Plan. Alte Favoriten werden beim Einlesen in die gemeinsame ID-Liste übernommen.
+- **ES4 · Einkauf.** [Wochenbedarf](docs/design/meals/afterWeekShop.png) zeigt zweimal 800 g Kartoffeln und zweimal 200 ml Milch, ohne Packungsgrößen anzunehmen. Beim erneuten Öffnen war nichts vorausgewählt. Aus dem [Einzelrezept](docs/design/meals/afterChecked.png) wurde nur Milch übernommen, die abgehakten Kartoffeln nicht. [Rückmeldung im Dialog](docs/design/meals/afterToast.png). Einkaufsarbeitsfläche unverändert.
+- **ES5/ES6 · Einstieg.** [Tablet](docs/design/meals/afterWidgets.png), [Telefon](docs/design/meals/afterWidgetsPhone.png) und [leere Widgets](docs/design/meals/afterEmptyWidgets.png): um 17:15 Uhr zuerst Abendessen. Die Pizza öffnete Mittwochabend, die einzige Mahlzeit am Samstag den Samstag und der [Kalendereintrag](docs/design/meals/afterCalendar.png) Donnerstagmittag. Zeitgrenzen, sieben Tage und Aus-/Einblenden des Frühstücks zusätzlich per Regressionstest geprüft.
+
+**Nachweis.** `npm run check` (887 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. 768 lokale Geometrieproben: Plan, Auswahl und Dashboard × acht Formate × acht Stile × zwei Modi × DE/EN. In allen 256 Auswahlproben war die erste Rezeptkarte vollständig sichtbar. Keine Überbreiten oder zu kleinen geprüften Schaltflächen. Die ausgeblendeten Aktionen des kompakten Mehr-Menüs vergrößerten die gemessene Scrollhöhe der Werkzeugleiste, sichtbare Aktionen überlappten den Plan nicht.
+
+**Offen.** Bei Live-Sync Schreibrechte während der Einkaufsvorschau wechseln und eine unterbrochene Übertragung auf Teilerfolg prüfen. URL-Import und Sprachsteuerung nicht end-to-end geprüft. Android-Geräteabnahme einschließlich Bildschirmtastatur und System-Zurück steht aus.

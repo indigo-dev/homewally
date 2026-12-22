@@ -4,6 +4,8 @@ import type { BuiltInModuleId } from './ModuleNav';
 import { useStore } from '../store';
 import { addDays, fmt, fmtTime, isSameDay } from '../lib/dates';
 import { useLocalEvents } from '../lib/localEvents';
+import { requestBirthday } from '../lib/birthdays';
+import { requestMeal } from '../lib/mealsNav';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -71,13 +73,13 @@ export function EventDetail({
       <div className="modal event-detail">
         <div className="event-detail-bar" style={{ background: barColor }} />
         <h2>
-          {isBday && <span aria-hidden>🎂 </span>}
+          {isBday && !event.birthdayCelebration && <span aria-hidden>🎂 </span>}
           {event.schoolFree && <span aria-hidden>🎒 </span>}
           {event.title}
         </h2>
         <p className="muted">
           {describeWhen(event)}
-          {isBday && event.allDay
+          {isBday && !event.birthdayCelebration
             ? ` · ${t('calendar.local.repeat.yearly')}`
             : localSource && localSource.repeat !== 'none'
               ? ` · ${t(`calendar.local.repeat.${localSource.repeat}`)}`
@@ -120,7 +122,15 @@ export function EventDetail({
             </button>
           )}
           {event.sourceModuleId && onOpenModule && (
-            <button className="btn" onClick={() => onOpenModule(event.sourceModuleId!)}>
+            <button
+              className="btn"
+              onClick={() => {
+                if (event.birthdayId && event.sourceModuleId === 'birthdays')
+                  requestBirthday(event.birthdayId, event.birthdayCelebration ? undefined : event.start.getFullYear());
+                if (event.sourceModuleId === 'meals') requestMeal(event.start, event.mealSlot);
+                onOpenModule(event.sourceModuleId!);
+              }}
+            >
               {t('calendar.openSourceModule', { name: t(`nav.${event.sourceModuleId as BuiltInModuleId}`) })}
             </button>
           )}

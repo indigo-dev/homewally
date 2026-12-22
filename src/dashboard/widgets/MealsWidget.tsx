@@ -1,126 +1,85 @@
 import type { CSSProperties } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { t, useLanguage } from '../../i18n';
-import { useToday } from '../../lib/clock';
-import { addDays, dayKey, fmt } from '../../lib/dates';
-import { findRecipe, planKey, useMeals, type MealSlot, type MealsSettings, type MealsState } from '../../lib/meals';
+import { useMinute } from '../../lib/clock';
+import { dayKey, fmt } from '../../lib/dates';
+import { useSize } from '../../lib/hooks';
+import { upcomingMeals, useMeals, type MealsSettings, type MealsState } from '../../lib/meals';
+import { requestMeal } from '../../lib/mealsNav';
+import { recipeTotalMin } from '../../lib/mealsCatalog';
 import { useStore } from '../../store';
-import { Empty, Head, useDash, type WidgetProps } from './shared';
+import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
 export function MealsWidget({ size }: WidgetProps) {
-  const { preview, openModule } = useDash();
-  if (preview) {
-    return (
-      <MealsView
-        size={size}
-        state={preview.meals.state}
-        settings={preview.meals.settings}
-        now={preview.now}
-        onOpen={() => openModule('meals')}
-      />
-    );
-  }
-  return <MealsLive size={size} />;
+  const { preview } = useDash();
+  return preview ? <MealsView {...preview.meals} size={size} now={preview.now} /> : <MealsLive size={size} />;
 }
 
-function MealsLive({ size }: { size: WidgetProps['size'] }) {
-  const { openModule } = useDash();
+function MealsLive({ size }: WidgetProps) {
   const { state, settings } = useMeals();
-  const now = useToday();
-  return <MealsView size={size} state={state} settings={settings} now={now} onOpen={() => openModule('meals')} />;
+  const now = useMinute();
+  return <MealsView size={size} state={state} settings={settings} now={now} />;
 }
 
-function MealsView({
-  size,
-  state,
-  settings,
-  now,
-  onOpen,
-}: {
-  size: WidgetProps['size'];
-  state: MealsState;
-  settings: MealsSettings;
-  now: Date;
-  onOpen: () => void;
-}) {
+function MealsView({ size, state, settings, now }: WidgetProps & { state: MealsState; settings: MealsSettings; now: Date }) {
   const lang = useLanguage();
   const { memberById } = useStore();
-  const slots: MealSlot[] = settings.showBreakfast ? ['breakfast', 'lunch', 'dinner'] : ['lunch', 'dinner'];
-
-  const upcoming: { ymd: string; date: Date; slot: MealSlot; title: string; emoji: string; color: string; cookId?: string }[] = [];
-  for (let i = 0; i < 4; i++) {
-    const date = addDays(now, i);
-    const ymd = dayKey(date);
-    for (const slot of slots) {
-      const planned = state.plan[planKey(ymd, slot)];
-      if (!planned) continue;
-      const rec = findRecipe(state, planned.recipeId, lang);
-      const title = rec?.name ?? planned.customTitle;
-      if (!title) continue;
-      upcoming.push({
-        ymd,
-        date,
-        slot,
-        title,
-        emoji: rec?.emoji ?? '🍽️',
-        color: rec?.color ?? '#f97316',
-        cookId: planned.cookMemberId,
-      });
-    }
+  const { openModule, preview } = useDash();
+  const upcoming = upcomingMeals(state, settings, now, lang);
+  const [ref, { height }] = useSize<HTMLDivElement>();
+  const compact = height < 126;
+  const limit = size === 's' ? 1 : Math.max(1, Math.floor((height + 6) / (compact ? 50 : 66)));
+  const remaining = upcoming.length - limit;
+  function open(item?: (typeof upcoming)[number]) {
+    if (preview) return;
+    requestMeal(item?.date ?? now, item?.slot);
+    openModule('meals');
   }
-
-  if (upcoming.length === 0) {
-    return (
-      <div className="w-meal">
-        <Head icon="🍽️" iconName="meals" title={t('nav.meals')} />
-        <Empty action={t('meals.fillWeekBtn')} onAction={onOpen}>
-          {t('meals.widgetEmpty')}
-        </Empty>
-      </div>
-    );
-  }
-
-  const first = upcoming[0];
-  const todayKey = dayKey(now);
-
-  if (size === 's') {
-    const cook = first.cookId ? memberById.get(first.cookId) : undefined;
-    return (
-      <div className="w-meal">
-        <Head icon="🍽️" iconName="meals" title={t('nav.meals')} />
-        <div className="w-meal-s">
-          <span className="w-meal-emoji" aria-hidden>
-            {first.emoji}
-          </span>
-          <strong>{first.title}</strong>
-          <span className="muted small">
-            {first.ymd === todayKey ? t(`meals.slots.${first.slot}`) : fmt(first.date, { weekday: 'short' })}
-          </span>
-          {cook && <Avatar member={cook} size={20} ring={false} />}
-        </div>
-      </div>
-    );
-  }
-
-  const limit = size === 'm' ? 2 : 4;
   return (
-    <div className="w-meal">
-      <Head icon="🍽️" iconName="meals" title={t('nav.meals')} />
-      <div className="w-meal-list">
+    <div className={`w-meal ${size}`}>
+      <Head title={t('nav.meals')} meta={remaining > 0 ? `+${remaining}` : undefined} />
+      <div ref={ref} className={`w-meal-list ${size === 's' ? 'w-meal-s' : ''} ${compact ? 'compact' : ''}`}>
+        {!upcoming.length && (
+          <Empty action={t('meals.openPlan')} onAction={() => open()}>
+            {t('meals.widgetEmpty')}
+          </Empty>
+        )}
         {upcoming.slice(0, limit).map((item) => {
-          const cook = item.cookId ? memberById.get(item.cookId) : undefined;
-          const dayTxt = item.ymd === todayKey ? t('common.today') : fmt(item.date, { weekday: 'short' });
+          const { date, slot, recipe, meal, title } = item;
+          const cook = meal.cookMemberId ? memberById.get(meal.cookMemberId) : undefined;
+          const day = dayKey(date) === dayKey(now) ? t('common.today') : fmt(date, { weekday: 'short' });
           return (
-            <div key={`${item.ymd}:${item.slot}`} className="w-meal-row" style={{ '--mc': item.color } as CSSProperties}>
-              <span aria-hidden>{item.emoji}</span>
-              <div className="w-meal-row-main">
-                <strong>{item.title}</strong>
+            <button
+              type="button"
+              key={`${dayKey(date)}:${slot}`}
+              disabled={!!preview}
+              className="w-meal-row"
+              style={{ '--mc': recipe?.color ?? 'var(--accent)' } as CSSProperties}
+              onClick={(e) => {
+                if (preview) return;
+                stop(e);
+                open(item);
+              }}
+            >
+              <span className="w-meal-emoji" aria-hidden>
+                {recipe?.emoji ?? '🍽️'}
+              </span>
+              <span className="w-meal-row-main">
+                <strong>{title}</strong>
                 <span>
-                  {dayTxt} · {t(`meals.slots.${item.slot}`)}
+                  {day} · {t(`meals.slots.${slot}`)}
                 </span>
-              </div>
-              {cook && <Avatar member={cook} size={20} ring={false} />}
-            </div>
+              </span>
+              {size === 's' ? (
+                <span className="w-meal-cook">
+                  {cook && <Avatar member={cook} size={20} ring={false} />}
+                  {cook?.name}
+                  {recipe && ` ${t('meals.minutesVal', { n: recipeTotalMin(recipe) })}`}
+                </span>
+              ) : (
+                cook && <Avatar member={cook} size={22} ring={false} />
+              )}
+            </button>
           );
         })}
       </div>

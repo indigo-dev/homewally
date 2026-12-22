@@ -12,12 +12,16 @@ const ING_CATS: CoreShoppingCategoryId[] = ['produce', 'dairy', 'pantry', 'meat'
 export function RecipeEditor({
   initial,
   isNew,
+  stale,
+  uses,
   onSave,
   onDelete,
   onClose,
 }: {
   initial: Recipe;
   isNew: boolean;
+  stale: boolean;
+  uses: number;
   onSave: (r: Recipe) => void;
   onDelete?: () => void;
   onClose: () => void;
@@ -56,7 +60,7 @@ export function RecipeEditor({
     setStepDraft('');
   };
 
-  const canSave = name.trim().length > 0;
+  const canSave = !stale && name.trim().length > 0;
 
   const save = () => {
     if (!canSave) return;
@@ -78,6 +82,19 @@ export function RecipeEditor({
     });
   };
 
+  if (askDelete && onDelete)
+    return (
+      <ConfirmDialog
+        title={t('meals.deleteRecipeTitle')}
+        confirmLabel={t('common.delete')}
+        confirmDisabled={stale}
+        onConfirm={onDelete}
+        onClose={() => setAskDelete(false)}
+      >
+        <p>{stale ? t('meals.changed') : t('meals.deleteRecipeConfirm', { name: initial.name })}</p>
+        {!stale && uses > 0 && <p>{t('meals.keepPlan', { n: uses })}</p>}
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={isNew ? t('meals.newRecipeTitle') : t('meals.editRecipeTitle')}>
       <div className="modal event-editor meal-editor">
@@ -278,9 +295,10 @@ export function RecipeEditor({
           </label>
         </div>
 
+        {stale && <p role="alert">{t('meals.changed')}</p>}
         <div className="event-editor-foot">
           {!isNew && onDelete && (
-            <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>
+            <button type="button" disabled={stale} className="btn danger" onClick={() => setAskDelete(true)}>
               {t('common.delete')}
             </button>
           )}
@@ -293,20 +311,6 @@ export function RecipeEditor({
           </button>
         </div>
       </div>
-
-      {askDelete && onDelete && (
-        <ConfirmDialog
-          title={t('meals.deleteRecipeTitle')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            setAskDelete(false);
-            onDelete();
-          }}
-          onClose={() => setAskDelete(false)}
-        >
-          <p>{t('meals.deleteRecipeConfirm', { name: name || initial.name })}</p>
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }

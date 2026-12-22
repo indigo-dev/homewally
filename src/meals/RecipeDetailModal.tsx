@@ -1,4 +1,7 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { OverlayToast } from '../components/OverlayToast';
+import { collectMealPurchases } from '../lib/meals';
+import { MealShopping } from './MealShopping';
 import { Modal, useModalClose } from '../components/Modal';
 import { t } from '../i18n';
 import { haptic } from '../lib/haptics';
@@ -8,7 +11,6 @@ export function RecipeDetailModal({
   recipe,
   hasShopping,
   onToggleFavorite,
-  onShop,
   onFork,
   onEdit,
   onClose,
@@ -16,18 +18,46 @@ export function RecipeDetailModal({
   recipe: Recipe;
   hasShopping: boolean;
   onToggleFavorite: () => void;
-  onShop: () => void;
   onFork: () => void;
   onEdit?: () => void;
   onClose: () => void;
 }) {
+  const [checkedIngs, setCheckedIngs] = useState<Set<number>>(() => new Set());
+  const [doneSteps, setDoneSteps] = useState<Set<number>>(() => new Set());
+  const [shopping, setShopping] = useState(false);
+  const [notice, setNotice] = useState<{ message: string; error: boolean } | null>(null);
+  const [portal, setPortal] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  if (shopping)
+    return (
+      <MealShopping
+        title={recipe.name}
+        items={collectMealPurchases(recipe.ingredients, checkedIngs)}
+        onClose={() => setShopping(false)}
+        onResult={(message, error) => {
+          setShopping(false);
+          setNotice({ message, error });
+        }}
+      />
+    );
   return (
     <Modal onClose={onClose} label={recipe.name}>
+      <div ref={setPortal} />
+      {notice && portal && (
+        <OverlayToast portalTarget={portal} tone={notice.error ? 'warn' : 'ok'} onClose={() => setNotice(null)}>
+          {notice.message}
+        </OverlayToast>
+      )}
       <RecipeDetailContent
         recipe={recipe}
         hasShopping={hasShopping}
         onToggleFavorite={onToggleFavorite}
-        onShop={onShop}
+        onShop={() => setShopping(true)}
+        {...{ checkedIngs, setCheckedIngs, doneSteps, setDoneSteps }}
         onFork={onFork}
         onEdit={onEdit}
         onClose={onClose}
@@ -37,6 +67,10 @@ export function RecipeDetailModal({
 }
 
 function RecipeDetailContent({
+  checkedIngs,
+  setCheckedIngs,
+  doneSteps,
+  setDoneSteps,
   recipe,
   hasShopping,
   onToggleFavorite,
@@ -45,6 +79,10 @@ function RecipeDetailContent({
   onEdit,
   onClose,
 }: {
+  checkedIngs: Set<number>;
+  setCheckedIngs: React.Dispatch<React.SetStateAction<Set<number>>>;
+  doneSteps: Set<number>;
+  setDoneSteps: React.Dispatch<React.SetStateAction<Set<number>>>;
   recipe: Recipe;
   hasShopping: boolean;
   onToggleFavorite: () => void;
@@ -54,8 +92,6 @@ function RecipeDetailContent({
   onClose: () => void;
 }) {
   const smoothClose = useModalClose(onClose);
-  const [checkedIngs, setCheckedIngs] = useState<Set<number>>(() => new Set());
-  const [doneSteps, setDoneSteps] = useState<Set<number>>(() => new Set());
 
   const totalMin = recipeTotalMin(recipe);
   const cookMin = recipe.cookMin ?? 0;

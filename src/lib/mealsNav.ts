@@ -1,3 +1,20 @@
+import type { MealSlot } from './meals';
+
+export interface MealTarget {
+  date: Date;
+  slot?: MealSlot;
+}
+let target: MealTarget | undefined;
+export function requestMeal(date: Date, slot?: MealSlot) {
+  target = { date, slot };
+}
+export function pendingMeal() {
+  return target;
+}
+export function clearMealRequest() {
+  target = undefined;
+}
+
 let pendingImportUrl: string | undefined;
 let importHandler: ((url: string) => void) | undefined;
 

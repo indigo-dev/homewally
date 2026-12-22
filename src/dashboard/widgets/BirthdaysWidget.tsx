@@ -1,5 +1,6 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../i18n';
-import { nextBirthdayInfo, sortBirthdaysUpcoming, useBirthdays, type Birthday } from '../../lib/birthdays';
+import { nextBirthdayInfo, sortBirthdaysUpcoming, upcomingCelebration, useBirthdays, type Birthday } from '../../lib/birthdays';
 import { useToday } from '../../lib/clock';
 import { fmt } from '../../lib/dates';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
@@ -12,7 +13,7 @@ function daysBadge(days: number): string {
 
 function formatPartyDate(ymd: string): string {
   const [y, m, d] = ymd.split('-').map(Number);
-  return fmt(new Date(y, m - 1, d), { weekday: 'short', day: 'numeric', month: 'short' });
+  return fmt(new Date(y, m - 1, d), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function BirthdaysWidget({ size }: WidgetProps) {
@@ -32,6 +33,25 @@ function BirthdaysLive({ size }: { size: WidgetProps['size'] }) {
 
 function BirthdaysView({ size, list, now, onOpen }: { size: WidgetProps['size']; list: Birthday[]; now: Date; onOpen: () => void }) {
   const upcoming = sortBirthdaysUpcoming(list, now);
+  const rows = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState(0);
+  const next = upcoming[0];
+  const count = upcoming.filter((u) => u.daysUntil === next.daysUntil).length;
+  const single = size === 's' && count === 1;
+  const compact = size === 's' || size === 'm';
+  useLayoutEffect(() => {
+    const el = rows.current;
+    if (!el) return;
+    const measure = () => {
+      const style = getComputedStyle(el);
+      const gap = parseFloat(style.rowGap);
+      setLimit(Math.floor((el.clientHeight + gap) / (parseFloat(style.gridAutoRows) + gap)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [single, compact, upcoming.length]);
   if (upcoming.length === 0) {
     return (
       <div className={`dw-bday ${size}`}>
@@ -43,12 +63,10 @@ function BirthdaysView({ size, list, now, onOpen }: { size: WidgetProps['size'];
     );
   }
 
-  const next = upcoming[0];
-
-  if (size === 's') {
+  if (single) {
     return (
       <div className={`dw-bday s ${next.isToday ? 'today' : ''}`}>
-        <Head icon="🎂" iconName="birthdays" title={t('dashboard.widgets.birthdays.title')} />
+        <Head title={t('dashboard.widgets.birthdays.title')} meta={upcoming.length > 1 ? `+${upcoming.length - 1}` : undefined} />
         <div className="dw-cd-main">
           <div className="dw-cd-num">{next.isToday ? '🎂' : next.daysUntil}</div>
           <div className="dw-cd-label">
@@ -61,55 +79,32 @@ function BirthdaysView({ size, list, now, onOpen }: { size: WidgetProps['size'];
     );
   }
 
-  if (size === 'm') {
-    return (
-      <div className={`dw-bday m ${next.isToday ? 'today' : ''}`}>
-        <Head icon="🎂" iconName="birthdays" title={t('dashboard.widgets.birthdays.title')} meta={upcoming.length} />
-        <div className="dw-cd-split">
-          <div className="dw-cd-main">
-            <div className="dw-cd-num">{next.isToday ? '🎂' : next.daysUntil}</div>
-            <div className="dw-cd-label">
-              {next.birthday.name}
-              {next.age !== undefined && ` · ${next.age}`}
-            </div>
-          </div>
-          <div className="dw-cd-side">
-            <div className="dw-group-label">{t('birthdays.upcomingTitle')}</div>
-            {upcoming.slice(1, 4).map((u) => (
-              <div key={u.birthday.id} className="dw-cd-row">
-                <span className="dw-cd-name">
-                  {u.birthday.name}
-                  {u.age !== undefined && <small className="muted"> ({u.age})</small>}
-                </span>
-                <span className="dw-cd-when">{daysBadge(u.daysUntil)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const limit = size === 't' ? 5 : 6;
+  const visible = Math.min(limit, size === 's' ? count : upcoming.length);
   return (
     <div className={`dw-bday ${size}`}>
-      <Head icon="🎂" iconName="birthdays" title={t('dashboard.widgets.birthdays.title')} meta={upcoming.length} />
-      <div className="dw-body dw-scroll dw-bday-list">
-        {upcoming.slice(0, limit).map((u) => (
-          <div key={u.birthday.id} className={`dw-bday-row ${u.isToday ? 'today' : ''}`}>
-            <div className="dw-bday-row-main">
-              <span className="dw-bday-row-name">
-                {u.birthday.name}
-                {u.age !== undefined && <small className="muted"> · {u.age}</small>}
-              </span>
-              <span className="dw-bday-row-sub muted">
-                {fmt(u.date, { day: 'numeric', month: 'short' })}
-                {u.birthday.celebration && ` · 🎉 ${formatPartyDate(u.birthday.celebration.date)}`}
-              </span>
+      <Head title={t('dashboard.widgets.birthdays.title')} meta={visible < upcoming.length ? `+${upcoming.length - visible}` : undefined} />
+      <strong className="dw-bday-first">
+        {daysBadge(next.daysUntil)} · {count}
+      </strong>
+      <div className={`dw-bday-list ${compact ? 'compact' : ''}`} ref={rows}>
+        {upcoming.slice(0, visible).map((u, index) => {
+          const party = upcomingCelebration(u.birthday, now);
+          return (
+            <div key={u.birthday.id} className={`dw-bday-row ${index < count ? 'today' : ''}`}>
+              <div className="dw-bday-row-main">
+                <span className="dw-bday-row-name">{u.birthday.name}</span>
+                {u.age !== undefined && <small>{u.age}</small>}
+                {!compact && (
+                  <span className="dw-bday-row-sub muted">
+                    {fmt(u.date, { day: 'numeric', month: 'short' })}
+                    {party && (size === 't' ? ' 🎉' : ` · 🎉 ${formatPartyDate(party.date)}`)}
+                  </span>
+                )}
+                {index >= count && <span className={`dw-bday-badge ${u.daysUntil <= 7 ? 'soon' : ''}`}>{daysBadge(u.daysUntil)}</span>}
+              </div>
             </div>
-            <span className={`dw-bday-badge ${u.isToday ? 'today' : u.daysUntil <= 7 ? 'soon' : ''}`}>{daysBadge(u.daysUntil)}</span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -118,7 +113,7 @@ function BirthdaysView({ size, list, now, onOpen }: { size: WidgetProps['size'];
 export function BirthdayPersonWidget({ size, widget }: WidgetProps) {
   const { preview, openModule } = useDash();
   if (preview) {
-    const target = preview.birthdays.find((b) => b.id === widget?.birthdayId) ?? preview.birthdays[0];
+    const target = widget?.birthdayId ? preview.birthdays.find((b) => b.id === widget.birthdayId) : preview.birthdays[0];
     return <BirthdayPersonView size={size} birthday={target ?? null} now={preview.now} onOpen={() => openModule('birthdays')} />;
   }
   return <BirthdayPersonLive size={size} birthdayId={widget?.birthdayId} />;
@@ -154,15 +149,16 @@ function BirthdayPersonView({
     );
   }
   const info = nextBirthdayInfo(birthday, now);
+  const party = upcomingCelebration(birthday, now);
   return (
     <div className={`dw-bday dw-bday-person ${size} ${info.isToday ? 'today' : ''}`}>
-      <Head icon="🎂" iconName="birthdays" title={birthday.name} meta={info.isToday ? t('birthdays.today') : undefined} />
+      <Head title={birthday.name} />
       <div className="dw-cd-split">
         <div className="dw-cd-main">
           <div className="dw-cd-num">{info.isToday ? '🎂' : info.daysUntil}</div>
           <div className="dw-cd-label">
             {info.isToday
-              ? `${birthday.name}${info.age !== undefined ? ` · ${t('birthdays.turnsAge', { age: info.age })}` : ''}`
+              ? `${t('birthdays.today')}${size === 's' && info.age !== undefined ? ` · ${info.age}` : ''}`
               : t('birthdays.daysUntilPerson', { n: info.daysUntil })}
           </div>
         </div>
@@ -172,11 +168,10 @@ function BirthdayPersonView({
               {fmt(info.date, { weekday: 'short', day: 'numeric', month: 'long' })}
               {info.age !== undefined && <span className="muted"> · {t('birthdays.turnsAge', { age: info.age })}</span>}
             </div>
-            {birthday.celebration && (
+            {party && (
               <div className="dw-bday-person-party">
-                🎉 {formatPartyDate(birthday.celebration.date)}
-                {birthday.celebration.startTime ? ` · ${birthday.celebration.startTime}` : ''}
-                {birthday.celebration.location ? ` · ${birthday.celebration.location}` : ''}
+                🎉 {formatPartyDate(party.date)}
+                {party.startTime ? ` · ${party.startTime}` : ''}
               </div>
             )}
           </div>

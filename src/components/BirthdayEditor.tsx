@@ -12,6 +12,7 @@ const MAX_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export function BirthdayEditor({
   initial,
   isNew,
+  stale = false,
   onSave,
   onDelete,
   onClose,
@@ -19,6 +20,7 @@ export function BirthdayEditor({
 }: {
   initial: Birthday;
   isNew: boolean;
+  stale?: boolean;
   onSave: (b: Birthday) => void;
   onDelete?: () => void;
   onClose: () => void;
@@ -32,10 +34,9 @@ export function BirthdayEditor({
   const [group, setGroup] = useState<BirthdayGroup>(initial.group ?? 'family');
   const [notes, setNotes] = useState(initial.notes ?? '');
 
-  const defaultCelDate = dayKey(nextBirthdayInfo({ ...initial, month, day }).date);
   const [hasCelebration, setHasCelebration] = useState(Boolean(initial.celebration));
-  const [celDate, setCelDate] = useState(initial.celebration?.date ?? defaultCelDate);
-  const [celStart, setCelStart] = useState(initial.celebration?.startTime ?? '15:00');
+  const [celDate, setCelDate] = useState(initial.celebration?.date ?? '');
+  const [celStart, setCelStart] = useState(initial.celebration ? (initial.celebration.startTime ?? '') : '15:00');
   const [celEnd, setCelEnd] = useState(initial.celebration?.endTime ?? '');
   const [celLocation, setCelLocation] = useState(initial.celebration?.location ?? '');
   const [celNote, setCelNote] = useState(initial.celebration?.note ?? '');
@@ -55,7 +56,8 @@ export function BirthdayEditor({
   const parsedYear = year.trim() ? Number(year.trim()) : undefined;
   const yearValid = parsedYear === undefined || (Number.isInteger(parsedYear) && parsedYear >= 1900 && parsedYear <= 2100);
   const celValid = !hasCelebration || /^\d{4}-\d{2}-\d{2}$/.test(celDate);
-  const canSave = name.trim().length > 0 && yearValid && celValid;
+  const invalidTime = hasCelebration && !!celEnd && (!celStart || celEnd <= celStart);
+  const canSave = !stale && !invalidTime && name.trim().length > 0 && yearValid && celValid;
 
   const save = () => {
     if (!canSave) return;
@@ -71,7 +73,7 @@ export function BirthdayEditor({
         ? {
             date: celDate,
             startTime: celStart.trim() || undefined,
-            endTime: celStart.trim() && celEnd.trim() && celEnd.trim() > celStart.trim() ? celEnd.trim() : undefined,
+            endTime: celEnd || undefined,
             location: celLocation.trim() || undefined,
             note: celNote.trim() || undefined,
             showInCalendar: celInCalendar,
@@ -80,6 +82,21 @@ export function BirthdayEditor({
     });
   };
 
+  if (askDelete && onDelete)
+    return (
+      <ConfirmDialog
+        title={t('calendar.birthdays.deleteOneTitle')}
+        confirmLabel={t('common.delete')}
+        confirmDisabled={stale}
+        onConfirm={onDelete}
+        onClose={() => setAskDelete(false)}
+      >
+        <p>{stale ? t('birthdays.changed') : t('calendar.birthdays.deleteOneConfirm', { name: initial.name })}</p>
+        {!stale && Boolean(initial.celebration || initial.gifts?.length || initial.pastGifts?.length) && (
+          <p>{t('birthdays.deleteScope')}</p>
+        )}
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={isNew ? t('calendar.birthdays.newTitle') : t('calendar.birthdays.editTitle')}>
       <div className="modal event-editor bday-editor">
@@ -204,6 +221,11 @@ export function BirthdayEditor({
                     <input type="time" value={celEnd} onChange={(e) => setCelEnd(e.target.value)} />
                   </label>
                 </div>
+                {invalidTime ? (
+                  <p role="alert">{t('birthdays.invalidTime')}</p>
+                ) : (
+                  celStart && !celEnd && celInCalendar && <p className="muted small">{t('birthdays.defaultDuration')}</p>
+                )}
                 <label className="event-field">
                   <span>{t('birthdays.celebrationLocation')}</span>
                   <input
@@ -231,9 +253,10 @@ export function BirthdayEditor({
           </div>
         </div>
 
+        {stale && <p role="alert">{t('birthdays.changed')}</p>}
         <div className="event-editor-foot">
           {!isNew && onDelete && (
-            <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>
+            <button type="button" className="btn danger" disabled={stale} onClick={() => setAskDelete(true)}>
               {t('common.delete')}
             </button>
           )}
@@ -246,20 +269,6 @@ export function BirthdayEditor({
           </button>
         </div>
       </div>
-
-      {askDelete && onDelete && (
-        <ConfirmDialog
-          title={t('calendar.birthdays.deleteOneTitle')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            setAskDelete(false);
-            onDelete();
-          }}
-          onClose={() => setAskDelete(false)}
-        >
-          <p>{t('calendar.birthdays.deleteOneConfirm', { name: name || initial.name })}</p>
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }

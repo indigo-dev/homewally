@@ -6,6 +6,10 @@ import { WappToolbar } from '../components/ViewTabs';
 import { t, useLanguage } from '../i18n';
 import {
   birthdaysInYearByDay,
+  changeGiftWithUndo,
+  pendingBirthdayRequest,
+  clearBirthdayRequest,
+  upcomingCelebration,
   defaultBirthdayFeature,
   groupUpcomingByMonth,
   newBirthday,
@@ -39,13 +43,13 @@ function countdownLabel(daysUntil: number): string {
 
 function formatCelebrationDate(ymd: string): string {
   const [y, m, d] = ymd.split('-').map(Number);
-  return fmt(new Date(y, m - 1, d), { weekday: 'short', day: 'numeric', month: 'short' });
+  return fmt(new Date(y, m - 1, d), { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function BirthdaysModule() {
   useLanguage();
   const { settings: appSettings } = useStore();
-  const { birthdays, upsert, remove, addGift, cycleGift, removeGift, archiveGift } = useBirthdays();
+  const { birthdays, upsert, remove, addGift, cycleGift } = useBirthdays();
   const { settings } = useBirthdaySettings();
   const today = useToday();
   const visibleFeatures = useMemo(() => visibleBirthdayFeatures(settings), [settings]);
@@ -53,14 +57,21 @@ export function BirthdaysModule() {
   const [query, setQuery] = useState('');
   const [calendarYear, setCalendarYear] = useState(() => today.getFullYear());
   const [dayPicker, setDayPicker] = useState<{ date: Date; entries: YearDayBirthday[] } | null>(null);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [request] = useState(pendingBirthdayRequest);
+  const [detail, setDetail] = useState<{ id: string; year?: number } | null>(() =>
+    request && birthdays.some((b) => b.id === request.id) ? request : null,
+  );
   const [editing, setEditing] = useState<{ b: Birthday; isNew: boolean } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [importCandidates, setImportCandidates] = useState<ImportedBirthday[] | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ message: string; error?: boolean } | null>(null);
+  const [toast, setToast] = useState<{ message: string; error?: boolean } | null>(() =>
+    request && !detail ? { message: t('birthdays.personMissing'), error: true } : null,
+  );
   const vcfRef = useRef<HTMLInputElement>(null);
+
+  useEffect(clearBirthdayRequest, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -154,12 +165,14 @@ export function BirthdaysModule() {
 
   const showSpotlight = activeView === 'upcoming' && !trimmedQuery && filteredUpcoming.length > 0;
   const hero = showSpotlight ? filteredUpcoming[0] : null;
-  const monthlyUpcoming = useMemo(
-    () => groupUpcomingByMonth(hero ? filteredUpcoming.slice(1) : filteredUpcoming),
+  const firstDay = useMemo(
+    () => (hero ? filteredUpcoming.filter((item) => item.daysUntil === hero.daysUntil) : []),
     [hero, filteredUpcoming],
   );
+  const heroParty = hero && upcomingCelebration(hero.birthday, today);
+  const monthlyUpcoming = useMemo(() => groupUpcomingByMonth(filteredUpcoming.slice(firstDay.length)), [firstDay, filteredUpcoming]);
 
-  const detailItem = detailId ? (birthdays.find((b) => b.id === detailId) ?? null) : null;
+  const detailItem = detail && birthdays.find((b) => b.id === detail.id);
 
   const tabOptions = useMemo(
     () =>
@@ -246,44 +259,65 @@ export function BirthdaysModule() {
           <p className="muted bday-no-match">{t('birthdays.noMatches')}</p>
         ) : activeView === 'upcoming' ? (
           <div className="bday-upcoming-wrap">
-            {hero && (
-              <section className="bday-hero-sec" aria-label={hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}>
-                <button
-                  type="button"
-                  className={`bday-hero ${hero.isToday ? 'today' : ''}`}
-                  onClick={() => {
-                    haptic('tap');
-                    setDetailId(hero.birthday.id);
-                  }}
-                >
-                  <span className="bday-hero-orb" aria-hidden>
-                    {hero.isToday ? '🎉' : '🎂'}
-                  </span>
-                  <div className="bday-hero-body">
-                    <span className="bday-hero-kicker">{hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}</span>
-                    <strong className="bday-hero-name">
-                      {hero.birthday.name}
-                      {hero.age !== undefined && <span className="bday-hero-age"> · {t('birthdays.turnsAge', { age: hero.age })}</span>}
-                    </strong>
-                    <span className="bday-hero-sub">
-                      {fmt(hero.date, { weekday: 'long', day: 'numeric', month: 'long' })}
-                      {hero.isMilestone && ` · ✨ ${t('birthdays.milestone')}`}
-                      {hero.birthday.celebration && ` · 🎉 ${formatCelebrationDate(hero.birthday.celebration.date)}`}
-                    </span>
-                    {(hero.birthday.group || (hero.birthday.gifts?.length ?? 0) > 0) && (
-                      <div className="bday-card-meta">
-                        {hero.birthday.group && (
-                          <span className="bday-tag bday-type-pill">{t(`birthdays.groups.${hero.birthday.group}`)}</span>
-                        )}
-                        {(hero.birthday.gifts?.length ?? 0) > 0 && (
-                          <span className="bday-tag">🎁 {t('birthdays.giftCount', { n: hero.birthday.gifts!.length })}</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <span className="bday-hero-count">{countdownLabel(hero.daysUntil)}</span>
-                </button>
+            {hero && firstDay.length > 1 ? (
+              <section className="bday-shared">
+                <h3>
+                  🎉 {countdownLabel(hero.daysUntil)} · {firstDay.length}{' '}
+                  <small>{fmt(hero.date, { day: 'numeric', month: 'long', year: 'numeric' })}</small>
+                </h3>
+                {firstDay.map((item) => (
+                  <BirthdayCard
+                    key={item.birthday.id}
+                    item={item}
+                    shared
+                    today={today}
+                    onOpen={() => {
+                      haptic('tap');
+                      setDetail({ id: item.birthday.id });
+                    }}
+                  />
+                ))}
               </section>
+            ) : (
+              hero && (
+                <section className="bday-hero-sec" aria-label={hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}>
+                  <button
+                    type="button"
+                    className={`bday-hero ${hero.isToday ? 'today' : ''}`}
+                    onClick={() => {
+                      haptic('tap');
+                      setDetail({ id: hero.birthday.id });
+                    }}
+                  >
+                    <span className="bday-hero-orb" aria-hidden>
+                      {hero.isToday ? '🎉' : '🎂'}
+                    </span>
+                    <div className="bday-hero-body">
+                      <span className="bday-hero-kicker">{hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}</span>
+                      <strong className="bday-hero-name">
+                        {hero.birthday.name}
+                        {hero.age !== undefined && <span className="bday-hero-age"> · {t('birthdays.turnsAge', { age: hero.age })}</span>}
+                      </strong>
+                      <span className="bday-hero-sub">
+                        {fmt(hero.date, { weekday: 'long', day: 'numeric', month: 'long' })}
+                        {hero.isMilestone && ` · ✨ ${t('birthdays.milestone')}`}
+                        {heroParty && ` · 🎉 ${formatCelebrationDate(heroParty.date)}`}
+                      </span>
+                      {(hero.birthday.group || (hero.birthday.gifts?.length ?? 0) > 0) && (
+                        <div className="bday-card-meta">
+                          {hero.birthday.group && (
+                            <span className="bday-tag bday-type-pill">{t(`birthdays.groups.${hero.birthday.group}`)}</span>
+                          )}
+                          {(hero.birthday.gifts?.length ?? 0) > 0 && (
+                            <span className="bday-tag">🎁 {t('birthdays.giftCount', { n: hero.birthday.gifts!.length })}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <span className="bday-hero-count">{countdownLabel(hero.daysUntil)}</span>
+                  </button>
+                </section>
+              )
             )}
 
             {monthlyUpcoming.map((group) => {
@@ -296,16 +330,17 @@ export function BirthdaysModule() {
                       {fmt(monthDate, { month: 'long' })}
                       {showYear && <span className="bday-month-year"> {group.year}</span>}
                     </span>
-                    <span className="bday-month-count">{group.items.length}</span>
+                    <span className="bday-month-count">{t('birthdays.remaining', { n: group.items.length })}</span>
                   </h3>
                   <div className={`bday-grid ${group.items.length === 1 ? 'is-single' : ''}`}>
                     {group.items.map((item) => (
                       <BirthdayCard
                         key={item.birthday.id}
                         item={item}
+                        today={today}
                         onOpen={() => {
                           haptic('tap');
-                          setDetailId(item.birthday.id);
+                          setDetail({ id: item.birthday.id });
                         }}
                       />
                     ))}
@@ -323,12 +358,12 @@ export function BirthdaysModule() {
             onYearChange={setCalendarYear}
             onSelectBirthday={(id) => {
               haptic('tap');
-              setDetailId(id);
+              setDetail({ id, year: calendarYear });
             }}
             onPickDay={(date, entries) => {
               haptic('tap');
               if (entries.length === 1) {
-                setDetailId(entries[0].birthday.id);
+                setDetail({ id: entries[0].birthday.id, year: calendarYear });
               } else if (entries.length > 1) {
                 setDayPicker({ date, entries });
               }
@@ -342,7 +377,7 @@ export function BirthdaysModule() {
           <div className="modal bday-day-modal">
             <div className="bday-detail-head">
               <div className="bday-detail-title">
-                <h2>🎂 {fmt(dayPicker.date, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+                <h2>🎂 {fmt(dayPicker.date, { day: 'numeric', month: 'long', year: 'numeric' })}</h2>
               </div>
               <button
                 type="button"
@@ -362,12 +397,16 @@ export function BirthdaysModule() {
                   onClick={() => {
                     haptic('tap');
                     setDayPicker(null);
-                    setDetailId(birthday.id);
+                    setDetail({ id: birthday.id, year: dayPicker.date.getFullYear() });
                   }}
                 >
                   <div className="bday-day-row-main">
                     <strong>{birthday.name}</strong>
-                    {age !== undefined && <span className="muted small">{t('birthdays.turnsAge', { age })}</span>}
+                    {age !== undefined && (
+                      <span className="muted small">
+                        {t(dayPicker.date < today ? 'birthdays.turnedAge' : 'birthdays.turnsAge', { age })}
+                      </span>
+                    )}
                   </div>
                   {birthday.group && <span className="bday-tag bday-type-pill">{t(`birthdays.groups.${birthday.group}`)}</span>}
                 </button>
@@ -381,10 +420,11 @@ export function BirthdaysModule() {
         <BirthdayDetailModal
           birthday={detailItem}
           today={today}
-          onClose={() => setDetailId(null)}
+          year={detail.year}
+          onClose={() => setDetail(null)}
           onEdit={() => {
             setEditing({ b: detailItem, isNew: false });
-            setDetailId(null);
+            setDetail(null);
           }}
           onAddGift={(title, price) => {
             addGift(detailItem.id, title, price);
@@ -395,11 +435,6 @@ export function BirthdaysModule() {
             cycleGift(detailItem.id, giftId);
             playSound('todoDone');
             haptic('tap');
-          }}
-          onRemoveGift={(giftId) => removeGift(detailItem.id, giftId)}
-          onArchiveGift={(giftId) => {
-            archiveGift(detailItem.id, giftId, today.getFullYear());
-            playSound('eventSaved');
           }}
         />
       )}
@@ -502,6 +537,7 @@ export function BirthdaysModule() {
       {editing && (
         <BirthdayEditor
           initial={editing.b}
+          stale={!editing.isNew && !birthdays.includes(editing.b)}
           isNew={editing.isNew}
           onSave={(b) => {
             upsert(b);
@@ -543,6 +579,8 @@ function BirthdayYearCalendar({
   const byDay = useMemo(() => birthdaysInYearByDay(birthdays, year), [birthdays, year]);
   const weekdays = useMemo(() => weekdayNames(weekStartsOn, 'narrow'), [weekStartsOn]);
   const currentYear = today.getFullYear();
+  const [gridOpen, setGridOpen] = useState(false);
+  const monthTargets = useRef<(HTMLButtonElement | null)[]>([]);
 
   const yearEntries = useMemo(() => {
     const rows: { date: Date; birthday: Birthday; age?: number; isToday: boolean; isMilestone: boolean; isPast: boolean }[] = [];
@@ -551,7 +589,7 @@ function BirthdayYearCalendar({
       const [y, m, d] = key.split('-').map(Number);
       const date = new Date(y, m - 1, d);
       const isToday = isSameDay(date, today);
-      const isPast = year === currentYear && date.getTime() < todayMs;
+      const isPast = date.getTime() < todayMs;
       for (const e of entries) {
         const isMilestone = e.age !== undefined && (e.age === 18 || (e.age >= 10 && e.age % 10 === 0));
         rows.push({ date, birthday: e.birthday, age: e.age, isToday, isMilestone, isPast });
@@ -559,7 +597,7 @@ function BirthdayYearCalendar({
     }
     rows.sort((a, b) => a.date.getTime() - b.date.getTime() || a.birthday.name.localeCompare(b.birthday.name));
     return rows;
-  }, [byDay, today, year, currentYear]);
+  }, [byDay, today]);
 
   return (
     <div className="bday-ycal">
@@ -607,7 +645,30 @@ function BirthdayYearCalendar({
         </span>
       </div>
 
-      <div className={`bday-ycal-split ${yearEntries.length > 0 ? 'has-side' : ''}`}>
+      <div className="bday-month-links">
+        {Array.from({ length: 12 }, (_, m) => {
+          const count = yearEntries.filter((row) => row.date.getMonth() === m).length;
+          return (
+            <button
+              type="button"
+              className="btn"
+              key={m}
+              disabled={!count}
+              onClick={() => {
+                const target = monthTargets.current[m];
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              {fmt(new Date(year, m, 1), { month: 'short' })} <strong>{count}</strong>
+            </button>
+          );
+        })}
+      </div>
+      <div className={`bday-ycal-split ${yearEntries.length > 0 ? 'has-side' : ''} ${gridOpen ? 'expanded' : ''}`}>
+        <button type="button" className="btn bday-grid-toggle" aria-expanded={gridOpen} onClick={() => setGridOpen(!gridOpen)}>
+          {t('birthdays.monthGrid')} {gridOpen ? '▴' : '▾'}
+        </button>
         <div className="bday-ycal-grid">
           {Array.from({ length: 12 }, (_, m) => {
             const first = new Date(year, m, 1);
@@ -676,11 +737,18 @@ function BirthdayYearCalendar({
               <span className="bday-month-count">{yearEntries.length}</span>
             </div>
             <ul className="bday-ycal-list">
-              {yearEntries.map(({ date, birthday, age, isToday, isMilestone, isPast }) => (
+              {yearEntries.map(({ date, birthday, age, isToday, isMilestone, isPast }, index) => (
                 <li key={birthday.id}>
                   <button
                     type="button"
                     className={`bday-ycal-list-row ${isToday ? 'today' : ''} ${isPast ? 'past' : ''}`}
+                    ref={
+                      yearEntries[index - 1]?.date.getMonth() !== date.getMonth()
+                        ? (node) => {
+                            monthTargets.current[date.getMonth()] = node;
+                          }
+                        : undefined
+                    }
                     onClick={() => onSelectBirthday(birthday.id)}
                   >
                     <span className="bday-ycal-list-date">{fmt(date, { day: 'numeric', month: 'short' })}</span>
@@ -688,7 +756,7 @@ function BirthdayYearCalendar({
                       <strong>{birthday.name}</strong>
                       {(age !== undefined || isMilestone) && (
                         <span className="muted small">
-                          {age !== undefined && t('birthdays.turnsAge', { age })}
+                          {age !== undefined && t(isPast ? 'birthdays.turnedAge' : 'birthdays.turnsAge', { age })}
                           {isMilestone && ' · ✨'}
                         </span>
                       )}
@@ -704,21 +772,38 @@ function BirthdayYearCalendar({
   );
 }
 
-function BirthdayCard({ item, onOpen }: { item: UpcomingBirthday; onOpen: () => void }) {
+function BirthdayCard({
+  item,
+  onOpen,
+  today,
+  shared = false,
+}: {
+  item: UpcomingBirthday;
+  onOpen: () => void;
+  today: Date;
+  shared?: boolean;
+}) {
   const { birthday, date, daysUntil, age, isToday, isMilestone } = item;
   const giftCount = birthday.gifts?.length ?? 0;
-  const hasMeta = Boolean(birthday.group || isMilestone || giftCount > 0 || birthday.celebration);
+  const party = upcomingCelebration(birthday, today);
+  const hasMeta = Boolean(birthday.group || isMilestone || giftCount > 0 || party);
   return (
     <button type="button" className={`bday-card ${isToday ? 'today' : ''} ${isMilestone ? 'milestone' : ''}`} onClick={onOpen}>
       <div className="bday-card-top">
         <div className="bday-card-name-wrap">
           <strong className="bday-card-name">{birthday.name}</strong>
-          <span className="bday-card-date">
-            {fmt(date, { weekday: 'short', day: 'numeric', month: 'long' })}
-            {age !== undefined && ` · ${t('birthdays.turnsAge', { age })}`}
-          </span>
+          {!shared && (
+            <span className="bday-card-date">
+              {fmt(date, { weekday: 'short', day: 'numeric', month: 'long' })}
+              {age !== undefined && ` · ${t('birthdays.turnsAge', { age })}`}
+            </span>
+          )}
         </div>
-        <span className={`bday-pill ${isToday ? 'today' : daysUntil <= 7 ? 'soon' : ''}`}>{countdownLabel(daysUntil)}</span>
+        {shared ? (
+          age !== undefined && <strong>{t('birthdays.turnsAge', { age })}</strong>
+        ) : (
+          <span className={`bday-pill ${isToday ? 'today' : daysUntil <= 7 ? 'soon' : ''}`}>{countdownLabel(daysUntil)}</span>
+        )}
       </div>
 
       {hasMeta && (
@@ -726,10 +811,10 @@ function BirthdayCard({ item, onOpen }: { item: UpcomingBirthday; onOpen: () => 
           {birthday.group && <span className="bday-tag bday-type-pill">{t(`birthdays.groups.${birthday.group}`)}</span>}
           {isMilestone && <span className="bday-tag milestone">✨ {t('birthdays.milestone')}</span>}
           {giftCount > 0 && <span className="bday-tag">🎁 {t('birthdays.giftCount', { n: giftCount })}</span>}
-          {birthday.celebration && (
+          {party && (
             <span className="bday-tag party">
-              🎉 {formatCelebrationDate(birthday.celebration.date)}
-              {birthday.celebration.startTime ? ` · ${birthday.celebration.startTime}` : ''}
+              🎉 {formatCelebrationDate(party.date)}
+              {party.startTime ? ` · ${party.startTime}` : ''}
             </span>
           )}
         </div>
@@ -745,8 +830,7 @@ function BirthdayDetailModal({
   onEdit,
   onAddGift,
   onCycleGift,
-  onRemoveGift,
-  onArchiveGift,
+  year,
 }: {
   birthday: Birthday;
   today: Date;
@@ -754,10 +838,22 @@ function BirthdayDetailModal({
   onEdit: () => void;
   onAddGift: (title: string, price?: string) => void;
   onCycleGift: (giftId: string) => void;
-  onRemoveGift: (giftId: string) => void;
-  onArchiveGift: (giftId: string) => void;
+  year?: number;
 }) {
-  const info = nextBirthdayInfo(birthday, today);
+  const info = nextBirthdayInfo(birthday, today, year);
+  const past = info.daysUntil < 0;
+  const [portal, setPortal] = useState<HTMLDivElement | null>(null);
+  const [notice, setNotice] = useState<{ message: string; undo?: () => boolean } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  function changeGift(id: string, archive = false) {
+    const undo = changeGiftWithUndo(birthday, id, archive ? today.getFullYear() : undefined);
+    if (undo && archive) playSound('eventSaved');
+    setNotice({ message: !undo ? t('birthdays.changed') : t(archive ? 'birthdays.archived' : 'birthdays.removed'), undo });
+  }
   // Surprise protection: gift ideas stay hidden until explicitly tapped open
   const [giftsOpen, setGiftsOpen] = useState(false);
   const [giftTitle, setGiftTitle] = useState('');
@@ -777,17 +873,37 @@ function BirthdayDetailModal({
 
   return (
     <Modal onClose={onClose} label={birthday.name}>
-      <div className="modal bday-detail">
+      <div className="modal bday-detail" ref={setPortal}>
+        {notice && portal && (
+          <OverlayToast
+            portalTarget={portal}
+            tone={notice.undo ? 'ok' : 'warn'}
+            onClose={() => setNotice(null)}
+            action={
+              notice.undo && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setNotice(notice.undo?.() ? null : { message: t('birthdays.changed') })}
+                >
+                  {t('common.undo')}
+                </button>
+              )
+            }
+          >
+            {notice.message}
+          </OverlayToast>
+        )}
         <div className="bday-detail-head">
           <div className="bday-detail-title">
             <h2>🎂 {birthday.name}</h2>
             <p className="bday-detail-sub muted">
-              {fmt(info.date, { weekday: 'long', day: 'numeric', month: 'long' })}
-              {info.age !== undefined && ` · ${t('birthdays.turnsAge', { age: info.age })}`}
+              {fmt(info.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              {info.age !== undefined && ` · ${t(past ? 'birthdays.turnedAge' : 'birthdays.turnsAge', { age: info.age })}`}
             </p>
             <div className="bday-detail-badges">
-              <span className={`bday-pill ${info.isToday ? 'today' : info.daysUntil <= 7 ? 'soon' : ''}`}>
-                {countdownLabel(info.daysUntil)}
+              <span className={`bday-pill ${info.isToday ? 'today' : !past && info.daysUntil <= 7 ? 'soon' : ''}`}>
+                {past ? t('birthdays.past') : countdownLabel(info.daysUntil)}
               </span>
               {birthday.group && <span className="bday-tag">{t(`birthdays.groups.${birthday.group}`)}</span>}
               {info.isMilestone && <span className="bday-tag milestone">✨ {t('birthdays.milestone')}</span>}
@@ -811,6 +927,7 @@ function BirthdayDetailModal({
               <span className="bday-detail-label">🎉 {t('birthdays.celebrationHeading')}</span>
               <p className="bday-detail-party">
                 <strong>{formatCelebrationDate(cel.date)}</strong>
+                {!upcomingCelebration(birthday, today) && ` · ${t('birthdays.past')}`}
                 {cel.startTime && ` · ${cel.startTime}${cel.endTime ? ` – ${cel.endTime}` : ''}`}
                 {cel.location && ` · 📍 ${cel.location}`}
               </p>
@@ -857,7 +974,7 @@ function BirthdayDetailModal({
                           className="icon-btn bday-gift-act"
                           title={t('birthdays.archiveGift')}
                           aria-label={t('birthdays.archiveGift')}
-                          onClick={() => onArchiveGift(g.id)}
+                          onClick={() => changeGift(g.id, true)}
                         >
                           ✓
                         </button>
@@ -866,7 +983,7 @@ function BirthdayDetailModal({
                           className="icon-btn bday-gift-act"
                           title={t('common.delete')}
                           aria-label={t('common.delete')}
-                          onClick={() => onRemoveGift(g.id)}
+                          onClick={() => changeGift(g.id)}
                         >
                           ✕
                         </button>

@@ -3,10 +3,13 @@ import { getCalendarProviders } from '../modules/calendarProviders';
 import { getShoppingCatalogProviders } from '../modules/shoppingProviders';
 import {
   allRecipes,
+  applyDinners,
+  collectMealPurchases,
   collectIngredientsForDays,
   createRecipeFork,
   defaultMealsSettings,
   defaultMealsState,
+  dinnerSuggestions,
   expandMealEvents,
   ingredientEmojiFor,
   mealIngredientShoppingId,
@@ -15,6 +18,9 @@ import {
   planKey,
   pruneMealsMember,
   resolveMealIngredientShoppingId,
+  upcomingMeals,
+  updateMeal,
+  withoutRecipe,
 } from './meals';
 import './shopping';
 import { MEAL_CATALOG_SEEDS, recipeTotalMin } from './mealsCatalog';
@@ -23,6 +29,69 @@ import { sanitizeMealsState } from './meals';
 beforeEach(() => {
   mealsStore.set(defaultMealsState());
   mealsSettingsStore.set(defaultMealsSettings());
+});
+
+describe('meal planning', () => {
+  it('preserves the dish, notes and cook across all uses when deleting a legacy favorite', () => {
+    const meal = { recipeId: 'soup', notes: 'No pepper', cookMemberId: 'mia' };
+    const state = sanitizeMealsState({
+      recipes: [{ id: 'soup', name: 'Soup', favorite: true }],
+      plan: { '2026-12-22:dinner': meal, '2026-12-24:lunch': meal },
+    });
+    expect(state.favoriteIds).toEqual(['soup']);
+    expect(allRecipes({ ...state, favoriteIds: [] })[0].favorite).toBe(false);
+    const next = withoutRecipe(state, 'soup');
+    expect(next.favoriteIds).toEqual([]);
+    expect(Object.values(next.plan)).toEqual(Array(2).fill({ customTitle: 'Soup', notes: 'No pepper', cookMemberId: 'mia' }));
+  });
+
+  it('only fills still-free evenings from today and does not undo subsequent edits', () => {
+    const dates = [21, 22, 23, 24].map((day) => new Date(2026, 11, day));
+    const suggestions = dinnerSuggestions(mealsStore.get(), dates, dates[1]);
+    expect(suggestions.map((s) => s.date)).toEqual(dates.slice(1));
+    const [first, second, third] = suggestions;
+    const other = { customTitle: 'Pizza' };
+    updateMeal(first.key, undefined, other);
+    const result = applyDinners(suggestions, dates[1]);
+    expect(result.count).toBe(2);
+    expect(applyDinners(suggestions, dates[1]).count).toBe(0);
+    expect(updateMeal(second.key, undefined, other)).toBe(false);
+    expect(updateMeal(second.key, mealsStore.get().plan[second.key], other)).toBe(true);
+    expect(result.undo()).toBe(false);
+    expect(mealsStore.get().plan).toEqual({ [first.key]: other, [second.key]: other });
+    expect(applyDinners([third], new Date(2026, 11, 25)).count).toBe(0);
+  });
+
+  it('uses the next seven days and keeps hidden breakfasts out of widgets and calendar', () => {
+    const state = sanitizeMealsState({
+      plan: {
+        '2026-12-22:breakfast': { customTitle: 'Toast' },
+        '2026-12-22:lunch': { customTitle: 'Soup' },
+        '2026-12-22:dinner': { customTitle: 'Pizza' },
+        '2026-12-28:lunch': { customTitle: 'Rice' },
+        '2026-12-29:lunch': { customTitle: 'Pasta' },
+      },
+    });
+    const settings = { showBreakfast: true, showInCalendar: true };
+    const titles = (hour: number) => upcomingMeals(state, settings, new Date(2026, 11, 22, hour)).map((m) => m.title);
+    expect(titles(9)[0]).toBe('Toast');
+    expect(titles(10)[0]).toBe('Soup');
+    expect(titles(15)).toEqual(['Pizza', 'Rice']);
+    const range = { start: new Date(2026, 11, 22), end: new Date(2026, 11, 23) };
+    settings.showBreakfast = false;
+    expect(titles(9)[0]).toBe('Soup');
+    expect(expandMealEvents(state, settings, range).map((e) => e.mealSlot)).toEqual(['lunch', 'dinner']);
+    settings.showBreakfast = true;
+    expect(expandMealEvents(state, settings, range)[0].mealSlot).toBe('breakfast');
+  });
+
+  it('groups recipe measures without interpreting them as pack counts', () => {
+    const milk = { name: 'Milch', amount: '200 ml' };
+    expect(collectMealPurchases([milk, milk], new Set([0]))).toMatchObject([
+      { id: 'milk', count: 2, amounts: ['200 ml', '200 ml'], checked: false },
+    ]);
+    expect(collectMealPurchases([milk], new Set([0]))[0].checked).toBe(true);
+  });
 });
 
 describe('meals repository & recipe forking', () => {

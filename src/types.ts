@@ -140,6 +140,8 @@ export interface CalEvent {
   schoolFree?: boolean;
   /** id of the Birthday when this event comes from the Birthdays Mini-App */
   birthdayId?: string;
+  birthdayCelebration?: boolean;
+  mealSlot?: import('./lib/meals').MealSlot;
   /** turning age in the occurrence's year, when the birth year is stored */
   birthdayAge?: number;
   /** built-in Mini-App ID that provided this event via the standardized calendar provider */

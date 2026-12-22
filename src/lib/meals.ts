@@ -29,7 +29,7 @@ export interface PlannedMeal {
 export interface MealsState {
   /** User-created recipes & forked variants */
   recipes: Recipe[];
-  /** Built-in recipe IDs starred as family favorites */
+  /** Built-in and custom recipe IDs starred as family favorites */
   favoriteIds: string[];
   /** Key `${YYYY-MM-DD}:${slot}` -> PlannedMeal */
   plan: Record<string, PlannedMeal>;
@@ -129,6 +129,10 @@ export function sanitizeMealsState(raw: unknown): MealsState {
   const favoriteIds = Array.isArray(raw.favoriteIds)
     ? [...new Set(raw.favoriteIds.filter((x): x is string => typeof x === 'string' && x.length > 0))]
     : [];
+  for (const recipe of recipes) {
+    if (recipe.favorite && !favoriteIds.includes(recipe.id)) favoriteIds.push(recipe.id);
+    delete recipe.favorite;
+  }
   const plan: Record<string, PlannedMeal> = {};
   if (isRecord(raw.plan)) {
     for (const [k, val] of Object.entries(raw.plan)) {
@@ -153,6 +157,28 @@ export const mealsSettingsStore = persisted<MealsSettings>('fc.meals.settings', 
 
 export function planKey(ymd: string, slot: MealSlot): string {
   return `${ymd}:${slot}`;
+}
+
+export function mealSlots(settings: MealsSettings) {
+  return settings.showBreakfast ? ALL_MEAL_SLOTS : ALL_MEAL_SLOTS.slice(1);
+}
+
+export function prioritySlot(now: Date, settings: MealsSettings): MealSlot {
+  return now.getHours() >= 15 ? 'dinner' : settings.showBreakfast && now.getHours() < 10 ? 'breakfast' : 'lunch';
+}
+
+export function upcomingMeals(state: MealsState, settings: MealsSettings, now: Date, lang = getLanguage()) {
+  const slots = mealSlots(settings);
+  const start = slots.indexOf(prioritySlot(now, settings));
+  const recipes = new Map(allRecipes(state, lang).map((r) => [r.id, r]));
+  return Array.from({ length: 7 }, (_, i) => addDays(startOfDay(now), i)).flatMap((date, i) =>
+    slots.slice(i === 0 ? start : 0).flatMap((slot) => {
+      const meal = state.plan[planKey(dayKey(date), slot)];
+      if (!meal) return [];
+      const recipe = meal.recipeId ? recipes.get(meal.recipeId) : undefined;
+      return [{ date, slot, meal, recipe, title: recipe?.name ?? meal.customTitle ?? t('meals.missingRecipe') }];
+    }),
+  );
 }
 
 /** Merges built-in starter recipes with user recipes & forks, annotating favorites. */
@@ -190,6 +216,7 @@ export function createRecipeFork(source: Recipe, suffix: string): Recipe {
     ...source,
     id: uid(),
     name: `${source.name} (${suffix})`,
+    favorite: false,
     builtIn: false,
     forkedFromId: source.id,
     forkedFromName: source.name,
@@ -265,14 +292,36 @@ export function ingredientEmojiFor(name: string, cat?: ShoppingCategoryId): stri
   return CAT_FALLBACK_EMOJI[cat ?? 'pantry'] ?? '🛒';
 }
 
+export interface MealPurchase {
+  id: string;
+  name: string;
+  cat: ShoppingCategoryId;
+  count: number;
+  amounts: string[];
+  checked: boolean;
+}
+
+export function collectMealPurchases(ingredients: readonly MealIngredient[], checked: ReadonlySet<number> = new Set()) {
+  const map = new Map<string, MealPurchase>();
+  ingredients.forEach((ing, index) => {
+    const id = resolveMealIngredientShoppingId(ing.name);
+    const item = map.get(id) ?? { id, name: ing.name, cat: ing.cat ?? 'pantry', count: 0, amounts: [] as string[], checked: true };
+    item.count++;
+    item.checked &&= checked.has(index);
+    if (ing.amount) item.amounts.push(ing.amount);
+    map.set(id, item);
+  });
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** Collects deduplicated ingredients for a given list of dates & slots. */
 export function collectIngredientsForDays(
   state: MealsState,
   ymds: string[],
   slots: readonly MealSlot[],
   lang = getLanguage(),
-): { id: string; name: string; cat: ShoppingCategoryId; count: number }[] {
-  const map = new Map<string, { id: string; name: string; cat: ShoppingCategoryId; count: number }>();
+): MealPurchase[] {
+  const ingredients: MealIngredient[] = [];
   const catalog = new Map(allRecipes(state, lang).map((r) => [r.id, r]));
 
   for (const ymd of ymds) {
@@ -281,15 +330,72 @@ export function collectIngredientsForDays(
       if (!planned?.recipeId) continue;
       const rec = catalog.get(planned.recipeId);
       if (!rec) continue;
-      for (const ing of rec.ingredients) {
-        const id = resolveMealIngredientShoppingId(ing.name);
-        const existing = map.get(id);
-        if (existing) existing.count += 1;
-        else map.set(id, { id, name: ing.name, cat: ing.cat ?? 'pantry', count: 1 });
-      }
+      ingredients.push(...rec.ingredients);
     }
   }
-  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return collectMealPurchases(ingredients);
+}
+
+export function withoutRecipe(state: MealsState, id: string): MealsState {
+  const recipe = state.recipes.find((r) => r.id === id);
+  if (!recipe) return state;
+  const plan = { ...state.plan };
+  for (const [key, meal] of Object.entries(plan)) {
+    if (meal.recipeId !== id) continue;
+    plan[key] = { customTitle: recipe.name, cookMemberId: meal.cookMemberId, notes: meal.notes };
+  }
+  return { ...state, plan, recipes: state.recipes.filter((r) => r.id !== id), favoriteIds: state.favoriteIds.filter((x) => x !== id) };
+}
+
+export function dinnerSuggestions(state: MealsState, days: Date[], today: Date) {
+  const recipes = allRecipes(state);
+  const used = new Set(days.map((d) => state.plan[planKey(dayKey(d), 'dinner')]?.recipeId));
+  return days.flatMap((date) => {
+    const key = planKey(dayKey(date), 'dinner');
+    if (date < startOfDay(today) || state.plan[key] || !recipes.length) return [];
+    const unused = recipes.filter((r) => !used.has(r.id));
+    const pool = unused.length ? unused : recipes;
+    const recipe = pool[Math.floor(Math.random() * pool.length)];
+    used.add(recipe.id);
+    return [{ date, key, recipe }];
+  });
+}
+
+export function applyDinners(suggestions: ReturnType<typeof dinnerSuggestions>, today: Date) {
+  const state = mealsStore.get();
+  const plan = { ...state.plan };
+  const added = new Map<string, PlannedMeal>();
+  for (const { date, key, recipe } of suggestions) {
+    if (date < startOfDay(today) || plan[key] || !findRecipe(state, recipe.id)) continue;
+    plan[key] = { recipeId: recipe.id };
+    added.set(key, plan[key]);
+  }
+  if (added.size) mealsStore.set({ ...state, plan });
+  return {
+    count: added.size,
+    undo: () => {
+      const current = mealsStore.get();
+      const next = { ...current.plan };
+      let removed = 0;
+      for (const [key, meal] of added) {
+        if (next[key] !== meal) continue;
+        delete next[key];
+        removed++;
+      }
+      if (removed) mealsStore.set({ ...current, plan: next });
+      return removed === added.size;
+    },
+  };
+}
+
+export function updateMeal(key: string, expected: PlannedMeal | undefined, next: PlannedMeal | undefined) {
+  const state = mealsStore.get();
+  if (state.plan[key] !== expected || (next?.recipeId && !findRecipe(state, next.recipeId))) return false;
+  const plan = { ...state.plan };
+  if (next) plan[key] = next;
+  else delete plan[key];
+  mealsStore.set({ ...state, plan });
+  return true;
 }
 
 export function pruneMealsMember(memberId: string): void {
@@ -316,61 +422,28 @@ export function useMeals() {
 
   const upsertRecipe = useCallback((recipe: Recipe) => {
     mealsStore.set((cur) => {
-      const clean = sanitizeRecipe({ ...recipe, builtIn: undefined });
+      const clean = sanitizeRecipe({ ...recipe, builtIn: undefined, favorite: undefined });
       if (!clean) return cur;
       const idx = cur.recipes.findIndex((r) => r.id === clean.id);
       const recipes = idx >= 0 ? cur.recipes.map((r, i) => (i === idx ? clean : r)) : [clean, ...cur.recipes];
-      return { ...cur, recipes };
+      const favoriteIds = recipe.favorite && !cur.favoriteIds.includes(recipe.id) ? [...cur.favoriteIds, recipe.id] : cur.favoriteIds;
+      return { ...cur, recipes, favoriteIds };
     });
   }, []);
 
   const removeRecipe = useCallback((id: string) => {
-    mealsStore.set((cur) => ({
-      ...cur,
-      recipes: cur.recipes.filter((r) => r.id !== id),
-      favoriteIds: cur.favoriteIds.filter((x) => x !== id),
-    }));
+    mealsStore.set((cur) => withoutRecipe(cur, id));
   }, []);
 
   const toggleFavorite = useCallback((id: string) => {
     mealsStore.set((cur) => {
-      const has = cur.favoriteIds.includes(id);
+      const legacy = cur.recipes.find((r) => r.id === id && r.favorite);
+      const has = legacy || cur.favoriteIds.includes(id);
       return {
         ...cur,
+        recipes: legacy ? cur.recipes.map((r) => (r === legacy ? { ...r, favorite: undefined } : r)) : cur.recipes,
         favoriteIds: has ? cur.favoriteIds.filter((x) => x !== id) : [...cur.favoriteIds, id],
       };
-    });
-  }, []);
-
-  const setPlannedMeal = useCallback((ymd: string, slot: MealSlot, meal: PlannedMeal | null) => {
-    mealsStore.set((cur) => {
-      const next = { ...cur.plan };
-      const k = planKey(ymd, slot);
-      if (!meal) delete next[k];
-      else next[k] = meal;
-      return { ...cur, plan: next };
-    });
-  }, []);
-
-  const fillWeekRandomly = useCallback((ymds: string[], slot: MealSlot, tagFilter?: MealTag) => {
-    mealsStore.set((cur) => {
-      const pool = allRecipes(cur).filter((r) => !tagFilter || r.tags.includes(tagFilter));
-      if (pool.length === 0) return cur;
-      const next = { ...cur.plan };
-      const used = new Set<string>();
-      for (const ymd of ymds) {
-        const k = planKey(ymd, slot);
-        if (next[k]) {
-          if (next[k].recipeId) used.add(next[k].recipeId!);
-          continue;
-        }
-        const candidates = pool.filter((r) => !used.has(r.id));
-        const src = candidates.length ? candidates : pool;
-        const pick = src[Math.floor(Math.random() * src.length)];
-        used.add(pick.id);
-        next[k] = { recipeId: pick.id };
-      }
-      return { ...cur, plan: next };
     });
   }, []);
 
@@ -384,8 +457,6 @@ export function useMeals() {
     upsertRecipe,
     removeRecipe,
     toggleFavorite,
-    setPlannedMeal,
-    fillWeekRandomly,
     updateSettings,
   };
 }
@@ -443,7 +514,7 @@ export function expandMealEvents(state: MealsState, settings: MealsSettings, ran
 
   for (const [k, planned] of Object.entries(state.plan)) {
     const [ymd, slot] = k.split(':') as [string, MealSlot];
-    if (!ymd || ymd < startKey || ymd >= endKey) continue;
+    if (!ymd || ymd < startKey || ymd >= endKey || !mealSlots(settings).includes(slot)) continue;
     const rec = findRecipe(state, planned.recipeId);
     const titleText = rec?.name ?? planned.customTitle;
     if (!titleText) continue;
@@ -451,6 +522,7 @@ export function expandMealEvents(state: MealsState, settings: MealsSettings, ran
     const start = new Date(y, m - 1, d);
     out.push({
       key: `meal:${k}`,
+      mealSlot: slot,
       title: `${rec?.emoji ?? '🍽️'} ${t(`meals.slots.${slot}`)}: ${titleText}`,
       start,
       end: addDays(start, 1),
@@ -464,6 +536,7 @@ export function expandMealEvents(state: MealsState, settings: MealsSettings, ran
   return out;
 }
 
+let calendarSnapshot: { state: MealsState; breakfast: boolean } | undefined;
 registerCalendarProvider({
   moduleId: 'meals',
   subscribe: (fn) => {
@@ -474,6 +547,13 @@ registerCalendarProvider({
       u2();
     };
   },
-  getSnapshot: () => (mealsSettingsStore.get().showInCalendar ? mealsStore.get() : null),
+  getSnapshot: () => {
+    const settings = mealsSettingsStore.get();
+    if (!settings.showInCalendar) return null;
+    const state = mealsStore.get();
+    if (calendarSnapshot?.state !== state || calendarSnapshot.breakfast !== settings.showBreakfast)
+      calendarSnapshot = { state, breakfast: settings.showBreakfast };
+    return calendarSnapshot;
+  },
   expand: (range) => expandMealEvents(mealsStore.get(), mealsSettingsStore.get(), range),
 });
