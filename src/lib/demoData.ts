@@ -15,7 +15,7 @@ import { medsStore } from './meds';
 import { wasteStore } from './waste';
 import { cycleStore } from './cycle';
 import { mealsStore, planKey } from './meals';
-import { trainingStore } from './training';
+import { trainingSettingsStore, trainingStore } from './training';
 import { studyStore } from './study';
 import { timerStore } from '../timer/store';
 import { departuresStore } from './departures';
@@ -431,6 +431,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         {
           id: p1,
           title: isDe ? 'Ganzkörper Kraft' : 'Full-body strength',
+          notes: isDe ? 'Kniebeugen, Rudern und Plank' : 'Squats, rows and plank',
           category: 'strength',
           weekday: todayStart.getDay(),
           durationMin: 45,
@@ -466,6 +467,10 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         { date: dayKey(addDays(todayStart, -14)), kg: 77.2, bodyFatPct: 19.1, memberId: parent1.id },
         { date: todayStr, kg: 76.4, bodyFatPct: 18.4, memberId: parent1.id },
       ],
+    }));
+    trainingSettingsStore.set((cur) => ({
+      ...cur,
+      goals: { [parent1.id]: { goalWeightKg: 76 }, ...cur.goals },
     }));
   }
 
@@ -1418,6 +1423,9 @@ export async function removeDemo(): Promise<void> {
     logs: cur.logs.filter((l) => !isDemoId(l.id)),
     weights: cur.weights.filter((w) => !w.memberId || !isDemoId(w.memberId)),
   }));
+  trainingSettingsStore.set((cur) =>
+    cur.goals ? { ...cur, goals: Object.fromEntries(Object.entries(cur.goals).filter(([id]) => !isDemoId(id))) } : cur,
+  );
   studyStore.set((cur) => ({
     ...cur,
     courses: cur.courses.filter((c) => !isDemoId(c.id)),

@@ -663,6 +663,12 @@ it('restricts health answers to an explicitly open, allowed and unambiguous prof
   expect(healthVoiceMember(family, '2', ['Jana'])).toBe(family[1]);
 });
 
+it('only accepts navigational training targets', () => {
+  expect(parseCommand({ show: { module: 'training', trainingView: 'next' } }).show?.trainingView).toBe('next');
+  expect(parseCommand({ show: { module: 'training', trainingView: 'complete' } }).show?.trainingView).toBeUndefined();
+  expect(parseCommand({ show: { module: 'calendar', trainingView: 'next' } }).show?.trainingView).toBeUndefined();
+});
+
 describe('timetable voice targeting & show-member fallback', () => {
   it('only accepts defined school views for school navigation', () => {
     expect(parseCommand({ show: { module: 'timetable', schoolView: 'subjects' } }).show?.schoolView).toBe('subjects');

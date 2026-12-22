@@ -1,4 +1,9 @@
-import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Modal } from '../components/Modal';
+import { OverlayToast } from '../components/OverlayToast';
+import { PersonPicker } from '../components/PersonPicker';
+import { onTrainingRequest } from '../lib/trainingNav';
 import { Avatar } from '../components/Avatar';
 import { WappToolbar } from '../components/ViewTabs';
 import { t } from '../i18n';
@@ -14,44 +19,32 @@ import {
   defaultTrainingFeature,
   filterTrainingState,
   newPlanItem,
+  plannedLog,
+  trainingFocus,
+  trainingParticipants,
   useTraining,
   visibleTrainingFeatures,
   type StarterTemplateId,
   type TrainingFeatureId,
   type WorkoutCategory,
   type WorkoutPlanItem,
+  type WorkoutLog,
 } from '../lib/training';
 import { useStore } from '../store';
-import { effectiveMiniAppMemberIds, scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
-import { BodyFatTrendSvg, ConsistencyHeatmap, WeekProgressRing, WeightTrendSvg } from './TrainingCharts';
+import { effectiveMiniAppMemberIds, useMiniApps } from '../modules/miniAppsStore';
+import { ConsistencyHeatmap, WeekProgressRing } from './TrainingCharts';
+import { TrainingWeight } from './TrainingWeight';
 import { WorkoutEditor } from './WorkoutEditor';
 import './training.css';
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
-function fmtYmd(ymd: string): string {
-  const [y, m, d] = ymd.split('-').map(Number);
-  if (!y || !m || !d) return ymd;
-  return fmt(new Date(y, m - 1, d), { day: 'numeric', month: 'short' });
-}
-
 export function TrainingModule() {
-  const {
-    state,
-    settings,
-    upsertPlanItem,
-    removePlanItem,
-    togglePlanActive,
-    applyTemplate,
-    togglePlannedDone,
-    addQuickLog,
-    removeLog,
-    upsertWeight,
-    removeWeight,
-  } = useTraining();
+  const { state, settings, upsertPlanItem, removePlanItem, togglePlanActive, applyTemplate, completeWorkout, addQuickLog, removeLog } =
+    useTraining();
   const { members: allMembers, memberById, selectedIds } = useStore();
   const miniApps = useMiniApps();
-  const members = useMemo(() => scopedMiniAppMembers(miniApps, 'training', allMembers), [miniApps, allMembers]);
+  const members = useMemo(() => trainingParticipants(allMembers, miniApps.builtInMembers?.training), [miniApps, allMembers]);
   const today = useToday();
   const todayKey = dayKey(today);
 
@@ -63,45 +56,61 @@ export function TrainingModule() {
   const [quickTitle, setQuickTitle] = useState('');
   const [quickCat, setQuickCat] = useState<WorkoutCategory>('cardio');
   const [quickMin, setQuickMin] = useState('30');
-
-  // Weight & optional body fat quick entry
-  const [weightKg, setWeightKg] = useState('');
-  const [bodyFatPct, setBodyFatPct] = useState('');
-  const [weightDate, setWeightDate] = useState(todayKey);
-  const [weightMemberId, setWeightMemberId] = useState('');
+  const [choice, setChoice] = useState<string | null>('');
+  const [detail, setDetail] = useState<{ item: WorkoutPlanItem; date: Date }>();
+  const [deleting, setDeleting] = useState<WorkoutLog>();
+  const [undo, setUndo] = useState<WorkoutLog>();
+  const [error, setError] = useState(false);
 
   const activeMemberIds = useMemo(() => effectiveMiniAppMemberIds(miniApps, 'training', selectedIds), [miniApps, selectedIds]);
   const defaultMemberId = activeMemberIds.size === 1 ? [...activeMemberIds][0] : undefined;
-  const effectiveWeightMember = defaultMemberId ?? (weightMemberId || undefined);
-
+  const allowGeneral = !miniApps.builtInMembers?.training?.length;
+  const selected = members.filter((m) => !activeMemberIds.size || activeMemberIds.has(m.id));
+  const assignee = defaultMemberId ?? (members.length ? choice : null);
+  const assigned = assignee === null ? allowGeneral : selected.some((m) => m.id === assignee);
+  const picker = !defaultMemberId && members.length > 0 && (
+    <PersonPicker
+      mode="single"
+      label={t('training.personLabel')}
+      members={selected}
+      value={choice}
+      onChange={setChoice}
+      allOption={allowGeneral ? { label: t('training.personNone') } : undefined}
+    />
+  );
   const scoped = useMemo(() => filterTrainingState(state, activeMemberIds), [state, activeMemberIds]);
-  const stats = useMemo(() => computeTrainingStats(scoped, today), [scoped, today]);
+  const stats = useMemo(() => computeTrainingStats({ ...scoped, weights: [] }, today), [scoped, today]);
+  const focus = useMemo(() => trainingFocus(scoped, today), [scoped, today]);
+  useEffect(
+    () =>
+      onTrainingRequest((target) => {
+        setTab('plan');
+        setQuickOpen(false);
+        setDetail(target === 'next' && focus.open.length === 1 ? { item: focus.open[0], date: today } : undefined);
+      }),
+    [setTab, focus, today],
+  );
+  useEffect(() => {
+    if (!undo) return;
+    const timer = window.setTimeout(() => setUndo(undefined), 6000);
+    return () => window.clearTimeout(timer);
+  }, [undo]);
 
   const pausedPlan = useMemo(() => WEEKDAY_ORDER.flatMap((wd) => scoped.plan.filter((p) => !p.active && p.weekday === wd)), [scoped.plan]);
 
   const weekStart = useMemo(() => startOfWeek(today, 1), [today]);
-  const weekDays = useMemo(
-    () =>
-      Array.from({ length: 7 }, (_, i) => {
-        const date = addDays(weekStart, i);
-        const ymd = dayKey(date);
-        const planned = scoped.plan.filter((p) => p.active && p.weekday === date.getDay());
-        const adHoc = scoped.logs.filter((l) => l.date === ymd && !planned.some((p) => p.id === l.planId));
-        return { date, ymd, isToday: ymd === todayKey, planned, adHoc };
-      }),
-    [weekStart, scoped.plan, scoped.logs, todayKey],
-  );
+  const { weekDays } = stats;
 
   const submitQuickWorkout = (e: FormEvent) => {
     e.preventDefault();
-    if (!quickTitle.trim()) return;
+    if (!quickTitle.trim() || !assigned) return;
     addQuickLog({
       date: todayKey,
       title: quickTitle.trim(),
       category: quickCat,
       durationMin: Math.max(5, Math.min(300, Math.round(Number(quickMin) || 30))),
       feeling: 'good',
-      memberId: defaultMemberId,
+      memberId: assignee ?? undefined,
     });
     playSound('todoDone');
     haptic('tap');
@@ -109,30 +118,163 @@ export function TrainingModule() {
     setQuickOpen(false);
   };
 
-  const submitWeight = (e: FormEvent) => {
-    e.preventDefault();
-    const num = Number(weightKg.replace(',', '.'));
-    if (!Number.isFinite(num) || num < 20 || num > 300) return;
-    const bfRaw = settings.trackBodyFat && bodyFatPct.trim() ? Number(bodyFatPct.replace(',', '.')) : undefined;
-    const bf = bfRaw !== undefined && Number.isFinite(bfRaw) && bfRaw >= 3 && bfRaw <= 65 ? bfRaw : undefined;
-    upsertWeight({
-      date: weightDate,
-      kg: num,
-      ...(bf !== undefined ? { bodyFatPct: bf } : {}),
-      memberId: effectiveWeightMember,
-    });
-    playSound('eventSaved');
-    haptic('tap');
-    setWeightKg('');
-    setBodyFatPct('');
-  };
-
   const applyQuickTemplate = (tpl: StarterTemplateId) => {
-    applyTemplate(tpl, defaultMemberId);
+    if (!assigned) return;
+    applyTemplate(tpl, assignee ?? undefined);
     playSound('eventSaved');
     haptic('tap');
   };
 
+  const person = (item: WorkoutPlanItem | WorkoutLog) => {
+    const m = item.memberId ? memberById.get(item.memberId) : undefined;
+    return m ? (
+      <span className="trn-person">
+        <Avatar member={m} size={22} ring={false} />
+        {m.name}
+      </span>
+    ) : (
+      t('training.personNone')
+    );
+  };
+  const current = detail && scoped.plan.includes(detail.item) ? detail : undefined;
+  const recorded = current && plannedLog(scoped.logs, current.item, dayKey(current.date));
+  const planContent = (
+    <>
+      <section className="trn-card trn-focus">
+        <span className="trn-kicker">
+          {t('common.today')} · {fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}
+        </span>
+        {focus.open.map((item) => (
+          <div className="trn-lead" key={item.id}>
+            <div>
+              <h2>
+                {person(item)} · {item.title}
+              </h2>
+              <span className="muted">
+                {t('training.minutes', { n: item.durationMin })} · {t('training.open')}
+              </span>
+            </div>
+            <button className="btn primary" onClick={() => setDetail({ item, date: today })}>
+              {t('training.openWorkout')} →
+            </button>
+          </div>
+        ))}
+        {!focus.open.length && (
+          <>
+            <h2>{t(focus.planned.length ? 'training.finished' : 'training.restDay')}</h2>
+            {focus.next && (
+              <span>
+                {fmt(focus.next.date, { weekday: 'long' })} · {person(focus.next.item)} · {focus.next.item.title}
+              </span>
+            )}
+          </>
+        )}
+      </section>
+      <div className="trn-layout">
+        <section className="trn-card trn-week-grid">
+          <h3>{t('training.week')}</h3>
+          {weekDays.map((day) => (
+            <div className={`trn-day-col ${day.isToday ? 'today' : ''}`} key={day.ymd}>
+              <strong>{fmt(day.date, { weekday: 'short', day: 'numeric' })}</strong>
+              <div>
+                {!day.planned.length && !day.adHoc.length && <span className="muted">{t('training.restDay')}</span>}
+                {day.planned.map((item) => {
+                  const done = plannedLog(scoped.logs, item, day.ymd);
+                  return (
+                    <div key={item.id} className="trn-wo-card">
+                      <button className="trn-wo-main" onClick={() => setDetail({ item, date: day.date })}>
+                        <span>
+                          <strong>{item.title}</strong>
+                          <small>
+                            {person(item)} · {t('training.minutes', { n: item.durationMin })}
+                          </small>
+                        </span>
+                        {done ? (
+                          <span className="trn-done" aria-label={t('common.done')}>
+                            ✓
+                          </span>
+                        ) : day.isToday ? (
+                          <span className="trn-open">{t('training.open')}</span>
+                        ) : null}
+                      </button>
+                      <button
+                        className="icon-btn trn-wo-edit"
+                        aria-label={`${t('common.edit')}: ${item.title}`}
+                        onClick={() => setEditing({ item, isNew: false })}
+                      >
+                        ✎
+                      </button>
+                    </div>
+                  );
+                })}
+                {day.adHoc.map((log) => (
+                  <div key={log.id} className="trn-wo-card adhoc">
+                    <span className="trn-wo-main">
+                      <span>
+                        <strong>{log.title}</strong>
+                        <small>
+                          {person(log)} · {t('training.minutes', { n: log.durationMin })}
+                        </small>
+                      </span>
+                      ✓
+                    </span>
+                    <button className="icon-btn" aria-label={`${t('common.delete')}: ${log.title}`} onClick={() => setDeleting(log)}>
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+        <div className="trn-side">
+          <section className="trn-card trn-cockpit">
+            <h3>{t('training.thisWeek')}</h3>
+            <div className="trn-ring-card">
+              <WeekProgressRing done={stats.weekPlanned ? stats.weekDone : stats.weekTotalLogged} total={stats.weekPlanned} />
+              <div className="trn-kpi-meta">
+                <strong>
+                  {stats.weekPlanned
+                    ? t('training.weekProgress', { done: stats.weekDone, total: stats.weekPlanned })
+                    : t('training.loggedCount', { n: stats.weekTotalLogged })}
+                </strong>
+                <span>
+                  {t('training.minutes', { n: stats.weekMinutes })} · {t('training.days', { n: stats.activeDays })}
+                </span>
+              </div>
+            </div>
+            <div className="trn-days">
+              {weekDays.map((d) => (
+                <span key={d.ymd} className={d.isToday ? 'today' : ''}>
+                  {fmt(d.date, { weekday: 'short' })}
+                  <b>{d.progress}</b>
+                </span>
+              ))}
+            </div>
+            {stats.weekStreak > 0 && <span>{t('training.streakWeeks', { n: stats.weekStreak })}</span>}
+          </section>
+          {pausedPlan.length > 0 && (
+            <details className="trn-card">
+              <summary>{t('training.pausedSectionTitle', { n: pausedPlan.length })}</summary>
+              {pausedPlan.map((item) => (
+                <div className="trn-lead" key={item.id}>
+                  <span>
+                    {person(item)} · {item.title} · {fmt(addDays(weekStart, (item.weekday + 6) % 7), { weekday: 'short' })}
+                  </span>
+                  <button className="btn" onClick={() => togglePlanActive(item.id)}>
+                    {t('meds.resume')}
+                  </button>
+                  <button className="icon-btn" aria-label={t('common.edit')} onClick={() => setEditing({ item, isNew: false })}>
+                    ✎
+                  </button>
+                </div>
+              ))}
+            </details>
+          )}
+        </div>
+      </div>
+    </>
+  );
   return (
     <div className="trn-mod">
       <WappToolbar
@@ -162,42 +304,11 @@ export function TrainingModule() {
       />
 
       <div className="trn-scroll">
-        {/* ================= UNIFIED PLAN VIEW (Week + Plan + Trends) ================= */}
-        {activeTab === 'plan' && (
+        {activeTab === 'plan' ? (
           <>
-            {/* Compact Training Summary */}
-            <div className="trn-cockpit">
-              <div className="trn-kpi-card trn-ring-card">
-                <WeekProgressRing done={stats.weekDone} total={stats.weekPlanned} />
-                <div className="trn-kpi-meta">
-                  <span className="trn-kicker">{t('training.thisWeek')}</span>
-                  <strong>
-                    {stats.weekPlanned > 0
-                      ? t('training.weekProgress', { done: stats.weekDone, total: stats.weekPlanned })
-                      : t('training.loggedCount', { n: stats.weekTotalLogged })}
-                  </strong>
-                  <span className="muted small">🔥 {t('training.streakWeeks', { n: stats.weekStreak })}</span>
-                </div>
-              </div>
-
-              <div className="trn-kpi-card">
-                <span className="trn-kicker">{t('training.adherence28d')}</span>
-                <div className="trn-big-row">
-                  <strong>{stats.adherencePlanned > 0 ? `${stats.adherencePct} %` : '–'}</strong>
-                  <span className="muted small">
-                    {stats.adherenceDone}/{stats.adherencePlanned}
-                  </span>
-                </div>
-                <div className="trn-bar-track" aria-hidden>
-                  <i style={{ width: `${stats.adherencePct}%` }} />
-                </div>
-                <span className="muted small">{t('training.minutes28d', { n: stats.minutes28d })}</span>
-              </div>
-            </div>
-
-            {/* Optional quick ad-hoc workout logger */}
             {quickOpen && (
               <form className="trn-card trn-quick-form" onSubmit={submitQuickWorkout}>
+                {picker}
                 <div className="trn-cat-pills">
                   {WORKOUT_CATEGORIES.map((c) => (
                     <button key={c} type="button" className={`chip small ${quickCat === c ? 'on' : ''}`} onClick={() => setQuickCat(c)}>
@@ -208,6 +319,7 @@ export function TrainingModule() {
                 <div className="trn-quick-inputs">
                   <input
                     type="text"
+                    aria-label={t('training.titleLabel')}
                     value={quickTitle}
                     onChange={(e) => setQuickTitle(e.target.value)}
                     placeholder={t('training.adHocPlaceholder')}
@@ -215,6 +327,7 @@ export function TrainingModule() {
                   />
                   <input
                     type="number"
+                    aria-label={t('training.durationLabel')}
                     className="trn-dur-input"
                     min={5}
                     max={300}
@@ -222,21 +335,27 @@ export function TrainingModule() {
                     value={quickMin}
                     onChange={(e) => setQuickMin(e.target.value)}
                   />
-                  <button type="submit" className="btn primary" disabled={!quickTitle.trim()}>
+                  <button type="submit" className="btn primary" disabled={!quickTitle.trim() || !assigned}>
                     ✓ {t('training.logBtn')}
                   </button>
                 </div>
               </form>
             )}
 
-            {/* Central Weekly Training Plan */}
             {scoped.plan.length === 0 && scoped.logs.length === 0 ? (
               <section className="trn-card trn-starter">
                 <h3>🚀 {t('training.starterTitle')}</h3>
                 <p className="muted">{t('training.starterHint')}</p>
+                {!quickOpen && picker}
                 <div className="trn-starter-grid">
                   {(['fullbody', 'runStrength', 'mobilityMix'] as const).map((tpl) => (
-                    <button key={tpl} type="button" className="trn-starter-card" onClick={() => applyQuickTemplate(tpl)}>
+                    <button
+                      key={tpl}
+                      type="button"
+                      disabled={!assigned}
+                      className="trn-starter-card"
+                      onClick={() => applyQuickTemplate(tpl)}
+                    >
                       <span className="trn-starter-icon" aria-hidden>
                         {tpl === 'fullbody' ? '🏋️' : tpl === 'runStrength' ? '🏃' : '🧘'}
                       </span>
@@ -248,330 +367,149 @@ export function TrainingModule() {
               </section>
             ) : (
               <>
-                <div className="trn-week-grid">
-                  {weekDays.map((day) => (
-                    <section key={day.ymd} className={`trn-day-col ${day.isToday ? 'today' : ''}`}>
-                      <header className="trn-day-head">
-                        <span className="trn-day-wd">{fmt(day.date, { weekday: 'short' })}</span>
-                        <strong>{day.date.getDate()}.</strong>
-                      </header>
-
-                      <div className="trn-day-list">
-                        {day.planned.map((item) => {
-                          const log = scoped.logs.find((l) => l.date === day.ymd && l.planId === item.id);
-                          const done = Boolean(log);
-                          const member = item.memberId ? memberById.get(item.memberId) : undefined;
-                          const meta = CATEGORY_META[item.category];
-                          return (
-                            <div
-                              key={item.id}
-                              className={`trn-wo-card ${done ? 'done' : ''}`}
-                              style={{ '--wo-c': meta.color } as CSSProperties}
-                            >
-                              <button
-                                type="button"
-                                className="trn-wo-main"
-                                aria-pressed={done}
-                                onClick={() => {
-                                  const nowDone = togglePlannedDone(item, day.ymd);
-                                  playSound(nowDone ? 'todoDone' : 'shopPop');
-                                  haptic('tap');
-                                }}
-                              >
-                                <span className={`trn-wo-check ${done ? 'on' : ''}`} aria-hidden>
-                                  {done ? '✓' : meta.icon}
-                                </span>
-                                <div className="trn-wo-info">
-                                  <strong>{item.title}</strong>
-                                  <span className="muted small">⏱ {item.durationMin} min</span>
-                                </div>
-                                {member && <Avatar member={member} size={22} ring={false} />}
-                              </button>
-                              <button
-                                type="button"
-                                className="icon-btn trn-wo-edit"
-                                title={t('common.edit')}
-                                aria-label={`${item.title}: ${t('common.edit')}`}
-                                onClick={() => {
-                                  haptic('tap');
-                                  setEditing({ item, isNew: false });
-                                }}
-                              >
-                                ✎
-                              </button>
-                            </div>
-                          );
-                        })}
-
-                        {day.adHoc.map((log) => {
-                          const meta = CATEGORY_META[log.category];
-                          const member = log.memberId ? memberById.get(log.memberId) : undefined;
-                          return (
-                            <div key={log.id} className="trn-wo-card done adhoc" style={{ '--wo-c': meta.color } as CSSProperties}>
-                              <div className="trn-wo-main">
-                                <span className="trn-wo-check on" aria-hidden>
-                                  ✓
-                                </span>
-                                <div className="trn-wo-info">
-                                  <strong>{log.title}</strong>
-                                  <span className="muted small">⏱ {log.durationMin} min</span>
-                                </div>
-                                {member && <Avatar member={member} size={20} ring={false} />}
-                              </div>
-                              <button
-                                type="button"
-                                className="icon-btn trn-wo-edit"
-                                aria-label={t('common.delete')}
-                                onClick={() => removeLog(log.id)}
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          );
-                        })}
-
-                        {day.planned.length === 0 && day.adHoc.length === 0 && (
-                          <span className="trn-rest-day muted small">{t('training.restDay')}</span>
-                        )}
-                      </div>
+                {planContent}
+                <details className="trn-card">
+                  <summary>{t('training.history')}</summary>
+                  <div className="trn-trends">
+                    <section className="trn-card">
+                      <h3>🟩 {t('training.heatmapTitle')}</h3>
+                      <ConsistencyHeatmap logs={scoped.logs} today={today} />
                     </section>
-                  ))}
-                </div>
 
-                {/* Paused plan items (only shown when any exist) */}
-                {pausedPlan.length > 0 && (
-                  <section className="trn-card trn-paused-section">
-                    <div className="trn-paused-head">
-                      <span className="trn-kicker">{t('training.pausedSectionTitle', { n: pausedPlan.length })}</span>
-                    </div>
-                    <div className="trn-paused-list">
-                      {pausedPlan.map((item) => {
-                        const meta = CATEGORY_META[item.category];
-                        const member = item.memberId ? memberById.get(item.memberId) : undefined;
-                        const wdKey = (['d0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6'] as const)[item.weekday] ?? 'd1';
-                        return (
-                          <div key={item.id} className="trn-paused-pill" style={{ '--wo-c': meta.color } as CSSProperties}>
-                            <span aria-hidden>{meta.icon}</span>
-                            <div className="trn-paused-info">
-                              <strong>{item.title}</strong>
-                              <span className="muted small">
-                                {t(`meds.weekdays.${wdKey}`)} · {item.durationMin} min
-                              </span>
-                            </div>
-                            {member && <Avatar member={member} size={22} ring={false} />}
-                            <button type="button" className="btn small" onClick={() => togglePlanActive(item.id)}>
-                              {t('meds.resume')}
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              aria-label={t('common.edit')}
-                              onClick={() => setEditing({ item, isNew: false })}
-                            >
-                              ✎
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </section>
-                )}
+                    <section className="trn-card">
+                      <h3>📊 {t('training.categorySplitTitle')}</h3>
+                      {stats.byCategory.length === 0 ? (
+                        <p className="muted small">{t('training.trendsEmpty')}</p>
+                      ) : (
+                        <div className="trn-cat-bars">
+                          {stats.byCategory.map((row) => {
+                            const meta = CATEGORY_META[row.category];
+                            const pct = stats.minutes28d > 0 ? Math.round((row.minutes / stats.minutes28d) * 100) : 0;
+                            return (
+                              <div key={row.category} className="trn-cat-row">
+                                <span>
+                                  {meta.icon} {t(`training.categories.${row.category}`)}
+                                </span>
+                                <span className="trn-bar-track">
+                                  <i style={{ width: `${pct}%`, background: meta.color }} />
+                                </span>
+                                <strong>{row.minutes}m</strong>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                </details>
               </>
             )}
-
-            {/* Trends directly integrated below the Plan */}
-            <div className="trn-trends">
-              <section className="trn-card">
-                <h3>🟩 {t('training.heatmapTitle')}</h3>
-                <ConsistencyHeatmap logs={scoped.logs} today={today} />
-              </section>
-
-              <section className="trn-card">
-                <h3>📊 {t('training.categorySplitTitle')}</h3>
-                {stats.byCategory.length === 0 ? (
-                  <p className="muted small">{t('training.trendsEmpty')}</p>
-                ) : (
-                  <div className="trn-cat-bars">
-                    {stats.byCategory.map((row) => {
-                      const meta = CATEGORY_META[row.category];
-                      const pct = stats.minutes28d > 0 ? Math.round((row.minutes / stats.minutes28d) * 100) : 0;
-                      return (
-                        <div key={row.category} className="trn-cat-row">
-                          <span>
-                            {meta.icon} {t(`training.categories.${row.category}`)}
-                          </span>
-                          <span className="trn-bar-track">
-                            <i style={{ width: `${pct}%`, background: meta.color }} />
-                          </span>
-                          <strong>{row.minutes}m</strong>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            </div>
           </>
-        )}
-
-        {/* ================= OPTIONAL WEIGHT (& BODY FAT) VIEW ================= */}
-        {activeTab === 'weight' && (
-          <>
-            <div className="trn-cockpit">
-              <div className="trn-kpi-card">
-                <span className="trn-kicker">{t('training.currentWeight')}</span>
-                <div className="trn-big-row">
-                  <strong>{stats.latestWeight ? `${stats.latestWeight.kg.toFixed(1)} kg` : '–'}</strong>
-                  {stats.weightDelta30d !== null && (
-                    <span className={`trn-delta ${stats.weightDelta30d <= 0 ? 'down' : 'up'}`}>
-                      {stats.weightDelta30d > 0 ? `+${stats.weightDelta30d}` : stats.weightDelta30d} kg
-                    </span>
-                  )}
-                </div>
-                <span className="muted small">
-                  {settings.goalWeightKg
-                    ? `🎯 ${t('training.goalLabel', { kg: settings.goalWeightKg })}`
-                    : stats.latestWeight
-                      ? fmtYmd(stats.latestWeight.date)
-                      : t('training.noWeightYet')}
-                </span>
-              </div>
-
-              {settings.trackBodyFat && (
-                <div className="trn-kpi-card">
-                  <span className="trn-kicker">{t('training.currentBodyFat')}</span>
-                  <div className="trn-big-row">
-                    <strong>{stats.latestBodyFat ? `${stats.latestBodyFat.pct.toFixed(1)} %` : '–'}</strong>
-                    {stats.bodyFatDelta30d !== null && (
-                      <span className={`trn-delta ${stats.bodyFatDelta30d <= 0 ? 'down' : 'up'}`}>
-                        {stats.bodyFatDelta30d > 0 ? `+${stats.bodyFatDelta30d}` : stats.bodyFatDelta30d} %
-                      </span>
-                    )}
-                  </div>
-                  <span className="muted small">
-                    {settings.goalBodyFatPct
-                      ? `🎯 ${t('training.goalBodyFatLabel', { pct: settings.goalBodyFatPct })}`
-                      : stats.latestBodyFat
-                        ? fmtYmd(stats.latestBodyFat.date)
-                        : t('training.noBodyFatYet')}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="trn-weight-layout">
-              <div className="trn-weight-charts">
-                <section className="trn-card">
-                  <h3>📈 {t('training.weightChartTitle')}</h3>
-                  <WeightTrendSvg weights={scoped.weights} goalKg={settings.goalWeightKg} />
-                </section>
-
-                {settings.trackBodyFat && (
-                  <section className="trn-card">
-                    <h3>🔥 {t('training.bodyFatChartTitle')}</h3>
-                    <BodyFatTrendSvg weights={scoped.weights} goalPct={settings.goalBodyFatPct} />
-                  </section>
-                )}
-              </div>
-
-              <section className="trn-card">
-                <h3>⚖️ {settings.trackBodyFat ? t('training.addWeightAndFatTitle') : t('training.addWeightTitle')}</h3>
-                <form className="trn-weight-form" onSubmit={submitWeight}>
-                  {members.length > 0 && selectedIds.size !== 1 && (
-                    <div className="trn-member-pills">
-                      <button
-                        type="button"
-                        className={`chip small ${weightMemberId === '' ? 'on' : 'off'}`}
-                        onClick={() => setWeightMemberId('')}
-                      >
-                        {t('training.personNone')}
-                      </button>
-                      {members.map((m) => {
-                        const on = weightMemberId === m.id;
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            className={`chip small ${on ? 'on' : 'off'}`}
-                            style={{
-                              borderColor: on ? m.color : undefined,
-                              background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
-                            }}
-                            onClick={() => setWeightMemberId(m.id)}
-                          >
-                            <Avatar member={m} size={20} ring={false} />
-                            {m.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <div className="trn-weight-inputs">
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="20"
-                      max="300"
-                      value={weightKg}
-                      onChange={(e) => setWeightKg(e.target.value)}
-                      placeholder="75.5 kg"
-                    />
-                    {settings.trackBodyFat && (
-                      <input
-                        type="number"
-                        step="0.1"
-                        min="3"
-                        max="65"
-                        value={bodyFatPct}
-                        onChange={(e) => setBodyFatPct(e.target.value)}
-                        placeholder={t('training.bodyFatPlaceholder')}
-                      />
-                    )}
-                    <input type="date" value={weightDate} onChange={(e) => setWeightDate(e.target.value)} />
-                    <button type="submit" className="btn primary" disabled={!weightKg.trim()}>
-                      {t('common.save')}
-                    </button>
-                  </div>
-                </form>
-
-                {scoped.weights.length > 0 && (
-                  <div className="trn-weight-list">
-                    {[...scoped.weights]
-                      .reverse()
-                      .slice(0, 12)
-                      .map((w) => {
-                        const m = w.memberId ? memberById.get(w.memberId) : undefined;
-                        return (
-                          <div key={`${w.date}:${w.memberId ?? ''}`} className="trn-weight-row">
-                            <span>{fmtYmd(w.date)}</span>
-                            {m && <Avatar member={m} size={18} ring={false} />}
-                            <div className="trn-weight-vals">
-                              <strong>{w.kg.toFixed(1)} kg</strong>
-                              {settings.trackBodyFat && typeof w.bodyFatPct === 'number' && (
-                                <span className="trn-bf-tag">{w.bodyFatPct.toFixed(1)} %</span>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              aria-label={t('common.delete')}
-                              onClick={() => removeWeight(w.date, w.memberId)}
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        );
-                      })}
-                  </div>
-                )}
-              </section>
-            </div>
-          </>
+        ) : (
+          <TrainingWeight
+            key={JSON.stringify([...activeMemberIds])}
+            members={selected}
+            memberId={defaultMemberId}
+            today={today}
+            allowLegacy={!activeMemberIds.size}
+          />
         )}
       </div>
-
-      {editing && (
+      {current && (
+        <Modal onClose={() => setDetail(undefined)} label={current.item.title}>
+          <div className="modal trn-detail">
+            <h2>
+              {CATEGORY_META[current.item.category].icon} {current.item.title}
+            </h2>
+            <p>
+              {person(current.item)} · {fmt(current.date, { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
+              {t('training.minutes', { n: current.item.durationMin })}
+            </p>
+            {current.item.notes && <p>{current.item.notes}</p>}
+            <div className="modal-actions">
+              <button className="btn" onClick={() => setDetail(undefined)}>
+                {t('common.back')}
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  setEditing({ item: current.item, isNew: false });
+                  setDetail(undefined);
+                }}
+              >
+                {t('common.edit')}
+              </button>
+              {recorded ? (
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setDeleting(recorded);
+                    setDetail(undefined);
+                  }}
+                >
+                  {t('common.undo')}
+                </button>
+              ) : (
+                dayKey(current.date) <= todayKey && (
+                  <button
+                    className="btn primary"
+                    onClick={() => {
+                      const log = completeWorkout(current.item, dayKey(current.date));
+                      setDetail(undefined);
+                      if (!log) {
+                        setError(true);
+                        return;
+                      }
+                      setUndo(log);
+                      playSound('todoDone');
+                      haptic('tap');
+                    }}
+                  >
+                    {t('training.markDoneBtn')}
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+        </Modal>
+      )}
+      {deleting && scoped.logs.includes(deleting) && (
+        <ConfirmDialog
+          title={t('training.deleteLog')}
+          confirmLabel={t('common.delete')}
+          onClose={() => setDeleting(undefined)}
+          onConfirm={() => {
+            removeLog(deleting.id);
+            setDeleting(undefined);
+          }}
+        >
+          {person(deleting)} · {deleting.title} · {deleting.date}
+        </ConfirmDialog>
+      )}
+      {undo && scoped.logs.includes(undo) && (
+        <OverlayToast
+          onClose={() => setUndo(undefined)}
+          action={
+            <button
+              className="btn"
+              onClick={() => {
+                removeLog(undo.id);
+                setUndo(undefined);
+              }}
+            >
+              {t('common.undo')}
+            </button>
+          }
+        >
+          {undo.title} · {t('common.done')}
+        </OverlayToast>
+      )}
+      {error && (
+        <OverlayToast tone="warn" onClose={() => setError(false)}>
+          {t('training.changed')}
+        </OverlayToast>
+      )}
+      {editing && (editing.isNew || scoped.plan.includes(editing.item)) && (
         <WorkoutEditor
           initial={editing.item}
           isNew={editing.isNew}

@@ -84,6 +84,7 @@ async function load(stored: Record<string, unknown> = {}) {
     cycle: cycle.cycleStore,
     meals: meals.mealsStore,
     training: training.trainingStore,
+    trainingSettings: training.trainingSettingsStore,
     study: study.studyStore,
     timer: timer.timerStore,
     departures: departures.departuresStore,
@@ -116,6 +117,7 @@ describe('demo family', () => {
     const { members } = s.loadDemo(TODAY);
     const cfg = s.config.configStore.get();
     const events = s.demo.demoEvents(cfg.members, WEEK);
+    expect(s.training.get().plan.find((item) => item.weekday === TODAY.getDay())?.notes).toContain('Kniebeugen');
     expect(s.schoolExtras.get().grades).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'test', term: '2026-1' })]));
     expect(cfg.members[2].timetable?.subjectRooms?.ma).toBe('204');
     const ids = new Set(members.map((m) => m.id));
@@ -206,9 +208,11 @@ describe('remove demo data', () => {
     const cal = s.config.newCalendar('Arbeit', 'https://example.org/a.ics', ['me']);
     s.config.configStore.set((c) => ({ ...c, members: [me], calendars: [cal] }));
     s.todos.set([{ id: 'own-todo', text: 'Mine', memberIds: ['me'], done: false, createdAt: 1 }]);
+    s.trainingSettings.set((cur) => ({ ...cur, goals: { me: { goalWeightKg: 68 } } }));
     s.shopping.set((st) => ({ ...st, list: [{ itemId: 'milk', qty: 3, addedAt: 1 }], bought: { milk: 2, flour: 1 } }));
 
     const { members } = s.loadDemo(TODAY);
+    expect(s.trainingSettings.get().goals?.[members[0].id]?.goalWeightKg).toBeDefined();
     // the family assigns its calendar to a demo person too
     s.config.configStore.set((c) => ({ ...c, calendars: c.calendars.map((x) => ({ ...x, memberIds: [...x.memberIds, members[0].id] })) }));
     expect(s.hasDemoData(s.demoSummary())).toBe(true);
@@ -231,6 +235,7 @@ describe('remove demo data', () => {
     expect(s.cycle.get().logs).toEqual([]);
     expect(s.meals.get().plan).toEqual({});
     expect(s.training.get().plan).toEqual([]);
+    expect(s.trainingSettings.get().goals).toEqual({ me: { goalWeightKg: 68 } });
     expect(s.study.get().courses).toEqual([]);
     expect(s.departures.get().stops).toEqual([]);
     expect(s.schoolExtras.get().supplies).toEqual([]);

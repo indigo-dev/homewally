@@ -10,6 +10,7 @@ import {
   isBasicTrainingFeature,
   isTrainingFeatureEnabled,
   trainingFeatureOrderOf,
+  trainingParticipants,
   useTraining,
   type TrainingFeatureId,
 } from '../lib/training';
@@ -392,12 +393,33 @@ function MealsSettingsPlugin() {
 }
 
 function TrainingSettingsPlugin() {
-  const { members } = useStore();
+  const members = trainingParticipants(useStore().members, useMiniApps().builtInMembers?.training);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const person = members.find((m) => m.id === chosen);
   const { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex } = useTraining();
   const { state: hc, update: updateHc } = useHealthConnectSettings();
   const [hcBusy, setHcBusy] = useState(false);
   const [hcStatus, setHcStatus] = useState<string | null>(null);
   const weightEnabled = isTrainingFeatureEnabled(settings, 'weight');
+  const goal = person ? settings.goals?.[person.id] : undefined;
+  const goalInput = (key: 'goalWeightKg' | 'goalBodyFatPct', label: string, min: number, max: number) => (
+    <input
+      key={`${person?.id}:${key}:${goal?.[key]}`}
+      type="number"
+      aria-label={label}
+      step="0.1"
+      min={min}
+      max={max}
+      style={{ width: 96 }}
+      defaultValue={goal?.[key] ?? ''}
+      placeholder="–"
+      onBlur={(e) => {
+        if (!person || !e.currentTarget.reportValidity()) return;
+        const value = e.currentTarget.value;
+        updateSettings({ goals: { ...settings.goals, [person.id]: { ...goal, [key]: value ? Number(value) : undefined } } });
+      }}
+    />
+  );
 
   const syncHealthConnect = async () => {
     setHcBusy(true);
@@ -450,22 +472,6 @@ function TrainingSettingsPlugin() {
       {weightEnabled && (
         <Group title={t('training.settingsWeightTitle')} note={t('training.settingsWeightNote')}>
           <div className="set-card">
-            <Row label={t('training.settingsGoalWeight')} hint={t('training.settingsGoalWeightHint')}>
-              <input
-                type="number"
-                aria-label={t('training.settingsGoalWeight')}
-                step="0.5"
-                min="20"
-                max="300"
-                style={{ width: 96 }}
-                value={settings.goalWeightKg ?? ''}
-                placeholder="–"
-                onChange={(e) => {
-                  const v = e.target.value.trim();
-                  updateSettings({ goalWeightKg: v ? Number(v) : undefined });
-                }}
-              />
-            </Row>
             <Row label={t('training.settingsTrackBodyFat')} hint={t('training.settingsTrackBodyFatHint')}>
               <Switch
                 checked={settings.trackBodyFat}
@@ -473,22 +479,23 @@ function TrainingSettingsPlugin() {
                 label={t('training.settingsTrackBodyFat')}
               />
             </Row>
-            {settings.trackBodyFat && (
+            <Row label={t('training.choosePerson')}>
+              <PersonPicker
+                mode="single"
+                members={members}
+                value={person?.id ?? null}
+                onChange={setChosen}
+                label={t('training.personLabel')}
+              />
+            </Row>
+            {person && (
+              <Row label={t('training.settingsGoalWeight')} hint={t('training.settingsGoalWeightHint')}>
+                {goalInput('goalWeightKg', t('training.settingsGoalWeight'), 20, 300)}
+              </Row>
+            )}
+            {person && settings.trackBodyFat && (
               <Row label={t('training.settingsGoalBodyFat')} hint={t('training.settingsGoalBodyFatHint')}>
-                <input
-                  type="number"
-                  aria-label={t('training.settingsGoalBodyFat')}
-                  step="0.5"
-                  min="3"
-                  max="65"
-                  style={{ width: 96 }}
-                  value={settings.goalBodyFatPct ?? ''}
-                  placeholder="–"
-                  onChange={(e) => {
-                    const v = e.target.value.trim();
-                    updateSettings({ goalBodyFatPct: v ? Number(v) : undefined });
-                  }}
-                />
+                {goalInput('goalBodyFatPct', t('training.settingsGoalBodyFat'), 3, 65)}
               </Row>
             )}
           </div>
@@ -509,13 +516,17 @@ function TrainingSettingsPlugin() {
                       members={members}
                       value={hc.memberId ?? null}
                       onChange={(memberId) => updateHc({ memberId: memberId ?? undefined })}
-                      allOption={{ label: t('common.all') }}
                       label={t('training.hcMember')}
                     />
                   </Row>
                 )}
                 <Row label={t('training.hcSyncLabel')} hint={hcStatus ?? undefined}>
-                  <button type="button" className="btn primary" disabled={hcBusy} onClick={() => void syncHealthConnect()}>
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={hcBusy || !members.some((m) => m.id === hc.memberId)}
+                    onClick={() => void syncHealthConnect()}
+                  >
                     {hcBusy ? t('waste.icsSubLoading') : t('training.hcSyncBtn')}
                   </button>
                 </Row>

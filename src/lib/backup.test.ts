@@ -806,6 +806,7 @@ describe('full backup export & import', () => {
       weights: [{ date: '2026-12-06', kg: 72.5, bodyFatPct: 17.8 }],
     });
     trainingSettingsStore.set({
+      goals: { m1: { goalWeightKg: 68, goalBodyFatPct: 18 } },
       showInCalendar: false,
       goalWeightKg: 70,
       trackBodyFat: true,
@@ -923,6 +924,7 @@ describe('full backup export & import', () => {
     expect(mealsSettingsStore.get().showBreakfast).toBe(true);
     expect(trainingStore.get().weights[0]).toMatchObject({ kg: 72.5, bodyFatPct: 17.8 });
     expect(trainingSettingsStore.get()).toMatchObject({
+      goals: { m1: { goalWeightKg: 68, goalBodyFatPct: 18 } },
       showInCalendar: false,
       goalWeightKg: 70,
       trackBodyFat: true,

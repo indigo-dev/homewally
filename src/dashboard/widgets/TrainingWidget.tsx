@@ -1,166 +1,101 @@
-import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
 import { useToday } from '../../lib/clock';
-import { addDays, dayKey, startOfWeek } from '../../lib/dates';
-import { haptic } from '../../lib/haptics';
-import { playSound } from '../../lib/sounds';
-import {
-  computeTrainingStats,
-  filterTrainingState,
-  isTrainingFeatureEnabled,
-  useTraining,
-  type TrainingState,
-  type WorkoutPlanItem,
-} from '../../lib/training';
+import { fmt } from '../../lib/dates';
+import { usePersisted } from '../../lib/persisted';
+import { computeTrainingStats, participantTraining, trainingFocus, trainingStore, type TrainingState } from '../../lib/training';
+import { requestTraining } from '../../lib/trainingNav';
+import { useMiniApps } from '../../modules/miniAppsStore';
 import { useStore } from '../../store';
 import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
 export function TrainingWidget({ size }: WidgetProps) {
-  const { preview, openModule } = useDash();
-  if (preview) {
-    return <TrainingView size={size} state={preview.training} now={preview.now} onOpen={() => openModule('training')} />;
-  }
-  return <TrainingLive size={size} />;
+  const { preview } = useDash();
+  return preview ? <TrainingView size={size} state={preview.training} today={preview.now} /> : <TrainingLive size={size} />;
 }
 
-function TrainingLive({ size }: { size: WidgetProps['size'] }) {
-  const { openModule } = useDash();
-  const { state, settings, togglePlannedDone } = useTraining();
+function TrainingLive({ size }: WidgetProps) {
   const { deviceMemberId } = useStore();
-  const now = useToday();
-  const scoped = deviceMemberId ? filterTrainingState(state, new Set([deviceMemberId])) : state;
-  return (
-    <TrainingView
-      size={size}
-      state={scoped}
-      now={now}
-      showWeight={isTrainingFeatureEnabled(settings, 'weight')}
-      showBodyFat={settings.trackBodyFat}
-      onOpen={() => openModule('training')}
-      onToggle={(item) => {
-        const done = togglePlannedDone(item, dayKey(now));
-        playSound(done ? 'todoDone' : 'shopPop');
-        haptic('tap');
-      }}
-    />
-  );
-}
-
-function TrainingView({
-  size,
-  state,
-  now,
-  showWeight = false,
-  showBodyFat = false,
-  onOpen,
-  onToggle,
-}: {
-  size: WidgetProps['size'];
-  state: TrainingState;
-  now: Date;
-  showWeight?: boolean;
-  showBodyFat?: boolean;
-  onOpen: () => void;
-  onToggle?: (item: WorkoutPlanItem) => void;
-}) {
-  const { memberById } = useStore();
-  const stats = computeTrainingStats(state, now);
-  const todayKey = dayKey(now);
-  const todayPlanned = state.plan.filter((p) => p.active && p.weekday === now.getDay());
-  const firstToday = todayPlanned[0];
-  const firstTodayDone = firstToday ? state.logs.some((l) => l.date === todayKey && l.planId === firstToday.id) : false;
-
-  if (state.plan.length === 0 && state.logs.length === 0) {
+  const allowed = useMiniApps().builtInMembers?.training;
+  const state = participantTraining(usePersisted(trainingStore), allowed, deviceMemberId);
+  const today = useToday();
+  if (deviceMemberId && allowed?.length && !allowed.includes(deviceMemberId)) {
     return (
       <div className={`w-trn ${size}`}>
-        <Head icon="🏋️" iconName="training" title={t('nav.training')} />
-        <Empty action={t('training.addPlanBtn')} onAction={onOpen}>
-          {t('training.widgetEmpty')}
-        </Empty>
+        <Head title={t('nav.training')} />
+        <Empty>{t('training.unavailable')}</Empty>
       </div>
     );
   }
+  return <TrainingView size={size} state={state} today={today} />;
+}
 
-  const weekPct =
-    stats.weekPlanned > 0 ? Math.min(100, Math.round((stats.weekDone / stats.weekPlanned) * 100)) : stats.weekDone > 0 ? 100 : 0;
-
-  if (size === 's') {
-    return (
-      <div className="w-trn s">
-        <Head icon="🏋️" iconName="training" title={t('nav.training')} meta={stats.weekStreak > 0 ? `🔥 ${stats.weekStreak}` : undefined} />
-        <div className="w-trn-body w-trn-linear">
-          <strong className="w-trn-big">
-            {stats.weekDone}
-            <span>/{stats.weekPlanned}</span>
-          </strong>
-          <div className="w-trn-bar" aria-hidden>
-            <i style={{ width: `${weekPct}%` }} />
-          </div>
-          <span className="muted small">{firstToday ? firstToday.title : t('training.restDay')}</span>
-        </div>
-      </div>
-    );
-  }
-
-  const monday = startOfWeek(now, 1);
-  const dots = Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(monday, i);
-    const ymd = dayKey(d);
-    const hasLog = state.logs.some((l) => l.date === ymd);
-    const hasPlan = state.plan.some((p) => p.active && p.weekday === d.getDay());
-    return hasLog ? 'done' : hasPlan ? 'planned' : 'rest';
-  });
-
+function TrainingView({ size, state, today }: { size: WidgetProps['size']; state: TrainingState; today: Date }) {
+  const { memberById, resetMemberFilter } = useStore();
+  const { openModule } = useDash();
+  const { planned, open, next } = trainingFocus(state, today);
+  const first = open[0];
+  const stats = computeTrainingStats({ ...state, weights: [] }, today);
+  const progress = stats.weekPlanned
+    ? t('training.weekProgress', { done: stats.weekDone, total: stats.weekPlanned })
+    : t('training.loggedCount', { n: stats.weekTotalLogged });
+  const name = (id?: string) => (id && memberById.get(id)?.name) || t('training.personNone');
   return (
     <div className={`w-trn ${size}`}>
-      <Head
-        icon="🏋️"
-        iconName="training"
-        title={t('nav.training')}
-        meta={stats.adherencePlanned > 0 ? `${stats.adherencePct} %` : `🔥 ${stats.weekStreak}`}
-      />
-      <div className="w-trn-body">
-        <div className="w-trn-stat-box">
-          <strong className="w-trn-big">
-            {stats.weekDone}
-            <span>/{stats.weekPlanned}</span>
-          </strong>
-          <div className="w-trn-bar" aria-hidden>
-            <i style={{ width: `${weekPct}%` }} />
+      <Head title={t('nav.training')} />
+      {!state.plan.length && !state.logs.length ? (
+        <Empty>{t('training.widgetEmpty')}</Empty>
+      ) : (
+        <div className="w-trn-body">
+          <div className="w-trn-caption">
+            {t('common.today')}
+            {first && ` · ${name(first.memberId)}`}
           </div>
-          <div className="w-trn-dots" aria-hidden>
-            {dots.map((st, idx) => (
-              <span key={idx} className={`w-trn-dot ${st}`} />
-            ))}
-          </div>
-        </div>
-        <div className="w-trn-meta">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-            {firstToday?.memberId && memberById.get(firstToday.memberId) && (
-              <Avatar member={memberById.get(firstToday.memberId)!} size={22} ring={false} />
-            )}
-            <strong>{firstToday ? firstToday.title : t('training.restDay')}</strong>
-          </div>
-          <span className="muted small">
-            {showWeight && stats.latestWeight
-              ? `⚖️ ${stats.latestWeight.kg.toFixed(1)} kg${showBodyFat && stats.latestBodyFat ? ` · ${stats.latestBodyFat.pct.toFixed(1)} %` : ''}`
-              : `🔥 ${t('training.streakWeeks', { n: stats.weekStreak })}`}
-          </span>
-          {firstToday && onToggle && (
+          <strong>{first?.title ?? t(planned.length ? 'training.finished' : 'training.restDay')}</strong>
+          {first && (
+            <span>
+              {t('training.minutes', { n: first.durationMin })} · {t('training.open')}
+            </span>
+          )}
+          {first && size !== 's' && (
             <button
-              type="button"
-              className={`btn small ${firstTodayDone ? '' : 'primary'}`}
+              className="btn primary"
               onPointerDown={stop}
               onClick={(e) => {
                 stop(e);
-                onToggle(firstToday);
+                resetMemberFilter();
+                requestTraining('next');
+                openModule('training');
               }}
             >
-              {firstTodayDone ? `✓ ${t('common.done')}` : t('training.markDoneBtn')}
+              {t(open.length === 1 ? 'training.openWorkout' : 'training.chooseWorkout')} →
             </button>
           )}
+          {size === 'l' &&
+            planned
+              .filter((item) => item !== first)
+              .map((item) => (
+                <div className="w-trn-row" key={item.id}>
+                  {name(item.memberId)} · {item.title} {open.includes(item) ? t('training.open') : '✓'}
+                </div>
+              ))}
+          {(size !== 'm' || !first) && <small>{progress}</small>}
+          {size === 'l' && (
+            <div className="w-trn-week">
+              {stats.weekDays.map((d) => (
+                <span key={d.ymd} className={d.isToday ? 'today' : ''}>
+                  {fmt(d.date, { weekday: 'short' })}
+                  <b>{d.progress}</b>
+                </span>
+              ))}
+            </div>
+          )}
+          {next && (!first || size === 'l') && (
+            <small>
+              {fmt(next.date, { weekday: 'short' })} · {name(next.item.memberId)} · {next.item.title}
+            </small>
+          )}
         </div>
-      </div>
+      )}
     </div>
   );
 }

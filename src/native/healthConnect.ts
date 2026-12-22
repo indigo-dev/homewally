@@ -1,7 +1,9 @@
 import { registerPlugin } from '@capacitor/core';
 import { isRecord, persisted, usePersisted } from '../lib/persisted';
-import { mergeHealthConnectData, trainingStore, type HealthConnectSyncPayload } from '../lib/training';
+import { mergeHealthConnectData, trainingParticipants, trainingStore, type HealthConnectSyncPayload } from '../lib/training';
 import { capabilities } from './platform';
+import { configStore } from '../lib/config';
+import { miniAppsStore } from '../modules/miniAppsStore';
 
 interface HealthConnectBridgePlugin {
   syncTraining(opts?: { days?: number }): Promise<HealthConnectSyncPayload>;
@@ -43,8 +45,14 @@ export type HealthConnectSyncResult =
 export async function syncHealthConnectTraining(days = 30): Promise<HealthConnectSyncResult> {
   if (!capabilities.healthConnect) return { ok: false, reason: 'unsupported' };
   const cfg = healthConnectStore.get();
+  const valid = () =>
+    healthConnectStore.get().enabled &&
+    healthConnectStore.get().memberId === cfg.memberId &&
+    trainingParticipants(configStore.get().members, miniAppsStore.get().builtInMembers?.training).some((m) => m.id === cfg.memberId);
+  if (!valid()) return { ok: false, reason: 'error' };
   try {
     const payload = await HealthConnectBridge.syncTraining({ days });
+    if (!valid()) return { ok: false, reason: 'error' };
     const merged = mergeHealthConnectData(trainingStore.get(), payload, cfg.memberId);
     if (merged.workoutsAdded > 0 || merged.weightsUpdated > 0) {
       trainingStore.set(merged.next);

@@ -429,6 +429,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     plan: [
       {
         id: 'p-t1',
+        memberId: m0[0],
         title: isDe ? 'Ganzkörper Kraft' : 'Full-body strength',
         category: 'strength',
         weekday: today.getDay(),
@@ -437,6 +438,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       },
       {
         id: 'p-t2',
+        memberId: m1[0],
         title: isDe ? '5 km Lauf' : '5 km run',
         category: 'cardio',
         weekday: (today.getDay() + 2) % 7,
@@ -464,7 +466,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         loggedAt: 2,
       },
     ],
-    weights: [{ date: todayStr, kg: 74.2 }],
+    weights: [],
   };
 
   const previewStudy: StudyState = {

@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 20 · Training** · Zuletzt [19 · Schule nachgeprüft](#nachprüfung-schule) · Lokal auf `main` · Basis `e6a233c` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 21 · Studium** · Zuletzt [20 · Training nachgeprüft](#nachprüfung-training) · Lokal auf `main` · Basis `e6a233c` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 20 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 8 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 21 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 7 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -58,11 +58,24 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 ### Noch zu entscheiden und zu prüfen
 
 - [x] **19 · Schule.** Variante A und SCH1–SCH7 einschließlich Widgets und „Fächer & Noten“ umgesetzt und [nachgeprüft](#nachprüfung-schule).
-- [ ] **20 · Training.** Einstieg, Motivation und Widgets untersuchen und Entwürfe vor der Umsetzung abstimmen.
+- [x] **20 · Training.** Variante A und TR1–TR7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-training).
+- [ ] **21 · Studium.** Veranstaltungen, Fristen, Fokuszeit und Widgets prüfen, Entwürfe vor der Umsetzung abstimmen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
+
+### Voranalyse der letzten acht Bereiche
+
+Gemeinsame Prüfpfade einmal festlegen, dann je Bereich Entwurf, Freigabe, Umsetzung und Nachprüfung abschließen. Die folgenden Punkte sind Prüfaufträge aus der Code-Sichtung, noch keine bestätigten Fehler.
+
+| Reihenfolge | Gemeinsamer Prüfpfad |
+| --- | --- |
+| 20 Training → 21 Studium | Personenwahl und Funktionsreihenfolge bei Einstieg aus Kalender und Widgets; protokollierte Aktivität von Plan bzw. Fristen unterscheiden. Im Studium Fokuszeit beim Wechsel prüfen. |
+| 22 Abfahrten | Gleiche Uhr und Beispieldaten in Wapp und Widget. Live-Stand, Ausfall und veraltete Daten unterscheiden; aus Karte und Bearbeitung zur gewählten Route zurück. |
+| 23 Spiele → 24 Standby | Auswahl, Vollbild, Unterbrechung und Rückkehr mit erhaltener Position. Laufendes Spiel, Bilderrahmen und energiesparendes Abdunkeln getrennt prüfen. |
+| 26 Wapps Store → 27 Einstellungen | Vom Katalog über Vorschau und Berechtigungen zur Einrichtung und zurück. Aktivierung, personenbezogene Optionen und Entfernen mit Datenfolgen unterscheiden. |
+| 25 Android zuletzt | Dieselben Übergänge mit System-Zurück, Home, Launcher und Aufwachen am Gerät nachstellen. Browserprüfung ersetzt die Geräteabnahme nicht. |
 
 ## Ablauf je Bereich
 
@@ -125,7 +138,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 18 | [Vorsorge / Notfall](#18-vorsorge--notfall) | Handlungsfähiges Cockpit und schneller Zugriff | VN1–VN6 · A · [nachgeprüft](#nachprüfung-vorsorge) |
 | | **4 · Planung und persönliche Entwicklung** | | |
 | 19 | [Schule](#19--schule) | Stundenplan, Zusatzfunktionen und Widgets | SCH1–SCH7 · A · [nachgeprüft](#nachprüfung-schule) |
-| 20 | Training | Direkter Einstieg und Motivation | Offen |
+| 20 | [Training](#20--training) | Direkter Einstieg und Motivation | TR1–TR7 · A · [nachgeprüft](#nachprüfung-training) |
 | 21 | Studium | Veranstaltungen, Fristen und Fortschritt | Offen |
 | 22 | Abfahrten | Nächste Verbindung und Zeit zum Aufbrechen | Offen |
 | | **5 · Sonderfälle** | | |
@@ -1284,3 +1297,47 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **Datenschutz:** Der bestehende [Familienadapter](src/lib/familyDomainBridge.ts) übergibt bei freigegebenem Schulbereich auch Noten und Zeugnisse. Das Abschalten der Notenansicht ist keine Sync-Sperre. Fachräume und Halbjahre lokal mit fiktiven Daten über Backup und Adapter geprüft, nicht über ein Live-Backend. Vor einer Freigabe den Teilnehmerkreis prüfen und den Umfang in der Familienfreigabe ausdrücklich benennen.
 
 **Offen:** Bedienung auf echter Android-Hardware, Spracheingabe am Gerät sowie Import und Vertretungen mit einem externen Schulzugang.
+
+## 20 · Training
+
+**Ziel.** Am Wand-Tablet sehen, wer heute noch trainiert. Mobil die richtige Einheit mit Dauer und Notiz öffnen, ohne sie versehentlich abzuhaken. Bewegung sichtbar machen, ohne Körperwerte öffentlich zu zeigen.
+
+**Ist-Zustand · Dienstag, 22. Dezember 2026, 09:12 Uhr.** [Tablet](docs/design/training/tablet.png) · [Smartphone](docs/design/training/phone.png) · [Widgets S/M/L](docs/design/training/widgets.png) · [Einrichtung](docs/design/training/empty.png) · [Einstellungen](docs/design/training/settings.png). Wally hell, fiktive Daten. Lea war Montag Rad fahren, Ben hat Dienstag Krafttraining erledigt. Leas gleichnamige Einheit steht noch aus. Der Ring sagt trotzdem „3 von 6“. Auf 1280 × 800 sind die Titel in den sieben Spalten kaum erkennbar. Mobil stehen erst zwei Statistiken und der Montag vor der offenen Einheit.
+
+| Kriterium | Ausgangslage |
+| --- | --- |
+| Orientierung | 3/5 · Heute markiert, nächste offene Einheit nicht hervorgehoben. |
+| Fokus | 2/5 · Vierwochenquote vor der heutigen Aufgabe. |
+| Einfachheit | 3/5 · Vorlagen helfen, doch die Zuordnung bleibt implizit. |
+| Eigenständigkeit | 4/5 · Wochenring, Trainingsarten und Aktivitätsraster prägen die Wapp. |
+| Konsistenz | 1/5 · Ring, Plan, Kalender und Widget widersprechen sich. |
+| Raumnutzung | 2/5 · Titel auf Tablet abgeschnitten, viel Leerraum in L. |
+| Interaktion | 2/5 · Antippen verändert sofort den Verlauf, kleine Bearbeitungstasten. |
+| Ästhetik | 3/5 · Ruhige Grundflächen, viele gleich gewichtete Karten und Symbole. |
+
+**Messung.** Je 256 Browserproben (acht Größen × acht Stile × hell/dunkel × DE/EN). In 92 Planproben überstieg mindestens ein Titel seine Breite, in 96 lag die offene Einheit nicht vollständig im sichtbaren Bereich, in zwei war der Plan horizontal zu breit. Plan und Gewicht hatten jeweils in allen 256 Proben mindestens eine Taste unter 44 × 44 px. In acht Dashboardproben überstieg der Widgetinhalt die verfügbare Höhe.
+
+**A · Heute plus Woche (empfohlen):** [Tablet](docs/design/training/tabletA.png) · [Smartphone](docs/design/training/phoneA.png) · [Widgets](docs/design/training/widgetsA.png). Gemeinsamer Kopf und Personenwahl bleiben. Stilakzent für die nächste offene Einheit; Zeilen mit Person, Dauer und Status statt sieben schmaler Spalten. Auf Tablet Wochenring daneben, mobil Verlauf unter dem Plan. **B · Tagesauswahl:** [Tablet](docs/design/training/tabletB.png) · [Smartphone](docs/design/training/phoneB.png). Mehr Ruhe bei vielen Einheiten pro Tag, dafür sind andere Tage erst nach Auswahl vergleichbar. Statische Entwürfe mit korrigierter Zählung, keine Änderung am Produkt.
+
+| Vorschlag | Befund, Risiko und Gegenmaßnahme |
+| --- | --- |
+| TR1 · Einstieg | „Einheit öffnen“ zeigt Dauer, Notizen und Person. Erst „Erledigt“ protokolliert, mit Rückgängig. Zurück führt an dieselbe Stelle. Bei mehreren offenen Einheiten Auswahl, bei Ruhetag nächste Einheit nennen. Kein zusätzlicher Timer. |
+| TR2 · Woche und Motivation | Wochenring und Aktivitätsraster behalten, Minuten und aktive Tage vor „Zuverlässigkeit“ stellen. Die Quote rechnet den heutigen Plan vier Wochen zurück, auch bei neuen Plänen. Ohne historische Sollwerte nur echte Aktivitäten zeigen. Ohne Plan statt „0/0“ freie Einheiten zählen; ohne Daten Vorlagen zuerst. |
+| TR3 · Zählung | **Hoch:** [Statistik](src/lib/training.ts) zählt den gleichen Titel für zwei Personen, Karten prüfen die Plan-ID. Einheit über Person, Plan-ID und Datum genau einmal zählen. Freie und importierte Einheiten nicht allein anhand des Titels anrechnen. [Freitag ließ sich schon Dienstag abhaken](docs/design/training/future.png). Zukunft nur planen, vergangene Tage nachtragen lassen. |
+| TR4 · Teilnehmer und Widgets | **Hoch:** Nur [Lea freigegeben](docs/design/training/restricted.png), trotzdem zeigte das [Widget](docs/design/training/widgets.png) Bens Messwerte und „Fertig“ entfernte seinen Eintrag. Auch [im Kalender](docs/design/training/calendar.png) blieb sein Schwimmen. Dauerhaften Teilnehmerkreis überall vor Anzeige und Schreiben anwenden. [Persönliches Widget](docs/design/training/personal.png) öffnete wieder „Alle“. S zeigt nächste offene Einheit, M öffnet sie, L ergänzt Tagesliste und Woche. Keine Körperwerte oder direkten Löschaktionen. |
+| TR5 · Persönliche Messwerte | **Hoch:** [„Alle“](docs/design/training/weightPhone.png) verbindet Leas 71 und Bens 82 kg zu „+11 kg“. Vor Anzeige und Eingabe eine Person wählen, Ziele und Verläufe trennen, Änderungen neutral darstellen. Altwerte ohne Zuordnung erhalten, nicht automatisch verteilen. [Sync-Adapter](src/lib/familyDomainBridge.ts) enthält auch Messwerte; Filter sind keine Zugriffssperre. Umfang bei Freigabe erklären, Sync-Regeln nicht still ändern. |
+| TR6 · Schreiben und Löschen | Erneute Eingabe für Ben am selben Tag ersetzte 82 kg durch 81 kg und entfernte unbemerkt 19 % Körperfett. Bestehende Messung vorbefüllen, fehlende Felder erhalten, Ersetzen und Löschen bestätigen. Freie Logs und Messungen verschwanden mit einem Klick. Planlöschung hat bereits eine Bestätigung. |
+| TR7 · Bedienung | Bearbeiten aktuell 30 × 30 px. Aktionen mindestens 44 × 44 px, zugänglich per Tastatur, sekundäre Aktionen bündeln. In [Editor](docs/design/training/edit.png), Vorlagen und freiem Training Person oder „Allgemein“ ausdrücklich wählen. Bei „Alle“ erzeugte die erste Vorlage drei unzugeordnete Einheiten. |
+
+**Gegenprobe vor dem Umbau:** Lea auswählen, abhaken, zurücknehmen, freies Training erfassen, „Pilates“ anlegen und Planlöschung abbrechen funktionierten.
+
+### Nachprüfung Training
+
+**Freigegeben und umgesetzt: A · Heute plus Woche, TR1–TR7.** [Tablet](docs/design/training/afterTablet.png) · [Smartphone](docs/design/training/afterPhone.png) · [Einheitsdetails](docs/design/training/afterDetail.png) · [Widgets S/M/L](docs/design/training/afterWidgets.png) · [Vorlagen](docs/design/training/afterEmpty.png).
+
+- **Plan und Fortschritt.** Der Ring zeigt im selben Beispiel 2 von 6 statt 3 von 6. Leas Krafttraining bleibt offen, obwohl Ben seine gleichnamige Einheit erledigt hat. Öffnen ändert nichts. Abschluss und Rückgängig, Zukunftssperre sowie getrenntes Löschen von Plan und Protokoll geprüft. Freie Einheiten zählen zur Aktivität, nicht zum Plansoll.
+- **Personen.** Das persönliche Widget öffnet Leas Ansicht. Bei Freigabe nur für Lea erscheint Bens Schwimmen nicht im Kalender. Das Widget auf Bens Gerät zeigt dann auch Leas Training nicht. Keine Körperwerte oder direkten Abschlussaktionen im Widget. Die Sprache öffnet nur den Plan oder die nächste Einheit.
+- **[Messwerte](docs/design/training/afterWeight.png) · [mobil](docs/design/training/afterWeightPhone.png) · [Einstellungen](docs/design/training/afterSettings.png).** Die Gewichtskorrektur erhält den Körperfettwert. Leas und Bens Ziele blieben nach Neuladen getrennt. Der Backup-Rundlauf erhält persönliche und frühere globale Ziele, ohne Altwerte einer Person zuzuschreiben.
+- **Messung.** Je 256 Browserproben für Plan, Gewicht und Dashboard wie oben. Keine abgeschnittenen Plantitel, zu kleinen geprüften Tasten oder horizontalen Überläufe. Die nächste Aktion blieb sichtbar. Im niedrigen L-Widget entfällt die Wochenleiste; auch bei 740 × 360 im Stil Flow kein Höhenüberlauf mehr.
+
+**Restrisiko:** Der Teilnehmerfilter ist keine Zugriffssperre. Bei aktiviertem Familien-Sync für Training werden auch Gewicht und Körperfett übertragen. Live-Sync und Health Connect auf einem echten Android-Gerät bleiben offen, insbesondere ein Wechsel der freigegebenen Person während des Imports.

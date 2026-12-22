@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { getCalendarProviders } from '../modules/calendarProviders';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import {
   buildStarterPlan,
   computeTrainingStats,
@@ -9,6 +11,8 @@ import {
   isBasicTrainingFeature,
   isTrainingFeatureEnabled,
   mergeHealthConnectData,
+  participantTraining,
+  trainingFocus,
   pruneTrainingMember,
   sanitizeTrainingSettings,
   trainingSettingsStore,
@@ -22,8 +26,8 @@ beforeEach(() => {
   trainingSettingsStore.set(defaultTrainingSettings());
 });
 
-describe('training analytics & adherence', () => {
-  it('calculates weekly progress, 28-day plan adherence, streak, and 30-day weight delta', () => {
+describe('training analytics', () => {
+  it('calculates weekly progress, active days, streak, and 30-day weight delta', () => {
     // Wed 2026-06-17 (getDay() === 3)
     const today = new Date(2026, 5, 17);
     const state: TrainingState = {
@@ -46,15 +50,46 @@ describe('training analytics & adherence', () => {
     const stats = computeTrainingStats(state, today);
     expect(stats.weekPlanned).toBe(2);
     expect(stats.weekDone).toBe(2);
-    expect(stats.adherencePlanned).toBe(8); // 4 Mondays + 4 Wednesdays in 28d
-    expect(stats.adherenceDone).toBe(4);
-    expect(stats.adherencePct).toBe(50);
+    expect(stats.weekMinutes).toBe(75);
+    expect(stats.activeDays).toBe(2);
     expect(stats.weekStreak).toBe(2);
     expect(stats.minutes28d).toBe(150);
     expect(stats.latestWeight?.kg).toBe(77.1);
     expect(stats.weightDelta30d).toBe(-1.4);
     expect(stats.latestBodyFat).toEqual({ date: '2026-06-17', pct: 18.4 });
     expect(stats.bodyFatDelta30d).toBe(-1.2);
+  });
+
+  it('matches a completion only by person, plan and day, never by imported title or future date', () => {
+    const today = new Date(2026, 5, 17);
+    const [a] = buildStarterPlan('fullbody', 'a');
+    const first = { ...a, weekday: 3 };
+    const second = { ...first, id: 'second', memberId: 'b' };
+    const later = { ...second, id: 'later', weekday: 4 };
+    const log = { ...first, id: 'log', planId: first.id, loggedAt: 1, date: '2026-06-17' };
+    const state: TrainingState = {
+      plan: [first, second, later],
+      logs: [
+        log,
+        { ...log, id: 'other', planId: 'second' },
+        { ...log, id: 'import', memberId: 'b', planId: undefined, source: 'health_connect' },
+        { ...log, id: 'future', date: '2026-06-18', memberId: 'b', planId: 'later' },
+      ],
+      weights: [
+        { kg: 71, date: '2026-06-16', memberId: 'a' },
+        { kg: 82, date: '2026-06-17', memberId: 'b' },
+      ],
+    };
+    expect(computeTrainingStats(state, today)).toMatchObject({
+      weekDone: 1,
+      weekTotalLogged: 3,
+      activeDays: 1,
+      latestWeight: null,
+      weightDelta30d: null,
+    });
+    expect(trainingFocus(state, today).open).toEqual([second]);
+    expect(trainingFocus(state, today).next?.item).toBe(later);
+    expect(participantTraining(state, ['a'], 'b')).toEqual(defaultTrainingState());
   });
 
   it('defaults weight & body fat off and enforces basic plan feature', () => {
@@ -90,6 +125,25 @@ describe('training analytics & adherence', () => {
 });
 
 describe('training calendar expansion & member pruning', () => {
+  it('refreshes calendar entries on participant and title changes without deleting plans', () => {
+    const provider = getCalendarProviders().find((p) => p.moduleId === 'training')!;
+    const saved = miniAppsStore.get();
+    const range = { start: new Date(2026, 5, 15), end: new Date(2026, 5, 22) };
+    const plan = [...buildStarterPlan('fullbody', 'a'), ...buildStarterPlan('fullbody', 'b')];
+    trainingStore.set({ ...defaultTrainingState(), plan });
+    try {
+      const all = provider.getSnapshot();
+      miniAppsStore.set({ ...saved, builtInMembers: { training: ['a'] } });
+      const scoped = provider.getSnapshot();
+      expect(scoped).not.toBe(all);
+      expect(provider.expand(range).map((e) => e.memberIds)).toEqual([['a'], ['a'], ['a']]);
+      trainingStore.set((cur) => ({ ...cur, plan: cur.plan.map((p) => ({ ...p, title: 'Yoga' })) }));
+      expect(provider.getSnapshot()).not.toBe(scoped);
+      expect(trainingStore.get().plan).toHaveLength(6);
+    } finally {
+      miniAppsStore.set(saved);
+    }
+  });
   it('emits planned sessions in calendar and prunes deleted members', () => {
     trainingStore.set({
       plan: [{ id: 'p1', title: 'Kraft', category: 'strength', weekday: 1, durationMin: 45, active: true, memberId: 'm-del' }],

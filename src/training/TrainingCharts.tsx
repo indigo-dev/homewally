@@ -1,6 +1,10 @@
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import type { WeightEntry, WorkoutLog } from '../lib/training';
+
+export function measurement(value: number) {
+  return value.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
 
 /** Animated SVG progress ring for weekly planned workouts. */
 export function WeekProgressRing({ done, total, size = 84 }: { done: number; total: number; size?: number }) {
@@ -121,7 +125,7 @@ export function WeightTrendSvg({ weights, goalKg }: { weights: WeightEntry[]; go
           <g key={idx}>
             <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="currentColor" opacity="0.1" />
             <text x={padL - 8} y={y + 4} textAnchor="end" className="trn-axis-txt">
-              {val.toFixed(1)}
+              {measurement(val)}
             </text>
           </g>
         );
@@ -130,7 +134,7 @@ export function WeightTrendSvg({ weights, goalKg }: { weights: WeightEntry[]; go
       {/* Goal line */}
       {goalY !== null && (
         <g>
-          <line x1={padL} y1={goalY} x2={W - padR} y2={goalY} stroke="#10b981" strokeWidth="1.5" strokeDasharray="5 4" />
+          <line x1={padL} y1={goalY} x2={W - padR} y2={goalY} stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="5 4" />
           <text x={W - padR} y={goalY - 5} textAnchor="end" className="trn-goal-txt">
             🎯 {goalKg} kg
           </text>
@@ -149,7 +153,7 @@ export function WeightTrendSvg({ weights, goalKg }: { weights: WeightEntry[]; go
           <circle cx={p.x} cy={p.y} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
           {(i === 0 || i === pts.length - 1) && (
             <text x={p.x} y={H - 8} textAnchor={i === 0 ? 'start' : 'end'} className="trn-axis-txt">
-              {p.date.slice(5)}
+              {fmt(new Date(`${p.date}T12:00:00`), { day: 'numeric', month: 'short' })}
             </text>
           )}
         </g>
@@ -198,8 +202,8 @@ export function BodyFatTrendSvg({ weights, goalPct }: { weights: WeightEntry[]; 
     <svg className="trn-weight-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('training.bodyFatChartTitle')}>
       <defs>
         <linearGradient id="trnBodyFatGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.34" />
-          <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.34" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
         </linearGradient>
       </defs>
 
@@ -209,7 +213,7 @@ export function BodyFatTrendSvg({ weights, goalPct }: { weights: WeightEntry[]; 
           <g key={idx}>
             <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="currentColor" opacity="0.1" />
             <text x={padL - 8} y={y + 4} textAnchor="end" className="trn-axis-txt">
-              {val.toFixed(1)}%
+              {measurement(val)}%
             </text>
           </g>
         );
@@ -217,7 +221,7 @@ export function BodyFatTrendSvg({ weights, goalPct }: { weights: WeightEntry[]; 
 
       {goalY !== null && (
         <g>
-          <line x1={padL} y1={goalY} x2={W - padR} y2={goalY} stroke="#10b981" strokeWidth="1.5" strokeDasharray="5 4" />
+          <line x1={padL} y1={goalY} x2={W - padR} y2={goalY} stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="5 4" />
           <text x={W - padR} y={goalY - 5} textAnchor="end" className="trn-goal-txt">
             🎯 {goalPct} %
           </text>
@@ -225,14 +229,16 @@ export function BodyFatTrendSvg({ weights, goalPct }: { weights: WeightEntry[]; 
       )}
 
       {areaPath && <path d={areaPath} fill="url(#trnBodyFatGrad)" />}
-      {pts.length > 1 && <path d={linePath} fill="none" stroke="#f59e0b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
+      {pts.length > 1 && (
+        <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      )}
 
       {pts.map((p, i) => (
         <g key={`${p.date}-${i}`}>
-          <circle cx={p.x} cy={p.y} r="4.5" fill="#f59e0b" stroke="var(--surface)" strokeWidth="2" />
+          <circle cx={p.x} cy={p.y} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
           {(i === 0 || i === pts.length - 1) && (
             <text x={p.x} y={H - 8} textAnchor={i === 0 ? 'start' : 'end'} className="trn-axis-txt">
-              {p.date.slice(5)}
+              {fmt(new Date(`${p.date}T12:00:00`), { day: 'numeric', month: 'short' })}
             </text>
           )}
         </g>

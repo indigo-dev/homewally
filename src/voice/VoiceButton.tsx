@@ -15,6 +15,7 @@ import { requestPetTask } from '../lib/petNav';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
 import { requestTimetable } from '../lib/timetableNav';
+import { requestTraining } from '../lib/trainingNav';
 import { requestGame } from '../lib/gamesNav';
 import { setPlayer, useGamesSettings } from '../games/store';
 import { addTimer, cancelTimer } from '../timer/store';
@@ -342,6 +343,7 @@ export function VoiceButton({
         if (module === 'flatshare' && cmd.show.flatshareView) requestFlatshareView(cmd.show.flatshareView);
         // "Stundenplan von Jan": update person filter and explicitly target TimetableModule (never overwrite global filter for games)
         if (module !== 'games' && who.length) selectMembers(who.map((m) => m.id));
+        if (module === 'training' && cmd.show.trainingView) requestTraining(cmd.show.trainingView);
         if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
         if (module === 'finance' && financeTab) requestFinanceTab(financeTab);
         if (module === 'prepping' && cmd.show.prepView) requestPrepTarget(cmd.show.prepView);

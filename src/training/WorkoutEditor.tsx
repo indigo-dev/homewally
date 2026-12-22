@@ -1,11 +1,11 @@
 import { useState, type CSSProperties } from 'react';
-import { Avatar } from '../components/Avatar';
+import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
-import { CATEGORY_META, WORKOUT_CATEGORIES, type WorkoutCategory, type WorkoutPlanItem } from '../lib/training';
+import { CATEGORY_META, WORKOUT_CATEGORIES, trainingParticipants, type WorkoutCategory, type WorkoutPlanItem } from '../lib/training';
 import { useStore } from '../store';
-import { scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
+import { useMiniApps } from '../modules/miniAppsStore';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 const DURATION_PRESETS = [20, 30, 45, 60, 90] as const;
@@ -25,17 +25,18 @@ export function WorkoutEditor({
 }) {
   const { members: allMembers } = useStore();
   const miniApps = useMiniApps();
-  const members = scopedMiniAppMembers(miniApps, 'training', allMembers);
+  const members = trainingParticipants(allMembers, miniApps.builtInMembers?.training);
   const [title, setTitle] = useState(initial.title);
   const [category, setCategory] = useState<WorkoutCategory>(initial.category);
   const [weekday, setWeekday] = useState(initial.weekday);
   const [durationMin, setDurationMin] = useState(String(initial.durationMin));
   const [active, setActive] = useState(initial.active);
-  const [memberId, setMemberId] = useState(initial.memberId ?? '');
+  const allowGeneral = !miniApps.builtInMembers?.training?.length;
+  const [memberId, setMemberId] = useState<string | null>(initial.memberId ?? (isNew && members.length ? '' : null));
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [askDelete, setAskDelete] = useState(false);
 
-  const canSave = title.trim().length > 0;
+  const canSave = title.trim().length > 0 && (memberId === null ? allowGeneral : members.some((m) => m.id === memberId));
 
   const save = () => {
     if (!canSave) return;
@@ -51,6 +52,20 @@ export function WorkoutEditor({
     });
   };
 
+  if (askDelete && onDelete)
+    return (
+      <ConfirmDialog
+        title={t('training.deleteTitle')}
+        confirmLabel={t('common.delete')}
+        onConfirm={() => {
+          setAskDelete(false);
+          onDelete();
+        }}
+        onClose={() => setAskDelete(false)}
+      >
+        <p>{t('training.deleteConfirm', { name: title || initial.title })}</p>
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={isNew ? t('training.newWorkoutTitle') : t('training.editWorkoutTitle')}>
       <div className="modal event-editor trn-editor">
@@ -143,35 +158,14 @@ export function WorkoutEditor({
           {members.length > 0 && (
             <div className="event-field">
               <span>{t('training.personLabel')}</span>
-              <div className="trn-member-pills" role="group" aria-label={t('training.personLabel')}>
-                <button
-                  type="button"
-                  className={`chip ${memberId === '' ? 'on' : 'off'}`}
-                  aria-pressed={memberId === ''}
-                  onClick={() => setMemberId('')}
-                >
-                  {t('training.personNone')}
-                </button>
-                {members.map((m) => {
-                  const on = memberId === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`chip ${on ? 'on' : 'off'}`}
-                      style={{
-                        borderColor: on ? m.color : undefined,
-                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
-                      }}
-                      aria-pressed={on}
-                      onClick={() => setMemberId(m.id)}
-                    >
-                      <Avatar member={m} size={24} ring={false} />
-                      {m.name}
-                    </button>
-                  );
-                })}
-              </div>
+              <PersonPicker
+                mode="single"
+                members={members}
+                label={t('training.personLabel')}
+                value={memberId}
+                onChange={setMemberId}
+                allOption={allowGeneral ? { label: t('training.personNone') } : undefined}
+              />
             </div>
           )}
 
@@ -210,20 +204,6 @@ export function WorkoutEditor({
           </button>
         </div>
       </div>
-
-      {askDelete && onDelete && (
-        <ConfirmDialog
-          title={t('training.deleteTitle')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            setAskDelete(false);
-            onDelete();
-          }}
-          onClose={() => setAskDelete(false)}
-        >
-          <p>{t('training.deleteConfirm', { name: title || initial.title })}</p>
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }

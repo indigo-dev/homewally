@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
-import type { CalEvent, DateRange } from '../types';
+import { miniAppsStore } from '../modules/miniAppsStore';
+import type { CalEvent, DateRange, Member } from '../types';
 import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
@@ -80,6 +81,7 @@ export function isBasicTrainingFeature(id: TrainingFeatureId): boolean {
 }
 
 export interface TrainingSettings {
+  goals?: Record<string, TrainingGoal>;
   showInCalendar: boolean;
   goalWeightKg?: number;
   /** Optional body fat tracking inside Weight feature (off by default) */
@@ -88,6 +90,7 @@ export interface TrainingSettings {
   featureOrder?: TrainingFeatureId[];
   enabledFeatures?: Record<TrainingFeatureId, boolean>;
 }
+export type TrainingGoal = Pick<TrainingSettings, 'goalWeightKg' | 'goalBodyFatPct'>;
 
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CAT_SET = new Set<string>(WORKOUT_CATEGORIES);
@@ -234,9 +237,7 @@ export function sanitizeTrainingState(raw: unknown): TrainingState {
   return { plan, logs, weights };
 }
 
-export function sanitizeTrainingSettings(raw: unknown): TrainingSettings {
-  const def = defaultTrainingSettings();
-  if (!isRecord(raw)) return def;
+function parseGoal(raw: Record<string, unknown>): TrainingGoal {
   const goal =
     typeof raw.goalWeightKg === 'number' && Number.isFinite(raw.goalWeightKg) && raw.goalWeightKg >= 20 && raw.goalWeightKg <= 300
       ? Math.round(raw.goalWeightKg * 10) / 10
@@ -245,11 +246,20 @@ export function sanitizeTrainingSettings(raw: unknown): TrainingSettings {
     typeof raw.goalBodyFatPct === 'number' && Number.isFinite(raw.goalBodyFatPct) && raw.goalBodyFatPct >= 3 && raw.goalBodyFatPct <= 65
       ? Math.round(raw.goalBodyFatPct * 10) / 10
       : undefined;
+  return { goalWeightKg: goal, goalBodyFatPct: goalBf };
+}
+
+export function sanitizeTrainingSettings(raw: unknown): TrainingSettings {
+  const def = defaultTrainingSettings();
+  if (!isRecord(raw)) return def;
+  const goals = isRecord(raw.goals)
+    ? Object.fromEntries(Object.entries(raw.goals).flatMap(([id, value]) => (id && isRecord(value) ? [[id, parseGoal(value)]] : [])))
+    : undefined;
   return {
+    ...parseGoal(raw),
+    goals,
     showInCalendar: typeof raw.showInCalendar === 'boolean' ? raw.showInCalendar : def.showInCalendar,
-    goalWeightKg: goal,
     trackBodyFat: typeof raw.trackBodyFat === 'boolean' ? raw.trackBodyFat : def.trackBodyFat,
-    goalBodyFatPct: goalBf,
     featureOrder: normalizeTrainingFeatureOrder(raw.featureOrder),
     enabledFeatures: normalizeTrainingEnabledFeatures(raw.enabledFeatures),
   };
@@ -306,17 +316,56 @@ export function filterTrainingState(state: TrainingState, memberIds?: Set<string
   };
 }
 
+export function trainingParticipants(members: Member[], allowed?: string[]) {
+  return allowed?.length ? members.filter((m) => allowed.includes(m.id)) : members;
+}
+
+export function participantTraining(state: TrainingState, allowed?: string[], owner?: string | null) {
+  const shared = allowed?.length ? filterTrainingState(state, new Set(allowed)) : state;
+  return owner ? filterTrainingState(shared, new Set([owner])) : shared;
+}
+
+export function plannedLog(logs: WorkoutLog[], item: WorkoutPlanItem, date: string) {
+  return logs.find((l) => l.date === date && l.planId === item.id && l.memberId === item.memberId);
+}
+
+export function trainingFocus(state: TrainingState, today: Date) {
+  const active = state.plan.filter((p) => p.active);
+  const planned = active.filter((p) => p.weekday === today.getDay());
+  const open = planned.filter((p) => !plannedLog(state.logs, p, dayKey(today)));
+  for (let offset = 1; offset <= 7; offset++) {
+    const date = addDays(today, offset);
+    const item = active.find((p) => p.weekday === date.getDay());
+    if (item) return { planned, open, next: { item, date } };
+  }
+  return { planned, open };
+}
+
+export function trainingWeek(state: TrainingState, today: Date) {
+  const start = startOfWeek(today, 1);
+  const todayKey = dayKey(today);
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(start, i);
+    const ymd = dayKey(date);
+    const planned = state.plan.filter((p) => p.active && p.weekday === date.getDay());
+    const logs = state.logs.filter((l) => l.date === ymd);
+    const adHoc = logs.filter((l) => !planned.some((p) => p.id === l.planId && p.memberId === l.memberId));
+    const done = ymd > todayKey ? 0 : planned.filter((p) => plannedLog(logs, p, ymd)).length;
+    const progress = planned.length ? `${done}/${planned.length}` : adHoc.length ? '✓' : '–';
+    return { date, ymd, isToday: ymd === todayKey, planned, adHoc, done, progress };
+  });
+}
+
 export interface TrainingStats {
+  weekDays: ReturnType<typeof trainingWeek>;
   /** Planned workouts this week (Mon–Sun) */
   weekPlanned: number;
   /** Completed planned workouts this week */
   weekDone: number;
   /** Total workouts logged this week (planned + ad-hoc) */
   weekTotalLogged: number;
-  /** Plan adherence over the last 28 days (0..100) */
-  adherencePct: number;
-  adherenceDone: number;
-  adherencePlanned: number;
+  weekMinutes: number;
+  activeDays: number;
   /** Consecutive weeks with at least 1 logged workout (or current streak) */
   weekStreak: number;
   /** Total training minutes over the last 28 days */
@@ -333,45 +382,16 @@ export interface TrainingStats {
 
 export function computeTrainingStats(state: TrainingState, today: Date): TrainingStats {
   const todayStart = startOfDay(today);
-  const activePlan = state.plan.filter((p) => p.active);
   const weekStart = startOfWeek(todayStart, 1);
-
-  let weekPlanned = 0;
-  let weekDone = 0;
-  const weekYmds = new Set<string>();
-  for (let i = 0; i < 7; i++) {
-    const d = addDays(weekStart, i);
-    const ymd = dayKey(d);
-    weekYmds.add(ymd);
-    const due = activePlan.filter((p) => p.weekday === d.getDay());
-    weekPlanned += due.length;
-    for (const item of due) {
-      if (state.logs.some((l) => l.date === ymd && (l.planId === item.id || l.title === item.title))) {
-        weekDone += 1;
-      }
-    }
-  }
-  const weekTotalLogged = state.logs.filter((l) => weekYmds.has(l.date)).length;
-
-  // 28-day plan adherence (counting up to today inclusive)
-  let adherencePlanned = 0;
-  let adherenceDone = 0;
-  const start28 = addDays(todayStart, -27);
-  const start28Key = dayKey(start28);
   const todayKey = dayKey(todayStart);
 
-  for (let i = 0; i < 28; i++) {
-    const d = addDays(start28, i);
-    const ymd = dayKey(d);
-    const due = activePlan.filter((p) => p.weekday === d.getDay());
-    adherencePlanned += due.length;
-    for (const item of due) {
-      if (state.logs.some((l) => l.date === ymd && (l.planId === item.id || l.title === item.title))) {
-        adherenceDone += 1;
-      }
-    }
-  }
-  const adherencePct = adherencePlanned > 0 ? Math.round((adherenceDone / adherencePlanned) * 100) : 0;
+  const weekDays = trainingWeek(state, today);
+  const weekPlanned = weekDays.reduce((sum, d) => sum + d.planned.length, 0);
+  const weekDone = weekDays.reduce((sum, d) => sum + d.done, 0);
+  const weekLogs = state.logs.filter((l) => l.date <= todayKey && l.date >= weekDays[0].ymd);
+  const weekTotalLogged = weekLogs.length;
+  const start28 = addDays(todayStart, -27);
+  const start28Key = dayKey(start28);
 
   // Week streak (consecutive calendar weeks with >= 1 logged workout)
   let weekStreak = 0;
@@ -380,7 +400,7 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
     const we = addDays(ws, 7);
     const wsKey = dayKey(ws);
     const weKey = dayKey(we);
-    const hasLog = state.logs.some((l) => l.date >= wsKey && l.date < weKey);
+    const hasLog = state.logs.some((l) => l.date >= wsKey && l.date < weKey && l.date <= todayKey);
     if (hasLog) weekStreak += 1;
     else if (w > 0) break; // current week may still be in progress
   }
@@ -398,7 +418,9 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
   const byCategory = [...catMap.entries()].map(([category, v]) => ({ category, ...v })).sort((a, b) => b.minutes - a.minutes);
 
   // Weight & optional body-fat trends
-  const sortedWeights = [...state.weights].sort((a, b) => a.date.localeCompare(b.date));
+  const sortedWeights = state.weights.every((w) => w.memberId === state.weights[0].memberId)
+    ? [...state.weights].sort((a, b) => a.date.localeCompare(b.date))
+    : [];
   const latestWeight = sortedWeights[sortedWeights.length - 1] ?? null;
   let weightDelta30d: number | null = null;
   const cutoff30 = dayKey(addDays(todayStart, -30));
@@ -421,12 +443,12 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
   }
 
   return {
+    weekDays,
     weekPlanned,
     weekDone,
     weekTotalLogged,
-    adherencePct,
-    adherenceDone,
-    adherencePlanned,
+    weekMinutes: weekLogs.reduce((total, l) => total + l.durationMin, 0),
+    activeDays: new Set(weekLogs.map((l) => l.date)).size,
     weekStreak,
     minutes28d,
     byCategory,
@@ -528,6 +550,12 @@ export function mergeHealthConnectData(
 }
 
 export function pruneTrainingMember(memberId: string): void {
+  trainingSettingsStore.set((cur) => {
+    if (!cur.goals?.[memberId]) return cur;
+    const goals = { ...cur.goals };
+    delete goals[memberId];
+    return { ...cur, goals };
+  });
   trainingStore.set((cur) => {
     const has =
       cur.plan.some((p) => p.memberId === memberId) ||
@@ -576,15 +604,11 @@ export function useTraining() {
     }));
   }, []);
 
-  const togglePlannedDone = useCallback((item: WorkoutPlanItem, ymd: string, feeling: WorkoutFeeling = 'good'): boolean => {
-    let nowDone = false;
+  const completeWorkout = useCallback((item: WorkoutPlanItem, ymd: string) => {
+    let saved: WorkoutLog | undefined;
     trainingStore.set((cur) => {
-      const existing = cur.logs.find((l) => l.date === ymd && l.planId === item.id);
-      if (existing) {
-        nowDone = false;
-        return { ...cur, logs: cur.logs.filter((l) => l.id !== existing.id) };
-      }
-      nowDone = true;
+      const visible = participantTraining(cur, miniAppsStore.get().builtInMembers?.training);
+      if (!visible.plan.includes(item) || !item.active || ymd > dayKey(new Date()) || plannedLog(cur.logs, item, ymd)) return cur;
       const log: WorkoutLog = {
         id: uid(),
         date: ymd,
@@ -592,13 +616,14 @@ export function useTraining() {
         title: item.title,
         category: item.category,
         durationMin: item.durationMin,
-        feeling,
+        feeling: 'good',
         memberId: item.memberId,
         loggedAt: Date.now(),
       };
+      saved = log;
       return { ...cur, logs: [...cur.logs, log] };
     });
-    return nowDone;
+    return saved;
   }, []);
 
   const addQuickLog = useCallback((log: Omit<WorkoutLog, 'id' | 'loggedAt'>) => {
@@ -617,7 +642,8 @@ export function useTraining() {
       const clean = sanitizeWeight(entry);
       if (!clean) return cur;
       const rest = cur.weights.filter((w) => !(w.date === clean.date && (w.memberId ?? '') === (clean.memberId ?? '')));
-      return { ...cur, weights: [...rest, clean].sort((a, b) => a.date.localeCompare(b.date)) };
+      const previous = cur.weights.find((w) => w.date === clean.date && w.memberId === clean.memberId);
+      return { ...cur, weights: [...rest, { ...previous, ...clean }].sort((a, b) => a.date.localeCompare(b.date)) };
     });
   }, []);
 
@@ -674,7 +700,7 @@ export function useTraining() {
     removePlanItem,
     togglePlanActive,
     applyTemplate,
-    togglePlannedDone,
+    completeWorkout,
     addQuickLog,
     removeLog,
     upsertWeight,
@@ -717,20 +743,32 @@ export function expandTrainingEvents(state: TrainingState, settings: TrainingSet
   return out;
 }
 
+let calendarData: { plan: WorkoutPlanItem[]; allowed?: string[] } | undefined;
+function trainingCalendarSnapshot() {
+  if (!trainingSettingsStore.get().showInCalendar) return null;
+  const { plan } = trainingStore.get();
+  const allowed = miniAppsStore.get().builtInMembers?.training;
+  if (calendarData?.plan !== plan || calendarData.allowed !== allowed) calendarData = { plan, allowed };
+  return calendarData;
+}
+
 registerCalendarProvider({
   moduleId: 'training',
   subscribe: (fn) => {
     const u1 = trainingStore.subscribe(fn);
     const u2 = trainingSettingsStore.subscribe(fn);
+    const u3 = miniAppsStore.subscribe(fn);
     return () => {
       u1();
       u2();
+      u3();
     };
   },
-  getSnapshot: () =>
-    `${trainingStore.get().plan.length}:${trainingSettingsStore.get().showInCalendar}:${trainingStore
-      .get()
-      .plan.map((p) => `${p.id}:${p.weekday}:${p.active}:${p.memberId ?? ''}`)
-      .join('|')}`,
-  expand: (range) => expandTrainingEvents(trainingStore.get(), trainingSettingsStore.get(), range),
+  getSnapshot: trainingCalendarSnapshot,
+  expand: (range) =>
+    expandTrainingEvents(
+      participantTraining(trainingStore.get(), miniAppsStore.get().builtInMembers?.training),
+      trainingSettingsStore.get(),
+      range,
+    ),
 });

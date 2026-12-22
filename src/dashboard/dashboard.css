@@ -3712,50 +3712,93 @@
     min-height: 0;
   }
   .w-trn-body {
-    flex: 1;
     min-height: 0;
+    flex: 1;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    padding: 2px 14px 12px;
-  }
-  .w-trn.s .w-trn-body {
     flex-direction: column;
+    justify-content: safe center;
+    padding: 0 14px 12px;
+    gap: 6px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+  .w-trn-body > * {
+    flex: none;
+  }
+  .w-trn-caption {
+    font-size: 0.9rem;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .w-trn-body small,
+  .w-trn-body span {
+    color: var(--muted);
+    font-size: 0.87rem;
+  }
+  .w-trn-row {
+    padding-block: 10px;
+    border-block: 1px solid var(--line);
+  }
+  .w-trn-week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 4px;
     text-align: center;
   }
-  .w-trn-meta {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .w-trn-meta strong {
-    font-size: 0.92rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .w-trn-dots {
-    display: flex;
-    gap: 5px;
-    margin-top: 4px;
-  }
-  .w-trn-dot {
-    flex: 1;
-    height: 8px;
-    border-radius: 999px;
+  .w-trn-week b {
+    display: block;
     background: var(--surface-2);
+    color: var(--text);
+    border-radius: 8px;
+    margin-top: 4px;
+    padding: 6px 0;
   }
-  .w-trn-dot.done {
-    background: var(--ok);
+  .w-trn-week .today b {
+    background: var(--accent);
+    color: var(--accent-text);
   }
-  .w-trn-dot.planned {
-    background: color-mix(in srgb, var(--accent) 45%, var(--surface-2));
+  @container dw (max-height:340px) {
+    .w-trn-week {
+      display: none;
+    }
+    .w-trn-row {
+      padding-block: 5px;
+    }
+    .w-trn.l .w-trn-body {
+      gap: 4px;
+    }
   }
-
+  @container dw (max-height: 178px) {
+    .w-trn {
+      gap: 0;
+    }
+    .w-trn-body {
+      gap: 2px;
+      padding: 0 8px 6px;
+      font-size: 0.86rem;
+    }
+    .w-trn-body small,
+    .w-trn-body span,
+    .w-trn-caption {
+      font-size: 0.78rem;
+    }
+    .w-trn.m .w-trn-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-content: safe center;
+    }
+    .w-trn.m .w-trn-body > :not(button) {
+      grid-column: 1;
+    }
+    .w-trn.m .w-trn-body button {
+      grid-column: 2;
+      grid-row: 1/4;
+      align-self: center;
+      padding: 6px 10px;
+      max-width: 130px;
+      white-space: normal;
+    }
+  }
   /* ---- Study & Finance Widget ---- */
   .w-std {
     display: flex;
@@ -3941,49 +3984,6 @@
     border: 2px solid var(--sheet, var(--surface));
     box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
   }
-  .w-trn-linear {
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
-    gap: 6px;
-    width: 100%;
-  }
-  .w-trn-stat-box {
-    flex: 0 0 96px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    padding: 10px;
-    border-radius: calc(var(--radius) * 0.85);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-  }
-  .w-trn-big {
-    font-family: var(--display, inherit);
-    font-size: 1.55rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-  .w-trn-big span {
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  .w-trn-bar {
-    height: 7px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text) 10%, transparent);
-    overflow: hidden;
-  }
-  .w-trn-bar i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--ok);
-  }
-
   /* ---------------- Prepping / Notfallvorsorge Widget (ring-free) */
   .w-prep {
     display: flex;
