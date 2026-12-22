@@ -156,6 +156,7 @@ export function newCalendar(name: string, url: string, memberIds: string[] = [])
 const DEMO_TIMETABLES: Record<'Lena' | 'Max', Timetable> = {
   Lena: {
     schoolType: 'gymnasium',
+    subjectRooms: { ma: '204', ph: '112' },
     periods: DEFAULT_PERIODS.map((p) => ({ ...p })),
     cells: [
       ['de', 'ma', 'en', 'bi', 'ge', 'sp', null, null],

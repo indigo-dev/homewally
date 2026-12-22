@@ -1,6 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactElement,
+  type RefObject,
+} from 'react';
 import type { DayMarks, Member, Subject, Timetable } from '../types';
 import { useStore } from '../store';
+import { configStore } from '../lib/config';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { applyTimetableDraft, hasDraftChanges, paintLesson, type TimetableDraft } from './timetableDraft';
 import { onTimetableRequest } from '../lib/timetableNav';
 import { addDays, dayKey, fmt, startOfDay, startOfWeek, fmtHHMM } from '../lib/dates';
 import { useHolidayMarks } from '../lib/holidays';
@@ -49,9 +63,9 @@ import {
   type SubjectDisplayMode,
 } from '../lib/schoolExtras';
 import { SchoolPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
-import { SchoolGradesPanel } from './SchoolGradesPanel';
+import { SchoolDayOverview } from './SchoolDayOverview';
 import { SchoolTasksPanel } from './SchoolTasksPanel';
-import { SchoolTeachersPanel } from './SchoolTeachersPanel';
+import { SchoolSubjectsPanel } from './SchoolSubjectsPanel';
 import { t } from '../i18n';
 import './school-extras.css';
 
@@ -78,13 +92,20 @@ function schoolWeek(now: Date, marks: Map<string, DayMarks>): DayInfo[] {
   });
 }
 
-export function TimetableModule({ onSettings }: { onSettings: () => void }) {
+export function TimetableModule({
+  onSettings,
+  leaveRef,
+}: {
+  onSettings: () => void;
+  leaveRef?: RefObject<((next: () => void) => void) | null>;
+}) {
   const today = useToday();
-  const { config, members, school, updateMember, patchMember, updateSchool, selectedIds, settings, paint: paintColor } = useStore();
+  const { config, members, school, patchMember, updateSchool, selectedIds, settings, paint: paintColor } = useStore();
   const proxy = useMemo(() => proxyOf(config.settings), [config.settings]);
   const { state: webuntis } = useWebUntis();
   const [webuntisBusy, setWebuntisBusy] = useState(false);
-  const [icsOpen, setIcsOpen] = useState(false);
+  const [icsOpen, setIcsOpen] = useState<object | null>(null);
+  const importToken = useRef<object | null>(null);
   const [toast, setToast] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -95,20 +116,60 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   // chosen children, empty = all; starts with the children picked in the person filter
   const fromFilter = () => kids.filter((k) => selectedIds.has(k.id)).map((k) => k.id);
   const [chosen, setChosen] = useState<string[]>(fromFilter);
-  // the person filter changed while the timetable is open (e.g. "zeig mir den Stundenplan von Jan"): follow it
+  const { settings: schoolSettings } = useSchoolSettings();
+  const visibleFeatures = useMemo(() => visibleSchoolFeatures(schoolSettings), [schoolSettings]);
+  const teachersEnabled = isSchoolFeatureEnabled(schoolSettings, 'teachers');
+  const [selectedTab, setSchoolTab] = useSessionTab<SchoolFeatureId>('timetable', defaultSchoolFeature(schoolSettings), visibleFeatures);
+  const { teachers } = useSchoolExtras();
+  const [draft, setDraft] = useState<TimetableDraft | null>(null);
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const editing = !!draft;
+  const activeTab = editing ? 'timetable' : selectedTab;
+  const dirty = !!draft && hasDraftChanges(draft);
+  const [brush, setBrush] = useState<string | null>(null);
+
+  const closeImport = useCallback(() => {
+    importToken.current = null;
+    setIcsOpen(null);
+  }, []);
+  const leaveEditor = useCallback(
+    (next: () => void) => {
+      closeImport();
+      if (dirty) setPending(() => next);
+      else {
+        setDraft(null);
+        next();
+      }
+    },
+    [closeImport, dirty],
+  );
+  useImperativeHandle(leaveRef, () => leaveEditor, [leaveEditor]);
+
   const filterKey = [...selectedIds].sort().join();
   const [seenFilter, setSeenFilter] = useState(filterKey);
   if (seenFilter !== filterKey) {
     setSeenFilter(filterKey);
-    setChosen(fromFilter());
+    setIcsOpen(null);
+    if (dirty) setPending((cur) => cur ?? (() => setChosen(fromFilter())));
+    else {
+      setDraft(null);
+      setChosen(fromFilter());
+    }
   }
-  const { settings: schoolSettings } = useSchoolSettings();
-  const visibleFeatures = useMemo(() => visibleSchoolFeatures(schoolSettings), [schoolSettings]);
-  const teachersEnabled = isSchoolFeatureEnabled(schoolSettings, 'teachers');
-  const [activeTab, setSchoolTab] = useSessionTab<SchoolFeatureId>('timetable', defaultSchoolFeature(schoolSettings), visibleFeatures);
-  const { teachers } = useSchoolExtras();
-  const [editing, setEditing] = useState(false);
-  const [brush, setBrush] = useState<string | null>(null);
+  if (draft && !kids.some((k) => k.id === draft.memberId)) {
+    setDraft(null);
+    setPending(null);
+    setIcsOpen(null);
+  }
+  useEffect(() => {
+    if (!icsOpen) importToken.current = null;
+  }, [icsOpen]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   // voice command ("zeig den Stundenplan von Jan"): always apply requested children even if filterKey didn't change
   const kidIdsRef = useRef<Set<string>>(new Set(kids.map((k) => k.id)));
@@ -117,13 +178,19 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   });
   useEffect(
     () =>
-      onTimetableRequest(({ memberIds }) => {
+      onTimetableRequest(({ memberIds, feature = 'timetable' }) => {
         const valid = memberIds.filter((id) => kidIdsRef.current.has(id));
-        setChosen(valid);
-        setSchoolTab('timetable');
-        setEditing(false);
+        const target = feature === 'grades' && !visibleFeatures.includes('grades') ? 'teachers' : feature;
+        if ((memberIds.length && !valid.length) || !visibleFeatures.includes(target)) {
+          setToast({ tone: 'danger', text: t('schoolExtras.unavailable') });
+          return;
+        }
+        leaveEditor(() => {
+          setChosen(valid);
+          setSchoolTab(target);
+        });
       }),
-    [setSchoolTab],
+    [leaveEditor, setSchoolTab, visibleFeatures],
   );
 
   // same logic as the person filter elsewhere: tap = only this child (again = all), long press = add / remove
@@ -131,9 +198,10 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   const toggleChosen = (id: string) => setChosen((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   const picked = kids.filter((k) => chosen.includes(k.id));
-  const shown = picked.length ? picked : kids;
+  const shown = draft ? kids.filter((k) => k.id === draft.memberId) : picked.length ? picked : kids;
   // editing needs exactly one timetable
   const active = shown.length === 1 ? shown[0] : null;
+  const selectionKey = JSON.stringify(shown.map((k) => k.id));
   const kidIds = useMemo(() => kids.map((k) => k.id), [kids]);
   const chosenSet = useMemo(() => new Set(chosen), [chosen]);
 
@@ -146,7 +214,8 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     [localList, range, settings.localCalendarEnabled],
   );
   const days = useMemo(() => schoolWeek(today, marks), [today, marks]);
-  const subjects = subjectMap(school, paintColor);
+  const draftSchool = draft?.added.length ? { ...school, custom: [...school.custom, ...draft.added] } : school;
+  const subjects = subjectMap(draftSchool, paintColor);
 
   const todayKey = dayKey(today);
   const tomorrowKey = dayKey(addDays(startOfDay(today), 1));
@@ -183,14 +252,20 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     }
   };
 
-  // works on the current state: a fast stroke paints several cells before the next render
-  const paint = (member: Member, day: number, period: number, value: string | null) =>
-    updateMember(member.id, (m) => {
-      const tt = m.timetable;
-      if (!tt || (tt.cells[day][period] ?? null) === value) return {};
-      const cells = tt.cells.map((row, d) => (d === day ? row.map((c, p) => (p === period ? value : c)) : row));
-      return { timetable: { ...tt, cells } };
-    });
+  const saveDraft = () => {
+    if (!draft) return;
+    if (dirty) {
+      const next = applyTimetableDraft(configStore.get(), draft);
+      if (!next) {
+        setToast({ tone: 'danger', text: t('timetable.draftConflict') });
+        return;
+      }
+      configStore.set(next);
+      playSound('eventSaved');
+      haptic('tap');
+    }
+    setDraft(null);
+  };
 
   if (kids.length === 0) {
     return (
@@ -258,23 +333,30 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     activeTab === 'timetable' && active
       ? editing
         ? {
-            label: t('common.done'),
+            label: t('common.save'),
             icon: 'wappCheck' as const,
-            onClick: () => setEditing(false),
+            onClick: saveDraft,
           }
         : {
             label: t('timetable.edit'),
             icon: 'edit' as const,
+            disabled: webuntisBusy,
             onClick: () => {
               setBrush(subjectsFor(active.timetable!.schoolType, school, paintColor)[0]?.id ?? null);
-              setEditing(true);
+              setChosen([active.id]);
+              setDraft({ memberId: active.id, original: active.timetable!, cells: active.timetable!.cells, added: [] });
             },
           }
       : null;
 
   const singleRowAction =
     visibleFeatures.length <= 1 && timetableAction ? (
-      <button type="button" className={`btn ${editing ? 'primary' : ''}`} onClick={timetableAction.onClick}>
+      <button
+        type="button"
+        className={`btn tt-editor-action ${editing ? 'primary' : ''}`}
+        disabled={timetableAction.disabled}
+        onClick={timetableAction.onClick}
+      >
         {timetableAction.label}
       </button>
     ) : undefined;
@@ -283,7 +365,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
     <>
       <ModuleHeader
         title={t('titles.timetable')}
-        onSettings={onSettings}
+        onSettings={() => leaveEditor(onSettings)}
         actions={singleRowAction}
         memberScope={
           kids.length > 1
@@ -292,15 +374,9 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
                 allowedIds: kidIds,
                 strictParticipants: true,
                 selectedIds: chosenSet,
-                onSelectOnly: (id) => {
-                  if (!editing) chooseOnly(id);
-                },
-                onToggle: (id) => {
-                  if (!editing) toggleChosen(id);
-                },
-                onShowAll: () => {
-                  if (!editing) setChosen([]);
-                },
+                onSelectOnly: (id) => leaveEditor(() => chooseOnly(id)),
+                onToggle: (id) => leaveEditor(() => toggleChosen(id)),
+                onShowAll: () => leaveEditor(() => setChosen([])),
                 multiSelect: true,
               }
             : undefined
@@ -312,45 +388,22 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           value={activeTab}
           ariaLabel={t('titles.timetable')}
           onChange={(id) => {
-            if (id !== 'timetable') setEditing(false);
-            setSchoolTab(id);
+            if (id !== activeTab) leaveEditor(() => setSchoolTab(id));
           }}
-          primary={editing ? timetableAction : null}
-          secondary={
-            editing && active ? (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  haptic('tap');
-                  setIcsOpen(true);
-                }}
-              >
-                {t('timetable.importIcsBtn')}
-              </button>
-            ) : !editing && timetableAction ? (
-              <button type="button" className="btn" onClick={timetableAction.onClick}>
-                {timetableAction.label}
-              </button>
-            ) : undefined
-          }
+          primary={timetableAction}
         />
       )}
       {activeTab === 'supplies' ? (
         <main className="sx-supplies-stage" data-vt-section>
-          <SchoolSuppliesPanel kids={kids} selectedKidId={active?.id} />
+          <SchoolSuppliesPanel key={selectionKey} kids={shown} selectedKidId={active?.id} />
         </main>
       ) : activeTab === 'tasks' ? (
         <main className="view sx-view" data-vt-section>
-          <SchoolTasksPanel kids={kids} selectedKidId={active?.id} />
+          <SchoolTasksPanel key={selectionKey} kids={shown} selectedKidId={active?.id} />
         </main>
-      ) : activeTab === 'grades' ? (
+      ) : activeTab === 'grades' || activeTab === 'teachers' ? (
         <main className="view sx-view" data-vt-section>
-          <SchoolGradesPanel kids={kids} selectedKidId={active?.id} />
-        </main>
-      ) : activeTab === 'teachers' ? (
-        <main className="view sx-view" data-vt-section>
-          <SchoolTeachersPanel kids={kids} selectedKidId={active?.id} />
+          <SchoolSubjectsPanel key={selectionKey} kids={shown} />
         </main>
       ) : activeTab === 'pack' ? (
         <main className="view sx-view" data-vt-section>
@@ -358,7 +411,8 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
         </main>
       ) : (
         <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} data-vt-section>
-          {webuntis.enabled && (upcomingSubs.length > 0 || readyWebUntisAccounts.length > 0) && (
+          {!editing && <SchoolDayOverview kids={shown} />}
+          {!editing && webuntis.enabled && (upcomingSubs.length > 0 || readyWebUntisAccounts.length > 0) && (
             <section className="tt-webuntis-banner" aria-label={t('timetable.webuntisBannerTitle')}>
               <div className="tt-webuntis-head">
                 <div className="tt-webuntis-title-row">
@@ -424,7 +478,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
               <TimetableGrid
                 key={k.id}
                 member={k}
-                timetable={k.timetable!}
+                timetable={draft ? { ...draft.original, cells: draft.cells } : k.timetable!}
                 subjects={subjects}
                 teachers={teachersEnabled ? teachers : []}
                 subjectDisplay={schoolSettings.subjectDisplay}
@@ -432,7 +486,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
                 titled={shown.length > 1}
                 editing={editing && active?.id === k.id}
                 brush={brush}
-                onPaint={(d, p, v) => paint(k, d, p, v)}
+                onPaint={(d, p, v) => setDraft((cur) => cur && paintLesson(cur, d, p, v))}
               />
             ))}
           </div>
@@ -443,36 +497,53 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
           {toast.text}
         </OverlayToast>
       )}
-      {icsOpen && active && active.timetable && (
+      {pending && draft && active && (
+        <ConfirmDialog
+          title={t('timetable.discardTitle')}
+          confirmLabel={t('timetable.discard')}
+          onClose={() => setPending(null)}
+          onConfirm={() => {
+            setPending(null);
+            setDraft(null);
+            pending();
+          }}
+        >
+          {t('timetable.discardBody', { name: active.name })}
+        </ConfirmDialog>
+      )}
+      {icsOpen && !pending && draft && (
         <IcsImportModal
           title={t('timetable.importIcsTitle')}
           hint={t('timetable.importIcsHint')}
           proxy={proxy}
-          onClose={() => setIcsOpen(false)}
+          onClose={closeImport}
           onIcsLoaded={(icsText) => {
-            const subs = subjectsFor(active.timetable!.schoolType, school, paintColor);
-            const res = parseTimetableIcs(icsText, active.timetable!, subs, today);
+            if (importToken.current !== icsOpen) return null;
+            const subs = subjectsFor(draft.original.schoolType, draftSchool, paintColor);
+            const res = parseTimetableIcs(icsText, { ...draft.original, cells: draft.cells }, subs, today);
             if (!res.matchedLessons) return t('timetable.importIcsEmpty');
-            if (res.newSubjects.length) {
-              updateSchool({ custom: [...school.custom, ...res.newSubjects] });
-            }
-            patchMember(active.id, { timetable: { ...active.timetable!, cells: res.cells } });
-            setIcsOpen(false);
-            playSound('eventSaved');
+            setDraft((cur) => (cur === draft ? { ...cur, cells: res.cells, added: [...cur.added, ...res.newSubjects] } : cur));
+            closeImport();
             haptic('tap');
             setToast({ tone: 'ok', text: t('timetable.importIcsDone', { n: res.matchedLessons }) });
             return null;
           }}
         />
       )}
-      {activeTab === 'timetable' && editing && active && (
+      {draft && active && (
         <Palette
-          subjects={subjectsFor(active.timetable!.schoolType, school, paintColor)}
-          schoolLabel={SCHOOL_TYPES[active.timetable!.schoolType]}
+          subjects={subjectsFor(draft.original.schoolType, draftSchool, paintColor)}
+          schoolLabel={SCHOOL_TYPES[draft.original.schoolType]}
+          nameLabel={active.name}
+          onCancel={() => leaveEditor(() => {})}
+          onImport={() => {
+            importToken.current = {};
+            setIcsOpen(importToken.current);
+          }}
           brush={brush}
           onBrush={setBrush}
           onAdd={(s) => {
-            updateSchool({ custom: [...school.custom, s] });
+            setDraft((cur) => cur && { ...cur, added: [...cur.added, s] });
             setBrush(s.id);
           }}
         />
@@ -547,6 +618,7 @@ function TimetableGrid({
   const handlers = editing
     ? {
         onPointerDown: (e: PointerEvent) => {
+          if (!e.isPrimary || e.button !== 0) return;
           const c = cellAt(e.clientX, e.clientY);
           if (!c) return;
           (e.target as Element).releasePointerCapture?.(e.pointerId);
@@ -557,7 +629,7 @@ function TimetableGrid({
         },
         onPointerMove: (e: PointerEvent) => {
           const s = stroke.current;
-          if (!s) return;
+          if (!s || !e.isPrimary) return;
           const c = cellAt(e.clientX, e.clientY);
           if (!c || c.key === s.last) return;
           s.last = c.key;
@@ -570,6 +642,7 @@ function TimetableGrid({
     : {};
 
   const items: ReactElement[] = [];
+  const Cell = editing ? 'button' : 'div';
   days.forEach((day, d) => {
     let p = 0;
     while (p < count) {
@@ -585,9 +658,29 @@ function TimetableGrid({
       const isPast = !editing && day.today && !day.off && !isNow && nowMin >= endM;
       const nowProgress = isNow && endM > startM ? Math.min(1, Math.max(0.04, (nowMin - startM) / (endM - startM))) : 0;
       const span = q - p + 1;
+      const period = p;
       items.push(
-        <div
+        <Cell
           key={`${d}-${p}`}
+          type={editing ? 'button' : undefined}
+          aria-label={
+            editing
+              ? t('timetable.editCell', {
+                  day: fmt(day.date, { weekday: 'long' }),
+                  period: period + 1,
+                  time: fmtHHMM(periods[period].start),
+                  subject: s?.name ?? (id ? '?' : t('timetable.emptyCell')),
+                })
+              : undefined
+          }
+          onClick={
+            editing
+              ? (event) => {
+                  // Touch and mouse already paint on pointerdown. Native keyboard and assistive clicks do not.
+                  if (event.detail === 0) onPaint(d, period, id === brush ? null : brush);
+                }
+              : undefined
+          }
           className={`tt-cell ${s ? 'filled' : 'free'} ${span > 1 ? 'double' : ''} ${day.today ? 'today' : ''} ${day.off && !editing ? 'off' : ''} ${isNow ? 'now' : ''} ${isPast ? 'past' : ''}`}
           style={{
             gridColumn: d + 2,
@@ -596,6 +689,7 @@ function TimetableGrid({
           }}
           data-cell={`${d}:${p}`}
           data-member={member.id}
+          title={teacherLabel ? `${s?.name} · ${teacherLabel}` : undefined}
         >
           {s ? (
             <>
@@ -621,7 +715,7 @@ function TimetableGrid({
           ) : id ? (
             <span className="tt-short">?</span>
           ) : null}
-        </div>,
+        </Cell>,
       );
       p = q + 1;
     }
@@ -685,12 +779,18 @@ function TimetableGrid({
 function Palette({
   subjects,
   schoolLabel,
+  nameLabel,
+  onCancel,
+  onImport,
   brush,
   onBrush,
   onAdd,
 }: {
   subjects: Subject[];
   schoolLabel: string;
+  nameLabel: string;
+  onCancel: () => void;
+  onImport: () => void;
   brush: string | null;
   onBrush: (id: string | null) => void;
   onAdd: (s: Subject) => void;
@@ -701,6 +801,15 @@ function Palette({
 
   return (
     <div className="tt-palette">
+      <div className="tt-draft-actions">
+        <strong>{t('timetable.draft', { name: nameLabel })}</strong>
+        <button type="button" className="btn" onClick={onImport}>
+          {t('timetable.importIcsBtn')}
+        </button>
+        <button type="button" className="btn" onClick={onCancel}>
+          {t('common.cancel')}
+        </button>
+      </div>
       <p className="tt-palette-hint muted">{t('timetable.paletteHint', { school: schoolLabel })}</p>
       <div className="tt-palette-chips">
         {subjects.map((s) => (
@@ -723,7 +832,13 @@ function Palette({
       </div>
       {adding && (
         <div className="tt-add">
-          <input value={name} placeholder={t('timetable.subjectName')} onChange={(e) => setName(e.target.value)} autoFocus />
+          <input
+            value={name}
+            aria-label={t('timetable.subjectName')}
+            placeholder={t('timetable.subjectName')}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
+          />
           <div className="swatches">
             {SUBJECT_COLORS.map((c) => (
               <button
@@ -732,6 +847,7 @@ function Palette({
                 style={{ background: c }}
                 onClick={() => setColor(c)}
                 aria-label={c}
+                aria-pressed={color === c}
               />
             ))}
           </div>

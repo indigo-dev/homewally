@@ -294,6 +294,7 @@ export function App() {
     }
   }, [module, games.enabled, settings.schoolEnabled, miniApps]);
 
+  const leaveTimetable = useRef<((next: () => void) => void) | null>(null);
   /** switches the area with the cross-fade (rail, widgets, voice, links) */
   const goModule = useCallback(
     (id: ModuleId, slot?: MedSlot) => {
@@ -301,15 +302,18 @@ export function App() {
       const loader = isMiniAppModuleId(id) ? MiniAppHost : MODULE_LOADER[id];
       const ready = loader ? loader.isLoaded() : true;
       if (loader && !ready) loader.preload().catch(() => {});
-      switchModule(
-        () => {
-          setMedSlot(id === 'meds' ? slot : undefined);
-          setModule(id);
-          setDashEditing(false);
-        },
-        navIndex(id) >= navIndex(module) ? 1 : -1,
-        { ready },
-      );
+      const navigate = () =>
+        switchModule(
+          () => {
+            setMedSlot(id === 'meds' ? slot : undefined);
+            setModule(id);
+            setDashEditing(false);
+          },
+          navIndex(id) >= navIndex(module) ? 1 : -1,
+          { ready },
+        );
+      if (module === 'timetable' && leaveTimetable.current) leaveTimetable.current(navigate);
+      else navigate();
     },
     [module],
   );
@@ -417,9 +421,13 @@ export function App() {
       onMinute(() => {
         if (!settings.idleResetMinutes || overlayOpen || document.visibilityState !== 'visible') return;
         if (Date.now() - lastInteraction.current < settings.idleResetMinutes * 60_000) return;
-        setModule('dashboard');
-        setDashEditing(false);
-        resetMemberFilter();
+        const reset = () => {
+          setModule('dashboard');
+          setDashEditing(false);
+          resetMemberFilter();
+        };
+        if (leaveTimetable.current) leaveTimetable.current(reset);
+        else reset();
       }),
     [settings.idleResetMinutes, overlayOpen, resetMemberFilter],
   );
@@ -626,7 +634,9 @@ export function App() {
                 <WeatherModule />
               </>
             )}
-            {module === 'timetable' && <TimetableModule onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />}
+            {module === 'timetable' && (
+              <TimetableModule leaveRef={leaveTimetable} onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />
+            )}
             {module === 'todos' && (
               <>
                 <ModuleHeader

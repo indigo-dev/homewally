@@ -116,6 +116,8 @@ describe('demo family', () => {
     const { members } = s.loadDemo(TODAY);
     const cfg = s.config.configStore.get();
     const events = s.demo.demoEvents(cfg.members, WEEK);
+    expect(s.schoolExtras.get().grades).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'test', term: '2026-1' })]));
+    expect(cfg.members[2].timetable?.subjectRooms?.ma).toBe('204');
     const ids = new Set(members.map((m) => m.id));
 
     // every widget type needs a check here – a new widget without demo content fails to compile

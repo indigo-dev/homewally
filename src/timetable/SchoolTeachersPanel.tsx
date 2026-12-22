@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import { haptic } from '../lib/haptics';
@@ -9,13 +9,12 @@ import { playSound } from '../lib/sounds';
 import { useStore } from '../store';
 import type { Member } from '../types';
 
-export function SchoolTeachersPanel({ kids, selectedKidId }: { kids: Member[]; selectedKidId?: string }) {
+export function SchoolTeachersPanel({ kid: activeKid }: { kid: Member }) {
   const { school, paint } = useStore();
   const { teachers, upsertTeacher, toggleClassTeacher, removeTeacher } = useSchoolExtras();
   const subjects = subjectMap(school, paint);
 
-  const [localKidId, setLocalKidId] = useState(selectedKidId ?? kids[0]?.id ?? '');
-  const activeKid = kids.find((k) => k.id === (selectedKidId ?? localKidId)) ?? kids[0];
+  const [removing, setRemoving] = useState<SchoolTeacher>();
 
   const [editing, setEditing] = useState<{ teacher?: SchoolTeacher } | null>(null);
   const [name, setName] = useState('');
@@ -43,14 +42,10 @@ export function SchoolTeachersPanel({ kids, selectedKidId }: { kids: Member[]; s
     [activeKid, teachers],
   );
 
-  if (!activeKid) return null;
-
-  const classTeachers = kidTeachers.filter((x) => x.isClassTeacher);
-
-  const openEditor = (teacher?: SchoolTeacher, presetClassTeacher = false) => {
+  const openEditor = (teacher?: SchoolTeacher) => {
     setName(teacher?.name ?? '');
     setSubjectIds(teacher?.subjectIds ?? []);
-    setIsClassTeacher(teacher?.isClassTeacher ?? presetClassTeacher);
+    setIsClassTeacher(teacher?.isClassTeacher ?? false);
     setRoom(teacher?.room ?? '');
     setNote(teacher?.note ?? '');
     setEditing({ teacher });
@@ -76,90 +71,20 @@ export function SchoolTeachersPanel({ kids, selectedKidId }: { kids: Member[]; s
   };
 
   return (
-    <div className="sx-wrap">
-      {!selectedKidId && kids.length > 1 && (
-        <div className="sx-kid-pills">
-          {kids.map((k) => {
-            const on = k.id === activeKid.id;
-            return (
-              <button
-                key={k.id}
-                type="button"
-                className={`chip ${on ? 'on' : 'off'}`}
-                style={on ? { borderColor: k.color, background: `color-mix(in srgb, ${k.color} 22%, var(--surface))` } : undefined}
-                onClick={() => setLocalKidId(k.id)}
-              >
-                <Avatar member={k} size={22} ring={false} />
-                {k.name}
-              </button>
-            );
-          })}
-        </div>
+    <>
+      {removing && (
+        <ConfirmDialog
+          title={t('common.delete')}
+          confirmLabel={t('common.delete')}
+          onClose={() => setRemoving(undefined)}
+          onConfirm={() => {
+            removeTeacher(removing.id);
+            setRemoving(undefined);
+          }}
+        >
+          {t('schoolExtras.removeNamed', { name: removing.name })}
+        </ConfirmDialog>
       )}
-
-      {/* Class Teachers Banner (supports 1 or multiple class teachers!) */}
-      <section className="sx-card sx-class-teachers-card">
-        <div className="sx-sec-bar">
-          <div>
-            <h3 className="sx-sec-head">
-              <span className="sx-sec-orb" aria-hidden>
-                ⭐
-              </span>
-              {t('schoolExtras.classTeachersTitle')}
-            </h3>
-            <span className="muted small">{t('schoolExtras.classTeachersHint')}</span>
-          </div>
-          <button type="button" className="btn small" onClick={() => openEditor(undefined, true)}>
-            + {t('schoolExtras.addClassTeacherBtn')}
-          </button>
-        </div>
-
-        {classTeachers.length === 0 ? (
-          <div className="sx-empty-inline">
-            <span aria-hidden>👩‍🏫</span>
-            <span>{t('schoolExtras.noClassTeacher')}</span>
-          </div>
-        ) : (
-          <div className="sx-teacher-grid">
-            {classTeachers.map((teacher) => (
-              <article key={teacher.id} className="sx-teacher-card class-lead">
-                <div className="sx-teacher-head">
-                  <span className="sx-teacher-avatar" aria-hidden>
-                    ⭐
-                  </span>
-                  <div className="sx-teacher-info">
-                    <strong>{teacher.name}</strong>
-                    <span className="sx-class-badge">{t('schoolExtras.classTeacherBadge')}</span>
-                  </div>
-                  <button type="button" className="btn small ghost" onClick={() => openEditor(teacher)}>
-                    {t('common.edit')}
-                  </button>
-                </div>
-                {teacher.subjectIds.length > 0 && (
-                  <div className="sx-row-tags">
-                    {teacher.subjectIds.map((sid) => {
-                      const sub = subjects.get(sid);
-                      if (!sub) return null;
-                      return (
-                        <span key={sid} className="sx-tag sub" style={{ '--sub-c': sub.color } as CSSProperties}>
-                          {sub.name}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-                {(teacher.room || teacher.note) && (
-                  <p className="muted small sx-teacher-meta">
-                    {[teacher.room && `${t('schoolExtras.roomShort')} ${teacher.room}`, teacher.note].filter(Boolean).join(' · ')}
-                  </p>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* All Subject Teachers */}
       <section className="sx-card">
         <div className="sx-sec-bar">
           <div>
@@ -194,6 +119,7 @@ export function SchoolTeachersPanel({ kids, selectedKidId }: { kids: Member[]; s
                   </span>
                   <div className="sx-teacher-info">
                     <strong>{teacher.name}</strong>
+                    {teacher.isClassTeacher && <span className="sx-class-badge">{t('schoolExtras.classTeacherBadge')}</span>}
                     {teacher.room && (
                       <span className="muted small">
                         {t('schoolExtras.roomShort')} {teacher.room}
@@ -216,7 +142,7 @@ export function SchoolTeachersPanel({ kids, selectedKidId }: { kids: Member[]; s
                   <button type="button" className="icon-btn" aria-label={t('common.edit')} onClick={() => openEditor(teacher)}>
                     ✎
                   </button>
-                  <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeTeacher(teacher.id)}>
+                  <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => setRemoving(teacher)}>
                     ✕
                   </button>
                 </div>
@@ -325,6 +251,6 @@ export function SchoolTeachersPanel({ kids, selectedKidId }: { kids: Member[]; s
           </form>
         </Modal>
       )}
-    </div>
+    </>
   );
 }

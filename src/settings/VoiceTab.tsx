@@ -135,6 +135,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     items: [
       { id: 'ask', labelKey: 'settings.voice.commands.timetable.ask.label', exampleKey: 'settings.voice.commands.timetable.ask.example' },
       {
+        id: 'subjects',
+        labelKey: 'settings.voice.commands.timetable.subjects.label',
+        exampleKey: 'settings.voice.commands.timetable.subjects.example',
+      },
+      {
         id: 'show',
         labelKey: 'settings.voice.commands.timetable.show.label',
         exampleKey: 'settings.voice.commands.timetable.show.example',

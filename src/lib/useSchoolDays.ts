@@ -1,0 +1,27 @@
+import { useMemo } from 'react';
+import type { DayMarks, Member } from '../types';
+import { useStore } from '../store';
+import { useMinute, useToday } from './clock';
+import { addDays } from './dates';
+import { schoolFreeMap, useLocalEvents } from './localEvents';
+import { subjectMap } from './school';
+import { SCHOOL_LOOKAHEAD, schoolDay } from './schoolDay';
+import { isSchoolFeatureEnabled, useSchoolExtras, useSchoolSettings } from './schoolExtras';
+
+export function useSchoolDays(kids: Member[], marks: Map<string, DayMarks>, previewTomorrow = false) {
+  const today = useToday();
+  const now = useMinute();
+  const { school, paint, settings } = useStore();
+  const { events } = useLocalEvents();
+  const { packHints } = useSchoolExtras();
+  const { settings: features } = useSchoolSettings();
+  const freeByDay = useMemo(
+    () => schoolFreeMap(events, { start: today, end: addDays(today, SCHOOL_LOOKAHEAD) }, settings.localCalendarEnabled),
+    [events, today, settings.localCalendarEnabled],
+  );
+  const hints = isSchoolFeatureEnabled(features, 'pack') ? packHints : undefined;
+  const rows = (tomorrow: boolean) => kids.map((kid) => schoolDay(kid, now, tomorrow, marks, freeByDay, hints));
+  const current = rows(false);
+  const tomorrow = previewTomorrow && !current.some((day) => day.current || day.next);
+  return { days: tomorrow ? rows(true) : current, tomorrow, current, subjects: subjectMap(school, paint) };
+}

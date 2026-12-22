@@ -4,7 +4,10 @@
  * a request waits here until TimetableModule is mounted (or delivers immediately if already open).
  */
 
+import type { SchoolFeatureId } from './schoolExtras';
+
 export interface TimetableRequest {
+  feature?: SchoolFeatureId;
   /** member IDs to display; empty = show all timetables */
   memberIds: string[];
 }
@@ -19,8 +22,8 @@ function deliver() {
   listeners.forEach((fn) => fn(r));
 }
 
-export function requestTimetable(memberIds: string[]) {
-  pending = { memberIds: [...memberIds] };
+export function requestTimetable(memberIds: string[], feature?: SchoolFeatureId) {
+  pending = { memberIds: [...memberIds], feature };
   deliver();
 }
 

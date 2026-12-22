@@ -1515,14 +1515,18 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    overflow: auto;
   }
   .dw-tt-kids.cols {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+    align-content: start;
     gap: 14px;
   }
-  .dw-tt-kids.cols .dw-tt-kid {
-    flex: 1;
+  .dw-tt-kid {
+    flex: none;
     min-width: 0;
+    overflow-wrap: anywhere;
   }
   .dw-tt-who {
     display: flex;
@@ -1545,32 +1549,70 @@
     white-space: nowrap;
   }
   .dw-tt.s .dw-tt-kids {
-    justify-content: center;
+    justify-content: safe center;
   }
-  .dw-tt-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 6px;
+  .dw-tt-status {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.88rem;
+    line-height: 1.2;
   }
-  .dw-tt-chip {
-    min-width: 34px;
-    padding: 3px 6px;
-    border-radius: 7px;
-    text-align: center;
-    font-size: 0.75rem;
-    font-weight: 700;
-    background: color-mix(in srgb, var(--sub) 28%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--sub) 55%, transparent);
+  .dw-tt-detail {
+    font-size: 0.8rem;
+    color: var(--muted);
   }
-  .dw-tt-chip.free,
+  @container dw (max-height: 205px) {
+    .dw-tt-kids {
+      gap: 6px;
+    }
+    .dw-tt-status,
+    .dw-tt .dw-tt-pack {
+      margin-top: 2px;
+    }
+    .dw-tt.m .dw-tt-kids {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+      align-content: start;
+    }
+    .dw-tt.s .dw-tt-status {
+      font-size: 0.78rem;
+    }
+    .dw-tt.s .dw-tt-who {
+      gap: 4px;
+      font-size: 0.8rem;
+    }
+  }
+  @container dw (max-height: 150px) {
+    .dw-tt .dw-tt-kids {
+      padding: 0 8px 4px;
+      gap: 4px;
+    }
+    .dw-tt .dw-tt-pack {
+      padding: 2px 4px;
+    }
+  }
+  @container dw (max-height: 300px) {
+    .dw-tt-kids.cols {
+      padding: 2px 8px 6px;
+      gap: 8px;
+    }
+    .dw-tt-kids.cols .dw-tt-sub {
+      padding: 1px 4px;
+    }
+    .dw-tt-kids.cols .dw-tt-list {
+      gap: 1px;
+    }
+    .dw-tt-kids.cols .dw-tt-lesson {
+      font-size: 0.76rem;
+      gap: 3px;
+    }
+  }
   .dw-tt-lesson.free .dw-tt-sub {
     background: transparent;
     border-style: dashed;
     border-color: var(--line-strong);
     color: var(--muted);
   }
-  .dw-tt-chip.now,
   .dw-tt-lesson.now .dw-tt-sub {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
@@ -3033,15 +3075,14 @@
   }
 
   .dw-tt-pack {
+    margin-top: 4px;
     font-size: 0.72rem;
     font-weight: 600;
     color: var(--accent);
     padding: 3px 7px;
     border-radius: 8px;
     background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   /* ---------------- Medikamente Widget */

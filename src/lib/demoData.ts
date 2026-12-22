@@ -19,7 +19,7 @@ import { trainingStore } from './training';
 import { studyStore } from './study';
 import { timerStore } from '../timer/store';
 import { departuresStore } from './departures';
-import { buildStudyPlan, schoolExtrasStore } from './schoolExtras';
+import { buildStudyPlan, schoolExtrasStore, schoolTermForDate } from './schoolExtras';
 import { gamesRecordsStore } from '../games/store';
 import { removePlace, weatherSettings, type Place } from './weather';
 import { addDemoPhotos, deletePhotoDatabase, removeDemoPhotos, usePhotos } from './frame';
@@ -659,8 +659,9 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         {
           id: demoId(),
           memberId: kid1.id,
-          title: isDe ? '2025/26 Halbjahr' : '2025/26 Midterm',
-          date: dayKey(addDays(todayStart, -120)),
+          title: isDe ? 'Halbjahreszeugnis' : 'Midyear report',
+          term: schoolTermForDate(dayKey(addDays(todayStart, -183))),
+          date: dayKey(addDays(todayStart, -183)),
           grades: { ma: 2, de: 2, en: 3, bi: 2, sp: 1 },
         },
       ],
@@ -673,6 +674,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           value: 1.7,
           kind: 'written',
           title: isDe ? '1. Klassenarbeit' : '1st exam',
+          term: schoolTermForDate(dayKey(addDays(todayStart, -20))),
           date: dayKey(addDays(todayStart, -20)),
         },
         {
@@ -682,6 +684,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           value: 1.3,
           kind: 'oral',
           title: isDe ? 'Mitarbeit' : 'Participation',
+          term: schoolTermForDate(dayKey(addDays(todayStart, -10))),
           date: dayKey(addDays(todayStart, -10)),
         },
         {
@@ -689,8 +692,9 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           memberId: kid1.id,
           subjectId: 'en',
           value: 2.0,
-          kind: 'written',
+          kind: 'test',
           title: isDe ? 'Vokabeltest Unit 2' : 'Vocab quiz Unit 2',
+          term: schoolTermForDate(dayKey(addDays(todayStart, -14))),
           date: dayKey(addDays(todayStart, -14)),
         },
         {
@@ -700,6 +704,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           value: 2.0,
           kind: 'written',
           title: isDe ? 'Aufsatz' : 'Essay',
+          term: schoolTermForDate(dayKey(addDays(todayStart, -18))),
           date: dayKey(addDays(todayStart, -18)),
         },
       ],

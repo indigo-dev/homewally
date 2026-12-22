@@ -132,7 +132,7 @@ export type SharedMealRecord =
 /** Synced birthday record without local demo markers. */
 export type SharedBirthday = Omit<Birthday, 'id' | 'demo' | 'createdAt'>;
 
-/** Synced school timetable, subject config, or shared school extra (grades remain local). */
+/** The school store adapter also shares grades and report cards when school sync is enabled. */
 export type SharedSchoolRecord =
   | ({ kind: 'timetable'; memberId: string } & Timetable)
   | ({ kind: 'subjects' } & SchoolConfig)

@@ -83,6 +83,7 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 | --- | --- | --- | --- |
 | Schulstunden & Schulende abfragen | `askTimetable` | „Was hat Jan morgen?“, „Wann hat Lena heute Schluss?“ | “What does Jan have tomorrow?”, “When does Lena finish today?” |
 | Stundenplan eines Kindes öffnen (gefiltert) | `show` (`timetable`) | „Zeig mir den Stundenplan von Jan“, „Öffne Lenas Stundenplan“ | “Show me Jan’s timetable”, “Open Lena’s timetable” |
+| Schulansicht öffnen (nur Navigation, keine Noten vorlesen oder ändern) | `show` (`timetable`, `schoolView`: `subjects`, `tasks`, `pack`, `supplies`, `timetable`) | „Zeig Mias Fächer und Noten“, „Öffne Bens Hausaufgaben“, „Zeig die Packhinweise“ | “Show Mia’s subjects and grades”, “Open Ben’s homework”, “Show packing hints” |
 
 ---
 

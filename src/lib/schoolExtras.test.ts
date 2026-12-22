@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
+import { configStore, demoMembers } from './config';
+import { createDomainStoreAdapters } from './familyDomainBridge';
+import { parseTimetable } from './school';
 import {
   BASIC_SCHOOL_FEATURES,
   DEFAULT_SCHOOL_SETTINGS,
@@ -20,7 +23,9 @@ import {
   packHintsForSubjects,
   parseSchoolSettings,
   pruneSchoolExtrasMember,
+  removeSchoolExam,
   schoolExtrasStore,
+  schoolSubjectRoom,
   schoolSettingsStore,
   schoolShoppingItemId,
   setExamGrade,
@@ -45,6 +50,7 @@ import { getShoppingCatalogProviders } from '../modules/shoppingProviders';
 describe('school extras (supplies, exams, study plan, homework, teachers & grades)', () => {
   beforeEach(() => {
     vi.stubGlobal('localStorage', fakeStorage());
+    schoolSettingsStore.restore({});
     schoolExtrasStore.set({
       supplies: [],
       exams: [],
@@ -138,6 +144,7 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
   });
 
   it('computes report card averages, weighted subject averages, motivating trends and syncs exam grades', () => {
+    setSchoolFeatureEnabled('grades', true);
     upsertReportCard({ memberId: 'k1', title: '2025/26 Halbjahr', date: '2026-01-30', grades: { ma: 3, de: 2 } });
     addSchoolGrade({ memberId: 'k1', subjectId: 'ma', value: 2.0, kind: 'written', title: 'Arbeit 1', date: '2026-03-10' });
     addSchoolGrade({ memberId: 'k1', subjectId: 'ma', value: 1.0, kind: 'oral', title: 'Mitarbeit', date: '2026-03-12' });
@@ -155,6 +162,67 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
     expect(overview.currentOverall).toBe(1.6);
     expect(overview.overallDelta).toBe(0.9);
     expect(overview.timeline).toHaveLength(2);
+    removeSchoolExam(ex.id);
+    expect(schoolExtrasStore.get().grades.find((g) => g.subjectId === 'de')).toMatchObject({ value: 1.7, examId: undefined });
+  });
+
+  it('uses subject rooms per child and falls back to legacy teacher rooms only for unmanaged subjects', () => {
+    const kid = demoMembers().find((m) => m.timetable)!;
+    const teacher = upsertSchoolTeacher({
+      memberId: kid.id,
+      name: 'Weber',
+      room: '101',
+      subjectIds: ['ma', 'en', 'de'],
+      isClassTeacher: false,
+    });
+    const restored = { ...kid, timetable: parseTimetable({ ...kid.timetable, subjectRooms: { ma: '202', en: '' } }) };
+    expect(schoolSubjectRoom([teacher], restored, 'ma')).toBe('202');
+    expect(schoolSubjectRoom([teacher], restored, 'en')).toBeUndefined();
+    expect(schoolSubjectRoom([teacher], restored, 'de')).toBe('101');
+  });
+
+  it('preserves subject rooms and terms through the school sync adapter', () => {
+    const previous = configStore.get();
+    const kid = demoMembers().find((m) => m.timetable)!;
+    const student = { ...kid, id: 'student1', demo: false, timetable: { ...kid.timetable!, subjectRooms: { ma: '204', de: '' } } };
+    const adapter = createDomainStoreAdapters().school;
+    try {
+      configStore.set({ ...previous, members: [student] });
+      schoolExtrasStore.restore({
+        grades: [{ id: 'g', memberId: student.id, subjectId: 'ma', value: 2, kind: 'test', date: '2026-11-02', term: '2026-1' }],
+        reportCards: [{ id: 'r', memberId: student.id, title: 'HJ', date: '2027-01-31', grades: { ma: 3 }, term: '2026-1' }],
+      });
+      const records = adapter.read();
+      configStore.set({ ...previous, members: [{ ...student, timetable: undefined }] });
+      schoolExtrasStore.restore({});
+      adapter.apply(records, []);
+      expect(configStore.get().members[0].timetable?.subjectRooms).toEqual({ ma: '204', de: '' });
+      expect(schoolExtrasStore.get().grades[0]).toMatchObject({ kind: 'test', term: '2026-1' });
+      expect(schoolExtrasStore.get().reportCards[0]).toMatchObject({ grades: { ma: 3 }, term: '2026-1' });
+    } finally {
+      configStore.set(previous);
+    }
+  });
+
+  it('only contributes tasks for active students while tasks are enabled', () => {
+    const previous = configStore.get();
+    const kid = demoMembers().find((m) => m.timetable)!;
+    const provider = getCalendarProviders().find((p) => p.moduleId === 'timetable')!;
+    const range = { start: new Date(2026, 5, 1), end: new Date(2026, 6, 1) };
+    try {
+      configStore.set({ ...previous, members: [kid] });
+      addSchoolExam({ memberId: kid.id, date: '2026-06-14', title: 'Test' });
+      const disabled = provider.getSnapshot();
+      expect(provider.expand(range)).toHaveLength(0);
+      setSchoolFeatureEnabled('tasks', true);
+      expect(provider.getSnapshot()).not.toBe(disabled);
+      expect(provider.expand(range)).toHaveLength(1);
+      configStore.set({ ...previous, members: [{ ...kid, timetable: undefined }] });
+      expect(provider.expand(range)).toHaveLength(0);
+      expect(schoolExtrasStore.get().exams).toHaveLength(1);
+    } finally {
+      configStore.set(previous);
+    }
   });
 
   it('collects unique packing hints for a school day', () => {
@@ -164,6 +232,21 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
       'Geodreieck',
       'Hallenschuhe & Trinkflasche',
     ]);
+  });
+
+  it('merges old tabs at the first enabled position and keeps that position across toggles', () => {
+    schoolSettingsStore.restore({
+      featureOrder: ['teachers', 'tasks', 'grades', 'timetable'],
+      enabledFeatures: { teachers: false, grades: true, tasks: true },
+    });
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['tasks', 'grades', 'timetable']);
+    setSchoolFeatureEnabled('teachers', true);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['tasks', 'grades', 'timetable']);
+    moveSchoolFeatureInOrder('grades', -1);
+    setSchoolFeatureEnabled('grades', false);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['teachers', 'tasks', 'timetable']);
+    setSchoolFeatureEnabled('teachers', false);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['tasks', 'timetable']);
   });
 
   it('defaults School to basic timetable + teachers enabled, locks basic features, and derives start view from feature order', () => {
@@ -182,7 +265,7 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
     // Enabling advanced features & reordering changes the start view to the first enabled feature
     setSchoolFeatureEnabled('grades', true);
     moveSchoolFeatureToIndex('grades', 0);
-    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['grades', 'timetable', 'teachers']);
+    expect(visibleSchoolFeatures(schoolSettingsStore.get())).toEqual(['grades', 'timetable']);
     expect(defaultSchoolFeature(schoolSettingsStore.get())).toBe('grades');
 
     // Moving by +1 shifts grades back after timetable

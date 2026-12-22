@@ -3622,8 +3622,14 @@
     -webkit-user-select: none;
     user-select: none;
   }
-  .tt-sheet.editing .tt-grid {
+  .tt-sheet.editing .tt-cell {
+    min-width: 44px;
+    min-height: 44px;
     touch-action: none;
+  }
+  .tt-sheet.editing .tt-cell:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
   }
   .tt-today-col {
     pointer-events: none;
@@ -3985,12 +3991,33 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+    max-height: 42dvh;
+    overflow-y: auto;
+  }
+  .tt-draft-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tt-draft-actions strong {
+    flex: 1 1 7rem;
+    overflow-wrap: anywhere;
+  }
+  .btn.tt-editor-action,
+  .tt-palette button,
+  .tt-palette .tt-add input {
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .tt-palette-hint {
     margin: 0;
     font-size: 0.78rem;
   }
   .tt-palette-chips {
+    flex-shrink: 0;
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
@@ -3998,7 +4025,6 @@
     overflow-y: auto;
   }
   .tt-subject {
-    min-height: 40px;
     padding: 0 14px;
     border-radius: 999px;
     font-weight: 600;
@@ -4006,12 +4032,10 @@
     background: color-mix(in srgb, var(--c, transparent) 22%, var(--surface));
   }
   .tt-subject.on {
-    background: var(--c, var(--text));
-    color: #fff;
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, var(--text)) 35%, transparent);
-  }
-  .tt-subject.eraser.on {
-    color: var(--bg);
   }
   .tt-subject.add {
     border-style: dashed;
@@ -4023,7 +4047,6 @@
     flex-wrap: wrap;
   }
   .tt-add input {
-    min-height: 40px;
     border: 1px solid var(--line-strong);
     border-radius: 10px;
     padding: 0 12px;
@@ -4031,7 +4054,8 @@
     color: var(--text);
   }
   .tt-add .swatches {
-    flex: 1;
+    flex: 1 1 14rem;
+    padding: 4px;
   }
   @media (max-width: 700px) {
     .tt-sheets {

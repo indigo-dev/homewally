@@ -195,7 +195,16 @@ export function parseTimetable(raw: unknown): Timetable | undefined {
   const cells = (Array.isArray(o.cells) ? o.cells : []).map((day) =>
     (Array.isArray(day) ? day : []).map((c) => (typeof c === 'string' ? c : null)),
   );
-  return normalizeTimetable({ schoolType, periods: periods.length ? periods : DEFAULT_PERIODS.map((p) => ({ ...p })), cells });
+  const subjectRooms =
+    o.subjectRooms && typeof o.subjectRooms === 'object' && !Array.isArray(o.subjectRooms)
+      ? Object.fromEntries(Object.entries(o.subjectRooms).filter(([id, room]) => id && typeof room === 'string'))
+      : undefined;
+  return normalizeTimetable({
+    schoolType,
+    periods: periods.length ? periods : DEFAULT_PERIODS.map((p) => ({ ...p })),
+    cells,
+    subjectRooms,
+  });
 }
 
 export function parseSchool(raw: unknown): SchoolConfig {

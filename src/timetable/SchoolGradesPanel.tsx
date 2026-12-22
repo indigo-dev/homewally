@@ -1,606 +1,618 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { Avatar } from '../components/Avatar';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
-import { OptionGroup } from '../components/OptionGroup';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { dayKey } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { subjectMap, subjectsFor } from '../lib/school';
+import { subjectMap } from '../lib/school';
 import {
   GRADE_PILLS,
   REPORT_CARD_GRADES,
+  classTeachersForMember,
   computeMemberGrades,
-  formatAverage,
   formatGrade,
-  gradeColor,
   reportCardAverage,
+  schoolSubjectRoom,
+  schoolTermForDate,
+  teachersForSubject,
   useSchoolExtras,
+  useSchoolSettings,
+  type SchoolGrade,
   type SchoolGradeKind,
   type SchoolReportCard,
 } from '../lib/schoolExtras';
 import { playSound } from '../lib/sounds';
 import { useStore } from '../store';
-import type { Member } from '../types';
+import type { Member, Subject } from '../types';
+import './school-marks.css';
 
-/** Motivating sparkline chart showing report card averages + current running average (1.0 at top, 6.0 at bottom). */
-function GradeTrendChart({ points }: { points: { label: string; avg: number; isCurrent?: boolean }[] }) {
-  if (points.length < 2) return null;
-  const W = 320;
-  const H = 84;
-  const padX = 28;
-  const padY = 16;
-  const minG = Math.max(1, Math.floor(Math.min(...points.map((p) => p.avg)) - 0.4));
-  const maxG = Math.min(6, Math.ceil(Math.max(...points.map((p) => p.avg)) + 0.4));
-  const span = Math.max(1, maxG - minG);
+interface Props {
+  kid: Member;
+  subjects: Subject[];
+  onManage: () => void;
+  gradesEnabled: boolean;
+  teachersEnabled: boolean;
+}
 
-  const coords = points.map((pt, i) => {
-    const x = padX + (i / (points.length - 1)) * (W - padX * 2);
-    const y = padY + ((pt.avg - minG) / span) * (H - padY * 2);
-    return { ...pt, x, y };
-  });
+type Dialog =
+  | { type: 'history'; subjectId?: string }
+  | { type: 'grade'; subjectId: string; grade?: SchoolGrade }
+  | { type: 'report'; subjectId?: string; report?: SchoolReportCard }
+  | { type: 'deleteGrade'; grade: SchoolGrade }
+  | { type: 'deleteReport'; report: SchoolReportCard };
 
-  const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
-  const last = coords[coords.length - 1];
-  const prev = coords[coords.length - 2];
-  const improved = last.avg <= prev.avg;
-  const stroke = improved ? 'var(--ok)' : '#f59e0b';
+const selectedTerms = new Map<string, string>();
+
+function termLabel(term: string) {
+  if (!term) return t('schoolMarks.unassigned');
+  const [year, half] = term.split('-');
+  return t('schoolMarks.term', { half, year: `${year}/${String(Number(year) + 1).slice(-2)}` });
+}
+
+function kindLabel(kind: SchoolGradeKind) {
+  return kind === 'test' || kind === 'written' ? t(`schoolMarks.${kind}`) : t(`schoolExtras.gradeKind.${kind}`);
+}
+
+function average(value: number) {
+  return value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function TermPicker({ terms, value, change }: { terms: string[]; value: string; change: (term: string) => void }) {
+  return (
+    <select aria-label={t('schoolMarks.period')} value={value} onChange={(e) => change(e.target.value)}>
+      {terms.map((term) => (
+        <option key={term} value={term}>
+          {termLabel(term)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function SchoolGradesPanel(props: Props) {
+  return <ChildSubjects key={`${props.kid.id}:${props.gradesEnabled}`} {...props} />;
+}
+
+function ChildSubjects({ kid, subjects, onManage, gradesEnabled, teachersEnabled }: Props) {
+  const { teachers, grades, reportCards, removeGrade, removeReportCard } = useSchoolExtras();
+  const { school, paint } = useStore();
+  const catalog = useMemo(() => subjectMap(school, paint), [school, paint]);
+  const today = dayKey(useToday());
+  const current = schoolTermForDate(today);
+  const [choice, setChoice] = useState(() => selectedTerms.get(kid.id));
+  const term = choice ?? current;
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [history, setHistory] = useState<Extract<Dialog, { type: 'history' }> | null>(null);
+  const marks = useMemo(
+    () => (gradesEnabled ? grades.filter((g) => g.memberId === kid.id).sort((a, b) => b.date.localeCompare(a.date)) : []),
+    [grades, gradesEnabled, kid.id],
+  );
+  const reports = useMemo(
+    () => (gradesEnabled ? reportCards.filter((r) => r.memberId === kid.id).sort((a, b) => b.date.localeCompare(a.date)) : []),
+    [reportCards, gradesEnabled, kid.id],
+  );
+  const terms = useMemo(() => {
+    const options = new Set<string>([term]);
+    const year = Number(current.slice(0, 4));
+    for (let y = year + 1; y >= year - 12; y--) {
+      options.add(`${y}-1`);
+      options.add(`${y}-2`);
+    }
+    for (const entry of [...marks, ...reports]) options.add(entry.term ?? schoolTermForDate(entry.date));
+    return [...options].sort().reverse();
+  }, [current, marks, reports, term]);
+  const overview = useMemo(() => computeMemberGrades(kid.id, marks, reports, term), [kid.id, marks, reports, term]);
+  const report = reports.find((r) => r.term === term);
+  const classTeachers = teachersEnabled
+    ? classTeachersForMember(teachers, kid.id)
+        .map((teacher) => teacher.name)
+        .join(', ')
+    : '';
+  const name = (id: string) => catalog.get(id)?.name ?? id;
+  const close = () => setDialog(history);
+  const openHistory = (subjectId?: string) => {
+    const target = { type: 'history' as const, subjectId };
+    setHistory(target);
+    setDialog(target);
+  };
+  const selectTerm = (value: string) => {
+    selectedTerms.set(kid.id, value);
+    setChoice(value);
+  };
+  const context = { kid, terms, term, today, close };
 
   return (
+    <section className="sx-card sm-panel">
+      <header className="sm-header">
+        <div>
+          <h3>
+            {kid.name}
+            {gradesEnabled && (
+              <>
+                {' '}
+                · <TermPicker terms={terms} value={term} change={selectTerm} />
+              </>
+            )}
+          </h3>
+          {classTeachers && (
+            <div className="muted small">
+              {t('schoolExtras.classTeacherShort')}: {classTeachers}
+            </div>
+          )}
+        </div>
+        <button type="button" className="btn" onClick={onManage}>
+          {t('schoolMarks.manage')}
+        </button>
+      </header>
+      {!subjects.length && <p className="muted">{t('schoolMarks.empty')}</p>}
+      {subjects.map((subject) => {
+        const room = schoolSubjectRoom(teachersEnabled ? teachers : [], kid, subject.id);
+        const names = teachersEnabled ? teachersForSubject(teachers, kid.id, subject.id).map((teacher) => teacher.name) : [];
+        const details = [...names, room && t('schoolMarks.room', { room })].filter(Boolean).join(' · ');
+        const item = overview.bySubject.find((s) => s.subjectId === subject.id);
+        const entries = item?.entries ?? [];
+        const final = report?.grades[subject.id];
+        return (
+          <article key={subject.id} className="sm-row">
+            <div className="sm-subject">
+              <span aria-hidden>{subject.short}</span>
+              <div>
+                <strong>{subject.name}</strong>
+                {(details || teachersEnabled) && <div className="muted small">{details || t('schoolMarks.unassigned')}</div>}
+              </div>
+            </div>
+            {gradesEnabled && (
+              <>
+                {item?.currentAvg != null ? (
+                  <button type="button" className="sm-summary" onClick={() => openHistory(subject.id)}>
+                    <strong>
+                      {entries
+                        .slice(0, 2)
+                        .map((g) => `${kindLabel(g.kind)}: ${formatGrade(g.value)}`)
+                        .join(' · ')}
+                    </strong>
+                    <span className="muted small">
+                      Ø {average(item.currentAvg)}
+                      {entries.length > 2 && ` · ${t('schoolMarks.more', { count: entries.length - 2 })}`}
+                    </span>
+                  </button>
+                ) : (
+                  <strong className="sm-summary">{t('schoolMarks.noMarks')}</strong>
+                )}
+                <button type="button" className="btn sm-add" onClick={() => setDialog({ type: 'grade', subjectId: subject.id })}>
+                  {t('schoolMarks.add')}
+                </button>
+                <button type="button" className="btn sm-final" onClick={() => setDialog({ type: 'report', subjectId: subject.id, report })}>
+                  {final == null ? `+ ${t('schoolMarks.final')}` : `${t('schoolMarks.final')}: ${formatGrade(final)}`}
+                </button>
+              </>
+            )}
+          </article>
+        );
+      })}
+      {gradesEnabled && (
+        <>
+          <footer className="sm-header">
+            <button type="button" className="btn" onClick={() => openHistory()}>
+              {t('schoolMarks.history')}
+            </button>
+            {overview.currentOverall != null && (
+              <span className="muted small">
+                {t('schoolExtras.currentAvgLabel')}: Ø {average(overview.currentOverall)}
+              </span>
+            )}
+          </footer>
+          {dialog?.type === 'history' && (
+            <Sheet
+              title={`${kid.name} · ${dialog.subjectId ? name(dialog.subjectId) : t('schoolMarks.history')}`}
+              close={() => {
+                setHistory(null);
+                setDialog(null);
+              }}
+            >
+              {!dialog.subjectId && (
+                <>
+                  {!report && subjects.length > 0 && (
+                    <button className="btn" type="button" onClick={() => setDialog({ type: 'report' })}>
+                      + {t('schoolExtras.addReportCardBtn')} · {termLabel(term)}
+                    </button>
+                  )}
+                  <ReportTrend reports={reports} />
+                  {reports.map((r) => {
+                    const mean = reportCardAverage(r);
+                    return (
+                      <article className="sx-rc-card" key={r.id}>
+                        <strong>
+                          {r.title}
+                          {mean != null && ` · Ø ${average(mean)}`}
+                        </strong>
+                        <span className="muted small">
+                          {r.date} · {termLabel(r.term ?? '')}
+                        </span>
+                        <div>
+                          {Object.entries(r.grades)
+                            .map(([id, val]) => `${name(id)}: ${formatGrade(val)}`)
+                            .join(' · ')}
+                        </div>
+                        <Actions
+                          edit={() => setDialog({ type: 'report', report: r })}
+                          remove={() => setDialog({ type: 'deleteReport', report: r })}
+                        />
+                      </article>
+                    );
+                  })}
+                </>
+              )}
+              <span className="muted small">{t('schoolMarks.weight')}</span>
+              {[...marks, ...reports].some((record) => !record.term) && <span className="muted small">{t('schoolMarks.old')}</span>}
+              {!marks.length && !reports.length && <strong>{t('schoolExtras.noGradesYet')}</strong>}
+              {marks
+                .filter((g) => !dialog.subjectId || g.subjectId === dialog.subjectId)
+                .map((g) => (
+                  <article className="sx-rc-card" key={g.id}>
+                    <strong>
+                      {name(g.subjectId)} · {kindLabel(g.kind)}: {formatGrade(g.value)}
+                    </strong>
+                    {g.title && g.title !== kindLabel(g.kind) && <span>{g.title}</span>}
+                    <span className="muted small">
+                      {g.date} · {termLabel(g.term ?? '')}
+                    </span>
+                    <Actions
+                      edit={() => setDialog({ type: 'grade', subjectId: g.subjectId, grade: g })}
+                      remove={() => setDialog({ type: 'deleteGrade', grade: g })}
+                    />
+                  </article>
+                ))}
+            </Sheet>
+          )}
+          {dialog?.type === 'grade' && <GradeEditor {...context} {...dialog} subject={name(dialog.subjectId)} />}
+          {dialog?.type === 'report' && <ReportEditor {...context} {...dialog} reports={reports} subjects={subjects} name={name} />}
+          {dialog?.type === 'deleteReport' && (
+            <ConfirmDialog
+              title={t('schoolMarks.deleteReport', { title: dialog.report.title })}
+              confirmLabel={t('common.delete')}
+              onClose={close}
+              onConfirm={() => {
+                removeReportCard(dialog.report.id);
+                close();
+              }}
+            >
+              {kid.name} · {dialog.report.date}
+              <p>{t('schoolMarks.deleteEffect')}</p>
+            </ConfirmDialog>
+          )}
+          {dialog?.type === 'deleteGrade' && (
+            <ConfirmDialog
+              title={t('schoolExtras.confirmDeleteGrade', {
+                title: dialog.grade.title || kindLabel(dialog.grade.kind),
+                grade: formatGrade(dialog.grade.value),
+              })}
+              confirmLabel={t('common.delete')}
+              onClose={close}
+              onConfirm={() => {
+                removeGrade(dialog.grade.id);
+                close();
+              }}
+            >
+              {kid.name} · {name(dialog.grade.subjectId)} · {dialog.grade.date}
+              {dialog.grade.examId && <p>{t('schoolMarks.unlink')}</p>}
+            </ConfirmDialog>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function ReportTrend({ reports }: { reports: SchoolReportCard[] }) {
+  const points = reports
+    .flatMap((report) => {
+      const mean = reportCardAverage(report);
+      return mean == null ? [] : [{ id: report.id, mean, label: report.title }];
+    })
+    .slice(0, 4)
+    .reverse();
+  if (points.length < 2) return null;
+  const coords = points.map((p, i) => ({ ...p, x: 30 + (i * 260) / (points.length - 1), y: 14 + (p.mean - 0.7) * 12 }));
+  return (
     <div className="sx-trend-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('schoolExtras.trendChartLabel')}>
-        <path d={linePath} fill="none" stroke={stroke} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        {coords.map((c, i) => (
-          <g key={i}>
-            <circle
-              cx={c.x}
-              cy={c.y}
-              r={c.isCurrent ? 6 : 4.5}
-              fill={c.isCurrent ? stroke : 'var(--sheet, var(--surface))'}
-              stroke={stroke}
-              strokeWidth="2.5"
-            />
-            <text x={c.x} y={c.y - 9} textAnchor="middle" className="sx-chart-val">
-              {formatAverage(c.avg)}
+      <svg viewBox="0 0 320 86" role="img" aria-label={t('schoolExtras.trendChartLabel')}>
+        <polyline points={coords.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="3" />
+        {coords.map(({ id, x, y, mean }) => (
+          <g key={id}>
+            <circle cx={x} cy={y} r={4} fill="var(--accent)" />
+            <text x={x} y={y - 7} textAnchor="middle" className="sx-chart-val">
+              {average(mean)}
             </text>
           </g>
         ))}
       </svg>
       <div className="sx-trend-labels">
-        {points.map((p, i) => (
-          <span key={i} className={p.isCurrent ? 'current' : ''}>
-            {p.label}
-          </span>
+        {coords.map(({ id, label }) => (
+          <span key={id}>{label}</span>
         ))}
       </div>
     </div>
   );
 }
 
-export function SchoolGradesPanel({ kids, selectedKidId }: { kids: Member[]; selectedKidId?: string }) {
-  const { school, paint } = useStore();
-  const { grades, reportCards, addGrade, removeGrade, upsertReportCard, removeReportCard } = useSchoolExtras();
-  const today = useToday();
-  const todayStr = dayKey(today);
-  const subjects = subjectMap(school, paint);
-
-  const [localKidId, setLocalKidId] = useState(selectedKidId ?? kids[0]?.id ?? '');
-  const activeKid = kids.find((k) => k.id === (selectedKidId ?? localKidId)) ?? kids[0];
-
-  // Add grade modal
-  const [gradeModal, setGradeModal] = useState(false);
-  const [gSubject, setGSubject] = useState('');
-  const [gValue, setGValue] = useState(2.0);
-  const [gKind, setGKind] = useState<SchoolGradeKind>('written');
-  const [gTitle, setGTitle] = useState('');
-  const [gDate, setGDate] = useState(todayStr);
-
-  // Report card editor modal
-  const [rcModal, setRcModal] = useState<{ editing?: SchoolReportCard } | null>(null);
-  const [rcTitle, setRcTitle] = useState('');
-  const [rcDate, setRcDate] = useState(todayStr);
-  const [rcGrades, setRcGrades] = useState<Record<string, number>>({});
-  const [confirmDeleteGrade, setConfirmDeleteGrade] = useState<{ id: string; title: string; value: number } | null>(null);
-
-  const kidSubjects = useMemo(() => {
-    if (!activeKid?.timetable) return [...subjects.values()];
-    const used = new Set<string>();
-    for (const row of activeKid.timetable.cells) {
-      for (const id of row) if (id) used.add(id);
-    }
-    const catalog = subjectsFor(activeKid.timetable.schoolType, school, paint);
-    return catalog.sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id)));
-  }, [activeKid, school, paint, subjects]);
-
-  const overview = useMemo(
-    () => (activeKid ? computeMemberGrades(activeKid.id, grades, reportCards) : null),
-    [activeKid, grades, reportCards],
-  );
-
-  const kidReports = useMemo(
-    () => (activeKid ? reportCards.filter((r) => r.memberId === activeKid.id).sort((a, b) => b.date.localeCompare(a.date)) : []),
-    [activeKid, reportCards],
-  );
-
-  if (!activeKid || !overview) return null;
-
-  const openGradeModal = (prefillSubjectId?: string) => {
-    setGSubject(prefillSubjectId || kidSubjects[0]?.id || '');
-    setGValue(2.0);
-    setGKind('written');
-    setGTitle('');
-    setGDate(todayStr);
-    setGradeModal(true);
-  };
-
-  const openReportCardModal = (existing?: SchoolReportCard) => {
-    if (existing) {
-      setRcTitle(existing.title);
-      setRcDate(existing.date);
-      setRcGrades({ ...existing.grades });
-      setRcModal({ editing: existing });
-    } else {
-      const y = today.getFullYear();
-      const term =
-        today.getMonth() < 6
-          ? `${y - 1}/${String(y).slice(2)} ${t('schoolExtras.halfYear')}`
-          : `${y}/${String(y + 1).slice(2)} ${t('schoolExtras.endYear')}`;
-      setRcTitle(term);
-      setRcDate(todayStr);
-      setRcGrades({});
-      setRcModal({});
-    }
-  };
-
-  const saveGrade = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!gSubject) return;
-    addGrade({
-      memberId: activeKid.id,
-      subjectId: gSubject,
-      value: gValue,
-      kind: gKind,
-      title: gTitle.trim() || t(`schoolExtras.gradeKind.${gKind}`),
-      date: gDate || todayStr,
-    });
-    playSound(gValue <= 2.3 ? 'gameWin' : 'eventSaved');
-    haptic('match');
-    setGradeModal(false);
-  };
-
-  const saveReportCard = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!rcTitle.trim() || Object.keys(rcGrades).length === 0) return;
-    upsertReportCard({
-      id: rcModal?.editing?.id,
-      memberId: activeKid.id,
-      title: rcTitle.trim(),
-      date: rcDate || todayStr,
-      grades: rcGrades,
-    });
-    playSound('eventSaved');
-    haptic('tap');
-    setRcModal(null);
-  };
-
-  const headlineAvg = overview.currentOverall ?? overview.lastReportOverall;
-  const delta = overview.overallDelta;
-  const moodBanner =
-    delta != null && delta >= 0.15
-      ? { tone: 'up', icon: '🚀', text: t('schoolExtras.moodImproved', { delta: formatAverage(delta) }) }
-      : delta != null && delta <= -0.15
-        ? { tone: 'encourage', icon: '💪', text: t('schoolExtras.moodEncourage', { delta: formatAverage(Math.abs(delta)) }) }
-        : headlineAvg != null && headlineAvg <= 2.2
-          ? { tone: 'star', icon: '⭐', text: t('schoolExtras.moodTop') }
-          : headlineAvg != null
-            ? { tone: 'steady', icon: '✨', text: t('schoolExtras.moodSteady') }
-            : null;
-
-  // Star progress bar (1.0 = 100%, 6.0 = 10%)
-  const barPct = headlineAvg != null ? Math.max(10, Math.min(100, Math.round(((6 - headlineAvg) / 5) * 100))) : 0;
-
+function Actions({ edit, remove }: { edit: () => void; remove: () => void }) {
   return (
-    <div className="sx-wrap">
-      {!selectedKidId && kids.length > 1 && (
-        <div className="sx-kid-pills">
-          {kids.map((k) => {
-            const on = k.id === activeKid.id;
-            return (
-              <button
-                key={k.id}
-                type="button"
-                className={`chip ${on ? 'on' : 'off'}`}
-                style={on ? { borderColor: k.color, background: `color-mix(in srgb, ${k.color} 22%, var(--surface))` } : undefined}
-                onClick={() => setLocalKidId(k.id)}
-              >
-                <Avatar member={k} size={22} ring={false} />
-                {k.name}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Motivating Cockpit */}
-      <section className="sx-card sx-grade-hero">
-        <div className="sx-grade-hero-left">
-          <div className="sx-grade-hero-head">
-            <Avatar member={activeKid} size={34} ring={false} />
-            <div>
-              <h3>{t('schoolExtras.gradesOverviewTitle', { name: activeKid.name })}</h3>
-              {moodBanner && (
-                <span className={`sx-mood-pill ${moodBanner.tone}`}>
-                  {moodBanner.icon} {moodBanner.text}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="sx-grade-kpis">
-            <div className="sx-grade-kpi">
-              <span className="muted small">{t('schoolExtras.currentAvgLabel')}</span>
-              <strong
-                className="sx-grade-big"
-                style={{ color: overview.currentOverall != null ? gradeColor(overview.currentOverall) : 'var(--muted)' }}
-              >
-                {overview.currentOverall != null ? formatAverage(overview.currentOverall) : '—'}
-              </strong>
-            </div>
-            <div className="sx-grade-kpi">
-              <span className="muted small">{overview.lastReportTitle || t('schoolExtras.lastReportLabel')}</span>
-              <strong className="sx-grade-big muted-val">
-                {overview.lastReportOverall != null ? formatAverage(overview.lastReportOverall) : '—'}
-              </strong>
-            </div>
-          </div>
-
-          {headlineAvg != null && (
-            <div className="sx-grade-bar" aria-hidden>
-              <i style={{ width: `${barPct}%`, background: gradeColor(headlineAvg) }} />
-            </div>
-          )}
-
-          <div className="sx-task-actions">
-            <button type="button" className="btn primary" onClick={() => openGradeModal()}>
-              + ★ {t('schoolExtras.addGradeBtn')}
-            </button>
-            <button type="button" className="btn" onClick={() => openReportCardModal()}>
-              + 📜 {t('schoolExtras.addReportCardBtn')}
-            </button>
-          </div>
-        </div>
-
-        <GradeTrendChart points={overview.timeline} />
-      </section>
-
-      {/* Per-subject grade cards */}
-      <section className="sx-card">
-        <div className="sx-sec-bar">
-          <h3 className="sx-sec-head">
-            <span className="sx-sec-orb" aria-hidden>
-              📊
-            </span>
-            {t('schoolExtras.subjectsGradesTitle')}
-          </h3>
-          <span className="muted small">{t('schoolExtras.weightingHint')}</span>
-        </div>
-
-        {overview.bySubject.length === 0 ? (
-          <div className="sx-empty-center">
-            <span className="sx-empty-big" aria-hidden>
-              🌟
-            </span>
-            <strong>{t('schoolExtras.noGradesYet')}</strong>
-            <p className="muted small">{t('schoolExtras.noGradesHint')}</p>
-          </div>
-        ) : (
-          <div className="sx-subject-grade-grid">
-            {overview.bySubject.map((item) => {
-              const sub = subjects.get(item.subjectId);
-              const color = sub?.color ?? 'var(--accent)';
-              const shownAvg = item.currentAvg ?? item.lastReportGrade;
-              return (
-                <article key={item.subjectId} className="sx-sub-grade-card" style={{ '--sub-c': color } as CSSProperties}>
-                  <div className="sx-sub-grade-head">
-                    <span className="sx-pack-badge">{sub?.short ?? item.subjectId.slice(0, 2).toUpperCase()}</span>
-                    <div className="sx-sub-grade-title">
-                      <strong>{sub?.name ?? item.subjectId}</strong>
-                      <div className="sx-sub-grade-meta">
-                        {item.writtenAvg != null && <span>📝 {formatAverage(item.writtenAvg)}</span>}
-                        {item.oralAvg != null && <span>💬 {formatAverage(item.oralAvg)}</span>}
-                        {item.lastReportGrade != null && <span>📜 {formatGrade(item.lastReportGrade)}</span>}
-                      </div>
-                    </div>
-                    <div className="sx-sub-grade-right">
-                      {shownAvg != null && (
-                        <strong className="sx-sub-avg" style={{ color: gradeColor(shownAvg) }}>
-                          {formatAverage(shownAvg)}
-                        </strong>
-                      )}
-                      {item.delta != null && Math.abs(item.delta) >= 0.05 && (
-                        <span className={`sx-delta-pill ${item.delta > 0 ? 'up' : 'down'}`}>
-                          {item.delta > 0 ? `↗ +${formatAverage(item.delta)}` : `↘ −${formatAverage(Math.abs(item.delta))}`}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="sx-grade-chips">
-                    {item.entries.map((g) => (
-                      <button
-                        key={g.id}
-                        type="button"
-                        className="sx-grade-entry-chip"
-                        style={{ '--g-c': gradeColor(g.value) } as CSSProperties}
-                        title={`${g.title} (${g.date}) — ${t('schoolExtras.tapToDelete')}`}
-                        onClick={() => setConfirmDeleteGrade({ id: g.id, title: g.title, value: g.value })}
-                      >
-                        <span>{g.kind === 'oral' ? '💬' : g.kind === 'presentation' ? '🎤' : '📝'}</span>
-                        <strong>{formatGrade(g.value)}</strong>
-                        <small>{g.title}</small>
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      className="sx-grade-add-mini"
-                      aria-label={t('schoolExtras.addGradeBtn')}
-                      onClick={() => openGradeModal(item.subjectId)}
-                    >
-                      +
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Report Cards History */}
-      <section className="sx-card">
-        <div className="sx-sec-bar">
-          <h3 className="sx-sec-head">
-            <span className="sx-sec-orb" aria-hidden>
-              📜
-            </span>
-            {t('schoolExtras.reportCardsTitle')}
-          </h3>
-        </div>
-
-        {kidReports.length === 0 ? (
-          <div className="sx-empty-inline">
-            <span aria-hidden>📜</span>
-            <span>{t('schoolExtras.noReportCards')}</span>
-          </div>
-        ) : (
-          <div className="sx-rc-list">
-            {kidReports.map((rc) => {
-              const rcAvg = reportCardAverage(rc);
-              return (
-                <article key={rc.id} className="sx-rc-card">
-                  <div className="sx-rc-head">
-                    <div>
-                      <strong>{rc.title}</strong>
-                      <span className="muted small"> · {rc.date}</span>
-                    </div>
-                    <div className="sx-rc-right">
-                      {rcAvg != null && (
-                        <span className="sx-rc-avg" style={{ color: gradeColor(rcAvg) }}>
-                          Ø {formatAverage(rcAvg)}
-                        </span>
-                      )}
-                      <button type="button" className="btn small ghost" onClick={() => openReportCardModal(rc)}>
-                        {t('common.edit')}
-                      </button>
-                      <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeReportCard(rc.id)}>
-                        ✕
-                      </button>
-                    </div>
-                  </div>
-                  <div className="sx-rc-pills">
-                    {Object.entries(rc.grades).map(([subId, val]) => {
-                      const sub = subjects.get(subId);
-                      return (
-                        <span
-                          key={subId}
-                          className="sx-rc-grade-pill"
-                          style={{ '--sub-c': sub?.color ?? 'var(--accent)' } as CSSProperties}
-                        >
-                          <span className="sx-dot" style={{ background: sub?.color ?? 'var(--accent)' }} />
-                          <span>{sub?.short ?? subId}</span>
-                          <strong style={{ color: gradeColor(val) }}>{formatGrade(val)}</strong>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Add Individual Grade Modal */}
-      {gradeModal && (
-        <Modal onClose={() => setGradeModal(false)} label={t('schoolExtras.addGradeBtn')}>
-          <form className="modal event-editor" onSubmit={saveGrade}>
-            <div className="event-editor-head">
-              <h2>★ {t('schoolExtras.addGradeBtn')}</h2>
-              <button type="button" className="icon-btn" onClick={() => setGradeModal(false)} aria-label={t('common.close')}>
-                ✕
-              </button>
-            </div>
-            <div className="event-editor-body">
-              <OptionGroup<SchoolGradeKind>
-                label={t('schoolExtras.addGradeBtn')}
-                value={gKind}
-                onChange={setGKind}
-                options={(['written', 'oral', 'presentation'] as SchoolGradeKind[]).map((k) => ({
-                  value: k,
-                  label: `${k === 'written' ? '📝 ' : k === 'oral' ? '💬 ' : '🎤 '}${t(`schoolExtras.gradeKind.${k}`)}`,
-                }))}
-              />
-              <div className="field">
-                <span>{t('schoolExtras.subjectLabel')}</span>
-                <div className="sx-sub-pills">
-                  {kidSubjects.map((sub) => {
-                    const on = gSubject === sub.id;
-                    return (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        className={`chip tinted ${on ? 'on' : 'off'}`}
-                        style={{
-                          borderColor: on ? sub.color : undefined,
-                          background: on ? `color-mix(in srgb, ${sub.color} 22%, var(--surface))` : undefined,
-                        }}
-                        onClick={() => setGSubject(sub.id)}
-                      >
-                        <span className="sx-dot" style={{ background: sub.color }} />
-                        {sub.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="field">
-                <span>{t('schoolExtras.gradeValueLabel')}</span>
-                <div className="sx-grade-picker-grid">
-                  {GRADE_PILLS.map((g) => {
-                    const on = Math.abs(gValue - g.value) < 0.04;
-                    return (
-                      <button
-                        key={g.label}
-                        type="button"
-                        className={`sx-grade-pick ${on ? 'on' : ''}`}
-                        style={{ '--g-c': gradeColor(g.value) } as CSSProperties}
-                        onClick={() => setGValue(g.value)}
-                      >
-                        {g.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="field-row">
-                <label className="field" style={{ flex: 2 }}>
-                  <span>{t('schoolExtras.gradeTitleLabel')}</span>
-                  <input
-                    type="text"
-                    value={gTitle}
-                    onChange={(e) => setGTitle(e.target.value)}
-                    placeholder={t('schoolExtras.gradeTitlePlaceholder')}
-                  />
-                </label>
-                <label className="field" style={{ flex: 1 }}>
-                  <span>{t('schoolExtras.examDateLabel')}</span>
-                  <input type="date" value={gDate} onChange={(e) => setGDate(e.target.value)} />
-                </label>
-              </div>
-            </div>
-            <div className="event-editor-foot">
-              <button type="button" className="btn" onClick={() => setGradeModal(false)}>
-                {t('common.cancel')}
-              </button>
-              <div style={{ flex: 1 }} />
-              <button type="submit" className="btn primary" disabled={!gSubject}>
-                {t('common.save')}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
-
-      {/* Report Card Editor Modal */}
-      {rcModal && (
-        <Modal onClose={() => setRcModal(null)} label={t('schoolExtras.reportCardModalTitle')}>
-          <form className="modal event-editor" onSubmit={saveReportCard}>
-            <div className="event-editor-head">
-              <h2>📜 {t('schoolExtras.reportCardModalTitle')}</h2>
-              <button type="button" className="icon-btn" onClick={() => setRcModal(null)} aria-label={t('common.close')}>
-                ✕
-              </button>
-            </div>
-            <div className="event-editor-body">
-              <div className="field-row">
-                <label className="field" style={{ flex: 2 }}>
-                  <span>{t('schoolExtras.reportCardTitleLabel')}</span>
-                  <input
-                    type="text"
-                    autoFocus
-                    value={rcTitle}
-                    onChange={(e) => setRcTitle(e.target.value)}
-                    placeholder={t('schoolExtras.reportCardTitlePlaceholder')}
-                  />
-                </label>
-                <label className="field" style={{ flex: 1 }}>
-                  <span>{t('schoolExtras.examDateLabel')}</span>
-                  <input type="date" value={rcDate} onChange={(e) => setRcDate(e.target.value)} />
-                </label>
-              </div>
-              <div className="sx-rc-editor-list">
-                {kidSubjects.map((sub) => {
-                  const val = rcGrades[sub.id];
-                  return (
-                    <div key={sub.id} className="sx-rc-editor-row">
-                      <span className="sx-rc-editor-sub">
-                        <span className="sx-dot" style={{ background: sub.color }} />
-                        {sub.name}
-                      </span>
-                      <div className="sx-rc-num-pills">
-                        {REPORT_CARD_GRADES.map((n) => {
-                          const on = val === n;
-                          return (
-                            <button
-                              key={n}
-                              type="button"
-                              className={`sx-rc-num ${on ? 'on' : ''}`}
-                              style={{ '--g-c': gradeColor(n) } as CSSProperties}
-                              onClick={() =>
-                                setRcGrades((cur) => {
-                                  const next = { ...cur };
-                                  if (next[sub.id] === n) delete next[sub.id];
-                                  else next[sub.id] = n;
-                                  return next;
-                                })
-                              }
-                            >
-                              {n}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="event-editor-foot">
-              <button type="button" className="btn" onClick={() => setRcModal(null)}>
-                {t('common.cancel')}
-              </button>
-              <div style={{ flex: 1 }} />
-              <button type="submit" className="btn primary" disabled={!rcTitle.trim() || Object.keys(rcGrades).length === 0}>
-                {t('common.save')}
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
-      {confirmDeleteGrade && (
-        <ConfirmDialog
-          title={t('common.remove')}
-          confirmLabel={t('common.remove')}
-          onConfirm={() => {
-            removeGrade(confirmDeleteGrade.id);
-            setConfirmDeleteGrade(null);
-          }}
-          onClose={() => setConfirmDeleteGrade(null)}
-        >
-          <p>{t('schoolExtras.confirmDeleteGrade', { title: confirmDeleteGrade.title, grade: formatGrade(confirmDeleteGrade.value) })}</p>
-        </ConfirmDialog>
-      )}
+    <div className="sx-rc-right">
+      <button type="button" className="btn" onClick={edit}>
+        {t('common.edit')}
+      </button>
+      <button type="button" className="btn" onClick={remove}>
+        {t('common.delete')}
+      </button>
     </div>
+  );
+}
+
+function Sheet({
+  title,
+  close,
+  save,
+  disabled,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  save?: () => boolean;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Modal label={title} onClose={close}>
+      <form
+        className="modal event-editor sm-sheet"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (disabled || !save?.()) return;
+          playSound('eventSaved');
+          haptic('tap');
+          close();
+        }}
+      >
+        <div className="event-editor-head">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={close}>
+            ✕
+          </button>
+        </div>
+        <div className="event-editor-body">{children}</div>
+        {save && (
+          <div className="event-editor-foot">
+            <button type="button" className="btn" onClick={close}>
+              {t('common.cancel')}
+            </button>
+            <button type="submit" className="btn primary" disabled={disabled}>
+              {t('common.save')}
+            </button>
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+interface EditorContext {
+  kid: Member;
+  terms: string[];
+  term: string;
+  today: string;
+  close: () => void;
+}
+
+function GradeEditor({
+  kid,
+  terms,
+  term,
+  today,
+  close,
+  subjectId,
+  subject,
+  grade,
+}: EditorContext & { subjectId: string; subject: string; grade?: SchoolGrade }) {
+  const { exams, grades, addGrade } = useSchoolExtras();
+  const tasksEnabled = useSchoolSettings().settings.enabledFeatures.tasks;
+  const [period, setPeriod] = useState(grade ? (grade.term ?? '') : term);
+  const [title, setTitle] = useState(grade?.title ?? '');
+  const [date, setDate] = useState(grade?.date ?? today);
+  const [kind, setKind] = useState<SchoolGradeKind>(grade?.kind ?? 'written');
+  const [value, setValue] = useState(grade?.value);
+  const candidates = exams.filter((exam) => exam.memberId === kid.id && exam.subjectId === subjectId);
+  const linkedGrades = new Map(
+    grades.filter((g) => g.examId && g.memberId === kid.id && g.subjectId === subjectId).map((g) => [g.examId, g]),
+  );
+  const [examId, setExamId] = useState(() => candidates.find((e) => e.id === grade?.examId)?.id ?? '');
+  const linked = candidates.find((e) => e.id === examId);
+  const existingValue = linkedGrades.get(examId)?.value ?? linked?.grade;
+  const kinds: SchoolGradeKind[] = linked
+    ? linked.kind === 'presentation'
+      ? ['presentation']
+      : ['written', 'test']
+    : ['written', 'test', 'oral', 'presentation'];
+  const save = () =>
+    value != null &&
+    !!addGrade({
+      id: grade?.id,
+      memberId: kid.id,
+      subjectId,
+      kind,
+      value,
+      date: linked?.date ?? date,
+      title: linked?.title ?? (title.trim() || kindLabel(kind)),
+      term: period || undefined,
+      examId: linked?.id,
+    });
+  return (
+    <Sheet
+      title={`${kid.name} · ${subject} · ${t('schoolExtras.gradeValueLabel')}`}
+      close={close}
+      save={save}
+      disabled={value == null || (!!examId && !linked)}
+    >
+      <TermPicker terms={grade && !grade.term ? [...terms, ''] : terms} value={period} change={setPeriod} />
+      {tasksEnabled && !grade && candidates.length > 0 && (
+        <label className="field">
+          <span>{t('schoolMarks.link')}</span>
+          <select
+            value={examId}
+            onChange={(event) => {
+              const id = event.target.value;
+              const exam = candidates.find((e) => e.id === id);
+              const existing = linkedGrades.get(id);
+              setExamId(id);
+              setKind(exam?.kind === 'presentation' ? 'presentation' : existing?.kind === 'test' ? 'test' : 'written');
+              setValue(existing?.value ?? exam?.grade);
+              setPeriod(existing?.term ?? term);
+            }}
+          >
+            <option value="">{t('schoolMarks.standalone')}</option>
+            {candidates.map((exam) => {
+              const mark = linkedGrades.get(exam.id)?.value ?? exam.grade;
+              return (
+                <option key={exam.id} value={exam.id}>
+                  {exam.title} · {exam.date}
+                  {mark != null && ` · ${formatGrade(mark)}`}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+      )}
+      {linked && (
+        <strong>
+          {linked.title} · {linked.date}
+        </strong>
+      )}
+      {existingValue != null && <span className="muted small">{t('schoolMarks.replaces', { grade: formatGrade(existingValue) })}</span>}
+      <label className="field">
+        <span>{t('schoolMarks.kind')}</span>
+        <select value={kind} onChange={(e) => setKind(e.target.value as SchoolGradeKind)}>
+          {kinds.map((k) => (
+            <option key={k} value={k}>
+              {kindLabel(k)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <span className="muted small">{t('schoolMarks.weight')}</span>
+      <div className="sx-grade-picker-grid">
+        {GRADE_PILLS.map((pill) => (
+          <button
+            key={pill.label}
+            type="button"
+            aria-pressed={value === pill.value}
+            className={`sx-grade-pick${value === pill.value ? ' on' : ''}`}
+            onClick={() => setValue(pill.value)}
+          >
+            {pill.label}
+          </button>
+        ))}
+      </div>
+      {!linked && (
+        <>
+          <label className="field">
+            <span>{t('schoolExtras.gradeTitleLabel')}</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>{t('schoolExtras.examDateLabel')}</span>
+            <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function ReportEditor({
+  kid,
+  terms,
+  term,
+  today,
+  close,
+  reports,
+  report,
+  subjects,
+  subjectId,
+  name,
+}: EditorContext & {
+  reports: SchoolReportCard[];
+  report?: SchoolReportCard;
+  subjects: Subject[];
+  subjectId?: string;
+  name: (id: string) => string;
+}) {
+  const { upsertReportCard } = useSchoolExtras();
+  const [period, setPeriod] = useState(report ? (report.term ?? '') : term);
+  const [title, setTitle] = useState(report?.title ?? termLabel(term));
+  const [date, setDate] = useState(report?.date ?? today);
+  const [values, setValues] = useState(report?.grades ?? {});
+  const conflict = !!period && reports.some((r) => r.term === period && r.id !== report?.id);
+  const ids = subjectId ? [subjectId] : [...new Set([...subjects.map((s) => s.id), ...Object.keys(report?.grades ?? {})])];
+  const save = () => !!upsertReportCard({ id: report?.id, memberId: kid.id, title, date, grades: values, term: period || undefined });
+  return (
+    <Sheet
+      title={`${kid.name} · ${subjectId ? name(subjectId) : t('schoolExtras.reportCardModalTitle')}`}
+      close={close}
+      save={save}
+      disabled={conflict || !title.trim() || (subjectId ? values[subjectId] == null : !Object.keys(values).length)}
+    >
+      {subjectId ? (
+        <strong>
+          {termLabel(period)} · {t('schoolMarks.final')}
+        </strong>
+      ) : (
+        <TermPicker
+          terms={report && !report.term ? [...terms, ''] : terms}
+          value={period}
+          change={(next) => {
+            if (title === termLabel(period)) setTitle(termLabel(next));
+            setPeriod(next);
+          }}
+        />
+      )}
+      {conflict && <span role="alert">{t('schoolMarks.conflict')}</span>}
+      <span className="muted small">{t('schoolMarks.manual')}</span>
+      {!subjectId && (
+        <>
+          <label className="field">
+            <span>{t('schoolExtras.reportCardTitleLabel')}</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} required />
+          </label>
+          <label className="field">
+            <span>{t('schoolExtras.examDateLabel')}</span>
+            <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+        </>
+      )}
+      {ids.map((id) => (
+        <div className="sx-rc-editor-row" key={id}>
+          <strong>{name(id)}</strong>
+          <div className="sx-rc-num-pills">
+            {REPORT_CARD_GRADES.map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={`sx-grade-pick${values[id] === n ? ' on' : ''}`}
+                aria-pressed={values[id] === n}
+                onClick={() => {
+                  const next = { ...values };
+                  if (!subjectId && next[id] === n) delete next[id];
+                  else next[id] = n;
+                  setValues(next);
+                }}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </Sheet>
   );
 }

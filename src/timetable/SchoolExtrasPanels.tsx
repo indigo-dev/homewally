@@ -90,16 +90,14 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
   const [subjectId, setSubjectId] = useState('');
   const [shopAddedIds, setShopAddedIds] = useState<string[]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string }>();
 
   const visibleSubjects = useMemo(() => {
     const kid = kids.find((k) => k.id === memberId) ?? kids[0];
     return kid?.timetable ? subjectsFor(kid.timetable.schoolType, school, paint) : [...subjects.values()];
   }, [kids, memberId, school, paint, subjects]);
 
-  const filtered = useMemo(
-    () => (selectedKidId ? supplies.filter((s) => !s.memberId || s.memberId === selectedKidId) : supplies),
-    [supplies, selectedKidId],
-  );
+  const filtered = useMemo(() => supplies.filter((s) => !s.memberId || kids.some((k) => k.id === s.memberId)), [supplies, kids]);
   const needed = filtered.filter((s) => s.status === 'needed');
   const have = filtered.filter((s) => s.status === 'have');
 
@@ -246,7 +244,7 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
                             {onList ? '✓ 🛒' : '🛒'}
                           </button>
                         )}
-                        <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
+                        <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => setRemoving(s)}>
                           ✕
                         </button>
                       </div>
@@ -283,7 +281,7 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
                           {kid && <Avatar member={kid} size={16} ring={false} />}
                           <span>{s.name}</span>
                         </button>
-                        <button type="button" className="sx-have-del" aria-label={t('common.delete')} onClick={() => removeSupply(s.id)}>
+                        <button type="button" className="sx-have-del" aria-label={t('common.delete')} onClick={() => setRemoving(s)}>
                           ✕
                         </button>
                       </div>
@@ -371,12 +369,28 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
           </div>
         </section>
       </div>
+      {removing && (
+        <ConfirmDialog
+          title={t('common.delete')}
+          confirmLabel={t('common.delete')}
+          onClose={() => setRemoving(undefined)}
+          onConfirm={() => {
+            removeSupply(removing.id);
+            setRemoving(undefined);
+          }}
+        >
+          {t('schoolExtras.removeNamed', { name: removing.name })}
+        </ConfirmDialog>
+      )}
       {confirmClear && (
         <ConfirmDialog
           title={t('schoolExtras.clearSuppliesTitle')}
           confirmLabel={t('schoolExtras.clearSuppliesBtn')}
           onConfirm={() => {
-            clearNeededSupplies(selectedKidId);
+            clearNeededSupplies(
+              selectedKidId,
+              needed.map((s) => s.id),
+            );
             playSound('shopPop');
             haptic('tap');
             setConfirmClear(false);

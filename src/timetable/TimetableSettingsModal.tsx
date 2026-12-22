@@ -21,6 +21,7 @@ import { useIsDarkMode } from '../lib/hooks';
 import {
   isBasicSchoolFeature,
   isSchoolFeatureEnabled,
+  schoolTabOrder,
   useSchoolExtras,
   useSchoolSettings,
   type SchoolFeatureId,
@@ -85,12 +86,15 @@ export function TimetableSettingsContent() {
     }
   };
 
-  const featureItems: FeatureOrderItem<SchoolFeatureId>[] = schoolSettings.featureOrder.map((id) => {
+  const order = schoolTabOrder(schoolSettings);
+  const combined = (id: SchoolFeatureId) => id === 'teachers' || id === 'grades';
+  const features = schoolSettings.enabledFeatures;
+  const featureItems: FeatureOrderItem<SchoolFeatureId>[] = order.map((id) => {
     const meta = featureMeta(id);
     return {
       id,
       label: meta.label,
-      hint: meta.hint,
+      hint: combined(id) ? t('schoolExtras.combinedHint') : meta.hint,
       icon: FEATURE_ICONS[id],
       basic: isBasicSchoolFeature(id),
       enabled: isSchoolFeatureEnabled(schoolSettings, id),
@@ -125,11 +129,28 @@ export function TimetableSettingsContent() {
           <FeatureOrderList
             items={featureItems}
             ariaLabel={t('settings.features.sectionTitle')}
-            onToggle={setFeatureEnabled}
+            onToggle={(id, on) => {
+              if (combined(id) && !on) updateSchoolSettings({ enabledFeatures: { ...features, teachers: false, grades: false } });
+              else setFeatureEnabled(id, on);
+            }}
             onMoveBy={moveFeatureInOrder}
             onMoveTo={moveFeatureToIndex}
           />
         </Group>
+        {(features.teachers || features.grades) && (
+          <Group title={t('schoolExtras.tabGrades')}>
+            <div className="set-card">
+              {(['teachers', 'grades'] as const).map((id) => {
+                const label = id === 'teachers' ? t('schoolExtras.allTeachersTitle') : t('schoolExtras.marksToggle');
+                return (
+                  <Row key={id} label={label} hint={featureMeta(id).hint}>
+                    <Switch checked={features[id]} onChange={(on) => setFeatureEnabled(id, on)} label={label} />
+                  </Row>
+                );
+              })}
+            </div>
+          </Group>
+        )}
 
         {/* Modular feature settings: Timetable (Basic – always active) */}
         <Group title={t('schoolExtras.tabTimetable')}>
@@ -370,7 +391,8 @@ function PeriodEditor({ kid, others }: { kid: Member; others: Member[] }) {
 }
 
 function SubjectEditor() {
-  const { school, updateSchool, members, patchMember } = useStore();
+  const { school, updateSchool, members } = useStore();
+  const { grades, reportCards, teachers, exams, homework, supplies, packHints } = useSchoolExtras();
   const [name, setName] = useState('');
   const [color, setColor] = useState(SUBJECT_COLORS[0]);
   const [confirmSubject, setConfirmSubject] = useState<Subject | null>(null);
@@ -386,14 +408,17 @@ function SubjectEditor() {
     }
   };
 
-  const removeCustom = (s: Subject) => {
-    updateSchool({ custom: school.custom.filter((x) => x.id !== s.id) });
-    for (const m of members) {
-      const tt = m.timetable;
-      if (!tt || !tt.cells.some((row) => row.includes(s.id))) continue;
-      patchMember(m.id, { timetable: { ...tt, cells: tt.cells.map((row) => row.map((c) => (c === s.id ? null : c))) } });
-    }
-  };
+  const inUse =
+    confirmSubject &&
+    (members.some(
+      (m) =>
+        m.timetable?.cells.some((row) => row.includes(confirmSubject.id)) ||
+        Object.hasOwn(m.timetable?.subjectRooms ?? {}, confirmSubject.id),
+    ) ||
+      [...grades, ...exams, ...homework, ...supplies].some((e) => e.subjectId === confirmSubject.id) ||
+      reportCards.some((r) => Object.hasOwn(r.grades, confirmSubject.id)) ||
+      teachers.some((t) => t.subjectIds.includes(confirmSubject.id)) ||
+      !!packHints[confirmSubject.id]);
 
   return (
     <div className="field">
@@ -449,12 +474,14 @@ function SubjectEditor() {
           title={t('common.remove')}
           confirmLabel={t('common.remove')}
           onConfirm={() => {
-            removeCustom(confirmSubject);
+            if (inUse) return;
+            updateSchool({ custom: school.custom.filter((x) => x.id !== confirmSubject.id) });
             setConfirmSubject(null);
           }}
           onClose={() => setConfirmSubject(null)}
+          confirmDisabled={!!inUse}
         >
-          <p>{t('settings.school.confirmDeleteSubject', { name: confirmSubject.name })}</p>
+          <p>{inUse ? t('schoolExtras.subjectInUse') : t('schoolExtras.removeNamed', { name: confirmSubject.name })}</p>
         </ConfirmDialog>
       )}
     </div>

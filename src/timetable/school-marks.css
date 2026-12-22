@@ -1,0 +1,117 @@
+@layer modules {
+  .sm-panel {
+    container-type: inline-size;
+    gap: 0;
+    width: 100%;
+    margin: 0 auto 16px;
+    padding-inline: clamp(12px, 3vw, 36px);
+    overflow-wrap: anywhere;
+  }
+  .sm-panel > :is(.sm-header, .sm-row) {
+    width: 100%;
+    max-width: 948px;
+    margin-inline: auto;
+  }
+  .sm-header,
+  .sm-subject {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .sm-header {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding-block: 8px;
+  }
+  .sm-header > div,
+  .sm-sheet .field {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sm-header select,
+  .sm-sheet select {
+    min-height: 44px;
+    max-width: 100%;
+    color: var(--text);
+    background: var(--sheet, var(--surface));
+    font: inherit;
+  }
+  .sm-header select {
+    padding-inline: 0;
+    border: none;
+    background: transparent;
+  }
+  .sm-header option {
+    background: var(--sheet, var(--surface));
+  }
+  .sm-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px 12px;
+    border-top: 1px solid var(--line);
+    min-height: 74px;
+    padding-block: 12px;
+  }
+  .sm-subject {
+    grid-column: 1 / -1;
+  }
+  .sm-subject:not(:only-child) {
+    grid-column: 1;
+  }
+  .sm-subject > span {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    min-height: 40px;
+    background: var(--surface-2);
+    color: var(--muted);
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .sm-summary {
+    display: grid;
+    gap: 3px;
+    padding: 0;
+    background: transparent;
+    color: var(--text);
+    border: 0;
+    text-align: start;
+    font-size: inherit;
+  }
+  .sm-panel button,
+  .sm-sheet button {
+    min-width: 44px;
+    min-height: 44px;
+    white-space: normal;
+  }
+  .sm-panel button.sm-summary {
+    cursor: pointer;
+    align-content: center;
+  }
+  .sm-sheet {
+    overflow-wrap: anywhere;
+  }
+  .sm-sheet .event-editor-body {
+    overflow-y: auto;
+  }
+  .sm-sheet .event-editor-body > * {
+    flex-shrink: 0;
+  }
+  .sm-sheet .sx-rc-num-pills {
+    flex-wrap: wrap;
+  }
+  @container (max-width: 700px) {
+    .sm-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .sm-row .sm-subject:not(:only-child) {
+      grid-column: 1 / -1;
+    }
+    .sm-final {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
+}

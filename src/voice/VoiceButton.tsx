@@ -345,8 +345,11 @@ export function VoiceButton({
         if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
         if (module === 'finance' && financeTab) requestFinanceTab(financeTab);
         if (module === 'prepping' && cmd.show.prepView) requestPrepTarget(cmd.show.prepView);
-        if (module === 'timetable' && who.length) {
-          requestTimetable(who.length === members.length ? [] : who.map((m) => m.id));
+        if (module === 'timetable' && (who.length || cmd.show.schoolView)) {
+          requestTimetable(
+            who.length === members.length ? [] : who.map((m) => m.id),
+            cmd.show.schoolView === 'subjects' ? 'grades' : cmd.show.schoolView,
+          );
         }
         const resolvedGame = module === 'games' ? (game ?? resolveGameFromText(cmd.transcript)) : undefined;
         if (module === 'games') {

@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { ViewTabs } from '../components/ViewTabs';
@@ -14,6 +15,7 @@ import {
   formatGrade,
   gradeColor,
   useSchoolExtras,
+  useSchoolSettings,
   type PresentationSteps,
   type SchoolExam,
   type SchoolExamKind,
@@ -69,6 +71,8 @@ function KidSelectPills({
 const PRES_STEPS: (keyof PresentationSteps)[] = ['topic', 'research', 'slides', 'practiced'];
 
 export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; selectedKidId?: string }) {
+  const gradesEnabled = useSchoolSettings().settings.enabledFeatures.grades;
+  const [removing, setRemoving] = useState<{ name: string; action: () => void; exam?: boolean }>();
   const { school, paint, memberById } = useStore();
   const {
     exams,
@@ -121,7 +125,7 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
   const filteredExams = useMemo(() => {
     return exams
       .filter((e) => {
-        if (selectedKidId && e.memberId && e.memberId !== selectedKidId) return false;
+        if (e.memberId && !kids.some((k) => k.id === e.memberId)) return false;
         const kind = e.kind ?? 'exam';
         if (filter === 'exam' && kind !== 'exam') return false;
         if (filter === 'presentation' && kind !== 'presentation') return false;
@@ -129,14 +133,14 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
         return true;
       })
       .sort((a, b) => a.date.localeCompare(b.date));
-  }, [exams, selectedKidId, filter]);
+  }, [exams, kids, filter]);
 
   const filteredHw = useMemo(() => {
     if (filter === 'exam' || filter === 'presentation') return [];
     return homework
-      .filter((h) => !selectedKidId || !h.memberId || h.memberId === selectedKidId)
+      .filter((h) => !h.memberId || kids.some((k) => k.id === h.memberId))
       .sort((a, b) => Number(a.done) - Number(b.done) || a.dueDate.localeCompare(b.dueDate));
-  }, [homework, selectedKidId, filter]);
+  }, [homework, kids, filter]);
 
   const openExamCreator = (kind: SchoolExamKind = 'exam') => {
     setExamKind(kind);
@@ -220,6 +224,20 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
 
   return (
     <div className="sx-wrap">
+      {removing && (
+        <ConfirmDialog
+          title={t('common.delete')}
+          confirmLabel={t('common.delete')}
+          onClose={() => setRemoving(undefined)}
+          onConfirm={() => {
+            removing.action();
+            setRemoving(undefined);
+          }}
+        >
+          <p>{t('schoolExtras.removeNamed', { name: removing.name })}</p>
+          {removing.exam && <p>{t('schoolExtras.removeExamHint')}</p>}
+        </ConfirmDialog>
+      )}
       <div className="sx-task-top">
         <ViewTabs<TaskFilter>
           ariaLabel={t('schoolExtras.tabTasks')}
@@ -322,7 +340,12 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
                         )}
                       </div>
                     </div>
-                    <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeHomework(hw.id)}>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={t('common.delete')}
+                      onClick={() => setRemoving({ name: hw.title, action: () => removeHomework(hw.id) })}
+                    >
                       ✕
                     </button>
                   </div>
@@ -415,15 +438,22 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
                       </div>
 
                       <div className="sx-exam-right-btns">
+                        {gradesEnabled && (
+                          <button
+                            type="button"
+                            className={`sx-grade-pill-btn ${ex.grade != null ? 'graded' : ''}`}
+                            style={ex.grade != null ? ({ '--g-c': gradeColor(ex.grade) } as CSSProperties) : undefined}
+                            onClick={() => setGradeModalExam(ex)}
+                          >
+                            {ex.grade != null ? `★ ${formatGrade(ex.grade)}` : `★ ${t('schoolExtras.enterGradeShort')}`}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          className={`sx-grade-pill-btn ${ex.grade != null ? 'graded' : ''}`}
-                          style={ex.grade != null ? ({ '--g-c': gradeColor(ex.grade) } as CSSProperties) : undefined}
-                          onClick={() => setGradeModalExam(ex)}
+                          className="icon-btn"
+                          aria-label={t('common.delete')}
+                          onClick={() => setRemoving({ name: ex.title, exam: true, action: () => removeExam(ex.id) })}
                         >
-                          {ex.grade != null ? `★ ${formatGrade(ex.grade)}` : `★ ${t('schoolExtras.enterGradeShort')}`}
-                        </button>
-                        <button type="button" className="icon-btn" aria-label={t('common.delete')} onClick={() => removeExam(ex.id)}>
                           ✕
                         </button>
                       </div>
@@ -787,7 +817,7 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
       )}
 
       {/* Quick Grade Entry Modal for an Exam / Presentation */}
-      {gradeModalExam && (
+      {gradesEnabled && gradeModalExam && (
         <Modal onClose={() => setGradeModalExam(null)} label={t('schoolExtras.enterGradeShort')}>
           <div className="modal event-editor">
             <div className="event-editor-head">
@@ -825,7 +855,10 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
                   type="button"
                   className="btn ghost"
                   onClick={() => {
-                    setExamGrade(gradeModalExam.id, undefined);
+                    setRemoving({
+                      name: `${gradeModalExam.title} · ${t('schoolExtras.enterGradeShort')}`,
+                      action: () => setExamGrade(gradeModalExam.id, undefined),
+                    });
                     setGradeModalExam(null);
                   }}
                 >

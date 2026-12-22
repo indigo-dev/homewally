@@ -664,6 +664,11 @@ it('restricts health answers to an explicitly open, allowed and unambiguous prof
 });
 
 describe('timetable voice targeting & show-member fallback', () => {
+  it('only accepts defined school views for school navigation', () => {
+    expect(parseCommand({ show: { module: 'timetable', schoolView: 'subjects' } }).show?.schoolView).toBe('subjects');
+    expect(parseCommand({ show: { module: 'calendar', schoolView: 'subjects' } }).show?.schoolView).toBeUndefined();
+    expect(parseCommand({ show: { module: 'timetable', schoolView: 'changeGrade' } }).show?.schoolView).toBeUndefined();
+  });
   const family = [member('1', 'Papa'), member('2', 'Mama'), member('3', 'Jan'), member('4', 'Lena')];
 
   it('resolves explicit show.members and falls back to transcript names when the model omits them', () => {

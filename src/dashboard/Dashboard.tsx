@@ -26,6 +26,8 @@ import {
 import { requestBirthday, sortBirthdaysUpcoming, useBirthdays } from '../lib/birthdays';
 import { mealsSettingsStore, mealsStore, upcomingMeals } from '../lib/meals';
 import { requestMeal } from '../lib/mealsNav';
+import { requestTimetable } from '../lib/timetableNav';
+import { SCHOOL_LOOKAHEAD } from '../lib/schoolDay';
 import { requestCleaning } from '../lib/cleaningNav';
 import { requestReminder } from '../lib/reminderNav';
 import { requestPetTask } from '../lib/petNav';
@@ -117,7 +119,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     const start = startOfDay(new Date(todayKey + 'T12:00'));
     return { start, end: addDays(start, 2) };
   }, [todayKey]);
-  const marksRange = useMemo(() => ({ start: range.start, end: addDays(range.start, 21) }), [range.start]);
+  const marksRange = useMemo(() => ({ start: range.start, end: addDays(range.start, SCHOOL_LOOKAHEAD) }), [range.start]);
   const holidaySettings = useMemo(
     () => ({ region: settings.holidays.region, showPublic: true, showSchool: true }),
     [settings.holidays.region],
@@ -478,6 +480,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       return;
     }
     const mod = widgetDef(w.type).module;
+    if (mod === 'timetable' && deviceMemberId && members.some((m) => m.id === deviceMemberId && m.timetable)) {
+      requestTimetable([deviceMemberId]);
+    }
     if (mod === 'cleaning') requestCleaning(orderedCleaningTasks(cleaningStore.get().tasks, new Date())[0]?.task.id);
     if (mod === 'pets') requestPetTask(petCareRows(scopedPets(petsStore.get(), miniApps.builtInMembers?.pets), new Date())[0]?.task.id);
     if (mod === 'reminders')

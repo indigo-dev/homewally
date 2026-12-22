@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 19 · Schule** · Zuletzt [18 · Vorsorge / Notfall nachgeprüft](#nachprüfung-vorsorge) · Lokal auf `main` · Basis `e6a233c` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 20 · Training** · Zuletzt [19 · Schule nachgeprüft](#nachprüfung-schule) · Lokal auf `main` · Basis `e6a233c` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 19 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 9 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 20 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 8 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -57,7 +57,8 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **19 · Schule.** Stundenplan, weitere Funktionen und Widgets untersuchen. Entwürfe vor der Umsetzung abstimmen.
+- [x] **19 · Schule.** Variante A und SCH1–SCH7 einschließlich Widgets und „Fächer & Noten“ umgesetzt und [nachgeprüft](#nachprüfung-schule).
+- [ ] **20 · Training.** Einstieg, Motivation und Widgets untersuchen und Entwürfe vor der Umsetzung abstimmen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -123,7 +124,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 17 | [Zyklus](#17-zyklus) | Privatsphäre und zeitliche Darstellung | ZY1–ZY6 · A · [nachgeprüft](#nachprüfung-zyklus) |
 | 18 | [Vorsorge / Notfall](#18-vorsorge--notfall) | Handlungsfähiges Cockpit und schneller Zugriff | VN1–VN6 · A · [nachgeprüft](#nachprüfung-vorsorge) |
 | | **4 · Planung und persönliche Entwicklung** | | |
-| 19 | Schule | Stundenplan und weitere Funktionen | Offen |
+| 19 | [Schule](#19--schule) | Stundenplan, Zusatzfunktionen und Widgets | SCH1–SCH7 · A · [nachgeprüft](#nachprüfung-schule) |
 | 20 | Training | Direkter Einstieg und Motivation | Offen |
 | 21 | Studium | Veranstaltungen, Fristen und Fortschritt | Offen |
 | 22 | Abfahrten | Nächste Verbindung und Zeit zum Aufbrechen | Offen |
@@ -1230,3 +1231,56 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **VN5–VN6.** [Familienplan](docs/design/prepping/afterPlan.png) aus dem Kopf erreichbar. Kontakt geändert, Löschung abgebrochen und anschließend bestätigt. Direkte Zuweisung an Kim geprüft. Bei ausgeschaltetem Inventar kein MHD-Eintrag im Kalender. Bei der Wiederholung der 1.024 Proben keine gemessenen Überläufe der geprüften Container oder zu kleinen geprüften Tasten. 112 und erste Szenariokarte in allen 256 Übersichtsfällen ohne NINA vollständig sichtbar.
 
 `npm run check` (907 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Die technischen Änderungen sind keine fachliche Freigabe der Leitfäden. Externe und Geräteprüfungen wie oben bleiben offen.
+
+## 19 · Schule
+
+**Ziel.** Was haben Mia und Ben gerade, wann kommen sie aus der Schule und was müssen sie mitnehmen? Den Rest der Woche vergleichen, ohne die Übersicht zu verlassen.
+
+**Ist-Zustand · Dienstag, 22. Dezember 2026, 09:12 Uhr.** [Tablet](docs/design/school/tablet.png) · [Smartphone](docs/design/school/phone.png) · [Widgets S/M/T/L](docs/design/school/widgets.png) · [XL](docs/design/school/xlBoth.png). Fiktive Pläne, Wally hell. Dienstag ist korrekt markiert. Auf dem Tablet sind beide Pläne vollständig sichtbar. Mobil steht Bens laufende Doppelstunde am unteren Rand, sein Unterrichtsende fehlt im ersten Bild. Im kleinen Widget ist es genau umgekehrt: beide Schlusszeiten, kein Fach.
+
+| Kriterium | Ausgangslage |
+| --- | --- |
+| Orientierung | 4/5 · Tag, Personen und Doppelstunden gut erkennbar. |
+| Fokus | 3/5 · Das aktuelle Fach fällt auf, die Schlusszeit muss man aus der letzten belegten Zeile ablesen. |
+| Einfachheit | 3/5 · Hausaufgaben lassen sich direkt abhaken. In den Arbeiten konkurrieren Filter, Symbole und Aktionen. |
+| Eigenständigkeit | 5/5 · Fachfarben, zusammenhängende Stunden, Pausen und Zeitfortschritt machen den Plan gut lesbar. |
+| Konsistenz | 2/5 · Ausgeschaltete Funktionen wirken nicht durchgängig auf andere Ansichten. |
+| Raumnutzung | 3/5 · Gute Tabletaufteilung, mobil wiederholtes „Frau …“ statt lesbarer Namen. |
+| Interaktion | 2/5 · Kleine Aktionen, sofortige Löschung und keine fokussierbaren Bearbeitungszellen. |
+| Ästhetik | 3/5 · Ruhiges Wochenraster, deutlich mehr Rahmen und Abzeichen in den Zusatzansichten. |
+
+**Beibehalten:** Wochenraster, [Einzelansicht](docs/design/school/single.png), [Einrichtung](docs/design/school/empty.png) und [frei sortierbare Funktionen](docs/design/school/settings.png). **Optimieren:** laufendes Fach und Schlusszeit zusammen zeigen. **Überdenken:** Was wirkt für ein Kind, was für alle? **Potenzial:** [A · Tageszeilen über der Woche](docs/design/school/phoneA.png) gegen [B · Tagesablauf mit separater Woche](docs/design/school/phoneB.png). **Übergreifend:** Kalender, Widget und Wapp müssen dieselben Funktionsgrenzen beachten.
+
+**Empfehlung A** · [Tablet](docs/design/school/tabletA.png) · [Widgets](docs/design/school/widgetsA.png). Beide Kinder sind vor dem ersten Scrollen vergleichbar, die Woche bleibt direkt zugänglich. Mobil rutscht dafür die letzte Stunde weiter nach unten. B macht den restlichen Tag besser lesbar, verlangt aber einen zusätzlichen Schritt für morgen. Entwürfe im lokalen Browser mit unverändertem Originalkopf und echten `ViewTabs`, keine neue Startansicht.
+
+**Messung.** Acht Größen × acht Stile × hell/dunkel × DE/EN. In 96 von 256 Stundenplanproben lag die Unterkante mindestens einer laufenden Stunde unter dem sichtbaren Planrand. In Lehrer, Aufgaben, Noten und Schulmitteln gab es jeweils in 256 von 256 Proben mindestens eine Taste unter 44 px Breite oder Höhe. In 160 Dashboardproben war der Widgetinhalt höher als der Innenbereich. Das misst Platzbedarf, nicht automatisch unerreichbare Inhalte.
+
+| Vorschlag | Befund, Risiko und Gegenmaßnahme |
+| --- | --- |
+| SCH1 · Tageszeilen | Pro Kind laufendes Fach, nächste Stunde, Schlusszeit und aktivierte Packhinweise. Pausen, Doppelstunden und Unterrichtsende ausdrücklich unterscheiden. Lehrernamen nur bei Platz anzeigen, vollständig im Detail. |
+| SCH2 · Widgets | S zeigt Fach und Schluss, M/T dazu Packhinweise, L/XL den Verlauf. [Leerer Folgetag](docs/design/school/emptyDay.png): „Morgen frei“ erhalten und nächsten belegten Tag nennen, sofern bekannt. Ferien und individuelle freie Tage beachten. Beim [Öffnen des persönlichen Widgets](docs/design/school/opened.png) erschienen beide Pläne. Das angezeigte Kind übernehmen, ohne die allgemeine Startreihenfolge zu ändern. |
+| SCH3 · Funktionsgrenzen | **Hohe Priorität:** Trotz abgeschalteter Noten ließ sich bei einer Arbeit [eine Note wählen](docs/design/school/gradeOff.png) und [speichern](docs/design/school/savedOff.png). Bei ausgeschalteten Aufgaben blieb die [Arbeit im Kalender](docs/design/school/calendar.png), bei deaktiviertem Packen der [Hinweis im Widget](docs/design/school/xl.png). Anzeige und Schreibwege sperren, Daten bei Reaktivierung erhalten. |
+| SCH4 · Zuordnung | Nach Entfernen von Mias Stundenplan blieb ihre Arbeit [im Kalender](docs/design/school/oldCalendar.png), nicht in der Aufgabenliste. Dauerhafte Schulteilnahme von temporärer Ansicht unterscheiden. [Packhinweise](docs/design/school/pack.png) gelten je Fach für alle: „Testmappe“ unter Mia erschien auch bei Ben. Gemeinsame Wirkung explizit beschriften, keine stillschweigende Umverteilung. |
+| SCH5 · Löschen und Noten | Arbeit und Zeugnis verschwanden jeweils nach einem Klick. Die Note blieb mit Verweis auf die gelöschte Arbeit bestehen. Löschung mit Name und Folgen bestätigen, Note als eigenständigen Eintrag behalten und Verknüpfung lösen. [Noten und Zeugnisse](docs/design/school/grades.png) nach Abbruch, Löschen und Neuladen gegenprüfen. |
+| SCH6 · Bedienung | [Stundenplan bearbeiten](docs/design/school/editing.png): Übermalen blieb nach Tabwechsel und Neuladen erhalten, keine fokussierbare Zelle. Entwurf mit Speichern/Abbrechen, Wechsel bei Änderungen absichern, Tastatur zusätzlich zum Streichen. [Lehrer](docs/design/school/teachers.png), [Aufgaben](docs/design/school/tasks.png) und [Schulmittel](docs/design/school/supplies.png) auf 44 × 44 px bringen, Nebenaktionen bündeln. |
+
+**Gegenprobe:** Hausaufgabe abhaken, neue Aufgabe mit Escape verwerfen und anschließend speichern funktionierten. Keine echten Schuldaten oder externen Schulzugänge verwendet.
+
+### SCH7 · Fächer & Noten statt separatem Lehrer-Tab
+
+**Freigegebener Nutzervorschlag · Entwürfe.** [Tablet](docs/design/school/subjects.png) · [Smartphone](docs/design/school/subjectsPhone.png) · [Fächer verwalten](docs/design/school/manage.png). Fünf statt sechs Tabs. Die bisherige Lehreransicht zeigt Frau Weber doppelt, die Notenübersicht nur Mathe. Stattdessen alle belegten Fächer je Kind zeigen, auch ohne Note. Die zentrale Personenwahl genügt. Bei „Alle“ nach Kind gruppieren, nie stillschweigend dem ersten Kind zuordnen.
+
+- **Alltag:** „+ Note“ übernimmt Kind und Fach. Test und Arbeit getrennt benennen, vorhandene Arbeiten direkt verknüpfen statt doppelt zählen. Mündliche Noten und Referate erhalten. Bei vielen Einträgen letzte Noten zeigen, Verlauf aufklappen.
+- **Verwaltung:** Fächer aus dem Stundenplan übernehmen, weitere ergänzen. Raum je Kind und Fach statt nur an der Lehrkraft hinterlegen. Lehrkräfte wiederverwenden, mehrere je Fach erlauben. Klassenleitung auch ohne Fach, Kontaktnotizen und bisherige Räume erhalten. Ausblenden eines Fachs darf weder Plan noch Historie löschen.
+- **Halbjahr:** Der bisherige Schnitt umfasst alle Jahre. Zeitraum pro Kind explizit wählen, alte Einträge ohne sichere Zuordnung erhalten. Test und Arbeit zunächst wie bisher schriftlich werten, Gewichtung kenntlich machen. Halbjahresnote manuell ins zugehörige Zeugnis eintragen, nicht aus dem Schnitt ableiten oder nochmals mitrechnen. Keine zweite Zeugnisablage.
+- **Übergang:** Lehrkräfte und Noten getrennt schaltbar lassen. Ohne Noten heißt der Tab „Fächer“, ohne beide entfällt er. Frühere Reihenfolge am ersten aktivierten der beiden Plätze zusammenführen. Alte Sicherungen, Sync, Spracheinstiege sowie Wechsel zwischen Kindern und Halbjahren ausdrücklich nachprüfen. Keine Noten in Widgets.
+
+### Nachprüfung Schule
+
+**Variante A · SCH1–SCH7.** [Tablet](docs/design/school/afterTablet.png) · [Smartphone](docs/design/school/afterPhone.png) · [Widgets](docs/design/school/afterWidgets.png) · [XL](docs/design/school/afterXL.png). Beide Tageszeilen mit Fach und Schulschluss waren in allen 256 Kombinationen vor dem Scrollen sichtbar. Dafür lag eine laufende Stunde im Wochenraster in 160 statt 96 Proben teilweise unter dem sichtbaren Rand. Das Raster bleibt scrollbar. Im Widget-Beispiel mit zwei Kindern benötigte keine der 256 Dashboardproben zusätzlichen vertikalen Platz (vorher 160). Längere Inhalte bleiben scrollbar.
+
+- **Fächer & Noten:** [Tablet](docs/design/school/afterSubjects.png) · [Mobil](docs/design/school/afterSubjectsPhone.png) · [Verwaltung](docs/design/school/afterManage.png). Raumwechsel nach Neuladen erhalten. Verknüpfte Arbeit nur einmal gewertet; nach bestätigtem Löschen blieb die Note eigenständig erhalten. Zeugnislöschung abgebrochen und anschließend bestätigt. Manuelle Halbjahresnoten zählen nicht zum Schnitt. Alte Noten ohne Zeitraum bleiben ohne Zuordnung.
+- **Bedienung:** [Planentwurf](docs/design/school/afterEditor.png) per Tastatur geändert, verworfen und gespeichert. [Aufgaben](docs/design/school/afterTasks.png), Kalenderfilter, [Funktionsschalter](docs/design/school/afterSettings.png) und persönlicher Widget-Einstieg geprüft. In den vermessenen Schulansichten keine sichtbare Taste unter 44 × 44 px. Sprachbefehle öffnen Ansichten, lesen aber keine Noten vor.
+- **Datenschutz:** Der bestehende [Familienadapter](src/lib/familyDomainBridge.ts) übergibt bei freigegebenem Schulbereich auch Noten und Zeugnisse. Das Abschalten der Notenansicht ist keine Sync-Sperre. Fachräume und Halbjahre lokal mit fiktiven Daten über Backup und Adapter geprüft, nicht über ein Live-Backend. Vor einer Freigabe den Teilnehmerkreis prüfen und den Umfang in der Familienfreigabe ausdrücklich benennen.
+
+**Offen:** Bedienung auf echter Android-Hardware, Spracheingabe am Gerät sowie Import und Vertretungen mit einem externen Schulzugang.

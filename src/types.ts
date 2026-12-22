@@ -35,6 +35,8 @@ export interface Timetable {
   periods: Period[];
   /** Mo..Fr (index 0..4) → subject id per lesson, null = free */
   cells: (string | null)[][];
+  /** Additional or managed subjects for this child; empty string means no room. */
+  subjectRooms?: Record<string, string>;
 }
 
 export interface Subject {

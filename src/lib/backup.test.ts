@@ -432,6 +432,7 @@ describe('full backup export & import', () => {
         avatar: { type: 'emoji', value: '🦄' },
         timetable: {
           schoolType: 'gymnasium',
+          subjectRooms: { ma: '204', de: '' },
           periods: DEFAULT_PERIODS.map((p) => ({ ...p })),
           cells: [
             ['de', 'ma', null, null, null, null, null, null],
@@ -552,6 +553,7 @@ describe('full backup export & import', () => {
 
     expect(appliedConfig.settings.style).toBe('aurora');
     expect(appliedConfig.members[0].timetable?.cells[0][0]).toBe('de');
+    expect(appliedConfig.members[0].timetable?.subjectRooms).toEqual({ ma: '204', de: '' });
     expect(appliedConfig.school.custom[0].name).toBe('Robotik');
     expect(target.todosMod.todos.get()).toHaveLength(1);
     expect(target.todosMod.todos.get()[0].text).toBe('Milch kaufen');
@@ -754,8 +756,11 @@ describe('full backup export & import', () => {
       exams: [{ id: 'ex1', title: 'Bio', date: '2026-12-10', kind: 'exam', createdAt: 1 }],
       homework: [{ id: 'hw1', title: 'S. 12', dueDate: '2026-12-11', done: false, createdAt: 1 }],
       teachers: [{ id: 't1', memberId: 'm1', name: 'Frau Weber', subjectIds: ['ma'], isClassTeacher: true }],
-      grades: [{ id: 'g1', memberId: 'm1', subjectId: 'ma', value: 1.7, kind: 'written', title: 'Arbeit 1', date: '2026-12-01' }],
-      reportCards: [{ id: 'rc1', memberId: 'm1', title: '2025/26 Halbjahr', date: '2026-01-30', grades: { ma: 2 } }],
+      grades: [
+        { id: 'g1', memberId: 'm1', subjectId: 'ma', value: 1.7, kind: 'written', title: 'Arbeit 1', date: '2026-12-01' },
+        { id: 'g2', memberId: 'm1', subjectId: 'ma', value: 2, kind: 'test', title: 'Test', date: '2026-12-02', term: '2026-1' },
+      ],
+      reportCards: [{ id: 'rc1', memberId: 'm1', title: '2025/26 Halbjahr', date: '2026-01-30', term: '2025-1', grades: { ma: 2 } }],
       packHints: { sp: 'Hallenschuhe' },
       syncSuppliesToShopping: false,
     });
@@ -902,6 +907,9 @@ describe('full backup export & import', () => {
     expect(medsStore.get().medications[0].scheduleFrom).toBe(12345);
     expect(medsStore.get().settings).toMatchObject({ featureOrder: ['plan', 'today'], enabledFeatures: { history: false } });
     expect(schoolExtrasStore.get().supplies[0].name).toBe('Heft A4');
+    expect(schoolExtrasStore.get().grades[0].term).toBeUndefined();
+    expect(schoolExtrasStore.get().grades[1]).toMatchObject({ kind: 'test', term: '2026-1' });
+    expect(schoolExtrasStore.get().reportCards[0].term).toBe('2025-1');
     expect(schoolSettingsStore.get().subjectDisplay).toBe('short');
     expect(schoolSettingsStore.get().featureOrder[0]).toBe('teachers');
     expect(schoolSettingsStore.get().enabledFeatures.tasks).toBe(true);

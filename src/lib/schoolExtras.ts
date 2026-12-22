@@ -1,4 +1,5 @@
-import type { CalEvent, DateRange } from '../types';
+import type { CalEvent, DateRange, Member } from '../types';
+import { configStore } from './config';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
@@ -108,9 +109,21 @@ export function isSchoolFeatureEnabled(settings: SchoolSettings, id: SchoolFeatu
   return isBasicSchoolFeature(id) || settings.enabledFeatures[id] === true;
 }
 
-/** Ordered list of currently enabled School features (always contains at least `'timetable'`). */
+/** Older backups stored two independently positioned entries for the same tab. */
+export function schoolTabOrder(settings: SchoolSettings): SchoolFeatureId[] {
+  const order = settings.featureOrder;
+  const anchor = order.find((id) => (id === 'teachers' || id === 'grades') && settings.enabledFeatures[id]) ?? 'teachers';
+  return order
+    .filter((id) => (id !== 'teachers' && id !== 'grades') || id === anchor)
+    .map((id) => (id === anchor && settings.enabledFeatures.grades ? 'grades' : id));
+}
+
+function expandTabOrder(order: SchoolFeatureId[]) {
+  return order.flatMap((id): SchoolFeatureId[] => (id === 'grades' || id === 'teachers' ? ['teachers', 'grades'] : [id]));
+}
+
 export function visibleSchoolFeatures(settings: SchoolSettings): SchoolFeatureId[] {
-  const list = settings.featureOrder.filter((id) => isSchoolFeatureEnabled(settings, id));
+  const list = schoolTabOrder(settings).filter((id) => isSchoolFeatureEnabled(settings, id));
   return list.length > 0 ? list : ['timetable'];
 }
 
@@ -123,6 +136,7 @@ export function updateSchoolSettings(patch: Partial<SchoolSettings>): void {
   schoolSettingsStore.set((cur) =>
     parseSchoolSettings({
       ...cur,
+      featureOrder: expandTabOrder(schoolTabOrder(cur)),
       ...patch,
       enabledFeatures: patch.enabledFeatures ? { ...cur.enabledFeatures, ...patch.enabledFeatures } : cur.enabledFeatures,
     }),
@@ -131,38 +145,24 @@ export function updateSchoolSettings(patch: Partial<SchoolSettings>): void {
 
 export function setSchoolFeatureEnabled(id: SchoolFeatureId, enabled: boolean): void {
   if (isBasicSchoolFeature(id)) return;
-  schoolSettingsStore.set((cur) => ({
-    ...cur,
-    enabledFeatures: {
-      ...cur.enabledFeatures,
-      [id]: enabled,
-    },
-  }));
+  updateSchoolSettings({ enabledFeatures: { ...schoolSettingsStore.get().enabledFeatures, [id]: enabled } });
 }
 
 export function moveSchoolFeatureInOrder(id: SchoolFeatureId, by: -1 | 1): void {
-  schoolSettingsStore.set((cur) => {
-    const order = normalizeFeatureOrder(cur.featureOrder);
-    const from = order.indexOf(id);
-    const to = from + by;
-    if (from < 0 || to < 0 || to >= order.length) return cur;
-    const next = [...order];
-    next.splice(from, 1);
-    next.splice(to, 0, id);
-    return { ...cur, featureOrder: next };
-  });
+  const from = schoolTabOrder(schoolSettingsStore.get()).indexOf(id);
+  if (from >= 0) moveSchoolFeatureToIndex(id, from + by);
 }
 
 export function moveSchoolFeatureToIndex(id: SchoolFeatureId, toIndex: number): void {
   schoolSettingsStore.set((cur) => {
-    const order = normalizeFeatureOrder(cur.featureOrder);
+    const order = schoolTabOrder(cur);
     const from = order.indexOf(id);
     const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
     if (from < 0 || from === clamped) return cur;
     const next = [...order];
     next.splice(from, 1);
     next.splice(clamped, 0, id);
-    return { ...cur, featureOrder: next };
+    return { ...cur, featureOrder: expandTabOrder(next) };
   });
 }
 
@@ -279,7 +279,18 @@ export interface SchoolTeacher {
   note?: string;
 }
 
-export type SchoolGradeKind = 'written' | 'oral' | 'presentation';
+export type SchoolGradeKind = 'written' | 'test' | 'oral' | 'presentation';
+
+/** Suggested half-year for new entries only. Historical records have no implicit term. */
+export function schoolTermForDate(date: string): string {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  return `${month < 8 ? year - 1 : year}-${month >= 2 && month < 8 ? 2 : 1}`;
+}
+
+function parseTerm(raw: unknown): string | undefined {
+  return typeof raw === 'string' && /^\d{4}-[12]$/.test(raw) ? raw : undefined;
+}
 
 export interface SchoolGrade {
   id: string;
@@ -288,6 +299,8 @@ export interface SchoolGrade {
   /** German scale 1.0 (best) .. 6.0 (worst), supports +/- steps like 1.3, 1.7, 2.3 */
   value: number;
   kind: SchoolGradeKind;
+  /** Starting year and half-year, e.g. 2026-1. Missing for unassigned historical grades. */
+  term?: string;
   title: string;
   /** YYYY-MM-DD */
   date: string;
@@ -298,6 +311,7 @@ export interface SchoolGrade {
 export interface SchoolReportCard {
   id: string;
   memberId: string;
+  term?: string;
   /** e.g. "2025/26 Halbjahr" or "2025/26 Endjahr" */
   title: string;
   /** YYYY-MM-DD */
@@ -486,7 +500,7 @@ function parseGrade(raw: unknown): SchoolGrade | null {
   const value = clampGrade(raw.value);
   const date = typeof raw.date === 'string' && YMD_RE.test(raw.date) ? raw.date : '';
   if (!memberId || !subjectId || value == null || !date) return null;
-  const kind: SchoolGradeKind = raw.kind === 'oral' || raw.kind === 'presentation' ? raw.kind : 'written';
+  const kind: SchoolGradeKind = raw.kind === 'oral' || raw.kind === 'presentation' || raw.kind === 'test' ? raw.kind : 'written';
   const title = typeof raw.title === 'string' ? raw.title.trim() : '';
   return {
     id: raw.id,
@@ -494,6 +508,7 @@ function parseGrade(raw: unknown): SchoolGrade | null {
     subjectId,
     value,
     kind,
+    term: parseTerm(raw.term),
     title,
     date,
     examId: typeof raw.examId === 'string' && raw.examId ? raw.examId : undefined,
@@ -513,7 +528,7 @@ function parseReportCard(raw: unknown): SchoolReportCard | null {
       if (sub && clamped != null) grades[sub] = clamped;
     }
   }
-  return { id: raw.id, memberId, title, date, grades };
+  return { id: raw.id, memberId, title, date, grades, term: parseTerm(raw.term) };
 }
 
 function parseState(raw: unknown): SchoolExtrasState {
@@ -605,9 +620,11 @@ export function removeSchoolSupply(id: string): void {
   removeFromShoppingSink(schoolShoppingItemId(id));
 }
 
-export function clearNeededSchoolSupplies(memberId?: string): void {
+export function clearNeededSchoolSupplies(memberId?: string, visibleIds?: string[]): void {
   const cur = schoolExtrasStore.get();
-  const toClear = cur.supplies.filter((x) => x.status === 'needed' && (!memberId || !x.memberId || x.memberId === memberId));
+  const toClear = cur.supplies.filter(
+    (x) => x.status === 'needed' && (!visibleIds || visibleIds.includes(x.id)) && (!memberId || !x.memberId || x.memberId === memberId),
+  );
   if (toClear.length === 0) return;
   const ids = new Set(toClear.map((x) => x.id));
   schoolExtrasStore.set((s) => ({ ...s, supplies: s.supplies.filter((x) => !ids.has(x.id)) }));
@@ -662,9 +679,10 @@ export function buildStudyPlan(
   };
 }
 
-export function addSchoolExam(exam: Omit<SchoolExam, 'id' | 'createdAt'>): SchoolExam {
+export function addSchoolExam(exam: Omit<SchoolExam, 'id' | 'createdAt' | 'grade'>): SchoolExam {
   const entry: SchoolExam = {
     ...exam,
+    grade: undefined,
     id: uid(),
     title: exam.title.trim(),
     notes: exam.notes?.trim() || undefined,
@@ -678,11 +696,19 @@ export function addSchoolExam(exam: Omit<SchoolExam, 'id' | 'createdAt'>): Schoo
   return entry;
 }
 
-export function updateSchoolExam(id: string, patch: Partial<Omit<SchoolExam, 'id' | 'createdAt'>>): void {
-  schoolExtrasStore.set((s) => ({
-    ...s,
-    exams: s.exams.map((x) => (x.id === id ? { ...x, ...patch } : x)).sort((a, b) => a.date.localeCompare(b.date)),
-  }));
+export function updateSchoolExam(id: string, patch: Partial<Omit<SchoolExam, 'id' | 'createdAt' | 'grade'>>): void {
+  schoolExtrasStore.set((s) => {
+    const exam = s.exams.find((x) => x.id === id);
+    if (!exam) return s;
+    const next = { ...exam, ...patch, grade: exam.grade };
+    const changed = next.memberId !== exam.memberId || next.subjectId !== exam.subjectId;
+    if (changed) next.grade = undefined;
+    return {
+      ...s,
+      exams: s.exams.map((x) => (x.id === id ? next : x)).sort((a, b) => a.date.localeCompare(b.date)),
+      grades: changed ? unlinkExam(s.grades, id) : s.grades,
+    };
+  });
 }
 
 export function toggleStudySession(examId: string, sessionId: string): boolean {
@@ -722,41 +748,48 @@ export function togglePresentationStep(examId: string, step: keyof PresentationS
 }
 
 /** Records a grade directly on an exam/presentation and syncs it to `grades` when member & subject are set. */
-export function setExamGrade(examId: string, value: number | undefined): void {
+export function setExamGrade(examId: string, value: number | undefined, term?: string, kind?: SchoolGradeKind): void {
+  if (!schoolSettingsStore.get().enabledFeatures.grades) return;
   const clamped = value != null ? clampGrade(value) : undefined;
+  if (value != null && clamped == null) return;
   schoolExtrasStore.set((s) => {
     const exam = s.exams.find((x) => x.id === examId);
     if (!exam) return s;
     const exams = s.exams.map((x) => (x.id === examId ? { ...x, grade: clamped } : x));
-    let grades = s.grades;
-    if (exam.memberId && exam.subjectId) {
-      const existing = grades.find((g) => g.examId === examId);
-      if (clamped == null) {
-        grades = grades.filter((g) => g.examId !== examId);
-      } else if (existing) {
-        grades = grades.map((g) => (g.examId === examId ? { ...g, value: clamped } : g));
-      } else {
-        grades = [
-          {
-            id: uid(),
-            memberId: exam.memberId,
-            subjectId: exam.subjectId,
-            value: clamped,
-            kind: exam.kind === 'presentation' ? 'presentation' : 'written',
-            title: exam.title,
-            date: exam.date,
-            examId: exam.id,
-          },
-          ...grades,
-        ];
-      }
+    // An exam may have been reassigned since its grade was entered. Never transfer a child's old mark.
+    const sameAssignment = (g: SchoolGrade) => g.memberId === exam.memberId && g.subjectId === exam.subjectId;
+    const existing = s.grades.find((g) => g.examId === examId && sameAssignment(g));
+    const grades = s.grades.flatMap((g) => {
+      if (g.examId !== examId) return [g];
+      return sameAssignment(g) ? [] : [{ ...g, examId: undefined }];
+    });
+    if (clamped != null && exam.memberId && exam.subjectId) {
+      grades.unshift({
+        id: existing?.id ?? uid(),
+        memberId: exam.memberId,
+        subjectId: exam.subjectId,
+        value: clamped,
+        kind: exam.kind === 'presentation' ? 'presentation' : (kind ?? existing?.kind) === 'test' ? 'test' : 'written',
+        term: parseTerm(term) ?? (existing ? existing.term : schoolTermForDate(exam.date)),
+        title: exam.title,
+        date: exam.date,
+        examId,
+      });
     }
     return { ...s, exams, grades };
   });
 }
 
+function unlinkExam(grades: SchoolGrade[], id: string) {
+  return grades.map((g) => (g.examId === id ? { ...g, examId: undefined } : g));
+}
+
 export function removeSchoolExam(id: string): void {
-  schoolExtrasStore.set((s) => ({ ...s, exams: s.exams.filter((x) => x.id !== id) }));
+  schoolExtrasStore.set((s) => ({
+    ...s,
+    exams: s.exams.filter((x) => x.id !== id),
+    grades: unlinkExam(s.grades, id),
+  }));
 }
 
 /* ------------------------------------------------------------------ Homework */
@@ -835,43 +868,75 @@ export function teachersForSubject(teachers: readonly SchoolTeacher[], memberId:
   return teachers.filter((t) => t.memberId === memberId && t.subjectIds.includes(subjectId));
 }
 
+export function schoolSubjectRoom(teachers: readonly SchoolTeacher[], kid: Member, subjectId: string): string | undefined {
+  const rooms = kid.timetable?.subjectRooms;
+  if (rooms && Object.hasOwn(rooms, subjectId)) return rooms[subjectId] || undefined;
+  return teachersForSubject(teachers, kid.id, subjectId).find((teacher) => teacher.room)?.room;
+}
+
 export function classTeachersForMember(teachers: readonly SchoolTeacher[], memberId: string): SchoolTeacher[] {
   return teachers.filter((t) => t.memberId === memberId && t.isClassTeacher);
 }
 
 /* ------------------------------------------------------------------ Grades, Report Cards & Trend Engine */
 
-export function addSchoolGrade(grade: Omit<SchoolGrade, 'id'>): SchoolGrade {
-  const entry: SchoolGrade = {
-    ...grade,
-    id: uid(),
-    title: grade.title.trim(),
-    value: clampGrade(grade.value) ?? 3,
-  };
+export function addSchoolGrade(grade: Omit<SchoolGrade, 'id'> & { id?: string }): SchoolGrade | undefined {
+  if (!schoolSettingsStore.get().enabledFeatures.grades) return;
+  const state = schoolExtrasStore.get();
+  const previous = state.grades.find((g) => g.id === grade.id);
+  if (grade.id && (!previous || previous.memberId !== grade.memberId || previous.subjectId !== grade.subjectId)) return;
+  const entry = parseGrade({ ...grade, id: grade.id || uid() });
+  if (!entry) return;
+  if (entry.examId) {
+    const exam = state.exams.find((e) => e.id === entry.examId);
+    if (!exam || exam.memberId !== grade.memberId || exam.subjectId !== grade.subjectId) return;
+    if (previous && previous.examId !== exam.id) return;
+    setExamGrade(exam.id, entry.value, entry.term, entry.kind);
+    return schoolExtrasStore.get().grades.find((g) => g.examId === exam.id);
+  }
+  if (
+    previous?.examId &&
+    state.exams.some((e) => e.id === previous.examId && e.memberId === previous.memberId && e.subjectId === previous.subjectId)
+  )
+    return;
   schoolExtrasStore.set((s) => ({
     ...s,
-    grades: [entry, ...s.grades].sort((a, b) => b.date.localeCompare(a.date)),
+    grades: [entry, ...s.grades.filter((g) => g.id !== entry.id)].sort((a, b) => b.date.localeCompare(a.date)),
   }));
   return entry;
 }
 
 export function removeSchoolGrade(id: string): void {
-  schoolExtrasStore.set((s) => ({ ...s, grades: s.grades.filter((g) => g.id !== id) }));
+  if (!schoolSettingsStore.get().enabledFeatures.grades) return;
+  schoolExtrasStore.set((s) => {
+    const grade = s.grades.find((g) => g.id === id);
+    if (!grade) return s;
+    const examId = s.exams.find((e) => e.id === grade.examId && e.memberId === grade.memberId && e.subjectId === grade.subjectId)?.id;
+    return {
+      ...s,
+      grades: s.grades.filter(
+        (g) => g.id !== id && (!examId || g.examId !== examId || g.memberId !== grade.memberId || g.subjectId !== grade.subjectId),
+      ),
+      exams: examId ? s.exams.map((e) => (e.id === examId ? { ...e, grade: undefined } : e)) : s.exams,
+    };
+  });
 }
 
-export function upsertReportCard(rc: Omit<SchoolReportCard, 'id'> & { id?: string }): SchoolReportCard {
-  const cleanGrades: Record<string, number> = {};
-  for (const [sub, val] of Object.entries(rc.grades)) {
-    const c = clampGrade(val);
-    if (sub && c != null) cleanGrades[sub] = c;
-  }
-  const entry: SchoolReportCard = {
-    id: rc.id || uid(),
-    memberId: rc.memberId,
-    title: rc.title.trim(),
-    date: rc.date,
-    grades: cleanGrades,
-  };
+export function upsertReportCard(rc: Omit<SchoolReportCard, 'id'> & { id?: string }): SchoolReportCard | undefined {
+  if (!schoolSettingsStore.get().enabledFeatures.grades) return;
+  const cards = schoolExtrasStore.get().reportCards;
+  const previous = cards.find((r) => r.id === rc.id);
+  if (previous && previous.memberId !== rc.memberId) return;
+  const term = parseTerm(rc.term) ?? previous?.term;
+  const matching = term ? cards.find((r) => r.memberId === rc.memberId && r.term === term) : undefined;
+  if (matching && rc.id && matching.id !== rc.id) return;
+  const entry = parseReportCard({
+    ...rc,
+    term,
+    id: rc.id || matching?.id || uid(),
+    grades: !rc.id && matching ? { ...matching.grades, ...rc.grades } : rc.grades,
+  });
+  if (!entry) return;
   schoolExtrasStore.set((s) => ({
     ...s,
     reportCards: (s.reportCards.some((x) => x.id === entry.id)
@@ -883,6 +948,7 @@ export function upsertReportCard(rc: Omit<SchoolReportCard, 'id'> & { id?: strin
 }
 
 export function removeReportCard(id: string): void {
+  if (!schoolSettingsStore.get().enabledFeatures.grades) return;
   schoolExtrasStore.set((s) => ({ ...s, reportCards: s.reportCards.filter((x) => x.id !== id) }));
 }
 
@@ -924,9 +990,19 @@ export function computeMemberGrades(
   memberId: string,
   allGrades: readonly SchoolGrade[],
   allReportCards: readonly SchoolReportCard[],
+  term?: string,
 ): MemberGradesOverview {
-  const memberGrades = allGrades.filter((g) => g.memberId === memberId);
-  const memberReports = allReportCards.filter((r) => r.memberId === memberId).sort((a, b) => a.date.localeCompare(b.date));
+  const seenExams = new Set<string>();
+  const memberGrades = allGrades.filter((g) => {
+    if (g.memberId !== memberId || (term && g.term !== term)) return false;
+    if (!g.examId) return true;
+    if (seenExams.has(g.examId)) return false;
+    seenExams.add(g.examId);
+    return true;
+  });
+  const memberReports = allReportCards
+    .filter((r) => r.memberId === memberId && (!term || r.term === term))
+    .sort((a, b) => a.date.localeCompare(b.date));
   const latestReport = memberReports[memberReports.length - 1];
 
   const subjectIds = new Set<string>();
@@ -938,8 +1014,8 @@ export function computeMemberGrades(
   const bySubject: SubjectGradeSummary[] = [];
   for (const subjectId of subjectIds) {
     const entries = memberGrades.filter((g) => g.subjectId === subjectId).sort((a, b) => b.date.localeCompare(a.date));
-    const written = entries.filter((e) => e.kind === 'written').map((e) => e.value);
-    const oral = entries.filter((e) => e.kind !== 'written').map((e) => e.value);
+    const written = entries.filter((e) => e.kind === 'written' || e.kind === 'test').map((e) => e.value);
+    const oral = entries.filter((e) => e.kind === 'oral' || e.kind === 'presentation').map((e) => e.value);
     const writtenAvg = avg(written);
     const oralAvg = avg(oral);
     const currentAvg =
@@ -1124,12 +1200,31 @@ export function expandSchoolExams(exams: SchoolExam[], range: DateRange): CalEve
   return expandSchoolEvents({ exams, homework: [] }, range);
 }
 
-// Register School exams, presentations, study plans & opt-in homework with standardized Calendar provider
+let calendarData: { members: Member[]; exams: SchoolExam[]; homework: SchoolHomework[] } | undefined;
+function schoolCalendarSnapshot() {
+  if (!schoolSettingsStore.get().enabledFeatures.tasks) return null;
+  const { members } = configStore.get();
+  const { exams, homework } = schoolExtrasStore.get();
+  if (calendarData?.members !== members || calendarData.exams !== exams || calendarData.homework !== homework) {
+    calendarData = { members, exams, homework };
+  }
+  return calendarData;
+}
 registerCalendarProvider({
   moduleId: 'timetable',
-  subscribe: (fn) => schoolExtrasStore.subscribe(fn),
-  getSnapshot: () => schoolExtrasStore.get(),
-  expand: (range) => expandSchoolEvents(schoolExtrasStore.get(), range),
+  subscribe: (fn) => {
+    const offs = [schoolExtrasStore.subscribe(fn), schoolSettingsStore.subscribe(fn), configStore.subscribe(fn)];
+    return () => offs.forEach((off) => off());
+  },
+  getSnapshot: schoolCalendarSnapshot,
+  expand: (range) => {
+    const data = schoolCalendarSnapshot();
+    if (!data) return [];
+    const participants = new Set(data.members.filter((m) => m.timetable).map((m) => m.id));
+    if (!participants.size) return [];
+    const visible = (item: { memberId?: string }) => !item.memberId || participants.has(item.memberId);
+    return expandSchoolEvents({ exams: data.exams.filter(visible), homework: data.homework.filter(visible) }, range);
+  },
 });
 
 // Register School supplies & custom "School" category with the generic Shopping collector

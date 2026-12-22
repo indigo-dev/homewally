@@ -1,4 +1,32 @@
 @layer modules {
+  .sx-view button,
+  .sx-supplies-stage button,
+  .sx-sub-pills button,
+  .sx-kid-pills button,
+  .sx-plan-toggle,
+  .sx-pack-card input {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .sx-subject-form {
+    display: grid;
+    gap: 14px;
+    padding: 14px;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+  }
+  .sx-subject-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-block: 10px;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+  .sx-subject-row button {
+    flex: none;
+  }
   /* Timetable teacher subtitle & class teacher ribbon */
   .tt-class-ribbon {
     display: inline-flex;
@@ -596,7 +624,7 @@
   /* Teachers Panel */
   .sx-teacher-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
     gap: 12px;
   }
   .sx-teacher-card {
@@ -614,6 +642,7 @@
   }
   .sx-teacher-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
   }
