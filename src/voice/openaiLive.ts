@@ -94,6 +94,7 @@ export async function connectOpenAI(config: LiveConfig, { stream, onClose, call,
   if (!res.ok) throw Error(t('voice.errors.error', { provider: 'OpenAI', status: res.status }));
   await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
   return (text) => {
+    if (stop.aborted || dc.readyState !== 'open') return fail();
     config.userInput();
     config.activity();
     if (responding) {

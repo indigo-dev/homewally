@@ -23,6 +23,7 @@ import { requestCalendar } from './lib/calendarNav';
 import { requestMealImportUrl } from './lib/mealsNav';
 import { requestTimetable } from './lib/timetableNav';
 import { EventReminders } from './components/EventReminders';
+import type { GameNavigation } from './games/GamesModule';
 import { LifeReminderBanner } from './reminders/LifeReminderBanner';
 import { useBatteryMonitor } from './lib/battery';
 import { isQuietTime, soundSettings, useSoundSettings } from './lib/sounds';
@@ -178,6 +179,8 @@ export function App() {
   const [asleep, setAsleep] = useState(false);
   const effectiveAsleep = power.sleepEnabled && asleep;
   const [wakeError, setWakeError] = useState<'permission' | 'failed' | null>(null);
+  const [wakeStarted, setWakeStarted] = useState<string | null>(null);
+  const voiceBack = useRef<(() => void) | null>(null);
   const [voiceActive, setVoiceActive] = useState(false);
   const voiceActiveRef = useRef(false);
   const [wakeTestId, setWakeTestId] = useState<string | null>(null);
@@ -223,7 +226,14 @@ export function App() {
     }
     let cancelled = false;
     void startWakeWord(wakeCfg).then((res) => {
-      if (cancelled || res.ok) return;
+      if (cancelled) return;
+      if (res.ok) {
+        if (wakeCfg.wakeWord && !wakeCfg.testSessionId) {
+          setWakeStarted(wakeCfgKey);
+          setWakeError(null);
+        }
+        return;
+      }
       if (wakeCfg.testSessionId) {
         setWakeTestError({ id: wakeCfg.testSessionId, permission: res.code === 'PERMISSION_DENIED' });
         setWakeTestId((id) => (id === wakeCfg.testSessionId ? null : id));
@@ -238,6 +248,7 @@ export function App() {
     });
     return () => {
       cancelled = true;
+      setWakeStarted(null);
     };
     // wakeCfgKey captures all primitive fields of wakeCfg
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -300,7 +311,7 @@ export function App() {
   }, [module, games.enabled, settings.schoolEnabled, miniApps]);
 
   const leaveTimetable = useRef<((next: () => void) => void) | null>(null);
-  const gameNavigation = useRef<{ leave: (next: () => void) => void; back: () => void } | null>(null);
+  const gameNavigation = useRef<GameNavigation | null>(null);
   /** switches the area with the cross-fade (rail, widgets, voice, links) */
   const goModule = useCallback(
     (id: ModuleId, slot?: MedSlot) => {
@@ -426,8 +437,12 @@ export function App() {
   useEffect(
     () =>
       onMinute(() => {
-        if (!settings.idleResetMinutes || overlayOpen || document.visibilityState !== 'visible') return;
+        if (!settings.idleResetMinutes || overlayOpen || voiceActiveRef.current || document.visibilityState !== 'visible') return;
         if (Date.now() - lastInteraction.current < settings.idleResetMinutes * 60_000) return;
+        if (gameNavigation.current?.pauseRound) {
+          gameNavigation.current.pauseRound();
+          return;
+        }
         const reset = () => {
           setModule('dashboard');
           setDashEditing(false);
@@ -531,6 +546,7 @@ export function App() {
           return;
         }
         lastInteraction.current = Date.now();
+        if (voiceBack.current) return voiceBack.current();
         if (dismissFrameOverlay()) return;
         if (frame) setFrame(null);
         else if (wappStoreOpen) {
@@ -771,6 +787,8 @@ export function App() {
       {!publicDemo && (
         <ErrorBoundary label={t('titles.voice')} fallback={null} retrySec={0}>
           <VoiceButton
+            backRef={voiceBack}
+            wakeStarted={wakeStarted === wakeCfgKey}
             healthProfile={module === 'health' && !overlayOpen && !frame && !dimStandby ? healthProfile : null}
             onOpenModule={(id) => {
               setFrame(null);
@@ -878,9 +896,9 @@ export function App() {
         </Suspense>
       )}
       {module !== demoWapp && (
-        <>
-          {module !== 'reminders' && <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />}
+        <div className={`reminder-stack${frame ? ' in-frame' : ''}`} hidden={effectiveAsleep || overlayOpen}>
           <EventReminders
+            covered={!!frame || effectiveAsleep || overlayOpen}
             onOpenEvent={(ev) => {
               setFrame(null);
               setSettingsOpen(false);
@@ -888,7 +906,13 @@ export function App() {
               goModule('calendar');
             }}
           />
-        </>
+          {module !== 'reminders' && <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />}
+          {frame && (
+            <button type="button" className="reminder-wake" onClick={() => setFrame(null)}>
+              {t('reminders.wake')}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

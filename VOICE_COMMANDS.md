@@ -21,6 +21,8 @@ Gemini 4 Live und OpenAI Realtime unterstützen Sprache, Unterbrechungen und Tex
 > - **Kombinieren:** Mehrere Anliegen lassen sich in einem Satz verbinden (z. B. *„Pack Milch auf die Einkaufsliste und wie wird das Wetter morgen?“*).
 > - **Rückfragen & Geräte-Profil:** Fehlt bei Aufgaben, Terminen oder Stundenplan eine Person, fragt HomeWally *„Für wen?“* (Antwort per Stimme oder Tippen). Ist dieses Gerät unter **Einstellungen → Gerät** einer Person zugeordnet, werden *„ich / mir / mein“* bzw. *„I / me / my“* automatisch auf diese Person bezogen.
 > - **„OK Wally“ (nur Android-App):** Optionales 100 % lokales Aktivierungswort – funktioniert auch über dem Bildschirmschoner und pausiert automatisch während der Ruhezeit. Umschaltbar in den Einstellungen oder durch langes Drücken auf den Mikrofon-Knopf.
+> - **Sprachbutton:** Mikrofon für manuellen Start, fünf Wellenbalken für „OK Wally“, Pausenzeichen während der Ruhezeit. Das Quadrat beendet ein laufendes Gespräch, ebenso Schließen, Escape oder Android-Zurück.
+> - **Textmodus:** Ohne Mikrofon kannst du tippen. Nach 30 Sekunden Inaktivität endet das Gespräch. Ungesendeter Text bleibt für einen manuellen Neustart bis zu zwei Minuten im Arbeitsspeicher und wird nie automatisch gesendet. Schließen, Wechsel in den Hintergrund oder Start per Aktivierungswort verwerfen ihn.
 > - **Aktivierungswort testen (nur Android-App):** Unter Einstellungen → Sprachsteuerung → Aktivierungswort testen kannst du Treffer zählen. Der Test läuft lokal, startet keine Sprachbefehle und braucht keinen API-Schlüssel.
 
 ---

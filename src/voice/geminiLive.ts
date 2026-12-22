@@ -123,6 +123,7 @@ export async function connectGemini(config: LiveConfig, { stream, onClose, call,
     }
   };
   return (text) => {
+    if (stop.aborted || ws.readyState !== WebSocket.OPEN) return fail();
     config.userInput();
     config.activity();
     send({ realtimeInput: { text } });

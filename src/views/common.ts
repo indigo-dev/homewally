@@ -8,7 +8,7 @@ export interface ViewProps {
   events: CalEvent[];
   onEvent: (e: CalEvent) => void;
   onOpen: (view: ViewMode, date: Date) => void;
-  onDayList?: (date: Date) => void;
+  onDayList?: (date: Date, schoolIds?: string[]) => void;
   /** public / school holidays per dayKey */
   marks: Map<string, DayMarks>;
   /** called when continuous snap-scrolling settles at a new anchor date */

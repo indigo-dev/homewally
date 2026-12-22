@@ -52,10 +52,13 @@
       font-size: 1rem;
     }
   }
+  .tt-view.multi .tt-sheets {
+    flex-wrap: wrap;
+  }
+  .tt-view.multi .tt-sheet {
+    min-width: min(100%, 320px);
+  }
   @media (max-width: 700px) {
-    .tt-view.multi .tt-sheet {
-      min-width: 0;
-    }
     .school-days {
       padding: 10px 10px 0;
       gap: 6px;

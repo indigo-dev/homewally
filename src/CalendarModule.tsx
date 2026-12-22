@@ -60,7 +60,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const phone = useIsPhone();
   const mobileWeek = phone && view === 'week';
   const [picked, setPicked] = useState<Date | null>(null);
-  const [dayList, setDayList] = useState<Date | null>(null);
+  const [dayList, setDayList] = useState<{ date: Date; schoolIds: string[] } | null>(null);
   const pickYearCols = () => {
     if (typeof window === 'undefined') return 4;
     const w = window.innerWidth;
@@ -259,7 +259,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       events: visible,
       onEvent: setSelected,
       onOpen: open,
-      onDayList: setDayList,
+      onDayList: (date: Date, schoolIds: string[] = []) => setDayList({ date, schoolIds }),
       marks,
       onAnchorChange: setDate,
       onLiveDate: setLiveAnchor,
@@ -342,11 +342,11 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         {view === 'agenda' && <AgendaView {...viewProps} />}
       </main>
       {dayList && (
-        <Modal label={fmt(dayList, { dateStyle: 'long' })} onClose={() => setDayList(null)}>
+        <Modal label={fmt(dayList.date, { dateStyle: 'long' })} onClose={() => setDayList(null)}>
           <div className="modal cal-day-list">
             <AgendaView
               {...viewProps}
-              date={dayList}
+              date={dayList.date}
               singleDay
               onCreateEvent={undefined}
               onOpen={(v, d) => {
@@ -358,12 +358,30 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
                 setSelected(e);
               }}
             />
+            {onOpenTimetable &&
+              dayList.schoolIds.map((id) => {
+                const member = memberById.get(id);
+                return (
+                  member && (
+                    <button
+                      key={id}
+                      className="btn"
+                      onClick={() => {
+                        setDayList(null);
+                        onOpenTimetable(id);
+                      }}
+                    >
+                      {t('titles.timetable')} · {member.name}
+                    </button>
+                  )
+                );
+              })}
             {viewProps.onCreateEvent && (
               <button
                 className="btn primary"
                 onClick={() => {
                   setDayList(null);
-                  createEvent(dayList);
+                  createEvent(dayList.date);
                 }}
               >
                 {t('calendar.local.addBtn')}

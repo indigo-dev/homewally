@@ -1,7 +1,7 @@
 import { requestWasteView } from '../lib/wasteNav';
 import { requestWeatherDetail } from '../lib/weatherNav';
 import { pilotItem } from '../lib/familyShopping';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useStore } from '../store';
 import { shoppingSaved, BUILTIN, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
@@ -66,10 +66,11 @@ type Phase =
   | { s: 'typing' }
   | { s: 'thinking' }
   | { s: 'result'; cmd: Command; applied: Applied; undone?: boolean; shown?: string }
-  | { s: 'error'; message: string; canType?: boolean; settings?: boolean; appSettings?: boolean };
+  | { s: 'error'; message: string; settings?: boolean; appSettings?: boolean };
 
 /** how long the "Hey Wally on/off" confirmation pill stays visible above the FAB */
 const WAKE_TOAST_MS = 2_500;
+const DRAFT_TTL_MS = 120_000;
 
 const MicIcon = () => (
   <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -78,10 +79,32 @@ const MicIcon = () => (
   </svg>
 );
 
+const WakeWaveIcon = () => (
+  <svg
+    className="voice-wave-svg"
+    viewBox="0 0 24 24"
+    width="26"
+    height="26"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    aria-hidden
+  >
+    <line x1="4" y1="10" x2="4" y2="14" />
+    <line x1="8" y1="7" x2="8" y2="17" />
+    <line x1="12" y1="4.5" x2="12" y2="19.5" />
+    <line x1="16" y1="7" x2="16" y2="17" />
+    <line x1="20" y1="10" x2="20" y2="14" />
+  </svg>
+);
+
 const fromYmd = (s: string) => new Date(`${s}T00:00`);
 
 /** Always reachable microphone button plus the card that shows what was understood and done. */
 export function VoiceButton({
+  backRef,
+  wakeStarted,
   healthProfile,
   onOpenModule,
   onOpenWappStore,
@@ -95,6 +118,8 @@ export function VoiceButton({
   wakeError = null,
   onDismissWakeError,
 }: {
+  backRef: RefObject<(() => void) | null>;
+  wakeStarted: boolean;
   onOpenModule: (id: ModuleId) => void;
   onOpenWappStore: () => void;
   /** starts the photo frame screensaver; returns true if it opened or false if setup is needed */
@@ -128,7 +153,9 @@ export function VoiceButton({
   const [speaking, setSpeaking] = useState(false);
   const [mic, setMic] = useState(false);
   const session = useRef<AbortController | null>(null);
-  const sendText = useRef<((text: string) => void) | null>(null);
+  const [sendText, setSendText] = useState<((text: string) => boolean) | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const fab = useRef<HTMLButtonElement>(null);
   const keepAlive = useRef<() => void>(() => {});
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const draft = useRef<ReturnType<typeof draftMeal> | null>(null);
@@ -144,6 +171,7 @@ export function VoiceButton({
   const [preview, setPreview] = useState<ReturnType<typeof draftMeal> | null>(null);
   const [wakeToast, setWakeToast] = useState<string | null>(null);
   const wakeToastTimer = useRef<number | undefined>(undefined);
+  const confirmWake = useRef(false);
   const installedAppsRef = useRef<InstalledApp[]>([]);
 
   // keep lightweight list of installed Android apps (without icons) ready for voice launching
@@ -173,26 +201,36 @@ export function VoiceButton({
 
   useEffect(() => () => window.clearTimeout(wakeToastTimer.current), []);
 
-  const close = useCallback(() => {
-    session.current?.abort();
-    session.current = null;
-    sendText.current = null;
-    clearTimeout(timeout.current);
-    answers.current?.('Conversation closed');
-    answers.current = null;
-    draft.current = null;
-    reminderDraft.current = null;
-    undo.current = undefined;
-    setCanUndo(false);
-    setPreview(null);
-    setTranscript('');
-    setSummary('');
-    setMic(false);
-    setSpeaking(false);
-    setPhase({ s: 'idle' });
-    setTyped('');
-    onDismissWakeError?.();
-  }, [onDismissWakeError]);
+  const endSession = useCallback(
+    (keepDraft: boolean) => {
+      session.current?.abort();
+      session.current = null;
+      setSendText(null);
+      clearTimeout(timeout.current);
+      answers.current?.('Conversation closed');
+      answers.current = null;
+      draft.current = null;
+      reminderDraft.current = null;
+      undo.current = undefined;
+      setCanUndo(false);
+      setPreview(null);
+      setTranscript('');
+      setSummary('');
+      setMic(false);
+      setSpeaking(false);
+      setPhase({ s: 'idle' });
+      if (!keepDraft) setTyped('');
+      onDismissWakeError?.();
+    },
+    [onDismissWakeError],
+  );
+  const close = useCallback(() => endSession(false), [endSession]);
+  const hasDraft = typed.length > 0;
+  useEffect(() => {
+    if (!hasDraft || (phase.s !== 'idle' && phase.s !== 'error')) return;
+    const timer = window.setTimeout(() => setTyped(''), DRAFT_TTL_MS);
+    return () => window.clearTimeout(timer);
+  }, [hasDraft, phase.s]);
 
   const effectivePhase = useMemo<Phase>(
     () =>
@@ -200,11 +238,11 @@ export function VoiceButton({
         ? {
             s: 'error',
             message: wakeError === 'permission' ? t('voice.wakePermDenied') : t('voice.wakeStartFailed'),
-            canType: Boolean(voiceKey),
+            settings: wakeError === 'failed',
             appSettings: wakeError === 'permission' && capabilities.wakeWord,
           }
         : phase,
-    [phase, wakeError, voiceKey],
+    [phase, wakeError],
   );
 
   // report active voice session to App so auto-sleep never fires mid-command
@@ -220,13 +258,32 @@ export function VoiceButton({
   }, [micBusy]);
   useEffect(() => () => setWakeWordPaused(false), []);
 
-  // Escape closes the card
+  const open = effectivePhase.s !== 'idle';
+  useLayoutEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement;
+    const trigger = fab.current;
+    card.current?.focus({ preventScroll: true });
+    return () => {
+      const target = previous instanceof HTMLElement && previous !== document.body && previous.isConnected ? previous : trigger;
+      target?.focus({ preventScroll: true });
+    };
+  }, [open]);
   useEffect(() => {
-    if (effectivePhase.s === 'idle') return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [effectivePhase.s, close]);
+    if (!open) return;
+    backRef.current = close;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      backRef.current = null;
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [open, close, backRef]);
 
   const speak = useCallback((text: string) => {
     answers.current?.(text);
@@ -244,7 +301,11 @@ export function VoiceButton({
       if (document.hidden) close();
     };
     document.addEventListener('visibilitychange', hide);
-    return () => document.removeEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', close);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', close);
+    };
   }, [close]);
   const lang = useLanguage();
   const conversationLanguage = voice.conversationLanguage === 'auto' ? lang : voice.conversationLanguage;
@@ -551,8 +612,10 @@ export function VoiceButton({
   useEffect(() => {
     latest.current = handleTool;
   });
-  const listen = async () => {
+  const listen = async (manual = false) => {
     if (session.current) return;
+    if (!manual) setTyped('');
+    onDismissWakeError?.();
     const ctrl = new AbortController();
     session.current = ctrl;
     setPhase({ s: 'thinking' });
@@ -566,7 +629,7 @@ export function VoiceButton({
     const activity = () => {
       if (ctrl.signal.aborted) return;
       clearTimeout(timeout.current);
-      timeout.current = setTimeout(close, 30000);
+      timeout.current = setTimeout(() => endSession(true), 30000);
     };
     keepAlive.current = activity;
     activity();
@@ -576,9 +639,11 @@ export function VoiceButton({
       ctrl.abort();
       clearTimeout(timeout.current);
       session.current = null;
-      sendText.current = null;
+      setSendText(null);
       setMic(false);
       setSpeaking(false);
+      setCanUndo(false);
+      setSummary('');
       draft.current = null;
       setPreview(null);
       answers.current?.('Disconnected');
@@ -667,19 +732,31 @@ export function VoiceButton({
         error,
         run: (n, a) => latest.current(n, a),
       });
-      if (!ctrl.signal.aborted) sendText.current = sender;
+      if (!ctrl.signal.aborted) {
+        setSendText(() => (text: string) => {
+          if (ctrl.signal.aborted) return false;
+          try {
+            sender(text);
+            return !ctrl.signal.aborted;
+          } catch {
+            error(t('voice.wentWrong'));
+            return false;
+          }
+        });
+      }
     } catch (e) {
       error(e instanceof Error ? e.message : t('voice.wentWrong'));
     }
   };
   const onFab = () => {
     if (session.current) close();
-    else void listen();
+    else void listen(true);
   };
 
   const toggleWakeWord = () => {
     if (!capabilities.wakeWord) return;
     const next = !voice.wakeWord;
+    confirmWake.current = next && !wakeQuiet;
     updateVoiceSettings({ wakeWord: next });
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
@@ -689,13 +766,22 @@ export function VoiceButton({
       }
     }
     playSound(next ? 'voiceStart' : 'shopPop');
-    showWakeToast(next ? (wakeQuiet ? t('voice.wakeOnQuietToast') : t('voice.wakeOnToast')) : t('voice.wakeOffToast'));
+    if (!next || wakeQuiet) showWakeToast(next ? t('voice.wakeOnQuietToast') : t('voice.wakeOffToast'));
   };
 
-  // keep latest refs so native wakeword & Android Assist subscriptions never drop events during re-renders
-  const wakeRef = useRef({ phase: effectivePhase, listen, onWakeActivity, onSettings, voiceKey, wakeTestActive });
   useEffect(() => {
-    wakeRef.current = { phase: effectivePhase, listen, onWakeActivity, onSettings, voiceKey, wakeTestActive };
+    if (wakeError || !voice.wakeWord) confirmWake.current = false;
+    if (wakeStarted && confirmWake.current) {
+      confirmWake.current = false;
+      showWakeToast(t('voice.wakeOnToast'));
+    }
+  }, [wakeStarted, wakeError, voice.wakeWord, showWakeToast]);
+
+  // keep latest refs so native wakeword & Android Assist subscriptions never drop events during re-renders
+  const wakeReady = wakeStarted && voice.wakeWord && !wakeQuiet && !wakeTestActive && !micBusy;
+  const wakeRef = useRef({ listen, onWakeActivity, onSettings, voiceKey, wakeReady });
+  useEffect(() => {
+    wakeRef.current = { listen, onWakeActivity, onSettings, voiceKey, wakeReady };
   });
 
   useEffect(() => {
@@ -703,13 +789,13 @@ export function VoiceButton({
     let settleTimer: number | undefined;
     const unsub = onWakeWord(() => {
       const cur = wakeRef.current;
-      if (cur.wakeTestActive) return;
+      if (!cur.wakeReady) return;
       cur.onWakeActivity?.();
       if (session.current) return;
       // brief settle so Android AudioFlinger finishes releasing the native AudioRecord before getUserMedia opens it
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => {
-        if (!wakeRef.current.wakeTestActive) void wakeRef.current.listen();
+        if (wakeRef.current.wakeReady) void wakeRef.current.listen();
       }, 70);
     });
     return () => {
@@ -749,165 +835,189 @@ export function VoiceButton({
 
   if (!voiceKey && effectivePhase.s === 'idle') return null;
 
-  const fabListening = mic;
-  const fabWakeOn = capabilities.wakeWord && voice.wakeWord && !wakeQuiet;
-  const fabWakeQuiet = capabilities.wakeWord && voice.wakeWord && wakeQuiet;
+  const fabWakeOn = wakeReady && !open;
+  const fabWakeQuiet = capabilities.wakeWord && voice.wakeWord && !wakeTestActive && !open && wakeQuiet;
+  const connected = micBusy && effectivePhase.s !== 'thinking';
   const fabLabel = micBusy
     ? t('voice.endLabel')
     : fabWakeOn
       ? t('voice.wakeActiveLabel')
       : fabWakeQuiet
         ? t('voice.wakeQuietLabel')
-        : capabilities.wakeWord
+        : capabilities.wakeWord && !voice.wakeWord
           ? t('voice.wakeHoldHint')
           : t('voice.command');
 
   return (
     <>
-      {effectivePhase.s !== 'idle' && (
-        <div className="voice-card" role="dialog" aria-label={t('voice.title')} aria-live="polite">
-          <button className="voice-close" onClick={close} aria-label={t('common.close')}>
-            ×
-          </button>
-
-          {effectivePhase.s === 'thinking' && <strong>{t('voice.moment')}</strong>}
-          {effectivePhase.s !== 'thinking' && effectivePhase.s !== 'error' && (
-            <>
-              <strong className="voice-session-state">
-                {speaking ? t('voice.liveSpeaking') : mic ? t('voice.listening') : t('voice.type')}
-              </strong>
-              {transcript && <p>{transcript}</p>}
-              {preview && (
-                <section className="voice-meal-draft">
-                  <strong>{preview.name}</strong> · {fmt(fromYmd(preview.date), { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
-                  {t(`meals.slots.${preview.slot}`)}
-                  {preview.ingredients.length > 0 && <p>🛒 {preview.ingredients.map((i) => i.name).join(', ')}</p>}
-                  {preview.replaces && <p>{t('voice.mealReplaces', { name: preview.replaces })}</p>}
-                  <button
-                    className="btn primary"
-                    onClick={() => {
-                      userTurn.current++;
-                      void handleTool('commitMeal', { revision: revision.current }).catch(() => setTranscript(t('voice.wentWrong')));
-                    }}
+      {open && (
+        <div ref={card} tabIndex={-1} className="voice-card" role="dialog" aria-label={t('voice.title')}>
+          <header className="voice-head">
+            <strong className="voice-session-state" role="status">
+              {effectivePhase.s === 'error' ? (
+                t('voice.title')
+              ) : effectivePhase.s === 'thinking' ? (
+                t('voice.moment')
+              ) : speaking ? (
+                <>
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="24"
+                    height="24"
+                    stroke="currentColor"
+                    fill="none"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
                   >
-                    {t('common.done')}
-                  </button>
-                </section>
+                    <path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12" />
+                  </svg>
+                  {t('voice.liveSpeaking')}
+                </>
+              ) : mic ? (
+                <>
+                  <MicIcon />
+                  {t('voice.listening')}
+                </>
+              ) : (
+                t('voice.type')
               )}
-              <form
-                className="voice-type"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (typed.trim()) {
-                    sendText.current?.(typed.trim());
-                    setTyped('');
-                  }
-                }}
-              >
-                <input
-                  value={typed}
-                  onChange={(e) => {
-                    setTyped(e.target.value);
-                    keepAlive.current();
-                  }}
-                  aria-label={t('voice.typeLabel')}
-                  placeholder={t('voice.typePlaceholder')}
-                />
-                <button className="btn" disabled={!typed.trim()}>
-                  {t('voice.go')}
-                </button>
-              </form>
-            </>
-          )}
-          {denied && mic === false && (
-            <p>
-              {t('voice.micFailed')}{' '}
-              {capabilities.wakeWord && (
-                <button className="btn" onClick={() => void openAndroidSettings('app')}>
-                  {t('voice.openAppSettings')}
-                </button>
-              )}
-            </p>
-          )}
-          {summary && <p>{summary}</p>}
-          {canUndo && (
-            <button className="btn" onClick={() => void handleTool('undo', {}).catch(() => setTranscript(t('voice.wentWrong')))}>
-              {t('dashboard.undo')}
+            </strong>
+            <button className="voice-close" onClick={close} aria-label={t('common.close')}>
+              ×
             </button>
-          )}
-          {effectivePhase.s === 'error' && (
-            <div className="voice-status">
-              <strong>{effectivePhase.message}</strong>
-              <div className="voice-actions">
-                {voiceKey && (
-                  <button
-                    className="btn primary"
-                    onClick={() => {
-                      onDismissWakeError?.();
-                      void listen();
-                    }}
-                  >
-                    {t('voice.again')}
-                  </button>
+          </header>
+          <div className="voice-body" aria-live="polite">
+            {connected && (
+              <>
+                {transcript && <p>{transcript}</p>}
+                {preview && (
+                  <section className="voice-meal-draft">
+                    <strong>{preview.name}</strong> · {fmt(fromYmd(preview.date), { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
+                    {t(`meals.slots.${preview.slot}`)}
+                    {preview.ingredients.length > 0 && <p>🛒 {preview.ingredients.map((i) => i.name).join(', ')}</p>}
+                    {preview.replaces && <p>{t('voice.mealReplaces', { name: preview.replaces })}</p>}
+                    <button
+                      className="btn primary"
+                      onClick={() => {
+                        userTurn.current++;
+                        void handleTool('commitMeal', { revision: revision.current }).catch(() => setTranscript(t('voice.wentWrong')));
+                      }}
+                    >
+                      {t('common.done')}
+                    </button>
+                  </section>
                 )}
-                {effectivePhase.settings && (
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      close();
-                      onSettings();
-                    }}
-                  >
-                    {t('common.settings')}
-                  </button>
-                )}
-                {effectivePhase.appSettings && capabilities.wakeWord && (
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      close();
-                      void openAndroidSettings('app');
-                    }}
-                  >
+              </>
+            )}
+            {connected && denied && (
+              <p className="voice-mic-hint">
+                {t('voice.micFailed')}{' '}
+                {capabilities.wakeWord && (
+                  <button className="btn" onClick={() => void openAndroidSettings('app')}>
                     {t('voice.openAppSettings')}
                   </button>
                 )}
+              </p>
+            )}
+            {summary && <p>{summary}</p>}
+            {canUndo && (
+              <button className="btn" onClick={() => void handleTool('undo', {}).catch(() => setTranscript(t('voice.wentWrong')))}>
+                {t('dashboard.undo')}
+              </button>
+            )}
+            {effectivePhase.s === 'error' && (
+              <div className="voice-status">
+                <strong>{effectivePhase.message}</strong>
+                <div className="voice-actions">
+                  {voiceKey && phase.s === 'error' && (
+                    <button className="btn primary" onClick={() => void listen(true)}>
+                      {t('voice.again')}
+                    </button>
+                  )}
+                  {effectivePhase.settings && (
+                    <button
+                      className="btn"
+                      onClick={() => {
+                        close();
+                        onSettings();
+                      }}
+                    >
+                      {t('common.settings')}
+                    </button>
+                  )}
+                  {effectivePhase.appSettings && capabilities.wakeWord && (
+                    <button
+                      className="btn"
+                      onClick={() => {
+                        close();
+                        void openAndroidSettings('app');
+                      }}
+                    >
+                      {t('voice.openAppSettings')}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {effectivePhase.s === 'result' && (
-            <div className="voice-result" key={answerKey}>
-              {effectivePhase.cmd.transcript && <p className="voice-transcript">„{effectivePhase.cmd.transcript}“</p>}
-              {effectivePhase.cmd.askShopping && <ShoppingAnswer speak={speak} />}
-              {effectivePhase.cmd.askTodos.map((q, i) => (
-                <TodosAnswer key={`t${i}`} req={q} speak={speak} />
-              ))}
-              {effectivePhase.cmd.askCleaning.map((q, i) => (
-                <CleaningAnswer key={`cl${i}`} req={q} speak={speak} />
-              ))}
-              {effectivePhase.cmd.askReminders.map((q, i) => (
-                <RemindersAnswer key={`rm${i}`} req={q} speak={speak} />
-              ))}
-              {effectivePhase.cmd.askPets.map((q, i) => (
-                <PetsAnswer key={`pt${i}`} req={q} speak={speak} />
-              ))}
-              {effectivePhase.cmd.askHealth.map((q, i) => (
-                <HealthAnswer key={`hl${i}`} profile={healthProfile} req={q} speak={speak} />
-              ))}
-              {effectivePhase.cmd.askTimetable.map((q, i) => (
-                <TimetableAnswer key={`s${i}`} req={q} speak={speak} />
-              ))}
-              {effectivePhase.cmd.askWeather.map((w, i) => (
-                <WeatherAnswer key={`w${i}`} req={w} speak={speak} />
-              ))}
-              {effectivePhase.cmd.askEvents.map((ev, i) => (
-                <EventsAnswer key={`e${i}`} req={ev} speak={speak} />
-              ))}
-              {effectivePhase.cmd.askHighscores && <HighscoresAnswer speak={speak} />}
-              {effectivePhase.cmd.askDepartures && <DeparturesAnswer speak={speak} />}
-              {effectivePhase.cmd.askRoute && <RouteAnswer query={effectivePhase.cmd.askRoute} speak={speak} />}
-            </div>
+            {effectivePhase.s === 'result' && (
+              <div className="voice-result" key={answerKey}>
+                {effectivePhase.cmd.transcript && <p className="voice-transcript">„{effectivePhase.cmd.transcript}“</p>}
+                {effectivePhase.cmd.askShopping && <ShoppingAnswer speak={speak} />}
+                {effectivePhase.cmd.askTodos.map((q, i) => (
+                  <TodosAnswer key={`t${i}`} req={q} speak={speak} />
+                ))}
+                {effectivePhase.cmd.askCleaning.map((q, i) => (
+                  <CleaningAnswer key={`cl${i}`} req={q} speak={speak} />
+                ))}
+                {effectivePhase.cmd.askReminders.map((q, i) => (
+                  <RemindersAnswer key={`rm${i}`} req={q} speak={speak} />
+                ))}
+                {effectivePhase.cmd.askPets.map((q, i) => (
+                  <PetsAnswer key={`pt${i}`} req={q} speak={speak} />
+                ))}
+                {effectivePhase.cmd.askHealth.map((q, i) => (
+                  <HealthAnswer key={`hl${i}`} profile={healthProfile} req={q} speak={speak} />
+                ))}
+                {effectivePhase.cmd.askTimetable.map((q, i) => (
+                  <TimetableAnswer key={`s${i}`} req={q} speak={speak} />
+                ))}
+                {effectivePhase.cmd.askWeather.map((w, i) => (
+                  <WeatherAnswer key={`w${i}`} req={w} speak={speak} />
+                ))}
+                {effectivePhase.cmd.askEvents.map((ev, i) => (
+                  <EventsAnswer key={`e${i}`} req={ev} speak={speak} />
+                ))}
+                {effectivePhase.cmd.askHighscores && <HighscoresAnswer speak={speak} />}
+                {effectivePhase.cmd.askDepartures && <DeparturesAnswer speak={speak} />}
+                {effectivePhase.cmd.askRoute && <RouteAnswer query={effectivePhase.cmd.askRoute} speak={speak} />}
+              </div>
+            )}
+          </div>
+          {connected && (
+            <form
+              className="voice-type"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const text = typed.trim();
+                if (text && sendText?.(text)) setTyped('');
+              }}
+            >
+              <input
+                value={typed}
+                onChange={(e) => {
+                  setTyped(e.target.value);
+                  keepAlive.current();
+                }}
+                aria-label={t('voice.typeLabel')}
+                placeholder={t('voice.typePlaceholder')}
+              />
+              <button className={`btn${typed.trim() && sendText ? ' primary' : ''}`} disabled={!typed.trim() || !sendText}>
+                {t('voice.go')}
+              </button>
+            </form>
           )}
         </div>
       )}
@@ -916,12 +1026,13 @@ export function VoiceButton({
 
       {voiceKey && (
         <button
-          className={`voice-fab ${fabListening ? 'listening' : ''} ${effectivePhase.s === 'thinking' ? 'thinking' : ''} ${fabWakeQuiet ? 'wake-quiet' : ''}`}
-          {...(capabilities.wakeWord ? fabPress : { onClick: onFab })}
+          ref={fab}
+          className={`voice-fab ${micBusy ? 'listening' : fabWakeOn ? 'wake-on' : fabWakeQuiet ? 'wake-quiet' : ''}`}
+          {...(capabilities.wakeWord && !micBusy ? fabPress : { onClick: onFab })}
           aria-label={fabLabel}
           title={fabLabel}
         >
-          <MicIcon />
+          {micBusy ? <span className="voice-stop" aria-hidden /> : fabWakeOn ? <WakeWaveIcon /> : <MicIcon />}
         </button>
       )}
     </>

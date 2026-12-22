@@ -40,8 +40,8 @@ export const MonthView = memo(function MonthView({
   const bufStart = useMemo(() => addDays(first, -MONTH_BUF_WEEKS * 7), [first]);
   const dom = useMemo(() => dominantMonth(first, MONTH_VISIBLE_WEEKS), [first]);
   const [gridRef, size] = useSize<HTMLDivElement>();
-  const rowH = size.height > 0 ? size.height / MONTH_VISIBLE_WEEKS : 96;
-  const maxChips = Math.max(1, Math.floor((rowH - 34) / CHIP_H));
+  const rowH = size.height > 0 ? Math.max(45, size.height / MONTH_VISIBLE_WEEKS) : 96;
+  const maxChips = Math.max(1, Math.floor((rowH - 54) / CHIP_H));
   const dayPress = useLongPressCreate(onCreateEvent);
 
   useSnapScroll({
@@ -87,7 +87,7 @@ export const MonthView = memo(function MonthView({
                 const room = Math.max(1, maxChips - labels);
                 const shown = list.length > room ? list.slice(0, room - 1) : list;
                 const other = d.getFullYear() !== dom.year || d.getMonth() !== dom.month;
-                if (size.width && size.width < 760)
+                if ((size.width && size.width < 760) || rowH < 54 + CHIP_H)
                   return (
                     <button
                       key={dk}
@@ -123,17 +123,16 @@ export const MonthView = memo(function MonthView({
                     onPointerLeave={dayPress.onPointerLeave}
                     onContextMenu={dayPress.onContextMenu}
                   >
-                    <div className="month-dayhead">
-                      <button
-                        className="month-dn"
-                        onClick={() => {
-                          if (!dayPress.shouldIgnoreClick()) onOpen('day', d);
-                        }}
-                      >
-                        {d.getDate()}
-                      </button>
+                    <button
+                      className="month-dayhead"
+                      aria-label={t('calendar.dayList', { date: fmt(d, { dateStyle: 'full' }) })}
+                      onClick={() => {
+                        if (!dayPress.shouldIgnoreClick()) onDayList?.(d);
+                      }}
+                    >
+                      <span className="month-dn">{d.getDate()}</span>
                       {d.getDate() === 1 && <span className="month-first">{fmt(d, { month: 'short' })}</span>}
-                    </div>
+                    </button>
                     <div className="month-events">
                       {mk?.publicNames.length ? <div className="hol-label">{mk.publicNames.join(', ')}</div> : null}
                       {schoolLabel && <div className="hol-label school">{schoolLabel}</div>}
@@ -155,7 +154,7 @@ export const MonthView = memo(function MonthView({
                         );
                       })}
                       {list.length > shown.length && (
-                        <button className="more" onClick={() => onOpen('day', d)}>
+                        <button className="more" onClick={() => onDayList?.(d)}>
                           {t('calendar.moreEvents', { n: list.length - shown.length })}
                         </button>
                       )}

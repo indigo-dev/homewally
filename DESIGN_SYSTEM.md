@@ -166,6 +166,8 @@ Eine Ausnahme setzt voraus, dass die Auswertung vergangener Daten selbst die Ker
 
 **Einstellungen zeigen Abhängigkeiten schrittweise.** Allgemeines steht zuerst, danach folgen personenbezogene Einstellungen in Avatar-Tabs. Jede optionale Funktion beginnt mit ihrer Grundentscheidung. Unteroptionen erscheinen erst bei aktivierter Funktion und erfüllten Voraussetzungen. Das gilt auch für weitere Unterebenen. Ein fehlender Zugang wird dort erklärt, wo man ihn einrichten kann.
 
+Bei vielen Einstellungsbereichen mobil eine durchsuchbare Übersicht statt einer überlangen horizontalen Leiste anbieten. Der direkte Einstieg aus einer Wapp öffnet ihren Bereich ohne Umweg. Neue Bereiche beginnen oben; bei Rückkehr in die Übersicht bleiben Suche, Position und Fokus erhalten.
+
 Zurück oder Abbrechen führt zur vorherigen Auswahl, Position und zum auslösenden Element. Bei Änderungen bleibt der Kontext erhalten, soweit das bearbeitete Objekt noch existiert.
 
 ## 5. Raum, Zeit und Scrollen
@@ -176,6 +178,10 @@ Zurück oder Abbrechen führt zur vorherigen Auswahl, Position und zum auslösen
 2. Bei mehr Platz die Gliederung verbessern. Wenn es nützt, eine ergänzende Übersicht danebenstellen. Freie Fläche darf bleiben.
 3. Bei Enge ergänzende Inhalte verdichten, auf Abruf anbieten oder in eine Folgeansicht verschieben. Weder Text noch Touch-Ziele unter die lesbare Größe drücken. Kein Abschneiden wichtiger Informationen.
 4. Eine vollständige Woche ab 1180 px in sieben ausgerichteten Spalten zeigen. Bei Enge etwa einen Tagesstreifen mit Agenda verwenden. Eine willkürliche Aufteilung in vier und drei Tage vermeiden.
+
+**Dichte Raster.** Wo benachbarte Einträge nicht einzeln sicher zu treffen sind, führt ein gut erreichbares Ziel zur gleichwertigen Liste mit allen Einzelaktionen im selben Kontext. Beispielsweise öffnet der Tageskopf die Termine und Schulzugänge dieses Tages. Keine überlappenden Trefferflächen oder verfälschten Zeitspannen.
+
+**Lange Dialoge und Gesprächskarten.** Kopf mit Schließen und benötigte Hauptaktionen erreichbar halten. Den Inhalt dazwischen scrollen lassen. Auch mit Bildschirmtastatur und im flachen Querformat muss man die letzte Eingabe sehen, bestätigen oder abbrechen können.
 
 **Die Scrollrichtung folgt der Aufgabe.** Zeitlich geordnete Nachbarn wie Stunden, Tage oder Abholungen können horizontal durchblättert werden. Der aktuelle Zeitpunkt, die Richtung und weitere Inhalte müssen erkennbar sein. Pfeile oder antippbare Ziele ergänzen Wischen. Wo der Vergleich zählt, die Einträge gleichzeitig zeigen. Listen, Akten und Verläufe laufen meist vertikal. Pro Arbeitsfläche eine eindeutige Scrollrichtung, keine konkurrierenden verschachtelten Gesten. Eine frei bearbeitbare Pinnwand erhält einen eigenen klar begrenzten Raum.
 
@@ -223,6 +229,8 @@ Bei einer schwarzen Tonne mit gelbem Deckel bleiben Körper und Deckel getrennt.
 - **Touch und Zugänglichkeit.** Interaktive Ziele mindestens 44 × 44 CSS-Pixel groß anlegen. Aus Armeslänge lesbar gestalten. Für Wischen, Ziehen, Drehen und Skalieren eine einfache Alternative anbieten, etwa Pfeile, Zeitangabe oder Größenwahl. Tastaturfokus sichtbar halten, Bedienelemente zugänglich benennen. Keine wesentliche Funktion nur über Hover oder langes Drücken.
 - **Bewegung.** Direkte Manipulation reagiert sofort. Kurze weiche Übergänge von typischerweise 160–320 ms erklären Öffnen, Schließen und Umordnen. Große Objekte dürfen bewusster einrasten. Bei reduzierter Bewegung bleibt die Funktion vollständig erhalten. Auf günstigen Wand-Tablets ohne dauernde Effekte und unnötige Neuberechnungen arbeiten.
 - **Rückmeldung.** Änderungen direkt am betroffenen Element zeigen. Kurze Bestätigungen und Rückgängig-Aktionen erscheinen oben mittig als schwebendes Overlay ohne Layoutsprung. Ton, Haptik und Sprache berücksichtigen Einstellungen, Ruhezeiten und Diskretion. Folgenreiche Aktionen brauchen eine eindeutige Bestätigung oder einen sicheren Rückweg.
+- **Zustand erkennbar machen.** Bereitschaft, laufende Aktion, Pause und Fehler durch Symbol oder Text unterscheiden, nicht allein durch Farbe oder Bewegung. Animation darf eine Handlung hervorheben, aber keinen gemessenen Fortschritt, aktiven Dienst oder Erfolg vortäuschen.
+- **Gleichzeitige Meldungen.** Globale Hinweise gemeinsam anordnen, dringende zuerst. Bei Enge weitere Meldungen aufklappbar bündeln. Keine Aktion verdecken. Im Standby nur zulässige Hinweise zeigen; verdeckte Meldungen nicht als gelesen behandeln oder beim Aufwecken erneut vertonen.
 - **Leer, wenige, viele.** Bei fehlenden Daten ein zentriertes Symbol, kurzer Titel und nächster Schritt. Keine doppelte Hinzufügen-Aktion. Bei wenigen Einträgen Ruhe bewahren, bei vielen gruppieren und den Arbeitsbereich begrenzen. Eine leere Auswahl von einem leeren Datenbestand unterscheiden.
 - **Laden, offline, Fehler.** Platz stabil halten, vorhandene Daten mit Zeitstand sichtbar lassen, wenn zulässig. Fehlende Berechtigungen und Fehler mit konkretem Ausweg erklären. Entwürfe erhalten und Eingabefehler am Feld zeigen.
 - **Vollbild.** Spiele, Standby oder Karten dürfen den Rahmen bewusst ausblenden. Der Rückweg bleibt leicht auffindbar und stellt den vorherigen Kontext wieder her.
@@ -309,6 +317,8 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 
 **Abnahme einer neuen oder geänderten Oberfläche**
 
+Prüftiefe nach Risiko wählen: Bei lokalen Änderungen die betroffenen Abläufe und Grenzfälle prüfen, bei gemeinsamen Komponenten auch deren Nutzer. Die verbindlichen Prüfungen aus [AGENTS.md](AGENTS.md) bleiben bestehen.
+
 - [ ] Der erste Blick beantwortet die Hauptfrage. Auf dem typischen Wand-Tablet sind Kern und Hauptaktion ohne Seitenscrollen erreichbar. Zusätzliche Inhalte helfen nachweisbar bei der Aufgabe.
 - [ ] Rahmen, Personenbezug, erste aktive Funktion, direkter Einstieg und Rückweg funktionieren. Privates bleibt auch auf gemeinsam genutzten Flächen geschützt.
 - [ ] Die Wapp behält ihren Charakter. Gesten haben Alternativen. Fokus, Touch-Ziele, Rückmeldungen und reduzierte Bewegung sind geprüft.
@@ -318,6 +328,8 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 - [ ] Bei Änderungen am mobilen Rahmen die [Mobile Design Patterns](#mobile-design-patterns) bei 360, 390 und 430 px Breite prüfen. Automatisierte Screenshot-Vergleiche mit freigegebenen App-Aufnahmen je Stil und Modus absichern. Der Original-Screenshot dient als Strukturvorlage. Die To-do-Liste im Bild ist keine Pixelvorlage für die Pinnwand.
 - [ ] Im Mobiltest mit zwei und zwanzig aktiven Wapps prüfen, dass alle vier bzw. fünf Navigationsziele sichtbar bleiben. Personenmenü geschlossen und geöffnet, „Alle“, Einzel- und Mehrfachauswahl, Haushaltsansicht ohne Filter, beide Plus-Aktionen und den Rückweg aus der Wapp-Auswahl prüfen.
 - [ ] Leerzustand, wenige und viele Einträge, Filter ohne Treffer, Laden, Fehler und Offline-Verhalten sind für die relevanten Ansichten geprüft.
+- [ ] Innenflächen separat prüfen: lange Namen, Titel, Listen, Widget-Inhalte und Dialoge bis zum letzten Eintrag. Auch bei störungsfreiem Seitenlayout dürfen keine wichtigen Inhalte abgeschnitten sein. Aktionen tatsächlich auslösen, nicht nur ihre Größe messen.
+- [ ] Bei zustandsabhängigen Abläufen Doppeltipp, Abbruch mit Entwurf, Personenwechsel, konkurrierende Meldungen und Rückkehr nach Standby prüfen. Ergebnis und gespeicherten Zustand vergleichen. Browser, Simulation und physische Geräteabnahme getrennt ausweisen.
 - [ ] Alle acht Stile in beiden Modi prüfen. Mehrere Personen, Kategorien, ein zweifarbiges Objekt und einen auffälligen Status kombinieren, soweit fachlich passend. A und B, Lesekontrast und Verständlichkeit ohne Farbe kontrollieren.
 - [ ] Betroffene Widgets, Kalenderbezüge, Einstellungen und Plattformen mitprüfen. Technische Abnahme gemäß [AGENTS.md](AGENTS.md) durchführen.
 

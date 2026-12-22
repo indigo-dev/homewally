@@ -79,6 +79,10 @@ describe('live voice adapters', () => {
     await event(tool);
     await event(tool);
     expect(c.run).toHaveBeenCalledTimes(1);
+    socket.readyState = 3;
+    post('not delivered');
+    expect(c.error).toHaveBeenCalledOnce();
+    expect(c.userInput).toHaveBeenCalledOnce();
     c.ctrl.abort();
     await event(tool);
     expect(c.run).toHaveBeenCalledTimes(1);
@@ -126,6 +130,10 @@ describe('live voice adapters', () => {
     expect(c.run).toHaveBeenCalledWith('recipes', {});
     expect(dc.send.mock.calls.map(([x]) => JSON.parse(x).item?.type)).toContain('function_call_output');
     expect(JSON.parse(dc.send.mock.lastCall![0])).toEqual({ type: 'response.create' });
+    dc.readyState = 'closed';
+    post('not delivered');
+    expect(c.error).toHaveBeenCalledOnce();
+    expect(c.userInput).toHaveBeenCalledOnce();
     c.ctrl.abort();
     expect(pc.close).toHaveBeenCalledOnce();
     expect(stop).toHaveBeenCalledOnce();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
@@ -53,6 +53,7 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
   const entityById = useMemo(() => new Map(state.entities.map((e) => [e.id, e])), [state.entities]);
 
   const topId = due[0]?.id;
+  const [expandedId, setExpandedId] = useState<string>();
   useEffect(() => {
     if (!topId || quiet) return;
     if (sound.enabled && sound.reminderSound) playSound('reminder', { now });
@@ -63,7 +64,12 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
   if (due.length === 0) return null;
 
   return (
-    <div className="reminder-stack" role="region" aria-label={t('titles.reminders')}>
+    <div className="life-reminders" role="region" aria-label={t('titles.reminders')}>
+      {expandedId !== topId && (
+        <button type="button" className="reminder-expand" onClick={() => setExpandedId(topId)}>
+          {t('reminders.expandDue')} ({due.length})
+        </button>
+      )}
       {due.slice(0, 1).map((item) => {
         const next = nextReminderNudge(item, now, settings.nudgeHour);
         const entity = entityById.get(item.entityId);

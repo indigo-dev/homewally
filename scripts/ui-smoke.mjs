@@ -415,9 +415,19 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.dash-toolbar .primary');
     `);
   }
+  if (!cfg.mobile && mod === 'calendar') {
+    await evaluate(`
+      await click('.tg-dayhead.today');
+      const date = find('.cal-day-list .agenda-date');
+      if (date.offsetHeight < 44 || date.offsetWidth < 44) throw new Error('Small day-list date target');
+      await click('.cal-day-list > button:last-child');
+      if (!document.querySelector('.timegrid.days-7')) throw new Error('Day list lost the week view');
+    `);
+  }
   if (cfg.mobile && mod === 'calendar') {
     await evaluate(`
       const week = find('.cal-week-days');
+      if (find('.cal-week .agenda-date').offsetHeight < 44) throw new Error('Small agenda date target');
       if (week.children.length !== 7 || week.scrollWidth > week.clientWidth) throw new Error('Incomplete calendar week');
       const today = find('.cal-week-days [aria-current=date]');
       await click('.cal-week-days button:last-child');
@@ -652,6 +662,8 @@ async function main() {
           })),
         },
         onboarding: { done: true },
+        frame: { clockFace: 'd-light', screensaverMin: 2 },
+        games: { enabled: true },
         module: 'dashboard',
         shopping: {
           list: [
@@ -860,6 +872,36 @@ async function main() {
         if (settingsAudit.smallNav.length > 0) {
           failures.push(`[${cfg.name}/settings] Settings nav targets < 44px: ${JSON.stringify(settingsAudit.smallNav.slice(0, 3))}`);
         }
+      }
+      if (cfg.name === 'tablet-wally-light') {
+        await evalJs(
+          cdp,
+          sessionId,
+          `(async () => {
+          const click = async selector => {
+            for (let i = 0; i < 80; i++) {
+              const button = document.querySelector(selector);
+              if (button) { button.click(); return; }
+              await new Promise(resolve => setTimeout(resolve, 50));
+            }
+            throw new Error('Missing ' + selector);
+          };
+          await click('.module-btn[data-module="games"]');
+          await click('.game-card-mines');
+          await click('.game-start-btn');
+          await click('.mines-cell');
+          const now = Date.now;
+          try {
+            Date.now = () => now() + 245000;
+            document.dispatchEvent(new Event('visibilitychange'));
+            await click('.pf-mode-screensaver');
+            await click('.round-pause .primary');
+            if (!document.querySelector('.mines-cell.open')) throw new Error('Idle reset lost the active round');
+          } finally {
+            Date.now = now;
+          }
+        })()`,
+        );
       }
     }
 

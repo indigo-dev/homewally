@@ -39,6 +39,15 @@ npm.cmd audit --omit=dev
 - [ ] **Öffentliche Demo:** `/demo/` bleibt flüchtig, lädt Beispielfamilie und blendet Familienverbindung vollständig aus.
 - [ ] **Kernmodule:** Kalender (ICS-Import, lokale Termine inkl. Serien/Ausnahmen/Zeitzonen, Geburtstage), Wapps (Store, Wetter, Abfahrten, Essensplan, Schule, Ausgaben), vollständiger JSON-Export/-Import und Werksreset.
 
+### Physisches Android-Gerät
+
+Betroffene Abläufe am installierten Paket mit Testdaten prüfen. Gerät, Android-Version, Build und Ergebnis festhalten. Browser- und Emulatorbefunde getrennt ausweisen; fehlende Geräteprüfung als offen markieren.
+
+- [ ] **Wand-Tablet:** Aus Armeslänge lesen und bedienen, einschließlich Gestenrändern und Drehung. Dashboard-Seite wechseln, Medikamentenfach öffnen und ohne Buchung zur selben Seite zurückkehren.
+- [ ] **Navigation:** System-Zurück schließt jeweils nur die oberste Ebene. Mit Bildschirmtastatur letzte Eingabe bearbeiten, bestätigen und abbrechen. Bei Launcher-Änderungen Home, App-Start und Rückkehr prüfen.
+- [ ] **Standby:** Spielrunde über Bildschirmschoner und automatische Rückkehrfrist hinaus liegen lassen. Aufwecken erhält die Pause. Gleichzeitige Erinnerungen bleiben diskret und nach dem Aufwecken erreichbar. Energiesparen und physisches Aufwecken separat prüfen.
+- [ ] **Sprache:** Mikrofon verweigern und erlauben, Textmodus, Aktivierungswort, Ruhezeit und Wechsel zum Gespräch prüfen. System-Zurück beendet das Gespräch ohne Modulwechsel; danach Mikrofonfreigabe und Rückkehr zum erlaubten Bereitschaftszustand kontrollieren.
+
 ### Mit eigenem Firebase-Spark-Projekt (Selbstbedienungs-Abnahme)
 - [ ] Eine **zweite Person** richtet ein leeres Spark-Projekt allein nach [`docs/BACKENDS.md`](BACKENDS.md) mit `npm run backend:setup -- --cloud-plan` → `--cloud-apply --config-out homewally-web-config.json` ein.
 - [ ] Erstes Admin-Gerät mit `--cloud-admin` freigeben; zweites Gerät per QR (Kamera & PNG) koppeln, Prüfwert vergleichen, Rolle **Nur lesen** → **Bearbeiten** wechseln, Zugriff entziehen.

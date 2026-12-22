@@ -66,7 +66,7 @@ function spokenReminder(e: CalEvent, minsLeft: number, memberNames: string[], to
  * Watches upcoming timed calendar events (subscribed + local) and displays a calm visual banner,
  * optional chime, and optional spoken announcement. Mounted globally so it also works over the photo frame.
  */
-export function EventReminders({ onOpenEvent }: { onOpenEvent?: (e: CalEvent) => void } = {}) {
+export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?: (e: CalEvent) => void; covered?: boolean } = {}) {
   const sound = useSoundSettings();
   const { members, calendars, settings, memberById } = useStore();
   const now = useMinute();
@@ -78,6 +78,9 @@ export function EventReminders({ onOpenEvent }: { onOpenEvent?: (e: CalEvent) =>
   const { events } = useEvents(range, members, calendars, proxyOf(settings), 0);
   const seenRef = useRef<Set<string> | null>(null);
   const [active, setActive] = useState<CalEvent[]>([]);
+  const speechTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(speechTimer.current), [covered, sound.reminderSpeak, sound.remindersEnabled]);
 
   useEffect(() => {
     if (!sound.remindersEnabled) {
@@ -91,7 +94,6 @@ export function EventReminders({ onOpenEvent }: { onOpenEvent?: (e: CalEvent) =>
     if (due.length === 0) return;
 
     due.forEach((e) => seen.add(e.key));
-    writeSeen(seen);
 
     setActive((cur) => {
       const existing = new Set(cur.map((x) => x.key));
@@ -102,24 +104,26 @@ export function EventReminders({ onOpenEvent }: { onOpenEvent?: (e: CalEvent) =>
     const playedChime = sound.enabled && sound.reminderSound && !quiet;
     if (playedChime) playSound('reminder', { now });
 
-    if (sound.reminderSpeak && !quiet) {
+    if (sound.reminderSpeak && !quiet && !covered) {
       const lines = due.map((e) => {
         const minsLeft = Math.round((e.start.getTime() - now.getTime()) / 60_000);
         const names = e.memberIds.map((id) => memberById.get(id)?.name).filter((n): n is string => !!n);
         return spokenReminder(e, minsLeft, names, members.length);
       });
       const text = lines.join(' ');
-      if (playedChime) window.setTimeout(() => void speak(text), 480);
+      window.clearTimeout(speechTimer.current);
+      if (playedChime) speechTimer.current = window.setTimeout(() => void speak(text), 480);
       else void speak(text);
     }
-  }, [events, now, sound, memberById, members.length]);
+  }, [events, now, sound, memberById, members.length, covered]);
 
   // auto-dismiss banners after 2 minutes so the wall display stays clean
   useEffect(() => {
-    if (active.length === 0) return;
+    if (active.length === 0 || covered) return;
+    if (seenRef.current) writeSeen(seenRef.current);
     const timer = window.setTimeout(() => setActive([]), AUTO_DISMISS_MS);
     return () => window.clearTimeout(timer);
-  }, [active]);
+  }, [active, covered]);
 
   if (active.length === 0) return null;
 
@@ -131,7 +135,7 @@ export function EventReminders({ onOpenEvent }: { onOpenEvent?: (e: CalEvent) =>
   };
 
   return (
-    <div className="reminder-stack" role="region" aria-live="polite" aria-label={t('reminders.region')}>
+    <div className="event-reminders" role="region" aria-live="polite" aria-label={t('reminders.region')}>
       {active.map((e) => {
         const ms = e.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => !!m);
         const minsLeft = Math.round((e.start.getTime() - now.getTime()) / 60_000);

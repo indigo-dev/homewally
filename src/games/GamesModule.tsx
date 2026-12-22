@@ -59,7 +59,7 @@ const ActiveGameSlot = memo(function ActiveGameSlot({ id, player, board }: { id:
   const Comp = GAMES[id];
   return <Comp player={player} initialBoard={board} />;
 });
-type Navigation = { leave: (next: () => void) => void; back: () => void };
+export type GameNavigation = { leave: (next: () => void) => void; back: () => void; pauseRound?: () => void };
 type Tab = 'games' | 'records';
 export function GamesModule({
   onOpenSettings,
@@ -67,7 +67,7 @@ export function GamesModule({
   interrupted = false,
 }: {
   onOpenSettings?: () => void;
-  navigation?: RefObject<Navigation | null>;
+  navigation?: RefObject<GameNavigation | null>;
   interrupted?: boolean;
 }) {
   useMinute();
@@ -154,7 +154,7 @@ export function GamesModule({
       else if (paused) guard(leave);
       else pause();
     };
-    if (navigationRef) navigationRef.current = { back, leave: guard };
+    if (navigationRef) navigationRef.current = { back, leave: guard, pauseRound: playing ? pause : undefined };
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || document.querySelector('dialog[open]')) return;
       e.preventDefault();

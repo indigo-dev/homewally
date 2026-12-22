@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Alle 28 Einzelbereiche umgesetzt** · [Nachprüfung Einstellungen](#nachprüfung-einstellungen) · Als Nächstes: bereichsübergreifende Konsistenz und Geräteabnahme · Lokal auf `main` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Alle 28 Einzelbereiche umgesetzt** · [Zusatzreview Sprachbutton und Sprachbox](#zusatzreview-sprachbutton-und-sprachbox) · [Konsistenzprüfung K1–K5](#bereichsübergreifende-konsistenzprüfung) · Geräteabnahme offen · Lokal auf `main` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -68,8 +68,38 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 - [x] **27 · [Einstellungen](#nachprüfung-einstellungen).** A und ES1–ES6 umgesetzt und im Browser nachgeprüft.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
-- [ ] **Konsistenzprüfung.** Gemeinsame Navigation, Rückwege, Dialoge und Widgets über Bereichsgrenzen hinweg vergleichen. Offene Nachprüfungen der einzelnen Reviews einschließlich Standby berücksichtigen.
+- [x] **Konsistenzprüfung.** Gemeinsame Navigation, Rückwege, Dialoge und Widgets bereichsübergreifend verglichen. [K1–K5](#nachprüfung-k1k5) freigegeben, umgesetzt und lokal nachgeprüft.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
+
+### Bereichsübergreifende Konsistenzprüfung
+
+**Ausgangsbefund und Entwürfe.** Lokal mit synthetischen Daten: 24 Module × fünf Größen (1280×800, 1024×768, 740×360, 390×844, 360×740) und 24 × zwei Größen × acht Stile × zwei Modi (hell DE, dunkel EN). In allen 888 Messungen genau ein Kopf und ein Einstellungszugang, keine Seitenüberbreite über 2 px. Einstellungen auf Tablet und Telefon geöffnet und zur jeweiligen Wapp zurückgekehrt. Mit genau 2 und 20 aktiven Modulen jeweils letzten Eintrag und Rückweg zum Dashboard geprüft. Keine vollständige Prüfung aller Unteransichten oder externer Wapps.
+
+**Standby:** [Ohne Auswahl](docs/design/consistency/leer.png) keine Fotos im Widget, nach Auswahl [zwei Testbilder](docs/design/consistency/fotos.png) in fünf Widget-Instanzen. Reihenfolge geändert, [Diashow](docs/design/consistency/standby.png) geöffnet, mit Escape zurück, Auswahl entfernt: wieder keine Bilder. Android, Energiesparen und Aufwecken am Gerät bleiben offen.
+
+| Priorität | Beobachtung und Risiko | Empfehlung zur Freigabe |
+| --- | --- | --- |
+| K1 · hoch | Minenfeld, Bildschirmschoner nach 2 Minuten, 245 Sekunden inaktiv: Bei Standardrückkehr nach 3 Minuten landet man [ohne Runde auf dem Dashboard](docs/design/consistency/idle3.png). Der automatische Wechsel umgeht den Spielschutz. | Nur für laufende und pausierte Runden den automatischen Wechsel aussetzen. [Pause erhalten](docs/design/consistency/idle0.png) wie im Kontrolllauf ohne Rückkehrtimer. Kein automatisches Weiterspielen. Spielzeitlimit, Personenfilter und reguläre Rückkehr außerhalb der Runde separat prüfen. |
+| K2 · hoch | [Zwei Termine verdecken die Frist](docs/design/consistency/overlap.png). Beide Bannergruppen starten bei 14 px. Im [Vollbild](docs/design/consistency/hidden.png) sind selbst neue Termine nicht erreichbar, können aber bereits als gesehen gelten und nach zwei Minuten verschwinden. | Ein gemeinsamer, höhenbegrenzter Stapel, Termine zuerst. [A: Frist direkt bedienbar](docs/design/consistency/stackA.png), [B: aufklappbar](docs/design/consistency/stackB.png). A bei Platz, B bei Platzmangel. Im Standby neutralen Hinweis ohne Namen und Titel zeigen, Details erst nach Aufwecken; verdeckte Meldungen nicht still verwerfen, Ton nicht doppelt auslösen. |
+| K3 · mittel | Bei 740×360 und zwei Personen ist der [Stundenplan](docs/design/consistency/timetable.png) innen 70 px zu breit. | [Pläne untereinander](docs/design/consistency/timetableA.png), sobald zwei nicht mehr passen. Mehr vertikales Scrollen, dafür lesbare Wochentage. |
+| K4 · mittel | Bei 360 px werden [Timer](docs/design/consistency/timer.png) und [englischer Putzplan](docs/design/consistency/cleaning.png) gekürzt. | [Dekoratives Symbol ausblenden](docs/design/consistency/timerA.png) und [kurzen englischen Titel](docs/design/consistency/cleaningA.png) verwenden. Verlauf, Minuten und Personenwahl behalten. |
+| K5 · mittel | [Agenda-Datum](docs/design/consistency/calendar.png) 38 px hoch, einzelne Ganztagstermine nur 20–21 px. Auch „Mehr“, Schul- und Zeitblöcke sind interaktiv. | [Agenda auf 44 px](docs/design/consistency/calendarA.png). Für dichte Raster eine Tagesliste mit großen Einzelzielen erreichbar machen, keine überlappenden Trefferflächen und keine verfälschten Zeitspannen. |
+
+**Abgrenzung:** Die 10 px am Dashboard gehören zum Seitenhinweis. Einkauf: 30-px-Minus und 40-px-Umschalter dokumentiert, Arbeitsfläche einschließlich „Liste / Vorrat“ bleibt unverändert. Die A/B-Bilder sind lokale Vorschauen, keine Nachweise einer Umsetzung.
+
+### Nachprüfung K1–K5
+
+**Freigabe und Umsetzung am 22. Dezember 2026.** Größen- und Stilmatrix wiederholt: keine abgeschnittenen Titel mehr in den geprüften Startansichten, keine zusätzliche Überbreite außer dem vorgesehenen Dashboard-Seitenhinweis.
+
+| Punkt | Ergebnis im lokalen Browser |
+| --- | --- |
+| K1 | Mit 0 und 3 Minuten Rückkehrzeit nach 245 Sekunden Inaktivität [pausierte Runde](docs/design/consistency/after-idle3.png) vorgefunden. Nach bewusstem Fortsetzen waren die geöffneten Felder erhalten. Nach Rundenende wieder regulärer Dashboard-Wechsel. Spielzeitbegrenzung bleibt unabhängig. |
+| K2 | [Kompakt](docs/design/consistency/after-stackB.png) und [aufgeklappt](docs/design/consistency/after-stackA.png): Zwei Termine und die Frist liegen getrennt und sind einzeln bedienbar. Im [Vollbild](docs/design/consistency/after-hidden.png) nur neutraler Hinweis für diese Meldungen. Ein dort neu eingetroffener Termin war [nach 125 Sekunden und Aufwecken](docs/design/consistency/after-awake.png) weiterhin vorhanden. Keine neue Ansage persönlicher Termindetails im Standby. |
+| K3 | [Zwei Stundenpläne bei 740 × 360](docs/design/consistency/after-timetable.png) umbrechend statt 70 px Überbreite. |
+| K4 | [Timer mit 85 Minuten](docs/design/consistency/after-timer.png) und [Cleaning](docs/design/consistency/after-cleaning.png) bei 360 px vollständig lesbar. |
+| K5 | [Agenda](docs/design/consistency/after-calendar.png) mit 44 px hohem Datum. Tageskopf und „Mehr“ öffnen die [Tagesliste](docs/design/consistency/after-list.png), dort Datum für die Zeitansicht, Termine und direkte Schulzugänge. Monatszugriff bei 1280, 740 und 360 px mit mindestens 44 × 44 px gemessen. Kleine Rastereinträge bleiben als Direktzugriff erhalten, ohne die Zeitdarstellung zu vergrößern. |
+
+Der UI-Smoke prüft zusätzlich Rundenerhalt, Rückkehr zur Kalenderwoche und Zielgrößen der Agenda. **Offen:** physisches Android-Wand-Tablet einschließlich System-Zurück, Launcher, Energiesparen, Aufwecken und Lesbarkeit. Die Browser-Simulation ersetzt diese Abnahme nicht.
 
 ### Voranalyse der letzten acht Bereiche
 
@@ -1545,3 +1575,35 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 **ES5–ES6 · Eingaben und Daten.** [Verwerfen](docs/design/settings/afterDiscard.png) nach Anbieterwechsel und „Fertig“ abgebrochen, der Testentwurf blieb erhalten. Über Escape bewusst verworfen. Keine Übermittlung an einen Anbieter. [Sicherung](docs/design/settings/afterbackup.png): ungültige Datei abgewiesen, Zurücksetzen abgebrochen, anschließend mit synthetischen Daten und simuliertem Dateidialog exportiert. Beim Einspielen einer geänderten Kopie einen Speicherfehler ausgelöst. Die Fehlermeldung erschien, der bisherige Name blieb gespeichert.
 
 **Offen:** Android-System-Zurück und Bildschirmtastatur am Gerät, externe Wapps mit eigenen Einstellungen sowie die abschließende bereichsübergreifende Prüfung. Keine persönlichen Sicherungen oder echten Zugangsdaten verwendet.
+
+## Zusatzreview Sprachbutton und Sprachbox
+
+**22. Dezember 2026 · Variante A und S1–S5 freigegeben, umgesetzt und [lokal nachgeprüft](#nachprüfung-sprachbutton-und-sprachbox).** Globales Bedienelement, keine zusätzliche Wapp. [Sprachbutton](src/voice/VoiceButton.tsx) · [Layout](src/voice/voice.css) · [Android-Rückweg](src/App.tsx). Lokaler Browser mit simuliertem Android-Wortdienst und Gespräch, ohne Mikrofonzugriff, echte Schlüssel oder externe Verbindungen.
+
+**Ist-Zustand.** Der runde Button bleibt mit 54 px mobil bzw. 60 px am Tablet gut erreichbar. Die helle Karte lässt den Kontext sichtbar. Allerdings sieht das Mikrofon bei manueller Aktivierung, lokalem Warten auf „OK Wally“ und laufendem Gespräch fast gleich aus. Gerade am gemeinsam genutzten Wandgerät lässt sich so kaum erkennen, ob ein Gespräch läuft oder nur das Aktivierungswort erkannt werden kann.
+
+![Manuell, Aktivierungswort und Gespräch beenden](docs/design/voice/symbole.png)
+
+**Ausdrücklicher Wunsch:** Das frühere Fünf-Balken-Symbol aus dem Stand vor `1ef9606` wiederverwenden, einschließlich der sanft zeitversetzten Bewegung. [Ist](docs/design/voice/idle.png) · [Waveform-Entwurf](docs/design/voice/wave.png). Die Bewegung signalisiert Bereitschaft, keinen gemessenen Audiopegel.
+
+![Von links: Ist, A und B](docs/design/voice/vergleich.png)
+
+**Empfehlung A – schwebende Gesprächskarte.** [Telefon](docs/design/voice/draftA.png) · [Tablet](docs/design/voice/draftTablet.png). Status und Schließen bleiben oben, nur der Inhalt scrollt, Eingabe und Senden bleiben unten. Das Stoppsymbol sitzt genau dort, wo man gestartet hat. **B – [unteres Blatt](docs/design/voice/draftB.png)** bietet größere Schrift, verdeckt aber die mobile Navigation und verschiebt den Gesprächsabbruch. Die Bilder sind Entwürfe, keine Funktionsnachweise.
+
+| Punkt | Befund und Gegenmaßnahme |
+| --- | --- |
+| S1 · Status | [Heute](docs/design/voice/before.png) bleibt selbst bei „Wally spricht“ das Mikrofon sichtbar. Manuell: Mikrofon. Android mit erfolgreich gestartetem Aktivierungswort: alte Waveform. Ruhezeit: pausiert kennzeichnen. Verbindungsaufbau und Gespräch: Stopp. Keine laufende Welle bei Fehler, Worttest oder pausiertem Dienst. Bewegung bei reduzierter Bewegung abschalten. |
+| S2 · hoch · Gespräch beenden | Simuliertes Android-Zurück aus dem Kalender öffnete das Dashboard, die Karte blieb offen und das Sitzungssignal war nicht abgebrochen. Zuerst die Sprachsitzung beenden, erst beim nächsten Zurück navigieren. Escape, Schließen und Stopptaste über denselben Abbruch führen; Fokus zurückgeben. |
+| S3 · Bedienung | Schließen misst 34 × 34 px. Nach Scrollen lag die Oberkante bei [740 × 360](docs/design/voice/long740.png) bei −112 px, bei [360 × 420](docs/design/voice/long360.png) bei −188 px. [Tablet](docs/design/voice/long1280.png) bietet mehr Platz. Fixer Kopf mit mindestens 44 × 44 px Schließen, scrollbarer Inhalt, lange Wörter umbrechen (Stresstest: 1240 px innere Überbreite). |
+| S4 · Text und Fehler | [Ohne Mikrofon](docs/design/voice/typing.png) bleibt Text möglich, aber das Beispiel wird abgeschnitten. Nach Verbindungsabbruch erschienen [zwei Fehler und zwei Einstellungswege](docs/design/voice/error.png). Kurze Eingabehilfe, „Senden“, Textmodus klar benennen. Nur den aktuellen Fehler mit passender Aktion zeigen. „Nochmal sprechen“ darf nicht als erfolgreicher Neustart des Wortdienstes erscheinen. |
+| S5 · hoch · Entwurf | Nach 30 Sekunden ohne Aktivität leert `close()` auch ungesendeten Text. Mikrofon und Verbindung trotzdem pünktlich schließen, ungesendeten Entwurf nur flüchtig für den Wiedereinstieg halten. Bei bewusstem Schließen oder Hintergrundwechsel verwerfen. Nie automatisch senden oder einen Entwurf löschen, bevor der Sender bereit ist. |
+
+### Nachprüfung Sprachbutton und Sprachbox
+
+**S1 · Bereitschaft und Gespräch.** [Fünf Balken](docs/design/voice/after-idle.png) nach erfolgreichem Android-Startaufruf, bei reduzierter Bewegung statisch. [Ruhezeit](docs/design/voice/after-quiet.png) mit Pausenzeichen, verspätetes Aktivierungsereignis ignoriert. Bei [Startfehler](docs/design/voice/after-failed.png) keine Welle und kein versehentlicher Gesprächsstart beim Loslassen nach langem Druck. Die Anzeige ist eine Dienstbestätigung, kein Audiopegel.
+
+**S2–S3 · Gesprächskarte A.** [Antwort](docs/design/voice/after-speaking.png) · [Tablet](docs/design/voice/after-long1280.png) · [Querformat](docs/design/voice/after-long740.png) · [geringe Höhe](docs/design/voice/after-long360.png). Simuliertes Android-Zurück beendete die Sitzung, erhielt den Kalender und gab den Fokus an den Sprachbutton zurück. Schließen nach Scrollen 44 × 44 px und im sichtbaren Bereich. Langes Testwort ohne horizontale Überbreite. 48 Kombinationen aus acht Stilen, hell DE/dunkel EN und drei Größen (360 × 740, 740 × 360, 1280 × 800) mit simulierter Antwort ohne Überlauf oder zu kleine Sprachziele.
+
+**S4–S5 · Eingabe.** [Textmodus](docs/design/voice/after-typing.png) und [Verbindungsfehler](docs/design/voice/after-error.png) getrennt. Bis zur Sendebereitschaft bleibt „Senden“ gesperrt. Nach 30 Sekunden Inaktivität wurde die Verbindung abgebrochen; beim manuellen Neustart war der Entwurf ohne automatischen Versand vorhanden. Ablauf nach zwei Minuten, bewusstes Schließen, Seitenwechsel in den Hintergrund und Aktivierung per Wort verwarfen ihn. Adaptertests prüfen geschlossene Sendekanäle für beide Anbieter.
+
+**Offen:** Echte Android-Aufnahmefreigabe, Worterkennung, Audiowechsel, System-Zurück, Bildschirmtastatur und Live-Anbieter. Die lokale Simulation ersetzt diese Abnahme nicht.

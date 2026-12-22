@@ -1,6 +1,6 @@
 # HomeWally · Plattformarchitektur
 
-Stand 21.12.2026 · [Roadmap](roadmap.md) · [Backend](backend.md) · [Familienabgleich](family-sync.md) · [Integrationen](integrations.md)
+Stand 22.12.2026 · [Roadmap](roadmap.md) · [Backend](backend.md) · [Familienabgleich](family-sync.md) · [Integrationen](integrations.md)
 
 | Plattform | Stand | Besonderheiten |
 |---|---|---|
@@ -12,6 +12,13 @@ Stand 21.12.2026 · [Roadmap](roadmap.md) · [Backend](backend.md) · [Familiena
 ## Gemeinsamer Kern
 
 src/native/platform.ts ermittelt den Host und bietet Fähigkeiten pro Funktion. Neue Integrationen erst nach Implementierung im Host aktivieren. src/native/http.ts kapselt Capacitor-Anfragen und src/native/files.ts die Dateiauswahl und den Export. Lokale App-Pakete benötigen keine Service-Worker-Registrierung. Die PWA behält ihre eigene Cache-Versionierung. Die Android-Signatur und App-ID bleiben unverändert.
+
+## Rücknavigation und Unterbrechungen
+
+- **Ein Zurück, eine Ebene.** Android-System-Zurück und Escape zuerst von der obersten aktiven Ebene behandeln lassen. Dieselbe Abbruchlogik wie beim sichtbaren Schließen verwenden, einschließlich Entwurfsschutz und Fokusrückgabe. Kein gleichzeitiger Modulwechsel im Hintergrund. Beispiel: Das erste Zurück beendet das Sprachgespräch, der Kalender bleibt offen.
+- **Unterbrechung ist kein Abschluss.** Für laufende Vorgänge festlegen, was bei Inaktivität, Bildschirmschoner, Energiesparen, Hintergrundwechsel und Wiederöffnung pausiert, weiterläuft oder endet. Automatische Dashboard-Rückkehr darf Schutzmechanismen nicht umgehen. Eine Spielrunde bleibt pausiert, ein Countdown folgt seiner Endzeit, eine beendete Sprachsitzung startet nicht von selbst neu.
+- **Wiederaufnahme.** Vor der Anzeige Zeit, Person und aktuelle Freigaben erneut prüfen. Überfällige Aktionen nicht doppelt buchen oder melden. Lokale Sitzung, gespeichertes Ergebnis und synchronisierbare Daten getrennt halten.
+- **Nachweis.** Eine simulierte Brücke prüft die Reaktion der Oberfläche, nicht die Android-Ereignisfolge, Berechtigungen oder Hardware. Gerätespezifische Prüfungen gemäß [Freigabe-Checkliste](../docs/RELEASE_CHECKLIST.md#physisches-android-gerät) separat dokumentieren.
 
 ## Familienabgleich
 

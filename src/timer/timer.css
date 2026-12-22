@@ -504,6 +504,14 @@
     align-items: center;
     gap: 7px;
   }
+  @media (max-width: 400px) {
+    .tm-history-trigger > span[aria-hidden] {
+      display: none;
+    }
+    .tm-history-trigger .tm-badge {
+      padding-inline: 6px;
+    }
+  }
   .tm-split {
     width: 100%;
     max-width: 1180px;

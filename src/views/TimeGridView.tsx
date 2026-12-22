@@ -311,7 +311,6 @@ export const TimeGridView = memo(function TimeGridView({
   now,
   events,
   onEvent,
-  onOpen,
   marks,
   days,
   jumpNonce = 0,
@@ -841,6 +840,12 @@ export const TimeGridView = memo(function TimeGridView({
     [dayBuckets, pxPerMin, colWidth],
   );
 
+  const showDay = ({ d, schoolBands }: (typeof dayBuckets)[number]) =>
+    onDayList?.(
+      d,
+      schoolBands.map(({ member }) => member.id),
+    );
+
   return (
     <div className={`timegrid days-${days}`} ref={rootRef}>
       <div
@@ -858,12 +863,14 @@ export const TimeGridView = memo(function TimeGridView({
           <div className="tg-sticky-top" ref={stickyRef}>
             <div className="tg-head">
               <div className="tg-gutter" />
-              {dayColumns.map(({ d, iso, dk, mk, isToday }) => {
+              {dayColumns.map((column) => {
+                const { d, iso, dk, mk, isToday } = column;
                 const label = [...(mk?.publicNames ?? []), ...(mk?.schoolNames ?? [])].join(' · ');
                 return (
                   <button
                     key={iso}
                     className={`tg-dayhead ${isToday ? 'today' : ''} ${markClass(mk)}`}
+                    title={t('calendar.dayList', { date: fmt(d, { dateStyle: 'full' }) })}
                     onPointerDown={(e) => dayPress.onPointerDown(d, e)}
                     onPointerMove={dayPress.onPointerMove}
                     onPointerUp={dayPress.onPointerUp}
@@ -872,8 +879,7 @@ export const TimeGridView = memo(function TimeGridView({
                     onContextMenu={dayPress.onContextMenu}
                     onClick={() => {
                       if (dayPress.shouldIgnoreClick()) return;
-                      if (days > 1) onOpen('day', d);
-                      else onDayList?.(d);
+                      showDay(column);
                     }}
                   >
                     <span className="tg-wd">{fmt(d, { weekday: days === 1 ? 'long' : 'short' })}</span>
@@ -893,7 +899,8 @@ export const TimeGridView = memo(function TimeGridView({
             {(days === 1 || hasAllDay) && (
               <div className="tg-allday">
                 <div className="tg-gutter small muted">{t('common.allDay')}</div>
-                {dayColumns.map(({ d, iso, dk }) => {
+                {dayColumns.map((column) => {
+                  const { d, iso, dk } = column;
                   const list = allDayByDay.get(dk) ?? [];
                   const shown = days === 1 ? list : list.slice(0, 3);
                   return (
@@ -912,7 +919,7 @@ export const TimeGridView = memo(function TimeGridView({
                         return <AllDayChip key={e.key} e={e} members={ms} onClick={() => onEvent(e)} />;
                       })}
                       {list.length > shown.length && (
-                        <button className="more" onClick={() => onOpen('day', d)}>
+                        <button className="more" onClick={() => showDay(column)}>
                           {t('calendar.moreEvents', { n: list.length - shown.length })}
                         </button>
                       )}
@@ -1014,7 +1021,7 @@ export const TimeGridView = memo(function TimeGridView({
                           width: `calc(${(span / cols) * 100}% - ${inset * 2}px)`,
                           background: tint(ms[0]?.color ?? '#888'),
                         }}
-                        onClick={() => (item.parallel ? onDayList?.(dayList[dayIdx]) : onEvent(e))}
+                        onClick={() => (item.parallel ? showDay(dayColumns[dayIdx]) : onEvent(e))}
                       >
                         <span className="ev-stripe" style={{ background: stripe(ms) }} />
                         <span className="ev-body">

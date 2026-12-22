@@ -12,6 +12,7 @@ Diese Datei ist die kompakte Verfassung für **jede** Änderung in HomeWally. Al
 | **Backup, Demo-Daten, Sync, Voice, Widgets, Performance, Spiele & Releases** | [specs/engineering.md](specs/engineering.md) · [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) |
 | **Familien-Synchronisierung & Backends** | [specs/family-sync.md](specs/family-sync.md) · [specs/backend.md](specs/backend.md) · Skills `setup-family-sync`, `create-backend` |
 | **Neue Wapp / neues Design erstellen** | Skills `create-wapp`, `create-design` (`.agents/skills/`) |
+| **Bestehende Oberflächen und Widgets reviewen** | Skill [design-review](.agents/skills/design-review/SKILL.md) · Entscheidungen und Nachweise in [DESIGN_REVIEW.md](DESIGN_REVIEW.md) |
 | **Plattform-Architektur (PWA & Android)** | [specs/multiplatform.md](specs/multiplatform.md) |
 | **Optionale Drittanbieter- & OS-Integrationen** | [specs/integrations.md](specs/integrations.md) |
 
@@ -47,6 +48,9 @@ Diese Datei ist die kompakte Verfassung für **jede** Änderung in HomeWally. Al
    - Interaktive Ziele mindestens `44 × 44 px`; Gesten immer mit Klick-/Tastatur-Alternative; `prefers-reduced-motion: reduce` respektieren.
    - CSS-Layer-Reihenfolge `app` → `modules` → `themes` einhalten; keine ungeschützten `minmax(>=280px, 1fr)`-Grids.
    - Wand-Tablet-Performance: enge Zeit-Abos (`useToday`/`useMinute`), `useMemo`/`React.memo`, `requestAnimationFrame` für Gesten.
+6. **Daten und Diskretion** ([Fachregeln](specs/engineering.md#fachlogik-und-datenschutz)):
+   - Gleiche Fachregeln für alle Einstiege. Ein Filter erteilt keine Rechte. Keine vertraulichen Details über Nebenwege offenlegen.
+   - Keine stillen Verluste, Doppelbuchungen oder falschen Erfolgsmeldungen. Person und Ziel einer laufenden Aktion nicht durch einen Ansichtswechsel ändern.
 
 ---
 

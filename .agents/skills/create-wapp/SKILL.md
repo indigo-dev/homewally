@@ -27,6 +27,12 @@ For phones, follow the [mobile patterns and reference screenshot](../../../DESIG
 
 Use the brief in §9 of the design system. Answer it from the request and existing product behavior. Record the decisions in the task or PR. Identify the main question, first action, characteristic object or interaction, useful context and content that belongs behind an action. Define the entry view, deeper views, return path, person scope and compact layout. Keep the shared controls consistent and preserve useful mechanics such as moving and resizing notes. Sketch the typical first screen without scrolling. Pick the dominant colour role per view. Adapt person and category colours at render time, preserve original object colours and use the shared style accent for controls.
 
+### Verify the same task across entry points
+
+Before coding, trace one representative task using the [shared data and privacy rules](../../../specs/engineering.md#fachlogik-und-datenschutz). Identify the permitted people, target, date, confirmation and stored result. Use the same rules across supported entry points, within the permissions of the host or SDK. Specify what survives an [interruption](../../../specs/multiplatform.md#rücknavigation-und-unterbrechungen).
+
+Before handoff, replay that task with synthetic data. Compare each supported widget size, calendar entry and voice action with the Wapp. Check an explicitly empty selection, a removed participant, a double tap and a failed save. Verify what was actually stored, what remains private and where Back returns. For layout changes, include `npm run test:ui` after the host build.
+
 ### Mandatory 8-Pillar Check (Before Coding Any Wapp)
 Before implementing **any** Wapp (external or built-in), explicitly design and verify these eight pillars:
 1. **Bildhafte Darstellung, Customizing & liebevolle Spielereien (Visual-First & HomeWally-DNA):**

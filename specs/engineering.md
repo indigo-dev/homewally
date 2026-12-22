@@ -31,10 +31,21 @@ Jedes Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig
 
 ---
 
+## Fachlogik und Datenschutz
+
+- **Ein Vorgang, dieselben Regeln.** Wapp, Widget, Kalender, Sprache und Benachrichtigungen verwenden gemeinsame fachliche Funktionen für Zuordnung, Fälligkeit, Reihenfolge, Grenzen und erlaubte Aktionen. Bei gleicher Person, Zeit und Freigabe müssen sie zum selben Ergebnis kommen. Ein anderer Einstieg darf die Bestätigung nicht umgehen.
+- **Sicht ist kein Recht.** Erst Geräteberechtigung, Teilnehmerkreis und aktivierte Funktionen bestimmen, dann filtern. „Alle“ umfasst nur zulässige Daten. Einen fehlenden Filter von einer explizit leeren Freigabe unterscheiden. Keine ausgewählten Fotos bedeutet keine Fotos. Eine veraltete Profil-ID darf weder alle noch die erste Akte öffnen.
+- **Diskretion auf jedem Ausgabeweg.** Vor der Ausgabe auch Titel, Personen, Anzahlen und Zeitmuster auf mögliche Rückschlüsse prüfen. Das gilt für Widget und Vorschau, Kalender, Banner, Sprachantwort, Standby und Android-Benachrichtigungen. Ohne Freigabe nichts ableiten oder vorlesen. Backup und Familien-Sync folgen ihren eigenen Datenfreigaben aus §1, nicht dem sichtbaren Filter.
+- **Kontext festhalten.** Beim Start Person, Ziel und Zeitraum eindeutig binden. Vor dem Schreiben Existenz, aktuellen Stand und Berechtigung erneut prüfen. Bei Konflikt nicht still auf ein anderes Ziel ausweichen. Beispiel: Eine Lernphase für Lea wird nach einem Filterwechsel nicht Ben gutgeschrieben.
+- **Genau einmal ausführen.** Doppeltipp, wiederholten Sprachauftrag mit derselben Aufruf-ID und Wiederholung nach Verbindungsabbruch gegen denselben Vorgang absichern. Bewusst wiederholbare Aktionen wie eine Mengenerhöhung nicht pauschal entprellen. Rückgängig darf keine späteren fremden Änderungen überschreiben.
+- **Änderungsumfang zeigen.** Vor folgenreichen Importen, Ersetzungen und Regelwechseln betroffene Personen, Daten und Zeitraum sowie übersprungene Einträge zeigen. Erst nach Bestätigung schreiben. Bei Kapazitätsgrenzen nichts still verdrängen. Erfolg erst nach tatsächlicher Übernahme melden; bei Teilerfolg benennen, was übernommen wurde und was offen bleibt.
+- **Entwürfe schützen.** Bei Fehlern oder abgebrochenem Wechsel Eingaben erhalten. Vor unbeabsichtigtem Verwerfen warnen. Für sensible Entwürfe ausdrücklich festlegen, wann sie nur im Speicher bleiben und wann sie gelöscht werden. Nie automatisch absenden.
+
 ## 2. Sprachsteuerung & Sprachausgabe
 
 - **TTS ausschließlich über `src/native/speech.ts`:** Immer `speak()` / `stopSpeaking()` verwenden – **niemals** `window.speechSynthesis` direkt aufrufen (durch ESLint gesperrt; Android WebView besitzt kein `speechSynthesis`).
 - **Einstellungen & Ruhezeit:** `voice.speak` bei Sprachantworten und `soundSettings` (inkl. Ruhezeit in `src/lib/sounds.ts`) bei automatischen Ansagen beachten.
+- **Gespräch und Aktivierungswort trennen:** Konfiguration ist keine Startbestätigung. Bereitschaft erst nach bestätigtem Start anzeigen, nicht bei Pause, Test oder Fehler. Texteingabe erst nach Übergabe an einen sendebereiten Kanal leeren. Beim Beenden Ressourcen freigeben und verspätete Antworten der alten Sitzung ignorieren.
 - **Sprachbefehle (`src/voice/`):**
   - `src/voice/command.ts`: neue Intents, JSON-Schema, `ShowRequest` / `GAME_IDS` sowie `germanPrompt` / `englishPrompt` pflegen.
   - `src/voice/gemini.ts`, `apply.ts`, `VoiceButton.tsx`, `answers.tsx`: Kontext, Ausführung, kurze natürliche Rückmeldung (`speech`) und möglichst Undo.
@@ -68,6 +79,7 @@ Jedes Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig
 - **Einheitliches `<Head>` ohne Symbol links oben:** Dashboard-Widgets zeigen im Kopf links oben kein Symbol (nur Titel + optionales rechtes Meta-Badge); auch eingebettete Wetter-Cockpit-Kacheln blenden ihr Kopf-Symbol im Dashboard aus. In der Widget-Auswahl (`WidgetGallery.tsx`) werden für alle Wapp-Kategorien stilkonforme `<GlyphIcon />`-Symbole verwendet (`scripts/design-contracts.test.mjs`).
 - **Initial-Bundle-CSS:** Widget-Styles gehören in `src/dashboard/dashboard.css`, nie nur in lazy Modul-CSS.
 - **Vorschau & Registrierung:** Statische zweisprachige Vorschau in `src/dashboard/previewData.ts`; vollständige Registrierung in `src/lib/dashboard.ts`, `src/dashboard/widgets/index.tsx`, `src/i18n/*` und `src/lib/demoData.test.ts`.
+- **Einstieg und Rückweg:** Mit denselben Testdaten in jeder angebotenen Größe den angezeigten Eintrag öffnen. Ziel, Person und Datum abgleichen, zur selben Dashboard-Seite zurückkehren. Im Bearbeitungsmodus darf die Inhaltsaktion nicht auslösen.
 - Große Zahlen/Timer in die `--display`-Selektoren von `src/wally.css` und `src/themes.css` aufnehmen.
 
 ---
@@ -110,6 +122,7 @@ Jedes Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig
 ## 9. Tests, Dokumentation & Releases
 
 - Neue Logik, Stores, Wrapper und Bugfixes mit gezielten Vitest-Tests absichern.
+- Bei Änderungen mit mehreren Einstiegen denselben Vorgang über die betroffenen Wege prüfen. Für kritische Schreibvorgänge auch den gespeicherten Zustand nach Fehler, Wiederholung und erneutem Laden nachweisen. Bei Zeitbezug eine kontrollierte Uhr verwenden (z. B. Tageswechsel oder zwei konkurrierende Inaktivitätsfristen).
 - Vor Fertigmeldung / Commit laufen `npm run check` (`typecheck`, `lint`, `format:check`, `test`) und `npm run build` fehlerfrei (unter Windows via `npm.cmd`).
 - Benutzerrelevante Änderungen prägnant in `README.md` dokumentieren.
 - **Releases (siehe auch [docs/RELEASE_CHECKLIST.md](../docs/RELEASE_CHECKLIST.md)):**
