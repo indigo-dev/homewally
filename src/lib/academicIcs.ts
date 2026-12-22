@@ -3,7 +3,16 @@ import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
 import { parseIcs } from './ics';
 import { uid } from './id';
 import { minutes, newSubject, SUBJECT_COLORS } from './school';
-import { STUDY_COLORS, type CourseKind, type DeadlineKind, type StudyCourse, type StudyDeadline, type StudyState } from './study';
+import {
+  courseOccursOnDate,
+  STUDY_COLORS,
+  type CourseKind,
+  type DeadlineKind,
+  type StudyCourse,
+  type StudyDeadline,
+  type StudyState,
+  type StudySettings,
+} from './study';
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -48,25 +57,33 @@ export interface StudyIcsImportPlan {
   deadlines: StudyDeadline[];
   courses: StudyCourse[];
   skipped: number;
+  skippedEntries: string[];
 }
 
 /**
- * Parses a Moodle / Canvas / ILIAS / university ICS feed into Study deadlines and recurring weekly courses.
+ * Preserve expanded occurrences: gaps in an ICS feed can be holidays or cancelled classes.
  * Deduplicates against existing courses and deadlines so repeated imports stay clean.
  */
-export function parseStudyIcs(icsText: string, existing: StudyState, memberId?: string, now = new Date()): StudyIcsImportPlan {
+export function parseStudyIcs(
+  icsText: string,
+  existing: StudyState,
+  memberId?: string,
+  now = new Date(),
+  settings?: StudySettings,
+): StudyIcsImportPlan {
   const start = addDays(startOfDay(now), -7);
   const end = addDays(startOfDay(now), 240);
   const events = parseIcs(icsText, start, end);
-  if (!events.length) return { deadlines: [], courses: [], skipped: 0 };
 
-  const existingDlKeys = new Set(existing.deadlines.map((d) => `${d.title.trim().toLowerCase()}|${d.date}`));
-  const existingCourseKeys = new Set(existing.courses.map((c) => `${c.title.trim().toLowerCase()}|${c.weekday}|${c.start}`));
+  const existingDlKeys = new Set(
+    existing.deadlines.filter((d) => d.memberId === memberId).map((d) => `${d.title.trim().toLowerCase()}|${d.date}|${d.time ?? ''}`),
+  );
+  const ownCourses = existing.courses.filter((c) => c.memberId === memberId);
 
   const deadlines: StudyDeadline[] = [];
   const seenDl = new Set<string>();
-  const timedBuckets = new Map<string, { title: string; weekday: number; start: string; end: string; room?: string; count: number }>();
-  let skipped = 0;
+  const timedBuckets = new Map<string, { title: string; weekday: number; start: string; end: string; room?: string; dates: Set<string> }>();
+  const skippedEntries: string[] = [];
 
   for (const ev of events) {
     const title = ev.title.trim();
@@ -77,13 +94,13 @@ export function parseStudyIcs(icsText: string, existing: StudyState, memberId?: 
     const isDeadline = DEADLINE_RE.test(title) || ev.allDay || durMin <= 15 || lateDue;
 
     if (isDeadline) {
-      const key = `${title.toLowerCase()}|${date}`;
+      const key = `${title.toLowerCase()}|${date}|${ev.allDay ? '' : hmOf(ev.start)}`;
       if (existingDlKeys.has(key) || seenDl.has(key)) {
-        skipped += 1;
+        skippedEntries.push(`${date} · ${title}`);
         continue;
       }
       seenDl.add(key);
-      const matchedCourse = existing.courses.find((c) => {
+      const matchedCourse = ownCourses.find((c) => {
         const lower = title.toLowerCase();
         return lower.includes(c.title.toLowerCase()) || (c.short.length >= 2 && lower.includes(c.short.toLowerCase()));
       });
@@ -105,37 +122,50 @@ export function parseStudyIcs(icsText: string, existing: StudyState, memberId?: 
     const weekday = ev.start.getDay();
     const startHm = hmOf(ev.start);
     const endHm = hmOf(ev.end);
-    const bucketKey = `${title.toLowerCase()}|${weekday}|${startHm}`;
+    const room = ev.location?.trim() || undefined;
+    if (
+      dayKey(ev.end) !== date ||
+      endHm <= startHm ||
+      ownCourses.some(
+        (c) =>
+          c.title.toLowerCase() === title.toLowerCase() &&
+          c.start === startHm &&
+          c.end === endHm &&
+          c.room === room &&
+          courseOccursOnDate(c, date, weekday, settings),
+      )
+    ) {
+      skippedEntries.push(`${date} · ${startHm} · ${title}`);
+      continue;
+    }
+    const bucketKey = JSON.stringify([title.toLowerCase(), startHm, endHm, room]);
     const bucket = timedBuckets.get(bucketKey);
     if (bucket) {
-      bucket.count += 1;
+      if (bucket.dates.has(date)) skippedEntries.push(`${date} · ${startHm} · ${title}`);
+      bucket.dates.add(date);
     } else {
       timedBuckets.set(bucketKey, {
         title,
         weekday,
         start: startHm,
-        end: endHm > startHm ? endHm : hmOf(new Date(ev.start.getTime() + 90 * 60_000)),
-        room: ev.location?.trim() || undefined,
-        count: 1,
+        end: endHm,
+        room,
+        dates: new Set([date]),
       });
     }
   }
 
   const courses: StudyCourse[] = [];
   let colorIdx = existing.courses.length;
-  for (const [key, b] of timedBuckets) {
-    if (b.count < 2) continue;
-    if (existingCourseKeys.has(key)) {
-      skipped += 1;
-      continue;
-    }
+  for (const b of timedBuckets.values()) {
     courses.push({
       id: uid(),
       title: b.title,
       short: makeShort(b.title),
       kind: guessCourseKind(b.title),
       color: STUDY_COLORS[colorIdx++ % STUDY_COLORS.length],
-      scheduleMode: 'weekly',
+      scheduleMode: 'dates',
+      dates: [...b.dates].sort(),
       weekday: b.weekday,
       start: b.start,
       end: b.end,
@@ -144,7 +174,7 @@ export function parseStudyIcs(icsText: string, existing: StudyState, memberId?: 
     });
   }
 
-  return { deadlines, courses, skipped };
+  return { deadlines, courses, skipped: skippedEntries.length, skippedEntries };
 }
 
 export interface TimetableIcsImportPlan {

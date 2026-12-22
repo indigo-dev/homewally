@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 21 · Studium** · Zuletzt [20 · Training nachgeprüft](#nachprüfung-training) · Lokal auf `main` · Basis `e6a233c` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 22 · Abfahrten** · Zuletzt [21 · Studium nachgeprüft](#nachprüfung-studium) · Lokal auf `main` · Basis `5b72753` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 21 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 7 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 22 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 6 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -59,7 +59,8 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 - [x] **19 · Schule.** Variante A und SCH1–SCH7 einschließlich Widgets und „Fächer & Noten“ umgesetzt und [nachgeprüft](#nachprüfung-schule).
 - [x] **20 · Training.** Variante A und TR1–TR7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-training).
-- [ ] **21 · Studium.** Veranstaltungen, Fristen, Fokuszeit und Widgets prüfen, Entwürfe vor der Umsetzung abstimmen.
+- [x] **21 · Studium.** Variante A und ST1–ST7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-studium).
+- [ ] **22 · Abfahrten.** Wapp und Widgets bei aktuellen, veralteten und ausgefallenen Verbindungen vergleichen. Entwürfe vor der Umsetzung abstimmen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -139,7 +140,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | | **4 · Planung und persönliche Entwicklung** | | |
 | 19 | [Schule](#19--schule) | Stundenplan, Zusatzfunktionen und Widgets | SCH1–SCH7 · A · [nachgeprüft](#nachprüfung-schule) |
 | 20 | [Training](#20--training) | Direkter Einstieg und Motivation | TR1–TR7 · A · [nachgeprüft](#nachprüfung-training) |
-| 21 | Studium | Veranstaltungen, Fristen und Fortschritt | Offen |
+| 21 | [Studium](#21--studium) | Veranstaltungen, Fristen und Fortschritt | ST1–ST7 · A · [nachgeprüft](#nachprüfung-studium) |
 | 22 | Abfahrten | Nächste Verbindung und Zeit zum Aufbrechen | Offen |
 | | **5 · Sonderfälle** | | |
 | 23 | Spiele | Auswahl, Spielstart und Übergang ins Spiel | Offen |
@@ -1341,3 +1342,51 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **Messung.** Je 256 Browserproben für Plan, Gewicht und Dashboard wie oben. Keine abgeschnittenen Plantitel, zu kleinen geprüften Tasten oder horizontalen Überläufe. Die nächste Aktion blieb sichtbar. Im niedrigen L-Widget entfällt die Wochenleiste; auch bei 740 × 360 im Stil Flow kein Höhenüberlauf mehr.
 
 **Restrisiko:** Der Teilnehmerfilter ist keine Zugriffssperre. Bei aktiviertem Familien-Sync für Training werden auch Gewicht und Körperfett übertragen. Live-Sync und Health Connect auf einem echten Android-Gerät bleiben offen, insbesondere ein Wechsel der freigegebenen Person während des Imports.
+
+## 21 · Studium
+
+**Ziel.** Vor dem Aufbruch sehen, wer wann in welchen Raum muss und was noch abzugeben ist. Am Smartphone eine Frist öffnen oder eine Lernphase starten, ohne durch einen Personenwechsel den Eintrag jemand anderem zuzuordnen.
+
+**Ist-Zustand · Dienstag, 22. Dezember 2026, 09:12 Uhr.** [Tablet](docs/design/study/tablet.png) · [Smartphone](docs/design/study/phone.png) · [Widgets](docs/design/study/widgets.png) · [Leerzustand](docs/design/study/empty.png) · [Einstellungen](docs/design/study/settings.png). Wally hell, fiktive Daten. Leas nächster Kurs beginnt um 10 Uhr in H 3. Das M-Widget zeigt stattdessen die um 9 Uhr beendete Statistik. Auf dem Smartphone stehen drei Kennzahlen vor dem Kurs. Bens Portfolio ist um 12 Uhr fällig, Leas Laborbericht seit gestern offen. Beides fehlt im Plan.
+
+| Kriterium | Ausgangslage |
+| --- | --- |
+| Orientierung | 3/5 · Uhr und nächster Kurs stimmen, die Person fehlt im Hinweis. |
+| Fokus | 2/5 · Semesterwerte vor Tagesaufgaben, überfällige Arbeit verschwindet. |
+| Einfachheit | 3/5 · Drei Funktionen, aber Fortschrittsanzeige ändert unbemerkt den Status. |
+| Eigenständigkeit | 4/5 · Wochenplan, Hörsaal, Semesterverlauf und Fokuszeit passen zusammen. |
+| Konsistenz | 1/5 · Wapp, Kalender und Widgets zeigen unterschiedliche Personenkreise. |
+| Raumnutzung | 2/5 · Schmale Kursspalten neben leeren Tagen, mobil kaum Plan im ersten Bild. |
+| Interaktion | 2/5 · Kleine Ziele, falscher Wochentag und wechselnde Zuordnung beim Lernen. |
+| Ästhetik | 3/5 · Gut erkennbare Kursfarben, viele gleich gewichtete Flächen. |
+
+**Messung.** Je 256 Kombinationen für Plan, Fristen, Fokus und Dashboard (acht Größen, acht Stile, hell/dunkel, DE/EN). In allen drei Wapp-Ansichten je 256 Proben mit mindestens einer Taste unter 44 × 44 px. In 64 Planproben war die Live-Zeile nicht vollständig im ersten Blickfeld, in 96 Fokusproben der Startknopf. In 32 Plan- und 92 Dashboardproben überschritt mindestens ein Titel seine Breite. In 80 Dashboardproben war der Widgetinhalt höher als der verfügbare Platz.
+
+**A · Tagesagenda mit Wochenvorschau (empfohlen).** [Tablet](docs/design/study/tabletA.png) · [Smartphone](docs/design/study/phoneA.png) · [Widgets S/M/L](docs/design/study/widgetsA.png). Nächster oder laufender Kurs im Stilakzent, überfällige Abgaben direkt darunter. Kurse und Fristen folgen in zeitlicher Reihenfolge. Wochenvorschau mit möglichen Kollisionen derselben Person rechts, mobil darunter. Tagesauswahl per Taste, „Heute“ führt zurück. Eine Zeile öffnet Details, Zurück erhält Tag, Filter und Position. **B · Tag zuerst wählen.** [Tablet](docs/design/study/tabletB.png) · [Smartphone](docs/design/study/phoneB.png). Gut für wechselnde Blocktage, aber überfällige Aufgaben rutschen mobil nach unten und spätere Konflikte sind nicht direkt sichtbar. Statische Entwürfe, keine Produktänderung.
+
+**Beibehalten:** gemeinsamer Kopf, Personenwahl, Start nach Funktionsreihenfolge, Wochen- und Einzeltermine. **Optimieren:** Tagesagenda und Widgets. **Überdenken:** stilles Abschließen und wechselnde Timerzuordnung. **Potenzial:** Konflikte vor dem Aufbruch erkennen. **Übergreifend:** dieselben Zeit-, Personen- und Funktionsfilter für alle Einstiege.
+
+| Empfehlung | Befund, Risiko und Gegenmaßnahme |
+| --- | --- |
+| ST1 · Plan | „Plan · Fristen · Fokus“ statt abgeschnittener Tabs. Tagesagenda wie A, vergangene Kurse einklappbar. Den ersten Kurs oder eine Frist direkt öffnen. Ohne Daten Kursanlage und Import anbieten. Auf allen Größen Tastaturbedienung und 44 × 44 px sichern. |
+| ST2 · Fristen | **Hoch:** Der Laborbericht fehlt in der [Fristliste](docs/design/study/deadlines.png), obwohl er gespeichert ist. Antippen der 75 % [erledigt das Portfolio](docs/design/study/progress.png) sofort. Überfällig, heute, später und erledigt trennen. Uhrzeit berücksichtigen, ohne Uhrzeit bis Tagesende offen. Fortschritt getrennt vom ausdrücklichen Abschluss mit Rückgängig; bestehende Erledigungen erhalten. |
+| ST3 · Teilnehmer und Widgets | **Hoch:** [Widget](docs/design/study/restricted.png) und [Kalender](docs/design/study/calendar.png) zeigen Bens Portfolio trotz Beschränkung auf Lea. Auch separat bei deaktivierten Fristen reproduziert. Das Widget zeigt zudem 45 Minuten trotz ausgeschaltetem Fokus. Freigabe vor Anzeige und Änderung anwenden, bei leerer Schnittmenge keine fremden Daten zeigen. Persönlicher Einstieg behält die Person und öffnet das passende Ziel. S: nächste Aktion und Warnung, M: zusätzlich nahe Frist, L: Tagesauszug. Kalender bei Änderungen an Zeit, Titel, Person und Freigabe aktualisieren. |
+| ST4 · Fokus | **Hoch:** [Lea startet AuD](docs/design/study/focus.png), [Wechsel zu Ben](docs/design/study/switch.png), 25 Minuten werden für Ben mit Leas Kurs gespeichert (beschleunigter Sekundentakt). Neuladen setzt 21:27 auf 25:00 zurück. Person und Kurs beim Start festlegen, Zielzeit bzw. pausierte Restzeit lokal erhalten, beim Abschluss Berechtigung erneut prüfen und nur einmal buchen. Pausen nie zählen, Abbruch bewusst bestätigen. |
+| ST5 · Kurseditor | **Hoch:** Die Woche endet laut Kopf am 26., obwohl Sonntag der 27. sichtbar ist. Sein [Plus öffnet Montag](docs/design/study/sunday.png); Sonntag fehlt im Wähler. Echte Tagesdaten verwenden, Endzeit und Zeitraum prüfen. Nach Kurslöschung blieb die Kurs-ID am Portfolio. Verknüpfungen nach Hinweis lösen, Fristen und Lernzeit erhalten. |
+| ST6 · Semester und Zeit | 30/30 ECTS sind 20 geplante Punkte für Lea und 10 für Ben, kein persönlicher Abschluss. Pro Person geplante ECTS und tatsächliche Lernzeit unterscheiden, Semesterverlauf nachordnen. Zeitgleiche Klausur und Vorlesung derselben Person markieren. Eine Abgabe nicht wie im [Kalenderprovider](src/lib/study.ts) als pauschalen 90-Minuten-Termin behandeln. |
+| ST7 · Import und Datenschutz | **Hoch, Codebefund:** Der [ICS-Import](src/lib/academicIcs.ts) ignoriert einzelne reguläre Kurstermine, leitet aus zwei passenden Terminen eine wöchentliche Serie ab und prüft Dubletten ohne Person. Vor dem Speichern Person, konkrete Daten, Zuordnung und ausgelassene Einträge zeigen. Der [Familien-Sync](src/lib/familyDomainBridge.ts) umfasst auch Fristnotizen und Lernprotokolle. Umfang erklären, nicht still ändern. Sprachzugriff nur zur Navigation. |
+
+**Gegenprobe vor dem Umbau:** Dienstag für Lea angelegt, umbenannt, Löschen abgebrochen; Editor und Kurs blieben erhalten.
+
+### Nachprüfung Studium
+
+**Freigegeben und umgesetzt: A · Tagesagenda mit Wochenvorschau, ST1–ST7.** [Tablet](docs/design/study/afterTablet.png) · [Smartphone](docs/design/study/afterPhone.png) · [Leerzustand](docs/design/study/afterEmpty.png) · [Widgets S/M/L](docs/design/study/afterWidgets.png).
+
+- **Plan und Semester.** Um 09:12 steht Leas Kurs um 10:00 in H 3 an erster Stelle, auch im Widget. Die Woche endet am Sonntag, 27. Dezember. Der Plan markiert Leas gleichzeitige Klausur und Vorlesung, zeigt 20 bzw. 10 geplante ECTS statt eines gemeinsamen Abschlusses. Sonntagskurs mit ungültiger Endzeit gesperrt, korrigiert, angelegt und nach abgebrochener Löschung erneut geöffnet. Die Speichertaste blieb bei 360 × 740, 390 × 844 und 740 × 360 erreichbar.
+- **[Fristen](docs/design/study/afterDeadlines.png).** Der überfällige Laborbericht bleibt sichtbar. 100 % Vorbereitung ließen das Portfolio offen. Erledigen und Rückgängig separat geprüft. Nach Zuordnung des Entwurfsstudios zu Lea blieb Bens Portfolio bei Ben, ohne Kursverweis. Abgaben mit Uhrzeit belegen eine Minute im Kalender statt 90.
+- **Personen und Navigation.** [Leas Widget](docs/design/study/afterPersonal.png) öffnete ihren Kurs ohne Bens Plan. Bens Portfolio war bei Beschränkung auf Lea sowie separat bei deaktivierten Fristen in Kalender und Widgets ausgeblendet. Bei Freigabe öffnete der Kalender direkt das Portfolio. Sprache navigiert nur, ohne Timerstart oder Abschluss.
+- **[Fokus](docs/design/study/afterFocus.png).** Nach drei Minuten pausiert, neu geladen und bei 22:00 fortgesetzt. Nach Wechsel zu Ben und Neuladen nach Ablauf erhielt nur Lea 25 Minuten für AuD. Der laufende Timer ist lokaler Sitzungszustand (`fc.study.focus`), kein zusätzlicher Sync-Bereich. Der Backup-Rundlauf bewahrt abgeschlossene Lernzeiten und offene Fristen mit 100 % Fortschritt, übernimmt aber keinen laufenden Timer.
+- **[ICS-Vorschau](docs/design/study/afterImport.png).** Eine lokale Datei mit Blockkurs und Abgabe blieb bis zur Bestätigung ohne Schreibwirkung. Der Kurs wurde für Lea nur am 27. Dezember gespeichert. Wiederholungen verwenden konkrete Daten im Importfenster. Die Zuordnung nach Titel bleibt eine Heuristik; bei Bedarf nach dem Import korrigieren.
+- **Messung.** Je 256 Kombinationen für Plan, Fristen, Fokus und Dashboard. Keine zu kleinen geprüften Tasten, abgeschnittenen Beispieltitel oder gemessenen Überläufe. Nächster Kurs und Fokus-Startknopf im ersten Blickfeld.
+
+**Offen:** Echte Android-Abnahme beim Standby und Aufwachen, externe Hochschul-Feeds und Live-Sync. Die Teilnehmerauswahl begrenzt die Anzeige, nicht den Zugriff anderer Geräte auf bereits synchronisierte Studieninhalte.

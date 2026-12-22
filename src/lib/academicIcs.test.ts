@@ -39,6 +39,8 @@ describe('academic ICS import (study & timetable)', () => {
     expect(plan.deadlines[0].memberId).toBe('m1');
     expect(plan.courses).toHaveLength(1);
     expect(plan.courses[0]).toMatchObject({
+      scheduleMode: 'dates',
+      dates: ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25'],
       title: 'Algorithmen Vorlesung',
       weekday: 1,
       start: '10:00',
@@ -52,6 +54,10 @@ describe('academic ICS import (study & timetable)', () => {
     expect(repeat.deadlines).toHaveLength(0);
     expect(repeat.courses).toHaveLength(0);
     expect(repeat.skipped).toBeGreaterThanOrEqual(3);
+    const other = parseStudyIcs(ics.replace('RRULE:FREQ=WEEKLY;COUNT=4\r\n', ''), { ...plan, sessions: [] }, 'm2', now);
+    expect(other.courses[0].dates).toEqual(['2026-05-04']);
+    expect(other.deadlines).toHaveLength(2);
+    expect(other.deadlines[0].courseId).toBeUndefined();
   });
 
   it('maps school ICS lessons onto timetable periods and creates custom subjects when needed', () => {

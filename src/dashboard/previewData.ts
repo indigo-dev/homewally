@@ -473,6 +473,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     courses: [
       {
         id: 'p-s1',
+        memberId: m1[0],
         title: isDe ? 'Algorithmen & Datenstrukturen' : 'Algorithms & Data Structures',
         short: 'AuD',
         kind: 'lecture',
@@ -487,6 +488,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
     deadlines: [
       {
         id: 'p-d1',
+        memberId: m1[0],
         title: isDe ? 'Klausur Analysis II' : 'Calculus II Exam',
         kind: 'exam',
         date: dayKey(addDays(today, 9)),

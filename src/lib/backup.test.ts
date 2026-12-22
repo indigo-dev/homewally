@@ -705,6 +705,7 @@ describe('full backup export & import', () => {
       { mealsStore, mealsSettingsStore },
       { trainingStore, trainingSettingsStore },
       { studyStore, studySettingsStore },
+      { studyFocusStore },
       { departuresStore },
       { appsSettingsStore },
       { petsStore, petsSettingsStore },
@@ -719,6 +720,7 @@ describe('full backup export & import', () => {
       import('./meals'),
       import('./training'),
       import('./study'),
+      import('./studyFocus'),
       import('./departures'),
       import('../apps/categories'),
       import('./pets'),
@@ -829,9 +831,10 @@ describe('full backup export & import', () => {
           end: '11:30',
         },
       ],
-      deadlines: [],
-      sessions: [],
+      deadlines: [{ id: 'due', title: 'Paper', kind: 'paper', date: '2026-11-12', progress: 100, done: false, memberId: 'm1' }],
+      sessions: [{ id: 'learned', date: '2026-11-10', minutes: 25, memberId: 'm1' }],
     });
+    studyFocusStore.set({ id: 'transient-focus', minutes: 25, pause: false, end: null, remaining: 30000, memberId: 'm1' });
     studySettingsStore.set({
       termType: 'trimester',
       termName: 'HT 26',
@@ -933,6 +936,10 @@ describe('full backup export & import', () => {
       enabledFeatures: { plan: true, weight: true },
     });
     expect(studyStore.get().courses[0]).toMatchObject({ short: 'INF', scheduleMode: 'dates', dates: ['2026-11-10', '2026-11-24'] });
+    expect(studyStore.get().deadlines[0]).toMatchObject({ progress: 100, done: false, memberId: 'm1' });
+    expect(studyStore.get().sessions[0]).toMatchObject({ minutes: 25, memberId: 'm1' });
+    expect(JSON.stringify(raw)).not.toContain('transient-focus');
+    expect(studyFocusStore.get()).toBeNull();
     expect(studySettingsStore.get()).toMatchObject({
       termType: 'trimester',
       termStart: '2026-09-01',

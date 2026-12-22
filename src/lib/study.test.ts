@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { dayKey } from './dates';
 import {
   computeLiveCourseStatus,
   computeTermProgress,
@@ -15,12 +16,21 @@ import {
   studySettingsStore,
   studyStore,
   totalCredits,
-  upcomingDeadlines,
+  openDeadlines,
+  isOverdue,
+  visibleStudyState,
+  unlinkStudyCourse,
+  studyDay,
+  newCourse,
+  newDeadline,
   visibleStudyFeatures,
   weeklyStudyMinutes,
   type StudyCourse,
   type StudyState,
 } from './study';
+import { finishStudyFocus, studyFocusStore } from './studyFocus';
+import { miniAppsStore } from '../modules/miniAppsStore';
+import { configStore, newMember } from './config';
 
 beforeEach(() => {
   studyStore.set(defaultStudyState());
@@ -58,7 +68,7 @@ describe('study analytics', () => {
     };
 
     expect(totalCredits(state.courses)).toBe(13.5);
-    expect(upcomingDeadlines(state.deadlines, today).map((d) => d.title)).toEqual(['Exam A', 'Exam B']);
+    expect(openDeadlines(state.deadlines).map((d) => d.title)).toEqual(['Exam A', 'Exam B']);
     expect(weeklyStudyMinutes(state.sessions, today)).toBe(70);
   });
 
@@ -142,6 +152,65 @@ describe('study analytics', () => {
 });
 
 describe('study calendar expansion & member pruning', () => {
+  it('keeps overdue work actionable, respects exact times and hides disabled features', () => {
+    const now = new Date(2026, 11, 22, 10, 0);
+    const dl = { ...newDeadline(now, 'a'), title: 'Paper', kind: 'paper' as const, date: '2026-12-22' };
+    const state = {
+      courses: [],
+      sessions: [],
+      deadlines: [dl, { ...dl, time: '09:59' }, { ...dl, date: '2026-12-21' }, { ...dl, time: '10:00' }],
+    };
+    expect(openDeadlines(state.deadlines).map((d) => isOverdue(d, now))).toEqual([true, true, false, false]);
+    const settings = { ...defaultStudySettings(now), showInCalendar: true };
+    const range = { start: now, end: new Date(2026, 11, 23) };
+    const timed = expandStudyEvents(state, settings, range)[1];
+    expect(timed.end.getTime() - timed.start.getTime()).toBe(60000);
+    expect(visibleStudyState(state, settings, ['a'], new Set(['b'])).deadlines).toHaveLength(0);
+    const disabled = { ...settings, enabledFeatures: { schedule: true, deadlines: false, focus: false } };
+    expect(visibleStudyState(state, disabled).deadlines).toHaveLength(0);
+    expect(expandStudyEvents(state, disabled, range)).toHaveLength(0);
+  });
+  it('flags only same-person collisions and keeps work after unlinking a Sunday course', () => {
+    const date = new Date(2026, 11, 27);
+    const course = { ...newCourse(0, 'a'), start: '09:00', end: '10:00' };
+    const exam = { ...newDeadline(date, 'a'), date: dayKey(date), time: '09:00', courseId: course.id, kind: 'exam' as const };
+    const state = {
+      courses: [course],
+      deadlines: [exam, { ...exam, id: 'other', memberId: 'b' }],
+      sessions: [{ id: 's', courseId: course.id, date: dayKey(date), minutes: 25 }],
+    };
+    expect(studyDay(state, date).conflicts).toEqual(new Set([course.id, exam.id]));
+    const result = unlinkStudyCourse(state, course.id);
+    expect(result.deadlines[0].courseId).toBeUndefined();
+    expect(result.sessions).toEqual([{ id: 's', date: dayKey(date), minutes: 25 }]);
+  });
+  it('restores the focus owner, logs once at expiry and never books pauses or revoked runs', () => {
+    const person = newMember([]);
+    configStore.set((cur) => ({ ...cur, members: [person] }));
+    miniAppsStore.set((cur) => ({ ...cur, builtInEnabled: { ...cur.builtInEnabled, study: true } }));
+    studySettingsStore.set({ ...defaultStudySettings(), enabledFeatures: { schedule: true, deadlines: true, focus: true } });
+    const run = {
+      id: 'r',
+      memberId: person.id,
+      minutes: 25,
+      pause: false,
+      remaining: 1500000,
+      end: new Date(2026, 11, 22, 23, 55).getTime(),
+    };
+    studyFocusStore.restore({ ...run, end: null });
+    expect(finishStudyFocus(run.end + 1)).toBe(false);
+    studyFocusStore.restore(run);
+    expect(finishStudyFocus(run.end - 1)).toBe(false);
+    expect(finishStudyFocus(run.end + 600000)).toBe(true);
+    studyFocusStore.restore(run);
+    finishStudyFocus(run.end);
+    studyFocusStore.restore({ ...run, id: 'break', pause: true, minutes: 5, remaining: 300000 });
+    finishStudyFocus(run.end);
+    studyFocusStore.restore({ ...run, id: 'revoked' });
+    miniAppsStore.set((cur) => ({ ...cur, builtInMembers: { study: ['other'] } }));
+    expect(finishStudyFocus(run.end)).toBe(false);
+    expect(studyStore.get().sessions).toEqual([{ id: 'r', date: '2026-12-22', minutes: 25, memberId: person.id }]);
+  });
   it('emits timed and all-day exams/papers and prunes deleted members', () => {
     studyStore.set({
       courses: [

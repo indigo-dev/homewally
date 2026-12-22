@@ -11,6 +11,7 @@ import { cycleSettingsStore, cycleStore } from './cycle';
 import { mealsSettingsStore, mealsStore } from './meals';
 import { trainingSettingsStore, trainingStore } from './training';
 import { studySettingsStore, studyStore } from './study';
+import { studyFocusStore } from './studyFocus';
 import { timerSettingsStore, timerStore } from '../timer/store';
 import { departuresStore } from './departures';
 import { financeSettingsStore, financeStore, parseFinance } from './finance';
@@ -312,7 +313,10 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('mealsSettings' in d) mealsSettingsStore.restore(d.mealsSettings);
   if ('training' in d) trainingStore.restore(d.training);
   if ('trainingSettings' in d) trainingSettingsStore.restore(d.trainingSettings);
-  if ('study' in d) studyStore.restore(d.study);
+  if ('study' in d) {
+    studyFocusStore.set(null);
+    studyStore.restore(d.study);
+  }
   if ('studySettings' in d) studySettingsStore.restore(d.studySettings);
   if ('timer' in d) timerStore.restore(d.timer);
   if ('timerSettings' in d) timerSettingsStore.restore(d.timerSettings);

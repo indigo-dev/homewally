@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useGamesSettings } from './games/store';
 import { useStore } from './store';
 import { oneOf, persisted, usePersisted } from './lib/persisted';
+import { useStudyFocusAlarm } from './lib/studyFocus';
 import { useWakeLock } from './lib/hooks';
 import type { MedSlot } from './lib/meds';
 import { onMinute, useMinute } from './lib/clock';
@@ -130,6 +131,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
 };
 
 export function App() {
+  useStudyFocusAlarm();
   const { config, settings, members, resetMemberFilter } = useStore();
   // re-render everything when the language changes (also with the 'auto' setting and a new device language)
   useLanguage();

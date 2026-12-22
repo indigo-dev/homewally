@@ -3807,57 +3807,70 @@
     height: 100%;
     min-height: 0;
   }
-  .w-std-s {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    padding: 2px 14px 12px;
-    text-align: center;
-  }
-  .w-std-num {
-    font-size: 1.6rem;
-    font-weight: 800;
-    line-height: 1.1;
-    color: var(--accent);
-    font-variant-numeric: tabular-nums;
-  }
+  .w-std-s,
   .w-std-list {
     display: flex;
     flex-direction: column;
     gap: 6px;
     flex: 1;
     min-height: 0;
-    padding: 2px 14px 12px;
-    overflow: hidden;
+    padding: 0 12px 8px;
+    justify-content: center;
+    container-type: size;
+  }
+  .w-std-s {
+    padding: 0 10px 8px;
   }
   .w-std-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: calc(var(--radius) * 0.75);
-    background: color-mix(in srgb, var(--c-col, var(--accent)) 10%, var(--surface-2));
-    border-left: 3px solid var(--c-col, var(--accent));
+    display: grid;
+    gap: 2px;
+    align-content: center;
+    min-height: 44px;
+    padding: 2px 4px;
+    font: inherit;
+    font-size: 0.88rem;
+    line-height: 1.15;
+    text-align: start;
+    color: var(--text);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    overflow-wrap: anywhere;
   }
-  .w-std-row-main {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
+  .w-std-row:first-child strong {
+    color: var(--accent);
   }
-  .w-std-row-main strong {
-    font-size: 0.84rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .w-std-row-main span {
-    font-size: 0.72rem;
+  .w-std-row span {
+    font-size: 0.79rem;
     color: var(--muted);
+  }
+  .w-std-row strong,
+  .w-std-row span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  @container (height < 330px) {
+    .w-std-row strong,
+    .w-std-row span {
+      -webkit-line-clamp: 1;
+    }
+  }
+  @container (height < 194px) {
+    .w-std-row:nth-child(n + 4) {
+      display: none;
+    }
+  }
+  @container (height < 144px) {
+    .w-std-row:nth-child(n + 3) {
+      display: none;
+    }
+  }
+  @container (height < 94px) {
+    .w-std-row:nth-child(n + 2) {
+      display: none;
+    }
   }
 
   /* ---- Departures Widget ---- */

@@ -10,6 +10,7 @@ import { requestCleaning } from '../lib/cleaningNav';
 import { requestReminder } from '../lib/reminderNav';
 import { requestPetTask } from '../lib/petNav';
 import { requestFinanceTab } from '../lib/financeNav';
+import { requestStudy } from '../lib/studyNav';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -41,7 +42,7 @@ export function EventDetail({
   onDelete?: (localId: string, occurrence?: string) => void;
   onOpenModule?: (moduleId: string) => void;
 }) {
-  const { memberById } = useStore();
+  const { memberById, selectMembers } = useStore();
   const { events: locals } = useLocalEvents();
   const [askDelete, setAskDelete] = useState<'single' | 'series' | null>(null);
   const members = event.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => !!m);
@@ -136,6 +137,10 @@ export function EventDetail({
                 if (event.sourceModuleId === 'reminders') requestReminder(event.reminderItemId);
                 if (event.sourceModuleId === 'pets') requestPetTask(event.petTaskId);
                 if (event.sourceModuleId === 'finance') requestFinanceTab('allowance', event.memberIds?.[0]);
+                if (event.sourceModuleId === 'study') {
+                  selectMembers(event.memberIds ?? []);
+                  requestStudy('deadlines', event.key.replace(/^study-dl:/, ''));
+                }
                 onOpenModule(event.sourceModuleId!);
               }}
             >

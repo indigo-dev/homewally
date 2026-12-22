@@ -517,6 +517,17 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         ...cur.deadlines,
         {
           id: demoId(),
+          title: isDe ? 'Übungsblatt 6' : 'Problem set 6',
+          kind: 'paper',
+          courseId,
+          date: todayStr,
+          time: '16:00',
+          progress: 25,
+          done: false,
+          memberId: kid1.id,
+        },
+        {
+          id: demoId(),
           title: isDe ? 'Klausur Analysis II' : 'Calculus II Exam',
           kind: 'exam',
           courseId,

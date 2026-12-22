@@ -669,6 +669,12 @@ it('only accepts navigational training targets', () => {
   expect(parseCommand({ show: { module: 'calendar', trainingView: 'next' } }).show?.trainingView).toBeUndefined();
 });
 
+it('allows only navigation to study views', () => {
+  expect(parseCommand({ show: { module: 'study', studyView: 'deadlines' } }).show?.studyView).toBe('deadlines');
+  expect(parseCommand({ show: { module: 'study', studyView: 'start' } }).show?.studyView).toBeUndefined();
+  expect(parseCommand({ show: { module: 'calendar', studyView: 'focus' } }).show?.studyView).toBeUndefined();
+});
+
 describe('timetable voice targeting & show-member fallback', () => {
   it('only accepts defined school views for school navigation', () => {
     expect(parseCommand({ show: { module: 'timetable', schoolView: 'subjects' } }).show?.schoolView).toBe('subjects');

@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
 import { uid } from './id';
@@ -496,6 +497,45 @@ export function filterStudyState(state: StudyState, memberIds?: Set<string>): St
   };
 }
 
+export function visibleStudyState(state: StudyState, settings: StudySettings, allowed?: string[], selected?: Set<string>) {
+  const scoped = filterStudyState(filterStudyState(state, new Set(allowed)), selected);
+  return {
+    courses: scoped.courses,
+    deadlines: isStudyFeatureEnabled(settings, 'deadlines') ? scoped.deadlines : [],
+    sessions: isStudyFeatureEnabled(settings, 'focus') ? scoped.sessions : [],
+  };
+}
+
+export function isOverdue(dl: StudyDeadline, now: Date) {
+  const today = dayKey(now);
+  return (
+    !dl.done && (dl.date < today || (dl.date === today && !!dl.time && parseHmMinutes(dl.time) < now.getHours() * 60 + now.getMinutes()))
+  );
+}
+
+export function studyDay(state: StudyState, date: Date, settings?: StudySettings) {
+  const key = dayKey(date);
+  const courses = state.courses
+    .filter((c) => courseOccursOnDate(c, key, date.getDay(), settings))
+    .sort((a, b) => a.start.localeCompare(b.start));
+  const deadlines = state.deadlines.filter((d) => !d.done && d.date === key);
+  const entries = [...courses, ...deadlines];
+  const time = (item: StudyCourse | StudyDeadline) => ('start' in item ? item.start : (item.time ?? '24:00'));
+  const conflicts = new Set<string>();
+  for (const c of courses) {
+    if (!c.memberId) continue;
+    for (const other of entries) {
+      if (c === other || c.memberId !== other.memberId || (!('start' in other) && other.kind !== 'exam' && other.kind !== 'presentation'))
+        continue;
+      if (time(other) < c.end && ('end' in other ? other.end > c.start : time(other) >= c.start)) {
+        conflicts.add(c.id);
+        conflicts.add(other.id);
+      }
+    }
+  }
+  return { courses, entries: entries.sort((a, b) => time(a).localeCompare(time(b))), conflicts };
+}
+
 export function totalCredits(courses: StudyCourse[]): number {
   return Math.round(courses.reduce((sum, c) => sum + (c.credits ?? 0), 0) * 10) / 10;
 }
@@ -506,11 +546,18 @@ export function weeklyStudyMinutes(sessions: StudySession[], today: Date): numbe
   return sessions.filter((s) => s.date >= ws && s.date < we).reduce((sum, s) => sum + s.minutes, 0);
 }
 
-export function upcomingDeadlines(deadlines: StudyDeadline[], today: Date): StudyDeadline[] {
-  const todayKey = dayKey(startOfDay(today));
+export function openDeadlines(deadlines: StudyDeadline[]): StudyDeadline[] {
   return deadlines
-    .filter((d) => !d.done && d.date >= todayKey)
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));
+    .filter((d) => !d.done)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '24:00').localeCompare(b.time ?? '24:00'));
+}
+
+export function unlinkStudyCourse(state: StudyState, id: string): StudyState {
+  return {
+    courses: state.courses.filter((c) => c.id !== id),
+    deadlines: state.deadlines.map((d) => (d.courseId === id ? { ...d, courseId: undefined } : d)),
+    sessions: state.sessions.map((s) => (s.courseId === id ? { ...s, courseId: undefined } : s)),
+  };
 }
 
 export function pruneStudyMember(memberId: string): void {
@@ -540,12 +587,13 @@ export function useStudy() {
       if (!clean) return cur;
       const idx = cur.courses.findIndex((c) => c.id === clean.id);
       const courses = idx >= 0 ? cur.courses.map((c, i) => (i === idx ? clean : c)) : [...cur.courses, clean];
+      if (idx >= 0 && cur.courses[idx].memberId !== clean.memberId) return { ...unlinkStudyCourse(cur, clean.id), courses };
       return { ...cur, courses };
     });
   }, []);
 
   const removeCourse = useCallback((id: string) => {
-    studyStore.set((cur) => ({ ...cur, courses: cur.courses.filter((c) => c.id !== id) }));
+    studyStore.set((cur) => unlinkStudyCourse(cur, id));
   }, []);
 
   const upsertDeadline = useCallback((dl: StudyDeadline) => {
@@ -560,25 +608,6 @@ export function useStudy() {
 
   const removeDeadline = useCallback((id: string) => {
     studyStore.set((cur) => ({ ...cur, deadlines: cur.deadlines.filter((d) => d.id !== id) }));
-  }, []);
-
-  const stepDeadlineProgress = useCallback((id: string) => {
-    studyStore.set((cur) => ({
-      ...cur,
-      deadlines: cur.deadlines.map((d) => {
-        if (d.id !== id) return d;
-        const next = d.progress >= 100 ? 0 : Math.min(100, d.progress + 25);
-        return { ...d, progress: next, done: next >= 100 };
-      }),
-    }));
-  }, []);
-
-  const logSession = useCallback((minutes: number, courseId?: string, memberId?: string, today = new Date()) => {
-    const mins = Math.max(1, Math.round(minutes));
-    studyStore.set((cur) => ({
-      ...cur,
-      sessions: [...cur.sessions, { id: uid(), date: dayKey(today), minutes: mins, courseId, memberId }],
-    }));
   }, []);
 
   const updateSettings = useCallback((patch: Partial<StudySettings>) => {
@@ -627,8 +656,6 @@ export function useStudy() {
     removeCourse,
     upsertDeadline,
     removeDeadline,
-    stepDeadlineProgress,
-    logSession,
     updateSettings,
     setFeatureEnabled,
     moveFeatureInOrder,
@@ -639,7 +666,7 @@ export function useStudy() {
 /* ----------------------------------------------------- Calendar provider */
 
 export function expandStudyEvents(state: StudyState, settings: StudySettings, range: DateRange): CalEvent[] {
-  if (!settings.showInCalendar) return [];
+  if (!settings.showInCalendar || !isStudyFeatureEnabled(settings, 'deadlines')) return [];
   const start = startOfDay(range.start);
   const end = startOfDay(range.end);
   const startKey = dayKey(start);
@@ -657,7 +684,7 @@ export function expandStudyEvents(state: StudyState, settings: StudySettings, ra
         key: `study-dl:${dl.id}`,
         title: `${meta.icon} ${dl.title}`,
         start: evStart,
-        end: new Date(evStart.getTime() + 90 * 60_000),
+        end: new Date(evStart.getTime() + (dl.kind === 'exam' || dl.kind === 'presentation' ? 90 : 1) * 60_000),
         allDay: false,
         memberIds: dl.memberId ? [dl.memberId] : [],
         calendarName: t('titles.study'),
@@ -688,15 +715,24 @@ registerCalendarProvider({
   subscribe: (fn) => {
     const u1 = studyStore.subscribe(fn);
     const u2 = studySettingsStore.subscribe(fn);
+    const u3 = miniAppsStore.subscribe(fn);
     return () => {
       u1();
       u2();
+      u3();
     };
   },
   getSnapshot: () =>
-    `${studyStore.get().deadlines.length}:${studySettingsStore.get().showInCalendar}:${studyStore
-      .get()
-      .deadlines.map((d) => `${d.id}:${d.date}:${d.done}`)
-      .join('|')}`,
-  expand: (range) => expandStudyEvents(studyStore.get(), studySettingsStore.get(), range),
+    JSON.stringify([
+      studySettingsStore.get().showInCalendar,
+      isStudyFeatureEnabled(studySettingsStore.get(), 'deadlines'),
+      miniAppsStore.get().builtInMembers?.study,
+      studyStore.get().deadlines,
+    ]),
+  expand: (range) =>
+    expandStudyEvents(
+      visibleStudyState(studyStore.get(), studySettingsStore.get(), miniAppsStore.get().builtInMembers?.study),
+      studySettingsStore.get(),
+      range,
+    ),
 });

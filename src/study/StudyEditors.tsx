@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { Avatar } from '../components/Avatar';
+import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
@@ -18,9 +18,9 @@ import {
   type StudyDeadline,
 } from '../lib/study';
 import { useStore } from '../store';
-import { scopedMiniAppMembers, useMiniApps } from '../modules/miniAppsStore';
+import { useMiniApps } from '../modules/miniAppsStore';
 
-const STUDY_DAYS = [1, 2, 3, 4, 5, 6] as const;
+const STUDY_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
 const PROGRESS_STEPS = [0, 25, 50, 75, 100] as const;
 
 export function CourseEditor({
@@ -36,9 +36,9 @@ export function CourseEditor({
   onDelete?: () => void;
   onClose: () => void;
 }) {
-  const { members: allMembers } = useStore();
-  const miniApps = useMiniApps();
-  const members = scopedMiniAppMembers(miniApps, 'study', allMembers);
+  const { members: allMembers, paint } = useStore();
+  const allowed = useMiniApps().builtInMembers?.study;
+  const members = allMembers.filter((m) => !allowed?.length || allowed.includes(m.id));
   const [title, setTitle] = useState(initial.title);
   const [short, setShort] = useState(initial.short);
   const [kind, setKind] = useState<CourseKind>(initial.kind);
@@ -57,7 +57,12 @@ export function CourseEditor({
   const [memberId, setMemberId] = useState(initial.memberId ?? '');
   const [askDelete, setAskDelete] = useState(false);
 
-  const canSave = title.trim().length > 0 && (scheduleMode === 'weekly' || dates.length > 0);
+  const invalid = !start || !end || end <= start || (scheduleMode === 'weekly' && startDate && endDate && startDate > endDate);
+  const canSave =
+    !invalid &&
+    (memberId ? members.some((m) => m.id === memberId) : !allowed?.length) &&
+    title.trim().length > 0 &&
+    (scheduleMode === 'weekly' || dates.length > 0);
 
   const addSpecificDate = () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput)) return;
@@ -92,6 +97,17 @@ export function CourseEditor({
     });
   };
 
+  if (askDelete && onDelete)
+    return (
+      <ConfirmDialog
+        title={t('study.deleteCourseTitle')}
+        confirmLabel={t('common.delete')}
+        onConfirm={onDelete}
+        onClose={() => setAskDelete(false)}
+      >
+        <p>{t('study.deleteCourseConfirm', { name: title || initial.title })}</p>
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={isNew ? t('study.newCourseTitle') : t('study.editCourseTitle')}>
       <div className="modal event-editor std-editor">
@@ -139,7 +155,7 @@ export function CourseEditor({
                   key={c}
                   type="button"
                   className={`std-swatch ${color === c ? 'on' : ''}`}
-                  style={{ background: c }}
+                  style={{ background: paint(c) }}
                   aria-pressed={color === c}
                   aria-label={c}
                   onClick={() => setColor(c)}
@@ -264,33 +280,21 @@ export function CourseEditor({
             <input type="text" value={lecturer} onChange={(e) => setLecturer(e.target.value)} placeholder="Prof. Dr. …" />
           </label>
 
-          {members.length > 0 && (
-            <div className="event-field">
-              <span>{t('training.personLabel')}</span>
-              <div className="std-pill-row">
-                <button type="button" className={`chip ${memberId === '' ? 'on' : 'off'}`} onClick={() => setMemberId('')}>
-                  {t('training.personNone')}
-                </button>
-                {members.map((m) => {
-                  const on = memberId === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`chip ${on ? 'on' : 'off'}`}
-                      style={{
-                        borderColor: on ? m.color : undefined,
-                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
-                      }}
-                      onClick={() => setMemberId(m.id)}
-                    >
-                      <Avatar member={m} size={24} ring={false} />
-                      {m.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          {!!members.length && (
+            <PersonPicker
+              mode="single"
+              label={t('training.personLabel')}
+              members={members}
+              value={memberId || null}
+              allOption={allowed?.length ? undefined : { label: t('training.personNone') }}
+              onChange={(id) => setMemberId(id ?? '')}
+            />
+          )}
+          {!isNew && memberId !== (initial.memberId ?? '') && <p className="muted">{t('study.reassign')}</p>}
+          {invalid && (
+            <p role="alert" className="std-alert">
+              {t('study.invalidTime')}
+            </p>
           )}
         </div>
 
@@ -309,20 +313,6 @@ export function CourseEditor({
           </button>
         </div>
       </div>
-
-      {askDelete && onDelete && (
-        <ConfirmDialog
-          title={t('study.deleteCourseTitle')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            setAskDelete(false);
-            onDelete();
-          }}
-          onClose={() => setAskDelete(false)}
-        >
-          <p>{t('study.deleteCourseConfirm', { name: title || initial.title })}</p>
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }
@@ -343,8 +333,8 @@ export function DeadlineEditor({
   onClose: () => void;
 }) {
   const { members: allMembers } = useStore();
-  const miniApps = useMiniApps();
-  const members = scopedMiniAppMembers(miniApps, 'study', allMembers);
+  const allowed = useMiniApps().builtInMembers?.study;
+  const members = allMembers.filter((m) => !allowed?.length || allowed.includes(m.id));
   const [title, setTitle] = useState(initial.title);
   const [kind, setKind] = useState<DeadlineKind>(initial.kind);
   const [courseId, setCourseId] = useState(initial.courseId ?? '');
@@ -355,7 +345,8 @@ export function DeadlineEditor({
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [askDelete, setAskDelete] = useState(false);
 
-  const canSave = title.trim().length > 0 && date.length === 10;
+  const canSave = (memberId ? members.some((m) => m.id === memberId) : !allowed?.length) && title.trim().length > 0 && date.length === 10;
+  const compatible = courses.filter((c) => c.memberId === (memberId || undefined));
 
   const save = () => {
     if (!canSave) return;
@@ -363,16 +354,27 @@ export function DeadlineEditor({
       ...initial,
       title: title.trim(),
       kind,
-      courseId: courseId || undefined,
+      courseId: compatible.find((c) => c.id === courseId)?.id,
       date,
       time: time || undefined,
       progress,
-      done: progress >= 100,
+      done: initial.done,
       memberId: memberId || undefined,
       notes: notes.trim() || undefined,
     });
   };
 
+  if (askDelete && onDelete)
+    return (
+      <ConfirmDialog
+        title={t('study.deleteDeadlineTitle')}
+        confirmLabel={t('common.delete')}
+        onConfirm={onDelete}
+        onClose={() => setAskDelete(false)}
+      >
+        <p>{t('study.deleteDeadlineConfirm', { name: title || initial.title })}</p>
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={isNew ? t('study.newDeadlineTitle') : t('study.editDeadlineTitle')}>
       <div className="modal event-editor std-editor">
@@ -430,14 +432,27 @@ export function DeadlineEditor({
             </label>
           </div>
 
-          {courses.length > 0 && (
+          {!!members.length && (
+            <PersonPicker
+              mode="single"
+              label={t('training.personLabel')}
+              members={members}
+              value={memberId || null}
+              allOption={allowed?.length ? undefined : { label: t('training.personNone') }}
+              onChange={(id) => {
+                if ((id ?? '') !== memberId) setCourseId('');
+                setMemberId(id ?? '');
+              }}
+            />
+          )}
+          {compatible.length > 0 && (
             <div className="event-field">
               <span>{t('study.courseOptionalLabel')}</span>
               <div className="std-pill-row">
                 <button type="button" className={`chip small ${courseId === '' ? 'on' : ''}`} onClick={() => setCourseId('')}>
                   {t('training.personNone')}
                 </button>
-                {courses.map((c) => (
+                {compatible.map((c) => (
                   <button
                     key={c.id}
                     type="button"
@@ -463,35 +478,6 @@ export function DeadlineEditor({
             </div>
           </div>
 
-          {members.length > 0 && (
-            <div className="event-field">
-              <span>{t('training.personLabel')}</span>
-              <div className="std-pill-row">
-                <button type="button" className={`chip ${memberId === '' ? 'on' : 'off'}`} onClick={() => setMemberId('')}>
-                  {t('training.personNone')}
-                </button>
-                {members.map((m) => {
-                  const on = memberId === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`chip ${on ? 'on' : 'off'}`}
-                      style={{
-                        borderColor: on ? m.color : undefined,
-                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
-                      }}
-                      onClick={() => setMemberId(m.id)}
-                    >
-                      <Avatar member={m} size={24} ring={false} />
-                      {m.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           <label className="event-field">
             <span>{t('calendar.local.notesLabel')}</span>
             <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('study.notesPlaceholder')} />
@@ -513,20 +499,6 @@ export function DeadlineEditor({
           </button>
         </div>
       </div>
-
-      {askDelete && onDelete && (
-        <ConfirmDialog
-          title={t('study.deleteDeadlineTitle')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            setAskDelete(false);
-            onDelete();
-          }}
-          onClose={() => setAskDelete(false)}
-        >
-          <p>{t('study.deleteDeadlineConfirm', { name: title || initial.title })}</p>
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }

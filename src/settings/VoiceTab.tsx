@@ -29,6 +29,13 @@ interface CommandGroupDef {
 /** Complete user-facing catalogue of all voice commands (keep in sync with VOICE_COMMANDS.md and src/voice/command.ts). */
 export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
   {
+    id: 'study',
+    module: 'study',
+    icon: '🎓',
+    titleKey: 'titles.study',
+    items: [{ id: 'schedule', labelKey: 'study.voiceLabel', exampleKey: 'study.voiceExample' }],
+  },
+  {
     id: 'training',
     module: 'training',
     icon: '🏋️',

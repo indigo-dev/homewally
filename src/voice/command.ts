@@ -180,6 +180,7 @@ export interface ShowRequest {
   prepView?: 'blackout' | 'inventory';
   schoolView?: 'subjects' | 'tasks' | 'pack' | 'supplies' | 'timetable';
   trainingView?: 'plan' | 'next';
+  studyView?: 'schedule' | 'deadlines' | 'focus';
 }
 
 export type ScreensaverAction = 'start' | 'stop';
@@ -413,6 +414,11 @@ export const ACTION_ARGUMENTS = {
       },
       financeTab: { type: 'STRING', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
       prepView: { type: 'STRING', enum: ['blackout', 'inventory'], description: 'Emergency prep only: guide or supplies' },
+      studyView: {
+        type: 'STRING',
+        enum: ['schedule', 'deadlines', 'focus'],
+        description: 'Study only. Navigate without modifying deadlines or starting a timer.',
+      },
       trainingView: {
         type: 'STRING',
         enum: ['plan', 'next'],
@@ -537,6 +543,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- show: nur bei ZEIGEN, sonst module "none". module ist der Bereich, members der Personenfilter:',
     '  Wird bei "zeig den Stundenplan / Kalender / die Aufgaben von <Name>" eine Person genannt, IMMER members füllen',
     '  ("zeig mir den Stundenplan von Jan" → module "timetable", members ["Jan"]).',
+    '  Studium: show.module "study", studyView "schedule" für Studienplan, "deadlines" für Fristen oder "focus" für Lernfokus. Nur öffnen, nichts abschließen oder starten.',
     '  Training: show.module "training", trainingView "plan" für Wochenplan, "next" für nächste Einheit. Nur öffnen, keine Messwerte vorlesen oder Einheiten abschließen.',
     '  Schule: show.module "timetable", schoolView "subjects" für Fächer, Lehrer und Noten, "tasks" für Hausaufgaben und Arbeiten, "pack" für Packhinweise, "supplies" für Schulmittel, "timetable" für Stundenplan. Nur öffnen, keine Noten vorlesen oder ändern.',
     '  Kalender: view day (Tag), days (mehrere Tage), week (Woche), month (Monat), year (Jahr), agenda (Liste);',
@@ -643,6 +650,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- show: only for SHOW, otherwise module "none". module is the section, members the person filter:',
     '  Whenever a person is named ("show <Name>\'s timetable / calendar / to-dos"), ALWAYS fill members',
     '  ("show me Jan\'s timetable" → module "timetable", members ["Jan"]).',
+    '  Study: show.module "study", studyView "schedule" for study schedule, "deadlines" or "focus". Navigate only, never mark done or start a timer.',
     '  Training: show.module "training", trainingView "plan" for weekly plan, "next" for next workout. Only navigate, never read measurements or complete workouts.',
     '  School: show.module "timetable", schoolView "subjects" for subjects, teachers and grades, "tasks" for homework and exams, "pack" for packing, "supplies" for school supplies, "timetable" for timetable. Navigation only, never read out or change grades.',
     '  Calendar: view day, days (several days), week, month, year, agenda (list);',
@@ -752,6 +760,10 @@ function parseShow(raw: unknown): ShowRequest | undefined {
       module === 'meds' && (raw.medView === 'today' || raw.medView === 'plan' || raw.medView === 'history') ? raw.medView : undefined,
     prepView: module === 'prepping' && (raw.prepView === 'blackout' || raw.prepView === 'inventory') ? raw.prepView : undefined,
     trainingView: module === 'training' && (raw.trainingView === 'plan' || raw.trainingView === 'next') ? raw.trainingView : undefined,
+    studyView:
+      module === 'study' && (raw.studyView === 'schedule' || raw.studyView === 'deadlines' || raw.studyView === 'focus')
+        ? raw.studyView
+        : undefined,
     schoolView:
       module === 'timetable' &&
       (raw.schoolView === 'subjects' ||
