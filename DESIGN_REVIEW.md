@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 18 · Vorsorge / Notfall** · Zuletzt [17 · Zyklus nachgeprüft](#nachprüfung-zyklus) · Lokal auf `main` · Basis `1c19e3b` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 19 · Schule** · Zuletzt [18 · Vorsorge / Notfall nachgeprüft](#nachprüfung-vorsorge) · Lokal auf `main` · Basis `e6a233c` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 18 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 10 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 19 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 9 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -32,6 +32,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **14 · [Ausgaben](#nachprüfung-ausgaben).** AU1–AU6 und Variante A mit Zahlungswegen, Teilzahlungen, Taschengeld und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **16 · [Gesundheit](#nachprüfung-gesundheit).** Variante A und GE1–GE6 einschließlich Kalender, persönlicher Akte und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **17 · [Zyklus](#nachprüfung-zyklus).** Variante A und ZY1–ZY6 einschließlich Kalender, Tagesprotokoll und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
+- [x] **18 · [Vorsorge / Notfall](#nachprüfung-vorsorge).** Variante A und VN1–VN6 einschließlich vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft. Fachliche Prüfung der Leitfäden offen.
 
 ### Nachprüfung der Integrationen
 
@@ -56,7 +57,7 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **18 · Vorsorge / Notfall.** Ist-Zustand einschließlich Widgets, schnelle Zugriffswege und Funktionsrisiken prüfen. Entwürfe vor der Umsetzung abstimmen.
+- [ ] **19 · Schule.** Stundenplan, weitere Funktionen und Widgets untersuchen. Entwürfe vor der Umsetzung abstimmen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -120,7 +121,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | [BMP-Mengen und Teilnehmerkreis abgesichert](#nachprüfung-der-integrationen) · Gerät offen |
 | 16 | [Gesundheit](#16-gesundheit) | Diskretion und persönliche Akte | GE1–GE6 · A · [nachgeprüft](#nachprüfung-gesundheit) |
 | 17 | [Zyklus](#17-zyklus) | Privatsphäre und zeitliche Darstellung | ZY1–ZY6 · A · [nachgeprüft](#nachprüfung-zyklus) |
-| 18 | Vorsorge / Notfall | Handlungsfähiges Cockpit und schneller Zugriff | Offen |
+| 18 | [Vorsorge / Notfall](#18-vorsorge--notfall) | Handlungsfähiges Cockpit und schneller Zugriff | VN1–VN6 · A · [nachgeprüft](#nachprüfung-vorsorge) |
 | | **4 · Planung und persönliche Entwicklung** | | |
 | 19 | Schule | Stundenplan und weitere Funktionen | Offen |
 | 20 | Training | Direkter Einstieg und Motivation | Offen |
@@ -1190,3 +1191,42 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **ZY5–ZY6.** Im [Tagesdialog](docs/design/cycle/afterDialog.png) verwarf Escape die Änderung, Speichern übernahm sie. Ein künftiger Alt-Eintrag ließ sich samt Notiz auf einen freien, nicht auf einen belegten Tag verschieben. Neue Zukunftseinträge waren gesperrt. [Tablet](docs/design/cycle/afterTablet.png) · [Smartphone](docs/design/cycle/afterPhone.png) · [Monat aufgeklappt](docs/design/cycle/afterMonth.png). In 768 wiederholten Geometrieproben keine gemessene Überbreite oder geprüfte Taste unter 44 × 44 px. Der heutige Tag war in der Wochenzeile aller 256 Profilproben sichtbar.
 
 `npm run check` (906 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Die Profilwahl ist keine Zugriffssperre. Offen: echte Android-Geräteabnahme und gesprochene Kalenderabfrage.
+
+## 18 · Vorsorge / Notfall
+
+**Ziel.** Bei einem Stromausfall sofort Nummern, Leitfaden und Familienplan finden. Im Alltag erkennen, was wirklich vorhanden ist und was zuerst geprüft werden muss.
+
+**Ist-Zustand · 22. Dezember 2026.** [Tablet 1280 × 800](docs/design/prepping/tablet.png) · [Smartphone 390 × 844](docs/design/prepping/phone.png) · [Widgets](docs/design/prepping/widgets.png). Fünf fiktive Personen, Ziel zehn Tage. Vier Kennzahlen stehen vor der Soforthilfe. Die 112 beginnt auf dem Smartphone bei y = 1.647 px, der sichtbare Inhalt endet bei 775 px. Auf dem Tablet passt die Nummer ohne Warnung gerade noch ins Bild. „3 Tage“ bezieht sich allein auf Wasser mit überschrittenem MHD.
+
+| Kriterium | Ausgangslage |
+| --- | --- |
+| Orientierung | 3/5 · Bereiche klar, Bedeutung von „46 % vorbereitet“ unklar. |
+| Fokus | 2/5 · Im Notfall stehen die Kennzahlen im Weg. |
+| Einfachheit | 2/5 · Der Nachkauf führt trotz Fehlmenge zur leeren Liste. |
+| Eigenständigkeit | 4/5 · Bebilderte Szenarien und Hausplan verbinden Wissen und lokale Angaben. |
+| Konsistenz | 2/5 · Warnungen und ausgeschaltete Funktionen erscheinen je nach Oberfläche unterschiedlich. |
+| Raumnutzung | 2/5 · Vier Karten untereinander mobil, abgeschnittener Titel im hohen Widget. |
+| Interaktion | 2/5 · Unbestätigte Bestandsänderung und Kontaktlöschung, kleine Filter und Zuweisungen. |
+| Ästhetik | 3/5 · Anschauliche Objekte, aber viele gleich gewichtete Balken, Rahmen und Abzeichen. |
+
+**Beibehalten:** Sechs Offline-Leitfäden, [Inventar](docs/design/prepping/inventory.png) nach Typ, Ort und Status, [Checkliste](docs/design/prepping/checklist.png) und [frei sortierbare Startansicht](docs/design/prepping/settings.png). **Optimieren:** konkrete Prüfanlässe statt Sammelwert. **Überdenken:** Bestandsdaten dürfen nicht aus einer Vorlage oder einem Tastendruck entstehen. **Potenzial:** [A/B mobil](docs/design/prepping/vergleich.png) · [Tablet A und Widgets](docs/design/prepping/tabletA.png). **Übergreifend:** Warnungen unabhängig vom Inventar behandeln. **Entscheidung:** A (Soforthilfe vor Vorräten) und VN1–VN6 freigegeben. B verkürzt den Weg zur täglichen Vorratsprüfung, verschiebt aber die Leitfäden nach unten.
+
+| Vorschlag | Beobachtung, Risiko und Gegenmaßnahme |
+| --- | --- |
+| VN1 · Soforthilfe | Nummern für Deutschland klar kennzeichnen, Plan von jeder Ansicht erreichbar machen, keine automatische Anwahl. Leitfäden kompakt vor die Bestandsliste. [Abgehakte Schritte](docs/design/prepping/scenario.png) bleiben beim erneuten Öffnen erhalten: alten Stand kenntlich machen, neuen Vorfall mit bestätigtem Zurücksetzen beginnen. Die [Sprachzuordnung](src/voice/command.ts) öffnet bei Stromausfall nur die Wapp; gezielt zum Leitfaden führen. Inhalte vor fachlicher Freigabe mit offiziellen Quellen abgleichen. |
+| VN2 · Tatsächliche Bestände | [„Erneuert (+1 J.)“](docs/design/prepping/rotated.png) machte aus 30 L mit Datum 19.12.2026 sofort 100 L bis 22.12.2027. Die [Grundausstattung](docs/design/prepping/starter.png) erzeugte zehn Artikel einschließlich 50 L Wasser mit Datum. Stattdessen Zielvorlage ohne Ist-Mengen oder erfundene MHD; beim Ersetzen tatsächliche Menge und Datum erfassen, erst nach Bestätigung schreiben. Alte Daten nicht umdeuten, zur Prüfung auffordern. |
+| VN3 · Reichweite und Nachkauf | [100 Flaschen ohne Volumen](docs/design/prepping/water.png) werden zu 100 L und zehn Tagen. Nur eindeutige Volumina umrechnen, ungeklärte Mengen und überschrittene MHD separat zur Prüfung zeigen, keine Haltbarkeitsgarantie. [Berechnung](src/lib/prepping.ts) gewichtet Bestand und Checkliste 60:40; durch konkrete Lücken ersetzen. „1 nachkaufen“ ergab [null Treffer](docs/design/prepping/low.png), da MHD den Mengenstatus verdrängt. Beide Filter unabhängig zählen und verlinken. |
+| VN4 · Warnungen und Widgets | Lokale [NINA-Testwarnung](docs/design/prepping/alert.png): S/M addieren zwei MHD und eine Warnung zu „3“. [T/L](docs/design/prepping/warning.png) zeigen bei vollem Artikelbestand nur grünen Vorratsstatus, [leere Widgets](docs/design/prepping/emptyWidgets.png) verschweigen die Warnung ganz. Alle Größen: eigene Warnzeile mit Region und direktem Einstieg, danach Vorratsaufgabe. [Offline](docs/design/prepping/offline.png), Laden, veralteten Stand und erfolgreich leere Antwort unterscheiden. [Abruf](src/lib/nina.ts) bei dauerhaft offener App regelmäßig und nach Rückkehr erneuern, Zeitstempel anzeigen, ungültige Antworten nicht als Entwarnung werten. |
+| VN5 · Familienplan | [Kontakte und Dokumentenort](docs/design/prepping/plan.png) stehen offen im Cockpit. Ein Tipp löschte den Testkontakt. Details erst im direkt zugänglichen Plan, Kontakt bearbeiten und Löschen bestätigen. Offline verfügbar heißt nicht ausschließlich lokal: [Familien-Sync](src/lib/familyDomainBridge.ts) kann Plan und Szenariofortschritt übertragen, [Backups](src/lib/backup.ts) enthalten sie. Beim Bearbeiten transparent machen. |
+| VN6 · Funktionsgrenzen und Bedienung | [Inventar und Checkliste ausgeschaltet](docs/design/prepping/disabled.png): Kennzahlen bleiben, Bestandsklick zeigt keine Liste, der [Kalender](docs/design/prepping/calendar.png) zeigt weiter den Artikel. Abgeschaltete Bereiche in Cockpit, Widgets und Kalender ausblenden, Daten erhalten. Filter und Personenzuweisung mindestens 44 × 44 px, direkte Personenwahl statt Durchschalten. Einkauf unverändert lassen. |
+
+**Nachweise.** 1.024 lokale Geometrieproben: acht Formate × acht Stile × hell/dunkel × DE/EN × drei Startansichten und Dashboard. In 192/256 Cockpitproben war die 112 nicht vollständig sichtbar, in 128/256 bereits die erste Szenariokarte nicht. In jeweils 256/256 Inventar- und Checklistenproben mindestens ein Button unter 44 × 44 px, in 12/256 Dashboardproben vertikale Überbreite im Widget. Keine gemessene horizontale Überbreite der geprüften Container. Bearbeitung abgebrochen und gespeichert, eigene Aufgabe ergänzt, Widget geöffnet, bei 60 Artikeln 40 MHD-Treffer. Warnungen ausschließlich simuliert. Offen: Live-Aktualität, Android, echter Offline-Kaltstart, Sprachdialog, Scanner, paralleler Sync und fachliche Prüfung der Leitfäden. Keine Anrufe ausgelöst.
+
+### Nachprüfung Vorsorge
+
+- **VN1 · Gemeinsamer Rahmen.** [Tablet](docs/design/prepping/afterTablet.png) mit erhabenem Segment, [Smartphone](docs/design/prepping/afterPhone.png) mit neutraler Unterstreichung. Die orange Linie im ersten Entwurf war ein Darstellungsfehler. Beide Entwürfe verwenden nun Aufnahmen der echten Tab-Leiste. Auch künftig zentrale Tabs in Entwürfen übernehmen, nicht nachzeichnen. In der Wapp bleiben `ModuleHeader`, `WappToolbar` und `ViewTabs` maßgeblich. Gespeicherte Schritte nach Abbruch erhalten und nach Bestätigung zurückgesetzt.
+- **VN2–VN3.** Vorlage mit zehn Zielmengen ohne fiktiven Bestand und ohne MHD. Abbruch ließ 30 L unverändert, Speichern übernahm 45 L. Wasser mit überschrittenem MHD oder unbekanntem Volumen zählt nicht zur Reichweite. [Nachkaufen](docs/design/prepping/afterLow.png) findet den Artikel auch bei gleichzeitigem MHD-Hinweis. Frühere automatische Einträge bitte am tatsächlichen Bestand prüfen.
+- **VN4.** [Alle Widgetgrößen](docs/design/prepping/afterWidgets.png) zeigen die simulierte Warnung unabhängig vom Bestand, auch bei leerem Inventar. Einstieg zur [regionalen Meldung](docs/design/prepping/afterWarning.png) und zu beiden MHD-Treffern geprüft. Bei ungültiger Folgeantwort blieb die vorige Warnung als veraltet gekennzeichnet.
+- **VN5–VN6.** [Familienplan](docs/design/prepping/afterPlan.png) aus dem Kopf erreichbar. Kontakt geändert, Löschung abgebrochen und anschließend bestätigt. Direkte Zuweisung an Kim geprüft. Bei ausgeschaltetem Inventar kein MHD-Eintrag im Kalender. Bei der Wiederholung der 1.024 Proben keine gemessenen Überläufe der geprüften Container oder zu kleinen geprüften Tasten. 112 und erste Szenariokarte in allen 256 Übersichtsfällen ohne NINA vollständig sichtbar.
+
+`npm run check` (907 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Die technischen Änderungen sind keine fachliche Freigabe der Leitfäden. Externe und Geräteprüfungen wie oben bleiben offen.

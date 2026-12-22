@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 describe('prepping store & calculations', () => {
-  it('computes recommended water, stocked litres (L & mL), readiness score and expiry status', async () => {
+  it('computes recommended water, stocked litres (L & mL), supply gaps and expiry status', async () => {
     const p = await load();
     expect(p.recommendedWaterLitres(4, 10)).toBe(80);
     expect(p.recommendedWaterLitres(0, 10)).toBe(20);
@@ -56,7 +56,16 @@ describe('prepping store & calculations', () => {
       },
     ];
 
-    expect(p.stockedWaterLitres(items)).toBe(42);
+    expect(p.stockedWaterLitres(items, TODAY)).toBe(40);
+    expect(
+      p.stockedWaterLitres(
+        [
+          { ...items[0], unit: 'Flaschen' },
+          { ...items[1], expiresAt: undefined },
+        ],
+        TODAY,
+      ),
+    ).toBe(2);
     expect(p.expiryStatusOf(items[0], TODAY, 30)).toBe('soon');
     expect(p.expiryStatusOf(items[1], TODAY, 30)).toBe('expired');
     expect(p.expiryStatusOf(items[2], TODAY, 30)).toBe('ok');
@@ -65,22 +74,17 @@ describe('prepping store & calculations', () => {
 
     const state = { ...p.defaultPreppingState(), items, checkedIds: ['chk-water', 'chk-radio'] };
     const summary = p.computeReadiness(state, p.defaultPreppingSettings(), 4, BUILTIN_PREP_CHECKLIST_COUNT, TODAY);
-    expect(summary.waterLitres).toBe(42);
+    expect(summary.waterLitres).toBe(40);
     expect(summary.waterTargetLitres).toBe(80);
-    expect(summary.waterDays).toBe(5.3);
+    expect(summary.waterDays).toBe(5);
     expect(summary.expiredCount).toBe(1);
     expect(summary.soonCount).toBe(1);
-    expect(summary.itemsFullCount).toBe(2);
     expect(summary.lowCount).toBe(1);
-    expect(summary.stockPct).toBe(83);
-    expect(summary.scorePct).toBeGreaterThan(40);
-    expect(summary.scorePct).toBeLessThan(80);
-
     const exp = p.expiringItems(items, TODAY, 30);
     expect(exp.map((i) => i.id)).toEqual(['w2', 'w1']);
   });
 
-  it('adds scaled BBK starter kit, adjusts quantities, rotates expiry and prunes removed members', async () => {
+  it('adds targets without imaginary stock or dates, adjusts quantities and prunes removed members', async () => {
     const p = await load();
     p.addStarterSupplyKit(3, 10, 'de');
     const items = p.preppingStore.get().items;
@@ -88,15 +92,10 @@ describe('prepping store & calculations', () => {
     const water = items.find((i) => i.category === 'water')!;
     expect(water.target).toBe(60); // 3 persons × 10 days × 2 L
 
-    // Adjust quantity & rotate expiry
+    expect(items.every((item) => item.quantity === 0 && !item.expiresAt)).toBe(true);
     const prevQty = water.quantity;
     p.adjustPrepItemQuantity(water.id, 6);
     expect(p.preppingStore.get().items.find((i) => i.id === water.id)?.quantity).toBe(prevQty + 6);
-
-    p.rotatePrepItem(water.id, TODAY);
-    const rotated = p.preppingStore.get().items.find((i) => i.id === water.id)!;
-    expect(rotated.quantity).toBe(rotated.target);
-    expect(rotated.expiresAt).toBe('2027-12-10');
 
     // Checklist assignment & member pruning
     p.assignBuiltInCheck('chk-water', 'm1');
@@ -125,6 +124,9 @@ describe('prepping store & calculations', () => {
     const range = { start: new Date(2026, 11, 1), end: new Date(2026, 11, 31) };
     const events = p.expandPreppingEvents(p.preppingStore.get(), { ...p.defaultPreppingSettings(), showInCalendar: true }, range);
     expect(events).toHaveLength(1);
+    const hiddenInventory = p.defaultPreppingSettings();
+    hiddenInventory.features.inventory = false;
+    expect(p.expandPreppingEvents(p.preppingStore.get(), hiddenInventory, range)).toEqual([]);
     expect(events[0].allDay).toBe(true);
     expect(events[0].sourceModuleId).toBe('prepping');
     expect(events[0].title).toContain('H-Milch');

@@ -709,12 +709,7 @@ export function App() {
               </>
             )}
             {module === 'finance' && <FinanceModule onSettings={() => openSettings(settingsTabForModule('finance', miniApps))} />}
-            {module === 'prepping' && (
-              <>
-                <ModuleHeader title={t('titles.prepping')} onSettings={() => openSettings(settingsTabForModule('prepping', miniApps))} />
-                <PreppingModule />
-              </>
-            )}
+            {module === 'prepping' && <PreppingModule onSettings={() => openSettings(settingsTabForModule('prepping', miniApps))} />}
             {module === 'cleaning' && <CleaningModule onSettings={() => openSettings(settingsTabForModule('cleaning', miniApps))} />}
             {module === 'reminders' && <RemindersModule onSettings={() => openSettings(settingsTabForModule('reminders', miniApps))} />}
             {module === 'pets' && <PetsModule onSettings={() => openSettings(settingsTabForModule('pets', miniApps))} />}

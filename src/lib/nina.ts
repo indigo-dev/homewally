@@ -82,6 +82,8 @@ export function parseNinaDashboardPayload(raw: unknown, lang: 'de' | 'en' = 'de'
 
 const CACHE_TTL_MS = 10 * 60_000;
 const alertCache = new Map<string, { at: number; alerts: NinaAlert[] }>();
+const pending = new Map<string, Promise<NinaAlert[]>>();
+const failedRequests = new Set<string>();
 
 /** Fetches live regional civil-protection alerts (NINA, KATWARN, BIWAPP, MOWAS) from the official German BBK API. */
 export async function fetchNinaAlerts(ars: string, lang: 'de' | 'en' = 'de', force = false): Promise<NinaAlert[]> {
@@ -89,8 +91,25 @@ export async function fetchNinaAlerts(ars: string, lang: 'de' | 'en' = 'de', for
   if (!normalized) return [];
   const cacheKey = `${normalized}:${lang}`;
   const hit = alertCache.get(cacheKey);
-  if (!force && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.alerts;
+  const request = pending.get(cacheKey);
+  if (request) return request;
+  if (!force && !failedRequests.has(cacheKey) && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.alerts;
+  const update = loadAlerts(normalized, lang);
+  pending.set(cacheKey, update);
+  try {
+    const alerts = await update;
+    alertCache.set(cacheKey, { at: Date.now(), alerts });
+    failedRequests.delete(cacheKey);
+    return alerts;
+  } catch (error) {
+    failedRequests.add(cacheKey);
+    throw error;
+  } finally {
+    pending.delete(cacheKey);
+  }
+}
 
+async function loadAlerts(normalized: string, lang: 'de' | 'en'): Promise<NinaAlert[]> {
   const url = `https://warnung.bund.de/api31/dashboard/${normalized}.json`;
   let data: unknown;
   if (capabilities.nativeHttp) {
@@ -104,20 +123,20 @@ export async function fetchNinaAlerts(ars: string, lang: 'de' | 'en' = 'de', for
     if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
     data = res.data;
   } else {
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000), cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     data = await res.json();
   }
 
   const alerts = parseNinaDashboardPayload(data, lang);
-  alertCache.set(cacheKey, { at: Date.now(), alerts });
+  if (!Array.isArray(data) || data.length !== alerts.length) throw new Error('Invalid NINA dashboard response');
   return alerts;
 }
 
 export function useNinaAlerts(enabled: boolean, ars: string | undefined, lang: 'de' | 'en') {
   const normalized = enabled ? normalizeNinaArs(ars) : undefined;
   const activeKey = normalized ? `${normalized}:${lang}` : '';
-  const [state, setState] = useState<{ key: string; alerts: NinaAlert[]; failed: boolean }>({
+  const [state, setState] = useState<{ key: string; alerts: NinaAlert[]; failed: boolean; at?: number }>({
     key: '',
     alerts: [],
     failed: false,
@@ -126,19 +145,42 @@ export function useNinaAlerts(enabled: boolean, ars: string | undefined, lang: '
   useEffect(() => {
     if (!normalized) return;
     let cancelled = false;
-    fetchNinaAlerts(normalized, lang)
-      .then((list) => {
-        if (!cancelled) setState({ key: activeKey, alerts: list, failed: false });
-      })
-      .catch(() => {
-        if (!cancelled) setState({ key: activeKey, alerts: [], failed: true });
-      });
+    let timer: number;
+    let busy = false;
+    async function refresh(force: boolean) {
+      if (!normalized || busy) return;
+      busy = true;
+      window.clearTimeout(timer);
+      const cached = alertCache.get(activeKey);
+      if (cached && Date.now() - cached.at >= CACHE_TTL_MS) setState({ key: activeKey, ...cached, failed: true });
+      try {
+        const alerts = await fetchNinaAlerts(normalized, lang, force);
+        if (!cancelled) setState({ key: activeKey, alerts, at: alertCache.get(activeKey)?.at, failed: false });
+      } catch {
+        if (!cancelled) setState({ key: activeKey, alerts: cached?.alerts ?? [], at: cached?.at, failed: true });
+      } finally {
+        busy = false;
+        if (!cancelled) {
+          const age = Date.now() - (alertCache.get(activeKey)?.at ?? 0);
+          timer = window.setTimeout(() => void refresh(true), Math.max(60000, CACHE_TTL_MS - age));
+        }
+      }
+    }
+    const resume = () => {
+      if (!document.hidden) void refresh(true);
+    };
+    void refresh(false);
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('online', resume);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('online', resume);
     };
   }, [activeKey, lang, normalized]);
 
-  if (!activeKey) return { alerts: [] as NinaAlert[], loading: false, failed: false };
-  if (state.key !== activeKey) return { alerts: [] as NinaAlert[], loading: true, failed: false };
-  return { alerts: state.alerts, loading: false, failed: state.failed };
+  if (!activeKey || state.key !== activeKey)
+    return { alerts: [] as NinaAlert[], loading: Boolean(activeKey), failed: enabled && !activeKey, at: undefined };
+  return { alerts: state.alerts, loading: false, failed: state.failed, at: state.at };
 }

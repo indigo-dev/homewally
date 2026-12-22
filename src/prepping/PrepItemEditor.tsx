@@ -47,7 +47,7 @@ export function PrepItemEditor({
     if (cat === 'water' && unit === '×') setUnit('L');
   };
 
-  const canSave = name.trim().length > 0;
+  const canSave = name.trim().length > 0 && quantity !== '' && Number(quantity) >= 0 && Number(target) >= 0.5 && unit.trim().length > 0;
 
   const save = () => {
     if (!canSave) return;
@@ -136,7 +136,7 @@ export function PrepItemEditor({
           <div className="event-editor-grid prep-qty-grid">
             <label className="event-field">
               <span>{t('prepping.quantityLabel')}</span>
-              <input type="number" min={0} step={0.5} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+              <input type="number" min={0} step={0.1} value={quantity} onChange={(e) => setQuantity(e.target.value)} />
             </label>
             <label className="event-field">
               <span>{t('prepping.targetLabel')}</span>

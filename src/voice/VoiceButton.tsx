@@ -52,6 +52,7 @@ import { consumePendingAssist, onAndroidAssist, onWakeWord, setWakeWordPaused } 
 import { useTapOrLongPress } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { requestFinanceTab } from '../lib/financeNav';
+import { requestPrepTarget } from '../lib/prepNav';
 import { requestMedView } from '../lib/medsNav';
 import { requestFlatshareView } from '../lib/flatshareNav';
 import { requestDashboardPage, requestDashboardScreen } from '../lib/dashboardNav';
@@ -343,6 +344,7 @@ export function VoiceButton({
         if (module !== 'games' && who.length) selectMembers(who.map((m) => m.id));
         if (module === 'calendar') requestCalendar({ view, date: date ? fromYmd(date) : undefined });
         if (module === 'finance' && financeTab) requestFinanceTab(financeTab);
+        if (module === 'prepping' && cmd.show.prepView) requestPrepTarget(cmd.show.prepView);
         if (module === 'timetable' && who.length) {
           requestTimetable(who.length === members.length ? [] : who.map((m) => m.id));
         }

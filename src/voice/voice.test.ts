@@ -842,6 +842,8 @@ describe('provider selection and local actions', () => {
   });
 
   it('opens the prepping module without a spoken answer', () => {
+    expect(parseCommand({ show: { module: 'prepping', prepView: 'blackout' } }).show?.prepView).toBe('blackout');
+    expect(parseCommand({ show: { module: 'health', prepView: 'blackout' } }).show?.prepView).toBeUndefined();
     const command = parseCommand({ transcript: 'Öffne die Notfallvorsorge', show: { module: 'prepping' } });
     expect(command.show).toMatchObject({ module: 'prepping' });
     expect(isQuiet(command)).toBe(true);

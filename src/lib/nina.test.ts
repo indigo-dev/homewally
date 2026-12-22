@@ -3,7 +3,20 @@ import { fetchNinaAlerts, normalizeNinaArs, parseNinaDashboardPayload } from './
 
 describe('BBK / NINA alerts', () => {
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('does not interpret malformed responses as an all-clear', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({}))
+        .mockResolvedValueOnce(Response.json([{ id: 'broken' }])),
+    );
+    await expect(fetchNinaAlerts('05315', 'de', true)).rejects.toThrow('Invalid NINA');
+    await expect(fetchNinaAlerts('05315', 'de', true)).rejects.toThrow('Invalid NINA');
   });
 
   it('normalizes 5-to-12-digit AGS/ARS codes and rejects invalid inputs', () => {
@@ -47,7 +60,9 @@ describe('BBK / NINA alerts', () => {
         ),
       ),
     );
-    const list = await fetchNinaAlerts('05315', 'de', true);
+    const [list, widget] = await Promise.all([fetchNinaAlerts('05315', 'de', true), fetchNinaAlerts('05315', 'de', true)]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(widget).toEqual(list);
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ id: 'n1', title: 'Sturmwarnung', severity: 'Severe', provider: 'DWD' });
   });

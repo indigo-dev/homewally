@@ -177,6 +177,7 @@ export interface ShowRequest {
   dashboardPage?: string;
   dashboardScreen?: 'previous' | 'next';
   financeTab?: 'allowance' | 'chores' | 'expenses';
+  prepView?: 'blackout' | 'inventory';
 }
 
 export type ScreensaverAction = 'start' | 'stop';
@@ -409,6 +410,7 @@ export const ACTION_ARGUMENTS = {
         description: 'Step through widgets on the current dashboard page only',
       },
       financeTab: { type: 'STRING', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
+      prepView: { type: 'STRING', enum: ['blackout', 'inventory'], description: 'Emergency prep only: guide or supplies' },
       members: {
         ...NAMES,
         description: 'Family member names to filter by when a specific person is named (e.g. timetable, calendar or to-dos of one person)',
@@ -537,7 +539,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- openMiniApp: Name einer installierten HomeWally Wally App (Wapp) aus der Liste oben, wenn sie geöffnet werden soll (sonst leer).',
     '- openWappStore: true bei „Öffne den Wapps Store“.',
     '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
-    '  „Öffne die Notfallvorsorge“, „Zeig unsere Vorräte“, „Was tun bei Stromausfall?“ → show.module "prepping".',
+    '  „Öffne die Notfallvorsorge“ → show.module "prepping". „Zeig unsere Vorräte“ → zusätzlich prepView "inventory", „Was tun bei Stromausfall?“ → prepView "blackout". Nur öffnen.',
     '  „Zeig den Putzplan“, „Öffne den Putzplan“ → show.module "cleaning".',
     '  „Zeig meine Reminder“, „Öffne die Reminder“, „Zeig Verträge & Fristen“ → show.module "reminders".',
     '  „Zeig die Haustiere“, „Öffne Haustiere“ → show.module "pets".',
@@ -641,7 +643,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- openMiniApp: name of an installed HomeWally Wally App (Wapp) from the list above to open (empty otherwise).',
     '- openWappStore: true for “Open the Wapps Store”.',
     '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
-    '  “Open emergency prep”, “Show emergency supplies”, “What to do in a power outage?” → show.module "prepping".',
+    '  “Open emergency prep” → show.module "prepping". “Show emergency supplies” → also prepView "inventory", “What to do in a power outage?” → prepView "blackout". Navigation only.',
     '  “Show the cleaning schedule”, “Open cleaning” → show.module "cleaning".',
     '  “Show my reminders”, “Open reminders” → show.module "reminders".',
     '  “Show my pets”, “Open pets” → show.module "pets".',
@@ -732,6 +734,7 @@ function parseShow(raw: unknown): ShowRequest | undefined {
         : undefined,
     medView:
       module === 'meds' && (raw.medView === 'today' || raw.medView === 'plan' || raw.medView === 'history') ? raw.medView : undefined,
+    prepView: module === 'prepping' && (raw.prepView === 'blackout' || raw.prepView === 'inventory') ? raw.prepView : undefined,
     financeTab:
       module === 'finance' && (raw.financeTab === 'allowance' || raw.financeTab === 'chores' || raw.financeTab === 'expenses')
         ? raw.financeTab

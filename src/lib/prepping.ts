@@ -498,25 +498,24 @@ export function recommendedWaterLitres(persons: number, targetDays: number): num
   return Math.max(1, persons) * Math.max(1, targetDays) * 2;
 }
 
-/** Estimates stocked drinking water in litres from items in the `water` category. */
-export function stockedWaterLitres(items: readonly PrepItem[]): number {
+export function waterNeedsReview(item: PrepItem, today: Date) {
+  return (
+    item.category === 'water' &&
+    item.quantity > 0 &&
+    (!['l', 'liter', 'litre', 'litres', 'liters', 'ml'].includes(item.unit.toLowerCase()) || expiryStatusOf(item, today) === 'expired')
+  );
+}
+
+export function stockedWaterLitres(items: readonly PrepItem[], today = new Date()): number {
   let litres = 0;
   for (const item of items) {
-    if (item.category !== 'water') continue;
-    const u = item.unit.toLowerCase();
-    if (u === 'ml') litres += item.quantity / 1000;
-    else litres += item.quantity;
+    if (item.category !== 'water' || waterNeedsReview(item, today)) continue;
+    litres += item.unit.toLowerCase() === 'ml' ? item.quantity / 1000 : item.quantity;
   }
-  return Math.round(litres * 10) / 10;
+  return Math.round(litres * 1000) / 1000;
 }
 
 export interface ReadinessSummary {
-  /** Overall readiness percentage 0..100 combining stocked supply ratios + preparation checklist */
-  scorePct: number;
-  /** Average stock fill ratio across tracked supplies (0..100) */
-  stockPct: number;
-  itemsCount: number;
-  itemsFullCount: number;
   lowCount: number;
   expiredCount: number;
   soonCount: number;
@@ -536,40 +535,21 @@ export function computeReadiness(
 ): ReadinessSummary {
   const effectivePersons = settings.householdOverride > 0 ? settings.householdOverride : Math.max(1, persons);
   const waterTargetLitres = recommendedWaterLitres(effectivePersons, settings.targetDays);
-  const waterLitres = stockedWaterLitres(state.items);
+  const waterLitres = stockedWaterLitres(state.items, today);
   const waterDays = Math.round((waterLitres / (effectivePersons * 2)) * 10) / 10;
 
-  let ratioSum = 0;
-  let itemsFullCount = 0;
   let lowCount = 0;
   let expiredCount = 0;
   let soonCount = 0;
   for (const item of state.items) {
-    const r = Math.min(1, item.quantity / Math.max(0.1, item.target));
-    ratioSum += r;
-    if (item.quantity >= item.target) itemsFullCount++;
-    else lowCount++;
+    if (item.quantity < item.target) lowCount++;
     const st = expiryStatusOf(item, today, settings.expiryWarnDays);
     if (st === 'expired') expiredCount++;
     else if (st === 'soon') soonCount++;
   }
-  const stockRatio = state.items.length > 0 ? ratioSum / state.items.length : 0;
-  const stockPct = Math.round(stockRatio * 100);
-
   const checklistTotal = builtInChecklistCount + state.customChecklist.length;
   const checklistDone = state.checkedIds.length + state.customChecklist.filter((c) => c.done).length;
-  const checkPct = checklistTotal > 0 ? Math.min(1, checklistDone / checklistTotal) : 0;
-
-  const scorePct =
-    state.items.length === 0 && checklistDone === 0
-      ? 0
-      : Math.round((state.items.length > 0 ? stockRatio * 0.6 + checkPct * 0.4 : checkPct * 0.4) * 100);
-
   return {
-    scorePct,
-    stockPct,
-    itemsCount: state.items.length,
-    itemsFullCount,
     lowCount,
     expiredCount,
     soonCount,
@@ -605,12 +585,10 @@ export function newPrepItem(category: PrepCategory = 'food'): PrepItem {
   };
 }
 
-/** Seeds a realistic BBK-aligned starter kit scaled to household size and target days. */
-export function addStarterSupplyKit(persons: number, targetDays: number, lang = getLanguage(), now = new Date()): void {
+export function addStarterSupplyKit(persons: number, targetDays: number, lang = getLanguage()): void {
   const isDe = lang === 'de';
   const p = Math.max(1, persons);
   const d = Math.max(3, targetDays);
-  const inMonths = (m: number) => dayKey(addDays(startOfDay(now), m * 30));
   const waterTarget = recommendedWaterLitres(p, d);
   const cansTarget = Math.max(4, Math.round((p * d) / 2));
 
@@ -619,11 +597,10 @@ export function addStarterSupplyKit(persons: number, targetDays: number, lang = 
       id: uid(),
       name: isDe ? 'Trinkwasser (still)' : 'Still drinking water',
       category: 'water',
-      quantity: Math.round(waterTarget * 0.5),
+      quantity: 0,
       target: waterTarget,
       unit: 'L',
       location: 'cellar',
-      expiresAt: inMonths(12),
       notes: isDe ? 'BBK-Richtwert: 2 L pro Person und Tag' : 'Recommended: 2 L per person per day',
       createdAt: Date.now(),
     },
@@ -631,40 +608,37 @@ export function addStarterSupplyKit(persons: number, targetDays: number, lang = 
       id: uid(),
       name: isDe ? 'Nudeln, Reis & Haferflocken' : 'Pasta, rice & oats',
       category: 'food',
-      quantity: p,
+      quantity: 0,
       target: p * 2,
       unit: 'kg',
       location: 'pantry',
-      expiresAt: inMonths(14),
       createdAt: Date.now() + 1,
     },
     {
       id: uid(),
       name: isDe ? 'Konserven (Eintöpfe, Bohnen, Gemüse)' : 'Canned meals, beans & veggies',
       category: 'food',
-      quantity: Math.round(cansTarget * 0.5),
+      quantity: 0,
       target: cansTarget,
       unit: isDe ? 'Dosen' : 'cans',
       location: 'pantry',
-      expiresAt: inMonths(18),
       createdAt: Date.now() + 2,
     },
     {
       id: uid(),
       name: isDe ? 'H-Milch / Pflanzendrink' : 'UHT milk / oat drink',
       category: 'food',
-      quantity: p,
+      quantity: 0,
       target: p * 2,
       unit: 'L',
       location: 'pantry',
-      expiresAt: inMonths(4),
       createdAt: Date.now() + 3,
     },
     {
       id: uid(),
       name: isDe ? 'LED-Taschenlampe & Stirnlampe' : 'LED flashlight & headlamp',
       category: 'light',
-      quantity: 1,
+      quantity: 0,
       target: 2,
       unit: '×',
       location: 'kitchen',
@@ -684,22 +658,20 @@ export function addStarterSupplyKit(persons: number, targetDays: number, lang = 
       id: uid(),
       name: isDe ? 'Powerbank & Ersatzbatterien (AA/AAA)' : 'Power bank & spare batteries (AA/AAA)',
       category: 'power',
-      quantity: 1,
+      quantity: 0,
       target: 2,
       unit: 'Set',
       location: 'kitchen',
-      expiresAt: inMonths(36),
       createdAt: Date.now() + 6,
     },
     {
       id: uid(),
       name: isDe ? 'Erste-Hilfe-Set & Hausapotheke' : 'First-aid kit & essential meds',
       category: 'firstAid',
-      quantity: 1,
+      quantity: 0,
       target: 1,
       unit: 'Set',
       location: 'backpack',
-      expiresAt: inMonths(24),
       createdAt: Date.now() + 7,
     },
     {
@@ -717,7 +689,7 @@ export function addStarterSupplyKit(persons: number, targetDays: number, lang = 
       id: uid(),
       name: isDe ? 'Hygiene-Set (Seife, Feuchttücher, Müllbeutel)' : 'Hygiene kit (soap, wet wipes, trash bags)',
       category: 'hygiene',
-      quantity: 1,
+      quantity: 0,
       target: 1,
       unit: 'Set',
       location: 'pantry',
@@ -741,15 +713,6 @@ export function adjustPrepItemQuantity(id: string, delta: number): void {
   preppingStore.set((cur) => ({
     ...cur,
     items: cur.items.map((x) => (x.id === id ? { ...x, quantity: Math.max(0, Math.round((x.quantity + delta) * 10) / 10) } : x)),
-  }));
-}
-
-/** Rotates an expiring supply item forward by 1 year (and tops up to target if low). */
-export function rotatePrepItem(id: string, now = new Date()): void {
-  const nextExpiry = dayKey(addDays(startOfDay(now), 365));
-  preppingStore.set((cur) => ({
-    ...cur,
-    items: cur.items.map((x) => (x.id === id ? { ...x, expiresAt: nextExpiry, quantity: Math.max(x.quantity, x.target) } : x)),
   }));
 }
 
@@ -861,7 +824,6 @@ export function usePrepping() {
     settings,
     upsertItem: upsertPrepItem,
     adjustQty: adjustPrepItemQuantity,
-    rotateItem: rotatePrepItem,
     removeItem: removePrepItem,
     toggleCheck: toggleBuiltInCheck,
     assignCheck: assignBuiltInCheck,
@@ -910,7 +872,7 @@ const PREP_SHOPPING_CAT: Record<PrepCategory, ShoppingCategoryId> = {
 export const prepShoppingItemId = (id: string) => `ext:prepping:${id}`;
 
 export function expandPreppingEvents(state: PreppingState, settings: PreppingSettings, range: DateRange): CalEvent[] {
-  if (!settings.showInCalendar) return [];
+  if (!settings.features.inventory || !settings.showInCalendar) return [];
   const startKey = dayKey(startOfDay(range.start));
   const endKey = dayKey(startOfDay(range.end));
   const calName = t('titles.prepping');

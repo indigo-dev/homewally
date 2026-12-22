@@ -225,6 +225,11 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
         labelKey: 'settings.voice.commands.navigation.prepping.label',
         exampleKey: 'settings.voice.commands.navigation.prepping.example',
       },
+      {
+        id: 'blackout',
+        labelKey: 'settings.voice.commands.navigation.blackout.label',
+        exampleKey: 'settings.voice.commands.navigation.blackout.example',
+      },
     ],
   },
   {
