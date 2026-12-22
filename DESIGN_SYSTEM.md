@@ -50,9 +50,7 @@ Personen mit Avatar und möglichst Namen zeigen, Gruppen mit Avatarstapel. Die P
 
 ### Tablet Design Patterns
 
-**Verbindliche Referenz für große Layouts.** Der [freigegebene Tablet-Kopf](docs/design/tablet-kopf.png) zeigt die drei Entscheidungen, die auf einen Blick unterscheidbar sein müssen. Finn ist ausgewählt, „Aufgaben“ ist geöffnet und „+ Aufgabe“ legt einen Eintrag an. Die konkrete Farbpalette, Schrift und Beschriftung folgen dem Stil und der Wapp.
-
-![Tablet-Kopf mit Finn in seiner grünen Personenfarbe, erhabenem Tab Aufgaben und violetter Hauptaktion + Aufgabe](docs/design/tablet-kopf.png)
+**Verbindliche Referenz für große Layouts.** Der freigegebene Tablet-Kopf zeigt die drei Entscheidungen, die auf einen Blick unterscheidbar sein müssen. Finn ist ausgewählt, „Aufgaben“ ist geöffnet und „+ Aufgabe“ legt einen Eintrag an. Die konkrete Farbpalette, Schrift und Beschriftung folgen dem Stil und der Wapp.
 
 #### Integrierte Personenleiste
 
@@ -73,9 +71,7 @@ Bei mehreren Funktionen steht links in der zweiten Zeile ein zusammenhängender 
 
 ### Mobile Design Patterns
 
-**Verbindliche Referenz für den Smartphone-Rahmen.** Der [Original-Screenshot aus Paper](docs/design/mobile-navigation.png) legt die Anordnung von Kopfzeile, Funktionszeile und unterer Navigation sowie die Kennzeichnung der aktiven Elemente fest. Farben und Schrift folgen dem gewählten Stil. Die Statusleiste übernimmt das Gerät. Der mittlere Bereich bleibt der jeweiligen Wapp vorbehalten. Bei To-dos bleibt dort die bewegliche, skalierbare Pinnwand erhalten. Die abgebildete Aufgabenliste dient nur als Beispielinhalt.
-
-<a href="docs/design/mobile-navigation.png"><img src="docs/design/mobile-navigation.png" width="300" alt="Mobile To-dos mit Titel, Personenmenü Alle und Einstellungen oben, unterstrichenem Tab Offen und lokalem Plus darunter sowie fester Navigation mit hervorgehobenem Ziel Wapps unten"></a>
+**Verbindliche Referenz für den Smartphone-Rahmen.** Die Mobile Design Patterns legen die Anordnung von Kopfzeile, Funktionszeile und unterer Navigation sowie die Kennzeichnung der aktiven Elemente fest. Farben und Schrift folgen dem gewählten Stil. Die Statusleiste übernimmt das Gerät. Der mittlere Bereich bleibt der jeweiligen Wapp vorbehalten. Bei To-dos bleibt dort die bewegliche, skalierbare Pinnwand erhalten.
 
 #### Kopf und Funktionszeile
 
@@ -323,7 +319,7 @@ Prüftiefe nach Risiko wählen: Bei lokalen Änderungen die betroffenen Abläufe
 - [ ] Rahmen, Personenbezug, erste aktive Funktion, direkter Einstieg und Rückweg funktionieren. Privates bleibt auch auf gemeinsam genutzten Flächen geschützt.
 - [ ] Die Wapp behält ihren Charakter. Gesten haben Alternativen. Fokus, Touch-Ziele, Rückmeldungen und reduzierte Bewegung sind geprüft.
 - [ ] Große und kleine Ansichten mit realistischen Daten prüfen, etwa 1440 × 900, 1280 × 800, 1024 × 768, 390 × 844 und 360 px Breite. Quer- und Hochformat, geringe Höhe und lange deutsche wie englische Texte berücksichtigen.
-- [ ] Bei Änderungen am Tablet-Kopf mit der [Bildreferenz](docs/design/tablet-kopf.png) vergleichen. „Alle“, helle und dunkle Personenfarben, Mehrfachauswahl und den Wechsel ins kompakte Menü prüfen. Beim Personenwechsel bleibt der aktive Tab neutral erhaben und die Hauptaktion im Stilakzent. Beim Tabwechsel bleibt die Personenauswahl erhalten.
+- [ ] Bei Änderungen am Tablet-Kopf gegen die [Tablet Design Patterns](#tablet-design-patterns) prüfen. „Alle“, helle und dunkle Personenfarben, Mehrfachauswahl und den Wechsel ins kompakte Menü prüfen. Beim Personenwechsel bleibt der aktive Tab neutral erhaben und die Hauptaktion im Stilakzent. Beim Tabwechsel bleibt die Personenauswahl erhalten.
 - [ ] Bei gemeinsamen Layout- oder Stiländerungen die [Ausnahme Einkauf](#ausnahme-einkauf) auf Tablet und Smartphone prüfen. Liste und Vorrat, Mengenänderung, Abhaken und Vollbild bleiben im gewohnten Arbeitsablauf erreichbar.
 - [ ] Bei Änderungen am mobilen Rahmen die [Mobile Design Patterns](#mobile-design-patterns) bei 360, 390 und 430 px Breite prüfen. Automatisierte Screenshot-Vergleiche mit freigegebenen App-Aufnahmen je Stil und Modus absichern. Der Original-Screenshot dient als Strukturvorlage. Die To-do-Liste im Bild ist keine Pixelvorlage für die Pinnwand.
 - [ ] Im Mobiltest mit zwei und zwanzig aktiven Wapps prüfen, dass alle vier bzw. fünf Navigationsziele sichtbar bleiben. Personenmenü geschlossen und geöffnet, „Alle“, Einzel- und Mehrfachauswahl, Haushaltsansicht ohne Filter, beide Plus-Aktionen und den Rückweg aus der Wapp-Auswahl prüfen.

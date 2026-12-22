@@ -8,7 +8,7 @@ Diese Datei ist die kompakte Verfassung für **jede** Änderung in HomeWally. Al
 
 | Thema | Verbindliche Quelle |
 | --- | --- |
-| **UI, Layout, Farben, Navigation, Tablet/Mobile, Wapp-Referenzen & Abnahme** | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) · [tablet-kopf.png](docs/design/tablet-kopf.png) · [mobile-navigation.png](docs/design/mobile-navigation.png) |
+| **UI, Layout, Farben, Navigation, Tablet/Mobile, Wapp-Referenzen & Abnahme** | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) |
 | **Backup, Demo-Daten, Sync, Voice, Widgets, Performance, Spiele & Releases** | [specs/engineering.md](specs/engineering.md) · [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) |
 | **Familien-Synchronisierung & Backends** | [specs/family-sync.md](specs/family-sync.md) · [specs/backend.md](specs/backend.md) · Skills `setup-family-sync`, `create-backend` |
 | **Neue Wapp / neues Design erstellen** | Skills `create-wapp`, `create-design` (`.agents/skills/`) |
