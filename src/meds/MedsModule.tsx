@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { BarcodeScanModal } from '../components/BarcodeScanModal';
 import { Modal, useModalClose } from '../components/Modal';
 import { GlyphIcon, type IconName } from '../components/Icon';
-import { parseBmpXml } from '../lib/bmp';
+import { parseBmpXml, type BmpReview } from '../lib/bmp';
 import { onMedViewRequest } from '../lib/medsNav';
 import { Avatar } from '../components/Avatar';
 import { OverlayToast } from '../components/OverlayToast';
@@ -141,6 +141,7 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
   );
   const [editing, setEditing] = useState<{ med: Medication; isNew: boolean } | null>(null);
   const [bmpOpen, setBmpOpen] = useState(false);
+  const [bmpReview, setBmpReview] = useState<{ items: BmpReview[]; added: number } | null>(null);
   const [bmpError, setBmpError] = useState<string | null>(null);
   const [bmpToast, setBmpToast] = useState<{ message: string; tone: 'info' | 'ok' } | null>(null);
   useEffect(() => {
@@ -745,8 +746,8 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
               setBmpError(t('meds.bmpPerson'));
               return;
             }
-            const parsed = parseBmpXml(raw, defaultNewMemberId);
-            if (!parsed.length) {
+            const { meds: parsed, review } = parseBmpXml(raw, defaultNewMemberId);
+            if (!parsed.length && !review.length) {
               setBmpError(t('meds.bmpInvalid'));
               return;
             }
@@ -764,6 +765,10 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
             setBmpError(null);
             if (added) playSound('eventSaved');
             haptic('tap');
+            if (review.length) {
+              setBmpReview({ items: review, added });
+              return;
+            }
             setBmpToast(
               added ? { message: t('meds.bmpImported', { n: added }), tone: 'ok' } : { message: t('meds.bmpNoChanges'), tone: 'info' },
             );
@@ -775,6 +780,26 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
         />
       )}
 
+      {bmpReview && (
+        <Modal label={t('meds.bmpReview')} onClose={() => setBmpReview(null)}>
+          <div className="modal confirm-dialog">
+            <h2>{t('meds.bmpReview')}</h2>
+            <p>{t('meds.bmpSkipped', { n: bmpReview.items.length, added: bmpReview.added })}</p>
+            <ul style={{ overflowWrap: 'anywhere' }}>
+              {bmpReview.items.map(({ name, doses }, i) => (
+                <li key={i}>
+                  <strong>{name}</strong> · {doses.map(({ slot, amount }) => `${t(`meds.slots.${slot}`)}: ${amount}`).join(' · ')}
+                </li>
+              ))}
+            </ul>
+            <div className="modal-actions">
+              <button className="btn" onClick={() => setBmpReview(null)}>
+                {t('common.close')}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {editing && (
         <MedEditor
           initial={editing.med}

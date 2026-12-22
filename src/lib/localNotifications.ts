@@ -1,7 +1,8 @@
 import { t } from '../i18n';
 import { birthdays, type Birthday } from './birthdays';
 import { addDays, startOfDay } from './dates';
-import { medsStore, slotTimeOf, type Medication } from './meds';
+import { medsStore, slotTimeOf, visibleMedications, type Medication } from './meds';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import { isRecord, persisted, usePersisted } from './persisted';
 import { remindersStore, type ReminderItem } from './reminders';
 import { isQuietTime, soundSettings, type SoundSettings } from './sounds';
@@ -189,7 +190,7 @@ export function buildCurrentLocalNotifications(now = new Date()): ScheduledLocal
       reminders: remindersStore.get().items,
       waste: wasteStore.get(),
       wasteSettings: wasteSettingsStore.get(),
-      meds: medsStore.get().medications,
+      meds: visibleMedications(medsStore.get().medications, miniAppsStore.get().builtInMembers?.meds),
       birthdays: birthdays.get(),
     },
     now,

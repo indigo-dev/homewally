@@ -49,9 +49,15 @@ function iconForForm(form?: string): MedIconId {
  * Parses a German Bundeseinheitlicher Medikationsplan (BMP v2.x, KBV XML specification) payload
  * scanned from its DataMatrix barcode (or pasted as XML) into HomeWally `Medication` entries.
  */
-export function parseBmpXml(xml: string, memberId?: string): Medication[] {
+export interface BmpReview {
+  name: string;
+  doses: { slot: MedSlot; amount: string }[];
+}
+
+export function parseBmpXml(xml: string, memberId?: string): { meds: Medication[]; review: BmpReview[] } {
+  const review: BmpReview[] = [];
   const text = xml.trim();
-  if (!text || !/<MP\b/i.test(text)) return [];
+  if (!text || !/<MP\b/i.test(text)) return { meds: [], review };
 
   const meds: Medication[] = [];
   const mRe = /<M\b([^>]*?)(?:\/>|>([\s\S]*?)<\/M>)/gi;
@@ -95,6 +101,10 @@ export function parseBmpXml(xml: string, memberId?: string): Medication[] {
     }
 
     const unit = attrs.du || attrs.f || '';
+    if (new Set(slotDoses).size > 1) {
+      review.push({ name, doses: slots.map((slot, i) => ({ slot, amount: `${slotDoses[i]} ${unit}`.trim() })) });
+      continue;
+    }
     const doseSummary =
       slots.length > 0
         ? [strengths, `${slotDoses[0]}${unit ? ` ${unit}` : ''}`].filter(Boolean).join(' · ')
@@ -132,5 +142,5 @@ export function parseBmpXml(xml: string, memberId?: string): Medication[] {
     });
   }
 
-  return meds;
+  return { meds, review };
 }

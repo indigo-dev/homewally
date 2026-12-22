@@ -1035,6 +1035,10 @@ describe('provider selection and local actions', () => {
     expect(applied.speech[0]).toContain('10');
     applied.undo?.();
     expect(cancelled).toEqual(['tm-1']);
+    const full = applyCommand(started, { ...fakeDeps().deps, startTimer: () => null });
+    expect(full.lines[0].icon).toBe('⚠️');
+    expect(full.speech).toEqual([full.lines[0].text]);
+    expect(full.undo).toBeUndefined();
   });
 
   it('resolves built-in games from localized names, aliases and spoken transcripts', () => {

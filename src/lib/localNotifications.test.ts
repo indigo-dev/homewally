@@ -1,9 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLocalNotificationSettings, planUpcomingLocalNotifications } from './localNotifications';
+import {
+  buildCurrentLocalNotifications,
+  localNotificationSettingsStore,
+  defaultLocalNotificationSettings,
+  planUpcomingLocalNotifications,
+} from './localNotifications';
+import { medsStore } from './meds';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import { defaultWasteSettings } from './waste';
 import { soundSettings } from './sounds';
 
 describe('native Android local notification planner', () => {
+  it('drops excluded and unassigned medications when the participant list changes', ({ onTestFinished }) => {
+    const original = miniAppsStore.get(),
+      meds = medsStore.get(),
+      settings = localNotificationSettingsStore.get();
+    onTestFinished(() => {
+      miniAppsStore.set(original);
+      medsStore.set(meds);
+      localNotificationSettingsStore.set(settings);
+    });
+    localNotificationSettingsStore.set({ ...settings, enabled: true, meds: true });
+    medsStore.set({
+      ...meds,
+      medications: ['a', 'b', undefined].map((memberId, i) => ({
+        id: `med${i}`,
+        name: `Test${i}`,
+        memberId,
+        active: true,
+        createdAt: 1,
+        dosage: '1',
+        schedule: { kind: 'daily', slots: ['noon'] },
+      })),
+    });
+    const names = () =>
+      new Set(
+        buildCurrentLocalNotifications(new Date(2026, 5, 10, 8))
+          .map((x) => x.title)
+          .filter((x) => x.includes('Test')),
+      );
+    expect(names().size).toBe(3);
+    miniAppsStore.set({ ...original, builtInMembers: { meds: ['b'] } });
+    expect([...names()]).toEqual(['💊 Test1']);
+  });
   it('plans reminders, waste evening-before, daily meds and birthdays while respecting quiet hours', () => {
     const now = new Date(2026, 5, 10, 7, 0); // Wed 2026-06-10 07:00
     const settings = { ...defaultLocalNotificationSettings(), enabled: true };

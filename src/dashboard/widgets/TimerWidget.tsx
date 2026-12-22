@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n';
-import { fmtTimerClock, remainingSecondsOf, useTimer } from '../../timer/store';
+import { fmtTimerClock, fmtTimeOfDay, orderedTimers, remainingSecondsOf, useTimer } from '../../timer/store';
 import type { TimerState } from '../../timer/types';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
 
@@ -38,11 +38,8 @@ function TimerWidgetView({
   nowMs: number;
   onOpen: () => void;
 }) {
-  const active = [...state.activeTimers]
-    .filter((item) => !item.done)
-    .sort((a, b) => remainingSecondsOf(a, nowMs) - remainingSecondsOf(b, nowMs));
-  const doneCount = state.activeTimers.filter((item) => item.done).length;
-  if (active.length === 0 && doneCount === 0) {
+  const ordered = orderedTimers(state.activeTimers);
+  if (!ordered.length) {
     return (
       <div className="w-timer">
         <Head icon="⏱️" iconName="timer" title={t('nav.timer')} />
@@ -53,24 +50,16 @@ function TimerWidgetView({
     );
   }
 
-  const primary = active[0];
-  const runningCount = active.filter((item) => !item.paused).length;
-  const badgeText =
-    doneCount > 0
-      ? t('timer.done')
-      : runningCount > 1
-        ? t('timer.activeCount', { n: runningCount })
-        : primary
-          ? primary.paused
-            ? primary.started
-              ? t('timer.paused')
-              : t('timer.ready')
-            : t('timer.running')
-          : t('timer.done');
-  const seconds = primary ? remainingSecondsOf(primary, nowMs) : 0;
-  const ratio = primary ? Math.min(1, Math.max(0, seconds / Math.max(1, primary.totalSec))) : 0;
+  const finished = ordered.find((item) => item.done);
+  const primary = size === 's' ? ordered[0] : (ordered.find((item) => !item.done) ?? ordered[0]);
+  const status = (item: typeof primary) =>
+    item.done ? t('timer.done') : item.paused ? (item.started ? t('timer.paused') : t('timer.ready')) : t('timer.running');
+  const badgeText = finished ? t('timer.finished', { label: finished.label }) : status(primary);
+  const rest = ordered.filter((item) => item !== primary && item !== finished);
+  const seconds = remainingSecondsOf(primary, nowMs);
+  const ratio = primary.done ? 1 : Math.min(1, Math.max(0, seconds / Math.max(1, primary.totalSec)));
   return (
-    <div className={`w-timer ${size}`}>
+    <div className={`w-timer ${size}${finished ? ' has-done' : ''}`}>
       <Head icon="⏱️" iconName="timer" title={t('nav.timer')} meta={size === 's' ? undefined : badgeText} />
       <div className="dw-body w-timer-face">
         <div className="w-timer-dial">
@@ -86,15 +75,31 @@ function TimerWidgetView({
               strokeDashoffset={100 - 100 * ratio}
             />
           </svg>
-          <span className={`w-timer-big${seconds >= 3600 ? ' long' : ''}`}>{primary ? fmtTimerClock(seconds) : '✓'}</span>
+          <span className={`w-timer-big${Math.ceil(seconds) >= 3600 ? ' long' : ''}`}>{primary.done ? '✓' : fmtTimerClock(seconds)}</span>
         </div>
         <div className="w-timer-details">
-          <strong>{primary ? primary.icon + ' ' + primary.label : t('timer.done')}</strong>
-          {primary && size === 's' && (primary.paused || doneCount > 0) && <small>{badgeText}</small>}
-          {active.slice(1, size === 'l' ? 4 : size === 'm' ? 2 : 1).map((item) => (
+          <strong>
+            {primary.icon} {primary.done ? t('timer.finished', { label: primary.label }) : primary.label}
+          </strong>
+          {size === 's' && primary.paused && !primary.done && <small>{status(primary)}</small>}
+          {size === 's' && primary.done && rest.length > 0 && <small>{t('timer.more', { n: rest.length })}</small>}
+          {size !== 's' && finished && !primary.done && (
+            <small>{!primary.paused && primary.endsAt ? t('timer.until', { time: fmtTimeOfDay(primary.endsAt) }) : status(primary)}</small>
+          )}
+          {size === 'm' && finished && rest.length > 0 && (
+            <small>
+              {rest.every((item) => item.paused && item.started && !item.done)
+                ? t('timer.pausedCount', { n: rest.length })
+                : t('timer.more', { n: rest.length })}
+            </small>
+          )}
+          {rest.slice(0, size === 'l' ? 3 : size === 'm' && !finished ? 1 : 0).map((item) => (
             <div key={item.id} className="w-timer-follow">
-              <span>{item.label}</span>
-              {fmtTimerClock(remainingSecondsOf(item, nowMs))}
+              <span>
+                {item.label}
+                {item.paused && !item.done ? ` · ${status(item)}` : ''}
+              </span>
+              {item.done ? status(item) : fmtTimerClock(remainingSecondsOf(item, nowMs))}
             </div>
           ))}
         </div>

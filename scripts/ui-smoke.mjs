@@ -193,6 +193,38 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, mobile: cfg.mobile, deviceScaleFactor: 1 }, sessionId);
     await evaluate('await paint()');
   };
+  if (mod === 'timer') {
+    await evaluate(`
+      const state = () => JSON.parse(localStorage.getItem('fc.timer'));
+      await click('.tm-preset');
+      if(state().activeTimers[0].started) throw new Error('Preset ignored disabled auto-start');
+      await click('.tm-start-btn');
+      if(!state().activeTimers[0].started) throw new Error('Explicit start failed');
+      const viewport = find('.tm-scroll').getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.tm-ctrl-btn,.tm-start-btn,.tm-step-pill')];
+      for(const el of buttons){
+        const r=el.getBoundingClientRect();
+        if(r.width<44 || r.height<44 || r.bottom>viewport.bottom+1 || r.top<viewport.top-1)
+          throw new Error('Timer action too small or out of view: '+el.textContent);
+      }
+      await click('.tm-ctrl-btn[aria-haspopup]');
+      await click('.tm-actions .btn');
+      await click('.tm-history-trigger');
+      await click('.tm-row-btn:last-child');
+      if(state().sessions.length) throw new Error('Timer history deletion failed');
+      await click('dialog .app-toast-action button');
+      await click('.tm-clear-btn');
+      if(document.querySelectorAll('dialog[open]').length!==1) throw new Error('Stacked timer dialogs');
+      await click('.confirm-actions button');
+      await click('.tm-row-btn');
+      if(state().activeTimers.length!==2 || state().activeTimers[0].started) throw new Error('Timer repeat ignored auto-start');
+      for(let i=0;i<6;i++)await click('.tm-start-btn');
+      const full=JSON.stringify(state());
+      await click('.tm-start-btn');
+      if(!find('.app-toast.tone-warn')||JSON.stringify(state())!==full) throw new Error('Ninth timer displaced a countdown');
+      await click('.app-toast-close');
+    `);
+  }
   if (mod === 'weather') {
     await evaluate(`
       const board=find('.wx-scroll');
@@ -592,6 +624,8 @@ async function main() {
         onboarding: { done: true },
         module: 'dashboard',
         selectedMembers: [],
+        timer: { activeTimers: [], sessions: [] },
+        'timer.settings': { autoStart: false, announceOnFinish: false },
         miniapps: {
           builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true, flatshare: true, weather: true },
           builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },

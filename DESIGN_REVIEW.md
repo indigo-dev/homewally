@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Pause nach der [Nachprüfung der Integrationen](#nachprüfung-der-integrationen)** · Basis `main` auf `861e460` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Nachprüfung: [05 · Timer](#nachprüfung-timer)** · Lokale Änderungen auf `16d5858` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand zur Übergabe** · Sieben Bereiche sind umgesetzt und im Browser nachgeprüft. 21 weitere Bereiche sind offen. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand. Die nächste Runde mit Timer, Einkauf und Kalender ist pausiert. Es gibt dafür keine neuen Designentscheidungen oder Änderungen an der App.
+**Stand zur Übergabe** · Acht Bereiche sind umgesetzt und im Browser nachgeprüft, 20 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand. Als Nächstes folgt 06 Einkauf.
 
 ### Erledigt
 
@@ -21,6 +21,8 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **02 · [Wetter](#nachprüfung-wetter).** WX1–WX6 umgesetzt. Datenstand, Tageswechsel, Ortswahl, Stundenkurve, Detaildialoge und Widgets auf Tablet und Smartphone geprüft (`ef2f349`).
 - [x] **03 · [To-dos](#nachprüfung-to-dos).** T1–T6 umgesetzt. Eigene Anordnungen je Person und Format, gefiltertes Löschen, Wiederöffnen, Rückgängig und vier Widgetgrößen geprüft (`7555783`).
 - [x] **04 · [Müll](#nachprüfung-müll).** MU1–MU6 umgesetzt. Tageskarten, Terminübersicht, Tonnenverwaltung, Kalenderimport, Verschieben und drei Widgetgrößen nachgeprüft (`8a3865e`).
+
+- [x] **05 · [Timer](#nachprüfung-timer).** Variante B und Widgets umgesetzt. Ablauf, Platzgrenze, Startoptionen, Bedienung und Verlauf nachgeprüft.
 
 ### Nachprüfung der Integrationen
 
@@ -38,11 +40,15 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 **Nachweis** · `npm.cmd run check` mit 870 Tests in 117 Dateien, `npm.cmd run build` und `npm.cmd run test:ui` bestanden. Im lokalen Edge-Build zusätzlich die Aktionen von „Plan & Vorrat“ und „Meine Tonnen“ in acht Formaten von 360 bis 1440 px geprüft. Beide Planaktionen und alle geprüften Verwaltungsaktionen waren mindestens 44 × 44 px groß. Verlauf geöffnet und zum Plan zurückgekehrt, Personenauswahl und Duplikathinweis mit Testdaten geprüft. Ein simuliertes Misch-Abo zeigte direkt die Vorschau. Nach Abbruch waren die Termine unverändert. Die vollständigen früheren Einzelreviews wurden dabei nicht wiederholt. Android-Hardware und ein echtes kommunales Abo bleiben offen.
 
-**Offene Funktionsrisiken außerhalb der Designkorrekturen** · Vor dem produktiven Einsatz des BMP-Imports unterschiedliche Mengen je Tageszeit in [bmp.ts](src/lib/bmp.ts) absichern. Der Import verwendet derzeit die erste Menge für alle belegten Zeitfenster eines Eintrags. Außerdem den Teilnehmerkreis der [Android-Erinnerungen](src/lib/localNotifications.ts) prüfen. Die Planung liest die gesamte Medikamentenliste. Das Verhalten auf einem echten Gerät ist offen.
+**Medikamente · lokale Absicherung nach `16d5858`.**
+
+- **BMP-Import.** [Der Import](src/lib/bmp.ts) überspringt Einträge mit unterschiedlichen Mengen je Tageszeit. Im Browser wurde aus einem gemischten Testplan nur der einheitliche Eintrag angelegt. Der Dialog zeigte für den übersprungenen Eintrag Name, Tageszeiten und Originalmengen zur manuellen Prüfung. Bereits importierte Pläne bleiben unverändert und müssen mit dem Original abgeglichen werden.
+- **Android-Erinnerungen.** [Die Planung](src/lib/localNotifications.ts) verwendet den dauerhaften Teilnehmerkreis über [visibleMedications](src/lib/meds.ts), nicht die aktuelle Ansicht. [Die App](src/App.tsx) plant auch bei Änderung des Kreises neu. Den Wechsel vom ganzen Haushalt zu einer Person mit Testdaten geprüft. Auf Android noch nachweisen, dass die [Brücke](android/app/src/main/java/io/github/indigodev/homewally/NotificationsPlugin.java) bereits geplante Hinweise ausgeschlossener Personen entfernt und die übrigen erhält.
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **Wiedereinstieg.** Zuerst prüfen, ob der Stand die obigen Korrekturen enthält. Bei neueren Commits die Änderungen seit `861e460` abgleichen. Nach gemeinsamer Wiederaufnahme folgen 05 Timer, 06 Einkauf und 07 Kalender. Für jede Wapp zunächst Analyse und Entwürfe inklusive Widgets getrennt festhalten. Beim Einkauf bleiben Arbeitsfläche und mobiler Wechsel „Liste / Vorrat“ unverändert.
+- [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
+- [ ] **Nächste Runde.** 06 Einkauf und 07 Kalender jeweils mit eigenen Befunden und Entwürfen inklusive Widgets. Beim Einkauf bleiben Arbeitsfläche und mobiler Wechsel „Liste / Vorrat“ unverändert.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
 
@@ -89,7 +95,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 02 | [Wetter](#02-wetter) | Bewährter Charakter und Informationsdichte | [WX1–WX6 umgesetzt und nachgeprüft](#nachprüfung-wetter) |
 | 03 | [To-dos](#03-to-dos) | Bewegliche Zettel, Zuständigkeiten und Übersicht | [T1–T6 umgesetzt und nachgeprüft](#nachprüfung-to-dos) |
 | 04 | [Müll](#04-müll) | Plastische Tonnen, Wischen und Terminübersicht | [MU1–MU6](#nachprüfung-müll) und [ICS-Abo](#nachprüfung-der-integrationen) nachgeprüft · Gerät offen |
-| 05 | Timer | Direkte Zeitwahl, laufende Timer und Verlauf auf Abruf | Offen |
+| 05 | [Timer](#05-timer) | Direkte Zeitwahl, laufende Timer und Verlauf auf Abruf | [TM1–TM6 nachgeprüft](#nachprüfung-timer) · Gerät offen |
 | 06 | Einkauf | Liste und Vorrat, schnelle Bedienung im Laden | Offen |
 | 07 | Kalender | Zeitliche Orientierung und Personenfarben | Offen |
 | | **2 · Alltag und Haushalt** | | |
@@ -101,7 +107,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | [Nachprüfung](#nachprüfung-der-wg-tafel) · W1–W5 im Browser geprüft |
 | 14 | Ausgaben | Gemeinsamer Stand und finanzielle Zusammenhänge | Offen |
 | | **3 · Persönliche und sensible Bereiche** | | |
-| 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | [Plan und Verlauf nachgeprüft](#nachprüfung-der-integrationen) · BMP-Mengen und Android-Erinnerungen offen |
+| 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | [BMP-Mengen und Teilnehmerkreis abgesichert](#nachprüfung-der-integrationen) · Gerät offen |
 | 16 | Gesundheit | Diskretion und persönliche Akte | Offen |
 | 17 | Zyklus | Privatsphäre und zeitliche Darstellung | Offen |
 | 18 | Vorsorge / Notfall | Handlungsfähiges Cockpit und schneller Zugriff | Offen |
@@ -610,3 +616,73 @@ Links der Ausgangszustand auf 360 px, daneben der Vorschlag mit denselben Tonnen
 | MU6 · Dashboard | [S, M und L](docs/design/waste/widgets.png) unterscheiden „1 von 2 draußen“ von [vollständig rausgestellt](docs/design/waste/complete.png). Abhaken aus M aktualisierte den Tagesstatus. Im Bearbeitungsmodus waren die Widget-Aktionen gesperrt. Der Widget-Einstieg führte nach vorherigem Monatsbesuch zurück zur nächsten Abholung. Ohne Zuständigkeiten waren keine Avatare sichtbar. |
 
 **Prüfumfang.** Je 256 Geometrieprüfungen der Tageskarte und der drei Widgets zusammen mit zwei gleichzeitig fälligen Tonnen. Acht Formate, acht Stile, zwei Modi und beide Sprachen im lokalen Edge-Build. Keine abgeschnittenen Aktionen in dieser Matrix. Der dauerhafte Browser-Test prüft zusätzlich die zweite Aktion, eine Terminkollision und den Wechsel in den Designer. Für die Geräteabnahme bleiben Android-Hardware, eine reale kommunale Datei, Live-Synchronisierung und gesprochene Befehle offen.
+
+## 05 Timer
+
+**Ausgangslage · 22. Dezember 2026 · `16d5858`.** In der Küche muss man im Vorbeigehen sehen, was als Nächstes klingelt. Am Handy will man diesen Timer sofort pausieren oder verlängern. Ohne laufenden Timer führt die Zeitwahl. Der Verlauf bleibt eine Nebenaktion im Kopf, die gemeinsame Wapp ohne Personenfilter.
+
+### Erster Blick
+
+Wally hell, identische Testdaten: Nudeln laufen noch 07:12, Tee pausiert bei 01:25. **15:00 ist die Vorgabe für einen neuen Timer**, nicht die Restzeit. Auf dem Tablet lässt sich das durch den Vergleich erkennen. Auf dem Smartphone sieht man zunächst nur die Vorgabe.
+
+<a href="docs/design/timer/before1280.png"><img src="docs/design/timer/before1280.png" width="72%" alt="Tablet: große Zeitwahl links, zwei laufende oder pausierte Timer und Vorlagen rechts"></a>
+<a href="docs/design/timer/before390.png"><img src="docs/design/timer/before390.png" width="21%" alt="Smartphone: Die erste Restzeit liegt unter der Navigation"></a>
+
+**Beibehalten.** Der Drehregler reagierte beim Ziehen über rechts, unten und links mit 15, 30 und 45 Minuten. Bild auf erhöhte die Vorgabe von 15 auf 20 Minuten. Zahlenfeld und Schritttasten ergänzen die Geste. Pause, Verlängern, Weiter und vorzeitiger Abschluss funktionierten bei einem kurzen Timer. Küche, Fokus und Alltag bieten je sechs passende Vorlagen.
+
+### Befunde und Abnahmekriterien
+
+| Fall | Beobachtung | Vorschlag zur Nachprüfung |
+| --- | --- | --- |
+| TM1 · Alarm, hoch | Zwei Stellen markieren abgelaufene Timer als fertig. Im simulierten Ablauf schrieb die [Wapp](src/timer/TimerModule.tsx) nach ihrem 500-ms-Takt den Verlauf, ohne die Benachrichtigung auszulösen. Der [globale Timer](src/timer/store.ts) fand danach keinen neuen Abschluss. In umgekehrter Reihenfolge kam der Vibrationsaufruf. | Nur eine Stelle soll abschließen und benachrichtigen. Die Ansicht aktualisiert nur die Anzeige. Bei geöffneter Wapp, auf dem Dashboard und nach Rückkehr genau ein Protokolleintrag je Timer und die erlaubte Rückmeldung. Ton, Ansage und Ruhezeit am Gerät prüfen. |
+| TM2 · Bestehender Timer geht verloren, hoch | Erst Tee, dann achtmal Nudeln gestartet. Nach dem neunten Start blieben acht Nudeltimer. Tee verschwand ohne Warnung oder Abschluss, weil [addTimer](src/timer/store.ts) die Liste abschneidet. | Bei acht belegten Plätzen den nächsten Start verständlich ablehnen, keinen Timer verdrängen. Auch Vorlagen, Wiederholen und Sprachsteuerung dürfen dann keinen Erfolg melden. |
+| TM3 · Sichtbarkeit | Das [Namensfeld](src/timer/timer.css) übernimmt in einer Spalte eine Höhe von 200 px. Auf [360 × 740 nach dem Start](docs/design/timer/started.png) endet der Knopf bei y = 695, der sichtbare Inhalt bei 671. Bei 390 × 844 beginnt die erste Pause-Taste bei y = 885, auch beim Einstieg übers Widget. | Name einzeilig, Schritttasten in einer Reihe. Die beiden Testtimer mit Restzeit und Bedienung sowie den Start vollständig zeigen. Bei vielen Timern den angewählten Timer in Sicht bringen. |
+| TM4 · Start und Grenzen | „Direkt starten“ war aus. Trotzdem lief „Tee ziehen“ sofort los. [Die Wapp](src/timer/TimerModule.tsx) erzwingt auch beim Wiederholen den Start. Der Regler reicht per Zeiger bis 60, das Zahlenfeld bis 180. Bei laufenden 180 Minuten ergab „+5m“ 3:05:00, gespeichert waren weiterhin 180 Minuten Gesamtdauer. | Vorlagen und Wiederholen sollen die Einstellung beachten. „Timer starten“ und ausdrückliche Sprachbefehle bleiben direkt. Die 60-Minuten-Skala erklären, über eine Stunde eindeutig anzeigen. Am 180-Minuten-Limit für laufende und pausierte Timer dieselbe Grenze anwenden. |
+| TM5 · Aktionen und Verlauf | Pause ist 42 px hoch. Im [Verlauf](docs/design/timer/history.png) messen Wiederholen und Löschen 34 × 34 px. Einzeln löschen wirkt sofort. „Verlauf leeren“ öffnet einen zweiten Dialog. Von 32 Testeinträgen sind nur 30 sichtbar, die Sammelaktion betrifft alle. | Mindestens 44 × 44 px. Abschließen und Abbrechen eindeutig benennen. Einzelnes Löschen rückgängig machen, alle gespeicherten Zeilen mit Datum zugänglich machen, Leeren in derselben Dialogebene bestätigen. |
+| TM6 · Widget, hoch | Bei pausiertem Tee und laufenden Nudeln führt die kürzere Pause. Kommt die fertige Pizza dazu, steht „Fertig!“ bei Tee und 01:25. Pizza fehlt in allen drei Größen. [Die Sortierung](src/dashboard/widgets/TimerWidget.tsx) trennt Status und zugehörigen Namen. | Name und Zustand zusammenhalten. Ohne offenen Abschluss führt der nächste tatsächlich laufende Timer. Nach dem Antippen muss der angezeigte Timer in der Wapp sichtbar sein. |
+
+### Entwurf der Wapp
+
+**A · Nur das Feld verkleinern** spart Platz, lässt die neue Zeit aber vor der laufenden stehen. **B · Empfehlung:** Auf dem Smartphone zuerst die Timer, danach der Regler. Ohne Timer entfällt die Liste. Auf dem Tablet bleibt der Regler links, rechts bekommt jeder Timer eine Zeile. Pause oder Weiter und „+5 Min.“ bleiben direkt erreichbar. „…“ bündelt Abschließen und Abbrechen. Das kostet dort einen Tipp, trennt aber die beiden Aktionen von den häufigen Zeitkorrekturen.
+
+<a href="docs/design/timer/demo1280.png"><img src="docs/design/timer/demo1280.png" width="72%" alt="Entwurf: links der Regler, rechts zwei kompakte Timerzeilen und die Küchenvorlagen"></a>
+<a href="docs/design/timer/demo390.png"><img src="docs/design/timer/demo390.png" width="21%" alt="Entwurf: beide Timer mit Aktionen über dem Regler und dem Startknopf"></a>
+
+**Messung der statischen Layoutprobe.** Bei 390 px beginnt „Pause“ bei y = 118 statt 885. Auf [360 × 740](docs/design/timer/demo360.png) endet der Start bei y = 601 statt 695. Im [flachen Querformat](docs/design/timer/demo844.png) stehen Zeitwahl und Timer nebeneinander. Bei 1024 × 768 sinkt der zusätzliche Scrollweg mit den beiden Timern von 254 auf 0 px. Ab drei Timern mobil prüfen, ob eine Zusammenfassung mit „Alle Timer“ die Zeitwahl besser erreichbar hält als eine durchgehende Liste.
+
+### Entwurf der Widgets
+
+| Heute · S, M und L | Vorschlag · dieselben drei Timer |
+| --- | --- |
+| <img src="docs/design/timer/widgets390.png" width="300" alt="Fertigmeldung steht beim pausierten Tee, Pizza fehlt"> | <img src="docs/design/timer/widgetdemo.png" width="300" alt="Pizza ist fertig, die Nudeln laufen, der Tee pausiert"> |
+
+**S** nennt die fertige Pizza und zählt weitere Timer. **M** hält die fertige Pizza im Kopf und zeigt im Ring die laufenden Nudeln samt Endzeit. **L** ergänzt den pausierten Tee mit Restzeit. Ein Tipp soll die Wapp öffnen, ohne den Alarm zu quittieren. Nach der Rückkehr bleibt die Dashboard-Seite erhalten.
+
+### Vorläufige Bewertung vor der Entscheidung
+
+| Kriterium | / 5 | Begründung |
+| --- | ---: | --- |
+| Orientierung | 3 | Mobil dominiert eine noch nicht gestartete Zeit. |
+| Fokus | 2 | Die laufende Zeit und ihre Aktionen liegen zu weit unten. |
+| Einfachheit | 4 | Regler, Schritttasten und Vorlagen sind direkt verständlich. |
+| Eigenständigkeit | 5 | Drehregler und Ringe verbinden Zeitwahl und Countdown. |
+| Konsistenz | 2 | Startoption, Zeitgrenze und Widget-Status widersprechen der Bedienung. |
+| Raumnutzung | 2 | Viel Leerfläche im Namensfeld, Umbrüche bei den Aktionen. |
+| Interaktion | 2 | Gute Gestenalternativen, aber kleine Ziele und unbemerkter Timerverlust. |
+| Ästhetik | 4 | Ruhige Grundform, ungleich verteilte Inhalte in den Karten. |
+
+**Prüfumfang.** Lokaler Produktionsbuild, isolierte Browserprofile und kontrollierte Testzeit. 256 Geometrieprüfungen der Ist-Ansicht: acht Formate von 360 × 740 bis 1440 × 900, acht Stile, hell und dunkel, Deutsch mit zwei und Englisch mit acht langen Timern. Keine horizontale Überbreite der Seite oder Timer-Scrollfläche. Auf allen drei Smartphone-Breiten lag die erste Pause-Taste in jeder Kombination außerhalb des ersten Blicks. Widgetvergleich und Layoutproben in Wally hell. Die Entwürfe sind keine Funktionsprüfung. Android-Hardware, Hintergrundbetrieb bei gesperrtem Bildschirm, hörbarer Alarm, Sprachbedienung und Live-Synchronisierung sind nicht abgenommen.
+
+### Nachprüfung Timer
+
+**Variante B ist umgesetzt.** Auf dem Tablet stehen die Timer neben der Zeitwahl, mobil davor. Zwei Timer sind direkt sichtbar, weitere lassen sich aufklappen. Fertige Timer bleiben bis zum Schließen sichtbar.
+
+<a href="docs/design/timer/tablet.png"><img src="docs/design/timer/tablet.png" width="72%" alt="Umgesetzte Zeitwahl mit zwei Timerzeilen und sechs Vorlagen"></a>
+<a href="docs/design/timer/phone.png"><img src="docs/design/timer/phone.png" width="21%" alt="Nudeln und Tee über der Zeitwahl auf 390 Pixeln"></a>
+
+- **TM1 und TM2.** Nur die zentrale Ablaufprüfung schließt Timer automatisch ab. Simulierter Ablauf in der geöffneten Wapp: ein Protokolleintrag und ein Vibrationsaufruf. Der neunte Start ließ alle acht Einträge unverändert und meldete den Platzmangel. Die Sprachsteuerung meldet in diesem Fall keinen Erfolg.
+- **TM3.** 256 Geometrieprüfungen mit je zwei Timern über acht Formate, acht Stile, beide Modi und zwei Belegungen (Deutsch, [Englisch mit langen Namen und Stundenanzeige](docs/design/timer/phone360.png)). Start und Countdown-Aktionen blieben sichtbar, die geprüften Ziele mindestens 44 × 44 px groß.
+- **TM4 und TM5.** Bei ausgeschaltetem Direktstart warteten Vorlage und Wiederholung auf „Starten“. Der ausdrückliche Start lief sofort. Verlängerung endet auch laufend bei 180 Minuten. Einzelnes Löschen und Rückgängig, Abbruch des Leerens mit nur einem offenen Dialog und Wiederholen im Browser geprüft. Der Verlauf zeigt alle gespeicherten Einträge mit Datum.
+- **TM6.** [S, M und L](docs/design/timer/widgets.png) benennen die fertige Pizza. M und L zeigen die laufenden Nudeln im Ring, L zusätzlich den pausierten Tee. Der Einstieg über M zeigte Pizza und Nudeln ohne Quittieren.
+
+**Gerät offen.** Hörbarer Alarm, Sprache und Ruhezeit, Android im Hintergrund und bei gesperrtem Bildschirm sowie Live-Synchronisierung bleiben separat zu prüfen.

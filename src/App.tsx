@@ -41,8 +41,8 @@ import { onSoundActivity, setScreenDim, startWakeWord, stopWakeWord, wakeScreen 
 import { DEFAULT_CONCEPT_ACCENT, DEFAULT_MINIMUM_ACCENT, DEFAULT_ROBOT_ACCENT, contrastInk, normalizeHexColor } from './lib/colors';
 import { t, useLanguage } from './i18n';
 import { pickLocalized } from './modules/manifest';
-import { useMiniApps } from './modules/miniAppsStore';
-import { ensureTimerWatcher, setTimerMemberNameResolver } from './timer/store';
+import { miniAppsStore, useMiniApps } from './modules/miniAppsStore';
+import { ensureTimerWatcher, setTimerMemberNameResolver, timerStore } from './timer/store';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, settingsTabForModule, toMiniAppModuleId } from './modules/registry';
 
 function dismissFrameOverlay() {
@@ -167,6 +167,7 @@ export function App() {
   useEffect(() => {
     setTimerMemberNameResolver((id) => members.find((m) => m.id === id)?.name);
     ensureTimerWatcher();
+    return timerStore.subscribe(ensureTimerWatcher);
   }, [members]);
   const quietNow = isQuietTime(sounds, new Date(2000, 0, 1, clockHour));
   const [asleep, setAsleep] = useState(false);
@@ -454,6 +455,7 @@ export function App() {
       wasteStore.subscribe(schedule),
       wasteSettingsStore.subscribe(schedule),
       medsStore.subscribe(schedule),
+      miniAppsStore.subscribe(schedule),
       birthdaysStore.subscribe(schedule),
     ];
     return () => {

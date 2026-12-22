@@ -152,7 +152,17 @@ export interface AddTimerInput {
   pomodoro?: boolean;
 }
 
-export function addTimer(input: AddTimerInput, now = Date.now()): ActiveTimer {
+export function orderedTimers(timers: readonly ActiveTimer[]) {
+  const priority = (item: ActiveTimer) => (item.done ? 0 : item.paused ? 2 : 1);
+  const sorted = [...timers].sort((a, b) => priority(a) - priority(b) || (a.endsAt ?? 0) - (b.endsAt ?? 0));
+  // Keep both the outstanding alert and the widget's countdown in the first two rows.
+  const next = sorted.findIndex((item) => !item.done);
+  if (next > 1) sorted.splice(1, 0, ...sorted.splice(next, 1));
+  return sorted;
+}
+
+export function addTimer(input: AddTimerInput, now = Date.now()): ActiveTimer | null {
+  if (timerStore.get().activeTimers.length >= MAX_ACTIVE) return null;
   const mins = clampMinutes(input.minutes || 15);
   const totalSec = mins * 60;
   const autoStart = input.autoStart ?? timerSettingsStore.get().autoStart;
@@ -172,7 +182,7 @@ export function addTimer(input: AddTimerInput, now = Date.now()): ActiveTimer {
   };
   timerStore.set((cur) => ({
     ...cur,
-    activeTimers: [item, ...cur.activeTimers].slice(0, MAX_ACTIVE),
+    activeTimers: [item, ...cur.activeTimers],
   }));
   ensureTimerWatcher();
   return item;
@@ -198,11 +208,12 @@ export function extendTimer(id: string, extraSeconds = 300): void {
     ...cur,
     activeTimers: cur.activeTimers.map((item) => {
       if (item.id !== id || item.done) return item;
-      const totalSec = Math.min(180 * 60, item.totalSec + extraSeconds);
+      const delta = Math.max(0, Math.min(180 * 60 - item.totalSec, extraSeconds));
+      const totalSec = item.totalSec + delta;
       if (item.paused || item.endsAt === null) {
-        return { ...item, totalSec, remainingSec: Math.min(totalSec, item.remainingSec + extraSeconds) };
+        return { ...item, totalSec, remainingSec: item.remainingSec + delta };
       }
-      return { ...item, totalSec, endsAt: item.endsAt + extraSeconds * 1000 };
+      return { ...item, totalSec, endsAt: item.endsAt + delta * 1000 };
     }),
   }));
 }
@@ -248,6 +259,17 @@ export function deleteTimerSession(id: string): void {
     ...cur,
     sessions: cur.sessions.filter((item) => item.id !== id),
   }));
+}
+
+export function restoreTimerSession(entry: TimerSession): void {
+  timerStore.set((cur) =>
+    cur.sessions.some((s) => s.id === entry.id)
+      ? cur
+      : {
+          ...cur,
+          sessions: [entry, ...cur.sessions].sort((a, b) => b.at - a.at).slice(0, MAX_SESSIONS),
+        },
+  );
 }
 
 export function clearTimerSessions(): void {

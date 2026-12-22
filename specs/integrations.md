@@ -45,7 +45,7 @@ Keine OAuth-Flows, keine proprietären API-Keys, minimaler Wartungsaufwand:
   - **1.3b:** Direkter Import/Abgleich aus dem Android-Adressbuch via `ContactsContract` (Android-exklusiv, opt-in Laufzeitberechtigung).
 - [x] **1.4 · Schul- & Uni-ICS-Import (`study` / `timetable`):** Abgabefristen & Prüfungen aus Moodle/Canvas/ILIAS (`study`) sowie Schul-Stundenpläne (`timetable`) per ICS-Feed oder Datei-Import.
 - [x] **1.5 · BBK / NINA-Warnungen (`prepping` / `dashboard`):** Offizielle kostenlose Bundes-Warn-API (`warnung.bund.de` – NINA, Katwarn, Biwapp, MOWAS) im Notvorrat-Modul und optional als dezenter Dashboard-Hinweis (DACH/DE-Ortsbezug wie DWD/Bright Sky).
-- [x] **1.6 · Bundeseinheitlicher Medikationsplan scannen (`meds`):** Lokaler DataMatrix-Scan nach offener KBV-XML-Spezifikation (BMP) zum direkten Anlegen von Medikamenten, Dosierungen und Einnahmezeiten – 100 % offline ohne Cloud.
+- [x] **1.6 · Bundeseinheitlicher Medikationsplan scannen (`meds`):** Lokaler DataMatrix-Scan nach offener KBV-XML-Spezifikation (BMP) zum direkten Anlegen von Medikamenten, Dosierungen und Einnahmezeiten – 100 % offline ohne Cloud. Unterschiedliche Mengen je Tageszeit werden mit den Originalangaben zur manuellen Prüfung angezeigt und nicht automatisch übernommen.
 - [x] **1.7 · OpenFoodFacts Barcode-Scan (`shopping` / `prepping`):** EAN-Barcode-Scan gegen die offene OpenFoodFacts-API (`world.openfoodfacts.org`) für schnelles Erfassen von Einkaufs-, Vorrats- und Notvorratsartikeln.
 
 ### Welle 2 · Die großen Ökosystem-Brücken
@@ -58,7 +58,7 @@ Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:
   - **2.3a · Lokaler Android-Geräteordner (`MediaStore` / SAF):** Automatischer Abgleich eines gewählten Ordners auf dem Gerät (100 % offline, kompatibel mit Syncthing, Nextcloud-App, FolderSync).
   - **2.3c · Nextcloud / WebDAV-Ordner:** Direktes Laden von Familienalben aus einem Nextcloud-/NAS-Ordner.
 - [x] **2.4 · Android Health Connect (`training`):** Zentrales Auslesen von Workouts (`ExerciseSessionRecord`), Gewicht (`WeightRecord`) und Körperfett (`BodyFatRecord`) aus Android Health Connect (deckt Garmin, Samsung Health, Google Fit, Fitbit, Polar, Strava, Withings- & Renpho-Waagen über eine API ab). Auf dem Android-Smartphone eingelesen → über den bestehenden Family-Sync (`training` in `SYNC_DOMAINS`) automatisch am Wand-Tablet sichtbar. *Vor Play-Store-Rollout ist die verpflichtende Health-Connect-Deklaration in der Play Console einzureichen.*
-- [x] **2.6 · Native Android-Benachrichtigungen (`reminders`, `waste`, `meds`, `birthdays`):** OS-lokale Android-Systembenachrichtigungen (`AlarmManager` / Hintergrund-Planung) direkt aus HomeWally – komplett ohne externe Push-Dienste.
+- [x] **2.6 · Native Android-Benachrichtigungen (`reminders`, `waste`, `meds`, `birthdays`):** OS-lokale Android-Systembenachrichtigungen (`AlarmManager` / Hintergrund-Planung) direkt aus HomeWally – komplett ohne externe Push-Dienste. Der dauerhafte Medikamenten-Teilnehmerkreis begrenzt die Planung. Änderungen am Kreis lösen eine Neuplanung aus.
 
 ### Welle 3 · Selektive Spezial-Integration
 - [x] **3.4 · WebUntis (`timetable`):** Stundenplan sowie **Vertretungsplan / Stundenausfall** morgens auf dem Wand-Tablet. Wird wegen uneinheitlicher Schul-Konfigurationen (Passwort, App-Secret/QR, SSO) mit klarem Beta- und Funktionshinweis ausgeliefert.

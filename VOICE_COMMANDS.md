@@ -104,7 +104,7 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 | Haustier-Pflegeaufgaben abfragen | `askPets` | „Was steht bei den Haustieren an?“, „Wann braucht Bello seine Wurmkur?“ | “What pet care tasks are due?”, “When is Bello’s deworming due?” |
 | Haustier-Pflegeaufgabe abhaken *(mit Rückgängig)* | `checkPets` | „Kiwi Käfig gereinigt“, „Bello Wurmkur als erledigt markieren“ | “Kiwi’s cage is cleaned”, “Mark Bello’s deworming as done” |
 | Arzttermine, Vorsorge & Impfungen abfragen | `askHealth` | „Welche Arzttermine stehen an?“, „Welche Impfungen laufen bei Jan bald ab?“ | “Which doctor appointments are coming up?”, “Are any of Jan’s vaccines expiring soon?” |
-| Timer direkt stellen & starten | `startTimers` | „Stell einen Timer auf 10 Minuten Nudeln“, „Starte einen 25 Minuten Pomodoro für Max“ | “Set a 10 minute pasta timer”, “Start a 25 minute Pomodoro for Max” |
+| Timer direkt stellen & starten (max. acht Plätze, kein automatisches Ersetzen) | `startTimers` | „Stell einen Timer auf 10 Minuten Nudeln“, „Starte einen 25 Minuten Pomodoro für Max“ | “Set a 10 minute pasta timer”, “Start a 25 minute Pomodoro for Max” |
 | Nächste Bus-/Bahn-Abfahrten abfragen | `askDepartures` | „Wann fährt der nächste Bus?“, „Wann kommt die nächste S-Bahn?“ | “When is the next bus?”, “When does the next train leave?” |
 | Aktuelle Fahrzeit einer gespeicherten Route abfragen | `askRoute` | „Wie lange brauche ich zur Arbeit?“, „Wann muss ich zur Schule los?“ | “How long does it take to get to work?”, “When do I need to leave for school?” |
 | Installierte HomeWally Wally App (Wapp) öffnen | `openMiniApp` | „Öffne `<Wapp>`“, „Zeig mir `<Wapp>`“ | “Open `<Wapp>`”, “Show `<Wapp>`” |

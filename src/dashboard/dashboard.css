@@ -4318,6 +4318,19 @@
     stroke: var(--accent);
     stroke-linecap: round;
   }
+  .w-timer.has-done .dw-head-meta {
+    background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex-shrink: 1;
+    max-width: 72%;
+    white-space: nowrap;
+  }
+  .w-timer.s.has-done .w-timer-arc {
+    stroke: var(--ok);
+  }
   .w-timer-big {
     font-weight: 800;
     font-variant-numeric: tabular-nums;

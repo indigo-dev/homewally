@@ -52,7 +52,7 @@ export interface ApplyDeps {
   birthdays?: Birthday[];
   upsertBirthday?: (b: Birthday) => void;
   removeBirthday?: (id: string) => void;
-  startTimer?: (input: AddTimerInput) => ActiveTimer;
+  startTimer?: (input: AddTimerInput) => ActiveTimer | null;
   cancelTimer?: (id: string) => void;
   cleaningEnabled?: boolean;
   cleaningTasks?: CleaningTask[];
@@ -621,6 +621,11 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
       autoStart: true,
       pomodoro: category === 'focus',
     });
+    if (!created) {
+      lines.push({ icon: '⚠️', text: t('timer.full') });
+      speech.push(t('timer.full'));
+      continue;
+    }
     if (deps.cancelTimer) {
       const cancel = deps.cancelTimer;
       undos.push(() => cancel(created.id));

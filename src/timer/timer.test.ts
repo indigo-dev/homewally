@@ -10,6 +10,7 @@ import {
   finishTimer,
   fmtTimerClock,
   migrateLegacyStudyTimer,
+  orderedTimers,
   parseTimerSettings,
   parseTimerState,
   pruneTimerMember,
@@ -29,6 +30,7 @@ describe('timer store & helpers', () => {
   it('adds, starts, pauses, extends and completes a timer', () => {
     const t0 = 1_700_000_000_000;
     const item = addTimer({ label: 'Nudeln', icon: '🍝', category: 'kitchen', memberId: 'm1', minutes: 10 }, t0);
+    if (!item) throw Error('Expected a timer');
     expect(item.paused).toBe(true);
     expect(item.started).toBe(false);
     expect(remainingSecondsOf(item, t0)).toBe(600);
@@ -69,6 +71,7 @@ describe('timer store & helpers', () => {
     const t0 = 1_700_000_000_000;
     const a = addTimer({ label: 'Mathe', icon: '📐', category: 'focus', memberId: 'kid1', minutes: 25, autoStart: true }, t0);
     const b = addTimer({ label: 'Tee', icon: '🫖', category: 'kitchen', memberId: 'kid1', minutes: 3, autoStart: false }, t0);
+    if (!a || !b) throw Error('Expected both timers');
 
     finishTimer(a.id, 'Max', t0 + 10 * 60_000);
     expect(timerStore.get().activeTimers).toHaveLength(1);
@@ -90,6 +93,7 @@ describe('timer store & helpers', () => {
     const active = addTimer({ label: 'Pizza', icon: '🍕', category: 'kitchen', minutes: 12, autoStart: true }, t0);
     const done1 = addTimer({ label: 'Tee', icon: '🫖', category: 'kitchen', minutes: 3, autoStart: true }, t0);
     const done2 = addTimer({ label: 'Fokus', icon: '🍅', category: 'focus', minutes: 25, autoStart: true }, t0);
+    if (!active || !done1 || !done2) throw Error('Expected three timers');
 
     finishTimer(done1.id, undefined, t0 + 3 * 60_000);
     finishTimer(done2.id, undefined, t0 + 25 * 60_000);
@@ -100,6 +104,35 @@ describe('timer store & helpers', () => {
     expect(timerStore.get().sessions).toHaveLength(0);
     expect(timerStore.get().activeTimers).toHaveLength(1);
     expect(timerStore.get().activeTimers[0].id).toBe(active.id);
+  });
+
+  it('shows the alert and next running countdown even with multiple alerts and a shorter pause', () => {
+    const { activeTimers } = parseTimerState({
+      activeTimers: [
+        { id: 'paused', paused: true, remainingSec: 12 },
+        { id: 'later', endsAt: 9000 },
+        { id: 'done', done: true, endsAt: 1000 },
+        { id: 'alsoDone', done: true, endsAt: 2000 },
+        { id: 'next', endsAt: 5000 },
+      ],
+    });
+    expect(orderedTimers(activeTimers).map((t) => t.id)).toEqual(['done', 'next', 'alsoDone', 'later', 'paused']);
+  });
+
+  it('rejects a ninth timer without evicting a running timer', () => {
+    for (let i = 0; i < 8; i++) addTimer({ label: String(i), minutes: 10, autoStart: true });
+    const before = timerStore.get();
+    expect(addTimer({ label: 'extra', minutes: 5 })).toBeNull();
+    expect(timerStore.get()).toEqual(before);
+  });
+
+  it.each([true, false])('caps actual remaining time at three hours (autoStart %s)', (autoStart) => {
+    const now = Date.now();
+    const item = addTimer({ minutes: 179, label: 'Long', autoStart }, now);
+    if (!item) throw Error('Expected a timer');
+    extendTimer(item.id);
+    extendTimer(item.id);
+    expect(remainingSecondsOf(timerStore.get().activeTimers[0], now)).toBe(10800);
   });
 
   it('parses invalid/legacy input safely and migrates fc.miniapp.study-timer', () => {

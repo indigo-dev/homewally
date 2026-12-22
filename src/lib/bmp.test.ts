@@ -19,7 +19,7 @@ describe('BMP (Bundeseinheitlicher Medikationsplan) XML parser', () => {
         </S>
       </MP>`;
 
-    const meds = parseBmpXml(xml, 'm1');
+    const { meds } = parseBmpXml(xml, 'm1');
     expect(meds).toHaveLength(3);
     expect(meds[0]).toMatchObject({
       name: 'Ramipril 5 mg',
@@ -43,8 +43,22 @@ describe('BMP (Bundeseinheitlicher Medikationsplan) XML parser', () => {
     });
   });
 
-  it('returns empty array for non-BMP XML', () => {
-    expect(parseBmpXml('<html />')).toEqual([]);
-    expect(parseBmpXml('')).toEqual([]);
+  it('separates varying doses from importable entries without losing the original amounts', () => {
+    const { meds, review } = parseBmpXml('<MP><M a="A" m="1/2" d="0" v="1" du="ml"/><M a="B" m="1" v="1"/></MP>');
+    expect(meds.map((m) => m.name)).toEqual(['B']);
+    expect(review).toEqual([
+      {
+        name: 'A',
+        doses: [
+          { slot: 'morning', amount: '1/2 ml' },
+          { slot: 'evening', amount: '1 ml' },
+        ],
+      },
+    ]);
+  });
+
+  it('returns empty arrays for non-BMP XML', () => {
+    expect(parseBmpXml('<html />')).toEqual({ meds: [], review: [] });
+    expect(parseBmpXml('')).toEqual({ meds: [], review: [] });
   });
 });
