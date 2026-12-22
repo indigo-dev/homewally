@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, type CSSProperties } from 'react';
 import { Avatar } from '../components/Avatar';
 import { t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { haptic } from '../lib/haptics';
 import { usePersisted } from '../lib/persisted';
 import {
-  completeReminderItem,
+  scopedReminders,
+  nextReminderNudge,
   daysUntilDue,
   dueReminderNudges,
   formatReminderCountdown,
@@ -20,6 +21,8 @@ import { isAnyModuleEnabled } from '../modules/registry';
 import { useGamesSettings } from '../games/store';
 import { useStore } from '../store';
 import { ReminderIcon } from './ReminderIcon';
+import { requestReminder } from '../lib/reminderNav';
+import { fmt, fmtTime } from '../lib/dates';
 
 /**
  * Global escalating reminder banner (mounted alongside EventReminders).
@@ -31,21 +34,21 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
   const miniApps = useMiniApps();
   const sound = useSoundSettings();
   const now = useMinute();
-  const state = usePersisted(remindersStore);
+  const raw = usePersisted(remindersStore);
+  const allowed = miniApps.builtInMembers?.reminders;
+  const state = useMemo(() => scopedReminders(raw, allowed), [raw, allowed]);
   const settings = usePersisted(remindersSettingsStore);
   const nudgeMap = usePersisted(reminderNudgesStore);
-  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
 
   const enabled = isAnyModuleEnabled('reminders', appSettings.schoolEnabled, games.enabled, miniApps);
   const quiet = isQuietTime(sound, now);
 
   const due = useMemo(() => {
     if (!enabled || !settings.nudgesEnabled || quiet) return [];
-    const hidden = new Set(hiddenIds);
-    return dueReminderNudges(state.items, nudgeMap, now, settings.nudgeHour)
-      .filter((item) => !hidden.has(item.id))
-      .slice(0, 2);
-  }, [enabled, settings.nudgesEnabled, settings.nudgeHour, quiet, state.items, nudgeMap, now, hiddenIds]);
+    return dueReminderNudges(state.items, nudgeMap, now, settings.nudgeHour).filter((item) =>
+      state.entities.some((e) => e.id === item.entityId),
+    );
+  }, [enabled, settings.nudgesEnabled, settings.nudgeHour, quiet, state, nudgeMap, now]);
 
   const entityById = useMemo(() => new Map(state.entities.map((e) => [e.id, e])), [state.entities]);
 
@@ -61,7 +64,8 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
 
   return (
     <div className="reminder-stack" role="region" aria-label={t('titles.reminders')}>
-      {due.map((item) => {
+      {due.slice(0, 1).map((item) => {
+        const next = nextReminderNudge(item, now, settings.nudgeHour);
         const entity = entityById.get(item.entityId);
         const days = daysUntilDue(item.dueDate, now);
         const ownerId = item.memberId ?? entity?.memberId;
@@ -76,6 +80,7 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
               <div className="reminder-lead">
                 {entity ? `${entity.name} · ` : ''}
                 {formatReminderCountdown(days)}
+                {due.length > 1 && ` · +${due.length - 1}`}
               </div>
               <div className="reminder-title">{item.title}</div>
             </div>
@@ -83,37 +88,26 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
             <div className="life-nudge-actions">
               <button
                 type="button"
-                className="btn small primary"
-                onClick={() => {
-                  completeReminderItem(item.id, now);
-                  playSound('todoDone');
-                  haptic('match');
-                }}
-              >
-                ✓ {t('reminders.doneBtn')}
-              </button>
-              <button
-                type="button"
                 className="btn small"
                 onClick={() => {
                   markReminderNudged(item.id, now);
-                  setHiddenIds((cur) => [...cur, item.id]);
                   haptic('tap');
                 }}
               >
-                {t('reminders.laterBtn')}
+                {next
+                  ? t('reminders.nudgeAt', { date: fmt(next, { day: 'numeric', month: 'short' }), time: fmtTime(next) })
+                  : t('reminders.laterBtn')}
               </button>
               <button
                 type="button"
-                className="btn small"
+                className="btn small primary"
                 onClick={() => {
-                  markReminderNudged(item.id, now);
-                  setHiddenIds((cur) => [...cur, item.id]);
+                  requestReminder(item.id);
                   onOpenReminders();
                   haptic('tap');
                 }}
               >
-                {t('reminders.openBtn')}
+                {t('reminders.review')}
               </button>
             </div>
           </div>

@@ -4184,7 +4184,84 @@
     font-size: 0.88rem;
   }
 
-  /* ---------------- WG-Plan (Flatshare) Widget (ring-free) */
+  .w-deadlines,
+  .w-deadline-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    height: 100%;
+  }
+  .w-deadline-list {
+    flex: 1;
+    height: auto;
+    margin: 2px 10px 10px;
+  }
+  .w-deadline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    column-gap: 6px;
+    row-gap: 2px;
+    flex: none;
+    height: 66px;
+    min-height: 44px;
+    padding: 3px 9px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--text);
+    text-align: left;
+    font-size: 0.76rem;
+    line-height: 1.15;
+    cursor: pointer;
+  }
+  .w-deadline span {
+    grid-column: 1/-1;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .w-deadline strong {
+    font-size: 0.84rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .w-deadline b {
+    align-self: center;
+  }
+  .w-deadline .late {
+    color: var(--danger);
+  }
+  .w-deadlines.compact .w-deadline {
+    height: 46px;
+  }
+  .w-deadlines.compact .w-deadline strong {
+    -webkit-line-clamp: 1;
+  }
+  .w-deadlines.slim .w-deadline {
+    grid-template-columns: minmax(0, 1fr);
+    height: min(86px, 100%);
+    padding-inline: 6px;
+    row-gap: 1px;
+    line-height: 1.08;
+    font-size: 0.73rem;
+    hyphens: auto;
+  }
+  .w-deadlines.slim .w-deadline strong {
+    -webkit-line-clamp: 3;
+    font-size: 0.78rem;
+    line-height: 14px;
+  }
+  .w-deadlines.slim .w-deadline span {
+    white-space: normal;
+    max-height: 2.3em;
+    overflow-wrap: anywhere;
+  }
   .w-clean,
   .w-clean-list,
   .w-clean-row {

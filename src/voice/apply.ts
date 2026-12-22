@@ -459,6 +459,7 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
   }
 
   /* done long-term reminders */
+  const checkedReminders = new Set<string>();
   for (const req of cmd.checkReminders ?? []) {
     if (deps.remindersEnabled === false) {
       const msg = t('voice.moduleOff', { module: t('titles.reminders') });
@@ -473,15 +474,22 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
       speech.push(msg);
       continue;
     }
+    if (checkedReminders.has(found.item.id)) continue;
+    checkedReminders.add(found.item.id);
     const log = deps.completeReminder(found.item.id);
-    if (!log) continue;
+    if (!log) {
+      const msg = t('reminders.changed');
+      lines.push({ icon: '🔔', text: msg });
+      speech.push(msg);
+      continue;
+    }
     if (deps.undoReminder) {
       const undo = deps.undoReminder;
       undos.push(() => undo(log.id));
     }
     const label = found.entity ? `${found.entity.name}: ${found.item.title}` : found.item.title;
     lines.push({ icon: '🔔', text: t('voice.reminderCheckedLine', { label }) });
-    speech.push(t('voice.reminderCheckedSpeech', { label }));
+    speech.push(t(found.item.interval === 'once' ? 'voice.reminderCheckedLine' : 'voice.reminderCheckedSpeech', { label }));
   }
 
   /* done pet care tasks */

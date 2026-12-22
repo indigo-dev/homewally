@@ -7,6 +7,7 @@ import { useLocalEvents } from '../lib/localEvents';
 import { requestBirthday } from '../lib/birthdays';
 import { requestMeal } from '../lib/mealsNav';
 import { requestCleaning } from '../lib/cleaningNav';
+import { requestReminder } from '../lib/reminderNav';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -130,6 +131,7 @@ export function EventDetail({
                   requestBirthday(event.birthdayId, event.birthdayCelebration ? undefined : event.start.getFullYear());
                 if (event.sourceModuleId === 'meals') requestMeal(event.start, event.mealSlot);
                 if (event.sourceModuleId === 'cleaning') requestCleaning(event.cleaningTaskId);
+                if (event.sourceModuleId === 'reminders') requestReminder(event.reminderItemId);
                 onOpenModule(event.sourceModuleId!);
               }}
             >

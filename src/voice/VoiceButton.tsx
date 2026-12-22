@@ -8,7 +8,8 @@ import { useTodos } from '../lib/todos';
 import { useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
 import { cleaningMembers, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
-import { completeReminderItem, remindersStore, undoReminderLog } from '../lib/reminders';
+import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
+import { reviewReminderCommand, type ReminderDraft } from './reminderDraft';
 import { completePetCareTask, petsStore, undoPetCareLog } from '../lib/pets';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
@@ -132,6 +133,7 @@ export function VoiceButton({
   const revision = useRef(0);
   const userTurn = useRef(0);
   const draftTurn = useRef(0);
+  const reminderDraft = useRef<ReminderDraft | null>(null);
   const [denied, setDenied] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof draftMeal> | null>(null);
   const [wakeToast, setWakeToast] = useState<string | null>(null);
@@ -173,6 +175,7 @@ export function VoiceButton({
     answers.current?.('Conversation closed');
     answers.current = null;
     draft.current = null;
+    reminderDraft.current = null;
     undo.current = undefined;
     setCanUndo(false);
     setPreview(null);
@@ -279,7 +282,7 @@ export function VoiceButton({
         ),
       undoCleaning: undoCleaningLog,
       remindersEnabled: isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps),
-      remindersState: remindersStore.get(),
+      remindersState: scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders),
       completeReminder: (itemId) => completeReminderItem(itemId),
       undoReminder: undoReminderLog,
       petsEnabled: isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps),
@@ -461,6 +464,8 @@ export function VoiceButton({
     return { result: message || applied.speech.join(' ') };
   };
   const handleTool = async (name: string, args: Record<string, unknown>) => {
+    const previous = reminderDraft.current;
+    reminderDraft.current = null;
     if (name === 'endConversation') {
       close();
       return { closed: true };
@@ -506,6 +511,14 @@ export function VoiceButton({
     }
     const cmd = parseCommand({ [name]: args.value });
     if (isEmpty(cmd)) return { error: 'Invalid action or arguments' };
+    if (cmd.checkReminders.length && isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps)) {
+      const state = scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders);
+      const review = reviewReminderCommand(state, cmd.checkReminders, previous, userTurn.current);
+      if (review) {
+        reminderDraft.current = review.draft;
+        return review.response;
+      }
+    }
     if (missingWho(cmd, members)) return { clarify: t('voice.whoQuestion') };
     return finish(cmd);
   };
@@ -521,6 +534,7 @@ export function VoiceButton({
     setTranscript('');
     setSummary('');
     setDenied(false);
+    reminderDraft.current = null;
     undo.current = undefined;
     setCanUndo(false);
     setWakeWordPaused(true);
@@ -578,7 +592,7 @@ export function VoiceButton({
                 : [],
               reminders: isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps)
                 ? (() => {
-                    const st = remindersStore.get();
+                    const st = scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders);
                     const em = new Map(st.entities.map((e) => [e.id, e.name]));
                     return st.items
                       .filter((x) => x.active)

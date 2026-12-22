@@ -1713,6 +1713,17 @@
   .life-nudge-card {
     flex-wrap: wrap;
   }
+  .life-nudge-card .reminder-meta {
+    flex: 1 1 160px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .life-nudge-card .reminder-title {
+    white-space: normal;
+  }
+  .life-nudge-actions button {
+    min-height: 44px;
+  }
   .life-nudge-ico {
     width: 38px;
     height: 38px;

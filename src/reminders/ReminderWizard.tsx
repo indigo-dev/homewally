@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { Avatar } from '../components/Avatar';
+import { PersonPicker } from '../components/PersonPicker';
 import { Modal } from '../components/Modal';
 import { t, useLanguage } from '../i18n';
 import {
@@ -10,6 +10,7 @@ import {
   REMINDER_LEAD_OPTIONS,
   addCalendarMonths,
   suggestPresetDueDate,
+  validReminderDate,
   type ReminderEntity,
   type ReminderEntityKind,
   type ReminderInterval,
@@ -82,6 +83,10 @@ export function ReminderWizard({
 
   const pickKind = (nextKind: ReminderEntityKind) => {
     haptic('tap');
+    if (nextKind === kind && rows.length) {
+      setStep(2);
+      return;
+    }
     setKind(nextKind);
     setName(nextKind === 'custom' ? '' : t(`reminders.kinds.${nextKind}`));
     setColor(REMINDER_KIND_COLORS[nextKind]);
@@ -108,8 +113,14 @@ export function ReminderWizard({
     setRows((cur) => cur.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   };
 
-  const checkedItems = rows.filter((r) => r.checked && r.title.trim().length > 0 && r.dueDate);
-  const canSubmit = name.trim().length > 0 && checkedItems.length > 0;
+  const checkedItems = rows.filter((r) => r.checked);
+  const validRow = (r: DraftRow) => !!r.title.trim() && validReminderDate(r.dueDate);
+  const canSubmit =
+    step === 3 &&
+    name.trim().length > 0 &&
+    checkedItems.length > 0 &&
+    checkedItems.every(validRow) &&
+    (!memberId || members.some((m) => m.id === memberId));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +132,6 @@ export function ReminderWizard({
         dueDate: r.dueDate,
         interval: r.interval,
         leadDays: r.leadDays,
-        memberId: memberId || undefined,
         active: true,
       })),
     );
@@ -242,34 +252,14 @@ export function ReminderWizard({
               {members.length > 0 && (
                 <div className="field">
                   <span>{t('reminders.entityMemberLabel')}</span>
-                  <div className="chip-row">
-                    <button
-                      type="button"
-                      className={`chip ${memberId === '' ? 'on tinted' : 'off'}`}
-                      aria-pressed={memberId === ''}
-                      onClick={() => setMemberId('')}
-                    >
-                      {t('reminders.householdLabel')}
-                    </button>
-                    {members.map((m) => {
-                      const on = memberId === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className={`chip ${on ? 'on' : 'off'}`}
-                          style={
-                            on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined
-                          }
-                          aria-pressed={on}
-                          onClick={() => setMemberId(m.id)}
-                        >
-                          <Avatar member={m} size={22} ring={false} />
-                          {m.name}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <PersonPicker
+                    mode="single"
+                    label={t('reminders.entityMemberLabel')}
+                    members={members}
+                    value={memberId || null}
+                    onChange={(id) => setMemberId(id ?? '')}
+                    allOption={{ label: t('reminders.householdLabel') }}
+                  />
                 </div>
               )}
             </>
@@ -282,23 +272,28 @@ export function ReminderWizard({
               </p>
               {rows.map((r) => (
                 <div key={r.key} className={`rm-preset-row ${r.checked ? 'on' : ''}`}>
-                  <label className="rm-preset-check">
-                    <input
-                      type="checkbox"
-                      checked={r.checked}
-                      onChange={(e) => {
-                        haptic('tap');
-                        updateRow(r.key, { checked: e.target.checked });
-                      }}
-                    />
+                  <div className="rm-preset-check">
+                    <label>
+                      <input
+                        type="checkbox"
+                        aria-label={r.title || t('reminders.itemTitleLabel')}
+                        checked={r.checked}
+                        onChange={(e) => {
+                          haptic('tap');
+                          updateRow(r.key, { checked: e.target.checked });
+                        }}
+                      />
+                    </label>
                     <input
                       type="text"
                       className="rm-preset-title"
+                      aria-label={t('reminders.itemTitleLabel')}
                       value={r.title}
                       placeholder={t('reminders.itemTitlePlaceholder')}
                       onChange={(e) => updateRow(r.key, { title: e.target.value, checked: true })}
                     />
-                  </label>
+                  </div>
+                  {r.checked && !validRow(r) && <span role="alert">{t('reminders.incomplete')}</span>}
 
                   {r.checked && (
                     <div className="rm-preset-controls">

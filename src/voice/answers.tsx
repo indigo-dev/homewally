@@ -6,13 +6,7 @@ import { describe, useWeather, useWeatherSettings } from '../lib/weather';
 import { BUILTIN, norm, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
 import { cleaningAssignee, cleaningMembers, cleaningStore, orderedCleaningTasks } from '../lib/cleaning';
-import {
-  daysUntilDue as reminderDaysUntilDue,
-  findReminderByQuery,
-  parseYmd as parseReminderYmd,
-  reminderUrgency,
-  remindersStore,
-} from '../lib/reminders';
+import { reminderRows, scopedReminders, findReminderByQuery, parseYmd as parseReminderYmd, remindersStore } from '../lib/reminders';
 import { findPetCareTaskByQuery, parsePetYmd, petDaysUntil, petTaskUrgency, petsStore } from '../lib/pets';
 import { healthDaysUntil, healthStore, parseHealthYmd, vaccineStatus } from '../lib/health';
 import { usePersisted } from '../lib/persisted';
@@ -653,36 +647,20 @@ export function RemindersAnswer({ req, speak }: { req: ReminderQuestion; speak: 
   const games = useGamesSettings();
   const miniApps = useMiniApps();
   const enabled = isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps);
-  const state = usePersisted(remindersStore);
-  const entityById = useMemo(() => new Map(state.entities.map((e) => [e.id, e])), [state.entities]);
-  const who = findMembers(members, req.members);
+  const raw = usePersisted(remindersStore);
+  const state = useMemo(() => scopedReminders(raw, miniApps.builtInMembers?.reminders), [raw, miniApps]);
+  const who = whoOf(members, req.members).filter(
+    (m) => !miniApps.builtInMembers?.reminders?.length || miniApps.builtInMembers.reminders.includes(m.id),
+  );
   const forWho = who.length ? t('voice.forWhom', { names: joinAnd(who.map((m) => m.name)) }) : '';
 
-  const matched = useMemo(() => (req.query ? findReminderByQuery(state, req.query) : null), [state, req.query]);
-  const active = useMemo(() => {
-    const today = new Date();
-    return state.items
-      .filter((item) => {
-        if (!item.active || !entityById.has(item.entityId)) return false;
-        if (!who.length) return true;
-        const owner = item.memberId ?? entityById.get(item.entityId)?.memberId;
-        return !owner || who.some((m) => m.id === owner);
-      })
-      .map((item) => ({
-        item,
-        entity: entityById.get(item.entityId)!,
-        days: reminderDaysUntilDue(item.dueDate, today),
-        urgency: reminderUrgency(item, today),
-      }))
-      .sort((a, b) => a.days - b.days);
-  }, [state.items, entityById, who]);
+  const active = reminderRows(state, new Date()).filter((r) => !req.members.length || who.some((m) => !r.ownerId || r.ownerId === m.id));
+  const matched = req.query ? findReminderByQuery({ ...state, items: active.map((r) => r.item) }, req.query) : null;
 
   const urgent = active.filter((x) => x.urgency !== 'ok');
-  const shown = matched
-    ? [{ item: matched.item, entity: matched.entity, days: reminderDaysUntilDue(matched.item.dueDate) }]
-    : (urgent.length ? urgent : active).slice(0, 5);
+  const shown = req.query ? active.filter((row) => row.item === matched?.item) : (urgent.length ? urgent : active).slice(0, 5);
 
-  const text = useMemo(() => {
+  function answer() {
     if (!enabled) return t('voice.moduleOff', { module: t('titles.reminders') });
     if (req.query) {
       if (!matched) return t('voice.reminderNotFound', { query: req.query });
@@ -697,7 +675,8 @@ export function RemindersAnswer({ req, speak }: { req: ReminderQuestion; speak: 
       return t('voice.remindersAllCalm', { who: forWho, next: fmtEntry(active[0]) });
     }
     return t('voice.remindersDueLine', { who: forWho, list: urgent.slice(0, 4).map(fmtEntry).join(', ') });
-  }, [enabled, req.query, matched, active, urgent, forWho]);
+  }
+  const text = answer();
   useSpeakOnce(text, speak);
 
   return (

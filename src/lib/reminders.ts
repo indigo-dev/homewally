@@ -1,5 +1,6 @@
 import { getLanguage, t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
@@ -57,6 +58,7 @@ export interface ReminderEntity {
 }
 
 export interface ReminderItem {
+  undoLogId?: string;
   id: string;
   entityId: string;
   title: string;
@@ -248,6 +250,39 @@ export function parseYmd(ymd: string): Date {
   return new Date(y, m - 1, d);
 }
 
+export function validReminderDate(value: string) {
+  return YMD_RE.test(value) && dayKey(parseYmd(value)) === value;
+}
+
+export function scopedReminders(state: RemindersState, allowed?: readonly string[]): RemindersState {
+  if (!allowed?.length) return state;
+  const visible = (row: { memberId?: string }) => !row.memberId || allowed.includes(row.memberId);
+  const entities = state.entities.filter(visible);
+  const ids = new Set(entities.map((e) => e.id));
+  const items = state.items.filter((i) => ids.has(i.entityId) && visible(i));
+  const itemIds = new Set(items.map((i) => i.id));
+  return { entities, items, logs: state.logs.filter((l) => visible(l) && itemIds.has(l.itemId)) };
+}
+
+export function reminderRows(state: RemindersState, today: Date) {
+  const entities = new Map(state.entities.map((e) => [e.id, e]));
+  return state.items
+    .flatMap((item) => {
+      const entity = entities.get(item.entityId);
+      if (!entity || !item.active) return [];
+      return [
+        {
+          item,
+          entity,
+          ownerId: item.memberId ?? entity.memberId,
+          days: daysUntilDue(item.dueDate, today),
+          urgency: reminderUrgency(item, today),
+        },
+      ];
+    })
+    .sort((a, b) => a.days - b.days || a.item.title.localeCompare(b.item.title) || a.entity.name.localeCompare(b.entity.name));
+}
+
 export function daysUntilDue(dueDate: string, today = new Date()): number {
   return Math.round((startOfDay(parseYmd(dueDate)).getTime() - startOfDay(today).getTime()) / 86_400_000);
 }
@@ -259,7 +294,7 @@ export function formatReminderCountdown(days: number): string {
   }
   if (days === 0) return t('common.today');
   if (days === 1) return t('common.tomorrow');
-  if (days <= 13) return t('dashboard.inDays', { n: days });
+  if (days <= 30) return t('dashboard.inDays', { n: days });
   if (days <= 59) return t('reminders.inWeeks', { n: Math.round(days / 7) });
   return t('reminders.inMonths', { n: Math.round(days / 30) });
 }
@@ -371,6 +406,17 @@ export function dueReminderNudges(
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
+/** The cadence can shorten while a reminder is snoozed. */
+export function nextReminderNudge(item: ReminderItem, now: Date, hour: number) {
+  for (let offset = 1; offset <= 14; offset++) {
+    const next = addDays(startOfDay(now), offset);
+    next.setHours(hour);
+    const cadence = escalationCadenceDays(daysUntilDue(item.dueDate, next), item.leadDays);
+    if (cadence !== null && offset >= cadence) return next;
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ Sanitization & Stores */
 
 function sanitizeEntity(raw: unknown): ReminderEntity | null {
@@ -406,6 +452,7 @@ function sanitizeItem(raw: unknown): ReminderItem | null {
   return {
     id: raw.id,
     entityId,
+    undoLogId: typeof raw.undoLogId === 'string' ? raw.undoLogId : undefined,
     title,
     dueDate,
     interval,
@@ -503,30 +550,13 @@ export function findReminderByQuery(state: RemindersState, query: string): { ite
     return normText(ent ? `${ent.name} ${item.title}` : item.title);
   };
 
-  const exact = active.find((x) => normText(x.title) === q || fullText(x) === q);
-  if (exact) return { item: exact, entity: entityById.get(exact.entityId) };
-
-  const contains = active.find((x) => {
-    const f = fullText(x);
-    return f.includes(q) || q.includes(normText(x.title));
+  const words = q.split(' ');
+  const matches = active.filter((item) => {
+    const text = fullText(item);
+    return text === q || normText(item.title) === q || words.every((w) => (w.length >= 3 ? text.includes(w) : text.split(' ').includes(w)));
   });
-  if (contains) return { item: contains, entity: entityById.get(contains.entityId) };
-
-  const qTokens = q.split(' ').filter((w) => w.length >= 3);
-  if (qTokens.length === 0) return null;
-  let best: { item: ReminderItem; score: number } | null = null;
-  for (const item of active) {
-    const f = fullText(item);
-    const fTokens = f.split(' ');
-    let score = 0;
-    for (const qt of qTokens) {
-      if (fTokens.some((ft) => ft === qt)) score += 3;
-      else if (fTokens.some((ft) => ft.startsWith(qt) || qt.startsWith(ft))) score += 2;
-      else if (f.includes(qt)) score += 1;
-    }
-    if (score > 0 && (!best || score > best.score)) best = { item, score };
-  }
-  return best ? { item: best.item, entity: entityById.get(best.item.entityId) } : null;
+  if (matches.length !== 1) return null;
+  return { item: matches[0], entity: entityById.get(matches[0].entityId) };
 }
 
 /** Computes total monthly & yearly cents across active reminders with cost info. */
@@ -602,7 +632,7 @@ export function upsertReminderItem(item: Omit<ReminderItem, 'id' | 'createdAt'> 
     active: item.active !== false,
     createdAt: item.createdAt ?? Date.now(),
   };
-  if (!clean.title || !clean.entityId) return clean;
+  if (!clean.title || !clean.entityId || !validReminderDate(clean.dueDate)) throw new Error('Invalid reminder');
   remindersStore.set((cur) => ({
     ...cur,
     items: cur.items.some((x) => x.id === clean.id) ? cur.items.map((x) => (x.id === clean.id ? clean : x)) : [...cur.items, clean],
@@ -614,9 +644,10 @@ export function createEntityWithReminders(
   entityDraft: Omit<ReminderEntity, 'id' | 'createdAt'> & { id?: string },
   itemDrafts: Array<Omit<ReminderItem, 'id' | 'entityId' | 'createdAt'>>,
 ): ReminderEntity {
+  if (!entityDraft.name.trim() || itemDrafts.some((d) => !d.title.trim() || !validReminderDate(d.dueDate)))
+    throw new Error('Invalid reminder draft');
   const entity = upsertReminderEntity(entityDraft);
   for (const draft of itemDrafts) {
-    if (!draft.title.trim()) continue;
     upsertReminderItem({ ...draft, entityId: entity.id });
   }
   return entity;
@@ -633,34 +664,36 @@ export function removeReminderItem(itemId: string): void {
 }
 
 /** Checks off a reminder: logs completion, clears nudge cooldown, and advances dueDate (or archives if `once`). */
-export function completeReminderItem(itemId: string, today = new Date()): ReminderLog | null {
+export function completeReminderItem(itemId: string, today = new Date(), expected?: ReminderItem, nextDate?: string): ReminderLog | null {
   const cur = remindersStore.get();
-  const item = cur.items.find((x) => x.id === itemId);
-  if (!item) return null;
+  const item = scopedReminders(cur, miniAppsStore.get().builtInMembers?.reminders).items.find((x) => x.id === itemId);
+  if (!item?.active || (expected && item !== expected) || !validReminderDate(item.dueDate)) return null;
   const entity = cur.entities.find((e) => e.id === item.entityId);
   const todayStr = dayKey(startOfDay(today));
+  if (!entity || cur.logs.some((l) => l.itemId === item.id && l.date === todayStr)) return null;
+  const dueDate = nextDate ?? advanceDueDate(item.dueDate, item.interval, today);
+  if (item.interval !== 'once' && (!validReminderDate(dueDate) || dueDate <= todayStr)) return null;
   const entry: ReminderLog = {
     id: uid(),
     itemId: item.id,
-    entityName: entity?.name ?? '',
-    entityKind: entity?.kind ?? 'custom',
+    entityName: entity.name,
+    entityKind: entity.kind,
     title: item.title,
-    color: entity?.color ?? REMINDER_KIND_COLORS.custom,
+    color: entity.color,
     date: todayStr,
     completedAt: Date.now(),
-    memberId: item.memberId ?? entity?.memberId,
+    memberId: item.memberId ?? entity.memberId,
     prevDueDate: item.dueDate,
     prevActive: item.active,
   };
   const nextItems = cur.items.map((x) => {
     if (x.id !== itemId) return x;
-    if (x.interval === 'once') return { ...x, active: false };
-    return { ...x, dueDate: advanceDueDate(x.dueDate, x.interval, today) };
+    return { ...x, undoLogId: entry.id, active: x.interval !== 'once', dueDate: x.interval === 'once' ? x.dueDate : dueDate };
   });
   remindersStore.set({
     ...cur,
     items: nextItems,
-    logs: [entry, ...cur.logs].slice(0, 200),
+    logs: [entry, ...[...cur.logs].sort((a, b) => b.completedAt - a.completedAt).slice(0, 199)],
   });
   reminderNudgesStore.set((map) => {
     if (!(itemId in map)) return map;
@@ -671,18 +704,28 @@ export function completeReminderItem(itemId: string, today = new Date()): Remind
   return entry;
 }
 
-export function undoReminderLog(logId: string): void {
-  remindersStore.set((cur) => {
-    const log = cur.logs.find((l) => l.id === logId);
-    if (!log) return cur;
-    return {
-      ...cur,
-      logs: cur.logs.filter((l) => l.id !== logId),
-      items: cur.items.map((x) =>
-        x.id === log.itemId && log.prevDueDate ? { ...x, dueDate: log.prevDueDate, active: log.prevActive ?? true } : x,
-      ),
-    };
+export function canUndoReminder(state: RemindersState, log: ReminderLog) {
+  return (
+    !!log.prevDueDate &&
+    validReminderDate(log.prevDueDate) &&
+    state.items.some((i) => i.id === log.itemId && i.undoLogId === log.id) &&
+    !state.logs.some((l) => l.itemId === log.itemId && l.id !== log.id && (l.date >= log.date || l.completedAt >= log.completedAt))
+  );
+}
+
+export function undoReminderLog(logId: string) {
+  const cur = remindersStore.get();
+  const log = cur.logs.find((l) => l.id === logId);
+  if (!log || !canUndoReminder(cur, log) || !scopedReminders(cur, miniAppsStore.get().builtInMembers?.reminders).logs.includes(log))
+    return false;
+  remindersStore.set({
+    ...cur,
+    logs: cur.logs.filter((l) => l.id !== logId),
+    items: cur.items.map((x) =>
+      x.id === log.itemId && log.prevDueDate ? { ...x, undoLogId: undefined, dueDate: log.prevDueDate, active: log.prevActive ?? true } : x,
+    ),
   });
+  return true;
 }
 
 export function markReminderNudged(itemId: string, today = new Date()): void {
@@ -770,8 +813,14 @@ export function useReminders() {
 
 /* ------------------------------------------------------------------ Calendar Integration (Due Dates Only!) */
 
-export function expandReminderEvents(state: RemindersState, settings: RemindersSettings, range: DateRange): CalEvent[] {
+export function expandReminderEvents(
+  state: RemindersState,
+  settings: RemindersSettings,
+  range: DateRange,
+  allowed = miniAppsStore.get().builtInMembers?.reminders,
+): CalEvent[] {
   if (!settings.showInCalendar) return [];
+  state = scopedReminders(state, allowed);
   const startKey = dayKey(startOfDay(range.start));
   const endKey = dayKey(startOfDay(range.end));
   const calName = t('titles.reminders');
@@ -780,11 +829,13 @@ export function expandReminderEvents(state: RemindersState, settings: RemindersS
   for (const item of state.items) {
     if (!item.active || item.dueDate < startKey || item.dueDate >= endKey) continue;
     const entity = entityById.get(item.entityId);
+    if (!entity) continue;
     const start = parseYmd(item.dueDate);
     const memberId = item.memberId ?? entity?.memberId;
     const label = entity ? `${entity.name}: ${item.title}` : item.title;
     out.push({
       key: `reminders:${item.id}:${item.dueDate}`,
+      reminderItemId: item.id,
       title: `🔔 ${label}`,
       start,
       end: addDays(start, 1),
@@ -800,14 +851,15 @@ export function expandReminderEvents(state: RemindersState, settings: RemindersS
 
 let cachedCalState: RemindersState | undefined;
 let cachedCalSettings: RemindersSettings | undefined;
-let cachedCalSnap: { state: RemindersState; settings: RemindersSettings } | undefined;
+let cachedCalSnap: { state: RemindersState; settings: RemindersSettings; allowed?: string[] } | undefined;
 function getCalendarSnapshot() {
   const state = remindersStore.get();
   const settings = remindersSettingsStore.get();
-  if (!cachedCalSnap || cachedCalState !== state || cachedCalSettings !== settings) {
+  const allowed = miniAppsStore.get().builtInMembers?.reminders;
+  if (!cachedCalSnap || cachedCalState !== state || cachedCalSettings !== settings || cachedCalSnap.allowed !== allowed) {
     cachedCalState = state;
     cachedCalSettings = settings;
-    cachedCalSnap = { state, settings };
+    cachedCalSnap = { state, settings, allowed };
   }
   return cachedCalSnap;
 }
@@ -817,9 +869,11 @@ registerCalendarProvider({
   subscribe: (fn) => {
     const u1 = remindersStore.subscribe(fn);
     const u2 = remindersSettingsStore.subscribe(fn);
+    const u3 = miniAppsStore.subscribe(fn);
     return () => {
       u1();
       u2();
+      u3();
     };
   },
   getSnapshot: getCalendarSnapshot,

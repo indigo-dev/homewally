@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 11 · Reminder** · Zuletzt [10 · Putzplan nachgeprüft](#nachprüfung-putzplan) · Lokal auf `main` · Basis `f7068be` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 12 · Haustiere** · Zuletzt [11 · Reminder nachgeprüft](#nachprüfung-reminder) · Lokal auf `main` · Basis `f7068be` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 13 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 15 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 14 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 14 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -27,6 +27,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **08 · [Geburtstage](#nachprüfung-geburtstage).** G1–G6 und Variante A mit gemeinsamem Tageskopf, Jahresausblick und beiden Widgettypen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **09 · [Essen](#nachprüfung-essen).** ES1–ES6 und Variante A mit Tagesfokus, Wochenleiste, Rezeptbuch, Einkaufsvorschau und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **10 · [Putzplan](#nachprüfung-putzplan).** P1–P6 und Variante A mit Tagesliste, einmaliger Übergabe, geschützter Rücknahme und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
+- [x] **11 · [Reminder](#nachprüfung-reminder).** RM1–RM6 und Variante A mit Fristenansicht, bestätigtem Folgedatum, gezielten Einstiegen und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 
 ### Nachprüfung der Integrationen
 
@@ -51,7 +52,7 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **11 Reminder.** Fristen, erkennbare Objekte und Widgets untersuchen, Entwürfe vor Umsetzung abstimmen.
+- [ ] **12 Haustiere.** Pflegeaufgaben, individuelle Tierprofile und Widgets untersuchen und Entwürfe zur Entscheidung vorlegen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -107,7 +108,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 08 | [Geburtstage](#08-geburtstage) | Nächster Anlass und Jahresausblick | G1–G6 · A · [nachgeprüft](#nachprüfung-geburtstage) |
 | 09 | [Essen](#09-essen) | Wochenplanung, Rezepte und Einkauf | ES1–ES6 · A · [nachgeprüft](#nachprüfung-essen) |
 | 10 | [Putzplan](#10-putzplan) | Zuständigkeiten und Rotation | P1–P6 · A · [nachgeprüft](#nachprüfung-putzplan) |
-| 11 | Reminder | Fristen und erkennbare Objekte | Offen |
+| 11 | [Reminder](#11-reminder) | Fristen und erkennbare Objekte | [Nachprüfung](#nachprüfung-reminder) · RM1–RM6 im Browser geprüft |
 | 12 | Haustiere | Individueller Charakter und Pflegeaufgaben | Offen |
 | 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | [Nachprüfung](#nachprüfung-der-wg-tafel) · W1–W5 im Browser geprüft |
 | 14 | Ausgaben | Gemeinsamer Stand und finanzielle Zusammenhänge | Offen |
@@ -961,3 +962,56 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 **P6.** [Tablet](docs/design/cleaning/afterWidgets.png) und [Telefon](docs/design/cleaning/afterWidgetsPhone.png) zeigen Aufgabe, Person und Frist auch bei eingeschalteter Fairness. Im Tablet-Test öffneten S, M, T und L jeweils die angetippte Aufgabe (Bad, Flur, Pflanzen, Kinderzimmer), mobil T die [Küche](docs/design/cleaning/afterLanding.png). Der [Kalendereinstieg](docs/design/cleaning/afterCalendar.png) klappte den Flur auf, das [leere Widget](docs/design/cleaning/afterEmptyWidgets.png) führte zur Einrichtung.
 
 **Nachweis und Grenzen.** 768 Geometrieproben wie im Ausgangsstand, ohne gemeldete Unterschreitung von 44 px bei den geprüften Schaltflächen oder Überlauf der geprüften Widgetcontainer. Das garantiert keine vollständige Anzeige beliebig langer Titel. `npm run check` (891 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Offen: echtes Android-Gerät, Spracheingabe und parallele Änderungen per Live-Sync. Die lokale Sperre verhindert keine gleichzeitigen Offline-Abschlüsse auf zwei Geräten. Vor Geräteabnahme denselben Durchgang offline doppelt abschließen, synchronisieren und Verlauf, Zuständigkeit, Frist und Rücknahme gemeinsam prüfen.
+
+## 11 Reminder
+
+**Ziel.** Am Wand-Tablet soll ein Blick reichen: Welches Fahrzeug braucht jetzt welche Prüfung, wer kümmert sich und bis wann? Am Telefon muss sich nach dem Werkstattbesuch das nächste Datum von der Bescheinigung übernehmen lassen, ohne versehentlich die andere TÜV-Frist zu verändern.
+
+**Ist-Zustand.** Lokaler Produktionsbuild einschließlich Putzplan, isoliertes Chrome-Profil ohne externe Anfragen, Wally hell, reduzierte Bewegung. 22. Dezember 2026, 17:15 Uhr. Vier fiktive Personen, vier Objekte, sechs Fristen, ein alter Abschluss. Wohnwagen und Familienauto haben beide eine Hauptuntersuchung.
+
+<a href="docs/design/reminders/tablet.png"><img src="docs/design/reminders/tablet.png" width="70%" alt="Tablet: vier gleich betonte Karten unter Jetzt kümmern, rechts Objekte und letzter Abschluss"></a>
+<a href="docs/design/reminders/phone.png"><img src="docs/design/reminders/phone.png" width="24%" alt="Telefon: die vierte Frist ist nur teilweise sichtbar"></a>
+
+**Erster Eindruck.** Fahrzeug und Prüfung sind gut erkennbar. Aber die zwei Tage überfällige Gasprüfung, der heutige TÜV und die Vertragsfrist in 18 Tagen haben dieselbe kräftige Hauptaktion. Rechts steht eine Rücknahme für 2024, bevor klar ist, was sie heute ändern würde.
+
+**Beibehalten:** Objektsymbole, genaues Datum neben dem Countdown, [Objektakten](docs/design/reminders/objects.png), [Vorlagen](docs/design/reminders/wizard.png), optionale Kosten und [ruhiger Zustand](docs/design/reminders/calm.png). **Optimieren:** Dringlichkeit, kompakte Zeilen, erreichbare Aktionen. **Überdenken:** ungeprüfte Terminfortschreibung und dauerhaft ausgeblendete Hinweise. **Potenzial:** nächste Frist direkt beim Abschluss bestätigen. **Übergreifend:** dieselbe Frist, Person und Reihenfolge in App, Widget, Kalender, Banner und Sprache.
+
+**Bewertung vor Umsetzung.** Orientierung **3** – Objekt klar, Prioritäten vermischt. Fokus **2** – vier gleich starke Abschlussaktionen. Einfachheit **3** – Vorlagen helfen, unvollständige Auswahl geht verloren. Eigenständigkeit **4** – die Objektakte verbindet mehrere Fristen sinnvoll. Konsistenz **2** – Filter und Direkteinstieg weichen ab. Raumnutzung **2** – abgeschnittene Widgettitel trotz Leerraum. Interaktion **2** – kleine Ziele und ungeschützte Rücknahme. Ästhetik **3** – verständliche Symbole, konkurrierende Rahmen und Akzente.
+
+### Befunde, Funktionsrisiken und Empfehlungen
+
+1. **RM1 · Fristen ordnen.** „Überfällig“, „Heute“, „Im Vorlauf“ und „Später“ trennen. Die erste dringende Frist aufklappen, übrige mit Objekt, Titel, Person und Datum zeigen. Nur die offene Zeile bekommt eine Hauptaktion. Auf dem Tablet Ausblick daneben, mobil darunter. [Objekte](docs/design/reminders/objectsPhone.png) als zweite Ansicht mit nächster Frist und weiteren Terminen behalten. Für Titel, Aktionen und Auswahl mindestens 44 × 44 px, sichtbaren Tastaturfokus und keine Avatar-Ringe.
+2. **RM2 · Abschluss und Verlauf – hohe Priorität.** Die Gasprüfung vom 20.12.2026 sprang beim [Abschluss](docs/design/reminders/done.png) auf den 22.12.2028. Sofortiges Rückgängig funktionierte. Ein erneuter Abschluss am selben Tag verschob sie jedoch auf den 22.12.2030. Rücknahme des ältesten Eintrags im [Verlauf](docs/design/reminders/history.png) setzte die Frist trotz neuerer Einträge auf den [20.12.2024](docs/design/reminders/old.png). Empfehlung: bisheriges Fortschreibungsmodell als Vorschlag erhalten, konkretes Folgedatum vor dem Buchen prüfen und korrigieren lassen. Einmalige Termine als beendet kennzeichnen. Je Durchgang nur einmal buchen, veraltete und inaktive Ziele ablehnen. Nur letzten unveränderten Abschluss zurücknehmen; bei fehlendem Nachweis Verlauf lesbar lassen. Bei Sync Frist und Protokoll gemeinsam auf Konflikte prüfen.
+3. **RM3 · „Später“ am Wand-Tablet – hohe Priorität.** Nach „Später“ am 22.12. blieb die täglich fällige Gasprüfung in derselben Sitzung [am Folgetag ohne Banner](docs/design/reminders/tomorrow.png). Das Widget zeigte bereits drei Tage Verzug. [Nach Neuladen](docs/design/reminders/restart.png) erschien sie wieder. `LifeReminderBanner` hält ausgeblendete IDs zusätzlich zum gerätelokalen Zeitplan ohne Ablauf fest. Empfehlung: nur bis zum nächsten berechneten Hinweis ausblenden. Zieldatum und früheste Uhrzeit nennen, Ruhezeiten wahren. [Zwei Banner](docs/design/reminders/bannerPhone.png) verdecken mobil einen großen Teil der App. Einen Hinweis mit Restzahl zeigen; „Prüfen“ öffnet die Frist, ohne sie zu erledigen oder wie „Später“ zu behandeln. In der geöffneten Akte keine [nachrückenden Banner](docs/design/reminders/bannerOpen.png) über dem Inhalt.
+4. **RM4 · Personen und Sprache – hohe Priorität.** [Mia](docs/design/reminders/filter.png) sieht zwei dringende Fristen inklusive Haushalt, der Tab zählt vier. [Objekte](docs/design/reminders/filterObjects.png) ignoriert die Auswahl. Trotz [Beschränkung auf Mia und Ben](docs/design/reminders/settings.png) bleibt [Leas Vorsorge](docs/design/reminders/scope.png) sichtbar. Im [Editor](docs/design/reminders/member.png) steht „Haushalt“, obwohl die Frist Ben vom Wohnwagen erbt. Empfehlung: Vererbung ausdrücklich benennen, persönliche und gemeinsame Fristen unterscheiden, Zähler und Akten passend filtern. Nicht mehr zugelassene Personen nicht anzeigen oder still dem Haushalt zuordnen; betroffene Fristen in der Verwaltung zur Neuzuordnung kenntlich machen. Auch Widget, Banner, Kalender und Sprache berücksichtigen. Codebefund: `findReminderByQuery` nimmt bei „TÜV“ den ersten Treffer. Vor einer Änderung bei mehreren Treffern das Objekt klären, niemals raten.
+5. **RM5 · Einrichtung und Bearbeitung.** Das [leere Widget](docs/design/reminders/emptyWidgets.png) führt zum [Leerzustand](docs/design/reminders/empty.png), dort dominiert ein [Startpaket](docs/design/reminders/starter.png) mit Beispieldaten. Besser „Eigenes Objekt anlegen“ zuerst und Vorschläge vor Übernahme prüfen. Im [Auto-Assistenten](docs/design/reminders/wizard3.png) blieben drei Vorlagen angehakt. Bei [leerem TÜV-Datum](docs/design/reminders/missing.png) blieb Speichern aktiv, [nur zwei Fristen](docs/design/reminders/saved.png) wurden angelegt. Beim [Vertrag](docs/design/reminders/cost.png) entfernte `39,9x` den bisherigen Betrag von 39,90 € ohne Warnung. Alle gewählten Zeilen und Beträge vor Speicherung validieren, Fehler am Feld erklären, Entwurf bewahren. [Mobil](docs/design/reminders/small.png) und [quer](docs/design/reminders/landscape.png) Titel und Termin vor die Objektwahl setzen. [Löschen](docs/design/reminders/delete.png) öffnete zwei Dialoge. Stattdessen eine Bestätigung mit Auswirkung, bei [Objektlöschung](docs/design/reminders/objectDelete.png) inklusive Anzahl betroffener Fristen.
+6. **RM6 · Widgets und Einstieg.** [Tablet](docs/design/reminders/widgets.png) und [Telefon](docs/design/reminders/widgetsPhone.png): S meldet „4 bald dran“ ohne Objekt und Datum, M zeigt teils nur „W…“, T verliert den ersten Titel ganz, L lässt unter gekürzten Zeilen viel Platz. Tipp auf Zahnreinigung in L und Öffnen des [Kalendertermins](docs/design/reminders/calendar.png) führten zum [Listenanfang](docs/design/reminders/calLanding.png) ohne Fokus. Empfehlung: S zeigt die nächste konkrete Frist, M/T/L so viele vollständige Einträge wie hineinpassen plus Restzahl. Bei Platzmangel Angaben stapeln, Zähler nachordnen. Gleiche Sortierung wie in der Wapp. Stabile Frist-ID aus Widget, Kalender und Banner übernehmen, Zeile fokussieren, ungültiges Ziel melden und nie automatisch abschließen.
+
+**Messumfang.** 768 Geometrieproben: Liste, Editor und Dashboard × acht Formate × acht Stile × zwei Modi × DE/EN mit denselben deutschen Testtiteln. In allen 256 Listenproben mindestens ein zu kleiner Titel-, Abschluss- und Bearbeitungsknopf; auf 390 × 844 in Wally hell 19, 36 und 36 px Höhe. Editorchips dort 42 px. Mindestens ein gekürzter Zeilentext: S 152/256, M/T/L jeweils 256/256. Das misst Textkürzung, nicht Seitenüberlauf. Tageswechsel simuliert; keine echte Spracheingabe, kein Live-Sync, kein Android-Gerät.
+
+### Entwürfe und Entscheidung
+
+![A nach Frist, B nach Objekt, rechts Folgedatum, Banner und unvollständige Einrichtung](docs/design/reminders/vergleich.png)
+
+**A – Empfehlung:** Fristen zuerst. Die Familie sieht sofort, was heute zählt. **B – Alternative:** Objektakten zuerst. Das erleichtert die Vorbereitung eines Werkstattbesuchs, braucht aber mehr Platz für spätere Termine. Beide nutzen die vorhandenen Ansichten, keine zusätzliche Startoption.
+
+![Entwurf A auf dem Tablet und Anordnung der Inhalte in S, M, T und L](docs/design/reminders/tabletA.png)
+
+**Entscheidung:** Variante A „Fristen zuerst“ und RM1–RM6 freigegeben und lokal umgesetzt.
+
+### Nachprüfung Reminder
+
+<a href="docs/design/reminders/afterTablet.png"><img src="docs/design/reminders/afterTablet.png" width="70%" alt="Fristen nach Dringlichkeit, daneben der Ausblick"></a>
+<a href="docs/design/reminders/afterPhone.png"><img src="docs/design/reminders/afterPhone.png" width="24%" alt="Mobil ist nur die überfällige Gasprüfung aufgeklappt"></a>
+
+**RM1 und RM2.** Überfällig, heute und im Vorlauf sind getrennt. Nur die offene Frist zeigt die Abschlussaktion. Im [Abschlussdialog](docs/design/reminders/afterConfirm.png) ließ sich der vorgeschlagene 22.12.2028 auf den 01.12.2028 ändern, nicht auf heute. [Rückgängig](docs/design/reminders/afterDone.png) stellte den 20.12.2026 wieder her. Einmalige Fristen enden beim Abschluss. Der [Verlauf](docs/design/reminders/afterHistory.png) bleibt lesbar, alte Einträge ohne Nachweis bieten keine Rücknahme. Regressionstests decken Neuladen, Doppelabschluss am selben Tag, veraltete Entwürfe und Rücknahme nach Bearbeitung ab.
+
+**RM3.** Der [einzelne Hinweis](docs/design/reminders/afterBanner.png) nennt die nächste frühestmögliche Anzeige. Die zurückgestellte Gasprüfung erschien [am Folgetag](docs/design/reminders/afterTomorrow.png) ohne Neuladen. „Frist prüfen“ öffnete den [heutigen TÜV](docs/design/reminders/afterBannerOpen.png) ohne weiteres Banner und ohne den TÜV zurückzustellen. Nach Verlassen darf eine ungeklärte Frist deshalb wieder erscheinen.
+
+**RM4.** [Liste](docs/design/reminders/afterFilter.png) und [Objekte](docs/design/reminders/afterObjects.png) folgen der Personenauswahl. Für ausgeschlossene Zuordnungen gibt es eine [explizite Neuzuordnung](docs/design/reminders/afterAssign.png). Kalender und Sprachsuche wurden mit eingeschränktem Teilnehmerkreis getestet. „TÜV“ allein trifft bei zwei Fahrzeugen keine Auswahl. Die Sprachsteuerung fordert vor dem Abschluss eine Bestätigung mit Objekt, Frist und ggf. Folgedatum an. Erst ein erneuter Aufruf für unveränderte Einträge nach weiterer Nutzereingabe kann buchen.
+
+**RM5.** Vom [Leerzustand](docs/design/reminders/afterEmpty.png) geht es direkt zum eigenen Objekt. Ein [fehlendes Datum](docs/design/reminders/afterMissing.png) sperrt die gesamte Auswahl. Im [Editor](docs/design/reminders/afterEditor.png) stehen Titel und Termin zuerst. [39,9x](docs/design/reminders/afterCost.png) ließ sich nicht speichern, der korrigierte Betrag schon. [Löschen](docs/design/reminders/afterDelete.png) verwendet nur einen Dialog.
+
+**RM6.** [Tablet](docs/design/reminders/afterWidgets.png) und [Telefon](docs/design/reminders/afterWidgetsPhone.png) zeigen konkrete Fristen und die Zahl der übrigen Einträge. S, M, T und L öffneten die gewählte Zeile. [Mobil](docs/design/reminders/afterLanding.png) und aus dem [Kalender](docs/design/reminders/afterCalendar.png) öffnete sich die Zahnreinigung statt der ersten Frist.
+
+**Nachweis und Grenzen.** 768 Geometrieproben wie im Ausgangsstand. Bei den geprüften Tasten keine Unterschreitung von 44 px, bei den geprüften Widgetzeilen und Testtiteln kein gemessener Überlauf. Auf 390 × 844 waren die erste Titelzeile 64 px, Abschluss, Bearbeiten und Editorchips je 44 px hoch. `npm run check` (896 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Offen: echtes Android-Gerät, tatsächlicher Sprachdialog einschließlich Ablehnung und paralleler Live-Sync. Vor Gerätefreigabe dieselbe Frist auf zwei Geräten offline abschließen, synchronisieren und Folgedatum, Verlauf und Rücknahme gemeinsam prüfen. Die lokale Tagessperre verhindert diesen Konflikt nicht.

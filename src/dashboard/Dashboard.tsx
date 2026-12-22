@@ -27,6 +27,8 @@ import { requestBirthday, sortBirthdaysUpcoming, useBirthdays } from '../lib/bir
 import { mealsSettingsStore, mealsStore, upcomingMeals } from '../lib/meals';
 import { requestMeal } from '../lib/mealsNav';
 import { requestCleaning } from '../lib/cleaningNav';
+import { requestReminder } from '../lib/reminderNav';
+import { remindersStore, reminderRows, scopedReminders } from '../lib/reminders';
 import { cleaningStore, orderedCleaningTasks } from '../lib/cleaning';
 import { fmt } from '../lib/dates';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -470,6 +472,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     }
     const mod = widgetDef(w.type).module;
     if (mod === 'cleaning') requestCleaning(orderedCleaningTasks(cleaningStore.get().tasks, new Date())[0]?.task.id);
+    if (mod === 'reminders')
+      requestReminder(reminderRows(scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders), new Date())[0]?.item.id);
     if (mod === 'meals') {
       const now = new Date();
       const first = upcomingMeals(mealsStore.get(), mealsSettingsStore.get(), now)[0];

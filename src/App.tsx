@@ -858,7 +858,7 @@ export function App() {
       )}
       {module !== demoWapp && (
         <>
-          <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />
+          {module !== 'reminders' && <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />}
           <EventReminders
             onOpenEvent={(ev) => {
               setFrame(null);

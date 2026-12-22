@@ -100,7 +100,7 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 | Putzplan abfragen | `askCleaning` | „Was muss heute geputzt werden?“, „Wer muss putzen?“ | “What needs cleaning today?”, “Who is on cleaning duty?” |
 | Putzaufgabe abhaken *(nur für Teilnehmende, einmal täglich je Aufgabe; Rücknahme bis zur nächsten Änderung)* | `checkCleaning` | „Küche ist geputzt“, „Bad putzen als erledigt markieren“ | “Kitchen is cleaned”, “Mark bathroom cleaning as done” |
 | Langfristige Reminder abfragen | `askReminders` | „Wann muss das Auto zum TÜV?“, „Was steht bald an Remindern an?“ | “When is the car inspection due?”, “Which reminders are coming up?” |
-| Reminder abhaken *(mit Rückgängig)* | `checkReminders` | „Zahnreinigung ist erledigt“, „Wohnwagen Gasprüfung abhaken“ | “Dental cleaning is done”, “Check off caravan gas inspection” |
+| Reminder abhaken *(eindeutige Zuordnung im Teilnehmerkreis, Frist und ggf. Folgedatum bestätigen, Rücknahme bis zur nächsten Änderung)* | `checkReminders` | „Zahnreinigung ist erledigt“, „Wohnwagen Gasprüfung abhaken“ | “Dental cleaning is done”, “Check off caravan gas inspection” |
 | Haustier-Pflegeaufgaben abfragen | `askPets` | „Was steht bei den Haustieren an?“, „Wann braucht Bello seine Wurmkur?“ | “What pet care tasks are due?”, “When is Bello’s deworming due?” |
 | Haustier-Pflegeaufgabe abhaken *(mit Rückgängig)* | `checkPets` | „Kiwi Käfig gereinigt“, „Bello Wurmkur als erledigt markieren“ | “Kiwi’s cage is cleaned”, “Mark Bello’s deworming as done” |
 | Arzttermine, Vorsorge & Impfungen abfragen | `askHealth` | „Welche Arzttermine stehen an?“, „Welche Impfungen laufen bei Jan bald ab?“ | “Which doctor appointments are coming up?”, “Are any of Jan’s vaccines expiring soon?” |

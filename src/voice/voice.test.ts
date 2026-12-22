@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { reviewReminderCommand } from './reminderDraft';
 import { buildPrompt, ACTION_ARGUMENTS, EVERYONE, isEmpty, isQuiet, parseCommand, resolveGameFromText, type Command } from './command';
 import {
   applyCommand,
@@ -923,6 +924,32 @@ describe('provider selection and local actions', () => {
       expect(denied.undo).toBeUndefined();
     }
     expect(doneCalls).toHaveLength(1);
+  });
+
+  it('requires an unambiguous reminder and another turn to confirm the same dates', () => {
+    const item = {
+      id: 'r',
+      entityId: 'e',
+      title: 'Gasprüfung',
+      dueDate: '2026-12-20',
+      interval: '2y' as const,
+      leadDays: 30,
+      active: true,
+      createdAt: 1,
+    };
+    const state = {
+      entities: [{ id: 'e', name: 'Wohnwagen', color: '#123456', kind: 'caravan' as const, createdAt: 1 }],
+      items: [item],
+      logs: [],
+    };
+    const req = [{ query: 'Gasprüfung' }];
+    const now = new Date(2026, 11, 22);
+    const first = reviewReminderCommand(state, req, null, 1, now)!;
+    expect(first.response).toMatchObject({ deadlines: [{ object: 'Wohnwagen', next: '2028-12-22' }] });
+    expect(reviewReminderCommand(state, req, first.draft, 1, now)).not.toBeNull();
+    expect(reviewReminderCommand(state, req, first.draft, 2, now)).toBeNull();
+    expect(reviewReminderCommand({ ...state, items: [{ ...item, dueDate: '2027-01-01' }] }, req, first.draft, 2, now)).not.toBeNull();
+    expect(reviewReminderCommand({ ...state, items: [item, { ...item, id: 'other' }] }, req, first.draft, 2, now)?.draft).toBeNull();
   });
 
   it('opens reminders, asks about due reminders, and checks off a reminder with undo', () => {
