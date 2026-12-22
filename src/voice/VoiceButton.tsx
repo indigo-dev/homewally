@@ -10,7 +10,8 @@ import { useBirthdays } from '../lib/birthdays';
 import { cleaningMembers, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { reviewReminderCommand, type ReminderDraft } from './reminderDraft';
-import { completePetCareTask, petsStore, undoPetCareLog } from '../lib/pets';
+import { completePetCareTask, findPetCareTaskByQuery, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
+import { requestPetTask } from '../lib/petNav';
 import { useWeatherSettings } from '../lib/weather';
 import { requestCalendar } from '../lib/calendarNav';
 import { requestTimetable } from '../lib/timetableNav';
@@ -20,7 +21,7 @@ import { addTimer, cancelTimer } from '../timer/store';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { pickLocalized } from '../modules/manifest';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
-import { fmt } from '../lib/dates';
+import { dayKey, fmt } from '../lib/dates';
 import { MODULES, type ModuleId } from '../components/ModuleNav';
 import { OverlayToast } from '../components/OverlayToast';
 import { buildPrompt, parseCommand, isEmpty, resolveGameFromText, type Command } from './command';
@@ -286,7 +287,7 @@ export function VoiceButton({
       completeReminder: (itemId) => completeReminderItem(itemId),
       undoReminder: undoReminderLog,
       petsEnabled: isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps),
-      petsState: petsStore.get(),
+      petsState: scopedPets(petsStore.get(), miniApps.builtInMembers?.pets),
       completePetTask: (taskId) => completePetCareTask(taskId),
       undoPetTask: undoPetCareLog,
       deviceMemberId,
@@ -511,6 +512,20 @@ export function VoiceButton({
     }
     const cmd = parseCommand({ [name]: args.value });
     if (isEmpty(cmd)) return { error: 'Invalid action or arguments' };
+    if (cmd.checkPets.length && isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps)) {
+      const state = scopedPets(petsStore.get(), miniApps.builtInMembers?.pets);
+      const day = dayKey(new Date());
+      for (const { query } of cmd.checkPets) {
+        const match = findPetCareTaskByQuery(state, query);
+        if (!match) return { clarify: t('voice.petNotFound', { query }) };
+        if (state.logs.some((l) => l.taskId === match.task.id && l.date === day)) return { error: t('pets.doneToday') };
+        if (match.task.interval === 'once' || match.task.dueDate > day) {
+          requestPetTask(match.task.id);
+          onOpenModule('pets');
+          return { result: t('pets.reviewFirst', { name: match.pet.name, title: match.task.title }) };
+        }
+      }
+    }
     if (cmd.checkReminders.length && isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps)) {
       const state = scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders);
       const review = reviewReminderCommand(state, cmd.checkReminders, previous, userTurn.current);
@@ -602,7 +617,7 @@ export function VoiceButton({
                 : [],
               petTasks: isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps)
                 ? (() => {
-                    const st = petsStore.get();
+                    const st = scopedPets(petsStore.get(), miniApps.builtInMembers?.pets);
                     const pm = new Map(st.pets.map((p) => [p.id, p.name]));
                     return st.tasks
                       .filter((x) => x.active)

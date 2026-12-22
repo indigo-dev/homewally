@@ -7,7 +7,7 @@ import { BUILTIN, norm, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
 import { cleaningAssignee, cleaningMembers, cleaningStore, orderedCleaningTasks } from '../lib/cleaning';
 import { reminderRows, scopedReminders, findReminderByQuery, parseYmd as parseReminderYmd, remindersStore } from '../lib/reminders';
-import { findPetCareTaskByQuery, parsePetYmd, petDaysUntil, petTaskUrgency, petsStore } from '../lib/pets';
+import { findPetCareTaskByQuery, parsePetYmd, petCareRows, scopedPets, petsStore } from '../lib/pets';
 import { healthDaysUntil, healthStore, parseHealthYmd, vaccineStatus } from '../lib/health';
 import { usePersisted } from '../lib/persisted';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -712,25 +712,15 @@ export function PetsAnswer({ req, speak }: { req: PetQuestion; speak: (t: string
   const games = useGamesSettings();
   const miniApps = useMiniApps();
   const enabled = isAnyModuleEnabled('pets', settings.schoolEnabled, games.enabled, miniApps);
-  const state = usePersisted(petsStore);
-  const petById = useMemo(() => new Map(state.pets.map((p) => [p.id, p])), [state.pets]);
+  const raw = usePersisted(petsStore);
+  const allowed = miniApps.builtInMembers?.pets;
+  const state = useMemo(() => scopedPets(raw, allowed), [raw, allowed]);
 
   const matched = useMemo(() => (req.query ? findPetCareTaskByQuery(state, req.query) : null), [state, req.query]);
-  const active = useMemo(() => {
-    const today = new Date();
-    return state.tasks
-      .filter((task) => task.active && petById.has(task.petId))
-      .map((task) => ({
-        task,
-        pet: petById.get(task.petId)!,
-        days: petDaysUntil(task.dueDate, today),
-        urgency: petTaskUrgency(task, today),
-      }))
-      .sort((a, b) => a.days - b.days);
-  }, [state.tasks, petById]);
+  const active = useMemo(() => petCareRows(state, new Date()), [state]);
 
   const urgent = active.filter((x) => x.urgency !== 'ok');
-  const shown = matched ? [{ task: matched.task, pet: matched.pet }] : (urgent.length ? urgent : active).slice(0, 5);
+  const shown = matched ? [matched] : req.query ? [] : (urgent.length ? urgent : active).slice(0, 5);
 
   const text = useMemo(() => {
     if (!enabled) return t('voice.moduleOff', { module: t('titles.pets') });

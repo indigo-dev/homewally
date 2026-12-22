@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 12 · Haustiere** · Zuletzt [11 · Reminder nachgeprüft](#nachprüfung-reminder) · Lokal auf `main` · Basis `f7068be` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 14 · Ausgaben** · Zuletzt [12 · Haustiere nachgeprüft](#nachprüfung-haustiere) · Lokal auf `main` · Basis `e482be8` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 14 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 14 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 15 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 13 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -28,6 +28,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **09 · [Essen](#nachprüfung-essen).** ES1–ES6 und Variante A mit Tagesfokus, Wochenleiste, Rezeptbuch, Einkaufsvorschau und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **10 · [Putzplan](#nachprüfung-putzplan).** P1–P6 und Variante A mit Tagesliste, einmaliger Übergabe, geschützter Rücknahme und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **11 · [Reminder](#nachprüfung-reminder).** RM1–RM6 und Variante A mit Fristenansicht, bestätigtem Folgedatum, gezielten Einstiegen und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
+- [x] **12 · [Haustiere](#nachprüfung-haustiere).** HT1–HT6 und Variante A mit Tagesliste, geschütztem Abschluss, Tierakten und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 
 ### Nachprüfung der Integrationen
 
@@ -52,7 +53,7 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **12 Haustiere.** Pflegeaufgaben, individuelle Tierprofile und Widgets untersuchen und Entwürfe zur Entscheidung vorlegen.
+- [ ] **14 Ausgaben.** Gemeinsamen Stand, finanzielle Zusammenhänge und Widgets untersuchen. 13 · WG wurde bereits vorgezogen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -109,7 +110,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 09 | [Essen](#09-essen) | Wochenplanung, Rezepte und Einkauf | ES1–ES6 · A · [nachgeprüft](#nachprüfung-essen) |
 | 10 | [Putzplan](#10-putzplan) | Zuständigkeiten und Rotation | P1–P6 · A · [nachgeprüft](#nachprüfung-putzplan) |
 | 11 | [Reminder](#11-reminder) | Fristen und erkennbare Objekte | [Nachprüfung](#nachprüfung-reminder) · RM1–RM6 im Browser geprüft |
-| 12 | Haustiere | Individueller Charakter und Pflegeaufgaben | Offen |
+| 12 | [Haustiere](#12-haustiere) | Individueller Charakter und Pflegeaufgaben | HT1–HT6 · A · [nachgeprüft](#nachprüfung-haustiere) |
 | 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | [Nachprüfung](#nachprüfung-der-wg-tafel) · W1–W5 im Browser geprüft |
 | 14 | Ausgaben | Gemeinsamer Stand und finanzielle Zusammenhänge | Offen |
 | | **3 · Persönliche und sensible Bereiche** | | |
@@ -1015,3 +1016,56 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 **RM6.** [Tablet](docs/design/reminders/afterWidgets.png) und [Telefon](docs/design/reminders/afterWidgetsPhone.png) zeigen konkrete Fristen und die Zahl der übrigen Einträge. S, M, T und L öffneten die gewählte Zeile. [Mobil](docs/design/reminders/afterLanding.png) und aus dem [Kalender](docs/design/reminders/afterCalendar.png) öffnete sich die Zahnreinigung statt der ersten Frist.
 
 **Nachweis und Grenzen.** 768 Geometrieproben wie im Ausgangsstand. Bei den geprüften Tasten keine Unterschreitung von 44 px, bei den geprüften Widgetzeilen und Testtiteln kein gemessener Überlauf. Auf 390 × 844 waren die erste Titelzeile 64 px, Abschluss, Bearbeiten und Editorchips je 44 px hoch. `npm run check` (896 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Offen: echtes Android-Gerät, tatsächlicher Sprachdialog einschließlich Ablehnung und paralleler Live-Sync. Vor Gerätefreigabe dieselbe Frist auf zwei Geräten offline abschließen, synchronisieren und Folgedatum, Verlauf und Rücknahme gemeinsam prüfen. Die lokale Tagessperre verhindert diesen Konflikt nicht.
+
+## 12 Haustiere
+
+**Ziel.** Beim Wechsel zwischen zwei Familienmitgliedern muss sofort klar sein: Hat Luna ihr Abendfutter schon bekommen? Was fehlt noch für Bruno und Pico? Am Telefon soll die Tierarztpraxis erreichbar sein, ohne eine Akte bearbeiten zu müssen.
+
+**Ist-Zustand.** Lokaler Produktionsbuild auf `e482be8`, isoliertes Chrome-Profil ohne externe Anfragen. Wally hell, reduzierte Bewegung, 22.12.2026 um 17:15 Uhr. Vier fiktive Personen, drei Tiere, sechs Aufgaben und ein Abschluss vom Vortag.
+
+<a href="docs/design/pets/tablet.png"><img src="docs/design/pets/tablet.png" width="70%" alt="Tablet: fünf gleich betonte Erledigt-Aktionen und rechts Tierakten und Verlauf"></a>
+<a href="docs/design/pets/phone.png"><img src="docs/design/pets/phone.png" width="24%" alt="Telefon: der Tierfilter bricht um, Picos Wasser ist unterhalb des sichtbaren Bereichs"></a>
+
+**Erster Eindruck.** Die Tierarten erkennt man sofort. Aber „Jetzt kümmern · 5“ umfasst eine überfällige Aufgabe, drei heutige und eine Jahreskontrolle in sechs Tagen. Auf dem Telefon bleiben genau die beiden gleich benannten Fütterungen nebeneinander im Blickfeld, während Picos Wasser fehlt.
+
+**Beibehalten:** Tierartsymbole, Namen, artspezifische Angaben und Pflegevorschläge. **Optimieren:** Tagesüberblick, Filter, Lesbarkeit und Touch-Ziele. **Überdenken:** zweite Buchung, historische Rücknahme und still verlorene Vorlagen. **Potenzial:** ein sichtbarer Tagesnachweis statt eines flüchtigen Hinweises. **Übergreifend:** gleiche Reihenfolge und eindeutige Zuordnung in Liste, Akte, Widget, Kalender und Sprache.
+
+**Bewertung vor Umsetzung.** Orientierung **3** – Tiere klar, Dringlichkeit vermischt. Fokus **2** – fünf gleich starke Aktionen. Einfachheit **3** – gute Vorlagen, fehlende Prüfung. Eigenständigkeit **4** – passende Tierakten und Symbole. Konsistenz **2** – Zähler, Zuständigkeiten und Reihenfolge widersprechen sich. Raumnutzung **2** – verdeckte Aufgaben trotz freier Widgetfläche. Interaktion **2** – kleine Ziele und riskante Rücknahme. Ästhetik **3** – freundliche Figuren, viele konkurrierende Rahmen und Verläufe.
+
+### Befunde, Funktionsrisiken und Empfehlungen
+
+1. **HT1 · Tagespflege.** Überfällig und heute zählen zusammen vier, Vorlauf und spätere Termine separat zeigen. Eine offene Zeile mit der Hauptaktion im Stilakzent, sonst Tier, Aufgabe, Zuständigkeit und Zeitpunkt. Tierfarbe nur am harmonisierten Symbol. Zeile per Tipp oder Tastatur öffnen und wieder schließen; Bearbeiten getrennt halten. Tablet mit Akten rechts, mobil kompakte Liste. [Luna-Filter](docs/design/pets/filter.png): zwei Karten, Tab weiterhin fünf, fremde Akten rechts. Auswahl und Zähler synchronisieren, Filter beim Wechsel behalten, leere Auswahl erklären. Ziele mindestens 44 × 44 px.
+2. **HT2 · Abschluss und Übergabe – hohe Priorität.** Nach [Lunas Fütterung](docs/design/pets/done.png) ließ sich der morgige Eintrag sofort erneut buchen. [Zwei Protokolle am 22.12.](docs/design/pets/history.png), nicht zwei Tage Fortschreibung. Die älteste Rücknahme setzte den 23. auf den [21.12.](docs/design/pets/undo.png) zurück. Pro Aufgabe und Tag nur eine Buchung, getrennte Aufgaben für Morgen- und Abendfütterung weiter erlauben. Heute erledigt mit Zeitpunkt und nächstem Termin zeigen; Zuständigkeit ist kein Nachweis der ausführenden Person. Vorzeitigen Abschluss und Einmaltermin ausdrücklich bestätigen. Nur letzten unveränderten Abschluss zurücknehmen, ältere Einträge lesbar lassen. Konflikte nach parallelen Offline-Buchungen auf zwei Geräten separat prüfen.
+3. **HT3 · Anlegen und Löschen – hohe Priorität.** Vom [Leerzustand](docs/design/pets/empty.png) zum [Hund](docs/design/pets/dog.png): bei angehaktem Vorschlag [Datum entfernt](docs/design/pets/missing.png). Erfolgsmeldung für drei Aufgaben, Wurmkur mit [1. Januar 1900](docs/design/pets/saved.png); [nach Neuladen](docs/design/pets/restart.png) nur noch zwei. Titel und echte Kalenderdaten aller gewählten Zeilen vor dem gemeinsamen Speichern prüfen, Fehler am Feld, Entwurf erhalten. Tier ohne Aufgaben bewusst zulassen. Eigenes Tier vor Beispielen anbieten. Aufgabe löschen entfernte sofort eine von sechs, [Tier löschen](docs/design/pets/deletePet.png) öffnete zwei Dialoge. Jeweils eine Bestätigung mit Folgen und Rückweg in den Entwurf. Im [Querformat](docs/design/pets/landscape.png) Fußaktionen erreichbar halten.
+4. **HT4 · Tierakten und Kontakte.** [Tablet](docs/design/pets/profiles.png) und [Telefon](docs/design/pets/profilePhone.png): Bruno zeigt Chip und Police offen, Lunas gespeicherte Telefonnummer ohne Praxisnamen fehlt. Die Übersicht braucht Tierporträt, nächste Pflege und Kontakt statt Kennnummern. Telefonnummer auch ohne Praxisnamen anzeigen, Anruf nur auf bewussten Tipp. Kennnummern, Policen und Notizen erst in der einzelnen Akte aufdecken. Das reduziert Einblicke, ist aber keine Zugriffssperre. Zurück zur vorherigen Auswahl.
+5. **HT5 · Zuständigkeit und Sprache – hohe Priorität.** [Editor](docs/design/pets/editor.png) zeigt „Alle“, die Karte erbt Mia von Bruno. Vererbung ausdrücklich benennen, Personenwahl im Kopf und `PersonPicker` im Editor. Die [Einstellungen](docs/design/pets/settings.png) bieten bislang nur den Kalender. Ein im Testprofil gesetzter [Teilnehmerkreis nur für Mia](docs/design/pets/scope.png) schränkt die Ansicht nicht ein. Optionalen Kreis wie bei Reminder anbieten und in Akten, Pflege, Verlauf, Widgets, Kalender und Sprache anwenden. Ausgeschlossene Zuordnungen bewusst neu vergeben, nicht still dem Haushalt zuschlagen. Codebefund: `findPetCareTaskByQuery` nimmt bei „Abendfütterung“ den ersten exakten Titeltreffer. Bei Mehrdeutigkeit nach dem Tier fragen, bei Widerspruch nichts buchen.
+6. **HT6 · Widgets und Direkteinstieg.** [Tablet](docs/design/pets/widgets.png) und [Telefon](docs/design/pets/widgetsPhone.png): S nennt „5 bald fällig“ trotz Verzug. M kürzt auf „Br…“, T verliert den ersten Titel vollständig. Bei Gleichstand steht Pico im Widget vor Bruno, in der Liste dahinter. Picos Wasser öffnete aus [Widget](docs/design/pets/landing.png) und [Kalender](docs/design/pets/calendar.png) den [Listenanfang](docs/design/pets/calLanding.png). S zeigt die erste Aufgabe, M/T/L stapeln vollständige Zeilen nach Platz mit Restzahl. Keine Avatar-Ringe. Gleiche Sortierung, gezielter Einstieg per Aufgaben-ID mit Fokus, ungültige Ziele melden. Kein automatisches Abhaken.
+
+**Messumfang.** 768 Proben: Liste, Editor und Dashboard × acht Formate × acht Stile × zwei Modi × DE/EN mit gleichen deutschen Testtiteln. In jeder Listenprobe unterschritten Titel, Erledigt, Bearbeiten und Filter die Zielgröße, in jeder Editorprobe die Auswahlchips. Auf 390 × 844 in Wally hell: 19, 36, 36, 42 und 42 px Höhe. Mindestens ein gekürzter Widgettitel in S 252/256, M und T je 256/256, L 210/256. Gemessen wurde Textbreite, nicht Seitenüberlauf. Kein echter Sprachdialog, Live-Sync oder Android-Gerät.
+
+### Entwürfe und Entscheidung
+
+![Tagesliste und Tiergruppen mit denselben Aufgaben, daneben Tagesnachweis und Datumsfehler](docs/design/pets/vergleich.png)
+
+**A – Empfehlung:** Tagesliste zuerst. Alle vier jetzt relevanten Aufgaben sind gemeinsam sichtbar, die Tierakte bleibt für Details erreichbar. **B:** Nach Tier gruppieren. Praktisch, wenn eine Person ein Tier komplett versorgt; bei mehreren Tieren muss die Familie dringende Aufgaben über mehrere Gruppen hinweg suchen. Keine zusätzliche Startoption.
+
+![Entwurf A mit Tierakten am Wand-Tablet und den vier Widgetgrößen](docs/design/pets/tabletA.png)
+
+**Entscheidung:** Variante A „Tagesliste zuerst“ und HT1–HT6 freigegeben und lokal umgesetzt.
+
+### Nachprüfung Haustiere
+
+<a href="docs/design/pets/afterTablet.png"><img src="docs/design/pets/afterTablet.png" width="70%" alt="Tagesliste neben den drei Tierakten mit nur einer offenen Aktion"></a>
+<a href="docs/design/pets/afterPhone.png"><img src="docs/design/pets/afterPhone.png" width="24%" alt="Brunos Krallen, beide Fütterungen und Picos Wasser auf einen Blick"></a>
+
+**HT1.** Alle vier heute relevanten Aufgaben sind bei 390 × 844 sichtbar. Die Jahreskontrolle zählt zum Vorlauf. Der [Luna-Filter](docs/design/pets/afterFilter.png) zeigt eine heutige Aufgabe und eine Akte. 30 Aufgaben mit langen Titeln auf 360 px ohne horizontalen Listenüberlauf. Aus der rechten Spalte öffnete sich Picos Akte mit Fokus, von dort gezielt „Wasser wechseln“.
+
+**HT2.** [Heute erledigt](docs/design/pets/afterDone.png) zeigte Lunas Fütterung um 17:15, Ben als zuständig und den nächsten Termin am 23.12. Kein zweiter Haken für morgen. Im [Verlauf](docs/design/pets/afterHistory.png) war nur die aktuelle Buchung umkehrbar. Rücknahme stellte den 22.12. wieder her. Die [einmalige Jahreskontrolle](docs/design/pets/afterConfirm.png) endete nach Bestätigung. Beim simulierten Tageswechsel kehrte die App nach Inaktivität zum Dashboard zurück. Picos Wasser war am 23.12. ohne Neuladen wieder buchbar.
+
+**HT3.** Im [Leerzustand](docs/design/pets/afterEmpty.png) kommt das eigene Tier zuerst. [Fehlendes Datum](docs/design/pets/afterMissing.png) sperrte Speichern. Nach Korrektur blieben [alle drei Aufgaben](docs/design/pets/afterRestart.png) beim Neuladen erhalten. Bewusstes Abwählen aller Vorschläge legte nur die Akte an. [Aufgabe](docs/design/pets/afterDeleteTask.png) und [Tier](docs/design/pets/afterDeletePet.png) haben eine einzelne Löschbestätigung. Nach Abbruch blieb der geänderte Titel erhalten. Die [Fußaktionen im Querformat](docs/design/pets/afterLandscape.png) bleiben beim Scrollen sichtbar.
+
+**HT4 und HT5.** [Tierakten](docs/design/pets/afterProfiles.png) zeigen die Nummer auch ohne Praxisnamen. Chip und Police stehen in den [aufgeklappten Details](docs/design/pets/afterProfilePhone.png). Der [Editor](docs/design/pets/afterEditor.png) nennt die geerbte Person. Bei [Ben](docs/design/pets/afterPerson.png) blieb nur Lunas Akte. [Teilnehmerkreis](docs/design/pets/afterSettings.png) auf Mia beschränkt: [nur Bruno](docs/design/pets/afterScope.png) in Pflege und Widget, danach Luna über [Neuzuordnung](docs/design/pets/afterAssign.png) an Mia vergeben. Automatisierte Tests prüfen mehrdeutige Fütterungen, widersprüchliche Namen und ausgeschlossene Aufgaben. Sprachabschlüsse vor Fälligkeit und Einmalaufgaben werden zur Bestätigung in die Wapp geleitet.
+
+**HT6.** [Tablet](docs/design/pets/afterWidgets.png) und [Telefon](docs/design/pets/afterWidgetsPhone.png) zeigen konkrete Aufgaben und Restzahlen. Die jeweils letzte sichtbare Zeile in S/M/T/L fokussierte auf dem Tablet Brunos Krallen, Lunas Fütterung, Picos Wasser und Lunas Jahreskontrolle. Auch der [Kalender](docs/design/pets/afterCalLanding.png) fokussierte Picos Wasser. Ohne Aufgaben führte das Widget zu den Akten, ohne Tiere zur Einrichtung.
+
+**Nachweis und Grenzen.** 768 Geometrieproben wie zuvor. Keine gemessenen Unterschreitungen bei den geprüften Tasten oder Überläufe der geprüften Widgettexte und Zeilen. Auf 390 × 844: Titelbereich 67 px, Abschluss, Bearbeiten, Filter und Editorchips je 44 px. Gemeinsame Widgetdarstellung auch mit der Reminder-Matrix in DE/EN nachgeprüft. `npm run check` (899 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Keine Garantie für beliebig lange Widgettitel. Offen: Android-Gerät einschließlich Telefonübergabe, echter Sprachdialog und Live-Sync. Auf zwei Geräten denselben Durchgang offline buchen, synchronisieren, Verlauf und nächste Fälligkeit vergleichen. Die lokale Sperre kann parallele Offline-Buchungen nicht verhindern. Bereits vor der Korrektur verlorene Vorschläge werden nicht rekonstruiert.

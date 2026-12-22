@@ -1249,7 +1249,8 @@ function PetsSettingsPlugin() {
   const { settings, updateSettings } = usePets();
   return (
     <div className="form">
-      <Group title={t('titles.pets')} note={t('settings.miniAppNotes.pets')}>
+      <MiniAppMembersPicker appId="pets" />
+      <Group title={t('titles.pets')}>
         <div className="set-card">
           <Row label={t('pets.settingsShowInCalendar')} hint={t('pets.settingsShowInCalendarHint')}>
             <Switch

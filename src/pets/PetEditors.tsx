@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { Avatar } from '../components/Avatar';
+import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
@@ -14,6 +14,7 @@ import {
   PET_SPECIES_PRESETS,
   nextPetDueDate,
   speciesFields,
+  validPetDate,
   type PetCareInterval,
   type PetCareTask,
   type PetLivingMode,
@@ -86,6 +87,10 @@ export function PetWizard({
 
   const pickSpecies = (next: PetSpecies) => {
     haptic('tap');
+    if (next === species) {
+      setStep(2);
+      return;
+    }
     setSpecies(next);
     setColor(PET_SPECIES_COLOR[next]);
     setPresets(defaultPresetsFor(next, lang, today));
@@ -96,9 +101,15 @@ export function PetWizard({
     setPresets((cur) => cur.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   };
 
+  const validPreset = (row: PresetRow) => !!row.title.trim() && validPetDate(row.dueDate);
+  const canSave =
+    step === 2 &&
+    !!name.trim() &&
+    presets.every((row) => !row.selected || validPreset(row)) &&
+    (!memberId || members.some((m) => m.id === memberId));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!canSave) return;
     const petDraft: Omit<PetProfile, 'id' | 'createdAt'> = {
       name: name.trim(),
       species,
@@ -120,13 +131,12 @@ export function PetWizard({
       ...(memberId ? { memberId } : {}),
     };
     const taskDrafts = presets
-      .filter((r) => r.selected && r.title.trim())
+      .filter((r) => r.selected)
       .map((r) => ({
         title: r.title.trim(),
         dueDate: r.dueDate,
         interval: r.interval,
         leadDays: r.leadDays,
-        ...(memberId ? { memberId } : {}),
       }));
     onCreate(petDraft, taskDrafts);
     playSound('eventSaved');
@@ -296,28 +306,14 @@ export function PetWizard({
               {members.length > 0 && (
                 <div className="event-field">
                   <span>{t('pets.ownerLabel')}</span>
-                  <div className="chip-row">
-                    <button type="button" className={`chip small ${memberId === '' ? 'on tinted' : 'off'}`} onClick={() => setMemberId('')}>
-                      {t('common.all')}
-                    </button>
-                    {members.map((m) => {
-                      const on = memberId === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className={`chip small ${on ? 'on' : 'off'}`}
-                          style={
-                            on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined
-                          }
-                          onClick={() => setMemberId(m.id)}
-                        >
-                          <Avatar member={m} size={22} ring={false} />
-                          <span>{m.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <PersonPicker
+                    mode="single"
+                    label={t('pets.ownerLabel')}
+                    members={members}
+                    value={memberId || null}
+                    onChange={(id) => setMemberId(id ?? '')}
+                    allOption={{ label: t('pets.household') }}
+                  />
                 </div>
               )}
 
@@ -380,19 +376,24 @@ export function PetWizard({
                 <div className="pet-preset-list">
                   {presets.map((row) => (
                     <div key={row.id} className={`pet-preset-row ${row.selected ? 'on' : ''}`}>
-                      <label className="pet-preset-check">
-                        <input
-                          type="checkbox"
-                          checked={row.selected}
-                          onChange={(e) => updatePreset(row.id, { selected: e.target.checked })}
-                        />
+                      <div className="pet-preset-check">
+                        <label>
+                          <input
+                            type="checkbox"
+                            aria-label={row.title || t('pets.taskTitleLabel')}
+                            checked={row.selected}
+                            onChange={(e) => updatePreset(row.id, { selected: e.target.checked })}
+                          />
+                        </label>
                         <input
                           type="text"
+                          aria-label={t('pets.taskTitleLabel')}
                           className="pet-preset-title"
                           value={row.title}
                           onChange={(e) => updatePreset(row.id, { title: e.target.value })}
                         />
-                      </label>
+                      </div>
+                      {row.selected && !validPreset(row) && <span role="alert">{t('pets.invalid')}</span>}
                       {row.selected && (
                         <div className="pet-preset-controls">
                           <label className="pet-inline-field">
@@ -427,7 +428,7 @@ export function PetWizard({
             {t('common.cancel')}
           </button>
           {step === 2 && (
-            <button type="submit" className="btn primary" disabled={!name.trim()}>
+            <button type="submit" className="btn primary" disabled={!canSave}>
               {t('common.save')}
             </button>
           )}
@@ -508,201 +509,191 @@ export function PetProfileEditor({
 
   return (
     <>
-      <Modal onClose={onClose} label={t('pets.editPetTitle')}>
-        <form className="modal event-editor pet-editor" onSubmit={submit}>
-          <div className="event-editor-head">
-            <h2 className="pet-editor-title">
-              <span className="pet-editor-ico" style={{ background: `color-mix(in srgb, ${color} 16%, var(--surface-2))`, color }}>
-                <PetIcon species={species} size={22} />
-              </span>
-              {t('pets.editPetTitle')}
-            </h2>
-            <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
-              ✕
-            </button>
-          </div>
-
-          <div className="event-editor-body">
-            <div className="field-row">
-              <label className="event-field">
-                <span>{t('pets.nameLabel')}</span>
-                <input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
-              </label>
-              <label className="event-field">
-                <span>{t('pets.breedLabel')}</span>
-                <input type="text" value={breed} onChange={(e) => setBreed(e.target.value)} />
-              </label>
+      {!confirmDelete && (
+        <Modal onClose={onClose} label={t('pets.editPetTitle')}>
+          <form className="modal event-editor pet-editor" onSubmit={submit}>
+            <div className="event-editor-head">
+              <h2 className="pet-editor-title">
+                <span className="pet-editor-ico" style={{ background: `color-mix(in srgb, ${color} 16%, var(--surface-2))`, color }}>
+                  <PetIcon species={species} size={22} />
+                </span>
+                {t('pets.editPetTitle')}
+              </h2>
+              <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+                ✕
+              </button>
             </div>
 
-            <div className="event-field">
-              <span>{t('pets.speciesLabel')}</span>
-              <div className="chip-row">
-                {PET_SPECIES.map((sp) => (
-                  <button
-                    key={sp}
-                    type="button"
-                    className={`chip small ${species === sp ? 'on tinted' : 'off'}`}
-                    onClick={() => setSpecies(sp)}
-                  >
-                    <PetIcon species={sp} size={15} />
-                    {t(`pets.species.${sp}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="event-field">
-              <span>{t('pets.colorLabel')}</span>
-              <div className="pet-swatches">
-                {PET_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={`pet-swatch ${color === c ? 'on' : ''}`}
-                    style={{ background: c }}
-                    aria-label={c}
-                    onClick={() => setColor(c)}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="field-row">
-              <label className="event-field">
-                <span>{t('pets.birthDateLabel')}</span>
-                <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
-              </label>
-              {fields.weight && (
-                <label className="event-field">
-                  <span>{t('pets.weightLabel')}</span>
-                  <input type="text" value={weight} onChange={(e) => setWeight(e.target.value)} />
-                </label>
-              )}
-              {fields.chip && (
-                <label className="event-field">
-                  <span>{t('pets.chipLabel')}</span>
-                  <input type="text" value={chipNumber} onChange={(e) => setChipNumber(e.target.value)} />
-                </label>
-              )}
-              {fields.ring && (
-                <label className="event-field">
-                  <span>{species === 'horse' ? t('pets.equineIdLabel') : t('pets.ringLabel')}</span>
-                  <input type="text" value={ringNumber} onChange={(e) => setRingNumber(e.target.value)} />
-                </label>
-              )}
-              {fields.tank && (
-                <label className="event-field">
-                  <span>{t('pets.tankLitersLabel')}</span>
-                  <input type="text" value={tankLiters} onChange={(e) => setTankLiters(e.target.value)} />
-                </label>
-              )}
-              {fields.climate && (
-                <label className="event-field">
-                  <span>{t('pets.climateLabel')}</span>
-                  <input type="text" value={habitatClimate} onChange={(e) => setHabitatClimate(e.target.value)} />
-                </label>
-              )}
-              {fields.uvLamp && (
-                <label className="event-field">
-                  <span>{t('pets.uvLampLabel')}</span>
-                  <input type="text" value={uvLampType} onChange={(e) => setUvLampType(e.target.value)} />
-                </label>
-              )}
-            </div>
-
-            {fields.livingMode && (
-              <div className="event-field">
-                <span>{t('pets.livingLabel')}</span>
-                <OptionGroup<PetLivingMode>
-                  size="default"
-                  label={t('pets.livingLabel')}
-                  value={livingMode}
-                  onChange={setLivingMode}
-                  options={(['indoor', 'outdoor', 'both'] as PetLivingMode[]).map((mode) => ({
-                    value: mode,
-                    label: t(`pets.livingModes.${mode}`),
-                  }))}
-                />
-              </div>
-            )}
-
-            {fields.vet && (
+            <div className="event-editor-body">
               <div className="field-row">
                 <label className="event-field">
-                  <span>{t('pets.vetNameLabel')}</span>
-                  <input type="text" value={vetName} onChange={(e) => setVetName(e.target.value)} />
+                  <span>{t('pets.nameLabel')}</span>
+                  <input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
                 </label>
                 <label className="event-field">
-                  <span>{t('pets.vetPhoneLabel')}</span>
-                  <input type="tel" value={vetPhone} onChange={(e) => setVetPhone(e.target.value)} />
+                  <span>{t('pets.breedLabel')}</span>
+                  <input type="text" value={breed} onChange={(e) => setBreed(e.target.value)} />
                 </label>
               </div>
-            )}
 
-            {fields.insurance && (
-              <div className="field-row">
-                <label className="event-field">
-                  <span>{t('pets.insuranceLabel')}</span>
-                  <input type="text" value={insuranceProvider} onChange={(e) => setInsuranceProvider(e.target.value)} />
-                </label>
-                <label className="event-field">
-                  <span>{t('pets.insurancePolicyLabel')}</span>
-                  <input type="text" value={insurancePolicy} onChange={(e) => setInsurancePolicy(e.target.value)} />
-                </label>
-              </div>
-            )}
-
-            {members.length > 0 && (
               <div className="event-field">
-                <span>{t('pets.ownerLabel')}</span>
+                <span>{t('pets.speciesLabel')}</span>
                 <div className="chip-row">
-                  <button type="button" className={`chip small ${memberId === '' ? 'on tinted' : 'off'}`} onClick={() => setMemberId('')}>
-                    {t('common.all')}
-                  </button>
-                  {members.map((m) => {
-                    const on = memberId === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        className={`chip small ${on ? 'on' : 'off'}`}
-                        style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined}
-                        onClick={() => setMemberId(m.id)}
-                      >
-                        <Avatar member={m} size={22} ring={false} />
-                        <span>{m.name}</span>
-                      </button>
-                    );
-                  })}
+                  {PET_SPECIES.map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      className={`chip small ${species === sp ? 'on tinted' : 'off'}`}
+                      onClick={() => setSpecies(sp)}
+                    >
+                      <PetIcon species={sp} size={15} />
+                      {t(`pets.species.${sp}`)}
+                    </button>
+                  ))}
                 </div>
               </div>
-            )}
 
-            <label className="event-field">
-              <span>{t('pets.foodNotesLabel')}</span>
-              <input type="text" value={foodNotes} onChange={(e) => setFoodNotes(e.target.value)} />
-            </label>
+              <div className="event-field">
+                <span>{t('pets.colorLabel')}</span>
+                <div className="pet-swatches">
+                  {PET_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={`pet-swatch ${color === c ? 'on' : ''}`}
+                      style={{ background: c }}
+                      aria-label={c}
+                      onClick={() => setColor(c)}
+                    />
+                  ))}
+                </div>
+              </div>
 
-            <label className="event-field">
-              <span>{t('calendar.local.notesLabel')}</span>
-              <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </label>
-          </div>
+              <div className="field-row">
+                <label className="event-field">
+                  <span>{t('pets.birthDateLabel')}</span>
+                  <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+                </label>
+                {fields.weight && (
+                  <label className="event-field">
+                    <span>{t('pets.weightLabel')}</span>
+                    <input type="text" value={weight} onChange={(e) => setWeight(e.target.value)} />
+                  </label>
+                )}
+                {fields.chip && (
+                  <label className="event-field">
+                    <span>{t('pets.chipLabel')}</span>
+                    <input type="text" value={chipNumber} onChange={(e) => setChipNumber(e.target.value)} />
+                  </label>
+                )}
+                {fields.ring && (
+                  <label className="event-field">
+                    <span>{species === 'horse' ? t('pets.equineIdLabel') : t('pets.ringLabel')}</span>
+                    <input type="text" value={ringNumber} onChange={(e) => setRingNumber(e.target.value)} />
+                  </label>
+                )}
+                {fields.tank && (
+                  <label className="event-field">
+                    <span>{t('pets.tankLitersLabel')}</span>
+                    <input type="text" value={tankLiters} onChange={(e) => setTankLiters(e.target.value)} />
+                  </label>
+                )}
+                {fields.climate && (
+                  <label className="event-field">
+                    <span>{t('pets.climateLabel')}</span>
+                    <input type="text" value={habitatClimate} onChange={(e) => setHabitatClimate(e.target.value)} />
+                  </label>
+                )}
+                {fields.uvLamp && (
+                  <label className="event-field">
+                    <span>{t('pets.uvLampLabel')}</span>
+                    <input type="text" value={uvLampType} onChange={(e) => setUvLampType(e.target.value)} />
+                  </label>
+                )}
+              </div>
 
-          <div className="event-editor-foot">
-            <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
-              {t('common.delete')}
-            </button>
-            <div style={{ flex: 1 }} />
-            <button type="button" className="btn" onClick={onClose}>
-              {t('common.cancel')}
-            </button>
-            <button type="submit" className="btn primary" disabled={!name.trim()}>
-              {t('common.save')}
-            </button>
-          </div>
-        </form>
-      </Modal>
+              {fields.livingMode && (
+                <div className="event-field">
+                  <span>{t('pets.livingLabel')}</span>
+                  <OptionGroup<PetLivingMode>
+                    size="default"
+                    label={t('pets.livingLabel')}
+                    value={livingMode}
+                    onChange={setLivingMode}
+                    options={(['indoor', 'outdoor', 'both'] as PetLivingMode[]).map((mode) => ({
+                      value: mode,
+                      label: t(`pets.livingModes.${mode}`),
+                    }))}
+                  />
+                </div>
+              )}
+
+              {fields.vet && (
+                <div className="field-row">
+                  <label className="event-field">
+                    <span>{t('pets.vetNameLabel')}</span>
+                    <input type="text" value={vetName} onChange={(e) => setVetName(e.target.value)} />
+                  </label>
+                  <label className="event-field">
+                    <span>{t('pets.vetPhoneLabel')}</span>
+                    <input type="tel" value={vetPhone} onChange={(e) => setVetPhone(e.target.value)} />
+                  </label>
+                </div>
+              )}
+
+              {fields.insurance && (
+                <div className="field-row">
+                  <label className="event-field">
+                    <span>{t('pets.insuranceLabel')}</span>
+                    <input type="text" value={insuranceProvider} onChange={(e) => setInsuranceProvider(e.target.value)} />
+                  </label>
+                  <label className="event-field">
+                    <span>{t('pets.insurancePolicyLabel')}</span>
+                    <input type="text" value={insurancePolicy} onChange={(e) => setInsurancePolicy(e.target.value)} />
+                  </label>
+                </div>
+              )}
+
+              {members.length > 0 && (
+                <div className="event-field">
+                  <span>{t('pets.ownerLabel')}</span>
+                  <PersonPicker
+                    mode="single"
+                    label={t('pets.ownerLabel')}
+                    members={members}
+                    value={memberId || null}
+                    onChange={(id) => setMemberId(id ?? '')}
+                    allOption={{ label: t('pets.household') }}
+                  />
+                </div>
+              )}
+
+              <label className="event-field">
+                <span>{t('pets.foodNotesLabel')}</span>
+                <input type="text" value={foodNotes} onChange={(e) => setFoodNotes(e.target.value)} />
+              </label>
+
+              <label className="event-field">
+                <span>{t('calendar.local.notesLabel')}</span>
+                <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </label>
+            </div>
+
+            <div className="event-editor-foot">
+              <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
+                {t('common.delete')}
+              </button>
+              <div style={{ flex: 1 }} />
+              <button type="button" className="btn" onClick={onClose}>
+                {t('common.cancel')}
+              </button>
+              <button type="submit" className="btn primary" disabled={!name.trim()}>
+                {t('common.save')}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {confirmDelete && (
         <ConfirmDialog
@@ -750,10 +741,13 @@ export function PetCareTaskEditor({
   const [notes, setNotes] = useState(initial.notes ?? '');
 
   const pet = pets.find((p) => p.id === petId);
+  const inherited = members.find((m) => m.id === pet?.memberId);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const canSave = !!title.trim() && !!pet && validPetDate(dueDate) && (!memberId || members.some((m) => m.id === memberId));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !petId) return;
+    if (!canSave) return;
     onSave({
       id: initial.id,
       createdAt: initial.createdAt,
@@ -771,6 +765,22 @@ export function PetCareTaskEditor({
     onClose();
   };
 
+  if (confirmDelete && initial.id)
+    return (
+      <ConfirmDialog
+        title={t('common.delete')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          onDelete(initial.id!);
+          playSound('shopPop');
+          haptic('tap');
+          onClose();
+        }}
+      >
+        {t('pets.deleteTask', { title: initial.title, name: pets.find((p) => p.id === initial.petId)?.name ?? '' })}
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={isNew ? t('pets.newTaskTitle') : t('pets.editTaskTitle')}>
       <form className="modal event-editor pet-editor" onSubmit={submit}>
@@ -854,26 +864,14 @@ export function PetCareTaskEditor({
           {members.length > 0 && (
             <div className="event-field">
               <span>{t('pets.ownerLabel')}</span>
-              <div className="chip-row">
-                <button type="button" className={`chip small ${memberId === '' ? 'on tinted' : 'off'}`} onClick={() => setMemberId('')}>
-                  {t('common.all')}
-                </button>
-                {members.map((m) => {
-                  const on = memberId === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`chip small ${on ? 'on' : 'off'}`}
-                      style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined}
-                      onClick={() => setMemberId(m.id)}
-                    >
-                      <Avatar member={m} size={22} ring={false} />
-                      <span>{m.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <PersonPicker
+                mode="single"
+                label={t('pets.ownerLabel')}
+                members={members}
+                value={memberId || null}
+                onChange={(id) => setMemberId(id ?? '')}
+                allOption={{ label: inherited ? t('pets.inherit', { name: inherited.name }) : t('pets.household') }}
+              />
             </div>
           )}
 
@@ -885,16 +883,7 @@ export function PetCareTaskEditor({
 
         <div className="event-editor-foot">
           {!isNew && initial.id && (
-            <button
-              type="button"
-              className="btn danger"
-              onClick={() => {
-                onDelete(initial.id!);
-                playSound('shopPop');
-                haptic('tap');
-                onClose();
-              }}
-            >
+            <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
               {t('common.delete')}
             </button>
           )}
@@ -902,7 +891,7 @@ export function PetCareTaskEditor({
           <button type="button" className="btn" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button type="submit" className="btn primary" disabled={!title.trim()}>
+          <button type="submit" className="btn primary" disabled={!canSave}>
             {t('common.save')}
           </button>
         </div>

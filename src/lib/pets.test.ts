@@ -12,13 +12,16 @@ import {
   PET_SPECIES,
   PET_SPECIES_PRESETS,
   petDaysUntil,
+  petCareRows,
   petTaskUrgency,
   petsSettingsStore,
   petsStore,
   prunePetsMember,
   removePet,
+  scopedPets,
   speciesFields,
   undoPetCareLog,
+  upsertPetCareTask,
 } from './pets';
 
 const TODAY = new Date(2026, 10, 23); // 2026-11-23
@@ -30,6 +33,51 @@ beforeEach(() => {
 });
 
 describe('Pets Wapp library (src/lib/pets.ts)', () => {
+  const cat = { name: 'Luna', species: 'cat' as const, color: '#8b5cf6', memberId: 'ben' };
+  const food = { title: 'Abendfütterung', interval: 'daily' as const, leadDays: 0, dueDate: '2026-11-23' };
+
+  it('does not partially create a pet when a selected suggestion is incomplete', () => {
+    for (const bad of [{ dueDate: '' }, { dueDate: '2026-02-29' }, { title: ' ' }]) {
+      expect(() => createPetWithTasks(cat, [food, { ...food, ...bad }])).toThrow();
+      expect(petsStore.get()).toEqual({ pets: [], tasks: [], logs: [] });
+    }
+    createPetWithTasks(cat, []);
+    expect(petsStore.get().pets).toHaveLength(1);
+  });
+
+  it('keeps daily tasks separate, rejects repeats across reload and restores only the unchanged latest completion', () => {
+    createPetWithTasks(cat, [food, { ...food, title: 'Morgenfütterung' }]);
+    const [evening, morning] = petsStore.get().tasks;
+    const log = completePetCareTask(evening.id, TODAY)!;
+    petsStore.restore(JSON.parse(JSON.stringify(petsStore.get())));
+    expect(completePetCareTask(evening.id, TODAY)).toBeNull();
+    expect(completePetCareTask(morning.id, TODAY)).not.toBeNull();
+    expect(undoPetCareLog(log.id)).toBe(true);
+    const first = completePetCareTask(evening.id, TODAY)!;
+    const tomorrow = new Date(2026, 10, 24);
+    expect(completePetCareTask(evening.id, tomorrow, undefined, evening)).toBeNull();
+    const second = completePetCareTask(evening.id, tomorrow)!;
+    expect(undoPetCareLog(first.id)).toBe(false);
+    expect(petsStore.get().tasks[0].dueDate).toBe('2026-11-25');
+    upsertPetCareTask({ ...petsStore.get().tasks[0], dueDate: '2026-11-27' });
+    expect(undoPetCareLog(second.id)).toBe(false);
+    expect(petsStore.get().tasks[0].dueDate).toBe('2026-11-27');
+  });
+
+  it('requires a unique pet and task, and respects inherited and explicit participants in calendar and care rows', () => {
+    createPetWithTasks(cat, [food, { ...food, title: 'Krallen', memberId: 'mia' }]);
+    createPetWithTasks({ ...cat, name: 'Bruno', memberId: 'mia' }, [food]);
+    const state = petsStore.get();
+    expect(findPetCareTaskByQuery(state, 'Abendfütterung')).toBeNull();
+    expect(findPetCareTaskByQuery(state, 'Bruno Krallen')).toBeNull();
+    expect(findPetCareTaskByQuery(state, 'Luna Abendfütterung')?.task).toBe(state.tasks[0]);
+    const scoped = scopedPets(state, ['ben']);
+    expect(findPetCareTaskByQuery(scoped, 'Bruno Abendfütterung')).toBeNull();
+    expect(petCareRows(scoped, TODAY)).toMatchObject([{ ownerId: 'ben', task: { id: state.tasks[0].id } }]);
+    const events = expandPetEvents(state, { showInCalendar: true }, { start: TODAY, end: new Date(2026, 10, 24) }, ['ben']);
+    expect(events).toMatchObject([{ petTaskId: state.tasks[0].id, memberIds: ['ben'] }]);
+  });
+
   it('provides species-specific fields and tailored care presets for every species', () => {
     for (const sp of PET_SPECIES) {
       expect(PET_SPECIES_PRESETS[sp].length).toBeGreaterThan(0);
@@ -88,6 +136,7 @@ describe('Pets Wapp library (src/lib/pets.ts)', () => {
     // Complete one-time task -> marks inactive
     const onceLog = completePetCareTask(tasks[1].id, TODAY, 'm2');
     expect(petsStore.get().tasks.find((x) => x.id === tasks[1].id)?.active).toBe(false);
+    expect(completePetCareTask(tasks[1].id, new Date(2026, 10, 24))).toBeNull();
     undoPetCareLog(onceLog!.id);
     expect(petsStore.get().tasks.find((x) => x.id === tasks[1].id)?.active).toBe(true);
 

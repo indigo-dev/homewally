@@ -493,6 +493,7 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
   }
 
   /* done pet care tasks */
+  const checkedPets = new Set<string>();
   for (const req of cmd.checkPets ?? []) {
     if (deps.petsEnabled === false) {
       const msg = t('voice.moduleOff', { module: t('titles.pets') });
@@ -507,8 +508,15 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
       speech.push(msg);
       continue;
     }
+    if (checkedPets.has(found.task.id)) continue;
+    checkedPets.add(found.task.id);
     const log = deps.completePetTask(found.task.id);
-    if (!log) continue;
+    if (!log) {
+      const msg = t('pets.changed');
+      lines.push({ icon: '⚠️', text: msg });
+      speech.push(msg);
+      continue;
+    }
     if (deps.undoPetTask) {
       const undo = deps.undoPetTask;
       undos.push(() => undo(log.id));

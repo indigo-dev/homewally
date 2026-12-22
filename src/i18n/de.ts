@@ -1837,7 +1837,7 @@ export const de = {
     remindersNone: 'Bei den Remindern{who} ist aktuell nichts eingetragen.',
     remindersAllCalm: 'Aktuell ist{who} nichts dringend. Als Nächstes steht an: {next}.',
     remindersDueLine: 'Bald fällig{who}: {list}.',
-    petNotFound: 'Keine passende Haustier-Aufgabe „{query}“ gefunden.',
+    petNotFound: '„{query}“ ist nicht eindeutig zugeordnet. Welches Tier und welche Aufgabe meinst du?',
     petCheckedLine: '„{label}“ erledigt',
     petCheckedSpeech: '„{label}“ als erledigt markiert und neu eingeplant.',
     petSingleDue: '„{label}“ ist fällig am {date}.',
@@ -2817,7 +2817,10 @@ export const de = {
         },
         pets: {
           ask: { label: 'Haustier-Pflege abfragen', example: '„Was steht bei den Haustieren an?“ · „Wann braucht Bello seine Wurmkur?“' },
-          check: { label: 'Pflegeaufgabe abhaken', example: '„Kiwi Käfig gereinigt“ · „Bello Wurmkur als erledigt markieren“' },
+          check: {
+            label: 'Pflege für ein bestimmtes Tier abhaken',
+            example: '„Kiwi Käfig gereinigt“ · „Bello Wurmkur als erledigt markieren“',
+          },
           open: { label: 'Haustiere öffnen', example: '„Zeig die Haustiere“ · „Öffne Haustiere“' },
         },
         health: {
@@ -4840,7 +4843,7 @@ export const de = {
   },
   pets: {
     views: {
-      care: 'Pflege & Fälligkeiten',
+      care: 'Pflege',
       profiles: 'Tierakten',
     },
     groups: {
@@ -4899,6 +4902,22 @@ export const de = {
     inMonths: { one: 'in 1 Monat', other: 'in {n} Monaten' },
     inYears: { one: 'in 1 Jahr', other: 'in {n} Jahren' },
     addPetBtn: '+ Haustier',
+    late: 'Überfällig',
+    doneToday: 'Heute erledigt',
+    changed: 'Tier oder Aufgabe geändert oder nicht verfügbar. Bitte erneut prüfen.',
+    restored: 'Abschluss zurückgenommen.',
+    household: 'Haushalt',
+    inherit: 'Vom Tier: {name}',
+    record: 'Akte',
+    confirm: 'Heute als erledigt markieren?',
+    ends: 'Diese einmalige Aufgabe endet damit.',
+    nextAfter: 'Bei Abschluss heute ist der nächste Termin am {date}.',
+    reviewFirst: 'Noch nicht erledigt. Bitte {name} · {title} in der Haustieransicht bestätigen.',
+    invalid: 'Bitte Titel und gültiges Datum eintragen oder den Vorschlag abwählen.',
+    deleteTask: '„{title}“ für {name} löschen? Die Aufgabe entfällt auch im Kalender. Der Verlauf bleibt erhalten.',
+    reassign: 'Neu zuweisen',
+    hidden: 'Außerhalb des Teilnehmerkreises: {n} · Zuordnung prüfen',
+    resetFilter: 'Keine passenden Tiere · Alle zeigen',
     addTaskBtn: '+ Aufgabe',
     logBtn: 'Verlauf',
     logEmpty: 'Noch keine erledigten Pflegeaufgaben.',

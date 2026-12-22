@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
 import { demoId, uid } from './id';
@@ -54,6 +55,7 @@ export interface PetProfile {
 }
 
 export interface PetCareTask {
+  undoLogId?: string;
   id: string;
   petId: string;
   title: string;
@@ -256,6 +258,45 @@ export function parsePetYmd(ymd: string): Date {
   return new Date(y, (m || 1) - 1, d || 1);
 }
 
+export function validPetDate(value: string) {
+  return YMD_RE.test(value) && dayKey(parsePetYmd(value)) === value;
+}
+
+export function scopedPets(state: PetsState, allowed?: readonly string[]): PetsState {
+  if (!allowed?.length) return state;
+  const visible = (x: { memberId?: string }) => !x.memberId || allowed.includes(x.memberId);
+  const pets = state.pets.filter(visible);
+  const ids = new Set(pets.map((p) => p.id));
+  const tasks = state.tasks.filter((x) => ids.has(x.petId) && visible(x));
+  const hidden = new Set(state.tasks.filter((x) => !visible(x)).map((x) => x.id));
+  return { pets, tasks, logs: state.logs.filter((x) => ids.has(x.petId) && visible(x) && !hidden.has(x.taskId)) };
+}
+
+export function petCareRows(state: PetsState, today: Date) {
+  const pets = new Map(state.pets.map((p) => [p.id, p]));
+  return state.tasks
+    .flatMap((task) => {
+      const pet = pets.get(task.petId);
+      if (!pet || !task.active) return [];
+      return [
+        {
+          task,
+          pet,
+          days: petDaysUntil(task.dueDate, today),
+          urgency: petTaskUrgency(task, today),
+          ownerId: task.memberId ?? pet.memberId,
+        },
+      ];
+    })
+    .sort(
+      (a, b) =>
+        a.days - b.days ||
+        a.task.title.localeCompare(b.task.title) ||
+        a.task.createdAt - b.task.createdAt ||
+        a.task.id.localeCompare(b.task.id),
+    );
+}
+
 export function addPetMonths(date: Date, months: number): Date {
   const targetMonth = date.getMonth() + months;
   const year = date.getFullYear() + Math.floor(targetMonth / 12);
@@ -345,13 +386,14 @@ function parseTask(raw: unknown): PetCareTask | null {
   if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
   if (typeof raw.petId !== 'string' || !raw.petId) return null;
   const title = cleanStr(raw.title, 120);
-  if (!title || typeof raw.dueDate !== 'string' || !YMD_RE.test(raw.dueDate)) return null;
+  if (!title || typeof raw.dueDate !== 'string' || !validPetDate(raw.dueDate)) return null;
   const interval: PetCareInterval = PET_INTERVALS.includes(raw.interval as PetCareInterval) ? (raw.interval as PetCareInterval) : '1m';
   const leadDays =
     typeof raw.leadDays === 'number' && Number.isFinite(raw.leadDays) ? Math.max(0, Math.min(90, Math.round(raw.leadDays))) : 7;
   return {
     id: raw.id,
     petId: raw.petId,
+    undoLogId: cleanStr(raw.undoLogId),
     title,
     dueDate: raw.dueDate,
     interval,
@@ -439,8 +481,10 @@ export function removePet(petId: string): void {
 }
 
 export function upsertPetCareTask(draft: Omit<PetCareTask, 'id' | 'createdAt'> & { id?: string; createdAt?: number }): PetCareTask {
+  if (!draft.title.trim() || !validPetDate(draft.dueDate)) throw new Error('Invalid pet care task');
   const saved: PetCareTask = {
     ...draft,
+    undoLogId: undefined,
     id: draft.id ?? uid(),
     title: draft.title.trim().slice(0, 120),
     createdAt: draft.createdAt ?? Date.now(),
@@ -459,6 +503,8 @@ export function createPetWithTasks(
   petDraft: Omit<PetProfile, 'id' | 'createdAt'>,
   taskDrafts: Omit<PetCareTask, 'id' | 'petId' | 'createdAt' | 'active'>[],
 ): PetProfile {
+  if (!petDraft.name.trim() || taskDrafts.some((d) => !d.title.trim() || !validPetDate(d.dueDate)))
+    throw new Error('Invalid pet care draft');
   const pet: PetProfile = {
     ...petDraft,
     id: uid(),
@@ -466,16 +512,14 @@ export function createPetWithTasks(
     createdAt: Date.now(),
   };
   const now = Date.now();
-  const tasks: PetCareTask[] = taskDrafts
-    .filter((d) => d.title.trim().length > 0)
-    .map((d, idx) => ({
-      ...d,
-      id: uid(),
-      petId: pet.id,
-      title: d.title.trim().slice(0, 120),
-      active: true,
-      createdAt: now + idx,
-    }));
+  const tasks: PetCareTask[] = taskDrafts.map((d, idx) => ({
+    ...d,
+    id: uid(),
+    petId: pet.id,
+    title: d.title.trim().slice(0, 120),
+    active: true,
+    createdAt: now + idx,
+  }));
   petsStore.set((cur) => ({
     ...cur,
     pets: [...cur.pets, pet],
@@ -491,52 +535,69 @@ export function removePetCareTask(taskId: string): void {
   }));
 }
 
-export function completePetCareTask(taskId: string, today = new Date(), memberId?: string): PetCareLog | null {
+export function completePetCareTask(taskId: string, today = new Date(), memberId?: string, expected?: PetCareTask): PetCareLog | null {
   const cur = petsStore.get();
-  const task = cur.tasks.find((x) => x.id === taskId);
-  if (!task) return null;
+  const task = scopedPets(cur, miniAppsStore.get().builtInMembers?.pets).tasks.find((x) => x.id === taskId);
+  if (
+    !task?.active ||
+    !validPetDate(task.dueDate) ||
+    (expected && expected !== task) ||
+    cur.logs.some((x) => x.taskId === taskId && x.date === dayKey(today))
+  )
+    return null;
   const pet = cur.pets.find((p) => p.id === task.petId);
+  if (!pet) return null;
   const nextDue = nextPetDueDate(task.interval, today);
   const log: PetCareLog = {
     id: uid(),
     taskId: task.id,
     petId: task.petId,
-    petName: pet?.name ?? '',
-    species: pet?.species ?? 'custom',
-    color: pet?.color ?? PET_SPECIES_COLOR.custom,
+    petName: pet.name,
+    species: pet.species,
+    color: pet.color,
     title: task.title,
     date: dayKey(startOfDay(today)),
     completedAt: Date.now(),
-    memberId: memberId ?? task.memberId ?? pet?.memberId,
+    memberId: memberId ?? task.memberId ?? pet.memberId,
     prevDueDate: task.dueDate,
     prevActive: task.active,
   };
   petsStore.set((state) => ({
     ...state,
-    tasks: state.tasks.map((x) => (x.id === taskId ? (nextDue ? { ...x, dueDate: nextDue, active: true } : { ...x, active: false }) : x)),
+    tasks: state.tasks.map((x) => (x.id === taskId ? { ...x, undoLogId: log.id, dueDate: nextDue ?? x.dueDate, active: !!nextDue } : x)),
     logs: [log, ...state.logs].slice(0, 150),
   }));
   return log;
 }
 
-export function undoPetCareLog(logId: string): void {
-  petsStore.set((cur) => {
-    const entry = cur.logs.find((l) => l.id === logId);
-    if (!entry) return cur;
-    return {
-      ...cur,
-      tasks: cur.tasks.map((task) =>
-        task.id === entry.taskId
-          ? {
-              ...task,
-              ...(entry.prevDueDate ? { dueDate: entry.prevDueDate } : {}),
-              ...(entry.prevActive !== undefined ? { active: entry.prevActive } : { active: true }),
-            }
-          : task,
-      ),
-      logs: cur.logs.filter((l) => l.id !== logId),
-    };
+export function canUndoPetCare(state: PetsState, log: PetCareLog) {
+  return (
+    !!log.prevDueDate &&
+    validPetDate(log.prevDueDate) &&
+    state.tasks.some((x) => x.id === log.taskId && x.petId === log.petId && x.undoLogId === log.id) &&
+    !state.logs.some((x) => x.taskId === log.taskId && x.id !== log.id && (x.date >= log.date || x.completedAt >= log.completedAt))
+  );
+}
+
+export function undoPetCareLog(logId: string): boolean {
+  const cur = petsStore.get();
+  const entry = scopedPets(cur, miniAppsStore.get().builtInMembers?.pets).logs.find((l) => l.id === logId);
+  if (!entry || !canUndoPetCare(cur, entry)) return false;
+  petsStore.set({
+    ...cur,
+    tasks: cur.tasks.map((task) =>
+      task.id === entry.taskId
+        ? {
+            ...task,
+            undoLogId: undefined,
+            ...(entry.prevDueDate ? { dueDate: entry.prevDueDate } : {}),
+            ...(entry.prevActive !== undefined ? { active: entry.prevActive } : { active: true }),
+          }
+        : task,
+    ),
+    logs: cur.logs.filter((l) => l.id !== logId),
   });
+  return true;
 }
 
 function normQuery(s: string): string {
@@ -548,29 +609,24 @@ function normQuery(s: string): string {
     .trim();
 }
 
-/** Finds the best matching active pet care task by a natural-language voice query (matching pet name + task title). */
+/** Never resolve a tie or ignore an unmatched pet name. */
 export function findPetCareTaskByQuery(state: PetsState, query: string): { task: PetCareTask; pet: PetProfile } | null {
   const q = normQuery(query);
   if (!q) return null;
-  const qTokens = q.split(' ').filter((w) => w.length >= 2);
+  const qTokens = q.split(' ');
   const petById = new Map(state.pets.map((p) => [p.id, p]));
-  let best: { task: PetCareTask; pet: PetProfile; score: number } | null = null;
+  let match: { task: PetCareTask; pet: PetProfile } | null = null;
   for (const task of state.tasks) {
     if (!task.active) continue;
     const pet = petById.get(task.petId);
     if (!pet) continue;
-    const full = normQuery(`${pet.name} ${task.title}`);
-    if (full === q || normQuery(task.title) === q) return { task, pet };
-    const fTokens = full.split(' ');
-    let score = 0;
-    for (const qt of qTokens) {
-      if (fTokens.some((ft) => ft === qt)) score += 3;
-      else if (fTokens.some((ft) => ft.startsWith(qt) || qt.startsWith(ft))) score += 2;
-      else if (full.includes(qt)) score += 1;
-    }
-    if (score > 0 && (!best || score > best.score)) best = { task, pet, score };
+    const title = normQuery(task.title).split(' ');
+    const words = [...normQuery(pet.name).split(' '), ...title];
+    if (!qTokens.every((token) => words.includes(token)) || !qTokens.some((token) => title.includes(token))) continue;
+    if (match) return null;
+    match = { task, pet };
   }
-  return best ? { task: best.task, pet: best.pet } : null;
+  return match;
 }
 
 export function prunePetsMember(memberId: string): void {
@@ -811,8 +867,14 @@ export function usePets() {
 
 /* ------------------------------------------------------------------ Calendar Integration */
 
-export function expandPetEvents(state: PetsState, settings: PetsSettings, range: DateRange): CalEvent[] {
+export function expandPetEvents(
+  raw: PetsState,
+  settings: PetsSettings,
+  range: DateRange,
+  allowed = miniAppsStore.get().builtInMembers?.pets,
+): CalEvent[] {
   if (!settings.showInCalendar) return [];
+  const state = scopedPets(raw, allowed);
   const startKey = dayKey(startOfDay(range.start));
   const endKey = dayKey(startOfDay(range.end));
   const calName = t('titles.pets');
@@ -821,16 +883,18 @@ export function expandPetEvents(state: PetsState, settings: PetsSettings, range:
   for (const task of state.tasks) {
     if (!task.active || task.dueDate < startKey || task.dueDate >= endKey) continue;
     const pet = petById.get(task.petId);
+    if (!pet) continue;
     const start = parsePetYmd(task.dueDate);
-    const memberId = task.memberId ?? pet?.memberId;
-    const label = pet ? `${pet.name}: ${task.title}` : task.title;
+    const memberId = task.memberId ?? pet.memberId;
+    const label = `${pet.name}: ${task.title}`;
     out.push({
       key: `pets:${task.id}:${task.dueDate}`,
+      petTaskId: task.id,
       title: `🐾 ${label}`,
       start,
       end: addDays(start, 1),
       allDay: true,
-      notes: task.notes ?? pet?.vetName,
+      notes: task.notes,
       calendarName: calName,
       sourceModuleId: 'pets',
       memberIds: memberId ? [memberId] : [],
@@ -841,11 +905,14 @@ export function expandPetEvents(state: PetsState, settings: PetsSettings, range:
 
 let cachedCalState: PetsState | undefined;
 let cachedCalSettings: PetsSettings | undefined;
+let cachedAllowed: readonly string[] | undefined;
 let cachedCalSnap: { state: PetsState; settings: PetsSettings } | undefined;
 function getCalendarSnapshot() {
   const state = petsStore.get();
   const settings = petsSettingsStore.get();
-  if (!cachedCalSnap || cachedCalState !== state || cachedCalSettings !== settings) {
+  const allowed = miniAppsStore.get().builtInMembers?.pets;
+  if (!cachedCalSnap || cachedCalState !== state || cachedCalSettings !== settings || cachedAllowed !== allowed) {
+    cachedAllowed = allowed;
     cachedCalState = state;
     cachedCalSettings = settings;
     cachedCalSnap = { state, settings };
@@ -858,9 +925,11 @@ registerCalendarProvider({
   subscribe: (fn) => {
     const u1 = petsStore.subscribe(fn);
     const u2 = petsSettingsStore.subscribe(fn);
+    const u3 = miniAppsStore.subscribe(fn);
     return () => {
       u1();
       u2();
+      u3();
     };
   },
   getSnapshot: getCalendarSnapshot,

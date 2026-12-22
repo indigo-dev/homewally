@@ -716,12 +716,7 @@ export function App() {
             )}
             {module === 'cleaning' && <CleaningModule onSettings={() => openSettings(settingsTabForModule('cleaning', miniApps))} />}
             {module === 'reminders' && <RemindersModule onSettings={() => openSettings(settingsTabForModule('reminders', miniApps))} />}
-            {module === 'pets' && (
-              <>
-                <ModuleHeader title={t('titles.pets')} onSettings={() => openSettings(settingsTabForModule('pets', miniApps))} />
-                <PetsModule />
-              </>
-            )}
+            {module === 'pets' && <PetsModule onSettings={() => openSettings(settingsTabForModule('pets', miniApps))} />}
             {module === 'health' && <HealthModule onSettings={() => openSettings(settingsTabForModule('health', miniApps))} />}
             {module === 'flatshare' && <FlatshareModule onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} />}
             {module === 'apps' && capabilities.appLauncher && (
