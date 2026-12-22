@@ -142,6 +142,7 @@ export function App() {
   const [wappStoreOpen, setWappStoreOpen] = useState(false);
   const storeBack = useRef<(() => boolean) | null>(null);
   const appsBack = useRef<(() => boolean) | null>(null);
+  const settingsBack = useRef<(() => boolean) | null>(null);
   const [wappStoreTarget, setWappStoreTarget] = useState<WappStoreTarget | undefined>(undefined);
   const wappStoreNonce = useRef(0);
   useOnboardingRequest(() => {
@@ -535,6 +536,7 @@ export function App() {
         else if (wappStoreOpen) {
           if (!storeBack.current?.()) setWappStoreOpen(false);
         } else if (settingsOpen) {
+          if (settingsBack.current?.()) return;
           setSettingsOpen(false);
           setReloadKey((n) => n + 1);
         } else if (dashEditing) setDashEditing(false);
@@ -833,6 +835,7 @@ export function App() {
       {settingsOpen && (
         <Suspense fallback={null}>
           <SettingsPanel
+            backRef={settingsBack}
             key={settingsView.revision}
             initialTab={settingsView.tab}
             wakeWordTest={{ quiet: quietNow, voiceBusy: voiceActive, error: wakeTestError, onSessionChange: setWakeTestId }}

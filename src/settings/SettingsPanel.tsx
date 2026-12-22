@@ -1,6 +1,8 @@
 import { publicDemo } from '../lib/publicDemo';
 import { pilotEnabled } from '../lib/familyPilot';
-import { Fragment, Suspense, useEffect, useMemo, useState } from 'react';
+import { Fragment, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useIsPhone } from '../lib/hooks';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Modal, useModalClose } from '../components/Modal';
 import type { CalendarSection } from './CalendarsTab';
@@ -18,6 +20,7 @@ import {
   isAnyModuleEnabled,
   isMiniAppSettingsTab,
   miniAppSettingsPluginOf,
+  toMiniAppModuleId,
   type BuiltInMiniAppSettingsId,
   type MiniAppSettingsTabId,
 } from '../modules/registry';
@@ -125,12 +128,14 @@ function resolveInitial(initialTab?: SettingsTab): { tab: PanelTab; calSection: 
 }
 
 export function SettingsPanel({
+  backRef,
   onClose,
   initialTab,
   wakeWordTest,
   onOpenExtSettings,
   onOpenWappStore,
 }: {
+  backRef?: RefObject<(() => boolean) | null>;
   onClose: () => void;
   initialTab?: SettingsTab;
   wakeWordTest: WakeWordTestControls;
@@ -140,7 +145,15 @@ export function SettingsPanel({
   const initial = resolveInitial(initialTab);
   const [tab, setTab] = useState<PanelTab>(hiddenInDemo(initial.tab) ? 'family' : initial.tab);
   const [calSection, setCalSection] = useState<CalendarSection>(initial.calSection);
-  const { settings } = useStore();
+  const { settings, members } = useStore();
+  const compact = useIsPhone(760);
+  const [overview, setOverview] = useState(() => compact && !initialTab && members.length > 0);
+  const [query, setQuery] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const [discard, setDiscard] = useState<(() => void) | null>(null);
+  const nav = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const showList = compact && overview && !dirty;
   const games = useGamesSettings();
   const miniApps = useMiniApps();
   const moduleOrder = usePersisted(moduleOrderStore);
@@ -161,7 +174,7 @@ export function SettingsPanel({
       .filter((m) => m.enabled && m.manifest.hasSettings)
       .map((m) => ({
         id: `miniapp:ext:${m.manifest.id}` as MiniAppSettingsTabId,
-        moduleId: `ext:${m.manifest.id}` as ModuleId,
+        moduleId: toMiniAppModuleId(m.manifest.id),
         icon: m.manifest.icon,
         iconName: externalWappIconName(m.manifest.id),
         label: pickLocalized(m.manifest.name, m.manifest.id, lang),
@@ -195,35 +208,85 @@ export function SettingsPanel({
     return preloadWhenIdle(rest, 80, 50);
   }, [initial.tab]);
 
-  // On narrow horizontal navbars, keep active tab scrolled into view without forcing layout during entrance
-  useEffect(() => {
-    if (window.innerWidth > 760) return;
-    const raf = requestAnimationFrame(() => {
-      document.querySelector('.settings-nav-item.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [tab]);
+  const guard = (action: () => void) => {
+    if (dirty) setDiscard(() => action);
+    else action();
+  };
+  const select = (id: PanelTab) => {
+    const open = () => {
+      if (id === 'calendars' && effectiveTab !== id) setCalSection('sources');
+      setTab(id);
+      setOverview(false);
+    };
+    if (id === effectiveTab) open();
+    else guard(open);
+  };
+  const back = () => {
+    if (compact && !showList) {
+      guard(() => setOverview(true));
+      return true;
+    }
+    if (dirty) {
+      guard(onClose);
+      return true;
+    }
+    return false;
+  };
+  useImperativeHandle(backRef, () => () => {
+    const nested = nav.current?.closest('dialog')?.querySelector('dialog[open]');
+    if (nested) {
+      nested.dispatchEvent(new Event('cancel', { cancelable: true }));
+      return true;
+    }
+    return back();
+  });
+  const previousList = useRef(showList);
+  useLayoutEffect(() => {
+    if (showList && !previousList.current) {
+      const target =
+        nav.current?.querySelector<HTMLElement>('[aria-current="true"],[aria-current="page"]') ?? nav.current?.querySelector('input');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest' });
+    } else if (!showList && compact) heading.current?.focus({ preventScroll: true });
+    previousList.current = showList;
+  }, [showList, compact, effectiveTab]);
+  const needle = query.trim().toLocaleLowerCase();
+  const matches = (label: string, note: string) => `${label} ${note}`.toLocaleLowerCase().includes(needle);
+  const matchesCore = (id: CorePanelTab) => !hiddenInDemo(id) && matches(t(`settings.tabs.${id}`), t(`settings.notes.${id}`));
+  const filteredPlugins = wappPlugins.filter((p) => matches(p.label, p.note));
+  const showAndroid = androidPlugin && matches(androidPlugin.label, androidPlugin.note);
+  const groups = GROUPS.map((g) => ({ ...g, tabs: g.tabs.filter((x) => matchesCore(x.id) || (x.id === 'device' && showAndroid)) })).filter(
+    (g) => g.tabs.length,
+  );
 
   return (
-    <Modal onClose={onClose} label={t('settings.title')}>
+    <Modal onClose={onClose} onBack={back} dismissible={!dirty} label={t('settings.title')}>
       <div className="modal settings">
-        <nav className="settings-nav" aria-label={t('app.sections')}>
-          <h2>{t('settings.title')}</h2>
-          {GROUPS.map((g, gi) => (
+        <nav ref={nav} hidden={compact && !showList} className="settings-nav" aria-label={t('app.sections')}>
+          <div className="settings-index-head">
+            <h2>{t('settings.title')}</h2>
+            {compact && <SettingsDoneButton onClose={onClose} />}
+          </div>
+          <input
+            className="settings-search"
+            type="search"
+            placeholder={t('settings.searchSections')}
+            aria-label={t('settings.searchSections')}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {!groups.length && !filteredPlugins.length && !matchesCore('about') && <p role="status">{t('settings.noSections')}</p>}
+          {groups.map((g, gi) => (
             <Fragment key={g.id}>
               <div className={`settings-nav-group ${gi === 0 ? 'first' : ''}`}>{t(`settings.groups.${g.id}`)}</div>
-              {g.tabs
-                .filter((x) => !hiddenInDemo(x.id))
-                .map((x) => (
-                  <Fragment key={x.id}>
+              {g.tabs.map((x) => (
+                <Fragment key={x.id}>
+                  {matchesCore(x.id) && (
                     <button
                       className={`settings-nav-item ${effectiveTab === x.id ? 'active' : ''}`}
                       data-tab={x.id}
                       onPointerEnter={() => void TAB_LOADERS[x.id].preload()}
-                      onClick={() => {
-                        if (x.id === 'calendars' && effectiveTab !== 'calendars') setCalSection('sources');
-                        setTab(x.id);
-                      }}
+                      onClick={() => select(x.id)}
                       aria-current={effectiveTab === x.id}
                     >
                       <span className="settings-nav-icon" aria-hidden>
@@ -231,34 +294,35 @@ export function SettingsPanel({
                       </span>
                       <span className="settings-nav-label">{t(`settings.tabs.${x.id}`)}</span>
                     </button>
-                    {x.id === 'device' && androidPlugin && (
-                      <button
-                        className={`settings-nav-item ${effectiveTab === androidPlugin.id ? 'active' : ''}`}
-                        data-tab={androidPlugin.id}
-                        onPointerEnter={() => void MiniAppSettingsTab.preload()}
-                        onClick={() => setTab(androidPlugin.id)}
-                        aria-current={effectiveTab === androidPlugin.id}
-                      >
-                        <span className="settings-nav-icon" aria-hidden>
-                          <GlyphIcon glyph={androidPlugin.icon} name={androidPlugin.iconName} />
-                        </span>
-                        <span className="settings-nav-label">{androidPlugin.label}</span>
-                      </button>
-                    )}
-                  </Fragment>
-                ))}
+                  )}
+                  {x.id === 'device' && androidPlugin && showAndroid && (
+                    <button
+                      className={`settings-nav-item ${effectiveTab === androidPlugin.id ? 'active' : ''}`}
+                      data-tab={androidPlugin.id}
+                      onPointerEnter={() => void MiniAppSettingsTab.preload()}
+                      onClick={() => select(androidPlugin.id)}
+                      aria-current={effectiveTab === androidPlugin.id}
+                    >
+                      <span className="settings-nav-icon" aria-hidden>
+                        <GlyphIcon glyph={androidPlugin.icon} name={androidPlugin.iconName} />
+                      </span>
+                      <span className="settings-nav-label">{androidPlugin.label}</span>
+                    </button>
+                  )}
+                </Fragment>
+              ))}
             </Fragment>
           ))}
-          {wappPlugins.length > 0 && (
+          {filteredPlugins.length > 0 && (
             <>
               <div className="settings-nav-group">{t('settings.groups.miniApps')}</div>
-              {wappPlugins.map((p) => (
+              {filteredPlugins.map((p) => (
                 <button
                   key={p.id}
                   className={`settings-nav-item ${tab === p.id ? 'active' : ''}`}
                   data-tab={p.id}
                   onPointerEnter={() => void MiniAppSettingsTab.preload()}
-                  onClick={() => setTab(p.id)}
+                  onClick={() => select(p.id)}
                   aria-current={tab === p.id}
                 >
                   <span className="settings-nav-icon" aria-hidden>
@@ -269,69 +333,100 @@ export function SettingsPanel({
               ))}
             </>
           )}
-          <button
-            type="button"
-            className={`settings-brand ${effectiveTab === 'about' ? 'active' : ''}`}
-            data-tab="about"
-            aria-current={effectiveTab === 'about' ? 'page' : undefined}
-            onPointerEnter={() => void TAB_LOADERS.about.preload()}
-            onClick={() => setTab('about')}
-          >
-            <strong>{t('app.title')}</strong>
-            <span className="settings-brand-tagline">{t('app.tagline')}</span>
-            <small>{t('app.slogan')}</small>
-            <span className="settings-brand-cta">
-              <span>{t('settings.tabs.about')}</span>
-              <span aria-hidden>›</span>
-            </span>
-          </button>
+          {matchesCore('about') && (
+            <button
+              type="button"
+              className={`settings-brand ${effectiveTab === 'about' ? 'active' : ''}`}
+              data-tab="about"
+              aria-current={effectiveTab === 'about' ? 'page' : undefined}
+              onPointerEnter={() => void TAB_LOADERS.about.preload()}
+              onClick={() => select('about')}
+            >
+              <strong>{t('app.title')}</strong>
+              <span className="settings-brand-tagline">{t('app.tagline')}</span>
+              <small>{t('app.slogan')}</small>
+              <span className="settings-brand-cta">
+                <span>{t('settings.tabs.about')}</span>
+                <span aria-hidden>›</span>
+              </span>
+            </button>
+          )}
         </nav>
-        <div className="settings-main">
+        <div className="settings-main" hidden={showList}>
           <div className="settings-head">
+            {compact && (
+              <button className="icon-btn" aria-label={t('common.back')} onClick={back}>
+                ‹
+              </button>
+            )}
             <div className="settings-title">
-              <h3>{info.label}</h3>
+              <h3 ref={heading} tabIndex={-1}>
+                {info.label}
+              </h3>
               <span className="muted">{info.note}</span>
             </div>
-            <SettingsDoneButton onClose={onClose} />
+            {dirty ? (
+              <button className="btn primary" onClick={() => guard(onClose)}>
+                {t('common.done')}
+              </button>
+            ) : (
+              <SettingsDoneButton onClose={onClose} />
+            )}
           </div>
-          <ErrorBoundary label={info.label} resetKey={effectiveTab} retrySec={0}>
-            <Suspense fallback={null}>
-              <div className="settings-body">
-                {effectiveTab === 'family' && (
-                  <FamilyTab
-                    onGoCalendars={() => {
-                      setCalSection('sources');
-                      setTab('calendars');
+          {!showList && (
+            <ErrorBoundary label={info.label} resetKey={effectiveTab} retrySec={0}>
+              <Suspense fallback={null}>
+                <div className="settings-body" key={effectiveTab}>
+                  {effectiveTab === 'family' && (
+                    <FamilyTab
+                      onGoCalendars={() => {
+                        setCalSection('sources');
+                        setTab('calendars');
+                      }}
+                    />
+                  )}
+                  {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
+                  {effectiveTab === 'miniApps' && (
+                    <MiniAppsTab
+                      onBrowse={() => onOpenWappStore()}
+                      onOpenPermissions={(wappId) => onOpenWappStore({ id: wappId, openPermissions: true })}
+                    />
+                  )}
+                  {effectiveTab === 'templates' && <TemplatesTab />}
+                  {effectiveTab === 'design' && <DesignTab />}
+                  {effectiveTab === 'sounds' && <SoundsTab />}
+                  {effectiveTab === 'voice' && <VoiceTab wakeWordTest={wakeWordTest} guard={guard} onDirty={setDirty} />}
+                  {effectiveTab === 'device' && <DeviceTab />}
+                  {effectiveTab === 'sync' && pilotEnabled && <FamilyConnection />}
+                  {effectiveTab === 'backup' && <BackupTab />}
+                  {effectiveTab === 'about' && <AboutTab />}
+                  {activePlugin && isMiniAppSettingsTab(effectiveTab) && (
+                    <MiniAppSettingsTab
+                      pluginId={miniAppSettingsPluginOf(effectiveTab)}
+                      onOpenExtSettings={onOpenExtSettings}
+                      onOpenWappPermissions={(wappId) => onOpenWappStore({ id: wappId, openPermissions: true })}
+                      onOpenVoiceSettings={() => setTab('voice')}
+                      onOpenSoundsSettings={() => setTab('sounds')}
+                    />
+                  )}
+                </div>
+                {discard && (
+                  <ConfirmDialog
+                    title={t('settings.discardKey')}
+                    confirmLabel={t('settings.discardChanges')}
+                    onClose={() => setDiscard(null)}
+                    onConfirm={() => {
+                      setDiscard(null);
+                      setDirty(false);
+                      discard();
                     }}
-                  />
+                  >
+                    {t('settings.keyPending')}
+                  </ConfirmDialog>
                 )}
-                {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
-                {effectiveTab === 'miniApps' && (
-                  <MiniAppsTab
-                    onBrowse={() => onOpenWappStore()}
-                    onOpenPermissions={(wappId) => onOpenWappStore({ id: wappId, openPermissions: true })}
-                  />
-                )}
-                {effectiveTab === 'templates' && <TemplatesTab />}
-                {effectiveTab === 'design' && <DesignTab />}
-                {effectiveTab === 'sounds' && <SoundsTab />}
-                {effectiveTab === 'voice' && <VoiceTab wakeWordTest={wakeWordTest} />}
-                {effectiveTab === 'device' && <DeviceTab />}
-                {effectiveTab === 'sync' && pilotEnabled && <FamilyConnection />}
-                {effectiveTab === 'backup' && <BackupTab />}
-                {effectiveTab === 'about' && <AboutTab />}
-                {activePlugin && isMiniAppSettingsTab(effectiveTab) && (
-                  <MiniAppSettingsTab
-                    pluginId={miniAppSettingsPluginOf(effectiveTab)}
-                    onOpenExtSettings={onOpenExtSettings}
-                    onOpenWappPermissions={(wappId) => onOpenWappStore({ id: wappId, openPermissions: true })}
-                    onOpenVoiceSettings={() => setTab('voice')}
-                    onOpenSoundsSettings={() => setTab('sounds')}
-                  />
-                )}
-              </div>
-            </Suspense>
-          </ErrorBoundary>
+              </Suspense>
+            </ErrorBoundary>
+          )}
         </div>
       </div>
     </Modal>

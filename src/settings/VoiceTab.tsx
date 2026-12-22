@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Group, OptionGroup, Row, Switch } from './controls';
 import { liveVoices, activeApiKey, updateVoiceSettings, useVoiceSettings, type VoiceProviderId } from '../voice/settings';
 import { listVoices, speak, stopSpeaking, type SpeechVoice } from '../native/speech';
@@ -447,11 +447,20 @@ export const VOICE_PROVIDER_LINKS: Record<VoiceProviderId, { consoleUrl: string;
   },
 };
 
-export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls }) {
+export function VoiceTab({
+  wakeWordTest,
+  guard,
+  onDirty,
+}: {
+  wakeWordTest: WakeWordTestControls;
+  guard: (action: () => void) => void;
+  onDirty: (dirty: boolean) => void;
+}) {
   const voice = useVoiceSettings();
   const [showCommands, setShowCommands] = useState(false);
   const [key, setKey] = useState(() => activeApiKey(voice));
   const [test, setTest] = useState<Test | null>(null);
+  const revision = useRef(0);
   const provider = voice.provider;
   const [voices, setVoices] = useState<SpeechVoice[]>([]);
   const [isAssistant, setIsAssistant] = useState<boolean | null>(null);
@@ -487,15 +496,20 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
 
   const switchProvider = (next: VoiceProviderId) => {
     if (next === provider) return;
-    updateVoiceSettings({ provider: next });
-    setKey(next === 'openai' ? voice.openaiApiKey : voice.apiKey);
-    setTest(null);
+    guard(() => {
+      revision.current++;
+      updateVoiceSettings({ provider: next });
+      setKey(next === 'openai' ? voice.openaiApiKey : voice.apiKey);
+      setTest(null);
+    });
   };
 
   const save = async () => {
+    const request = ++revision.current;
     const apiKey = key.trim();
     setKey(apiKey);
     updateVoiceSettings(provider === 'openai' ? { openaiApiKey: apiKey } : { apiKey });
+    onDirty(false);
     if (!apiKey) return setTest(null);
     setTest({ busy: true });
     try {
@@ -504,9 +518,10 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
         provider === 'openai'
           ? await fetch('https://api.openai.com/v1/models/' + model, { headers: { Authorization: 'Bearer ' + apiKey } })
           : await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model, { headers: { 'x-goog-api-key': apiKey } });
-      setTest({ busy: false, ok: res.ok, text: res.ok ? t('settings.voice.connected') : t('settings.voice.testFailed') });
+      if (request === revision.current)
+        setTest({ busy: false, ok: res.ok, text: res.ok ? t('settings.voice.connected') : t('settings.voice.testFailed') });
     } catch {
-      setTest({ busy: false, ok: false, text: t('settings.voice.testFailed') });
+      if (request === revision.current) setTest({ busy: false, ok: false, text: t('settings.voice.testFailed') });
     }
   };
 
@@ -520,7 +535,18 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
       <Group>
         <div className="set-card">
           <Row label={t('settings.voice.enable')} hint={t('settings.voice.enableHint')}>
-            <Switch checked={voice.enabled} onChange={(enabled) => updateVoiceSettings({ enabled })} label={t('settings.voice.enable')} />
+            <Switch
+              checked={voice.enabled}
+              onChange={(enabled) =>
+                guard(() => {
+                  revision.current++;
+                  setTest(null);
+                  setKey(activeApiKey(voice));
+                  updateVoiceSettings({ enabled });
+                })
+              }
+              label={t('settings.voice.enable')}
+            />
           </Row>
         </div>
       </Group>
@@ -550,7 +576,12 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
                 value={key}
                 placeholder={provider === 'openai' ? 'sk-…' : 'AIza…'}
                 aria-label={keyLabel}
-                onChange={(e) => setKey(e.target.value)}
+                onChange={(e) => {
+                  revision.current++;
+                  setTest(null);
+                  setKey(e.target.value);
+                  onDirty(e.target.value !== activeApiKey(voice));
+                }}
                 autoComplete="off"
                 autoCapitalize="off"
                 autoCorrect="off"
@@ -560,6 +591,7 @@ export function VoiceTab({ wakeWordTest }: { wakeWordTest: WakeWordTestControls 
                 {test?.busy ? t('common.checking') : t('settings.calendars.saveTest')}
               </button>
             </div>
+            {key !== activeApiKey(voice) && <small role="status">{t('settings.keyPending')}</small>}
             {test && !test.busy && <p className={test.ok ? 'success' : 'error'}>{test.text}</p>}
             <p className="help">
               {provider === 'openai' ? t('settings.voice.openaiKeyHelp1') : t('settings.voice.keyHelp1')}{' '}

@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { newMember } from '../lib/config';
 import { loadDemo } from '../lib/demoData';
 import { Avatar } from '../components/Avatar';
+import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AvatarPicker, MemberColorPicker } from '../components/MemberAppearancePicker';
 import { t } from '../i18n';
@@ -30,15 +31,16 @@ export function FamilyTab({ onGoCalendars }: { onGoCalendars: () => void }) {
   return (
     <div className="family">
       <aside className="member-list">
-        {members.map((m) => (
-          <button key={m.id} className={`member-row ${m.id === selected ? 'active' : ''}`} onClick={() => setSelected(m.id)}>
-            <Avatar member={m} size={36} ring={false} />
-            <span className="member-row-text">
-              {m.name}
-              <small className="muted">{subtitle(m)}</small>
-            </span>
-          </button>
-        ))}
+        {members.length > 0 && (
+          <PersonPicker
+            mode="single"
+            label={t('settings.tabs.family')}
+            members={members}
+            value={selected}
+            onChange={setSelected}
+            titleFor={subtitle}
+          />
+        )}
         <button className="btn" onClick={add}>
           {t('settings.family.addPerson')}
         </button>
@@ -55,6 +57,7 @@ export function FamilyTab({ onGoCalendars }: { onGoCalendars: () => void }) {
         )}
       </aside>
       <section className="member-edit">
+        {current && <p className="muted">{subtitle(current)}</p>}
         {current ? (
           <MemberEditor key={current.id} member={current} onGoCalendars={onGoCalendars} onDeleted={() => setSelected(null)} />
         ) : (

@@ -2138,6 +2138,13 @@ export const en: Messages = {
   },
   settings: {
     title: 'Settings',
+    searchSections: 'Search sections',
+    noSections: 'No matching sections.',
+    keyPending: 'The changed key has not been saved yet.',
+    discardKey: 'Discard changes to the key?',
+    discardChanges: 'Discard',
+    demoFailed: 'Demo data could not be fully updated. Please check the displayed data.',
+    resetFailed: 'The app could not be fully reset.',
     groups: {
       content: 'Content',
       experience: 'Look & Sound',
@@ -2350,7 +2357,7 @@ export const en: Messages = {
     },
     backup: {
       intro:
-        'All data on this device (people, calendars, local events, birthdays, timetables, settings, sounds & reminders, power saving, to-dos, shopping list, weather places, overview, photo frame settings, games & records, pets, health, Wapps & their data, and module order) is stored locally. Export and import let you back it up or move it to another device. Local photos, .wapp packages and API keys stay on this device.',
+        'Back up people, calendars, settings and Wapp data to a file or transfer them to another device. Local photos, .wapp packages and API keys are not included.',
       warn: 'The file contains the secret subscription links of your calendars. Anyone who has it can read the events – please don’t share it.',
       export: 'Export (.json)',
       import: 'Import …',

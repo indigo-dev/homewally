@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { OverlayToast } from '../components/OverlayToast';
 import { useStore } from '../store';
 import { applyBackup, exportBackup, readBackupFile, type BackupPayload } from '../lib/backup';
 import { hasDemoData, loadDemo, removeDemo, resetApp, useDemoSummary, type DemoSummary } from '../lib/demoData';
@@ -19,6 +20,8 @@ function demoParts(s: DemoSummary): string[] {
 export function BackupTab() {
   const { config, replaceConfig } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
+  const attach = useCallback((node: HTMLDivElement | null) => setDialog(node?.closest('dialog') ?? null), []);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [ask, setAsk] = useState<'demo' | 'reset' | null>(null);
   const [pendingImport, setPendingImport] = useState<{ backup: BackupPayload; message: string } | null>(null);
@@ -26,6 +29,11 @@ export function BackupTab() {
   const [exporting, setExporting] = useState(false);
   const demo = useDemoSummary();
   const parts = demoParts(demo);
+  useEffect(() => {
+    if (!msg?.ok) return;
+    const timer = window.setTimeout(() => setMsg(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [msg]);
 
   const onImport = async (f: File | undefined) => {
     if (!f) return;
@@ -45,9 +53,13 @@ export function BackupTab() {
 
   const confirmImport = () => {
     if (!pendingImport) return;
-    applyBackup(pendingImport.backup, replaceConfig);
+    try {
+      applyBackup(pendingImport.backup, replaceConfig);
+      setMsg({ ok: true, text: t('settings.backup.imported') });
+    } catch {
+      setMsg({ ok: false, text: t('settings.backup.importFailed') });
+    }
     setPendingImport(null);
-    setMsg({ ok: true, text: t('settings.backup.imported') });
   };
 
   const onRemoveDemo = async () => {
@@ -55,6 +67,8 @@ export function BackupTab() {
     try {
       await removeDemo();
       setMsg({ ok: true, text: t('settings.backup.demoRemoved') });
+    } catch {
+      setMsg({ ok: false, text: t('settings.demoFailed') });
     } finally {
       setBusy(false);
       setAsk(null);
@@ -69,12 +83,12 @@ export function BackupTab() {
     } catch {
       setBusy(false);
       setAsk(null);
-      setMsg({ ok: false, text: t('familyPilot.error') });
+      setMsg({ ok: false, text: t('settings.resetFailed') });
     }
   };
 
   return (
-    <div className="form narrow">
+    <div className="form narrow" ref={attach}>
       <p>{t('settings.backup.intro')}</p>
       <p className="warn">{t('settings.backup.warn')}</p>
       <p className="muted">
@@ -105,46 +119,60 @@ export function BackupTab() {
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => onImport(e.target.files?.[0])} />
       </div>
       {msg && (
-        <p role="status" className={msg.ok ? 'success' : 'error'}>
+        <OverlayToast portalTarget={dialog} tone={msg.ok ? 'ok' : 'danger'} onClose={() => setMsg(null)}>
           {msg.text}
-        </p>
+        </OverlayToast>
       )}
 
-      <Group title={t('settings.backup.demoTitle')} note={t('settings.backup.demoNote')}>
-        {hasDemoData(demo) ? (
-          <ul className="demo-parts">
-            {parts.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">{t('settings.backup.demoNone')}</p>
-        )}
-        <div className="row-actions">
-          <button className="btn danger" disabled={!hasDemoData(demo)} onClick={() => setAsk('demo')}>
-            {t('settings.backup.demoRemove')}
-          </button>
-          {demo.members === 0 && (
-            <button
-              className="btn ghost"
-              onClick={() => {
-                loadDemo();
-                setMsg({ ok: true, text: t('settings.backup.demoLoaded') });
-              }}
-            >
-              {t('settings.backup.demoLoad')}
-            </button>
+      <details className="settings-data">
+        <summary>{t('settings.backup.demoTitle')}</summary>
+        <Group note={t('settings.backup.demoNote')}>
+          {hasDemoData(demo) ? (
+            <ul className="demo-parts">
+              {parts.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">{t('settings.backup.demoNone')}</p>
           )}
-        </div>
-      </Group>
+          <div className="row-actions">
+            <button className="btn danger" disabled={busy || !hasDemoData(demo)} onClick={() => setAsk('demo')}>
+              {t('settings.backup.demoRemove')}
+            </button>
+            {demo.members === 0 && (
+              <button
+                className="btn ghost"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await loadDemo().photos;
+                    setMsg({ ok: true, text: t('settings.backup.demoLoaded') });
+                  } catch {
+                    setMsg({ ok: false, text: t('settings.demoFailed') });
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {t('settings.backup.demoLoad')}
+              </button>
+            )}
+          </div>
+        </Group>
+      </details>
 
-      <Group title={t('settings.backup.resetTitle')} note={t('settings.backup.resetNote')}>
-        <div className="row-actions">
-          <button className="btn danger" onClick={() => setAsk('reset')}>
-            {t('settings.backup.resetAll')}
-          </button>
-        </div>
-      </Group>
+      <details className="settings-data">
+        <summary>{t('settings.backup.resetTitle')}</summary>
+        <Group note={t('settings.backup.resetNote')}>
+          <div className="row-actions">
+            <button className="btn danger" disabled={busy} onClick={() => setAsk('reset')}>
+              {t('settings.backup.resetAll')}
+            </button>
+          </div>
+        </Group>
+      </details>
 
       {pendingImport && (
         <ConfirmDialog

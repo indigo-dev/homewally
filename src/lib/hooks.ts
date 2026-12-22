@@ -75,19 +75,21 @@ export function useSessionTab<T extends string>(
   return [effective, setTab];
 }
 
-/** True on smartphone-sized viewports (matches `@media (max-width: 640px)`). */
-export function useIsPhone(): boolean {
+/** True on smartphone-sized viewports (640 CSS pixels by default). */
+export function useIsPhone(maxWidth = 640): boolean {
   const [phone, setPhone] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 640px)').matches : false,
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(`(max-width: ${maxWidth}px)`).matches
+      : false,
   );
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 640px)');
+    const mq = window.matchMedia(`(max-width: ${maxWidth}px)`);
     const sync = () => setPhone(mq.matches);
     sync();
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
-  }, []);
+  }, [maxWidth]);
   return phone;
 }
 

@@ -2155,6 +2155,13 @@ export const de = {
   },
   settings: {
     title: 'Einstellungen',
+    searchSections: 'Bereich suchen',
+    noSections: 'Kein passender Bereich gefunden.',
+    keyPending: 'Der geänderte Schlüssel ist noch nicht gespeichert.',
+    discardKey: 'Änderung am Schlüssel verwerfen?',
+    discardChanges: 'Verwerfen',
+    demoFailed: 'Die Demodaten konnten nicht vollständig geändert werden. Bitte prüfe die angezeigten Daten.',
+    resetFailed: 'Die App konnte nicht vollständig zurückgesetzt werden.',
     groups: {
       content: 'Inhalte',
       experience: 'Aussehen & Klang',
@@ -2369,7 +2376,7 @@ export const de = {
     },
     backup: {
       intro:
-        'Alle Daten dieses Geräts (Personen, Kalender, lokale Termine, Geburtstage, Stundenpläne, Einstellungen, Töne & Erinnerungen, Energiesparen, To-dos, Einkaufsliste, Wetter-Orte, Übersicht, Fotorahmen-Einstellungen, Spielecke & Rekorde, Haustiere, Gesundheit, Wapps & deren Daten sowie Modul-Reihenfolge) werden nur lokal gespeichert. Mit Export/Import kannst du sie sichern oder auf ein anderes Gerät übertragen. Lokale Fotos, .wapp-Pakete und API-Keys bleiben auf diesem Gerät.',
+        'Sichere Personen, Kalender, Einstellungen und Wapp-Daten in einer Datei oder übertrage sie auf ein anderes Gerät. Lokale Fotos, .wapp-Pakete und API-Schlüssel sind nicht enthalten.',
       warn: 'Die Datei enthält die geheimen Abo-Links deiner Kalender. Wer sie hat, kann die Termine lesen – bitte nicht weitergeben.',
       export: 'Exportieren (.json)',
       import: 'Importieren …',

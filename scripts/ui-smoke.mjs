@@ -812,12 +812,35 @@ async function main() {
           const bg = getComputedStyle(modal).backgroundColor;
           const alphaMatch = bg.match(/rgba\\([^,]+,[^,]+,[^,]+,\\s*([0-9.]+)\\)/);
           const alpha = alphaMatch ? Number(alphaMatch[1]) : 1;
-          const overflow = document.documentElement.scrollWidth - window.innerWidth;
+          let overflow = document.documentElement.scrollWidth - window.innerWidth;
           const smallNav = [];
+          if (modal.querySelector('.settings-nav').hidden) {
+            modal.querySelector('.settings-head .icon-btn').click();
+            await new Promise(requestAnimationFrame);
+          }
           for (const el of modal.querySelectorAll('.settings-nav-item, .settings-brand')) {
             const r = el.getBoundingClientRect();
             if (r.width === 0 || r.height === 0) continue;
             if (el.offsetWidth < 44 || el.offsetHeight < 44) smallNav.push({ text: (el.textContent || '').trim().slice(0, 24), w: el.offsetWidth, h: el.offsetHeight });
+          }
+          modal.querySelector('[data-tab="family"]').click();
+          for (let i = 0; i < 20 && !modal.querySelector('.member-edit'); i++) {
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          const body = modal.querySelector('.settings-body');
+          if (!body?.querySelector('.member-edit')) return { opened: false, reason: 'family-settings-missing' };
+          overflow = Math.max(overflow, body.scrollWidth - body.clientWidth);
+          body.scrollTop = body.scrollHeight;
+          if (modal.querySelector('.settings-nav').hidden) {
+            modal.querySelector('.settings-head .icon-btn').click();
+            await new Promise(requestAnimationFrame);
+          }
+          modal.querySelector('[data-tab="backup"]').click();
+          for (let i = 0; i < 20 && !modal.querySelector('.settings-data'); i++) {
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          if (!modal.querySelector('.settings-data') || modal.querySelector('.settings-body').scrollTop !== 0) {
+            return { opened: false, reason: 'backup-not-at-start' };
           }
           const done = modal.querySelector('.settings-head .btn.primary');
           done?.click();

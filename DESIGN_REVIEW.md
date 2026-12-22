@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 27 · Einstellungen** · [Wapps Store](#26--wapps-store) · Standby läuft laut Nutzer, vertiefte Nachprüfung separat · Lokal auf `main` · Basis `064dffa` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Alle 28 Einzelbereiche umgesetzt** · [Nachprüfung Einstellungen](#nachprüfung-einstellungen) · Als Nächstes: bereichsübergreifende Konsistenz und Geräteabnahme · Lokal auf `main` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 27 von 28 Bereichen umgesetzt, davon 25 im Browser nachgeprüft, Standby teilweise geprüft und Android simuliert. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 28 von 28 Bereichen umgesetzt, davon 26 im Browser nachgeprüft, Standby teilweise geprüft und Android simuliert. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -64,9 +64,11 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 - [x] **23 · [Spiele](#23--spiele).** Variante A und SP1–SP7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-spiele).
 - [x] **24 · Standby.** A umgesetzt, vertiefte Nachprüfung separat.
 - [x] **25 · Android.** A umgesetzt, Geräteabnahme separat.
+- [x] **26 · [Wapps Store](#26--wapps-store).** A und WS1–WS5 mit Installationsanzeige umgesetzt.
+- [x] **27 · [Einstellungen](#nachprüfung-einstellungen).** A und ES1–ES6 umgesetzt und im Browser nachgeprüft.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
-- [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
+- [ ] **Konsistenzprüfung.** Gemeinsame Navigation, Rückwege, Dialoge und Widgets über Bereichsgrenzen hinweg vergleichen. Offene Nachprüfungen der einzelnen Reviews einschließlich Standby berücksichtigen.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
 
 ### Voranalyse der letzten acht Bereiche
@@ -150,7 +152,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 24 | [Standby](#24--standby) | Atmosphäre, Vollbild und Rückkehr | A umgesetzt · Teilprüfung |
 | 25 | [Android](#25--android) | Launcher und Gerätebedienung | A umgesetzt · lokal simuliert |
 | 26 | [Wapps Store](#26--wapps-store) | Entdecken, Ausprobieren und Verwalten | A umgesetzt · nachgeprüft |
-| 27 | Einstellungen | Verständlichkeit und schrittweise Freigabe von Optionen | Offen |
+| 27 | [Einstellungen](#27--einstellungen) | Verständlichkeit und schrittweise Freigabe von Optionen | A umgesetzt · [nachgeprüft](#nachprüfung-einstellungen) |
 
 Nach Phase 1 prüfen wir gemeinsam, welche wiederkehrenden Befunde den Rahmen betreffen. Am Ende wiederholen wir die wichtigsten Wapp-Wechsel und vergleichen die freigegebenen Ansichten mit denselben Daten.
 
@@ -1516,3 +1518,30 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **WS5:** Entfernen je Typ erklären. Eingebaute Wapps werden deaktiviert, bei Paketen entfernt `uninstallBundledWapp` auch den Widget-Zustand. Keine pauschale Wiederherstellungszusage. Pflicht-Wapps schützen.
 
 **Nachprüfung · A und WS1–WS5 umgesetzt.** [Tablet](docs/design/store/after1280.png) · [Mobil](docs/design/store/after390.png) · [Installation](docs/design/store/progress.png). Im lokalen Testprofil „Medikamente“ aus „Nicht installiert“ gewählt. Während der Installation war die Taste gesperrt, anschließend erschien „Wapp öffnen“. Die Animation zeigt Aktivität, keinen gemessenen Download. Bei reduzierter Bewegung entfällt die Mindestdauer von 850 ms. „Timer“ blieb beim Tabwechsel erhalten. Paketfehler und erneute Rechtevergabe nicht im Browser simuliert.
+
+## 27 · Einstellungen
+
+**Ist-Zustand.** Lokales Chrome, Wally hell, DE, drei fiktive Personen, externe Anfragen blockiert. Sieben Bereiche in drei Formaten geprüft, nicht sämtliche Wapp-Plugins. [Tablet](docs/design/settings/ist1280.png) · [Smartphone](docs/design/settings/ist390.png) · [Querformat](docs/design/settings/ist740.png). Orientierung 2/5, Raumnutzung 2/5, Bedienung 2/5, visuelle Konsistenz 4/5. Die Gruppierung am Tablet hilft, mobil verschwinden die Überschriften. Bei 390 × 844 passen zwei der 17 Ziele vollständig in die 348 px breite Leiste (Inhalt 2470 px).
+
+**Befunde.** Der Familieninhalt ist mobil 537 statt 348 px breit, am Tablet 918 statt 842 px. Nach Scrollen ans Ende von Design starten [Töne](docs/design/settings/sounds.png) und [Sicherung](docs/design/settings/backup.png) mobil jeweils 371 px unterhalb des Anfangs, quer 344 px. Damit verschwinden Hauptschalter und wichtige Hinweise. In Töne bzw. Gerät unterschreiten fünf bzw. vier sichtbare Button-Rechtecke 44 px in mindestens einer Richtung.
+
+**Statische Entwürfe.** [A · Übersicht mobil](docs/design/settings/A.png) und [Tablet mit Seitenleiste](docs/design/settings/tabletA.png): Bereiche über Gruppen und Suche finden. [B · Direkteinstieg mit Auswahl im Titel](docs/design/settings/B.png): ein Schritt weniger zur Familie, andere Ziele bleiben versteckt. Kompakter Personeneditor für beide Varianten, keine Entfernung vorhandener Funktionen.
+
+| Empfehlung | Funktionsrisiko und Gegenmaßnahme |
+| --- | --- |
+| ES1 · A | **Mittel.** Übersicht nur beim allgemeinen Einstieg auf kleinen Geräten. Wapp-Zahnrad, Kalender-Unterseiten und Ersteinrichtung direkt öffnen. Nur verfügbare Bereiche und ihre Beschreibungen durchsuchen, keine Nutzerdaten. Externe Module nach tatsächlicher `miniapp:`-ID statt `ext:` sortieren. |
+| ES2 · Orientierung | **Hoch.** Neue Bereiche oben beginnen, beim Rückweg Fokus, Suchbegriff und Position der Übersicht wiederherstellen. „Fertig“ schließt; Zurück nimmt zuerst die aktuelle Ebene zurück. Keine zusätzlichen Dialogstapel. |
+| ES3 · Familie | **Hoch.** Personenauswahl mit Avatar-Tabs, Farbe und Avatar umbrechen. Kalenderanzahl, Demo-Markierung, Reihenfolge und Löschbestätigung erhalten. Änderungen über stabile Personen-ID zuordnen. |
+| ES4 · Bedienung | **Mittel.** Mindestens 44 × 44 px, lange Beschriftungen umbrechen. Hauptschalter vor Detailoptionen, verborgene Werte erhalten. Ruhezeiten nicht an den allgemeinen Sound-Schalter koppeln. |
+| ES5 · Speichern | **Hoch.** [Sprachsteuerung](src/settings/VoiceTab.tsx) hält Schlüssel zunächst lokal im Formular, Anbieterwechsel ersetzt den Entwurf. Ungespeicherte Änderungen kenntlich machen und vor Verwerfen schützen. Keine automatische Übermittlung; veraltete Prüfergebnisse nach Änderungen entfernen. |
+| ES6 · Daten | **Hoch.** Sicherung zuerst, Demo und Zurücksetzen separat aufklappbar. [Import](src/lib/backup.ts) kann auch nach Dateiprüfung fehlschlagen; Fehler im [Formular](src/settings/BackupTab.tsx) auffangen, ebenso beim Entfernen der Demo. Rückmeldung als Overlay, Bestätigungen und Sicherungsformat erhalten. |
+
+### Nachprüfung Einstellungen
+
+**ES1–ES2 · Übersicht und Rückkehr.** [Mobil](docs/design/settings/afterIndex.png) · [Tablet](docs/design/settings/after1280.png). Der allgemeine Einstieg zeigt bis 760 px eine durchsuchbare Übersicht, bei leerer Familie die Einrichtung. Der direkte Einstieg aus Einkauf öffnete ohne Umweg Einkauf. Nach der Rückkehr aus „Sprachsteuerung“ blieben Suchbegriff und Tastaturfokus erhalten. Nach Wechsel von Design zu [Töne](docs/design/settings/aftersounds.png) und Sicherung jeweils 0 statt 371 px Startversatz auf dem Smartphone.
+
+**ES3–ES4 · Familie und Bedienung.** [Smartphone](docs/design/settings/after390.png) · [Querformat](docs/design/settings/after740.png). Ben umbenannt, zurück zu Lea gewechselt und deren unveränderten Namen geprüft. In 64 Kombinationen (acht Stile, hell DE/dunkel EN, 360, 740, 820 und 1280 px) kein horizontaler Überlauf im Familieneditor und keine sichtbaren Tasten unter 44 × 44 px. Die sieben zuvor betrachteten Bereiche bei 390 × 844, 740 × 360 und 1280 × 800 erneut geprüft. Der UI-Smoke misst jetzt auch den inneren Familienbereich und prüft den Einstieg in die Sicherung.
+
+**ES5–ES6 · Eingaben und Daten.** [Verwerfen](docs/design/settings/afterDiscard.png) nach Anbieterwechsel und „Fertig“ abgebrochen, der Testentwurf blieb erhalten. Über Escape bewusst verworfen. Keine Übermittlung an einen Anbieter. [Sicherung](docs/design/settings/afterbackup.png): ungültige Datei abgewiesen, Zurücksetzen abgebrochen, anschließend mit synthetischen Daten und simuliertem Dateidialog exportiert. Beim Einspielen einer geänderten Kopie einen Speicherfehler ausgelöst. Die Fehlermeldung erschien, der bisherige Name blieb gespeichert.
+
+**Offen:** Android-System-Zurück und Bildschirmtastatur am Gerät, externe Wapps mit eigenen Einstellungen sowie die abschließende bereichsübergreifende Prüfung. Keine persönlichen Sicherungen oder echten Zugangsdaten verwendet.
