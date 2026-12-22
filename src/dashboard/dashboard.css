@@ -3623,19 +3623,18 @@
     gap: 12px;
     padding: 2px 14px 12px;
   }
-  .w-cyc.s .w-cyc-body {
+  .w-cyc .w-cyc-body {
     flex-direction: column;
-    gap: 4px;
+    gap: 8px;
     text-align: center;
+    overflow-wrap: anywhere;
   }
-  .w-cyc-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-  }
-  .w-cyc-meta strong {
-    font-size: 0.96rem;
+  .w-cyc-body .btn {
+    min-height: 44px;
+    max-width: 100%;
+    padding-inline: 8px;
+    white-space: normal;
+    font-size: 0.86rem;
   }
 
   /* ---- Training Widget & Progress Ring SVG ---- */
@@ -3901,16 +3900,14 @@
     border: 2px solid var(--sheet, var(--surface));
     box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
   }
-  .w-trn-linear,
-  .w-cyc-linear {
+  .w-trn-linear {
     flex-direction: column;
     align-items: stretch;
     justify-content: center;
     gap: 6px;
     width: 100%;
   }
-  .w-trn-stat-box,
-  .w-cyc-stat-box {
+  .w-trn-stat-box {
     flex: 0 0 96px;
     display: flex;
     flex-direction: column;
@@ -3921,22 +3918,19 @@
     background: var(--surface-2);
     border: 1px solid var(--line);
   }
-  .w-trn-big,
-  .w-cyc-day-num {
+  .w-trn-big {
     font-family: var(--display, inherit);
     font-size: 1.55rem;
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
   }
-  .w-trn-big span,
-  .w-cyc-day-num span {
+  .w-trn-big span {
     font-size: 0.9rem;
     font-weight: 600;
     color: var(--muted);
   }
-  .w-trn-bar,
-  .w-cyc-bar {
+  .w-trn-bar {
     height: 7px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--text) 10%, transparent);
@@ -3947,25 +3941,6 @@
     height: 100%;
     border-radius: inherit;
     background: var(--ok);
-  }
-  .w-cyc-bar i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--cyc-c, var(--accent));
-  }
-  .w-cyc-phase-pill {
-    align-self: flex-start;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    background: color-mix(in srgb, var(--cyc-c, var(--accent)) 18%, var(--surface));
-    color: var(--text);
   }
 
   /* ---------------- Prepping / Notfallvorsorge Widget (ring-free) */

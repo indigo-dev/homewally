@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 17 · Zyklus** · Zuletzt [16 · Gesundheit nachgeprüft](#nachprüfung-gesundheit) · Lokal auf `main` · Basis `1c19e3b` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 18 · Vorsorge / Notfall** · Zuletzt [17 · Zyklus nachgeprüft](#nachprüfung-zyklus) · Lokal auf `main` · Basis `1c19e3b` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 17 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 11 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 18 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 10 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -31,6 +31,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **12 · [Haustiere](#nachprüfung-haustiere).** HT1–HT6 und Variante A mit Tagesliste, geschütztem Abschluss, Tierakten und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **14 · [Ausgaben](#nachprüfung-ausgaben).** AU1–AU6 und Variante A mit Zahlungswegen, Teilzahlungen, Taschengeld und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **16 · [Gesundheit](#nachprüfung-gesundheit).** Variante A und GE1–GE6 einschließlich Kalender, persönlicher Akte und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
+- [x] **17 · [Zyklus](#nachprüfung-zyklus).** Variante A und ZY1–ZY6 einschließlich Kalender, Tagesprotokoll und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 
 ### Nachprüfung der Integrationen
 
@@ -55,7 +56,7 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **17 · Zyklus.** Privatsphäre und zeitliche Darstellung einschließlich Widgets prüfen.
+- [ ] **18 · Vorsorge / Notfall.** Ist-Zustand einschließlich Widgets, schnelle Zugriffswege und Funktionsrisiken prüfen. Entwürfe vor der Umsetzung abstimmen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -118,7 +119,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | | **3 · Persönliche und sensible Bereiche** | | |
 | 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | [BMP-Mengen und Teilnehmerkreis abgesichert](#nachprüfung-der-integrationen) · Gerät offen |
 | 16 | [Gesundheit](#16-gesundheit) | Diskretion und persönliche Akte | GE1–GE6 · A · [nachgeprüft](#nachprüfung-gesundheit) |
-| 17 | Zyklus | Privatsphäre und zeitliche Darstellung | Offen |
+| 17 | [Zyklus](#17-zyklus) | Privatsphäre und zeitliche Darstellung | ZY1–ZY6 · A · [nachgeprüft](#nachprüfung-zyklus) |
 | 18 | Vorsorge / Notfall | Handlungsfähiges Cockpit und schneller Zugriff | Offen |
 | | **4 · Planung und persönliche Entwicklung** | | |
 | 19 | Schule | Stundenplan und weitere Funktionen | Offen |
@@ -1151,3 +1152,41 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **GE5–GE6.** [Tablet](docs/design/health/tabletAfter.png), [Smartphone](docs/design/health/phoneAfter.png), [Termine mit Verlauf](docs/design/health/appointmentsAfter.png) und [Widgets](docs/design/health/widgetsAfter.png). Starker Hinweis und heutiger Termin im Blick, Profil schließen und alle fünf Personen über die Widget-Profilwahl erreichbar. 1.024 Geometrieproben wiederholt: keine gemessenen horizontalen Überläufe oder zu kleinen geprüften Aktionen. Der heutige Testtermin blieb auch im kurzen Querformat sichtbar.
 
 `npm run check` (905 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Die Profilwahl verhindert versehentliches Anzeigen, ersetzt aber keine Authentifizierung. Offen: Android-Gerät, Telefonübergabe, echter Sprachdialog und paralleler Familien-Sync.
+
+## 17 · Zyklus
+
+**Ziel.** Vor der Profilwahl nichts Persönliches zeigen. Danach soll sofort erkennbar sein: Was habe ich heute eingetragen, wo stehe ich im Verlauf, was ist nur geschätzt?
+
+**Ist-Zustand · 22. Dezember, fiktives Profil Mia.** [Tablet 1280 × 800](docs/design/cycle/tablet.png) · [Smartphone 390 × 844](docs/design/cycle/phone.png). Das Rad beantwortet „Welcher Tag?“, nicht aber „Was habe ich eingetragen?“. Die dokumentierte Stimmung und Erschöpfung sind erst im [Tagesdialog](docs/design/cycle/checkin.png) zusammen lesbar. Auf dem Smartphone füllt die Prognose den ersten Bildschirm.
+
+| Kriterium | Ausgangslage |
+| --- | --- |
+| Orientierung | 3/5 · Tag und Person erkennbar, Schätzung und Beobachtung nicht klar getrennt. |
+| Fokus | 3/5 · Rad dominiert, aktueller Eintrag fehlt. |
+| Einfachheit | 3/5 · Direktes Antippen, aber unklarer Speicherzeitpunkt. |
+| Eigenständigkeit | 4/5 · Wiedererkennbares Rad, bei langen Verläufen irreführender Umlauf. |
+| Konsistenz | 2/5 · Profilwahl, Dashboard und Kalender behandeln dieselbe Person unterschiedlich. |
+| Raumnutzung | 2/5 · Viel freie Breite, heutige Kalenderzelle häufig unter dem sichtbaren Bereich. |
+| Interaktion | 2/5 · Kleine Auswahlflächen, Escape verwirft Änderungen nicht. |
+| Ästhetik | 3/5 · Ruhige Karten, konkurrierende Phasenfarben und doppelte Legenden. |
+
+**Beibehalten:** [bewusster Einstieg](docs/design/cycle/gate.png), lokaler Verlauf ohne Familien-Sync, Kalender standardmäßig aus. **Optimieren:** Heute samt Bearbeitung vor die Schätzung. **Überdenken:** Ein Umlauf des Rads ist kein Nachweis für einen neuen Beginn. **Potenzial:** [A und B im Vergleich](docs/design/cycle/vergleich.png) · [Tablet A und Widgets](docs/design/cycle/tabletA.png). A zeigt Tagesprotokoll und Woche direkt, daneben den Monat auf breiten Geräten. B behält ein kleineres Rad, braucht aber mehr Höhe. **Übergreifend:** Keine Rückschlüsse über gemeinsam sichtbare Ausgaben. **Entscheidung:** A und ZY1–ZY6 freigegeben und umgesetzt.
+
+| Vorschlag | Befund und empfohlene Absicherung |
+| --- | --- |
+| ZY1 · Profil und Widgets | Mit [einem zugelassenen Profil](docs/design/cycle/single.png) oder [Gerätezuordnung](docs/design/cycle/owner.png) zeigen Widgets Zyklustag und Phase, M/L auch den Namen. Bei [ungültiger Auswahl](docs/design/cycle/orphan.png) öffnet sich der unzugeordnete Altbestand. S/M/L und Vorschau nur als Profilzugang, im Diskretionsmodus neutral „Privat“. Ungültige Auswahl sperrt das Protokoll, Altbestand weder löschen noch automatisch zuordnen. |
+| ZY2 · Kalender und Agenda | Bei eingeschalteter Kalenderanzeige und Diskretionsmodus sah man trotz Teilnehmerkreis nur Ben [Mias Zyklus](docs/design/cycle/detail.png) und [ihren Avatar in der Agenda](docs/design/cycle/agenda.png). Im Diskretionsmodus gar nicht veröffentlichen. Sonst bei aktivierter Freigabe nur neutralen privaten Hinweis für zugelassene Profile ohne Person, Quellbezeichnung oder verräterische Aktion. Auch Kalender-Sprachauskunft prüfen. Bereits das wiederkehrende Datum kann Rückschlüsse erlauben. |
+| ZY3 · Schätzungen | [Tag 33](docs/design/cycle/late.png): „Heute“ neben dem vier Tage zurückliegenden 18. Dezember, Marker erneut am Ringanfang. Vergangene Schätzung als solche zeigen, keinen neuen Beginn oder sichere Phase ableiten. [Ohne Daten](docs/design/cycle/empty.png) keine Vorgaben als persönliche Mittelwerte ausgeben. Basis und Unsicherheit kennzeichnen, keine Verhütungsaussage. |
+| ZY4 · Schalter und Datenschutztext | [Trotz abgeschalteter Anzeige](docs/design/cycle/hidden.png) bleiben Eisprung und fruchtbares Fenster in Rad, Legende oder Hinweis erkennbar. Überall ausblenden. „Verlassen dieses Gerät niemals“ durch „Kein Familien-Sync; in manueller Sicherung enthalten“ ersetzen: [Backup](src/lib/backup.ts) exportiert Protokolle und Einstellungen. |
+| ZY5 · Tagesprotokoll | Blutung am 23. Dezember blieb nach Escape gespeichert und verschob die angezeigte mittlere Dauer von vier auf drei Tage. Profil und vollständiges Datum zeigen, Entwurf erst beim Speichern übernehmen, Abbruch ohne Änderung. Künftige Tage nur ansehen; bestehende Zukunftseinträge nicht still löschen, aus heutiger Berechnung ausschließen und Korrektur erlauben. |
+| ZY6 · Verlauf und Touch | Woche und heutiger Eintrag zuerst, Monatsansicht auf dem Tablet daneben, mobil aufklappbar. Profil direkt schließen. Einträge, Heute und Schätzungen nicht nur farblich unterscheiden, Datumsnamen für Screenreader, mindestens 44 × 44 px. |
+
+**Messung.** 768 lokale Geometrieproben (acht Formate × acht Stile × hell/dunkel × DE/EN × Profil, Tagesdialog und Dashboard). 176/256 Profilproben zeigten die heutige Monatszelle nicht vollständig im sichtbaren Scrollbereich. In 256/256 Dialogproben unterschritt mindestens eine Stimmungs- oder Symptomtaste 44 px. Keine gemessene horizontale Überbreite der geprüften Widgetcontainer. Kein echter Sprachdialog, keine Android-Geräteabnahme. Die Entwürfe sind keine Nachher-Bilder.
+
+### Nachprüfung Zyklus
+
+- **ZY1–ZY2.** [Widgets S/M/L](docs/design/cycle/afterWidgets.png) führen auch bei Einzelprofil und Gerätezuordnung zur Profilwahl. Eine veraltete Teilnehmer-ID öffnete keinen Altbestand. Ohne Freigabe, im Diskretionsmodus oder bei ausgeschlossenem Profil erschien kein Hinweis. Bei Freigabe zeigten [Kalenderdetail](docs/design/cycle/afterDetail.png) und [Agenda](docs/design/cycle/afterAgenda.png) nur „Private Erinnerung“ ohne Person. Laut [Sprachlogik](src/voice/answers.tsx) kann eine allgemeine Terminanfrage den neutralen Hinweis vorlesen, eine personenbezogene Anfrage ordnet ihn niemandem zu. Wiederkehrende Daten können Rückschlüsse erlauben.
+- **ZY3–ZY4.** [Überfällige Schätzung](docs/design/cycle/afterLate.png) ohne neue Phase, [leeres Protokoll](docs/design/cycle/afterEmpty.png) ohne persönliche Prognose. Bei ausgeschalteter Fruchtbarkeitsanzeige blieben Eisprung und fruchtbare Tage verborgen. Kein Familien-Sync; manuelle Sicherungen enthalten die Daten.
+- **ZY5–ZY6.** Im [Tagesdialog](docs/design/cycle/afterDialog.png) verwarf Escape die Änderung, Speichern übernahm sie. Ein künftiger Alt-Eintrag ließ sich samt Notiz auf einen freien, nicht auf einen belegten Tag verschieben. Neue Zukunftseinträge waren gesperrt. [Tablet](docs/design/cycle/afterTablet.png) · [Smartphone](docs/design/cycle/afterPhone.png) · [Monat aufgeklappt](docs/design/cycle/afterMonth.png). In 768 wiederholten Geometrieproben keine gemessene Überbreite oder geprüfte Taste unter 44 × 44 px. Der heutige Tag war in der Wochenzeile aller 256 Profilproben sichtbar.
+
+`npm run check` (906 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Die Profilwahl ist keine Zugriffssperre. Offen: echte Android-Geräteabnahme und gesprochene Kalenderabfrage.

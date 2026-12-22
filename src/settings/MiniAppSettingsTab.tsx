@@ -323,20 +323,24 @@ function CycleSettingsPlugin() {
               label={t('cycle.settingsDiscreet')}
             />
           </Row>
-          <Row label={t('cycle.settingsFertile')} hint={t('cycle.settingsFertileHint')}>
-            <Switch
-              checked={settings.showFertileWindow}
-              onChange={(v) => updateSettings({ showFertileWindow: v })}
-              label={t('cycle.settingsFertile')}
-            />
-          </Row>
-          <Row label={t('cycle.settingsShowInCalendar')} hint={t('cycle.settingsShowInCalendarHint')}>
-            <Switch
-              checked={settings.showInCalendar}
-              onChange={(v) => updateSettings({ showInCalendar: v })}
-              label={t('cycle.settingsShowInCalendar')}
-            />
-          </Row>
+          {!settings.discreetMode && (
+            <>
+              <Row label={t('cycle.settingsFertile')} hint={t('cycle.settingsFertileHint')}>
+                <Switch
+                  checked={settings.showFertileWindow}
+                  onChange={(v) => updateSettings({ showFertileWindow: v })}
+                  label={t('cycle.settingsFertile')}
+                />
+              </Row>
+              <Row label={t('cycle.settingsShowInCalendar')} hint={t('cycle.settingsShowInCalendarHint')}>
+                <Switch
+                  checked={settings.showInCalendar}
+                  onChange={(v) => updateSettings({ showInCalendar: v })}
+                  label={t('cycle.settingsShowInCalendar')}
+                />
+              </Row>
+            </>
+          )}
           <Row label={t('cycle.settingsDefaultCycle')}>
             <Stepper
               value={settings.defaultCycleLength}

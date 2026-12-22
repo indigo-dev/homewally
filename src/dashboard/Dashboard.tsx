@@ -144,7 +144,12 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     const ids = new Set(members.map((m) => m.id));
     return raw
       .map((e) => ({ ...e, memberIds: e.memberIds.filter((id) => ids.has(id)) }))
-      .filter((e) => Boolean(e.birthdayId) || (deviceMemberId ? e.memberIds.includes(deviceMemberId) : e.memberIds.length > 0));
+      .filter(
+        (e) =>
+          e.sourceModuleId === 'cycle' ||
+          Boolean(e.birthdayId) ||
+          (deviceMemberId ? e.memberIds.includes(deviceMemberId) : e.memberIds.length > 0),
+      );
   }, [raw, members, deviceMemberId]);
 
   const todos = useTodos();
@@ -704,7 +709,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
                   onPointerDown={onPointerDown(w)}
                   onClick={onClick(w)}
                   tabIndex={target ? 0 : undefined}
-                  aria-label={target ? widgetDef(w.type).title : undefined}
+                  aria-label={target ? (w.type === 'cycle' ? t('cycle.privateArea') : widgetDef(w.type).title) : undefined}
                   onKeyDown={(e) => {
                     if (!target || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
                     e.preventDefault();

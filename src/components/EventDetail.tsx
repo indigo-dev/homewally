@@ -125,7 +125,7 @@ export function EventDetail({
               {t('calendar.local.editSeries')}
             </button>
           )}
-          {event.sourceModuleId && onOpenModule && (
+          {event.sourceModuleId && event.sourceModuleId !== 'cycle' && onOpenModule && (
             <button
               className="btn"
               onClick={() => {

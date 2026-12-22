@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
+import { configStore } from './config';
 import { addDays, dayKey, startOfDay } from './dates';
 import { isRecord, persisted, usePersisted } from './persisted';
 
@@ -13,13 +15,6 @@ export type CyclePhase = 'menstruation' | 'follicular' | 'ovulation' | 'luteal';
 export const FLOW_LEVELS: readonly FlowLevel[] = ['none', 'spotting', 'light', 'medium', 'heavy'];
 export const CYCLE_MOODS: readonly CycleMood[] = ['great', 'good', 'calm', 'tired', 'irritable', 'low'];
 export const CYCLE_SYMPTOMS: readonly CycleSymptom[] = ['cramps', 'headache', 'bloating', 'backache', 'fatigue', 'skin', 'cravings'];
-
-export const PHASE_COLORS: Record<CyclePhase, string> = {
-  menstruation: '#e11d48',
-  follicular: '#10b981',
-  ovulation: '#f59e0b',
-  luteal: '#8b5cf6',
-};
 
 export interface CycleDayLog {
   /** YYYY-MM-DD */
@@ -40,7 +35,7 @@ export interface CycleSettings {
   defaultCycleLength: number;
   defaultPeriodLength: number;
   showFertileWindow: boolean;
-  /** Discreet wall-tablet mode: hides explicit cycle terminology on Dashboard & Calendar. */
+  /** Neutral widget and no shared calendar entries. */
   discreetMode: boolean;
   /** Opt-in calendar integration (default false for privacy). */
   showInCalendar: boolean;
@@ -65,7 +60,7 @@ export function defaultCycleSettings(): CycleSettings {
   };
 }
 
-function parseYmd(ymd: string): Date {
+export function parseYmd(ymd: string): Date {
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
@@ -181,7 +176,8 @@ export function extractPeriods(logs: CycleDayLog[]): CyclePeriod[] {
 }
 
 export function analyzeCycle(logs: CycleDayLog[], settings: CycleSettings, today: Date): CycleSummary {
-  const periods = extractPeriods(logs);
+  const todayKey = dayKey(startOfDay(today));
+  const periods = extractPeriods(logs.filter((l) => l.date <= todayKey));
   const cycleLengths: number[] = [];
   for (let i = 1; i < periods.length; i++) {
     const len = daysBetweenYmd(periods[i - 1].start, periods[i].start);
@@ -215,10 +211,7 @@ export function analyzeCycle(logs: CycleDayLog[], settings: CycleSettings, today
     };
   }
 
-  const todayKey = dayKey(startOfDay(today));
-  // Use the latest period that started on or before today
-  const pastOrCurrent = periods.filter((p) => p.start <= todayKey);
-  const last = pastOrCurrent[pastOrCurrent.length - 1] ?? periods[periods.length - 1];
+  const last = periods[periods.length - 1];
   const currentDay = daysBetweenYmd(last.start, todayKey) + 1;
 
   // Predicted next period start
@@ -244,18 +237,19 @@ export function analyzeCycle(logs: CycleDayLog[], settings: CycleSettings, today
     phase = 'luteal';
   }
 
+  const showEstimate = daysUntilNextPeriod >= 0 && settings.showFertileWindow && !settings.discreetMode;
   return {
     periods,
     cycleLengths,
     avgCycleLength,
     avgPeriodLength,
-    currentDay: currentDay >= 1 ? currentDay : null,
-    phase: currentDay >= 1 ? phase : null,
+    currentDay,
+    phase: showEstimate ? phase : null,
     nextPeriodStart,
     daysUntilNextPeriod,
-    ovulationDate,
-    fertileStart,
-    fertileEnd,
+    ovulationDate: showEstimate ? ovulationDate : null,
+    fertileStart: showEstimate ? fertileStart : null,
+    fertileEnd: showEstimate ? fertileEnd : null,
   };
 }
 
@@ -264,7 +258,7 @@ export type DayPrediction = 'loggedPeriod' | 'predictedPeriod' | 'ovulation' | '
 /** Classifies a calendar date for the visual cycle month grid. */
 export function classifyCycleDay(ymd: string, logs: CycleDayLog[], summary: CycleSummary, settings: CycleSettings): DayPrediction {
   if (logs.some((l) => l.date === ymd && l.flow && PERIOD_FLOWS.has(l.flow))) return 'loggedPeriod';
-  if (!summary.nextPeriodStart) return null;
+  if (!summary.nextPeriodStart || (summary.daysUntilNextPeriod ?? 0) < 0) return null;
 
   // Project up to 3 future cycles
   const base = parseYmd(summary.nextPeriodStart);
@@ -273,7 +267,7 @@ export function classifyCycleDay(ymd: string, logs: CycleDayLog[], summary: Cycl
     const startKey = dayKey(start);
     const diff = daysBetweenYmd(startKey, ymd);
     if (c >= 0 && diff >= 0 && diff < summary.avgPeriodLength) return 'predictedPeriod';
-    if (settings.showFertileWindow) {
+    if (settings.showFertileWindow && !settings.discreetMode) {
       const ovDayNum = Math.max(summary.avgPeriodLength + 2, summary.avgCycleLength - 14);
       const ovOffset = ovDayNum - 1;
       if (diff === ovOffset) return 'ovulation';
@@ -296,10 +290,10 @@ export function useCycle() {
   const state = usePersisted(cycleStore);
   const settings = usePersisted(cycleSettingsStore);
 
-  const upsertDay = useCallback((entry: CycleDayLog) => {
+  const upsertDay = useCallback((entry: CycleDayLog, originalDate = entry.date) => {
     cycleStore.set((cur) => {
       const cleaned = sanitizeLog(entry);
-      const rest = cur.logs.filter((l) => !(l.date === entry.date && (l.memberId ?? '') === (entry.memberId ?? '')));
+      const rest = cur.logs.filter((l) => !(l.date === originalDate && (l.memberId ?? '') === (entry.memberId ?? '')));
       return { logs: cleaned ? [...rest, cleaned] : rest };
     });
   }, []);
@@ -319,33 +313,37 @@ export function useCycle() {
 
 /* ---------------------------------------------------- Calendar provider (opt-in) */
 
-export function expandCycleEvents(state: CycleState, settings: CycleSettings, range: DateRange, today = new Date()): CalEvent[] {
-  if (!settings.showInCalendar || state.logs.length === 0) return [];
-
-  // Group logs by memberId (including undefined)
-  const memberKeys = [...new Set(state.logs.map((l) => l.memberId ?? ''))];
+export function expandCycleEvents(
+  state: CycleState,
+  settings: CycleSettings,
+  range: DateRange,
+  today: Date,
+  participants: ReadonlySet<string>,
+): CalEvent[] {
+  if (!settings.showInCalendar || settings.discreetMode || state.logs.length === 0) return [];
+  const dates = new Set<string>();
   const out: CalEvent[] = [];
 
-  for (const mk of memberKeys) {
-    const memberId = mk || undefined;
+  for (const memberId of participants) {
     const memberLogs = filterCycleLogs(state.logs, memberId);
     const summary = analyzeCycle(memberLogs, settings, today);
-    if (!summary.nextPeriodStart) continue;
+    if (!summary.nextPeriodStart || (summary.daysUntilNextPeriod ?? 0) < 0) continue;
 
     // Emit predicted period start day(s) within range
     const base = parseYmd(summary.nextPeriodStart);
-    for (let c = 0; c <= 3; c++) {
+    for (let c = 0; c < 3; c++) {
       const pStart = addDays(base, c * summary.avgCycleLength);
       if (pStart >= range.start && pStart < range.end) {
         const ymd = dayKey(pStart);
+        if (dates.has(ymd)) continue;
+        dates.add(ymd);
         out.push({
-          key: `cycle:${mk}:${ymd}`,
-          title: settings.discreetMode ? `🌸 ${t('cycle.discreetCalLabel')}` : `🌸 ${t('cycle.predictedPeriod')}`,
+          key: `cycle:${ymd}`,
+          title: t('cycle.privateReminder'),
           start: pStart,
           end: addDays(pStart, 1),
           allDay: true,
-          memberIds: memberId ? [memberId] : [],
-          calendarName: t('titles.cycle'),
+          memberIds: [],
           sourceModuleId: 'cycle',
         });
       }
@@ -355,20 +353,37 @@ export function expandCycleEvents(state: CycleState, settings: CycleSettings, ra
   return out;
 }
 
+let snapshot:
+  { state: CycleState; settings: CycleSettings; members: { id: string }[]; allowed?: string[]; participants: Set<string> } | undefined;
+function getCalendarSnapshot() {
+  const state = cycleStore.get();
+  const settings = cycleSettingsStore.get();
+  const { members } = configStore.get();
+  const allowed = miniAppsStore.get().builtInMembers?.cycle;
+  if (snapshot?.state !== state || snapshot.settings !== settings || snapshot.members !== members || snapshot.allowed !== allowed) {
+    const participants = new Set(members.filter((m) => !allowed?.length || allowed.includes(m.id)).map((m) => m.id));
+    snapshot = { state, settings, members, allowed, participants };
+  }
+  return snapshot;
+}
+
 registerCalendarProvider({
   moduleId: 'cycle',
   subscribe: (fn) => {
     const u1 = cycleStore.subscribe(fn);
     const u2 = cycleSettingsStore.subscribe(fn);
+    const u3 = configStore.subscribe(fn);
+    const u4 = miniAppsStore.subscribe(fn);
     return () => {
       u1();
       u2();
+      u3();
+      u4();
     };
   },
-  getSnapshot: () => {
-    const st = cycleStore.get();
-    const cfg = cycleSettingsStore.get();
-    return `${st.logs.length}:${cfg.showInCalendar}:${cfg.discreetMode}:${cfg.defaultCycleLength}:${cfg.defaultPeriodLength}`;
+  getSnapshot: getCalendarSnapshot,
+  expand: (range) => {
+    const { state, settings, participants } = getCalendarSnapshot();
+    return expandCycleEvents(state, settings, range, new Date(), participants);
   },
-  expand: (range) => expandCycleEvents(cycleStore.get(), cycleSettingsStore.get(), range),
 });

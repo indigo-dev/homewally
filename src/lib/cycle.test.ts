@@ -57,21 +57,43 @@ describe('cycle extraction & phase analysis', () => {
 });
 
 describe('cycle calendar opt-in & privacy', () => {
-  it('emits nothing by default and respects discreetMode when enabled', () => {
+  it('excludes future observations and stops projecting after an unconfirmed start', () => {
+    const settings = defaultCycleSettings();
+    const today = new Date(2026, 11, 22);
+    const future: CycleDayLog = { date: '2026-12-23', flow: 'medium' };
+    expect(analyzeCycle([future], settings, today).nextPeriodStart).toBeNull();
+    const logs: CycleDayLog[] = [{ date: '2026-11-20', flow: 'heavy' }, future];
+    const summary = analyzeCycle(logs, settings, today);
+    expect(summary.daysUntilNextPeriod).toBe(-4);
+    expect(summary.phase).toBeNull();
+    expect(summary.ovulationDate).toBeNull();
+    expect(classifyCycleDay('2027-01-15', logs, summary, settings)).toBeNull();
+  });
+
+  it('only shares neutral dates for opted-in participants outside discreet mode', () => {
     const state = { logs: [{ date: '2026-06-01', flow: 'medium' as const, memberId: 'm1' }] };
     const range = { start: new Date(2026, 5, 25), end: new Date(2026, 6, 5) };
 
-    expect(expandCycleEvents(state, defaultCycleSettings(), range, new Date(2026, 5, 10))).toHaveLength(0);
+    const participants = new Set(['m1']);
+    const today = new Date(2026, 5, 10);
+    expect(expandCycleEvents(state, defaultCycleSettings(), range, today, participants)).toHaveLength(0);
 
     const discreetEvents = expandCycleEvents(
       state,
       { ...defaultCycleSettings(), showInCalendar: true, discreetMode: true },
       range,
-      new Date(2026, 5, 10),
+      today,
+      participants,
     );
-    expect(discreetEvents).toHaveLength(1);
-    expect(discreetEvents[0].memberIds).toEqual(['m1']);
-    expect(discreetEvents[0].title).not.toMatch(/period|periode/i);
+    expect(discreetEvents).toEqual([]);
+    const settings = { ...defaultCycleSettings(), showInCalendar: true };
+    expect(expandCycleEvents(state, settings, range, today, new Set(['m2']))).toEqual([]);
+    const events = expandCycleEvents(state, settings, range, today, participants);
+    expect(events).toHaveLength(1);
+    expect(events[0].memberIds).toEqual([]);
+    expect(events[0].calendarName).toBeUndefined();
+    expect(events[0].title).not.toMatch(/period|cycle|zyklus/i);
+    expect(events[0].key).not.toContain('m1');
   });
 
   it('prunes logs of deleted family members', () => {
