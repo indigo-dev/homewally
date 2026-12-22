@@ -80,13 +80,25 @@ describe('Health Wapp library (src/lib/health.ts)', () => {
 
     expect(vaccineStatus(expired, TODAY).status).toBe('expired');
     expect(vaccineStatus(expiring, TODAY).status).toBe('soon');
-    expect(vaccineStatus(permanent, TODAY).status).toBe('permanent');
+    expect(vaccineStatus(permanent, TODAY).status).toBe('unscheduled');
 
     boostHealthVaccine(expired.id, TODAY);
     const boosted = healthStore.get().vaccines.find((v) => v.id === expired.id)!;
     expect(boosted.lastDate).toBe('2026-11-23');
     expect(boosted.validUntil).toBe('2031-11-23');
     expect(vaccineStatus(boosted, TODAY).status).toBe('valid');
+  });
+
+  it('does not infer a booster interval from a single reminder date', () => {
+    const v = upsertHealthVaccine({ memberId: 'm1', name: 'A', lastDate: '2021-01-01', validUntil: '2026-12-01' });
+    boostHealthVaccine(v.id, TODAY);
+    expect(healthStore.get().vaccines[0].validUntil).toBeUndefined();
+  });
+
+  it('clamps a three-month follow-up to the end of February', () => {
+    const c = upsertHealthCheckup({ memberId: 'm1', title: 'A', specialty: 'gp', dueDate: '2026-11-30', intervalMonths: 3 });
+    completeHealthCheckup(c.id, new Date(2026, 10, 30));
+    expect(healthStore.get().checkups[0].dueDate).toBe('2027-02-28');
   });
 
   it('advances checkups on completion, toggles appointments, and prunes removed members', () => {
@@ -125,10 +137,24 @@ describe('Health Wapp library (src/lib/health.ts)', () => {
   it('expands upcoming appointments, checkups, and due vaccines into calendar events', () => {
     const demo = buildDemoHealth(['m1', 'm2'], 'de', TODAY);
     const range = { start: new Date(2026, 10, 1), end: new Date(2027, 2, 1) };
-    const events = expandHealthEvents(demo, parseHealthSettings({ showInCalendar: true }), range);
+    const participants = new Set(['m1', 'm2']);
+    const settings = parseHealthSettings({ showInCalendar: true });
+    const events = expandHealthEvents(demo, settings, range, participants);
     expect(events.length).toBeGreaterThan(0);
     expect(events.some((e) => e.key.startsWith('health:apt:'))).toBe(true);
     expect(events.some((e) => e.key.startsWith('health:chk:'))).toBe(true);
-    expect(expandHealthEvents(demo, parseHealthSettings({ showInCalendar: false }), range)).toEqual([]);
+    for (const event of events) {
+      expect(event.memberIds).toEqual([]);
+      expect(event.notes).toBeUndefined();
+      expect(event.location).toBeUndefined();
+      expect(event.title).toBe(events[0].title);
+    }
+    expect(expandHealthEvents(demo, settings, range, new Set(['removed']))).toEqual([]);
+    expect(expandHealthEvents(demo, parseHealthSettings({ showInCalendar: false }), range, participants)).toEqual([]);
+    const vaccinesOnly = parseHealthSettings({ enabledFeatures: { appointments: false } });
+    expect(expandHealthEvents(demo, vaccinesOnly, range, participants)).toEqual(events.filter((e) => e.key.startsWith('health:vac:')));
+    expect(
+      expandHealthEvents(demo, parseHealthSettings({ enabledFeatures: { vaccines: false, appointments: false } }), range, participants),
+    ).toEqual([]);
   });
 });

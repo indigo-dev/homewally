@@ -7,6 +7,7 @@ import {
   findInstalledApp,
   findItem,
   findMembers,
+  healthVoiceMember,
   findTodo,
   joinAnd,
   missingWho,
@@ -650,6 +651,16 @@ describe('calendar requests', () => {
     onCalendarRequest((r) => later.push(r))();
     expect(later).toEqual([{ view: 'day' }]);
   });
+});
+
+it('restricts health answers to an explicitly open, allowed and unambiguous profile', () => {
+  const family = [member('1', 'Jan'), member('2', 'Jana')];
+  expect(healthVoiceMember(family, null, ['Jan'])).toBeUndefined();
+  expect(healthVoiceMember(family, '1', ['Jana'])).toBeUndefined();
+  expect(healthVoiceMember(family, '1', [], ['2'])).toBeUndefined();
+  expect(healthVoiceMember([...family, member('3', 'Jan')], '1', ['Jan'])).toBeUndefined();
+  expect(healthVoiceMember(family, '1', [], ['1'])).toBe(family[0]);
+  expect(healthVoiceMember(family, '2', ['Jana'])).toBe(family[1]);
 });
 
 describe('timetable voice targeting & show-member fallback', () => {

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Avatar, AvatarStack } from '../../components/Avatar';
 import { t } from '../../i18n';
+import { healthMembers } from '../../lib/health';
 import { useMiniApps } from '../../modules/miniAppsStore';
 import { useStore } from '../../store';
 import type { Member } from '../../types';
@@ -23,12 +24,7 @@ function HealthLive({ size }: { size: WidgetProps['size'] }) {
   const { openModule } = useDash();
   const { members } = useStore();
   const miniApps = useMiniApps();
-  const scopedMembers = useMemo(() => {
-    const allowed = miniApps.builtInMembers?.health;
-    if (!allowed || allowed.length === 0) return members;
-    const filtered = members.filter((m) => allowed.includes(m.id));
-    return filtered.length > 0 ? filtered : members;
-  }, [members, miniApps.builtInMembers?.health]);
+  const scopedMembers = useMemo(() => healthMembers(members, miniApps.builtInMembers?.health), [members, miniApps.builtInMembers?.health]);
   return <HealthDiscreteView size={size} members={scopedMembers} onOpen={() => openModule('health')} />;
 }
 
@@ -76,21 +72,25 @@ function HealthDiscreteView({ size, members, onOpen }: { size: WidgetProps['size
   }
 
   return (
-    <div className={`w-wg w-wg-${size}`}>
+    <div className={`w-wg w-wg-${size} w-health`}>
       <Head icon="🩺" iconName="health" title={t('nav.health')} />
       <div className="w-wg-body">
         <p className="muted small" style={{ margin: '0 0 8px' }}>
           {t('health.widgetPrivateHint')}
         </p>
         <ul className="w-wg-list">
-          {members.slice(0, size === 't' ? 3 : 4).map((m) => (
+          {members.slice(0, size === 't' ? 3 : 5).map((m) => (
             <li key={m.id} className="w-wg-row">
               <Avatar member={m} size={22} ring={false} />
-              <span className="w-wg-row-name">{m.name}</span>
-              <span className="w-wg-row-badge">{t('health.privateOpenProfile')}</span>
+              <span className="w-wg-row-name" title={m.name}>
+                {m.name}
+              </span>
             </li>
           ))}
         </ul>
+        <button type="button" className="btn" onClick={onOpen}>
+          {t('common.all')} · {members.length}
+        </button>
       </div>
     </div>
   );

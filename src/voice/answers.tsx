@@ -8,7 +8,7 @@ import { useTodos } from '../lib/todos';
 import { cleaningAssignee, cleaningMembers, cleaningStore, orderedCleaningTasks } from '../lib/cleaning';
 import { reminderRows, scopedReminders, findReminderByQuery, parseYmd as parseReminderYmd, remindersStore } from '../lib/reminders';
 import { findPetCareTaskByQuery, parsePetYmd, petCareRows, scopedPets, petsStore } from '../lib/pets';
-import { healthDaysUntil, healthStore, parseHealthYmd, vaccineStatus } from '../lib/health';
+import { healthDaysUntil, healthSettingsStore, healthStore, parseHealthYmd, vaccineStatus } from '../lib/health';
 import { usePersisted } from '../lib/persisted';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled } from '../modules/registry';
@@ -37,7 +37,7 @@ import {
   type TodosQuestion,
   type WeatherRequest,
 } from './command';
-import { findMembers, joinAnd, numberWord, whoOf } from './apply';
+import { findMembers, healthVoiceMember, joinAnd, numberWord, whoOf } from './apply';
 import { t } from '../i18n';
 
 /* Answers to questions: they load their data like the modules do and speak once it is there. */
@@ -765,22 +765,22 @@ export function PetsAnswer({ req, speak }: { req: PetQuestion; speak: (t: string
 }
 
 /** "Welche Arzttermine stehen an?" / "Welche Impfungen laufen bald ab?" */
-export function HealthAnswer({ req, speak }: { req: HealthQuestion; speak: (t: string) => void }) {
+export function HealthAnswer({ req, speak, profile }: { req: HealthQuestion; speak: (t: string) => void; profile?: string | null }) {
   const { members, settings } = useStore();
   const games = useGamesSettings();
   const miniApps = useMiniApps();
   const enabled = isAnyModuleEnabled('health', settings.schoolEnabled, games.enabled, miniApps);
   const state = usePersisted(healthStore);
-  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
-  const who = findMembers(members, req.members);
-  const forWho = who.length ? t('voice.forWhom', { names: joinAnd(who.map((m) => m.name)) }) : '';
-
+  const { enabledFeatures } = usePersisted(healthSettingsStore);
+  const [initialProfile] = useState(profile);
+  const member = profile === initialProfile ? healthVoiceMember(members, profile, req.members, miniApps.builtInMembers?.health) : undefined;
+  const forWho = member ? t('voice.forWhom', { names: member.name }) : '';
   const entries = useMemo(() => {
     const today = new Date();
     const out: { id: string; title: string; date: string; days: number; urgent: boolean; memberName?: string }[] = [];
-    const allow = (memberId: string) => !who.length || who.some((m) => m.id === memberId);
-    for (const a of state.appointments) {
-      if (a.done || !allow(a.memberId)) continue;
+    if (!enabled || !member) return out;
+    for (const a of enabledFeatures.appointments ? state.appointments : []) {
+      if (a.done || a.memberId !== member.id) continue;
       const days = healthDaysUntil(a.date, today);
       out.push({
         id: `a:${a.id}`,
@@ -788,11 +788,11 @@ export function HealthAnswer({ req, speak }: { req: HealthQuestion; speak: (t: s
         date: a.date,
         days,
         urgent: days <= 14,
-        memberName: memberById.get(a.memberId)?.name,
+        memberName: member.name,
       });
     }
-    for (const c of state.checkups) {
-      if (!allow(c.memberId)) continue;
+    for (const c of enabledFeatures.appointments ? state.checkups : []) {
+      if (c.memberId !== member.id) continue;
       const days = healthDaysUntil(c.dueDate, today);
       out.push({
         id: `c:${c.id}`,
@@ -800,11 +800,11 @@ export function HealthAnswer({ req, speak }: { req: HealthQuestion; speak: (t: s
         date: c.dueDate,
         days,
         urgent: days <= 30,
-        memberName: memberById.get(c.memberId)?.name,
+        memberName: member.name,
       });
     }
-    for (const v of state.vaccines) {
-      if (!allow(v.memberId)) continue;
+    for (const v of enabledFeatures.vaccines ? state.vaccines : []) {
+      if (v.memberId !== member.id) continue;
       const st = vaccineStatus(v, today);
       if (st.status === 'expired' || st.status === 'soon') {
         out.push({
@@ -813,26 +813,28 @@ export function HealthAnswer({ req, speak }: { req: HealthQuestion; speak: (t: s
           date: v.validUntil!,
           days: st.daysLeft ?? 0,
           urgent: true,
-          memberName: memberById.get(v.memberId)?.name,
+          memberName: member.name,
         });
       }
     }
     return out.sort((a, b) => a.days - b.days);
-  }, [state, who, memberById]);
+  }, [state, member, enabled, enabledFeatures]);
 
   const urgent = entries.filter((e) => e.urgent);
   const shown = (urgent.length ? urgent : entries).slice(0, 5);
 
   const text = useMemo(() => {
     if (!enabled) return t('voice.moduleOff', { module: t('titles.health') });
+    if (!member) return t('health.voiceChoose');
+    if (!enabledFeatures.appointments && !enabledFeatures.vaccines) return t('health.sectionsOff');
     if (!entries.length) return t('voice.healthNone', { who: forWho });
     const fmtEntry = (e: (typeof entries)[number]) => {
       const dateStr = fmt(parseHealthYmd(e.date), { day: 'numeric', month: 'long' });
-      return e.memberName && !who.length ? `${e.memberName}: ${e.title} (${dateStr})` : `${e.title} (${dateStr})`;
+      return `${e.title} (${dateStr})`;
     };
     if (!urgent.length) return t('voice.healthAllCalm', { who: forWho, next: fmtEntry(entries[0]) });
     return t('voice.healthDueLine', { who: forWho, list: urgent.slice(0, 4).map(fmtEntry).join(', ') });
-  }, [enabled, entries, urgent, forWho, who.length]);
+  }, [enabled, entries, urgent, forWho, member, enabledFeatures]);
   useSpeakOnce(text, speak);
 
   return (

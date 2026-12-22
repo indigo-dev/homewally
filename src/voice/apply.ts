@@ -152,6 +152,17 @@ export function findItem(items: ShopItem[], name: string): ShopItem | undefined 
   return prefix.length === 1 ? prefix[0] : undefined;
 }
 
+/** A spoken name may narrow the open record, never select or switch it. */
+export function healthVoiceMember(members: Member[], profile: string | null | undefined, names: string[], allowed?: string[]) {
+  const selected = members.find((m) => m.id === profile);
+  if (!selected || (allowed?.length && !allowed.includes(selected.id))) return undefined;
+  for (const name of names) {
+    const matches = members.filter((m) => norm(m.name) === norm(name));
+    if (matches.length !== 1 || matches[0] !== selected) return undefined;
+  }
+  return selected;
+}
+
 /** family members by spoken name (first name is enough) */
 export function findMembers(members: Member[], names: string[]): Member[] {
   const out: Member[] = [];

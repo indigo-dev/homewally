@@ -3,7 +3,7 @@ import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { t, useLanguage } from '../i18n';
-import { dayKey, startOfDay } from '../lib/dates';
+import { dayKey, fmt, startOfDay } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import {
   ALLERGY_SEVERITIES,
@@ -198,6 +198,8 @@ export function HealthProfileEditor({
 }
 
 export function VaccineEditor({
+  previous,
+  changed,
   initial,
   isNew,
   members,
@@ -207,6 +209,8 @@ export function VaccineEditor({
   onClose,
 }: {
   initial: Omit<HealthVaccine, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
+  previous?: HealthVaccine;
+  changed: boolean;
   isNew: boolean;
   members: readonly Member[];
   today: Date;
@@ -218,49 +222,41 @@ export function VaccineEditor({
   const [memberId, setMemberId] = useState(initial.memberId);
   const [name, setName] = useState(initial.name);
   const [lastDate, setLastDate] = useState(initial.lastDate || dayKey(startOfDay(today)));
-  const [permanent, setPermanent] = useState(!initial.validUntil && !isNew);
-  const [boosterYears, setBoosterYears] = useState<number>(initial.boosterYears ?? 10);
-  const [validUntil, setValidUntil] = useState(
-    initial.validUntil ?? dayKey(addHealthMonths(parseHealthYmd(initial.lastDate || dayKey(today)), (initial.boosterYears ?? 10) * 12)),
-  );
+  const [scheduled, setScheduled] = useState(!!initial.validUntil);
+  const [boosterYears, setBoosterYears] = useState(initial.boosterYears ?? 0);
+  const [validUntil, setValidUntil] = useState(initial.validUntil ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
 
   const applyPreset = (p: (typeof VACCINE_PRESETS)[number]) => {
     haptic('tap');
     setName(lang === 'de' ? p.de : p.en);
-    if (p.boosterYears) {
-      setPermanent(false);
-      setBoosterYears(p.boosterYears);
-      setValidUntil(dayKey(addHealthMonths(parseHealthYmd(lastDate), p.boosterYears * 12)));
-    } else {
-      setPermanent(true);
-    }
+    setScheduled(!!p.boosterYears);
+    setBoosterYears(p.boosterYears ?? 0);
+    setValidUntil(p.boosterYears && lastDate ? dayKey(addHealthMonths(parseHealthYmd(lastDate), p.boosterYears * 12)) : '');
   };
 
   const handleLastDateChange = (nextDate: string) => {
     setLastDate(nextDate);
-    if (!permanent && boosterYears > 0 && nextDate) {
+    if (boosterYears > 0 && nextDate) {
       setValidUntil(dayKey(addHealthMonths(parseHealthYmd(nextDate), boosterYears * 12)));
     }
   };
 
   const handleBoosterYearsChange = (yrs: number) => {
     setBoosterYears(yrs);
-    if (!permanent && yrs > 0 && lastDate) {
-      setValidUntil(dayKey(addHealthMonths(parseHealthYmd(lastDate), yrs * 12)));
-    }
+    setValidUntil(yrs > 0 && lastDate ? dayKey(addHealthMonths(parseHealthYmd(lastDate), yrs * 12)) : '');
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !memberId || !lastDate) return;
+    if (changed || !name.trim() || !memberId || !lastDate) return;
     onSave({
       id: initial.id,
       createdAt: initial.createdAt,
       memberId,
       name: name.trim(),
       lastDate,
-      ...(!permanent && validUntil ? { validUntil, boosterYears } : {}),
+      ...(scheduled && validUntil ? { validUntil, ...(boosterYears ? { boosterYears } : {}) } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     });
     playSound('eventSaved');
@@ -268,18 +264,30 @@ export function VaccineEditor({
     onClose();
   };
 
+  const title = previous ? t('health.logBoosterBtn') : isNew ? t('health.addVaccineTitle') : t('health.editVaccineTitle');
   return (
-    <Modal onClose={onClose} label={isNew ? t('health.addVaccineTitle') : t('health.editVaccineTitle')}>
+    <Modal onClose={onClose} label={title}>
       <form className="modal event-editor hlth-editor" onSubmit={submit}>
         <div className="event-editor-head">
-          <h2>💉 {isNew ? t('health.addVaccineTitle') : t('health.editVaccineTitle')}</h2>
+          <h2>💉 {title}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
             ✕
           </button>
         </div>
 
         <div className="event-editor-body">
-          <MemberPickerField members={members} value={memberId} onChange={setMemberId} />
+          {previous ? (
+            <div>
+              <strong>
+                {members.find((m) => m.id === memberId)?.name} · {name}
+              </strong>
+              <p>
+                {t('health.vaccineLastDateLabel')}: {fmt(parseHealthYmd(previous.lastDate), { dateStyle: 'medium' })}
+              </p>
+            </div>
+          ) : (
+            <MemberPickerField members={members} value={memberId} onChange={setMemberId} />
+          )}
 
           {isNew && (
             <div className="event-field">
@@ -302,32 +310,41 @@ export function VaccineEditor({
             </div>
           )}
 
-          <label className="event-field">
-            <span>{t('health.vaccineNameLabel')}</span>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
-          </label>
+          {!previous && (
+            <label className="event-field">
+              <span>{t('health.vaccineNameLabel')}</span>
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+            </label>
+          )}
 
           <div className="field-row">
             <label className="event-field">
-              <span>{t('health.vaccineLastDateLabel')}</span>
-              <input type="date" value={lastDate} onChange={(e) => handleLastDateChange(e.target.value)} required />
+              <span>{previous ? t('health.boosterDate') : t('health.vaccineLastDateLabel')}</span>
+              <input
+                type="date"
+                min={previous?.lastDate}
+                max={dayKey(today)}
+                value={lastDate}
+                onChange={(e) => handleLastDateChange(e.target.value)}
+                required
+              />
             </label>
             <div className="event-field">
               <span>{t('health.vaccineValidityLabel')}</span>
-              <OptionGroup<'expiring' | 'permanent'>
+              <OptionGroup<'scheduled' | 'none'>
                 size="default"
                 label={t('health.vaccineValidityLabel')}
-                value={permanent ? 'permanent' : 'expiring'}
-                onChange={(v) => setPermanent(v === 'permanent')}
+                value={scheduled ? 'scheduled' : 'none'}
+                onChange={(v) => setScheduled(v === 'scheduled')}
                 options={[
-                  { value: 'expiring', label: t('health.vaccineExpiring') },
-                  { value: 'permanent', label: t('health.vaccinePermanent') },
+                  { value: 'scheduled', label: t('health.vaccineExpiring') },
+                  { value: 'none', label: t('health.noReminder') },
                 ]}
               />
             </div>
           </div>
 
-          {!permanent && (
+          {scheduled && (
             <div className="field-row">
               <label className="event-field">
                 <span>{t('health.boosterYearsLabel')}</span>
@@ -335,13 +352,13 @@ export function VaccineEditor({
                   type="number"
                   min={1}
                   max={30}
-                  value={boosterYears}
-                  onChange={(e) => handleBoosterYearsChange(Math.max(1, Math.min(30, Number(e.target.value) || 1)))}
+                  value={boosterYears || ''}
+                  onChange={(e) => handleBoosterYearsChange(Number(e.target.value))}
                 />
               </label>
               <label className="event-field">
                 <span>{t('health.validUntilLabel')}</span>
-                <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} required />
+                <input type="date" min={lastDate} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} required />
               </label>
             </div>
           )}
@@ -353,7 +370,8 @@ export function VaccineEditor({
         </div>
 
         <div className="event-editor-foot">
-          {!isNew && initial.id && (
+          {changed && <span role="alert">{t('health.changed')}</span>}
+          {!previous && !isNew && initial.id && (
             <button
               type="button"
               className="btn danger"
@@ -371,7 +389,7 @@ export function VaccineEditor({
           <button type="button" className="btn" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button type="submit" className="btn primary" disabled={!name.trim()}>
+          <button type="submit" className="btn primary" disabled={changed || !name.trim()}>
             {t('common.save')}
           </button>
         </div>

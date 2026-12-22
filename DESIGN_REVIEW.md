@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 16 · Gesundheit** · Zuletzt [14 · Ausgaben nachgeprüft](#nachprüfung-ausgaben) · Lokal auf `main` · Basis `bb876de` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 17 · Zyklus** · Zuletzt [16 · Gesundheit nachgeprüft](#nachprüfung-gesundheit) · Lokal auf `main` · Basis `1c19e3b` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 16 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 12 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 17 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 11 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -30,6 +30,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **11 · [Reminder](#nachprüfung-reminder).** RM1–RM6 und Variante A mit Fristenansicht, bestätigtem Folgedatum, gezielten Einstiegen und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **12 · [Haustiere](#nachprüfung-haustiere).** HT1–HT6 und Variante A mit Tagesliste, geschütztem Abschluss, Tierakten und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **14 · [Ausgaben](#nachprüfung-ausgaben).** AU1–AU6 und Variante A mit Zahlungswegen, Teilzahlungen, Taschengeld und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
+- [x] **16 · [Gesundheit](#nachprüfung-gesundheit).** Variante A und GE1–GE6 einschließlich Kalender, persönlicher Akte und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 
 ### Nachprüfung der Integrationen
 
@@ -54,7 +55,7 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **16 · Gesundheit.** Diskretion und persönliche Akte einschließlich Widgets prüfen. 15 · Medikamente wurde bereits vorgezogen.
+- [ ] **17 · Zyklus.** Privatsphäre und zeitliche Darstellung einschließlich Widgets prüfen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -116,7 +117,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 14 | [Ausgaben](#14-ausgaben) | Gemeinsamer Stand und finanzielle Zusammenhänge | AU1–AU6 · A · [nachgeprüft](#nachprüfung-ausgaben) |
 | | **3 · Persönliche und sensible Bereiche** | | |
 | 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | [BMP-Mengen und Teilnehmerkreis abgesichert](#nachprüfung-der-integrationen) · Gerät offen |
-| 16 | Gesundheit | Diskretion und persönliche Akte | Offen |
+| 16 | [Gesundheit](#16-gesundheit) | Diskretion und persönliche Akte | GE1–GE6 · A · [nachgeprüft](#nachprüfung-gesundheit) |
 | 17 | Zyklus | Privatsphäre und zeitliche Darstellung | Offen |
 | 18 | Vorsorge / Notfall | Handlungsfähiges Cockpit und schneller Zugriff | Offen |
 | | **4 · Planung und persönliche Entwicklung** | | |
@@ -1125,3 +1126,28 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 **AU6.** [Tablet](docs/design/finance/afterWidgets.png) und [Telefon](docs/design/finance/afterWidgetsPhone.png): S/M/L zeigen für Lea einheitlich 7,50 €. M ergänzt Ben → Mia, L zeigt beide Gruppen und Bens nächsten Termin. Direkteinstieg zu [Lea](docs/design/finance/afterLanding.png) und [Winterurlaub](docs/design/finance/afterTarget.png) ohne Buchung. [Bonus ohne Plan](docs/design/finance/afterBonus.png) zeigte in allen Größen 2,50 € und führte zur Bonuszeile. Bei [unvollständigem Splid-Stand](docs/design/finance/afterPartial.png) erschien die Warnung statt der vermeintlichen Gesamtsumme.
 
 **Nachweis und Grenzen.** 768 Geometrieproben wie zuvor. Keine gemessenen Unterschreitungen der 44 px bei sichtbaren Gruppenaktionen, Zahlungszeilen, Personenchips und Widgetzeilen. Keine gemessenen Überläufe der geprüften Widgetlisten und Texte. In 92/256 Editorproben weiterhin vertikales Scrollen. `npm run check` (902 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Offen: Android-Gerät und System-Zurück, echter Sprachdialog, echter Splid-Abgleich und paralleler Familien-Sync. Die lokale Prüfung erkennt bereits eingetroffene Änderungen, nicht gleichzeitige Offline-Buchungen auf zwei Geräten.
+
+## 16 · Gesundheit
+
+**Ausgangslage · A und GE1–GE6 freigegeben.** Die [Profilwahl](docs/design/health/gatePhone.png) und die [Gesundheitswidgets](docs/design/health/widgets.png) zeigen vor der Auswahl keine medizinischen Angaben. Im [Kalenderdetail](docs/design/health/event.png) stehen dagegen Name, Anlass, Praxis und Privatnotiz. In der [Dashboard-Agenda](docs/design/health/agenda.png) erscheint Mias Sprechstunde sogar neben den auf Ben eingeschränkten Widgets. Alle Beispiele sind fiktiv.
+
+**[A/B im Vergleich](docs/design/health/vergleich.png) · [Tablet und Widgets S/M/T/L](docs/design/health/tabletA.png).** Empfehlung A: Nach der Profilwahl steht eine dokumentierte starke Allergie knapp über dem heutigen Termin. Ohne solchen Hinweis beginnt A direkt mit dem Termin. B stellt immer den Tagesplan voran, verschiebt den Hinweis aber bei vielen offenen Einträgen aus dem Blickfeld. Die Bilder sind Entwürfe, keine Nachprüfung.
+
+| Vorschlag | Risiko und Gegenmaßnahme |
+| --- | --- |
+| GE1 · Kalender und Agenda · kritisch | Bereits bei der Übergabe an den Kalender nur „Privater Termin“ und Zeit ausgeben, ohne Person, Fachrichtung, Ort oder Notiz. Zum Öffnen Profil wählen. Kalender aus bedeutet kein Eintrag. Auch ein neutraler Zeitblock verrät die Belegung. |
+| GE2 · Teilnehmer und Sprache · kritisch | Teilnehmerkreis und aktive Bereiche in Akte, Kalender, Widgets und Sprachantworten einheitlich prüfen. Veraltete IDs dürfen den Kreis nicht auf alle erweitern. Vor der Profilwahl keine medizinischen Auskünfte, auch nicht bei Namensnennung. Die Profilwahl ist kein Zugriffsschutz. |
+| GE3 · Impfpass · kritisch | [Auffrischen](docs/design/health/boost.png) mit bisherigem Enddatum, aber ohne Intervall erzeugte zehn weitere Jahre. Ein fehlendes Datum erscheint teils als „Dauerhafter Schutz“. Stattdessen Datum und Erinnerung vor dem Speichern prüfen, fehlende Folgeangaben offenlassen. Bestehende Daten nicht still umdatieren. |
+| GE4 · Vorsorge und Termine | Abschlussdatum und nächste Erinnerung vor Bestätigung zeigen. Das hinterlegte Intervall beibehalten: [zwölf Monate](docs/design/health/completed.png) waren im Test korrekt konfiguriert. Auch andere Intervalle und Monatsenden nachprüfen. Vergangene offene Termine als „Status klären“ kennzeichnen, nicht automatisch erledigen. |
+| GE5 · Persönliche Akte | [Heute](docs/design/health/phone.png) vor Archiv und ausführlichen Stammdaten zeigen. Erledigtes im Verlauf erhalten. Kontakte direkt erreichbar machen, „Akte schließen“ führt zur diskreten Profilwahl. |
+| GE6 · Smartphone und Widgets | [Zerhackte Termintitel](docs/design/health/appointmentsPhone.png) durch Status in eigener Zeile entlasten. Lange Namen begrenzen, vollständige Namen zugänglich halten, mindestens 44 × 44 px je Aktion. Auch bei wenig Platz alle zugelassenen Profile erreichbar halten. |
+
+**Prüfumfang.** 1.024 lokale Geometrieproben: acht Formate, acht Stile, hell/dunkel, DE/EN, jeweils Übersicht, Termine, Impfpass und Widgets. Nach Freigabe dieselben Fälle wiederholen, besonders bei [deaktivierten Bereichen](docs/design/health/settings.png), Teilnehmerwechsel und ausgeschaltetem Kalender. Sprachlogik nur im Code beurteilt; echter Sprachdialog, Android-Gerät und paralleler Familien-Sync offen.
+
+### Nachprüfung Gesundheit
+
+- **GE1–GE2.** Der [Kalenderdialog](docs/design/health/eventAfter.png) zeigt nur „Privater Termin“ und Zeit. Der Einstieg führt zur Profilwahl. Bei Beschränkung auf Ben, veralteter Teilnehmer-ID oder deaktivierten Bereichen erschien Mias Termin weder im Kalender noch in der Dashboard-Agenda. Der ausgeschaltete Kalender ist zusätzlich im Provider-Test abgedeckt. Der Sprachfilter akzeptiert nur die geöffnete, zugelassene Akte; abweichende oder mehrdeutige Namen geben keine Details frei.
+- **GE3–GE4.** [Auffrischung](docs/design/health/boostAfter.png) erst nach Speichern übernommen. Ohne Intervall blieb der [Folgetermin leer](docs/design/health/vaccinesAfter.png). Bestehende, früher errechnete Fristen müssen mit den Unterlagen abgeglichen werden. [Vorsorge](docs/design/health/checkupAfter.png) abgebrochen und unverändert wiedergefunden, danach bestätigt: 22.12.2026 → 22.12.2027. Drei Monate ab 30. November und sechs Monate separat getestet.
+- **GE5–GE6.** [Tablet](docs/design/health/tabletAfter.png), [Smartphone](docs/design/health/phoneAfter.png), [Termine mit Verlauf](docs/design/health/appointmentsAfter.png) und [Widgets](docs/design/health/widgetsAfter.png). Starker Hinweis und heutiger Termin im Blick, Profil schließen und alle fünf Personen über die Widget-Profilwahl erreichbar. 1.024 Geometrieproben wiederholt: keine gemessenen horizontalen Überläufe oder zu kleinen geprüften Aktionen. Der heutige Testtermin blieb auch im kurzen Querformat sichtbar.
+
+`npm run check` (905 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Die Profilwahl verhindert versehentliches Anzeigen, ersetzt aber keine Authentifizierung. Offen: Android-Gerät, Telefonübergabe, echter Sprachdialog und paralleler Familien-Sync.

@@ -1,6 +1,8 @@
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
-import type { CalEvent, DateRange } from '../types';
+import { miniAppsStore } from '../modules/miniAppsStore';
+import type { CalEvent, DateRange, Member } from '../types';
+import { configStore } from './config';
 import { addDays, dayKey, startOfDay } from './dates';
 import { demoId, uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
@@ -49,7 +51,7 @@ export interface HealthVaccine {
   name: string;
   /** YYYY-MM-DD date of last vaccination */
   lastDate: string;
-  /** Optional YYYY-MM-DD expiry / next booster due date (undefined = permanent immunity) */
+  /** Optional YYYY-MM-DD reminder; absence says nothing about immunity. */
   validUntil?: string;
   /** Optional booster cadence in years (used when logging a booster) */
   boosterYears?: number;
@@ -180,10 +182,10 @@ export function healthDaysUntil(ymd: string, today: Date): number {
   return Math.round((parseHealthYmd(ymd).getTime() - startOfDay(today).getTime()) / 86_400_000);
 }
 
-export type VaccineStatus = 'expired' | 'soon' | 'valid' | 'permanent';
+export type VaccineStatus = 'expired' | 'soon' | 'valid' | 'unscheduled';
 
 export function vaccineStatus(v: Pick<HealthVaccine, 'validUntil'>, today: Date): { status: VaccineStatus; daysLeft?: number } {
-  if (!v.validUntil) return { status: 'permanent' };
+  if (!v.validUntil) return { status: 'unscheduled' };
   const daysLeft = healthDaysUntil(v.validUntil, today);
   if (daysLeft < 0) return { status: 'expired', daysLeft };
   if (daysLeft <= 90) return { status: 'soon', daysLeft };
@@ -466,20 +468,18 @@ export function upsertHealthVaccine(draft: Omit<HealthVaccine, 'id' | 'createdAt
   return saved;
 }
 
+export function boosterDraft(v: HealthVaccine, today: Date): HealthVaccine {
+  return {
+    ...v,
+    lastDate: dayKey(today),
+    validUntil: v.boosterYears ? dayKey(addHealthMonths(today, v.boosterYears * 12)) : undefined,
+  };
+}
+
 export function boostHealthVaccine(id: string, today = new Date()): void {
-  const base = startOfDay(today);
-  const ymd = dayKey(base);
   healthStore.set((cur) => ({
     ...cur,
-    vaccines: cur.vaccines.map((v) => {
-      if (v.id !== id) return v;
-      const years = v.boosterYears ?? 10;
-      return {
-        ...v,
-        lastDate: ymd,
-        validUntil: v.validUntil || v.boosterYears ? dayKey(addHealthMonths(base, years * 12)) : undefined,
-      };
-    }),
+    vaccines: cur.vaccines.map((v) => (v.id === id ? boosterDraft(v, today) : v)),
   }));
 }
 
@@ -733,15 +733,24 @@ export function useHealth() {
 
 /* ------------------------------------------------------------------ Calendar Integration */
 
-export function expandHealthEvents(state: HealthState, settings: HealthSettings, range: DateRange): CalEvent[] {
+export function healthMembers(members: Member[], allowed?: readonly string[]) {
+  return allowed?.length ? members.filter((m) => allowed.includes(m.id)) : members;
+}
+
+export function expandHealthEvents(
+  state: HealthState,
+  settings: HealthSettings,
+  range: DateRange,
+  participants: ReadonlySet<string>,
+): CalEvent[] {
   if (!settings.showInCalendar) return [];
   const startKey = dayKey(startOfDay(range.start));
   const endKey = dayKey(startOfDay(range.end));
-  const calName = t('titles.health');
+  const title = t('health.privateAppointment');
   const out: CalEvent[] = [];
 
-  for (const apt of state.appointments) {
-    if (apt.done || apt.date < startKey || apt.date >= endKey) continue;
+  for (const apt of settings.enabledFeatures.appointments ? state.appointments : []) {
+    if (!participants.has(apt.memberId) || apt.done || apt.date < startKey || apt.date >= endKey) continue;
     const baseDate = parseHealthYmd(apt.date);
     let start = baseDate;
     let end = addDays(baseDate, 1);
@@ -754,63 +763,60 @@ export function expandHealthEvents(state: HealthState, settings: HealthSettings,
     }
     out.push({
       key: `health:apt:${apt.id}:${apt.date}`,
-      title: `${SPECIALTY_ICON[apt.specialty]} ${apt.title}`,
+      title,
       start,
       end,
       allDay,
-      location: apt.location ?? apt.doctor,
-      notes: apt.notes,
-      calendarName: calName,
       sourceModuleId: 'health',
-      memberIds: [apt.memberId],
+      memberIds: [],
     });
   }
 
-  for (const chk of state.checkups) {
-    if (chk.dueDate < startKey || chk.dueDate >= endKey) continue;
+  for (const chk of settings.enabledFeatures.appointments ? state.checkups : []) {
+    if (!participants.has(chk.memberId) || chk.dueDate < startKey || chk.dueDate >= endKey) continue;
     const start = parseHealthYmd(chk.dueDate);
     out.push({
       key: `health:chk:${chk.id}:${chk.dueDate}`,
-      title: `${SPECIALTY_ICON[chk.specialty]} ${chk.title}`,
+      title,
       start,
       end: addDays(start, 1),
       allDay: true,
-      notes: chk.doctor ?? chk.notes,
-      calendarName: calName,
       sourceModuleId: 'health',
-      memberIds: [chk.memberId],
+      memberIds: [],
     });
   }
 
-  for (const vac of state.vaccines) {
-    if (!vac.validUntil || vac.validUntil < startKey || vac.validUntil >= endKey) continue;
+  for (const vac of settings.enabledFeatures.vaccines ? state.vaccines : []) {
+    if (!participants.has(vac.memberId) || !vac.validUntil || vac.validUntil < startKey || vac.validUntil >= endKey) continue;
     const start = parseHealthYmd(vac.validUntil);
     out.push({
       key: `health:vac:${vac.id}:${vac.validUntil}`,
-      title: `💉 ${vac.name}`,
+      title,
       start,
       end: addDays(start, 1),
       allDay: true,
-      notes: vac.notes,
-      calendarName: calName,
       sourceModuleId: 'health',
-      memberIds: [vac.memberId],
+      memberIds: [],
     });
   }
 
   return out;
 }
 
-let cachedCalState: HealthState | undefined;
-let cachedCalSettings: HealthSettings | undefined;
-let cachedCalSnap: { state: HealthState; settings: HealthSettings } | undefined;
+let cachedCalSnap:
+  { state: HealthState; settings: HealthSettings; members: Member[]; allowed?: string[]; participants: Set<string> } | undefined;
 function getCalendarSnapshot() {
   const state = healthStore.get();
   const settings = healthSettingsStore.get();
-  if (!cachedCalSnap || cachedCalState !== state || cachedCalSettings !== settings) {
-    cachedCalState = state;
-    cachedCalSettings = settings;
-    cachedCalSnap = { state, settings };
+  const { members } = configStore.get();
+  const allowed = miniAppsStore.get().builtInMembers?.health;
+  if (
+    cachedCalSnap?.state !== state ||
+    cachedCalSnap.settings !== settings ||
+    cachedCalSnap.members !== members ||
+    cachedCalSnap.allowed !== allowed
+  ) {
+    cachedCalSnap = { state, settings, members, allowed, participants: new Set(healthMembers(members, allowed).map((m) => m.id)) };
   }
   return cachedCalSnap;
 }
@@ -820,11 +826,18 @@ registerCalendarProvider({
   subscribe: (fn) => {
     const u1 = healthStore.subscribe(fn);
     const u2 = healthSettingsStore.subscribe(fn);
+    const u3 = miniAppsStore.subscribe(fn);
+    const u4 = configStore.subscribe(fn);
     return () => {
       u1();
       u2();
+      u3();
+      u4();
     };
   },
   getSnapshot: getCalendarSnapshot,
-  expand: (range) => expandHealthEvents(healthStore.get(), healthSettingsStore.get(), range),
+  expand: (range) => {
+    const { state, settings, participants } = getCalendarSnapshot();
+    return expandHealthEvents(state, settings, range, participants);
+  },
 });

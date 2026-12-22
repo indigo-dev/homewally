@@ -79,6 +79,7 @@ const fromYmd = (s: string) => new Date(`${s}T00:00`);
 
 /** Always reachable microphone button plus the card that shows what was understood and done. */
 export function VoiceButton({
+  healthProfile,
   onOpenModule,
   onOpenWappStore,
   onStartScreensaver,
@@ -100,6 +101,7 @@ export function VoiceButton({
   onSettings: () => void;
   onWakeActivity?: () => void;
   onActiveChange?: (active: boolean) => void;
+  healthProfile?: string | null;
   wakeQuiet?: boolean;
   wakeTestActive?: boolean;
   wakeError?: 'permission' | 'failed' | null;
@@ -883,7 +885,7 @@ export function VoiceButton({
                 <PetsAnswer key={`pt${i}`} req={q} speak={speak} />
               ))}
               {effectivePhase.cmd.askHealth.map((q, i) => (
-                <HealthAnswer key={`hl${i}`} req={q} speak={speak} />
+                <HealthAnswer key={`hl${i}`} profile={healthProfile} req={q} speak={speak} />
               ))}
               {effectivePhase.cmd.askTimetable.map((q, i) => (
                 <TimetableAnswer key={`s${i}`} req={q} speak={speak} />

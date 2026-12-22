@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
 import { OverlayToast } from '../components/OverlayToast';
@@ -11,8 +12,10 @@ import { useSessionTab } from '../lib/hooks';
 import {
   SPECIALTY_ICON,
   addHealthMonths,
+  boosterDraft,
   formatHealthRemaining,
   healthDaysUntil,
+  healthMembers,
   parseHealthYmd,
   useHealth,
   vaccineStatus,
@@ -31,17 +34,49 @@ import type { Member } from '../types';
 import { AllergyEditor, AppointmentEditor, CheckupEditor, ConditionEditor, HealthProfileEditor, VaccineEditor } from './HealthEditors';
 import './health.css';
 
-export function HealthModule({ onSettings }: { onSettings: () => void }) {
+function Contact({ label, value }: { label: string; value: string }) {
+  const number = value.match(/(?:^|[ ·,:])(\+?\d[\d ()./-]*\d)$/)?.[1]?.replace(/[\s()./-]/g, '');
+  return (
+    <div className="hlth-contact">
+      <span>
+        <strong>{label}</strong>
+        <br />
+        {value}
+      </span>
+      {number && /^\+?\d{3,15}$/.test(number) && (
+        <a className="btn" href={`tel:${number}`}>
+          {t('health.call')}
+        </a>
+      )}
+    </div>
+  );
+}
+
+type HealthProps = { onSettings: () => void; onProfile: (id: string | null) => void };
+
+export function HealthModule(props: HealthProps) {
+  const { members } = useStore();
+  const miniApps = useMiniApps();
+  const { settings } = useHealth();
+  const scopedMembers = useMemo(() => healthMembers(members, miniApps.builtInMembers?.health), [members, miniApps.builtInMembers?.health]);
+  return (
+    <HealthRecord
+      key={JSON.stringify([scopedMembers.map((m) => m.id), visibleHealthFeatures(settings)])}
+      {...props}
+      scopedMembers={scopedMembers}
+    />
+  );
+}
+
+function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { scopedMembers: Member[] }) {
   useLanguage();
   const today = useToday();
-  const { members, memberById } = useStore();
-  const miniApps = useMiniApps();
+  const { memberById } = useStore();
   const {
     state,
     settings,
     upsertProfile,
     upsertVaccine,
-    boostVaccine,
     removeVaccine,
     upsertAllergy,
     removeAllergy,
@@ -55,13 +90,6 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
     removeAppointment,
   } = useHealth();
 
-  const scopedMembers = useMemo(() => {
-    const allowed = miniApps.builtInMembers?.health;
-    if (!allowed || allowed.length === 0) return members;
-    const filtered = members.filter((m) => allowed.includes(m.id));
-    return filtered.length > 0 ? filtered : members;
-  }, [members, miniApps.builtInMembers?.health]);
-
   const scopedIds = useMemo(() => new Set(scopedMembers.map((m) => m.id)), [scopedMembers]);
   const scopedMemberIds = useMemo(() => scopedMembers.map((m) => m.id), [scopedMembers]);
   const visibleTabs = useMemo(() => visibleHealthFeatures(settings), [settings]);
@@ -72,11 +100,17 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const activeMemberId = selectedMemberId && scopedIds.has(selectedMemberId) ? selectedMemberId : null;
   const activeMember = activeMemberId ? (memberById.get(activeMemberId) ?? null) : null;
+  const profile = activeMemberId ? state.profiles[activeMemberId] : undefined;
+  useLayoutEffect(() => {
+    onProfile(activeMemberId);
+    return () => onProfile(null);
+  }, [activeMemberId, onProfile]);
   const selectedPrivateSet = useMemo(() => (activeMemberId ? new Set([activeMemberId]) : new Set<string>()), [activeMemberId]);
   const defaultEditorMemberId = activeMemberId ?? scopedMembers[0]?.id ?? '';
 
   const [editingProfileMember, setEditingProfileMember] = useState<Member | null>(null);
   const [editingVaccine, setEditingVaccine] = useState<{
+    previous?: HealthVaccine;
     item: Omit<HealthVaccine, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
     isNew: boolean;
   } | null>(null);
@@ -96,11 +130,13 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
     item: Omit<HealthAppointment, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
     isNew: boolean;
   } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [completion, setCompletion] = useState<HealthCheckup | null>(null);
+  const [toast, setToast] = useState<{ memberId: string | null; msg: string } | null>(null);
 
   const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3200);
+    const notice = { memberId: activeMemberId, msg };
+    setToast(notice);
+    window.setTimeout(() => setToast((cur) => (cur === notice ? null : cur)), 3200);
   };
 
   const matchMember = useCallback(
@@ -111,7 +147,7 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
   const displayedMembers = useMemo(() => (activeMember ? [activeMember] : []), [activeMember]);
 
   const vaccines = useMemo(() => {
-    const rank = { expired: 0, soon: 1, valid: 2, permanent: 3 };
+    const rank = { expired: 0, soon: 1, valid: 2, unscheduled: 3 };
     return state.vaccines
       .filter((v) => matchMember(v.memberId))
       .map((v) => ({ v, info: vaccineStatus(v, today) }))
@@ -141,7 +177,9 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
 
   const appointments = useMemo(() => {
     const list = state.appointments.filter((a) => matchMember(a.memberId)).map((a) => ({ a, days: healthDaysUntil(a.date, today) }));
-    const open = list.filter((x) => !x.a.done).sort((a, b) => a.days - b.days || (a.a.time ?? '').localeCompare(b.a.time ?? ''));
+    const open = list
+      .filter((x) => !x.a.done)
+      .sort((a, b) => Number(a.days < 0) - Number(b.days < 0) || a.days - b.days || (a.a.time ?? '').localeCompare(b.a.time ?? ''));
     const done = list.filter((x) => x.a.done).sort((a, b) => b.days - a.days);
     return { open, done };
   }, [state.appointments, today, matchMember]);
@@ -167,8 +205,6 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
         memberId: defaultEditorMemberId,
         name: '',
         lastDate: dayKey(startOfDay(today)),
-        validUntil: dayKey(addHealthMonths(startOfDay(today), 120)),
-        boosterYears: 10,
       },
     });
   };
@@ -224,30 +260,23 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
     });
   };
 
-  const primaryAction = activeMember
-    ? activeTab === 'vaccines'
-      ? { label: t('health.addVaccineBtn'), ariaLabel: t('health.addVaccineTitle'), icon: 'wappPlus' as const, onClick: openNewVaccine }
-      : {
-          label: t('health.addAppointmentBtn'),
-          ariaLabel: t('health.addAppointmentTitle'),
-          icon: 'wappPlus' as const,
-          onClick: openNewAppointment,
-        }
-    : null;
-
-  const singleRowAction =
-    activeMember && tabOptions.length <= 1 && primaryAction ? (
-      <button type="button" className="btn primary" onClick={primaryAction.onClick}>
-        {primaryAction.label}
-      </button>
-    ) : undefined;
+  const primaryAction =
+    activeMember && tabOptions.length > 1
+      ? activeTab === 'vaccines' || !visibleTabs.includes('appointments')
+        ? { label: t('health.addVaccineBtn'), ariaLabel: t('health.addVaccineTitle'), icon: 'wappPlus' as const, onClick: openNewVaccine }
+        : {
+            label: t('health.addAppointmentBtn'),
+            ariaLabel: t('health.addAppointmentTitle'),
+            icon: 'wappPlus' as const,
+            onClick: openNewAppointment,
+          }
+      : null;
 
   return (
     <>
       <ModuleHeader
         title={t('titles.health')}
         onSettings={onSettings}
-        actions={singleRowAction}
         memberScope={
           scopedMembers.length > 0
             ? {
@@ -280,9 +309,17 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
           />
         )}
 
-        {toast && <OverlayToast tone="ok">{toast}</OverlayToast>}
+        {activeMember && toast?.memberId === activeMember.id && <OverlayToast tone="ok">{toast.msg}</OverlayToast>}
 
-        <div className="hlth-scroll">
+        <div className="hlth-scroll" key={activeMemberId}>
+          {activeMember && (
+            <div className="hlth-record-head">
+              <strong>{activeMember.name}</strong>
+              <button type="button" className="btn" onClick={() => setSelectedMemberId(null)}>
+                {t('health.closeRecord')}
+              </button>
+            </div>
+          )}
           {scopedMembers.length === 0 ? (
             <div className="hlth-empty">
               <span className="hlth-empty-orb" aria-hidden>
@@ -319,6 +356,14 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
           ) : activeTab === 'overview' ? (
             <div className="hlth-split">
               <div className="hlth-main-col">
+                {(profile?.gpPhone || profile?.gpName || profile?.emergencyContact) && (
+                  <section className="hlth-side-card">
+                    {(profile.gpName || profile.gpPhone) && (
+                      <Contact label={profile.gpName || t('health.gpNameLabel')} value={profile.gpPhone ?? ''} />
+                    )}
+                    {profile.emergencyContact && <Contact label={t('health.emergencyContactLabel')} value={profile.emergencyContact} />}
+                  </section>
+                )}
                 {/* Person Health Cards (Blood Type, GP, Insurance, Emergency) */}
                 <section className="hlth-sec">
                   <div className="hlth-sec-head">
@@ -356,13 +401,6 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                             </button>
                           </div>
                           <div className="hlth-id-meta">
-                            {p?.gpName && (
-                              <span className="hlth-meta-pill">
-                                🩺 {p.gpName}
-                                {p.gpPhone ? ` · ${p.gpPhone}` : ''}
-                              </span>
-                            )}
-                            {p?.emergencyContact && <span className="hlth-meta-pill">📞 {p.emergencyContact}</span>}
                             {p?.organDonor && p.organDonor !== 'unset' && (
                               <span className="hlth-meta-pill">
                                 ❤️ {t('health.organDonorLabel')}: {t(`health.organDonor.${p.organDonor}`)}
@@ -392,23 +430,25 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                     <p className="muted small hlth-inline-empty">{t('health.allergiesEmpty')}</p>
                   ) : (
                     <div className="hlth-chip-cards">
-                      {allergies.map((a) => (
-                        <button
-                          key={a.id}
-                          type="button"
-                          className={`hlth-allergy-card sev-${a.severity}`}
-                          onClick={() => setEditingAllergy({ item: a, isNew: false })}
-                        >
-                          <div className="hlth-allergy-top">
-                            <strong>{a.name}</strong>
-                            <span className={`hlth-sev-pill sev-${a.severity}`}>{t(`health.severities.${a.severity}`)}</span>
-                          </div>
-                          <div className="hlth-allergy-sub muted small">
-                            <span>{a.kind === 'allergy' ? t('health.kindAllergy') : t('health.kindIntolerance')}</span>
-                            {a.reaction && <span>· {a.reaction}</span>}
-                          </div>
-                        </button>
-                      ))}
+                      {allergies
+                        .filter((a) => a.severity !== 'severe')
+                        .map((a) => (
+                          <button
+                            key={a.id}
+                            type="button"
+                            className={`hlth-allergy-card sev-${a.severity}`}
+                            onClick={() => setEditingAllergy({ item: a, isNew: false })}
+                          >
+                            <div className="hlth-allergy-top">
+                              <strong>{a.name}</strong>
+                              <span className={`hlth-sev-pill sev-${a.severity}`}>{t(`health.severities.${a.severity}`)}</span>
+                            </div>
+                            <div className="hlth-allergy-sub muted small">
+                              <span>{a.kind === 'allergy' ? t('health.kindAllergy') : t('health.kindIntolerance')}</span>
+                              {a.reaction && <span>· {a.reaction}</span>}
+                            </div>
+                          </button>
+                        ))}
                     </div>
                   )}
                 </section>
@@ -445,91 +485,106 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                 </section>
               </div>
 
-              {/* Right Column: Upcoming Appointments, Due Checkups & Expiring Vaccines */}
               <aside className="hlth-side-col">
-                <section className="hlth-side-card">
-                  <div className="hlth-side-head">
-                    <h4>📅 {t('health.upcomingTitle')}</h4>
-                    {visibleTabs.includes('appointments') && (
+                {allergies
+                  .filter((a) => a.severity === 'severe')
+                  .map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      className="hlth-allergy-card sev-severe"
+                      onClick={() => setEditingAllergy({ item: a, isNew: false })}
+                    >
+                      <strong>
+                        {t(a.kind === 'allergy' ? 'health.kindAllergy' : 'health.kindIntolerance')} · {t('health.severities.severe')}
+                      </strong>
+                      <span>
+                        {a.name}
+                        {a.reaction && ` · ${a.reaction}`}
+                      </span>
+                    </button>
+                  ))}
+                {visibleTabs.includes('appointments') && (
+                  <section className="hlth-side-card">
+                    <div className="hlth-side-head">
+                      <h4>📅 {t('health.upcomingTitle')}</h4>
                       <button type="button" className="link small" onClick={() => setTab('appointments')}>
                         {t('common.all')}
                       </button>
-                    )}
-                  </div>
-                  {appointments.open.length === 0 && dueCheckups.length === 0 ? (
-                    <p className="muted small hlth-inline-empty">{t('health.noUpcomingHint')}</p>
-                  ) : (
-                    <ul className="hlth-side-list">
-                      {appointments.open.slice(0, 4).map(({ a, days }) => {
-                        const m = memberById.get(a.memberId);
-                        return (
-                          <li key={a.id} className="hlth-side-row">
-                            <span className="hlth-side-ico">{SPECIALTY_ICON[a.specialty]}</span>
-                            <div className="hlth-side-text">
-                              <strong>{a.title}</strong>
-                              <span className="muted small">
-                                {fmt(parseHealthYmd(a.date), { day: 'numeric', month: 'short' })}
-                                {a.time ? ` · ${a.time}` : ''}
+                    </div>
+                    {appointments.open.length === 0 && dueCheckups.length === 0 ? (
+                      <p className="muted small hlth-inline-empty">{t('health.noUpcomingHint')}</p>
+                    ) : (
+                      <ul className="hlth-side-list">
+                        {appointments.open.slice(0, 4).map(({ a, days }) => {
+                          return (
+                            <li key={a.id} className="hlth-side-row">
+                              <span className="hlth-side-ico">{SPECIALTY_ICON[a.specialty]}</span>
+                              <div className="hlth-side-text">
+                                <strong>{a.title}</strong>
+                                <span className="muted small">
+                                  {fmt(parseHealthYmd(a.date), { day: 'numeric', month: 'short' })}
+                                  {a.time ? ` · ${a.time}` : ''}
+                                </span>
+                              </div>
+                              <span className={`hlth-pill ${days <= 3 ? 'warn' : ''}`}>
+                                {days < 0 ? t('health.reviewStatus') : formatHealthRemaining(days)}
                               </span>
-                            </div>
-                            {m && <Avatar member={m} size={22} ring={false} />}
-                            <span className={`hlth-pill ${days <= 3 ? 'warn' : ''}`}>{formatHealthRemaining(days)}</span>
-                          </li>
-                        );
-                      })}
-                      {dueCheckups.slice(0, 3).map(({ c, days }) => {
-                        const m = memberById.get(c.memberId);
-                        return (
-                          <li key={c.id} className="hlth-side-row">
-                            <span className="hlth-side-ico">{SPECIALTY_ICON[c.specialty]}</span>
-                            <div className="hlth-side-text">
-                              <strong>{c.title}</strong>
-                              <span className="muted small">{t('health.checkupBadge')}</span>
-                            </div>
-                            {m && <Avatar member={m} size={22} ring={false} />}
-                            <span className={`hlth-pill ${days < 0 ? 'danger' : 'warn'}`}>{formatHealthRemaining(days)}</span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
+                            </li>
+                          );
+                        })}
+                        {dueCheckups.slice(0, 3).map(({ c, days }) => {
+                          return (
+                            <li key={c.id} className="hlth-side-row">
+                              <span className="hlth-side-ico">{SPECIALTY_ICON[c.specialty]}</span>
+                              <div className="hlth-side-text">
+                                <strong>{c.title}</strong>
+                                <span className="muted small">{t('health.checkupBadge')}</span>
+                              </div>
+                              <span className={`hlth-pill ${days < 0 ? 'danger' : 'warn'}`}>{formatHealthRemaining(days)}</span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                )}
 
-                <section className="hlth-side-card">
-                  <div className="hlth-side-head">
-                    <h4>💉 {t('health.tabs.vaccines')}</h4>
-                    {visibleTabs.includes('vaccines') && (
+                {visibleTabs.includes('vaccines') && (
+                  <section className="hlth-side-card">
+                    <div className="hlth-side-head">
+                      <h4>💉 {t('health.tabs.vaccines')}</h4>
                       <button type="button" className="link small" onClick={() => setTab('vaccines')}>
                         {t('common.all')}
                       </button>
-                    )}
-                  </div>
-                  {urgentVaccines.length === 0 ? (
-                    <p className="muted small hlth-inline-empty">
-                      {vaccines.length > 0 ? t('health.allVaccinesValid', { n: vaccines.length }) : t('health.vaccinesEmpty')}
-                    </p>
-                  ) : (
-                    <ul className="hlth-side-list">
-                      {urgentVaccines.slice(0, 5).map(({ v, info }) => {
-                        const m = memberById.get(v.memberId);
-                        return (
-                          <li key={v.id} className="hlth-side-row">
-                            <div className="hlth-side-text">
-                              <strong>{v.name}</strong>
-                              <span className="muted small">
-                                {v.validUntil ? fmt(parseHealthYmd(v.validUntil), { day: 'numeric', month: 'short', year: 'numeric' }) : ''}
+                    </div>
+                    {urgentVaccines.length === 0 ? (
+                      <p className="muted small hlth-inline-empty">
+                        {vaccines.length > 0 ? t('health.allVaccinesValid', { n: vaccines.length }) : t('health.vaccinesEmpty')}
+                      </p>
+                    ) : (
+                      <ul className="hlth-side-list">
+                        {urgentVaccines.slice(0, 5).map(({ v, info }) => {
+                          return (
+                            <li key={v.id} className="hlth-side-row">
+                              <div className="hlth-side-text">
+                                <strong>{v.name}</strong>
+                                <span className="muted small">
+                                  {v.validUntil
+                                    ? fmt(parseHealthYmd(v.validUntil), { day: 'numeric', month: 'short', year: 'numeric' })
+                                    : ''}
+                                </span>
+                              </div>
+                              <span className={`hlth-pill ${info.status === 'expired' ? 'danger' : 'warn'}`}>
+                                {info.daysLeft !== undefined ? formatHealthRemaining(info.daysLeft) : t('health.noReminder')}
                               </span>
-                            </div>
-                            {m && <Avatar member={m} size={22} ring={false} />}
-                            <span className={`hlth-pill ${info.status === 'expired' ? 'danger' : 'warn'}`}>
-                              {info.daysLeft !== undefined ? formatHealthRemaining(info.daysLeft) : t('health.vaccinePermanent')}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                )}
               </aside>
             </div>
           ) : activeTab === 'vaccines' ? (
@@ -555,8 +610,8 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                       </div>
                       <div className="hlth-vac-meta">
                         <span className={`hlth-pill st-${info.status}`}>
-                          {info.status === 'permanent'
-                            ? t('health.vaccinePermanent')
+                          {info.status === 'unscheduled'
+                            ? t('health.noFollowUp')
                             : info.status === 'expired'
                               ? t('health.vaccineExpired')
                               : t('health.vaccineValidFor', { span: formatHealthRemaining(info.daysLeft ?? 0) })}
@@ -573,20 +628,13 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                       </div>
                       {v.notes && <p className="muted small hlth-vac-note">{v.notes}</p>}
                       <div className="hlth-vac-actions">
-                        {v.validUntil && (
-                          <button
-                            type="button"
-                            className={`btn small ${info.status === 'expired' || info.status === 'soon' ? 'primary' : ''}`}
-                            onClick={() => {
-                              boostVaccine(v.id, today);
-                              playSound('todoDone');
-                              haptic('match');
-                              showToast(t('health.vaccineBoostedToast', { name: v.name }));
-                            }}
-                          >
-                            ✓ {t('health.logBoosterBtn')}
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          className={`btn small ${info.status === 'expired' || info.status === 'soon' ? 'primary' : ''}`}
+                          onClick={() => setEditingVaccine({ item: boosterDraft(v, today), previous: v, isNew: false })}
+                        >
+                          ✓ {t('health.logBoosterBtn')}
+                        </button>
                         <button type="button" className="btn small" onClick={() => setEditingVaccine({ item: v, isNew: false })}>
                           {t('common.edit')}
                         </button>
@@ -612,7 +660,6 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                 ) : (
                   <div className="hlth-apt-list">
                     {appointments.open.map(({ a, days }) => {
-                      const m = memberById.get(a.memberId);
                       return (
                         <article key={a.id} className="hlth-apt-card">
                           <span className="hlth-apt-ico">{SPECIALTY_ICON[a.specialty]}</span>
@@ -625,9 +672,8 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                             </span>
                             {a.location && <span className="muted small">📍 {a.location}</span>}
                           </button>
-                          {m && <Avatar member={m} size={26} ring={false} />}
                           <span className={`hlth-pill ${days < 0 ? 'danger' : days <= 3 ? 'warn' : ''}`}>
-                            {formatHealthRemaining(days)}
+                            {days < 0 ? t('health.reviewStatus') : formatHealthRemaining(days)}
                           </span>
                           <button
                             type="button"
@@ -645,34 +691,43 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                         </article>
                       );
                     })}
-                    {appointments.done.slice(0, 6).map(({ a }) => {
-                      const m = memberById.get(a.memberId);
-                      return (
-                        <article key={a.id} className="hlth-apt-card done">
-                          <span className="hlth-apt-ico">{SPECIALTY_ICON[a.specialty]}</span>
-                          <button type="button" className="hlth-apt-main" onClick={() => setEditingAppointment({ item: a, isNew: false })}>
-                            <strong>{a.title}</strong>
-                            <span className="muted small">
-                              {fmt(parseHealthYmd(a.date), { day: 'numeric', month: 'short', year: 'numeric' })}
-                              {a.doctor ? ` · ${a.doctor}` : ''}
-                            </span>
-                          </button>
-                          {m && <Avatar member={m} size={22} ring={false} />}
-                          <button
-                            type="button"
-                            className="icon-btn small"
-                            title={t('dashboard.undo')}
-                            aria-label={t('dashboard.undo')}
-                            onClick={() => {
-                              toggleAppointmentDone(a.id);
-                              haptic('tap');
-                            }}
-                          >
-                            ↩
-                          </button>
-                        </article>
-                      );
-                    })}
+                    {appointments.done.length > 0 && (
+                      <details>
+                        <summary>
+                          {t('health.history')} · {appointments.done.length}
+                        </summary>
+                        {appointments.done.map(({ a }) => {
+                          return (
+                            <article key={a.id} className="hlth-apt-card done">
+                              <span className="hlth-apt-ico">{SPECIALTY_ICON[a.specialty]}</span>
+                              <button
+                                type="button"
+                                className="hlth-apt-main"
+                                onClick={() => setEditingAppointment({ item: a, isNew: false })}
+                              >
+                                <strong>{a.title}</strong>
+                                <span className="muted small">
+                                  {fmt(parseHealthYmd(a.date), { day: 'numeric', month: 'short', year: 'numeric' })}
+                                  {a.doctor ? ` · ${a.doctor}` : ''}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-btn small"
+                                title={t('dashboard.undo')}
+                                aria-label={t('dashboard.undo')}
+                                onClick={() => {
+                                  toggleAppointmentDone(a.id);
+                                  haptic('tap');
+                                }}
+                              >
+                                ↩
+                              </button>
+                            </article>
+                          );
+                        })}
+                      </details>
+                    )}
                   </div>
                 )}
               </section>
@@ -691,7 +746,6 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                 ) : (
                   <div className="hlth-apt-list">
                     {checkups.map(({ c, days }) => {
-                      const m = memberById.get(c.memberId);
                       return (
                         <article key={c.id} className={`hlth-apt-card ${days < 0 ? 'overdue' : ''}`}>
                           <span className="hlth-apt-ico">{SPECIALTY_ICON[c.specialty]}</span>
@@ -703,19 +757,14 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
                               {c.doctor ? ` · ${c.doctor}` : ''}
                             </span>
                           </button>
-                          {m && <Avatar member={m} size={26} ring={false} />}
                           <span className={`hlth-pill ${days < 0 ? 'danger' : days <= 30 ? 'warn' : ''}`}>
                             {formatHealthRemaining(days)}
                           </span>
                           <button
                             type="button"
                             className={`btn small ${days <= 30 ? 'primary' : ''}`}
-                            onClick={() => {
-                              completeCheckup(c.id, today);
-                              playSound('todoDone');
-                              haptic('match');
-                              showToast(t('health.checkupDoneToast', { title: c.title }));
-                            }}
+                            aria-label={`${t('health.markDoneBtn')}: ${c.title}`}
+                            onClick={() => setCompletion(c)}
                           >
                             ✓
                           </button>
@@ -729,6 +778,35 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
           )}
         </div>
 
+        {completion && (
+          <ConfirmDialog
+            title={completion.title}
+            confirmLabel={t('health.markDoneBtn')}
+            onClose={() => setCompletion(null)}
+            confirmDisabled={!state.checkups.includes(completion)}
+            onConfirm={() => {
+              completeCheckup(completion.id, today);
+              setCompletion(null);
+              playSound('todoDone');
+              haptic('match');
+              showToast(t('health.checkupDoneToast', { title: completion.title }));
+            }}
+          >
+            {state.checkups.includes(completion) ? (
+              <>
+                <p>
+                  {activeMember?.name} · {t('health.markDoneBtn')}: {fmt(today, { dateStyle: 'medium' })}
+                </p>
+                <p>
+                  {t('health.dueDateLabel')}: {fmt(addHealthMonths(today, completion.intervalMonths), { dateStyle: 'medium' })} ·{' '}
+                  {t('health.everyMonths', { n: completion.intervalMonths })}
+                </p>
+              </>
+            ) : (
+              t('health.changed')
+            )}
+          </ConfirmDialog>
+        )}
         {editingProfileMember && (
           <HealthProfileEditor
             member={editingProfileMember}
@@ -740,6 +818,8 @@ export function HealthModule({ onSettings }: { onSettings: () => void }) {
 
         {editingVaccine && (
           <VaccineEditor
+            previous={editingVaccine.previous}
+            changed={!!editingVaccine.previous && !state.vaccines.includes(editingVaccine.previous)}
             initial={editingVaccine.item}
             isNew={editingVaccine.isNew}
             members={scopedMembers}

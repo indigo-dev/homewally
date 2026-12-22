@@ -134,6 +134,7 @@ export function App() {
   // re-render everything when the language changes (also with the 'auto' setting and a new device language)
   useLanguage();
   const module = usePersisted(moduleStore);
+  const [healthProfile, setHealthProfile] = useState<string | null>(null);
   const onboarding = useOnboardingOpen(config);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() => members.length === 0 && !onboarding.open);
   const [wappStoreOpen, setWappStoreOpen] = useState(false);
@@ -717,7 +718,9 @@ export function App() {
             {module === 'cleaning' && <CleaningModule onSettings={() => openSettings(settingsTabForModule('cleaning', miniApps))} />}
             {module === 'reminders' && <RemindersModule onSettings={() => openSettings(settingsTabForModule('reminders', miniApps))} />}
             {module === 'pets' && <PetsModule onSettings={() => openSettings(settingsTabForModule('pets', miniApps))} />}
-            {module === 'health' && <HealthModule onSettings={() => openSettings(settingsTabForModule('health', miniApps))} />}
+            {module === 'health' && (
+              <HealthModule onProfile={setHealthProfile} onSettings={() => openSettings(settingsTabForModule('health', miniApps))} />
+            )}
             {module === 'flatshare' && <FlatshareModule onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} />}
             {module === 'apps' && capabilities.appLauncher && (
               <>
@@ -747,6 +750,7 @@ export function App() {
       {!publicDemo && (
         <ErrorBoundary label={t('titles.voice')} fallback={null} retrySec={0}>
           <VoiceButton
+            healthProfile={module === 'health' && !overlayOpen && !frame && !dimStandby ? healthProfile : null}
             onOpenModule={(id) => {
               setFrame(null);
               goModule(id);

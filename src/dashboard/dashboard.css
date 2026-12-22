@@ -4665,6 +4665,27 @@
   .w-wg-board-body .w-wg-row {
     flex-shrink: 0;
   }
+  .w-health .w-wg-body {
+    justify-content: flex-start;
+  }
+  .w-health .w-wg-row:not(.w-wg-pinned) {
+    background: var(--surface-2);
+    flex-shrink: 0;
+    min-height: 44px;
+  }
+  .w-health .w-wg-row-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .w-health .w-wg-list {
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .w-health .btn {
+    flex: none;
+    min-height: 44px;
+    margin-top: auto;
+  }
   .w-wg-t .w-wg-pinned .w-wg-row-name {
     -webkit-line-clamp: 3;
   }
