@@ -474,11 +474,17 @@
       gap: 10px;
     }
     .waste-manage-actions {
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 6px;
     }
     .waste-manage-actions .btn {
-      padding-inline: 12px;
+      padding-inline: 6px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .waste-manage-actions .primary {
+      grid-column: 1 / -1;
     }
   }
   @container (max-width:743px) {

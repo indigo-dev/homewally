@@ -3047,6 +3047,8 @@ export const en: Messages = {
     bmpScanHint: 'Scan the DataMatrix code on a German Bundeseinheitlicher Medikationsplan (BMP) or paste its XML – 100% offline.',
     bmpXmlLabel: 'BMP XML payload (manual fallback)',
     bmpImportBtn: 'Import plan',
+    bmpPerson: 'Select one person at the top before importing.',
+    bmpNoChanges: 'All entries are already in this plan.',
     bmpInvalid: 'No valid German medication plan (BMP) detected.',
     bmpImported: { one: 'Imported 1 medication from the BMP plan.', other: 'Imported {n} medications from the BMP plan.' },
     dosesSectionTitle: 'Doses',

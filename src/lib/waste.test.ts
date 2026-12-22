@@ -466,6 +466,11 @@ describe('waste live ICS subscription', () => {
       'END:VCALENDAR',
     ].join('\r\n');
 
+    const manual = syncWasteFromIcs(ics, wasteStore.get(), new Date(2026, 6, 1), 'manual');
+    expect(manual).toMatchObject({ applied: false, needsReview: true, datesImported: 0 });
+    expect(manual.rows).toHaveLength(2);
+    expect(wasteStore.get().bins[0].schedule.customDates).toEqual(['2026-07-10']);
+
     const res = syncWasteFromIcs(ics, wasteStore.get(), new Date(2026, 6, 1));
     expect(res.applied).toBe(true);
     expect(res.datesImported).toBe(1);

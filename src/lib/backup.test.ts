@@ -82,6 +82,29 @@ describe('backup destination', () => {
     expect(dashMod.pagesOf()[1]).toMatchObject({ name: 'Haushalt', widgets: [] });
   });
 
+  it('keeps local waste subscriptions out of backups and ignores links from older files', async () => {
+    const { backup } = await loadModules();
+    const { wasteSettingsStore } = await import('./waste');
+    const local = { icsUrl: 'https://example.invalid/local-token', icsLastSyncedAt: 12345 };
+    wasteSettingsStore.restore({ ...local, remindTime: '17:00' });
+    const file = backup.buildBackup(defaultConfig());
+    expect(JSON.stringify(file)).not.toContain('local-token');
+    expect(file.data.wasteSettings).not.toHaveProperty('icsLastSyncedAt');
+    const old = {
+      ...file,
+      data: {
+        wasteSettings: { ...file.data.wasteSettings, icsUrl: 'https://example.invalid/other', icsLastSyncedAt: 42, remindTime: '18:00' },
+      },
+    };
+    const parsed = backup.parseBackup(old);
+    expect(parsed.data?.wasteSettings).not.toHaveProperty('icsUrl');
+    backup.applyBackup(parsed, vi.fn());
+    expect(wasteSettingsStore.get()).toMatchObject({ ...local, remindTime: '18:00' });
+    wasteSettingsStore.restore({});
+    backup.applyBackup(parsed, vi.fn());
+    expect(wasteSettingsStore.get()).not.toHaveProperty('icsUrl');
+  });
+
   it('keeps pilot binding and the separate family copy outside private backups and imports', async () => {
     const { backup, shoppingMod } = await loadModules();
     const privateState = { list: [{ itemId: 'bread', qty: 4, addedAt: 20 }], hidden: [], custom: [], bought: {} };

@@ -6,7 +6,7 @@ import { localEvents } from './localEvents';
 import { birthdaySettingsStore, birthdays } from './birthdays';
 import { medsStore } from './meds';
 import { schoolExtrasStore, schoolSettingsStore } from './schoolExtras';
-import { wasteSettingsStore, wasteStore } from './waste';
+import { sanitizeWasteSettings, wasteSettingsStore, wasteStore } from './waste';
 import { cycleSettingsStore, cycleStore } from './cycle';
 import { mealsSettingsStore, mealsStore } from './meals';
 import { trainingSettingsStore, trainingStore } from './training';
@@ -102,6 +102,13 @@ export interface BackupPayload {
   data?: BackupData;
 }
 
+// Subscription links may contain access tokens. Only the device that owns a
+// subscription can supply its URL and the corresponding refresh timestamp.
+function portableWasteSettings(raw: unknown) {
+  const { showInCalendar, remindEveningBefore, remindTime, defaultView, assignMembers } = sanitizeWasteSettings(raw);
+  return { showInCalendar, remindEveningBefore, remindTime, defaultView, assignMembers };
+}
+
 /** Builds a complete backup snapshot: config (family, calendars, timetables, school, settings) + all module data. */
 export function buildBackup(cfg: AppConfig) {
   const voice = getVoiceSettings();
@@ -117,7 +124,7 @@ export function buildBackup(cfg: AppConfig) {
       schoolExtras: schoolExtrasStore.get(),
       schoolSettings: schoolSettingsStore.get(),
       waste: wasteStore.get(),
-      wasteSettings: wasteSettingsStore.get(),
+      wasteSettings: portableWasteSettings(wasteSettingsStore.get()),
       cycle: cycleStore.get(),
       cycleSettings: cycleSettingsStore.get(),
       meals: mealsStore.get(),
@@ -199,7 +206,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('schoolExtras' in d) data.schoolExtras = d.schoolExtras;
   if ('schoolSettings' in d) data.schoolSettings = d.schoolSettings;
   if ('waste' in d) data.waste = d.waste;
-  if ('wasteSettings' in d) data.wasteSettings = d.wasteSettings;
+  if ('wasteSettings' in d) data.wasteSettings = portableWasteSettings(d.wasteSettings);
   if ('cycle' in d) data.cycle = d.cycle;
   if ('cycleSettings' in d) data.cycleSettings = d.cycleSettings;
   if ('meals' in d) data.meals = d.meals;
@@ -295,7 +302,10 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('schoolExtras' in d) schoolExtrasStore.restore(d.schoolExtras);
   if ('schoolSettings' in d) schoolSettingsStore.restore(d.schoolSettings);
   if ('waste' in d) wasteStore.restore(d.waste);
-  if ('wasteSettings' in d) wasteSettingsStore.restore(d.wasteSettings);
+  if ('wasteSettings' in d) {
+    const { icsUrl, icsLastSyncedAt } = wasteSettingsStore.get();
+    wasteSettingsStore.restore({ ...portableWasteSettings(d.wasteSettings), icsUrl, icsLastSyncedAt });
+  }
   if ('cycle' in d) cycleStore.restore(d.cycle);
   if ('cycleSettings' in d) cycleSettingsStore.restore(d.cycleSettings);
   if ('meals' in d) mealsStore.restore(d.meals);

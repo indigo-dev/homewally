@@ -307,6 +307,10 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.med-return');
       await click('.med-mod .vtabs-btn:last-child');
       find('.med-plan-grid');
+      await click('.med-bmp-trigger');
+      if (document.querySelector('dialog[open]') || !find('.app-toast.tone-info'))
+        throw new Error('Ambiguous medication import must request a person before scanning');
+      await click('.app-toast-close');
       await click('.med-history-trigger');
       find('dialog[open] .med-dots-strip');
       await click('.med-history-dialog .icon-btn');

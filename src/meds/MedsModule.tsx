@@ -142,7 +142,7 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
   const [editing, setEditing] = useState<{ med: Medication; isNew: boolean } | null>(null);
   const [bmpOpen, setBmpOpen] = useState(false);
   const [bmpError, setBmpError] = useState<string | null>(null);
-  const [bmpToast, setBmpToast] = useState<string | null>(null);
+  const [bmpToast, setBmpToast] = useState<{ message: string; tone: 'info' | 'ok' } | null>(null);
   useEffect(() => {
     if (!bmpToast) return;
     const id = window.setTimeout(() => setBmpToast(null), 3600);
@@ -197,6 +197,7 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
     setDoseToast(null);
   }
   const defaultNewMemberId = activeMemberIds.size === 1 ? [...activeMemberIds][0] : undefined;
+  const needsBmpPerson = !defaultNewMemberId && (!!participants?.length || activeMemberIds.size > 1);
 
   const day = useMemo(() => pillboxDay(filteredMeds, logs, today, dayOffset), [filteredMeds, logs, today, dayOffset]);
   const prnMeds = useMemo(() => filteredMeds.filter((m) => m.active && m.schedule.kind === 'prn'), [filteredMeds]);
@@ -251,32 +252,41 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
           if (tab === 'today') goDay(0);
         }}
         secondary={
-          activeTab === 'plan' ? (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                haptic('tap');
-                setBmpError(null);
-                setBmpOpen(true);
-              }}
-            >
-              {t('meds.bmpScanBtn')}
-            </button>
-          ) : (
-            historyEnabled && (
-              <button
-                type="button"
-                className="btn med-history-trigger"
-                aria-label={t('meds.tabHistory')}
-                title={t('meds.tabHistory')}
-                aria-haspopup="dialog"
-                onClick={() => setHistoryOpen(true)}
-              >
-                <GlyphIcon name="history" glyph="◷" />
-                <span className="med-history-label">{t('meds.tabHistory')}</span>
-              </button>
-            )
+          (historyEnabled || activeTab === 'plan') && (
+            <>
+              {activeTab === 'plan' && (
+                <button
+                  type="button"
+                  className="btn med-bmp-trigger"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    haptic('tap');
+                    if (needsBmpPerson) {
+                      setBmpToast({ message: t('meds.bmpPerson'), tone: 'info' });
+                      return;
+                    }
+                    setBmpToast(null);
+                    setBmpError(null);
+                    setBmpOpen(true);
+                  }}
+                >
+                  {t('meds.bmpScanBtn')}
+                </button>
+              )}
+              {historyEnabled && (
+                <button
+                  type="button"
+                  className="btn med-history-trigger"
+                  aria-label={t('meds.tabHistory')}
+                  title={t('meds.tabHistory')}
+                  aria-haspopup="dialog"
+                  onClick={() => setHistoryOpen(true)}
+                >
+                  <GlyphIcon name="history" glyph="◷" />
+                  <span className="med-history-label">{t('meds.tabHistory')}</span>
+                </button>
+              )}
+            </>
           )
         }
         primary={{
@@ -290,8 +300,8 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
       />
 
       {bmpToast && (
-        <OverlayToast tone="ok" onClose={() => setBmpToast(null)}>
-          {bmpToast}
+        <OverlayToast tone={bmpToast.tone} onClose={() => setBmpToast(null)}>
+          {bmpToast.message}
         </OverlayToast>
       )}
 
@@ -731,12 +741,18 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
           confirmLabel={t('meds.bmpImportBtn')}
           error={bmpError}
           onDetected={(raw) => {
+            if (needsBmpPerson) {
+              setBmpError(t('meds.bmpPerson'));
+              return;
+            }
             const parsed = parseBmpXml(raw, defaultNewMemberId);
             if (!parsed.length) {
               setBmpError(t('meds.bmpInvalid'));
               return;
             }
-            const existingNames = new Set(medications.map((m) => m.name.trim().toLowerCase()));
+            const existingNames = new Set(
+              medications.filter((m) => m.memberId === defaultNewMemberId).map((m) => m.name.trim().toLowerCase()),
+            );
             let added = 0;
             for (const med of parsed) {
               if (existingNames.has(med.name.trim().toLowerCase())) continue;
@@ -746,9 +762,11 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
             }
             setBmpOpen(false);
             setBmpError(null);
-            playSound('eventSaved');
+            if (added) playSound('eventSaved');
             haptic('tap');
-            setBmpToast(t('meds.bmpImported', { n: added }));
+            setBmpToast(
+              added ? { message: t('meds.bmpImported', { n: added }), tone: 'ok' } : { message: t('meds.bmpNoChanges'), tone: 'info' },
+            );
           }}
           onClose={() => {
             setBmpOpen(false);

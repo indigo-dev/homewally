@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Nächster gemeinsamer Schritt** · [05 Timer](#reihenfolge-und-fortschritt) · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · **Ausgangspunkt** · Version 0.16.1 auf `57f2de7`
+**Pause nach der [Nachprüfung der Integrationen](#nachprüfung-der-integrationen)** · Basis `main` auf `861e460` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand nach Müll** · Sieben Bereiche sind umgesetzt und im Browser nachgeprüft. Bei 21 weiteren Bereichen steht das Einzelreview noch aus. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand.
+**Stand zur Übergabe** · Sieben Bereiche sind umgesetzt und im Browser nachgeprüft. 21 weitere Bereiche sind offen. Die ursprünglichen Noten weiter unten beschreiben den Ausgangszustand. Die nächste Runde mit Timer, Einkauf und Kalender ist pausiert. Es gibt dafür keine neuen Designentscheidungen oder Änderungen an der App.
 
 ### Erledigt
 
@@ -20,11 +20,29 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **13 · [WG](#nachprüfung-der-wg-tafel).** W1–W5 umgesetzt. Statuswahl, gemeinsame Zettel, Vorräte, Abmachungen, Rückgängig und Widget mit unterschiedlicher Belegung geprüft (`70588a8`).
 - [x] **02 · [Wetter](#nachprüfung-wetter).** WX1–WX6 umgesetzt. Datenstand, Tageswechsel, Ortswahl, Stundenkurve, Detaildialoge und Widgets auf Tablet und Smartphone geprüft (`ef2f349`).
 - [x] **03 · [To-dos](#nachprüfung-to-dos).** T1–T6 umgesetzt. Eigene Anordnungen je Person und Format, gefiltertes Löschen, Wiederöffnen, Rückgängig und vier Widgetgrößen geprüft (`7555783`).
-- [x] **04 · [Müll](#nachprüfung-müll).** MU1–MU6 umgesetzt. Tageskarten, Terminübersicht, Tonnenverwaltung, Kalenderimport, Verschieben und drei Widgetgrößen nachgeprüft.
+- [x] **04 · [Müll](#nachprüfung-müll).** MU1–MU6 umgesetzt. Tageskarten, Terminübersicht, Tonnenverwaltung, Kalenderimport, Verschieben und drei Widgetgrößen nachgeprüft (`8a3865e`).
+
+### Nachprüfung der Integrationen
+
+**Geprüfter Stand** · Die sechs Commits von `8a3865e` bis einschließlich `861e460` wurden auf Auswirkungen auf die sieben bereits bearbeiteten Bereiche geprüft. Beim Abgleich waren `main` und `origin/main` identisch. Die nachfolgenden Korrekturen kommen zu diesem Stand hinzu.
+
+| Änderung | Auswirkungen auf die bisherigen Reviews |
+| --- | --- |
+| `92ba9e7` · Spezifikation | Vorgaben für lokale Integrationen und Sicherungen berücksichtigt. |
+| `49f8203` · Müll-Abo und Rezeptimport | Bei „Meine Tonnen“ stehen auf dem Smartphone beide ICS-Aktionen zusammen. „+ Tonne“ hat eine eigene Zeile. Enthält ein manuell aktualisiertes Abo bekannte und ungeklärte Termine, öffnet sich die Zuordnung beim ersten Versuch. Abbrechen lässt die Termine unverändert. Der Hintergrundabgleich ergänzt weiterhin nur eindeutig zugeordnete Einzeltermine. URL und Zeitpunkt des letzten Abgleichs bleiben auf dem Gerät, auch beim Einspielen älterer Sicherungen. |
+| `8b88dc0` · BMP-Scan und weitere Importe | Im Medikamentenplan hatte „BMP scannen“ den Verlauf verdrängt. Beide Nebenaktionen bleiben erreichbar, bei Platzmangel im Mehr-Menü mit Text. „Verlauf“ bleibt ein Dialog. Beim Schließen bleibt „Plan & Vorrat“ aktiv. Bei mehrdeutiger Personenzuordnung erscheint vor dem Scan ein Hinweis. Bereits vorhandene Einträge werden je Person geprüft. |
+| `3160f3c` · Geräteanbindungen und Benachrichtigungen | Neue Android-Einstiege und Erinnerungen bei der Geräteabnahme prüfen. Die Tablet-Matrix blieb unverändert. |
+| `a466897` · WebUntis und `861e460` · Android-Korrekturen | Keine direkten Layoutänderungen an den sieben geprüften Bereichen. Native Funktionen bleiben Teil der Geräteabnahme. |
+
+Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weiteren Layoutkonflikt. Die direkte Widget-Änderung in `8b88dc0` betrifft die noch offene Wapp Vorsorge / Notfall.
+
+**Nachweis** · `npm.cmd run check` mit 870 Tests in 117 Dateien, `npm.cmd run build` und `npm.cmd run test:ui` bestanden. Im lokalen Edge-Build zusätzlich die Aktionen von „Plan & Vorrat“ und „Meine Tonnen“ in acht Formaten von 360 bis 1440 px geprüft. Beide Planaktionen und alle geprüften Verwaltungsaktionen waren mindestens 44 × 44 px groß. Verlauf geöffnet und zum Plan zurückgekehrt, Personenauswahl und Duplikathinweis mit Testdaten geprüft. Ein simuliertes Misch-Abo zeigte direkt die Vorschau. Nach Abbruch waren die Termine unverändert. Die vollständigen früheren Einzelreviews wurden dabei nicht wiederholt. Android-Hardware und ein echtes kommunales Abo bleiben offen.
+
+**Offene Funktionsrisiken außerhalb der Designkorrekturen** · Vor dem produktiven Einsatz des BMP-Imports unterschiedliche Mengen je Tageszeit in [bmp.ts](src/lib/bmp.ts) absichern. Der Import verwendet derzeit die erste Menge für alle belegten Zeitfenster eines Eintrags. Außerdem den Teilnehmerkreis der [Android-Erinnerungen](src/lib/localNotifications.ts) prüfen. Die Planung liest die gesamte Medikamentenliste. Das Verhalten auf einem echten Gerät ist offen.
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **Phase 1 fortsetzen.** Als Nächstes folgen Timer, Einkauf und Kalender. Für jede Wapp auch das zugehörige Widget prüfen. Beim Einkauf den bestehenden Arbeitsablauf schützen.
+- [ ] **Wiedereinstieg.** Zuerst prüfen, ob der Stand die obigen Korrekturen enthält. Bei neueren Commits die Änderungen seit `861e460` abgleichen. Nach gemeinsamer Wiederaufnahme folgen 05 Timer, 06 Einkauf und 07 Kalender. Für jede Wapp zunächst Analyse und Entwürfe inklusive Widgets getrennt festhalten. Beim Einkauf bleiben Arbeitsfläche und mobiler Wechsel „Liste / Vorrat“ unverändert.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
 
@@ -70,7 +88,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 01 | [Dashboard](#01-dashboard) | Informationshierarchie, Widgets und feste Tablet-Matrix | Nachprüfung · Browser bestanden, Gerät offen |
 | 02 | [Wetter](#02-wetter) | Bewährter Charakter und Informationsdichte | [WX1–WX6 umgesetzt und nachgeprüft](#nachprüfung-wetter) |
 | 03 | [To-dos](#03-to-dos) | Bewegliche Zettel, Zuständigkeiten und Übersicht | [T1–T6 umgesetzt und nachgeprüft](#nachprüfung-to-dos) |
-| 04 | [Müll](#04-müll) | Plastische Tonnen, Wischen und Terminübersicht | [MU1–MU6 umgesetzt und nachgeprüft](#nachprüfung-müll) |
+| 04 | [Müll](#04-müll) | Plastische Tonnen, Wischen und Terminübersicht | [MU1–MU6](#nachprüfung-müll) und [ICS-Abo](#nachprüfung-der-integrationen) nachgeprüft · Gerät offen |
 | 05 | Timer | Direkte Zeitwahl, laufende Timer und Verlauf auf Abruf | Offen |
 | 06 | Einkauf | Liste und Vorrat, schnelle Bedienung im Laden | Offen |
 | 07 | Kalender | Zeitliche Orientierung und Personenfarben | Offen |
@@ -83,7 +101,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | [Nachprüfung](#nachprüfung-der-wg-tafel) · W1–W5 im Browser geprüft |
 | 14 | Ausgaben | Gemeinsamer Stand und finanzielle Zusammenhänge | Offen |
 | | **3 · Persönliche und sensible Bereiche** | | |
-| 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | Nachprüfung · Browser bestanden, Gerät offen |
+| 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | [Plan und Verlauf nachgeprüft](#nachprüfung-der-integrationen) · BMP-Mengen und Android-Erinnerungen offen |
 | 16 | Gesundheit | Diskretion und persönliche Akte | Offen |
 | 17 | Zyklus | Privatsphäre und zeitliche Darstellung | Offen |
 | 18 | Vorsorge / Notfall | Handlungsfähiges Cockpit und schneller Zugriff | Offen |

@@ -3084,6 +3084,8 @@ export const de = {
       'Scanne den DataMatrix-Code auf dem Bundeseinheitlichen Medikationsplan (BMP) oder füge die BMP-XML-Daten ein – 100 % offline.',
     bmpXmlLabel: 'BMP-XML-Daten (optional manuell)',
     bmpImportBtn: 'Plan übernehmen',
+    bmpPerson: 'Wähle vor dem Import oben genau eine Person aus.',
+    bmpNoChanges: 'Alle Einträge sind in diesem Plan schon vorhanden.',
     bmpInvalid: 'Kein gültiger Bundeseinheitlicher Medikationsplan (BMP) erkannt.',
     bmpImported: { one: '1 Medikament aus dem Medikationsplan übernommen.', other: '{n} Medikamente aus dem Medikationsplan übernommen.' },
     dosesSectionTitle: 'Einnahmen',

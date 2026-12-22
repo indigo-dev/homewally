@@ -23,6 +23,7 @@ import {
   wasteBinBodyColor,
   wasteCountdown,
   wasteDays,
+  wasteSettingsStore,
   wasteStore,
   type WasteBin,
   type WasteBinKind,
@@ -142,7 +143,16 @@ export function WasteModule() {
     setSyncingIcs(true);
     try {
       const text = await fetchIcs(proxy, url, true);
-      const res = syncWasteFromIcs(text, wasteStore.get(), today);
+      if (wasteSettingsStore.get().icsUrl !== url) return;
+      const res = syncWasteFromIcs(text, wasteStore.get(), today, 'manual');
+      if (!res.rows.length) {
+        setNotice({ message: t('waste.icsEmpty'), error: true });
+        return;
+      }
+      if (res.needsReview) {
+        setPanel((current) => (current === 'bins' ? { rows: res.rows, subscribeUrl: url } : current));
+        return;
+      }
       updateSettings({ icsLastSyncedAt: Date.now() });
       if (res.applied && res.datesImported > 0) {
         setNotice({
@@ -153,8 +163,6 @@ export function WasteModule() {
         });
         playSound('eventSaved');
         haptic('tap');
-      } else if (res.needsReview && res.rows.length > 0) {
-        setPanel({ rows: res.rows, subscribeUrl: url });
       } else {
         setNotice({ message: t('waste.icsSubUpToDate') });
       }

@@ -710,6 +710,7 @@
     min-width: 0;
   }
   .med-scroll :is(.btn, .icon-btn),
+  .med-bmp-trigger,
   .med-history-trigger,
   .med-history-dialog .icon-btn {
     min-width: 44px;
@@ -1033,10 +1034,10 @@
     }
   }
   @media (max-width: 760px) {
-    .med-history-label {
+    .wapp-extras:not(.open) .med-history-label {
       display: none;
     }
-    .med-mod .med-history-trigger {
+    .wapp-extras:not(.open) .med-history-trigger {
       padding: 0;
       width: 44px;
     }

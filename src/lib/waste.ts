@@ -640,7 +640,12 @@ export interface WasteIcsSyncResult {
  * use explicit `dates` schedules. Unmatched titles, new bins, or non-`dates` schedules are never
  * overwritten silently and instead set `needsReview: true`.
  */
-export function syncWasteFromIcs(icsText: string, state: WasteState, now = new Date()): WasteIcsSyncResult {
+export function syncWasteFromIcs(
+  icsText: string,
+  state: WasteState,
+  now = new Date(),
+  mode: 'background' | 'manual' = 'background',
+): WasteIcsSyncResult {
   const rows = previewWasteImport(icsText, state.bins, now);
   if (!rows.length) return { applied: false, datesImported: 0, binsUpdated: 0, needsReview: false, rows };
 
@@ -655,7 +660,9 @@ export function syncWasteFromIcs(icsText: string, state: WasteState, now = new D
     }
   }
 
-  if (!safeRows.length) return { applied: false, datesImported: 0, binsUpdated: 0, needsReview, rows };
+  // A manual refresh must let the user cancel the entire mixed import.
+  if (!safeRows.length || (mode === 'manual' && needsReview))
+    return { applied: false, datesImported: 0, binsUpdated: 0, needsReview, rows };
   const plan = planWasteImport(state, safeRows);
   if (plan.blocked || !plan.binsUpdated) {
     return { applied: false, datesImported: 0, binsUpdated: 0, needsReview, rows };
