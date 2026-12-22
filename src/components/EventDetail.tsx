@@ -31,18 +31,41 @@ export function EventDetail({
 }: {
   event: CalEvent;
   onClose: () => void;
-  onEdit?: (localId: string) => void;
-  onDelete?: (localId: string) => void;
+  onEdit?: (localId: string, occurrence?: string) => void;
+  onDelete?: (localId: string, occurrence?: string) => void;
   onOpenModule?: (moduleId: string) => void;
 }) {
   const { memberById } = useStore();
   const { events: locals } = useLocalEvents();
-  const [askDelete, setAskDelete] = useState(false);
+  const [askDelete, setAskDelete] = useState<'single' | 'series' | null>(null);
   const members = event.memberIds.map((id) => memberById.get(id)).filter((m): m is Member => !!m);
   const localSource = event.localId ? locals.find((x) => x.id === event.localId) : undefined;
   const isBday = Boolean(event.birthdayId);
   const barColor = isBday ? 'var(--bday, #ec4899)' : members[0]?.color;
-  const canDelete = Boolean(event.localId && onDelete);
+  const [source] = useState(localSource);
+  const series = source && source.repeat !== 'none';
+  const stale = source !== localSource;
+  if (askDelete && source && onDelete) {
+    const whole = askDelete === 'series';
+    return (
+      <ConfirmDialog
+        title={t(whole ? 'calendar.local.deleteSeries' : series ? 'calendar.local.deleteOccurrence' : 'calendar.local.deleteOneTitle')}
+        confirmLabel={t(whole ? 'calendar.local.deleteSeries' : series ? 'calendar.local.deleteOccurrence' : 'common.delete')}
+        confirmDisabled={stale}
+        onConfirm={() => onDelete(source.id, whole ? undefined : event.occurrenceDate)}
+        onClose={() => setAskDelete(null)}
+      >
+        <p>
+          {stale
+            ? t('calendar.local.changed')
+            : whole
+              ? t('calendar.local.seriesWarning', { title: source.title })
+              : t('calendar.local.deleteOneConfirm', { title: event.title })}
+        </p>
+        {!whole && <p>{describeWhen(event)}</p>}
+      </ConfirmDialog>
+    );
+  }
   return (
     <Modal onClose={onClose} label={event.title}>
       <div className="modal event-detail">
@@ -74,15 +97,26 @@ export function EventDetail({
         )}
         {event.notes && <p className="event-notes">{event.notes}</p>}
         {event.calendarName && <p className="muted small">{t('calendar.calendarOf', { name: event.calendarName })}</p>}
+        {stale && <p role="alert">{t('calendar.local.changed')}</p>}
         <div className="modal-actions">
-          {canDelete && (
-            <button className="btn danger" onClick={() => setAskDelete(true)}>
-              {t('common.delete')}
+          {source && !stale && (!series || event.occurrenceDate) && onDelete && (
+            <button className="btn danger" onClick={() => setAskDelete('single')}>
+              {t(series ? 'calendar.local.deleteOccurrence' : 'common.delete')}
             </button>
           )}
-          {event.localId && onEdit && (
-            <button className="btn" onClick={() => onEdit(event.localId!)}>
-              {t('common.edit')}
+          {source && !stale && (!series || event.occurrenceDate) && onEdit && (
+            <button className="btn" onClick={() => onEdit(source.id, event.occurrenceDate)}>
+              {t(series ? 'calendar.local.editOccurrence' : 'common.edit')}
+            </button>
+          )}
+          {series && !stale && onDelete && (
+            <button className="btn danger" onClick={() => setAskDelete('series')}>
+              {t('calendar.local.deleteSeries')}
+            </button>
+          )}
+          {series && !stale && onEdit && (
+            <button className="btn" onClick={() => onEdit(source.id)}>
+              {t('calendar.local.editSeries')}
             </button>
           )}
           {event.sourceModuleId && onOpenModule && (
@@ -95,19 +129,6 @@ export function EventDetail({
           </button>
         </div>
       </div>
-      {askDelete && canDelete && (
-        <ConfirmDialog
-          title={t('calendar.local.deleteOneTitle')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            setAskDelete(false);
-            if (event.localId && onDelete) onDelete(event.localId);
-          }}
-          onClose={() => setAskDelete(false)}
-        >
-          <p>{t('calendar.local.deleteOneConfirm', { title: event.title })}</p>
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }

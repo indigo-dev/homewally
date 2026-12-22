@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Nachprüfung: [05 · Timer](#nachprüfung-timer)** · Lokale Änderungen auf `16d5858` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Zuletzt nachgeprüft: [07 · Kalender](#nachprüfung-kalender)** · Lokale Änderungen auf `main` · Basis `2a953a8` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand zur Übergabe** · Acht Bereiche sind umgesetzt und im Browser nachgeprüft, 20 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand. Als Nächstes folgt 06 Einkauf.
+**Stand 22. Dezember 2026** · Zehn Bereiche sind umgesetzt und im Browser nachgeprüft, 18 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -21,8 +21,9 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **02 · [Wetter](#nachprüfung-wetter).** WX1–WX6 umgesetzt. Datenstand, Tageswechsel, Ortswahl, Stundenkurve, Detaildialoge und Widgets auf Tablet und Smartphone geprüft (`ef2f349`).
 - [x] **03 · [To-dos](#nachprüfung-to-dos).** T1–T6 umgesetzt. Eigene Anordnungen je Person und Format, gefiltertes Löschen, Wiederöffnen, Rückgängig und vier Widgetgrößen geprüft (`7555783`).
 - [x] **04 · [Müll](#nachprüfung-müll).** MU1–MU6 umgesetzt. Tageskarten, Terminübersicht, Tonnenverwaltung, Kalenderimport, Verschieben und drei Widgetgrößen nachgeprüft (`8a3865e`).
-
-- [x] **05 · [Timer](#nachprüfung-timer).** Variante B und Widgets umgesetzt. Ablauf, Platzgrenze, Startoptionen, Bedienung und Verlauf nachgeprüft.
+- [x] **05 · [Timer](#nachprüfung-timer).** Variante B und Widgets umgesetzt. Ablauf, Platzgrenze, Startoptionen, Bedienung und Verlauf nachgeprüft. Zusammen mit den beiden Absicherungen für Medikamente in `2a953a8`.
+- [x] **06 · [Einkauf](#nachprüfung-einkauf).** E1–E5 und Widgetvariante B lokal umgesetzt und im Browser nachgeprüft. Rollenwechsel mit lokalem Adapter simuliert.
+- [x] **07 · [Kalender](#nachprüfung-kalender).** K1–K6 und Variante A einschließlich „Termine“ und „Familie heute“ lokal umgesetzt und im Browser nachgeprüft.
 
 ### Nachprüfung der Integrationen
 
@@ -48,7 +49,6 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 ### Noch zu entscheiden und zu prüfen
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
-- [ ] **Nächste Runde.** 06 Einkauf und 07 Kalender jeweils mit eigenen Befunden und Entwürfen inklusive Widgets. Beim Einkauf bleiben Arbeitsfläche und mobiler Wechsel „Liste / Vorrat“ unverändert.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
 - [ ] **Abnahme.** Auf dem Android-Wand-Tablet Lesbarkeit aus Armeslänge, Gestenränder, System-Zurück und Bewegungsqualität prüfen. Dashboard-Seiten wechseln, ein Medikamentenfach öffnen, zur selben Seite zurückkehren und die WG-Tafel aufrufen. Gestalterische Freigaben und endgültige Bewertungen je Bereich festhalten.
 
@@ -96,8 +96,8 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 03 | [To-dos](#03-to-dos) | Bewegliche Zettel, Zuständigkeiten und Übersicht | [T1–T6 umgesetzt und nachgeprüft](#nachprüfung-to-dos) |
 | 04 | [Müll](#04-müll) | Plastische Tonnen, Wischen und Terminübersicht | [MU1–MU6](#nachprüfung-müll) und [ICS-Abo](#nachprüfung-der-integrationen) nachgeprüft · Gerät offen |
 | 05 | [Timer](#05-timer) | Direkte Zeitwahl, laufende Timer und Verlauf auf Abruf | [TM1–TM6 nachgeprüft](#nachprüfung-timer) · Gerät offen |
-| 06 | Einkauf | Liste und Vorrat, schnelle Bedienung im Laden | Offen |
-| 07 | Kalender | Zeitliche Orientierung und Personenfarben | Offen |
+| 06 | [Einkauf](#06-einkauf) | Liste und Vorrat, schnelle Bedienung im Laden | [E1–E5 und B nachgeprüft](#nachprüfung-einkauf) · Gerät offen |
+| 07 | [Kalender](#07-kalender) | Zeitliche Orientierung und Personenfarben | [K1–K6 und A nachgeprüft](#nachprüfung-kalender) · Gerät offen |
 | | **2 · Alltag und Haushalt** | | |
 | 08 | Geburtstage | Nächster Anlass und Jahresausblick | Offen |
 | 09 | Essen | Wochenplanung, Rezepte und Einkauf | Offen |
@@ -686,3 +686,126 @@ Wally hell, identische Testdaten: Nudeln laufen noch 07:12, Tee pausiert bei 01:
 - **TM6.** [S, M und L](docs/design/timer/widgets.png) benennen die fertige Pizza. M und L zeigen die laufenden Nudeln im Ring, L zusätzlich den pausierten Tee. Der Einstieg über M zeigte Pizza und Nudeln ohne Quittieren.
 
 **Gerät offen.** Hörbarer Alarm, Sprache und Ruhezeit, Android im Hintergrund und bei gesperrtem Bildschirm sowie Live-Synchronisierung bleiben separat zu prüfen.
+
+## 06 Einkauf
+
+**Ist-Zustand · `2a953a8` · 22. Dezember 2026.** Beim Planen will der Haushalt sehen, was schon auf der Liste steht. Im Laden zählt, wie viel von welchem Artikel noch fehlt. Der erste Blick funktioniert: am Tablet stehen Produkt und gewählte Menge direkt nebeneinander, mobil führt die gruppierte Liste. Die Acht zählt verschiedene Artikel, nicht Stücke.
+
+<a href="docs/design/shopping/normal1280.png"><img src="docs/design/shopping/normal1280.png" width="72%" alt="Wally hell, 1280 × 800: links acht Artikel, rechts Vorrat mit markierten Produkten"></a>
+<a href="docs/design/shopping/normal390.png"><img src="docs/design/shopping/normal390.png" width="21%" alt="390 × 844: dieselben acht Artikel in vier Abteilungen"></a>
+
+**Beibehalten.** Kein Personenfilter, kein globales Plus, keine neue Funktionszeile. Die Abteilungsfarben verbinden Liste und [Vorrat](docs/design/shopping/pantry.png). Dort erhöht ein Tipp die Menge, Minus korrigiert sie. In der Liste bedeutet ein Tipp dagegen „alles davon gekauft“. Der Hinweis erklärt diesen Wechsel. Bei 390 px passen alle acht Artikel, bei 1280 px reicht die letzte Kachel bis über den unteren Rand der linken Scrollfläche. Das [Vollbild](docs/design/shopping/fullscreen.png) zeigt auch den langen Namen vollständig und führt mit Escape zurück. Kein Anlass, die [geschützte Arbeitsfläche](DESIGN_SYSTEM.md#ausnahme-einkauf) umzubauen.
+
+### Funktionsrisiken und Gegenmaßnahmen
+
+| Fall | Befund | Empfehlung und Kriterium für die Nachprüfung |
+| --- | --- | --- |
+| **E1 · Löschumfang, hoch** | Neun gespeicherte Positionen, darunter Handseife aus der WG. Nach Deaktivieren der WG zeigt die [Wapp](src/shopping/ShoppingModule.tsx) acht. Der Dialog bestätigt acht, [Leeren](src/lib/shoppingActions.ts) entfernt **alle neun**. Rückgängig stellte alle neun wieder her. | Nur die beim Öffnen sichtbaren und beim Bestätigen noch unveränderten Positionen entfernen. Unbekannte, geänderte und neue Einträge erhalten. Keine Namen gesperrter Inhalte verraten. WG wieder aktivieren: Die Seife muss auch ohne Rückgängig noch da sein. Rücknahme darf neue Mengen nicht überschreiben. |
+| **E2 · Lesezugriff, hoch** | **Codebefund, kein Live-Test:** [Sitzung](src/lib/hooks.ts) merkt sich „Vorrat“. Bei Rollenwechsel entfällt der Vorrat samt Umschalter. Bis 760 px blendet [CSS](src/shopping/shopping.css) bei `shop-show-pantry` auch die Liste aus. Damit droht eine leere Ansicht ohne Rückweg. | Ohne Schreibrecht ausschließlich „Liste“ als gültige Ansicht zulassen. Wechsel im offenen Vorrat und nach Wiedereinstieg prüfen, auch beim Drehen. Kein schreibendes Widget, Lesestatus auch in S verständlich. |
+| **E3 · Widget-Einstieg und Reihenfolge** | Bei 390 px: Vorrat → Übersicht → Kopf von M öffnet wieder Vorrat. Nach Abhaken und Rückgängig stehen Äpfel im [Widget](src/dashboard/widgets/ShoppingWidget.tsx) hinter Tomaten und Bananen. Die Wapp sortiert innerhalb der Abteilung nach `addedAt`, das Widget nicht. | Nur den gezielten Widget-Aufruf zur Liste führen. Normaler Wapp-Wechsel merkt sich weiterhin den Bereich. Gleiche Sortierung in beiden Ansichten, nach Rückgängig wieder Äpfel zuerst. Zurück zur selben Dashboard-Seite. |
+| **E4 · Abhaken im Widget** | M, T und L haben bei 1280 px nur 34 px hohe Ziele. „Äpfel abhaken“ verschweigt die Menge 6. Der schmale Ausschnitt kürzt „Haferdrink ungesüßt“. Tippen entfernt die ganze Position. | Vollständige Namen und Mengen, mindestens 44 × 44 px, zugänglicher Name wie in der Wapp. Unklare oder abgeschnittene Zeilen nicht zum Abhaken anbieten. Doppeltipp, Rückgängig, Tastatur und gesperrte Inhalte im Dashboard-Editor prüfen. |
+| **E5 · Treffsicherheit und Gesten** | Bei 390 px messen Leeren und Vollbild je 38 × 36 px, der Umschalter ist 40 px hoch. Bei 360 px misst Minus je nach Dichte 30, 24 oder 21 px im Quadrat. Daneben erhöht ein Tipp die Menge. Mehrere Abteilungen lassen sich über [langes Drücken](src/lib/hooks.ts) kombinieren. | Separater Barrierefreiheitsentscheid, kein Redesign. Nur kollisionsfreie Trefferflächen vergrößern. Kein unsichtbares Überdecken der Plus-Fläche. Wo das nicht passt, eine alternative Mengenbedienung gesondert abstimmen. Mehrfachwahl auch ohne Halten zugänglich machen. Umschalter, Dichte, sichtbare Artikel und Scrollpositionen als Vergleich festhalten. |
+
+**Übergreifend.** E1 betrifft die Grenze zwischen Wapps: [Kataloge](src/modules/shoppingProviders.ts) hängen von der Aktivierung ab, die Einkaufsliste bleibt gespeichert. Auch Sprachaktion, Sicherungsimport und Familien-Sync auf denselben Löschumfang prüfen. Keine pauschale Auflösung ausgeblendeter Produktnamen. Die [Galerievorschau](src/dashboard/previewData.ts) verwendet `cheese`, der [Katalog](src/lib/shopping.ts) kennt etwa `gouda`, aber keine ID `cheese`. Für die Vorschau eine echte ID verwenden und alle fünf Positionen nachweisen.
+
+### Entwurf für den Sonderfall beim Leeren
+
+| Ist · neun gespeichert, acht sichtbar | Vorschlag · nur die acht sichtbaren entfernen |
+| --- | --- |
+| <img src="docs/design/shopping/clear.png" width="300" alt="Alle acht Artikel werden entfernt, obwohl die Aktion neun betrifft"> | <img src="docs/design/shopping/demoClear.png" width="300" alt="Acht sichtbare Artikel entfernen, ein nicht verfügbarer Artikel bleibt erhalten"> |
+
+Der Zusatz erscheint nur im Konfliktfall. Abbrechen ändert nichts. Nach der Bestätigung bleibt Rückgängig erreichbar. Alternative: Leeren bei unvollständigem Katalog ganz sperren. Das schützt die Daten, blockiert aber auch den Einkauf der sichtbaren Artikel.
+
+### Entwürfe für die vier Widgets
+
+**A · Dichte Darstellung behalten.** Die vorhandenen Artikel bleiben innerhalb der Kachel scrollbar, mit größeren Zielen und lesbaren Mengen. Vorteil: Jeder Artikel bleibt direkt abhakbar. Nachteil: Auf dem Smartphone konkurrieren zwei vertikale Scrollbereiche und die letzte Zeile kann angeschnitten bleiben.
+
+**B · Vollständige Auswahl, empfohlen.** S zählt und zeigt Produktbilder. M zeigt hier vier von acht, T mobil fünf mit Hinweis auf drei weitere, am Tablet alle acht. L ergänzt bei ausreichender Höhe die Abteilungsnamen. Lange Namen dürfen umbrechen. Die tatsächliche Höhe entscheidet, nicht eine feste Zeilenzahl. Der Kopf und „weitere“ öffnen die Liste, nur eine vollständige Artikelzeile hakt ab. Der Preis ist ein zusätzlicher Tipp für Artikel außerhalb des Ausschnitts.
+
+**Tablet · Ist und statischer Entwurf B** · Gleiche acht Artikel in S, M, T und L.
+
+<a href="docs/design/shopping/widgets1280.png"><img src="docs/design/shopping/widgets1280.png" width="49%" alt="Ist: M und L zeigen dieselben kompakten Artikel, T kürzt den Haferdrink"></a>
+<a href="docs/design/shopping/demo1280.png"><img src="docs/design/shopping/demo1280.png" width="49%" alt="Entwurf: M zeigt vier, T alle acht, L gruppiert sie nach Abteilungen"></a>
+
+**Smartphone · Ist und statischer Entwurf B** · Erster Ausschnitt der scrollbaren Dashboard-Seite.
+
+<a href="docs/design/shopping/widgets390.png"><img src="docs/design/shopping/widgets390.png" width="30%" alt="Ist: schmale Artikelzeilen, Haferdrink unten angeschnitten"></a>
+<a href="docs/design/shopping/demo390.png"><img src="docs/design/shopping/demo390.png" width="30%" alt="Entwurf: zwei Spalten in M, fünf volle Zeilen und drei weitere in T"></a>
+
+### Vorläufige Bewertung Einkauf
+
+| Kriterium | / 5 | Begründung |
+| --- | ---: | --- |
+| Orientierung | 4 | Liste und Menge klar, Widget führt teils zum falschen Bereich. |
+| Fokus | 5 | Im Laden steht das Abhaken im Mittelpunkt, beim Planen der direkte Vergleich. |
+| Einfachheit | 4 | Ein Tipp genügt. Die Mehrfachwahl der Abteilungen ist schwer zu entdecken. |
+| Eigenständigkeit | 5 | Produktbilder und Abteilungsfarben verbinden beide Arbeitsschritte. |
+| Konsistenz | 2 | Löschumfang, Reihenfolge und Widget-Einstieg weichen von der Anzeige ab. |
+| Raumnutzung | 4 | Gute Aufteilung, große Kachel nutzt den zusätzlichen Platz kaum. |
+| Interaktion | 3 | Direkte Mengenwahl und Rückgängig helfen, kleine Ziele begünstigen Fehlgriffe. |
+| Ästhetik | 4 | Ruhige Gruppen in der Liste, unregelmäßige Zeilen und gekürzte Namen im Widget. |
+
+**Prüfumfang.** Lokaler Chrome-Produktionsbuild mit isolierten fiktiven Daten, externen Seitenaufrufen gesperrt und reduzierter Bewegung. Je 256 Geometrieproben für Wapp und Dashboard: acht Formate von 360 × 740 bis 1440 × 900 einschließlich 844 × 390 und 768 × 1024, acht Stilattribute, beide Modi, DE mit acht und EN mit 32 Positionen. Keine horizontale Überbreite des Dokuments. Vollbildtaste in allen Wapp-Proben unter Sollgröße, in jeder Dashboard-Probe mindestens ein gekürzter Artikelname und ein zu kleines Artikelziel. Kein vollständiger Kontrast- oder Bediennachweis.
+
+**Bedienprobe.** Einstieg über Wapps und Widget, leere Liste, Milch trotz Obstfilter gesucht, Menge 2 → 3 → 2, Suche beim Drehen erhalten. Eigenen Artikel abgebrochen und anschließend angelegt. Symbolauswahl geöffnet und geschlossen. Vollbild, Abbruch des Leerens, Einzel- und Sammelrücknahme sowie Doppelklick im Widget mit anschließender Rücknahme geprüft. Die Entwürfe sind nur statische Browserbilder. Offen: Entscheidung E1–E5 und A/B, tatsächlicher Rollenwechsel, Live-Sync, Sprachbedienung, Barcode, Offline-Neustart, vollständige Tastatur- und Geräteabnahme. Keine Änderung der App.
+
+### Nachprüfung Einkauf
+
+**Entscheidung: E1–E5 und Variante B.** Die Aufteilung und der mobile Umschalter bleiben erhalten. Dieselben acht Artikel in Wally hell:
+
+<a href="docs/design/shopping/tablet.png"><img src="docs/design/shopping/tablet.png" width="72%" alt="Liste und Vorrat nach der Korrektur"></a>
+<a href="docs/design/shopping/phone.png"><img src="docs/design/shopping/phone.png" width="21%" alt="Acht sichtbare Artikel auf dem Smartphone"></a>
+
+- **E1.** [Acht sichtbare Artikel entfernt](docs/design/shopping/confirmed.png). Die WG-Handseife blieb gespeichert, Rückgängig stellte die anderen acht wieder her. Ein Mengenwechsel durch den lokalen Familienadapter machte die veraltete Bestätigung unwirksam. Der Sprachbefehl erhält nicht verfügbare Einträge ebenfalls. Die Rücknahme überschreibt keine neu eingetragene Menge.
+- **E2.** Im Vorrat bei 390 px vom Editor zum Leser gewechselt. Liste sichtbar, Vorrat und Umschalter nicht vorhanden. Auch nach dem Wiedereinstieg aus den [schreibgeschützten Widgets](docs/design/shopping/reader.png) blieb die Liste sichtbar.
+- **E3 und E4.** Das Widget öffnet die Liste. Nach Doppelklick und Rückgängig waren Äpfel wieder vor Tomaten und Bananen. [Tablet](docs/design/shopping/widgets.png): vier vollständige Artikel in M, acht in T und L, in L nach Abteilungen gruppiert. [Smartphone](docs/design/shopping/widgetsPhone.png): T zeigt fünf Artikel und nennt drei weitere. Die Galerie verwendet Gouda.
+- **E5.** Leeren, Vollbild und Zoom haben größere Bedienflächen. Am Ende der [Abteilungsleiste](docs/design/shopping/pantryAfter.png) ermöglichen „Mehrfachauswahl“ und [„Mengen ändern“](docs/design/shopping/quantities.png) die Bedienung ohne langes Drücken oder Treffen des kleinen Minus. Zwei Abteilungen ausgewählt, sechs Äpfel auf fünf reduziert. Der Dialog korrigiert bis eins; Entfernen bleibt eine bewusste Aktion außerhalb des Dialogs. Die originalen Minus-Tasten bleiben wegen der angrenzenden Hinzufügen-Fläche kleiner als 44 px. Keine unsichtbare Überlagerung der Kachel.
+
+**Umfang.** Je 256 Geometrieproben wie oben mit der fertigen Wapp und den Widgets. Keine horizontale Überbreite des Dokuments, keine angeschnittenen sichtbaren Widget-Artikel. Leeren, Vollbild und sichtbare Widget-Artikel mindestens 44 × 44 px. Dauerhafter Browserlauf mit unbekannter Artikel-ID, Rückgängig, Mengenansage im zugänglichen Namen und Widget-Einstieg. Der Rollenwechsel lief separat im lokalen Entwicklungsbuild ohne externes Backend. Android, echte Synchronisierung, gesprochene Befehle, Barcode und Offline-Neustart bleiben offen.
+
+## 07 Kalender
+
+**Ziel.** Dienstag, 22. Dezember 2026, 10:15 Uhr. Wer muss um elf wohin? Am Tablet die Woche im Blick behalten, unterwegs beide parallelen Termine lesen und einen weiteren für heute anlegen. Wally hell, vier fiktive Personen, zwölf lokale Einträge einschließlich einer wöchentlichen Serie. Lokaler Produktionsbuild, keine externen Kalender.
+
+<a href="docs/design/calendar/normal1280.png"><img src="docs/design/calendar/normal1280.png" width="72%" alt="Tablet: Wochenraster mit zwei parallelen Terminen am Dienstag"></a>
+<a href="docs/design/calendar/normal390.png"><img src="docs/design/calendar/normal390.png" width="21%" alt="Smartphone: Die Paralleltermine sind nur als Farbstreifen erkennbar"></a>
+
+**Erster Blick.** Heute und die aktuelle Uhrzeit finde ich sofort. Wer um elf zum Zahnarzt muss, kann ich selbst auf dem Tablet nicht ablesen. Auf dem Smartphone bleiben zwei schmale Farbflächen. Erst die [Agenda](docs/design/calendar/agenda.png) zeigt Zahnarzt und Elterngespräch getrennt mit Namen der Termine; rechts sind Avatare beschnitten. Der Reiter liegt zunächst außerhalb des sichtbaren Ausschnitts.
+
+**Beibehalten.** Wochenraster am Tablet, Zeitlinie, Personenfarben, Heute und Schnellanlage. Der Filter „Mia“ zeigte den Zahnarzt, nicht das Elterngespräch; gemeinsame Termine behielten die anderen Beteiligten. [Einstellungen](docs/design/calendar/settings.png) trennen Quellen, Ansicht und Ferien. Beide Widgetköpfe öffneten den Kalender.
+
+**Bewertung des Ist-Zustands** · Orientierung **4** – heute klar markiert. Fokus **3** – Plus sichtbar, Zieldatum unklar. Einfachheit **3** – lesbare Liste erst nach Ansichtswechsel. Eigenständigkeit **4** – Zeitlinie und Personenstreifen helfen. Konsistenz **2** – Heute aktiv, Anlage teils im Vormonat. Raumnutzung **2** – schmale Spalten verlieren Inhalte. Interaktion **2** – winzige Ziele, unklarer Löschumfang. Ästhetik **3** – ruhig am Tablet, viele Textfragmente mobil.
+
+### Funktionsrisiken und Empfehlungen
+
+1. **K1 · Serien schützen – höchste Priorität.** [Zwei offene Dialoge](docs/design/calendar/delete.png), Frage nach einem einzelnen „lokalen Termin“. Nach Bestätigung fehlte der komplette Datensatz „Schwimmtraining“ einschließlich aller Folgetermine bis 26. Januar. Auch Bearbeiten öffnet den Seriendatensatz. Detail und Editor müssen den Umfang vorab benennen: nur dieses Vorkommen oder ganze Serie. Für Einzeländerungen vorhandene Ausnahmen und Überschreibungen mit ursprünglichem Vorkommensdatum nutzen. Serienlöschung in einem eigenen Schritt desselben Dialogs ausdrücklich bestätigen. Bei zwischenzeitlicher Änderung neu prüfen. Verschobene Vorkommen und Abbruch nachtesten.
+2. **K2 · Datum vor der Anlage eindeutig machen.** Am 22.12. öffnete „+“ in der Woche den 21.12., im [Monat](docs/design/calendar/month.png) den 30.11., im [Jahr](docs/design/calendar/year.png) den 01.01.; [drei Tage](docs/design/calendar/days.png) und Agenda den 22.12. Ursache: Rasteranfang statt Zieldatum. Explizit gewählten Tag bevorzugen, sonst heute im angezeigten Zeitraum, sonst ersten Tag der bezeichneten Periode ohne Randtage. Datum im Editor sichtbar lassen; direkt gewählte Uhrzeit und Personen erhalten. Keine falsche Speicherung behauptet: Anlage jeweils abgebrochen.
+3. **K3 · Paralleltermine lesbar und erreichbar machen.** Bei 390 px maß der Zahnarzt 17 × 18 px, das Elterngespräch 17 × 38 px. Keine überlappenden unsichtbaren Trefferflächen. Mobil A bevorzugen; am Tablet bei Platzmangel eine lesbare gemeinsame Aktion „2 parallel“ mit Tagesliste. Zeitraster und expliziten Tageszugang erhalten.
+4. **K4 · Monat, Jahr und Agenda an die Breite anpassen.** Im Monat sind „+4 weitere“ und Uhrzeiten abgeschnitten, im Jahr ist bereits die dritte Spalte unvollständig. Monat mit Anzahl statt Textresten und erreichbarer Tagesliste, Jahr mit passenden Spalten und Monatszugang, Agenda mit Platz für Teilnehmer und umbrechenden Titeln. Vor/zurück auch ohne Wischen erreichbar machen. Ansichtsreihenfolge und gespeicherte Startansicht nicht verändern.
+5. **K5 · Termine: Morgen darf nicht verschwinden.** [M/T/L am Tablet](docs/design/calendar/events1280.png), [mobil](docs/design/calendar/events390.png), [XL unten](docs/design/calendar/eventsXL.png). XL mobil: 663 px Inhalt bei 345 px Breite, horizontal verborgen. Beide morgigen Termine stehen außerhalb des sichtbaren Widgets. Zwei Spalten nur bei ausreichend Platz, sonst untereinander. In T Zeit über Titel statt „P…“, M nur ganze Zeilen und Restzahl nach Tag. Vollständige Liste weiter erreichbar halten.
+6. **K6 · Familie heute: vollständige Personenzeilen.** [Tablet](docs/design/calendar/family1280.png), [Smartphone](docs/design/calendar/family390.png), [L/XL](docs/design/calendar/familyXL.png). In M verblasst Finn am Rand; in T fehlt Platz für die Titel. Vollständige Zeilen und „+1 weitere Person“ statt halbem Avatar, zusätzliche Personen weiter erreichbar. Personenanzahl von weiteren Terminen pro Person unterscheiden. Schulzeit, Aufgaben und Gerätefilter erhalten.
+
+### Entwürfe und Entscheidung
+
+![Statische Skizzen: Wochenleiste mit Tagesliste, Zeitraster mit Listenzugang, Serienauswahl und kompakte Widgets](docs/design/calendar/entwurf.png)
+
+**A – Empfehlung für die schmale Woche.** Sieben Tage bleiben direkt wählbar, darunter stehen alle Termine des gewählten Tages mit Uhrzeit und Beteiligten. Beide 11-Uhr-Termine sind ohne weiteren Tipp lesbar. Nachteil: Freie Zeitfenster über mehrere Tage erkennt man schlechter. Dafür bleibt die separate Mehrtagesansicht als Raster erhalten.
+
+**B – Alternative.** Zeitraster im Vordergrund, parallele Einträge bündeln und Tagesliste auf Abruf. Die Skizze zeigt den Dreitagesausschnitt. B bewahrt den räumlichen Vergleich, braucht aber einen zusätzlichen Schritt für Details. Die Skizzen sind keine implementierten Ansichten oder maßstäblichen Abnahmen.
+
+**Übergreifend und Potenzial.** Tagesliste aus der Agenda ableiten statt einen weiteren Ansichtsmodus einzuführen. Gerätebeschränkungen und aktive Filter beim Wechsel nicht stillschweigend aufheben. Widget-Restzahlen bei langen Namen und Textvergrößerung anhand der verfügbaren Fläche bestimmen.
+
+### Nachprüfung Kalender
+
+**Entscheidung: K1–K6 mit Variante A.** Gleiche Beispieldaten wie beim Ist-Vergleich. Die schmale Woche verwendet die bestehende Agenda für einen Tag. Kein zusätzlicher Startmodus. Das Tablet behält sein Zeitraster.
+
+<a href="docs/design/calendar/tablet.png"><img src="docs/design/calendar/tablet.png" width="72%" alt="Wochenraster am Tablet mit gebündelten Parallelterminen"></a>
+<a href="docs/design/calendar/phone.png"><img src="docs/design/calendar/phone.png" width="21%" alt="Wochenleiste mit sechs lesbaren Terminen am Dienstag"></a>
+
+- **K1.** [Einzeltermin oder Serie](docs/design/calendar/series.png) direkt im Detail wählen. Schwimmtraining vom 22. auf den 23. verschoben, dann nur dieses Vorkommen entfernt. Gespeichert blieb die Serie mit Ausnahme für das ursprüngliche Datum 22.12. Am 29.12. war das Training weiterhin sichtbar. [Ganze Serie löschen](docs/design/calendar/seriesConfirm.png) öffnete genau einen Dialog; abgebrochen. Ein geänderter Quelldatensatz sperrt die veraltete Aktion. Dauer ganztägiger Termine, Zeitzone und Wiederholungsregel bleiben Serieneigenschaften. Sprachbefehle löschen keine Serien mehr; die Antwort verweist auf den Kalender.
+- **K2.** „+“ öffnete in allen fünf Reitern den 22.12., nach Auswahl von Mittwoch den 23.12. Nach Scrollen in den Januar war der 01.01.2027 vorbelegt, nach „Heute“ wieder der 22.12.2026. „Probefahrt“ aus der Monats-Tagesliste am 22.12. gespeichert.
+- **K3 und K4.** [„2 parallel“ am Tablet](docs/design/calendar/parallel.png) öffnet die Tagesliste. Gebündelt werden enge, gleichzeitig überlappende Termine ohne Schulband. Bei gestaffelten Überschneidungen oder Schulfächern bleibt das Raster erhalten. [Mehrtagessicht](docs/design/calendar/daysAfter.png), [Monat](docs/design/calendar/monthAfter.png), [Jahr](docs/design/calendar/yearAfter.png) und [Agenda](docs/design/calendar/agendaAfter.png) nach der Einzelabsage. Die Vor-/Zurück-Tasten ergänzen die Gesten. Kleine Zeitblöcke und einzelne Ziffern im Jahresraster können weiterhin unter 44 px bleiben; über Tageskopf bzw. Monatstitel gibt es größere Zugänge.
+- **K5.** [Termine Tablet](docs/design/calendar/eventsTablet.png), [mobil](docs/design/calendar/eventsPhone.png), [L/XL mobil](docs/design/calendar/eventsXLAfter.png). Beide morgigen Termine sind in XL sichtbar. Bei weniger Platz öffnet die Restzahl die [vollständige Liste](docs/design/calendar/eventsAll.png).
+- **K6.** [Familie Tablet](docs/design/calendar/familyTablet.png), [mobil](docs/design/calendar/familyPhone.png), [L/XL](docs/design/calendar/familyXLAfter.png). Die Restzahl zählt Personen statt Termine. [Alle vier Personen](docs/design/calendar/familyAll.png) sind auch aus M erreichbar.
+
+**Umfang.** 768 lokale Geometrieproben: Woche und beide Widgettypen, acht Stile × zwei Modi, DE/EN und acht Formate von 360 × 740 bis 1440 × 900 einschließlich Querformat. Geprüft wurden horizontale Überbreiten, sichtbare Widgetzeilen und Bedienflächen von Wochenleiste, Agenda, Restzahlen und Pfeilen. Kein Ersatz für eine Sichtabnahme jeder Kombination. Offen bleiben Android, reale Kalenderquellen und Synchronisationskonflikte, gesprochene Befehle sowie die vollständige Geräteabnahme mit Schulstunden und Gesten.

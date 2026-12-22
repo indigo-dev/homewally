@@ -465,6 +465,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       return;
     }
     const mod = widgetDef(w.type).module;
+    if (mod === 'shopping') writeSessionTab('shopping', 'list');
     if (mod === 'todos') {
       writeSessionTab('todos', 'open');
       resetMemberFilter();

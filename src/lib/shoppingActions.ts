@@ -6,7 +6,7 @@ export type ShoppingAction =
   | { type: 'setQty'; itemId: string; qty: number }
   | { type: 'check'; itemId: string; expected?: ListEntry }
   | { type: 'restore'; entry: ListEntry }
-  | { type: 'clear' }
+  | { type: 'clear'; entries: readonly ListEntry[] }
   | { type: 'restoreList'; entries: readonly ListEntry[] }
   | { type: 'removeItem'; item: ShopItem }
   | { type: 'unhideAll' };
@@ -62,8 +62,12 @@ export function reduceShopping(state: ShoppingState, action: ShoppingAction): Sh
       else delete bought[entry.itemId];
       return { ...state, list: [...list, entry], bought };
     }
-    case 'clear':
-      return list.length ? { ...state, list: [] } : state;
+    case 'clear': {
+      const confirmed = new Set(action.entries);
+      const remaining = list.filter((entry) => !confirmed.has(entry));
+      // Reject a stale draft rather than offering undo for something we did not remove.
+      return confirmed.size && list.length - remaining.length === confirmed.size ? { ...state, list: remaining } : state;
+    }
     case 'restoreList': {
       const ids = new Set(list.map((e) => e.itemId));
       const missing = action.entries.filter((e) => {

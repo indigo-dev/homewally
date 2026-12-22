@@ -238,7 +238,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       { itemId: 'bread', qty: 1, addedAt: 2 },
       { itemId: 'apples', qty: 6, addedAt: 3 },
       { itemId: 'tomatoes', qty: 4, addedAt: 4 },
-      { itemId: 'cheese', qty: 1, addedAt: 5 },
+      { itemId: 'gouda', qty: 1, addedAt: 5 },
     ],
     custom: [],
     hidden: [],

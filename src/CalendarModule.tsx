@@ -2,13 +2,34 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { softly } from './lib/transition';
 import type { CalEvent, ViewMode } from './types';
 import { useStore } from './store';
-import { anchorForView, dominantMonth, fmtTime, rollingFetchRange, rollingRange, rollingTitle, startOfDay, stepAnchor } from './lib/dates';
+import {
+  addDays,
+  anchorForView,
+  dominantMonth,
+  fmt,
+  fmtTime,
+  isSameDay,
+  rollingFetchRange,
+  rollingRange,
+  rollingTitle,
+  startOfDay,
+  stepAnchor,
+} from './lib/dates';
 import { proxyOf, useEvents } from './lib/events';
-import { newLocalEvent, toYmd, useLocalEvents, type LocalEvent } from './lib/localEvents';
+import {
+  addLocalEventException,
+  newLocalEvent,
+  occurrenceDraft,
+  saveOccurrence,
+  toYmd,
+  useLocalEvents,
+  type LocalEvent,
+} from './lib/localEvents';
 import { playSound } from './lib/sounds';
 import { useHolidayMarks } from './lib/holidays';
 import { clampDays } from './lib/config';
-import { useSessionTab, useSwipe } from './lib/hooks';
+import { useIsPhone, useSessionTab, useSwipe } from './lib/hooks';
+import { Modal } from './components/Modal';
 import { Header } from './components/Header';
 import { EventDetail } from './components/EventDetail';
 import { EventEditor } from './components/EventEditor';
@@ -36,6 +57,10 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const nDays = liveDays ?? settings.multiDays;
   const [view, setView] = useSessionTab<ViewMode>('calendar', settings.defaultView);
   const [date, setDate] = useState(() => anchorForView(view, new Date(), settings.weekStartsOn));
+  const phone = useIsPhone();
+  const mobileWeek = phone && view === 'week';
+  const [picked, setPicked] = useState<Date | null>(null);
+  const [dayList, setDayList] = useState<Date | null>(null);
   const pickYearCols = () => {
     if (typeof window === 'undefined') return 4;
     const w = window.innerWidth;
@@ -53,7 +78,9 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
     return () => window.removeEventListener('resize', sync);
   }, []);
   const [selected, setSelected] = useState<CalEvent | null>(null);
-  const [editingLocal, setEditingLocal] = useState<{ ev: LocalEvent; isNew: boolean } | null>(null);
+  const [editingLocal, setEditingLocal] = useState<{ ev: LocalEvent; isNew: boolean; source?: LocalEvent; occurrence?: string } | null>(
+    null,
+  );
   const [nonce, setNonce] = useState(0);
   const [jumpNonce, setJumpNonce] = useState(0);
   const [banner, setBanner] = useState<string | undefined>();
@@ -67,7 +94,9 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   }, [reloadKey]);
 
   const range = useMemo(() => rollingFetchRange(view, date, nDays, yearCols), [view, date, nDays, yearCols]);
-  const visibleRange = useMemo(() => rollingRange(view, date, nDays), [view, date, nDays]);
+  const [liveAnchor, setLiveAnchor] = useState<Date | null>(null);
+  const anchor = liveAnchor ?? date;
+  const visibleRange = useMemo(() => rollingRange(view, anchor, nDays), [view, anchor, nDays]);
   const { events, loading, status, lastUpdated } = useEvents(range, members, calendars, proxyOf(settings), nonce);
   const { marks } = useHolidayMarks(range, settings.holidays);
 
@@ -109,6 +138,8 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         if (!settings.idleResetMinutes || settingsOpen) return;
         if (Date.now() - lastInteraction.current < settings.idleResetMinutes * 60_000) return;
         setSelected(null);
+        setPicked(null);
+        setDayList(null);
         setView(settings.defaultView);
         setDate(anchorForView(settings.defaultView, new Date(), settings.weekStartsOn));
       }),
@@ -125,6 +156,8 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
           const nextView = r.view ?? view;
           if (r.view) setView(r.view);
           const targetDate = r.date ?? r.event?.start;
+          setPicked(targetDate ? startOfDay(targetDate) : null);
+          setDayList(null);
           if (targetDate) setDate(anchorForView(nextView, targetDate, settings.weekStartsOn));
           else if (r.view) setDate((d) => anchorForView(r.view!, d, settings.weekStartsOn));
         });
@@ -143,13 +176,18 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   }, [today, view, settings.weekStartsOn]);
   // only re-render the calendar frame at midnight; the current-time line in TimeGridView ticks by itself
   const step = useCallback(
-    (dir: 1 | -1) => setDate((d) => stepAnchor(view, d, dir, settings.weekStartsOn, nDays)),
-    [view, settings.weekStartsOn, nDays],
+    (dir: 1 | -1) => {
+      setPicked(null);
+      setDate(stepAnchor(view, anchor, dir, settings.weekStartsOn, nDays));
+      setJumpNonce((n) => n + 1);
+    },
+    [view, anchor, settings.weekStartsOn, nDays],
   );
   const swipe = useSwipe(step);
   const open = useCallback(
     (v: ViewMode, d: Date) => {
       softly(() => {
+        setPicked(v === 'day' ? d : null);
         setView(v);
         setDate(anchorForView(v, d, settings.weekStartsOn));
       });
@@ -194,22 +232,11 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   );
 
   // is today currently visible on screen?
-  const showsToday = today >= visibleRange.start && today < visibleRange.end;
-
-  const liveTitleSubs = useRef(new Set<(text: string | null) => void>());
-  const subscribeLiveTitle = useCallback((fn: (text: string | null) => void) => {
-    liveTitleSubs.current.add(fn);
-    return () => {
-      liveTitleSubs.current.delete(fn);
-    };
-  }, []);
-  const onLiveDate = useCallback(
-    (d: Date | null) => {
-      const next = d ? rollingTitle(view, d, settings.weekStartsOn, nDays) : null;
-      for (const fn of liveTitleSubs.current) fn(next);
-    },
-    [view, settings.weekStartsOn, nDays],
-  );
+  const month = view === 'month' ? dominantMonth(anchor) : null;
+  const inPeriod = (d: Date) =>
+    month ? d.getFullYear() === month.year && d.getMonth() === month.month : d >= visibleRange.start && d < visibleRange.end;
+  const showsToday = inPeriod(today);
+  const target = picked && inPeriod(picked) ? picked : showsToday ? today : month ? new Date(month.year, month.month, 1) : anchor;
 
   const createEvent = useCallback(
     (d: Date, startTime?: string, endTime?: string) => {
@@ -232,50 +259,76 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       events: visible,
       onEvent: setSelected,
       onOpen: open,
+      onDayList: setDayList,
       marks,
       onAnchorChange: setDate,
-      onLiveDate,
+      onLiveDate: setLiveAnchor,
       onCreateEvent: settings.localCalendarEnabled && members.length > 0 ? createEvent : undefined,
     }),
-    [date, today, visible, open, marks, onLiveDate, settings.localCalendarEnabled, members.length, createEvent],
+    [date, today, visible, open, marks, settings.localCalendarEnabled, members.length, createEvent],
   );
 
   return (
     <>
       <Header
-        title={rollingTitle(view, date, settings.weekStartsOn, nDays)}
-        subscribeLiveTitle={subscribeLiveTitle}
+        title={rollingTitle(view, anchor, settings.weekStartsOn, nDays)}
         view={view}
         multiDays={nDays}
         onMultiDays={(n) => setDayCount(n)}
+        onStep={step}
         loading={loading}
         onView={(v) => {
           if (v === view) return;
           softly(() => {
-            const base = showsToday ? today : view === 'month' ? new Date(dominantMonth(date).year, dominantMonth(date).month, 1) : date;
             setView(v);
-            setDate(anchorForView(v, base, settings.weekStartsOn));
+            setDate(anchorForView(v, target, settings.weekStartsOn));
           });
         }}
         onToday={() => {
+          setPicked(null);
           setDate(anchorForView(view, new Date(), settings.weekStartsOn));
           setJumpNonce((n) => n + 1);
         }}
         onRefresh={() => setNonce((n) => n + 1)}
         onSettings={onSettings}
-        onCreateEvent={settings.localCalendarEnabled && members.length > 0 ? () => createEvent(date) : undefined}
+        onCreateEvent={settings.localCalendarEnabled && members.length > 0 ? () => createEvent(target) : undefined}
         memberIssues={memberIssues}
         onMemberIssue={setBanner}
-        away={!showsToday}
+        away={!showsToday || (mobileWeek && !isSameDay(target, today))}
       />
       {banner && (
         <div className="banner error" onClick={() => setBanner(undefined)}>
           {banner} <span className="muted">{t('common.tapToClose')}</span>
         </div>
       )}
-      <main className="view" data-vt-section {...(view === 'agenda' ? swipe : {})}>
+      <main className="view" data-vt-section {...(view === 'agenda' || mobileWeek ? swipe : {})}>
+        {mobileWeek && (
+          <div className="cal-week">
+            <div className="cal-week-days">
+              {Array.from({ length: 7 }, (_, i) => {
+                const d = addDays(date, i);
+                const next = addDays(d, 1);
+                const count = visible.filter((e) => e.start < next && e.end > d).length;
+                return (
+                  <button
+                    key={d.getTime()}
+                    aria-pressed={isSameDay(d, target)}
+                    aria-current={isSameDay(d, today) ? 'date' : undefined}
+                    aria-label={`${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} · ${t('calendar.count', { n: count })}`}
+                    onClick={() => setPicked(d)}
+                  >
+                    {fmt(d, { weekday: 'short' })}
+                    <strong>{d.getDate()}</strong>
+                    <small>{count || '–'}</small>
+                  </button>
+                );
+              })}
+            </div>
+            <AgendaView key={target.getTime()} {...viewProps} date={target} singleDay />
+          </div>
+        )}
         {/* one slot for all time-grid views so a pinch gesture survives switching between them */}
-        {(view === 'day' || view === 'days' || view === 'week') && (
+        {(view === 'day' || view === 'days' || (view === 'week' && !mobileWeek)) && (
           <TimeGridView
             {...viewProps}
             days={view === 'day' ? 1 : view === 'week' ? 7 : nDays}
@@ -284,22 +337,59 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
             onOpenTimetable={onOpenTimetable}
           />
         )}
-        {view === 'month' && <MonthView {...viewProps} />}
-        {view === 'year' && <YearView {...viewProps} yearCols={yearCols} />}
+        {view === 'month' && <MonthView key={jumpNonce} {...viewProps} />}
+        {view === 'year' && <YearView key={jumpNonce} {...viewProps} yearCols={yearCols} />}
         {view === 'agenda' && <AgendaView {...viewProps} />}
       </main>
+      {dayList && (
+        <Modal label={fmt(dayList, { dateStyle: 'long' })} onClose={() => setDayList(null)}>
+          <div className="modal cal-day-list">
+            <AgendaView
+              {...viewProps}
+              date={dayList}
+              singleDay
+              onCreateEvent={undefined}
+              onOpen={(v, d) => {
+                setDayList(null);
+                open(v, d);
+              }}
+              onEvent={(e) => {
+                setDayList(null);
+                setSelected(e);
+              }}
+            />
+            {viewProps.onCreateEvent && (
+              <button
+                className="btn primary"
+                onClick={() => {
+                  setDayList(null);
+                  createEvent(dayList);
+                }}
+              >
+                {t('calendar.local.addBtn')}
+              </button>
+            )}
+            <button className="btn" onClick={() => setDayList(null)}>
+              {t('common.close')}
+            </button>
+          </div>
+        </Modal>
+      )}
       {lastUpdated && <div className="statusline muted">{t('calendar.updated', { time: fmtTime(lastUpdated) })}</div>}
       {selected && (
         <EventDetail
+          key={selected.key}
           event={selected}
           onClose={() => setSelected(null)}
-          onEdit={(id) => {
+          onEdit={(id, occurrence) => {
             const found = localList.find((x) => x.id === id);
             setSelected(null);
-            if (found) setEditingLocal({ ev: found, isNew: false });
+            if (found)
+              setEditingLocal({ ev: occurrence ? occurrenceDraft(found, occurrence) : found, isNew: false, source: found, occurrence });
           }}
-          onDelete={(id) => {
-            removeLocal(id);
+          onDelete={(id, occurrence) => {
+            if (occurrence) addLocalEventException(id, occurrence);
+            else removeLocal(id);
             setSelected(null);
           }}
           onOpenModule={
@@ -315,10 +405,13 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       {editingLocal && (
         <EventEditor
           initial={editingLocal.ev}
+          occurrence={!!editingLocal.occurrence}
+          stale={!editingLocal.isNew && localList.find((e) => e.id === editingLocal.ev.id) !== editingLocal.source}
           initialDate={editingLocal.ev.date ? new Date(`${editingLocal.ev.date}T00:00:00`) : date}
           isNew={editingLocal.isNew}
           onSave={(ev) => {
-            upsertLocal(ev);
+            if (editingLocal.occurrence && editingLocal.source) saveOccurrence(editingLocal.source, editingLocal.occurrence, ev);
+            else upsertLocal(ev);
             playSound('eventSaved');
             setEditingLocal(null);
           }}
@@ -326,7 +419,8 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
             editingLocal.isNew
               ? undefined
               : () => {
-                  removeLocal(editingLocal.ev.id);
+                  if (editingLocal.occurrence) addLocalEventException(editingLocal.ev.id, editingLocal.occurrence);
+                  else removeLocal(editingLocal.ev.id);
                   setEditingLocal(null);
                 }
           }

@@ -5,7 +5,7 @@ import { reduceShopping, type ShoppingAction } from './shoppingActions';
 import { uid } from './id';
 import { arrayOf, isRecord, isString, persisted } from './persisted';
 import { playSound } from './sounds';
-import { registerShoppingSink, type ShoppingCategoryId } from '../modules/shoppingProviders';
+import { registerShoppingSink, shoppingCatalogExtras, type ShoppingCategoryId } from '../modules/shoppingProviders';
 import { t, type Messages } from '../i18n';
 
 const KEY = 'fc.shopping';
@@ -397,6 +397,12 @@ function commit(owner: number, action: ShoppingAction): boolean {
   return true;
 }
 
+export function visibleShoppingEntries() {
+  const { list, custom } = currentShopping();
+  const ids = new Set([...BUILTIN, ...custom, ...shoppingCatalogExtras()].map((item) => item.id));
+  return list.filter((entry) => ids.has(entry.itemId));
+}
+
 function actionsFor(owner: number) {
   const dispatch = (action: ShoppingAction) => commit(owner, action);
   function add(itemId: string, qty = 1, source: 'pantry' | 'voice' | 'wapp' = 'pantry') {
@@ -409,8 +415,8 @@ function actionsFor(owner: number) {
     return saved ? item : undefined;
   }
 
-  function clearList() {
-    return dispatch({ type: 'clear' });
+  function clearList(entries = visibleShoppingEntries()) {
+    return dispatch({ type: 'clear', entries });
   }
   function restoreList(entries: ListEntry[]) {
     return dispatch({ type: 'restoreList', entries });

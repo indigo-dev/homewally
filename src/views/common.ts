@@ -8,6 +8,7 @@ export interface ViewProps {
   events: CalEvent[];
   onEvent: (e: CalEvent) => void;
   onOpen: (view: ViewMode, date: Date) => void;
+  onDayList?: (date: Date) => void;
   /** public / school holidays per dayKey */
   marks: Map<string, DayMarks>;
   /** called when continuous snap-scrolling settles at a new anchor date */
@@ -102,7 +103,6 @@ export function useSnapScroll({
 
   // Synchronously recenter the scroll container whenever the anchor commits or step width/height changes.
   useLayoutEffect(() => {
-    lastLiveDeltaRef.current = 0;
     const el = ref.current;
     if (!el || stepPx <= 0) return;
     const rest = before * stepPx + subPixelCarryRef.current;
@@ -113,6 +113,10 @@ export function useSnapScroll({
       ignoreUntilRef.current = performance.now() + 50;
       el[prop] = rest;
     }
+    return () => {
+      if (lastLiveDeltaRef.current !== 0) onLiveShiftRef.current?.(0);
+      lastLiveDeltaRef.current = 0;
+    };
   }, [ref, axis, before, stepPx, anchorKey]);
 
   useEffect(() => {
@@ -142,7 +146,7 @@ export function useSnapScroll({
       window.clearTimeout(idleTimerRef.current);
       if (rafRef.current !== undefined) {
         window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = undefined;
+        emitLive();
       }
       const { before: b, stepPx: s, paused: p, edgeMargin: margin } = liveRef.current;
       if (p || isInteracting() || s <= 0 || performance.now() < ignoreUntilRef.current) return;

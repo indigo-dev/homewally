@@ -193,6 +193,25 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, mobile: cfg.mobile, deviceScaleFactor: 1 }, sessionId);
     await evaluate('await paint()');
   };
+  if (mod === 'shopping') {
+    await evaluate(`
+      const state = () => JSON.parse(localStorage.getItem('fc.shopping')).list;
+      await click('.shop-clear-btn');
+      await click('.confirm-actions .danger');
+      if (state().length !== 1 || state()[0].itemId !== 'ext:flatshare:missing')
+        throw new Error('Clearing removed an unavailable shopping item');
+      await click('.app-toast-action button');
+      if (state().length !== 2) throw new Error('Shopping undo failed');
+      if (innerWidth <= 760) await click('.shop-switch button:last-child');
+      await click('.module-nav [data-module="dashboard"]');
+      for (let i=0;i<80 && !document.querySelector('.dw-shop-item[aria-hidden="false"]');i++) await paint();
+      const item = find('.dw-shop-item[aria-hidden="false"]');
+      if(item.offsetHeight < 44 || !item.ariaLabel.includes('2')) throw new Error('Missing shopping quantity or small target');
+      await click('.dw-shop .dw-head');
+      for (let i=0;i<80 && !document.querySelector('.shop-list');i++) await paint();
+      if (!find('.shop-list').offsetWidth || state().length !== 2) throw new Error('Widget did not open the shopping list');
+    `);
+  }
   if (mod === 'timer') {
     await evaluate(`
       const state = () => JSON.parse(localStorage.getItem('fc.timer'));
@@ -398,6 +417,17 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
   }
   if (cfg.mobile && mod === 'calendar') {
     await evaluate(`
+      const week = find('.cal-week-days');
+      if (week.children.length !== 7 || week.scrollWidth > week.clientWidth) throw new Error('Incomplete calendar week');
+      const today = find('.cal-week-days [aria-current=date]');
+      await click('.cal-week-days button:last-child');
+      await click('.cal-toolbar .wapp-primary-btn');
+      const expected = new Date();
+      expected.setDate(expected.getDate() + 6 - [...week.children].indexOf(today));
+      if(find('.event-editor input[type=date]').value !== expected.toLocaleDateString('sv-SE')) throw new Error('Wrong selected calendar date');
+      await click('.event-editor-head button');
+      await click('.cal-today-btn');
+      if(today.getAttribute('aria-pressed') !== 'true')throw new Error('Calendar did not return to today');
       await click('.member-drop-btn');
       await click('.member-drop-row:last-child .member-drop-item');
       await click('.member-drop-btn');
@@ -623,6 +653,12 @@ async function main() {
         },
         onboarding: { done: true },
         module: 'dashboard',
+        shopping: {
+          list: [
+            { itemId: 'milk', qty: 2, addedAt: 1 },
+            { itemId: 'ext:flatshare:missing', qty: 1, addedAt: 2 },
+          ],
+        },
         selectedMembers: [],
         timer: { activeTimers: [], sessions: [] },
         'timer.settings': { autoStart: false, announceOnFinish: false },
@@ -655,7 +691,8 @@ async function main() {
         dashboard: [
           { id: 'dose', type: 'meds', size: 'm' },
           { id: 'events', type: 'events', size: 'l' },
-          ...(!cfg.mobile ? Array.from({ length: 7 }, (_, i) => ({ id: 'clock' + i, type: 'clock', size: 'm' })) : []),
+          { id: 'shop', type: 'shopping', size: 'm' },
+          ...(!cfg.mobile ? Array.from({ length: 6 }, (_, i) => ({ id: 'clock' + i, type: 'clock', size: 'm' })) : []),
         ],
         meds: {
           medications: ['Morning', 'Evening', 'Outside'].map((name, i) => ({

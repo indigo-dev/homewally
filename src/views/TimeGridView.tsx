@@ -39,6 +39,7 @@ export type DayBlock =
   | {
       kind: 'event';
       e: CalEvent;
+      parallel?: number;
       top: number; // minutes from window start
       bottom: number;
       col: number;
@@ -159,6 +160,7 @@ export function layoutDay(
   winEnd: Date,
   schoolBands: readonly SchoolBand[] = [],
   pxPerMin = 1,
+  columnWidth = Infinity,
 ): DayBlock[] {
   const total = Math.max(0, (winEnd.getTime() - winStart.getTime()) / 60000);
   if (total === 0) return [];
@@ -219,9 +221,25 @@ export function layoutDay(
   let cluster: Internal[] = [];
   let colEnds: number[] = [];
   let clusterEnd = -1;
+  const visible: Internal[] = [];
   const flush = () => {
     const cols = colEnds.length;
     if (cols === 0) return;
+    const first = cluster[0];
+    if (
+      cols > 1 &&
+      columnWidth / cols < 100 &&
+      first.kind === 'event' &&
+      cluster.every((b) => b.kind === 'event' && b.bottom > cluster[cluster.length - 1].top)
+    ) {
+      first.parallel = cluster.length;
+      first.bottom = Math.max(...cluster.map((b) => b.bottom));
+      visible.push(first);
+      cluster = [];
+      colEnds = [];
+      return;
+    }
+    visible.push(...cluster);
     for (const p of cluster) p.cols = cols;
     // Expand items rightwards into free columns that do not vertically collide with them.
     for (const p of cluster) {
@@ -253,7 +271,7 @@ export function layoutDay(
   }
   flush();
 
-  return items.map((item) =>
+  return visible.map((item) =>
     item.kind === 'school'
       ? {
           kind: 'school',
@@ -267,6 +285,7 @@ export function layoutDay(
       : {
           kind: 'event',
           e: item.e,
+          ...(item.parallel ? { parallel: item.parallel } : {}),
           top: item.top,
           bottom: item.bottom,
           col: item.col,
@@ -298,6 +317,7 @@ export const TimeGridView = memo(function TimeGridView({
   jumpNonce = 0,
   onDayCount,
   onOpenTimetable,
+  onDayList,
   onAnchorChange,
   onLiveDate,
   onCreateEvent,
@@ -816,9 +836,9 @@ export const TimeGridView = memo(function TimeGridView({
     () =>
       dayBuckets.map((b) => ({
         ...b,
-        placed: layoutDay(b.dayEvents, b.winStart, b.winEnd, b.schoolBands, pxPerMin),
+        placed: layoutDay(b.dayEvents, b.winStart, b.winEnd, b.schoolBands, pxPerMin, colWidth),
       })),
-    [dayBuckets, pxPerMin],
+    [dayBuckets, pxPerMin, colWidth],
   );
 
   return (
@@ -851,7 +871,9 @@ export const TimeGridView = memo(function TimeGridView({
                     onPointerLeave={dayPress.onPointerLeave}
                     onContextMenu={dayPress.onContextMenu}
                     onClick={() => {
-                      if (!dayPress.shouldIgnoreClick() && days > 1) onOpen('day', d);
+                      if (dayPress.shouldIgnoreClick()) return;
+                      if (days > 1) onOpen('day', d);
+                      else onDayList?.(d);
                     }}
                   >
                     <span className="tg-wd">{fmt(d, { weekday: days === 1 ? 'long' : 'short' })}</span>
@@ -939,7 +961,7 @@ export const TimeGridView = memo(function TimeGridView({
                       </small>
                     </div>
                   )}
-                  {placed.map((item) => {
+                  {placed.map((item, index) => {
                     const inset = item.cols >= 4 ? 1 : 2;
                     const approxW = (colWidth * item.span) / item.cols;
                     if (item.kind === 'school') {
@@ -975,7 +997,9 @@ export const TimeGridView = memo(function TimeGridView({
                     }
                     const { e, top, bottom, col, cols, span } = item;
                     const ms = membersOf(e, memberById);
-                    const height = Math.max(MIN_EVENT_PX, (bottom - top) * pxPerMin - 2);
+                    const freeHeight = ((placed[index + 1]?.top ?? hours * 60) - top) * pxPerMin - 2;
+                    const minHeight = item.parallel && freeHeight >= 44 ? 44 : MIN_EVENT_PX;
+                    const height = Math.max(minHeight, (bottom - top) * pxPerMin - 2);
                     const compact = height < 40;
                     const narrow = approxW < 76;
                     const showAvatars = !compact && approxW >= 88;
@@ -985,28 +1009,28 @@ export const TimeGridView = memo(function TimeGridView({
                         className={`tg-event ${compact ? 'compact' : ''} ${narrow ? 'narrow' : ''}`}
                         style={{
                           top: `calc(${top} * var(--tg-ppm) + 1px)`,
-                          height: `max(${MIN_EVENT_PX}px, calc(${bottom - top} * var(--tg-ppm) - 2px))`,
+                          height: `max(${minHeight}px, calc(${bottom - top} * var(--tg-ppm) - 2px))`,
                           left: `calc(${(col / cols) * 100}% + ${inset}px)`,
                           width: `calc(${(span / cols) * 100}% - ${inset * 2}px)`,
                           background: tint(ms[0]?.color ?? '#888'),
                         }}
-                        onClick={() => onEvent(e)}
+                        onClick={() => (item.parallel ? onDayList?.(dayList[dayIdx]) : onEvent(e))}
                       >
                         <span className="ev-stripe" style={{ background: stripe(ms) }} />
                         <span className="ev-body">
                           <span className="ev-title">
-                            {e.localId && <LocalMark title={t('calendar.local.badge')} />}
-                            {e.title}
+                            {!item.parallel && e.localId && <LocalMark title={t('calendar.local.badge')} />}
+                            {item.parallel ? t('calendar.parallel', { n: item.parallel }) : e.title}
                           </span>
-                          {!compact && (
+                          {!compact && !item.parallel && (
                             <span className="ev-time">
                               {fmtTime(e.start)} – {fmtTime(e.end)}
                               {e.location ? ` · ${e.location}` : ''}
                             </span>
                           )}
                         </span>
-                        {showAvatars && days === 1 && <AvatarStack members={ms} size={24} />}
-                        {showAvatars && days > 1 && ms.length > 1 && <AvatarStack members={ms} size={18} />}
+                        {!item.parallel && showAvatars && days === 1 && <AvatarStack members={ms} size={24} />}
+                        {!item.parallel && showAvatars && days > 1 && ms.length > 1 && <AvatarStack members={ms} size={18} />}
                       </button>
                     );
                   })}

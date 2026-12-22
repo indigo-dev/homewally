@@ -28,6 +28,7 @@ export const MonthView = memo(function MonthView({
   events,
   onEvent,
   onOpen,
+  onDayList,
   marks,
   onAnchorChange,
   onLiveDate,
@@ -86,6 +87,31 @@ export const MonthView = memo(function MonthView({
                 const room = Math.max(1, maxChips - labels);
                 const shown = list.length > room ? list.slice(0, room - 1) : list;
                 const other = d.getFullYear() !== dom.year || d.getMonth() !== dom.month;
+                if (size.width && size.width < 760)
+                  return (
+                    <button
+                      key={dk}
+                      className={`month-cell month-summary ${other ? 'other' : ''} ${isSameDay(d, now) ? 'today' : ''} ${markClass(mk)}`}
+                      aria-label={[
+                        fmt(d, { dateStyle: 'full' }),
+                        t('calendar.count', { n: list.length }),
+                        ...(mk?.publicNames ?? []),
+                        ...(mk?.schoolNames ?? []),
+                      ].join(' · ')}
+                      onPointerDown={(e) => dayPress.onPointerDown(d, e)}
+                      onPointerMove={dayPress.onPointerMove}
+                      onPointerUp={dayPress.onPointerUp}
+                      onPointerCancel={dayPress.onPointerCancel}
+                      onPointerLeave={dayPress.onPointerLeave}
+                      onContextMenu={dayPress.onContextMenu}
+                      onClick={() => {
+                        if (!dayPress.shouldIgnoreClick()) onDayList?.(d);
+                      }}
+                    >
+                      <span className="month-dn">{d.getDate()}</span>
+                      {!!list.length && <small>{list.length}</small>}
+                    </button>
+                  );
                 return (
                   <div
                     key={dk}

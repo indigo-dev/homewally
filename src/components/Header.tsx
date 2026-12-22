@@ -40,7 +40,6 @@ export interface MemberScopeConfig {
 
 interface Props {
   title: string;
-  subscribeLiveTitle?: (fn: (text: string | null) => void) => () => void;
   view: ViewMode;
   loading: boolean;
   /** day count of the 'days' view */
@@ -48,6 +47,7 @@ interface Props {
   onMultiDays: (n: number) => void;
   onView: (v: ViewMode) => void;
   onToday: () => void;
+  onStep: (dir: 1 | -1) => void;
   onRefresh: () => void;
   onSettings: () => void;
   onCreateEvent?: () => void;
@@ -60,13 +60,13 @@ interface Props {
 
 export function Header({
   title,
-  subscribeLiveTitle,
   view,
   loading,
   multiDays,
   onMultiDays,
   onView,
   onToday,
+  onStep,
   onRefresh,
   onSettings,
   onCreateEvent,
@@ -102,7 +102,7 @@ export function Header({
     <>
       <header ref={headerRef} className="topbar cal-topbar">
         <div className="topbar-left">
-          <Title text={title} subscribeLive={subscribeLiveTitle} />
+          <Title full={title} />
         </div>
         <div className="topbar-right">
           <MemberScopeBar scope={{ mode: 'family', issues: memberIssues, onIssue: onMemberIssue }} availableWidth={availableForMemberBar} />
@@ -124,6 +124,14 @@ export function Header({
       <div className="wapp-toolbar cal-toolbar">
         <div className="cal-views-group">
           <ViewTabs<ViewMode> options={viewOptions} value={activeTab} ariaLabel={t('nav.calendar')} onChange={onView} />
+        </div>
+        <div className="wapp-toolbar-actions">
+          <button className="cal-step-btn" aria-label={t('calendar.previousPeriod')} onClick={() => onStep(-1)}>
+            ‹
+          </button>
+          <button className="cal-step-btn" aria-label={t('calendar.nextPeriod')} onClick={() => onStep(1)}>
+            ›
+          </button>
           {isDaysActive && (
             <div className="cal-day-stepper" role="group" aria-label={t('calendar.nDays', { n: activeDays })}>
               <button
@@ -146,8 +154,6 @@ export function Header({
               </button>
             </div>
           )}
-        </div>
-        <div className="wapp-toolbar-actions">
           <button type="button" className={`btn cal-today-btn ${away ? '' : 'today-active'}`} aria-pressed={!away} onClick={onToday}>
             {t('common.today')}
           </button>
@@ -169,15 +175,8 @@ export function Header({
 }
 
 /** "November 2026" -> month bold, year as its own span (some styles set it lighter). */
-function Title({ text, subscribeLive }: { text: string; subscribeLive?: (fn: (t: string | null) => void) => () => void }) {
-  const [override, setOverride] = useState<{ forText: string; value: string } | null>(null);
-  useEffect(
-    () => (subscribeLive ? subscribeLive((value) => setOverride(value === null ? null : { forText: text, value })) : undefined),
-    [subscribeLive, text],
-  );
-
+function Title({ full }: { full: string }) {
   const phone = useIsPhone();
-  const full = override && override.forText === text ? override.value : text;
   const shown = phone ? full.replace(/\s*–\s*/g, '–') : full;
   const m = /^(.*\S)\s+(\d{4})$/.exec(shown);
   return (

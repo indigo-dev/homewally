@@ -6,6 +6,7 @@ import { LocalMark } from '../../components/Icon';
 import { gradient, Head, hhmm, useDash, type WidgetProps } from './shared';
 import { useMinute } from '../../lib/clock';
 import { t } from '../../i18n';
+import { CalendarPreview } from './CalendarPreview';
 
 function EventRow({ e, now, byId }: { e: CalEvent; now: Date; byId: Map<string, Member> }) {
   const ms = e.memberIds.map((id) => byId.get(id)!).filter(Boolean);
@@ -54,12 +55,12 @@ export function EventsWidget({ size }: WidgetProps) {
         icon="📅"
         iconName="calendar"
         title={t('dashboard.widgets.events.title')}
-        meta={fmt(now, { weekday: 'short', day: 'numeric', month: 'short' })}
+        meta={size === 't' ? undefined : fmt(now, { weekday: 'short', day: 'numeric', month: 'short' })}
       />
-      <div className={`dw-body dw-scroll ${size === 'xl' ? 'two-col' : ''}`}>
+      <CalendarPreview title={t('dashboard.widgets.events.title')} layout={size === 'xl' ? 'two-col' : ''}>
         {group(t('common.today'), todays, t('dashboard.nothingPlanned'))}
         {group(t('dashboard.tomorrowDay', { day: fmt(tomorrow, { weekday: 'long' }) }), tomorrows, t('dashboard.stillFree'))}
-      </div>
+      </CalendarPreview>
     </div>
   );
 }

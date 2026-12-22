@@ -1,7 +1,17 @@
 import { shoppingSaved } from '../lib/shopping';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { BUILTIN, CATEGORIES, EMOJI_CHOICES, norm, useShopping, type CategoryId, type ListEntry, type ShopItem } from '../lib/shopping';
+import {
+  BUILTIN,
+  CATEGORIES,
+  EMOJI_CHOICES,
+  norm,
+  useShopping,
+  visibleShoppingEntries,
+  type CategoryId,
+  type ListEntry,
+  type ShopItem,
+} from '../lib/shopping';
 import { useShoppingCatalogExtras, useShoppingCategoryExtras, type ShoppingCategoryId } from '../modules/shoppingProviders';
 import { useSessionTab, useTapOrLongPress, useSize } from '../lib/hooks';
 import { Sym } from '../components/Sym';
@@ -106,7 +116,7 @@ export function ShoppingModule() {
 function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   const title = shop.family ? t(shop.canWrite ? 'shopping.familyTitle' : 'shopping.familyReader') : t('shopping.title');
   const { paint } = useStore();
-  const [pane, setPane] = useSessionTab<Pane>('shopping', 'list');
+  const [pane, setPane] = useSessionTab<Pane>('shopping', 'list', shop.canWrite ? undefined : ['list']);
   const [query, setQuery] = useState('');
   const [editMode, setEditMode] = useState(false);
   /** pantry filter; empty = all departments */
@@ -120,7 +130,11 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   const [scanBusy, setScanBusy] = useState(false);
   const [scanErr, setScanErr] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [confirmClear, setConfirmClear] = useState<Set<ListEntry> | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [clearFailed, setClearFailed] = useState(false);
+  const [multi, setMulti] = useState(false);
+  const [quantities, setQuantities] = useState(false);
   const [confirmItem, setConfirmItem] = useState<ShopItem | null>(null);
   const undoTimer = useRef<number | undefined>(undefined);
   const freshTimers = useRef<Map<string, number>>(new Map());
@@ -236,6 +250,8 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
       .sort((a, b) => (order.get(a.item.cat) ?? 999) - (order.get(b.item.cat) ?? 999) || a.entry.addedAt - b.entry.addedAt);
   }, [shop.list, itemById, allCategories]);
   const listCount = listed.length;
+  const clearCount = confirmClear ? listed.filter(({ entry }) => confirmClear.has(entry)).length : 0;
+  const retained = shop.list.length - clearCount;
   // the list by department, in the order of the store (allCategories)
   const listGroups = useMemo(() => {
     const groups: { cat: DisplayCategory; rows: typeof listed }[] = [];
@@ -329,11 +345,19 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   };
 
   const clearAll = async () => {
-    const prev = [...shop.list];
-    if (!shop.clearList() || !(await shoppingSaved())) return;
-    setConfirmClear(false);
-    setFullscreen(false);
-    if (prev.length > 0) showUndo({ kind: 'clear', entries: prev });
+    if (!confirmClear || clearing) return;
+    const entries = visibleShoppingEntries().filter((entry) => confirmClear.has(entry));
+    setClearing(true);
+    try {
+      if (!entries.length || entries.length !== clearCount || !shop.clearList(entries) || !(await shoppingSaved())) {
+        setClearFailed(true);
+        return;
+      }
+      setConfirmClear(null);
+      showUndo({ kind: 'clear', entries });
+    } finally {
+      setClearing(false);
+    }
   };
 
   const tapPantry = (item: ShopItem) => {
@@ -401,7 +425,10 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
                   <button
                     disabled={!shop.canWrite}
                     className="btn shop-clear-btn"
-                    onClick={() => setConfirmClear(true)}
+                    onClick={() => {
+                      setClearFailed(false);
+                      setConfirmClear(new Set(listed.map(({ entry }) => entry)));
+                    }}
                     aria-label={t('shopping.clearList')}
                     title={t('shopping.clearList')}
                   >
@@ -519,7 +546,7 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
                   <strong>{undo.name}</strong> {t('shopping.checked')}
                 </>
               ) : (
-                t('shopping.cleared')
+                t('shopping.removed', { n: undo.entries.length })
               )}
             </OverlayToast>
           )}
@@ -591,16 +618,27 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
               <button className={`chip all ${allCats ? 'on' : ''}`} aria-pressed={allCats} onClick={() => setCats([])}>
                 {t('common.all')}
               </button>
-              {filterCats.map((c) => (
-                <CategoryChip
-                  key={c.id}
-                  cat={c}
-                  active={cats.includes(c.id)}
-                  dimmed={!allCats && !cats.includes(c.id)}
-                  onTap={() => setCats((cur) => (cur.length === 1 && cur[0] === c.id ? [] : [c.id]))}
-                  onLongPress={() => setCats((cur) => (cur.includes(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id]))}
-                />
-              ))}
+              {filterCats.map((c) => {
+                const toggle = () => setCats((cur) => (cur.includes(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id]));
+                return (
+                  <CategoryChip
+                    key={c.id}
+                    cat={c}
+                    active={cats.includes(c.id)}
+                    dimmed={!allCats && !cats.includes(c.id)}
+                    onTap={multi ? toggle : () => setCats((cur) => (cur.length === 1 && cur[0] === c.id ? [] : [c.id]))}
+                    onLongPress={toggle}
+                  />
+                );
+              })}
+              <button className={`chip ${multi ? 'on' : ''}`} aria-pressed={multi} onClick={() => setMulti(!multi)}>
+                {t('shopping.multiple')}
+              </button>
+              {listCount > 0 && !editMode && (
+                <button className="chip" onClick={() => setQuantities(true)}>
+                  {t('shopping.quantities')}
+                </button>
+              )}
             </nav>
             {editMode && (
               <div className="shop-edit-hint">
@@ -730,14 +768,52 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
           }}
         />
       )}
+      {quantities && shop.canWrite && (
+        <Modal label={t('shopping.quantities')} onClose={() => setQuantities(false)}>
+          <div className="modal shop-editor shop-quantities">
+            <h2>{t('shopping.quantities')}</h2>
+            {listed.map(({ item, entry }) => (
+              <div className="shop-quantity-row" key={item.id}>
+                <span>{item.name}</span>
+                <button
+                  className="icon-btn"
+                  disabled={entry.qty <= 1}
+                  aria-label={t('shopping.oneLess', { name: item.name })}
+                  onClick={() => shop.setQty(item.id, entry.qty - 1, entry.qty)}
+                >
+                  −
+                </button>
+                <output>{entry.qty}</output>
+                <button
+                  className="icon-btn"
+                  disabled={entry.qty >= 99}
+                  aria-label={t('shopping.oneMore', { name: item.name, n: entry.qty })}
+                  onClick={() => shop.add(item.id)}
+                >
+                  +
+                </button>
+              </div>
+            ))}
+            <button className="btn primary" onClick={() => setQuantities(false)}>
+              {t('common.done')}
+            </button>
+          </div>
+        </Modal>
+      )}
       {confirmClear && (
         <ConfirmDialog
-          title={t('shopping.clearTitle')}
-          confirmLabel={t('shopping.clearConfirmBtn')}
+          title={clearCount && retained ? t('shopping.clearVisible', { n: clearCount }) : t('shopping.clearTitle')}
+          confirmLabel={clearCount && retained ? t('shopping.removeCount', { n: clearCount }) : t('shopping.clearConfirmBtn')}
+          confirmDisabled={!clearCount}
+          busy={clearing}
           onConfirm={clearAll}
-          onClose={() => setConfirmClear(false)}
+          onClose={() => setConfirmClear(null)}
         >
-          <p>{t('shopping.clearConfirm', { n: listCount })}</p>
+          {clearFailed || (!clearCount && !clearing) ? (
+            <p role="alert">{t('shopping.clearFailed')}</p>
+          ) : (
+            <p>{retained ? t('shopping.retained', { n: retained }) : t('shopping.clearConfirm', { n: clearCount })}</p>
+          )}
         </ConfirmDialog>
       )}
       {confirmItem && (

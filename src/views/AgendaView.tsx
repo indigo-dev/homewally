@@ -9,7 +9,16 @@ import { membersOf, stripe, useLongPressCreate, type ViewProps } from './common'
 import { t, useLanguage } from '../i18n';
 
 // Re-renders when its inputs change or once per minute while open so past events dim cleanly.
-export const AgendaView = memo(function AgendaView({ date, now, events, onEvent, onOpen, marks, onCreateEvent }: ViewProps) {
+export const AgendaView = memo(function AgendaView({
+  date,
+  now,
+  events,
+  onEvent,
+  onOpen,
+  marks,
+  onCreateEvent,
+  singleDay,
+}: ViewProps & { singleDay?: boolean }) {
   const { memberById } = useStore();
   useLanguage(); // memo: re-render on a language change, too
   const minuteNow = useMinute();
@@ -19,7 +28,8 @@ export const AgendaView = memo(function AgendaView({ date, now, events, onEvent,
   // One pass over the events, bucketed by day (instead of filtering all events for every day).
   const groups = useMemo(() => {
     const start = startOfDay(date);
-    const end = addDays(start, AGENDA_DAYS);
+    const days = singleDay ? 1 : AGENDA_DAYS;
+    const end = addDays(start, days);
     const buckets = new Map<string, CalEvent[]>();
     for (const e of events) {
       let d = e.start > start ? startOfDay(e.start) : start;
@@ -30,10 +40,10 @@ export const AgendaView = memo(function AgendaView({ date, now, events, onEvent,
         else buckets.set(k, [e]);
       }
     }
-    return Array.from({ length: AGENDA_DAYS }, (_, i) => addDays(start, i))
+    return Array.from({ length: days }, (_, i) => addDays(start, i))
       .map((d) => ({ d, list: buckets.get(dayKey(d)) ?? [] }))
-      .filter((g) => g.list.length > 0 || dayKey(g.d) === todayKey || !!marks.get(dayKey(g.d))?.publicNames.length);
-  }, [date, events, todayKey, marks]);
+      .filter((g) => singleDay || g.list.length > 0 || dayKey(g.d) === todayKey || !!marks.get(dayKey(g.d))?.publicNames.length);
+  }, [date, events, todayKey, marks, singleDay]);
 
   return (
     <div className="agenda">
@@ -63,6 +73,7 @@ export const AgendaView = memo(function AgendaView({ date, now, events, onEvent,
               <span className="agenda-dn">{d.getDate()}</span>
               <span className="agenda-wd">
                 {today ? t('common.today') : tomorrow ? t('common.tomorrow') : fmt(d, { weekday: 'long' })}
+                {singleDay && ` · ${t('calendar.count', { n: list.length })}`}
                 <small>{fmt(d, { month: 'long', year: 'numeric' })}</small>
                 {label && <small className={`agenda-hol ${mk?.publicNames.length ? 'holiday' : 'school'}`}>{label}</small>}
               </span>
@@ -96,8 +107,9 @@ export const AgendaView = memo(function AgendaView({ date, now, events, onEvent,
                         {e.title}
                       </span>
                       {e.location && <span className="muted small">📍 {e.location}</span>}
+                      {singleDay && <small>{ms.map((m) => m.name).join(' · ')}</small>}
                     </span>
-                    <AvatarStack members={ms} size={30} />
+                    {!singleDay && <AvatarStack members={ms} size={30} />}
                   </button>
                 );
               })}

@@ -7,6 +7,7 @@ import { Avatar } from '../../components/Avatar';
 import { Empty, Head, hhmm, lastEnd, useDash, type WidgetProps } from './shared';
 import { useMinute } from '../../lib/clock';
 import { t } from '../../i18n';
+import { CalendarPreview } from './CalendarPreview';
 
 export function FamilyWidget({ size }: WidgetProps) {
   const { events, todos, marks } = useDash();
@@ -32,7 +33,7 @@ export function FamilyWidget({ size }: WidgetProps) {
   return (
     <div className={`dw-family ${size}`}>
       <Head icon="👨‍👩‍👧" iconName="family" title={t('dashboard.widgets.family.title')} />
-      <div className={`dw-body dw-scroll ${size === 'xl' || size === 'l' ? 'cards' : ''}`}>
+      <CalendarPreview title={t('dashboard.widgets.family.title')} layout={size === 'xl' || size === 'l' ? 'cards' : ''}>
         {shownMembers.map((mem) => {
           const mine = events.filter((e) => e.memberIds.includes(mem.id) && e.end > now && e.start < tomorrow);
           const next = mine.find((e) => !e.allDay) ?? mine[0];
@@ -75,7 +76,7 @@ export function FamilyWidget({ size }: WidgetProps) {
             </div>
           );
         })}
-      </div>
+      </CalendarPreview>
     </div>
   );
 }

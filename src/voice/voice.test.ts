@@ -507,6 +507,13 @@ describe('applyCommand', () => {
     expect(localState).toHaveLength(1);
     expect(localState[0]).toMatchObject({ title: 'Fußball', date: '2026-12-01', memberIds: ['a'], repeat: 'weekly' });
 
+    const blocked = applyCommand(
+      parseCommand({ transcript: 'Lösch Fußball', deleteEvents: [{ title: 'Fußball', members: [] }] }),
+      localDeps,
+    );
+    expect(blocked.lines[0].text).toContain('Serie');
+    expect(localState).toHaveLength(1);
+    localState[0].repeat = 'none';
     // delete via voice, then undo
     const deleted = applyCommand(
       parseCommand({ transcript: 'Lösch Fußball', deleteEvents: [{ title: 'Fußball', members: [] }] }),

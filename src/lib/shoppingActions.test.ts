@@ -89,6 +89,30 @@ describe('shared local shopping actions', () => {
     expect(currentShopping().bought).toEqual({});
   });
 
+  it('retains unavailable catalog entries during a voice clear and preserves newer quantities on undo', () => {
+    const missing = { itemId: 'ext:flatshare:unavailable', qty: 1, addedAt: 1 };
+    shopping.restore({ list: [missing] });
+    shop.add('milk', 2);
+    const result = voice({ clearShopping: true });
+    expect(currentShopping().list).toEqual([missing]);
+    expect(result.speech).toEqual(['1 Artikel entfernt']);
+    shop.add('milk', 3);
+    result.undo!();
+    expect(currentShopping().list.map((entry) => entry.qty)).toEqual([1, 3]);
+  });
+
+  it('limits clear to the confirmed rows and refuses a stale quantity', () => {
+    shop.add('milk');
+    const confirmed = currentShopping().list;
+    shop.add('bread');
+    expect(shop.clearList(confirmed)).toBe(true);
+    expect(currentShopping().list.map((entry) => entry.itemId)).toEqual(['bread']);
+    const stale = currentShopping().list;
+    shop.add('bread');
+    expect(shop.clearList(stale)).toBe(false);
+    expect(currentShopping().list[0].qty).toBe(2);
+  });
+
   it('keeps Wapp quantities and removals separate from purchase history and honors disabled shopping', () => {
     const id = 'ext:prepping:flour';
     expect(addToShoppingSink(id, 120)).toBe(true);

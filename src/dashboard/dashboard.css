@@ -621,11 +621,100 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
     mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
   }
-  .dw-body.two-col {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px 18px;
-    align-content: start;
+  .dw-cal-preview {
+    position: relative;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  .dw-cal-grid {
+    min-width: 0;
+    padding-bottom: 6px;
+  }
+  .dw-cal-grid .dw-group {
+    min-width: 0;
+  }
+  .dw-events:not(.t) .dw-cal-preview .dw-event {
+    padding-block: 3px;
+  }
+  .dw-family.m .dw-cal-grid {
+    gap: 4px;
+  }
+  .modal.dw-cal-all {
+    padding: 18px;
+    width: min(100%, 520px);
+    background: var(--sheet, var(--surface));
+  }
+  .dw-cal-all h2 {
+    margin-bottom: 12px;
+  }
+  .dw-cal-all .btn {
+    width: 100%;
+    margin-top: 8px;
+  }
+  .dw-cal-more {
+    position: absolute;
+    bottom: 0;
+    left: 8px;
+    right: 8px;
+    min-height: 44px;
+    font-weight: 650;
+    font-size: 0.78rem;
+    color: var(--accent);
+  }
+  .dw-cal-all .dw-event-title,
+  .dw-cal-all .dw-fam-line {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .dw-cal-all .dw-fam {
+    margin-block: 12px;
+  }
+  .dw-cal-all .dw-cal-grid {
+    overflow: auto;
+    max-height: 60dvh;
+  }
+  .dw-cal-all .btn {
+    min-height: 44px;
+  }
+  @container dw (min-width: 560px) {
+    .dw-cal-grid.two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 18px;
+      align-content: start;
+    }
+    .dw-cal-grid.two-col .dw-group + .dw-group {
+      margin-top: 0;
+    }
+  }
+  @container dw (max-width: 230px) {
+    .dw-cal-grid .dw-event {
+      display: grid;
+      grid-template-columns: 4px minmax(0, 1fr) auto;
+      gap: 2px 6px;
+    }
+    .dw-cal-grid .dw-event-bar {
+      grid-row: 1/3;
+    }
+    .dw-cal-grid .dw-event-title {
+      grid-row: 2;
+      grid-column: 2/-1;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      font-size: 0.86rem;
+    }
+    .dw-cal-grid .dw-event-time {
+      width: auto;
+      font-size: 0.74rem;
+    }
+    .dw-cal-grid .avatar-stack {
+      max-width: 48px;
+      overflow: hidden;
+    }
+    .dw-cal-grid .dw-fam-line {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
   .dw-empty {
     display: grid;
@@ -1746,20 +1835,66 @@
 
   /* ---------------- Einkauf */
   .dw-shop .dw-body {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    position: relative;
   }
-  .dw-shop .dw-body.tiles {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-content: flex-start;
+  .dw-shop-window {
+    height: 100%;
+    overflow: clip;
+  }
+  .dw-shop-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  @container dw (min-width: 300px) {
+    .dw-shop:not(.t) .dw-shop-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .dw-shop-dept,
+  .dw-shop-grid .dw-none {
+    grid-column: 1 / -1;
+  }
+  .dw-shop-dept,
+  .dw-shop-more,
+  .dw-shop-open {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .dw-shop-more {
+    position: absolute;
+    inset: auto 14px 12px;
+    line-height: 20px;
+  }
+  .dw-shop .dw-head-title {
+    overflow-wrap: anywhere;
+  }
+  .dw-shop-open {
+    position: absolute;
+    inset: 0 14px 12px;
+    display: grid;
+    place-items: center;
+  }
+  .dw-shop .dw-head-meta {
+    white-space: nowrap;
+  }
+  .dw-shop-grid > [aria-hidden='true'] {
+    visibility: hidden;
+  }
+  .dw-shop .dw-undo {
+    min-height: 44px;
+  }
+  .dw-shop-item:disabled {
+    pointer-events: none;
   }
   .dw-shop-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 5px 10px 5px 6px;
+    min-height: 44px;
+    gap: 5px;
+    padding: 5px 7px;
     border-radius: 10px;
     text-align: left;
     background: color-mix(in srgb, var(--cat) 12%, var(--surface));
@@ -1781,14 +1916,14 @@
     min-width: 0;
     font-size: 0.88rem;
     font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
   }
   .dw-shop-qty {
+    flex: none;
     font-size: 0.75rem;
     font-weight: 800;
-    color: var(--muted);
+    color: var(--text);
   }
 
   /* ---------------- Fotos */
@@ -1897,14 +2032,14 @@
   }
 
   /* ---------------- Familie heute */
-  .dw-family .dw-body {
+  .dw-family .dw-cal-grid {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  .dw-family .dw-body.cards {
+  .dw-family .dw-cal-grid.cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
     align-content: start;
   }
   .dw-fam {
@@ -1924,6 +2059,7 @@
     min-width: 0;
   }
   .dw-fam-name {
+    overflow-wrap: anywhere;
     font-weight: 700;
     font-size: 0.92rem;
   }

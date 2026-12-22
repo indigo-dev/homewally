@@ -5,6 +5,15 @@
     display: none;
     align-self: center;
   }
+  /* Use the switch's existing padding without moving either workspace. */
+  .shop-switch > button {
+    position: relative;
+  }
+  .shop-switch > button::after {
+    content: '';
+    position: absolute;
+    inset: -2px 0;
+  }
   .shop {
     flex: 1;
     min-height: 0;
@@ -50,6 +59,7 @@
     flex: none;
   }
   .shop-cats .chip {
+    min-height: 44px;
     padding-left: 16px;
     padding-right: 16px;
   }
@@ -68,8 +78,8 @@
     flex: none;
   }
   .shop-zoom-btn {
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0 10px;
     font-size: 1.05rem;
     font-weight: 700;
@@ -418,7 +428,7 @@
   }
   .shop-clear-btn,
   .shop-fs-btn {
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 11px;
     display: inline-flex;
     align-items: center;
@@ -436,7 +446,7 @@
   @container shop-list (max-width: 430px) {
     .shop-clear-btn,
     .shop-fs-btn {
-      width: 38px;
+      width: 44px;
       padding: 0;
       justify-content: center;
     }
@@ -685,8 +695,9 @@
     display: none;
   }
   .shop-search-clear {
-    width: 32px;
-    height: 32px;
+    flex: none;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     font-size: 1.3rem;
     color: var(--muted);
@@ -755,6 +766,30 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+  .shop-quantity-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .shop-quantities {
+    overflow-y: auto;
+  }
+  .shop-quantities > * {
+    flex: none;
+  }
+  .shop-quantity-row span {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .shop-quantity-row output {
+    min-width: 2ch;
+    text-align: center;
+  }
+  .shop-quantity-row .icon-btn {
+    flex: none;
+    width: 44px;
+    height: 44px;
   }
   .shop-editor-preview {
     display: flex;

@@ -150,8 +150,8 @@ function parseOverride(raw: unknown): LocalEventOverride | null {
   if (isYmd(raw.date)) out.date = raw.date;
   if (isHm(raw.startTime)) out.startTime = raw.startTime;
   if (isHm(raw.endTime)) out.endTime = raw.endTime;
-  if (typeof raw.location === 'string' && raw.location.trim()) out.location = raw.location.trim();
-  if (typeof raw.notes === 'string' && raw.notes.trim()) out.notes = raw.notes.trim();
+  if (typeof raw.location === 'string') out.location = raw.location.trim();
+  if (typeof raw.notes === 'string') out.notes = raw.notes.trim();
   if (Array.isArray(raw.memberIds)) out.memberIds = arrayOf(raw.memberIds, isString);
   return Object.keys(out).length ? out : null;
 }
@@ -207,6 +207,39 @@ function parseList(raw: unknown): LocalEvent[] {
 }
 
 export const localEvents = persisted<LocalEvent[]>(KEY, parseList);
+
+export function occurrenceDraft(series: LocalEvent, original: string): LocalEvent {
+  const override = series.overrides?.[original];
+  const date = override?.date ?? original;
+  const span = series.endDate ? daysBetween(parseYmd(series.date), parseYmd(series.endDate)) : 0;
+  return {
+    ...series,
+    ...override,
+    date,
+    repeat: 'none',
+    endDate: span ? toYmd(addDays(parseYmd(date), span)) : undefined,
+    until: undefined,
+    exdates: undefined,
+    overrides: undefined,
+  };
+}
+
+export function saveOccurrence(series: LocalEvent, original: string, draft: LocalEvent) {
+  const override: LocalEventOverride = {};
+  if (draft.date !== original) override.date = draft.date;
+  if (draft.title !== series.title) override.title = draft.title;
+  if (draft.startTime !== series.startTime) override.startTime = draft.startTime;
+  if (draft.endTime !== series.endTime) override.endTime = draft.endTime;
+  if (draft.location !== series.location) override.location = draft.location ?? '';
+  if (draft.notes !== series.notes) override.notes = draft.notes ?? '';
+  if (draft.memberIds.join('\n') !== series.memberIds.join('\n')) override.memberIds = draft.memberIds;
+  if (Object.keys(override).length) upsertLocalEventOverride(series.id, original, override);
+  else {
+    const overrides = { ...series.overrides };
+    delete overrides[original];
+    upsertLocalEvent({ ...series, overrides: Object.keys(overrides).length ? overrides : undefined });
+  }
+}
 
 export function newLocalEvent(memberIds: string[], date = toYmd(new Date())): LocalEvent {
   return {
@@ -288,7 +321,7 @@ export function useLocalEvents() {
 
 const DAY_MS = 86_400_000;
 
-function daysBetween(a: Date, b: Date): number {
+export function daysBetween(a: Date, b: Date): number {
   const ua = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
   const ub = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
   return Math.round((ub - ua) / DAY_MS);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { localTimeZone, RECURRENCES, type LocalEvent, type Recurrence } from '../lib/localEvents';
+import { daysBetween, localTimeZone, parseYmd, toYmd, RECURRENCES, type LocalEvent, type Recurrence } from '../lib/localEvents';
 import { newBirthday, type Birthday } from '../lib/birthdays';
-import { fmt } from '../lib/dates';
+import { addDays, fmt } from '../lib/dates';
 import { useStore } from '../store';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
@@ -76,6 +76,8 @@ function TimeSelect({ label, value, onChange }: { label: string; value: string; 
 export function EventEditor({
   initial,
   initialKind,
+  occurrence = false,
+  stale = false,
   initialDate,
   isNew,
   onSave,
@@ -84,6 +86,8 @@ export function EventEditor({
   onClose,
 }: {
   initial: LocalEvent;
+  occurrence?: boolean;
+  stale?: boolean;
   /** initial tab when creating a new entry; defaults to 'schoolFree' for existing school-free events */
   initialKind?: EditorKind;
   /** reference Date used to prefill the birthday day/month when switching to the birthday tab */
@@ -178,7 +182,10 @@ export function EventEditor({
 
   const onDateChange = (next: string) => {
     setDate(next);
-    if (endDate < next) setEndDate(next);
+    if (occurrence && next) {
+      const span = initial.endDate ? daysBetween(parseYmd(initial.date), parseYmd(initial.endDate)) : 0;
+      setEndDate(toYmd(addDays(parseYmd(next), span)));
+    } else if (endDate < next) setEndDate(next);
   };
 
   const maxBdayDay = MAX_DAYS[bdayMonth - 1] ?? 31;
@@ -200,7 +207,7 @@ export function EventEditor({
         : title.trim().length > 0 && !!date && memberIds.length > 0;
 
   const save = () => {
-    if (!canSave) return;
+    if (!canSave || stale) return;
     if (kind === 'birthday' && onSaveBirthday) {
       onSaveBirthday({
         ...bdayBase,
@@ -252,16 +259,20 @@ export function EventEditor({
     });
   };
 
-  const heading =
-    kind === 'birthday'
-      ? t('calendar.birthdays.newTitle')
-      : kind === 'schoolFree'
-        ? isNew
-          ? t('calendar.local.newSchoolFreeTitle')
-          : t('calendar.local.editSchoolFreeTitle')
-        : isNew
-          ? t('calendar.local.newTitle')
-          : t('calendar.local.editTitle');
+  const series = !isNew && initial.repeat !== 'none';
+  const heading = occurrence
+    ? t('calendar.local.editOccurrence')
+    : series
+      ? t('calendar.local.editSeries')
+      : kind === 'birthday'
+        ? t('calendar.birthdays.newTitle')
+        : kind === 'schoolFree'
+          ? isNew
+            ? t('calendar.local.newSchoolFreeTitle')
+            : t('calendar.local.editSchoolFreeTitle')
+          : isNew
+            ? t('calendar.local.newTitle')
+            : t('calendar.local.editTitle');
 
   const tabs: { id: EditorKind; label: string }[] = [
     ...(canEvent ? [{ id: 'event' as const, label: t('calendar.local.kindEvent') }] : []),
@@ -269,6 +280,23 @@ export function EventEditor({
     ...(canSchoolFree ? [{ id: 'schoolFree' as const, label: `🎒 ${t('calendar.local.kindSchoolFree')}` }] : []),
   ];
 
+  if (askDelete && onDelete)
+    return (
+      <ConfirmDialog
+        title={t(series ? 'calendar.local.deleteSeries' : occurrence ? 'calendar.local.deleteOccurrence' : 'calendar.local.deleteOneTitle')}
+        confirmLabel={t(series ? 'calendar.local.deleteSeries' : occurrence ? 'calendar.local.deleteOccurrence' : 'common.delete')}
+        confirmDisabled={stale}
+        onConfirm={onDelete}
+        onClose={() => setAskDelete(false)}
+      >
+        <p>
+          {stale
+            ? t('calendar.local.changed')
+            : t(series ? 'calendar.local.seriesWarning' : 'calendar.local.deleteOneConfirm', { title: initial.title })}
+        </p>
+        {occurrence && <p>{fmt(parseYmd(initial.date), { dateStyle: 'full' })}</p>}
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={heading}>
       <div className="modal event-editor">
@@ -467,10 +495,12 @@ export function EventEditor({
               </div>
             </div>
 
-            <div className="event-editor-row">
-              <span>{t('common.allDay')}</span>
-              <Switch checked={allDay} onChange={setAllDay} label={t('common.allDay')} />
-            </div>
+            {!occurrence && (
+              <div className="event-editor-row">
+                <span>{t('common.allDay')}</span>
+                <Switch checked={allDay} onChange={setAllDay} label={t('common.allDay')} />
+              </div>
+            )}
 
             {allDay ? (
               <div className="event-editor-grid">
@@ -480,7 +510,7 @@ export function EventEditor({
                 </label>
                 <label className="event-field">
                   <span>{t('calendar.local.endDate')}</span>
-                  <input type="date" value={endDate} min={date} onChange={(e) => setEndDate(e.target.value)} />
+                  <input type="date" value={endDate} min={date} disabled={occurrence} onChange={(e) => setEndDate(e.target.value)} />
                 </label>
               </div>
             ) : (
@@ -494,17 +524,19 @@ export function EventEditor({
               </div>
             )}
 
-            <div className="event-field">
-              <span>{t('calendar.local.repeatLabel')}</span>
-              <OptionGroup
-                size="default"
-                className="event-repeat"
-                label={t('calendar.local.repeatLabel')}
-                value={repeat}
-                onChange={setRepeat}
-                options={RECURRENCES.map((r) => ({ value: r, label: t(`calendar.local.repeat.${r}`) }))}
-              />
-            </div>
+            {!occurrence && (
+              <div className="event-field">
+                <span>{t('calendar.local.repeatLabel')}</span>
+                <OptionGroup
+                  size="default"
+                  className="event-repeat"
+                  label={t('calendar.local.repeatLabel')}
+                  value={repeat}
+                  onChange={setRepeat}
+                  options={RECURRENCES.map((r) => ({ value: r, label: t(`calendar.local.repeat.${r}`) }))}
+                />
+              </div>
+            )}
 
             {repeat !== 'none' && (
               <div className="event-editor-grid">
@@ -553,7 +585,7 @@ export function EventEditor({
             {!allDay && (
               <label className="event-field">
                 <span>{t('calendar.local.timeZoneLabel')}</span>
-                <select value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+                <select value={timeZone} disabled={occurrence} onChange={(e) => setTimeZone(e.target.value)}>
                   {[
                     ...new Set([
                       localTimeZone(),
@@ -598,35 +630,22 @@ export function EventEditor({
           </div>
         )}
 
+        {stale && <p role="alert">{t('calendar.local.changed')}</p>}
         <div className="modal-actions event-editor-actions">
           {!isNew && onDelete && (
-            <button type="button" className="btn danger" onClick={() => setAskDelete(true)}>
-              {t('common.delete')}
+            <button type="button" className="btn danger" disabled={stale} onClick={() => setAskDelete(true)}>
+              {t(series ? 'calendar.local.deleteSeries' : occurrence ? 'calendar.local.deleteOccurrence' : 'common.delete')}
             </button>
           )}
           <span className="board-spacer" />
           <button type="button" className="btn" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn primary" disabled={!canSave} onClick={save}>
+          <button type="button" className="btn primary" disabled={!canSave || stale} onClick={save}>
             {t('common.save')}
           </button>
         </div>
       </div>
-
-      {askDelete && onDelete && (
-        <ConfirmDialog
-          title={t('calendar.local.deleteOneTitle')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            setAskDelete(false);
-            onDelete();
-          }}
-          onClose={() => setAskDelete(false)}
-        >
-          <p>{t('calendar.local.deleteOneConfirm', { title: initial.title })}</p>
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }

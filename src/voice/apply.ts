@@ -3,6 +3,7 @@ import {
   BUILTIN,
   CATEGORIES,
   currentShopping,
+  visibleShoppingEntries,
   shoppingActions,
   norm,
   type CategoryId,
@@ -36,7 +37,8 @@ export interface ApplyDeps {
   check: (itemId: string) => boolean | void;
   /** undo of check */
   restore: (entry: ListEntry) => void;
-  /** empty the whole shopping list */
+  unavailableShopping?: number;
+  /** Remove only the entries available to this command. */
   clearShopping?: () => boolean | void;
   /** undo of clearShopping */
   restoreShopping?: (entries: ListEntry[]) => void;
@@ -71,17 +73,19 @@ export interface ApplyDeps {
 
 export function shoppingForCommand() {
   const { custom, list } = currentShopping();
+  const visible = visibleShoppingEntries();
   const { add, setQty, createAndAdd, removeItem, check, restore, clearList, restoreList } = shoppingActions;
   return {
     items: [...BUILTIN, ...custom],
-    list,
+    list: visible,
+    unavailableShopping: list.length - visible.length,
     add: (id: string, qty: number) => add(id, qty, 'voice'),
     setQty,
     createAndAdd,
     removeItem,
     check,
     restore,
-    clearShopping: clearList,
+    clearShopping: () => clearList(visible),
     restoreShopping: restoreList,
   };
 }
@@ -300,7 +304,9 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
   };
   /* clear shopping list (runs before addShopping so "clear the list and add milk" works) */
   if (cmd.clearShopping && deps.clearShopping) {
-    if (deps.list.length === 0) {
+    if (deps.list.length === 0 && deps.unavailableShopping) {
+      rejected();
+    } else if (deps.list.length === 0) {
       lines.push({ icon: '🛒', text: t('voice.shoppingAlreadyEmpty') });
       speech.push(t('voice.shoppingAlreadyEmpty'));
     } else if (deps.clearShopping() === false) {
@@ -313,7 +319,7 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
         undos.push(() => restoreAll(prevList));
       }
       lines.push({ icon: '🧹', text: t('voice.shoppingClearedLine', { n: prevList.length }) });
-      speech.push(t('voice.shoppingClearedSpeech'));
+      speech.push(deps.unavailableShopping ? t('shopping.removed', { n: prevList.length }) : t('voice.shoppingClearedSpeech'));
     }
   }
 
@@ -544,6 +550,12 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
     if (!ev) {
       lines.push({ icon: '🤷', text: t('voice.eventNotFound', { title: req.title }) });
       speech.push(t('voice.eventNotFound', { title: req.title }));
+      continue;
+    }
+    if (ev.repeat !== 'none') {
+      const text = t('calendar.local.voiceSeries', { title: ev.title });
+      lines.push({ icon: '⚠️', text });
+      speech.push(text);
       continue;
     }
     deps.removeLocalEvent(ev.id);

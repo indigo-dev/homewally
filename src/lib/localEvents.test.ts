@@ -140,6 +140,24 @@ describe('expandLocalEvents', () => {
 });
 
 describe('localEvents store', () => {
+  it('edits and skips a moved occurrence by its original date, keeping the other weeks intact', async () => {
+    vi.resetModules();
+    vi.stubGlobal('localStorage', fakeStorage());
+    const mod = await import('./localEvents');
+    const series = ev({ repeat: 'weekly', location: 'Halle', overrides: { '2026-11-17': { date: '2026-11-18' } } });
+    mod.upsertLocalEvent(series);
+    const draft = mod.occurrenceDraft(series, '2026-11-17');
+    expect(draft.date).toBe('2026-11-18');
+    mod.saveOccurrence(series, '2026-11-17', { ...draft, location: undefined, title: 'Training' });
+    const saved = mod.localEvents.get()[0];
+    expect(parseLocalEvent(saved)?.overrides).toEqual({ '2026-11-17': { title: 'Training', location: '', date: '2026-11-18' } });
+    mod.addLocalEventException(series.id, '2026-11-17');
+    const range = { start: parseYmd('2026-11-10'), end: parseYmd('2026-11-25') };
+    expect(expandLocalEvents(mod.localEvents.get(), range).map((e) => [toYmd(e.start), e.location])).toEqual([
+      ['2026-11-10', 'Halle'],
+      ['2026-11-24', 'Halle'],
+    ]);
+  });
   beforeEach(() => {
     vi.resetModules();
     vi.stubGlobal('localStorage', fakeStorage());

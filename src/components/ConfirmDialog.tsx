@@ -9,6 +9,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
   busy = false,
+  confirmDisabled = false,
   children,
 }: {
   title: string;
@@ -17,6 +18,7 @@ export function ConfirmDialog({
   onClose: () => void;
   /** the action is running: buttons disabled, the dialog stays open */
   busy?: boolean;
+  confirmDisabled?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -28,7 +30,7 @@ export function ConfirmDialog({
           <button className="btn" onClick={onClose} disabled={busy} autoFocus>
             {t('common.cancel')}
           </button>
-          <button className="btn danger" onClick={onConfirm} disabled={busy}>
+          <button className="btn danger" onClick={onConfirm} disabled={busy || confirmDisabled}>
             {confirmLabel}
           </button>
         </div>

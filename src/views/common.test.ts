@@ -146,6 +146,14 @@ describe('layoutDay & calendarNav event deep-link', () => {
   const winStart = new Date(2026, 10, 2, 6, 0);
   const winEnd = new Date(2026, 10, 2, 22, 0);
 
+  it('groups narrow parallel appointments but preserves school bands and sequential appointments', () => {
+    const at = (h: number, m = 0) => new Date(2026, 10, 2, h, m);
+    const events = [ev('a', at(10), at(11)), ev('b', at(10, 15), at(11, 15)), ev('c', at(12), at(13))];
+    expect(layoutDay(events, winStart, winEnd, [], 1, 160)).toMatchObject([{ parallel: 2, top: 240, bottom: 315 }, { e: { key: 'c' } }]);
+    expect(layoutDay(events, winStart, winEnd, [], 1, 400)).toHaveLength(3);
+    expect(layoutDay(events, winStart, winEnd, [schoolBand('kid', 'Mia', '08:00', '13:00')], 1, 160)).toHaveLength(4);
+  });
+
   it('places school bands and timed events from all sources side by side without overlapping', () => {
     const schools = [schoolBand('kid-mia', 'Mia', '08:00', '13:15'), schoolBand('kid-leo', 'Leo', '08:00', '12:30')];
     const events: CalEvent[] = [

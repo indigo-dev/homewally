@@ -33,13 +33,13 @@ export const YearView = memo(function YearView({
 }: Props) {
   const { settings, memberById } = useStore();
   useLanguage();
-  const cols = yearCols === 3 ? 3 : 4;
-  const visRows = cols === 4 ? 3 : 4;
+  const cols = yearCols;
+  const visRows = 12 / cols;
   const totalRows = YEAR_BUF_ROWS + visRows + YEAR_BUF_ROWS;
   const anchorMonth = useMemo(() => startOfMonth(date), [date]);
   const bufStart = useMemo(() => addMonths(anchorMonth, -YEAR_BUF_ROWS * cols), [anchorMonth, cols]);
   const [yearRef, size] = useSize<HTMLDivElement>();
-  const rowH = size.height > 0 ? size.height / visRows : 180;
+  const rowH = Math.max(cols === 1 ? 360 : 192, size.height / visRows);
   const dayPress = useLongPressCreate(onCreateEvent);
 
   useSnapScroll({
@@ -76,7 +76,11 @@ export const YearView = memo(function YearView({
       {Array.from({ length: totalRows }, (_, r) => {
         const rowStart = addMonths(bufStart, r * cols);
         return (
-          <div key={rowStart.toISOString()} className="year-row" style={{ height: rowH, gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+          <div
+            key={rowStart.toISOString()}
+            className="year-row"
+            style={{ height: rowH, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+          >
             {Array.from({ length: cols }, (_, c) => {
               const first = addMonths(rowStart, c);
               const year = first.getFullYear();

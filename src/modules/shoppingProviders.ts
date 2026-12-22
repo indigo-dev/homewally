@@ -144,6 +144,12 @@ function getSnapshotTick(): number {
   return tick;
 }
 
+export function shoppingCatalogExtras(miniApps = miniAppsStore.get(), schoolEnabled = configStore.get().settings.schoolEnabled) {
+  return [...catalogProviders.values()].flatMap((p) =>
+    isBuiltInMiniAppEnabled(p.moduleId, miniApps, schoolEnabled, true) ? p.getItems() : [],
+  );
+}
+
 /** Collects dynamic pantry items from all enabled Mini-App catalog providers. */
 export function useShoppingCatalogExtras(): ExternalShoppingItem[] {
   const miniApps = useMiniApps();
@@ -152,12 +158,7 @@ export function useShoppingCatalogExtras(): ExternalShoppingItem[] {
 
   return useMemo(() => {
     void version;
-    const out: ExternalShoppingItem[] = [];
-    for (const p of catalogProviders.values()) {
-      if (!isBuiltInMiniAppEnabled(p.moduleId, miniApps, schoolEnabled, true)) continue;
-      out.push(...p.getItems());
-    }
-    return out;
+    return shoppingCatalogExtras(miniApps, schoolEnabled);
   }, [miniApps, schoolEnabled, version]);
 }
 
