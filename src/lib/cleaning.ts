@@ -1,5 +1,6 @@
 import { getLanguage, t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
@@ -61,6 +62,9 @@ export interface CleaningTask {
   taskAssign: CleaningTaskAssignMode;
   /** Currently responsible household memberId (undefined for open tasks) */
   assigneeId?: string;
+  /** One cycle only. null explicitly opens this cycle to everyone. */
+  substituteId?: string | null;
+  undoLogId?: string;
   /** Ordered rotation queue of memberIds (falls back to all active scoped members when empty) */
   rotationOrder: string[];
   /** Optional sub-checklist items (e.g. sink, mirror, shower, floor) */
@@ -86,6 +90,8 @@ export interface CleaningLog {
   /** Previous dueDate & assigneeId stored so an accidental check-off can be cleanly undone */
   prevDueDate?: string;
   prevAssigneeId?: string;
+  prevSubstituteId?: string | null;
+  prevStepsDone?: number[];
 }
 
 export interface CleaningState {
@@ -147,6 +153,39 @@ export function parseYmd(ymd: string): Date {
   return new Date(y, m - 1, d);
 }
 
+export function validCleaningDate(value: string) {
+  return YMD_RE.test(value) && dayKey(parseYmd(value)) === value;
+}
+
+export function cleaningMembers<T extends { id: string }>(members: readonly T[], allowed?: readonly string[]) {
+  return members.filter((m) => !allowed?.length || allowed.includes(m.id));
+}
+
+export function cleaningAssignee(task: CleaningTask) {
+  return task.substituteId === undefined ? task.assigneeId : (task.substituteId ?? undefined);
+}
+
+export function orderedCleaningTasks(tasks: readonly CleaningTask[], today: Date) {
+  return tasks
+    .filter((task) => task.active)
+    .map((task) => ({ task, days: daysUntilDue(task.dueDate, today) }))
+    .sort((a, b) => a.days - b.days || a.task.title.localeCompare(b.task.title));
+}
+
+export function retainedSteps(task: CleaningTask, steps: string[]) {
+  if (steps.length === task.steps.length && steps.every((s, i) => s === task.steps[i])) return task.stepsDone;
+  return steps.flatMap((s, i) => {
+    const old = task.steps.indexOf(s);
+    return old >= 0 && old === task.steps.lastIndexOf(s) && steps.indexOf(s) === steps.lastIndexOf(s) && task.stepsDone.includes(old)
+      ? [i]
+      : [];
+  });
+}
+
+function substitute(value: unknown) {
+  return value === null || (typeof value === 'string' && value) ? value : undefined;
+}
+
 /** Returns the next YYYY-MM-DD date matching `weekday` (0=Sun..6=Sat), including today when `allowToday` is true. */
 export function nextDateForWeekday(weekday: number, today = new Date(), allowToday = true): string {
   const base = startOfDay(today);
@@ -186,7 +225,7 @@ export function sanitizeCleaningTask(raw: unknown): CleaningTask | null {
     supportsWeekday(frequency) && typeof raw.weekday === 'number' && Number.isInteger(raw.weekday) && raw.weekday >= 0 && raw.weekday <= 6
       ? raw.weekday
       : undefined;
-  const dueDate = typeof raw.dueDate === 'string' && YMD_RE.test(raw.dueDate) ? raw.dueDate : dayKey(new Date());
+  const dueDate = typeof raw.dueDate === 'string' && validCleaningDate(raw.dueDate) ? raw.dueDate : dayKey(new Date());
   const rotationOrder = Array.isArray(raw.rotationOrder)
     ? [...new Set(raw.rotationOrder.filter((x): x is string => typeof x === 'string' && x.length > 0))]
     : [];
@@ -212,6 +251,8 @@ export function sanitizeCleaningTask(raw: unknown): CleaningTask | null {
     dueDate,
     taskAssign,
     assigneeId: taskAssign === 'open' ? undefined : assigneeId,
+    substituteId: substitute(raw.substituteId),
+    undoLogId: typeof raw.undoLogId === 'string' ? raw.undoLogId : undefined,
     rotationOrder,
     steps,
     stepsDone,
@@ -243,6 +284,10 @@ export function sanitizeCleaningLog(raw: unknown): CleaningLog | null {
     completedAt: typeof raw.completedAt === 'number' && Number.isFinite(raw.completedAt) ? raw.completedAt : Date.now(),
     prevDueDate: typeof raw.prevDueDate === 'string' && YMD_RE.test(raw.prevDueDate) ? raw.prevDueDate : undefined,
     prevAssigneeId: typeof raw.prevAssigneeId === 'string' && raw.prevAssigneeId ? raw.prevAssigneeId : undefined,
+    prevSubstituteId: substitute(raw.prevSubstituteId),
+    prevStepsDone: Array.isArray(raw.prevStepsDone)
+      ? raw.prevStepsDone.filter((n): n is number => Number.isInteger(n) && n >= 0)
+      : undefined,
   };
 }
 
@@ -291,9 +336,9 @@ export interface FairnessReport {
 }
 
 export function logsInWindow(logs: readonly CleaningLog[], windowDays: 30 | 90 | 0, today = new Date()): CleaningLog[] {
-  if (windowDays === 0) return [...logs];
-  const cutoff = dayKey(addDays(startOfDay(today), -windowDays));
-  return logs.filter((l) => l.date >= cutoff);
+  const cutoff = windowDays ? dayKey(addDays(startOfDay(today), 1 - windowDays)) : '';
+  const end = dayKey(today);
+  return logs.filter((l) => l.date >= cutoff && l.date <= end);
 }
 
 /**
@@ -373,7 +418,7 @@ export function pickNextAssignee(
   today = new Date(),
 ): string | undefined {
   if (task.taskAssign === 'open') return undefined;
-  if (task.taskAssign === 'fixed') return task.assigneeId || completedByMemberId || undefined;
+  if (task.taskAssign === 'fixed') return task.assigneeId;
 
   const pool = task.rotationOrder.length > 0 ? task.rotationOrder.filter((id) => activeMemberIds.includes(id)) : [...activeMemberIds];
   if (pool.length === 0) return undefined;
@@ -381,7 +426,7 @@ export function pickNextAssignee(
 
   const useFairness = settings.fairnessEnabled && settings.assignMode === 'fairness';
   if (!useFairness) {
-    const idx = pool.indexOf(completedByMemberId);
+    const idx = pool.indexOf(task.assigneeId ?? completedByMemberId);
     return pool[(idx + 1) % pool.length];
   }
 
@@ -419,7 +464,8 @@ export function computeCleaningMetrics(tasks: readonly CleaningTask[], memberIds
       dueTodayCount++;
       dueSoonCount++;
     } else if (days <= 1) dueSoonCount++;
-    if (task.taskAssign === 'open' || !task.assigneeId || !resSet.has(task.assigneeId)) openCount++;
+    const id = cleaningAssignee(task);
+    if (!id || !resSet.has(id)) openCount++;
   }
   const onTrackCount = active.length - overdueCount;
   const fulfillmentPct = active.length === 0 ? 100 : Math.round((onTrackCount / active.length) * 100);
@@ -623,6 +669,7 @@ export function upsertCleaningTask(task: CleaningTask): void {
       : undefined;
   const clean: CleaningTask = {
     ...task,
+    undoLogId: undefined,
     title: task.title.trim(),
     weekday,
     assigneeId: task.taskAssign === 'open' ? undefined : task.assigneeId || undefined,
@@ -631,7 +678,7 @@ export function upsertCleaningTask(task: CleaningTask): void {
     steps: task.steps.map((s) => s.trim()).filter(Boolean),
     points: Math.max(1, Math.min(5, Math.round(task.points))),
   };
-  if (!clean.title) return;
+  if (!clean.title || !validCleaningDate(clean.dueDate)) throw new Error('Invalid cleaning task');
   cleaningStore.set((cur) => ({
     ...cur,
     tasks: cur.tasks.some((x) => x.id === clean.id) ? cur.tasks.map((x) => (x.id === clean.id ? clean : x)) : [...cur.tasks, clean],
@@ -652,6 +699,7 @@ export function toggleCleaningTaskStep(taskId: string, stepIndex: number): boole
       nextDone = !has;
       return {
         ...task,
+        undoLogId: undefined,
         stepsDone: has ? task.stepsDone.filter((i) => i !== stepIndex) : [...task.stepsDone, stepIndex].sort((a, b) => a - b),
       };
     }),
@@ -663,59 +711,100 @@ export function toggleCleaningTaskStep(taskId: string, stepIndex: number): boole
  * Completes a cleaning chore, logs the completion (for history & optional fairness),
  * advances dueDate (honoring pinned weekday if set), resets sub-steps, and advances assignee.
  */
-export function completeCleaningTask(
-  taskId: string,
+export function cleaningCycle(
+  task: CleaningTask,
   completedByMemberId: string,
   activeMemberIds: readonly string[],
-  today = new Date(),
-): CleaningLog | null {
-  const cur = cleaningStore.get();
-  const settings = cleaningSettingsStore.get();
-  const task = cur.tasks.find((x) => x.id === taskId);
-  if (!task) return null;
-
-  const todayStr = dayKey(startOfDay(today));
+  today: Date,
+  settings: CleaningSettings,
+  logs: CleaningLog[],
+) {
   const entry: CleaningLog = {
-    id: uid(),
+    id: '',
     taskId: task.id,
     taskTitle: task.title,
     icon: task.icon,
     color: task.color,
     memberId: completedByMemberId,
     points: task.points,
-    date: todayStr,
-    completedAt: Date.now(),
+    date: dayKey(today),
+    completedAt: today.getTime(),
     prevDueDate: task.dueDate,
     prevAssigneeId: task.assigneeId,
+    prevSubstituteId: task.substituteId,
+    prevStepsDone: task.stepsDone,
   };
+  const nextLogs = [entry, ...[...logs].sort((a, b) => b.completedAt - a.completedAt).slice(0, 249)];
+  const assigneeId = pickNextAssignee(task, activeMemberIds, settings, nextLogs, completedByMemberId, today);
+  const dueDate = computeNextDueDate(task.frequency, task.weekday, today);
+  return { entry, nextLogs, assigneeId, dueDate };
+}
 
-  const nextLogs = [entry, ...cur.logs].slice(0, 250);
-  const nextAssignee = pickNextAssignee(task, activeMemberIds, settings, nextLogs, completedByMemberId, today);
-  const nextDue = computeNextDueDate(task.frequency, task.weekday, today);
+export function completeCleaningTask(
+  taskId: string,
+  completedByMemberId: string,
+  activeMemberIds: readonly string[],
+  today = new Date(),
+  expected?: CleaningTask,
+): CleaningLog | null {
+  const cur = cleaningStore.get();
+  const settings = cleaningSettingsStore.get();
+  const task = cur.tasks.find((x) => x.id === taskId);
+  if (!task?.active || (expected && expected !== task) || !validCleaningDate(task.dueDate)) return null;
+  if (activeMemberIds.length ? !activeMemberIds.includes(completedByMemberId) : completedByMemberId !== 'household') return null;
+  if (cur.logs.some((l) => l.taskId === taskId && l.date === dayKey(today))) return null;
+  const { entry, nextLogs, assigneeId, dueDate } = cleaningCycle(task, completedByMemberId, activeMemberIds, today, settings, cur.logs);
+  entry.id = uid();
+  entry.completedAt = Date.now();
 
   cleaningStore.set({
     ...cur,
     logs: nextLogs,
-    tasks: cur.tasks.map((x) => (x.id === taskId ? { ...x, dueDate: nextDue, assigneeId: nextAssignee, stepsDone: [] } : x)),
+    tasks: cur.tasks.map((x) =>
+      x.id === taskId ? { ...x, dueDate, assigneeId, substituteId: undefined, undoLogId: entry.id, stepsDone: [] } : x,
+    ),
   });
   return entry;
 }
 
-/** Undoes a logged completion, restoring the task's previous due date & assignee if still present. */
-export function undoCleaningLog(logId: string): void {
-  cleaningStore.set((cur) => {
-    const log = cur.logs.find((l) => l.id === logId);
-    if (!log) return cur;
-    return {
-      ...cur,
-      logs: cur.logs.filter((l) => l.id !== logId),
-      tasks: cur.tasks.map((task) =>
-        task.id === log.taskId && log.prevDueDate
-          ? { ...task, dueDate: log.prevDueDate, assigneeId: task.taskAssign === 'open' ? undefined : log.prevAssigneeId }
-          : task,
-      ),
-    };
+export function canUndoCleaning(state: CleaningState, log: CleaningLog) {
+  return (
+    !!log.prevDueDate &&
+    validCleaningDate(log.prevDueDate) &&
+    !!log.prevStepsDone &&
+    state.tasks.some((task) => task.id === log.taskId && task.undoLogId === log.id) &&
+    !state.logs.some((l) => l.taskId === log.taskId && l.id !== log.id && l.completedAt >= log.completedAt)
+  );
+}
+
+export function undoCleaningLog(logId: string) {
+  const cur = cleaningStore.get();
+  const log = cur.logs.find((l) => l.id === logId);
+  if (!log || !canUndoCleaning(cur, log) || !log.prevDueDate || !log.prevStepsDone) return false;
+  const { prevDueDate: dueDate, prevStepsDone: stepsDone } = log;
+  cleaningStore.set({
+    ...cur,
+    logs: cur.logs.filter((l) => l.id !== logId),
+    tasks: cur.tasks.map((task) =>
+      task.id === log.taskId
+        ? { ...task, dueDate, stepsDone, assigneeId: log.prevAssigneeId, substituteId: log.prevSubstituteId, undoLogId: undefined }
+        : task,
+    ),
   });
+  return true;
+}
+
+export function changeCleaningCycle(expected: CleaningTask, patch: Pick<CleaningTask, 'substituteId'> | Pick<CleaningTask, 'dueDate'>) {
+  const state = cleaningStore.get();
+  if (!state.tasks.includes(expected) || ('dueDate' in patch && !validCleaningDate(patch.dueDate))) return;
+  const next = { ...expected, ...patch, undoLogId: undefined };
+  cleaningStore.set({ ...state, tasks: state.tasks.map((t) => (t === expected ? next : t)) });
+  return () => {
+    const current = cleaningStore.get();
+    if (!current.tasks.includes(next)) return false;
+    cleaningStore.set({ ...current, tasks: current.tasks.map((t) => (t === next ? expected : t)) });
+    return true;
+  };
 }
 
 /** Reassigns a task to another member (or `undefined` for open) without affecting fairness history. */
@@ -724,11 +813,13 @@ export function reassignCleaningTask(taskId: string, nextMemberId?: string): voi
     ...cur,
     tasks: cur.tasks.map((task) => {
       if (task.id !== taskId) return task;
-      if (!nextMemberId) return { ...task, taskAssign: 'open', assigneeId: undefined };
+      if (!nextMemberId) return { ...task, taskAssign: 'open', assigneeId: undefined, substituteId: undefined, undoLogId: undefined };
       return {
         ...task,
         taskAssign: task.taskAssign === 'open' ? 'fixed' : task.taskAssign,
         assigneeId: nextMemberId,
+        undoLogId: undefined,
+        substituteId: undefined,
       };
     }),
   }));
@@ -737,7 +828,9 @@ export function reassignCleaningTask(taskId: string, nextMemberId?: string): voi
 export function snoozeCleaningTask(taskId: string, days = 1): void {
   cleaningStore.set((cur) => ({
     ...cur,
-    tasks: cur.tasks.map((t) => (t.id === taskId ? { ...t, dueDate: dayKey(addDays(parseYmd(t.dueDate), days)) } : t)),
+    tasks: cur.tasks.map((t) =>
+      t.id === taskId ? { ...t, undoLogId: undefined, dueDate: dayKey(addDays(parseYmd(t.dueDate), days)) } : t,
+    ),
   }));
 }
 
@@ -751,6 +844,8 @@ export function pruneCleaningMember(memberId: string): void {
     tasks: cur.tasks.map((task) => ({
       ...task,
       assigneeId: task.assigneeId === memberId ? undefined : task.assigneeId,
+      substituteId: task.substituteId === memberId ? undefined : task.substituteId,
+      undoLogId: undefined,
       rotationOrder: task.rotationOrder.filter((id) => id !== memberId),
     })),
     logs: cur.logs.filter((l) => l.memberId !== memberId),
@@ -776,7 +871,12 @@ export function useCleaning() {
 
 /* ------------------------------------------------------------------ Calendar Integration */
 
-export function expandCleaningEvents(state: CleaningState, settings: CleaningSettings, range: DateRange): CalEvent[] {
+export function expandCleaningEvents(
+  state: CleaningState,
+  settings: CleaningSettings,
+  range: DateRange,
+  allowed = miniAppsStore.get().builtInMembers?.cleaning,
+): CalEvent[] {
   if (!settings.showInCalendar) return [];
   const startKey = dayKey(startOfDay(range.start));
   const endKey = dayKey(startOfDay(range.end));
@@ -785,8 +885,10 @@ export function expandCleaningEvents(state: CleaningState, settings: CleaningSet
   for (const task of state.tasks) {
     if (!task.active || task.dueDate < startKey || task.dueDate >= endKey) continue;
     const start = parseYmd(task.dueDate);
+    const id = cleaningAssignee(task);
     out.push({
       key: `cleaning:${task.id}:${task.dueDate}`,
+      cleaningTaskId: task.id,
       title: `🧽 ${task.title}`,
       start,
       end: addDays(start, 1),
@@ -794,7 +896,7 @@ export function expandCleaningEvents(state: CleaningState, settings: CleaningSet
       notes: task.notes,
       calendarName: calName,
       sourceModuleId: 'cleaning',
-      memberIds: task.assigneeId ? [task.assigneeId] : [],
+      memberIds: id && (!allowed?.length || allowed.includes(id)) ? [id] : [],
     });
   }
   return out;
@@ -802,14 +904,15 @@ export function expandCleaningEvents(state: CleaningState, settings: CleaningSet
 
 let cachedCalState: CleaningState | undefined;
 let cachedCalSettings: CleaningSettings | undefined;
-let cachedCalSnap: { state: CleaningState; settings: CleaningSettings } | undefined;
+let cachedCalSnap: { state: CleaningState; settings: CleaningSettings; allowed?: string[] } | undefined;
 function getCalendarSnapshot() {
   const state = cleaningStore.get();
   const settings = cleaningSettingsStore.get();
-  if (!cachedCalSnap || cachedCalState !== state || cachedCalSettings !== settings) {
+  const allowed = miniAppsStore.get().builtInMembers?.cleaning;
+  if (!cachedCalSnap || cachedCalState !== state || cachedCalSettings !== settings || cachedCalSnap.allowed !== allowed) {
     cachedCalState = state;
     cachedCalSettings = settings;
-    cachedCalSnap = { state, settings };
+    cachedCalSnap = { state, settings, allowed };
   }
   return cachedCalSnap;
 }
@@ -819,9 +922,11 @@ registerCalendarProvider({
   subscribe: (fn) => {
     const u1 = cleaningStore.subscribe(fn);
     const u2 = cleaningSettingsStore.subscribe(fn);
+    const u3 = miniAppsStore.subscribe(fn);
     return () => {
       u1();
       u2();
+      u3();
     };
   },
   getSnapshot: getCalendarSnapshot,

@@ -13,7 +13,7 @@ import {
 import { newTodo, type Todo } from '../lib/todos';
 import { newLocalEvent, type LocalEvent } from '../lib/localEvents';
 import { newBirthday, type Birthday } from '../lib/birthdays';
-import { findCleaningTaskByQuery, type CleaningLog, type CleaningTask } from '../lib/cleaning';
+import { cleaningAssignee, findCleaningTaskByQuery, type CleaningLog, type CleaningTask } from '../lib/cleaning';
 import { findReminderByQuery, type ReminderLog, type RemindersState } from '../lib/reminders';
 import { findPetCareTaskByQuery, type PetCareLog, type PetsState } from '../lib/pets';
 import type { Member } from '../types';
@@ -58,6 +58,8 @@ export interface ApplyDeps {
   cancelTimer?: (id: string) => void;
   cleaningEnabled?: boolean;
   cleaningTasks?: CleaningTask[];
+  cleaningMembers?: Member[];
+  cleaningScoped?: boolean;
   completeCleaning?: (taskId: string, byMemberId: string) => CleaningLog | null;
   undoCleaning?: (logId: string) => void;
   remindersEnabled?: boolean;
@@ -426,10 +428,23 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
       speech.push(msg);
       continue;
     }
+    const participants = deps.cleaningMembers ?? deps.members;
     const named = whoOf(deps.members, req.members);
-    const byId = named[0]?.id ?? found.assigneeId ?? deps.deviceMemberId ?? deps.members[0]?.id ?? 'household';
-    const log = deps.completeCleaning(found.id, byId);
-    if (!log) continue;
+    const byId = req.members.length
+      ? req.members.length === 1 && named.length === 1
+        ? named[0].id
+        : undefined
+      : (cleaningAssignee(found) ?? deps.deviceMemberId ?? (participants.length === 1 ? participants[0].id : undefined));
+    const actor =
+      participants.find((m) => m.id === byId)?.id ??
+      (!deps.cleaningScoped && !deps.members.length && !req.members.length ? 'household' : undefined);
+    const log = actor ? deps.completeCleaning(found.id, actor) : null;
+    if (!log) {
+      const msg = t('cleaning.checkPlan');
+      lines.push({ icon: '🧽', text: msg });
+      speech.push(msg);
+      continue;
+    }
     if (deps.undoCleaning) {
       const undo = deps.undoCleaning;
       undos.push(() => undo(log.id));

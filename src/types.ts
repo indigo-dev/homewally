@@ -142,6 +142,7 @@ export interface CalEvent {
   birthdayId?: string;
   birthdayCelebration?: boolean;
   mealSlot?: import('./lib/meals').MealSlot;
+  cleaningTaskId?: string;
   /** turning age in the occurrence's year, when the birth year is stored */
   birthdayAge?: number;
   /** built-in Mini-App ID that provided this event via the standardized calendar provider */

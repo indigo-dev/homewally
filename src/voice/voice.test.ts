@@ -861,7 +861,7 @@ describe('provider selection and local actions', () => {
 
     const doneCalls: { taskId: string; byId: string }[] = [];
     const undoneLogs: string[] = [];
-    const applied = applyCommand(check, {
+    const cleaningDeps: ApplyDeps = {
       items: BUILTIN,
       list: [],
       add: () => {},
@@ -908,13 +908,21 @@ describe('provider selection and local actions', () => {
         };
       },
       undoCleaning: (logId) => undoneLogs.push(logId),
-    });
+    };
+    const applied = applyCommand(check, cleaningDeps);
 
     expect(doneCalls).toEqual([{ taskId: 'cl-kitchen', byId: 'a' }]);
     expect(applied.lines[0]?.icon).toBe('🧽');
     expect(applied.speech[0]).toContain('Küche & Arbeitsflächen');
     applied.undo?.();
     expect(undoneLogs).toEqual(['log-1']);
+    const ann = member('b', 'Ann');
+    const scoped = { ...cleaningDeps, members: [...cleaningDeps.members, ann], cleaningMembers: [ann], cleaningScoped: true };
+    for (const members of [['Anna'], [], ['Ann', 'Anna']]) {
+      const denied = applyCommand({ ...check, checkCleaning: [{ task: 'Küche', members }] }, scoped);
+      expect(denied.undo).toBeUndefined();
+    }
+    expect(doneCalls).toHaveLength(1);
   });
 
   it('opens reminders, asks about due reminders, and checks off a reminder with undo', () => {

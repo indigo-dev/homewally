@@ -7,7 +7,7 @@ import { shoppingSaved, BUILTIN, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
 import { useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
-import { cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
+import { cleaningMembers, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
 import { completeReminderItem, remindersStore, undoReminderLog } from '../lib/reminders';
 import { completePetCareTask, petsStore, undoPetCareLog } from '../lib/pets';
 import { useWeatherSettings } from '../lib/weather';
@@ -269,11 +269,13 @@ export function VoiceButton({
       cancelTimer,
       cleaningEnabled: isAnyModuleEnabled('cleaning', settings.schoolEnabled, games.enabled, miniApps),
       cleaningTasks: cleaningStore.get().tasks,
+      cleaningMembers: cleaningMembers(members, miniApps.builtInMembers?.cleaning),
+      cleaningScoped: !!miniApps.builtInMembers?.cleaning?.length,
       completeCleaning: (taskId, byId) =>
         completeCleaningTask(
           taskId,
           byId,
-          members.map((m) => m.id),
+          cleaningMembers(members, miniApps.builtInMembers?.cleaning).map((m) => m.id),
         ),
       undoCleaning: undoCleaningLog,
       remindersEnabled: isAnyModuleEnabled('reminders', settings.schoolEnabled, games.enabled, miniApps),

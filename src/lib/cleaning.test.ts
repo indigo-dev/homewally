@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  changeCleaningCycle,
+  retainedSteps,
+  parseCleaningState,
+  validCleaningDate,
   cleaningSettingsStore,
   cleaningStore,
   completeCleaningTask,
@@ -35,6 +39,64 @@ describe('cleaning (Familien-Putzplan)', () => {
   it('defaults fairnessEnabled to false for a calm family start', () => {
     expect(defaultCleaningSettings().fairnessEnabled).toBe(false);
     expect(cleaningSettingsStore.get().fairnessEnabled).toBe(false);
+  });
+
+  it('credits a substitute once, keeps the regular rotation and restores progress after reload', () => {
+    const today = new Date(2026, 4, 20);
+    const ids = ['a', 'b', 'c'];
+    const task = { ...newCleaningTask('a'), title: 'Bad', rotationOrder: ids, steps: ['Spiegel', 'Boden'], stepsDone: [0] };
+    upsertCleaningTask(task);
+    const original = cleaningStore.get().tasks[0];
+    const revert = changeCleaningCycle(original, { substituteId: 'c' });
+    expect(completeCleaningTask(task.id, 'a', ids, today, original)).toBeNull();
+    expect(completeCleaningTask(task.id, 'x', ids, today)).toBeNull();
+    const log = completeCleaningTask(task.id, 'c', ids, today)!;
+    expect(log.memberId).toBe('c');
+    expect(cleaningStore.get().tasks[0]).toMatchObject({ assigneeId: 'b', stepsDone: [], substituteId: undefined });
+    expect(revert?.()).toBe(false);
+    expect(completeCleaningTask(task.id, 'b', ids, today)).toBeNull();
+    cleaningStore.restore(parseCleaningState(JSON.parse(JSON.stringify(cleaningStore.get()))));
+    expect(undoCleaningLog(log.id)).toBe(true);
+    expect(cleaningStore.get().tasks[0]).toMatchObject({ assigneeId: 'a', substituteId: 'c', stepsDone: [0], dueDate: task.dueDate });
+  });
+
+  it('protects later completions and subsequent edits against history undo', () => {
+    const task = { ...newCleaningTask('a'), title: 'Flur', steps: ['Boden'] };
+    upsertCleaningTask(task);
+    const first = completeCleaningTask(task.id, 'a', ['a'], new Date(2026, 4, 20))!;
+    const second = completeCleaningTask(task.id, 'a', ['a'], new Date(2026, 4, 21))!;
+    expect(undoCleaningLog(first.id)).toBe(false);
+    toggleCleaningTaskStep(task.id, 0);
+    expect(undoCleaningLog(second.id)).toBe(false);
+    expect(cleaningStore.get().tasks[0].stepsDone).toEqual([0]);
+    expect(cleaningStore.get().logs).toHaveLength(2);
+  });
+
+  it('keeps only uniquely matched checks and rejects impossible due dates', () => {
+    const task = { ...newCleaningTask(), title: 'Bad', steps: ['Spiegel', 'Boden'], stepsDone: [0] };
+    expect(retainedSteps(task, ['Boden', 'Spiegel'])).toEqual([1]);
+    expect(retainedSteps(task, ['Spiegel', 'Spiegel'])).toEqual([]);
+    expect(validCleaningDate('2024-02-29')).toBe(true);
+    for (const dueDate of ['', '2026-02-29']) expect(() => upsertCleaningTask({ ...task, dueDate })).toThrow();
+  });
+
+  it('limits calendar assignments and counts exactly 30 or 90 days including today', () => {
+    const task = { ...newCleaningTask('a'), title: 'Bad', dueDate: '2026-05-20', substituteId: 'b' };
+    upsertCleaningTask(task);
+    const today = new Date(2026, 4, 20);
+    const events = (allowed: string[]) =>
+      expandCleaningEvents(
+        cleaningStore.get(),
+        { ...defaultCleaningSettings(), showInCalendar: true },
+        { start: today, end: new Date(2026, 4, 21) },
+        allowed,
+      );
+    expect(events(['a'])[0]).toMatchObject({ cleaningTaskId: task.id, memberIds: [] });
+    expect(events(['b'])[0].memberIds).toEqual(['b']);
+    const log = completeCleaningTask(task.id, 'b', ['b'], today)!;
+    const logs = ['2026-02-19', '2026-02-20', '2026-04-20', '2026-04-21', '2026-05-20', '2026-05-21'].map((date) => ({ ...log, date }));
+    expect(computeFairness(logs, ['b'], 30, today).totalCount).toBe(2);
+    expect(computeFairness(logs, ['b'], 90, today).totalCount).toBe(4);
   });
 
   it('computes next due dates for flexible intervals and optional pinned weekdays', () => {

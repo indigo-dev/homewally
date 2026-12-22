@@ -5,7 +5,7 @@ import { addDays, fmt, fmtTime, startOfDay } from '../lib/dates';
 import { describe, useWeather, useWeatherSettings } from '../lib/weather';
 import { BUILTIN, norm, useShopping } from '../lib/shopping';
 import { useTodos } from '../lib/todos';
-import { cleaningStore, daysUntilDue } from '../lib/cleaning';
+import { cleaningAssignee, cleaningMembers, cleaningStore, orderedCleaningTasks } from '../lib/cleaning';
 import {
   daysUntilDue as reminderDaysUntilDue,
   findReminderByQuery,
@@ -590,15 +590,13 @@ export function CleaningAnswer({ req, speak }: { req: CleaningQuestion; speak: (
   const miniApps = useMiniApps();
   const enabled = isAnyModuleEnabled('cleaning', settings.schoolEnabled, games.enabled, miniApps);
   const { tasks } = usePersisted(cleaningStore);
-  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
-  const who = findMembers(members, req.members);
+  const participants = useMemo(() => cleaningMembers(members, miniApps.builtInMembers?.cleaning), [members, miniApps]);
+  const memberById = useMemo(() => new Map(participants.map((m) => [m.id, m])), [participants]);
+  const who = whoOf(members, req.members).filter((m) => memberById.has(m.id));
   const active = useMemo(() => {
     const today = new Date();
-    return tasks
-      .filter((x) => x.active && (!who.length || (x.assigneeId && who.some((m) => m.id === x.assigneeId))))
-      .map((task) => ({ task, days: daysUntilDue(task.dueDate, today) }))
-      .sort((a, b) => a.days - b.days);
-  }, [tasks, who]);
+    return orderedCleaningTasks(tasks, today).filter(({ task }) => !req.members.length || who.some((m) => m.id === cleaningAssignee(task)));
+  }, [tasks, who, req.members]);
   const dueNow = active.filter((x) => x.days <= 0);
   const shown = (dueNow.length ? dueNow : active).slice(0, 5);
   const forWho = who.length ? t('voice.forWhom', { names: joinAnd(who.map((m) => m.name)) }) : '';
@@ -607,7 +605,7 @@ export function CleaningAnswer({ req, speak }: { req: CleaningQuestion; speak: (
     if (!enabled) return t('voice.moduleOff', { module: t('titles.cleaning') });
     if (!active.length) return t('voice.cleaningNone', { who: forWho });
     const formatEntry = ({ task }: { task: (typeof active)[number]['task'] }) => {
-      const m = task.assigneeId ? memberById.get(task.assigneeId)?.name : undefined;
+      const m = memberById.get(cleaningAssignee(task) ?? '')?.name;
       return m ? `${task.title} (${m})` : task.title;
     };
     if (!dueNow.length) {
@@ -628,7 +626,7 @@ export function CleaningAnswer({ req, speak }: { req: CleaningQuestion; speak: (
       {enabled && shown.length > 0 && (
         <ul className="voice-events">
           {shown.map(({ task, days }) => {
-            const m = task.assigneeId ? memberById.get(task.assigneeId) : undefined;
+            const m = memberById.get(cleaningAssignee(task) ?? '');
             return (
               <li key={task.id}>
                 <span className="voice-event-time">

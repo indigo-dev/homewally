@@ -98,7 +98,7 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 | Widgets auf der offenen Dashboard-Seite durchblättern | `show.dashboardScreen` | „Zeig die nächsten Widgets“, „Zeig die vorherigen Widgets“ | “Show the next widgets”, “Show the previous widgets” |
 | Tageskassette, Plan & Vorrat oder Verlaufsdialog öffnen | `show.medView` | „Zeig die Tageskassette“, „Öffne den Medikamentenplan“, „Zeig den Medikamentenverlauf“ | “Show the daily pillbox”, “Open the medication plan”, “Show medication history” |
 | Putzplan abfragen | `askCleaning` | „Was muss heute geputzt werden?“, „Wer muss putzen?“ | “What needs cleaning today?”, “Who is on cleaning duty?” |
-| Putzaufgabe abhaken *(mit Rückgängig)* | `checkCleaning` | „Küche ist geputzt“, „Bad putzen als erledigt markieren“ | “Kitchen is cleaned”, “Mark bathroom cleaning as done” |
+| Putzaufgabe abhaken *(nur für Teilnehmende, einmal täglich je Aufgabe; Rücknahme bis zur nächsten Änderung)* | `checkCleaning` | „Küche ist geputzt“, „Bad putzen als erledigt markieren“ | “Kitchen is cleaned”, “Mark bathroom cleaning as done” |
 | Langfristige Reminder abfragen | `askReminders` | „Wann muss das Auto zum TÜV?“, „Was steht bald an Remindern an?“ | “When is the car inspection due?”, “Which reminders are coming up?” |
 | Reminder abhaken *(mit Rückgängig)* | `checkReminders` | „Zahnreinigung ist erledigt“, „Wohnwagen Gasprüfung abhaken“ | “Dental cleaning is done”, “Check off caravan gas inspection” |
 | Haustier-Pflegeaufgaben abfragen | `askPets` | „Was steht bei den Haustieren an?“, „Wann braucht Bello seine Wurmkur?“ | “What pet care tasks are due?”, “When is Bello’s deworming due?” |

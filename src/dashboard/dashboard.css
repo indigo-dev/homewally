@@ -4185,6 +4185,102 @@
   }
 
   /* ---------------- WG-Plan (Flatshare) Widget (ring-free) */
+  .w-clean,
+  .w-clean-list,
+  .w-clean-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .w-clean {
+    height: 100%;
+  }
+  .w-clean-list {
+    flex: 1;
+    padding: 2px 10px 10px;
+    overflow: hidden;
+  }
+  .w-clean-row {
+    flex: none;
+    height: 54px;
+    min-height: 44px;
+    background: var(--surface-2);
+    color: var(--text);
+    text-align: left;
+    justify-content: center;
+    border-radius: 14px;
+    gap: 2px;
+    padding: 2px 9px;
+    cursor: pointer;
+  }
+  .w-clean-row strong {
+    font-size: 0.84rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .w-clean-row > span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.73rem;
+    color: var(--muted);
+  }
+  .w-clean-row > span > span:not(.avatar) {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .w-clean-row b {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  .w-clean-row .late {
+    color: var(--danger);
+  }
+  .w-clean.t .w-clean-row {
+    height: 80px;
+  }
+  .w-clean:is(.t, .s) .w-clean-row strong {
+    -webkit-line-clamp: 3;
+    font-size: 0.8rem;
+    line-height: 1.1;
+  }
+  .w-clean-row small {
+    margin-left: auto;
+    font-weight: 750;
+  }
+  .w-clean.s .w-clean-row {
+    height: 100%;
+  }
+  .w-clean:is(.t, .s) .w-clean-row > span {
+    flex-wrap: wrap;
+  }
+  .w-clean:is(.t, .s) .w-clean-person {
+    flex: 1;
+    min-width: 0;
+  }
+  .w-clean:is(.t, .s) .w-clean-row b {
+    width: 100%;
+    margin: 0;
+  }
+  .w-clean:is(.t, .s) .w-clean-row > span {
+    row-gap: 1px;
+  }
+  .w-clean:is(.m, .l) .compact .w-clean-row {
+    height: 44px;
+  }
+  .w-clean:is(.m, .l) .compact strong {
+    -webkit-line-clamp: 1;
+  }
+  .w-clean .dw-empty {
+    padding: 0;
+    font-size: 0.8rem;
+  }
   .w-wg {
     height: 100%;
     display: flex;

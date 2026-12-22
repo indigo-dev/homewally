@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Zuletzt geprüft: [09 · Essen](#nachprüfung-essen) · Als Nächstes: 10 · Putzplan** · Lokale Änderungen auf `main` · Basis `2a953a8` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 11 · Reminder** · Zuletzt [10 · Putzplan nachgeprüft](#nachprüfung-putzplan) · Lokal auf `main` · Basis `f7068be` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · Zwölf von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 16 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 13 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 15 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -26,6 +26,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **07 · [Kalender](#nachprüfung-kalender).** K1–K6 und Variante A einschließlich „Termine“ und „Familie heute“ lokal umgesetzt und im Browser nachgeprüft.
 - [x] **08 · [Geburtstage](#nachprüfung-geburtstage).** G1–G6 und Variante A mit gemeinsamem Tageskopf, Jahresausblick und beiden Widgettypen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **09 · [Essen](#nachprüfung-essen).** ES1–ES6 und Variante A mit Tagesfokus, Wochenleiste, Rezeptbuch, Einkaufsvorschau und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
+- [x] **10 · [Putzplan](#nachprüfung-putzplan).** P1–P6 und Variante A mit Tagesliste, einmaliger Übergabe, geschützter Rücknahme und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 
 ### Nachprüfung der Integrationen
 
@@ -50,7 +51,7 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **10 Putzplan.** Zuständigkeiten, Rotation und Widgets untersuchen, Entwürfe vor der Umsetzung abstimmen.
+- [ ] **11 Reminder.** Fristen, erkennbare Objekte und Widgets untersuchen, Entwürfe vor Umsetzung abstimmen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -105,7 +106,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | | **2 · Alltag und Haushalt** | | |
 | 08 | [Geburtstage](#08-geburtstage) | Nächster Anlass und Jahresausblick | G1–G6 · A · [nachgeprüft](#nachprüfung-geburtstage) |
 | 09 | [Essen](#09-essen) | Wochenplanung, Rezepte und Einkauf | ES1–ES6 · A · [nachgeprüft](#nachprüfung-essen) |
-| 10 | Putzplan | Zuständigkeiten und Rotation | Offen |
+| 10 | [Putzplan](#10-putzplan) | Zuständigkeiten und Rotation | P1–P6 · A · [nachgeprüft](#nachprüfung-putzplan) |
 | 11 | Reminder | Fristen und erkennbare Objekte | Offen |
 | 12 | Haustiere | Individueller Charakter und Pflegeaufgaben | Offen |
 | 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | [Nachprüfung](#nachprüfung-der-wg-tafel) · W1–W5 im Browser geprüft |
@@ -909,3 +910,54 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 **Nachweis.** `npm run check` (887 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. 768 lokale Geometrieproben: Plan, Auswahl und Dashboard × acht Formate × acht Stile × zwei Modi × DE/EN. In allen 256 Auswahlproben war die erste Rezeptkarte vollständig sichtbar. Keine Überbreiten oder zu kleinen geprüften Schaltflächen. Die ausgeblendeten Aktionen des kompakten Mehr-Menüs vergrößerten die gemessene Scrollhöhe der Werkzeugleiste, sichtbare Aktionen überlappten den Plan nicht.
 
 **Offen.** Bei Live-Sync Schreibrechte während der Einkaufsvorschau wechseln und eine unterbrochene Übertragung auf Teilerfolg prüfen. URL-Import und Sprachsteuerung nicht end-to-end geprüft. Android-Geräteabnahme einschließlich Bildschirmtastatur und System-Zurück steht aus.
+
+## 10 Putzplan
+
+**Ziel.** Wer ist heute dran, was ist noch zu tun und wer übernimmt danach? Am Tablet soll das ohne Öffnen des Editors erkennbar sein. Am Smartphone soll eine Person mit einer Hand die Arbeit fortsetzen oder für diesen Durchgang übergeben können.
+
+**Ist-Zustand.** Lokaler Produktionsbuild `f7068be`, isoliertes Chrome-Profil, externe Anfragen blockiert, reduzierte Bewegung. Wally hell, Dienstag, 22. Dezember 2026, 17:15 Uhr. Vier fiktive Personen, sechs Aufgaben, vier frühere Abschlüsse. Das Bad ist seit zwei Tagen fällig, Mia hat den Spiegel bereits abgehakt. Heute stehen außerdem der offene Flur und Bens Küche an.
+
+<a href="docs/design/cleaning/tablet.png"><img src="docs/design/cleaning/tablet.png" width="70%" alt="Tablet: drei fällige Karten mit viel Leerfläche neben der Checkliste"></a>
+<a href="docs/design/cleaning/phone.png"><img src="docs/design/cleaning/phone.png" width="24%" alt="Telefon: dritte Aufgabe nur teilweise im Bild"></a>
+
+**Erster Eindruck.** Das Bad fällt sofort auf. Wer danach dran ist, bleibt verborgen. Die kurze Flurkarte ist auf dem Tablet so hoch wie die gesamte Bad-Checkliste. Rechts wiederholt die Familienliste den Personenfilter. Am Telefon konkurrieren drei gleich betonte Abschlussknöpfe, der dritte liegt teilweise unterhalb des sichtbaren Bereichs.
+
+**Beibehalten:** Bereichssymbole, Checklisten, [Startpaket](docs/design/cleaning/starter.png), [Personentafel](docs/design/cleaning/people.png) und freiwilliger [Punktemodus](docs/design/cleaning/points.png). **Optimieren:** kompakte Grundzeilen mit Fortschritt, größere Ziele. **Überdenken:** unmittelbarer Regelwechsel beim Tausch und Rücknahme beliebiger historischer Einträge. **Potenzial:** nächste Person mit Datum zeigen. **Übergreifend:** dieselbe Aufgabe, Sortierung und zulässige Personengruppe in Wapp, Widget, Kalender und Sprache.
+
+**Bewertung vor Umsetzung.** Orientierung **3** – Fälligkeit klar, nächste Person fehlt. Fokus **3** – klare Gruppen, zu viele gleichrangige Hauptaktionen. Einfachheit **3** – direkte Checklisten, rätselhafte Kurzzeichen. Eigenständigkeit **4** – Raumsymbole und Personentafel. Konsistenz **2** – Filter und Widgetreihenfolge weichen ab. Raumnutzung **2** – Leerflächen neben abgeschnittenen Titeln. Interaktion **2** – kleine Ziele und riskante Rücknahme. Ästhetik **3** – sympathische Symbole, viele farbige Rahmen.
+
+### Befunde, Funktionsrisiken und Empfehlungen
+
+1. **P1 · Heute und nach Person.** [Mia](docs/design/cleaning/filtered.png) sieht Bad und offene Aufgabe, der Tab zählt weiterhin drei. [Nach Person](docs/design/cleaning/filteredPeople.png) bleibt Mia markiert, zeigt aber alle. Empfehlung: beide Ansichten nach derselben Auswahl filtern, offene Aufgaben getrennt ausweisen, passende Zähler. Überfälliges von heute trennen. „Diese Woche“ umfasst technisch die nächsten sieben Tage, daher „Nächste 7 Tage“. Fortschritt, Hinweise und nächste Zuständigkeit an der Aufgabe zeigen. 44 px für alle Aktionen und Tastaturalternative zum Ziehen.
+2. **P2 · Zuständigkeit und Rotation.** Im [Tauschdialog](docs/design/cleaning/swap.png) wurde aus „abwechselnd“ über „Offen“ und zurück zu Mia dauerhaft „fest“. Im Editor bedeutet eine leere Wechselgruppe intern alle. Empfehlung: „Nur dieses Mal“ als Standard, Regeländerung ausdrücklich wählen. Ursprüngliche Reihe behalten, Vertretung gutschreiben und nächsten regulären Platz vor Bestätigung anzeigen. Aktuelle Person und Reihenfolge gemeinsam prüfen; „Alle“ explizit kennzeichnen. Bei Smart Fairness nur eine bedingte Vorschau zeigen, da weitere Abschlüsse die Reihenfolge ändern können.
+3. **P3 · Abschluss und Rücknahme – hohe Priorität.** [Abschluss](docs/design/cleaning/completed.png) wechselte zu Ben am 29. Dezember. [Rückgängig](docs/design/cleaning/undo.png) brachte Mia und den 20. Dezember zurück, nicht aber den Spiegel-Haken. Rücknahme des älteren Bad-Eintrags im [Verlauf](docs/design/cleaning/log.png) setzte trotz neuerem Abschluss Lea und den 12. Dezember ein. Zweimaliges Abschließen des Flurs am selben Tag erzeugte zwei Protokolleinträge. Empfehlung: je Durchgang einmal buchen, vorzeitigen Abschluss und offene Schritte kenntlich machen. Nur den letzten unveränderten Abschluss dieser Aufgabe inklusive Checkliste zurücknehmen. Alte oder zwischenzeitlich geänderte Einträge vor Überschreiben schützen. Bei Sync Aufgaben und Protokolle getrennt prüfen, bei Konflikten nicht still überschreiben.
+4. **P4 · Teilnehmerkreis und Punkte – hohe Priorität.** Obwohl nur Ben und Lea [teilnahmen](docs/design/cleaning/scope.png), blieb Mia am Bad und [erhielt den Abschluss](docs/design/cleaning/credit.png). Die [Einstellungen](docs/design/cleaning/settings.png) versprechen nur ausgewählte Personen. Codebefund: Sprachabschluss nutzt den ganzen Haushalt, Kalender übernimmt die gespeicherte Person. Empfehlung: eine gemeinsame Teilnehmerprüfung, ungültige Zuordnungen als „Neu zuweisen“ zeigen und vor Buchung nachfragen. Historie nicht umschreiben. [Fairness](docs/design/cleaning/fairness.png) optional lassen, Zeitraum genau zählen: heute plus 29 bzw. 89 frühere Tage statt aktuell 31/91 Tagen. „Gesamt“ bezieht sich auf den gespeicherten Verlauf, lokal auf 250 Einträge begrenzt. Ohne Daten keine scheinbar perfekte Bilanz.
+5. **P5 · Editor und Termine.** Auf [360 px](docs/design/cleaning/small.png) und [quer](docs/design/cleaning/landscape.png) verdrängen zehn Symbole und Farben die Planung. [Umsortieren](docs/design/cleaning/editorSteps.png) verschob den Haken vom Spiegel auf den [ungeputzten Boden](docs/design/cleaning/reordered.png). Ein [leeres Datum](docs/design/cleaning/date.png) ließ sich speichern, das Bad verschwand aus der fälligen Gruppe. [Löschen](docs/design/cleaning/delete.png) öffnete zwei Dialoge. Empfehlung: Datum, Rhythmus und Zuständigkeit zuerst, Gestaltung auf Abruf. Gültiges Datum verlangen, Haken nur eindeutig passenden Schritten zuordnen, geänderte Entwürfe vor veralteten Schreibvorgängen schützen. Löschbestätigung statt zweitem Dialog, Abbruch erhält Entwurf. [„+1d“](docs/design/cleaning/snooze.png) machte aus Sonntag Montag, nicht Mittwoch: Zieldatum nennen, „Auf morgen“ separat anbieten und Verschieben rücknehmbar machen.
+6. **P6 · S/M/T/L und Direkteinstieg.** [Alle vier Größen](docs/design/cleaning/four.png) sortieren bei gleichem Datum nach Punkten, die Wapp nach Titel. [Mobil](docs/design/cleaning/fourPhone.png) ist im hohen Widget vom Bad fast nur „B“ zu erkennen. [Mit Fairness](docs/design/cleaning/fourFair.png) verliert S den Titel, L lässt trotz zweier weiterer Aufgaben viel Fläche frei. Der Tipp auf die Küche im Widget öffnete den [Listenanfang](docs/design/cleaning/widgetLanding.png), der [Kalendertermin Flur](docs/design/cleaning/calDetail.png) ebenfalls [ohne Fokus](docs/design/cleaning/calLanding.png). Empfehlung: S nennt Aufgabe, Person und Frist; M/T/L zeigen ganze, höhenabhängige Zeilen mit Restzahl. Schmale Formate stapeln Angaben, Punkte verdrängen keine Aufgabe. Gleiche Sortierung, direkter Einstieg zur gewählten Aufgabe ohne Abschluss; bei veraltetem Ziel verständlicher Hinweis. [Leere Widgets](docs/design/cleaning/emptyWidgets.png) führen zur [Einrichtung](docs/design/cleaning/empty.png).
+
+**Messumfang.** 768 Geometrieproben: Aufgabenliste, Editor und Dashboard × acht Formate × acht Stile × zwei Modi × DE/EN mit denselben deutschen Aufgabentiteln. In allen 256 Listenproben gab es zu kleine Schritt-, Personen-, Abschluss- und Nebenaktionen. Bei 390 × 844 in Wally hell: Schritte 28 px hoch, Mia 32 px, Abschluss und Nebenaktionen 38 px. Mindestens ein gekürzter Titel in M und T jeweils 256/256, L 160/256. Kein genereller Seitenüberlauf daraus abgeleitet. `npm run check` (887 Tests), `npm run build` und `npm run test:ui` bestanden im Ausgangsstand. Sprache und Sync nur im Code untersucht; Live-Sync, reale Spracheingabe und Android-Gerät offen.
+
+### Entwürfe und Entscheidung
+
+![Putzplan: aufklappbare Liste A, kompakte Liste B mit separater Aufgabe und Übergabe](docs/design/cleaning/entwurf.png)
+
+**A – Empfehlung.** Eine Aufgabe direkt in der Tagesliste aufklappen. Beim Abhaken bleiben die übrigen Aufgaben im Blick. **B – Alternative.** Die kompakte Liste zeigt mehr Termine, öffnet die Checkliste aber separat. Keine zusätzliche Startansicht.
+
+![Tablet-Entwurf A mit Ausblick, Verlauf und Widgets S, T, M und L](docs/design/cleaning/entwurfTablet.png)
+
+**Entschieden:** A und P1–P6. Die Checkliste bleibt in der Tagesliste, damit beim Arbeiten kein zusätzlicher Dialog den übrigen Plan verdeckt.
+
+### Nachprüfung Putzplan
+
+<a href="docs/design/cleaning/afterTablet.png"><img src="docs/design/cleaning/afterTablet.png" width="70%" alt="Tablet: Bad aufgeklappt, darunter beide heutigen Aufgaben, rechts Ausblick und Verlauf"></a>
+<a href="docs/design/cleaning/afterPhone.png"><img src="docs/design/cleaning/afterPhone.png" width="24%" alt="Telefon: Checkliste, Vorschau und beide heutigen Aufgaben"></a>
+
+**P1–P2.** Überfällig und heute sind getrennt. Der [Filter Mia](docs/design/cleaning/afterFilter.png) bleibt beim Wechsel zur [Personenansicht](docs/design/cleaning/afterPeople.png) erhalten. Bei der [einmaligen Übergabe](docs/design/cleaning/afterSwap.png) erhielt Lea den Abschluss für das Bad. Wie angekündigt blieb Ben am 29. Dezember als Nächster dran.
+
+**P3–P4.** Nach [Bestätigung der offenen Schritte](docs/design/cleaning/afterConfirm.png) und Rücknahme war der Spiegel wieder abgehakt. Bei [Teilnahme nur von Ben und Lea](docs/design/cleaning/afterScope.png) war der Abschluss bis zur Auswahl gesperrt; anschließend erhielt Ben den Eintrag. Regressionstests decken Doppelbuchung am selben Tag, veralteten Aufgabenstand, ältere Abschlüsse, Rücknahme nach Neuladen, Sprachzuordnung und die Grenzen der [Fairnesszeiträume](docs/design/cleaning/afterFairness.png) ab. Alte Einträge ohne gesicherten Schrittstand bleiben lesbar, aber nicht rücknehmbar.
+
+**P5.** Im [Editor auf 360 px](docs/design/cleaning/afterEditor.png) sind alle fünf Rhythmen sichtbar. [Löschen](docs/design/cleaning/afterDelete.png) zeigte nur einen Dialog. Nach Abbruch blieb der Entwurf erhalten, der Haken folgte dem Spiegel beim Umsortieren. Quer auf 740 × 360 sperrte ein leeres Datum das Speichern; der 26. Dezember ließ sich speichern. [Auf morgen](docs/design/cleaning/afterMore.png) setzte den 23. Dezember statt des Folgetags der alten Frist.
+
+**P6.** [Tablet](docs/design/cleaning/afterWidgets.png) und [Telefon](docs/design/cleaning/afterWidgetsPhone.png) zeigen Aufgabe, Person und Frist auch bei eingeschalteter Fairness. Im Tablet-Test öffneten S, M, T und L jeweils die angetippte Aufgabe (Bad, Flur, Pflanzen, Kinderzimmer), mobil T die [Küche](docs/design/cleaning/afterLanding.png). Der [Kalendereinstieg](docs/design/cleaning/afterCalendar.png) klappte den Flur auf, das [leere Widget](docs/design/cleaning/afterEmptyWidgets.png) führte zur Einrichtung.
+
+**Nachweis und Grenzen.** 768 Geometrieproben wie im Ausgangsstand, ohne gemeldete Unterschreitung von 44 px bei den geprüften Schaltflächen oder Überlauf der geprüften Widgetcontainer. Das garantiert keine vollständige Anzeige beliebig langer Titel. `npm run check` (891 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Offen: echtes Android-Gerät, Spracheingabe und parallele Änderungen per Live-Sync. Die lokale Sperre verhindert keine gleichzeitigen Offline-Abschlüsse auf zwei Geräten. Vor Geräteabnahme denselben Durchgang offline doppelt abschließen, synchronisieren und Verlauf, Zuständigkeit, Frist und Rücknahme gemeinsam prüfen.

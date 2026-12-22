@@ -7,6 +7,51 @@
     gap: 14px;
     padding: 0 2px;
   }
+  .cl-mod button,
+  .cl-dialog-wide button,
+  .cl-editor button,
+  .cl-design summary {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .cl-design summary {
+    cursor: pointer;
+    padding-block: 10px;
+  }
+  .cl-dialog-wide .chip-row,
+  .cl-editor .chip-row,
+  .cl-editor .event-editor-foot {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .cl-editor .chip,
+  .cl-dialog-wide .chip {
+    white-space: normal;
+    max-width: 100%;
+  }
+  .cl-editor,
+  .cl-dialog-wide,
+  .cl-card,
+  .cl-lane,
+  .cl-side-card {
+    overflow-wrap: anywhere;
+  }
+  .cl-dialog-body > * {
+    flex: none;
+  }
+  .cl-forecast {
+    display: grid;
+    gap: 4px;
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+  }
+  .cl-forecast small {
+    color: var(--muted);
+  }
   .cl-toolbar {
     flex: none;
     display: flex;
@@ -70,13 +115,13 @@
   /* Calm 2-Column Split on Landscape Wall-Tablet */
   .cl-split {
     display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.78fr);
+    grid-template-columns: minmax(0, 1.2fr) minmax(260px, 1fr);
     gap: 20px;
     align-items: start;
   }
   @media (max-width: 920px) {
     .cl-split {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   .cl-main-col {
@@ -167,11 +212,11 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: 11px;
-    padding: 14px 15px 12px 18px;
+    gap: 7px;
+    padding: 11px 14px;
     border-radius: calc(var(--radius) * 1.08);
     background: var(--surface);
-    border: 1.5px solid color-mix(in srgb, var(--task-c, var(--accent)) 22%, var(--line));
+    border: 1px solid var(--line);
     box-shadow: var(--shadow);
   }
   .cl-card.in-lane {
@@ -204,11 +249,18 @@
   }
   .cl-card-top {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
+    padding: 0;
+    background: transparent;
+    text-align: left;
+    color: var(--text);
+    cursor: pointer;
     gap: 11px;
     min-width: 0;
   }
   .cl-card-ico {
+    color: var(--task-c);
+    background: color-mix(in srgb, var(--task-c) 14%, var(--surface));
     width: 42px;
     height: 42px;
     border-radius: 12px;
@@ -238,6 +290,8 @@
     overflow-wrap: anywhere;
   }
   .cl-card-meta {
+    color: var(--muted);
+    font-size: 0.84rem;
     display: flex;
     align-items: center;
     gap: 7px;
@@ -290,7 +344,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 0;
   }
   .cl-step {
     width: 100%;
@@ -344,7 +398,7 @@
   }
   .cl-done-btn {
     flex: 1 1 115px;
-    min-height: 38px;
+    min-height: 44px;
   }
   .cl-mini-btn {
     min-height: 38px;
@@ -528,7 +582,7 @@
   }
   @media (max-width: 780px) {
     .cl-lane {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   .cl-lane-head {
@@ -586,10 +640,10 @@
     font-variant-numeric: tabular-nums;
   }
   .cl-lane-track {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
     gap: 10px;
-    align-items: stretch;
+    align-items: start;
     min-width: 0;
   }
   .cl-lane-empty {
@@ -671,6 +725,21 @@
   }
   .cl-editor {
     width: min(580px, 95vw);
+    background: var(--sheet, var(--surface));
+  }
+  .cl-editor .opt-group.small {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .cl-editor .opt-group-thumb {
+    display: none;
+  }
+  .cl-editor .opt-group-btn.active {
+    background: var(--seg-thumb, var(--surface));
+    box-shadow: var(--shadow);
+  }
+  .cl-editor .opt-group.small .opt-group-btn {
+    padding-inline: 9px;
   }
   .cl-editor-title {
     display: inline-flex;
@@ -719,8 +788,8 @@
     gap: 8px;
   }
   .cl-swatch {
-    width: 28px;
-    height: 28px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     border: 2px solid transparent;
     cursor: pointer;

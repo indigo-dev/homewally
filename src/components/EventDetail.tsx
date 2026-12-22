@@ -6,6 +6,7 @@ import { addDays, fmt, fmtTime, isSameDay } from '../lib/dates';
 import { useLocalEvents } from '../lib/localEvents';
 import { requestBirthday } from '../lib/birthdays';
 import { requestMeal } from '../lib/mealsNav';
+import { requestCleaning } from '../lib/cleaningNav';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -128,6 +129,7 @@ export function EventDetail({
                 if (event.birthdayId && event.sourceModuleId === 'birthdays')
                   requestBirthday(event.birthdayId, event.birthdayCelebration ? undefined : event.start.getFullYear());
                 if (event.sourceModuleId === 'meals') requestMeal(event.start, event.mealSlot);
+                if (event.sourceModuleId === 'cleaning') requestCleaning(event.cleaningTaskId);
                 onOpenModule(event.sourceModuleId!);
               }}
             >

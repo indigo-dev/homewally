@@ -1463,6 +1463,7 @@ export async function removeDemo(): Promise<void> {
       .map((task) => ({
         ...task,
         assigneeId: task.assigneeId && isDemoId(task.assigneeId) ? undefined : task.assigneeId,
+        substituteId: task.substituteId && isDemoId(task.substituteId) ? undefined : task.substituteId,
         rotationOrder: task.rotationOrder.filter((id) => !isDemoId(id)),
       })),
     logs: cur.logs.filter((log) => !isDemoId(log.id) && !isDemoId(log.memberId)),

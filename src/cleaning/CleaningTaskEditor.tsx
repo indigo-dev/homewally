@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import { Avatar } from '../components/Avatar';
+import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
@@ -11,6 +11,8 @@ import {
   CLEANING_ICON_COLORS,
   CLEANING_TASK_ASSIGN_MODES,
   nextDateForWeekday,
+  retainedSteps,
+  validCleaningDate,
   supportsWeekday,
   type CleaningFrequency,
   type CleaningIconId,
@@ -28,6 +30,7 @@ const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const; // Mon..Sun
 export function CleaningTaskEditor({
   initial,
   isNew,
+  stale,
   members,
   fairnessEnabled,
   today,
@@ -37,6 +40,7 @@ export function CleaningTaskEditor({
 }: {
   initial: CleaningTask;
   isNew: boolean;
+  stale: boolean;
   members: readonly Member[];
   fairnessEnabled: boolean;
   today: Date;
@@ -51,11 +55,9 @@ export function CleaningTaskEditor({
   const [frequency, setFrequency] = useState<CleaningFrequency>(initial.frequency);
   const [weekday, setWeekday] = useState<number | undefined>(initial.weekday);
   const [dueDate, setDueDate] = useState(initial.dueDate);
-  const [taskAssign, setTaskAssign] = useState<CleaningTaskAssignMode>(members.length === 0 ? 'open' : initial.taskAssign);
-  const [assigneeId, setAssigneeId] = useState(initial.assigneeId ?? members[0]?.id ?? '');
-  const [rotationOrder, setRotationOrder] = useState<string[]>(
-    initial.rotationOrder.length > 0 ? initial.rotationOrder : members.map((m) => m.id),
-  );
+  const [taskAssign, setTaskAssign] = useState<CleaningTaskAssignMode>(initial.taskAssign);
+  const [assigneeId, setAssigneeId] = useState(initial.assigneeId ?? '');
+  const [rotationOrder, setRotationOrder] = useState<string[]>(initial.rotationOrder);
   const [stepsText, setStepsText] = useState(initial.steps.join('\n'));
   const [notes, setNotes] = useState(initial.notes ?? '');
   const [confirmDel, setConfirmDel] = useState(false);
@@ -76,9 +78,14 @@ export function CleaningTaskEditor({
     haptic('tap');
   };
 
+  const validPerson =
+    taskAssign === 'open' ||
+    (members.some((m) => m.id === assigneeId) &&
+      (taskAssign !== 'rotation' || !rotationOrder.length || rotationOrder.includes(assigneeId)));
+  const canSave = !stale && !!title.trim() && validCleaningDate(dueDate) && validPerson;
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!canSave) return;
     const steps = stepsText
       .split('\n')
       .map((s) => s.trim())
@@ -96,7 +103,11 @@ export function CleaningTaskEditor({
       assigneeId: taskAssign === 'open' ? undefined : assigneeId || members[0]?.id || undefined,
       rotationOrder: taskAssign === 'rotation' ? rotationOrder : [],
       steps,
-      stepsDone: initial.stepsDone.filter((i) => i < steps.length),
+      stepsDone: retainedSteps(initial, steps),
+      substituteId:
+        taskAssign === initial.taskAssign && (taskAssign === 'open' || assigneeId === initial.assigneeId)
+          ? initial.substituteId
+          : undefined,
       notes: notes.trim() || undefined,
     });
     playSound('eventSaved');
@@ -106,6 +117,22 @@ export function CleaningTaskEditor({
 
   const weekdayShort = (wd: number) => fmt(new Date(2024, 0, 7 + wd), { weekday: 'short' });
 
+  if (confirmDel && onDelete)
+    return (
+      <ConfirmDialog
+        title={t('cleaning.deleteTaskTitle')}
+        confirmLabel={t('common.delete')}
+        confirmDisabled={stale}
+        onConfirm={() => {
+          onDelete(initial.id);
+          playSound('shopPop');
+          onClose();
+        }}
+        onClose={() => setConfirmDel(false)}
+      >
+        <p>{stale ? t('cleaning.changed') : t('cleaning.deleteTaskConfirm', { title: initial.title })}</p>
+      </ConfirmDialog>
+    );
   return (
     <>
       <Modal onClose={onClose} label={isNew ? t('cleaning.newTaskTitle') : t('cleaning.editTaskTitle')}>
@@ -134,51 +161,55 @@ export function CleaningTaskEditor({
               />
             </label>
 
-            <div className="field">
-              <span>{t('cleaning.iconLabel')}</span>
-              <div className="cl-icon-grid">
-                {CLEANING_ICONS.map((ic) => {
-                  const on = icon === ic;
-                  const c = CLEANING_ICON_COLORS[ic];
-                  return (
+            <details className="cl-design">
+              <summary>
+                {t('cleaning.iconLabel')} · {t('cleaning.colorLabel')}
+              </summary>
+              <div className="field">
+                <span>{t('cleaning.iconLabel')}</span>
+                <div className="cl-icon-grid">
+                  {CLEANING_ICONS.map((ic) => {
+                    const on = icon === ic;
+                    const c = CLEANING_ICON_COLORS[ic];
+                    return (
+                      <button
+                        key={ic}
+                        type="button"
+                        className={`cl-icon-pick ${on ? 'on' : ''}`}
+                        style={{ '--ic-c': c } as CSSProperties}
+                        aria-pressed={on}
+                        title={t(`cleaning.icons.${ic}`)}
+                        onClick={() => {
+                          setIcon(ic);
+                          setColor(c);
+                          haptic('tap');
+                        }}
+                      >
+                        <CleaningIcon icon={ic} size={22} />
+                        <span>{t(`cleaning.icons.${ic}`)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="field">
+                <span>{t('cleaning.colorLabel')}</span>
+                <div className="cl-swatches">
+                  {SWATCHES.map((sw) => (
                     <button
-                      key={ic}
+                      key={sw}
                       type="button"
-                      className={`cl-icon-pick ${on ? 'on' : ''}`}
-                      style={{ '--ic-c': c } as CSSProperties}
-                      aria-pressed={on}
-                      title={t(`cleaning.icons.${ic}`)}
-                      onClick={() => {
-                        setIcon(ic);
-                        setColor(c);
-                        haptic('tap');
-                      }}
-                    >
-                      <CleaningIcon icon={ic} size={22} />
-                      <span>{t(`cleaning.icons.${ic}`)}</span>
-                    </button>
-                  );
-                })}
+                      className={`cl-swatch ${color === sw ? 'on' : ''}`}
+                      style={{ background: sw }}
+                      aria-label={sw}
+                      aria-pressed={color === sw}
+                      onClick={() => setColor(sw)}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-
-            <div className="field">
-              <span>{t('cleaning.colorLabel')}</span>
-              <div className="cl-swatches">
-                {SWATCHES.map((sw) => (
-                  <button
-                    key={sw}
-                    type="button"
-                    className={`cl-swatch ${color === sw ? 'on' : ''}`}
-                    style={{ background: sw }}
-                    aria-label={sw}
-                    aria-pressed={color === sw}
-                    onClick={() => setColor(sw)}
-                  />
-                ))}
-              </div>
-            </div>
-
+            </details>
             <div className="field">
               <span>{t('cleaning.frequencyLabel')}</span>
               <OptionGroup
@@ -221,10 +252,10 @@ export function CleaningTaskEditor({
 
             <label className="field">
               <span>{t('cleaning.nextDueLabel')}</span>
-              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              <input required type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             </label>
 
-            {members.length > 0 && (
+            {(members.length > 0 || initial.taskAssign !== 'open') && (
               <>
                 <div className="field">
                   <span>{t('cleaning.responsibilityLabel')}</span>
@@ -243,57 +274,39 @@ export function CleaningTaskEditor({
                 {taskAssign !== 'open' && (
                   <div className="field">
                     <span>{taskAssign === 'fixed' ? t('cleaning.fixedAssigneeLabel') : t('cleaning.currentAssigneeLabel')}</span>
-                    <div className="chip-row">
-                      {members.map((m) => {
-                        const on = assigneeId === m.id;
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            className={`chip ${on ? 'on' : 'off'}`}
-                            style={
-                              on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined
-                            }
-                            aria-pressed={on}
-                            onClick={() => setAssigneeId(m.id)}
-                          >
-                            <Avatar member={m} size={22} ring={false} />
-                            {m.name}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <PersonPicker
+                      mode="single"
+                      members={members}
+                      label={t('cleaning.currentAssigneeLabel')}
+                      value={assigneeId}
+                      onChange={(id) => setAssigneeId(id ?? '')}
+                    />
                   </div>
                 )}
 
                 {taskAssign === 'rotation' && (
                   <div className="field">
                     <span>{t('cleaning.participantsLabel')}</span>
-                    <div className="chip-row">
-                      {members.map((m) => {
-                        const on = rotationOrder.includes(m.id);
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            className={`chip ${on ? 'on' : 'off'}`}
-                            style={
-                              on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined
-                            }
-                            aria-pressed={on}
-                            onClick={() => toggleInRotation(m.id)}
-                          >
-                            <Avatar member={m} size={22} ring={false} />
-                            {m.name}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <PersonPicker
+                      mode="multi"
+                      members={members}
+                      label={t('cleaning.participantsLabel')}
+                      selectedIds={rotationOrder}
+                      allOption={{ label: t('common.all'), onSelectAll: () => setRotationOrder([]) }}
+                      onToggle={(m) => toggleInRotation(m.id)}
+                    />
+                    <small>
+                      {(rotationOrder.length
+                        ? rotationOrder.map((id) => members.find((m) => m.id === id)?.name).filter(Boolean)
+                        : members.map((m) => m.name)
+                      ).join(' → ')}
+                    </small>
                   </div>
                 )}
               </>
             )}
 
+            {!validPerson && <p role="alert">{t('cleaning.invalidPerson')}</p>}
             {fairnessEnabled && (
               <div className="field">
                 <span>{t('cleaning.pointsLabel')}</span>
@@ -322,9 +335,10 @@ export function CleaningTaskEditor({
             </label>
           </div>
 
+          {stale && <p role="alert">{t('cleaning.changed')}</p>}
           <div className="event-editor-foot">
             {!isNew && onDelete && (
-              <button type="button" className="btn danger" onClick={() => setConfirmDel(true)}>
+              <button type="button" disabled={stale} className="btn danger" onClick={() => setConfirmDel(true)}>
                 {t('common.delete')}
               </button>
             )}
@@ -332,28 +346,12 @@ export function CleaningTaskEditor({
             <button type="button" className="btn" onClick={onClose}>
               {t('common.cancel')}
             </button>
-            <button type="submit" className="btn primary" disabled={!title.trim()}>
+            <button type="submit" className="btn primary" disabled={!canSave}>
               {t('common.save')}
             </button>
           </div>
         </form>
       </Modal>
-
-      {confirmDel && onDelete && (
-        <ConfirmDialog
-          title={t('cleaning.deleteTaskTitle')}
-          confirmLabel={t('common.delete')}
-          onConfirm={() => {
-            onDelete(initial.id);
-            playSound('shopPop');
-            setConfirmDel(false);
-            onClose();
-          }}
-          onClose={() => setConfirmDel(false)}
-        >
-          <p>{t('cleaning.deleteTaskConfirm', { title: title || initial.title })}</p>
-        </ConfirmDialog>
-      )}
     </>
   );
 }
