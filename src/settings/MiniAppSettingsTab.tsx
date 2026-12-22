@@ -19,6 +19,7 @@ import { updateTimerSettings, useTimerSettings } from '../timer/store';
 import { TIMER_CATEGORIES, type TimerCategoryId } from '../timer/types';
 import { isBasicBirthdayFeature, isBirthdayFeatureEnabled, useBirthdaySettings, type BirthdayFeatureId } from '../lib/birthdays';
 import { useDeparturesStore } from '../lib/departures';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { clearRoadCache, useTrafficSecrets, type TrafficProvider } from '../lib/roadRouting';
 import {
   financeFeatureOrderOf,
@@ -927,11 +928,36 @@ function BirthdaysSettingsPlugin() {
 }
 
 function DeparturesSettingsPlugin() {
-  const { trafficProvider, setTrafficProvider } = useDeparturesStore();
+  const { trafficProvider, setTrafficProvider, home, setHome } = useDeparturesStore();
+  const [remove, setRemove] = useState(false);
   const { secrets, setSecrets } = useTrafficSecrets();
   const providers: readonly TrafficProvider[] = ['osrm', 'tomtom', 'google'];
   return (
     <div className="form">
+      {home && (
+        <Group title={t('departures.tabRoutes')} note={t('departures.homeHint')}>
+          <div className="set-card">
+            <Row label={t('departures.defaultStart', { name: home.name })}>
+              <button className="btn danger" onClick={() => setRemove(true)}>
+                {t('common.delete')}
+              </button>
+            </Row>
+          </div>
+        </Group>
+      )}
+      {remove && home && (
+        <ConfirmDialog
+          title={t('departures.forgetHome')}
+          confirmLabel={t('common.delete')}
+          onConfirm={() => {
+            setHome(undefined);
+            setRemove(false);
+          }}
+          onClose={() => setRemove(false)}
+        >
+          <p>{t('departures.forgetHint', { name: home.name })}</p>
+        </ConfirmDialog>
+      )}
       <Group title={t('departures.trafficTitle')} note={t('departures.trafficIntro')}>
         <div className="set-card">
           <Row label={t('departures.trafficTitle')}>

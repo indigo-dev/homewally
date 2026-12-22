@@ -3875,29 +3875,20 @@
 
   /* ---- Departures Widget ---- */
   .w-dep {
+    container-type: size;
     display: flex;
     flex-direction: column;
     gap: 8px;
     height: 100%;
     min-height: 0;
   }
-  .w-dep-s {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    padding: 2px 14px 12px;
-    text-align: center;
-  }
   .w-dep-cd {
-    font-size: 1.5rem;
+    font-size: clamp(1rem, 8cqw, 1.5rem);
     font-weight: 800;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
   }
+  .w-dep-s,
   .w-dep-list {
     display: flex;
     flex-direction: column;
@@ -3905,43 +3896,72 @@
     flex: 1;
     min-height: 0;
     padding: 2px 14px 12px;
-    overflow: hidden;
+    overflow-y: auto;
+  }
+  .w-dep-s {
+    padding: 2px 7px 6px;
+    justify-content: safe center;
   }
   .w-dep-row {
+    flex: none;
+    flex-direction: column;
     display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 8px;
+    text-align: start;
+    min-height: 44px;
+    gap: 5px;
+    padding: 10px;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    font-size: 0.88rem;
     border-radius: calc(var(--radius) * 0.75);
-    background: var(--surface-2);
-  }
-  .w-dep-row.goNow {
     background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
   }
-  .w-dep-line {
-    flex: none;
-    min-width: 40px;
-    padding: 2px 6px;
-    border-radius: 6px;
-    color: var(--accent-text, #ffffff);
-    font-size: 0.76rem;
-    font-weight: 800;
-    text-align: center;
+  .w-dep-warning {
+    font-weight: 700;
+    color: var(--danger);
   }
-  .w-dep-dir {
-    flex: 1;
-    min-width: 0;
-    font-size: 0.82rem;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  @container (max-width: 210px) {
+    .w-dep-list {
+      padding: 2px 7px 6px;
+    }
+    .w-dep-row {
+      text-align: center;
+      font-size: 0.8rem;
+      gap: 4px;
+      padding: 6px;
+    }
   }
-  .w-dep-min {
-    flex: none;
-    font-size: 0.8rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
+  @container (max-height: 355px) and (min-height: 245px) {
+    .w-dep-row {
+      padding: 6px;
+      font-size: 0.82rem;
+      line-height: 1.18;
+      gap: 3px;
+    }
+    .w-dep-cd {
+      font-size: 1.1rem;
+    }
+    .w-dep-list {
+      padding: 2px 8px 4px;
+    }
+  }
+  @container (max-height: 180px) {
+    .w-dep-row {
+      padding: 3px 5px;
+      font-size: 0.78rem;
+      line-height: 1.15;
+      gap: 1px;
+    }
+    .w-dep-s,
+    .w-dep-list {
+      padding: 1px 5px 3px;
+    }
+    .w-dep-detail {
+      display: none;
+    }
+    .w-dep-cd {
+      font-size: 1rem;
+    }
   }
   /* Ring-free visual replacements for Wind, Sun, Training & Cycle dashboard widgets */
   .wx-wind-badge {

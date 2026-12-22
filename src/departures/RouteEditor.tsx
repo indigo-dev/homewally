@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Avatar } from '../components/Avatar';
+import { useEffect, useRef, useState } from 'react';
+import { PersonPicker } from '../components/PersonPicker';
+import { Switch } from '../settings/controls';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
@@ -23,7 +24,8 @@ interface Props {
   initial?: SavedRoute;
   defaultHome?: RoutePlace;
   isNew: boolean;
-  onSave: (route: SavedRoute) => void;
+  defaultMember: string | null;
+  onSave: (route: SavedRoute, remember: boolean) => void;
   onDelete?: () => void;
   onClose: () => void;
 }
@@ -45,48 +47,63 @@ function PlacePicker({
   const [results, setResults] = useState<PlaceSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const [nearby, setNearby] = useState(false);
+  const weatherPlace = weatherSettings.get().places[0];
+  const [offerWeather, setOfferWeather] = useState(false);
+  useEffect(() => () => request.current?.abort(), []);
 
   useEffect(() => {
-    if (value?.name === query) return;
+    if (nearby || value?.name === query) return;
     const q = query.trim();
     if (q.length < 2) return;
+    const controller = new AbortController();
+    request.current = controller;
     const timer = window.setTimeout(async () => {
       setSearching(true);
       setErr(null);
       try {
-        const res = await searchTransitPlaces(q);
-        setResults(res);
+        const res = await searchTransitPlaces(q, controller.signal);
+        if (!controller.signal.aborted) setResults(res);
       } catch {
-        setErr(t('departures.searchError'));
+        if (!controller.signal.aborted) setErr(t('departures.searchError'));
       } finally {
-        setSearching(false);
+        if (!controller.signal.aborted) setSearching(false);
       }
     }, 320);
-    return () => window.clearTimeout(timer);
-  }, [query, value?.name]);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, value?.name, nearby]);
 
   const [canOpenGeoSettings, setCanOpenGeoSettings] = useState(false);
 
-  const useNearby = async () => {
+  const findNearby = async (place?: { lat: number; lon: number }) => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setNearby(true);
+    setOfferWeather(false);
+    setResults([]);
     setSearching(true);
     setErr(null);
     setCanOpenGeoSettings(false);
     let coords: { lat: number; lon: number };
     try {
-      coords = await locate();
+      coords = place ?? (await locate());
     } catch (e) {
-      const home = weatherSettings.get().places[0];
-      if (home) {
-        coords = { lat: home.lat, lon: home.lon };
-      } else {
-        setSearching(false);
-        setErr(e instanceof Error ? e.message : t('departures.geoDenied'));
-        setCanOpenGeoSettings(e instanceof LocateError && e.canOpenSettings);
-        return;
-      }
+      if (controller.signal.aborted) return;
+      setOfferWeather(true);
+      setSearching(false);
+      setErr(e instanceof Error ? e.message : t('departures.geoDenied'));
+      setCanOpenGeoSettings(e instanceof LocateError && e.canOpenSettings);
+      return;
     }
+    if (controller.signal.aborted) return;
     try {
-      const res = await nearbyTransitStops(coords.lat, coords.lon);
+      const res = await nearbyTransitStops(coords.lat, coords.lon, controller.signal);
+      if (controller.signal.aborted) return;
       const mapped = res
         .filter((r) => r.lat !== undefined && r.lon !== undefined)
         .map((r) => ({
@@ -101,9 +118,9 @@ function PlacePicker({
       setResults(mapped);
       if (mapped.length === 0) setErr(t('departures.noSearchResults'));
     } catch {
-      setErr(t('departures.searchError'));
+      if (!controller.signal.aborted) setErr(t('departures.searchError'));
     } finally {
-      setSearching(false);
+      if (!controller.signal.aborted) setSearching(false);
     }
   };
 
@@ -116,14 +133,19 @@ function PlacePicker({
           value={query}
           onChange={(e) => {
             const next = e.target.value;
+            request.current?.abort();
+            setNearby(false);
+            setOfferWeather(false);
+            setErr(null);
+            setSearching(false);
+            setResults([]);
             setQuery(next);
-            if (next.trim().length < 2) setResults([]);
             if (value && next !== value.name) onChange(null);
           }}
           placeholder={placeholder}
         />
         {allowGeo && (
-          <button type="button" className="btn" onClick={useNearby} disabled={searching}>
+          <button type="button" className="btn" onClick={() => findNearby()} disabled={searching}>
             📍 {t('departures.nearbyBtn')}
           </button>
         )}
@@ -132,6 +154,11 @@ function PlacePicker({
       {err && (
         <div className="dep-err-row">
           <small className="dep-err">{err}</small>
+          {offerWeather && weatherPlace && (
+            <button type="button" className="btn" onClick={() => findNearby(weatherPlace)}>
+              {t('departures.useWeather', { name: weatherPlace.name })}
+            </button>
+          )}
           {canOpenGeoSettings && (
             <button type="button" className="btn small" onClick={() => openAndroidSettings('app')}>
               {t('weather.locate.openAppSettings')}
@@ -173,15 +200,16 @@ function PlacePicker({
   );
 }
 
-export function RouteEditor({ initial, defaultHome, isNew, onSave, onDelete, onClose }: Props) {
-  const { config } = useStore();
+export function RouteEditor({ initial, defaultHome, defaultMember, isNew, onSave, onDelete, onClose }: Props) {
+  const { members } = useStore();
+  const [remember, setRemember] = useState(false);
   const [mode, setMode] = useState<RouteMode>(initial?.mode ?? 'transit');
   const [label, setLabel] = useState(initial?.label ?? '');
   const [icon, setIcon] = useState(initial?.icon ?? '💼');
   const [from, setFrom] = useState<RoutePlace | null>(initial?.from ?? defaultHome ?? null);
   const [to, setTo] = useState<RoutePlace | null>(initial?.to ?? null);
   const [arriveBy, setArriveBy] = useState(initial?.arriveBy ?? '');
-  const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? []);
+  const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? (defaultMember ? [defaultMember] : []));
   const [askDelete, setAskDelete] = useState(false);
 
   const toggleMember = (id: string) => {
@@ -193,16 +221,19 @@ export function RouteEditor({ initial, defaultHome, isNew, onSave, onDelete, onC
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSave || !from || !to) return;
-    onSave({
-      id: initial?.id ?? uid(),
-      label: label.trim(),
-      icon,
-      mode,
-      from,
-      to,
-      arriveBy: arriveBy.trim() || undefined,
-      memberIds,
-    });
+    onSave(
+      {
+        id: initial?.id ?? uid(),
+        label: label.trim(),
+        icon,
+        mode,
+        from,
+        to,
+        arriveBy: arriveBy.trim() || undefined,
+        memberIds,
+      },
+      remember,
+    );
   };
 
   return (
@@ -268,8 +299,21 @@ export function RouteEditor({ initial, defaultHome, isNew, onSave, onDelete, onC
             value={from}
             placeholder={t('departures.placePlaceholder')}
             allowGeo
-            onChange={setFrom}
+            onChange={(place) => {
+              setFrom(place);
+              setRemember(false);
+            }}
           />
+          {from && (
+            <div className="event-field">
+              <div className="dep-remember">
+                <span>{t('departures.rememberStart')}</span>
+                <Switch checked={remember} onChange={setRemember} label={t('departures.rememberStart')} />
+              </div>
+              <small className="muted">{t('departures.homeHint')}</small>
+              {defaultHome && <small>{t('departures.defaultStart', { name: defaultHome.name })}</small>}
+            </div>
+          )}
 
           <PlacePicker label={t('departures.toLabel')} value={to} placeholder={t('departures.placePlaceholder')} onChange={setTo} />
 
@@ -286,27 +330,16 @@ export function RouteEditor({ initial, defaultHome, isNew, onSave, onDelete, onC
             <small className="muted">{t('departures.arriveByHint')}</small>
           </div>
 
-          {config.members.length > 0 && (
+          {members.length > 0 && (
             <div className="event-field">
               <span>{t('departures.membersLabel')}</span>
-              <div className="chip-row">
-                {config.members.map((m) => {
-                  const on = memberIds.includes(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`chip ${on ? 'on' : 'off'}`}
-                      style={on ? { borderColor: m.color, background: `color-mix(in srgb, ${m.color} 22%, var(--surface))` } : undefined}
-                      onClick={() => toggleMember(m.id)}
-                      aria-pressed={on}
-                    >
-                      <Avatar member={m} size={22} />
-                      <span>{m.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <PersonPicker
+                mode="multi"
+                members={members}
+                label={t('departures.membersLabel')}
+                selectedIds={memberIds}
+                onToggle={(m) => toggleMember(m.id)}
+              />
             </div>
           )}
         </div>

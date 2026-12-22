@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { departureFeed, type DepartureFeed } from './departureFeed';
 import { locale } from '../i18n';
 import { isRecord, persisted, usePersisted } from './persisted';
 import type { SavedRoute } from './departures';
@@ -247,116 +248,72 @@ export function parseGoogleRoute(raw: unknown, withTraffic = true): LiveRoadRout
 
 /* ----------------------------------------------------------- Network clients */
 
-const roadCache = new Map<string, { fetchedAt: number; data: LiveRoadRoute }>();
+const roadCache = new Map<string, DepartureFeed<LiveRoadRoute>>();
 const ROAD_CACHE_TTL_MS = 10 * 60_000; // 10 minutes to stay comfortably inside free tiers
 
 export function clearRoadCache(): void {
   roadCache.clear();
 }
 
-export async function fetchRoadRoute(
-  route: SavedRoute,
-  provider: TrafficProvider,
-  secrets: TrafficSecrets,
-  force = false,
-): Promise<LiveRoadRoute> {
+export function roadFeed(route: SavedRoute, provider: TrafficProvider, secrets: TrafficSecrets) {
   const isBike = route.mode === 'bike';
   const effectiveProvider: TrafficProvider =
     provider === 'tomtom' && secrets.tomtomKey ? 'tomtom' : provider === 'google' && secrets.googleKey ? 'google' : 'osrm';
 
   const cacheKey = `${effectiveProvider}:${route.mode}:${route.from.lat},${route.from.lon}->${route.to.lat},${route.to.lon}`;
   const cached = roadCache.get(cacheKey);
-  if (!force && cached && Date.now() - cached.fetchedAt < ROAD_CACHE_TTL_MS) {
-    return cached.data;
-  }
+  if (cached) return cached;
+  const feed = departureFeed(async () => {
+    const signal = AbortSignal.timeout(12000);
+    let parsed: LiveRoadRoute | null;
 
-  let parsed: LiveRoadRoute | null;
-
-  if (effectiveProvider === 'tomtom') {
-    const travelMode = isBike ? 'bicycle' : 'car';
-    const trafficFlag = isBike ? 'false' : 'true';
-    const url =
-      `https://api.tomtom.com/routing/1/calculateRoute/${route.from.lat},${route.from.lon}:${route.to.lat},${route.to.lon}/json` +
-      `?key=${encodeURIComponent(secrets.tomtomKey)}&traffic=${trafficFlag}&travelMode=${travelMode}&sectionType=traffic`;
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error(`TomTom HTTP ${res.status}`);
-    parsed = parseTomTomRoute(await res.json(), !isBike);
-  } else if (effectiveProvider === 'google') {
-    const body: Record<string, unknown> = {
-      origin: { location: { latLng: { latitude: route.from.lat, longitude: route.from.lon } } },
-      destination: { location: { latLng: { latitude: route.to.lat, longitude: route.to.lon } } },
-      travelMode: isBike ? 'BICYCLE' : 'DRIVE',
-    };
-    if (!isBike) {
-      body.routingPreference = 'TRAFFIC_AWARE_OPTIMAL';
-      body.extraComputations = ['TRAFFIC_ON_POLYLINE'];
+    if (effectiveProvider === 'tomtom') {
+      const travelMode = isBike ? 'bicycle' : 'car';
+      const trafficFlag = isBike ? 'false' : 'true';
+      const url =
+        `https://api.tomtom.com/routing/1/calculateRoute/${route.from.lat},${route.from.lon}:${route.to.lat},${route.to.lon}/json` +
+        `?key=${encodeURIComponent(secrets.tomtomKey)}&traffic=${trafficFlag}&travelMode=${travelMode}&sectionType=traffic`;
+      const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error(`TomTom HTTP ${res.status}`);
+      parsed = parseTomTomRoute(await res.json(), !isBike);
+    } else if (effectiveProvider === 'google') {
+      const body: Record<string, unknown> = {
+        origin: { location: { latLng: { latitude: route.from.lat, longitude: route.from.lon } } },
+        destination: { location: { latLng: { latitude: route.to.lat, longitude: route.to.lon } } },
+        travelMode: isBike ? 'BICYCLE' : 'DRIVE',
+      };
+      if (!isBike) {
+        body.routingPreference = 'TRAFFIC_AWARE_OPTIMAL';
+        body.extraComputations = ['TRAFFIC_ON_POLYLINE'];
+      }
+      const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+        signal,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': secrets.googleKey,
+          'X-Goog-FieldMask':
+            'routes.duration,routes.staticDuration,routes.distanceMeters,routes.description,routes.polyline.encodedPolyline,routes.travelAdvisory.speedReadingIntervals',
+        },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`Google Routes HTTP ${res.status}`);
+      parsed = parseGoogleRoute(await res.json(), !isBike);
+    } else {
+      const profile = isBike ? 'cycling' : 'driving';
+      const url = `https://router.project-osrm.org/route/v1/${profile}/${route.from.lon},${route.from.lat};${route.to.lon},${route.to.lat}?overview=full&geometries=geojson`;
+      const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error(`OSRM HTTP ${res.status}`);
+      parsed = parseOsrmRoute(await res.json());
     }
-    const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': secrets.googleKey,
-        'X-Goog-FieldMask':
-          'routes.duration,routes.staticDuration,routes.distanceMeters,routes.description,routes.polyline.encodedPolyline,routes.travelAdvisory.speedReadingIntervals',
-      },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(`Google Routes HTTP ${res.status}`);
-    parsed = parseGoogleRoute(await res.json(), !isBike);
-  } else {
-    const profile = isBike ? 'cycling' : 'driving';
-    const url = `https://router.project-osrm.org/route/v1/${profile}/${route.from.lon},${route.from.lat};${route.to.lon},${route.to.lat}?overview=full&geometries=geojson`;
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error(`OSRM HTTP ${res.status}`);
-    parsed = parseOsrmRoute(await res.json());
-  }
 
-  if (!parsed) throw new Error('No road route returned');
-  roadCache.set(cacheKey, { fetchedAt: Date.now(), data: parsed });
-  return parsed;
+    if (!parsed) throw new Error('No road route returned');
+    return parsed;
+  }, ROAD_CACHE_TTL_MS);
+  roadCache.set(cacheKey, feed);
+  return feed;
 }
 
-/** Live-polling hook for car/bike routes (auto-refreshes every 10 min while visible). */
-export function useLiveRoadRoutes(routes: SavedRoute[], provider: TrafficProvider, secrets: TrafficSecrets) {
-  const [byRoute, setByRoute] = useState<Record<string, LiveRoadRoute>>({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const routeKey = `${provider}:${secrets.tomtomKey ? 't' : ''}:${secrets.googleKey ? 'g' : ''}:${routes
-    .map((r) => `${r.id}:${r.mode}:${r.from.lat},${r.from.lon}->${r.to.lat},${r.to.lon}`)
-    .join('|')}`;
-
-  const refresh = useCallback(
-    async (force = false) => {
-      if (routes.length === 0) return;
-      setLoading(true);
-      try {
-        const entries = await Promise.all(routes.map(async (r) => [r.id, await fetchRoadRoute(r, provider, secrets, force)] as const));
-        setByRoute(Object.fromEntries(entries));
-        setError(null);
-        setUpdatedAt(new Date());
-      } catch {
-        setError('network');
-      } finally {
-        setLoading(false);
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [routeKey],
-  );
-
-  useEffect(() => {
-    const initial = window.setTimeout(() => {
-      void refresh(false);
-    }, 0);
-    const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh(true);
-    }, ROAD_CACHE_TTL_MS);
-    return () => {
-      window.clearTimeout(initial);
-      window.clearInterval(id);
-    };
-  }, [refresh]);
-
-  return { byRoute, loading, error, updatedAt, refresh };
+export function fetchRoadRoute(route: SavedRoute, provider: TrafficProvider, secrets: TrafficSecrets, force = false) {
+  return roadFeed(route, provider, secrets).fetchData(force);
 }

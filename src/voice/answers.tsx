@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
+import { atTime, roadEstimate } from '../departures/presentation';
 import { proxyOf, useEvents } from '../lib/events';
 import { addDays, fmt, fmtTime, startOfDay } from '../lib/dates';
 import { describe, useWeather, useWeatherSettings } from '../lib/weather';
@@ -21,7 +22,9 @@ import {
   evaluateWalkStatus,
   fetchStopDepartures,
   fetchTransitJourneys,
-  filterDeparturesForStop,
+  departureBoard,
+  journeyBoard,
+  scopedDepartures,
   type LiveDeparture,
   type LiveJourney,
 } from '../lib/departures';
@@ -375,8 +378,9 @@ export function HighscoresAnswer({ speak }: { speak: (t: string) => void }) {
 
 /** "Wann fährt der nächste Bus?" – live departures for the primary saved stop. */
 export function DeparturesAnswer({ speak }: { speak: (t: string) => void }) {
-  const stop = departuresStore.get().stops[0];
-  const [state, setState] = useState<'loading' | 'error' | LiveDeparture[]>(stop ? 'loading' : []);
+  const { deviceMemberId } = useStore();
+  const stop = scopedDepartures(usePersisted(departuresStore).stops, new Set(deviceMemberId ? [deviceMemberId] : []))[0];
+  const [state, setState] = useState<'loading' | 'error' | { message: string } | LiveDeparture[]>(stop ? 'loading' : []);
 
   useEffect(() => {
     if (!stop) {
@@ -387,21 +391,29 @@ export function DeparturesAnswer({ speak }: { speak: (t: string) => void }) {
     fetchStopDepartures(stop, true)
       .then((list) => {
         if (!alive) return;
-        const filtered = filterDeparturesForStop(list, stop);
         const now = new Date();
-        const reachable = filtered.filter((d) => {
-          const st = evaluateWalkStatus(d, stop.walkMin, now).status;
-          return st === 'goNow' || st === 'ok';
-        });
-        const shown = (reachable.length ? reachable : filtered).slice(0, 3);
-        setState(shown);
+        const { rows, reachable } = departureBoard(list, stop, now);
+        const shown = reachable.slice(0, 3);
         if (shown.length === 0) {
-          speak(t('voice.noDeparturesFound', { stop: stop.label || stop.name }));
+          const cancelled = rows.find((r) => r.dep.cancelled);
+          const message = cancelled
+            ? `${cancelled.dep.line} · ${t('departures.cancelled')}`
+            : rows.length
+              ? t('departures.missed')
+              : t('voice.noDeparturesFound', { stop: stop.label || stop.name });
+          setState({ message });
+          speak(message);
         } else {
-          const lines = shown.map((d) => {
-            const { mins } = evaluateWalkStatus(d, stop.walkMin, now);
+          setState(shown.map((row) => row.dep));
+          const lines = shown.map(({ dep: d, leave }) => {
             const delayPart = d.delayMin > 0 ? t('voice.departureDelayPart', { n: d.delayMin }) : '';
-            return t('voice.departureItem', { line: d.line, dir: d.direction, n: Math.max(0, mins), delay: delayPart });
+            return t('voice.departureItem', {
+              line: d.line,
+              dir: d.direction,
+              time: atTime(new Date(d.when), now),
+              leave: atTime(leave, now),
+              delay: delayPart,
+            });
           });
           speak(t('voice.departuresSpeech', { stop: stop.label || stop.name, items: lines.join('. ') }));
         }
@@ -422,7 +434,9 @@ export function DeparturesAnswer({ speak }: { speak: (t: string) => void }) {
       ? t('common.loading')
       : state === 'error'
         ? t('departures.offlineHint')
-        : `${stop.label || stop.name} (🚶 ${stop.walkMin} min)`;
+        : !Array.isArray(state)
+          ? state.message
+          : `${stop.label || stop.name} · ${t('departures.walkFromHome', { n: stop.walkMin })}`;
 
   return (
     <div className="voice-answer events">
@@ -435,13 +449,14 @@ export function DeparturesAnswer({ speak }: { speak: (t: string) => void }) {
       {Array.isArray(state) && state.length > 0 && stop && (
         <ul className="voice-events">
           {state.map((d) => {
-            const { mins } = evaluateWalkStatus(d, stop.walkMin, new Date());
+            const now = new Date();
+            const { leave } = evaluateWalkStatus(d, stop.walkMin, now);
             return (
               <li key={`${d.tripId}:${d.plannedWhen}`}>
                 <span className="voice-event-time">{d.line}</span>
                 <span className="voice-event-title">{d.direction}</span>
                 <span className="voice-event-who">
-                  {Math.max(0, mins)} min{d.delayMin > 0 ? ` (+${d.delayMin}')` : ''}
+                  {t('departures.leaveAt', { time: atTime(leave, now) })} · {atTime(new Date(d.when), now)}
                 </span>
               </li>
             );
@@ -454,21 +469,27 @@ export function DeparturesAnswer({ speak }: { speak: (t: string) => void }) {
 
 /** "Wie lange brauche ich zur Arbeit?" */
 export function RouteAnswer({ query, speak }: { query: string; speak: (t: string) => void }) {
-  const storeState = departuresStore.get();
-  const routes = storeState.routes;
+  const { deviceMemberId } = useStore();
+  const storeState = usePersisted(departuresStore);
+  const routes = scopedDepartures(storeState.routes, new Set(deviceMemberId ? [deviceMemberId] : []));
   const q = query.trim().toLowerCase();
   const route =
     q && q !== '*'
-      ? (routes.find((r) => r.label.toLowerCase().includes(q) || r.to.name.toLowerCase().includes(q)) ?? routes[0])
+      ? (routes.find((r) => r.label.toLowerCase() === q) ??
+        routes.find((r) => r.label.toLowerCase().includes(q) || r.to.name.toLowerCase().includes(q)))
       : routes[0];
 
   const [state, setState] = useState<
-    'loading' | 'error' | { kind: 'transit'; list: LiveJourney[] } | { kind: 'road'; road: LiveRoadRoute }
+    | 'loading'
+    | 'error'
+    | { kind: 'transit'; list: LiveJourney[] }
+    | { kind: 'road'; road: LiveRoadRoute }
+    | { kind: 'empty'; message: string }
   >('loading');
 
   useEffect(() => {
     if (!route) {
-      speak(t('voice.noRouteConfigured'));
+      speak(q && q !== '*' ? t('voice.noRouteFound', { label: query }) : t('voice.noRouteConfigured'));
       return;
     }
     let alive = true;
@@ -484,7 +505,10 @@ export function RouteAnswer({ query, speak }: { query: string; speak: (t: string
               mode: t(`departures.modes.${route.mode}`),
               min: road.durationMin,
               delay: delayPart,
-            }),
+            }) +
+              ' ' +
+              roadEstimate(route.arriveBy, road.durationMin, new Date()) +
+              (road.hasLiveTraffic ? '' : ` · ${t('departures.trafficNone')}`),
           );
         })
         .catch(() => {
@@ -496,18 +520,27 @@ export function RouteAnswer({ query, speak }: { query: string; speak: (t: string
       void fetchTransitJourneys(route, false)
         .then((list) => {
           if (!alive) return;
-          const shown = list.slice(0, 2);
-          setState({ kind: 'transit', list: shown });
+          const now = new Date();
+          const { usable, target, rows } = journeyBoard(list, route, now);
+          const shown = usable.slice(0, 2);
           const first = shown[0];
           if (!first) {
-            speak(t('voice.noRouteFound', { label: route.label }));
+            const message =
+              rows.length && rows.every((j) => j.cancelled)
+                ? `${route.label} · ${t('departures.cancelled')}`
+                : target
+                  ? t('departures.noMatch', { time: atTime(target, now) })
+                  : t('voice.noRouteFound', { label: route.label });
+            setState({ kind: 'empty', message });
+            speak(message);
           } else {
+            setState({ kind: 'transit', list: shown });
             const delayPart = first.delayMin > 0 ? t('voice.departureDelayPart', { n: first.delayMin }) : '';
             speak(
               t('voice.routeSpeech', {
                 label: route.label,
                 min: first.durationMin,
-                dep: fmtTime(new Date(first.departure)),
+                dep: atTime(new Date(first.departure), now),
                 delay: delayPart,
               }),
             );
@@ -522,15 +555,19 @@ export function RouteAnswer({ query, speak }: { query: string; speak: (t: string
     return () => {
       alive = false;
     };
-  }, [route, speak, storeState.trafficProvider]);
+  }, [route, speak, storeState.trafficProvider, q, query]);
 
   const head = !route
-    ? t('voice.noRouteConfigured')
+    ? q && q !== '*'
+      ? t('voice.noRouteFound', { label: query })
+      : t('voice.noRouteConfigured')
     : state === 'loading'
       ? t('common.loading')
       : state === 'error'
         ? t('departures.offlineHint')
-        : `${route.icon} ${route.label}`;
+        : state.kind === 'empty'
+          ? state.message
+          : `${route.icon} ${route.label}`;
 
   return (
     <div className="voice-answer events">

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { departureFeed, type DepartureFeed } from './departureFeed';
 import { isRecord, persisted, usePersisted } from './persisted';
 import type { TrafficProvider } from './roadRouting';
 import { distanceToStop, parseApiDepartures, parseApiJourneys, parseTransitPlaces, transitRequest } from './transitous';
@@ -95,6 +96,7 @@ export interface PlaceSearchResult {
 }
 
 export interface LiveDeparture {
+  realtime?: boolean;
   tripId: string;
   line: string;
   product: TransitProduct;
@@ -111,6 +113,7 @@ export interface LiveDeparture {
 }
 
 export interface JourneyLeg {
+  realtime?: boolean;
   walking: boolean;
   line?: string;
   product?: TransitProduct;
@@ -249,12 +252,48 @@ export function minutesUntilDeparture(whenIso: string, now = new Date()): number
   return Math.round((ts - now.getTime()) / 60_000);
 }
 
-export function evaluateWalkStatus(dep: LiveDeparture, walkMin: number, now = new Date()): { mins: number; status: WalkStatus } {
+export function evaluateWalkStatus(dep: LiveDeparture, walkMin: number, now = new Date()) {
   const mins = minutesUntilDeparture(dep.when, now);
-  if (dep.cancelled) return { mins, status: 'cancelled' };
-  if (mins < walkMin) return { mins, status: 'missed' };
-  if (mins <= walkMin + 3) return { mins, status: 'goNow' };
-  return { mins, status: 'ok' };
+  const leave = new Date(Date.parse(dep.when) - walkMin * 60_000);
+  const remaining = Math.floor((leave.getTime() - now.getTime()) / 60_000);
+  const status: WalkStatus = dep.cancelled
+    ? 'cancelled'
+    : !Number.isFinite(remaining) || remaining < 0
+      ? 'missed'
+      : remaining <= 3
+        ? 'goNow'
+        : 'ok';
+  return { mins, status, leave, remaining };
+}
+
+export function scopedDepartures<T extends { memberIds: string[] }>(items: T[], selected: ReadonlySet<string>) {
+  if (!selected.size) return items;
+  return [...items.filter((item) => item.memberIds.some((id) => selected.has(id))), ...items.filter((item) => !item.memberIds.length)];
+}
+
+export function departureBoard(list: LiveDeparture[], stop: DepartureStop, now: Date) {
+  const rows = filterDeparturesForStop(list, stop)
+    .filter((dep) => Date.parse(dep.when) >= now.getTime())
+    .map((dep) => ({ dep, ...evaluateWalkStatus(dep, stop.walkMin, now) }));
+  const reachable = rows.filter((row) => row.status === 'ok' || row.status === 'goNow');
+  return { rows, reachable, first: reachable[0] };
+}
+
+/** A recurring time refers to its next local occurrence, including across midnight. */
+export function arrivalTarget(arriveBy: string | undefined, now: Date) {
+  if (!arriveBy || !TIME_RE.test(arriveBy)) return;
+  const [hours, minutes] = arriveBy.split(':').map(Number);
+  const target = new Date(now);
+  target.setHours(hours, minutes, 0, 0);
+  if (target < now) target.setDate(target.getDate() + 1);
+  return target;
+}
+
+export function journeyBoard(list: LiveJourney[], route: SavedRoute, now: Date) {
+  const target = arrivalTarget(route.arriveBy, now);
+  const rows = list.filter((item) => Date.parse(item.departure) >= now.getTime());
+  const usable = rows.filter((item) => !item.cancelled && (!target || Date.parse(item.arrival) <= target.getTime()));
+  return { target, rows, usable, first: usable[0] };
 }
 
 export function filterDeparturesForStop(departures: LiveDeparture[], stop: DepartureStop): LiveDeparture[] {
@@ -318,10 +357,10 @@ export async function searchTransitStops(query: string, signal?: AbortSignal): P
   return parseTransitPlaces(data).filter(isTransitStop).slice(0, 8).map(stopResult);
 }
 
-export async function searchTransitPlaces(query: string): Promise<PlaceSearchResult[]> {
+export async function searchTransitPlaces(query: string, signal?: AbortSignal): Promise<PlaceSearchResult[]> {
   const q = query.trim();
   if (q.length < 2) return [];
-  const data = await transitRequest('v1/geocode', { text: q });
+  const data = await transitRequest('v1/geocode', { text: q }, signal);
   return parseTransitPlaces(data).slice(0, 8);
 }
 
@@ -335,8 +374,8 @@ export async function nearbyTransitStops(lat: number, lon: number, signal?: Abor
     .slice(0, 6);
 }
 
-const depCache = new Map<string, { fetchedAt: number; data: LiveDeparture[] }>();
-const journeyCache = new Map<string, { fetchedAt: number; data: LiveJourney[] }>();
+const depCache = new Map<string, DepartureFeed<LiveDeparture[]>>();
+const journeyCache = new Map<string, DepartureFeed<LiveJourney[]>>();
 const stopIdCache = new Map<string, string>();
 const CACHE_TTL_MS = 45_000;
 const JOURNEY_CACHE_TTL_MS = 90_000;
@@ -359,32 +398,53 @@ async function resolveStopId(stop: Pick<DepartureStop, 'id' | 'name'>): Promise<
   return resolved;
 }
 
-export async function fetchStopDepartures(stop: Pick<DepartureStop, 'id' | 'name'>, force = false): Promise<LiveDeparture[]> {
-  const cached = depCache.get(stop.id);
-  if (!force && cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) return cached.data;
-  const stopId = await resolveStopId(stop);
-  const json = await transitRequest('v6/stoptimes', { stopId, n: '24' });
-  const end = Date.now() + 90 * 60_000;
-  const parsed = parseApiDepartures(json).filter((departure) => Date.parse(departure.when) <= end);
-  depCache.set(stop.id, { fetchedAt: Date.now(), data: parsed });
-  return parsed;
+export function stopFeed(stop: Pick<DepartureStop, 'id' | 'name'>) {
+  const key = JSON.stringify([stop.id, stop.name]);
+  const cached = depCache.get(key);
+  if (cached) return cached;
+  const feed = departureFeed(
+    async () => {
+      const stopId = await resolveStopId(stop);
+      const json = await transitRequest('v6/stoptimes', { stopId, n: '24' });
+      const end = Date.now() + 90 * 60_000;
+      const parsed = parseApiDepartures(json).filter((departure) => Date.parse(departure.when) <= end);
+      return parsed;
+    },
+    CACHE_TTL_MS,
+    60_000,
+  );
+  depCache.set(key, feed);
+  return feed;
+}
+
+export function fetchStopDepartures(stop: Pick<DepartureStop, 'id' | 'name'>, force = false) {
+  return stopFeed(stop).fetchData(force);
 }
 
 function transitEndpoint(place: RoutePlace): string {
   return place.id && !/^\d+$/.test(place.id) ? place.id : String(place.lat) + ',' + String(place.lon);
 }
 
-export async function fetchTransitJourneys(route: SavedRoute, force = false): Promise<LiveJourney[]> {
+export function journeyFeed(route: SavedRoute) {
   const fromPlace = transitEndpoint(route.from);
   const toPlace = transitEndpoint(route.to);
   const cacheKey = fromPlace + '->' + toPlace;
   const cached = journeyCache.get(cacheKey);
-  if (!force && cached && Date.now() - cached.fetchedAt < JOURNEY_CACHE_TTL_MS) return cached.data;
+  if (cached) return cached;
+  const feed = departureFeed(
+    async () => {
+      const json = await transitRequest('v6/plan', { fromPlace, toPlace, numItineraries: '3' });
+      return parseApiJourneys(json);
+    },
+    JOURNEY_CACHE_TTL_MS,
+    300_000,
+  );
+  journeyCache.set(cacheKey, feed);
+  return feed;
+}
 
-  const json = await transitRequest('v6/plan', { fromPlace, toPlace, numItineraries: '3' });
-  const parsed = parseApiJourneys(json);
-  journeyCache.set(cacheKey, { fetchedAt: Date.now(), data: parsed });
-  return parsed;
+export function fetchTransitJourneys(route: SavedRoute, force = false) {
+  return journeyFeed(route).fetchData(force);
 }
 
 /* ---------------------------------------------------------------- React hooks */
@@ -418,13 +478,13 @@ export function useDeparturesStore() {
     });
   }, []);
 
-  const upsertRoute = useCallback((route: SavedRoute) => {
+  const upsertRoute = useCallback((route: SavedRoute, rememberStart = false) => {
     departuresStore.set((cur) => {
       const clean = sanitizeRoute(route);
       if (!clean) return cur;
       const idx = cur.routes.findIndex((r) => r.id === clean.id);
       const routes = idx >= 0 ? cur.routes.map((r, i) => (i === idx ? clean : r)) : [...cur.routes, clean];
-      return { ...cur, routes, home: cur.home ?? clean.from };
+      return { ...cur, routes, home: rememberStart ? clean.from : cur.home };
     });
   }, []);
 
@@ -453,93 +513,4 @@ export function useDeparturesStore() {
     setHome,
     setTrafficProvider,
   };
-}
-
-/** Live-polling hook for one or more stops (auto-refreshes every 60s while tab is visible). */
-export function useLiveDepartures(stops: DepartureStop[]) {
-  const [byStop, setByStop] = useState<Record<string, LiveDeparture[]>>({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const stopKey = JSON.stringify(stops.map(({ id, name }) => [id, name]));
-
-  const refresh = useCallback(
-    async (force = false) => {
-      if (stops.length === 0) return;
-      setLoading(true);
-      try {
-        const results = await Promise.allSettled(stops.map(async (s) => [s.id, await fetchStopDepartures(s, force)] as const));
-        const entries = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
-        if (entries.length) {
-          setByStop((previous) => ({ ...previous, ...Object.fromEntries(entries) }));
-          setUpdatedAt(new Date());
-        }
-        setError(entries.length === stops.length ? null : 'network');
-      } catch {
-        setError('network');
-      } finally {
-        setLoading(false);
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stopKey],
-  );
-
-  useEffect(() => {
-    const initial = window.setTimeout(() => {
-      void refresh(false);
-    }, 0);
-    const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh(true);
-    }, 60_000);
-    return () => {
-      window.clearTimeout(initial);
-      window.clearInterval(id);
-    };
-  }, [refresh]);
-
-  return { byStop, loading, error, updatedAt, refresh };
-}
-
-/** Live-polling hook for saved transit routes (auto-refreshes every 5 min while visible). */
-export function useLiveJourneys(routes: SavedRoute[]) {
-  const [byRoute, setByRoute] = useState<Record<string, LiveJourney[]>>({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const routeKey = JSON.stringify(routes.map((r) => [r.id, transitEndpoint(r.from), transitEndpoint(r.to)]));
-
-  const refresh = useCallback(
-    async (force = false) => {
-      if (routes.length === 0) return;
-      setLoading(true);
-      try {
-        const entries = await Promise.all(routes.map(async (r) => [r.id, await fetchTransitJourneys(r, force)] as const));
-        setByRoute(Object.fromEntries(entries));
-        setError(null);
-        setUpdatedAt(new Date());
-      } catch {
-        setError('network');
-      } finally {
-        setLoading(false);
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [routeKey],
-  );
-
-  useEffect(() => {
-    const initial = window.setTimeout(() => {
-      void refresh(false);
-    }, 0);
-    const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void refresh(true);
-    }, 300_000);
-    return () => {
-      window.clearTimeout(initial);
-      window.clearInterval(id);
-    };
-  }, [refresh]);
-
-  return { byRoute, loading, error, updatedAt, refresh };
 }

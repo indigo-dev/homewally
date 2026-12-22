@@ -57,7 +57,7 @@ export async function transitRequest(path: string, params: Record<string, string
     if (res.status < 200 || res.status >= 300) throw new Error(`Transitous HTTP ${res.status}`);
     return res.data;
   }
-  const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+  const res = await fetch(url, { signal: signal ?? AbortSignal.timeout(12000), headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`Transitous HTTP ${res.status}`);
   return res.json();
 }
@@ -104,6 +104,9 @@ export function parseApiDepartures(raw: unknown): LiveDeparture[] {
           product: product(row.mode) ?? 'bus',
           direction,
           when,
+          realtime:
+            !!timestamp(place.departure) &&
+            (row.realTime === true || place.realTime === true || Date.parse(when) !== Date.parse(plannedWhen)),
           plannedWhen,
           delayMin: minutesBetween(when, plannedWhen),
           platform: text(place.track) ?? text(place.scheduledTrack),
@@ -134,6 +137,8 @@ function parseLeg(raw: unknown): JourneyLeg | undefined {
   }
   return {
     walking: raw.mode === 'WALK',
+    realtime:
+      raw.realTime === true || Date.parse(departure) !== Date.parse(plannedDeparture) || Date.parse(arrival) !== Date.parse(plannedArrival),
     line: text(raw.displayName) ?? text(raw.routeShortName),
     product: product(raw.mode),
     direction: text(raw.headsign),

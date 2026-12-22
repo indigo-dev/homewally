@@ -1,261 +1,176 @@
+import { type ReactNode } from 'react';
+import { atTime, departureTime, feedNotice, journeyTime, leaveIn, requestBoard, roadEstimate } from '../../departures/presentation';
 import { t } from '../../i18n';
 import { useMinute } from '../../lib/clock';
-import { fmtTime } from '../../lib/dates';
+import { useDepartureFeed } from '../../lib/departureFeed';
 import {
-  PRODUCT_META,
-  evaluateWalkStatus,
-  filterDeparturesForStop,
+  departureBoard,
+  journeyBoard,
+  journeyFeed,
+  scopedDepartures,
+  stopFeed,
   useDeparturesStore,
-  useLiveDepartures,
-  useLiveJourneys,
   type DepartureStop,
   type LiveDeparture,
-  type LiveJourney,
-  type SavedRoute,
 } from '../../lib/departures';
-import { formatDistanceKm, useLiveRoadRoutes, useTrafficSecrets, type LiveRoadRoute } from '../../lib/roadRouting';
-import { Empty, Head, useDash, type WidgetProps } from './shared';
+import { roadFeed, useTrafficSecrets } from '../../lib/roadRouting';
+import { useStore } from '../../store';
+import { Empty, Head, stop, useDash, type WidgetProps } from './shared';
 
 export function DeparturesWidget({ size }: WidgetProps) {
-  const { preview, openModule } = useDash();
-  if (preview) {
-    return (
-      <DeparturesView
-        size={size}
-        stop={preview.departures.stop}
-        departures={preview.departures.list}
-        now={preview.now}
-        onOpen={() => openModule('departures')}
-      />
-    );
-  }
-  return <DeparturesLive size={size} />;
-}
-
-function DeparturesLive({ size }: { size: WidgetProps['size'] }) {
-  const { openModule } = useDash();
-  const { stops, routes, trafficProvider } = useDeparturesStore();
-  const { secrets } = useTrafficSecrets();
-  const primaryStop = stops[0];
-  const primaryRoute = routes[0];
-  const needRoute = Boolean(primaryRoute && (!primaryStop || size === 'l'));
-  const { byStop } = useLiveDepartures(primaryStop ? [primaryStop] : []);
-  const { byRoute: transitByRoute } = useLiveJourneys(needRoute && primaryRoute?.mode === 'transit' ? [primaryRoute] : []);
-  const { byRoute: roadByRoute } = useLiveRoadRoutes(
-    needRoute && primaryRoute && primaryRoute.mode !== 'transit' ? [primaryRoute] : [],
-    trafficProvider,
-    secrets,
-  );
-  const now = useMinute();
-  const list = primaryStop ? filterDeparturesForStop(byStop[primaryStop.id] ?? [], primaryStop) : [];
-  const routeJourneys = primaryRoute ? (transitByRoute[primaryRoute.id] ?? []) : [];
-  const roadRoute = primaryRoute ? roadByRoute[primaryRoute.id] : undefined;
-
-  return (
-    <DeparturesView
-      size={size}
-      stop={primaryStop}
-      departures={list}
-      route={primaryRoute}
-      journeys={routeJourneys}
-      road={roadRoute}
-      now={now}
-      onOpen={() => openModule('departures')}
-    />
-  );
-}
-
-function DeparturesView({
-  size,
-  stop,
-  departures,
-  route,
-  journeys = [],
-  road,
-  now,
-  onOpen,
-}: {
-  size: WidgetProps['size'];
-  stop?: DepartureStop;
-  departures: LiveDeparture[];
-  route?: SavedRoute;
-  journeys?: LiveJourney[];
-  road?: LiveRoadRoute;
-  now: Date;
-  onOpen: () => void;
-}) {
-  // Route-only fallback if no stops are configured yet
-  if (!stop && route) {
-    if (route.mode !== 'transit') {
-      if (!road) {
-        return (
-          <div className="w-dep">
-            <Head icon={route.icon} iconName="departures" title={route.label} />
-            <Empty>{t('departures.noJourneys')}</Empty>
-          </div>
-        );
-      }
-      const modeIcon = route.mode === 'car' ? '🚗' : '🚲';
-      if (size === 's') {
-        return (
-          <div className="w-dep">
-            <Head icon={route.icon} iconName="departures" title={route.label} />
-            <div className="w-dep-s">
-              <span className="w-dep-cd">{road.durationMin} min</span>
-              <span className="muted small">
-                {modeIcon} {formatDistanceKm(road.distanceM)}
-                {road.delayMin > 0 ? ` · +${road.delayMin}'` : ''}
-              </span>
-            </div>
-          </div>
-        );
-      }
-      return (
-        <div className="w-dep">
-          <Head icon={route.icon} iconName="departures" title={route.label} meta={formatDistanceKm(road.distanceM)} />
-          <div className="w-dep-list">
-            <div className="w-dep-row goNow">
-              <span className="w-dep-line" style={{ background: 'var(--accent)' }}>
-                {modeIcon}
-              </span>
-              <span className="w-dep-dir">{route.to.name}</span>
-              <span className="w-dep-min">
-                {road.durationMin}m{road.delayMin > 0 ? ` +${road.delayMin}` : ''}
-              </span>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    const first = journeys[0];
-    if (!first) {
-      return (
-        <div className="w-dep">
-          <Head icon={route.icon} iconName="departures" title={route.label} />
-          <Empty>{t('departures.noJourneys')}</Empty>
-        </div>
-      );
-    }
-    if (size === 's') {
-      return (
-        <div className="w-dep">
-          <Head icon={route.icon} iconName="departures" title={route.label} />
-          <div className="w-dep-s">
-            <span className="w-dep-cd">{first.durationMin} min</span>
-            <span className="muted small">
-              {fmtTime(new Date(first.departure))} → {fmtTime(new Date(first.arrival))}
-            </span>
-          </div>
-        </div>
-      );
-    }
-    return (
-      <div className="w-dep">
-        <Head icon={route.icon} iconName="departures" title={route.label} meta={`${first.durationMin} min`} />
-        <div className="w-dep-list">
-          {journeys.slice(0, size === 'm' ? 2 : 4).map((j) => {
-            const firstTransit = j.legs.find((l) => !l.walking);
-            const color = firstTransit?.product ? PRODUCT_META[firstTransit.product].color : 'var(--accent)';
-            return (
-              <div key={j.id} className="w-dep-row">
-                <span className="w-dep-line" style={{ background: color }}>
-                  {firstTransit?.line ?? '🚶'}
-                </span>
-                <span className="w-dep-dir">
-                  {fmtTime(new Date(j.departure))} → {fmtTime(new Date(j.arrival))}
-                </span>
-                <span className="w-dep-min">
-                  {j.durationMin}m{j.delayMin > 0 ? ` +${j.delayMin}` : ''}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  if (!stop) {
-    return (
-      <div className="w-dep">
-        <Head icon="🚆" iconName="departures" title={t('nav.departures')} />
-        <Empty action={t('departures.addStopBtn')} onAction={onOpen}>
-          {t('departures.widgetEmpty')}
-        </Empty>
-      </div>
-    );
-  }
-
-  // Prefer reachable departures first
-  const enriched = departures.map((d) => ({ dep: d, ...evaluateWalkStatus(d, stop.walkMin, now) }));
-  const reachable = enriched.filter((x) => x.status === 'goNow' || x.status === 'ok');
-  const shown = reachable.length > 0 ? reachable : enriched;
-
-  if (shown.length === 0) {
-    return (
-      <div className="w-dep">
-        <Head icon="🚆" iconName="departures" title={stop.label || stop.name} />
-        <Empty>{t('departures.noDepartures')}</Empty>
-      </div>
-    );
-  }
-
-  if (size === 's') {
-    const first = shown[0];
-    const meta = PRODUCT_META[first.dep.product];
-    return (
-      <div className="w-dep">
-        <Head icon="🚆" iconName="departures" title={stop.label || stop.name} />
-        <div className="w-dep-s">
-          <span className="w-dep-line" style={{ background: meta.color }}>
-            {first.dep.line}
-          </span>
-          <span className="w-dep-cd">{first.status === 'goNow' ? `🏃 ${first.mins}m` : `${first.mins} min`}</span>
-          <span className="muted small" style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {first.dep.direction}
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  const routeDuration = route ? (route.mode === 'transit' ? journeys[0]?.durationMin : road?.durationMin) : undefined;
-  const routeDelay = route ? (route.mode === 'transit' ? (journeys[0]?.delayMin ?? 0) : (road?.delayMin ?? 0)) : 0;
-  const routeSummary = size === 'l' && route && routeDuration ? { route, durationMin: routeDuration, delayMin: routeDelay } : null;
-  const limit = size === 'm' ? 2 : routeSummary ? 4 : 5;
-
+  const { preview } = useDash();
+  if (!preview) return <LiveWidget size={size} />;
+  const { stop: station, list } = preview.departures;
   return (
     <div className="w-dep">
-      <Head icon="🚆" iconName="departures" title={stop.label || stop.name} meta={`🚶 ${stop.walkMin}m`} />
-      <div className="w-dep-list">
-        {shown.slice(0, limit).map(({ dep, mins, status }) => {
-          const meta = PRODUCT_META[dep.product];
-          return (
-            <div key={`${dep.tripId}:${dep.plannedWhen}`} className={`w-dep-row ${status}`}>
-              <span className="w-dep-line" style={{ background: meta.color }}>
-                {dep.line}
-              </span>
-              <span className="w-dep-dir">{dep.direction}</span>
-              <span className="w-dep-min">
-                {status === 'goNow' ? `🏃 ${mins}m` : `${mins}m`}
-                {dep.delayMin > 0 ? ` +${dep.delayMin}` : ''}
-              </span>
-            </div>
-          );
-        })}
-        {routeSummary && (
-          <div className="w-dep-row goNow">
-            <span className="w-dep-line" style={{ background: 'var(--accent)' }}>
-              {routeSummary.route.icon}
-            </span>
-            <span className="w-dep-dir">{routeSummary.route.label}</span>
-            <span className="w-dep-min">
-              {routeSummary.durationMin}m{routeSummary.delayMin > 0 ? ` +${routeSummary.delayMin}` : ''}
-            </span>
-          </div>
-        )}
+      <Head title={station.label || station.name} />
+      <div className={size === 's' ? 'w-dep-s' : 'w-dep-list'}>
+        <StopSummary station={station} list={list} now={preview.now} size={size} />
       </div>
+    </div>
+  );
+}
+
+function BoardButton({ id, children }: { id: string; children: ReactNode }) {
+  const { openModule } = useDash();
+  return (
+    <button
+      type="button"
+      className="w-dep-row"
+      onClick={(e) => {
+        stop(e);
+        requestBoard(id);
+        openModule('departures');
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function StopSummary({
+  station,
+  list,
+  now,
+  size,
+}: {
+  station: DepartureStop;
+  list: LiveDeparture[];
+  now: Date;
+  size: WidgetProps['size'];
+}) {
+  const { first, rows, reachable } = departureBoard(list, station, now);
+  const cancelled = rows.find((row) => row.status === 'cancelled')?.dep;
+  const alternative = reachable[1];
+  const warning = cancelled && (
+    <span className="w-dep-warning">
+      {cancelled.line} · {atTime(new Date(cancelled.when), now)} · {t('departures.cancelled')}
+    </span>
+  );
+  return (
+    <BoardButton id={`stop:${station.id}`}>
+      {!first ? (
+        warning || (rows.length ? t('departures.missed') : t('departures.noDepartures'))
+      ) : (
+        <>
+          <b>
+            {first.dep.line} · {first.dep.direction}
+          </b>
+          <strong className="w-dep-cd">
+            {size === 's' ? t('departures.leaveAt', { time: atTime(first.leave, now) }) : leaveIn(first.remaining)}
+          </strong>
+          <span>
+            {size === 's' ? (
+              <span className="w-dep-detail">{leaveIn(first.remaining)} · </span>
+            ) : (
+              `${t('departures.leaveAt', { time: atTime(first.leave, now) })} · `
+            )}
+            {size === 's' ? t('departures.departsAt', { time: atTime(new Date(first.dep.when), now) }) : departureTime(first.dep, now)}
+          </span>
+          {size !== 's' && warning}
+          {alternative && (size === 'l' || (size === 'm' && !warning)) && (
+            <span>
+              {alternative.dep.line} · {alternative.dep.direction} · {t('departures.leaveAt', { time: atTime(alternative.leave, now) })}
+            </span>
+          )}
+        </>
+      )}
+    </BoardButton>
+  );
+}
+
+function LiveWidget({ size }: WidgetProps) {
+  const { openModule } = useDash();
+  const { deviceMemberId } = useStore();
+  const { stops, routes, trafficProvider } = useDeparturesStore();
+  const { secrets } = useTrafficSecrets();
+  const selected = new Set(deviceMemberId ? [deviceMemberId] : []);
+  const station = scopedDepartures(stops, selected)[0];
+  const route = !station || size === 'l' ? scopedDepartures(routes, selected)[0] : undefined;
+  useMinute();
+  const now = new Date();
+  const departures = useDepartureFeed(station ? stopFeed(station) : undefined, now);
+  const transit = useDepartureFeed(route?.mode === 'transit' ? journeyFeed(route) : undefined, now);
+  const road = useDepartureFeed(route && route.mode !== 'transit' ? roadFeed(route, trafficProvider, secrets) : undefined, now);
+  const board = route && journeyBoard(transit.data ?? [], route, now);
+  const routeNotice = feedNotice(route?.mode === 'transit' ? transit : road);
+  const cancelled = board?.rows.find((j) => j.cancelled);
+  return (
+    <div className="w-dep">
+      <Head title={station?.label || station?.name || route?.label || t('nav.departures')} />
+      {!station && !route ? (
+        <Empty action={t('common.add')} onAction={() => openModule('departures')}>
+          {t(deviceMemberId ? 'departures.noneForMember' : 'departures.overviewEmptyTitle')}
+        </Empty>
+      ) : (
+        <div className={size === 's' ? 'w-dep-s' : 'w-dep-list'}>
+          {station &&
+            (departures.data ? (
+              <StopSummary station={station} list={departures.data} now={now} size={size} />
+            ) : (
+              <BoardButton id={`stop:${station.id}`}>{feedNotice(departures)}</BoardButton>
+            ))}
+          {route && board && (
+            <BoardButton id={`route:${route.id}`}>
+              {station && <b>{route.label}</b>}
+              {routeNotice ??
+                (road.data ? (
+                  <>
+                    <strong className="w-dep-cd">{t('departures.walkShort', { n: road.data.durationMin })}</strong>
+                    <span>{roadEstimate(route.arriveBy, road.data.durationMin, now)}</span>
+                    <span>
+                      {road.data.hasLiveTraffic
+                        ? road.data.delayMin
+                          ? t('departures.trafficDelay', { n: road.data.delayMin })
+                          : t('departures.trafficFree')
+                        : t('departures.trafficNone')}
+                    </span>
+                  </>
+                ) : board.first ? (
+                  <>
+                    <strong className="w-dep-cd">{journeyTime(board.first, now)}</strong>
+                    <span>
+                      {t('departures.walkShort', { n: board.first.durationMin })} ·{' '}
+                      {board.first.legs
+                        .map((l) => l.line)
+                        .filter(Boolean)
+                        .join(' › ') || route.to.name}
+                    </span>
+                    {board.target && <span>{t('departures.onTarget', { time: atTime(board.target, now) })}</span>}
+                  </>
+                ) : cancelled ? (
+                  <span className="w-dep-warning">
+                    {journeyTime(cancelled, now)} · {t('departures.cancelled')}
+                  </span>
+                ) : board.target ? (
+                  t('departures.noMatch', { time: atTime(board.target, now) })
+                ) : (
+                  t('departures.noJourneys')
+                ))}
+            </BoardButton>
+          )}
+        </div>
+      )}
     </div>
   );
 }

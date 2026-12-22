@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Avatar } from '../components/Avatar';
+import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { locale, t } from '../i18n';
@@ -18,6 +18,7 @@ import { useStore } from '../store';
 
 export function StopEditor({
   initial,
+  defaultMember,
   isNew,
   configuredStops,
   onSave,
@@ -25,6 +26,7 @@ export function StopEditor({
   onClose,
 }: {
   initial?: DepartureStop;
+  defaultMember: string | null;
   isNew: boolean;
   configuredStops: readonly DepartureStop[];
   onSave: (stop: DepartureStop) => void;
@@ -48,7 +50,7 @@ export function StopEditor({
   const [products, setProducts] = useState<TransitProduct[]>(initial?.products ?? ['suburban', 'subway', 'tram', 'bus', 'regional']);
   const [directionFilter, setDirectionFilter] = useState(initial?.directionFilter ?? '');
   const [lineFilter, setLineFilter] = useState(initial?.lineFilter ?? '');
-  const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? []);
+  const [memberIds, setMemberIds] = useState<string[]>(initial?.memberIds ?? (defaultMember ? [defaultMember] : []));
   const [askDelete, setAskDelete] = useState(false);
 
   useEffect(() => {
@@ -76,7 +78,10 @@ export function StopEditor({
 
   useEffect(() => () => nearbyRequest.current?.abort(), []);
 
-  const findNearby = async () => {
+  const weatherPlace = weatherSettings.get().places[0];
+  const [offerWeather, setOfferWeather] = useState(false);
+  const findNearby = async (place?: { lat: number; lon: number }) => {
+    setOfferWeather(false);
     nearbyRequest.current?.abort();
     const request = new AbortController();
     nearbyRequest.current = request;
@@ -87,18 +92,14 @@ export function StopEditor({
     setCanOpenGeoSettings(false);
     let coords: { lat: number; lon: number };
     try {
-      coords = await locate();
+      coords = place ?? (await locate());
     } catch (e) {
       if (request.signal.aborted) return;
-      const home = weatherSettings.get().places[0];
-      if (home) {
-        coords = { lat: home.lat, lon: home.lon };
-      } else {
-        setSearching(false);
-        setSearchErr(e instanceof Error ? e.message : t('departures.geoDenied'));
-        setCanOpenGeoSettings(e instanceof LocateError && e.canOpenSettings);
-        return;
-      }
+      setOfferWeather(true);
+      setSearching(false);
+      setSearchErr(e instanceof Error ? e.message : t('departures.geoDenied'));
+      setCanOpenGeoSettings(e instanceof LocateError && e.canOpenSettings);
+      return;
     }
     if (request.signal.aborted) return;
     try {
@@ -169,7 +170,7 @@ export function StopEditor({
                 placeholder={t('departures.searchPlaceholder')}
                 autoFocus={isNew}
               />
-              <button type="button" className="btn" onClick={findNearby} disabled={searching}>
+              <button type="button" className="btn" onClick={() => findNearby()} disabled={searching}>
                 📍 {t('departures.nearbyBtn')}
               </button>
             </div>
@@ -177,6 +178,11 @@ export function StopEditor({
             {searchErr && (
               <div className="dep-err-row">
                 <small className="dep-err">{searchErr}</small>
+                {offerWeather && weatherPlace && (
+                  <button type="button" className="btn" onClick={() => findNearby(weatherPlace)}>
+                    {t('departures.useWeather', { name: weatherPlace.name })}
+                  </button>
+                )}
                 {canOpenGeoSettings && (
                   <button type="button" className="btn small" onClick={() => openAndroidSettings('app')}>
                     {t('weather.locate.openAppSettings')}
@@ -278,31 +284,16 @@ export function StopEditor({
             </label>
           </div>
 
-          {/* Person assignment via Avatar Pills only */}
           {members.length > 0 && (
             <div className="event-field">
               <span>{t('departures.membersLabel')}</span>
-              <div className="dep-pill-row">
-                {members.map((m) => {
-                  const on = memberIds.includes(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className={`chip ${on ? 'on' : 'off'}`}
-                      style={{
-                        borderColor: on ? m.color : undefined,
-                        background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
-                      }}
-                      aria-pressed={on}
-                      onClick={() => toggleMember(m.id)}
-                    >
-                      <Avatar member={m} size={24} ring={false} />
-                      {m.name}
-                    </button>
-                  );
-                })}
-              </div>
+              <PersonPicker
+                mode="multi"
+                members={members}
+                label={t('departures.membersLabel')}
+                selectedIds={memberIds}
+                onToggle={(m) => toggleMember(m.id)}
+              />
             </div>
           )}
         </div>

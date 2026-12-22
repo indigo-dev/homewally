@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   computeLeaveBy,
   defaultDeparturesState,
+  departureBoard,
+  journeyBoard,
+  scopedDepartures,
   departuresStore,
   evaluateWalkStatus,
   filterDeparturesForStop,
@@ -16,6 +19,7 @@ import {
   type SavedRoute,
 } from './departures';
 import { parseApiDepartures, parseApiJourneys, parseTransitPlaces } from './transitous';
+import { departureFeed } from './departureFeed';
 import { isEmpty, parseCommand } from '../voice/command';
 
 beforeEach(() => {
@@ -116,8 +120,8 @@ describe('departures parsing, walk-time check & filtering', () => {
       ],
     };
     expect(parseApiDepartures(raw)).toMatchObject([
-      { line: '12', cancelled: true, direction: 'Campus' },
-      { line: 'S1', delayMin: 5, platform: '3', product: 'suburban' },
+      { line: '12', cancelled: true, direction: 'Campus', realtime: false },
+      { line: 'S1', delayMin: 5, platform: '3', product: 'suburban', realtime: true },
     ]);
     expect(() => parseApiDepartures({ stopTimes: null })).toThrow();
   });
@@ -140,6 +144,53 @@ describe('departures parsing, walk-time check & filtering', () => {
     expect(evaluateWalkStatus(make(8), 5, now).status).toBe('goNow');
     expect(evaluateWalkStatus(make(12), 5, now).status).toBe('ok');
     expect(evaluateWalkStatus(make(12, true), 5, now).status).toBe('cancelled');
+    const stop: DepartureStop = { id: 's', name: 'Markt', products: ['suburban'], memberIds: [], walkMin: 6 };
+    const rows = [make(-1), make(5.99), make(7, true), make(11)];
+    expect(departureBoard(rows, stop, now).first).toMatchObject({ remaining: 5, dep: { tripId: 't-11' } });
+    expect(departureBoard(rows.slice(0, 3), stop, now).first).toBeUndefined();
+    expect(departureBoard(rows, stop, new Date(now.getTime() + 300001)).first).toBeUndefined();
+  });
+
+  it('chooses a real journey across midnight without substituting a cancelled or late trip', () => {
+    const now = new Date(2026, 11, 22, 23, 50);
+    const time = (min: number) => new Date(now.getTime() + min * 60000).toISOString();
+    const trip = (start: number, end: number, cancelled = false) => ({
+      legs: [{ mode: 'BUS', from: {}, to: {}, startTime: time(start), endTime: time(end), cancelled }],
+    });
+    const journeys = parseApiJourneys({ itineraries: [trip(-1, 8), trip(2, 12, true), trip(3, 21), trip(6, 20)] });
+    const route: SavedRoute = {
+      id: 'r',
+      label: 'School',
+      icon: '',
+      mode: 'transit',
+      memberIds: [],
+      from: { name: 'A', lat: 1, lon: 2 },
+      to: { name: 'B', lat: 3, lon: 4 },
+      arriveBy: '00:10',
+    };
+    expect(journeyBoard(journeys, route, now).first?.departure).toBe(time(6));
+    expect(journeyBoard(journeys.slice(0, 3), route, now).first).toBeUndefined();
+    expect(journeyBoard(journeys, { ...route, arriveBy: undefined }, now).first?.departure).toBe(time(3));
+  });
+
+  it('shares in-flight loads and retains the last successful timestamp through a failure until recovery', async () => {
+    const load = vi.fn().mockResolvedValueOnce(['15']).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
+    const feed = departureFeed(load, 45000);
+    await Promise.all([feed.refresh(), feed.refresh()]);
+    expect(load).toHaveBeenCalledTimes(1);
+    const updated = feed.snapshot().updated;
+    await feed.refresh();
+    expect(feed.snapshot()).toMatchObject({ failed: true, updated });
+    await feed.refresh(false);
+    expect(feed.snapshot().data).toEqual([]);
+    expect(feed.snapshot().failed).toBeFalsy();
+  });
+
+  it('prefers assigned entries over household entries and never substitutes someone else’s stop', () => {
+    const items = [{ memberIds: [] }, { memberIds: ['a'] }, { memberIds: ['b', 'c'] }];
+    expect(scopedDepartures(items, new Set(['b']))).toEqual([items[2], items[0]]);
+    expect(scopedDepartures(items.slice(1), new Set(['d']))).toEqual([]);
+    expect(scopedDepartures(items, new Set())).toEqual(items);
   });
 
   it('filters departures by product, line, and direction and prunes deleted members from stops and routes', () => {

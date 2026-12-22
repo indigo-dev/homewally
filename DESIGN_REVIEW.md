@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 22 · Abfahrten** · Zuletzt [21 · Studium nachgeprüft](#nachprüfung-studium) · Lokal auf `main` · Basis `5b72753` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 23 · Spiele** · Zuletzt [22 · Abfahrten nachgeprüft](#nachprüfung-abfahrten) · Lokal auf `main` · Basis `bc55108` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 22 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 6 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 23 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 5 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -60,7 +60,8 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 - [x] **19 · Schule.** Variante A und SCH1–SCH7 einschließlich Widgets und „Fächer & Noten“ umgesetzt und [nachgeprüft](#nachprüfung-schule).
 - [x] **20 · Training.** Variante A und TR1–TR7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-training).
 - [x] **21 · Studium.** Variante A und ST1–ST7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-studium).
-- [ ] **22 · Abfahrten.** Wapp und Widgets bei aktuellen, veralteten und ausgefallenen Verbindungen vergleichen. Entwürfe vor der Umsetzung abstimmen.
+- [x] **22 · [Abfahrten](#22--abfahrten).** Variante A und AB1–AB7 einschließlich Widgets umgesetzt und [nachgeprüft](#nachprüfung-abfahrten).
+- [ ] **23 · Spiele.** Auswahl, Start, Unterbrechung, Vollbild und Rückkehr einschließlich Widgets prüfen. Entwürfe vor der Umsetzung abstimmen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -141,7 +142,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 19 | [Schule](#19--schule) | Stundenplan, Zusatzfunktionen und Widgets | SCH1–SCH7 · A · [nachgeprüft](#nachprüfung-schule) |
 | 20 | [Training](#20--training) | Direkter Einstieg und Motivation | TR1–TR7 · A · [nachgeprüft](#nachprüfung-training) |
 | 21 | [Studium](#21--studium) | Veranstaltungen, Fristen und Fortschritt | ST1–ST7 · A · [nachgeprüft](#nachprüfung-studium) |
-| 22 | Abfahrten | Nächste Verbindung und Zeit zum Aufbrechen | Offen |
+| 22 | [Abfahrten](#22--abfahrten) | Nächste Verbindung und Zeit zum Aufbrechen | AB1–AB7 · A · [nachgeprüft](#nachprüfung-abfahrten) |
 | | **5 · Sonderfälle** | | |
 | 23 | Spiele | Auswahl, Spielstart und Übergang ins Spiel | Offen |
 | 24 | Standby | Atmosphäre, Vollbild und Rückkehr | Offen |
@@ -1390,3 +1391,46 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 - **Messung.** Je 256 Kombinationen für Plan, Fristen, Fokus und Dashboard. Keine zu kleinen geprüften Tasten, abgeschnittenen Beispieltitel oder gemessenen Überläufe. Nächster Kurs und Fokus-Startknopf im ersten Blickfeld.
 
 **Offen:** Echte Android-Abnahme beim Standby und Aufwachen, externe Hochschul-Feeds und Live-Sync. Die Teilnehmerauswahl begrenzt die Anzeige, nicht den Zugriff anderer Geräte auf bereits synchronisierte Studieninhalte.
+
+## 22 · Abfahrten
+
+**Ziel.** Vor der Haustür entscheiden: Welche Fahrt erreiche ich noch, wann muss ich los und komme ich rechtzeitig an? Ein Ausfall muss auch ohne Farbe und ohne Öffnen der Wapp verständlich sein.
+
+**Ist-Zustand · `bc55108`, Dienstag, 22. Dezember 2026, 07:40 Uhr.** [Tablet](docs/design/departures/tablet.png) · [Smartphone](docs/design/departures/phone.png) · [Widgets S/M/L](docs/design/departures/widgets.png) · [Leerzustand](docs/design/departures/empty.png). Lokales Chrome, Wally hell, fiktive Fahrten, simulierte Antworten und Kartenkacheln, externe Anfragen blockiert. Sechs Minuten Fußweg zum Marktplatz: 07:43 ist zu knapp, 07:47 fällt aus, 07:51 ist erreichbar. Das S-Widget findet den richtigen Bus, nennt aber elf Minuten bis zur Abfahrt statt fünf bis zum Aufbruch. Die Route „Schule“ empfiehlt trotz Ausfall 07:57. Die passende Alternative fährt dann schon seit sechs Minuten.
+
+| Kriterium | Ausgangslage |
+| --- | --- |
+| Orientierung | 3/5 · Haltestelle und Richtung klar, Aufbruch und Abfahrt leicht zu verwechseln. |
+| Fokus | 2/5 · Zwei unbrauchbare Fahrten vor der erreichbaren; Ausfall als Hauptroute. |
+| Einfachheit | 3/5 · Direkte Bearbeitung, aber Anbieterwahl und zwei verschiedene Plus-Aktionen im Kopf. |
+| Eigenständigkeit | 4/5 · Gehzeit, Linien, Umstiege und Karte machen die Tafel alltagstauglich. |
+| Konsistenz | 1/5 · Dieselbe ausgefallene Verbindung erscheint im Widget ohne Warnung. |
+| Raumnutzung | 3/5 · Gute Tablet-Spalten; mobil verdrängen weitere Haltestellen die erste Route. |
+| Interaktion | 2/5 · Alternative öffnet ihre Karte, ist aber nur 36 px hoch. |
+| Ästhetik | 3/5 · Gut erkennbare Linien; blasse Hinweise und viele gleich gewichtete Zeitangaben. |
+
+**Messung.** Je 256 Kombinationen für Wapp und Dashboard (acht Formate zwischen 360 und 1440 px, acht Stile, hell/dunkel, DE/EN). In allen 256 Wapp-Proben mindestens eine Taste unter 44 × 44 px. In 64 lag die erste erreichbare Zeile nicht vollständig im ersten Blickfeld. In 96 Wapp- und 38 Dashboardproben war mindestens eine Richtung zu breit, in acht Dashboardproben der Widgetinhalt zu hoch. [Karte der Alternative](docs/design/departures/map.png), [Route](docs/design/departures/route.png) und [Haltestelle](docs/design/departures/stop.png) geöffnet und jeweils zur Tafel zurückgekehrt.
+
+**A · Aufbruch zuerst (empfohlen).** [Tablet](docs/design/departures/tabletA.png) · [Smartphone](docs/design/departures/phoneA.png) · [Widgets S/M/L](docs/design/departures/widgetsA.png). Die erste erreichbare Fahrt steht einmal hervorgehoben oben. Darunter bleiben Ausfall, zu knappe Fahrten und Alternativen sichtbar. Die Route zeigt ihre tatsächlichen Start- und Ankunftszeiten. Mobil folgt die erste Route vor weiteren Haltestellen. **B · Chronologische Tafel.** [Tablet](docs/design/departures/tabletB.png) · [Smartphone](docs/design/departures/phoneB.png). Leichter mit dem Aushang zu vergleichen, aber bei mehreren Ausfällen muss man die passende Zeile suchen. Beide Varianten sind statische Entwürfe, keine Umsetzung.
+
+| Empfehlung | Risiko und Gegenmaßnahme |
+| --- | --- |
+| AB1 · Aufbruch und Abfahrt | **Hoch.** Bei neun Minuten Gehzeit und elf Minuten bis zur Abfahrt lautet die Anzeige „Jetzt! (11m)“. [Gehzeit](src/lib/departures.ts) vor dem Runden abziehen, Restzeit und Uhrzeit des Aufbruchs von der Abfahrt trennen. Keine Empfehlung für vergangene oder zu knappe Fahrten. |
+| AB2 · Zielzeit | **Hoch.** Die [Routenkarte](src/departures/DeparturesModule.tsx) zieht die Dauer der ersten Fahrt von der Zielzeit ab. Bei ÖPNV stattdessen nur tatsächlich angebotene, nicht ausgefallene Verbindungen vergleichen. 07:51 → 08:12 passt für 08:15. In den geladenen Treffern keine passende Fahrt? Das ausdrücklich sagen, nicht auf den ganzen Tag schließen. Gehzeit nicht doppelt zählen. Auto/Rad als Schätzung, ohne Verkehrsdaten entsprechend kennzeichnen. |
+| AB3 · Datenstand | **Hoch.** Beim [Teilausfall](docs/design/departures/partial.png) steht oben grün 07:42, obwohl der Schulbus noch von 07:40 stammt. Reine Planzeit wurde als „pünktlich“ ausgegeben. Je Halt und Route letzten Erfolg führen, alte Antworten nach Wechsel verwerfen, funktionierende Quellen weiter aktualisieren. Plan, Echtzeit, Laden, [Fehler](docs/design/departures/offline.png) und veraltete Daten trennen. Bei veralteten Daten keinen Aufbruch empfehlen. |
+| AB4 · Widgets und Sprache | **Hoch.** [Ausfall](docs/design/departures/cancelWidgets.png), [zu kurze Gehzeit](docs/design/departures/missedWidgets.png) und [ausgefallene Route](docs/design/departures/routeWidgets.png) erscheinen als normale Fahrten. Beim Laden, [offline](docs/design/departures/offlineWidgets.png) und bei [leerer Antwort](docs/design/departures/emptyWidgets.png) dieselbe Meldung. Eine gemeinsame Auswahl für Wapp, [Widgets](src/dashboard/widgets/DeparturesWidget.tsx) und [Sprache](src/voice/answers.tsx). S zeigt Aufbruch und Bus, M zusätzlich Störung oder Alternative, L auch Route. Keine falsche Ersatzfahrt bei unbekanntem Sprachziel. |
+| AB5 · Personen | **Mittel.** [Bens Gerät](docs/design/departures/personal.png) zeigt Leas Schulbus, weil der erste Eintrag gewinnt. Auf dem Wandgerät „Alle“, auf persönlichen Geräten eigene und gemeinsame Einträge, eigene zuerst. Gleiche Auswahl für Ansage und Widget; beim Öffnen zur gewählten Karte. Keine fremde Fahrt als Ersatz. Filter sind kein Zugriffsschutz. |
+| AB6 · Bedienung | **Mittel.** Ein Plus mit beschrifteter Wahl „Haltestelle“ oder „Route“, Anbieterwahl in den bestehenden Einstellungen. Lange Ziele umbrechen, Alternativen und Bearbeitung mit mindestens 44 × 44 px. Nach Karte und Bearbeitung Fokus, Person und Scrollposition wiederherstellen. |
+| AB7 · Standort und Speicherung | **Hoch, Codebefund.** [Haltestellen-](src/departures/StopEditor.tsx) und [Routensuche](src/departures/RouteEditor.tsx) verwenden bei fehlgeschlagener Ortung ungefragt den ersten Wetterort. Nur nach ausdrücklicher Auswahl verwenden. Der erste Routenstart bleibt als separater Standardort auch nach Routenlöschung in [Backup](src/lib/backup.ts) und bei aktivem [Sync](src/lib/familyDomainBridge.ts). Künftig nur auf Wunsch speichern, vorhandenen Standard sichtbar und separat löschbar machen. Bestehende Routen erhalten, Schlüssel lokal belassen. |
+
+### Nachprüfung Abfahrten
+
+**Freigegeben und umgesetzt: A · Aufbruch zuerst, AB1–AB7.** [Tablet](docs/design/departures/afterTablet.png) · [Smartphone](docs/design/departures/afterPhone.png) · [Widgets S/M/L](docs/design/departures/afterWidgets.png) · [Leerzustand](docs/design/departures/afterEmpty.png). Gleiche lokale Fahrpläne und Uhr wie bei der Bestandsaufnahme.
+
+- **Aufbruch und Ziel.** Um 07:40 zeigen Tafel und Widgets für Linie 15 den Aufbruch um 07:45 und die Abfahrt um 07:51. Die Route nutzt die Verbindung 07:51 → 08:12 für das Ziel 08:15. 07:47 bleibt als Ausfall, 08:32 als zu spät sichtbar. Grenzfall knapp unter sechs Minuten Gehzeit und Ziel nach Mitternacht zusätzlich automatisiert geprüft. Eine Zielzeit bezieht sich auf ihr nächstes lokales Vorkommen, die Auswahl nur auf geladene Fahrten.
+- **Datenstand.** Beim [Teilausfall](docs/design/departures/afterPartial.png) um 07:42 bleibt der Schulbus ohne Aufbruchsempfehlung mit Stand 07:40 sichtbar. Die zweite Haltestelle aktualisiert sich unabhängig. Nach Wiederverbindung erscheint der Schulbus wieder. Reine Planzeit, verzögerte Antwort, leere Treffer, Netzfehler, [Ausfall](docs/design/departures/afterCancel.png) und zu knappe Gehzeit sind unterscheidbar.
+- **Personen und Sprache.** [Ben](docs/design/departures/afterPersonal.png) sieht den Westbahnhof und die Bürostrecke. Sein Widget öffnete die Tafel ohne Leas Schulbus, die Routentaste im großen Haushaltswidget fokussierte die Schulroute. Die lokal abgefangenen Ansagetexte nannten 07:45 als Aufbruch, 07:51 als Abfahrt und für Ben die RE 4. Bei unbekanntem oder fremdem Ziel keine Ersatzroute.
+- **Ortung und Standardstart.** Nach simulierter fehlgeschlagener Ortung lösten [Haltestelle](docs/design/departures/afterStop.png) und [Route](docs/design/departures/afterRoute.png) erst nach Auswahl des Wetterorts die Umgebungssuche aus. Ohne Zustimmung kein neuer Standardstart. Nach expliziter Speicherung in den [Einstellungen](docs/design/departures/afterSettings.png) separat gelöscht, beide Routen blieben erhalten. Der Personenfilter begrenzt die Anzeige, nicht den Zugriff auf synchronisierte Daten.
+- **Bedienung.** Je 256 Kombinationen für Wapp und Dashboard. Keine gemessenen Überläufe der geprüften Karten, Beispieltexte oder Widgetinhalte, keine geprüfte Taste unter 44 × 44 px. Die erste erreichbare Fahrt lag im ersten Blickfeld. Nach Schließen der [Karte](docs/design/departures/afterMap.png) erhielt die gewählte Alternative wieder den Fokus. Speichertasten und Kartendetails bei 360 × 740, 390 × 844 und 740 × 360 erreichbar.
+
+**Offen:** Reale Verkehrs- und Kartendienste, Standortberechtigungen und System-Zurück auf Android, gesprochene Audioausgabe sowie Live-Sync. Der lokale Browserlauf verwendete ausschließlich simulierte Anbieterantworten.

@@ -113,7 +113,7 @@ Zur vollständigen Übersicht der bereits im Repository vorhandenen externen Sch
 
 - **Kalender (`calendar`):** ICS-Abos (Read-Only über Android `nativeRequest` oder Cloudflare Worker [`worker/worker.js`](../worker/worker.js)), gesetzliche Feiertage & Schulferien über OpenHolidays API ([`src/lib/holidays.ts`](../src/lib/holidays.ts)).
 - **Wetter (`weather`):** Open-Meteo (Wetter, Luftqualität, Pollen), DWD-Warnungen über Bright Sky, optionale Standort-Namensauflösung über BigDataCloud ([`src/lib/weather.ts`](../src/lib/weather.ts)).
-- **Abfahrten & Verkehr (`departures`):** Transitous (ÖPNV, [`src/lib/transitous.ts`](../src/lib/transitous.ts)), OSRM sowie optional TomTom / Google Routes + Google-Maps-Deep-Link ([`src/lib/roadRouting.ts`](../src/lib/roadRouting.ts)).
+- **Abfahrten & Verkehr (`departures`):** Transitous (ÖPNV, [`src/lib/transitous.ts`](../src/lib/transitous.ts)), OSRM sowie optional TomTom / Google Routes + Google-Maps-Deep-Link ([`src/lib/roadRouting.ts`](../src/lib/roadRouting.ts)). Bei fehlgeschlagener Ortung erst nach ausdrücklicher Wahl beim Wetterort suchen. Den Standardstart nur auf Wunsch zusätzlich zur Route speichern; er bleibt in Backup und aktiviertem Abfahrten-Sync bis zur separaten Löschung unter Einstellungen → Abfahrten. API-Schlüssel bleiben lokal.
 - **Finanzen (`finance`):** Optionaler lesender Splid-Gruppenabgleich ([`src/lib/splid.ts`](../src/lib/splid.ts)).
 - **Müll (`waste`):** Lokaler `.ics`-Datei-Import ([`src/lib/waste.ts`](../src/lib/waste.ts)).
 - **Bilderrahmen (`frame`):** Optionale kuratierte Hintergrundmotive via Picsum ([`src/lib/frame.ts`](../src/lib/frame.ts)).
