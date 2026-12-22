@@ -1315,9 +1315,6 @@
     min-width: 0;
     gap: 6px;
   }
-  .dw-wxc-tile .wx-tile-icon {
-    display: none;
-  }
   .dw-wxc-tile .wx-summary-name {
     font-size: clamp(0.65rem, 7.4cqw, 0.82rem);
     letter-spacing: normal;

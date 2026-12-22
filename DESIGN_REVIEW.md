@@ -8,6 +8,8 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die Tablet-Referenz und die 
 
 ## Arbeitsplan
 
+**Zusatzreview [Ladebildschirm](#zusatzreview-ladebildschirm):** Variante A und L1–L5 freigegeben und umgesetzt. [Browser-Nachprüfung](#nachprüfung-ladebildschirm) abgeschlossen, Geräteabnahme offen.
+
 **Stand 22. Dezember 2026** · 28 von 28 Bereichen umgesetzt, davon 26 im Browser nachgeprüft, Standby teilweise geprüft und Android simuliert. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
@@ -465,6 +467,9 @@ Die Bilder zeigen die ursprüngliche statische Layoutprobe im lokalen Browser. D
 **Prüfumfang.** Lokaler Edge-Build mit simulierten Daten und blockierten externen Aufrufen. 256 Geometrieprüfungen der Wapp über acht Formate von 360 × 740 bis 1440 × 900 einschließlich 844 × 390 und 768 × 1024, acht Stile, zwei Modi und zwei Belegungen (DE mit drei Orten, EN mit sieben langen Ortsnamen und drei Testwarnungen). Keine horizontale Überbreite der Arbeitsfläche. Auswahl von „Morgen, 15:00“ überstand den Formatwechsel. Umbenennen, Heimatort ändern, Löschen nach Bestätigung und Warnungsdialog mit Escape funktionierten. Widgets separat stichprobenartig im Browser geprüft. Offen bleiben echte Wetterdienste, GPS, andere Zeitzonen, vollständiger Tastaturdurchlauf und Android am Gerät.
 
 ### Nachprüfung Wetter
+
+- **WX8 · Einheitliche Ausrichtung.** Ohne Luftqualitätsdaten fehlt die Grafik. Durch die vertikale Zentrierung stand der Titel dadurch tiefer. Alle sechs Karten beginnen jetzt oben mit demselben Abstand. Der Browser-Smoke-Test vergleicht die Kopfpositionen relativ zur Kartenoberkante (maximal 1 px Abweichung). Tablet · Smartphone.
+- **WX7 · Ruhige Kachelköpfe.** Die sechs Messwertkarten und ihre Detailansichten beginnen wie im Dashboard direkt mit dem Titel. Die farbigen Symbole entfielen; Öffnungspfeile, Wetterzustände und Messgrafiken bleiben erhalten. Alle sechs Dialoge ließen sich öffnen und mit Escape schließen. Wally hell: Tablet vorher · nachher, Smartphone vorher · nachher.
 
 - **WX1 · Verlässliche Angaben.** Ältere Daten tragen Datum und Uhrzeit. Bei fehlender oder veralteter Warnabfrage bleibt der Warnstatus ausdrücklich ungewiss. Bei abgelaufener Vorhersage bleiben Ortswahl und Aktualisierung erreichbar. Eine fehlgeschlagene Ortssuche lässt sich von einer Suche ohne Treffer unterscheiden.
 - **WX2 · Tageswechsel.** Bei „Morgen, 01:00“ ergeben die laufende 24-Stunden-Kurve und die direkte Tageswahl im Test beide 0 mm und 10 % für morgen. Die Kurve bleibt beim Überschreiten von Mitternacht stehen. „Jetzt“ bringt Auswahl und Zeitleiste zurück.
@@ -1449,3 +1454,28 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 **S4–S5 · Eingabe.** Textmodus und Verbindungsfehler getrennt. Bis zur Sendebereitschaft bleibt „Senden“ gesperrt. Nach 30 Sekunden Inaktivität wurde die Verbindung abgebrochen; beim manuellen Neustart war der Entwurf ohne automatischen Versand vorhanden. Ablauf nach zwei Minuten, bewusstes Schließen, Seitenwechsel in den Hintergrund und Aktivierung per Wort verwarfen ihn. Adaptertests prüfen geschlossene Sendekanäle für beide Anbieter.
 
 **Offen:** Echte Android-Aufnahmefreigabe, Worterkennung, Audiowechsel, System-Zurück, Bildschirmtastatur und Live-Anbieter. Die lokale Simulation ersetzt diese Abnahme nicht.
+
+## Zusatzreview Ladebildschirm
+
+**22.12.2026 · Ausgangsbefund und Entwürfe.** Am Wand-Tablet und am Smartphone soll die Familie erkennen, ob HomeWally noch startet oder Hilfe braucht. Das gewählte Ziel soll ohne zusätzlichen Schritt erreichbar sein. Kein eigener Widget-Einstieg. [Startansicht](index.html), [Zeitsteuerung](src/lib/boot.ts), [App-Start](src/main.tsx) und [Android-Startthema](android/app/src/main/res/values/styles.xml).
+
+Lokaler Chrome, Produktionsbuild, externe Anfragen gesperrt, leeres Profil und fiktiver Haushalt. Ist Tablet · Ist Smartphone zeigen die Startfläche isoliert bei blockiertem Skript, Animation bei 1,2 s angehalten. Die Entwürfe sind temporäre Browseränderungen, keine Messung der neuen Übergänge.
+
+**L1 · Gestaltung.** Haus, Farbverlauf und Tablet erklären die Marke besser als zwei englische Werbezeilen. Empfehlung A Tablet · A Smartphone: eine lokalisierte Statuszeile mit farbigem Lauflicht am Logo, auf schmalen Flächen ohne Tablet. B Tablet · B Smartphone: einheitliche zentrierte Marke, ruhiger, aber weniger Bezug zum Wandgerät. Beide führen direkt ins bisherige Ziel.
+
+**L2 · Wartezeit.** Mit eingerichtetem Haushalt verschwand der Start nach 2,85 s, mit reduzierter Bewegung nach 2,40 s. Klick bei 0,54 s übersprang ihn erfolgreich. Vorschlag: regulär etwa 1 s Mindestanzeige statt 2,4 s, dann maximal 200 ms ausblenden; bei reduzierter Bewegung direkt nach Bereitschaft. Keine Verzögerung zusätzlich zur tatsächlichen Ladezeit. Überspringen erst bei bedienbarer App, ohne Folgeklick.
+
+**L3 · hoch · Startstillstand.** Bei um 3,6 s verzögertem Skript stand der Balken nach 3 s bei 84 %, die App erschien nach 4,11 s. Bei blockierten Skripten gleicher Balken, leerer App-Container und wirkungsloser Klick nach über 4 s. CSS zeigt bei reduzierter Bewegung sogar sofort einen vollen Balken. Keine Messwerte vortäuschen: bewegtes Segment oder statischer Status. Bei langer Wartezeit nach etwa 8 s beruhigenden Hinweis und manuelles Neuladen anbieten, bei erkanntem Ladefehler sofort. Unabhängig vom Hauptbundle, keine automatische Schleife, kein Löschen lokaler Daten. Späte Bereitschaft muss den Hinweis entfernen.
+
+**L4 · hoch · Fokus und Dialoge.** Mit Testhaushalt erreichte Tab bereits hinter der sichtbaren Startfläche einen App-Button. Im frischen Profil traf ein Klick bei 0,59 s dagegen den bereits darüberliegenden Einrichtungsdialog. Das ist kein Durchklick durch einen sichtbaren Dialog. Ziel: nur eine bedienbare Ebene. Einrichtungsdialog ohne konkurrierende Startfläche zeigen, verdeckte Aktionen sperren, Status für Screenreader zugänglich machen. Tastatur, Tipp, Doppeltipp und Zurück dürfen keine unbeabsichtigte Aktion auslösen.
+
+**L5 · Plattformwechsel.** Android hat vor der Webansicht einen eigenen Systemstart. Laut Code wechselt der Systemleistenstatus bereits zu Beginn der Abschlussphase. Auf echtem Gerät Kaltstart, Wiederaufnahme, Zurück, Drehung, Hell/Dunkel und Launcher-Wiederherstellung prüfen: kein heller Zwischenblitz, kein doppeltes Intro, korrektes Ziel. Browserprüfung belegt weder diesen Übergang noch den installierten PWA-Start.
+
+### Nachprüfung Ladebildschirm
+
+**Entscheidung: A, L1–L5.** Lokaler Chrome mit Produktionsbuild, fiktiven Daten und gesperrten externen Anfragen.
+
+- **L1–L2:** Tablet und Telefon mit lokalisiertem Status und farbigem Lauflicht. Startfläche nach rund 1,20 s statt 2,85 s entfernt (1 s ab Navigation plus 200 ms Übergang). Reduzierte Bewegung: statische Anzeige, keine Mindestzeit, im Test 86 ms bis zum Entfernen. Das sind lokale Einzelmessungen, keine garantierten Ladezeiten.
+- **L3:** Blockiertes Hauptskript meldete den Fehler ohne App-Bundle. „Erneut versuchen“ in sechs Formaten von 320 × 568 bis 1280 × 800 erreichbar; nach Freigabe des Skripts erfolgreich neu geladen. Bei 8,8 s Verzögerung erschien die englische Wartehilfe nach 8 s, die App übernahm ohne manuellen Neustart nach 9,07 s.
+- **L4:** Tab erreichte nur „Startbildschirm überspringen“, Enter schloss die Anzeige. Doppelklick über der Navigation löste nach der Korrektur nur den Startklick aus. Ersteinrichtung erst nach dem Übergang, Demo und separater Store ohne verbleibende Eingabesperre.
+- **L5:** Startfarbe von PWA und HTML an das native Indigo angeglichen, Systemleistenwechsel erst nach dem Ausblenden. **Offen:** installierte PWA und echter Android-Start einschließlich System-Zurück, Drehung und Launcher-Wiederherstellung.

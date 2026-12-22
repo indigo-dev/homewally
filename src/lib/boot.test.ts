@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BOOT_COMPLETE_MS, BOOT_FADE_MS, BOOT_MIN_MS, computeBootDelayMs, startBootDismiss, type BootElement } from './boot';
+import { BOOT_FADE_MS, BOOT_MIN_MS, computeBootDelayMs, startBootDismiss, type BootElement } from './boot';
 
 function fakeBootElement(): {
   el: BootElement;
@@ -50,11 +50,13 @@ describe('boot screen lifecycle', () => {
     expect(computeBootDelayMs(Number.NaN)).toBe(BOOT_MIN_MS);
   });
 
-  it('fills progress bar, fades out softly, and removes boot DOM after Smart Boot delay', async () => {
+  it('keeps the app covered until the fade ends, counting time since navigation', async () => {
     vi.useFakeTimers();
     const fake = fakeBootElement();
+    const onDismiss = vi.fn();
     const stop = startBootDismiss({
       el: fake.el,
+      onDismiss,
       elapsedMs: 200,
       fontsReady: Promise.resolve(),
       reducedMotion: false,
@@ -64,15 +66,13 @@ describe('boot screen lifecycle', () => {
     expect(fake.classes.has('hw-boot-done')).toBe(false);
 
     vi.advanceTimersByTime(BOOT_MIN_MS - 200);
-    expect(fake.classes.has('hw-boot-ready')).toBe(true);
-    expect(fake.classes.has('hw-boot-done')).toBe(false);
-
-    vi.advanceTimersByTime(BOOT_COMPLETE_MS);
     expect(fake.classes.has('hw-boot-done')).toBe(true);
     expect(fake.removed).toBe(false);
+    expect(onDismiss).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(BOOT_FADE_MS);
     expect(fake.removed).toBe(true);
+    expect(onDismiss).toHaveBeenCalledOnce();
     stop();
     vi.useRealTimers();
   });
@@ -91,7 +91,6 @@ describe('boot screen lifecycle', () => {
     expect(tapped.removed).toBe(false);
     expect(dismissedCount).toBe(0);
     tapped.trigger('click');
-    expect(tapped.classes.has('hw-boot-ready')).toBe(true);
     expect(tapped.classes.has('hw-boot-done')).toBe(true);
     expect(tapped.removed).toBe(true);
     expect(dismissedCount).toBe(1);
@@ -100,7 +99,7 @@ describe('boot screen lifecycle', () => {
     const reduced = fakeBootElement();
     const stopReduced = startBootDismiss({
       el: reduced.el,
-      elapsedMs: BOOT_MIN_MS + 50,
+      elapsedMs: 0,
       fontsReady: Promise.resolve(),
       reducedMotion: true,
     });
@@ -122,7 +121,7 @@ describe('boot screen lifecycle', () => {
       reducedMotion: false,
     });
 
-    vi.advanceTimersByTime(BOOT_MIN_MS + BOOT_COMPLETE_MS + BOOT_FADE_MS);
+    vi.advanceTimersByTime(BOOT_MIN_MS + BOOT_FADE_MS);
     expect(fake.removed).toBe(true);
     stop();
     vi.useRealTimers();

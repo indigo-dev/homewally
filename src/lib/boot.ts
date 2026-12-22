@@ -1,15 +1,40 @@
-export const BOOT_MIN_MS = 2400;
+export const BOOT_MIN_MS = 1000;
 export const BOOT_FONT_CAP_MS = 850;
-export const BOOT_COMPLETE_MS = 140;
-export const BOOT_FADE_MS = 300;
+export const BOOT_FADE_MS = 200;
+
+export function removeBootScreen() {
+  const boot = document.getElementById('hw-boot');
+  if (!boot) return;
+  boot.dispatchEvent(new Event('boot-ready'));
+  boot.remove();
+  document.getElementById('hw-boot-color')?.remove();
+  document.getElementById('root')?.removeAttribute('inert');
+}
+
+// A second tap in the same spot must not activate the newly revealed dashboard.
+function guardDoubleTap(x: number, y: number) {
+  const guard = new AbortController();
+  const block = (event: MouseEvent) => {
+    if (event.type === 'click' && event.detail === 0) return;
+    if (Math.hypot(event.clientX - x, event.clientY - y) > 32) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  const options = { capture: true, signal: guard.signal };
+  window.addEventListener('pointerdown', block, options);
+  window.addEventListener('pointerup', block, options);
+  window.addEventListener('click', block, options);
+  window.setTimeout(() => guard.abort(), 350);
+}
 
 export interface BootElement {
+  dispatchEvent?: (event: Event) => boolean;
   classList: {
     add: (...tokens: string[]) => void;
     contains?: (token: string) => boolean;
   };
-  addEventListener: (type: string, listener: () => void, options?: { once?: boolean }) => void;
-  removeEventListener: (type: string, listener: () => void) => void;
+  addEventListener: (type: string, listener: (event?: Event) => void, options?: { once?: boolean }) => void;
+  removeEventListener: (type: string, listener: (event?: Event) => void) => void;
   remove: () => void;
 }
 
@@ -31,15 +56,12 @@ export function computeBootDelayMs(elapsedMs: number, minMs = BOOT_MIN_MS): numb
   return Math.max(0, Math.round(minMs - elapsedMs));
 }
 
-/**
- * Coordinates fading out the pre-React `#hw-boot` screen once React mounts and fonts settle
- * (capped at `BOOT_FONT_CAP_MS`), keeping a gentle 2400ms minimum Smart Boot presentation
- * while supporting instant tap-to-skip (on `click`, avoiding ghost tap-through) and `prefers-reduced-motion`.
- */
+/** Only expose the mounted app once its cover has actually disappeared. */
 export function startBootDismiss(opts: BootDismissOptions = {}): () => void {
   const el: BootElement | null =
     opts.el !== undefined ? opts.el : typeof document !== 'undefined' ? document.getElementById('hw-boot') : null;
   if (!el) return () => {};
+  el.dispatchEvent?.(new Event('boot-ready'));
 
   const setT = opts.setTimer ?? ((fn, ms) => globalThis.setTimeout(fn, ms));
   const clearT = opts.clearTimer ?? ((id) => globalThis.clearTimeout(id));
@@ -60,31 +82,28 @@ export function startBootDismiss(opts: BootDismissOptions = {}): () => void {
 
   const cleanupDom = () => {
     el.removeEventListener('click', onSkip);
-    el.remove();
+    if (opts.el === undefined) removeBootScreen();
+    else el.remove();
+    opts.onDismiss?.();
   };
 
   const finish = (immediate: boolean) => {
     if (disposed || dismissed) return;
     dismissed = true;
-    opts.onDismiss?.();
-    el.classList.add('hw-boot-ready');
-    if (immediate || reduced) {
-      el.classList.add('hw-boot-done');
-      cleanupDom();
-      return;
-    }
-    schedule(() => {
-      el.classList.add('hw-boot-done');
-      schedule(cleanupDom, BOOT_FADE_MS);
-    }, BOOT_COMPLETE_MS);
+    el.classList.add('hw-boot-done');
+    if (immediate || reduced) cleanupDom();
+    else schedule(cleanupDom, BOOT_FADE_MS);
   };
 
   // Skip on `click` (not `pointerdown`) so removing the overlay never lets a synthetic follow-up click hit the UI underneath
-  const onSkip = () => finish(true);
+  const onSkip = (event?: Event) => {
+    if (event && event instanceof MouseEvent && event.detail > 0) guardDoubleTap(event.clientX, event.clientY);
+    finish(true);
+  };
   el.addEventListener('click', onSkip, { once: true });
 
   const elapsed = opts.elapsedMs ?? (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0);
-  const minDelay = computeBootDelayMs(elapsed, opts.minMs);
+  const minDelay = reduced ? 0 : computeBootDelayMs(elapsed, opts.minMs);
 
   let minDone = minDelay === 0;
   let fontsDone = false;

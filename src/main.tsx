@@ -8,6 +8,7 @@ import { App } from './App';
 import { StoreProvider } from './store';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { configStore } from './lib/config';
+import { removeBootScreen } from './lib/boot';
 import { resolveLanguage, setLanguage, t, useLanguage } from './i18n';
 import { lazyNamed } from './lib/lazy';
 import { storage } from './lib/persisted';
@@ -45,7 +46,7 @@ if (storePage) {
   if (theme === 'auto') dark.addEventListener('change', applyMode);
   setLanguage(resolveLanguage(language));
   document.title = `${t('wappsStore.title')} · HomeWally`;
-  document.getElementById('hw-boot')?.remove();
+  removeBootScreen();
 }
 
 function DemoBar() {
@@ -65,7 +66,7 @@ function DemoBar() {
 function mount() {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <ErrorBoundary label={t('app.wholeApp')}>
+      <ErrorBoundary label={t('app.wholeApp')} onError={removeBootScreen}>
         {storePage ? (
           <main className="wapps-page">
             <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
@@ -100,7 +101,7 @@ if (publicDemo) {
       mount();
     })
     .catch(() => {
-      document.getElementById('hw-boot')?.remove();
+      removeBootScreen();
       const root = document.getElementById('root')!;
       root.textContent = t('demoSession.failed');
     });

@@ -24,3 +24,6 @@ android/app/google-services.json
 homewally-web-config.json
 backends/firebase/.family-local/
 backends/firebase/.family-stage-*
+
+# Local design review screenshots
+docs/design/

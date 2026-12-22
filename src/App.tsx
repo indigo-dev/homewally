@@ -850,7 +850,7 @@ export function App() {
           </Suspense>
         </ErrorBoundary>
       )}
-      {settingsOpen && (
+      {!bootActive && settingsOpen && (
         <Suspense fallback={null}>
           <SettingsPanel
             backRef={settingsBack}
@@ -884,7 +884,7 @@ export function App() {
           />
         </Suspense>
       )}
-      {onboarding.open && (
+      {!bootActive && onboarding.open && (
         <Suspense fallback={null}>
           <OnboardingWizard
             onClose={onboarding.close}

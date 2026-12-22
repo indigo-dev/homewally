@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { de } from './src/i18n/de.ts';
+import { en } from './src/i18n/en.ts';
 import { wappsCatalog } from './scripts/wapps-catalog.mjs';
 
 /**
@@ -61,6 +63,14 @@ export default defineConfig(({ mode }) => {
     base: './',
     plugins: [
       react(),
+      {
+        name: 'boot-messages',
+        transformIndexHtml(html) {
+          // The recovery action must work even when the application bundle cannot load.
+          const messages = { de: { ...de.boot, retry: de.common.retry }, en: { ...en.boot, retry: en.common.retry } };
+          return html.replace('__BOOT_MESSAGES__', () => JSON.stringify(messages).replaceAll('<', '\\u003c'));
+        },
+      },
       wappsCatalog(process.cwd(), family || mode === 'native' || mode === 'windows'),
       {
         name: 'family-test-runtime',

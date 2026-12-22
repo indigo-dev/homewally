@@ -3,6 +3,12 @@
  * `{name}` = placeholder; objects with `one` / `other` = plural forms chosen by `n`.
  */
 export const de = {
+  boot: {
+    starting: 'HomeWally startet …',
+    skip: 'Startbildschirm überspringen',
+    slow: 'Der Start dauert etwas länger …',
+    failed: 'HomeWally konnte nicht geladen werden.',
+  },
   familyPilot: {
     regularIntro:
       'Verbinde die Einkaufsliste mit dem Firebase-Projekt deiner Familie. Scanne nur Einladungen vertrauenswürdiger Geräte. Geteilte Artikel sind für Mitglieder und Projektinhaber sichtbar.',

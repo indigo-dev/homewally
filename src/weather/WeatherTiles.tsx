@@ -198,44 +198,11 @@ function Tile({ kind, title, when, children }: { kind: string; title: string; wh
   return (
     <section className={`wx-tile wx-tile-${kind}`}>
       <header className="wx-tile-head">
-        <TileIcon kind={kind} />
         <h3>{title}</h3>
         {when && <span className="wx-tile-when">{when}</span>}
       </header>
       {children}
     </section>
-  );
-}
-
-const TILE_ICONS: Record<string, ReactNode> = {
-  wind: <path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8" />,
-  precip: <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />,
-  air: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 12l4-4M12 6.5v1M17.5 12h-1M6.5 12h1" />
-    </>
-  ),
-  sun: (
-    <>
-      <circle cx="12" cy="13" r="4" />
-      <path d="M3 20h18M12 4v2M5 7l1.4 1.4M19 7l-1.4 1.4M3 13h2M19 13h2" />
-    </>
-  ),
-  uv: (
-    <>
-      <circle cx="12" cy="12" r="4.5" />
-      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
-    </>
-  ),
-  quality: <path d="M12 21c-4-2-7-5.5-7-10V5l7-2.5L19 5v6c0 4.5-3 8-7 10zM8.5 12l2.5 2.5 4.5-5" />,
-};
-
-export function TileIcon({ kind }: { kind: string }) {
-  return (
-    <svg className="wx-tile-icon" viewBox="0 0 24 24" aria-hidden>
-      {TILE_ICONS[kind]}
-    </svg>
   );
 }
 

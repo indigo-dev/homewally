@@ -40,7 +40,6 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
 
     const css = readFileSync(join(process.cwd(), 'src', 'dashboard', 'dashboard.css'), 'utf8');
     expect(css).not.toContain('.dw-head-icon');
-    expect(css).toMatch(/\.dw-wxc-tile\s+\.wx-tile-icon\s*\{[^}]*display:\s*none/);
 
     for (const selector of [
       '.dw-miniapp-body',

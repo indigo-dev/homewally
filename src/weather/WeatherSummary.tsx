@@ -3,7 +3,7 @@ import { t, locale } from '../i18n';
 import { GlyphIcon } from '../components/Icon';
 import { airAt, aqiLevel, fmtTime, uvLevel, type Day, type Hour, type WeatherData } from '../lib/weather';
 import type { WeatherDetail } from '../lib/weatherNav';
-import { bucketDayHours, TileIcon } from './WeatherTiles';
+import { bucketDayHours } from './WeatherTiles';
 
 export const detailTitle = (kind: WeatherDetail) =>
   t(
@@ -131,7 +131,6 @@ export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen }: Sum
   const body = (
     <>
       <span className="wx-tile-head">
-        <TileIcon kind={kind} />
         <span className="wx-summary-name">{detailTitle(kind)}</span>
         {onOpen && <GlyphIcon name="wappRight" glyph="›" />}
       </span>

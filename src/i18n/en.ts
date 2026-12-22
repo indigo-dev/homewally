@@ -2,6 +2,12 @@ import type { Messages } from './index';
 
 /** English texts, typed against the German source (de.ts): a missing key is a compile error. */
 export const en: Messages = {
+  boot: {
+    starting: 'Starting HomeWally…',
+    skip: 'Skip startup screen',
+    slow: 'Starting up is taking a little longer…',
+    failed: 'HomeWally could not load.',
+  },
   familyPilot: {
     regularIntro:
       'Connect your shopping list to your family’s Firebase project. Only scan invitations from trusted devices. Members and project owners can see shared products.',

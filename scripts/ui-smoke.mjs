@@ -251,13 +251,16 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       const days=[...document.querySelectorAll('.wx-wd')];
       const summaries=[...document.querySelectorAll('.wx-summary')];
       if(days.length!==7||summaries.length!==6)throw new Error('Missing forecast days or cards');
+      if(summaries.some(card=>!card.querySelector('.wx-tile-head > .wx-summary-name:first-child')))throw new Error('Weather card must start with its title');
+      const headOffsets=summaries.map(card=>card.querySelector('.wx-tile-head').getBoundingClientRect().top-card.getBoundingClientRect().top);
+      if(Math.max(...headOffsets)-Math.min(...headOffsets)>1)throw new Error('Misaligned weather headers without air quality data');
       if(Math.min(...[...days,...summaries,find('.wx-tl-col')].map(e=>Math.min(e.offsetWidth,e.offsetHeight)))<44)throw new Error('Small weather touch target');
       if(days[1].getBoundingClientRect().bottom>board.getBoundingClientRect().bottom)throw new Error('Tomorrow not in the first viewport');
       if(innerWidth>=1180&&board.scrollHeight>board.clientHeight+1)throw new Error('Weather board exceeds tablet viewport');
       days[1].click();await paint();
       if(!find('.wx-tiles').getAttribute('aria-label').includes('Morgen')||!find('.wx-summary.wx-tile-precip').textContent.includes('0,0')) throw new Error('Weather date mismatch');
       await click('.wx-summary.wx-tile-wind');
-      find('dialog .wx-tile-wind');
+      find('dialog .wx-tile-wind .wx-tile-head > h3:first-child');
       await click('.wx-detail-head button');
       await click('.wx-now-reset');
       if(find('.wx-wd.on')!==days[0])throw new Error('Weather did not return to today');
@@ -744,7 +747,17 @@ async function main() {
         sessionId,
         `(async()=>{
         for(let i=0;i<80;i++){
-          if(document.querySelector('.shell') && !document.getElementById('hw-boot'))return;
+          if(document.querySelector('.shell')){
+            const boot = document.getElementById('hw-boot');
+            const root = document.getElementById('root');
+            if (boot) {
+              if (!root.inert || root.contains(document.activeElement)) throw new Error('App interactive behind boot screen');
+              if (!boot.querySelector('[role="status"]')?.textContent) throw new Error('Missing startup status');
+            } else {
+              if (root.inert) throw new Error('App still blocked after boot');
+              return;
+            }
+          }
           await new Promise(resolve=>setTimeout(resolve,100));
         }
         throw new Error('HomeWally startup timeout');

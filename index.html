@@ -7,6 +7,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="HomeWally" />
+    <meta name="theme-color" id="hw-boot-color" content="#1e1b4b" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f3fc" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0d2c" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -23,7 +24,7 @@
         html,
         body {
           margin: 0;
-          background-color: #0b0924;
+          background-color: #1e1b4b;
         }
         .hw-boot {
           position: fixed;
@@ -34,13 +35,13 @@
           z-index: 9999;
           display: flex;
           flex-direction: column;
-          justify-content: space-between;
+          box-sizing: border-box;
           padding: max(28px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right))
             max(28px, calc(env(safe-area-inset-bottom) + 2px)) max(32px, env(safe-area-inset-left));
           background:
             radial-gradient(circle at 22% 50%, rgba(244, 63, 94, 0.2), transparent 44%),
             radial-gradient(circle at 78% 45%, rgba(139, 92, 246, 0.25), transparent 48%),
-            linear-gradient(135deg, #0b0924 0%, #110e35 55%, #0e1336 100%);
+            linear-gradient(135deg, #1e1b4b, #110e35 55%, #0e1336);
           color: #f8fafc;
           font-family:
             'Plus Jakarta Sans Variable',
@@ -53,19 +54,12 @@
           overflow: hidden;
           user-select: none;
           -webkit-user-select: none;
-          cursor: pointer;
+          touch-action: manipulation;
           opacity: 1;
-          transform: translateZ(0) scale(1);
-          backface-visibility: hidden;
-          will-change: opacity, transform;
-          transition:
-            opacity 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
-            transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+          transition: opacity 200ms ease-out;
         }
         .hw-boot.hw-boot-done {
           opacity: 0;
-          transform: scale(1.018);
-          pointer-events: none;
         }
         .hw-boot-ring {
           position: absolute;
@@ -90,8 +84,8 @@
         .hw-boot-brand {
           display: flex;
           flex-direction: column;
-          align-items: flex-start;
-          text-align: left;
+          align-items: center;
+          text-align: center;
           max-width: 440px;
           min-width: 0;
         }
@@ -130,17 +124,45 @@
           color: #ffffff;
         }
         .hw-boot-tagline {
-          margin: 14px 0 0;
-          font-size: clamp(1.05rem, 1.8vw, 1.32rem);
-          font-weight: 700;
-          letter-spacing: -0.01em;
-          color: #e2e8f0;
+          margin: 24px 0 0;
+          font-size: 1.06rem;
+          font-weight: 500;
+          color: #ccd1e9;
         }
-        .hw-boot-slogan {
-          margin: 6px 0 0;
-          font-size: clamp(0.86rem, 1.3vw, 1rem);
-          line-height: 1.4;
-          color: #94a3b8;
+        #hw-boot-retry {
+          margin-top: 16px;
+          min-height: 48px;
+          padding: 8px 20px;
+          border: 0;
+          border-radius: 24px;
+          font: inherit;
+          font-weight: 700;
+          background: #f8fafc;
+          color: #1e1b4b;
+          cursor: pointer;
+        }
+        #hw-boot-retry:focus-visible {
+          outline: 3px solid currentColor;
+          box-shadow: 0 0 0 6px #f8fafc;
+        }
+        #hw-boot-skip {
+          position: absolute;
+          bottom: max(14px, env(safe-area-inset-bottom));
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 2;
+          width: min(280px, 90vw);
+          min-height: 44px;
+          border: 0;
+          border-radius: 24px;
+          cursor: pointer;
+          font: inherit;
+          opacity: 0;
+        }
+        #hw-boot-skip:focus-visible {
+          opacity: 1;
+          background: #f8fafc;
+          color: #1e1b4b;
         }
         .hw-boot-tablet-scene {
           perspective: 960px;
@@ -214,33 +236,23 @@
         .hw-boot-progress {
           position: relative;
           z-index: 1;
-          width: min(280px, 68vw);
-          height: 4px;
-          margin: 0 auto;
+          width: min(212px, 63vw);
+          height: 5px;
+          margin: 18px auto 0;
           border-radius: 999px;
           background: rgba(255, 255, 255, 0.12);
           overflow: hidden;
         }
         .hw-boot-fill {
-          width: 100%;
+          width: 39%;
           height: 100%;
           border-radius: 999px;
           background: linear-gradient(90deg, #f43f5e, #f59e0b, #10b981, #0ea5e9, #8b5cf6);
-          transform-origin: left center;
-          transform: scaleX(0.12);
-          animation: hw-boot-progress 2400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-          transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
-        .hw-boot.hw-boot-ready .hw-boot-fill {
-          animation: none;
-          transform: scaleX(1);
+          animation: hw-boot-progress 1.2s ease-in-out infinite alternate;
         }
         @keyframes hw-boot-progress {
-          from {
-            transform: scaleX(0.1);
-          }
           to {
-            transform: scaleX(0.84);
+            transform: translateX(156%);
           }
         }
         @media (max-width: 760px) {
@@ -250,9 +262,30 @@
           .hw-boot-center {
             justify-content: center;
           }
-          .hw-boot-brand {
-            align-items: center;
-            text-align: center;
+          .hw-boot-lockup {
+            flex-direction: column;
+          }
+          .hw-boot-logo {
+            width: 86px;
+            height: 86px;
+          }
+        }
+        @media (max-height: 420px) {
+          .hw-boot-tablet-scene {
+            display: none;
+          }
+          .hw-boot-center {
+            justify-content: center;
+          }
+          .hw-boot-lockup {
+            flex-direction: row;
+          }
+          .hw-boot-logo {
+            width: 52px;
+            height: 52px;
+          }
+          .hw-boot-title {
+            font-size: 1.8rem;
           }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -262,20 +295,21 @@
             transition: none;
           }
           .hw-boot-fill {
-            transform: scaleX(1);
+            transform: translateX(78%);
           }
         }
       }
     </style>
   </head>
   <body>
-    <div id="hw-boot" class="hw-boot" aria-hidden="true">
+    <div id="hw-boot" class="hw-boot">
+      <button type="button" id="hw-boot-skip" hidden></button>
       <div class="hw-boot-ring" style="width: 240px; height: 240px; top: -110px; left: 32%"></div>
       <div class="hw-boot-ring" style="width: 180px; height: 180px; bottom: -84px; left: 36%"></div>
       <div class="hw-boot-ring" style="width: 190px; height: 190px; top: 8%; right: 4%"></div>
       <div class="hw-boot-center">
         <div class="hw-boot-brand">
-          <div class="hw-boot-lockup">
+          <div class="hw-boot-lockup" aria-hidden="true">
             <div class="hw-boot-logo">
               <svg viewBox="90 92 336 336">
                 <defs>
@@ -311,8 +345,11 @@
             </div>
             <p class="hw-boot-title">HomeWally</p>
           </div>
-          <p class="hw-boot-tagline">The OS made for your wall.</p>
-          <p class="hw-boot-slogan">If walls could choose their OS, they&rsquo;d run HomeWally.</p>
+          <p class="hw-boot-tagline" role="status"></p>
+          <div class="hw-boot-progress" aria-hidden="true">
+            <div class="hw-boot-fill"></div>
+          </div>
+          <button type="button" id="hw-boot-retry" hidden></button>
         </div>
         <div class="hw-boot-tablet-scene">
           <div class="hw-boot-tablet">
@@ -366,11 +403,61 @@
           </div>
         </div>
       </div>
-      <div class="hw-boot-progress">
-        <div class="hw-boot-fill"></div>
-      </div>
     </div>
-    <div id="root"></div>
+    <div id="root" inert></div>
+    <script>
+      (() => {
+        const boot = document.getElementById('hw-boot');
+        const status = boot.querySelector('[role="status"]');
+        const retry = document.getElementById('hw-boot-retry');
+        const skip = document.getElementById('hw-boot-skip');
+        const messages = __BOOT_MESSAGES__;
+        let language;
+        try {
+          if (!document.querySelector('meta[name="homewally-demo"]') && !/\/demo\/?$/.test(location.pathname)) {
+            language = JSON.parse(localStorage.getItem('fc.config.v1'))?.settings?.language;
+          }
+        } catch (error) {
+          console.warn('HomeWally: cannot read startup language', error);
+        }
+        if (language !== 'de' && language !== 'en') {
+          language = navigator.languages.map((tag) => tag.toLowerCase().split('-')[0]).find((id) => id === 'de' || id === 'en') || 'en';
+        }
+        boot.lang = language;
+        const text = messages[language];
+        status.textContent = text.starting;
+        skip.textContent = text.skip;
+        retry.textContent = text.retry;
+        retry.onclick = (event) => {
+          event.stopPropagation();
+          location.reload();
+        };
+        function recover(failed) {
+          if (!boot.isConnected) return;
+          status.textContent = failed ? text.failed : text.slow;
+          boot.querySelector('.hw-boot-progress').hidden = failed;
+          retry.hidden = false;
+        }
+        const timer = setTimeout(() => recover(false), 8000);
+        function onError(event) {
+          if (event.target instanceof HTMLScriptElement && event.target.type === 'module') {
+            clearTimeout(timer);
+            recover(true);
+          }
+        }
+        window.addEventListener('error', onError, true);
+        boot.addEventListener(
+          'boot-ready',
+          () => {
+            clearTimeout(timer);
+            window.removeEventListener('error', onError, true);
+            retry.hidden = true;
+            skip.hidden = false;
+          },
+          { once: true },
+        );
+      })();
+    </script>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>
