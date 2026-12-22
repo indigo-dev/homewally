@@ -1,6 +1,7 @@
 import type { CalEvent, DateRange } from '../types';
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
+import { miniAppsStore } from '../modules/miniAppsStore';
 import { addDays, dayKey, overlaps, startOfMonth, startOfWeek } from './dates';
 import { configStore } from './config';
 import { uid } from './id';
@@ -614,6 +615,26 @@ export function setAllowancePaid(due: AllowanceDue, paid: boolean): void {
   });
 }
 
+export function recordPayout(expected: FinanceData, due: AllowanceDue | undefined, logs: readonly ChoreCompletion[]) {
+  if (financeStore.get() !== expected || (!due && !logs.length)) return;
+  const paidOn = dayKey(new Date());
+  const { paid, choreLogs } = expected;
+  if (due && (due.paidOn || paid.some((p) => allowanceKey(p) === allowanceKey(due)))) return;
+  if (logs.some((log) => log.paidOn || !choreLogs.includes(log) || (due && due.memberId !== log.memberId))) return;
+  const next = {
+    ...expected,
+    paid: due ? [...paid, { memberId: due.memberId, period: due.period, date: due.date, cents: due.cents, paidOn }] : paid,
+    choreLogs: choreLogs.map((log) => (logs.includes(log) ? { ...log, paidOn } : log)),
+  };
+  financeStore.set(next);
+  return () => {
+    const current = financeStore.get();
+    if (current.paid !== next.paid || current.choreLogs !== next.choreLogs) return false;
+    financeStore.set({ ...current, paid, choreLogs });
+    return true;
+  };
+}
+
 export function expenseGroupKey(item: Expense): string {
   return item.groupId ? 'group:' + item.groupId : 'local:' + item.group;
 }
@@ -676,6 +697,10 @@ export function resolvedExpenseGroups(data: Pick<FinanceData, 'groups' | 'expens
   return [...map.values()];
 }
 
+export function splitCents(cents: number, count: number, index: number) {
+  return Math.floor(cents / count) + Number(index < cents % count);
+}
+
 export function expenseBalances(expenses: readonly Expense[]) {
   const balances = new Map<string, { person: FinancePerson; cents: number }>();
   const credit = (person: FinancePerson, cents: number) => {
@@ -683,10 +708,8 @@ export function expenseBalances(expenses: readonly Expense[]) {
     balances.set(id, { person, cents: (balances.get(id)?.cents ?? 0) + cents });
   };
   for (const expense of expenses) {
-    const share = Math.floor(expense.cents / expense.participants.length);
-    const remainder = expense.cents % expense.participants.length;
     credit(expense.payer, expense.cents);
-    expense.participants.forEach((person, i) => credit(person, -(share + Number(i < remainder))));
+    expense.participants.forEach((person, i) => credit(person, -splitCents(expense.cents, expense.participants.length, i)));
   }
   return [...balances.values()];
 }
@@ -716,29 +739,61 @@ export function suggestedSettlements(balances: ReturnType<typeof expenseBalances
   return transfers;
 }
 
+export type Transfer = ReturnType<typeof suggestedSettlements>[number];
+
+export function visibleTransfers(transfers: Transfer[], filter: ReadonlySet<string> | null) {
+  return filter?.size ? transfers.filter(({ from, to }) => [from, to].some((p) => p.memberId && filter.has(p.memberId))) : transfers;
+}
+
+export function paymentPreview(entries: readonly Expense[], payer: string, recipient: string, cents: number) {
+  const balances = expenseBalances(entries);
+  const balance = (id: string) => balances.find((b) => (b.person.memberId ?? b.person.id) === id)?.cents ?? 0;
+  const from = balance(payer);
+  const to = balance(recipient);
+  return { from, to, afterFrom: from + cents, afterTo: to - cents, warn: from + cents > 0 || to - cents < 0 };
+}
+
+export function groupLedgers(data: Pick<FinanceData, 'groups' | 'expenses'>, language?: string) {
+  const groups = resolvedExpenseGroups(data);
+  const byGroup = new Map<string, Expense[]>();
+  for (const entry of data.expenses) {
+    const key = expenseGroupKey(entry);
+    const ledger = byGroup.get(key);
+    if (ledger) ledger.push(entry);
+    else byGroup.set(key, [entry]);
+  }
+  const ledgers = groups.map((group) => {
+    const entries = (byGroup.get(group.key) ?? []).sort((a, b) => b.date.localeCompare(a.date));
+    const balances = expenseBalances(entries);
+    const transfers = group.stored?.splid?.skipped ? [] : suggestedSettlements(balances);
+    const duplicate = groups.some((other) => other.key !== group.key && other.name === group.name);
+    const label = duplicate && group.groupId ? `${group.name} · ${group.stored?.splid ? 'Splid' : group.groupId}` : group.name;
+    let last: Expense | undefined;
+    for (const entry of entries) {
+      if (last && entry.date !== last.date) break;
+      if (!entry.settlement) last = entry;
+    }
+    return { group, entries, balances, transfers, label, last };
+  });
+  if (language)
+    ledgers.sort(
+      (a, b) =>
+        (a.label || t('finance.household')).localeCompare(b.label || t('finance.household'), language) ||
+        a.group.key.localeCompare(b.group.key),
+    );
+  return ledgers;
+}
+
+// A stale non-empty selection must not expose every child's payouts.
+export function allowanceMembers<T extends { id: string }>(members: readonly T[], allowed: readonly string[] | undefined) {
+  return members.filter((m) => !allowed?.length || allowed.includes(m.id));
+}
+
 /** The dashboard shows one payment from a single group's ledger. */
 export function firstOpenSettlement(expenses: Expense[], groupsData?: ExpenseGroup[]) {
-  const ledgers = new Map<string, Expense[]>();
-  for (const expense of expenses) {
-    const key = expenseGroupKey(expense);
-    const ledger = ledgers.get(key);
-    if (ledger) ledger.push(expense);
-    else ledgers.set(key, [expense]);
-  }
-  const groups = resolvedExpenseGroups({ expenses, groups: groupsData });
-  for (const group of groups) {
-    if (group.stored?.splid?.skipped) continue;
-    const ledger = ledgers.get(group.key);
-    if (!ledger) continue;
-    const [payment] = suggestedSettlements(expenseBalances(ledger));
+  for (const { transfers, label } of groupLedgers({ expenses, groups: groupsData })) {
+    const [payment] = transfers;
     if (!payment) continue;
-    const sameName = groups.some((other) => other.key !== group.key && other.name === group.name);
-    const label =
-      sameName && group.stored?.splid
-        ? group.name + ' · Splid'
-        : sameName && group.groupId
-          ? group.name + ' · ' + group.groupId
-          : group.name;
     return { ...payment, group: label };
   }
 }
@@ -756,8 +811,11 @@ export function pruneFinanceMember(memberId: string): void {
 }
 
 export function expandAllowanceCalendar(range: DateRange): CalEvent[] {
-  if (!financeSettingsStore.get().showInCalendar) return [];
-  const members = new Set(configStore.get().members.map((member) => member.id));
+  const settings = financeSettingsStore.get();
+  if (!settings.showInCalendar || !isFinanceFeatureEnabled(settings, 'allowance')) return [];
+  const members = new Set(
+    allowanceMembers(configStore.get().members, miniAppsStore.get().builtInMembers?.finance).map((member) => member.id),
+  );
   return allowanceEntries(financeStore.get(), range)
     .filter((due) => members.has(due.memberId))
     .map((due) => {
@@ -775,16 +833,26 @@ export function expandAllowanceCalendar(range: DateRange): CalEvent[] {
     });
 }
 
+let calendarSnapshot: { data: FinanceData; settings: FinanceSettings; allowed?: readonly string[] } | undefined;
 registerCalendarProvider({
   moduleId: 'finance',
   subscribe: (fn) => {
     const a = financeStore.subscribe(fn);
     const b = financeSettingsStore.subscribe(fn);
+    const c = miniAppsStore.subscribe(fn);
     return () => {
       a();
       b();
+      c();
     };
   },
-  getSnapshot: () => (financeSettingsStore.get().showInCalendar ? financeStore.get() : null),
+  getSnapshot: () => {
+    const data = financeStore.get(),
+      settings = financeSettingsStore.get(),
+      allowed = miniAppsStore.get().builtInMembers?.finance;
+    if (calendarSnapshot?.data !== data || calendarSnapshot.settings !== settings || calendarSnapshot.allowed !== allowed)
+      calendarSnapshot = { data, settings, allowed };
+    return calendarSnapshot;
+  },
   expand: expandAllowanceCalendar,
 });

@@ -132,75 +132,6 @@
     font-weight: 700;
   }
 
-  /* ── Allowance Spotlight Hero ── */
-  .fin-allowance-hero {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px 24px;
-    flex-wrap: wrap;
-    padding: 20px 22px;
-    border-radius: calc(var(--radius) * 1.15);
-    background: color-mix(in srgb, var(--member-color, var(--accent)) 10%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--member-color, var(--accent)) 32%, var(--line));
-    border-inline-start: 5px solid var(--member-color, var(--accent));
-    box-shadow: var(--shadow);
-  }
-  .fin-allowance-hero.is-overdue {
-    background: color-mix(in srgb, var(--danger) 10%, var(--surface));
-    border-color: color-mix(in srgb, var(--danger) 36%, var(--line));
-    border-inline-start-color: var(--danger);
-  }
-  .fin-hero-left {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-width: 0;
-  }
-  .fin-hero-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-  .fin-hero-when {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .fin-hero-when strong {
-    font-size: clamp(1.3rem, 2.2vw, 1.65rem);
-    font-weight: 800;
-    line-height: 1.15;
-  }
-  .fin-hero-who {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    font-weight: 700;
-  }
-  .fin-hero-right {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    flex-wrap: wrap;
-    margin-inline-start: auto;
-  }
-  .fin-hero-amount {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-    font-variant-numeric: tabular-nums;
-  }
-  .fin-hero-amount strong {
-    font-size: clamp(1.5rem, 2.5vw, 1.95rem);
-    font-weight: 800;
-    line-height: 1.05;
-  }
-
   /* ── Secondary Sporadic Chores Sidekick ── */
   .fin-chores-sidekick {
     display: flex;
@@ -246,6 +177,8 @@
     font-variant-numeric: tabular-nums;
   }
   .fin-chore-chip-edit {
+    min-width: 44px;
+    min-height: 44px;
     border: 0;
     border-left: 1px solid var(--line);
     background: transparent;
@@ -264,17 +197,18 @@
     gap: 6px;
   }
 
-  /* ── Horizontal Group Bands (Expenses) ── */
   .fin-groups-stack {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr));
+    align-items: start;
     gap: 16px;
   }
   .fin-group-card {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 18px 20px;
+    gap: 6px;
+    padding: 14px 16px 6px;
+    overflow-wrap: anywhere;
     border-radius: calc(var(--radius) * 1.15);
     background: var(--surface);
     border: 1px solid var(--line);
@@ -287,8 +221,7 @@
     justify-content: space-between;
     gap: 12px 16px;
     flex-wrap: wrap;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--line);
+    padding-bottom: 4px;
   }
   .fin-group-ident {
     display: flex;
@@ -330,6 +263,8 @@
     font-weight: 800;
   }
   .fin-group-meta {
+    font-size: 0.9rem;
+    color: var(--muted);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -345,7 +280,49 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
+    justify-content: space-between;
+  }
+  .fin-details summary {
+    cursor: pointer;
+    line-height: 44px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .fin-payment {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 52px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    padding: 4px 0;
+  }
+  button.fin-payment {
+    cursor: pointer;
+  }
+  button.fin-payment:hover {
+    background: var(--surface-2);
+  }
+  .fin-payment b {
     margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-preview {
+    display: grid;
+    gap: 6px;
+    border-radius: var(--radius);
+    padding: 12px;
+    background: var(--surface-2);
+    overflow-wrap: anywhere;
+  }
+  .finance-scroll [tabindex='-1']:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
   .fin-group-body {
     min-width: 0;
@@ -537,6 +514,7 @@
     border-inline-start-color: var(--danger);
   }
   .fin-plan-ident {
+    flex: 1 1 110px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -1103,13 +1081,13 @@
 
   /* ── Small / Icon buttons ── */
   .finance-module .btn.fin-btn-sm {
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 12px;
     font-size: 0.86rem;
   }
   .finance-module .btn.fin-icon-btn {
-    min-height: 36px;
-    min-width: 36px;
+    min-height: 44px;
+    min-width: 44px;
     padding: 0;
     display: inline-grid;
     place-items: center;
@@ -1207,6 +1185,15 @@
   }
   .finance-form-actions {
     flex-wrap: wrap;
+  }
+  .finance-editor .finance-form-actions {
+    position: sticky;
+    bottom: -20px;
+    padding-block: 8px;
+    background: var(--sheet, var(--surface));
+  }
+  .fin-quick-presets .chip {
+    min-height: 44px;
   }
   .finance-import-preview {
     display: grid;

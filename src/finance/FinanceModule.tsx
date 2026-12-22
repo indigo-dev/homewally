@@ -1,5 +1,6 @@
 import { publicDemo } from '../lib/publicDemo';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { PersonPicker } from '../components/PersonPicker';
 import { Avatar, AvatarStack } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModuleHeader } from '../components/Header';
@@ -17,17 +18,21 @@ import {
   completeAdHocChore,
   completeChore,
   defaultFinanceFeature,
-  expenseBalances,
-  suggestedSettlements,
+  groupLedgers,
+  visibleTransfers,
+  splitCents,
+  paymentPreview,
+  type Transfer,
+  type FinanceData,
+  type ChoreCompletion,
+  allowanceMembers,
+  recordPayout,
   expenseGroupKey,
   financeStore,
   nextAllowanceForPlan,
   openChoreBonusByMember,
-  payAllChoresForMember,
-  resolvedExpenseGroups,
   setAllowancePaid,
   setChoreLogPaid,
-  undoPayChores,
   useFinanceSettings,
   visibleFinanceFeatures,
   type AllowanceDue,
@@ -89,8 +94,8 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
   const visibleTabs = useMemo(() => visibleFinanceFeatures(settings), [settings]);
   const [activeTab, setTab] = useSessionTab<FinanceFeatureId>('finance', defaultFinanceFeature(settings), visibleTabs);
 
-  const { plans, paid, choreLogs } = usePersisted(financeStore);
-  const { members, memberById, deviceMemberId } = useStore();
+  const { plans, paid } = usePersisted(financeStore);
+  const { members, deviceMemberId } = useStore();
   const miniApps = useMiniApps();
   const today = useToday();
 
@@ -109,35 +114,33 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
   const [bookChoreFor, setBookChoreFor] = useState<string | '' | null>(null);
 
   const scopedIds = miniApps.builtInMembers?.finance;
-  const scopedMembers = useMemo(() => {
-    if (!scopedIds || scopedIds.length === 0) return members;
-    const set = new Set(scopedIds);
-    const filtered = members.filter((m) => set.has(m.id));
-    return filtered.length ? filtered : members;
-  }, [members, scopedIds]);
-
+  const scopedMembers = useMemo(() => allowanceMembers(members, scopedIds), [members, scopedIds]);
+  const [notice, setNotice] = useState(false);
   useEffect(
     () =>
-      onFinanceTabRequest((req) => {
-        const mapped: FinanceFeatureId = req === 'chores' ? 'allowance' : req;
+      onFinanceTabRequest(({ tab, target }) => {
+        const mapped = tab === 'chores' ? 'allowance' : tab;
+        if (!visibleTabs.includes(mapped)) {
+          setNotice(true);
+          return;
+        }
         setTab(mapped);
+        if (target) setFilterMemberIds(mapped === 'allowance' ? [target] : []);
+        if (target || tab === 'chores') {
+          requestAnimationFrame(() => {
+            const el = target
+              ? document.getElementById('finance-' + mapped + '-' + target)
+              : document.querySelector<HTMLElement>('.fin-chores-sidekick');
+            if (!el) {
+              if (target) setNotice(true);
+              return;
+            }
+            el.focus({ preventScroll: true });
+            el.scrollIntoView({ block: 'center' });
+          });
+        }
       }),
-    [setTab],
-  );
-
-  const openAllowanceCount = useMemo(
-    () =>
-      plans.reduce((count, plan) => {
-        if (!memberById.has(plan.memberId)) return count;
-        const { current } = nextAllowanceForPlan(plan, today, paid);
-        return count + (current.paidOn ? 0 : 1);
-      }, 0),
-    [plans, today, paid, memberById],
-  );
-
-  const openChoreCents = useMemo(
-    () => choreLogs.reduce((sum, log) => sum + (!log.paidOn && memberById.has(log.memberId) ? log.cents : 0), 0),
-    [choreLogs, memberById],
+    [setTab, visibleTabs],
   );
 
   const canAddPlan = useMemo(
@@ -153,6 +156,12 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
     return filterMemberIds.filter((id) => validIds.has(id));
   }, [filterMemberIds, filterPool]);
   const effectiveFilterSet = useMemo(() => new Set(effectiveFilterIds), [effectiveFilterIds]);
+  const openAllowanceCount = plans.filter((plan) => {
+    if (!scopedMembers.some((m) => m.id === plan.memberId)) return false;
+    if (activeTab === 'allowance' && effectiveFilterSet.size && !effectiveFilterSet.has(plan.memberId)) return false;
+    const { current, daysUntilNext } = nextAllowanceForPlan(plan, today, paid);
+    return !current.paidOn && daysUntilNext <= 0;
+  }).length;
 
   const toggleFilterMember = (id: string) => {
     haptic('tap');
@@ -166,9 +175,6 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
       <span className="fin-tab-content">
         <span>{t(`finance.${id}`)}</span>
         {id === 'allowance' && openAllowanceCount > 0 && <span className="fin-tab-pill">{openAllowanceCount}</span>}
-        {id === 'allowance' && openAllowanceCount === 0 && openChoreCents > 0 && (
-          <span className="fin-tab-pill ok">+{money(openChoreCents)}</span>
-        )}
       </span>
     ),
   }));
@@ -241,6 +247,11 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
             : undefined
         }
       />
+      {notice && (
+        <OverlayToast tone="danger" onClose={() => setNotice(false)}>
+          {t('finance.unavailable')}
+        </OverlayToast>
+      )}
       <div className="finance-module">
         <WappToolbar<FinanceFeatureId>
           tabs={tabOptions}
@@ -287,37 +298,17 @@ function Empty({ title, hint, action, extra }: { title: string; hint: string; ac
   );
 }
 
-function MemberPills({
-  members,
-  checked,
-  onPick,
+function FormButtons({
+  onClose,
+  disabled,
+  extra,
+  submitLabel,
 }: {
-  members: readonly Member[];
-  checked: readonly string[];
-  onPick: (id: string) => void;
+  onClose: () => void;
+  disabled: boolean;
+  extra?: ReactNode;
+  submitLabel?: string;
 }) {
-  return (
-    <div className="finance-pills">
-      {members.map((person) => {
-        const on = checked.includes(person.id);
-        return (
-          <button
-            type="button"
-            key={person.id}
-            className={`chip ${on ? 'on' : 'off'}`}
-            style={on ? { borderColor: person.color, background: `color-mix(in srgb, ${person.color} 22%, var(--surface))` } : undefined}
-            aria-pressed={on}
-            onClick={() => onPick(person.id)}
-          >
-            <Avatar member={person} size={24} ring={false} /> {person.name}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function FormButtons({ onClose, disabled, extra }: { onClose: () => void; disabled: boolean; extra?: ReactNode }) {
   const close = useModalClose(onClose);
   return (
     <div className="modal-actions finance-form-actions">
@@ -326,7 +317,7 @@ function FormButtons({ onClose, disabled, extra }: { onClose: () => void; disabl
         {t('common.cancel')}
       </button>
       <button type="submit" className="btn primary" disabled={disabled}>
-        {t('common.save')}
+        {submitLabel ?? t('common.save')}
       </button>
     </div>
   );
@@ -359,15 +350,20 @@ function Allowances({
   const today = useToday();
 
   const [editingChore, setEditingChore] = useState<ChoreTask | 'new' | null>(null);
-  const [undo, setUndo] = useState<{ due?: AllowanceDue; choreLogIds: string[] } | null>(null);
-
-  const filterSet = useMemo(() => (filterMemberIds.length > 0 ? new Set(filterMemberIds) : null), [filterMemberIds]);
+  const [undo, setUndo] = useState<{ due?: AllowanceDue; bonus: boolean; restore: () => boolean } | null>(null);
+  const [early, setEarly] = useState<{ due: AllowanceDue; logs: ChoreCompletion[]; snapshot: FinanceData } | null>(null);
+  const [remove, setRemove] = useState<ChoreCompletion | null>(null);
+  const [changed, setChanged] = useState(false);
+  const filterSet = useMemo(
+    () => new Set(scopedMembers.filter((m) => !filterMemberIds.length || filterMemberIds.includes(m.id)).map((m) => m.id)),
+    [scopedMembers, filterMemberIds],
+  );
   const bonusByMember = useMemo(() => openChoreBonusByMember(choreLogs), [choreLogs]);
 
   const items = useMemo(
     () =>
       plans
-        .filter((plan) => !filterSet || filterSet.has(plan.memberId))
+        .filter((plan) => filterSet.has(plan.memberId))
         .flatMap((plan) => {
           const member = memberById.get(plan.memberId);
           if (!member) return [];
@@ -378,79 +374,72 @@ function Allowances({
     [plans, filterSet, today, paid, memberById, bonusByMember],
   );
 
-  const soonest = items[0] ?? null;
-
   const openChoreLogs = useMemo(
-    () => choreLogs.filter((log) => !log.paidOn && memberById.has(log.memberId) && (!filterSet || filterSet.has(log.memberId))),
+    () => choreLogs.filter((log) => !log.paidOn && memberById.has(log.memberId) && filterSet.has(log.memberId)),
     [choreLogs, memberById, filterSet],
   );
 
-  const togglePaid = (due: AllowanceDue, withBonus = false) => {
-    const nextPaid = !due.paidOn;
-    setAllowancePaid(due, nextPaid);
-    const paidChoreIds = nextPaid && withBonus ? payAllChoresForMember(due.memberId) : [];
-    setUndo(nextPaid ? { due, choreLogIds: paidChoreIds } : null);
+  const pay = (due: AllowanceDue | undefined, logs: ChoreCompletion[], snapshot = data) => {
+    const restore = recordPayout(snapshot, due, logs);
+    if (!restore) {
+      setChanged(true);
+      return;
+    }
+    setUndo({ due, bonus: !!logs.length, restore });
     saved();
   };
-
+  const togglePaid = (due: AllowanceDue, withBonus = false) => {
+    if (due.paidOn) {
+      setAllowancePaid(due, false);
+      setUndo(null);
+      saved();
+      return;
+    }
+    const logs = withBonus ? openChoreLogs.filter((log) => log.memberId === due.memberId) : [];
+    if (due.date > todayDate()) setEarly({ due, logs, snapshot: data });
+    else pay(due, logs);
+  };
   return (
     <>
+      {changed && (
+        <OverlayToast tone="danger" onClose={() => setChanged(false)}>
+          {t('finance.changed')}
+        </OverlayToast>
+      )}
+      {early && (
+        <ConfirmDialog
+          title={t('finance.early')}
+          confirmLabel={t('finance.markPaid')}
+          onClose={() => setEarly(null)}
+          onConfirm={() => {
+            if (filterSet.has(early.due.memberId)) pay(early.due, early.logs, early.snapshot);
+            else setChanged(true);
+            setEarly(null);
+          }}
+        >
+          {memberById.get(early.due.memberId)?.name} · {compactDate(early.due.date)} ·{' '}
+          {money(early.due.cents + early.logs.reduce((sum, l) => sum + l.cents, 0))}
+        </ConfirmDialog>
+      )}
+      {remove && (
+        <ConfirmDialog
+          title={t('finance.deleteBonus')}
+          confirmLabel={t('common.delete')}
+          onClose={() => setRemove(null)}
+          onConfirm={() => {
+            if (!openChoreLogs.includes(remove)) setChanged(true);
+            else {
+              financeStore.set((cur) => ({ ...cur, choreLogs: cur.choreLogs.filter((l) => l !== remove) }));
+              saved();
+            }
+            setRemove(null);
+          }}
+        >
+          {memberById.get(remove.memberId)?.name} · {remove.title} · {money(remove.cents)}
+        </ConfirmDialog>
+      )}
       {items.length > 0 ? (
         <>
-          {/* Central Focus: Next Due Allowance Spotlight */}
-          {soonest && (
-            <section
-              className={`fin-allowance-hero ${!soonest.current.paidOn && soonest.daysUntilNext < 0 ? 'is-overdue' : ''}`}
-              style={{ '--member-color': soonest.member.color } as CSSProperties}
-            >
-              <div className="fin-hero-left">
-                <Avatar member={soonest.member} size={54} />
-                <div className="fin-hero-copy">
-                  <span className="fin-kpi-label">{t('finance.nextPayout')}</span>
-                  <div className="fin-hero-when">
-                    <strong>
-                      {soonest.daysUntilNext < 0
-                        ? t('finance.overdueBy', { n: Math.abs(soonest.daysUntilNext) })
-                        : relativeDaysLabel(soonest.daysUntilNext)}
-                    </strong>
-                    <span className="muted">· {compactDate(soonest.next.date)}</span>
-                  </div>
-                  <div className="fin-hero-who">
-                    <span>{soonest.member.name}</span>
-                    <span className="fin-pill subtle">{t(`finance.${soonest.plan.frequency}`)}</span>
-                    {soonest.bonus && soonest.bonus.cents > 0 && (
-                      <span className="fin-pill ok">
-                        +{money(soonest.bonus.cents)} {t('finance.choresShort')}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="fin-hero-right">
-                <div className="fin-hero-amount">
-                  <strong>{money(soonest.next.cents + (soonest.bonus?.cents ?? 0))}</strong>
-                  {soonest.bonus && soonest.bonus.cents > 0 && (
-                    <span className="muted small">
-                      {money(soonest.next.cents)} + {money(soonest.bonus.cents)}
-                    </span>
-                  )}
-                </div>
-                {!soonest.current.paidOn && (
-                  <button
-                    type="button"
-                    className="btn primary"
-                    onClick={() => togglePaid(soonest.current, Boolean(soonest.bonus && soonest.bonus.cents > 0))}
-                  >
-                    {soonest.bonus && soonest.bonus.cents > 0
-                      ? t('finance.markPaidWithBonus', { amount: money(soonest.current.cents + soonest.bonus.cents) })
-                      : t('finance.markPaidShort')}
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
-
           {/* Per-child allowance plans */}
           <ul className="finance-grid">
             {items.map(({ plan, member, current, next, daysUntilNext, progress, bonus }) => {
@@ -462,22 +451,26 @@ function Allowances({
                 <li
                   className={`finance-card fin-plan-card ${statusTone}`}
                   key={plan.memberId}
+                  tabIndex={-1}
+                  id={'finance-allowance-' + plan.memberId}
                   style={{ '--member-color': member.color } as CSSProperties}
                 >
                   <div className="finance-card-head">
-                    <Avatar member={member} size={46} />
+                    <Avatar member={member} size={40} ring={false} />
                     <div className="fin-plan-ident">
                       <strong>{member.name}</strong>
                       <div className="fin-plan-tags">
                         <span className="fin-pill subtle">{t(`finance.${plan.frequency}`)}</span>
                         {bonus && bonus.cents > 0 && (
                           <span className="fin-pill ok">
-                            +{money(bonus.cents)} {t('finance.choresShort')}
+                            {!isCurrentPaid && money(current.cents)} +{money(bonus.cents)} {t('finance.choresShort')}
                           </span>
                         )}
                       </div>
                     </div>
-                    <strong className="finance-amount fin-amount-lg">{money(current.cents)}</strong>
+                    <strong className="finance-amount fin-amount-lg">
+                      {money(current.cents + (isCurrentPaid ? 0 : (bonus?.cents ?? 0)))}
+                    </strong>
                   </div>
 
                   {/* Countdown & progress bar */}
@@ -530,15 +523,17 @@ function Allowances({
           </ul>
         </>
       ) : (
-        <Empty
-          title={filterSet ? t('finance.noAllowanceForFilter') : t('finance.emptyAllowance')}
-          hint={filterSet ? t('finance.noAllowanceForFilterHint') : t('finance.emptyAllowanceHint')}
-        />
+        !openChoreLogs.length && (
+          <Empty
+            title={filterMemberIds.length ? t('finance.noAllowanceForFilter') : t('finance.emptyAllowance')}
+            hint={filterMemberIds.length ? t('finance.noAllowanceForFilterHint') : t('finance.emptyAllowanceHint')}
+          />
+        )
       )}
 
       {/* Compact Secondary Sidekick: Sporadic Chores & Open Bonuses */}
-      {(openChoreLogs.length > 0 || chores.length > 0) && (
-        <section className="fin-chores-sidekick">
+      {scopedMembers.length > 0 && (openChoreLogs.length > 0 || chores.length > 0) && (
+        <section className="fin-chores-sidekick" tabIndex={-1}>
           <div className="fin-section-head">
             <div>
               <h3>{t('finance.choresSidekickTitle')}</h3>
@@ -587,11 +582,21 @@ function Allowances({
 
           {openChoreLogs.length > 0 && (
             <ul className="fin-tx-list">
-              {openChoreLogs.slice(0, 8).map((log) => {
+              {openChoreLogs.map((log, index) => {
                 const member = memberById.get(log.memberId);
                 if (!member) return null;
                 return (
-                  <li key={log.id} className="fin-tx-row">
+                  <li
+                    key={log.id}
+                    className="fin-tx-row"
+                    tabIndex={-1}
+                    id={
+                      !items.some((i) => i.member.id === log.memberId) &&
+                      openChoreLogs.findIndex((l) => l.memberId === log.memberId) === index
+                        ? 'finance-allowance-' + log.memberId
+                        : undefined
+                    }
+                  >
                     <span className="fin-tx-icon" aria-hidden>
                       {log.icon}
                     </span>
@@ -611,9 +616,7 @@ function Allowances({
                         type="button"
                         className="btn fin-btn-sm"
                         onClick={() => {
-                          setChoreLogPaid(log.id, true);
-                          setUndo({ choreLogIds: [log.id] });
-                          saved();
+                          pay(undefined, [log]);
                         }}
                       >
                         {t('finance.markPaidShort')}
@@ -623,8 +626,7 @@ function Allowances({
                         className="btn fin-icon-btn danger-ghost"
                         aria-label={t('common.delete')}
                         onClick={() => {
-                          financeStore.set((cur) => ({ ...cur, choreLogs: cur.choreLogs.filter((x) => x.id !== log.id) }));
-                          saved();
+                          setRemove(log);
                         }}
                       >
                         ×
@@ -638,7 +640,7 @@ function Allowances({
         </section>
       )}
 
-      {undo && (
+      {undo && !changed && !historyOpen && !early && !remove && (
         <OverlayToast
           tone="ok"
           action={
@@ -646,8 +648,7 @@ function Allowances({
               type="button"
               className="btn"
               onClick={() => {
-                if (undo.due) setAllowancePaid(undo.due, false);
-                if (undo.choreLogIds.length) undoPayChores(undo.choreLogIds);
+                if (!undo.restore()) setChanged(true);
                 setUndo(null);
               }}
             >
@@ -656,19 +657,15 @@ function Allowances({
           }
         >
           {t(
-            undo.due && undo.choreLogIds.length
-              ? 'finance.payoutWithBonusRecorded'
-              : undo.due
-                ? 'finance.payoutRecorded'
-                : 'finance.bonusPaidRecorded',
+            undo.due && undo.bonus ? 'finance.payoutWithBonusRecorded' : undo.due ? 'finance.payoutRecorded' : 'finance.bonusPaidRecorded',
           )}
         </OverlayToast>
       )}
 
       {/* Allowance Timeline & Chore History Dialog */}
-      {historyOpen && (
+      {historyOpen && !early && (
         <AllowanceHistoryModal
-          filterMemberIds={filterMemberIds}
+          filterMemberIds={[...filterSet]}
           onTogglePaid={(due) => togglePaid(due, false)}
           onClose={() => setHistoryOpen(false)}
         />
@@ -692,7 +689,7 @@ function Allowances({
           members={
             editingPlan === 'new'
               ? scopedMembers.filter((member) => !plans.some((plan) => plan.memberId === member.id))
-              : [memberById.get(editingPlan.memberId)].filter((m): m is Member => !!m)
+              : scopedMembers.filter((m) => m.id === editingPlan.memberId)
           }
           plan={editingPlan === 'new' ? undefined : editingPlan}
           onClose={() => setEditingPlan(null)}
@@ -715,18 +712,18 @@ function AllowanceHistoryModal({
   const { memberById } = useStore();
   const data = usePersisted(financeStore);
   const today = useToday();
-  const filterSet = useMemo(() => (filterMemberIds.length > 0 ? new Set(filterMemberIds) : null), [filterMemberIds]);
+  const filterSet = useMemo(() => new Set(filterMemberIds), [filterMemberIds]);
 
   const timeline = useMemo(
     () =>
       allowanceTimeline(data, today, { pastPeriods: 4, futurePeriods: 4 }).filter(
-        (item) => memberById.has(item.memberId) && (!filterSet || filterSet.has(item.memberId)),
+        (item) => memberById.has(item.memberId) && filterSet.has(item.memberId),
       ),
     [data, today, memberById, filterSet],
   );
 
   const paidChores = useMemo(
-    () => data.choreLogs.filter((log) => memberById.has(log.memberId) && (!filterSet || filterSet.has(log.memberId))).slice(0, 15),
+    () => data.choreLogs.filter((log) => memberById.has(log.memberId) && filterSet.has(log.memberId)).slice(0, 15),
     [data.choreLogs, memberById, filterSet],
   );
 
@@ -880,7 +877,7 @@ function SporadicChoreModal({
   const [date, setDate] = useState(todayDate);
 
   const cents = centsFromInput(amount);
-  const valid = Boolean(memberId && title.trim() && cents && date);
+  const valid = Boolean(members.some((m) => m.id === memberId) && title.trim() && cents && date);
 
   const pickPreset = (pTitle: string, pCents: number, pIcon: string) => {
     setTitle(pTitle);
@@ -903,7 +900,14 @@ function SporadicChoreModal({
 
         <fieldset>
           <legend>{t('finance.choreWhoTitle')}</legend>
-          <MemberPills members={members} checked={memberId ? [memberId] : []} onPick={setMemberId} />
+          <PersonPicker
+            mode="single"
+            className="finance-pills"
+            label={t('finance.choreWhoTitle')}
+            members={members}
+            value={memberId}
+            onChange={(id) => id && setMemberId(id)}
+          />
         </fieldset>
 
         {/* Quick-fill from saved chores or built-in ideas */}
@@ -986,13 +990,35 @@ function PlanEditor({ members, plan, onClose }: { members: Member[]; plan?: Allo
     saved();
     onClose();
   };
+  if (remove)
+    return (
+      <ConfirmDialog
+        title={t('finance.removePlan')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setRemove(false)}
+        onConfirm={() => {
+          financeStore.set((cur) => ({ ...cur, plans: cur.plans.filter((item) => item.memberId !== memberId) }));
+          saved();
+          onClose();
+        }}
+      >
+        {t('finance.removePlanHint')}
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={title}>
       <form className="modal finance-editor" onSubmit={submit}>
         <h2>{title}</h2>
         <fieldset>
           <legend>{t('finance.recipient')}</legend>
-          <MemberPills members={members} checked={[memberId]} onPick={setMemberId} />
+          <PersonPicker
+            mode="single"
+            className="finance-pills"
+            label={t('finance.recipient')}
+            members={members}
+            value={memberId}
+            onChange={(id) => id && setMemberId(id)}
+          />
         </fieldset>
         <div className="finance-fields">
           <label>
@@ -1023,20 +1049,6 @@ function PlanEditor({ members, plan, onClose }: { members: Member[]; plan?: Allo
           }
         />
       </form>
-      {remove && (
-        <ConfirmDialog
-          title={t('finance.removePlan')}
-          confirmLabel={t('common.delete')}
-          onClose={() => setRemove(false)}
-          onConfirm={() => {
-            financeStore.set((cur) => ({ ...cur, plans: cur.plans.filter((item) => item.memberId !== memberId) }));
-            saved();
-            onClose();
-          }}
-        >
-          {t('finance.removePlanHint')}
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }
@@ -1059,6 +1071,21 @@ function ChoreEditor({ chore, onClose }: { chore?: ChoreTask; onClose: () => voi
     saved();
     onClose();
   };
+  if (remove && chore)
+    return (
+      <ConfirmDialog
+        title={t('finance.removeChore')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setRemove(false)}
+        onConfirm={() => {
+          financeStore.set((cur) => ({ ...cur, chores: cur.chores.filter((c) => c.id !== chore.id) }));
+          saved();
+          onClose();
+        }}
+      >
+        {chore.title}
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={heading}>
       <form className="modal finance-editor" onSubmit={submit}>
@@ -1101,20 +1128,6 @@ function ChoreEditor({ chore, onClose }: { chore?: ChoreTask; onClose: () => voi
           }
         />
       </form>
-      {remove && chore && (
-        <ConfirmDialog
-          title={t('finance.removeChore')}
-          confirmLabel={t('common.delete')}
-          onClose={() => setRemove(false)}
-          onConfirm={() => {
-            financeStore.set((cur) => ({ ...cur, chores: cur.chores.filter((c) => c.id !== chore.id) }));
-            saved();
-            onClose();
-          }}
-        >
-          {chore.title}
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }
@@ -1132,12 +1145,13 @@ function Expenses({
 }) {
   const { members, memberById, config } = useStore();
   const data = usePersisted(financeStore);
-  const { expenses } = data;
+  const language = locale();
 
   const [editor, setEditor] = useState<{
     group: ResolvedExpenseGroup;
     entry?: Expense;
     settlement: boolean;
+    proposal?: Transfer;
   } | null>(null);
   const [historyGroupKey, setHistoryGroupKey] = useState<string | null>(null);
   const [syncingGroupId, setSyncingGroupId] = useState<string | null>(null);
@@ -1194,14 +1208,8 @@ function Expenses({
 
   // Build rich group cards with entries, full participant lists, and balances
   const groupCards = useMemo(() => {
-    const all = resolvedExpenseGroups(data).sort(
-      (a, b) => (a.name || t('finance.household')).localeCompare(b.name || t('finance.household'), locale()) || a.key.localeCompare(b.key),
-    );
-
-    return all.map((grp) => {
-      const entries = expenses.filter((entry) => expenseGroupKey(entry) === grp.key).sort((a, b) => b.date.localeCompare(a.date));
-
-      const rawBalances = expenseBalances(entries);
+    const all = groupLedgers(data, language);
+    return all.map(({ group: grp, entries, balances: rawBalances, transfers, label, last }) => {
       const balanceMap = new Map(rawBalances.map((b) => [b.person.memberId ?? b.person.id, b]));
 
       // Combine explicit group members + any people appearing in expenses
@@ -1234,21 +1242,10 @@ function Expenses({
 
       const total = entries.reduce((sum, entry) => sum + (entry.settlement ? 0 : entry.cents), 0);
       const expenseCount = entries.filter((entry) => !entry.settlement).length;
-      const maxAbsBalance = Math.max(1, ...allBalances.map((b) => Math.abs(b.cents)));
-
-      return {
-        group: grp,
-        entries,
-        allBalances,
-        participantMembers,
-        participantMemberIds,
-        total,
-        expenseCount,
-        maxAbsBalance,
-      };
+      return { group: grp, entries, allBalances, participantMembers, participantMemberIds, total, expenseCount, transfers, label, last };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, expenses, memberById]);
+  }, [data, language, memberById]);
 
   const visibleCards = useMemo(() => {
     if (!filterSet) return groupCards;
@@ -1271,7 +1268,8 @@ function Expenses({
       )}
       {visibleCards.length > 0 ? (
         <div className="fin-groups-stack">
-          {visibleCards.map(({ group, allBalances, participantMembers, total, expenseCount, maxAbsBalance }) => {
+          {visibleCards.map(({ group, allBalances, participantMembers, total, expenseCount, entries, transfers, label, last }) => {
+            const payments = visibleTransfers(transfers, filterSet);
             const displayBalances = filterSet
               ? allBalances.filter((b) => b.person.memberId && filterSet.has(b.person.memberId))
               : allBalances;
@@ -1282,7 +1280,7 @@ function Expenses({
             const canSettle = participantMembers.length >= 2 || (!group.memberIds.length && members.length >= 2);
 
             return (
-              <section key={group.key} className="fin-group-card">
+              <section key={group.key} className="fin-group-card" tabIndex={-1} id={'finance-expenses-' + group.key}>
                 <header className="fin-group-head">
                   <div className="fin-group-ident">
                     <span className="fin-group-orb" aria-hidden>
@@ -1290,19 +1288,79 @@ function Expenses({
                     </span>
                     <div className="fin-group-title-wrap">
                       <div className="fin-group-title-row">
-                        <h3>{group.name || t('finance.household')}</h3>
+                        <h3>{label || t('finance.household')}</h3>
                         {isSplid && <span className="fin-pill accent">Splid</span>}
                       </div>
                       <div className="fin-group-meta">
-                        {participantMembers.length > 0 && <AvatarStack members={participantMembers} size={24} />}
-                        {!incomplete && <span className="fin-group-total">{money(total)}</span>}
-                        <span className="muted small">· {t('finance.expenseCount', { n: expenseCount })}</span>
+                        {incomplete ? (
+                          t('finance.splidIncomplete')
+                        ) : last ? (
+                          <span>
+                            {person(last.payer).name} · {last.title} · {money(last.cents)}
+                          </span>
+                        ) : (
+                          t('finance.groupNoEntries')
+                        )}
                       </div>
                     </div>
                   </div>
-
-                  {/* In-Group Actions */}
+                </header>
+                {!incomplete &&
+                  (payments.length ? (
+                    <div className="fin-payments">
+                      {payments.map(({ from, to, cents }, i) => {
+                        const content = (
+                          <>
+                            <Avatar member={person(from)} size={30} ring={false} />
+                            <strong>
+                              {person(from).name} → {person(to).name}
+                            </strong>
+                            <b>{money(cents)}</b>
+                          </>
+                        );
+                        return isSplid ? (
+                          <div key={i} className="fin-payment">
+                            {content}
+                          </div>
+                        ) : (
+                          <button
+                            key={i}
+                            className="fin-payment"
+                            type="button"
+                            onClick={() => setEditor({ group, settlement: true, proposal: { from, to, cents } })}
+                          >
+                            {content}
+                            <span aria-hidden>›</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    entries.length > 0 && <strong>{t(transfers.length ? 'finance.filteredSettled' : 'finance.settled')}</strong>
+                  ))}
+                <div className="fin-group-actions">
+                  <button type="button" className="btn fin-btn-sm" onClick={() => setHistoryGroupKey(group.key)}>
+                    {t('finance.historyBtn')}
+                  </button>
+                  {!isSplid && (
+                    <button
+                      type="button"
+                      className="btn primary fin-btn-sm"
+                      disabled={!members.length && !participantMembers.length}
+                      onClick={() => setEditor({ group, settlement: false })}
+                    >
+                      {t('finance.addExpenseShort')}
+                    </button>
+                  )}
+                </div>
+                <details className="fin-details">
+                  <summary>{t('finance.balances')}</summary>
                   <div className="fin-group-actions">
+                    {!incomplete && (
+                      <span>
+                        {money(total)} · {t('finance.expenseCount', { n: expenseCount })}
+                      </span>
+                    )}
                     {isSplid && !!code && (
                       <button
                         type="button"
@@ -1327,41 +1385,16 @@ function Expenses({
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      className="btn fin-btn-sm"
-                      onClick={() => {
-                        haptic('tap');
-                        setHistoryGroupKey(group.key);
-                      }}
-                    >
-                      {t('finance.historyBtn')}
-                    </button>
-
                     {!isSplid && canSettle && (
                       <button
                         type="button"
                         className="btn fin-btn-sm"
                         onClick={() => {
                           haptic('tap');
-                          setEditor({ group, settlement: true });
+                          setEditor({ group, settlement: true, proposal: payments[0] });
                         }}
                       >
                         {t('finance.settleNow')}
-                      </button>
-                    )}
-
-                    {!isSplid && (
-                      <button
-                        type="button"
-                        className="btn primary fin-btn-sm"
-                        disabled={!members.length && participantMembers.length === 0}
-                        onClick={() => {
-                          haptic('tap');
-                          setEditor({ group, settlement: false });
-                        }}
-                      >
-                        {t('finance.addExpenseShort')}
                       </button>
                     )}
 
@@ -1376,46 +1409,48 @@ function Expenses({
                       <GlyphIcon name="edit" glyph="✎" />
                     </button>
                   </div>
-                </header>
 
-                {/* Group Balances (Bilanz im Fokus) */}
-                <div className="fin-group-body">
-                  {incomplete ? (
-                    <p className="muted">{t('finance.splidIncomplete')}</p>
-                  ) : displayBalances.length > 0 ? (
-                    <ul className="fin-group-balance-grid">
-                      {displayBalances.map(({ person: ref, cents }) => {
-                        const m = person(ref);
-                        const tone = cents > 0 ? 'pos' : cents < 0 ? 'neg' : 'zero';
-                        const pct = cents === 0 ? 0 : Math.max(8, Math.round((Math.abs(cents) / maxAbsBalance) * 100));
-                        return (
-                          <li key={ref.id} className="fin-balance-tile">
-                            <Avatar member={m} size={34} ring={false} />
-                            <div className="fin-balance-mid">
-                              <div className="fin-balance-top">
-                                <strong>{m.name}</strong>
-                                <span className={`fin-balance-amt ${tone}`}>
-                                  {cents > 0 ? `+${money(cents)}` : cents < 0 ? `−${money(Math.abs(cents))}` : money(0)}
-                                </span>
+                  <div className="fin-group-body">
+                    {incomplete ? (
+                      <p className="muted">{t('finance.splidIncomplete')}</p>
+                    ) : displayBalances.length > 0 ? (
+                      <ul className="fin-group-balance-grid">
+                        {displayBalances.map(({ person: ref, cents }) => {
+                          const m = person(ref);
+                          const tone = cents > 0 ? 'pos' : cents < 0 ? 'neg' : 'zero';
+                          return (
+                            <li key={ref.id} className="fin-balance-tile">
+                              <Avatar member={m} size={34} ring={false} />
+                              <div className="fin-balance-mid">
+                                <div className="fin-balance-top">
+                                  <strong>{m.name}</strong>
+                                  <span className={`fin-balance-amt ${tone}`}>
+                                    {cents > 0 ? `+${money(cents)}` : cents < 0 ? `−${money(Math.abs(cents))}` : money(0)}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="fin-progress-track thin" aria-hidden>
-                                <div className={`fin-progress-fill ${tone}`} style={{ width: `${pct}%` }} />
-                              </div>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <p className="muted small fin-group-empty-note">{t('finance.groupNoEntries')}</p>
-                  )}
-                </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="muted small fin-group-empty-note">{t('finance.groupNoEntries')}</p>
+                    )}
+                  </div>
+                </details>
               </section>
             );
           })}
         </div>
       ) : (
         <Empty
+          action={
+            !filterSet && (
+              <button className="btn primary" onClick={() => setGroupModal('new')}>
+                {t('finance.createGroupBtn')}
+              </button>
+            )
+          }
           title={filterSet ? t('finance.noGroupsForFilter') : t('finance.emptyExpenses')}
           hint={filterSet ? t('finance.noGroupsForFilterHint') : t('finance.emptyGroupsHint')}
         />
@@ -1466,13 +1501,12 @@ function Expenses({
       )}
 
       {/* Group Transaction History Dialog */}
-      {historyCard && (
+      {historyCard && !editor && (
         <GroupHistoryModal
           group={historyCard.group}
           entries={historyCard.entries}
           person={person}
           onEditEntry={(entry) => {
-            setHistoryGroupKey(null);
             setEditor({ group: historyCard.group, entry, settlement: Boolean(entry.settlement) });
           }}
           onClose={() => setHistoryGroupKey(null)}
@@ -1483,6 +1517,7 @@ function Expenses({
       {editor && (
         <ExpenseEditor
           entry={editor.entry}
+          proposal={editor.proposal}
           settlement={editor.settlement}
           group={editor.group}
           members={members}
@@ -1558,6 +1593,20 @@ function GroupEditorModal({
     onSaveLocal(groupObj, initial?.name);
   };
 
+  if (askDelete && initial)
+    return (
+      <ConfirmDialog
+        title={t('finance.deleteGroupTitle')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setAskDelete(false)}
+        onConfirm={() => {
+          setAskDelete(false);
+          onDelete(initial);
+        }}
+      >
+        <p>{t('finance.deleteGroupConfirm', { name: initial.name || t('finance.household') })}</p>
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={title}>
       <form className="modal finance-editor" onSubmit={(e) => void submit(e)}>
@@ -1635,7 +1684,15 @@ function GroupEditorModal({
         {members.length > 0 && (
           <fieldset>
             <legend>{t('finance.groupMembersLabel')}</legend>
-            <MemberPills members={members} checked={memberIds} onPick={toggleMember} />
+            <PersonPicker
+              mode="multi"
+              className="finance-pills"
+              label={t('finance.groupMembersLabel')}
+              members={members}
+              selectedIds={memberIds}
+              onToggle={(m) => toggleMember(m.id)}
+              allOption={{ label: t('common.all'), onSelectAll: () => setMemberIds([]) }}
+            />
           </fieldset>
         )}
 
@@ -1651,20 +1708,6 @@ function GroupEditorModal({
           }
         />
       </form>
-
-      {askDelete && initial && (
-        <ConfirmDialog
-          title={t('finance.deleteGroupTitle')}
-          confirmLabel={t('common.delete')}
-          onClose={() => setAskDelete(false)}
-          onConfirm={() => {
-            setAskDelete(false);
-            onDelete(initial);
-          }}
-        >
-          <p>{t('finance.deleteGroupConfirm', { name: initial.name || t('finance.household') })}</p>
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }
@@ -1744,6 +1787,7 @@ function ExpenseEditor({
   group,
   members,
   groupEntries,
+  proposal,
   onSave,
   onClose,
 }: {
@@ -1752,6 +1796,7 @@ function ExpenseEditor({
   group: ResolvedExpenseGroup;
   members: Member[];
   groupEntries: readonly Expense[];
+  proposal?: Transfer;
   onSave: (entry: Expense) => void;
   onClose: () => void;
 }) {
@@ -1769,6 +1814,7 @@ function ExpenseEditor({
     const all = new Map<string, Member>();
     const groupMemberList = group.memberIds.length > 0 ? members.filter((m) => group.memberIds.includes(m.id)) : members;
     for (const member of groupMemberList) all.set(member.id, member);
+    if (!entry && !settlement) return [...all.values()];
     for (const p of knownRefs.values()) {
       const matched = p.memberId ? members.find((m) => m.id === p.memberId) : undefined;
       if (matched) all.set(matched.id, matched);
@@ -1778,11 +1824,14 @@ function ExpenseEditor({
       for (const m of members) all.set(m.id, m);
     }
     return [...all.values()];
-  }, [group.memberIds, knownRefs, members]);
+  }, [group.memberIds, knownRefs, members, entry, settlement]);
 
   const { deviceMemberId } = useStore();
-  const defaultPayerId = deviceMemberId && people.some((p) => p.id === deviceMemberId) ? deviceMemberId : (people[0]?.id ?? '');
-  const [proposal] = useState(() => (!entry && settlement ? suggestedSettlements(expenseBalances(groupEntries))[0] : undefined));
+  const currentPeople = members.filter((m) => !group.memberIds.length || group.memberIds.includes(m.id));
+  const defaultPayerId = currentPeople.find((m) => m.id === deviceMemberId)?.id ?? currentPeople[0]?.id ?? '';
+  const [snapshot] = useState(() => financeStore.get());
+  const [warning, setWarning] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [amount, setAmount] = useState(entry ? String(entry.cents / 100) : proposal ? String(proposal.cents / 100) : '');
   const [label, setLabel] = useState(entry?.title ?? (settlement ? t('finance.paymentShort') : ''));
   const [date, setDate] = useState(entry?.date ?? todayDate);
@@ -1791,7 +1840,7 @@ function ExpenseEditor({
   );
   const [splits, setSplits] = useState(
     entry?.participants.map((p) => p.memberId ?? p.id) ??
-      (proposal ? [proposal.to.memberId ?? proposal.to.id] : settlement ? [] : people.map((m) => m.id)),
+      (proposal ? [proposal.to.memberId ?? proposal.to.id] : settlement ? [] : currentPeople.map((m) => m.id)),
   );
   const [remove, setRemove] = useState(false);
 
@@ -1811,18 +1860,83 @@ function ExpenseEditor({
     splits.length > 0 &&
     (!settlement || (splits.length === 1 && !splits.includes(payer)));
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const preview =
+    settlement && valid && cents
+      ? paymentPreview(
+          groupEntries.filter((e) => e.id !== entry?.id),
+          payer,
+          splits[0],
+          cents,
+        )
+      : null;
+  const balanceText = (n: number) =>
+    n === 0 ? t('finance.settled') : t(n < 0 ? 'finance.owes' : 'finance.gets', { amount: money(Math.abs(n)) });
+  const save = () => {
+    if (snapshot !== financeStore.get()) {
+      setChanged(true);
+      setWarning(false);
+      return;
+    }
     if (!valid || !cents) return;
     const source = ref(payer);
     const participants = splits.map(ref).filter((p): p is FinancePerson => !!p);
-    if (!source || participants.length !== splits.length) return;
+    if (!source || participants.length !== splits.length) {
+      setWarning(false);
+      setChanged(true);
+      return;
+    }
     onSave({ id: entry?.id ?? uid(), group: group.name, title: label.trim(), date, cents, payer: source, participants, settlement });
   };
 
+  if (remove && entry)
+    return (
+      <ConfirmDialog
+        title={t('finance.removeExpense')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setRemove(false)}
+        onConfirm={() => {
+          if (snapshot !== financeStore.get()) {
+            setChanged(true);
+            setRemove(false);
+            return;
+          }
+          financeStore.set((cur) => ({ ...cur, expenses: cur.expenses.filter((item) => item.id !== entry.id) }));
+          saved();
+          onClose();
+        }}
+      >
+        {entry.title}
+      </ConfirmDialog>
+    );
+  if (warning && cents)
+    return (
+      <ConfirmDialog
+        title={t('finance.checkPayment')}
+        confirmLabel={t('finance.record', { amount: money(cents) })}
+        onClose={() => setWarning(false)}
+        onConfirm={save}
+      >
+        <strong>
+          {ref(payer)?.name} → {ref(splits[0])?.name} · {money(cents)}
+        </strong>
+        <p>{t('finance.checkHint')}</p>
+      </ConfirmDialog>
+    );
   return (
     <Modal onClose={onClose} label={title}>
-      <form onSubmit={submit} className="modal finance-editor">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (preview?.warn) setWarning(true);
+          else save();
+        }}
+        className="modal finance-editor"
+      >
+        {changed && (
+          <OverlayToast tone="danger" onClose={onClose}>
+            {t('finance.changed')}
+          </OverlayToast>
+        )}
         <h2>{title}</h2>
         <div className="finance-fields">
           <label>
@@ -1840,19 +1954,69 @@ function ExpenseEditor({
         </div>
         <fieldset>
           <legend>{t('finance.paidBy')}</legend>
-          <MemberPills members={people} checked={[payer]} onPick={setPayer} />
+          <PersonPicker
+            mode="single"
+            className="finance-pills"
+            label={t('finance.paidBy')}
+            members={people}
+            value={payer}
+            onChange={(id) => id && setPayer(id)}
+          />
         </fieldset>
         <fieldset>
           <legend>{t(settlement ? 'finance.recipient' : 'finance.split')}</legend>
-          <MemberPills
-            members={people}
-            checked={splits}
-            onPick={(id) => setSplits((cur) => (settlement ? [id] : cur.includes(id) ? cur.filter((item) => item !== id) : [...cur, id]))}
-          />
+          {settlement ? (
+            <PersonPicker
+              className="finance-pills"
+              label={t('finance.recipient')}
+              mode="single"
+              members={people}
+              value={splits[0] ?? null}
+              onChange={(id) => id && setSplits([id])}
+            />
+          ) : (
+            <PersonPicker
+              className="finance-pills"
+              mode="multi"
+              label={t('finance.split')}
+              members={people}
+              selectedIds={splits}
+              onToggle={({ id }) => setSplits((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
+            />
+          )}
         </fieldset>
+        {valid && cents && (
+          <div className="fin-preview" aria-live="polite">
+            {preview ? (
+              <>
+                <strong>
+                  {ref(payer)?.name} → {ref(splits[0])?.name} · {money(cents)}
+                </strong>
+                <span>
+                  {ref(payer)?.name} · {balanceText(preview.from)}
+                </span>
+                <strong>{t('finance.remaining')}</strong>
+                <span>
+                  {ref(payer)?.name} · {balanceText(preview.afterFrom)}
+                </span>
+                <span>
+                  {ref(splits[0])?.name} · {balanceText(preview.afterTo)}
+                </span>
+                <small>{t('finance.recordOnly')}</small>
+              </>
+            ) : (
+              splits.map((id, i) => (
+                <span key={id}>
+                  {ref(id)?.name} · {money(splitCents(cents, splits.length, i))}
+                </span>
+              ))
+            )}
+          </div>
+        )}
         <FormButtons
           onClose={onClose}
-          disabled={!valid}
+          disabled={!valid || changed}
+          submitLabel={preview && cents ? t('finance.record', { amount: money(cents) }) : undefined}
           extra={
             entry && (
               <button type="button" className="btn danger" onClick={() => setRemove(true)}>
@@ -1862,20 +2026,6 @@ function ExpenseEditor({
           }
         />
       </form>
-      {remove && entry && (
-        <ConfirmDialog
-          title={t('finance.removeExpense')}
-          confirmLabel={t('common.delete')}
-          onClose={() => setRemove(false)}
-          onConfirm={() => {
-            financeStore.set((cur) => ({ ...cur, expenses: cur.expenses.filter((item) => item.id !== entry.id) }));
-            saved();
-            onClose();
-          }}
-        >
-          {entry.title}
-        </ConfirmDialog>
-      )}
     </Modal>
   );
 }

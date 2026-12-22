@@ -9,6 +9,7 @@ import { requestMeal } from '../lib/mealsNav';
 import { requestCleaning } from '../lib/cleaningNav';
 import { requestReminder } from '../lib/reminderNav';
 import { requestPetTask } from '../lib/petNav';
+import { requestFinanceTab } from '../lib/financeNav';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -134,6 +135,7 @@ export function EventDetail({
                 if (event.sourceModuleId === 'cleaning') requestCleaning(event.cleaningTaskId);
                 if (event.sourceModuleId === 'reminders') requestReminder(event.reminderItemId);
                 if (event.sourceModuleId === 'pets') requestPetTask(event.petTaskId);
+                if (event.sourceModuleId === 'finance') requestFinanceTab('allowance', event.memberIds?.[0]);
                 onOpenModule(event.sourceModuleId!);
               }}
             >

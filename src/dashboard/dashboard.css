@@ -4273,6 +4273,21 @@
     max-height: 2.3em;
     overflow-wrap: anywhere;
   }
+  .w-finance .w-deadline-list {
+    margin-block: 0 6px;
+  }
+  .w-finance .w-deadline {
+    font-variant-numeric: tabular-nums;
+    border-radius: min(14px, var(--radius));
+  }
+  .w-finance.slim .w-deadline {
+    height: 100%;
+    text-align: center;
+  }
+  .w-finance.slim .w-deadline b {
+    font-size: clamp(0.9rem, 5cqh, 1.25rem);
+    overflow-wrap: anywhere;
+  }
   .w-clean,
   .w-clean-list,
   .w-clean-row {

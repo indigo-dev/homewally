@@ -1,6 +1,6 @@
 # HomeWally · Design-Review
 
-**Als Nächstes: 14 · Ausgaben** · Zuletzt [12 · Haustiere nachgeprüft](#nachprüfung-haustiere) · Lokal auf `main` · Basis `e482be8` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
+**Als Nächstes: 16 · Gesundheit** · Zuletzt [14 · Ausgaben nachgeprüft](#nachprüfung-ausgaben) · Lokal auf `main` · Basis `bb876de` · [Arbeitsplan](#arbeitsplan) · [Alle 28 Bereiche](#reihenfolge-und-fortschritt) · Ursprünglicher Ausgangspunkt 0.16.1 auf `57f2de7`
 
 Eine Familie soll am Wand-Tablet im Vorbeigehen erkennen, was ansteht, für wen es gilt und was sie direkt tun kann. Auf dem Smartphone muss dasselbe mit einer Hand funktionieren. Wir prüfen, ob der gemeinsame Rahmen Orientierung gibt und jede Wapp ihren eigenen Charakter behält.
 
@@ -8,7 +8,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 
 ## Arbeitsplan
 
-**Stand 22. Dezember 2026** · 15 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 13 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
+**Stand 22. Dezember 2026** · 16 von 28 Bereichen sind umgesetzt und im Browser nachgeprüft, 12 sind offen. Die Noten beschreiben den jeweiligen Ausgangszustand.
 
 ### Erledigt
 
@@ -29,6 +29,7 @@ Maßstab sind das [Designsystem](DESIGN_SYSTEM.md), die [Tablet-Referenz](docs/d
 - [x] **10 · [Putzplan](#nachprüfung-putzplan).** P1–P6 und Variante A mit Tagesliste, einmaliger Übergabe, geschützter Rücknahme und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **11 · [Reminder](#nachprüfung-reminder).** RM1–RM6 und Variante A mit Fristenansicht, bestätigtem Folgedatum, gezielten Einstiegen und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 - [x] **12 · [Haustiere](#nachprüfung-haustiere).** HT1–HT6 und Variante A mit Tagesliste, geschütztem Abschluss, Tierakten und vier Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
+- [x] **14 · [Ausgaben](#nachprüfung-ausgaben).** AU1–AU6 und Variante A mit Zahlungswegen, Teilzahlungen, Taschengeld und drei Widgetgrößen lokal umgesetzt und im Browser nachgeprüft.
 
 ### Nachprüfung der Integrationen
 
@@ -53,7 +54,7 @@ Für Rahmen, Dashboard, WG, Wetter und To-dos ergab der Vergleich keinen weitere
 
 ### Noch zu entscheiden und zu prüfen
 
-- [ ] **14 Ausgaben.** Gemeinsamen Stand, finanzielle Zusammenhänge und Widgets untersuchen. 13 · WG wurde bereits vorgezogen.
+- [ ] **16 · Gesundheit.** Diskretion und persönliche Akte einschließlich Widgets prüfen. 15 · Medikamente wurde bereits vorgezogen.
 
 - [x] **Wiedereinstieg.** `16d5858` enthält die Korrekturen zu Medikamenten und Müll-Abos nach `861e460`.
 - [ ] **Phasen 2–5.** Die übrigen Bereiche in der [Tabelle](#reihenfolge-und-fortschritt) abarbeiten. Die vorgezogenen Reviews von WG und Medikamenten dort nur noch um offene Nachprüfungen ergänzen.
@@ -112,7 +113,7 @@ Statusfolge · **Offen → Im Review → Entschieden → Nachprüfung → Abgeno
 | 11 | [Reminder](#11-reminder) | Fristen und erkennbare Objekte | [Nachprüfung](#nachprüfung-reminder) · RM1–RM6 im Browser geprüft |
 | 12 | [Haustiere](#12-haustiere) | Individueller Charakter und Pflegeaufgaben | HT1–HT6 · A · [nachgeprüft](#nachprüfung-haustiere) |
 | 13 | [WG](#13-wg) | Anwesenheit und Mitteilungen | [Nachprüfung](#nachprüfung-der-wg-tafel) · W1–W5 im Browser geprüft |
-| 14 | Ausgaben | Gemeinsamer Stand und finanzielle Zusammenhänge | Offen |
+| 14 | [Ausgaben](#14-ausgaben) | Gemeinsamer Stand und finanzielle Zusammenhänge | AU1–AU6 · A · [nachgeprüft](#nachprüfung-ausgaben) |
 | | **3 · Persönliche und sensible Bereiche** | | |
 | 15 | [Medikamente](#15-medikamente) | Eindeutige nächste Einnahme und Tagesstruktur | [BMP-Mengen und Teilnehmerkreis abgesichert](#nachprüfung-der-integrationen) · Gerät offen |
 | 16 | Gesundheit | Diskretion und persönliche Akte | Offen |
@@ -1069,3 +1070,58 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 **HT6.** [Tablet](docs/design/pets/afterWidgets.png) und [Telefon](docs/design/pets/afterWidgetsPhone.png) zeigen konkrete Aufgaben und Restzahlen. Die jeweils letzte sichtbare Zeile in S/M/T/L fokussierte auf dem Tablet Brunos Krallen, Lunas Fütterung, Picos Wasser und Lunas Jahreskontrolle. Auch der [Kalender](docs/design/pets/afterCalLanding.png) fokussierte Picos Wasser. Ohne Aufgaben führte das Widget zu den Akten, ohne Tiere zur Einrichtung.
 
 **Nachweis und Grenzen.** 768 Geometrieproben wie zuvor. Keine gemessenen Unterschreitungen bei den geprüften Tasten oder Überläufe der geprüften Widgettexte und Zeilen. Auf 390 × 844: Titelbereich 67 px, Abschluss, Bearbeiten, Filter und Editorchips je 44 px. Gemeinsame Widgetdarstellung auch mit der Reminder-Matrix in DE/EN nachgeprüft. `npm run check` (899 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Keine Garantie für beliebig lange Widgettitel. Offen: Android-Gerät einschließlich Telefonübergabe, echter Sprachdialog und Live-Sync. Auf zwei Geräten denselben Durchgang offline buchen, synchronisieren, Verlauf und nächste Fälligkeit vergleichen. Die lokale Sperre kann parallele Offline-Buchungen nicht verhindern. Bereits vor der Korrektur verlorene Vorschläge werden nicht rekonstruiert.
+
+## 14 Ausgaben
+
+**Ziel.** Lea sieht am Wand-Tablet, an wen sie ihren Anteil zahlt. Mia kann am Telefon eine Teilzahlung eintragen und vor dem Speichern prüfen, was danach offen bleibt. Taschengeld und Bonus sind davon unabhängige Beträge.
+
+**Ist-Zustand.** Lokaler Produktionsbuild, Arbeitsbaum auf `e482be8`, isoliertes Chrome-Profil ohne externe Anfragen, Wally hell, reduzierte Bewegung, 22.12.2026 um 12:45 Uhr. Mia hat 90 € für drei Personen ausgelegt, Ben 48 € für die Reise zu zweit. Lea erhält heute 5 € und 2,50 € Bonus, Ben am Freitag 10 €.
+
+<a href="docs/design/finance/tablet.png"><img src="docs/design/finance/tablet.png" width="70%" alt="Tablet mit zwei getrennten Gruppen und Saldenbalken"></a>
+<a href="docs/design/finance/phone.png"><img src="docs/design/finance/phone.png" width="24%" alt="Telefon: Bearbeiten bricht um, die zweite Bilanz ist nicht sichtbar"></a>
+
+**Erster Eindruck.** Die Gruppen sind sofort erkennbar. Aus „90,00 €“, drei Salden und drei Balken muss man selbst ableiten, dass Ben und Lea je 30 € an Mia zahlen können. Im Urlaub läuft die Zahlung in Gegenrichtung. Die Balken sind je Gruppe anders skaliert und zeigen keinen Fortschritt.
+
+**Bewertung des Ausgangszustands.** Orientierung 3/5 (Gruppen klar, Richtung indirekt), Fokus 2/5 (Gruppe anlegen konkurriert mit Buchen), Einfachheit 3/5 (wenige Felder, keine Anteilsvorschau), Eigenständigkeit 3/5 (Gruppensymbole helfen, Balken kaum), Konsistenz 2/5 (Filter und Vorschlag widersprechen sich), Raumnutzung 2/5 (Umbruch und doppelte Auszahlungskarte), Interaktion 2/5 (kleine Ziele und ungeprüfte Überzahlung), Ästhetik 3/5 (ruhige Flächen, viele gleich gewichtete Akzente).
+
+**Beibehalten:** getrennte Gruppen, Centrechnung, Verlauf und Funktionsreihenfolge. **Optimieren:** Aktionen und Rückkehr. **Überdenken:** automatische Vorauswahl und doppelte Auszahlung. **Potenzial:** den Restbetrag bereits vor dem Buchen zeigen. **Übergreifend:** Einstellungen müssen auch auf Dashboard und Kalender gelten.
+
+### Befunde, Risiken und Gegenmaßnahmen
+
+1. **AU1 · Gruppenübersicht.** Letzte Ausgabe mit Zahler und Betrag, darunter Ausgleichsvorschläge oder „Ausgeglichen“. Keine Verrechnung zwischen Gruppen. Salden und Verwaltung in Details, „+ Ausgabe“ direkt an der Gruppe. [Leerzustand](docs/design/finance/empty.png) mit direktem Einstieg in die [Gruppenerstellung](docs/design/finance/newGroup.png). Alle Aktionen mindestens 44 × 44 px; die vier Gruppenaktionen sind am Telefon nur 36 px hoch.
+2. **AU2 · Ausgleich – hohe Priorität.** [Nur Lea](docs/design/finance/filter.png) zeigte −30 €, [Ausgleichen](docs/design/finance/proposal.png) wählte aber Ben → Mia. 40 € statt 30 € wurden für Ben gespeichert; [Leas Saldo](docs/design/finance/over.png) blieb unverändert. Vorschläge aus der vollständigen Gruppe berechnen, danach auf beteiligte Personen filtern. Genau das gewählte Paar übernehmen, Teilbetrag und Restsaldo zeigen. Überzahlung oder Richtungswechsel ausdrücklich bestätigen, bei geändertem Stand neu prüfen. Nur protokollieren, kein Geld transferieren.
+3. **AU3 · Aufteilung und Verlauf – hohe Priorität.** Nach Beschränkung der Gruppe auf Mia und Ben blieb [Lea vorausgewählt](docs/design/finance/former.png), weil sie im Altbeleg vorkommt. Für neue Ausgaben nur aktuelle Gruppenmitglieder vorwählen, alte Belege unverändert lesbar halten. Im [Editor](docs/design/finance/editor.png) die Centverteilung vorab zeigen: bei 10 € für drei Personen 3,34 / 3,33 / 3,33 €. Nach Bearbeiten und Abbrechen zurück zum [Verlauf](docs/design/finance/history.png) statt zum Listenanfang.
+4. **AU4 · Taschengeld und Bonus.** [Leas 7,50 €](docs/design/finance/allow.png) sind zweimal buchbar dargestellt. Ein Tipp erfasste 5 € und den Bonus korrekt; [danach](docs/design/finance/paid.png) steht „Auszahlen“ für Ben drei Tage vor Fälligkeit bereit. Eine Zeile je Person mit Gesamtbetrag, Bestandteilen und Termin, nur heute Fälliges und Überfälliges zählen. Vorzeitige Erfassung bestätigen. [Zeitachse](docs/design/finance/timeline.png) erhalten. Codebefund: × löscht einen offenen Bonus sofort. Löschen bestätigen, Auszahlung und Rücknahme an die tatsächlich gezeigten Einträge binden.
+5. **AU5 · Teilnehmer und Abschalten – hohe Priorität.** [Nur Ben eingestellt](docs/design/finance/settings.png), dennoch blieb [Leas Auszahlung verfügbar](docs/design/finance/scope.png). Bei [deaktiviertem Taschengeld](docs/design/finance/disabled.png) zeigten [Dashboard](docs/design/finance/off.png) und [Kalender](docs/design/finance/calendar.png) weiterhin die Pläne. Einstellung eindeutig auf Taschengeld und Bonus beziehen, in Liste, Zählern, Verlauf und Einstiegen anwenden. Deaktivierte Funktion auch bei Sprachnavigation respektieren. Keine historischen Buchungen löschen oder Gruppenanteile neu berechnen.
+6. **AU6 · Widgets S/M/L.** [Tablet](docs/design/finance/widgets.png) und [Telefon](docs/design/finance/widgetsPhone.png): S zeigt „!“ und 7,50 €, M/L betonen 5 € plus separatem Bonus. Tipp auf Lea öffnete die [Gruppen](docs/design/finance/landing.png). [Bonus ohne Plan](docs/design/finance/bonus.png): S meldet 0 € Gesamtausgaben, M/L bleiben unter dem Kopf leer. **Risiko:** Bei einer simulierten ausgelassenen Splid-Buchung zeigen [alle Größen](docs/design/finance/partial.png) 90 € als Gesamtausgaben, obwohl die [Gruppe](docs/design/finance/partialGroup.png) ausdrücklich warnt. Unvollständige Summen nicht als Gesamtstand ausgeben. S zeigt die dringlichste Position, M danach einen Ausgleich, L weitere Zeilen nach Platz. Einheitliche Endbeträge, gezielt zur Person oder Gruppe, nie direkt buchen.
+
+**Messumfang.** Gruppen, Editor und Dashboard × acht Formate × acht Stile × zwei Modi × DE/EN. In 256/256 Gruppenproben mindestens eine zu kleine Aktion. In 76/256 Dashboardproben war mindestens eine Widgetliste höher als der verfügbare Listenbereich, in 92/256 Editorproben war vertikales Scrollen nötig. Das allein belegt keine unerreichbaren Inhalte. Keine echte Splid-Verbindung, Sprachaufnahme, Android- oder parallele Sync-Abnahme.
+
+### Entwürfe und Entscheidung
+
+![A Zahlungswege und B Personensalden, daneben Teilzahlung und Taschengeld](docs/design/finance/vergleich.png)
+
+**A – Empfehlung:** Zahlungswege zuerst. Lea wählt ihre Zeile und sieht bei 20 € Teilzahlung sofort die verbleibenden 10 €. **B:** Personensalden zuerst. Gut zum Prüfen der eigenen Bilanz, die Gegenperson erscheint erst im nächsten Schritt. Keine weitere Startoption.
+
+![Entwurf A am Wand-Tablet mit den drei Widgetgrößen](docs/design/finance/tabletA.png)
+
+**Entscheidung:** Variante A „Zahlungswege“ und AU1–AU6 freigegeben und lokal umgesetzt.
+
+### Nachprüfung Ausgaben
+
+<a href="docs/design/finance/afterTablet.png"><img src="docs/design/finance/afterTablet.png" width="70%" alt="Tablet: Haushalt und Winterurlaub nebeneinander mit getrennten Zahlungswegen"></a>
+<a href="docs/design/finance/afterPhone.png"><img src="docs/design/finance/afterPhone.png" width="24%" alt="Telefon: beide Gruppen und alle drei Zahlungsvorschläge ohne Scrollen"></a>
+
+**AU1.** Im selben Szenario sind beide Gruppen auf 390 × 844 vollständig sichtbar. Auf dem Tablet stehen sie nebeneinander, damit Namen und Beträge näher beieinander bleiben. [Salden und Verwaltung](docs/design/finance/afterDetails.png) lassen sich aufklappen. Beim Löschen einer Gruppe war nur ein Dialog offen, Abbruch kehrte zum Editor zurück. Im [Leerzustand](docs/design/finance/afterEmpty.png) öffnete die Aktion direkt die Gruppenerstellung.
+
+**AU2.** [Leas Filter](docs/design/finance/afterFilter.png) zeigte nur Lea → Mia. Bei 40 € erschien die [Warnung](docs/design/finance/afterWarning.png). Abbruch behielt die Eingabe. [20 € Teilzahlung](docs/design/finance/afterPart.png) wurden für Lea an Mia gespeichert, [10 € blieben offen](docs/design/finance/afterBalance.png). Bei einer simulierten Änderung des Belegs von 90 auf 120 € über ein Storage-Ereignis wies der Editor das [veraltete Speichern](docs/design/finance/afterStale.png) ab. Es blieben zwei Belege. Die Wapp erfasst Zahlungen, sie überweist kein Geld.
+
+**AU3.** [Brot für 10 €](docs/design/finance/afterEditor.png) ergab vor dem Speichern 3,34 / 3,33 / 3,33 €. Bearbeiten und Escape führten zurück zum [Verlauf](docs/design/finance/afterHistory.png). Nach Einschränkung auf Mia und Ben war Lea trotz Altbeleg nicht mehr in der [neuen Ausgabe](docs/design/finance/afterFormer.png) ausgewählt.
+
+**AU4.** [Taschengeld](docs/design/finance/afterAllow.png) zählt eine fällige Person statt zwei. Leas [Auszahlung](docs/design/finance/afterPaid.png) erfasste 5 € und 2,50 € Bonus gemeinsam, Rückgängig öffnete beide wieder. [Vorzeitige Erfassung für Ben](docs/design/finance/afterEarly.png) und [Bonus löschen](docs/design/finance/afterRemove.png) verlangen Bestätigung. Geänderte Auszahlungs- oder Bonusdaten verhindern eine veraltete Rücknahme.
+
+**AU5.** Bei [Teilnahme nur für Ben](docs/design/finance/afterSettings.png) blieben [Liste](docs/design/finance/afterScope.png) und [Verlauf](docs/design/finance/afterTimeline.png) auf ihn beschränkt. Bei abgeschaltetem Taschengeld verschwanden die Pläne aus [Widgets](docs/design/finance/afterOff.png) und [Kalender](docs/design/finance/afterCalendar.png), die Gruppenschulden blieben erhalten. Mit aktiver Funktion fokussierte „Ausgaben öffnen“ aus Leas Kalendertermin [ihren Plan](docs/design/finance/afterCalLanding.png).
+
+**AU6.** [Tablet](docs/design/finance/afterWidgets.png) und [Telefon](docs/design/finance/afterWidgetsPhone.png): S/M/L zeigen für Lea einheitlich 7,50 €. M ergänzt Ben → Mia, L zeigt beide Gruppen und Bens nächsten Termin. Direkteinstieg zu [Lea](docs/design/finance/afterLanding.png) und [Winterurlaub](docs/design/finance/afterTarget.png) ohne Buchung. [Bonus ohne Plan](docs/design/finance/afterBonus.png) zeigte in allen Größen 2,50 € und führte zur Bonuszeile. Bei [unvollständigem Splid-Stand](docs/design/finance/afterPartial.png) erschien die Warnung statt der vermeintlichen Gesamtsumme.
+
+**Nachweis und Grenzen.** 768 Geometrieproben wie zuvor. Keine gemessenen Unterschreitungen der 44 px bei sichtbaren Gruppenaktionen, Zahlungszeilen, Personenchips und Widgetzeilen. Keine gemessenen Überläufe der geprüften Widgetlisten und Texte. In 92/256 Editorproben weiterhin vertikales Scrollen. `npm run check` (902 Tests in 117 Dateien), `npm run build` und `npm run test:ui` bestanden. Offen: Android-Gerät und System-Zurück, echter Sprachdialog, echter Splid-Abgleich und paralleler Familien-Sync. Die lokale Prüfung erkennt bereits eingetroffene Änderungen, nicht gleichzeitige Offline-Buchungen auf zwei Geräten.

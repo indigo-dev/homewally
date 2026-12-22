@@ -179,7 +179,10 @@ function MiniAppMembersPicker({ appId }: { appId: ToggleableBuiltInId }) {
     setBuiltInMiniAppMembers(appId, next);
   };
   return (
-    <Group title={t('settings.miniApps.participantsTitle')} note={t('settings.miniApps.participantsNote')}>
+    <Group
+      title={appId === 'finance' ? t('finance.allowancePeople') : t('settings.miniApps.participantsTitle')}
+      note={appId === 'finance' ? t('finance.allowanceScope') : t('settings.miniApps.participantsNote')}
+    >
       <PersonPicker
         mode="multi"
         members={members}
@@ -988,7 +991,7 @@ function FinanceSettingsPlugin() {
       {allowanceEnabled && (
         <>
           <MiniAppMembersPicker appId="finance" />
-          <Group title={t('finance.settingsAllowanceTitle')} note={t('finance.settingsAllowanceNote')}>
+          <Group title={t('finance.settingsAllowanceTitle')}>
             <div className="set-card">
               <Row label={t('finance.settingsShowInCalendar')} hint={t('finance.settingsShowInCalendarHint')}>
                 <Switch

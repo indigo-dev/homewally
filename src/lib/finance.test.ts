@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { configStore, defaultConfig } from './config';
+import { miniAppsStore, setBuiltInMiniAppMembers } from '../modules/miniAppsStore';
 import {
   allowanceEntries,
   allowanceTimeline,
@@ -12,6 +13,10 @@ import {
   expandAllowanceCalendar,
   expenseBalances,
   expenseGroupKey,
+  groupLedgers,
+  paymentPreview,
+  recordPayout,
+  visibleTransfers,
   firstOpenSettlement,
   financeSettingsStore,
   financeStore,
@@ -57,6 +62,49 @@ beforeEach(() => {
 });
 
 describe('family finances', () => {
+  it('filters whole-ledger suggestions and checks both sides of a partial payment', () => {
+    const lea = { id: 'l', memberId: 'l', name: 'Lea' };
+    const entries = [expense(anna, [anna, sam, lea], 9000)];
+    const [{ transfers }] = groupLedgers({ expenses: entries });
+    expect(visibleTransfers(transfers, new Set(['l']))).toEqual([{ from: lea, to: anna, cents: 3000 }]);
+    expect(paymentPreview(entries, 'l', 'a', 2000)).toMatchObject({ afterFrom: -1000, afterTo: 4000, warn: false });
+    expect(paymentPreview(entries, 'l', 'a', 4000).warn).toBe(true);
+    expect(paymentPreview(entries, 'a', 'l', 1000).warn).toBe(true);
+    expect(paymentPreview([expense(anna, [sam], 500), expense(lea, [sam], 500)], 's', 'a', 600).warn).toBe(true);
+  });
+
+  it('does not pay unseen bonuses or undo a subsequent change', () => {
+    const due = currentAllowance(plan, parseYmd('2026-02-28'), []);
+    financeStore.restore({ plans: [plan] });
+    const before = financeStore.get();
+    const log = completeAdHocChore('Laundry', 250, '✨', 'a');
+    expect(recordPayout(before, due, [])).toBeUndefined();
+    const restore = recordPayout(financeStore.get(), due, [log]);
+    expect(financeStore.get().choreLogs[0].paidOn).toBeTruthy();
+    expect(restore?.()).toBe(true);
+    expect(financeStore.get().paid).toEqual([]);
+    const stale = recordPayout(financeStore.get(), due, [log]);
+    setChoreLogPaid(log.id, false);
+    expect(stale?.()).toBe(false);
+    expect(financeStore.get().paid).toHaveLength(1);
+  });
+
+  it('hides excluded and disabled allowances without deleting calendar data', () => {
+    const previous = miniAppsStore.get();
+    const range = dates('2026-02-01', '2026-03-01');
+    try {
+      financeStore.restore({ plans: [plan] });
+      setBuiltInMiniAppMembers('finance', ['s']);
+      expect(expandAllowanceCalendar(range)).toEqual([]);
+      setBuiltInMiniAppMembers('finance', []);
+      expect(expandAllowanceCalendar(range)).toHaveLength(1);
+      financeSettingsStore.restore({ enabledFeatures: { allowance: false }, showInCalendar: true });
+      expect(expandAllowanceCalendar(range)).toEqual([]);
+      expect(financeStore.get().plans).toEqual([plan]);
+    } finally {
+      miniAppsStore.set(previous);
+    }
+  });
   it('uses the last day of shorter months, then restores the selected due day', () => {
     const items = allowanceEntries({ plans: [plan], paid: [] }, dates('2026-01-01', '2026-05-01'));
     expect(items.map((item) => item.date)).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30']);
