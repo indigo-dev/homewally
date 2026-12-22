@@ -61,7 +61,7 @@ Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:
 - [x] **2.6 · Native Android-Benachrichtigungen (`reminders`, `waste`, `meds`, `birthdays`):** OS-lokale Android-Systembenachrichtigungen (`AlarmManager` / Hintergrund-Planung) direkt aus HomeWally – komplett ohne externe Push-Dienste.
 
 ### Welle 3 · Selektive Spezial-Integration
-- [ ] **3.4 · WebUntis (`timetable`):** Stundenplan sowie **Vertretungsplan / Stundenausfall** morgens auf dem Wand-Tablet. Wird wegen uneinheitlicher Schul-Konfigurationen (Passwort, App-Secret/QR, SSO) mit klarem Beta- und Funktionshinweis ausgeliefert.
+- [x] **3.4 · WebUntis (`timetable`):** Stundenplan sowie **Vertretungsplan / Stundenausfall** morgens auf dem Wand-Tablet. Wird wegen uneinheitlicher Schul-Konfigurationen (Passwort, App-Secret/QR, SSO) mit klarem Beta- und Funktionshinweis ausgeliefert.
 
 ---
 

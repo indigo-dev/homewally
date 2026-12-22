@@ -10,7 +10,9 @@ import {
   newTimetable,
   SCHOOL_TYPES,
   SUBJECT_COLORS,
+  subjectsFor,
 } from '../lib/school';
+import { mapWebUntisToTimetable, syncWebUntisChild, useWebUntis, WebUntisError, type WebUntisChildConfig } from '../lib/webuntis';
 import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PersonPicker } from '../components/PersonPicker';
@@ -41,9 +43,10 @@ const FEATURE_ICONS: Record<SchoolFeatureId, string> = {
 
 /** Embeddable settings body for the School Wapp: member selection, general modular settings, and per-person tabs. */
 export function TimetableSettingsContent() {
-  const { members, settings, updateSettings, patchMember } = useStore();
+  const { members, settings, updateSettings, patchMember, school, updateSchool, paint: paintColor } = useStore();
   const dark = useIsDarkMode();
   const { syncSuppliesToShopping, setSyncSuppliesToShopping } = useSchoolExtras();
+  const { state: webuntis, setEnabled: setWebuntisEnabled, upsertAccount: upsertWebuntis, removeAccount: removeWebuntis } = useWebUntis();
   const {
     settings: schoolSettings,
     update: updateSchoolSettings,
@@ -167,6 +170,16 @@ export function TimetableSettingsContent() {
             </div>
           </Group>
         )}
+
+        {/* Optional WebUntis (Beta) integration */}
+        <Group title={t('timetable.webuntisTitle')} note={t('timetable.webuntisBetaNote')}>
+          <div className="set-card">
+            <Row label={t('timetable.webuntisEnable')} hint={t('timetable.webuntisEnableHint')}>
+              <Switch checked={webuntis.enabled} onChange={setWebuntisEnabled} label={t('timetable.webuntisEnable')} />
+            </Row>
+          </div>
+          {webuntis.enabled && <p className="hint muted">{t('timetable.webuntisEnablePerChildHint')}</p>}
+        </Group>
       </section>
 
       {/* Per-person settings grouped in person tabs */}
@@ -220,6 +233,20 @@ export function TimetableSettingsContent() {
                   <span>{t('settings.school.bellTimes')}</span>
                   <PeriodEditor key={kid.id} kid={kid} others={kids.filter((k) => k.id !== kid.id)} />
                 </div>
+                {webuntis.enabled && (
+                  <WebUntisChildEditor
+                    key={kid.id}
+                    kid={kid}
+                    account={webuntis.accounts.find((a) => a.memberId === kid.id)}
+                    onSave={upsertWebuntis}
+                    onClear={() => removeWebuntis(kid.id)}
+                    onApplyTimetable={(cells, newSubjects) => {
+                      if (newSubjects.length) updateSchool({ custom: [...school.custom, ...newSubjects] });
+                      patchMember(kid.id, { timetable: { ...kid.timetable!, cells } });
+                    }}
+                    knownSubjects={subjectsFor(kid.timetable.schoolType, school, paintColor)}
+                  />
+                )}
               </div>
             )}
           </>
@@ -473,5 +500,153 @@ function SubjectRow({
         </button>
       )}
     </div>
+  );
+}
+
+function webUntisErrorMessage(err: unknown): string {
+  if (err instanceof WebUntisError) {
+    if (err.code === 'invalid_config') return t('timetable.webuntisErrorConfig');
+    if (err.code === 'cors_blocked') return t('timetable.webuntisErrorCors');
+    if (err.code === 'auth_failed') return t('timetable.webuntisErrorAuth');
+  }
+  return t('timetable.webuntisErrorGeneric');
+}
+
+function WebUntisChildEditor({
+  kid,
+  account,
+  knownSubjects,
+  onSave,
+  onClear,
+  onApplyTimetable,
+}: {
+  kid: Member;
+  account: WebUntisChildConfig | undefined;
+  knownSubjects: Subject[];
+  onSave: (cfg: WebUntisChildConfig) => void;
+  onClear: () => void;
+  onApplyTimetable: (cells: (string | null)[][], newSubjects: Subject[]) => void;
+}) {
+  const [server, setServer] = useState(account?.server ?? '');
+  const [schoolName, setSchoolName] = useState(account?.school ?? '');
+  const [username, setUsername] = useState(account?.username ?? '');
+  const [password, setPassword] = useState(account?.password ?? '');
+  const [updateTimetable, setUpdateTimetable] = useState(account?.updateTimetable ?? true);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+
+  const buildCfg = (): WebUntisChildConfig => ({
+    memberId: kid.id,
+    server: server.trim(),
+    school: schoolName.trim(),
+    username: username.trim(),
+    password,
+    updateTimetable,
+    ...(account?.lastSyncedAt ? { lastSyncedAt: account.lastSyncedAt } : {}),
+  });
+
+  const handleSync = async () => {
+    const cfg = buildCfg();
+    onSave(cfg);
+    setBusy(true);
+    setStatus(null);
+    try {
+      const res = await syncWebUntisChild(cfg);
+      if (cfg.updateTimetable && kid.timetable) {
+        const plan = mapWebUntisToTimetable(res.rawLessons, res.subjectMap, kid.timetable, knownSubjects);
+        if (plan.matchedLessons > 0) {
+          onApplyTimetable(plan.cells, plan.newSubjects);
+          setStatus({
+            tone: 'ok',
+            text: t('timetable.webuntisSyncedWithGrid', { subs: res.substitutions.length, lessons: plan.matchedLessons }),
+          });
+          return;
+        }
+      }
+      setStatus({ tone: 'ok', text: t('timetable.webuntisSyncedOk', { n: res.substitutions.length }) });
+    } catch (err) {
+      setStatus({ tone: 'err', text: webUntisErrorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClear = () => {
+    setServer('');
+    setSchoolName('');
+    setUsername('');
+    setPassword('');
+    setStatus(null);
+    onClear();
+  };
+
+  return (
+    <Group title={t('timetable.webuntisChildTitle', { name: kid.name })}>
+      <div className="set-card">
+        <label className="field">
+          <span>{t('timetable.webuntisServer')}</span>
+          <input
+            type="text"
+            value={server}
+            placeholder={t('timetable.webuntisServerPlaceholder')}
+            autoComplete="off"
+            onChange={(e) => setServer(e.target.value)}
+            onBlur={() => onSave(buildCfg())}
+          />
+        </label>
+        <label className="field">
+          <span>{t('timetable.webuntisSchool')}</span>
+          <input
+            type="text"
+            value={schoolName}
+            placeholder={t('timetable.webuntisSchoolPlaceholder')}
+            autoComplete="off"
+            onChange={(e) => setSchoolName(e.target.value)}
+            onBlur={() => onSave(buildCfg())}
+          />
+        </label>
+        <label className="field">
+          <span>{t('timetable.webuntisUsername')}</span>
+          <input
+            type="text"
+            value={username}
+            autoComplete="off"
+            onChange={(e) => setUsername(e.target.value)}
+            onBlur={() => onSave(buildCfg())}
+          />
+        </label>
+        <label className="field">
+          <span>{t('timetable.webuntisPassword')}</span>
+          <input
+            type="password"
+            value={password}
+            autoComplete="off"
+            onChange={(e) => setPassword(e.target.value)}
+            onBlur={() => onSave(buildCfg())}
+          />
+        </label>
+        <Row label={t('timetable.webuntisUpdateGrid')} hint={t('timetable.webuntisUpdateGridHint')}>
+          <Switch
+            checked={updateTimetable}
+            onChange={(v) => {
+              setUpdateTimetable(v);
+              onSave({ ...buildCfg(), updateTimetable: v });
+            }}
+            label={t('timetable.webuntisUpdateGrid')}
+          />
+        </Row>
+      </div>
+      <div className="row-actions">
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void handleSync()}>
+          {busy ? t('timetable.webuntisSyncing') : t('timetable.webuntisSyncBtn')}
+        </button>
+        {(account || server || schoolName || username || password) && (
+          <button type="button" className="btn ghost" disabled={busy} onClick={handleClear}>
+            {t('timetable.webuntisDisconnectBtn')}
+          </button>
+        )}
+      </div>
+      {status && <p className={`hint ${status.tone === 'err' ? 'error' : 'muted'}`}>{status.text}</p>}
+    </Group>
   );
 }

@@ -36,6 +36,7 @@ The app speaks German and English (Settings → Device, or the device language).
 | **Backup & file picker** | Native Android folder/cloud document picker | Browser save dialog or download |
 | **Native OS bridges** (`CalendarContract`, `ContactsContract`, Health Connect, local photo folders, offline OS notifications) | Included (Android-native) | Android only (synced data still shows via Family sync) |
 | **Open standards & self-hosted** (CalDAV/CardDAV, Nextcloud/WebDAV photo folders, vCard, Study/School ICS, BBK/NINA alerts, BMP scan, OpenFoodFacts barcode) | Direct out of the box (incl. local LAN) | Available (browser CORS limits apply to DAV/remote pages without proxy) |
+| **WebUntis (Beta)** (school timetable & substitutions) | Direct out of the box (classic JSON-RPC schools) | Blocked by CORS in most browsers (use `.ics` import instead) |
 
 ## What's inside
 

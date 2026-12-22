@@ -665,6 +665,98 @@
     margin: 0;
   }
 
+  /* WebUntis (Beta) substitutions banner */
+  .tt-webuntis-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    border-radius: var(--radius-sm, 12px);
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .tt-webuntis-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tt-webuntis-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .tt-webuntis-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+    color: var(--accent);
+  }
+  .tt-webuntis-quiet {
+    font-size: 0.85rem;
+  }
+  .tt-webuntis-refresh {
+    min-height: 44px;
+    padding: 0 12px;
+    flex: none;
+  }
+  .tt-webuntis-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .tt-webuntis-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--surface-2);
+  }
+  .tt-webuntis-badge {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .tt-webuntis-badge.cancelled {
+    background: color-mix(in srgb, var(--danger) 18%, var(--surface));
+    color: var(--danger);
+  }
+  .tt-webuntis-badge.irregular {
+    background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+    color: var(--accent);
+  }
+  .tt-webuntis-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .tt-webuntis-main {
+    font-size: 0.9rem;
+    line-height: 1.3;
+  }
+  .tt-webuntis-meta {
+    font-size: 0.8rem;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .sx-study-bar i,
     .sx-grade-bar i,

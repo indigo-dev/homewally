@@ -19,13 +19,21 @@ import {
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
-import { contrastInk } from '../lib/colors';
+import { contrastInk, type Paint } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
 import { IcsImportModal } from '../components/IcsImportModal';
 import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar, type ViewTabOption } from '../components/ViewTabs';
 import { parseTimetableIcs } from '../lib/academicIcs';
+import {
+  isWebUntisAccountReady,
+  mapWebUntisToTimetable,
+  syncWebUntisChild,
+  useWebUntis,
+  WebUntisError,
+  type WebUntisChildConfig,
+} from '../lib/webuntis';
 import { proxyOf } from '../lib/events';
 import { useMinute, useToday } from '../lib/clock';
 import {
@@ -74,8 +82,10 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   const today = useToday();
   const { config, members, school, updateMember, patchMember, updateSchool, selectedIds, settings, paint: paintColor } = useStore();
   const proxy = useMemo(() => proxyOf(config.settings), [config.settings]);
+  const { state: webuntis } = useWebUntis();
+  const [webuntisBusy, setWebuntisBusy] = useState(false);
   const [icsOpen, setIcsOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ tone: 'ok' | 'danger'; text: string } | null>(null);
   useEffect(() => {
     if (!toast) return;
     const id = window.setTimeout(() => setToast(null), 3600);
@@ -137,6 +147,41 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
   );
   const days = useMemo(() => schoolWeek(today, marks), [today, marks]);
   const subjects = subjectMap(school, paintColor);
+
+  const todayKey = dayKey(today);
+  const tomorrowKey = dayKey(addDays(startOfDay(today), 1));
+  const shownIds = useMemo(() => new Set(shown.map((k) => k.id)), [shown]);
+  const readyWebUntisAccounts = useMemo(
+    () => (webuntis.enabled ? webuntis.accounts.filter((a) => shownIds.has(a.memberId) && isWebUntisAccountReady(a)) : []),
+    [webuntis.enabled, webuntis.accounts, shownIds],
+  );
+  const upcomingSubs = useMemo(
+    () => (webuntis.enabled ? webuntis.substitutions.filter((s) => shownIds.has(s.memberId) && s.date >= todayKey) : []),
+    [webuntis.enabled, webuntis.substitutions, shownIds, todayKey],
+  );
+  const memberNameById = useMemo(() => new Map(members.map((m) => [m.id, m.name])), [members]);
+
+  const refreshWebUntis = async () => {
+    if (!readyWebUntisAccounts.length || webuntisBusy) return;
+    setWebuntisBusy(true);
+    try {
+      const outcome = await runWebUntisRefresh(readyWebUntisAccounts, shown, school, paintColor);
+      if (outcome.addedSubjects.length) {
+        updateSchool({ custom: [...school.custom, ...outcome.addedSubjects] });
+      }
+      for (const patch of outcome.cellPatches) {
+        const target = shown.find((k) => k.id === patch.memberId);
+        if (target?.timetable) patchMember(patch.memberId, { timetable: { ...target.timetable, cells: patch.cells } });
+      }
+      if (outcome.firstError) {
+        setToast({ tone: 'danger', text: outcome.firstError });
+      } else {
+        setToast({ tone: 'ok', text: t('timetable.webuntisSyncedOk', { n: outcome.totalSubs }) });
+      }
+    } finally {
+      setWebuntisBusy(false);
+    }
+  };
 
   // works on the current state: a fast stroke paints several cells before the next render
   const paint = (member: Member, day: number, period: number, value: string | null) =>
@@ -313,6 +358,67 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
         </main>
       ) : (
         <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} data-vt-section>
+          {webuntis.enabled && (upcomingSubs.length > 0 || readyWebUntisAccounts.length > 0) && (
+            <section className="tt-webuntis-banner" aria-label={t('timetable.webuntisBannerTitle')}>
+              <div className="tt-webuntis-head">
+                <div className="tt-webuntis-title-row">
+                  <strong>{t('timetable.webuntisBannerTitle')}</strong>
+                  {upcomingSubs.length > 0 ? (
+                    <span className="tt-webuntis-count">{upcomingSubs.length}</span>
+                  ) : (
+                    <span className="muted tt-webuntis-quiet">{t('timetable.webuntisNoChanges')}</span>
+                  )}
+                </div>
+                {readyWebUntisAccounts.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn ghost tt-webuntis-refresh"
+                    disabled={webuntisBusy}
+                    onClick={() => void refreshWebUntis()}
+                  >
+                    {webuntisBusy ? t('timetable.webuntisSyncing') : `↻ ${t('timetable.webuntisRefreshBtn')}`}
+                  </button>
+                )}
+              </div>
+              {upcomingSubs.length > 0 && (
+                <ul className="tt-webuntis-list">
+                  {upcomingSubs.slice(0, 8).map((sub) => {
+                    const dayLabel =
+                      sub.date === todayKey
+                        ? t('timetable.webuntisToday')
+                        : sub.date === tomorrowKey
+                          ? t('timetable.webuntisTomorrow')
+                          : fmt(new Date(`${sub.date}T12:00:00`), { weekday: 'short', day: 'numeric', month: 'numeric' });
+                    const childName = shown.length > 1 ? memberNameById.get(sub.memberId) : undefined;
+                    return (
+                      <li key={sub.id} className="tt-webuntis-item">
+                        <span className={`tt-webuntis-badge ${sub.status}`}>
+                          {sub.status === 'cancelled' ? t('timetable.webuntisCancelled') : t('timetable.webuntisIrregular')}
+                        </span>
+                        <div className="tt-webuntis-body">
+                          <span className="tt-webuntis-main">
+                            {childName ? <strong>{childName} · </strong> : null}
+                            <strong>{sub.subject}</strong>
+                            <span className="muted">
+                              {' '}
+                              · {dayLabel}, {sub.start}–{sub.end}
+                            </span>
+                          </span>
+                          {(sub.room || sub.note) && (
+                            <span className="tt-webuntis-meta muted">
+                              {[sub.room ? t('timetable.webuntisRoom', { room: sub.room }) : '', sub.note ?? '']
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
           <div className="tt-sheets">
             {shown.map((k) => (
               <TimetableGrid
@@ -333,8 +439,8 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
         </main>
       )}
       {toast && (
-        <OverlayToast tone="ok" onClose={() => setToast(null)}>
-          {toast}
+        <OverlayToast tone={toast.tone} onClose={() => setToast(null)}>
+          {toast.text}
         </OverlayToast>
       )}
       {icsOpen && active && active.timetable && (
@@ -354,7 +460,7 @@ export function TimetableModule({ onSettings }: { onSettings: () => void }) {
             setIcsOpen(false);
             playSound('eventSaved');
             haptic('tap');
-            setToast(t('timetable.importIcsDone', { n: res.matchedLessons }));
+            setToast({ tone: 'ok', text: t('timetable.importIcsDone', { n: res.matchedLessons }) });
             return null;
           }}
         />
@@ -644,4 +750,46 @@ function Palette({
       )}
     </div>
   );
+}
+
+async function runWebUntisRefresh(
+  accounts: readonly WebUntisChildConfig[],
+  kids: readonly Member[],
+  school: { colors: Record<string, string>; custom: Subject[] },
+  paintColor: Paint,
+): Promise<{
+  totalSubs: number;
+  firstError: string | null;
+  addedSubjects: Subject[];
+  cellPatches: { memberId: string; cells: (string | null)[][] }[];
+}> {
+  let totalSubs = 0;
+  let firstError: string | null = null;
+  const addedSubjects: Subject[] = [];
+  const cellPatches: { memberId: string; cells: (string | null)[][] }[] = [];
+  let runningCustom = [...school.custom];
+
+  for (const cfg of accounts) {
+    try {
+      const res = await syncWebUntisChild(cfg);
+      totalSubs += res.substitutions.length;
+      const kid = kids.find((k) => k.id === cfg.memberId);
+      if (cfg.updateTimetable && kid?.timetable) {
+        const known = subjectsFor(kid.timetable.schoolType, { colors: school.colors, custom: runningCustom }, paintColor);
+        const plan = mapWebUntisToTimetable(res.rawLessons, res.subjectMap, kid.timetable, known);
+        if (plan.newSubjects.length) {
+          runningCustom = [...runningCustom, ...plan.newSubjects];
+          addedSubjects.push(...plan.newSubjects);
+        }
+        if (plan.matchedLessons > 0) cellPatches.push({ memberId: cfg.memberId, cells: plan.cells });
+      }
+    } catch (err) {
+      if (!firstError) {
+        if (err instanceof WebUntisError && err.code === 'cors_blocked') firstError = t('timetable.webuntisErrorCors');
+        else if (err instanceof WebUntisError && err.code === 'auth_failed') firstError = t('timetable.webuntisErrorAuth');
+        else firstError = t('timetable.webuntisErrorGeneric');
+      }
+    }
+  }
+  return { totalSubs, firstError, addedSubjects, cellPatches };
 }
