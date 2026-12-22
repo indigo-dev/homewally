@@ -57,8 +57,8 @@ public class CalendarBridgePlugin extends Plugin {
             call.reject("permission_denied");
             return;
         }
-        Long startMs = call.getLong("startMs");
-        Long endMs = call.getLong("endMs");
+        Long startMs = readLong(call, "startMs");
+        Long endMs = readLong(call, "endMs");
         if (startMs == null || endMs == null) {
             call.reject("missing_range");
             return;
@@ -212,8 +212,8 @@ public class CalendarBridgePlugin extends Plugin {
     private void insertEvent(PluginCall call) {
         String calendarId = call.getString("calendarId", "");
         String title = call.getString("title", "").trim();
-        Long startMs = call.getLong("startMs");
-        Long endMs = call.getLong("endMs");
+        Long startMs = readLong(call, "startMs");
+        Long endMs = readLong(call, "endMs");
         boolean allDay = Boolean.TRUE.equals(call.getBoolean("allDay", false));
         if (calendarId.isEmpty() || title.isEmpty() || startMs == null || endMs == null) {
             call.reject("invalid_event");
@@ -242,5 +242,11 @@ public class CalendarBridgePlugin extends Plugin {
         } catch (Exception e) {
             call.reject("event_create_failed", e);
         }
+    }
+
+    private static Long readLong(PluginCall call, String key) {
+        Object val = call.getData().opt(key);
+        if (val instanceof Number) return ((Number) val).longValue();
+        return null;
     }
 }
