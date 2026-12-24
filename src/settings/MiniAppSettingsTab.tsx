@@ -47,6 +47,7 @@ import {
 } from '../lib/power';
 import { GlyphIcon } from '../components/Icon';
 import { PersonPicker } from '../components/PersonPicker';
+import { useIsPhone } from '../lib/hooks';
 import {
   appIconSizeOf,
   appsViewOrderOf,
@@ -1372,6 +1373,7 @@ function AppsSettingsPlugin({
   onOpenSoundsSettings?: () => void;
 }) {
   const { settings, updateSettings } = useStore();
+  const isPhone = useIsPhone();
   const appsSettings = useAppsSettings();
   const voice = useVoiceSettings();
   const voiceReady = isVoiceConfigured(voice);
@@ -1424,7 +1426,7 @@ function AppsSettingsPlugin({
           <Row label={t('apps.iconSizeTitle')} hint={t('apps.iconSizeHint')}>
             <OptionGroup<AppIconSize>
               label={t('apps.iconSizeTitle')}
-              value={appIconSizeOf(appsSettings)}
+              value={appIconSizeOf(appsSettings, isPhone)}
               options={[
                 { value: 'large', label: t('apps.iconSizeLarge') },
                 { value: 'small', label: t('apps.iconSizeSmall') },

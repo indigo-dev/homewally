@@ -15,7 +15,7 @@ export const appsSettingsStore = persisted<AppsSettings>('fc.apps.settings', (ra
   const r = isRecord(raw) ? raw : {};
   return {
     defaultView: r.defaultView === 'categories' ? 'categories' : 'all',
-    ...(r.iconSize === 'small' ? { iconSize: 'small' as const } : {}),
+    ...(r.iconSize === 'small' || r.iconSize === 'large' ? { iconSize: r.iconSize } : {}),
     ...(r.dismissedLauncherHint === true ? { dismissedLauncherHint: true } : {}),
     ...(r.dismissedAssistantHint === true ? { dismissedAssistantHint: true } : {}),
   };
@@ -25,12 +25,14 @@ export const useAppsSettings = () => usePersisted(appsSettingsStore);
 export const updateAppsSettings = (patch: Partial<AppsSettings>) =>
   appsSettingsStore.set((cur) => {
     const next: AppsSettings = { ...cur, ...patch };
-    if (next.iconSize !== 'small') delete next.iconSize;
+    if (next.iconSize !== 'small' && next.iconSize !== 'large') delete next.iconSize;
     return next;
   });
 
-export function appIconSizeOf(s: Pick<AppsSettings, 'iconSize'>): AppIconSize {
-  return s.iconSize === 'small' ? 'small' : 'large';
+/** Resolves the effective icon size: explicit user choice, otherwise compact (`small`) on phones and `large` on tablets. */
+export function appIconSizeOf(s: Pick<AppsSettings, 'iconSize'>, isPhone = false): AppIconSize {
+  if (s.iconSize === 'small' || s.iconSize === 'large') return s.iconSize;
+  return isPhone ? 'small' : 'large';
 }
 
 /** Ordered Android drawer views — the first entry is the start view. */

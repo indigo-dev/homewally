@@ -10,7 +10,7 @@ import {
   type InstalledApp,
 } from '../native/launcher';
 import { addAppTile } from '../lib/dashboard';
-import { useSessionTab, useTapOrLongPress } from '../lib/hooks';
+import { useIsPhone, useSessionTab, useTapOrLongPress } from '../lib/hooks';
 import { ModuleHeader } from '../components/Header';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
@@ -98,8 +98,9 @@ function AppTile({ app, onLaunch, onMenu }: { app: InstalledApp; onLaunch: () =>
  */
 export function AppsModule({ backRef, onSettings }: { backRef?: React.RefObject<(() => boolean) | null>; onSettings: () => void }) {
   const [failure, setFailure] = useState('');
+  const isPhone = useIsPhone();
   const appsSettings = useAppsSettings();
-  const compact = appIconSizeOf(appsSettings) === 'small';
+  const compact = appIconSizeOf(appsSettings, isPhone) === 'small';
   const [apps, setApps] = useState<InstalledApp[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');

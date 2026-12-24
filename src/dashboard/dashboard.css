@@ -2413,21 +2413,31 @@
       display: none;
     }
   }
-  /* ---------------- App-Kachel (nur Android-App): großes App-Symbol, Name darunter */
+  /* ---------------- App-Kachel (nur Android-App): Widget-Kopf, elegantes App-Symbol, Name darunter */
   .dw-app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .dw-app-body {
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 12px 10px 10px;
+    gap: 7px;
+    padding: 2px 12px 12px;
   }
   .dw-app-icon {
-    flex: 1;
-    min-height: 0;
+    flex: none;
+    width: clamp(44px, min(42cqw, 44cqh), 78px);
+    height: clamp(44px, min(42cqw, 44cqh), 78px);
     max-width: 100%;
     aspect-ratio: 1;
     object-fit: contain;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.12));
     -webkit-user-drag: none;
     /* the icon is a big picture of a small graphic: keep its edges smooth */
     image-rendering: auto;
@@ -2438,14 +2448,17 @@
     border-radius: 24%;
     background: var(--accent);
     color: var(--accent-text);
-    font-size: 2.4rem;
+    font-size: clamp(1.5rem, min(20cqw, 20cqh), 2.2rem);
     font-weight: 700;
+    filter: none;
   }
   .dw-app-label {
     flex: none;
     max-width: 100%;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
