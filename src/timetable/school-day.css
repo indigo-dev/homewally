@@ -1,42 +1,59 @@
 @layer modules {
-  .school-days {
-    flex: none;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr));
-    gap: 12px;
-    padding: 12px 14px 0;
-  }
-  .school-days ~ .tt-sheets {
-    min-height: auto;
-  }
-  .school-day {
-    display: grid;
-    align-content: start;
-    gap: 6px;
-    padding: 14px 16px;
-    border-radius: 18px;
-    background: var(--surface-2);
-    overflow-wrap: anywhere;
-  }
-  .school-day-who {
+  .tt-sheet-head {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 7px 11px;
+    border-radius: calc(var(--radius) * 0.9);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    margin-bottom: 2px;
+    min-width: 0;
   }
-  .school-day-end {
-    margin-left: auto;
-    color: var(--accent);
+  .tt-sheet-head-main {
+    flex: 1 1 200px;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .tt-sheet-head .tt-sheet-title {
+    flex: none;
+    align-self: center;
+    gap: 7px;
+    font-size: 0.96rem;
+    line-height: 1.2;
+  }
+  .tt-status-inline {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .tt-status-title {
     font-size: 0.9rem;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--text);
+  }
+  .tt-status-inline.is-live .tt-status-title {
+    color: var(--accent);
+  }
+  .tt-status-end {
+    font-size: 0.8rem;
     font-weight: 700;
+    color: var(--accent);
     white-space: nowrap;
   }
-  .school-day-title {
-    font-size: 1.32rem;
-    line-height: 1.25;
-  }
-  .school-day-context {
-    font-size: 0.92rem;
+  .tt-status-ctx {
+    font-size: 0.8rem;
     color: var(--muted);
+    line-height: 1.25;
   }
   @container (max-width: 70px) {
     .tt-cell .tt-teacher {
@@ -44,12 +61,9 @@
     }
   }
   @media (max-height: 440px) {
-    .school-day {
-      padding: 8px 10px;
-      gap: 3px;
-    }
-    .school-day-title {
-      font-size: 1rem;
+    .tt-sheet-head {
+      padding: 5px 9px;
+      gap: 4px 8px;
     }
   }
   .tt-view.multi .tt-sheets {
@@ -59,19 +73,15 @@
     min-width: min(100%, 320px);
   }
   @media (max-width: 700px) {
-    .school-days {
-      padding: 10px 10px 0;
-      gap: 6px;
+    .tt-sheet-head {
+      padding: 7px 10px;
+      gap: 4px 8px;
     }
-    .school-day {
-      padding: 11px 12px;
-      gap: 5px;
+    .tt-status-title {
+      font-size: 0.88rem;
     }
-    .school-day-title {
-      font-size: 1.12rem;
-    }
-    .school-day-context {
-      font-size: 0.85rem;
+    .tt-status-ctx {
+      font-size: 0.78rem;
     }
   }
 }

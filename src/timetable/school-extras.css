@@ -31,22 +31,16 @@
   .tt-class-ribbon {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    margin-left: auto;
-    padding: 4px 10px;
+    gap: 5px;
+    padding: 3px 9px;
     border-radius: 999px;
-    font-size: 0.78rem;
+    font-size: 0.75rem;
     font-weight: 700;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
     border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
     color: var(--text);
-  }
-  .tt-sheet-head {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 6px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
   .tt-teacher {
     position: relative;

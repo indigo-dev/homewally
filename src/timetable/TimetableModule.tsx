@@ -63,10 +63,12 @@ import {
   type SubjectDisplayMode,
 } from '../lib/schoolExtras';
 import { SchoolPackPanel, SchoolSuppliesPanel } from './SchoolExtrasPanels';
-import { SchoolDayOverview } from './SchoolDayOverview';
 import { SchoolTasksPanel } from './SchoolTasksPanel';
 import { SchoolSubjectsPanel } from './SchoolSubjectsPanel';
+import { SCHOOL_LOOKAHEAD, schoolDayText, type schoolDay } from '../lib/schoolDay';
+import { useSchoolDays } from '../lib/useSchoolDays';
 import { t } from '../i18n';
+import './school-day.css';
 import './school-extras.css';
 
 /** Breaks of at least this many minutes get their own row. */
@@ -208,7 +210,11 @@ export function TimetableModule({
   const { events: localList } = useLocalEvents();
   const monday = startOfWeek(addDays(startOfDay(today), today.getDay() === 6 ? 2 : today.getDay() === 0 ? 1 : 0), 1).getTime();
   const range = useMemo(() => ({ start: new Date(monday), end: addDays(new Date(monday), 7) }), [monday]);
+  const lookaheadRange = useMemo(() => ({ start: today, end: addDays(today, SCHOOL_LOOKAHEAD) }), [today]);
   const { marks } = useHolidayMarks(range, settings.holidays);
+  const { marks: lookaheadMarks } = useHolidayMarks(lookaheadRange, settings.holidays);
+  const { days: schoolDayStatuses } = useSchoolDays(shown, lookaheadMarks);
+  const schoolDayByKidId = useMemo(() => new Map(schoolDayStatuses.map((d) => [d.kid.id, d])), [schoolDayStatuses]);
   const freeByDay = useMemo(
     () => schoolFreeMap(localList, range, settings.localCalendarEnabled),
     [localList, range, settings.localCalendarEnabled],
@@ -411,7 +417,6 @@ export function TimetableModule({
         </main>
       ) : (
         <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} data-vt-section>
-          {!editing && <SchoolDayOverview kids={shown} />}
           {!editing && webuntis.enabled && (upcomingSubs.length > 0 || readyWebUntisAccounts.length > 0) && (
             <section className="tt-webuntis-banner" aria-label={t('timetable.webuntisBannerTitle')}>
               <div className="tt-webuntis-head">
@@ -483,6 +488,7 @@ export function TimetableModule({
                 teachers={teachersEnabled ? teachers : []}
                 subjectDisplay={schoolSettings.subjectDisplay}
                 days={days.map((d) => ({ ...d, off: d.off ?? freeByDay.get(dayKey(d.date))?.get(k.id) }))}
+                dayStatus={!editing ? schoolDayByKidId.get(k.id) : undefined}
                 titled={shown.length > 1}
                 editing={editing && active?.id === k.id}
                 brush={brush}
@@ -561,6 +567,7 @@ function TimetableGrid({
   teachers,
   subjectDisplay,
   days,
+  dayStatus,
   titled,
   editing,
   brush,
@@ -572,6 +579,7 @@ function TimetableGrid({
   teachers: readonly SchoolTeacher[];
   subjectDisplay: SubjectDisplayMode;
   days: DayInfo[];
+  dayStatus?: ReturnType<typeof schoolDay>;
   titled: boolean;
   editing: boolean;
   brush: string | null;
@@ -721,24 +729,49 @@ function TimetableGrid({
     }
   });
 
-  const template = ['auto', ...rows.map((r) => (r.kind === 'break' ? '22px' : 'minmax(44px, 1fr)'))].join(' ');
+  const statusText = useMemo(() => {
+    if (!dayStatus) return null;
+    const { title, detail } = schoolDayText(dayStatus, subjects);
+    const context = [dayStatus.off, detail, dayStatus.packs.join(', ')].filter(Boolean).join(' · ');
+    return {
+      title,
+      context,
+      end: dayStatus.end,
+      live: Boolean(dayStatus.current),
+    };
+  }, [dayStatus, subjects]);
+
+  const rowMin = editing ? '44px' : '36px';
+  const template = ['auto', ...rows.map((r) => (r.kind === 'break' ? '20px' : `minmax(${rowMin}, 1fr)`))].join(' ');
 
   return (
     <section className={`tt-sheet ${editing ? 'editing' : ''}`} data-subject-display={subjectDisplay}>
-      {(titled || classTeachers.length > 0) && (
-        <div className="tt-sheet-head">
-          {titled && (
-            <h2 className="tt-sheet-title" style={{ margin: 0 }}>
-              <Avatar member={member} size={26} ring={false} />
-              {member.name}
-            </h2>
-          )}
+      {(titled || classTeachers.length > 0 || statusText) && (
+        <header className="tt-sheet-head">
+          <div className="tt-sheet-head-main">
+            {titled && (
+              <h2 className="tt-sheet-title" style={{ margin: 0 }}>
+                <Avatar member={member} size={24} ring={false} />
+                <span>{member.name}</span>
+              </h2>
+            )}
+            {statusText && (
+              <div className={`tt-status-inline ${statusText.live ? 'is-live' : ''}`}>
+                <strong className="tt-status-title">{statusText.title}</strong>
+                {statusText.end && <span className="tt-status-end">{t('schoolDay.end', { time: fmtHHMM(statusText.end) })}</span>}
+                {statusText.context && <span className="tt-status-ctx">{statusText.context}</span>}
+              </div>
+            )}
+          </div>
           {classTeachers.length > 0 && (
-            <span className="tt-class-ribbon">
-              ⭐ {t('schoolExtras.classTeacherShort')}: {classTeachers.map((x) => x.name).join(' & ')}
+            <span
+              className="tt-class-ribbon"
+              title={`${t('schoolExtras.classTeacherShort')}: ${classTeachers.map((x) => x.name).join(' & ')}`}
+            >
+              ⭐ {classTeachers.map((x) => x.name).join(' & ')}
             </span>
           )}
-        </div>
+        </header>
       )}
       <div className="tt-grid" style={{ gridTemplateRows: template }} {...handlers}>
         {todayIdx >= 0 && !editing && (

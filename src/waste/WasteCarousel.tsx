@@ -83,7 +83,7 @@ function DayBins({ day, today, assign, toggle, shift }: Actions & { day: WasteDa
         const canToggle = canMarkWaste(today, c.date, c.putOut);
         return (
           <div key={bin.id} className="waste-item">
-            <Bin col={c} size={170} />
+            <Bin col={c} size={210} />
             <div className="waste-details">
               <strong>{bin.name}</strong>
               {member && (
@@ -161,19 +161,22 @@ export function WasteCarousel({ days, index, today, select, openList, ...actions
     const reduced = prefersReducedMotion();
     const center = el.scrollLeft + el.clientWidth / 2;
     const sample = cards.current[0];
-    const stride = sample ? Math.max(180, sample.offsetWidth + 16) : 320;
+    const stride = sample ? Math.max(180, sample.offsetWidth + 8) : 320;
     for (let i = 0; i < days.length; i++) {
       const card = cards.current[i];
       if (!card) continue;
       if (reduced) {
-        card.style.setProperty('--waste-scale', '1');
-        card.style.setProperty('--waste-opacity', i === indexRef.current ? '1' : '0.72');
+        const isCurrent = i === indexRef.current;
+        card.style.setProperty('--waste-scale', isCurrent ? '1' : '0.8');
+        card.style.setProperty('--waste-bin-scale', isCurrent ? '1' : '0.84');
+        card.style.setProperty('--waste-opacity', isCurrent ? '1' : '0.52');
         continue;
       }
       const cardCenter = card.offsetLeft + card.offsetWidth / 2;
       const norm = Math.min(1, Math.abs(cardCenter - center) / stride);
-      card.style.setProperty('--waste-scale', (1 - 0.08 * norm).toFixed(4));
-      card.style.setProperty('--waste-opacity', (1 - 0.36 * norm).toFixed(4));
+      card.style.setProperty('--waste-scale', (1 - 0.22 * norm).toFixed(4));
+      card.style.setProperty('--waste-bin-scale', (1 - 0.16 * norm).toFixed(4));
+      card.style.setProperty('--waste-opacity', (1 - 0.5 * norm).toFixed(4));
     }
   }, [days.length]);
 

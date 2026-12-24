@@ -23,7 +23,8 @@ import {
   withoutRecipe,
 } from './meals';
 import './shopping';
-import { MEAL_CATALOG_SEEDS, recipeTotalMin } from './mealsCatalog';
+import { MEAL_CATEGORIES, MEAL_CATALOG_SEEDS, recipeCategoryOf, recipeTotalMin } from './mealsCatalog';
+import { availableFiltersForCategory, DEFAULT_RECIPE_FILTER, filterRecipes } from '../meals/MealSlotPicker';
 import { sanitizeMealsState } from './meals';
 
 beforeEach(() => {
@@ -149,6 +150,47 @@ describe('meals repository & recipe forking', () => {
     expect(sanitized.recipes[0].steps).toEqual(['Step 1', 'Step 2']);
     expect(sanitized.recipes[1].cookMin).toBeUndefined();
     expect(sanitized.recipes[1].steps).toBeUndefined();
+  });
+
+  it('assigns every built-in recipe to a category, infers legacy categories, and supports combined filters', () => {
+    const list = allRecipes(defaultMealsState(), 'de');
+    for (const r of list) {
+      expect(MEAL_CATEGORIES).toContain(r.category);
+    }
+    expect(recipeCategoryOf({ tags: ['sweet'] })).toBe('sweet');
+    expect(recipeCategoryOf({ tags: ['soup'] })).toBe('soup');
+    expect(recipeCategoryOf({ tags: ['pasta'] })).toBe('pasta');
+    expect(recipeCategoryOf({ tags: ['oven'] })).toBe('oven');
+    expect(recipeCategoryOf({ tags: [] })).toBe('pan');
+    expect(recipeCategoryOf({ category: 'quickCold', tags: ['pasta'] })).toBe('quickCold');
+
+    const sanitized = sanitizeMealsState({
+      recipes: [
+        { id: 'c1', name: 'Wraps', category: 'quickCold', tags: [], ingredients: [] },
+        { id: 'c2', name: 'InvalidCat', category: 'unknown-cat', tags: ['soup'], ingredients: [] },
+      ],
+      favoriteIds: [],
+      plan: {},
+    });
+    expect(sanitized.recipes[0].category).toBe('quickCold');
+    expect(sanitized.recipes[1].category).toBeUndefined();
+
+    // Category + diet + quick filtering
+    const quickPasta = filterRecipes(list, '', { ...DEFAULT_RECIPE_FILTER, category: 'pasta', quickOnly: true });
+    expect(quickPasta.length).toBeGreaterThan(0);
+    expect(quickPasta.every((r) => recipeCategoryOf(r) === 'pasta')).toBe(true);
+
+    const veganSoups = filterRecipes(list, '', { ...DEFAULT_RECIPE_FILTER, category: 'soup', diet: 'vegan' });
+    expect(veganSoups.length).toBeGreaterThan(0);
+    expect(veganSoups.every((r) => recipeCategoryOf(r) === 'soup' && r.tags.includes('vegan'))).toBe(true);
+
+    // Contextual filter availability per category (e.g. soup is all-veggie so veggie chip is omitted, vegan is kept)
+    const soupAvail = availableFiltersForCategory(list, 'soup');
+    expect(soupAvail.veggie).toBe(false);
+    expect(soupAvail.vegan).toBe(true);
+    const pastaAvail = availableFiltersForCategory(list, 'pasta');
+    expect(pastaAvail.vegan).toBe(false);
+    expect(pastaAvail.veggie).toBe(true);
   });
 });
 

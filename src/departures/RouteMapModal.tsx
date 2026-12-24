@@ -2,10 +2,11 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
 import { Modal } from '../components/Modal';
-import { t } from '../i18n';
+import { t, useLanguage } from '../i18n';
 import { fmtTime } from '../lib/dates';
-import { PRODUCT_META, googleMapsDirectionsUrl, type LiveJourney, type SavedRoute } from '../lib/departures';
-import { formatDistanceKm, type LiveRoadRoute, type TrafficLevel } from '../lib/roadRouting';
+import { PRODUCT_META, googleMapsDirectionsUrl, useDeparturesStore, type LiveJourney, type SavedRoute } from '../lib/departures';
+import { formatDistanceKm, useTrafficSecrets, type LiveRoadRoute } from '../lib/roadRouting';
+import { TRAFFIC_COLORS, attachMapTiles, resolveMapTileConfig, useResolvedDarkMode } from './mapTiles';
 
 interface Props {
   route: SavedRoute;
@@ -14,18 +15,12 @@ interface Props {
   onClose: () => void;
 }
 
-const OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-
-const TRAFFIC_COLORS: Record<TrafficLevel, string> = {
-  free: '#16a34a',
-  slow: '#f59e0b',
-  jam: '#dc2626',
-  none: '#2563eb',
-};
-
 export default function RouteMapModal({ route, journey, road, onClose }: Props) {
   const mapElRef = useRef<HTMLDivElement | null>(null);
+  const { trafficProvider } = useDeparturesStore();
+  const { secrets } = useTrafficSecrets();
+  const dark = useResolvedDarkMode();
+  const lang = useLanguage();
 
   useEffect(() => {
     const el = mapElRef.current;
@@ -36,10 +31,14 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
       attributionControl: true,
     });
 
-    L.tileLayer(OSM_TILES, {
-      attribution: TILE_ATTR,
-      maxZoom: 19,
-    }).addTo(map);
+    const tileCfg = resolveMapTileConfig({
+      dark,
+      trafficProvider,
+      tomtomKey: secrets.tomtomKey,
+      showTrafficFlow: route.mode === 'car',
+      lang,
+    });
+    attachMapTiles(L, map, tileCfg);
 
     const allPoints: L.LatLngExpression[] = [];
 
@@ -166,7 +165,7 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
       window.clearTimeout(resizeTimer);
       map.remove();
     };
-  }, [journey, road, route]);
+  }, [dark, journey, lang, road, route, secrets.tomtomKey, trafficProvider]);
 
   const subtitle = journey
     ? `${fmtTime(new Date(journey.departure))} → ${fmtTime(new Date(journey.arrival))} · ${journey.durationMin} min${journey.delayMin > 0 ? ` (+${journey.delayMin}')` : ''}`

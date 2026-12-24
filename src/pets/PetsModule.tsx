@@ -462,7 +462,6 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
       </Modal>
     );
   }
-  const history = logs.filter((l) => l.date !== day);
   return (
     <>
       <ModuleHeader
@@ -621,6 +620,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                             <button
                               className="pet-roster-main"
                               onClick={() => {
+                                setAnimal(p.id);
                                 changeView('profiles');
                                 setProfileTarget(p.id);
                               }}
@@ -642,14 +642,6 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                             </button>
                           </div>
                         ))}
-                      </section>
-                    )}
-                    {history.length > 0 && (
-                      <section className="pet-side-card">
-                        <div className="pet-side-head">
-                          <h4>{t('pets.recentTitle')}</h4>
-                        </div>
-                        {history.slice(0, 3).map(logRow)}
                       </section>
                     )}
                   </aside>

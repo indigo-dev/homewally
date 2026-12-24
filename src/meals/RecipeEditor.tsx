@@ -2,7 +2,16 @@ import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
-import { MEAL_TAGS, type MealIngredient, type MealTag, type Recipe } from '../lib/mealsCatalog';
+import {
+  MEAL_CATEGORIES,
+  MEAL_CATEGORY_EMOJI,
+  MEAL_TAGS,
+  recipeCategoryOf,
+  type MealCategory,
+  type MealIngredient,
+  type MealTag,
+  type Recipe,
+} from '../lib/mealsCatalog';
 import type { CoreShoppingCategoryId } from '../modules/shoppingProviders';
 
 const FOOD_EMOJIS = ['🍝', '🍕', '🍛', '🥗', '🍲', '🌮', '🥞', '🐟', '🍗', '🥕', '🍜', '🥪', '🥣', '🥟', '🍳', '🍰'];
@@ -27,6 +36,7 @@ export function RecipeEditor({
   onClose: () => void;
 }) {
   const [name, setName] = useState(initial.name);
+  const [category, setCategory] = useState<MealCategory>(recipeCategoryOf(initial));
   const [emoji, setEmoji] = useState(initial.emoji);
   const [color, setColor] = useState(initial.color);
   const [prepMin, setPrepMin] = useState(String(initial.prepMin));
@@ -69,6 +79,7 @@ export function RecipeEditor({
     onSave({
       ...initial,
       name: name.trim(),
+      category,
       emoji,
       color,
       prepMin: Math.max(1, Math.min(240, Math.round(Number(prepMin) || 15))),
@@ -168,6 +179,20 @@ export function RecipeEditor({
               <span>{t('meals.servingsLabel')}</span>
               <input type="number" min={1} max={16} value={servings} onChange={(e) => setServings(e.target.value)} />
             </label>
+          </div>
+
+          <div className="event-field">
+            <span>{t('meals.categoryLabel')}</span>
+            <div className="meal-tag-row">
+              {MEAL_CATEGORIES.map((cat) => {
+                const on = category === cat;
+                return (
+                  <button key={cat} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setCategory(cat)}>
+                    {MEAL_CATEGORY_EMOJI[cat]} {t(`meals.categories.${cat}`)}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="event-field">

@@ -12,7 +12,6 @@ import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { uid } from '../lib/id';
 import { useNinaAlerts } from '../lib/nina';
 import { lookupOpenFoodFacts } from '../lib/openFoodFacts';
 import {
@@ -45,7 +44,6 @@ import {
   typeGroupOfCategory,
   usePrepping,
   type PrepCategory,
-  type PrepContact,
   type PrepEmergencyPlan,
   type PrepItem,
   type PrepLocation,
@@ -116,9 +114,6 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     enabledFeatures,
     target ? (filterTarget || target === 'inventory' ? 'inventory' : 'dashboard') : undefined,
   );
-  const [planOpen, setPlanOpen] = useState(false);
-  const [contact, setContact] = useState<PrepContact>();
-  const [removing, setRemoving] = useState<PrepContact>();
   const [assigning, setAssigning] = useState<string>();
   const [resetting, setResetting] = useState(false);
   const [openScenarioId, setOpenScenarioId] = useState<PrepScenarioId | null>(target === 'blackout' ? 'blackout' : null);
@@ -140,7 +135,6 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
   const [statusFilter, setStatusFilter] = useState<'all' | PrepStatusBucket>(filterTarget ?? 'all');
 
   const [editing, setEditing] = useState<{ item: PrepItem; isNew: boolean } | null>(null);
-  const [addingContact, setAddingContact] = useState(false);
   const [editingHouse, setEditingHouse] = useState(false);
 
   const [customTitle, setCustomTitle] = useState('');
@@ -377,11 +371,6 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
 
   const due = expiringItems(state.items, today, settings.expiryWarnDays);
   const needsReview = state.items.some((i) => waterNeedsReview(i, today));
-  const planButton = (
-    <button type="button" className="btn" onClick={() => setPlanOpen(true)}>
-      {t('prepping.plan')}
-    </button>
-  );
   const houseItems = [
     { icon: '💧', label: t('prepping.waterShutoffLabel'), value: state.plan.waterShutoff },
     { icon: '⚡', label: t('prepping.fuseBoxLabel'), value: state.plan.fuseBox },
@@ -399,7 +388,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
 
   return (
     <>
-      <ModuleHeader title={phone ? t('nav.prepping') : t('titles.prepping')} onSettings={onSettings} actions={planButton} />
+      <ModuleHeader title={phone ? t('nav.prepping') : t('titles.prepping')} onSettings={onSettings} />
       <div className="prep-mod">
         <WappToolbar
           tabs={enabledFeatures.map((id) => ({ id, label: t(`prepping.tabs.${id}`) }))}
@@ -547,9 +536,6 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                       );
                     })}
                   </div>
-                  <button className="btn" type="button" onClick={() => setPlanOpen(true)}>
-                    {t('prepping.phonesSectionTitle')} ›
-                  </button>
                 </section>
                 <div className="prep-next">
                   {settings.features.inventory && (
@@ -610,6 +596,68 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                   )}
                 </div>
               </div>
+              <section className="prep-band prep-house-section" aria-label={t('prepping.houseSectionTitle')}>
+                <header className="prep-band-head">
+                  <div>
+                    <h3>🏠 {t('prepping.houseSectionTitle')}</h3>
+                    <p className="muted small">{t('prepping.offlinePlanHint')}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn small"
+                    onClick={() => {
+                      haptic('tap');
+                      setEditingHouse(true);
+                    }}
+                  >
+                    {t('common.edit')}
+                  </button>
+                </header>
+
+                <div className="prep-house-grid">
+                  {houseItems.map((entry) => (
+                    <button
+                      key={entry.label}
+                      type="button"
+                      className={`prep-house-tile ${entry.value ? 'set' : 'empty'}`}
+                      onClick={() => {
+                        haptic('tap');
+                        setEditingHouse(true);
+                      }}
+                    >
+                      <span className="prep-house-ico" aria-hidden>
+                        {entry.icon}
+                      </span>
+                      <div className="prep-house-copy">
+                        <span className="prep-house-lbl">{entry.label}</span>
+                        <strong className={entry.value ? '' : 'muted'}>{entry.value || t('prepping.notSetYet')}</strong>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="prep-house-sub">
+                  {meetingItems.map((entry) => (
+                    <button
+                      key={entry.label}
+                      type="button"
+                      className={`prep-house-tile compact ${entry.value ? 'set' : 'empty'}`}
+                      onClick={() => {
+                        haptic('tap');
+                        setEditingHouse(true);
+                      }}
+                    >
+                      <span className="prep-house-ico" aria-hidden>
+                        {entry.icon}
+                      </span>
+                      <div className="prep-house-copy">
+                        <span className="prep-house-lbl">{entry.label}</span>
+                        <strong className={entry.value ? '' : 'muted'}>{entry.value || t('prepping.notSetYet')}</strong>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
             </>
           )}
           {/* ===================== TAB 2: SUPPLIES INVENTORY ===================== */}
@@ -1005,152 +1053,6 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
             </div>
           </Modal>
         )}
-        {planOpen && !addingContact && !removing && !editingHouse && (
-          <Modal label={t('prepping.plan')} onClose={() => setPlanOpen(false)}>
-            <div className="modal event-editor prep-modal-sheet prep-plan">
-              <div className="event-editor-head">
-                <h2>{t('prepping.plan')}</h2>
-                <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={() => setPlanOpen(false)}>
-                  ✕
-                </button>
-              </div>
-              <div className="event-editor-body">
-                {' '}
-                {/* Segment 3: Important Phone Numbers (Emergency Numbers + Personal Emergency Contacts) */}
-                <section className="prep-band" aria-label={t('prepping.phonesSectionTitle')}>
-                  <header className="prep-band-head">
-                    <div>
-                      <h3>☎️ {t('prepping.phonesSectionTitle')}</h3>
-                      <p className="muted small">{t('prepping.offlinePlanHint')}</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={() => {
-                        haptic('tap');
-                        setContact(undefined);
-                        setAddingContact(true);
-                      }}
-                    >
-                      {t('prepping.addContactBtn')}
-                    </button>
-                  </header>
-
-                  {state.plan.contacts.length > 0 ? (
-                    <div className="prep-contacts-grid">
-                      {state.plan.contacts.map((c) => (
-                        <div key={c.id} className="prep-contact-card">
-                          <button
-                            type="button"
-                            className="prep-contact-body"
-                            onClick={() => {
-                              setContact(c);
-                              setAddingContact(true);
-                            }}
-                          >
-                            <div className="prep-contact-top">
-                              <strong>{c.name}</strong>
-                              {c.role && <span className="prep-loc-tag">{c.role}</span>}
-                            </div>
-                            {c.phone && <div className="prep-contact-phone">{c.phone}</div>}
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn small"
-                            aria-label={t('common.delete')}
-                            onClick={() => {
-                              setRemoving(c);
-                              haptic('tap');
-                            }}
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="muted small prep-band-empty">{t('prepping.contactsEmptyHint')}</p>
-                  )}
-                </section>
-                {/* Segment 4: Important Places at Home & Meeting Points / Warning Radio */}
-                <section className="prep-band" aria-label={t('prepping.houseSectionTitle')}>
-                  <header className="prep-band-head">
-                    <div>
-                      <h3>🏠 {t('prepping.houseSectionTitle')}</h3>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={() => {
-                        haptic('tap');
-                        setEditingHouse(true);
-                      }}
-                    >
-                      {t('common.edit')}
-                    </button>
-                  </header>
-
-                  <div className="prep-house-grid">
-                    {houseItems.map((entry) => (
-                      <button
-                        key={entry.label}
-                        type="button"
-                        className={`prep-house-tile ${entry.value ? 'set' : 'empty'}`}
-                        onClick={() => {
-                          haptic('tap');
-                          setEditingHouse(true);
-                        }}
-                      >
-                        <span className="prep-house-ico" aria-hidden>
-                          {entry.icon}
-                        </span>
-                        <div className="prep-house-copy">
-                          <span className="prep-house-lbl">{entry.label}</span>
-                          <strong className={entry.value ? '' : 'muted'}>{entry.value || t('prepping.notSetYet')}</strong>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="prep-house-sub">
-                    {meetingItems.map((entry) => (
-                      <button
-                        key={entry.label}
-                        type="button"
-                        className={`prep-house-tile compact ${entry.value ? 'set' : 'empty'}`}
-                        onClick={() => {
-                          haptic('tap');
-                          setEditingHouse(true);
-                        }}
-                      >
-                        <span className="prep-house-ico" aria-hidden>
-                          {entry.icon}
-                        </span>
-                        <div className="prep-house-copy">
-                          <span className="prep-house-lbl">{entry.label}</span>
-                          <strong className={entry.value ? '' : 'muted'}>{entry.value || t('prepping.notSetYet')}</strong>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-              </div>
-            </div>
-          </Modal>
-        )}
-        {removing && (
-          <ConfirmDialog
-            title={removing.name}
-            confirmLabel={t('common.delete')}
-            onClose={() => setRemoving(undefined)}
-            onConfirm={() => {
-              updatePlan({ contacts: state.plan.contacts.filter((c) => c.id !== removing.id) });
-              setRemoving(undefined);
-            }}
-          >
-            {t('prepping.deleteContact')}
-          </ConfirmDialog>
-        )}
         {resetting && openScenario && (
           <ConfirmDialog
             title={openScenario.title}
@@ -1178,23 +1080,6 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
               haptic('tap');
             }}
             onClose={() => setOpenScenarioId(null)}
-          />
-        )}
-
-        {addingContact && (
-          <ContactDialog
-            initial={contact}
-            onAdd={(contact) => {
-              updatePlan({
-                contacts: state.plan.contacts.some((c) => c.id === contact.id)
-                  ? state.plan.contacts.map((c) => (c.id === contact.id ? contact : c))
-                  : [...state.plan.contacts, contact],
-              });
-              playSound('eventSaved');
-              haptic('tap');
-              setAddingContact(false);
-            }}
-            onClose={() => setAddingContact(false)}
           />
         )}
 
@@ -1373,58 +1258,6 @@ function ScenarioDialog({
           <div style={{ flex: 1 }} />
           <button type="button" className="btn primary" onClick={onClose}>
             {t('common.close')}
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
-function ContactDialog({ initial, onAdd, onClose }: { initial?: PrepContact; onAdd: (c: PrepContact) => void; onClose: () => void }) {
-  const [name, setName] = useState(initial?.name ?? '');
-  const [role, setRole] = useState(initial?.role ?? '');
-  const [phone, setPhone] = useState(initial?.phone ?? '');
-  const canSave = name.trim().length > 0 || phone.trim().length > 0;
-  const submit = () => {
-    if (!canSave) return;
-    onAdd({
-      id: initial?.id ?? uid(),
-      name: name.trim() || phone.trim(),
-      role: role.trim(),
-      phone: phone.trim(),
-    });
-  };
-  return (
-    <Modal onClose={onClose} label={initial ? t('common.edit') : t('prepping.addContactTitle')}>
-      <div className="modal event-editor prep-modal-sheet prep-contact-modal">
-        <div className="event-editor-head">
-          <h2>☎️ {initial ? t('common.edit') : t('prepping.addContactTitle')}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
-            ✕
-          </button>
-        </div>
-        <div className="event-editor-body">
-          <small>{t('prepping.offlinePlanHint')}</small>
-          <label className="event-field">
-            <span>{t('prepping.contactNamePlaceholder')}</span>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-          </label>
-          <label className="event-field">
-            <span>{t('prepping.contactRolePlaceholder')}</span>
-            <input type="text" value={role} onChange={(e) => setRole(e.target.value)} />
-          </label>
-          <label className="event-field">
-            <span>{t('prepping.contactPhonePlaceholder')}</span>
-            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          </label>
-        </div>
-        <div className="event-editor-foot">
-          <div style={{ flex: 1 }} />
-          <button type="button" className="btn" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-          <button type="button" className="btn primary" disabled={!canSave} onClick={submit}>
-            {initial ? t('common.save') : t('common.add')}
           </button>
         </div>
       </div>

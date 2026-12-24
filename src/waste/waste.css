@@ -87,7 +87,7 @@
     position: relative;
   }
   .waste-deck {
-    flex: 0 1 556px;
+    flex: 0 1 600px;
     min-height: 0;
     container-type: size;
     display: flex;
@@ -96,7 +96,7 @@
   }
   .waste-track {
     --waste-card-w: min(440px, calc(100% - 24px));
-    --waste-gap: 16px;
+    --waste-gap: 8px;
     width: 100%;
     height: 100%;
     display: flex;
@@ -140,6 +140,10 @@
   }
   .waste-day.current {
     z-index: 1;
+    border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+    box-shadow:
+      var(--shadow),
+      0 10px 26px color-mix(in srgb, var(--accent) 16%, transparent);
   }
   .waste-day.peek {
     cursor: pointer;
@@ -214,8 +218,10 @@
     text-overflow: ellipsis;
   }
   .waste-item > .waste-bin-svg {
-    width: clamp(84px, 31cqh, 172px);
+    width: clamp(96px, 37cqh, 208px);
     height: auto;
+    transform: scale(var(--waste-bin-scale, 1));
+    transform-origin: center bottom;
   }
   .waste-actions,
   .waste-controls,
@@ -269,7 +275,7 @@
   }
   .multi .waste-item {
     display: grid;
-    grid-template-columns: clamp(68px, 16cqh, 94px) minmax(0, 1fr);
+    grid-template-columns: clamp(76px, 19cqh, 108px) minmax(0, 1fr);
     gap: 4px 10px;
   }
   .multi .waste-item > .waste-bin-svg {

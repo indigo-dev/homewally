@@ -13,7 +13,8 @@ import type { MealsSettings, MealsState } from '../../lib/meals';
 import type { TrainingState } from '../../lib/training';
 import type { StudyState } from '../../lib/study';
 import type { TimerState } from '../../timer/types';
-import type { DepartureStop, LiveDeparture } from '../../lib/departures';
+import type { DepartureStop, LiveDeparture, SavedRoute } from '../../lib/departures';
+import type { LiveRoadRoute } from '../../lib/roadRouting';
 import type { FinanceData } from '../../lib/finance';
 import type { PreppingSettings, PreppingState } from '../../lib/prepping';
 import type { CleaningSettings, CleaningState } from '../../lib/cleaning';
@@ -41,7 +42,7 @@ export interface DashPreview {
   training: TrainingState;
   study: StudyState;
   timer: { state: TimerState; members: Member[] };
-  departures: { stop: DepartureStop; list: LiveDeparture[] };
+  departures: { stop: DepartureStop; list: LiveDeparture[]; routes: { route: SavedRoute; road: LiveRoadRoute }[] };
   finance: { data: FinanceData; members: Member[] };
   prepping: { state: PreppingState; settings: PreppingSettings };
   cleaning: { state: CleaningState; settings: CleaningSettings; members: Member[] };

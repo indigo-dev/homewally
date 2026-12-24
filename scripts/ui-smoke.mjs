@@ -216,9 +216,9 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
     await evaluate(`
       const state = () => JSON.parse(localStorage.getItem('fc.timer'));
       await click('.tm-preset');
-      if(state().activeTimers[0].started) throw new Error('Preset ignored disabled auto-start');
+      if(state().activeTimers.length!==1 || state().activeTimers[0].started) throw new Error('Preset ignored disabled auto-start');
       await click('.tm-start-btn');
-      if(!state().activeTimers[0].started) throw new Error('Explicit start failed');
+      if(state().activeTimers.length!==1 || !state().activeTimers[0].started || state().activeTimers[0].paused) throw new Error('Explicit start on big dial failed');
       const viewport = find('.tm-scroll').getBoundingClientRect();
       const buttons = [...document.querySelectorAll('.tm-ctrl-btn,.tm-start-btn,.tm-step-pill')];
       for(const el of buttons){
@@ -226,22 +226,23 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
         if(r.width<44 || r.height<44 || r.bottom>viewport.bottom+1 || r.top<viewport.top-1)
           throw new Error('Timer action too small or out of view: '+el.textContent);
       }
-      await click('.tm-ctrl-btn[aria-haspopup]');
-      await click('.tm-actions .btn');
+      await click('.tm-finish-btn');
+      if(state().activeTimers.length!==0 || state().sessions.length!==1) throw new Error('Finishing single dial timer failed');
       await click('.tm-history-trigger');
       await click('.tm-row-btn:last-child');
-      if(state().sessions.length) throw new Error('Timer history deletion failed');
+      if(state().sessions.length) throw new Error('Timer history single deletion failed');
       await click('dialog .app-toast-action button');
+      if(state().sessions.length!==1) throw new Error('Timer history undo failed');
       await click('.tm-clear-btn');
       if(document.querySelectorAll('dialog[open]').length!==1) throw new Error('Stacked timer dialogs');
       await click('.confirm-actions button');
       await click('.tm-row-btn');
-      if(state().activeTimers.length!==2 || state().activeTimers[0].started) throw new Error('Timer repeat ignored auto-start');
-      for(let i=0;i<6;i++)await click('.tm-start-btn');
-      const full=JSON.stringify(state());
-      await click('.tm-start-btn');
-      if(!find('.app-toast.tone-warn')||JSON.stringify(state())!==full) throw new Error('Ninth timer displaced a countdown');
-      await click('.app-toast-close');
+      if(state().activeTimers.length!==1 || state().activeTimers[0].started) throw new Error('Timer repeat ignored auto-start or single-timer mode');
+      await click('.tm-history-trigger');
+      await click('.tm-clear-btn');
+      await click('.confirm-actions .danger');
+      if(state().sessions.length!==0) throw new Error('Timer clear all history failed');
+      await click('.tm-history-modal-head .icon-btn');
     `);
   }
   if (mod === 'weather') {

@@ -252,6 +252,9 @@ const RECIPES: Record<SoundName, Note[]> = {
 
 let audioCtx: AudioContext | null = null;
 let masterOut: AudioNode | null = null;
+let clickNoiseBuf: AudioBuffer | null = null;
+let clickNoiseCtx: AudioContext | null = null;
+let lastDialTickAt = 0;
 
 function getAudioDestination(ctx: AudioContext): AudioNode {
   if (masterOut && masterOut.context === ctx) return masterOut;
@@ -326,6 +329,90 @@ export function playSound(name: SoundName, opts?: { force?: boolean; now?: Date;
       osc.start(t0);
       osc.stop(t0 + n.dur + 0.02);
     }
+  };
+
+  if (ctx.state === 'suspended') {
+    ctx
+      .resume()
+      .then(render)
+      .catch(() => {});
+  } else {
+    render();
+  }
+}
+
+function getClickNoiseBuffer(ctx: AudioContext): AudioBuffer | null {
+  if (clickNoiseBuf && clickNoiseCtx === ctx) return clickNoiseBuf;
+  if (typeof ctx.createBuffer !== 'function') return null;
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 0.016));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const env = Math.exp((-i / len) * 5.5);
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+  clickNoiseBuf = buf;
+  clickNoiseCtx = ctx;
+  return buf;
+}
+
+/**
+ * Plays a crisp, tactile mechanical ratchet detent click when turning the rotary timer dial.
+ * Respects user sound settings, action cues, and quiet hours; lightly accented on 5-minute marks.
+ */
+export function playDialTick(major = false, opts?: { force?: boolean; now?: Date }): void {
+  const s = soundSettings.get();
+  if (!opts?.force) {
+    if (!s.enabled || !s.actions) return;
+    if (isQuietTime(s, opts?.now)) return;
+  }
+  const perfNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (perfNow - lastDialTickAt < 22) return;
+  lastDialTickAt = perfNow;
+
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const render = () => {
+    const t0 = ctx.currentTime + 0.002;
+    const dest = getAudioDestination(ctx);
+    const master = Math.max(0.05, Math.min(1, s.volume)) * 0.44;
+
+    // 1. Short band-passed noise transient for the mechanical ratchet click
+    const noiseBuf = getClickNoiseBuffer(ctx);
+    if (noiseBuf && typeof ctx.createBufferSource === 'function' && typeof ctx.createBiquadFilter === 'function') {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(major ? 2600 : 2150, t0);
+      filter.Q.setValueAtTime(3.2, t0);
+      const ng = ctx.createGain();
+      const nPeak = master * (major ? 0.62 : 0.38);
+      ng.gain.setValueAtTime(0.0001, t0);
+      ng.gain.linearRampToValueAtTime(nPeak, t0 + 0.0015);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.014);
+      src.connect(filter);
+      filter.connect(ng);
+      ng.connect(dest);
+      src.start(t0);
+      src.stop(t0 + 0.018);
+    }
+
+    // 2. Subtle woody/metallic body thock so the detent feels physical on tablet speakers
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(major ? 920 : 720, t0);
+    osc.frequency.exponentialRampToValueAtTime(major ? 340 : 290, t0 + 0.015);
+    const peak = master * (major ? 0.5 : 0.3);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.017);
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(t0);
+    osc.stop(t0 + 0.02);
   };
 
   if (ctx.state === 'suspended') {

@@ -12,8 +12,10 @@ import {
   fetchStopDepartures,
   fetchTransitJourneys,
   nearbyTransitStops,
+  parsePhotonPlaces,
   pruneDeparturesMember,
   sanitizeDeparturesState,
+  searchRoutePlaces,
   type DepartureStop,
   type LiveDeparture,
   type SavedRoute,
@@ -21,6 +23,7 @@ import {
 import { parseApiDepartures, parseApiJourneys, parseTransitPlaces } from './transitous';
 import { departureFeed } from './departureFeed';
 import { isEmpty, parseCommand } from '../voice/command';
+import { resolveMapTileConfig } from '../departures/mapTiles';
 
 beforeEach(() => {
   departuresStore.set(defaultDeparturesState());
@@ -343,5 +346,73 @@ describe('departures parsing, walk-time check & filtering', () => {
     const routeCmd = parseCommand({ transcript: 'Wie lange brauche ich zur Arbeit?', askRoute: 'Arbeit' });
     expect(routeCmd.askRoute).toBe('Arbeit');
     expect(isEmpty(routeCmd)).toBe(false);
+  });
+
+  it('parses Photon OSM address autocomplete results with street, house number and city subtitle', async () => {
+    const photonPayload = {
+      features: [
+        {
+          geometry: { coordinates: [13.404954, 52.520008] },
+          properties: { street: 'Alexanderplatz', housenumber: '1', postcode: '10178', city: 'Berlin', state: 'Berlin', osm_key: 'place' },
+        },
+        {
+          geometry: { coordinates: [11.576124, 48.137154] },
+          properties: { name: 'Marienplatz', street: 'Marienplatz', postcode: '80331', city: 'München', osm_key: 'amenity' },
+        },
+      ],
+    };
+    const parsed = parsePhotonPlaces(photonPayload);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0]).toMatchObject({
+      name: 'Alexanderplatz 1',
+      subtitle: '10178 Berlin',
+      fullName: 'Alexanderplatz 1, Berlin',
+      kind: 'address',
+    });
+
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(photonPayload));
+    vi.stubGlobal('fetch', fetchMock);
+    const results = await searchRoutePlaces('Alexanderplatz 1', 'car', { lang: 'de', bias: { lat: 52.52, lon: 13.4 } });
+    expect(results[0].name).toBe('Alexanderplatz 1');
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.hostname).toBe('photon.komoot.io');
+    expect(url.searchParams.get('lat')).toBe('52.52');
+  });
+
+  it('selects CARTO light/dark tiles by default and TomTom main/night + traffic flow tiles when TomTom key is set', () => {
+    const lightCarto = resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', showTrafficFlow: true });
+    expect(lightCarto.provider).toBe('carto');
+    expect(lightCarto.url).toContain('voyager');
+    expect(lightCarto.trafficOverlayUrl).toBeUndefined();
+
+    const darkCarto = resolveMapTileConfig({ dark: true, trafficProvider: 'google', tomtomKey: 'ignored', showTrafficFlow: true });
+    expect(darkCarto.provider).toBe('carto');
+    expect(darkCarto.url).toContain('dark_all');
+
+    const ttNoKey = resolveMapTileConfig({ dark: false, trafficProvider: 'tomtom', tomtomKey: '   ', showTrafficFlow: true });
+    expect(ttNoKey.provider).toBe('carto');
+
+    const ttLight = resolveMapTileConfig({
+      dark: false,
+      trafficProvider: 'tomtom',
+      tomtomKey: 'tt-key-123',
+      showTrafficFlow: true,
+      lang: 'de',
+    });
+    expect(ttLight.provider).toBe('tomtom');
+    expect(ttLight.url).toContain('/basic/main/');
+    expect(ttLight.url).toContain('key=tt-key-123');
+    expect(ttLight.trafficOverlayUrl).toContain('/traffic/map/4/tile/flow/relative0/');
+
+    const ttDark = resolveMapTileConfig({
+      dark: true,
+      trafficProvider: 'tomtom',
+      tomtomKey: 'tt-key-123',
+      showTrafficFlow: false,
+      lang: 'en',
+    });
+    expect(ttDark.provider).toBe('tomtom');
+    expect(ttDark.url).toContain('/basic/night/');
+    expect(ttDark.trafficOverlayUrl).toBeUndefined();
   });
 });

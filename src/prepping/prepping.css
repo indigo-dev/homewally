@@ -104,14 +104,6 @@
     padding: 12px 20px 16px;
     border-top: 1px solid var(--line);
   }
-  .prep-plan {
-    width: min(760px, 100%);
-  }
-  .prep-plan .prep-band {
-    flex: none;
-    box-shadow: none;
-    padding: 14px 16px;
-  }
   @media (max-width: 600px) {
     .prep-modal-sheet > .event-editor-head {
       padding: 12px 14px;
@@ -122,28 +114,17 @@
     .prep-modal-sheet > .event-editor-foot {
       padding: 10px 14px 12px;
     }
-    .prep-plan .prep-band {
-      padding: 12px;
-      gap: 10px;
-    }
   }
   .prep-mod .chip,
   .prep-mod .icon-btn,
   .prep-mod .btn,
   .prep-mod .prep-assign-btn,
   .prep-editor button,
-  .prep-plan button,
   .prep-sc-modal button,
   .prep-house-modal button,
-  .prep-contact-modal button,
-  .prep-restock-modal button,
-  .prep-contact-body {
+  .prep-restock-modal button {
     min-width: 44px;
     min-height: 44px;
-  }
-  .prep-contact-body {
-    text-align: left;
-    overflow-wrap: anywhere;
   }
   @media (max-width: 860px) {
     .prep-dash-stack {
@@ -152,7 +133,8 @@
       align-items: stretch;
       gap: 10px;
     }
-    .prep-dash-stack .prep-band {
+    .prep-dash-stack .prep-band,
+    .prep-house-section {
       padding: 12px;
       gap: 10px;
     }
@@ -726,40 +708,6 @@
     font-weight: 700;
     color: var(--muted);
   }
-  .prep-contacts-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-    gap: 10px;
-  }
-  .prep-contact-card {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 11px 13px;
-    border-radius: calc(var(--radius) * 0.85);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-  }
-  .prep-contact-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .prep-contact-top {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .prep-contact-phone {
-    font-size: 0.94rem;
-    font-weight: 800;
-    color: var(--accent);
-    font-variant-numeric: tabular-nums;
-  }
   .prep-house-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
@@ -777,6 +725,7 @@
     align-items: flex-start;
     gap: 10px;
     min-width: 0;
+    min-height: 44px;
     overflow: hidden;
     padding: 12px 13px;
     border-radius: calc(var(--radius) * 0.85);
@@ -818,9 +767,6 @@
     line-height: 1.32;
     overflow-wrap: break-word;
     hyphens: auto;
-  }
-  .prep-contact-modal {
-    width: min(460px, 100%);
   }
   .prep-house-modal {
     width: min(680px, 100%);

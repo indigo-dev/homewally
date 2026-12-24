@@ -9,31 +9,29 @@ import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
-import { playSound } from '../lib/sounds';
+import { playDialTick, playSound } from '../lib/sounds';
 import {
-  addTimer,
+  adjustActiveTimer,
   cancelTimer,
-  orderedTimers,
-  restoreTimerSession,
-  type AddTimerInput,
   clearTimerSessions,
   deleteTimerSession,
   dismissTimer,
-  extendTimer,
   finishTimer,
   fmtTimeOfDay,
   fmtTimerClock,
   localYmdOf,
+  orderedTimers,
   remainingSecondsOf,
+  restoreTimerSession,
+  setActiveTimerDuration,
+  setSingleTimer,
   toggleTimer,
+  type AddTimerInput,
   useTimer,
   useTimerSettings,
 } from './store';
 import { TIMER_CATEGORIES, type TimerCategoryId, type TimerSession } from './types';
 import './timer.css';
-
-const RING_R = 54;
-const RING_C = 2 * Math.PI * RING_R;
 
 const DIAL_CENTER = 120;
 const DIAL_R = 92;
@@ -53,26 +51,52 @@ const DIAL_TICKS = Array.from({ length: 60 }, (_, i) => {
   };
 });
 
+type DialState = 'idle' | 'ready' | 'running' | 'paused' | 'done';
+
 /**
- * Tactile rotary time dial (DESIGN_SYSTEM §8):
- * Dragging around the dial updates the large time readout immediately with subtle minute detents;
- * keyboard arrows, ±1/±5 buttons, and direct numeric input offer accessible precision alternatives.
+ * Tactile mechanical rotary time dial (DESIGN_SYSTEM §8):
+ * Turning the dial sets or adjusts the timer directly with mechanical ratchet click detents,
+ * and once started the exact same dial smoothly unwinds back toward zero.
  */
-function TimerDial({ minutes, onChange }: { minutes: number; onChange: (next: number) => void }) {
+function TimerDial({
+  minutes,
+  displaySec,
+  subtitle,
+  state,
+  onChange,
+}: {
+  minutes: number;
+  displaySec: number;
+  subtitle: string;
+  state: DialState;
+  onChange?: (next: number) => void;
+}) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
   const lastMin = useRef(minutes);
 
-  const clampedDial = ((minutes - 1) % 60) + 1;
-  const frac = clampedDial / 60;
+  const clampedDial = ((Math.max(1, minutes) - 1) % 60) + 1;
+  const clampedSec = state === 'done' ? 3600 : displaySec <= 0 ? 0 : ((displaySec - 1) % 3600) + 1;
+  const frac = Math.max(0, Math.min(1, clampedSec / 3600));
   const angleRad = frac * Math.PI * 2 - Math.PI / 2;
   const knobX = DIAL_CENTER + Math.cos(angleRad) * DIAL_R;
   const knobY = DIAL_CENTER + Math.sin(angleRad) * DIAL_R;
   const dashOffset = DIAL_C * (1 - frac);
+  const interactive = Boolean(onChange) && state !== 'done';
+
+  const commitMinute = (next: number) => {
+    const clamped = Math.max(1, Math.min(180, next));
+    if (clamped !== lastMin.current) {
+      lastMin.current = clamped;
+      playDialTick(clamped % 5 === 0);
+      haptic('tap');
+      onChange?.(clamped);
+    }
+  };
 
   const updateFromPointer = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
-    if (!svg) return;
+    if (!svg || !interactive) return;
     const rect = svg.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
@@ -80,15 +104,11 @@ function TimerDial({ minutes, onChange }: { minutes: number; onChange: (next: nu
     if (deg < 0) deg += 360;
     const raw = Math.round((deg / 360) * 60);
     const next = minutes - clampedDial + (raw === 0 ? 60 : Math.max(1, Math.min(60, raw)));
-    if (next !== lastMin.current) {
-      lastMin.current = next;
-      haptic('tap');
-      onChange(next);
-    }
+    commitMinute(next);
   };
 
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
-    if (e.button !== 0) return;
+    if (!interactive || e.button !== 0) return;
     dragging.current = true;
     lastMin.current = minutes;
     try {
@@ -109,34 +129,38 @@ function TimerDial({ minutes, onChange }: { minutes: number; onChange: (next: nu
   };
 
   const onKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
+    if (!interactive) return;
+    lastMin.current = minutes;
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
       e.preventDefault();
-      onChange(Math.min(180, minutes + 1));
+      commitMinute(minutes + 1);
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
       e.preventDefault();
-      onChange(Math.max(1, minutes - 1));
+      commitMinute(minutes - 1);
     } else if (e.key === 'PageUp') {
       e.preventDefault();
-      onChange(Math.min(180, minutes + 5));
+      commitMinute(minutes + 5);
     } else if (e.key === 'PageDown') {
       e.preventDefault();
-      onChange(Math.max(1, minutes - 5));
+      commitMinute(minutes - 5);
     }
   };
 
+  const isLong = state !== 'done' && Math.ceil(displaySec) >= 3600;
+
   return (
-    <div className="tm-dial-wrap">
+    <div className={`tm-dial-wrap is-${state}`}>
       <svg
         ref={svgRef}
-        className="tm-dial-svg"
+        className={`tm-dial-svg ${interactive ? '' : 'readonly'}`}
         viewBox="0 0 240 240"
         role="slider"
-        tabIndex={0}
+        tabIndex={interactive ? 0 : -1}
         aria-label={t('timer.dialLabel')}
         aria-valuemin={1}
         aria-valuemax={180}
         aria-valuenow={minutes}
-        aria-valuetext={`${minutes} ${t('timer.minShort')}`}
+        aria-valuetext={state === 'done' ? t('timer.done') : fmtTimerClock(displaySec)}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
@@ -159,16 +183,16 @@ function TimerDial({ minutes, onChange }: { minutes: number; onChange: (next: nu
           strokeDashoffset={dashOffset}
           transform={`rotate(-90 ${DIAL_CENTER} ${DIAL_CENTER})`}
         />
-        <g className="tm-dial-knob-group" transform={`translate(${knobX}, ${knobY})`}>
-          <circle className="tm-dial-knob" r={13} />
-          <circle className="tm-dial-knob-dot" r={4} />
-        </g>
+        {state !== 'done' && (
+          <g className="tm-dial-knob-group" transform={`translate(${knobX}, ${knobY})`}>
+            <circle className="tm-dial-knob" r={13} />
+            <circle className="tm-dial-knob-dot" r={4} />
+          </g>
+        )}
       </svg>
       <div className="tm-dial-readout" aria-hidden>
-        <span className="tm-clock tm-dial-clock">{fmtTimerClock(minutes * 60)}</span>
-        <span className="tm-dial-unit">
-          {minutes} {t('timer.minShort')}
-        </span>
+        <span className={`tm-clock tm-dial-clock ${isLong ? 'long' : ''}`}>{state === 'done' ? '✓' : fmtTimerClock(displaySec)}</span>
+        <span className="tm-dial-unit">{subtitle}</span>
       </div>
     </div>
   );
@@ -184,36 +208,28 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
   const [customMinutes, setCustomMinutes] = useState(15);
   const [showHistory, setShowHistory] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [menuId, setMenuId] = useState<string | null>(null);
-  const menuTimer = activeTimers.find((item) => item.id === menuId && !item.done);
-  const [notice, setNotice] = useState<'full' | TimerSession | null>(null);
+  const [notice, setNotice] = useState<TimerSession | null>(null);
   const [historyRoot, setHistoryRoot] = useState<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  // Match the widget on entry, then keep controls in place while pausing or extending.
-  const [initialOrder] = useState(() => orderedTimers(activeTimers).map((item) => item.id));
-  const timers = useMemo(
-    () => [...activeTimers].sort((a, b) => initialOrder.indexOf(a.id) - initialOrder.indexOf(b.id)),
-    [activeTimers, initialOrder],
-  );
-  const visibleTimers = expanded ? timers : timers.filter((item, index) => index < 2 || item.done);
-  const hiddenCount = timers.length - visibleTimers.length;
+
+  const active = useMemo(() => orderedTimers(activeTimers)[0] ?? null, [activeTimers]);
+
   useEffect(() => {
     if (!notice) return;
     const id = window.setTimeout(() => setNotice(null), 6000);
     return () => window.clearTimeout(id);
   }, [notice]);
-  const [now, setNow] = useState(() => Date.now());
 
-  const hasRunning = activeTimers.some((item) => !item.done && !item.paused);
+  const [now, setNow] = useState(() => Date.now());
+  const isRunning = Boolean(active && !active.done && !active.paused);
 
   useEffect(() => {
-    if (!hasRunning) return;
+    if (!isRunning) return;
     const id = window.setInterval(() => {
       setNow(Date.now());
-    }, 500);
+    }, 250);
     return () => window.clearInterval(id);
-  }, [hasRunning]);
+  }, [isRunning]);
 
   const currentCategory = useMemo(() => TIMER_CATEGORIES.find((c) => c.id === activeCategory) ?? TIMER_CATEGORIES[0], [activeCategory]);
 
@@ -222,34 +238,71 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
   const todayMinutes = useMemo(() => todaySessions.reduce((sum, s) => sum + s.minutes, 0), [todaySessions]);
   const totalMinutes = useMemo(() => sessions.reduce((sum, s) => sum + s.minutes, 0), [sessions]);
 
-  const createTimer = (input: AddTimerInput) => {
-    if (!addTimer(input)) {
-      setNotice('full');
-      return false;
-    }
+  const loadTimer = (input: AddTimerInput) => {
+    setSingleTimer(input);
+    setCustomMinutes(Math.max(1, Math.min(180, Math.round(input.minutes || 15))));
     setNotice(null);
     setNow(Date.now());
     setShowHistory(false);
     playSound('shopPop');
     haptic('tap');
     requestAnimationFrame(() => scrollRef.current?.scrollTo(0, 0));
-    return true;
   };
 
   const handleCustomSubmit = (ev: FormEvent) => {
     ev.preventDefault();
     const label = customLabel.trim() || `${t(`timer.categories.${currentCategory.id}`)}-${t('timer.defaultLabel')}`;
-    if (
-      createTimer({
-        label,
-        icon: currentCategory.icon,
-        category: currentCategory.id,
-        minutes: customMinutes,
-        pomodoro: currentCategory.id === 'focus',
-        autoStart: true,
-      })
-    )
-      setCustomLabel('');
+    loadTimer({
+      label,
+      icon: currentCategory.icon,
+      category: currentCategory.id,
+      minutes: customMinutes,
+      pomodoro: currentCategory.id === 'focus',
+      autoStart: true,
+    });
+    setCustomLabel('');
+  };
+
+  const activeRemSec = active ? remainingSecondsOf(active, now) : customMinutes * 60;
+  const activeMinutes = active ? Math.max(1, Math.min(180, Math.ceil(activeRemSec / 60))) : customMinutes;
+
+  const dialState: DialState = !active ? 'idle' : active.done ? 'done' : active.paused ? (active.started ? 'paused' : 'ready') : 'running';
+
+  const dialSubtitle = !active
+    ? `${customMinutes} ${t('timer.minShort')}`
+    : active.done
+      ? t('timer.done')
+      : active.paused
+        ? active.started
+          ? t('timer.paused')
+          : t('timer.ready')
+        : t('timer.until', { time: fmtTimeOfDay(active.endsAt ?? now) });
+
+  const handleDialChange = (nextMin: number) => {
+    const clamped = Math.max(1, Math.min(180, nextMin));
+    setCustomMinutes(clamped);
+    if (active && !active.done) {
+      setActiveTimerDuration(active.id, clamped);
+      setNow(Date.now());
+    }
+  };
+
+  const handleStep = (deltaMin: number) => {
+    if (active && !active.done) {
+      const nextMin = Math.max(1, Math.min(180, Math.ceil((activeRemSec + deltaMin * 60) / 60)));
+      adjustActiveTimer(active.id, deltaMin * 60);
+      setCustomMinutes(nextMin);
+      setNow(Date.now());
+      playDialTick(nextMin % 5 === 0);
+      haptic('tap');
+    } else {
+      const next = Math.max(1, Math.min(180, customMinutes + deltaMin));
+      if (next !== customMinutes) {
+        setCustomMinutes(next);
+        playDialTick(next % 5 === 0);
+        haptic('tap');
+      }
+    }
   };
 
   return (
@@ -280,210 +333,167 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
       <div className="tm-mod">
         <div className="tm-scroll" ref={scrollRef}>
           <div className="tm-split">
-            {/* Left: Signature Rotary Time Dial + Precise Controls + Immediate Start */}
-            <section className="tm-card tm-dial-card">
-              <TimerDial minutes={customMinutes} onChange={setCustomMinutes} />
-              <small className="tm-hint">{t('timer.dialHint')}</small>
+            {/* Left: Single Signature Rotary Dial Timer (setup + live countdown in one) */}
+            <section className={`tm-card tm-dial-card is-${dialState}`} aria-label={active ? active.label : t('titles.timer')}>
+              {active && (
+                <div className="tm-dial-header">
+                  <div className="tm-timer-title">
+                    <span aria-hidden>{active.icon}</span>
+                    <span>{active.label}</span>
+                  </div>
+                  <span className="tm-cat-tag">{dialSubtitle}</span>
+                </div>
+              )}
 
-              <div className="tm-dial-steps" role="group" aria-label={t('timer.dialLabel')}>
-                <button
-                  type="button"
-                  className="btn tm-step-pill"
-                  onClick={() => {
-                    haptic('tap');
-                    setCustomMinutes((v) => Math.max(1, v - 5));
-                  }}
-                >
-                  −5
-                </button>
-                <button
-                  type="button"
-                  className="btn tm-step-pill"
-                  onClick={() => {
-                    haptic('tap');
-                    setCustomMinutes((v) => Math.max(1, v - 1));
-                  }}
-                >
-                  −1
-                </button>
-                <input
-                  className="tm-num-field"
-                  type="number"
-                  min={1}
-                  max={180}
-                  aria-label={t('timer.minShort')}
-                  value={customMinutes}
-                  onChange={(e) => setCustomMinutes(Math.max(1, Math.min(180, Math.round(Number(e.target.value)) || 1)))}
-                />
-                <button
-                  type="button"
-                  className="btn tm-step-pill"
-                  onClick={() => {
-                    haptic('tap');
-                    setCustomMinutes((v) => Math.min(180, v + 1));
-                  }}
-                >
-                  +1
-                </button>
-                <button
-                  type="button"
-                  className="btn tm-step-pill"
-                  onClick={() => {
-                    haptic('tap');
-                    setCustomMinutes((v) => Math.min(180, v + 5));
-                  }}
-                >
-                  +5
-                </button>
-              </div>
+              <TimerDial
+                minutes={activeMinutes}
+                displaySec={activeRemSec}
+                subtitle={dialSubtitle}
+                state={dialState}
+                onChange={active?.done ? undefined : handleDialChange}
+              />
 
-              <form className="tm-dial-form" onSubmit={handleCustomSubmit}>
-                <input
-                  className="tm-custom-input"
-                  type="text"
-                  maxLength={40}
-                  aria-label={t('timer.customPlaceholder')}
-                  value={customLabel}
-                  onChange={(e) => setCustomLabel(e.target.value)}
-                  placeholder={t('timer.customPlaceholder')}
-                  autoComplete="off"
-                />
-                <button type="submit" className="btn primary tm-start-btn">
-                  ▶ {t('timer.startTimerBtn')}
-                </button>
-              </form>
+              {!active && <small className="tm-hint">{t('timer.dialHint')}</small>}
+
+              {!active?.done && (
+                <div className="tm-dial-steps" role="group" aria-label={t('timer.dialLabel')}>
+                  <button type="button" className="btn tm-step-pill" onClick={() => handleStep(-5)}>
+                    −5
+                  </button>
+                  <button type="button" className="btn tm-step-pill" onClick={() => handleStep(-1)}>
+                    −1
+                  </button>
+                  <input
+                    className="tm-num-field"
+                    type="number"
+                    min={1}
+                    max={180}
+                    aria-label={t('timer.minShort')}
+                    value={activeMinutes}
+                    onChange={(e) => {
+                      const val = Math.max(1, Math.min(180, Math.round(Number(e.target.value)) || 1));
+                      handleDialChange(val);
+                    }}
+                  />
+                  <button type="button" className="btn tm-step-pill" onClick={() => handleStep(1)}>
+                    +1
+                  </button>
+                  <button type="button" className="btn tm-step-pill" onClick={() => handleStep(5)}>
+                    +5
+                  </button>
+                </div>
+              )}
+
+              {!active ? (
+                <form className="tm-dial-form" onSubmit={handleCustomSubmit}>
+                  <input
+                    className="tm-custom-input"
+                    type="text"
+                    maxLength={40}
+                    aria-label={t('timer.customPlaceholder')}
+                    value={customLabel}
+                    onChange={(e) => setCustomLabel(e.target.value)}
+                    placeholder={t('timer.customPlaceholder')}
+                    autoComplete="off"
+                  />
+                  <button type="submit" className="btn primary tm-start-btn">
+                    ▶ {t('timer.startTimerBtn')}
+                  </button>
+                </form>
+              ) : active.done ? (
+                <div className="tm-dial-controls">
+                  <button
+                    type="button"
+                    className="btn primary tm-start-btn ok"
+                    onClick={() => {
+                      dismissTimer(active.id);
+                      playSound('shopPop');
+                      haptic('tap');
+                    }}
+                  >
+                    ✓ {t('timer.dismiss')}
+                  </button>
+                  <div className="tm-dial-subactions">
+                    {active.pomodoro && (
+                      <button
+                        type="button"
+                        className="btn tm-ctrl-btn"
+                        onClick={() => {
+                          loadTimer({
+                            label: t('timer.presets.shortBreak'),
+                            icon: '☕',
+                            category: 'focus',
+                            minutes: 5,
+                            autoStart: true,
+                          });
+                        }}
+                      >
+                        ☕ {t('timer.break5m')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn tm-ctrl-btn"
+                      onClick={() => {
+                        loadTimer({
+                          label: active.label,
+                          icon: active.icon,
+                          category: active.category,
+                          minutes: Math.max(1, Math.round(active.totalSec / 60)),
+                          pomodoro: active.pomodoro,
+                          autoStart: true,
+                        });
+                      }}
+                    >
+                      ↻ {t('timer.repeat')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="tm-dial-controls">
+                  <button
+                    type="button"
+                    className="btn primary tm-start-btn"
+                    onClick={() => {
+                      toggleTimer(active.id);
+                      setNow(Date.now());
+                      playSound('shopPop');
+                      haptic('tap');
+                    }}
+                  >
+                    {active.paused ? (active.started ? `▶ ${t('timer.resume')}` : `▶ ${t('timer.start')}`) : `⏸ ${t('timer.pause')}`}
+                  </button>
+                  <div className="tm-dial-subactions">
+                    {active.started && (
+                      <button
+                        type="button"
+                        className="btn tm-ctrl-btn tm-finish-btn"
+                        onClick={() => {
+                          finishTimer(active.id);
+                          playSound('todoDone');
+                          haptic('match');
+                        }}
+                      >
+                        ✓ {t('timer.finishNow')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn tm-ctrl-btn"
+                      onClick={() => {
+                        cancelTimer(active.id);
+                        playSound('shopPop');
+                        haptic('tap');
+                      }}
+                    >
+                      ✕ {t('timer.cancelTimer')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
 
-            {/* Right: Running Countdowns + Contextual Frequent Presets */}
-            {activeTimers.length > 0 && (
-              <section className="tm-stage">
-                {visibleTimers.map((timer) => {
-                  const rem = remainingSecondsOf(timer, now);
-                  const frac = timer.totalSec > 0 ? Math.max(0, Math.min(1, rem / timer.totalSec)) : 0;
-                  const offset = timer.done ? 0 : RING_C * (1 - frac);
-                  return (
-                    <article
-                      key={timer.id}
-                      aria-label={timer.label}
-                      className={`tm-card tm-timer-card ${timer.done ? 'is-done' : timer.paused ? 'is-paused' : ''}`}
-                    >
-                      <div className="tm-timer-top">
-                        <div className="tm-timer-title">
-                          <span aria-hidden>{timer.icon}</span>
-                          <span>{timer.label}</span>
-                        </div>
-                        <span className="tm-cat-tag">
-                          {timer.done
-                            ? t('timer.done')
-                            : timer.paused
-                              ? timer.started
-                                ? t('timer.paused')
-                                : t('timer.ready')
-                              : t('timer.until', { time: fmtTimeOfDay(timer.endsAt ?? now) })}
-                        </span>
-                      </div>
-
-                      <div className="tm-active-body">
-                        <div className="tm-ring-wrap compact">
-                          <svg className="tm-ring" viewBox="0 0 132 132" aria-hidden>
-                            <circle className="tm-ring-bg" cx="66" cy="66" r={RING_R} />
-                            <circle className="tm-ring-fg" cx="66" cy="66" r={RING_R} strokeDasharray={RING_C} strokeDashoffset={offset} />
-                          </svg>
-                          <div className="tm-ring-center">
-                            <div className={`tm-clock sm${Math.ceil(rem) >= 3600 ? ' long' : ''}`}>
-                              {timer.done ? '✓' : fmtTimerClock(rem)}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="tm-controls">
-                          {timer.done ? (
-                            <>
-                              {timer.pomodoro && (
-                                <button
-                                  type="button"
-                                  className="btn primary tm-ctrl-btn"
-                                  onClick={() => {
-                                    dismissTimer(timer.id);
-                                    createTimer({
-                                      label: t('timer.presets.shortBreak'),
-                                      icon: '☕',
-                                      category: 'focus',
-                                      minutes: 5,
-                                      autoStart: true,
-                                    });
-                                  }}
-                                >
-                                  ☕ {t('timer.break5m')}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="btn tm-ctrl-btn ok"
-                                onClick={() => {
-                                  dismissTimer(timer.id);
-                                  playSound('shopPop');
-                                  haptic('tap');
-                                }}
-                              >
-                                {t('timer.dismiss')}
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                className="btn tm-ctrl-btn"
-                                onClick={() => {
-                                  toggleTimer(timer.id);
-                                  setNow(Date.now());
-                                  playSound('shopPop');
-                                  haptic('tap');
-                                }}
-                              >
-                                {timer.paused
-                                  ? timer.started
-                                    ? `▶ ${t('timer.resume')}`
-                                    : `▶ ${t('timer.start')}`
-                                  : `⏸ ${t('timer.pause')}`}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn tm-ctrl-btn"
-                                disabled={timer.totalSec >= 10800}
-                                onClick={() => {
-                                  extendTimer(timer.id, 300);
-                                  setNow(Date.now());
-                                  playSound('shopPop');
-                                  haptic('tap');
-                                }}
-                              >
-                                +{timer.totalSec >= 10800 ? 5 : Math.min(5, Math.ceil(180 - timer.totalSec / 60))} {t('timer.minShort')}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn tm-ctrl-btn"
-                                aria-label={`${t('nav.moreActions')}: ${timer.label}`}
-                                aria-haspopup="dialog"
-                                onClick={() => setMenuId(timer.id)}
-                              >
-                                …
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-                {(hiddenCount > 0 || (expanded && timers.length > 2)) && (
-                  <button className="btn tm-expand" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                    {expanded ? t('timer.fewer') : t('timer.more', { n: hiddenCount })}
-                  </button>
-                )}
-              </section>
-            )}
-
+            {/* Right: Contextual Quick Presets */}
             <section className="tm-card tm-builder">
               <ViewTabs<TimerCategoryId>
                 options={TIMER_CATEGORIES.map((cat) => ({
@@ -505,7 +515,7 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
                     type="button"
                     className="tm-preset"
                     onClick={() => {
-                      createTimer({
+                      loadTimer({
                         label: t(`timer.presets.${preset.id}`),
                         icon: preset.icon,
                         category: currentCategory.id,
@@ -530,59 +540,24 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
           </div>
         </div>
 
-        {menuTimer && (
-          <Modal label={menuTimer.label} onClose={() => setMenuId(null)}>
-            <div className="modal tm-actions">
-              <h2>{menuTimer.label}</h2>
-              {menuTimer.started && (
-                <button
-                  className="btn"
-                  onClick={() => {
-                    finishTimer(menuTimer.id);
-                    setMenuId(null);
-                    playSound('todoDone');
-                    haptic('match');
-                  }}
-                >
-                  {t('timer.finishNow')}
-                </button>
-              )}
-              <button
-                className="btn danger"
-                onClick={() => {
-                  cancelTimer(menuTimer.id);
-                  setMenuId(null);
-                  haptic('tap');
-                }}
-              >
-                {t('timer.cancelTimer')}
-              </button>
-              <button className="btn" onClick={() => setMenuId(null)}>
-                {t('common.close')}
-              </button>
-            </div>
-          </Modal>
-        )}
         {notice && !confirmClear && (
           <OverlayToast
-            tone={notice === 'full' ? 'warn' : 'info'}
+            tone="info"
             portalTarget={historyRoot}
             onClose={() => setNotice(null)}
             action={
-              notice !== 'full' && (
-                <button
-                  className="btn"
-                  onClick={() => {
-                    restoreTimerSession(notice);
-                    setNotice(null);
-                  }}
-                >
-                  {t('dashboard.undo')}
-                </button>
-              )
+              <button
+                className="btn"
+                onClick={() => {
+                  restoreTimerSession(notice);
+                  setNotice(null);
+                }}
+              >
+                {t('dashboard.undo')}
+              </button>
             }
           >
-            {notice === 'full' ? t('timer.full') : t('timer.deleted')}
+            {t('timer.deleted')}
           </OverlayToast>
         )}
         {/* History on demand (DESIGN_SYSTEM §3 & §4: stays behind "Verlauf" button in a padded opaque dialog) */}
@@ -645,7 +620,7 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
                             title={t('timer.repeat')}
                             aria-label={t('timer.repeat')}
                             onClick={() => {
-                              createTimer({
+                              loadTimer({
                                 label: s.subject,
                                 icon: s.icon || '⏱️',
                                 category: s.category,

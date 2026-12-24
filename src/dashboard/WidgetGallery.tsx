@@ -186,11 +186,13 @@ export function WidgetGalleryBody({
   pageId,
   onPickApp,
   onPickBirthdayPerson,
+  onPickRouteMap,
   onClose,
 }: {
   pageId: string;
   onPickApp: () => void;
   onPickBirthdayPerson: (size: WidgetSize) => void;
+  onPickRouteMap: (size: WidgetSize) => void;
   onClose: () => void;
 }) {
   const { settings, members } = useStore();
@@ -284,6 +286,10 @@ export function WidgetGalleryBody({
     }
     if (item.type === 'birthdayPerson') {
       onPickBirthdayPerson(item.size);
+      return;
+    }
+    if (item.type === 'routeMap') {
+      onPickRouteMap(item.size);
       return;
     }
     if (item.type === 'miniapp' && item.miniAppId) {

@@ -11,7 +11,8 @@ import {
   ROUTE_ICONS,
   ROUTE_MODES,
   nearbyTransitStops,
-  searchTransitPlaces,
+  reverseGeocodeAddress,
+  searchRoutePlaces,
   type PlaceSearchResult,
   type RouteMode,
   type RoutePlace,
@@ -33,18 +34,23 @@ interface Props {
 function PlacePicker({
   label,
   value,
+  mode,
+  bias,
   placeholder,
   allowGeo,
   onChange,
 }: {
   label: string;
   value: RoutePlace | null;
+  mode: RouteMode;
+  bias?: { lat: number; lon: number };
   placeholder: string;
   allowGeo?: boolean;
   onChange: (place: RoutePlace | null) => void;
 }) {
   const [query, setQuery] = useState(value?.name ?? '');
   const [results, setResults] = useState<PlaceSearchResult[]>([]);
+  const [activeIdx, setActiveIdx] = useState(-1);
   const [searching, setSearching] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -52,6 +58,9 @@ function PlacePicker({
   const weatherPlace = weatherSettings.get().places[0];
   const [offerWeather, setOfferWeather] = useState(false);
   useEffect(() => () => request.current?.abort(), []);
+
+  const biasLat = bias?.lat ?? weatherPlace?.lat;
+  const biasLon = bias?.lon ?? weatherPlace?.lon;
 
   useEffect(() => {
     if (nearby || value?.name === query) return;
@@ -63,21 +72,38 @@ function PlacePicker({
       setSearching(true);
       setErr(null);
       try {
-        const res = await searchTransitPlaces(q, controller.signal);
-        if (!controller.signal.aborted) setResults(res);
+        const res = await searchRoutePlaces(q, mode, {
+          bias: biasLat !== undefined && biasLon !== undefined ? { lat: biasLat, lon: biasLon } : undefined,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setResults(res);
+          setActiveIdx(res.length > 0 ? 0 : -1);
+          if (res.length === 0) setErr(t('departures.noSearchResults'));
+        }
       } catch {
         if (!controller.signal.aborted) setErr(t('departures.searchError'));
       } finally {
         if (!controller.signal.aborted) setSearching(false);
       }
-    }, 320);
+    }, 220);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [query, value?.name, nearby]);
+  }, [query, value?.name, nearby, mode, biasLat, biasLon]);
 
   const [canOpenGeoSettings, setCanOpenGeoSettings] = useState(false);
+
+  const pickResult = (r: PlaceSearchResult) => {
+    const displayName = r.fullName ?? r.name;
+    const picked: RoutePlace = { id: r.id, name: displayName, lat: r.lat, lon: r.lon };
+    onChange(picked);
+    setQuery(displayName);
+    setResults([]);
+    setActiveIdx(-1);
+    setErr(null);
+  };
 
   const findNearby = async (place?: { lat: number; lon: number }) => {
     request.current?.abort();
@@ -86,6 +112,7 @@ function PlacePicker({
     setNearby(true);
     setOfferWeather(false);
     setResults([]);
+    setActiveIdx(-1);
     setSearching(true);
     setErr(null);
     setCanOpenGeoSettings(false);
@@ -102,6 +129,14 @@ function PlacePicker({
     }
     if (controller.signal.aborted) return;
     try {
+      if (mode === 'car' || mode === 'bike') {
+        const addr = await reverseGeocodeAddress(coords.lat, coords.lon, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (addr) {
+          pickResult(addr);
+          return;
+        }
+      }
       const res = await nearbyTransitStops(coords.lat, coords.lon, controller.signal);
       if (controller.signal.aborted) return;
       const mapped = res
@@ -116,6 +151,7 @@ function PlacePicker({
           distanceM: r.distanceM,
         }));
       setResults(mapped);
+      setActiveIdx(mapped.length > 0 ? 0 : -1);
       if (mapped.length === 0) setErr(t('departures.noSearchResults'));
     } catch {
       if (!controller.signal.aborted) setErr(t('departures.searchError'));
@@ -124,33 +160,66 @@ function PlacePicker({
     }
   };
 
+  const showList = results.length > 0 && !value;
+
   return (
     <div className="event-field">
       <span>{label}</span>
       <div className="dep-search-row">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => {
-            const next = e.target.value;
-            request.current?.abort();
-            setNearby(false);
-            setOfferWeather(false);
-            setErr(null);
-            setSearching(false);
-            setResults([]);
-            setQuery(next);
-            if (value && next !== value.name) onChange(null);
-          }}
-          placeholder={placeholder}
-        />
+        <div className="dep-search-input-wrap">
+          <input
+            type="search"
+            value={query}
+            role="combobox"
+            aria-expanded={showList}
+            aria-autocomplete="list"
+            autoComplete="off"
+            onChange={(e) => {
+              const next = e.target.value;
+              request.current?.abort();
+              setNearby(false);
+              setOfferWeather(false);
+              setErr(null);
+              setSearching(false);
+              setResults([]);
+              setActiveIdx(-1);
+              setQuery(next);
+              if (value && next !== value.name) onChange(null);
+            }}
+            onKeyDown={(e) => {
+              if (!showList) return;
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setActiveIdx((i) => (i + 1) % results.length);
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActiveIdx((i) => (i <= 0 ? results.length - 1 : i - 1));
+              } else if (e.key === 'Enter' && activeIdx >= 0 && results[activeIdx]) {
+                e.preventDefault();
+                pickResult(results[activeIdx]);
+              } else if (e.key === 'Escape') {
+                setResults([]);
+                setActiveIdx(-1);
+              }
+            }}
+            placeholder={placeholder}
+          />
+          {value && (
+            <span className="dep-picked-mark" aria-hidden>
+              ✓
+            </span>
+          )}
+        </div>
         {allowGeo && (
           <button type="button" className="btn" onClick={() => findNearby()} disabled={searching}>
-            📍 {t('departures.nearbyBtn')}
+            📍 {mode === 'transit' ? t('departures.nearbyBtn') : t('departures.myLocationBtn')}
           </button>
         )}
       </div>
       {searching && <small className="muted">{t('common.loading')}</small>}
+      {!searching && !err && !value && query.trim().length >= 2 && results.length === 0 && (
+        <small className="muted">{t('departures.pickFromListHint')}</small>
+      )}
       {err && (
         <div className="dep-err-row">
           <small className="dep-err">{err}</small>
@@ -166,32 +235,34 @@ function PlacePicker({
           )}
         </div>
       )}
-      {results.length > 0 && !value && (
-        <div className="dep-search-results">
+      {showList && (
+        <div className="dep-search-results" role="listbox" aria-label={label}>
           {results.map((r, i) => (
             <button
-              key={`${r.id ?? r.name}:${i}`}
+              key={`${r.id ?? r.name}:${r.lat}:${r.lon}:${i}`}
               type="button"
-              className="dep-result-btn"
-              onClick={() => {
-                const picked: RoutePlace = { id: r.id, name: r.name, lat: r.lat, lon: r.lon };
-                onChange(picked);
-                setQuery(r.name);
-                setResults([]);
-              }}
+              role="option"
+              aria-selected={i === activeIdx}
+              className={`dep-result-btn ${i === activeIdx ? 'active' : ''}`}
+              onClick={() => pickResult(r)}
             >
-              <strong>
-                {r.kind === 'stop' ? '🚉 ' : r.kind === 'poi' ? '📌 ' : '📍 '}
-                {r.name}
-              </strong>
-              <span className="dep-result-prods">
-                {r.products?.map((p) => (
-                  <span key={p} className="dep-mini-badge" style={{ background: PRODUCT_META[p].color }}>
-                    {PRODUCT_META[p].short}
-                  </span>
-                ))}
-                {r.distanceM !== undefined && <small className="muted">{r.distanceM} m</small>}
+              <span className="dep-result-main">
+                <strong>
+                  {r.kind === 'stop' ? '🚉 ' : r.kind === 'poi' ? '📌 ' : '📍 '}
+                  {r.name}
+                </strong>
+                {r.subtitle && <small className="muted">{r.subtitle}</small>}
               </span>
+              {(r.products?.length || r.distanceM !== undefined) && (
+                <span className="dep-result-prods">
+                  {r.products?.map((p) => (
+                    <span key={p} className="dep-mini-badge" style={{ background: PRODUCT_META[p].color }}>
+                      {PRODUCT_META[p].short}
+                    </span>
+                  ))}
+                  {r.distanceM !== undefined && <small className="muted">{r.distanceM} m</small>}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -297,7 +368,9 @@ export function RouteEditor({ initial, defaultHome, defaultMember, isNew, onSave
           <PlacePicker
             label={t('departures.fromLabel')}
             value={from}
-            placeholder={t('departures.placePlaceholder')}
+            mode={mode}
+            bias={defaultHome}
+            placeholder={mode === 'transit' ? t('departures.placePlaceholder') : t('departures.addressPlaceholder')}
             allowGeo
             onChange={(place) => {
               setFrom(place);
@@ -315,7 +388,14 @@ export function RouteEditor({ initial, defaultHome, defaultMember, isNew, onSave
             </div>
           )}
 
-          <PlacePicker label={t('departures.toLabel')} value={to} placeholder={t('departures.placePlaceholder')} onChange={setTo} />
+          <PlacePicker
+            label={t('departures.toLabel')}
+            value={to}
+            mode={mode}
+            bias={from ?? defaultHome}
+            placeholder={mode === 'transit' ? t('departures.placePlaceholder') : t('departures.addressPlaceholder')}
+            onChange={setTo}
+          />
 
           <div className="event-field">
             <span>{t('departures.arriveByLabel')}</span>

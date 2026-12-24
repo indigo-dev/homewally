@@ -25,6 +25,9 @@ export const REMINDER_ENTITY_KINDS = [
 ] as const;
 export type ReminderEntityKind = (typeof REMINDER_ENTITY_KINDS)[number];
 
+/** Entity kinds offered when creating new reminders (health checkups & doctor visits live in the dedicated Health Wapp). */
+export const WIZARD_REMINDER_KINDS: readonly ReminderEntityKind[] = REMINDER_ENTITY_KINDS.filter((k) => k !== 'health');
+
 export const REMINDER_KIND_COLORS: Record<ReminderEntityKind, string> = {
   car: '#2563eb',
   caravan: '#0d9488',
@@ -745,7 +748,7 @@ export function pruneRemindersMember(memberId: string): void {
   }));
 }
 
-/** Seeds a friendly starter set (car + health + electricity contract) so new users see the entity concept right away. */
+/** Seeds a friendly starter set (car + IDs & documents + electricity contract) so new users see the entity concept right away. */
 export function seedRemindersStarter(memberIds: readonly string[], lang = getLanguage(), today = new Date()): void {
   const isDe = lang === 'de';
   const base = startOfDay(today);
@@ -770,13 +773,18 @@ export function seedRemindersStarter(memberIds: readonly string[], lang = getLan
   void car;
 
   createEntityWithReminders(
-    { kind: 'health', name: isDe ? 'Gesundheit & Zähne' : 'Health & dental', color: REMINDER_KIND_COLORS.health, memberId: firstMember },
+    {
+      kind: 'documents',
+      name: isDe ? 'Ausweise & Dokumente' : 'IDs & documents',
+      color: REMINDER_KIND_COLORS.documents,
+      memberId: firstMember,
+    },
     [
       {
-        title: isDe ? 'Zahnreinigung & Prophylaxe' : 'Dental cleaning & checkup',
-        dueDate: dayKey(addDays(base, 14)),
-        interval: '1y',
-        leadDays: 30,
+        title: isDe ? 'Personalausweis verlängern' : 'Renew national ID card',
+        dueDate: dayKey(addDays(base, 65)),
+        interval: '10y',
+        leadDays: 90,
         memberId: firstMember,
         active: true,
       },

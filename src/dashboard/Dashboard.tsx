@@ -11,7 +11,9 @@ import { requestGame } from '../lib/gamesNav';
 import {
   addAppTile,
   addBirthdayPersonWidget,
+  addRouteMapWidget,
   setPositions,
+  setWidgetRoute,
   removeWidget,
   dashboardLayout,
   pagesOf,
@@ -25,6 +27,7 @@ import {
   type WidgetSize,
 } from '../lib/dashboard';
 import { requestBirthday, sortBirthdaysUpcoming, useBirthdays } from '../lib/birthdays';
+import { useDeparturesStore } from '../lib/departures';
 import { mealsSettingsStore, mealsStore, upcomingMeals } from '../lib/meals';
 import { requestMeal } from '../lib/mealsNav';
 import { requestTimetable } from '../lib/timetableNav';
@@ -882,6 +885,10 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
             setAnchor(menuWidget.id);
             setPageId(to);
           }}
+          onSelectRoute={(routeId) => {
+            setWidgetRoute(menuWidget.id, routeId, page.id);
+            setSizeMenu(null);
+          }}
           anchor={sizeMenu.rect}
           onPick={(s) => {
             setAnchor(menuWidget.id);
@@ -914,6 +921,7 @@ const MENU_CLOSE_MS = 140;
 function SizeMenu({
   destinations,
   onTransfer,
+  onSelectRoute,
   widget,
   anchor,
   onPick,
@@ -921,17 +929,27 @@ function SizeMenu({
 }: {
   destinations: DashboardPage[];
   onTransfer: (id: string) => void;
+  onSelectRoute?: (routeId?: string) => void;
   widget: WidgetInstance;
   anchor: DOMRect;
   onPick: (s: WidgetSize) => void;
   onClose: () => void;
 }) {
   const miniApps = useMiniApps();
+  const { routes: allRoutes } = useDeparturesStore();
+  const roadRoutes = useMemo(
+    () => (widget.type === 'routeMap' ? allRoutes.filter((r) => r.mode !== 'transit') : []),
+    [allRoutes, widget.type],
+  );
   const def = widgetDef(widget.type);
   const extSpec =
     widget.type === 'miniapp' ? miniApps.installed.find((m) => m.manifest.id === widget.miniAppId)?.manifest.widget : undefined;
   const sizes = extSpec?.sizes.length ? extSpec.sizes : def.sizes;
-  const height = Math.min(window.innerHeight - 16, 44 + sizes.length * 54 + (destinations.length ? 44 + destinations.length * 48 : 0));
+  const routeExtraH = roadRoutes.length > 0 ? 44 + (roadRoutes.length + 1) * 48 : 0;
+  const height = Math.min(
+    window.innerHeight - 16,
+    44 + sizes.length * 54 + routeExtraH + (destinations.length ? 44 + destinations.length * 48 : 0),
+  );
   const below = anchor.bottom + 8 + height < window.innerHeight;
   const top = below ? anchor.bottom + 8 : Math.max(8, anchor.top - 8 - height);
   const left = Math.min(window.innerWidth - MENU_W - 8, Math.max(8, anchor.right - MENU_W));
@@ -1007,6 +1025,34 @@ function SizeMenu({
             </span>
           </button>
         ))}
+        {roadRoutes.length > 0 && onSelectRoute && (
+          <>
+            <div className="size-menu-title">{t('departures.pickRouteMenuTitle')}</div>
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={!widget.routeId}
+              className={`size-opt ${!widget.routeId ? 'on' : ''}`}
+              onClick={() => requestClose(() => onSelectRoute(undefined))}
+            >
+              <span className="size-opt-label">{t('departures.pickRouteAuto')}</span>
+            </button>
+            {roadRoutes.map((r) => (
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={widget.routeId === r.id}
+                className={`size-opt ${widget.routeId === r.id ? 'on' : ''}`}
+                key={r.id}
+                onClick={() => requestClose(() => onSelectRoute(r.id))}
+              >
+                <span className="size-opt-label">
+                  {r.icon} {r.label}
+                </span>
+              </button>
+            ))}
+          </>
+        )}
         {destinations.length > 0 && (
           <>
             <div className="size-menu-title">{t('dashboard.moveToPage')}</div>
@@ -1029,9 +1075,12 @@ function SizeMenu({
 }
 
 function Gallery({ pageId, onClose }: { pageId: string; onClose: () => void }) {
-  // app tiles & person-pinned birthday countdowns: pick target first
+  // app tiles, person-pinned birthday countdowns & route maps: pick target first
   const [pickingApp, setPickingApp] = useState(false);
   const [pickingBdaySize, setPickingBdaySize] = useState<WidgetSize | null>(null);
+  const [pickingRouteSize, setPickingRouteSize] = useState<WidgetSize | null>(null);
+  const { routes } = useDeparturesStore();
+  const roadRoutes = useMemo(() => routes.filter((r) => r.mode !== 'transit'), [routes]);
   if (pickingApp)
     return (
       <AppPicker
@@ -1052,14 +1101,77 @@ function Gallery({ pageId, onClose }: { pageId: string; onClose: () => void }) {
         }}
       />
     );
+  if (pickingRouteSize)
+    return (
+      <RouteWidgetPicker
+        routes={roadRoutes}
+        onClose={() => setPickingRouteSize(null)}
+        onPick={(routeId) => {
+          addRouteMapWidget(pickingRouteSize, routeId, pageId);
+          onClose();
+        }}
+      />
+    );
   return (
     <Modal onClose={onClose} layerClass="dash-gallery-backdrop" label={t('dashboard.gallery')}>
       <WidgetGalleryBody
         pageId={pageId}
         onPickApp={() => setPickingApp(true)}
         onPickBirthdayPerson={(size) => setPickingBdaySize(size)}
+        onPickRouteMap={(size) => {
+          if (roadRoutes.length === 0) {
+            addRouteMapWidget(size, undefined, pageId);
+            onClose();
+          } else {
+            setPickingRouteSize(size);
+          }
+        }}
         onClose={onClose}
       />
+    </Modal>
+  );
+}
+
+function RouteWidgetPicker({
+  routes,
+  onPick,
+  onClose,
+}: {
+  routes: ReturnType<typeof useDeparturesStore>['routes'];
+  onPick: (routeId?: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal onClose={onClose} label={t('departures.pickRouteTitle')}>
+      <div className="modal bday-picker">
+        <div className="event-editor-head">
+          <h2>🗺️ {t('departures.pickRouteTitle')}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+            ✕
+          </button>
+        </div>
+        <div className="bday-picker-list">
+          <button type="button" className="bday-picker-row" onClick={() => onPick(undefined)}>
+            <span className="bday-picker-name">
+              <strong>{t('departures.pickRouteAuto')}</strong>
+              <small className="muted">{t('departures.pickRouteAutoHint')}</small>
+            </span>
+          </button>
+          {routes.map((r) => (
+            <button key={r.id} type="button" className="bday-picker-row" onClick={() => onPick(r.id)}>
+              <span className="bday-picker-name">
+                <strong>
+                  {r.icon} {r.label}
+                </strong>
+                <small className="muted">
+                  {r.from.name} → {r.to.name}
+                </small>
+              </span>
+              <span className="bday-picker-days">{t(`departures.modes.${r.mode}`)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
     </Modal>
   );
 }

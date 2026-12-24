@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   addTimer,
+  adjustActiveTimer,
   cancelTimer,
   checkTimerCompletions,
   clearTimerSessions,
@@ -15,6 +16,8 @@ import {
   parseTimerState,
   pruneTimerMember,
   remainingSecondsOf,
+  setActiveTimerDuration,
+  setSingleTimer,
   timerSettingsStore,
   timerStore,
   toggleTimer,
@@ -158,5 +161,30 @@ describe('timer store & helpers', () => {
     expect(migrated.sessions).toHaveLength(1);
     // Second run is a no-op since fc.timer already exists
     expect(migrateLegacyStudyTimer()).toBe(false);
+  });
+
+  it('replaces the single active timer cleanly and adjusts duration on the dial', () => {
+    const t0 = 1_700_000_000_000;
+    const first = setSingleTimer({ label: 'Tee', minutes: 4, autoStart: false }, t0);
+    expect(timerStore.get().activeTimers).toHaveLength(1);
+    expect(first.started).toBe(false);
+
+    // Turning dial on ready timer sets exact total & remaining duration
+    setActiveTimerDuration(first.id, 12, t0);
+    expect(timerStore.get().activeTimers[0].totalSec).toBe(720);
+    expect(remainingSecondsOf(timerStore.get().activeTimers[0], t0)).toBe(720);
+
+    // Start running and adjust by +5m / -1m
+    toggleTimer(first.id, t0);
+    adjustActiveTimer(first.id, 300, t0 + 30_000);
+    expect(Math.round(remainingSecondsOf(timerStore.get().activeTimers[0], t0 + 30_000))).toBe(990);
+    adjustActiveTimer(first.id, -60, t0 + 30_000);
+    expect(Math.round(remainingSecondsOf(timerStore.get().activeTimers[0], t0 + 30_000))).toBe(930);
+
+    // Loading a new preset replaces the active timer so only one runs
+    const second = setSingleTimer({ label: 'Pizza', minutes: 15, autoStart: true }, t0 + 60_000);
+    expect(timerStore.get().activeTimers).toHaveLength(1);
+    expect(timerStore.get().activeTimers[0].id).toBe(second.id);
+    expect(second.started).toBe(true);
   });
 });

@@ -35,6 +35,8 @@ export type WidgetType =
   | 'study'
   | 'timer'
   | 'departures'
+  | 'routes'
+  | 'routeMap'
   | 'finance'
   | 'prepping'
   | 'cleaning'
@@ -105,6 +107,8 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'study', icon: '🎓', sizes: ['s', 'm', 'l'], module: 'study' },
   { type: 'timer', icon: '⏱️', sizes: ['s', 'm', 'l'], module: 'timer' },
   { type: 'departures', icon: '🚆', sizes: ['s', 'm', 'l'], module: 'departures' },
+  { type: 'routes', icon: '🚗', sizes: ['s', 'm', 'l'], module: 'departures' },
+  { type: 'routeMap', icon: '🗺️', sizes: ['m', 'l', 'xl'], module: 'departures' },
   { type: 'finance', icon: '💶', sizes: ['s', 'm', 'l'], module: 'finance' },
   { type: 'prepping', icon: '🛡️', sizes: ['s', 'm', 't', 'l'], module: 'prepping' },
   { type: 'cleaning', icon: '🧽', sizes: ['s', 'm', 't', 'l'], module: 'cleaning' },
@@ -151,6 +155,8 @@ export interface WidgetInstance {
   miniAppId?: string;
   /** only for type 'birthdayPerson' */
   birthdayId?: string;
+  /** optional pinned route ID for type 'routeMap' */
+  routeId?: string;
   /** Manual cell by matrix (e.g. '6x3') or legacy column count. Rows continue across screens. */
   pos?: Record<string, { x: number; y: number }>;
 }
@@ -313,6 +319,22 @@ export function addMiniAppWidget(miniAppId: string, size: WidgetSize, pageId?: s
 /** adds a birthday countdown widget pinned to a specific person */
 export function addBirthdayPersonWidget(birthdayId: string, size: WidgetSize = 's', pageId?: string) {
   editWidgets(pageId, (l) => [...l, { id: uid(), type: 'birthdayPerson', size, birthdayId }]);
+}
+
+/** adds a visual route-map widget, optionally pinned to a specific saved route */
+export function addRouteMapWidget(size: WidgetSize = 'l', routeId?: string, pageId?: string) {
+  editWidgets(pageId, (l) => [...l, { id: uid(), type: 'routeMap', size, ...(routeId ? { routeId } : {}) }]);
+}
+
+/** updates the pinned route of a routeMap widget (undefined = automatic first road route) */
+export function setWidgetRoute(id: string, routeId?: string, pageId?: string) {
+  editWidgets(pageId, (l) =>
+    l.map((w) => {
+      if (w.id !== id) return w;
+      const { routeId: _, ...rest } = w;
+      return routeId ? { ...rest, routeId } : rest;
+    }),
+  );
 }
 
 export function removeWidget(id: string, pageId?: string) {

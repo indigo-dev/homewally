@@ -82,12 +82,9 @@
   }
   .meal-columns {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
     gap: 18px;
     align-items: start;
-  }
-  .meal-columns:has(.meal-cooking) {
-    grid-template-columns: 1.16fr 1fr 1fr;
   }
   .meal-columns section,
   .meal-panel {
@@ -111,6 +108,49 @@
   .meal-panel.priority {
     background: color-mix(in srgb, var(--accent) 7%, var(--surface));
     border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+  }
+  .meal-inline-ings {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  }
+  .meal-inline-ings-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .meal-inline-ings-head small {
+    margin: 0;
+  }
+  .meal-inline-ing-grid {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+    gap: 6px 12px;
+  }
+  .meal-inline-ing-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 9px;
+    border-radius: calc(var(--radius) * 0.65);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.86rem;
+    min-width: 0;
+  }
+  .meal-inline-ing-row b {
+    flex: none;
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
   }
   .meal-dish,
   .meal-follow {
@@ -202,19 +242,12 @@
   .meal-picker-head h2 {
     overflow-wrap: anywhere;
   }
-  @media (max-width: 1020px) {
-    .meal-columns:has(.meal-cooking) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .meal-cooking {
-      display: none !important;
+  @media (max-width: 780px) {
+    .meal-columns {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (max-width: 700px) {
-    .meal-columns,
-    .meal-columns:has(.meal-cooking) {
-      grid-template-columns: minmax(0, 1fr);
-    }
     .meal-scroll {
       gap: 10px;
     }
@@ -274,17 +307,118 @@
   .meal-repo {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
+  }
+  .meal-filter-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: calc(var(--radius) + 1px);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .meal-filter-panel.compact {
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    margin-bottom: 10px;
+  }
+  .meal-cat-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .meal-cat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .meal-chip-cnt {
+    font-size: 0.72rem;
+    font-weight: 700;
+    opacity: 0.78;
+    font-variant-numeric: tabular-nums;
   }
   .meal-repo-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px 14px;
+    gap: 8px 12px;
+  }
+  .meal-quick-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 260px;
   }
   .meal-search {
-    flex: 1 1 240px;
-    max-width: 380px;
+    flex: 1 1 220px;
+    max-width: 340px;
+  }
+  .meal-cat-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .meal-cat-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .meal-cat-head {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.98rem;
+    font-weight: 800;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .meal-cat-count {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .meal-empty-filter {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 24px 12px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .meal-empty-filter p {
+    margin: 0;
+  }
+  @media (max-width: 700px) {
+    .meal-filter-panel {
+      padding: 10px;
+      gap: 8px;
+    }
+    .meal-cat-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .meal-cat-bar::-webkit-scrollbar {
+      display: none;
+    }
+    .meal-cat-chip {
+      flex: none;
+    }
   }
   .meal-tag-row {
     display: flex;

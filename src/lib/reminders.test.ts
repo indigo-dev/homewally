@@ -211,9 +211,10 @@ describe('reminders (Entity-based long-term reminders & escalation)', () => {
     expect(remindersStore.get().entities).toHaveLength(0);
     expect(remindersStore.get().items).toHaveLength(0);
 
-    // Starter kit seeds realistic items
+    // Starter kit seeds realistic non-health items (health lives in the Health Wapp)
     seedRemindersStarter(['m1'], 'de', today);
     expect(remindersStore.get().entities.length).toBeGreaterThanOrEqual(3);
+    expect(remindersStore.get().entities.some((e) => e.kind === 'health')).toBe(false);
     expect(remindersStore.get().items.length).toBeGreaterThanOrEqual(3);
   });
 });

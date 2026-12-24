@@ -25,13 +25,27 @@ import {
   type MealSlot,
   type PlannedMeal,
 } from '../lib/meals';
-import { recipeTotalMin, type Recipe } from '../lib/mealsCatalog';
+import {
+  MEAL_CATEGORIES,
+  MEAL_CATEGORY_EMOJI,
+  recipeCategoryOf,
+  recipeTotalMin,
+  type MealCategory,
+  type Recipe,
+} from '../lib/mealsCatalog';
 import { clearMealRequest, onMealImportUrl, pendingMeal, type MealTarget } from '../lib/mealsNav';
 import { playSound } from '../lib/sounds';
 import { useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import { MealShopping } from './MealShopping';
-import { filterRecipes, MealSlotPicker, RecipeSearch, type RecipeFilter } from './MealSlotPicker';
+import {
+  DEFAULT_RECIPE_FILTER,
+  filterRecipes,
+  hasActiveRecipeFilter,
+  MealSlotPicker,
+  RecipeSearch,
+  type RecipeFilterState,
+} from './MealSlotPicker';
 import { RecipeDetailModal } from './RecipeDetailModal';
 import { RecipeEditor } from './RecipeEditor';
 import { RecipeImportDialog } from './RecipeImportDialog';
@@ -56,7 +70,7 @@ export function MealsModule() {
   const [shopping, setShopping] = useState<{ items: MealPurchase[]; title: string } | null>(null);
   const [suggestions, setSuggestions] = useState<ReturnType<typeof dinnerSuggestions> | null>(null);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<RecipeFilter>('all');
+  const [filter, setFilter] = useState<RecipeFilterState>(DEFAULT_RECIPE_FILTER);
   const [notice, setNotice] = useState<Notice | null>(null);
   useEffect(clearMealRequest, []);
   useEffect(() => {
@@ -76,6 +90,19 @@ export function MealsModule() {
   const recipes = useMemo(() => allRecipes(state, lang), [state, lang]);
   const byId = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
   const filtered = useMemo(() => filterRecipes(recipes, query, filter), [recipes, query, filter]);
+  const groupedSections = useMemo(() => {
+    const byCat = new Map<MealCategory, Recipe[]>();
+    for (const r of filtered) {
+      const cat = recipeCategoryOf(r);
+      const list = byCat.get(cat);
+      if (list) list.push(r);
+      else byCat.set(cat, [r]);
+    }
+    return MEAL_CATEGORIES.filter((cat) => byCat.has(cat)).map((cat) => ({
+      cat,
+      items: byCat.get(cat)!,
+    }));
+  }, [filtered]);
   const slots = useMemo(() => mealSlots(settings), [settings]);
   const selected = target?.date ?? now;
   const selectedKey = dayKey(selected);
@@ -89,14 +116,15 @@ export function MealsModule() {
   const ingredients = tab === 'week' && hasShopping ? collectIngredientsForDays(state, week, slots, lang) : [];
   const dateLabel = (d: Date) => fmt(d, { day: 'numeric', month: 'short' });
   const range = `${dateLabel(start)} – ${dateLabel(days[6])}`;
+  const timeSlot = prioritySlot(now, settings);
   const priority =
     target?.slot && slots.includes(target.slot)
       ? target.slot
       : selectedKey === todayKey
-        ? prioritySlot(now, settings)
+        ? state.plan[planKey(selectedKey, timeSlot)]
+          ? timeSlot
+          : (slots.find((s) => state.plan[planKey(selectedKey, s)]) ?? timeSlot)
         : (slots.find((s) => state.plan[planKey(selectedKey, s)]) ?? slots[0]);
-  const focus = state.plan[planKey(selectedKey, priority)];
-  const focusRecipe = focus?.recipeId ? byId.get(focus.recipeId) : undefined;
   const viewing = viewingId ? byId.get(viewingId) : undefined;
   const edit = (r: Recipe) => setEditing({ recipe: r, source: state.recipes.find((item) => item.id === r.id) });
   const fork = (r: Recipe) => setEditing({ recipe: createRecipeFork(r, t('meals.variantSuffix')) });
@@ -137,10 +165,36 @@ export function MealsModule() {
               </span>
             </button>
             {current.notes && <small>{current.notes}</small>}
+            {highlight && recipe && recipe.ingredients.length > 0 && (
+              <div className="meal-inline-ings">
+                <div className="meal-inline-ings-head">
+                  <span className="meal-kicker">
+                    {t('meals.ingredientsLabel')} ({recipe.ingredients.length})
+                  </span>
+                  <small>
+                    {t('meals.prepTime')} {t('meals.minutesVal', { n: recipe.prepMin })}
+                    {!!recipe.cookMin && ` · ${t('meals.cookTime')} ${t('meals.minutesVal', { n: recipe.cookMin })}`}
+                  </small>
+                </div>
+                <ul className="meal-inline-ing-grid">
+                  {recipe.ingredients.map((ing, i) => (
+                    <li key={i} className="meal-inline-ing-row">
+                      <span>{ing.name}</span>
+                      {ing.amount && <b>{ing.amount}</b>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="meal-plan-row">
               <button className="btn" onClick={pick}>
                 {t('common.edit')}
               </button>
+              {highlight && hasShopping && recipe && recipe.ingredients.length > 0 && (
+                <button className="btn" onClick={() => shop(recipe)}>
+                  🛒 {t('meals.shopShort')}
+                </button>
+              )}
               {recipe && (
                 <button className={`btn ${highlight ? 'primary' : ''}`} onClick={() => setViewingId(recipe.id)}>
                   {t('meals.openRecipe')}
@@ -293,88 +347,143 @@ export function MealsModule() {
                   );
                 })}
               </section>
-              {focusRecipe && (
-                <section className="meal-cooking">
-                  <h3>{t('meals.recipeOverview')}</h3>
-                  <article className="meal-panel">
-                    <strong>
-                      {focusRecipe.emoji} {focusRecipe.name}
-                    </strong>
-                    <small>
-                      {t('meals.prepTime')} · {t('meals.minutesVal', { n: focusRecipe.prepMin })}
-                      {!!focusRecipe.cookMin && ` · ${t('meals.cookTime')} · ${t('meals.minutesVal', { n: focusRecipe.cookMin })}`}
-                    </small>
-                    {focusRecipe.ingredients.map((ing, i) => (
-                      <div className="meal-plan-row" key={i}>
-                        {ing.name}
-                        <b>{ing.amount}</b>
-                      </div>
-                    ))}
-                    {hasShopping && focusRecipe.ingredients.length > 0 && (
-                      <button className="btn" onClick={() => shop(focusRecipe)}>
-                        {t('meals.shopRecipeHint')}
-                      </button>
-                    )}
-                  </article>
-                </section>
-              )}
             </div>
           </>
         ) : (
           <div className="meal-repo">
-            <RecipeSearch {...{ query, setQuery, filter, setFilter }} />
-            {!filtered.length && <p role="status">{t('meals.noMatches')}</p>}
-            <div className="meal-recipe-grid">
-              {filtered.map((r) => (
-                <article className="meal-rec-card" key={r.id} style={{ '--mc': r.color } as CSSProperties}>
-                  <div className="meal-rec-head">
-                    <button className="meal-dish" onClick={() => setViewingId(r.id)}>
-                      <span className="meal-rec-orb" aria-hidden>
-                        {r.emoji}
-                      </span>
-                      <span>
-                        <strong>{r.name}</strong>
-                        <small>
-                          {t('meals.minutesVal', { n: recipeTotalMin(r) })} · {r.servings} {t('meals.servingsLabel')}
-                          {r.forkedFromName && ` · ${t('meals.variantBadge')}`}
-                        </small>
-                      </span>
-                    </button>
-                    <button
-                      className={`meal-fav-btn ${r.favorite ? 'on' : ''}`}
-                      aria-label={`${t('meals.favorites')}: ${r.name}`}
-                      aria-pressed={!!r.favorite}
-                      onClick={() => toggleFavorite(r.id)}
-                    >
-                      {r.favorite ? '❤️' : '🤍'}
-                    </button>
-                  </div>
-                  <div className="meal-rec-ings">
-                    {r.ingredients.slice(0, 6).map((ing, i) => (
-                      <span key={i} className="meal-rec-ing">
-                        {ing.name}
-                      </span>
-                    ))}
-                    {r.ingredients.length > 6 && <span className="meal-rec-ing">+{r.ingredients.length - 6}</span>}
-                  </div>
-                  <div className="meal-rec-foot">
-                    {hasShopping && r.ingredients.length > 0 && (
-                      <button className="btn small" onClick={() => shop(r)}>
-                        🛒 {t('meals.shopShort')}
+            <RecipeSearch {...{ recipes, query, setQuery, filter, setFilter }} />
+            {!filtered.length ? (
+              <div className="meal-empty-filter" role="status">
+                <p>{t('meals.noMatches')}</p>
+                {(hasActiveRecipeFilter(filter) || query.trim().length > 0) && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      setQuery('');
+                      setFilter(DEFAULT_RECIPE_FILTER);
+                    }}
+                  >
+                    {t('meals.resetFilters')}
+                  </button>
+                )}
+              </div>
+            ) : filter.category === 'all' ? (
+              <div className="meal-cat-sections">
+                {groupedSections.map(({ cat, items }) => (
+                  <section key={cat} className="meal-cat-sec">
+                    <h3 className="meal-cat-head">
+                      <span aria-hidden>{MEAL_CATEGORY_EMOJI[cat]}</span>
+                      <span>{t(`meals.categories.${cat}`)}</span>
+                      <span className="meal-cat-count">{items.length}</span>
+                    </h3>
+                    <div className="meal-recipe-grid">
+                      {items.map((r) => (
+                        <article className="meal-rec-card" key={r.id} style={{ '--mc': r.color } as CSSProperties}>
+                          <div className="meal-rec-head">
+                            <button className="meal-dish" onClick={() => setViewingId(r.id)}>
+                              <span className="meal-rec-orb" aria-hidden>
+                                {r.emoji}
+                              </span>
+                              <span>
+                                <strong>{r.name}</strong>
+                                <small>
+                                  {t('meals.minutesVal', { n: recipeTotalMin(r) })} · {r.servings} {t('meals.servingsLabel')}
+                                  {r.forkedFromName && ` · ${t('meals.variantBadge')}`}
+                                </small>
+                              </span>
+                            </button>
+                            <button
+                              className={`meal-fav-btn ${r.favorite ? 'on' : ''}`}
+                              aria-label={`${t('meals.favorites')}: ${r.name}`}
+                              aria-pressed={!!r.favorite}
+                              onClick={() => toggleFavorite(r.id)}
+                            >
+                              {r.favorite ? '❤️' : '🤍'}
+                            </button>
+                          </div>
+                          <div className="meal-rec-ings">
+                            {r.ingredients.slice(0, 6).map((ing, i) => (
+                              <span key={i} className="meal-rec-ing">
+                                {ing.name}
+                              </span>
+                            ))}
+                            {r.ingredients.length > 6 && <span className="meal-rec-ing">+{r.ingredients.length - 6}</span>}
+                          </div>
+                          <div className="meal-rec-foot">
+                            {hasShopping && r.ingredients.length > 0 && (
+                              <button className="btn small" onClick={() => shop(r)}>
+                                🛒 {t('meals.shopShort')}
+                              </button>
+                            )}
+                            <button className="btn small" onClick={() => fork(r)}>
+                              ⑂ {t('meals.forkBtn')}
+                            </button>
+                            {!r.builtIn && (
+                              <button className="btn small" onClick={() => edit(r)}>
+                                {t('common.edit')}
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <div className="meal-recipe-grid">
+                {filtered.map((r) => (
+                  <article className="meal-rec-card" key={r.id} style={{ '--mc': r.color } as CSSProperties}>
+                    <div className="meal-rec-head">
+                      <button className="meal-dish" onClick={() => setViewingId(r.id)}>
+                        <span className="meal-rec-orb" aria-hidden>
+                          {r.emoji}
+                        </span>
+                        <span>
+                          <strong>{r.name}</strong>
+                          <small>
+                            {t('meals.minutesVal', { n: recipeTotalMin(r) })} · {r.servings} {t('meals.servingsLabel')}
+                            {r.forkedFromName && ` · ${t('meals.variantBadge')}`}
+                          </small>
+                        </span>
                       </button>
-                    )}
-                    <button className="btn small" onClick={() => fork(r)}>
-                      ⑂ {t('meals.forkBtn')}
-                    </button>
-                    {!r.builtIn && (
-                      <button className="btn small" onClick={() => edit(r)}>
-                        {t('common.edit')}
+                      <button
+                        className={`meal-fav-btn ${r.favorite ? 'on' : ''}`}
+                        aria-label={`${t('meals.favorites')}: ${r.name}`}
+                        aria-pressed={!!r.favorite}
+                        onClick={() => toggleFavorite(r.id)}
+                      >
+                        {r.favorite ? '❤️' : '🤍'}
                       </button>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
+                    </div>
+                    <div className="meal-rec-ings">
+                      {r.ingredients.slice(0, 6).map((ing, i) => (
+                        <span key={i} className="meal-rec-ing">
+                          {ing.name}
+                        </span>
+                      ))}
+                      {r.ingredients.length > 6 && <span className="meal-rec-ing">+{r.ingredients.length - 6}</span>}
+                    </div>
+                    <div className="meal-rec-foot">
+                      {hasShopping && r.ingredients.length > 0 && (
+                        <button className="btn small" onClick={() => shop(r)}>
+                          🛒 {t('meals.shopShort')}
+                        </button>
+                      )}
+                      <button className="btn small" onClick={() => fork(r)}>
+                        ⑂ {t('meals.forkBtn')}
+                      </button>
+                      {!r.builtIn && (
+                        <button className="btn small" onClick={() => edit(r)}>
+                          {t('common.edit')}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

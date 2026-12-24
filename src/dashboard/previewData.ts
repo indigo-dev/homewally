@@ -6,7 +6,8 @@ import type { WasteState } from '../lib/waste';
 import { defaultMealsSettings, planKey, type MealsSettings, type MealsState } from '../lib/meals';
 import type { TrainingState } from '../lib/training';
 import type { StudyState } from '../lib/study';
-import type { DepartureStop, LiveDeparture } from '../lib/departures';
+import type { DepartureStop, LiveDeparture, SavedRoute } from '../lib/departures';
+import type { LiveRoadRoute } from '../lib/roadRouting';
 import { allowancePeriod, type FinanceData } from '../lib/finance';
 import { defaultPreppingSettings, defaultPreppingState, type PreppingSettings, type PreppingState } from '../lib/prepping';
 import {
@@ -500,7 +501,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
   };
 
   const inMinIso = (m: number) => new Date(now.getTime() + m * 60_000).toISOString();
-  const previewDepartures: { stop: DepartureStop; list: LiveDeparture[] } = {
+  const previewDepartures: { stop: DepartureStop; list: LiveDeparture[]; routes: { route: SavedRoute; road: LiveRoadRoute }[] } = {
     stop: {
       id: 'p-stop',
       name: isDe ? 'Hauptstraße' : 'Main Street',
@@ -539,6 +540,52 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         plannedWhen: inMinIso(16),
         delayMin: 0,
         cancelled: false,
+      },
+    ],
+    routes: [
+      {
+        route: {
+          id: 'p-route-work',
+          label: isDe ? 'Arbeit' : 'Work',
+          icon: '🏢',
+          mode: 'car',
+          from: { name: isDe ? 'Zuhause' : 'Home', lat: 52.52, lon: 13.405 },
+          to: { name: isDe ? 'Potsdamer Platz' : 'City Office', lat: 52.5096, lon: 13.3761 },
+          memberIds: [],
+        },
+        road: {
+          provider: 'tomtom',
+          durationMin: 24,
+          baseDurationMin: 20,
+          delayMin: 4,
+          distanceM: 14_200,
+          traffic: 'slow',
+          hasLiveTraffic: true,
+          coords: [],
+          segments: [],
+        },
+      },
+      {
+        route: {
+          id: 'p-route-school',
+          label: isDe ? 'Schule' : 'School',
+          icon: '🎒',
+          mode: 'car',
+          from: { name: isDe ? 'Zuhause' : 'Home', lat: 52.52, lon: 13.405 },
+          to: { name: isDe ? 'Gymnasium Nord' : 'North School', lat: 52.538, lon: 13.42 },
+          memberIds: [],
+        },
+        road: {
+          provider: 'tomtom',
+          durationMin: 11,
+          baseDurationMin: 11,
+          delayMin: 0,
+          distanceM: 5_400,
+          traffic: 'free',
+          hasLiveTraffic: true,
+          coords: [],
+          segments: [],
+        },
       },
     ],
   };

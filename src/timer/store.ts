@@ -161,12 +161,11 @@ export function orderedTimers(timers: readonly ActiveTimer[]) {
   return sorted;
 }
 
-export function addTimer(input: AddTimerInput, now = Date.now()): ActiveTimer | null {
-  if (timerStore.get().activeTimers.length >= MAX_ACTIVE) return null;
+function createTimerItem(input: AddTimerInput, now: number): ActiveTimer {
   const mins = clampMinutes(input.minutes || 15);
   const totalSec = mins * 60;
   const autoStart = input.autoStart ?? timerSettingsStore.get().autoStart;
-  const item: ActiveTimer = {
+  return {
     id: `tm-${uid()}`,
     label: input.label.trim().slice(0, 60) || t('timer.defaultLabel'),
     icon: input.icon?.trim() || '⏱️',
@@ -180,12 +179,63 @@ export function addTimer(input: AddTimerInput, now = Date.now()): ActiveTimer | 
     done: false,
     pomodoro: Boolean(input.pomodoro),
   };
+}
+
+export function addTimer(input: AddTimerInput, now = Date.now()): ActiveTimer | null {
+  if (timerStore.get().activeTimers.length >= MAX_ACTIVE) return null;
+  const item = createTimerItem(input, now);
   timerStore.set((cur) => ({
     ...cur,
     activeTimers: [item, ...cur.activeTimers],
   }));
   ensureTimerWatcher();
   return item;
+}
+
+/** Sets the single active rotary-dial timer, replacing any previous unstarted/active timer. */
+export function setSingleTimer(input: AddTimerInput, now = Date.now()): ActiveTimer {
+  const item = createTimerItem(input, now);
+  timerStore.set((cur) => ({
+    ...cur,
+    activeTimers: [item],
+  }));
+  ensureTimerWatcher();
+  return item;
+}
+
+/** Sets the active timer's remaining duration directly (e.g. by turning the rotary dial). */
+export function setActiveTimerDuration(id: string, minutes: number, now = Date.now()): void {
+  const sec = clampMinutes(minutes) * 60;
+  timerStore.set((cur) => ({
+    ...cur,
+    activeTimers: cur.activeTimers.map((item) => {
+      if (item.id !== id || item.done) return item;
+      const totalSec = item.started ? Math.max(item.totalSec, sec) : sec;
+      if (item.paused || item.endsAt === null) {
+        return { ...item, totalSec, remainingSec: sec };
+      }
+      return { ...item, totalSec, remainingSec: sec, endsAt: now + sec * 1000 };
+    }),
+  }));
+  ensureTimerWatcher();
+}
+
+/** Adjusts the active timer's remaining duration by deltaSec (e.g. ±60 or ±300), clamped to 1..180 min. */
+export function adjustActiveTimer(id: string, deltaSec: number, now = Date.now()): void {
+  timerStore.set((cur) => ({
+    ...cur,
+    activeTimers: cur.activeTimers.map((item) => {
+      if (item.id !== id || item.done) return item;
+      const currentRem = remainingSecondsOf(item, now);
+      const nextRem = Math.max(60, Math.min(180 * 60, currentRem + deltaSec));
+      const totalSec = item.started ? Math.max(item.totalSec, Math.ceil(nextRem)) : Math.round(nextRem);
+      if (item.paused || item.endsAt === null) {
+        return { ...item, totalSec, remainingSec: nextRem };
+      }
+      return { ...item, totalSec, remainingSec: nextRem, endsAt: now + nextRem * 1000 };
+    }),
+  }));
+  ensureTimerWatcher();
 }
 
 export function toggleTimer(id: string, now = Date.now()): void {

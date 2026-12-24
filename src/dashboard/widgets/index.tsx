@@ -25,7 +25,7 @@ import { MealsWidget } from './MealsWidget';
 import { TrainingWidget } from './TrainingWidget';
 import { StudyWidget } from './StudyWidget';
 import { TimerWidget } from './TimerWidget';
-import { DeparturesWidget } from './DeparturesWidget';
+import { DeparturesWidget, RouteMapWidget, RoutesWidget } from './DeparturesWidget';
 import { FinanceWidget } from './FinanceWidget';
 import { PreppingWidget } from './PreppingWidget';
 import { CleaningWidget } from './CleaningWidget';
@@ -69,6 +69,8 @@ export const WIDGET_COMPONENTS: Record<WidgetType, ComponentType<WidgetProps>> =
   study: memo(StudyWidget),
   timer: memo(TimerWidget),
   departures: memo(DeparturesWidget),
+  routes: memo(RoutesWidget),
+  routeMap: memo(RouteMapWidget),
   finance: memo(FinanceWidget),
   prepping: memo(PreppingWidget),
   cleaning: memo(CleaningWidget),

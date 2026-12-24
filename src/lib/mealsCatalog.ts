@@ -5,6 +5,21 @@ export type MealTag = 'quick' | 'veggie' | 'vegan' | 'kids' | 'oven' | 'pasta' |
 
 export const MEAL_TAGS: readonly MealTag[] = ['quick', 'veggie', 'vegan', 'kids', 'pasta', 'oven', 'soup', 'bowl', 'sweet'];
 
+export type MealCategory = 'pasta' | 'oven' | 'pan' | 'soup' | 'quickCold' | 'sweet';
+
+export const MEAL_CATEGORIES: readonly MealCategory[] = ['pasta', 'oven', 'pan', 'soup', 'quickCold', 'sweet'];
+
+export const MEAL_CATEGORY_EMOJI: Record<MealCategory, string> = {
+  pasta: '🍝',
+  oven: '🔥',
+  pan: '🍳',
+  soup: '🥣',
+  quickCold: '🌯',
+  sweet: '🥞',
+};
+
+const MEAL_CATEGORY_SET = new Set<string>(MEAL_CATEGORIES);
+
 export interface MealIngredient {
   name: string;
   amount?: string;
@@ -13,6 +28,7 @@ export interface MealIngredient {
 
 export interface CatalogSeed {
   id: string;
+  category: MealCategory;
   emoji: string;
   color: string;
   /** Active preparation time in minutes (chopping, mixing). */
@@ -31,6 +47,7 @@ export interface CatalogSeed {
 export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   {
     id: 'cat-bolognese',
+    category: 'pasta',
     emoji: '🍝',
     color: '#ef4444',
     prepMin: 10,
@@ -67,6 +84,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-pesto-pasta',
+    category: 'pasta',
     emoji: '🌿',
     color: '#16a34a',
     prepMin: 5,
@@ -97,6 +115,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-pancakes',
+    category: 'sweet',
     emoji: '🥞',
     color: '#f59e0b',
     prepMin: 8,
@@ -127,6 +146,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-sheet-veggies',
+    category: 'oven',
     emoji: '🥕',
     color: '#f97316',
     prepMin: 15,
@@ -158,6 +178,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-curry',
+    category: 'pan',
     emoji: '🍛',
     color: '#eab308',
     prepMin: 10,
@@ -189,6 +210,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-pizza',
+    category: 'oven',
     emoji: '🍕',
     color: '#dc2626',
     prepMin: 15,
@@ -219,6 +241,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-salmon-rice',
+    category: 'oven',
     emoji: '🐟',
     color: '#0ea5e9',
     prepMin: 10,
@@ -249,6 +272,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-tomato-soup',
+    category: 'soup',
     emoji: '🍅',
     color: '#e11d48',
     prepMin: 8,
@@ -279,6 +303,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-wraps',
+    category: 'quickCold',
     emoji: '🌯',
     color: '#10b981',
     prepMin: 15,
@@ -310,6 +335,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-gnocchi-pan',
+    category: 'pan',
     emoji: '🥟',
     color: '#84cc16',
     prepMin: 5,
@@ -340,6 +366,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-fish-fingers',
+    category: 'oven',
     emoji: '🥔',
     color: '#0284c7',
     prepMin: 10,
@@ -370,6 +397,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-lentil-soup',
+    category: 'soup',
     emoji: '🥣',
     color: '#b45309',
     prepMin: 10,
@@ -401,6 +429,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-lasagna',
+    category: 'pasta',
     emoji: '🧀',
     color: '#d97706',
     prepMin: 20,
@@ -431,6 +460,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-fried-rice',
+    category: 'pan',
     emoji: '🍚',
     color: '#ea580c',
     prepMin: 10,
@@ -462,6 +492,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-tacos',
+    category: 'quickCold',
     emoji: '🌮',
     color: '#f59e0b',
     prepMin: 12,
@@ -493,6 +524,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-flammkuchen',
+    category: 'oven',
     emoji: '🫓',
     color: '#c2410c',
     prepMin: 10,
@@ -523,6 +555,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-mac-cheese',
+    category: 'pasta',
     emoji: '🫕',
     color: '#eab308',
     prepMin: 8,
@@ -553,6 +586,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-chili',
+    category: 'soup',
     emoji: '🌶️',
     color: '#dc2626',
     prepMin: 10,
@@ -583,6 +617,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-rice-pudding',
+    category: 'sweet',
     emoji: '🍨',
     color: '#ec4899',
     prepMin: 5,
@@ -612,6 +647,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-buddha-bowl',
+    category: 'pan',
     emoji: '🥗',
     color: '#10b981',
     prepMin: 12,
@@ -642,6 +678,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-shakshuka',
+    category: 'pan',
     emoji: '🍳',
     color: '#f97316',
     prepMin: 10,
@@ -672,6 +709,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-chicken-veggies',
+    category: 'pan',
     emoji: '🍗',
     color: '#ea580c',
     prepMin: 12,
@@ -702,6 +740,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-porridge',
+    category: 'sweet',
     emoji: '🥣',
     color: '#8b5cf6',
     prepMin: 3,
@@ -732,6 +771,7 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
   },
   {
     id: 'cat-bread-dinner',
+    category: 'quickCold',
     emoji: '🥖',
     color: '#78716c',
     prepMin: 10,
@@ -766,6 +806,8 @@ export const MEAL_CATALOG_SEEDS: readonly CatalogSeed[] = [
 export interface Recipe {
   id: string;
   name: string;
+  /** Primary dish category for structured recipe book grouping & filtering (optional for legacy saved recipes). */
+  category?: MealCategory;
   emoji: string;
   color: string;
   /** Preparation time in minutes. */
@@ -792,11 +834,22 @@ export function recipeTotalMin(r: Pick<Recipe, 'prepMin' | 'cookMin'>): number {
   return r.prepMin + (r.cookMin ?? 0);
 }
 
+/** Resolves a recipe's category with a smart tag-based fallback for custom or legacy recipes. */
+export function recipeCategoryOf(r: Pick<Recipe, 'category' | 'tags'>): MealCategory {
+  if (r.category && MEAL_CATEGORY_SET.has(r.category)) return r.category;
+  if (r.tags.includes('sweet')) return 'sweet';
+  if (r.tags.includes('soup')) return 'soup';
+  if (r.tags.includes('pasta')) return 'pasta';
+  if (r.tags.includes('oven')) return 'oven';
+  return 'pan';
+}
+
 export function getBuiltInRecipes(lang = getLanguage()): Recipe[] {
   const isDe = lang === 'de';
   return MEAL_CATALOG_SEEDS.map((s) => ({
     id: s.id,
     name: isDe ? s.name.de : s.name.en,
+    category: s.category,
     emoji: s.emoji,
     color: s.color,
     prepMin: s.prepMin,

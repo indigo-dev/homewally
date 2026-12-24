@@ -4,10 +4,10 @@ import { Modal } from '../components/Modal';
 import { t, useLanguage } from '../i18n';
 import {
   ENTITY_PRESETS,
-  REMINDER_ENTITY_KINDS,
   REMINDER_INTERVALS,
   REMINDER_KIND_COLORS,
   REMINDER_LEAD_OPTIONS,
+  WIZARD_REMINDER_KINDS,
   addCalendarMonths,
   suggestPresetDueDate,
   validReminderDate,
@@ -183,7 +183,7 @@ export function ReminderWizard({
               <div className="field">
                 <span>{t('reminders.pickEntityLabel')}</span>
                 <div className="rm-kind-grid">
-                  {REMINDER_ENTITY_KINDS.map((k) => {
+                  {WIZARD_REMINDER_KINDS.map((k) => {
                     const c = REMINDER_KIND_COLORS[k];
                     const count = ENTITY_PRESETS[k].length;
                     return (

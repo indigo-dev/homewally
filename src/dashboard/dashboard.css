@@ -3803,6 +3803,174 @@
     font-weight: 700;
     color: var(--danger);
   }
+  .w-route-card {
+    gap: 4px;
+    border-inline-start: 3px solid var(--accent);
+  }
+  .w-route-card.tf-free {
+    border-inline-start-color: var(--ok);
+  }
+  .w-route-card.tf-slow {
+    border-inline-start-color: #f59e0b;
+  }
+  .w-route-card.tf-jam {
+    border-inline-start-color: var(--danger);
+  }
+  .w-route-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+  .w-route-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .w-route-main {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .w-route-eta,
+  .w-route-sub {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .w-route-traffic {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    white-space: nowrap;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .w-route-traffic.tf-free {
+    background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+    color: var(--ok);
+  }
+  .w-route-traffic.tf-slow {
+    background: color-mix(in srgb, #f59e0b 20%, var(--surface));
+    color: #d97706;
+  }
+  .w-route-traffic.tf-jam {
+    background: color-mix(in srgb, var(--danger) 18%, var(--surface));
+    color: var(--danger);
+  }
+  /* ---- Visual Route Map Widget ---- */
+  .w-rmap {
+    gap: 6px;
+  }
+  .w-rmap-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: 0 12px 12px;
+    border-radius: calc(var(--radius) * 0.8);
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    display: block;
+    padding: 0;
+    text-align: left;
+    color: var(--text);
+  }
+  .w-rmap-btn {
+    width: calc(100% - 24px);
+    cursor: pointer;
+  }
+  .w-rmap-canvas,
+  .w-rmap-preview-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+  .w-rmap-canvas .leaflet-control-attribution {
+    font-size: 9px;
+    padding: 0 4px;
+    background: color-mix(in srgb, var(--surface) 78%, transparent);
+    color: var(--muted);
+    bottom: 34px;
+  }
+  .w-rmap-bg {
+    fill: var(--surface-2);
+  }
+  .w-rmap-grid path {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 2;
+  }
+  .w-rmap-grid .w-rmap-road {
+    stroke: color-mix(in srgb, var(--text) 16%, transparent);
+    stroke-width: 4;
+  }
+  .w-rmap-casing {
+    fill: none;
+    stroke: var(--surface);
+    stroke-width: 10;
+    stroke-linecap: round;
+    opacity: 0.85;
+  }
+  .w-rmap-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .w-rmap-bar {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 450;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: calc(var(--radius) * 0.65);
+    background: color-mix(in srgb, var(--sheet, var(--surface)) 92%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    font-size: 0.8rem;
+  }
+  .w-rmap-dur {
+    font-size: 0.98rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .w-rmap-eta {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .w-rmap-dist {
+    flex: none;
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
   @container (max-width: 210px) {
     .w-dep-s,
     .w-dep-list {

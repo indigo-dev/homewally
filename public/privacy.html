@@ -161,9 +161,12 @@
           <li>
             <strong>Abfahrten und Routen:</strong> Für Haltestellensuchen und ÖPNV-Routen erhält
             <a href="https://transitous.org/sources/" rel="noopener noreferrer">Transitous</a> die Suchbegriffe, ausgewählten Haltestellen
-            oder Koordinaten. Bei der Umgebungssuche wird der ermittelte oder hinterlegte Standort verwendet. Für Straßenrouten erhalten
-            OSRM oder je nach Auswahl TomTom oder Google Routes die Routenpunkte. Beim Öffnen der Karte erhält OpenStreetMap den angefragten
-            Kartenausschnitt.
+            oder Koordinaten. Für die Adress-Autovervollständigung erhält
+            <a href="https://photon.komoot.io/" rel="noopener noreferrer">Photon (OpenStreetMap)</a> die Suchbegriffe sowie optional
+            Umgebungskoordinaten. Bei der Umgebungssuche wird der ermittelte oder hinterlegte Standort verwendet. Für Straßenrouten erhalten
+            OSRM oder je nach Auswahl TomTom oder Google Routes die Routenpunkte. Beim Anzeigen von Karten oder dem Routen-Karten-Widget
+            erhalten CARTO bzw. OpenStreetMap – oder bei hinterlegtem TomTom-Schlüssel TomTom (inkl. Verkehrsfluss-Kacheln) – den
+            angefragten Kartenausschnitt.
           </li>
           <li>
             <strong>Sprachsteuerung:</strong> Beim Start einer Sprachsitzung erhält der ausgewählte Anbieter (Google Gemini oder OpenAI)
@@ -269,8 +272,11 @@
           <li>
             <strong>Departures and Routes:</strong> For stop searches and transit routes,
             <a href="https://transitous.org/sources/" rel="noopener noreferrer">Transitous</a> receives search terms, selected stops, or
-            coordinates. Nearby searches use the device location or the saved location. OSRM, TomTom or Google Routes receives route
-            coordinates depending on your selection. OpenStreetMap receives requests for the displayed map area.
+            coordinates. For address autocomplete,
+            <a href="https://photon.komoot.io/" rel="noopener noreferrer">Photon (OpenStreetMap)</a> receives search terms and optional
+            proximity coordinates. Nearby searches use the device location or the saved location. OSRM, TomTom or Google Routes receives
+            route coordinates depending on your selection. When displaying maps or the Route Map widget, CARTO / OpenStreetMap — or TomTom
+            (including traffic flow tiles) when a TomTom key is configured — receives requests for the displayed map area.
           </li>
           <li>
             <strong>Voice control:</strong> When you start a voice session, the selected provider (Google Gemini or OpenAI) receives audio

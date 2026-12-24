@@ -1,4 +1,8 @@
 import { useCallback } from 'react';
+import pkg from '../../package.json';
+import { getLanguage } from '../i18n';
+import { nativeRequest } from '../native/http';
+import { capabilities } from '../native/platform';
 import { departureFeed, type DepartureFeed } from './departureFeed';
 import { isRecord, persisted, usePersisted } from './persisted';
 import type { TrafficProvider } from './roadRouting';
@@ -88,6 +92,10 @@ export interface StopSearchResult {
 export interface PlaceSearchResult {
   id?: string;
   name: string;
+  /** Optional formatted address / city / postcode line for disambiguation */
+  subtitle?: string;
+  /** Full display label saved when picked (falls back to `name`) */
+  fullName?: string;
   kind: 'stop' | 'address' | 'poi';
   lat: number;
   lon: number;
@@ -357,11 +365,185 @@ export async function searchTransitStops(query: string, signal?: AbortSignal): P
   return parseTransitPlaces(data).filter(isTransitStop).slice(0, 8).map(stopResult);
 }
 
+const PHOTON_API = 'https://photon.komoot.io';
+
+async function photonRequest(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
+  const url = `${PHOTON_API}/${path}?${new URLSearchParams(params)}`;
+  if (capabilities.nativeHttp) {
+    signal?.throwIfAborted();
+    const res = await nativeRequest('get', {
+      url,
+      headers: { Accept: 'application/json', 'User-Agent': `HomeWally/${pkg.version} (+https://github.com/indigo-dev/homewally)` },
+      responseType: 'json',
+      connectTimeout: 8_000,
+      readTimeout: 8_000,
+    });
+    signal?.throwIfAborted();
+    if (res.status < 200 || res.status >= 300) throw new Error(`Photon HTTP ${res.status}`);
+    return res.data;
+  }
+  const res = await fetch(url, { signal: signal ?? AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`Photon HTTP ${res.status}`);
+  return res.json();
+}
+
+const strProp = (obj: Record<string, unknown>, key: string): string | undefined => {
+  const v = obj[key];
+  return typeof v === 'string' && v.trim() ? v.trim() : undefined;
+};
+
+/** Parses Photon (OpenStreetMap) GeoJSON features into clean address & POI autocomplete results. */
+export function parsePhotonPlaces(raw: unknown): PlaceSearchResult[] {
+  if (!isRecord(raw) || !Array.isArray(raw.features)) return [];
+  const seen = new Set<string>();
+  const out: PlaceSearchResult[] = [];
+  for (const feat of raw.features) {
+    if (!isRecord(feat) || !isRecord(feat.geometry) || !isRecord(feat.properties)) continue;
+    const coords = feat.geometry.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) continue;
+    const lon = Number(coords[0]);
+    const lat = Number(coords[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+
+    const p = feat.properties;
+    const propName = strProp(p, 'name');
+    const street = strProp(p, 'street');
+    const house = strProp(p, 'housenumber');
+    const postcode = strProp(p, 'postcode');
+    const city = strProp(p, 'city') ?? strProp(p, 'town') ?? strProp(p, 'village') ?? strProp(p, 'municipality') ?? strProp(p, 'county');
+    const district = strProp(p, 'district') ?? strProp(p, 'locality');
+    const state = strProp(p, 'state');
+    const country = strProp(p, 'country');
+    const osmKey = strProp(p, 'osm_key');
+    const streetLine = street ? (house ? `${street} ${house}` : street) : undefined;
+    const cityLine = [postcode, city].filter(Boolean).join(' ') || undefined;
+
+    const isPoi = Boolean(
+      propName &&
+      propName !== street &&
+      propName !== city &&
+      (osmKey === 'amenity' ||
+        osmKey === 'shop' ||
+        osmKey === 'tourism' ||
+        osmKey === 'leisure' ||
+        osmKey === 'office' ||
+        osmKey === 'railway'),
+    );
+
+    const primary = isPoi ? propName! : (streetLine ?? propName ?? cityLine);
+    if (!primary) continue;
+
+    const subParts: string[] = [];
+    const pushUnique = (val?: string) => {
+      if (!val) return;
+      const lower = val.toLowerCase();
+      if (lower === primary.toLowerCase()) return;
+      if (subParts.some((s) => s.toLowerCase() === lower || s.toLowerCase().includes(lower))) return;
+      subParts.push(val);
+    };
+    if (isPoi) pushUnique(streetLine);
+    if (district && district !== city) pushUnique(district);
+    pushUnique(cityLine);
+    if (!cityLine) pushUnique(state);
+    if (!subParts.length) pushUnique(country);
+    const subtitle = subParts.join(', ') || undefined;
+    const fullName = city && !primary.toLowerCase().includes(city.toLowerCase()) ? `${primary}, ${city}` : primary;
+
+    const dedupeKey = `${primary.toLowerCase()}|${(city ?? '').toLowerCase()}|${lat.toFixed(3)},${lon.toFixed(3)}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    out.push({
+      name: primary,
+      subtitle,
+      fullName,
+      kind: isPoi ? 'poi' : 'address',
+      lat,
+      lon,
+    });
+  }
+  return out;
+}
+
+export async function searchAddressPlaces(
+  query: string,
+  opts?: { lang?: string; bias?: { lat: number; lon: number }; signal?: AbortSignal },
+): Promise<PlaceSearchResult[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const lang = (opts?.lang ?? getLanguage()).startsWith('de') ? 'de' : 'en';
+  const params: Record<string, string> = { q, limit: '8', lang };
+  if (opts?.bias && Number.isFinite(opts.bias.lat) && Number.isFinite(opts.bias.lon)) {
+    params.lat = String(opts.bias.lat);
+    params.lon = String(opts.bias.lon);
+  }
+  const data = await photonRequest('api', params, opts?.signal);
+  return parsePhotonPlaces(data).slice(0, 8);
+}
+
+export async function reverseGeocodeAddress(
+  lat: number,
+  lon: number,
+  opts?: { lang?: string; signal?: AbortSignal },
+): Promise<PlaceSearchResult | null> {
+  if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) return null;
+  const lang = (opts?.lang ?? getLanguage()).startsWith('de') ? 'de' : 'en';
+  const data = await photonRequest('reverse', { lat: String(lat), lon: String(lon), lang, limit: '1' }, opts?.signal);
+  return parsePhotonPlaces(data)[0] ?? null;
+}
+
 export async function searchTransitPlaces(query: string, signal?: AbortSignal): Promise<PlaceSearchResult[]> {
   const q = query.trim();
   if (q.length < 2) return [];
   const data = await transitRequest('v1/geocode', { text: q }, signal);
   return parseTransitPlaces(data).slice(0, 8);
+}
+
+/** Mode-aware autocomplete: Photon address search for car/bike; merged Transitous stops + Photon addresses for transit. */
+export async function searchRoutePlaces(
+  query: string,
+  mode: RouteMode,
+  opts?: { lang?: string; bias?: { lat: number; lon: number }; signal?: AbortSignal },
+): Promise<PlaceSearchResult[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  if (mode === 'car' || mode === 'bike') {
+    try {
+      const addresses = await searchAddressPlaces(q, opts);
+      if (addresses.length > 0) return addresses;
+    } catch (e) {
+      if (opts?.signal?.aborted) throw e;
+    }
+    return searchTransitPlaces(q, opts?.signal);
+  }
+  const [transitRes, addrRes] = await Promise.allSettled([searchTransitPlaces(q, opts?.signal), searchAddressPlaces(q, opts)]);
+  if (opts?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+  const transit = transitRes.status === 'fulfilled' ? transitRes.value : [];
+  const addresses = addrRes.status === 'fulfilled' ? addrRes.value : [];
+  if (transit.length === 0 && addresses.length === 0) {
+    if (transitRes.status === 'rejected') throw transitRes.reason;
+    if (addrRes.status === 'rejected') throw addrRes.reason;
+    return [];
+  }
+  const merged: PlaceSearchResult[] = [];
+  const seen = new Set<string>();
+  const addUnique = (r: PlaceSearchResult) => {
+    const key = `${r.kind}:${r.name.toLowerCase()}:${r.lat.toFixed(2)},${r.lon.toFixed(2)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    merged.push(r);
+  };
+  // Prioritize transit stops, then street addresses & POIs
+  transit
+    .filter((r) => r.kind === 'stop')
+    .slice(0, 5)
+    .forEach(addUnique);
+  addresses.slice(0, 5).forEach(addUnique);
+  transit
+    .filter((r) => r.kind !== 'stop')
+    .slice(0, 3)
+    .forEach(addUnique);
+  return merged.slice(0, 8);
 }
 
 export async function nearbyTransitStops(lat: number, lon: number, signal?: AbortSignal): Promise<StopSearchResult[]> {

@@ -82,6 +82,8 @@ interface DemoMarks {
   bought?: Record<string, number>;
   /** meal plan keys added by the demo */
   mealKeys?: string[];
+  /** whether the demo populated an empty prepping emergency plan */
+  preppingPlanDemo?: boolean;
 }
 
 const marks = persisted<DemoMarks>('fc.demo', (raw) => {
@@ -93,6 +95,7 @@ const marks = persisted<DemoMarks>('fc.demo', (raw) => {
     region: typeof raw.region === 'string' ? raw.region : undefined,
     bought: Object.keys(bought).length ? bought : undefined,
     mealKeys: mealKeys.length ? mealKeys : undefined,
+    preppingPlanDemo: raw.preppingPlanDemo === true ? true : undefined,
   };
 });
 
@@ -541,7 +544,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  // Demo departure stop
+  // Demo departure stop & car commute route
   if (!departuresStore.get().stops.some((s) => isDemoId(s.id))) {
     departuresStore.set((cur) => ({
       ...cur,
@@ -556,6 +559,21 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           memberIds: parent1 ? [parent1.id] : [],
         },
       ],
+      routes: cur.routes.some((r) => isDemoId(r.id))
+        ? cur.routes
+        : [
+            ...cur.routes,
+            {
+              id: demoId(),
+              label: isDe ? 'Arbeit' : 'Work',
+              icon: '🏢',
+              mode: 'car',
+              from: { name: isDe ? 'Zuhause (Mitte)' : 'Home (Mitte)', lat: 52.52, lon: 13.405 },
+              to: { name: isDe ? 'Potsdamer Platz' : 'Potsdamer Platz', lat: 52.5096, lon: 13.3761 },
+              arriveBy: '08:30',
+              memberIds: parent1 ? [parent1.id] : [],
+            },
+          ],
     }));
   }
 
@@ -729,7 +747,9 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
 
   // Demo prepping supplies, checklist progress & offline emergency plan
   if (!preppingStore.get().items.some((x) => isDemoId(x.id))) {
-    const planEmpty = !preppingStore.get().plan.meetingPointNear && preppingStore.get().plan.contacts.length === 0;
+    const plan = preppingStore.get().plan;
+    const planEmpty = !plan.meetingPointNear && !plan.waterShutoff && plan.contacts.length === 0;
+    if (planEmpty) marks.set((cur) => ({ ...cur, preppingPlanDemo: true }));
     preppingStore.set((cur) => ({
       ...cur,
       items: [
@@ -820,14 +840,6 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
             waterShutoff: isDe ? 'Keller links neben der Waschmaschine' : 'Basement left next to the washer',
             fuseBox: isDe ? 'Flur EG im Schrank' : 'Hallway cabinet, ground floor',
             documentsLocation: isDe ? 'Roter Notfallordner im Arbeitszimmer' : 'Red emergency binder in the study',
-            contacts: [
-              {
-                id: demoId(),
-                name: isDe ? 'Oma Helga' : 'Grandma Helen',
-                role: isDe ? 'Familie / Treffpunkt' : 'Family / Meeting point',
-                phone: '+49 170 0000001',
-              },
-            ],
           }
         : cur.plan,
     }));
@@ -990,11 +1002,11 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
-  // Demo long-term reminders (entities: caravan, car, health, contracts, insurance)
+  // Demo long-term reminders (entities: caravan, car, documents, contracts, insurance — health checkups live in Health)
   if (!remindersStore.get().entities.some((x) => isDemoId(x.id))) {
     const eCaravan = demoId();
     const eCar = demoId();
-    const eHealth = demoId();
+    const eDocuments = demoId();
     const eContracts = demoId();
     const eInsurance = demoId();
     const nowTs = Date.now();
@@ -1006,10 +1018,10 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         { id: eCaravan, kind: 'caravan', name: isDe ? 'Wohnwagen' : 'Caravan', color: REMINDER_KIND_COLORS.caravan, createdAt: nowTs },
         { id: eCar, kind: 'car', name: isDe ? 'Familienauto' : 'Family car', color: REMINDER_KIND_COLORS.car, createdAt: nowTs + 1 },
         {
-          id: eHealth,
-          kind: 'health',
-          name: isDe ? 'Zahnarzt & Vorsorge' : 'Dental & checkups',
-          color: REMINDER_KIND_COLORS.health,
+          id: eDocuments,
+          kind: 'documents',
+          name: isDe ? 'Ausweise & Dokumente' : 'IDs & documents',
+          color: REMINDER_KIND_COLORS.documents,
           memberId: r0,
           createdAt: nowTs + 2,
         },
@@ -1052,11 +1064,11 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
-          entityId: eHealth,
-          title: isDe ? 'Zahnreinigung & Prophylaxe' : 'Dental cleaning & checkup',
-          dueDate: dayKey(addDays(todayStart, 11)),
-          interval: '1y',
-          leadDays: 30,
+          entityId: eDocuments,
+          title: isDe ? 'Personalausweis verlängern' : 'Renew national ID card',
+          dueDate: dayKey(addDays(todayStart, 25)),
+          interval: '10y',
+          leadDays: 90,
           memberId: r0,
           active: true,
           createdAt: nowTs + 2,
@@ -1477,7 +1489,10 @@ export async function removeDemo(): Promise<void> {
         .filter((c) => !isDemoId(c.id))
         .map((c) => (c.memberId && isDemoId(c.memberId) ? { ...c, memberId: undefined } : c)),
       checklistAssignees: assignees,
-      plan: hadDemoContacts && keptContacts.length === 0 ? defaultEmergencyPlan() : { ...cur.plan, contacts: keptContacts },
+      plan:
+        (Boolean(m.preppingPlanDemo) || hadDemoContacts) && keptContacts.length === 0
+          ? defaultEmergencyPlan()
+          : { ...cur.plan, contacts: keptContacts },
     };
   });
   cleaningStore.set((cur) => ({

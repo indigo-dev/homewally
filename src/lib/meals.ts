@@ -10,7 +10,15 @@ import {
 import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
-import { MEAL_TAGS, getBuiltInRecipes, type MealIngredient, type MealTag, type Recipe } from './mealsCatalog';
+import {
+  MEAL_CATEGORIES,
+  MEAL_TAGS,
+  getBuiltInRecipes,
+  type MealCategory,
+  type MealIngredient,
+  type MealTag,
+  type Recipe,
+} from './mealsCatalog';
 import { isRecord, persisted, usePersisted } from './persisted';
 
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
@@ -41,6 +49,7 @@ export interface MealsSettings {
 }
 
 const TAG_SET = new Set<string>(MEAL_TAGS);
+const MEAL_CATEGORY_SET = new Set<string>(MEAL_CATEGORIES);
 const CAT_SET = new Set<string>([
   'produce',
   'bakery',
@@ -83,6 +92,7 @@ function sanitizeRecipe(v: unknown): Recipe | null {
     typeof v.cookMin === 'number' && Number.isFinite(v.cookMin) ? Math.max(0, Math.min(360, Math.round(v.cookMin))) : undefined;
   const servings = typeof v.servings === 'number' && Number.isFinite(v.servings) ? Math.max(1, Math.min(16, Math.round(v.servings))) : 4;
   const tags = Array.isArray(v.tags) ? [...new Set(v.tags.filter((x): x is MealTag => typeof x === 'string' && TAG_SET.has(x)))] : [];
+  const category = typeof v.category === 'string' && MEAL_CATEGORY_SET.has(v.category) ? (v.category as MealCategory) : undefined;
   const ingredients = Array.isArray(v.ingredients)
     ? v.ingredients.map(sanitizeIngredient).filter((x): x is MealIngredient => Boolean(x))
     : [];
@@ -95,6 +105,7 @@ function sanitizeRecipe(v: unknown): Recipe | null {
   return {
     id: v.id,
     name,
+    ...(category ? { category } : {}),
     emoji,
     color,
     prepMin,
