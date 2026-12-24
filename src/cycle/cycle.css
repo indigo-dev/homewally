@@ -1,4 +1,21 @@
+/* Cascade layer "modules" (order: app, modules, themes – declared in index.html). */
 @layer modules {
+  .cyc-mod {
+    /* Recognizable, calm rose-coral & sage-teal nuances harmonized across all 8 styles */
+    --cyc-period: #d85a72;
+    --cyc-period-soft: color-mix(in srgb, var(--cyc-period) 15%, var(--surface));
+    --cyc-period-ring: color-mix(in srgb, var(--cyc-period) 46%, transparent);
+    --cyc-fertile: #2c9687;
+    --cyc-fertile-soft: color-mix(in srgb, var(--cyc-fertile) 14%, var(--surface));
+  }
+  :root[data-mode='dark'] .cyc-mod {
+    --cyc-period: #e87a8f;
+    --cyc-period-soft: color-mix(in srgb, var(--cyc-period) 22%, var(--surface));
+    --cyc-period-ring: color-mix(in srgb, var(--cyc-period) 54%, transparent);
+    --cyc-fertile: #58bcae;
+    --cyc-fertile-soft: color-mix(in srgb, var(--cyc-fertile) 20%, var(--surface));
+  }
+
   .cyc-mod,
   .cyc-scroll {
     display: flex;
@@ -10,9 +27,21 @@
   .cyc-scroll {
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 4px 2px 28px;
+    padding: 8px 4px 28px;
     overflow-wrap: anywhere;
   }
+
+  .cyc-close-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .cyc-close-profile-btn .ui-icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* ------------------------------------------------------------ Privacy Gate */
   .cyc-private-gate {
     margin: auto;
     width: min(680px, 100%);
@@ -30,11 +59,11 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: clamp(12px, 1.6vw, 20px);
+    padding: clamp(14px, 1.8vw, 22px);
     box-shadow: var(--shadow);
   }
   .cyc-private-card {
@@ -44,14 +73,7 @@
   .cyc-private-card:hover {
     border-color: var(--accent);
   }
-  .cyc-unified {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-    align-items: start;
-    gap: 16px;
-    margin-inline: auto;
-    width: min(100%, 1220px);
-  }
+
   .cyc-row {
     display: flex;
     align-items: center;
@@ -61,116 +83,537 @@
   .cyc-row button {
     flex: none;
   }
-  .cyc-profile {
-    grid-column: 1/-1;
-  }
-  .cyc-profile strong {
-    flex: 1;
-    min-width: 0;
-    font-size: 1.12rem;
-  }
   .cyc-column {
     display: grid;
     gap: 16px;
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
   .cyc-card :is(h2, h3, p),
   .cyc-checkin-modal h2 {
     margin: 0;
   }
   .cyc-card h2 {
-    font-size: 1.28rem;
+    font-size: 1.24rem;
+    line-height: 1.2;
   }
-  .cyc-entry {
-    border-top: 1px solid var(--line);
-    padding-top: 10px;
+  .cyc-card h3 {
+    font-size: 1.02rem;
   }
-  .cyc-stat-tile {
+
+  /* ------------------------------------------------------------ Tab 1: Cycle Wheel Overview */
+  .cyc-overview-grid {
     display: grid;
-    gap: 6px;
-    background: var(--surface-2);
-    border-radius: calc(var(--radius) * 0.7);
-    padding: 14px;
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    margin-inline: auto;
+    width: min(100%, 1120px);
   }
-  .cyc-forecast p {
+  .cyc-wheel-card {
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+  }
+  .cyc-wheel-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+  .cyc-wheel-stage {
+    position: relative;
+    width: min(100%, 312px);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+  }
+  .cyc-wheel-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .cyc-wheel-svg.interactive {
+    touch-action: none;
+    cursor: grab;
+  }
+  .cyc-wheel-svg.interactive:active {
+    cursor: grabbing;
+  }
+  .cyc-wheel-svg:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 50%;
+  }
+  .cyc-wheel-track {
+    fill: none;
+    stroke: var(--surface-2);
+  }
+  .cyc-wheel-rim {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 1;
+  }
+  .cyc-wheel-empty-ring {
+    fill: none;
+    stroke: var(--line-strong);
+    stroke-dasharray: 6 8;
+  }
+  .cyc-arc-period-soft {
+    fill: none;
+    stroke: color-mix(in srgb, var(--cyc-period) 32%, transparent);
+    stroke-linecap: round;
+    stroke-dasharray: 2 8;
+  }
+  .cyc-arc-period {
+    fill: none;
+    stroke: var(--cyc-period);
+    stroke-linecap: round;
+  }
+  .cyc-arc-fertile {
+    fill: none;
+    stroke: color-mix(in srgb, var(--cyc-fertile) 52%, transparent);
+    stroke-linecap: round;
+  }
+  .cyc-wheel-tick {
+    fill: color-mix(in srgb, var(--text) 22%, transparent);
+  }
+  .cyc-wheel-tick.logged {
+    fill: var(--text);
+  }
+  .cyc-wheel-tick.period {
+    fill: #fff;
+  }
+  .cyc-ov-marker {
+    fill: var(--cyc-fertile);
+    stroke: var(--surface);
+    stroke-width: 2;
+  }
+  .cyc-today-anchor {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 2.5;
+  }
+  .cyc-wheel-knob {
+    filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.2));
+  }
+  .cyc-knob-bg {
+    fill: var(--sheet, var(--surface));
+    stroke: var(--accent);
+    stroke-width: 3.5;
+  }
+  .cyc-wheel-knob.tone-period .cyc-knob-bg {
+    stroke: var(--cyc-period);
+  }
+  .cyc-wheel-knob.tone-fertile .cyc-knob-bg {
+    stroke: var(--cyc-fertile);
+  }
+  .cyc-knob-num {
+    fill: var(--text);
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cyc-wheel-center {
+    position: absolute;
+    inset: 24%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    pointer-events: none;
+    text-align: center;
+  }
+  .cyc-phase-badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .cyc-phase-badge.tone-period {
+    background: var(--cyc-period-soft);
+    color: var(--cyc-period);
+  }
+  .cyc-phase-badge.tone-fertile {
+    background: var(--cyc-fertile-soft);
+    color: var(--cyc-fertile);
+  }
+  .cyc-wheel-day {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .cyc-wheel-day strong {
+    font-size: 2rem;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .cyc-wheel-date {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .cyc-wheel-empty-text {
+    max-width: 150px;
+    line-height: 1.3;
+  }
+
+  .cyc-wheel-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+  }
+  .cyc-wheel-hint {
+    flex: 0 1 auto;
+    line-height: 1.25;
+  }
+  .cyc-today-jump {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+  .cyc-phase-hint {
+    max-width: 38ch;
+    line-height: 1.4;
+  }
+
+  /* Selected day & forecast cards */
+  .cyc-day-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .cyc-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .cyc-tag.period {
+    background: var(--cyc-period-soft);
+    color: var(--text);
+    border: 1px solid var(--cyc-period-ring);
+  }
+  .cyc-tag.subtle {
+    color: var(--muted);
+  }
+  .cyc-day-note {
+    flex-basis: 100%;
+    padding-top: 2px;
+  }
+  .cyc-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--muted);
+  }
+  .cyc-dot.period {
+    background: var(--cyc-period);
+  }
+
+  .cyc-milestone {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: calc(var(--radius) * 0.72);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .cyc-milestone.period {
+    background: var(--cyc-period-soft);
+    border-color: var(--cyc-period-ring);
+  }
+  .cyc-milestone.fertile {
+    background: var(--cyc-fertile-soft);
+    border-color: color-mix(in srgb, var(--cyc-fertile) 34%, transparent);
+  }
+  .cyc-milestone-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
     margin-top: 6px;
+    flex: none;
+  }
+  .cyc-milestone-dot.period {
+    background: var(--cyc-period);
+  }
+  .cyc-milestone-dot.fertile {
+    background: var(--cyc-fertile);
+  }
+  .cyc-milestone-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .cyc-countdown {
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .cyc-countdown.period {
+    background: var(--cyc-period);
+    color: #fff;
+  }
+  .cyc-countdown.fertile {
+    background: var(--cyc-fertile);
+    color: #fff;
+  }
+
+  .cyc-metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .cyc-metrics-strip.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cyc-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 12px;
+    border-radius: calc(var(--radius) * 0.65);
+    background: var(--surface-2);
+  }
+  .cyc-metric strong {
+    font-size: 1.08rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ------------------------------------------------------------ Tab 2: Calendar + History */
+  .cyc-calendar-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.92fr);
+    align-items: start;
+    gap: 16px;
+    margin-inline: auto;
+    width: min(100%, 1200px);
+  }
+  .cyc-month-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .cyc-month-today-btn {
+    padding: 0 12px;
+    font-size: 0.85rem;
   }
   .cyc-month-grid {
     display: grid;
-    grid-template-columns: repeat(7, minmax(44px, 1fr));
-    gap: 5px;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
     text-align: center;
+  }
+  .cyc-weekday {
+    padding-bottom: 4px;
+    font-weight: 650;
   }
   .cyc-day-cell {
     min-height: 48px;
-    padding: 4px 0;
-    display: grid;
-    justify-items: center;
-    align-content: center;
+    min-width: 0 !important;
+    padding: 4px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     background: var(--surface-2);
     color: var(--text);
-    border: 1px solid transparent;
+    border: 1.5px solid transparent;
     border-radius: calc(var(--radius) * 0.6);
+    transition:
+      border-color 0.14s ease,
+      background-color 0.14s ease;
   }
-  .cyc-day-cell span {
+  .cyc-day-mark {
     height: 12px;
     line-height: 12px;
+    font-size: 0.78rem;
   }
   .cyc-day-cell:disabled {
-    opacity: 1;
+    opacity: 0.72;
     cursor: default;
     color: var(--muted);
   }
   .cyc-day-cell.out {
     background: transparent;
     color: var(--muted);
+    opacity: 0.52;
   }
   .cyc-day-cell:not(:disabled):hover {
     border-color: var(--accent);
   }
-  .cyc-day-cell.today {
-    color: var(--accent-text);
-    background: var(--accent);
-    font-weight: 900;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+  .cyc-day-cell.pred-loggedPeriod {
+    background: var(--cyc-period-soft);
+    border-color: var(--cyc-period-ring);
+    color: var(--text);
   }
-  .cyc-mod .pred-loggedPeriod {
-    box-shadow: inset 0 -4px var(--accent);
+  .cyc-day-cell.pred-loggedPeriod .cyc-day-mark {
+    color: var(--cyc-period);
   }
-  .cyc-mod .today.pred-loggedPeriod {
-    box-shadow: inset 0 -4px var(--accent-text);
-  }
-  .cyc-mod .pred-predictedPeriod {
-    border: 2px dashed var(--muted);
-  }
-  .cyc-mod .today.pred-predictedPeriod {
-    border-color: var(--accent-text);
+  .cyc-day-cell.pred-predictedPeriod {
+    background: color-mix(in srgb, var(--cyc-period) 7%, var(--surface));
+    border: 1.5px dashed var(--cyc-period-ring);
   }
   .cyc-day-cell.pred-fertile,
   .cyc-day-cell.pred-ovulation {
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    background: var(--cyc-fertile-soft);
+    border-color: color-mix(in srgb, var(--cyc-fertile) 30%, transparent);
     color: var(--text);
   }
-  .cyc-day-cell.today:is(.pred-fertile, .pred-ovulation) {
+  .cyc-day-cell.pred-ovulation .cyc-day-mark {
+    color: var(--cyc-fertile);
+    font-weight: 800;
+  }
+  .cyc-day-cell.today {
     background: var(--accent);
     color: var(--accent-text);
+    border-color: var(--accent);
+    font-weight: 900;
   }
+  .cyc-day-cell.today .cyc-day-mark {
+    color: var(--accent-text);
+  }
+  .cyc-day-cell.today.pred-loggedPeriod {
+    box-shadow: inset 0 -4px var(--cyc-period);
+  }
+
   .cyc-legend,
   .cyc-pill-row,
   .cyc-flow-grid {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 8px 12px;
   }
   .cyc-legend span {
-    padding: 5px 8px;
-    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
+  .cyc-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+  }
+  .cyc-swatch.period {
+    background: var(--cyc-period);
+  }
+  .cyc-swatch.predicted {
+    background: var(--cyc-period-soft);
+    border: 1.5px dashed var(--cyc-period);
+  }
+  .cyc-swatch.fertile {
+    background: var(--cyc-fertile);
+  }
+
+  /* History rhythm bars */
+  .cyc-rhythm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .cyc-rhythm-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .cyc-rhythm-days {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .cyc-bar-track {
+    position: relative;
+    height: 12px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .cyc-bar-avg {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: color-mix(in srgb, var(--text) 30%, transparent);
+    z-index: 3;
+  }
+  .cyc-bar-total {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 16%, transparent);
+  }
+  .cyc-bar-total.ongoing {
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  .cyc-bar-period {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 999px;
+    background: var(--cyc-period);
+    z-index: 2;
+  }
+
+  .cyc-recent-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .cyc-recent-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    text-align: left;
+    color: var(--text);
+  }
+  .cyc-recent-item:hover {
+    border-color: var(--accent);
+  }
+  .cyc-recent-date {
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .cyc-recent-desc {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ------------------------------------------------------------ Check-in Modal */
   .cyc-checkin-modal {
     background: var(--sheet, var(--surface));
     overflow-wrap: anywhere;
@@ -188,38 +631,39 @@
     max-width: 100%;
     white-space: normal;
   }
+  .cyc-flow-btn.period.on {
+    border-color: var(--cyc-period);
+    background: var(--cyc-period-soft);
+    color: var(--text);
+  }
+
   @media (max-width: 920px) {
-    .cyc-unified {
+    .cyc-overview-grid,
+    .cyc-calendar-layout {
       grid-template-columns: minmax(0, 1fr);
       max-width: 680px;
     }
   }
-  @media (max-width: 430px) {
+  @media (max-width: 520px) {
+    .cyc-month-card {
+      padding-inline: 10px;
+    }
     .cyc-month-grid {
       gap: 2px;
-      overflow-x: auto;
-    }
-    .cyc-today,
-    .cyc-month-wrap {
-      padding-inline: 6px;
     }
     .cyc-day-cell {
       min-height: 44px;
     }
-  }
-  @media (max-width: 380px) {
-    .cyc-month-grid {
-      gap: 0;
-      row-gap: 4px;
+    .cyc-wheel-stage {
+      width: min(100%, 276px);
+    }
+    .cyc-metrics-strip.three {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  @media (max-height: 450px) {
-    .cyc-unified,
-    .cyc-card {
-      gap: 6px;
-    }
-    .cyc-card {
-      padding-block: 6px;
+  @media (prefers-reduced-motion: reduce) {
+    .cyc-day-cell {
+      transition: none;
     }
   }
 }
