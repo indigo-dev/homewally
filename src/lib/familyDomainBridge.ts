@@ -840,6 +840,7 @@ function createPreppingAdapter(): DomainStoreAdapter {
             checklistAssignees,
             scenarioChecked,
             plan,
+            ...(cur.shoppingLinks && Object.keys(cur.shoppingLinks).length > 0 ? { shoppingLinks: cur.shoppingLinks } : {}),
           };
         });
       } finally {

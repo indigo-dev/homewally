@@ -384,6 +384,12 @@ function commit(owner: number, action: ShoppingAction): boolean {
       return false;
     }
   } else shopping.set(after);
+  if (action.type === 'check') {
+    const prev = before.list.find((e) => e.itemId === action.itemId);
+    if (prev) checkedListeners.forEach((fn) => fn(prev.itemId, prev.qty));
+  } else if (action.type === 'restore') {
+    restoredListeners.forEach((fn) => fn(action.entry.itemId, action.entry.qty));
+  }
   if (
     action.type === 'check' ||
     action.type === 'clear' ||
@@ -464,6 +470,27 @@ export const restoreList = (entries: ListEntry[]) => shoppingActions.restoreList
 export function useShopping() {
   const state = useSyncExternalStore(subscribeShopping, currentShopping);
   return { ...state, ...shoppingActions, scope, family: isFamilyShopping(), canWrite: canWrite() };
+}
+
+const checkedListeners = new Set<(itemId: string, qty: number) => void>();
+const restoredListeners = new Set<(itemId: string, qty: number) => void>();
+
+/** Adds a named item to the active family shopping list (or creates a local custom item) and returns its ID. */
+function addNamedItemViaSink(name: string, qty = 1, meta?: { emoji?: string; cat?: ShoppingCategoryId }): string | null {
+  const clean = name.trim().slice(0, 80);
+  if (!clean || /\p{Cc}/u.test(clean) || !Number.isSafeInteger(qty) || qty < 1) return null;
+  if (family) {
+    const existing = currentShopping().list.find((e) => e.label && norm(e.label) === norm(clean));
+    if (existing) {
+      const ok = commit(scope, { type: 'add', itemId: existing.itemId, qty, addedAt: Date.now(), source: 'wapp', label: existing.label });
+      return ok ? existing.itemId : null;
+    }
+    const id = 'f-' + crypto.randomUUID().replaceAll('-', '');
+    const ok = commit(scope, { type: 'add', itemId: id, qty: Math.min(99, qty), addedAt: Date.now(), source: 'wapp', label: clean });
+    return ok ? id : null;
+  }
+  const created = shoppingActions.createAndAdd(clean, meta?.emoji || '🛒', (meta?.cat as CategoryId) || 'other', qty);
+  return created ? created.id : null;
 }
 
 /** Case- and umlaut-insensitive compare for the search box. */
@@ -582,11 +609,55 @@ const GROCERY_ALIASES: Record<string, ItemId> = {
   passiertetomaten: 'tomatosauce',
   dosentomaten: 'tomatosauce',
   cannedtomatoes: 'tomatosauce',
+  trinkwasser: 'water',
+  mineralwasser: 'water',
+  wasser: 'water',
+  water: 'water',
+  stilldrinkingwater: 'water',
+  drinkingwater: 'water',
+  hmilch: 'milk',
+  uhtmilk: 'milk',
+  hafermilch: 'milk',
+  haferdrink: 'milk',
+  pflanzendrink: 'milk',
+  oatdrink: 'milk',
+  haferflocken: 'oats',
+  oats: 'oats',
+  linsen: 'lentils',
+  lentils: 'lentils',
+  bohnen: 'lentils',
+  beans: 'lentils',
+  knackebrot: 'crispbread',
+  crispbread: 'crispbread',
+  honig: 'honey',
+  honey: 'honey',
+  marmelade: 'jam',
+  jam: 'jam',
+  kaffee: 'coffee',
+  coffee: 'coffee',
+  tee: 'tea',
+  tea: 'tea',
+  seife: 'soap',
+  soap: 'soap',
+  pflaster: 'plasters',
+  plasters: 'plasters',
+  toilettenpapier: 'toiletpaper',
+  klopapier: 'toiletpaper',
+  toiletpaper: 'toiletpaper',
+  taschentucher: 'tissues',
+  tissues: 'tissues',
+  kuchenrolle: 'kitchenroll',
+  kitchenroll: 'kitchenroll',
+  mullbeutel: 'bins',
+  trashbags: 'bins',
+  batterien: 'batteries',
+  ersatzbatterien: 'batteries',
+  batteries: 'batteries',
+  sparebatteries: 'batteries',
 };
 
-/** Resolves a grocery name to an existing core/custom Shopping catalog item ID (prevents duplicates & keeps exact icons). */
-export function resolveCatalogItemId(name: string): string | null {
-  const n = norm(name);
+function matchSingleCatalogTerm(term: string): string | null {
+  const n = norm(term);
   if (!n) return null;
   const builtinExact = BUILTIN.find((i) => norm(i.name) === n);
   if (builtinExact) return builtinExact.id;
@@ -597,6 +668,28 @@ export function resolveCatalogItemId(name: string): string | null {
   return null;
 }
 
+/** Resolves a grocery name to an existing core/custom Shopping catalog item ID (prevents duplicates & keeps exact icons). */
+export function resolveCatalogItemId(name: string): string | null {
+  const direct = matchSingleCatalogTerm(name);
+  if (direct) return direct;
+  const stripped = name.replace(/\([^)]*\)/g, '').trim();
+  if (stripped && stripped !== name) {
+    const hit = matchSingleCatalogTerm(stripped);
+    if (hit) return hit;
+  }
+  const parts = (stripped || name)
+    .split(/[/&,]/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length > 1) {
+    for (const part of parts) {
+      const hit = matchSingleCatalogTerm(part);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
 registerShoppingSink({
   moduleId: 'shopping',
   saved: shoppingSaved,
@@ -604,7 +697,20 @@ registerShoppingSink({
   subscribe: subscribeShopping,
   acceptsExternal: () => !family,
   addItem: (itemId, qty = 1) => shoppingActions.add(itemId, qty, 'wapp'),
+  addNamedItem: addNamedItemViaSink,
   removeItem: (itemId) => shoppingActions.setQty(itemId, 0),
   isOnList: (itemId) => currentShopping().list.some((entry) => entry.itemId === itemId),
   resolveItemId: resolveCatalogItemId,
+  onItemChecked: (listener) => {
+    checkedListeners.add(listener);
+    return () => {
+      checkedListeners.delete(listener);
+    };
+  },
+  onItemRestored: (listener) => {
+    restoredListeners.add(listener);
+    return () => {
+      restoredListeners.delete(listener);
+    };
+  },
 });

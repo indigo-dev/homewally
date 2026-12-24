@@ -1,86 +1,83 @@
 import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Modal } from '../components/Modal';
 import { t } from '../i18n';
+import { haptic } from '../lib/haptics';
 import { newSubject, SUBJECT_COLORS, subjectMap } from '../lib/school';
-import { schoolSubjectRoom, teachersForSubject, useSchoolExtras, useSchoolSettings } from '../lib/schoolExtras';
+import { schoolSubjectRoom, useSchoolExtras, useSchoolSettings } from '../lib/schoolExtras';
+import { playSound } from '../lib/sounds';
 import { useStore } from '../store';
 import type { Member, Subject } from '../types';
 import { SchoolGradesPanel } from './SchoolGradesPanel';
-import { SchoolTeachersPanel } from './SchoolTeachersPanel';
 
 export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
-  const { school, paint } = useStore();
+  const { school, paint, updateSchool, updateMember } = useStore();
   const { teachers, grades, reportCards } = useSchoolExtras();
   const {
     settings: { enabledFeatures: features },
   } = useSchoolSettings();
-  const [managing, setManaging] = useState<string>();
-  const catalog = subjectMap(school, paint);
-  return kids.map((kid) => {
-    if (managing && managing !== kid.id) return null;
-    const ids = new Set(kid.timetable?.cells.flat());
-    for (const id of Object.keys(kid.timetable?.subjectRooms ?? {})) ids.add(id);
-    if (features.teachers) {
-      for (const teacher of teachers) if (teacher.memberId === kid.id) teacher.subjectIds.forEach((id) => ids.add(id));
-    }
-    if (features.grades) {
-      for (const grade of grades) if (grade.memberId === kid.id) ids.add(grade.subjectId);
-      for (const report of reportCards) if (report.memberId === kid.id) Object.keys(report.grades).forEach((id) => ids.add(id));
-    }
-    const subjects = [...catalog.values()].filter((s) => ids.has(s.id));
-    return managing === kid.id ? (
-      <ManageSubjects
-        key={kid.id}
-        kid={kid}
-        subjects={subjects}
-        teachersEnabled={features.teachers}
-        onClose={() => setManaging(undefined)}
-      />
-    ) : (
-      <SchoolGradesPanel
-        key={kid.id}
-        kid={kid}
-        subjects={subjects}
-        teachersEnabled={features.teachers}
-        gradesEnabled={features.grades}
-        onManage={() => setManaging(kid.id)}
-      />
-    );
-  });
-}
+  const catalogMap = subjectMap(school, paint);
+  const catalog = [...catalogMap.values()];
 
-function ManageSubjects({
-  kid,
-  subjects,
-  teachersEnabled,
-  onClose,
-}: {
-  kid: Member;
-  subjects: Subject[];
-  teachersEnabled: boolean;
-  onClose: () => void;
-}) {
-  const { school, paint, updateSchool, updateMember } = useStore();
-  const { teachers, upsertTeacher } = useSchoolExtras();
-  const [editing, setEditing] = useState<Subject>();
-  const [adding, setAdding] = useState(false);
+  const [addingKid, setAddingKid] = useState<Member | null>(null);
+  const [editing, setEditing] = useState<{ kid: Member; subject: Subject } | null>(null);
   const [removing, setRemoving] = useState(false);
   const [name, setName] = useState('');
   const [room, setRoom] = useState('');
-  const [assigned, setAssigned] = useState<string[]>([]);
-  const [newTeacher, setNewTeacher] = useState('');
-  const catalog = [...subjectMap(school, paint).values()];
-  const kidTeachers = teachersEnabled ? teachers.filter((item) => item.memberId === kid.id) : [];
-  const edit = (subject: Subject) => {
-    setEditing(subject);
-    setAdding(false);
-    setRoom(schoolSubjectRoom(kidTeachers, kid, subject.id) ?? '');
-    setAssigned(teachersForSubject(kidTeachers, kid.id, subject.id).map((item) => item.id));
-    setNewTeacher('');
+
+  const openAdd = (kid: Member) => {
+    setEditing(null);
+    setAddingKid(kid);
+    setName('');
+    setRoom('');
   };
-  const match = catalog.find((s) => s.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase());
-  const duplicate = kidTeachers.find((item) => item.name.toLocaleLowerCase() === newTeacher.trim().toLocaleLowerCase());
-  const removeExtra = (subject: Subject) => {
+
+  const openEdit = (kid: Member, subject: Subject) => {
+    setAddingKid(null);
+    setEditing({ kid, subject });
+    setName(subject.name);
+    setRoom(schoolSubjectRoom(features.teachers ? teachers : [], kid, subject.id) ?? '');
+  };
+
+  const closeDialog = () => {
+    setAddingKid(null);
+    setEditing(null);
+    setRemoving(false);
+  };
+
+  const saveNewSubject = (kid: Member) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const match = catalog.find((s) => s.name.toLocaleLowerCase() === trimmed.toLocaleLowerCase());
+    const subject = match ?? newSubject(trimmed, SUBJECT_COLORS[school.custom.length % SUBJECT_COLORS.length]);
+    if (!match) updateSchool({ custom: [...school.custom, subject] });
+    updateMember(kid.id, (member) => {
+      const tt = member.timetable;
+      return tt ? { timetable: { ...tt, subjectRooms: { ...tt.subjectRooms, [subject.id]: room.trim() } } } : {};
+    });
+    playSound('eventSaved');
+    haptic('tap');
+    closeDialog();
+  };
+
+  const saveEditedSubject = (kid: Member, subject: Subject) => {
+    const isCustom = school.custom.some((s) => s.id === subject.id);
+    const trimmedName = name.trim();
+    if (isCustom && trimmedName && trimmedName !== subject.name) {
+      updateSchool({
+        custom: school.custom.map((s) => (s.id === subject.id ? { ...s, name: trimmedName } : s)),
+      });
+    }
+    updateMember(kid.id, (member) => {
+      const tt = member.timetable;
+      return tt ? { timetable: { ...tt, subjectRooms: { ...tt.subjectRooms, [subject.id]: room.trim() } } } : {};
+    });
+    playSound('eventSaved');
+    haptic('tap');
+    closeDialog();
+  };
+
+  const removeExtra = (kid: Member, subject: Subject) => {
     updateMember(kid.id, (member) => {
       const tt = member.timetable;
       if (!tt || tt.cells.some((row) => row.includes(subject.id))) return {};
@@ -88,171 +85,146 @@ function ManageSubjects({
       delete subjectRooms[subject.id];
       return { timetable: { ...tt, subjectRooms } };
     });
-    setRemoving(false);
-    setEditing(undefined);
+    closeDialog();
   };
-  const save = (subject: Subject) => {
-    if (!catalog.some((s) => s.id === subject.id)) updateSchool({ custom: [...school.custom, subject] });
-    updateMember(kid.id, (member) => {
-      const tt = member.timetable;
-      return tt ? { timetable: { ...tt, subjectRooms: { ...tt.subjectRooms, [subject.id]: room.trim() } } } : {};
-    });
-    if (teachersEnabled) {
-      for (const teacher of kidTeachers) {
-        const selected = assigned.includes(teacher.id) || duplicate?.id === teacher.id;
-        if (selected === teacher.subjectIds.includes(subject.id)) continue;
-        upsertTeacher({
-          ...teacher,
-          subjectIds: selected ? [...teacher.subjectIds, subject.id] : teacher.subjectIds.filter((id) => id !== subject.id),
-        });
-      }
-      if (newTeacher.trim() && !duplicate)
-        upsertTeacher({ memberId: kid.id, name: newTeacher.trim(), subjectIds: [subject.id], isClassTeacher: false });
-    }
-    setEditing(undefined);
-  };
+
+  const isEditingCustom = editing ? school.custom.some((s) => s.id === editing.subject.id) : false;
+  const canRemoveEditing = editing
+    ? Object.hasOwn(editing.kid.timetable?.subjectRooms ?? {}, editing.subject.id) &&
+      !editing.kid.timetable?.cells.some((row) => row.includes(editing.subject.id))
+    : false;
+
   return (
-    <div className="sx-wrap">
-      <section className="sx-card">
-        <div className="sx-sec-bar">
-          <h3>
-            {t('schoolMarks.manage')} · {kid.name}
-          </h3>
-          {!editing && !adding && (
-            <div className="sx-sub-pills">
-              <button className="btn" onClick={onClose}>
-                {t('common.back')}
-              </button>
-              <button
-                className="btn primary"
-                onClick={() => {
-                  setName('');
-                  setAdding(true);
-                }}
-              >
-                {t('timetable.addSubject')}
-              </button>
-            </div>
-          )}
-        </div>
-        {adding && (
+    <>
+      {kids.map((kid) => {
+        const ids = new Set(kid.timetable?.cells.flat());
+        for (const id of Object.keys(kid.timetable?.subjectRooms ?? {})) ids.add(id);
+        if (features.teachers) {
+          for (const teacher of teachers) if (teacher.memberId === kid.id) teacher.subjectIds.forEach((id) => ids.add(id));
+        }
+        if (features.grades) {
+          for (const grade of grades) if (grade.memberId === kid.id) ids.add(grade.subjectId);
+          for (const report of reportCards) if (report.memberId === kid.id) Object.keys(report.grades).forEach((id) => ids.add(id));
+        }
+        const subjects = catalog.filter((s) => ids.has(s.id));
+        return (
+          <SchoolGradesPanel
+            key={kid.id}
+            kid={kid}
+            subjects={subjects}
+            teachersEnabled={features.teachers}
+            gradesEnabled={features.grades}
+            onAddSubject={() => openAdd(kid)}
+            onEditSubject={(subject) => openEdit(kid, subject)}
+          />
+        );
+      })}
+
+      {addingKid && (
+        <Modal label={`${t('schoolMarks.addSubject')} · ${addingKid.name}`} onClose={closeDialog}>
           <form
-            className="sx-subject-form"
+            className="modal event-editor sm-sheet"
             onSubmit={(e) => {
               e.preventDefault();
-              if (name.trim()) edit(match ?? newSubject(name, SUBJECT_COLORS[school.custom.length % SUBJECT_COLORS.length]));
+              saveNewSubject(addingKid);
             }}
           >
-            <label className="field">
-              {t('timetable.subjectName')}
-              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} list="sx-catalog" />
-            </label>
-            <datalist id="sx-catalog">
-              {catalog.map((s) => (
-                <option key={s.id} value={s.name} />
-              ))}
-            </datalist>
-            <div className="sx-sub-pills">
-              <button type="button" className="btn" onClick={() => setAdding(false)}>
+            <div className="event-editor-head">
+              <h2>
+                {t('schoolMarks.addSubject')} · {addingKid.name}
+              </h2>
+              <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={closeDialog}>
+                ✕
+              </button>
+            </div>
+            <div className="event-editor-body">
+              <label className="field">
+                <span>{t('timetable.subjectName')}</span>
+                <input autoFocus value={name} onChange={(e) => setName(e.target.value)} list="sx-catalog" required />
+              </label>
+              <datalist id="sx-catalog">
+                {catalog.map((s) => (
+                  <option key={s.id} value={s.name} />
+                ))}
+              </datalist>
+              <label className="field">
+                <span>{t('schoolExtras.roomLabel')}</span>
+                <input value={room} onChange={(e) => setRoom(e.target.value)} placeholder={t('schoolExtras.roomPlaceholder')} />
+              </label>
+            </div>
+            <div className="event-editor-foot">
+              <button type="button" className="btn" onClick={closeDialog}>
                 {t('common.cancel')}
               </button>
-              <button className="btn primary" disabled={!name.trim()}>
-                {t('common.edit')}
+              <button type="submit" className="btn primary" disabled={!name.trim()}>
+                {t('common.save')}
               </button>
             </div>
           </form>
-        )}
-        {editing && (
+        </Modal>
+      )}
+
+      {editing && !removing && (
+        <Modal label={`${editing.subject.name} · ${editing.kid.name}`} onClose={closeDialog}>
           <form
-            className="sx-subject-form"
+            className="modal event-editor sm-sheet"
             onSubmit={(e) => {
               e.preventDefault();
-              save(editing);
+              saveEditedSubject(editing.kid, editing.subject);
             }}
           >
-            <strong>
-              {editing.name} · {kid.name}
-            </strong>
-            {teachersEnabled && (
-              <>
-                <div className="sx-sub-pills">
-                  {kidTeachers.map((teacher) => (
-                    <button
-                      type="button"
-                      key={teacher.id}
-                      aria-pressed={assigned.includes(teacher.id)}
-                      className={`chip ${assigned.includes(teacher.id) ? 'on' : 'off'}`}
-                      onClick={() =>
-                        setAssigned((ids) => (ids.includes(teacher.id) ? ids.filter((id) => id !== teacher.id) : [...ids, teacher.id]))
-                      }
-                    >
-                      {teacher.name}
-                    </button>
-                  ))}
-                </div>
+            <div className="event-editor-head">
+              <h2>
+                {editing.subject.name} · {editing.kid.name}
+              </h2>
+              <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={closeDialog}>
+                ✕
+              </button>
+            </div>
+            <div className="event-editor-body">
+              {isEditingCustom && (
                 <label className="field">
-                  {t('schoolExtras.addTeacherBtn')}
-                  <input
-                    value={newTeacher}
-                    onChange={(e) => setNewTeacher(e.target.value)}
-                    placeholder={t('schoolExtras.teacherNamePlaceholder')}
-                  />
+                  <span>{t('timetable.subjectName')}</span>
+                  <input value={name} onChange={(e) => setName(e.target.value)} required />
                 </label>
-              </>
-            )}
-            <label className="field">
-              {t('schoolExtras.roomLabel')}
-              <input value={room} onChange={(e) => setRoom(e.target.value)} placeholder={t('schoolExtras.roomPlaceholder')} />
-            </label>
-            <div className="sx-sub-pills">
-              {Object.hasOwn(kid.timetable?.subjectRooms ?? {}, editing.id) &&
-                !kid.timetable?.cells.some((row) => row.includes(editing.id)) && (
-                  <button type="button" className="btn" onClick={() => setRemoving(true)}>
-                    {t('schoolExtras.removeExtra')}
-                  </button>
-                )}
-              <button type="button" className="btn" onClick={() => setEditing(undefined)}>
+              )}
+              <label className="field">
+                <span>{t('schoolExtras.roomLabel')}</span>
+                <input
+                  autoFocus={!isEditingCustom}
+                  value={room}
+                  onChange={(e) => setRoom(e.target.value)}
+                  placeholder={t('schoolExtras.roomPlaceholder')}
+                />
+              </label>
+            </div>
+            <div className="event-editor-foot">
+              {canRemoveEditing && (
+                <button type="button" className="btn danger" onClick={() => setRemoving(true)}>
+                  {t('schoolExtras.removeExtra')}
+                </button>
+              )}
+              <button type="button" className="btn" onClick={closeDialog}>
                 {t('common.cancel')}
               </button>
-              <button className="btn primary">{t('common.save')}</button>
+              <button type="submit" className="btn primary" disabled={isEditingCustom && !name.trim()}>
+                {t('common.save')}
+              </button>
             </div>
           </form>
-        )}
-        {!adding &&
-          !editing &&
-          subjects.map((s) => {
-            const room = schoolSubjectRoom(kidTeachers, kid, s.id);
-            return (
-              <div className="sx-subject-row" key={s.id}>
-                <div>
-                  <strong>{s.name}</strong>
-                  <div className="muted small">
-                    {[
-                      ...teachersForSubject(kidTeachers, kid.id, s.id).map((item) => item.name),
-                      room && `${t('schoolExtras.roomShort')} ${room}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </div>
-                </div>
-                <button className="btn" onClick={() => edit(s)}>
-                  {t('common.edit')}
-                </button>
-              </div>
-            );
-          })}
-      </section>
+        </Modal>
+      )}
+
       {removing && editing && (
         <ConfirmDialog
           title={t('schoolExtras.removeExtra')}
           confirmLabel={t('common.remove')}
-          onConfirm={() => removeExtra(editing)}
+          onConfirm={() => removeExtra(editing.kid, editing.subject)}
           onClose={() => setRemoving(false)}
         >
-          {t('schoolExtras.removeExtraHint', { name: kid.name, subject: editing.name })}
+          {t('schoolExtras.removeExtraHint', { name: editing.kid.name, subject: editing.subject.name })}
         </ConfirmDialog>
       )}
-      {teachersEnabled && !adding && !editing && <SchoolTeachersPanel kid={kid} />}
-    </div>
+    </>
   );
 }

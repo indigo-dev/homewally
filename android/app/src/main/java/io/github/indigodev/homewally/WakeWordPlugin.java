@@ -263,7 +263,6 @@ public class WakeWordPlugin extends Plugin {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                 getActivity().setTurnScreenOn(true);
-                getActivity().setShowWhenLocked(true);
             }
             Window w = getActivity().getWindow();
             if (w != null) {

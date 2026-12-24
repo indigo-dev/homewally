@@ -2,9 +2,11 @@ import { isRecord, persisted, usePersisted } from '../lib/persisted';
 import type { InstalledApp } from '../native/launcher';
 
 export type AppsViewMode = 'all' | 'categories';
+export type AppIconSize = 'large' | 'small';
 
 export interface AppsSettings {
   defaultView: AppsViewMode;
+  iconSize?: AppIconSize;
   dismissedLauncherHint?: boolean;
   dismissedAssistantHint?: boolean;
 }
@@ -13,13 +15,23 @@ export const appsSettingsStore = persisted<AppsSettings>('fc.apps.settings', (ra
   const r = isRecord(raw) ? raw : {};
   return {
     defaultView: r.defaultView === 'categories' ? 'categories' : 'all',
+    ...(r.iconSize === 'small' ? { iconSize: 'small' as const } : {}),
     ...(r.dismissedLauncherHint === true ? { dismissedLauncherHint: true } : {}),
     ...(r.dismissedAssistantHint === true ? { dismissedAssistantHint: true } : {}),
   };
 });
 
 export const useAppsSettings = () => usePersisted(appsSettingsStore);
-export const updateAppsSettings = (patch: Partial<AppsSettings>) => appsSettingsStore.set((cur) => ({ ...cur, ...patch }));
+export const updateAppsSettings = (patch: Partial<AppsSettings>) =>
+  appsSettingsStore.set((cur) => {
+    const next: AppsSettings = { ...cur, ...patch };
+    if (next.iconSize !== 'small') delete next.iconSize;
+    return next;
+  });
+
+export function appIconSizeOf(s: Pick<AppsSettings, 'iconSize'>): AppIconSize {
+  return s.iconSize === 'small' ? 'small' : 'large';
+}
 
 /** Ordered Android drawer views — the first entry is the start view. */
 export function appsViewOrderOf(s: Pick<AppsSettings, 'defaultView'>): AppsViewMode[] {

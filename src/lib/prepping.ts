@@ -1,6 +1,17 @@
 import { getLanguage, t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
-import { registerShoppingCatalogProvider, type ShoppingCategoryId } from '../modules/shoppingProviders';
+import {
+  acceptsExternalShoppingItems,
+  addNamedToShoppingSink,
+  addToShoppingSink,
+  isItemOnShoppingSink,
+  registerShoppingCatalogProvider,
+  removeFromShoppingSink,
+  resolveShoppingItemId,
+  subscribeShoppingItemChecked,
+  subscribeShoppingItemRestored,
+  type ShoppingCategoryId,
+} from '../modules/shoppingProviders';
 import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
@@ -118,6 +129,15 @@ export interface PrepEmergencyPlan {
   contacts: PrepContact[];
 }
 
+export interface PrepShoppingLink {
+  shoppingItemId: string;
+  qty: number;
+  addedAt: number;
+  /** Set when checked off in Shopping; cleared when applied to stock or dismissed */
+  boughtAt?: number;
+  boughtQty?: number;
+}
+
 export interface PreppingState {
   items: PrepItem[];
   /** Built-in checklist IDs ticked off */
@@ -129,6 +149,8 @@ export interface PreppingState {
   /** Active emergency scenario checked steps: `${scenarioId}:${stepIndex}` */
   scenarioChecked: string[];
   plan: PrepEmergencyPlan;
+  /** Optional local tracking of items sent to Shopping (omitted when empty) */
+  shoppingLinks?: Record<string, PrepShoppingLink>;
 }
 
 export interface PreppingSettings {
@@ -292,6 +314,24 @@ export function sanitizePreppingState(raw: unknown): PreppingState {
   const scenarioChecked = Array.isArray(raw.scenarioChecked)
     ? [...new Set(raw.scenarioChecked.filter((x): x is string => typeof x === 'string' && x.length > 0))]
     : [];
+  const shoppingLinks: Record<string, PrepShoppingLink> = {};
+  if (isRecord(raw.shoppingLinks)) {
+    for (const [prepId, val] of Object.entries(raw.shoppingLinks)) {
+      if (!isRecord(val) || typeof val.shoppingItemId !== 'string' || !val.shoppingItemId) continue;
+      const qty = typeof val.qty === 'number' && Number.isFinite(val.qty) && val.qty >= 1 ? Math.round(val.qty) : 1;
+      const addedAt = typeof val.addedAt === 'number' && Number.isFinite(val.addedAt) ? val.addedAt : Date.now();
+      const boughtAt = typeof val.boughtAt === 'number' && Number.isFinite(val.boughtAt) ? val.boughtAt : undefined;
+      const boughtQty =
+        typeof val.boughtQty === 'number' && Number.isFinite(val.boughtQty) && val.boughtQty >= 1 ? Math.round(val.boughtQty) : undefined;
+      shoppingLinks[prepId] = {
+        shoppingItemId: val.shoppingItemId,
+        qty,
+        addedAt,
+        ...(boughtAt !== undefined ? { boughtAt } : {}),
+        ...(boughtQty !== undefined ? { boughtQty } : {}),
+      };
+    }
+  }
   return {
     items,
     checkedIds,
@@ -299,6 +339,7 @@ export function sanitizePreppingState(raw: unknown): PreppingState {
     checklistAssignees,
     scenarioChecked,
     plan: sanitizePlan(raw.plan),
+    ...(Object.keys(shoppingLinks).length > 0 ? { shoppingLinks } : {}),
   };
 }
 
@@ -717,7 +758,15 @@ export function adjustPrepItemQuantity(id: string, delta: number): void {
 }
 
 export function removePrepItem(id: string): void {
-  preppingStore.set((cur) => ({ ...cur, items: cur.items.filter((x) => x.id !== id) }));
+  preppingStore.set((cur) => {
+    const nextLinks = cur.shoppingLinks ? { ...cur.shoppingLinks } : undefined;
+    if (nextLinks) delete nextLinks[id];
+    return {
+      ...cur,
+      items: cur.items.filter((x) => x.id !== id),
+      shoppingLinks: nextLinks && Object.keys(nextLinks).length > 0 ? nextLinks : undefined,
+    };
+  });
 }
 
 export function toggleBuiltInCheck(checkId: string): boolean {
@@ -870,6 +919,159 @@ const PREP_SHOPPING_CAT: Record<PrepCategory, ShoppingCategoryId> = {
 };
 
 export const prepShoppingItemId = (id: string) => `ext:prepping:${id}`;
+
+/** Suggested whole-unit quantity to buy so an item reaches its target (at least 1). */
+export function suggestedRestockQty(item: Pick<PrepItem, 'quantity' | 'target'>): number {
+  return Math.max(1, Math.min(99, Math.ceil(Math.max(0, item.target - item.quantity)) || 1));
+}
+
+/** Supply items below target or nearing/past expiry, sorted stably by name. */
+export function itemsNeedingRestock(items: readonly PrepItem[], today = new Date(), warnDays = 30, loc = 'de'): PrepItem[] {
+  const list = items.filter((item) => {
+    const exp = expiryStatusOf(item, today, warnDays);
+    return item.quantity < item.target || exp === 'expired' || exp === 'soon';
+  });
+  return sortItemsStable([...list], loc);
+}
+
+/** Resolves the best Shopping item ID for a prepping supply (prefers core/custom catalog match to avoid duplicates). */
+export function resolvePrepShoppingTarget(
+  item: Pick<PrepItem, 'id' | 'name'>,
+  state = preppingStore.get(),
+): {
+  shoppingItemId: string;
+  matchedCatalog: boolean;
+} {
+  const linked = state.shoppingLinks?.[item.id]?.shoppingItemId;
+  if (linked && isItemOnShoppingSink(linked)) return { shoppingItemId: linked, matchedCatalog: !linked.startsWith('ext:prepping:') };
+  const catalogId = resolveShoppingItemId(item.name);
+  if (catalogId) return { shoppingItemId: catalogId, matchedCatalog: true };
+  return { shoppingItemId: linked || prepShoppingItemId(item.id), matchedCatalog: false };
+}
+
+/** Checks live whether a prepping supply item is currently sitting on the Shopping list. */
+export function isPrepItemOnShoppingList(item: Pick<PrepItem, 'id' | 'name'>, state = preppingStore.get()): boolean {
+  const linked = state.shoppingLinks?.[item.id]?.shoppingItemId;
+  if (linked && isItemOnShoppingSink(linked)) return true;
+  const catalogId = resolveShoppingItemId(item.name);
+  if (catalogId && isItemOnShoppingSink(catalogId)) return true;
+  return isItemOnShoppingSink(prepShoppingItemId(item.id));
+}
+
+function setPrepShoppingLink(prepId: string, link: PrepShoppingLink | null): void {
+  preppingStore.set((cur) => {
+    const next = { ...(cur.shoppingLinks ?? {}) };
+    if (link) next[prepId] = link;
+    else delete next[prepId];
+    return { ...cur, shoppingLinks: Object.keys(next).length > 0 ? next : undefined };
+  });
+}
+
+/**
+ * Adds a prepping supply item to Shopping (using core catalog match, local external catalog item, or named family item).
+ * Records the link so checking it off in Shopping can offer to restock the supply in Prepping.
+ */
+export function addPrepItemToShopping(item: PrepItem, qty = suggestedRestockQty(item)): { shoppingItemId: string; qty: number } | null {
+  const safeQty = Math.max(1, Math.min(99, Math.round(qty)));
+  const catalogId = resolveShoppingItemId(item.name);
+  let shoppingItemId: string | null = null;
+  if (catalogId) {
+    if (addToShoppingSink(catalogId, safeQty)) shoppingItemId = catalogId;
+  } else if (acceptsExternalShoppingItems()) {
+    const extId = prepShoppingItemId(item.id);
+    if (addToShoppingSink(extId, safeQty)) shoppingItemId = extId;
+  } else {
+    shoppingItemId = addNamedToShoppingSink(item.name, safeQty, {
+      emoji: PREP_SHOPPING_EMOJI[item.category],
+      cat: PREP_SHOPPING_CAT[item.category],
+    });
+  }
+  if (!shoppingItemId) return null;
+  setPrepShoppingLink(item.id, { shoppingItemId, qty: safeQty, addedAt: Date.now() });
+  return { shoppingItemId, qty: safeQty };
+}
+
+/** Removes a prepping supply item from Shopping and clears its link. */
+export function removePrepItemFromShopping(item: Pick<PrepItem, 'id' | 'name'>, state = preppingStore.get()): boolean {
+  const candidates = new Set<string>();
+  const linked = state.shoppingLinks?.[item.id]?.shoppingItemId;
+  if (linked) candidates.add(linked);
+  const catalogId = resolveShoppingItemId(item.name);
+  if (catalogId) candidates.add(catalogId);
+  candidates.add(prepShoppingItemId(item.id));
+  let removed = false;
+  for (const id of candidates) {
+    if (isItemOnShoppingSink(id) && removeFromShoppingSink(id)) removed = true;
+  }
+  setPrepShoppingLink(item.id, null);
+  return removed;
+}
+
+/** Applies a bought shopping restock directly to the supply quantity and clears the pending banner entry. */
+export function applyBoughtRestock(prepId: string, qty?: number): boolean {
+  const cur = preppingStore.get();
+  const item = cur.items.find((i) => i.id === prepId);
+  const link = cur.shoppingLinks?.[prepId];
+  if (!item || !link) return false;
+  const delta = Math.max(1, Math.round(qty ?? link.boughtQty ?? link.qty));
+  preppingStore.set((state) => {
+    const nextLinks = { ...(state.shoppingLinks ?? {}) };
+    delete nextLinks[prepId];
+    return {
+      ...state,
+      items: state.items.map((x) => (x.id === prepId ? { ...x, quantity: Math.max(0, Math.round((x.quantity + delta) * 10) / 10) } : x)),
+      shoppingLinks: Object.keys(nextLinks).length > 0 ? nextLinks : undefined,
+    };
+  });
+  return true;
+}
+
+/** Dismisses a pending bought restock entry without modifying supply quantity. */
+export function dismissBoughtRestock(prepId: string): void {
+  setPrepShoppingLink(prepId, null);
+}
+
+subscribeShoppingItemChecked((shoppingItemId, qty) => {
+  const cur = preppingStore.get();
+  if (!cur.shoppingLinks) return;
+  const matchingIds = Object.entries(cur.shoppingLinks)
+    .filter(([, link]) => link.shoppingItemId === shoppingItemId)
+    .map(([prepId]) => prepId);
+  if (matchingIds.length === 0) return;
+  const now = Date.now();
+  preppingStore.set((state) => {
+    if (!state.shoppingLinks) return state;
+    const nextLinks = { ...state.shoppingLinks };
+    for (const prepId of matchingIds) {
+      const link = nextLinks[prepId];
+      if (!link) continue;
+      nextLinks[prepId] = { ...link, boughtAt: now, boughtQty: Math.max(1, qty || link.qty) };
+    }
+    return { ...state, shoppingLinks: nextLinks };
+  });
+});
+
+subscribeShoppingItemRestored((shoppingItemId) => {
+  const cur = preppingStore.get();
+  if (!cur.shoppingLinks) return;
+  const matchingIds = Object.entries(cur.shoppingLinks)
+    .filter(([, link]) => link.shoppingItemId === shoppingItemId && link.boughtAt !== undefined)
+    .map(([prepId]) => prepId);
+  if (matchingIds.length === 0) return;
+  preppingStore.set((state) => {
+    if (!state.shoppingLinks) return state;
+    const nextLinks = { ...state.shoppingLinks };
+    for (const prepId of matchingIds) {
+      const link = nextLinks[prepId];
+      if (!link) continue;
+      const { boughtAt: _a, boughtQty: _q, ...rest } = link;
+      void _a;
+      void _q;
+      nextLinks[prepId] = rest;
+    }
+    return { ...state, shoppingLinks: nextLinks };
+  });
+});
 
 export function expandPreppingEvents(state: PreppingState, settings: PreppingSettings, range: DateRange): CalEvent[] {
   if (!settings.features.inventory || !settings.showInCalendar) return [];

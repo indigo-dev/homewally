@@ -197,6 +197,10 @@ public class MainActivity extends BridgeActivity {
         isResumed = false;
         inForeground = false;
         pendingHomeEvent = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setTurnScreenOn(false);
+            setShowWhenLocked(false);
+        }
         super.onStop();
     }
 
@@ -311,7 +315,6 @@ public class MainActivity extends BridgeActivity {
         if (intent == null || !WakeWordService.ACTION_WAKE_SCREEN.equals(intent.getAction())) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setTurnScreenOn(true);
-            setShowWhenLocked(true);
         }
     }
 }

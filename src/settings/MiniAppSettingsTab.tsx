@@ -47,7 +47,16 @@ import {
 } from '../lib/power';
 import { GlyphIcon } from '../components/Icon';
 import { PersonPicker } from '../components/PersonPicker';
-import { appsViewOrderOf, moveAppsViewInOrder, moveAppsViewToIndex, useAppsSettings, type AppsViewMode } from '../apps/categories';
+import {
+  appIconSizeOf,
+  appsViewOrderOf,
+  moveAppsViewInOrder,
+  moveAppsViewToIndex,
+  updateAppsSettings,
+  useAppsSettings,
+  type AppIconSize,
+  type AppsViewMode,
+} from '../apps/categories';
 import { useSoundSettings } from '../lib/sounds';
 import { pickLocalized } from '../modules/manifest';
 import { missingWappPermissions, setBuiltInMiniAppMembers, useMiniApps, type ToggleableBuiltInId } from '../modules/miniAppsStore';
@@ -1411,6 +1420,19 @@ function AppsSettingsPlugin({
           onMoveBy={moveAppsViewInOrder}
           onMoveTo={moveAppsViewToIndex}
         />
+        <div className="set-card">
+          <Row label={t('apps.iconSizeTitle')} hint={t('apps.iconSizeHint')}>
+            <OptionGroup<AppIconSize>
+              label={t('apps.iconSizeTitle')}
+              value={appIconSizeOf(appsSettings)}
+              options={[
+                { value: 'large', label: t('apps.iconSizeLarge') },
+                { value: 'small', label: t('apps.iconSizeSmall') },
+              ]}
+              onChange={(iconSize) => updateAppsSettings({ iconSize })}
+            />
+          </Row>
+        </div>
       </Group>
       <Group title={t('apps.integrationTitle')}>
         <div className="set-card">

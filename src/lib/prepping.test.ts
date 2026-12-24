@@ -325,4 +325,92 @@ describe('prepping store & calculations', () => {
     expect(byStatus[1].items.map((i) => i.id)).toEqual(['6', '1']);
     expect(byStatus[2].items.map((i) => i.id)).toEqual(['4', '3', '5']);
   });
+
+  it('links prepping supplies to shopping, tracks bought check-offs, and restocks stock cleanly', async () => {
+    const p = await load();
+    const { registerShoppingSink } = await import('../modules/shoppingProviders');
+    const list = new Map<string, number>();
+    const checkedCbs = new Set<(id: string, qty: number) => void>();
+    const restoredCbs = new Set<(id: string, qty: number) => void>();
+
+    registerShoppingSink({
+      moduleId: 'shopping',
+      acceptsExternal: () => true,
+      addItem: (id, qty = 1) => {
+        list.set(id, (list.get(id) ?? 0) + qty);
+        return true;
+      },
+      removeItem: (id) => {
+        list.delete(id);
+        return true;
+      },
+      isOnList: (id) => list.has(id),
+      resolveItemId: (name) => (name.toLowerCase().includes('milch') ? 'milk' : null),
+      onItemChecked: (cb) => {
+        checkedCbs.add(cb);
+        return () => checkedCbs.delete(cb);
+      },
+      onItemRestored: (cb) => {
+        restoredCbs.add(cb);
+        return () => restoredCbs.delete(cb);
+      },
+    });
+
+    const milk = {
+      id: 'p-milk',
+      name: 'H-Milch / Pflanzendrink',
+      category: 'food' as const,
+      quantity: 2,
+      target: 8,
+      unit: 'L',
+      location: 'pantry' as const,
+      createdAt: 1,
+    };
+    const radio = {
+      id: 'p-radio',
+      name: 'Notfallradio',
+      category: 'radio' as const,
+      quantity: 0,
+      target: 1,
+      unit: '×',
+      location: 'backpack' as const,
+      createdAt: 2,
+    };
+    p.upsertPrepItem(milk);
+    p.upsertPrepItem(radio);
+
+    expect(p.suggestedRestockQty(milk)).toBe(6);
+    expect(p.itemsNeedingRestock([milk, radio], TODAY, 30, 'de').map((i) => i.id)).toEqual(['p-milk', 'p-radio']);
+
+    const addedMilk = p.addPrepItemToShopping(milk);
+    expect(addedMilk).toEqual({ shoppingItemId: 'milk', qty: 6 });
+    expect(p.isPrepItemOnShoppingList(milk)).toBe(true);
+
+    const addedRadio = p.addPrepItemToShopping(radio);
+    expect(addedRadio).toEqual({ shoppingItemId: 'ext:prepping:p-radio', qty: 1 });
+    expect(p.isPrepItemOnShoppingList(radio)).toBe(true);
+
+    // Simulate checking off milk in Shopping -> pending restock recorded
+    list.delete('milk');
+    checkedCbs.forEach((cb) => cb('milk', 6));
+    expect(p.preppingStore.get().shoppingLinks?.['p-milk']?.boughtQty).toBe(6);
+    expect(p.preppingStore.get().shoppingLinks?.['p-milk']?.boughtAt).toBeTypeOf('number');
+
+    // Undo in Shopping clears bought status
+    list.set('milk', 6);
+    restoredCbs.forEach((cb) => cb('milk', 6));
+    expect(p.preppingStore.get().shoppingLinks?.['p-milk']?.boughtAt).toBeUndefined();
+
+    // Check off again and apply restock to stock -> quantity becomes 2 + 6 = 8
+    list.delete('milk');
+    checkedCbs.forEach((cb) => cb('milk', 6));
+    expect(p.applyBoughtRestock('p-milk')).toBe(true);
+    expect(p.preppingStore.get().items.find((i) => i.id === 'p-milk')?.quantity).toBe(8);
+    expect(p.preppingStore.get().shoppingLinks?.['p-milk']).toBeUndefined();
+
+    // Removing radio from shopping clears link and omits empty shoppingLinks
+    expect(p.removePrepItemFromShopping(radio)).toBe(true);
+    expect(p.isPrepItemOnShoppingList(radio)).toBe(false);
+    expect(p.preppingStore.get().shoppingLinks).toBeUndefined();
+  });
 });

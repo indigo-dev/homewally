@@ -67,7 +67,7 @@ export function PrepItemEditor({
 
   return (
     <Modal onClose={onClose} label={isNew ? t('prepping.newItemTitle') : t('prepping.editItemTitle')}>
-      <div className="modal event-editor prep-editor">
+      <div className="modal event-editor prep-modal-sheet prep-editor">
         <div className="event-editor-head">
           <div className="prep-ed-head">
             <span className="prep-ed-orb" style={{ '--pc': color } as CSSProperties}>

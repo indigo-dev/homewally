@@ -85,7 +85,7 @@ export const AgendaView = memo(function AgendaView({
                 const past = !e.allDay && e.end < minuteNow;
                 return (
                   <button key={e.key} className={`agenda-item ${past ? 'past' : ''}`} onClick={() => onEvent(e)}>
-                    <span className="agenda-time">
+                    <span className={`agenda-time ${e.allDay ? 'all-day' : ''}`}>
                       {e.allDay ? (
                         t('common.allDay')
                       ) : (

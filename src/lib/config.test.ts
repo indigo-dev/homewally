@@ -15,6 +15,17 @@ describe('parseConfig', () => {
     expect(() => parseConfig({ ...base, members: 'x' })).toThrow('Familienmitglieder fehlen.');
   });
 
+  it('defaults calendar day hours to full 24h while keeping user overrides', () => {
+    expect(DEFAULT_SETTINGS.dayStartHour).toBe(0);
+    expect(DEFAULT_SETTINGS.dayEndHour).toBe(24);
+    const fresh = parseConfig(base);
+    expect(fresh.settings.dayStartHour).toBe(0);
+    expect(fresh.settings.dayEndHour).toBe(24);
+    const custom = parseConfig({ ...base, settings: { dayStartHour: 7, dayEndHour: 21 } });
+    expect(custom.settings.dayStartHour).toBe(7);
+    expect(custom.settings.dayEndHour).toBe(21);
+  });
+
   it('fills missing settings with defaults and drops values of the wrong type', () => {
     const cfg = parseConfig({ ...base, settings: { refreshMinutes: '5', dayStartHour: 7, style: 'nope', multiDays: 99 } });
     expect(cfg.settings.refreshMinutes).toBe(DEFAULT_SETTINGS.refreshMinutes);

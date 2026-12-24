@@ -19,7 +19,7 @@ import { AllDayChip } from './AllDayChip';
 import { LocalMark } from '../components/Icon';
 import { t, useLanguage } from '../i18n';
 
-const CHIP_H = 22;
+const CHIP_H = 20;
 const TOTAL_WEEKS = MONTH_VISIBLE_WEEKS + MONTH_BUF_WEEKS * 2;
 
 export const MonthView = memo(function MonthView({
@@ -41,7 +41,7 @@ export const MonthView = memo(function MonthView({
   const dom = useMemo(() => dominantMonth(first, MONTH_VISIBLE_WEEKS), [first]);
   const [gridRef, size] = useSize<HTMLDivElement>();
   const rowH = size.height > 0 ? Math.max(45, size.height / MONTH_VISIBLE_WEEKS) : 96;
-  const maxChips = Math.max(1, Math.floor((rowH - 54) / CHIP_H));
+  const maxChips = Math.max(1, Math.floor((rowH - 48) / CHIP_H));
   const dayPress = useLongPressCreate(onCreateEvent);
 
   useSnapScroll({
@@ -55,7 +55,9 @@ export const MonthView = memo(function MonthView({
     onLiveShift: (deltaWeeks) => onLiveDate?.(deltaWeeks === 0 ? null : addDays(first, deltaWeeks * 7)),
   });
 
-  const byDay = useMemo(() => bucketEventsByDay(events, bufStart, TOTAL_WEEKS * 7), [events, bufStart]);
+  // Omit recurring daily demo school blocks in the month overview (matching real timetables, which only appear in TimeGridView).
+  const monthEvents = useMemo(() => events.filter((e) => !(e.calendarName === 'Demo' && e.key.endsWith('-school'))), [events]);
+  const byDay = useMemo(() => bucketEventsByDay(monthEvents, bufStart, TOTAL_WEEKS * 7), [monthEvents, bufStart]);
 
   return (
     <div className="month">

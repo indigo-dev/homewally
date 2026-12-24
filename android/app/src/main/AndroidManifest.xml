@@ -10,10 +10,11 @@
         android:theme="@style/AppTheme">
 
         <!--
-          HomeWally is a launcher: besides the normal app icon (LAUNCHER) it offers itself as the home
-          screen (HOME). Android asks once which home app to use, or it is chosen under
-          Settings > Apps > Default apps > Home app.
-          singleTask + stateNotNeeded: the home button always returns to this one instance.
+          Main entry point for regular app launches (LAUNCHER), Digital Assistant (ASSIST),
+          recipe share links (SEND), and Health Connect.
+          Keeping CATEGORY_HOME on a separate activity-alias (and omitting stateNotNeeded here)
+          ensures HomeWally appears normally in Android Recents / multitasking when it is not
+          selected as the default Home launcher.
         -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -21,7 +22,6 @@
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
-            android:stateNotNeeded="true"
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
@@ -29,12 +29,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
             <!-- Register HomeWally as an optional Android Digital Assistant (Settings > Default apps > Digital assistant) -->
@@ -60,6 +54,24 @@
             </intent-filter>
 
         </activity>
+
+        <!--
+          Optional Home launcher entry point (Settings > Apps > Default apps > Home app).
+          Decoupled from MainActivity via activity-alias so regular app launches stay in Recents.
+        -->
+        <activity-alias
+            android:name=".HomeLauncherActivity"
+            android:targetActivity=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+        </activity-alias>
 
         <provider
             android:name="androidx.core.content.FileProvider"

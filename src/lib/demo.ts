@@ -21,28 +21,28 @@ type Tpl = { id: Title; h: number; m?: number; dur: number; days: number[]; p?: 
 
 const PROFILES: Tpl[][] = [
   [
-    { id: 'meeting', h: 9, dur: 60, days: [1, 3], location: 'meetingLoc' },
-    { id: 'client', h: 14, dur: 90, days: [2, 4], p: 0.6, location: 'office' },
-    { id: 'run', h: 19, dur: 45, days: [2, 5], p: 0.7 },
-    { id: 'dentist', h: 16, m: 30, dur: 30, days: [4], p: 0.25 },
+    { id: 'run', h: 19, dur: 45, days: [2] },
+    { id: 'meeting', h: 9, dur: 60, days: [1], p: 0.4, location: 'meetingLoc' },
+    { id: 'client', h: 14, dur: 90, days: [4], p: 0.3, location: 'office' },
+    { id: 'dentist', h: 16, m: 30, dur: 30, days: [4], p: 0.15 },
   ],
   [
-    { id: 'yoga', h: 18, m: 30, dur: 75, days: [1, 4], location: 'studio' },
-    { id: 'review', h: 10, dur: 60, days: [2, 3, 5], p: 0.6 },
-    { id: 'parentsEvening', h: 19, m: 30, dur: 90, days: [3], p: 0.3, location: 'primarySchool' },
-    { id: 'lunch', h: 12, m: 30, dur: 60, days: [5], p: 0.5 },
+    { id: 'yoga', h: 18, m: 30, dur: 75, days: [4], location: 'studio' },
+    { id: 'review', h: 10, dur: 60, days: [2], p: 0.35 },
+    { id: 'parentsEvening', h: 19, m: 30, dur: 90, days: [3], p: 0.2, location: 'primarySchool' },
+    { id: 'lunch', h: 12, m: 30, dur: 60, days: [5], p: 0.3 },
   ],
   [
-    { id: 'swimming', h: 16, dur: 60, days: [2, 4], location: 'pool' },
     { id: 'piano', h: 15, dur: 45, days: [1], location: 'musicSchool' },
-    { id: 'birthdayMia', h: 14, m: 30, dur: 150, days: [6], p: 0.35 },
-    { id: 'tutoring', h: 17, dur: 60, days: [3], p: 0.7 },
+    { id: 'swimming', h: 16, dur: 60, days: [4], p: 0.45, location: 'pool' },
+    { id: 'tutoring', h: 17, dur: 60, days: [3], p: 0.35 },
+    { id: 'birthdayMia', h: 14, m: 30, dur: 150, days: [6], p: 0.25 },
   ],
   [
-    { id: 'football', h: 16, m: 30, dur: 90, days: [1, 3], location: 'pitch' },
-    { id: 'match', h: 10, dur: 120, days: [6], p: 0.6, location: 'away' },
-    { id: 'paediatrician', h: 9, m: 30, dur: 45, days: [2], p: 0.15 },
-    { id: 'playdate', h: 15, dur: 120, days: [5], p: 0.5 },
+    { id: 'football', h: 16, m: 30, dur: 90, days: [3], location: 'pitch' },
+    { id: 'match', h: 10, dur: 120, days: [6], p: 0.4, location: 'away' },
+    { id: 'playdate', h: 15, dur: 120, days: [5], p: 0.35 },
+    { id: 'paediatrician', h: 9, m: 30, dur: 45, days: [2], p: 0.12 },
   ],
 ];
 
@@ -89,8 +89,8 @@ export function demoEvents(members: Member[], range: DateRange): CalEvent[] {
         });
       }
     });
-    // family events shared by everyone
-    if (dow === 0) {
+    // family events shared by everyone (bi-weekly Sunday lunch keeps the month view calm)
+    if (dow === 0 && Math.floor(d.getTime() / (7 * 86400000)) % 2 === 0) {
       const start = new Date(d);
       start.setHours(12, 30, 0, 0);
       out.push({
@@ -115,7 +115,7 @@ export function demoEvents(members: Member[], range: DateRange): CalEvent[] {
         memberIds: d.getDate() === 12 ? [allIds[0]] : allIds.slice(0, 2),
       });
     }
-    if (d.getDate() === 3 && demo.length > 2) {
+    if (d.getDate() === 3 && d.getMonth() % 3 === 1 && demo.length > 2) {
       out.push({
         key: `demo-trip-${key}`,
         title: t('demo.titles.classTrip'),

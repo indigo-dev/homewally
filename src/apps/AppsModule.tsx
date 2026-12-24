@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getApps,
   invalidateAppsCache,
-  isDefaultAssistant,
-  isDefaultLauncher,
   launchApp,
   onAppsChanged,
   openAndroidSettings,
@@ -11,21 +9,14 @@ import {
   uninstallApp,
   type InstalledApp,
 } from '../native/launcher';
-import { isVoiceConfigured, useVoiceSettings } from '../voice/settings';
 import { addAppTile } from '../lib/dashboard';
 import { useSessionTab, useTapOrLongPress } from '../lib/hooks';
+import { ModuleHeader } from '../components/Header';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
 import { ViewTabs } from '../components/ViewTabs';
-import {
-  appsViewOrderOf,
-  groupAppsByCategory,
-  updateAppsSettings,
-  useAppsSettings,
-  type AppCategoryId,
-  type AppsViewMode,
-} from './categories';
+import { appIconSizeOf, appsViewOrderOf, groupAppsByCategory, useAppsSettings, type AppCategoryId, type AppsViewMode } from './categories';
 import { DeviceInfoModal } from './DeviceInfoModal';
 import './apps.css';
 import { t, locale } from '../i18n';
@@ -103,61 +94,49 @@ function AppTile({ app, onLaunch, onMenu }: { app: InstalledApp; onLaunch: () =>
 
 /**
  * Module "Android" (only in the Android app): all installed apps (flat or grouped by category),
- * centered search bar, quick Device Info dialog, and direct Android system settings.
+ * on-demand search toggle, direct Device Info dialog & Android system settings in the top header.
  */
-export function AppsModule({ backRef }: { backRef?: React.RefObject<(() => boolean) | null> }) {
-  const [manage, setManage] = useState(false);
-  const [device, setDevice] = useState(false);
+export function AppsModule({ backRef, onSettings }: { backRef?: React.RefObject<(() => boolean) | null>; onSettings: () => void }) {
   const [failure, setFailure] = useState('');
   const appsSettings = useAppsSettings();
+  const compact = appIconSizeOf(appsSettings) === 'small';
   const [apps, setApps] = useState<InstalledApp[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [viewMode, setViewMode] = useSessionTab<AppsViewMode>('apps', appsSettings.defaultView);
-  const voice = useVoiceSettings();
-  const voiceReady = isVoiceConfigured(voice);
-  const [isHome, setIsHome] = useState(true);
-  const [isAssistant, setIsAssistant] = useState(true);
   const [menuApp, setMenuApp] = useState<InstalledApp | null>(null);
   const [showDeviceInfo, setShowDeviceInfo] = useState(false);
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
   useEffect(() => {
     if (!backRef) return;
     backRef.current = () => {
       if (menuApp) setMenuApp(null);
       else if (showDeviceInfo) setShowDeviceInfo(false);
-      else if (device) setDevice(false);
-      else if (manage) setManage(false);
       else if (query) setQuery('');
+      else if (searchOpen) setSearchOpen(false);
       else return false;
       return true;
     };
     return () => {
       backRef.current = null;
     };
-  }, [backRef, menuApp, showDeviceInfo, device, manage, query]);
+  }, [backRef, menuApp, showDeviceInfo, query, searchOpen]);
   useEffect(() => {
     if (!failure) return;
     const timer = window.setTimeout(() => setFailure(''), 4000);
     return () => window.clearTimeout(timer);
   }, [failure]);
-  const settings = (page?: 'home' | 'assistant') => {
-    setDevice(false);
-    openAndroidSettings(page).catch(() => setFailure(t('apps.settingsFailed')));
+  const openSystemSettings = () => {
+    openAndroidSettings().catch(() => setFailure(t('apps.settingsFailed')));
   };
   const activate = (app: InstalledApp) => {
-    if (manage) setMenuApp(app);
-    else launchApp(app).catch(() => setFailure(t('apps.startFailed', { name: app.label })));
+    launchApp(app).catch(() => setFailure(t('apps.startFailed', { name: app.label })));
   };
-
-  const checkSystemRoles = useCallback(() => {
-    isDefaultLauncher()
-      .then(setIsHome)
-      .catch(() => {});
-    isDefaultAssistant()
-      .then(setIsAssistant)
-      .catch(() => {});
-  }, []);
 
   const load = useCallback(() => {
     getApps()
@@ -166,8 +145,7 @@ export function AppsModule({ backRef }: { backRef?: React.RefObject<(() => boole
         setError('');
       })
       .catch(() => setError(t('apps.loadFailed')));
-    checkSystemRoles();
-  }, [checkSystemRoles]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -175,16 +153,10 @@ export function AppsModule({ backRef }: { backRef?: React.RefObject<(() => boole
       invalidateAppsCache();
       load();
     });
-    // back from Android settings (home app or assistant chosen?): re-check system roles
-    const onVis = () => document.visibilityState === 'visible' && checkSystemRoles();
-    document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('focus', checkSystemRoles);
     return () => {
       off();
-      document.removeEventListener('visibilitychange', onVis);
-      window.removeEventListener('focus', checkSystemRoles);
     };
-  }, [load, checkSystemRoles]);
+  }, [load]);
 
   useEffect(() => {
     if (!notice) return;
@@ -212,223 +184,206 @@ export function AppsModule({ backRef }: { backRef?: React.RefObject<(() => boole
     uninstallApp(app.packageName).catch(() => setFailure(t('apps.uninstallFailed', { name: app.label })));
   };
 
-  const showLauncherNotice = !isHome && !appsSettings.dismissedLauncherHint;
-  const showAssistantNotice = voiceReady && !isAssistant && !appsSettings.dismissedAssistantHint;
+  const closeSearch = () => {
+    setQuery('');
+    setSearchOpen(false);
+  };
+
+  const headerActions = (
+    <>
+      <button
+        type="button"
+        className="btn apps-head-btn"
+        onClick={() => setShowDeviceInfo(true)}
+        aria-label={t('apps.device.title')}
+        title={t('apps.device.title')}
+      >
+        <GlyphIcon glyph="📱" name="device" />
+        <span>{t('apps.deviceBtn')}</span>
+      </button>
+      <button
+        type="button"
+        className="btn apps-head-btn apps-head-system"
+        onClick={openSystemSettings}
+        aria-label={t('apps.openSystemSettings')}
+        title={t('apps.openSystemSettings')}
+      >
+        <GlyphIcon glyph="⚙" name="gear" />
+        <span className="apps-head-system-label">{t('apps.systemSettings')}</span>
+      </button>
+    </>
+  );
 
   return (
-    <div className="view apps-view">
-      {device && (
-        <Modal label={t('apps.deviceBtn')} onClose={() => setDevice(false)}>
-          <div className="modal app-menu">
-            <div className="app-menu-head">
-              <h2>{t('apps.deviceBtn')}</h2>
-              <button className="icon-btn" aria-label={t('common.close')} onClick={() => setDevice(false)}>
+    <>
+      <ModuleHeader title={t('titles.apps')} actions={headerActions} onSettings={onSettings} />
+      <div className="view apps-view">
+        <div className="apps-bar">
+          <div className="apps-bar-left">
+            <ViewTabs<AppsViewMode>
+              options={appsViewOrderOf(appsSettings).map((id) => ({
+                id,
+                label: id === 'all' ? t('apps.tabAll') : t('apps.tabCategories'),
+              }))}
+              value={viewMode}
+              ariaLabel={t('apps.viewSectionTitle')}
+              onChange={setViewMode}
+            />
+          </div>
+
+          <div className="apps-bar-right">
+            <button
+              type="button"
+              className={`icon-btn apps-search-toggle ${searchOpen ? 'on' : ''}`}
+              aria-expanded={searchOpen}
+              aria-label={searchOpen ? t('apps.closeSearch') : t('apps.search')}
+              title={searchOpen ? t('apps.closeSearch') : t('apps.search')}
+              onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+            >
+              <GlyphIcon glyph="🔍" name="wappSearch" />
+            </button>
+          </div>
+        </div>
+
+        {searchOpen && (
+          <div className="apps-search-row">
+            <div className="apps-search-box">
+              <span className="apps-search-icon" aria-hidden>
+                <GlyphIcon glyph="🔍" name="wappSearch" />
+              </span>
+              <input
+                ref={searchInputRef}
+                type="search"
+                aria-label={t('apps.search')}
+                value={query}
+                placeholder={t('apps.search')}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') closeSearch();
+                }}
+                enterKeyHint="search"
+              />
+              <button
+                type="button"
+                className="apps-search-clear"
+                onClick={() => {
+                  if (query) {
+                    setQuery('');
+                    searchInputRef.current?.focus();
+                  } else {
+                    setSearchOpen(false);
+                  }
+                }}
+                aria-label={query ? t('common.close') : t('apps.closeSearch')}
+              >
                 ✕
               </button>
             </div>
-            <div className="app-menu-actions">
+          </div>
+        )}
+
+        {failure ? (
+          <OverlayToast tone="danger" onClose={() => setFailure('')}>
+            {failure}
+          </OverlayToast>
+        ) : (
+          notice && <OverlayToast tone="info">{notice}</OverlayToast>
+        )}
+
+        <div className="apps-scroll">
+          {error && (
+            <p className="empty">
+              {error}{' '}
               <button
                 className="btn"
                 onClick={() => {
-                  setDevice(false);
-                  setShowDeviceInfo(true);
+                  invalidateAppsCache();
+                  load();
                 }}
               >
-                {t('apps.device.title')}
+                {t('common.retry')}
               </button>
-              <button className="btn" onClick={() => settings()}>
-                {t('apps.systemSettings')}
-              </button>
+            </p>
+          )}
+          {!error && apps === null && <div className="module-loading" aria-busy="true" />}
+          {!error && apps !== null && shown.length === 0 && <p className="empty">{t('apps.none')}</p>}
+
+          {viewMode === 'all' ? (
+            <div className={`apps-grid ${compact ? 'compact' : ''}`}>
+              {shown.map((app) => (
+                <AppTile
+                  key={`${app.packageName}/${app.activity}`}
+                  app={app}
+                  onLaunch={() => activate(app)}
+                  onMenu={() => setMenuApp(app)}
+                />
+              ))}
             </div>
-            <div className="apps-banners">
-              {showLauncherNotice && (
-                <div className="apps-banner">
-                  <span>{t('apps.notHome')}</span>
-                  <div className="apps-banner-actions">
-                    <button type="button" className="btn primary" onClick={() => settings('home')}>
-                      {t('apps.setHome')}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn apps-banner-close"
-                      aria-label={t('common.close')}
-                      title={t('common.close')}
-                      onClick={() => updateAppsSettings({ dismissedLauncherHint: true })}
-                    >
-                      ✕
-                    </button>
+          ) : (
+            <div className="apps-cat-list">
+              {grouped.map(({ meta, apps: catApps }) => (
+                <section key={meta.id} className="apps-cat-section">
+                  <header className="apps-cat-head">
+                    <span className="apps-cat-icon" aria-hidden>
+                      <CategoryIcon id={meta.id} />
+                    </span>
+                    <h3>{t(`apps.categories.${meta.id}`)}</h3>
+                    <span className="apps-cat-count">{catApps.length}</span>
+                  </header>
+                  <div className={`apps-grid ${compact ? 'compact' : ''}`}>
+                    {catApps.map((app) => (
+                      <AppTile
+                        key={`${app.packageName}/${app.activity}`}
+                        app={app}
+                        onLaunch={() => activate(app)}
+                        onMenu={() => setMenuApp(app)}
+                      />
+                    ))}
                   </div>
-                </div>
-              )}
-              {showAssistantNotice && (
-                <div className="apps-banner">
-                  <span>{t('apps.notAssistant')}</span>
-                  <div className="apps-banner-actions">
-                    <button type="button" className="btn primary" onClick={() => settings('assistant')}>
-                      {t('apps.setAssistant')}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn apps-banner-close"
-                      aria-label={t('common.close')}
-                      title={t('common.close')}
-                      onClick={() => updateAppsSettings({ dismissedAssistantHint: true })}
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-              )}
+                </section>
+              ))}
             </div>
-          </div>
-        </Modal>
-      )}
-      <div className="apps-bar">
-        <div className="apps-bar-left">
-          <ViewTabs<AppsViewMode>
-            options={appsViewOrderOf(appsSettings).map((id) => ({
-              id,
-              label: id === 'all' ? t('apps.tabAll') : t('apps.tabCategories'),
-            }))}
-            value={viewMode}
-            ariaLabel={t('apps.viewSectionTitle')}
-            onChange={setViewMode}
-          />
+          )}
         </div>
 
-        <div className="apps-bar-center">
-          <div className="apps-search-box">
-            <span className="apps-search-icon" aria-hidden>
-              🔍
-            </span>
-            <input
-              type="search"
-              aria-label={t('apps.search')}
-              value={query}
-              placeholder={t('apps.search')}
-              onChange={(e) => setQuery(e.target.value)}
-              enterKeyHint="search"
-            />
-            {query && (
-              <button type="button" className="apps-search-clear" onClick={() => setQuery('')} aria-label={t('common.close')}>
-                ✕
-              </button>
-            )}
-          </div>
-        </div>
+        {showDeviceInfo && <DeviceInfoModal appCount={apps?.length ?? 0} onClose={() => setShowDeviceInfo(false)} />}
 
-        <div className="apps-bar-right">
-          <button
-            type="button"
-            className={`btn apps-settings-btn ${manage ? 'primary' : ''}`}
-            aria-pressed={manage}
-            onClick={() => setManage(!manage)}
-          >
-            {manage ? t('common.done') : t('apps.manage')}
-          </button>
-          <button type="button" className="btn apps-settings-btn" onClick={() => setDevice(true)}>
-            <GlyphIcon glyph="⚙" name="gear" />
-            <span>{t('apps.deviceBtn')}</span>
-          </button>
-        </div>
-      </div>
-
-      {failure ? (
-        <OverlayToast tone="danger" onClose={() => setFailure('')}>
-          {failure}
-        </OverlayToast>
-      ) : (
-        notice && <OverlayToast tone="info">{notice}</OverlayToast>
-      )}
-
-      <div className="apps-scroll">
-        {error && (
-          <p className="empty">
-            {error}{' '}
-            <button
-              className="btn"
-              onClick={() => {
-                invalidateAppsCache();
-                load();
-              }}
-            >
-              {t('common.retry')}
-            </button>
-          </p>
-        )}
-        {!error && apps === null && <div className="module-loading" aria-busy="true" />}
-        {!error && apps !== null && shown.length === 0 && <p className="empty">{t('apps.none')}</p>}
-
-        {viewMode === 'all' ? (
-          <div className="apps-grid">
-            {shown.map((app) => (
-              <AppTile key={`${app.packageName}/${app.activity}`} app={app} onLaunch={() => activate(app)} onMenu={() => setMenuApp(app)} />
-            ))}
-          </div>
-        ) : (
-          <div className="apps-cat-list">
-            {grouped.map(({ meta, apps: catApps }) => (
-              <section key={meta.id} className="apps-cat-section">
-                <header className="apps-cat-head">
-                  <span className="apps-cat-icon" aria-hidden>
-                    <CategoryIcon id={meta.id} />
+        {menuApp && (
+          <Modal onClose={() => setMenuApp(null)} label={menuApp.label}>
+            <div className="modal app-menu">
+              <div className="app-menu-head">
+                {menuApp.icon ? (
+                  <img className="app-menu-icon" src={menuApp.icon} alt="" draggable={false} />
+                ) : (
+                  <span className="app-menu-icon app-icon-letter" aria-hidden>
+                    {menuApp.label.slice(0, 1)}
                   </span>
-                  <h3>{t(`apps.categories.${meta.id}`)}</h3>
-                  <span className="apps-cat-count">{catApps.length}</span>
-                </header>
-                <div className="apps-grid">
-                  {catApps.map((app) => (
-                    <AppTile
-                      key={`${app.packageName}/${app.activity}`}
-                      app={app}
-                      onLaunch={() => activate(app)}
-                      onMenu={() => setMenuApp(app)}
-                    />
-                  ))}
+                )}
+                <div className="app-menu-meta">
+                  <h2>{menuApp.label}</h2>
+                  <span className="app-menu-pkg">{menuApp.packageName}</span>
                 </div>
-              </section>
-            ))}
-          </div>
+                <button className="icon-btn" onClick={() => setMenuApp(null)} aria-label={t('common.close')}>
+                  ✕
+                </button>
+              </div>
+              <div className="app-menu-actions">
+                <button className="btn" onClick={() => addToDashboard(menuApp)}>
+                  {t('apps.addToDashboard')}
+                </button>
+                <button className="btn" onClick={() => showInfo(menuApp)}>
+                  {t('apps.appInfo')}
+                </button>
+                {!menuApp.system && (
+                  <button className="btn danger" onClick={() => uninstall(menuApp)}>
+                    {t('apps.uninstall')}
+                  </button>
+                )}
+              </div>
+            </div>
+          </Modal>
         )}
       </div>
-
-      {showDeviceInfo && <DeviceInfoModal appCount={apps?.length ?? 0} onClose={() => setShowDeviceInfo(false)} />}
-
-      {menuApp && (
-        <Modal onClose={() => setMenuApp(null)} label={menuApp.label}>
-          <div className="modal app-menu">
-            <div className="app-menu-head">
-              {menuApp.icon ? (
-                <img className="app-menu-icon" src={menuApp.icon} alt="" draggable={false} />
-              ) : (
-                <span className="app-menu-icon app-icon-letter" aria-hidden>
-                  {menuApp.label.slice(0, 1)}
-                </span>
-              )}
-              <div className="app-menu-meta">
-                <h2>{menuApp.label}</h2>
-                <span className="app-menu-pkg">{menuApp.packageName}</span>
-              </div>
-              <button className="icon-btn" onClick={() => setMenuApp(null)} aria-label={t('common.close')}>
-                ✕
-              </button>
-            </div>
-            <div className="app-menu-actions">
-              <button className="btn" onClick={() => addToDashboard(menuApp)}>
-                {t('apps.addToDashboard')}
-              </button>
-              <button className="btn" onClick={() => showInfo(menuApp)}>
-                {t('apps.appInfo')}
-              </button>
-              {!menuApp.system && (
-                <button className="btn danger" onClick={() => uninstall(menuApp)}>
-                  {t('apps.uninstall')}
-                </button>
-              )}
-            </div>
-          </div>
-        </Modal>
-      )}
-    </div>
+    </>
   );
 }

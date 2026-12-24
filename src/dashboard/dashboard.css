@@ -1495,6 +1495,13 @@
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
+  .dw-event-time.all-day {
+    white-space: nowrap;
+    overflow: hidden;
+    padding-right: 4px;
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
+  }
   .dw-event.running .dw-event-time {
     color: var(--accent);
   }
@@ -3771,11 +3778,11 @@
     gap: 6px;
     flex: 1;
     min-height: 0;
-    padding: 2px 14px 12px;
+    padding: 4px 16px 14px;
     overflow-y: auto;
   }
   .w-dep-s {
-    padding: 2px 7px 6px;
+    padding: 4px 16px 12px;
     justify-content: safe center;
   }
   .w-dep-row {
@@ -3785,7 +3792,7 @@
     text-align: start;
     min-height: 44px;
     gap: 5px;
-    padding: 10px;
+    padding: 10px 14px;
     color: var(--text);
     overflow-wrap: anywhere;
     font-size: 0.88rem;
@@ -3797,19 +3804,20 @@
     color: var(--danger);
   }
   @container (max-width: 210px) {
+    .w-dep-s,
     .w-dep-list {
-      padding: 2px 7px 6px;
+      padding: 4px 12px 10px;
     }
     .w-dep-row {
       text-align: center;
       font-size: 0.8rem;
       gap: 4px;
-      padding: 6px;
+      padding: 8px 12px;
     }
   }
   @container (max-height: 355px) and (min-height: 245px) {
     .w-dep-row {
-      padding: 6px;
+      padding: 8px 14px;
       font-size: 0.82rem;
       line-height: 1.18;
       gap: 3px;
@@ -3817,20 +3825,21 @@
     .w-dep-cd {
       font-size: 1.1rem;
     }
+    .w-dep-s,
     .w-dep-list {
-      padding: 2px 8px 4px;
+      padding: 4px 16px 10px;
     }
   }
   @container (max-height: 180px) {
     .w-dep-row {
-      padding: 3px 5px;
+      padding: 6px 12px;
       font-size: 0.78rem;
       line-height: 1.15;
-      gap: 1px;
+      gap: 2px;
     }
     .w-dep-s,
     .w-dep-list {
-      padding: 1px 5px 3px;
+      padding: 2px 14px 8px;
     }
     .w-dep-detail {
       display: none;

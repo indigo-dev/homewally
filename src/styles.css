@@ -687,8 +687,12 @@
   }
   .tg-allday .tg-gutter {
     font-size: 0.7rem;
-    padding: 6px 4px;
-    text-align: right;
+    padding: 6px 6px 6px 4px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 10px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 10px), transparent 100%);
   }
   .tg-dayhead {
     min-height: 44px;
@@ -1262,6 +1266,13 @@
     font-variant-numeric: tabular-nums;
     font-size: 0.95rem;
   }
+  .agenda-time.all-day {
+    white-space: nowrap;
+    overflow: hidden;
+    padding-right: 6px;
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 12px), transparent 100%);
+  }
   .agenda-time small {
     color: var(--muted);
     font-weight: 500;
@@ -1456,6 +1467,7 @@
     background: var(--tint-base, var(--sheet, var(--surface)));
     border-radius: 20px;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+    max-width: 100%;
     max-height: 100%;
     overflow: auto;
     contain: layout style;
@@ -1562,8 +1574,12 @@
     justify-content: space-between;
     gap: 12px;
   }
+  .event-editor-head > .icon-btn {
+    flex: none;
+  }
   .event-editor-head h2 {
     margin: 0;
+    min-width: 0;
     font-size: 1.3rem;
   }
   .event-editor-body {
@@ -6129,6 +6145,28 @@
     font-size: 1.12rem;
     font-weight: 800;
   }
+  .wapps-sheet-head-actions {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 8px;
+  }
+  .wapps-sheet-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 14px;
+    font-size: 0.86rem;
+    white-space: nowrap;
+  }
+  .wapps-sheet-add .ui-icon {
+    width: 17px;
+    height: 17px;
+  }
+  .wapps-sheet-hint {
+    margin: -2px 0 0;
+  }
   .wapps-sheet-backdrop.closing {
     opacity: 0;
     transition: opacity 0.17s ease-in;
@@ -6154,6 +6192,9 @@
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
+  .wapps-sheet-grid.sorting {
+    touch-action: none;
+  }
   .wapps-sheet-tile {
     min-height: 76px;
     padding: 10px 6px;
@@ -6168,10 +6209,20 @@
     color: var(--text);
     font-size: 0.78rem;
     font-weight: 650;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .wapps-sheet-tile.active {
     background: color-mix(in srgb, var(--accent) 14%, var(--surface));
     border-color: var(--accent);
+  }
+  .wapps-sheet-tile.lifted {
+    position: relative;
+    z-index: 4;
+    border-color: var(--accent);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+    background: var(--sheet, var(--surface));
   }
   .wapps-sheet-icon-box {
     width: 34px;

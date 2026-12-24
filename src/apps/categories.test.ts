@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appIconSizeOf,
   appsSettingsStore,
   appsViewOrderOf,
   categorizeApp,
@@ -54,5 +55,19 @@ describe('Android app categorization', () => {
     moveAppsViewToIndex('all', 0);
     expect(appsSettingsStore.get().defaultView).toBe('all');
     expect(appsViewOrderOf(appsSettingsStore.get())).toEqual(['all', 'categories']);
+  });
+
+  it('persists compact iconSize preference and omits default large value', () => {
+    appsSettingsStore.restore({});
+    expect(appIconSizeOf(appsSettingsStore.get())).toBe('large');
+    expect(appsSettingsStore.get().iconSize).toBeUndefined();
+    updateAppsSettings({ iconSize: 'small' });
+    expect(appIconSizeOf(appsSettingsStore.get())).toBe('small');
+    expect(appsSettingsStore.get().iconSize).toBe('small');
+    updateAppsSettings({ iconSize: 'large' });
+    expect(appIconSizeOf(appsSettingsStore.get())).toBe('large');
+    expect(appsSettingsStore.get().iconSize).toBeUndefined();
+    appsSettingsStore.restore({ iconSize: 'invalid' });
+    expect(appIconSizeOf(appsSettingsStore.get())).toBe('large');
   });
 });

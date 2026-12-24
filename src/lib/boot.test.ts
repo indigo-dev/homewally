@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BOOT_FADE_MS, BOOT_MIN_MS, computeBootDelayMs, startBootDismiss, type BootElement } from './boot';
+import { BOOT_FADE_MS, BOOT_MIN_MS, computeBootDelayMs, readBootElapsedMs, startBootDismiss, type BootElement } from './boot';
 
 function fakeBootElement(): {
   el: BootElement;
@@ -108,6 +108,12 @@ describe('boot screen lifecycle', () => {
     expect(reduced.removed).toBe(true);
     stopReduced();
     vi.useRealTimers();
+  });
+
+  it('measures visible boot elapsed time since first-contentful-paint', () => {
+    expect(readBootElapsedMs(1900, [])).toBe(0);
+    expect(readBootElapsedMs(1900, [{ name: 'first-contentful-paint', startTime: 1650 }])).toBe(250);
+    expect(readBootElapsedMs(1200, [{ name: 'first-contentful-paint', startTime: 1400 }])).toBe(0);
   });
 
   it('does not stall startup if fonts.ready never resolves', () => {

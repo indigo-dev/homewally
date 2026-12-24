@@ -754,10 +754,7 @@ export function App() {
             )}
             {module === 'flatshare' && <FlatshareModule onSettings={() => openSettings(settingsTabForModule('flatshare', miniApps))} />}
             {module === 'apps' && capabilities.appLauncher && (
-              <>
-                <ModuleHeader title={t('titles.apps')} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
-                <AppsModule backRef={appsBack} />
-              </>
+              <AppsModule backRef={appsBack} onSettings={() => openSettings(settingsTabForModule('apps', miniApps))} />
             )}
             {module === 'games' && (
               <GamesModule

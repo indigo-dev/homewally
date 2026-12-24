@@ -30,7 +30,8 @@ import './school-marks.css';
 interface Props {
   kid: Member;
   subjects: Subject[];
-  onManage: () => void;
+  onAddSubject: () => void;
+  onEditSubject: (subject: Subject) => void;
   gradesEnabled: boolean;
   teachersEnabled: boolean;
 }
@@ -74,7 +75,7 @@ export function SchoolGradesPanel(props: Props) {
   return <ChildSubjects key={`${props.kid.id}:${props.gradesEnabled}`} {...props} />;
 }
 
-function ChildSubjects({ kid, subjects, onManage, gradesEnabled, teachersEnabled }: Props) {
+function ChildSubjects({ kid, subjects, onAddSubject, onEditSubject, gradesEnabled, teachersEnabled }: Props) {
   const { teachers, grades, reportCards, removeGrade, removeReportCard } = useSchoolExtras();
   const { school, paint } = useStore();
   const catalog = useMemo(() => subjectMap(school, paint), [school, paint]);
@@ -141,8 +142,8 @@ function ChildSubjects({ kid, subjects, onManage, gradesEnabled, teachersEnabled
             </div>
           )}
         </div>
-        <button type="button" className="btn" onClick={onManage}>
-          {t('schoolMarks.manage')}
+        <button type="button" className="btn primary" onClick={onAddSubject}>
+          {t('schoolMarks.addSubject')}
         </button>
       </header>
       {!subjects.length && <p className="muted">{t('schoolMarks.empty')}</p>}
@@ -155,13 +156,18 @@ function ChildSubjects({ kid, subjects, onManage, gradesEnabled, teachersEnabled
         const final = report?.grades[subject.id];
         return (
           <article key={subject.id} className="sm-row">
-            <div className="sm-subject">
+            <button
+              type="button"
+              className="sm-subject sm-subject-btn"
+              onClick={() => onEditSubject(subject)}
+              aria-label={`${subject.name} · ${t('common.edit')}`}
+            >
               <span aria-hidden>{subject.short}</span>
               <div>
                 <strong>{subject.name}</strong>
-                {(details || teachersEnabled) && <div className="muted small">{details || t('schoolMarks.unassigned')}</div>}
+                {details && <div className="muted small">{details}</div>}
               </div>
-            </div>
+            </button>
             {gradesEnabled && (
               <>
                 {item?.currentAvg != null ? (

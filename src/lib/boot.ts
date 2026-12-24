@@ -1,6 +1,23 @@
-export const BOOT_MIN_MS = 1000;
+export const BOOT_MIN_MS = 2400;
 export const BOOT_FONT_CAP_MS = 850;
 export const BOOT_FADE_MS = 200;
+
+/**
+ * Visible time (ms) the boot screen has actually been on screen.
+ * Measures from `first-contentful-paint` so Android WebView cold-start overhead before frame 1
+ * does not swallow the boot screen's display duration.
+ */
+export function readBootElapsedMs(
+  now = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0,
+  paints?: readonly { name: string; startTime: number }[],
+): number {
+  const entries =
+    paints ??
+    (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function' ? performance.getEntriesByType('paint') : []);
+  const fcp = entries.find((e) => e.name === 'first-contentful-paint');
+  if (!fcp || !Number.isFinite(fcp.startTime) || !Number.isFinite(now)) return 0;
+  return Math.max(0, now - fcp.startTime);
+}
 
 export function removeBootScreen() {
   const boot = document.getElementById('hw-boot');
@@ -102,7 +119,7 @@ export function startBootDismiss(opts: BootDismissOptions = {}): () => void {
   };
   el.addEventListener('click', onSkip, { once: true });
 
-  const elapsed = opts.elapsedMs ?? (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0);
+  const elapsed = opts.elapsedMs ?? readBootElapsedMs();
   const minDelay = reduced ? 0 : computeBootDelayMs(elapsed, opts.minMs);
 
   let minDone = minDelay === 0;

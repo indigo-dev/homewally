@@ -177,12 +177,17 @@ export function ModuleNav({
   const isPhone = useIsPhone();
   const [dragging, setDragging] = useState<ModuleId | null>(null);
   const [wappsSheetOpen, setWappsSheetOpen] = useState(false);
+  const [sheetDragging, setSheetDragging] = useState<ModuleId | null>(null);
   const drag = useRef<Drag | null>(null);
+  const sheetDrag = useRef<Drag | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const sheetGridRef = useRef<HTMLDivElement>(null);
   const wappsBtnRef = useRef<HTMLButtonElement>(null);
   const btns = useRef(new Map<ModuleId, HTMLButtonElement>());
+  const sheetBtns = useRef(new Map<ModuleId, HTMLButtonElement>());
   const swallowClick = useRef(false);
+  const sheetSwallowClick = useRef(false);
 
   /** moves the dragged button under the pointer (relative to its slot in the current order) */
   const place = () => {
@@ -193,7 +198,18 @@ export function ModuleNav({
     const r = el.getBoundingClientRect();
     el.style.transform = `translate(${d.x - d.grabX - r.left}px, ${d.y - d.grabY - r.top}px) scale(1.08)`;
   };
-  useLayoutEffect(place, [order]);
+  const placeSheet = () => {
+    const d = sheetDrag.current;
+    const el = d && sheetBtns.current.get(d.id);
+    if (!d || !el) return;
+    el.style.transform = '';
+    const r = el.getBoundingClientRect();
+    el.style.transform = `translate(${d.x - d.grabX - r.left}px, ${d.y - d.grabY - r.top}px) scale(1.06)`;
+  };
+  useLayoutEffect(() => {
+    place();
+    placeSheet();
+  }, [order]);
 
   const vertical = () => (navRef.current ? getComputedStyle(navRef.current).flexDirection === 'column' : !isPhone);
 
@@ -233,6 +249,43 @@ export function ModuleNav({
     nav.addEventListener('touchmove', block, { passive: false });
     return () => nav.removeEventListener('touchmove', block);
   }, [dragging]);
+
+  useEffect(() => {
+    if (!sheetDragging) return;
+    const grid = sheetGridRef.current;
+    if (!grid) return;
+    const block = (e: TouchEvent) => {
+      if (sheetDrag.current?.active) e.preventDefault();
+    };
+    grid.addEventListener('touchmove', block, { passive: false });
+    return () => grid.removeEventListener('touchmove', block);
+  }, [sheetDragging]);
+
+  const startSheetDrag = (d: Drag) => {
+    d.active = true;
+    sheetSwallowClick.current = true;
+    const el = sheetBtns.current.get(d.id);
+    try {
+      el?.setPointerCapture(d.pointerId);
+    } catch {
+      // ignore if pointer already ended
+    }
+    haptic('tap');
+    navigator.vibrate?.(12);
+    setSheetDragging(d.id);
+    placeSheet();
+  };
+
+  const finishSheetDrag = () => {
+    const d = sheetDrag.current;
+    if (d?.timer) window.clearTimeout(d.timer);
+    if (d) {
+      const el = sheetBtns.current.get(d.id);
+      if (el) el.style.transform = '';
+    }
+    sheetDrag.current = null;
+    setSheetDragging(null);
+  };
 
   // Returning from the tablet rail starts with a closed sheet.
   if (!isPhone && wappsSheetOpen) setWappsSheetOpen(false);
@@ -388,9 +441,66 @@ export function ModuleNav({
   if (isPhone) {
     const isWappActive = !isPinned(active);
     const wappsHighlighted = wappsSheetOpen || isWappActive;
+    const visibleSortableIds = sortableItems.map((m) => m.id);
     const closeSheet = (restoreFocus = true) => {
+      finishSheetDrag();
       setWappsSheetOpen(false);
       if (restoreFocus) wappsBtnRef.current?.focus();
+    };
+
+    const onSheetTilePointerDown = (id: ModuleId) => (e: RPointerEvent<HTMLButtonElement>) => {
+      onPreload?.(id);
+      if (sortableItems.length < 2 || e.button !== 0) return;
+      sheetSwallowClick.current = false;
+      const r = e.currentTarget.getBoundingClientRect();
+      const d: Drag = {
+        id,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        grabX: e.clientX - r.left,
+        grabY: e.clientY - r.top,
+        x: e.clientX,
+        y: e.clientY,
+        active: false,
+      };
+      if (e.pointerType !== 'mouse') {
+        d.timer = window.setTimeout(() => sheetDrag.current === d && startSheetDrag(d), HOLD_MS);
+      } else {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      sheetDrag.current = d;
+    };
+
+    const onSheetTilePointerMove = (e: RPointerEvent<HTMLButtonElement>) => {
+      const d = sheetDrag.current;
+      if (!d || e.pointerId !== d.pointerId) return;
+      d.x = e.clientX;
+      d.y = e.clientY;
+      if (!d.active) {
+        const dist = Math.hypot(d.x - d.startX, d.y - d.startY);
+        if (e.pointerType === 'mouse' ? dist > 6 : false) startSheetDrag(d);
+        else if (dist > 10) finishSheetDrag();
+        return;
+      }
+      placeSheet();
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      visibleSortableIds.forEach((id, i) => {
+        const el = sheetBtns.current.get(id);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const dist = Math.hypot(d.x - cx, d.y - cy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      });
+      if (bestIdx >= 0 && visibleSortableIds[bestIdx] !== d.id) {
+        moveModuleToIndex(d.id, bestIdx, visibleSortableIds);
+      }
     };
 
     const sheet =
@@ -414,8 +524,25 @@ export function ModuleNav({
                   <span className="wapps-sheet-handle" aria-hidden />
                   <div className="wapps-sheet-title-row">
                     <h2>{t('nav.wapps')}</h2>
-                    <SheetCloseButton ref={closeRef} onClose={closeSheet} />
+                    <div className="wapps-sheet-head-actions">
+                      <SheetCloseButton ref={closeRef} onClose={closeSheet} />
+                      {onOpenStore && sortableItems.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn primary wapps-sheet-add"
+                          onClick={() => {
+                            haptic('tap');
+                            closeSheet(false);
+                            onOpenStore();
+                          }}
+                        >
+                          <GlyphIcon glyph="+" name="wappPlus" />
+                          <span>{t('nav.addWapp')}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
+                  {sortableItems.length > 1 && <p className="wapps-sheet-hint muted small">{t('nav.sortHint')}</p>}
                 </div>
                 {sortableItems.length === 0 ? (
                   <div className="wapps-sheet-empty">
@@ -434,18 +561,32 @@ export function ModuleNav({
                     )}
                   </div>
                 ) : (
-                  <div className="wapps-sheet-grid">
+                  <div ref={sheetGridRef} className={`wapps-sheet-grid ${sheetDragging ? 'sorting' : ''}`}>
                     {sortableItems.map((m) => {
                       const current = active === m.id;
+                      const lifted = sheetDragging === m.id;
                       return (
                         <button
                           key={m.id}
+                          ref={(el) => {
+                            if (el) sheetBtns.current.set(m.id, el);
+                            else sheetBtns.current.delete(m.id);
+                          }}
                           type="button"
-                          className={`wapps-sheet-tile ${current ? 'active' : ''}`}
+                          className={`wapps-sheet-tile ${current ? 'active' : ''} ${lifted ? 'lifted' : ''}`}
                           data-module={m.id}
                           aria-current={current ? 'page' : undefined}
-                          onPointerDown={() => onPreload?.(m.id)}
+                          title={sortableItems.length > 1 ? t('nav.sortHint') : m.label}
+                          onPointerDown={onSheetTilePointerDown(m.id)}
+                          onPointerMove={onSheetTilePointerMove}
+                          onPointerUp={finishSheetDrag}
+                          onPointerCancel={finishSheetDrag}
+                          onContextMenu={(e) => e.preventDefault()}
                           onClick={() => {
+                            if (sheetSwallowClick.current) {
+                              sheetSwallowClick.current = false;
+                              return;
+                            }
                             haptic('tap');
                             setWappsSheetOpen(false);
                             onSelect(m.id);
@@ -521,22 +662,6 @@ export function ModuleNav({
             >
               <GlyphIcon glyph="🤖" name="launcherGrid" />
               <span className="phone-nav-label">{appsItem.label}</span>
-            </button>
-          )}
-
-          {onOpenStore && (
-            <button
-              type="button"
-              className="phone-nav-btn phone-nav-add"
-              aria-label={t('nav.addWapp')}
-              onClick={() => {
-                haptic('tap');
-                setWappsSheetOpen(false);
-                onOpenStore();
-              }}
-            >
-              <GlyphIcon glyph="+" name="wappPlus" />
-              <span className="phone-nav-label">{t('nav.addWapp')}</span>
             </button>
           )}
 

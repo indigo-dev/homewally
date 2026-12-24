@@ -52,15 +52,27 @@ export interface ShoppingSink {
   acceptsExternal?: () => boolean;
   subscribe?: (fn: () => void) => () => void;
   addItem: (itemId: string, qty?: number) => boolean | void;
+  /** Adds a named item directly (creates a family-synced `f-` item or local custom item when no catalog ID matches). Returns the added shopping item ID. */
+  addNamedItem?: (name: string, qty?: number, meta?: { emoji?: string; cat?: ShoppingCategoryId }) => string | null;
   removeItem?: (itemId: string) => boolean | void;
   isOnList: (itemId: string) => boolean;
   /** Resolves a grocery name to an existing core/custom Shopping catalog item ID (prevents duplicates & keeps exact icons). */
   resolveItemId?: (name: string) => string | null;
+  /** Fires whenever an item is checked off as bought in Shopping. */
+  onItemChecked?: (listener: (itemId: string, qty: number) => void) => () => void;
+  /** Fires whenever a previously checked-off item is restored (Undo) back onto the list. */
+  onItemRestored?: (listener: (itemId: string, qty: number) => void) => () => void;
 }
 
 const catalogProviders = new Map<BuiltInModuleId, ShoppingCatalogProvider>();
 const listeners = new Set<() => void>();
+const checkedListeners = new Set<(itemId: string, qty: number) => void>();
+const restoredListeners = new Set<(itemId: string, qty: number) => void>();
 let activeSink: ShoppingSink | null = null;
+let offActiveChecked: (() => void) | undefined;
+let offActiveRestored: (() => void) | undefined;
+let sinkVersion = 0;
+let offActiveSinkSub: (() => void) | undefined;
 
 export function registerShoppingCatalogProvider(provider: ShoppingCatalogProvider): void {
   catalogProviders.set(provider.moduleId, provider);
@@ -68,7 +80,21 @@ export function registerShoppingCatalogProvider(provider: ShoppingCatalogProvide
 }
 
 export function registerShoppingSink(sink: ShoppingSink): void {
+  offActiveChecked?.();
+  offActiveRestored?.();
+  offActiveSinkSub?.();
   activeSink = sink;
+  sinkVersion += 1;
+  offActiveSinkSub = sink.subscribe?.(() => {
+    sinkVersion += 1;
+    listeners.forEach((fn) => fn());
+  });
+  offActiveChecked = sink.onItemChecked?.((itemId, qty) => {
+    checkedListeners.forEach((fn) => fn(itemId, qty));
+  });
+  offActiveRestored = sink.onItemRestored?.((itemId, qty) => {
+    restoredListeners.forEach((fn) => fn(itemId, qty));
+  });
   listeners.forEach((fn) => fn());
 }
 
@@ -86,6 +112,37 @@ export function shoppingSinkSaved() {
 export function addToShoppingSink(itemId: string, qty = 1): boolean {
   if (!activeSink || !isShoppingSinkAvailable() || !itemId || !Number.isSafeInteger(qty) || qty < 1) return false;
   return activeSink.addItem(itemId, qty) !== false;
+}
+
+export function addNamedToShoppingSink(name: string, qty = 1, meta?: { emoji?: string; cat?: ShoppingCategoryId }): string | null {
+  if (!activeSink?.addNamedItem || !isShoppingSinkAvailable() || !name.trim() || !Number.isSafeInteger(qty) || qty < 1) return null;
+  return activeSink.addNamedItem(name.trim(), qty, meta);
+}
+
+export function acceptsExternalShoppingItems(): boolean {
+  return activeSink !== null && activeSink.acceptsExternal?.() !== false;
+}
+
+export function subscribeShoppingItemChecked(listener: (itemId: string, qty: number) => void): () => void {
+  checkedListeners.add(listener);
+  return () => {
+    checkedListeners.delete(listener);
+  };
+}
+
+export function subscribeShoppingItemRestored(listener: (itemId: string, qty: number) => void): () => void {
+  restoredListeners.add(listener);
+  return () => {
+    restoredListeners.delete(listener);
+  };
+}
+
+export function useShoppingSinkVersion(): number {
+  return useSyncExternalStore(
+    subscribeSink,
+    () => sinkVersion,
+    () => sinkVersion,
+  );
 }
 
 export function removeFromShoppingSink(itemId: string): boolean {

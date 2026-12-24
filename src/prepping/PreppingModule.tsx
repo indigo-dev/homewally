@@ -21,9 +21,16 @@ import {
   PREP_STATUS_BUCKETS,
   PREP_TYPE_GROUP_ICON,
   PREP_TYPE_GROUP_IDS,
+  addPrepItemToShopping,
   addStarterSupplyKit,
+  applyBoughtRestock,
   computeReadiness,
+  dismissBoughtRestock,
   expiringItems,
+  isPrepItemOnShoppingList,
+  itemsNeedingRestock,
+  removePrepItemFromShopping,
+  suggestedRestockQty,
   waterNeedsReview,
   daysUntilExpiry,
   defaultPreppingFeature,
@@ -34,7 +41,6 @@ import {
   groupPrepItemsByTypeGroup,
   newPrepItem,
   parseYmd,
-  prepShoppingItemId,
   statusBucketOfItem,
   typeGroupOfCategory,
   usePrepping,
@@ -56,7 +62,7 @@ import {
 } from '../lib/preppingCatalog';
 import { playSound } from '../lib/sounds';
 import { useIsPhone, useSessionTab } from '../lib/hooks';
-import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
+import { useHasShoppingSink, useShoppingSinkVersion } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import { PrepIcon, ScenarioIcon } from './PrepIcon';
 import { PrepItemEditor } from './PrepItemEditor';
@@ -82,7 +88,8 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
   const phone = useIsPhone();
   const today = useToday();
   const { members, memberById } = useStore();
-  const hasShopping = useHasShoppingSink(true);
+  const hasShopping = useHasShoppingSink(false);
+  const shoppingVersion = useShoppingSinkVersion();
   const {
     state,
     settings,
@@ -139,7 +146,8 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
   const [customTitle, setCustomTitle] = useState('');
   const [customCat, setCustomCat] = useState<PrepCategory>('tools');
   const [customMemberId, setCustomMemberId] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
+  const [restockOpen, setRestockOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [scanBusy, setScanBusy] = useState(false);
   const [scanErr, setScanErr] = useState<string | null>(null);
@@ -239,19 +247,120 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     }));
   }, [state.items, filterMode, typeFilter, locationFilter, statusFilter, today, settings.expiryWarnDays]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3200);
+  const showToast = (msg: string, undo?: () => void) => {
+    const entry = { msg, undo };
+    setToast(entry);
+    window.setTimeout(() => setToast((cur) => (cur === entry ? null : cur)), undo ? 5200 : 3200);
   };
 
-  const sendToShopping = (item: PrepItem) => {
+  const restockCandidates = useMemo(
+    () => itemsNeedingRestock(state.items, today, settings.expiryWarnDays, locale()),
+    [state.items, today, settings.expiryWarnDays],
+  );
+
+  const boughtEntries = useMemo(() => {
+    if (!state.shoppingLinks) return [];
+    const byId = new Map(state.items.map((i) => [i.id, i]));
+    return Object.entries(state.shoppingLinks)
+      .filter(([, link]) => link.boughtAt !== undefined)
+      .map(([prepId, link]) => {
+        const item = byId.get(prepId);
+        return item ? { item, qty: link.boughtQty ?? link.qty } : null;
+      })
+      .filter((x): x is { item: PrepItem; qty: number } => Boolean(x));
+  }, [state.items, state.shoppingLinks]);
+
+  const onListIds = useMemo(() => {
+    void shoppingVersion;
+    const set = new Set<string>();
+    if (!hasShopping) return set;
+    for (const item of state.items) {
+      if (isPrepItemOnShoppingList(item, state)) set.add(item.id);
+    }
+    return set;
+  }, [hasShopping, shoppingVersion, state]);
+
+  const toggleItemShopping = (item: PrepItem) => {
     if (!hasShopping) return;
-    const needed = Math.max(1, Math.ceil(item.target - item.quantity));
-    if (!addToShoppingSink(prepShoppingItemId(item.id), needed)) return;
+    if (onListIds.has(item.id)) {
+      const qty = suggestedRestockQty(item);
+      if (!removePrepItemFromShopping(item, state)) return;
+      playSound('shopPop');
+      haptic('tap');
+      showToast(t('prepping.removedFromShopping', { name: item.name }), () => {
+        addPrepItemToShopping(item, qty);
+      });
+      return;
+    }
+    const added = addPrepItemToShopping(item);
+    if (!added) return;
     playSound('eventSaved');
     haptic('tap');
-    showToast(t('prepping.addedToShopping', { name: item.name }));
+    showToast(t('prepping.addedToShopping', { name: item.name }), () => {
+      removePrepItemFromShopping(item);
+    });
   };
+
+  const handleApplyBought = (item: PrepItem, qty: number) => {
+    if (!applyBoughtRestock(item.id, qty)) return;
+    playSound('todoDone');
+    haptic('tap');
+    showToast(t('prepping.restockApplied', { name: item.name, n: qty, unit: item.unit }));
+  };
+
+  const handleApplyAllBought = () => {
+    let count = 0;
+    for (const { item, qty } of boughtEntries) {
+      if (applyBoughtRestock(item.id, qty)) count++;
+    }
+    if (count > 0) {
+      playSound('todoDone');
+      haptic('tap');
+      showToast(t('prepping.restockAppliedAll', { n: count }));
+    }
+  };
+
+  const boughtBanner =
+    boughtEntries.length > 0 ? (
+      <section className="prep-bought-banner" aria-label={t('prepping.boughtBannerTitle')}>
+        <div className="prep-bought-head">
+          <div>
+            <strong>🛒 {t('prepping.boughtBannerTitle')}</strong>
+            <p className="muted small">{t('prepping.boughtBannerHint')}</p>
+          </div>
+          {boughtEntries.length > 1 && (
+            <button type="button" className="btn primary small" onClick={handleApplyAllBought}>
+              {t('prepping.restockAllBtn')}
+            </button>
+          )}
+        </div>
+        <div className="prep-bought-list">
+          {boughtEntries.map(({ item, qty }) => (
+            <div key={item.id} className="prep-bought-row">
+              <div className="prep-bought-info">
+                <strong>{item.name}</strong>
+                <span className="muted small">
+                  {item.quantity} → {Math.round((item.quantity + qty) * 10) / 10} / {item.target} {item.unit}
+                </span>
+              </div>
+              <div className="prep-bought-actions">
+                <button type="button" className="btn primary small" onClick={() => handleApplyBought(item, qty)}>
+                  {t('prepping.applyRestockBtn', { n: qty })}
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn small"
+                  aria-label={t('common.close')}
+                  onClick={() => dismissBoughtRestock(item.id)}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    ) : null;
 
   const jumpToInventoryStatus = (status: 'all' | PrepStatusBucket) => {
     if (!enabledFeatures.includes('inventory')) return;
@@ -299,17 +408,31 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           onChange={setSelectedTab}
           secondary={
             tab === 'inventory' ? (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  haptic('tap');
-                  setScanErr(null);
-                  setScanOpen(true);
-                }}
-              >
-                {t('prepping.scanBarcodeBtn')}
-              </button>
+              <>
+                {hasShopping && restockCandidates.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      haptic('tap');
+                      setRestockOpen(true);
+                    }}
+                  >
+                    🛒 {t('prepping.shopGapsBtn')} ({restockCandidates.length})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    haptic('tap');
+                    setScanErr(null);
+                    setScanOpen(true);
+                  }}
+                >
+                  {t('prepping.scanBarcodeBtn')}
+                </button>
+              </>
             ) : undefined
           }
           primary={
@@ -326,131 +449,168 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           }
         />
 
-        {toast && <OverlayToast tone="ok">{toast}</OverlayToast>}
+        {toast && (
+          <OverlayToast
+            tone="ok"
+            onClose={() => setToast(null)}
+            action={
+              toast.undo ? (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => {
+                    const fn = toast.undo;
+                    setToast(null);
+                    fn?.();
+                  }}
+                >
+                  {t('common.undo')}
+                </button>
+              ) : undefined
+            }
+          >
+            {toast.msg}
+          </OverlayToast>
+        )}
 
         <div key={tab} className="prep-scroll">
           {/* ===================== TAB 1: EMERGENCY DASHBOARD ===================== */}
           {tab === 'dashboard' && (
-            <div className="prep-dash-stack">
-              <section className="prep-numbers">
-                <h3>{t('prepping.germany')}</h3>
-                <div className="prep-num-grid">
-                  <div className="prep-num-tile danger">
-                    <strong>112</strong>
-                    <span>{t('prepping.numFireRescue')}</span>
+            <>
+              {boughtBanner}
+              <div className="prep-dash-stack">
+                <section className="prep-numbers">
+                  <h3>{t('prepping.germany')}</h3>
+                  <div className="prep-num-grid">
+                    <div className="prep-num-tile danger">
+                      <strong>112</strong>
+                      <span>{t('prepping.numFireRescue')}</span>
+                    </div>
+                    <div className="prep-num-tile">
+                      <strong>110</strong>
+                      <span>{t('prepping.numPolice')}</span>
+                    </div>
+                    <div className="prep-num-tile">
+                      <strong>116 117</strong>
+                      <span>{t('prepping.numDoctor')}</span>
+                    </div>
                   </div>
-                  <div className="prep-num-tile">
-                    <strong>110</strong>
-                    <span>{t('prepping.numPolice')}</span>
-                  </div>
-                  <div className="prep-num-tile">
-                    <strong>116 117</strong>
-                    <span>{t('prepping.numDoctor')}</span>
-                  </div>
-                </div>
-              </section>
-              {settings.ninaEnabled && (
-                <section className="prep-band prep-alerts" role="status">
-                  <strong>
-                    {t('prepping.ninaSectionTitle')} · {settings.ninaRegionName || settings.ninaArs}
-                  </strong>
-                  {ninaLoading ? (
-                    t('prepping.loading')
-                  ) : ninaFailed ? (
-                    <strong>{ninaAt ? t('prepping.stale') : t('prepping.ninaOffline')}</strong>
-                  ) : !ninaAlerts.length ? (
-                    t('prepping.ninaNoAlerts')
-                  ) : null}
-                  {ninaAt && (
-                    <small>
-                      {t('prepping.asOf')} {fmt(new Date(ninaAt), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                    </small>
-                  )}
-                  {ninaAlerts.map((a) => (
-                    <strong key={a.id}>
-                      {a.title} · {a.provider}
-                    </strong>
-                  ))}
                 </section>
-              )}
-              <section className="prep-band prep-guides">
-                <h3>{t('prepping.scenariosSectionTitle')}</h3>
-                <div className="prep-sc-grid">
-                  {scenarios.map((sc) => {
-                    const count = sc.immediateSteps.filter((_, i) => state.scenarioChecked.includes(`${sc.id}:${i}`)).length;
-                    return (
-                      <button
-                        key={sc.id}
-                        type="button"
-                        className="prep-sc-card"
-                        style={{ '--sc-c': sc.color } as CSSProperties}
-                        onClick={() => setOpenScenarioId(sc.id)}
-                      >
-                        <ScenarioIcon scenario={sc.id} color={sc.color} size={26} />
-                        <strong>
-                          {sc.title}
-                          {count > 0 && (
-                            <small>
-                              {' '}
-                              · {count}/{sc.immediateSteps.length} ✓
-                            </small>
-                          )}
-                        </strong>
-                      </button>
-                    );
-                  })}
-                </div>
-                <button className="btn" type="button" onClick={() => setPlanOpen(true)}>
-                  {t('prepping.phonesSectionTitle')} ›
-                </button>
-              </section>
-              <div className="prep-next">
-                {settings.features.inventory && (
-                  <section className="prep-band">
-                    <h3>{t('prepping.next')}</h3>
-                    <button type="button" className="prep-action" onClick={() => jumpToInventoryStatus('all')}>
-                      <strong>
-                        {t('prepping.waterReserve')} · {readiness.waterLitres} / {readiness.waterTargetLitres} L ›
+                {settings.ninaEnabled && (
+                  <section className="prep-band prep-alerts" role="status">
+                    <strong>
+                      {t('prepping.ninaSectionTitle')} · {settings.ninaRegionName || settings.ninaArs}
+                    </strong>
+                    {ninaLoading ? (
+                      t('prepping.loading')
+                    ) : ninaFailed ? (
+                      <strong>{ninaAt ? t('prepping.stale') : t('prepping.ninaOffline')}</strong>
+                    ) : !ninaAlerts.length ? (
+                      t('prepping.ninaNoAlerts')
+                    ) : null}
+                    {ninaAt && (
+                      <small>
+                        {t('prepping.asOf')} {fmt(new Date(ninaAt), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      </small>
+                    )}
+                    {ninaAlerts.map((a) => (
+                      <strong key={a.id}>
+                        {a.title} · {a.provider}
                       </strong>
-                      <span>
-                        {readiness.waterDays.toLocaleString(locale())} {t('prepping.daysShort')} · {t('prepping.waterRule')}
-                      </span>
-                      {needsReview && <strong>{t('prepping.reviewWater')}</strong>}
-                    </button>
-                    {due.slice(0, 2).map((item) => (
-                      <button type="button" key={item.id} className="prep-action" onClick={() => setEditing({ item, isNew: false })}>
-                        <strong>{item.name} ›</strong>
-                        <span>
-                          {item.quantity} / {item.target} {item.unit} ·{' '}
-                          {item.expiresAt && expiryText(daysUntilExpiry(item.expiresAt, today))}
-                        </span>
-                      </button>
                     ))}
-                    {due.length > 0 && (
-                      <button type="button" className="btn" onClick={() => jumpToInventoryStatus('expiring')}>
-                        {t('prepping.reviewDates', { n: due.length })} ›
-                      </button>
-                    )}
-                    {readiness.lowCount > 0 && (
-                      <button type="button" className="btn" onClick={() => jumpToInventoryStatus('low')}>
-                        {t('prepping.stockLowBadge', { n: readiness.lowCount })} ›
-                      </button>
-                    )}
-                    {!state.items.length && (
-                      <button type="button" className="btn" onClick={() => jumpToInventoryStatus('all')}>
-                        {t('prepping.tabs.inventory')} ›
-                      </button>
-                    )}
-                    <small className="muted">{t('prepping.verify')}</small>
                   </section>
                 )}
-                {settings.features.checklist && (
-                  <button className="btn" type="button" onClick={() => setSelectedTab('checklist')}>
-                    {t('prepping.tabs.checklist')} · {readiness.checklistDone}/{readiness.checklistTotal} ›
+                <section className="prep-band prep-guides">
+                  <h3>{t('prepping.scenariosSectionTitle')}</h3>
+                  <div className="prep-sc-grid">
+                    {scenarios.map((sc) => {
+                      const count = sc.immediateSteps.filter((_, i) => state.scenarioChecked.includes(`${sc.id}:${i}`)).length;
+                      return (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          className="prep-sc-card"
+                          style={{ '--sc-c': sc.color } as CSSProperties}
+                          onClick={() => setOpenScenarioId(sc.id)}
+                        >
+                          <ScenarioIcon scenario={sc.id} color={sc.color} size={26} />
+                          <strong>
+                            {sc.title}
+                            {count > 0 && (
+                              <small>
+                                {' '}
+                                · {count}/{sc.immediateSteps.length} ✓
+                              </small>
+                            )}
+                          </strong>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <button className="btn" type="button" onClick={() => setPlanOpen(true)}>
+                    {t('prepping.phonesSectionTitle')} ›
                   </button>
-                )}
+                </section>
+                <div className="prep-next">
+                  {settings.features.inventory && (
+                    <section className="prep-band">
+                      <h3>{t('prepping.next')}</h3>
+                      <button type="button" className="prep-action" onClick={() => jumpToInventoryStatus('all')}>
+                        <strong>
+                          {t('prepping.waterReserve')} · {readiness.waterLitres} / {readiness.waterTargetLitres} L ›
+                        </strong>
+                        <span>
+                          {readiness.waterDays.toLocaleString(locale())} {t('prepping.daysShort')} · {t('prepping.waterRule')}
+                        </span>
+                        {needsReview && <strong>{t('prepping.reviewWater')}</strong>}
+                      </button>
+                      {due.slice(0, 2).map((item) => (
+                        <button type="button" key={item.id} className="prep-action" onClick={() => setEditing({ item, isNew: false })}>
+                          <strong>{item.name} ›</strong>
+                          <span>
+                            {item.quantity} / {item.target} {item.unit} ·{' '}
+                            {item.expiresAt && expiryText(daysUntilExpiry(item.expiresAt, today))}
+                          </span>
+                        </button>
+                      ))}
+                      {due.length > 0 && (
+                        <button type="button" className="btn" onClick={() => jumpToInventoryStatus('expiring')}>
+                          {t('prepping.reviewDates', { n: due.length })} ›
+                        </button>
+                      )}
+                      {readiness.lowCount > 0 && (
+                        <button type="button" className="btn" onClick={() => jumpToInventoryStatus('low')}>
+                          {t('prepping.stockLowBadge', { n: readiness.lowCount })} ›
+                        </button>
+                      )}
+                      {hasShopping && restockCandidates.length > 0 && (
+                        <button
+                          type="button"
+                          className="btn primary"
+                          onClick={() => {
+                            haptic('tap');
+                            setRestockOpen(true);
+                          }}
+                        >
+                          🛒 {t('prepping.shopGapsBtn')} ({restockCandidates.length})
+                        </button>
+                      )}
+                      {!state.items.length && (
+                        <button type="button" className="btn" onClick={() => jumpToInventoryStatus('all')}>
+                          {t('prepping.tabs.inventory')} ›
+                        </button>
+                      )}
+                      <small className="muted">{t('prepping.verify')}</small>
+                    </section>
+                  )}
+                  {settings.features.checklist && (
+                    <button className="btn" type="button" onClick={() => setSelectedTab('checklist')}>
+                      {t('prepping.tabs.checklist')} · {readiness.checklistDone}/{readiness.checklistTotal} ›
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            </>
           )}
           {/* ===================== TAB 2: SUPPLIES INVENTORY ===================== */}
           {tab === 'inventory' &&
@@ -479,6 +639,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
               </div>
             ) : (
               <>
+                {boughtBanner}
                 <div className="prep-filter-bar">
                   <ViewTabs<'type' | 'location' | 'status'>
                     ariaLabel={t('prepping.filterLabel')}
@@ -654,11 +815,22 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                                 {item.notes && <p className="prep-item-note muted small">{item.notes}</p>}
 
                                 <div className="prep-item-foot">
-                                  {hasShopping && (item.quantity < item.target || expStatus === 'expired' || expStatus === 'soon') && (
-                                    <button type="button" className="btn small" onClick={() => sendToShopping(item)}>
-                                      🛒 {t('prepping.shopBtn')}
-                                    </button>
-                                  )}
+                                  {hasShopping &&
+                                    (onListIds.has(item.id) ||
+                                      item.quantity < item.target ||
+                                      expStatus === 'expired' ||
+                                      expStatus === 'soon') && (
+                                      <button
+                                        type="button"
+                                        className={`btn small prep-shop-btn ${onListIds.has(item.id) ? 'on' : ''}`}
+                                        aria-pressed={onListIds.has(item.id)}
+                                        onClick={() => toggleItemShopping(item)}
+                                      >
+                                        {onListIds.has(item.id)
+                                          ? `✓ ${t('prepping.onShoppingList')}`
+                                          : `🛒 ${t('prepping.shopBtnQty', { n: suggestedRestockQty(item) })}`}
+                                      </button>
+                                    )}
                                   <button type="button" className="btn small" onClick={() => setEditing({ item, isNew: false })}>
                                     {expStatus === 'expired' || expStatus === 'soon' ? t('prepping.rotateBtn') : t('common.edit')}
                                   </button>
@@ -835,11 +1007,11 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
         )}
         {planOpen && !addingContact && !removing && !editingHouse && (
           <Modal label={t('prepping.plan')} onClose={() => setPlanOpen(false)}>
-            <div className="modal event-editor prep-plan">
+            <div className="modal event-editor prep-modal-sheet prep-plan">
               <div className="event-editor-head">
                 <h2>{t('prepping.plan')}</h2>
-                <button type="button" className="btn" onClick={() => setPlanOpen(false)}>
-                  {t('common.close')}
+                <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={() => setPlanOpen(false)}>
+                  ✕
                 </button>
               </div>
               <div className="event-editor-body">
@@ -1057,6 +1229,30 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           />
         )}
 
+        {restockOpen && hasShopping && (
+          <RestockShoppingModal
+            items={restockCandidates}
+            onListIds={onListIds}
+            today={today}
+            warnDays={settings.expiryWarnDays}
+            onConfirm={(entries) => {
+              const addedItems: PrepItem[] = [];
+              for (const { item, qty } of entries) {
+                if (addPrepItemToShopping(item, qty)) addedItems.push(item);
+              }
+              setRestockOpen(false);
+              if (addedItems.length > 0) {
+                playSound('eventSaved');
+                haptic('tap');
+                showToast(t('prepping.addedBatchToShopping', { n: addedItems.length }), () => {
+                  for (const item of addedItems) removePrepItemFromShopping(item);
+                });
+              }
+            }}
+            onClose={() => setRestockOpen(false)}
+          />
+        )}
+
         {editing && (
           <PrepItemEditor
             initial={editing.item}
@@ -1104,7 +1300,7 @@ function ScenarioDialog({
   const hasChecked = scenario.immediateSteps.some((_, i) => checkedKeys.includes(`${scenario.id}:${i}`));
   return (
     <Modal onClose={onClose} label={scenario.title}>
-      <div className="modal event-editor prep-sc-modal" style={{ '--sc-c': scenario.color } as CSSProperties}>
+      <div className="modal event-editor prep-modal-sheet prep-sc-modal" style={{ '--sc-c': scenario.color } as CSSProperties}>
         <div className="event-editor-head">
           <div className="prep-sc-head">
             <ScenarioIcon scenario={scenario.id} color={scenario.color} size={40} />
@@ -1200,7 +1396,7 @@ function ContactDialog({ initial, onAdd, onClose }: { initial?: PrepContact; onA
   };
   return (
     <Modal onClose={onClose} label={initial ? t('common.edit') : t('prepping.addContactTitle')}>
-      <div className="modal event-editor prep-contact-modal">
+      <div className="modal event-editor prep-modal-sheet prep-contact-modal">
         <div className="event-editor-head">
           <h2>☎️ {initial ? t('common.edit') : t('prepping.addContactTitle')}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
@@ -1261,7 +1457,7 @@ function HouseLocationsDialog({
 
   return (
     <Modal onClose={onClose} label={t('prepping.editHouseTitle')}>
-      <div className="modal event-editor prep-house-modal">
+      <div className="modal event-editor prep-modal-sheet prep-house-modal">
         <div className="event-editor-head">
           <h2>🏠 {t('prepping.editHouseTitle')}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
@@ -1365,6 +1561,126 @@ function HouseLocationsDialog({
           </button>
           <button type="button" className="btn primary" onClick={() => onSave(draft)}>
             {t('common.save')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function RestockShoppingModal({
+  items,
+  onListIds,
+  today,
+  warnDays,
+  onConfirm,
+  onClose,
+}: {
+  items: PrepItem[];
+  onListIds: ReadonlySet<string>;
+  today: Date;
+  warnDays: number;
+  onConfirm: (entries: { item: PrepItem; qty: number }[]) => void;
+  onClose: () => void;
+}) {
+  const [selected, setSelected] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    for (const item of items) init[item.id] = !onListIds.has(item.id);
+    return init;
+  });
+  const [qtys, setQtys] = useState<Record<string, number>>(() => {
+    const init: Record<string, number> = {};
+    for (const item of items) init[item.id] = suggestedRestockQty(item);
+    return init;
+  });
+
+  const chosen = items.filter((item) => selected[item.id]);
+
+  return (
+    <Modal onClose={onClose} label={t('prepping.shopGapsTitle')}>
+      <div className="modal event-editor prep-modal-sheet prep-restock-modal">
+        <div className="event-editor-head">
+          <div>
+            <h2>🛒 {t('prepping.shopGapsTitle')}</h2>
+            <p className="muted small" style={{ margin: '3px 0 0' }}>
+              {t('prepping.shopGapsHint')}
+            </p>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
+            ✕
+          </button>
+        </div>
+        <div className="event-editor-body">
+          {items.length === 0 ? (
+            <p className="muted">{t('prepping.stockAllFull')}</p>
+          ) : (
+            <div className="prep-restock-list">
+              {items.map((item) => {
+                const isSelected = Boolean(selected[item.id]);
+                const onList = onListIds.has(item.id);
+                const qty = qtys[item.id] ?? suggestedRestockQty(item);
+                const exp = expiryStatusOf(item, today, warnDays);
+                const color = item.color ?? PREP_CATEGORY_COLORS[item.category];
+                return (
+                  <div key={item.id} className={`prep-restock-row ${isSelected ? 'selected' : ''}`}>
+                    <label className="prep-restock-check">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={(e) => setSelected((cur) => ({ ...cur, [item.id]: e.target.checked }))}
+                      />
+                      <span className="prep-restock-info">
+                        <span className="prep-restock-name">
+                          <PrepIcon category={item.category} color={color} size={20} />
+                          <strong>{item.name}</strong>
+                        </span>
+                        <span className="prep-restock-meta muted small">
+                          {item.quantity} / {item.target} {item.unit}
+                          {(exp === 'expired' || exp === 'soon') &&
+                            item.expiresAt &&
+                            ` · ${expiryText(daysUntilExpiry(item.expiresAt, today))}`}
+                          {onList && <span className="prep-onlist-tag">✓ {t('prepping.onShoppingList')}</span>}
+                        </span>
+                      </span>
+                    </label>
+                    <div className="prep-restock-qty">
+                      <button
+                        type="button"
+                        className="icon-btn small"
+                        aria-label={t('prepping.decrease')}
+                        disabled={qty <= 1}
+                        onClick={() => setQtys((cur) => ({ ...cur, [item.id]: Math.max(1, (cur[item.id] ?? qty) - 1) }))}
+                      >
+                        −
+                      </button>
+                      <span className="prep-restock-val">{qty}</span>
+                      <button
+                        type="button"
+                        className="icon-btn small"
+                        aria-label={t('prepping.increase')}
+                        disabled={qty >= 99}
+                        onClick={() => setQtys((cur) => ({ ...cur, [item.id]: Math.min(99, (cur[item.id] ?? qty) + 1) }))}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div className="event-editor-foot">
+          <button type="button" className="btn" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={chosen.length === 0}
+            onClick={() => onConfirm(chosen.map((item) => ({ item, qty: qtys[item.id] ?? suggestedRestockQty(item) })))}
+          >
+            {t('prepping.addSelectedToShopping', { n: chosen.length })}
           </button>
         </div>
       </div>

@@ -59,6 +59,25 @@
   .sm-subject:not(:only-child) {
     grid-column: 1;
   }
+  .sm-subject-btn {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    padding: 6px 8px;
+    margin: -6px -8px;
+    border-radius: 12px;
+    transition: background 0.14s ease;
+  }
+  .sm-subject-btn:hover {
+    background: var(--surface-2);
+  }
+  .sm-subject-btn:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
   .sm-subject > span {
     display: grid;
     place-items: center;
@@ -112,6 +131,11 @@
     .sm-final {
       grid-column: 1 / -1;
       justify-self: start;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sm-subject-btn {
+      transition: none;
     }
   }
 }

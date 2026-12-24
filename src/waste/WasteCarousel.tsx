@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Avatar } from '../components/Avatar';
 import { t } from '../i18n';
 import { fmt } from '../lib/dates';
@@ -132,43 +132,233 @@ function DayBins({ day, today, assign, toggle, shift }: Actions & { day: WasteDa
   );
 }
 
+const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export function WasteCarousel({ days, index, today, select, openList, ...actions }: DaysProps & Actions & { openList: () => void }) {
   const track = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; x: number; y: number; width: number; offset: number } | null>(null);
-  const frame = useRef(0);
-  const swiped = useRef(false);
-  function step(direction: number) {
-    const next = index + direction;
-    if (days[next]) {
-      select(next);
-      haptic('tap');
+  const cards = useRef<(HTMLElement | null)[]>([]);
+  const drag = useRef<{ id: number; startX: number; startScroll: number; moved: boolean } | null>(null);
+  const animRaf = useRef(0);
+  const visualRaf = useRef(0);
+  const scrollSettle = useRef(0);
+  const programmatic = useRef(false);
+  const indexRef = useRef(index);
+  const syncedIndex = useRef(index);
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
+
+  const cardTargetScroll = useCallback((i: number) => {
+    const el = track.current;
+    const card = cards.current[i];
+    if (!el || !card) return 0;
+    return Math.max(0, card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2);
+  }, []);
+
+  const syncVisuals = useCallback(() => {
+    const el = track.current;
+    if (!el) return;
+    const reduced = prefersReducedMotion();
+    const center = el.scrollLeft + el.clientWidth / 2;
+    const sample = cards.current[0];
+    const stride = sample ? Math.max(180, sample.offsetWidth + 16) : 320;
+    for (let i = 0; i < days.length; i++) {
+      const card = cards.current[i];
+      if (!card) continue;
+      if (reduced) {
+        card.style.setProperty('--waste-scale', '1');
+        card.style.setProperty('--waste-opacity', i === indexRef.current ? '1' : '0.72');
+        continue;
+      }
+      const cardCenter = card.offsetLeft + card.offsetWidth / 2;
+      const norm = Math.min(1, Math.abs(cardCenter - center) / stride);
+      card.style.setProperty('--waste-scale', (1 - 0.08 * norm).toFixed(4));
+      card.style.setProperty('--waste-opacity', (1 - 0.36 * norm).toFixed(4));
     }
-  }
-  function move(e: PointerEvent<HTMLDivElement>) {
-    const start = drag.current;
-    if (!start || start.id !== e.pointerId) return;
-    const dx = e.clientX - start.x;
-    if (!swiped.current) {
-      if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(e.clientY - start.y)) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      swiped.current = true;
-      e.currentTarget.classList.add('dragging');
+  }, [days.length]);
+
+  const stopAnim = useCallback(() => {
+    if (animRaf.current) {
+      cancelAnimationFrame(animRaf.current);
+      animRaf.current = 0;
     }
-    start.offset = Math.max(-start.width, Math.min(start.width, dx));
-    const offset = days[index + Math.sign(-dx)] ? start.offset : start.offset * 0.15;
-    cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => track.current?.style.setProperty('--drag', offset + 'px'));
-  }
-  function end(e: PointerEvent<HTMLDivElement>) {
-    const start = drag.current;
-    if (!start || start.id !== e.pointerId) return;
+  }, []);
+
+  const scrollToCard = useCallback(
+    (targetIdx: number, instant = false) => {
+      const el = track.current;
+      if (!el || targetIdx < 0 || targetIdx >= days.length) return;
+      stopAnim();
+      const target = cardTargetScroll(targetIdx);
+      if (instant || prefersReducedMotion() || Math.abs(el.scrollLeft - target) < 1) {
+        programmatic.current = true;
+        el.scrollLeft = target;
+        syncVisuals();
+        window.requestAnimationFrame(() => {
+          programmatic.current = false;
+        });
+        return;
+      }
+      const from = el.scrollLeft;
+      const delta = target - from;
+      const duration = Math.min(440, Math.max(240, Math.abs(delta) * 0.55));
+      const t0 = performance.now();
+      programmatic.current = true;
+      el.style.scrollSnapType = 'none';
+      const tick = (now: number) => {
+        const p = Math.min(1, (now - t0) / duration);
+        // smooth ease-out quintic
+        const eased = 1 - (1 - p) ** 4;
+        el.scrollLeft = from + delta * eased;
+        syncVisuals();
+        if (p < 1) {
+          animRaf.current = requestAnimationFrame(tick);
+        } else {
+          animRaf.current = 0;
+          el.scrollLeft = target;
+          el.style.scrollSnapType = '';
+          programmatic.current = false;
+          syncVisuals();
+        }
+      };
+      animRaf.current = requestAnimationFrame(tick);
+    },
+    [cardTargetScroll, days.length, stopAnim, syncVisuals],
+  );
+
+  // Align track on initial mount and whenever index changes externally (sidebar, buttons, return)
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      syncedIndex.current = index;
+      scrollToCard(index, true);
+      return;
+    }
+    if (syncedIndex.current !== index) {
+      syncedIndex.current = index;
+      scrollToCard(index, false);
+    }
+  }, [index, scrollToCard]);
+
+  // Keep centered on resize without fighting active drags
+  useEffect(() => {
+    const el = track.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (!drag.current && !animRaf.current) {
+        scrollToCard(indexRef.current, true);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [scrollToCard]);
+
+  // Native scroll handler: update 60fps scale/opacity and sync active index smoothly
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const findNearest = () => {
+      const center = el.scrollLeft + el.clientWidth / 2;
+      let best = indexRef.current;
+      let bestDist = Infinity;
+      for (let i = 0; i < days.length; i++) {
+        const card = cards.current[i];
+        if (!card) continue;
+        const d = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
+        if (d < bestDist) {
+          bestDist = d;
+          best = i;
+        }
+      }
+      return best;
+    };
+    const onScroll = () => {
+      if (!visualRaf.current) {
+        visualRaf.current = requestAnimationFrame(() => {
+          visualRaf.current = 0;
+          syncVisuals();
+        });
+      }
+      if (programmatic.current) return;
+      window.clearTimeout(scrollSettle.current);
+      const nearest = findNearest();
+      if (nearest !== syncedIndex.current) {
+        syncedIndex.current = nearest;
+        select(nearest);
+      }
+      scrollSettle.current = window.setTimeout(() => {
+        const settled = findNearest();
+        if (settled !== indexRef.current) {
+          syncedIndex.current = settled;
+          select(settled);
+        }
+      }, 90);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      el.removeEventListener('scroll', onScroll);
+      window.clearTimeout(scrollSettle.current);
+      if (visualRaf.current) cancelAnimationFrame(visualRaf.current);
+      stopAnim();
+    };
+  }, [days.length, select, stopAnim, syncVisuals]);
+
+  const step = useCallback(
+    (direction: number) => {
+      const next = indexRef.current + direction;
+      if (days[next]) {
+        syncedIndex.current = next;
+        select(next);
+        scrollToCard(next, false);
+        haptic('tap');
+      }
+    },
+    [days, scrollToCard, select],
+  );
+
+  // Mouse drag-to-scroll (touch uses native browser momentum & scroll-snap!)
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse' || !e.isPrimary || e.button !== 0) return;
+    const el = track.current;
+    if (!el) return;
+    stopAnim();
+    programmatic.current = false;
+    drag.current = { id: e.pointerId, startX: e.clientX, startScroll: el.scrollLeft, moved: false };
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const el = track.current;
+    if (!d || !el || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    if (!d.moved) {
+      if (Math.abs(dx) < 6) return;
+      d.moved = true;
+      el.classList.add('dragging');
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
+    el.scrollLeft = d.startScroll - dx;
+  };
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    const el = track.current;
+    if (!d || !el || d.id !== e.pointerId) return;
+    const moved = d.moved;
+    const dx = e.clientX - d.startX;
     drag.current = null;
-    cancelAnimationFrame(frame.current);
-    e.currentTarget.classList.remove('dragging');
-    e.currentTarget.style.removeProperty('--drag');
-    if (e.type === 'pointerup' && Math.abs(start.offset) > Math.min(65, start.width * 0.16)) step(-Math.sign(start.offset));
-  }
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+    el.classList.remove('dragging');
+    if (moved) {
+      const target = Math.abs(dx) > 48 ? Math.max(0, Math.min(days.length - 1, indexRef.current + (dx < 0 ? 1 : -1))) : indexRef.current;
+      syncedIndex.current = target;
+      if (target !== indexRef.current) select(target);
+      scrollToCard(target, false);
+    }
+  };
+
   const lastWheel = useRef(-Infinity);
   useEffect(() => {
     const el = track.current;
@@ -178,18 +368,19 @@ export function WasteCarousel({ days, index, today, select, openList, ...actions
       const vertical = Math.abs(e.deltaY) > Math.abs(e.deltaX);
       const scroll = e.target instanceof Element ? e.target.closest('.waste-items') : null;
       if (e.ctrlKey || (vertical && scroll && scroll.scrollHeight > scroll.clientHeight)) return;
+      if (!vertical) return; // let native horizontal trackpad scroll glide smoothly
       e.preventDefault();
-      if (performance.now() - lastWheel.current < 420) return;
-      total += vertical ? e.deltaY : e.deltaX;
-      if (Math.abs(total) < 36 && e.deltaMode === 0) return;
-      const next = index + Math.sign(total);
-      if (days[next]) select(next);
+      if (performance.now() - lastWheel.current < 320) return;
+      total += e.deltaY;
+      if (Math.abs(total) < 32 && e.deltaMode === 0) return;
+      step(Math.sign(total));
       total = 0;
       lastWheel.current = performance.now();
     }
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
-  }, [days, index, select]);
+  }, [step]);
+
   return (
     <div
       className="waste-stage"
@@ -204,65 +395,52 @@ export function WasteCarousel({ days, index, today, select, openList, ...actions
         <div
           className="waste-track"
           ref={track}
-          onPointerDown={(e) => {
-            if (!e.isPrimary || e.button !== 0) return;
-            swiped.current = false;
-            drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, offset: 0, width: e.currentTarget.clientWidth };
-          }}
-          onPointerMove={move}
-          onPointerUp={end}
-          onPointerCancel={end}
-          onLostPointerCapture={(e) => {
-            // Touch implicitly captures the child first. Its loss bubbles when the track takes over.
-            if (e.target === e.currentTarget) end(e);
-          }}
-          onPointerLeave={(e) => {
-            if (!swiped.current) end(e);
-          }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
           onClickCapture={(e) => {
-            if (e.detail && swiped.current) {
+            if (e.detail && drag.current?.moved) {
               e.preventDefault();
               e.stopPropagation();
             }
           }}
         >
-          {[-1, 0, 1].map((pos) => {
-            const day = days[index + pos];
-            if (!day) return null;
+          {days.map((day, i) => {
             const { date, list } = day;
+            const current = i === index;
             return (
               <article
                 key={date}
-                className={'waste-day ' + (pos ? 'peek' : 'current') + (list.length > 1 ? ' multi' : '')}
-                style={{ '--pos': pos } as CSSProperties}
+                ref={(el) => {
+                  cards.current[i] = el;
+                }}
+                className={'waste-day ' + (current ? 'current' : 'peek') + (list.length > 1 ? ' multi' : '')}
+                aria-current={current ? 'date' : undefined}
+                onClickCapture={(e) => {
+                  if (!current) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    syncedIndex.current = i;
+                    select(i);
+                    scrollToCard(i, false);
+                    haptic('tap');
+                  }
+                }}
               >
-                {pos ? (
-                  <button type="button" className="waste-peek" tabIndex={-1} onClick={() => step(pos)}>
-                    <span className="waste-minis">
-                      {list.slice(0, 2).map((c) => (
-                        <Bin key={c.bin.id} col={c} size={88} />
-                      ))}
-                    </span>
-                    <strong>{list.map((c) => c.bin.name).join(' · ')}</strong>
-                    <span className="muted small">{fmt(parseYmd(date), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                  </button>
-                ) : (
-                  <>
-                    <header aria-live="polite">
-                      <strong className="waste-hcal-day-num">{wasteCountdown(today, date, true)}</strong>
-                      <span className="muted">
-                        {fmt(parseYmd(date), {
-                          weekday: 'long',
-                          day: 'numeric',
-                          month: 'long',
-                          year: parseYmd(date).getFullYear() === today.getFullYear() ? undefined : 'numeric',
-                        })}
-                      </span>
-                      {list.length > 1 && <b className="small">{wasteStatus(day)}</b>}
-                    </header>
-                    <DayBins day={day} today={today} {...actions} />
-                  </>
-                )}
+                <header aria-live={current ? 'polite' : undefined}>
+                  <strong className="waste-hcal-day-num">{wasteCountdown(today, date, true)}</strong>
+                  <span className="muted">
+                    {fmt(parseYmd(date), {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                      year: parseYmd(date).getFullYear() === today.getFullYear() ? undefined : 'numeric',
+                    })}
+                  </span>
+                  {list.length > 1 && <b className="small">{wasteStatus(day)}</b>}
+                </header>
+                <DayBins day={day} today={today} {...actions} />
               </article>
             );
           })}
@@ -286,7 +464,15 @@ export function WasteCarousel({ days, index, today, select, openList, ...actions
           {t('waste.allDates')}
         </button>
         {index > 0 && (
-          <button className="btn waste-return" type="button" onClick={() => select(0)}>
+          <button
+            className="btn waste-return"
+            type="button"
+            onClick={() => {
+              syncedIndex.current = 0;
+              select(0);
+              scrollToCard(0, false);
+            }}
+          >
             {t('waste.return')}
           </button>
         )}

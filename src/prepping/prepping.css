@@ -75,9 +75,57 @@
     font-size: 0.9rem;
     color: var(--muted);
   }
+  /* ---- Shared Modal Sheet Layout (sticky head/foot + internal scroll body) ---- */
+  .prep-modal-sheet {
+    max-width: 100%;
+    max-height: min(88dvh, 800px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    background: var(--sheet, var(--surface));
+  }
+  .prep-modal-sheet > .event-editor-head {
+    flex: none;
+    padding: 16px 20px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .prep-modal-sheet > .event-editor-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 20px;
+  }
+  .prep-modal-sheet > .event-editor-foot {
+    flex: none;
+    margin-top: 0;
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .prep-plan {
+    width: min(760px, 100%);
+  }
   .prep-plan .prep-band {
     flex: none;
     box-shadow: none;
+    padding: 14px 16px;
+  }
+  @media (max-width: 600px) {
+    .prep-modal-sheet > .event-editor-head {
+      padding: 12px 14px;
+    }
+    .prep-modal-sheet > .event-editor-body {
+      padding: 12px 14px;
+    }
+    .prep-modal-sheet > .event-editor-foot {
+      padding: 10px 14px 12px;
+    }
+    .prep-plan .prep-band {
+      padding: 12px;
+      gap: 10px;
+    }
   }
   .prep-mod .chip,
   .prep-mod .icon-btn,
@@ -86,6 +134,9 @@
   .prep-editor button,
   .prep-plan button,
   .prep-sc-modal button,
+  .prep-house-modal button,
+  .prep-contact-modal button,
+  .prep-restock-modal button,
   .prep-contact-body {
     min-width: 44px;
     min-height: 44px;
@@ -120,8 +171,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px 12px;
     flex-wrap: wrap;
+  }
+  .prep-band-head > div {
+    flex: 1 1 180px;
+    min-width: 0;
   }
   .prep-band-head h3 {
     margin: 0;
@@ -385,7 +440,7 @@
     background: color-mix(in srgb, var(--sc-c, var(--accent)) 8%, var(--surface-2));
   }
   .prep-sc-modal {
-    width: min(760px, 95vw);
+    width: min(760px, 100%);
     border-top: 5px solid var(--sc-c, var(--accent));
   }
   .prep-sc-modal-body {
@@ -707,32 +762,22 @@
   }
   .prep-house-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
     gap: 10px;
   }
   .prep-house-sub {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
     gap: 10px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
-  }
-  @media (max-width: 960px) {
-    .prep-house-grid,
-    .prep-house-sub {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (max-width: 560px) {
-    .prep-house-grid,
-    .prep-house-sub {
-      grid-template-columns: 1fr;
-    }
   }
   .prep-house-tile {
     display: flex;
     align-items: flex-start;
     gap: 10px;
+    min-width: 0;
+    overflow: hidden;
     padding: 12px 13px;
     border-radius: calc(var(--radius) * 0.85);
     background: var(--surface-2);
@@ -761,20 +806,157 @@
     gap: 3px;
   }
   .prep-house-lbl {
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
+    line-height: 1.25;
     color: var(--muted);
+    overflow-wrap: break-word;
+    hyphens: auto;
   }
   .prep-house-copy strong {
     font-size: 0.9rem;
-    line-height: 1.3;
-    overflow-wrap: anywhere;
+    line-height: 1.32;
+    overflow-wrap: break-word;
+    hyphens: auto;
   }
   .prep-contact-modal {
-    width: min(460px, 94vw);
+    width: min(460px, 100%);
   }
   .prep-house-modal {
-    width: min(680px, 95vw);
+    width: min(680px, 100%);
+  }
+  .prep-restock-modal {
+    width: min(600px, 100%);
+  }
+
+  /* ---- Shopping Integration: Live Pill, Bought Restock Banner & Bulk Restock Modal ---- */
+  .prep-shop-btn.on {
+    background: color-mix(in srgb, var(--ok) 15%, var(--surface-2));
+    border-color: color-mix(in srgb, var(--ok) 42%, var(--line));
+    color: var(--ok);
+  }
+  .prep-bought-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: calc(var(--radius) + 2px);
+    background: color-mix(in srgb, var(--ok) 9%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line));
+  }
+  .prep-bought-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .prep-bought-head p {
+    margin: 2px 0 0;
+  }
+  .prep-bought-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .prep-bought-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    border-radius: calc(var(--radius) * 0.8);
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .prep-bought-info {
+    flex: 1 1 160px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .prep-bought-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .prep-restock-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .prep-restock-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    border-radius: calc(var(--radius) * 0.85);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+  .prep-restock-row.selected {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface-2));
+  }
+  .prep-restock-check {
+    flex: 1 1 200px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .prep-restock-check input[type='checkbox'] {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    accent-color: var(--accent);
+  }
+  .prep-restock-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .prep-restock-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .prep-restock-name strong {
+    overflow-wrap: break-word;
+  }
+  .prep-restock-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .prep-onlist-tag {
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--ok) 15%, var(--surface));
+    color: var(--ok);
+  }
+  .prep-restock-qty {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .prep-restock-val {
+    min-width: 26px;
+    text-align: center;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
   }
   .prep-modal-subhead {
     margin: 6px 0 0;
@@ -800,7 +982,7 @@
 
   /* ---- Editor Modal ---- */
   .prep-editor {
-    width: min(640px, 94vw);
+    width: min(640px, 100%);
   }
   .prep-ed-head {
     display: flex;
