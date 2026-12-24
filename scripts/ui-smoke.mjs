@@ -473,15 +473,16 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
   }
   if (cfg.mobile && mod === 'todos') {
     await evaluate(`
-      await click('.vtabs-btn:last-child');
-      const tabs = find('.vtabs');
-      if (tabs.scrollWidth > tabs.clientWidth || find('.wapp-primary-btn').offsetWidth < 44)
-        throw new Error('To-do tabs or primary action squeezed');
+      if (find('.wapp-primary-btn').offsetWidth < 44)
+        throw new Error('Pinboard primary action squeezed');
       if (innerWidth <= 360) {
         await click('.wapp-more');
-        if (!find('.wapp-extra-items .danger').matches(':focus')) throw new Error('Secondary action unreachable');
+        if (!find('.wapp-extra-items .todo-history-btn')) throw new Error('History action unreachable');
         await click('.wapp-more');
       }
+      await click('.vtabs-btn:nth-of-type(2)');
+      await paint();
+      if (!find('.fact-board')) throw new Error('Pinboard category view missing');
       find('.phone-nav-wapps').focus();
       await click('.phone-nav-wapps');
       const close = find('.wapps-sheet-close');

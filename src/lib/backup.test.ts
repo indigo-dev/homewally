@@ -696,7 +696,7 @@ describe('full backup export & import', () => {
   it('round-trips built-in Wapp stores, birthday settings, todo settings, and apps settings', async () => {
     const { backup } = await loadModules();
     const [
-      { todoSettingsStore },
+      { todoSettingsStore, pinboardFacts },
       { birthdaySettingsStore },
       { medsStore },
       { schoolExtrasStore, schoolSettingsStore },
@@ -728,6 +728,16 @@ describe('full backup export & import', () => {
     ]);
 
     todoSettingsStore.set({ showInCalendar: false, remindMorning: false, remindTime: '08:00' });
+    pinboardFacts.set([
+      {
+        id: 'fact-1',
+        category: 'sizes',
+        title: 'Sitzknochenabstand',
+        value: '13 cm',
+        memberIds: ['m1'],
+        createdAt: 1,
+      },
+    ]);
     birthdaySettingsStore.set({
       showInCalendar: false,
       featureOrder: ['year', 'upcoming'],
@@ -878,6 +888,7 @@ describe('full backup export & import', () => {
     const raw = JSON.parse(JSON.stringify(backup.buildBackup(defaultConfig())));
 
     todoSettingsStore.restore({});
+    pinboardFacts.restore([]);
     birthdaySettingsStore.restore({});
     medsStore.restore({});
     schoolExtrasStore.restore({});
@@ -902,6 +913,9 @@ describe('full backup export & import', () => {
     backup.applyBackup(backup.parseBackup(raw), vi.fn());
 
     expect(todoSettingsStore.get()).toMatchObject({ showInCalendar: false });
+    expect(pinboardFacts.get()).toMatchObject([
+      { id: 'fact-1', category: 'sizes', title: 'Sitzknochenabstand', value: '13 cm', memberIds: ['m1'] },
+    ]);
     expect(birthdaySettingsStore.get()).toEqual({
       showInCalendar: false,
       featureOrder: ['year', 'upcoming'],

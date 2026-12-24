@@ -40,13 +40,13 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 
 ---
 
-## 2. Aufgaben / To-dos
+## 2. Pinnwand / Pinboard
 
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
-| Aufgabe / Erinnerung anlegen (optional mit Person & Datum) | `addTodos` | „Erinnere Anna morgen an die Turnsachen“, „To-do für alle: Keller aufräumen“ | “Remind Anna about her gym kit tomorrow”, “Task for everyone: tidy the cellar” |
+| Zettel / Aufgabe anlegen (optional mit Person & Datum) | `addTodos` | „Erinnere Anna morgen an die Turnsachen“, „Auf die Pinnwand für alle: Keller aufräumen“ | “Remind Anna about her gym kit tomorrow”, “Pin for everyone: tidy the cellar” |
 | Aufgabe als erledigt abhaken | `checkTodos` | „Müll rausbringen ist erledigt“, „Turnsachen einpacken abhaken“ | “Taking out the rubbish is done”, “Check off gym kit” |
-| Offene Aufgaben abfragen | `askTodos` | „Welche Aufgaben hat Lena?“, „Welche To-dos hat die ganze Familie?“ | “Which tasks does Lena have?”, “What to-dos does everyone have?” |
+| Offene Aufgaben abfragen | `askTodos` | „Welche Aufgaben hat Lena?“, „Was steht für die ganze Familie auf der Pinnwand?“ | “Which tasks does Lena have?”, “What’s on the pinboard for everyone?” |
 
 ---
 
@@ -94,7 +94,7 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 | Aktion | Intent (`command.ts`) | Beispiele (DE) | Examples (EN) |
 | --- | --- | --- | --- |
 | Müllkalender öffnen, auch Import und Verschieben zur Bestätigung | `show` mit `module: "waste"` und `wasteView` (`upcoming`, `list`, `month`, `bins`, `import`, `shift`) | „Zeig die nächste Müllabholung“, „Alle Abholtermine“, „Müllmonat“, „Meine Tonnen“, „Müllimport“, „Mülltermin verschieben“ | “Next bin collection”, “All collection dates”, “Waste month”, “My bins”, “Waste import”, “Move bin collection” |
-| Bereich wechseln (Übersicht, Kalender, Stundenplan, To-dos, Einkauf, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge, Putzplan, Reminder, Haustiere, Gesundheit, WG-Tafel, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne den Timer“, „Öffne den Abfahrtsmonitor“, „Öffne die Notfallvorsorge“, „Zeig den Putzplan“, „Zeig meine Reminder“, „Zeig die Haustiere“, „Zeig die Gesundheit“, „Öffne die WG-Tafel“ | “Show the overview”, “Open the timer”, “Open departures”, “Open emergency prep”, “Show the cleaning schedule”, “Show my reminders”, “Show my pets”, “Show health”, “Open the flatshare board” |
+| Bereich wechseln (Übersicht, Kalender, Stundenplan, Pinnwand, Einkauf, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge, Putzplan, Reminder, Haustiere, Gesundheit, WG-Tafel, Wetter, Fotos, Spiele, Apps) | `show` | „Zeig mir die Übersicht“, „Öffne die Pinnwand“, „Öffne den Timer“, „Öffne den Abfahrtsmonitor“, „Öffne die Notfallvorsorge“, „Zeig den Putzplan“, „Zeig meine Reminder“, „Zeig die Haustiere“, „Zeig die Gesundheit“, „Öffne die WG-Tafel“ | “Show the overview”, “Open the pinboard”, “Open the timer”, “Open departures”, “Open emergency prep”, “Show the cleaning schedule”, “Show my reminders”, “Show my pets”, “Show health”, “Open the flatshare board” |
 | Notfallvorsorge: Leitfaden oder Vorräte öffnen, ohne Änderungen | `show.prepView` (`blackout`, `inventory`) | „Was tun bei Stromausfall?“, „Zeig unsere Vorräte“ | “What to do in a power outage?”, “Show emergency supplies” |
 | Wetterdetails öffnen | `show.weatherView` | „Öffne Wind“, „Zeig den Niederschlag“, „Öffne Luftfeuchte, Sonnenlauf, UV-Index oder Luftqualität“ | “Open wind”, “Show precipitation”, “Open humidity, sun, UV index or air quality” |
 | Trainingsplan oder nächste Einheit öffnen, ohne Abschluss oder Ansage von Messwerten | `show.trainingView` (`plan`, `next`) | „Zeig Leas Trainingsplan“, „Öffne Bens nächste Trainingseinheit“ | “Show Lea’s training plan”, “Open Ben’s next workout” |

@@ -22,6 +22,7 @@ import {
   toSharedLocalEvent,
   toSharedMealRecords,
   toSharedMember,
+  toSharedPinboardFact,
   toSharedSchoolSubjects,
   toSharedSchoolTimetable,
   toSharedTodo,
@@ -65,10 +66,17 @@ describe('stable person mapping decoupled from device permissions', () => {
     expect(resolveLocalMemberId('fam-lena', linkMap)).toBe('localA');
     expect(mapMemberIdsToShared(['localA', 'demo-x', 'localB', 'localA'], linkMap)).toEqual(['fam-lena', 'fam-max']);
 
-    // Todos: stays unassigned instead of deleting task
+    // Todos: stays unassigned instead of deleting task (for both notes and permanent facts)
     expect(
       pruneRemovedMemberFromRecord('todos', { text: 'Müll raus', memberIds: ['fam-lena', 'fam-max'], done: false }, 'fam-lena'),
     ).toEqual({ text: 'Müll raus', memberIds: ['fam-max'], done: false });
+    expect(
+      pruneRemovedMemberFromRecord(
+        'todos',
+        { kind: 'fact', category: 'sizes', title: 'Sitzknochenabstand', value: '13 cm', memberIds: ['fam-lena'] },
+        'fam-lena',
+      ),
+    ).toEqual({ kind: 'fact', category: 'sizes', title: 'Sitzknochenabstand', value: '13 cm', memberIds: [] });
 
     // Local events: strips from root AND occurrence overrides
     expect(
@@ -143,6 +151,32 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
     const sharedTodo = toSharedTodo(todo, linkMap);
     expect(sharedTodo).toEqual({ id: 't1', payload: { text: 'Brot backen', memberIds: ['fam-1'], due: '2026-12-21', done: false } });
     expect(sharedTodo?.payload).not.toHaveProperty('x');
+
+    const sharedFact = toSharedPinboardFact(
+      {
+        id: 'f1',
+        category: 'codes',
+        title: 'Fahrradschloss',
+        value: '4829',
+        note: 'Keller',
+        memberIds: ['m1'],
+        masked: true,
+        createdAt: 1,
+      },
+      linkMap,
+    );
+    expect(sharedFact).toEqual({
+      id: 'fact:f1',
+      payload: {
+        kind: 'fact',
+        category: 'codes',
+        title: 'Fahrradschloss',
+        value: '4829',
+        note: 'Keller',
+        memberIds: ['fam-1'],
+        masked: true,
+      },
+    });
 
     const ev: LocalEvent = {
       id: 'ev1',

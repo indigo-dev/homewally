@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { AppConfig, CalendarSource, Member, SchoolConfig, Settings } from './types';
 import { configStore } from './lib/config';
 import { pruneLocalEventsMember } from './lib/localEvents';
-import { pruneTodosMember } from './lib/todos';
+import { prunePinboardFactsMember, pruneTodosMember } from './lib/todos';
 import { pruneMedsMember } from './lib/meds';
 import { pruneSchoolExtrasMember } from './lib/schoolExtras';
 import { pruneWasteMember } from './lib/waste';
@@ -74,6 +74,7 @@ const actions = {
     }));
     pruneLocalEventsMember(id);
     pruneTodosMember(id);
+    prunePinboardFactsMember(id);
     pruneMedsMember(id);
     pruneSchoolExtrasMember(id);
     pruneWasteMember(id);

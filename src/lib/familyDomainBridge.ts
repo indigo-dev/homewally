@@ -13,6 +13,7 @@ import {
   toSharedLocalEvent,
   toSharedMealRecords,
   toSharedMember,
+  toSharedPinboardFact,
   toSharedSchoolSubjects,
   toSharedSchoolTimetable,
   toSharedTodo,
@@ -23,6 +24,7 @@ import {
   type SharedLocalEvent,
   type SharedMealRecord,
   type SharedMember,
+  type SharedPinboardFact,
   type SharedTodo,
 } from './familyDomains';
 import {
@@ -73,7 +75,7 @@ import {
   type SchoolTeacher,
 } from './schoolExtras';
 import { studyStore, type StudyCourse, type StudyDeadline, type StudySession, type StudyState } from './study';
-import { todos, returningTodo, withMembers, type Todo } from './todos';
+import { isPinboardCategory, pinboardFacts, returningTodo, todos, withMembers, type PinboardFact, type Todo } from './todos';
 import { trainingStore, type TrainingState, type WeightEntry, type WorkoutLog, type WorkoutPlanItem } from './training';
 import { wasteStore, type WasteBin, type WasteState } from './waste';
 import { weatherSettings, type Place } from './weather';
@@ -258,7 +260,9 @@ function createMembersAdapter(): DomainStoreAdapter {
   };
 }
 
-/* ── 2. Todos (pinboard x/y/size/z coordinates preserved per device) ────── */
+/* ── 2. Todos & Pinboard Facts (pinboard x/y/size/z coordinates preserved per device) ── */
+
+const FACT_PREFIX = 'fact:';
 
 function createTodosAdapter(): DomainStoreAdapter {
   let applying = false;
@@ -267,6 +271,10 @@ function createTodosAdapter(): DomainStoreAdapter {
       const out: Record<string, Record<string, unknown>> = {};
       for (const item of todos.get()) {
         const rec = toSharedTodo(item);
+        if (rec) out[rec.id] = stripUndefined(rec.payload) as unknown as Record<string, unknown>;
+      }
+      for (const fact of pinboardFacts.get()) {
+        const rec = toSharedPinboardFact(fact);
         if (rec) out[rec.id] = stripUndefined(rec.payload) as unknown as Record<string, unknown>;
       }
       return out;
@@ -287,7 +295,7 @@ function createTodosAdapter(): DomainStoreAdapter {
             }
             if (removedSet.has(item.id)) continue;
             const remote = activeRecords[item.id] as unknown as SharedTodo | undefined;
-            if (remote && typeof remote.text === 'string') {
+            if (remote && (remote as unknown as { kind?: unknown }).kind !== 'fact' && typeof remote.text === 'string') {
               seen.add(item.id);
               next.push({
                 ...withMembers(
@@ -305,7 +313,8 @@ function createTodosAdapter(): DomainStoreAdapter {
           }
 
           for (const [id, raw] of Object.entries(activeRecords)) {
-            if (seen.has(id) || byId.has(id) || !validRecordId(id)) continue;
+            if (id.startsWith(FACT_PREFIX) || seen.has(id) || byId.has(id) || !validRecordId(id)) continue;
+            if (asRecord(raw)?.kind === 'fact') continue;
             const remote = raw as unknown as SharedTodo;
             if (typeof remote?.text !== 'string' || !remote.text.trim()) continue;
             next.push({
@@ -321,14 +330,73 @@ function createTodosAdapter(): DomainStoreAdapter {
 
           return next;
         });
+
+        pinboardFacts.set((cur) => {
+          const byId = new Map(cur.map((f) => [f.id, f]));
+          const next: PinboardFact[] = [];
+          const seen = new Set<string>();
+
+          for (const item of cur) {
+            if (isDemoId(item.id)) {
+              next.push(item);
+              continue;
+            }
+            const key = `${FACT_PREFIX}${item.id}`;
+            if (removedSet.has(key)) continue;
+            const remote = activeRecords[key] as unknown as SharedPinboardFact | undefined;
+            if (remote && remote.kind === 'fact' && typeof remote.title === 'string' && typeof remote.value === 'string') {
+              seen.add(item.id);
+              next.push({
+                ...item,
+                category: isPinboardCategory(remote.category) ? remote.category : 'misc',
+                title: remote.title,
+                value: remote.value,
+                note: typeof remote.note === 'string' && remote.note.trim() ? remote.note : undefined,
+                memberIds: Array.isArray(remote.memberIds) ? remote.memberIds.filter((x): x is string => typeof x === 'string') : [],
+                masked: remote.masked === true ? true : undefined,
+                updatedAt: Date.now(),
+              });
+            } else {
+              next.push(item);
+            }
+          }
+
+          for (const [key, raw] of Object.entries(activeRecords)) {
+            if (!key.startsWith(FACT_PREFIX)) continue;
+            const id = key.slice(FACT_PREFIX.length);
+            if (!id || seen.has(id) || byId.has(id) || !validRecordId(id)) continue;
+            const remote = raw as unknown as SharedPinboardFact;
+            if (remote?.kind !== 'fact' || typeof remote.title !== 'string' || !remote.title.trim()) continue;
+            if (typeof remote.value !== 'string' || !remote.value.trim()) continue;
+            next.push({
+              id,
+              category: isPinboardCategory(remote.category) ? remote.category : 'misc',
+              title: remote.title,
+              value: remote.value,
+              ...(typeof remote.note === 'string' && remote.note.trim() ? { note: remote.note } : {}),
+              memberIds: Array.isArray(remote.memberIds) ? remote.memberIds.filter((x): x is string => typeof x === 'string') : [],
+              ...(remote.masked === true ? { masked: true } : {}),
+              createdAt: Date.now(),
+            });
+          }
+
+          return next;
+        });
       } finally {
         applying = false;
       }
     },
     subscribe(listener) {
-      return todos.subscribe(() => {
+      const offTodos = todos.subscribe(() => {
         if (!applying) listener();
       });
+      const offFacts = pinboardFacts.subscribe(() => {
+        if (!applying) listener();
+      });
+      return () => {
+        offTodos();
+        offFacts();
+      };
     },
   };
 }

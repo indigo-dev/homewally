@@ -451,4 +451,398 @@
       width: auto;
     }
   }
+
+  /* ------------------------------------------------------------ history toolbar button & modal */
+  .todo-history-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .todo-history-btn .ui-icon {
+    width: 17px;
+    height: 17px;
+  }
+  .todo-history-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+    color: var(--text);
+  }
+  .todo-history-modal {
+    width: min(560px, 100%);
+    max-height: min(82vh, 680px);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--sheet, var(--surface));
+  }
+  .todo-history-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .todo-history-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .todo-history-title h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .todo-history-count {
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .todo-history-empty {
+    padding: 32px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .todo-history-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-right: 2px;
+  }
+  .todo-history-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 12px 12px 16px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--note-c) 24%, var(--line));
+    overflow: hidden;
+  }
+  .todo-history-item::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--note-strip);
+  }
+  .todo-history-item-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .todo-history-item-text {
+    font-weight: 600;
+    line-height: 1.28;
+    color: var(--text);
+    overflow-wrap: break-word;
+  }
+  .todo-history-item-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .todo-history-restore {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+  .todo-history-restore .ui-icon {
+    width: 16px;
+    height: 16px;
+  }
+  .todo-history-actions {
+    margin-top: 2px;
+    gap: 10px;
+  }
+
+  /* ------------------------------------------------------------ permanent pinboard facts */
+  .fact-board {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 14px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--surface);
+  }
+  .fact-search-bar {
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    max-width: 480px;
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    transition: border-color 0.16s ease;
+  }
+  .fact-search-bar:focus-within {
+    border-color: var(--accent);
+  }
+  .fact-search-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    flex: none;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .fact-search-icon .ui-icon {
+    width: 18px;
+    height: 18px;
+  }
+  .fact-search-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 12px 0 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.96rem;
+  }
+  .fact-search-input::placeholder {
+    color: var(--muted);
+  }
+  .fact-search-clear {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    color: var(--muted);
+  }
+  .fact-empty {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+  }
+  .fact-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+    gap: 12px;
+    align-content: start;
+  }
+  .fact-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition:
+      border-color 0.16s ease,
+      box-shadow 0.16s ease,
+      transform 0.14s ease;
+  }
+  @media (hover: hover) {
+    .fact-card:hover {
+      border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+      box-shadow: var(--shadow);
+    }
+  }
+  .fact-card-hit {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+    z-index: 1;
+  }
+  .fact-card-hit:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+  }
+  .fact-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .fact-card-title {
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.25;
+    color: var(--text);
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+  .fact-card-who {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+  .fact-household-badge,
+  .fact-cat-badge {
+    font-size: 0.72rem;
+    font-weight: 650;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .fact-cat-badge {
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
+    color: var(--text);
+  }
+  .fact-card-value-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  }
+  .fact-card-value-row.is-masked {
+    padding: 4px 4px 4px 12px;
+  }
+  .fact-card-value {
+    font-size: 1.18rem;
+    font-weight: 750;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .fact-card-value.masked {
+    letter-spacing: 0.18em;
+    color: var(--muted);
+  }
+  .fact-reveal-btn {
+    position: relative;
+    z-index: 2;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    color: var(--muted);
+  }
+  .fact-reveal-btn .ui-icon {
+    width: 20px;
+    height: 20px;
+  }
+  .fact-card-note {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.35;
+    color: var(--muted);
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+  }
+
+  /* ------------------------------------------------------------ fact editor modal */
+  .fact-editor {
+    width: min(560px, 100%);
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--sheet, var(--surface));
+  }
+  .fact-editor-head h2 {
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  .fact-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .fact-input,
+  .fact-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 1rem;
+  }
+  .fact-input {
+    min-height: 44px;
+  }
+  .fact-input-value {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .fact-textarea {
+    resize: vertical;
+    min-height: 64px;
+    line-height: 1.35;
+  }
+  .fact-input:focus-visible,
+  .fact-textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .fact-mask-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+  }
+  .fact-mask-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  @media (max-width: 520px) {
+    .fact-editor,
+    .todo-history-modal {
+      padding: 16px;
+    }
+    .todo-history-item {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .todo-history-restore {
+      justify-content: center;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fact-card {
+      transition: none;
+    }
+  }
 }

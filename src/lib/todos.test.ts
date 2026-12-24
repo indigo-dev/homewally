@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { clearDone, setTodoDone, savePositions, expandTodoEvents, pruneTodosMember, todos, type Todo } from './todos';
+import {
+  clearDone,
+  setTodoDone,
+  savePositions,
+  expandTodoEvents,
+  pruneTodosMember,
+  prunePinboardFactsMember,
+  pinboardFacts,
+  upsertPinboardFact,
+  removePinboardFact,
+  newPinboardFact,
+  todos,
+  type Todo,
+} from './todos';
 import { getCalendarProviders } from '../modules/calendarProviders';
 
 describe('todos calendar & morning reminder provider', () => {
@@ -67,5 +80,33 @@ describe('shared tasks and local board positions', () => {
     setTodoDone('a', true);
     setTodoDone('a', false);
     expect(todos.get()[0].boards?.phone.returning).toBe(true);
+  });
+});
+
+describe('permanent pinboard facts', () => {
+  it('creates, updates, removes, masks codes by default, and prunes removed members', () => {
+    pinboardFacts.restore([]);
+    const codeFact = newPinboardFact('codes', ['m1', 'm2']);
+    expect(codeFact.masked).toBe(true);
+    upsertPinboardFact({ ...codeFact, title: ' Fahrradschloss ', value: ' 4829 ', note: ' Keller ' });
+    expect(pinboardFacts.get()).toHaveLength(1);
+    expect(pinboardFacts.get()[0]).toMatchObject({
+      category: 'codes',
+      title: 'Fahrradschloss',
+      value: '4829',
+      note: 'Keller',
+      masked: true,
+      memberIds: ['m1', 'm2'],
+    });
+
+    prunePinboardFactsMember('m1');
+    pinboardFacts.reload();
+    expect(pinboardFacts.get()[0].memberIds).toEqual(['m2']);
+
+    pinboardFacts.restore([{ id: 'f1', category: 'unknown', title: 'Sattel', value: '13 cm', memberIds: [] }]);
+    expect(pinboardFacts.get()[0].category).toBe('misc');
+
+    removePinboardFact('f1');
+    expect(pinboardFacts.get()).toEqual([]);
   });
 });

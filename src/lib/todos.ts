@@ -7,6 +7,7 @@ import { registerCalendarProvider } from '../modules/calendarProviders';
 import { t } from '../i18n';
 
 const KEY = 'fc.todos';
+const FACTS_KEY = 'fc.pinboard.facts';
 const SETTINGS_KEY = 'fc.todos.settings';
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^\d{2}:\d{2}$/;
@@ -161,6 +162,90 @@ export function clearDone(ids: ReadonlySet<string>) {
 /** The family's to-dos (per device; other tabs stay in sync). */
 export function useTodos() {
   return { todos: usePersisted(todos), upsert, remove, setDone: setTodoDone, clearDone };
+}
+
+/* ---------------------------------------------------------------- Permanent Pinboard Facts */
+
+export type PinboardCategory = 'sizes' | 'codes' | 'home' | 'misc';
+export const PINBOARD_CATEGORIES: readonly PinboardCategory[] = ['sizes', 'codes', 'home', 'misc'];
+
+export function isPinboardCategory(v: unknown): v is PinboardCategory {
+  return typeof v === 'string' && (PINBOARD_CATEGORIES as readonly string[]).includes(v);
+}
+
+export interface PinboardFact {
+  id: string;
+  category: PinboardCategory;
+  title: string;
+  value: string;
+  note?: string;
+  /** Assigned family members; empty = whole household / general */
+  memberIds: string[];
+  /** When true, value is masked (••••) until tapped to reveal */
+  masked?: boolean;
+  createdAt: number;
+  updatedAt?: number;
+}
+
+function parsePinboardFact(raw: unknown): PinboardFact | null {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !raw.id) return null;
+  if (typeof raw.title !== 'string' || typeof raw.value !== 'string') return null;
+  return {
+    id: raw.id,
+    category: isPinboardCategory(raw.category) ? raw.category : 'misc',
+    title: raw.title,
+    value: raw.value,
+    ...(typeof raw.note === 'string' && raw.note.trim() ? { note: raw.note } : {}),
+    memberIds: Array.isArray(raw.memberIds) ? raw.memberIds.filter((x): x is string => typeof x === 'string') : [],
+    ...(raw.masked === true ? { masked: true } : {}),
+    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
+    ...(typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? { updatedAt: raw.updatedAt } : {}),
+  };
+}
+
+/** Permanent reference entries pinned to the board (sizes, codes, house specs, etc.). */
+export const pinboardFacts = persisted<PinboardFact[]>(FACTS_KEY, (raw) =>
+  Array.isArray(raw) ? raw.map(parsePinboardFact).filter((x): x is PinboardFact => x !== null) : [],
+);
+
+export function newPinboardFact(category: PinboardCategory, memberIds: string[] = []): PinboardFact {
+  return {
+    id: uid(),
+    category,
+    title: '',
+    value: '',
+    memberIds,
+    ...(category === 'codes' ? { masked: true } : {}),
+    createdAt: Date.now(),
+  };
+}
+
+export function upsertPinboardFact(fact: PinboardFact): void {
+  const clean: PinboardFact = {
+    ...fact,
+    title: fact.title.trim(),
+    value: fact.value.trim(),
+    note: fact.note?.trim() || undefined,
+    masked: fact.masked ? true : undefined,
+    updatedAt: Date.now(),
+  };
+  pinboardFacts.set((cur) => (cur.some((x) => x.id === clean.id) ? cur.map((x) => (x.id === clean.id ? clean : x)) : [...cur, clean]));
+}
+
+export function removePinboardFact(id: string): void {
+  pinboardFacts.set((cur) => cur.filter((x) => x.id !== id));
+}
+
+export function prunePinboardFactsMember(memberId: string): void {
+  pinboardFacts.set((items) =>
+    items.map((item) =>
+      item.memberIds.includes(memberId) ? { ...item, memberIds: item.memberIds.filter((id) => id !== memberId) } : item,
+    ),
+  );
+}
+
+export function usePinboardFacts() {
+  return { facts: usePersisted(pinboardFacts), upsert: upsertPinboardFact, remove: removePinboardFact };
 }
 
 /** YYYY-MM-DD of a local date */

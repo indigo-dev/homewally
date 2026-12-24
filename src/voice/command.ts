@@ -475,7 +475,7 @@ const quoted = (xs: string[], none: string) => (xs.length ? xs.map((x) => `"${x}
 function germanPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('de-DE', { weekday: 'long' });
   return [
-    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, Putzplan, Reminder, Haustiere, Gesundheit, WG-Tafel, Wetter, Stundenplan, Fotos, Spiele).',
+    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, Pinnwand/To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, Putzplan, Reminder, Haustiere, Gesundheit, WG-Tafel, Wetter, Stundenplan, Fotos, Spiele).',
     'Führe ein natürliches Live-Gespräch. Nutze die passenden Funktionen und warte auf ihre Ergebnisse.',
     '',
     `Heute ist ${weekday}, der ${ymd(ctx.now)}, ${pad(ctx.now.getHours())}:${pad(ctx.now.getMinutes())} Uhr.`,
@@ -492,7 +492,7 @@ function germanPrompt(ctx: VoiceContext): string {
     ...(ctx.miniApps?.length ? [`Installierte HomeWally Wally Apps (Wapps): ${list(ctx.miniApps, 'keine')}.`] : []),
     '',
     'Es gibt drei Arten von Bitten – halte sie streng auseinander:',
-    '1. ÄNDERN (Einkaufsliste, To-dos, lokaler Familienkalender, Geburtstagskalender, Timer starten)',
+    '1. ÄNDERN (Einkaufsliste, Pinnwand/To-dos, lokaler Familienkalender, Geburtstagskalender, Timer starten)',
     '2. FRAGEN ("was steht …", "welche …", "wie wird …", "lies … vor", "was hat …"): Antwort wird vorgelesen, nichts geöffnet.',
     '3. ZEIGEN ("zeig …", "öffne …", "geh in …", "wechsle zu …", "starte <Spiel>", "spiel …"): nur die Anzeige wechseln, nichts vorlesen.',
     'Nur wenn ausdrücklich beides verlangt wird ("zeig mir die Einkaufsliste und lies sie vor"), FRAGEN und ZEIGEN füllen.',
@@ -512,7 +512,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '  qty ist die Anzahl (ohne Angabe 1). Nur für neue Artikel category setzen.',
     '- checkShopping: gekaufte Dinge abhaken ("Milch ist gekauft", "hab die Eier") – Namen wie im Vorrat.',
     '- clearShopping: true, wenn die gesamte Einkaufsliste geleert werden soll ("leere die Einkaufsliste", "lösch alles von der Einkaufsliste").',
-    '- addTodos: neue Aufgaben und Erinnerungen ("erinnere Jan …", "auf die To-do-Liste"). text kurz und als Aufgabe formuliert.',
+    '- addTodos: neue Aufgaben und Zettel für die Pinnwand ("erinnere Jan …", "auf die Pinnwand", "auf die To-do-Liste"). text kurz und als Aufgabe formuliert.',
     '  due nur bei genanntem Tag.',
     '- checkTodos: erledigte Aufgaben ("Müll rausbringen ist erledigt") – text möglichst genau wie bei den offenen To-dos.',
     '- checkCleaning: erledigte Putzplan-Aufgaben ("Küche ist geputzt", "Bad putzen als erledigt markieren", "Ich habe gestaubsaugt") – task möglichst wie bei den Putzplan-Aufgaben, members falls genannt.',
@@ -541,7 +541,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- askDepartures: true bei Fragen nach den nächsten Bus- oder Bahn-Abfahrten ("wann fährt der nächste Bus?", "wann kommt die nächste S-Bahn?", "nächste Abfahrten").',
     '- askRoute: Zielname bei Fragen nach der aktuellen Fahrzeit einer gespeicherten Route ("wie lange brauche ich zur Arbeit?" → "Arbeit", "wann muss ich zur Schule los?" → "Schule", allgemein → "*").',
     '- show: nur bei ZEIGEN, sonst module "none". module ist der Bereich, members der Personenfilter:',
-    '  Wird bei "zeig den Stundenplan / Kalender / die Aufgaben von <Name>" eine Person genannt, IMMER members füllen',
+    '  Wird bei "zeig den Stundenplan / Kalender / die Pinnwand / die Aufgaben von <Name>" eine Person genannt, IMMER members füllen',
     '  ("zeig mir den Stundenplan von Jan" → module "timetable", members ["Jan"]).',
     '  Studium: show.module "study", studyView "schedule" für Studienplan, "deadlines" für Fristen oder "focus" für Lernfokus. Nur öffnen, nichts abschließen oder starten.',
     '  Training: show.module "training", trainingView "plan" für Wochenplan, "next" für nächste Einheit. Nur öffnen, keine Messwerte vorlesen oder Einheiten abschließen.',
@@ -582,7 +582,7 @@ function germanPrompt(ctx: VoiceContext): string {
 function englishPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('en-GB', { weekday: 'long' });
   return [
-    'You are the voice control of a family app (calendar, shopping list, to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, timer, departures, expenses, emergency prep/prepping, cleaning schedule, long-term reminders, pets, health, flatshare board, weather, timetable, photos, games).',
+    'You are the voice control of a family app (calendar, shopping list, pinboard/to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, timer, departures, expenses, emergency prep/prepping, cleaning schedule, long-term reminders, pets, health, flatshare board, weather, timetable, photos, games).',
     'Hold a natural live conversation. Call tools and wait for their results.',
     'Write all texts you produce (to-do texts, new item names, reply) in English.',
     '',
@@ -600,7 +600,7 @@ function englishPrompt(ctx: VoiceContext): string {
     ...(ctx.miniApps?.length ? [`Installed HomeWally Wally Apps (Wapps): ${list(ctx.miniApps, 'none')}.`] : []),
     '',
     'There are three kinds of request – keep them strictly apart:',
-    '1. CHANGE (shopping list, to-dos, local family calendar, birthdays calendar, start timers)',
+    '1. CHANGE (shopping list, pinboard/to-dos, local family calendar, birthdays calendar, start timers)',
     '2. ASK ("what\'s on …", "which …", "how will …", "read … out", "what does … have"): the answer is read aloud, nothing is opened.',
     '3. SHOW ("show …", "open …", "go to …", "switch to …", "start <game>", "play …"): only change the screen, read nothing aloud.',
     'Fill both ASK and SHOW only if both are asked for explicitly ("show me the shopping list and read it out").',
@@ -620,7 +620,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '  qty is the number (1 if none is said). Set category only for new items.',
     '- checkShopping: things that were bought ("got the milk", "eggs are bought") – names as in the pantry.',
     '- clearShopping: true when the entire shopping list should be emptied ("clear the shopping list", "empty the shopping list").',
-    '- addTodos: new tasks and reminders ("remind Jan …", "put … on the to-do list"). text short and phrased as a task.',
+    '- addTodos: new tasks and pinboard notes ("remind Jan …", "put … on the pinboard", "put … on the to-do list"). text short and phrased as a task.',
     '  due only if a day is mentioned.',
     '- checkTodos: tasks that are done ("taking out the rubbish is done") – text as close as possible to the open to-dos.',
     '- checkCleaning: completed cleaning chores ("kitchen is cleaned", "mark vacuuming as done", "I cleaned the bathroom") – task as close as possible to the cleaning chores, members if named.',
@@ -649,7 +649,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- askDepartures: true for questions about upcoming bus or train departures ("when is the next bus?", "when does the next train leave?", "next departures").',
     '- askRoute: destination label for travel time questions on a saved route ("how long to get to work?" → "work", "when do I need to leave for school?" → "school", general → "*").',
     '- show: only for SHOW, otherwise module "none". module is the section, members the person filter:',
-    '  Whenever a person is named ("show <Name>\'s timetable / calendar / to-dos"), ALWAYS fill members',
+    '  Whenever a person is named ("show <Name>\'s timetable / calendar / pinboard / to-dos"), ALWAYS fill members',
     '  ("show me Jan\'s timetable" → module "timetable", members ["Jan"]).',
     '  Study: show.module "study", studyView "schedule" for study schedule, "deadlines" or "focus". Navigate only, never mark done or start a timer.',
     '  Training: show.module "training", trainingView "plan" for weekly plan, "next" for next workout. Only navigate, never read measurements or complete workouts.',

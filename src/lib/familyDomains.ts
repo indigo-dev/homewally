@@ -3,7 +3,7 @@ import type { Birthday } from './birthdays';
 import type { LocalEvent } from './localEvents';
 import type { MealsState, MealSlot, PlannedMeal } from './meals';
 import type { Recipe } from './mealsCatalog';
-import type { Todo } from './todos';
+import { isPinboardCategory, type PinboardCategory, type PinboardFact, type Todo } from './todos';
 import { isDemoId } from './id';
 import type { ShoppingRole } from './familyShopping';
 import { writable } from './familyShopping';
@@ -122,6 +122,19 @@ export interface SharedTodo {
   doneAt?: number;
 }
 
+/** Synced permanent pinboard reference entry (stored in the `todos` domain under `fact:<id>`). */
+export interface SharedPinboardFact {
+  kind: 'fact';
+  category: PinboardCategory;
+  title: string;
+  value: string;
+  note?: string;
+  memberIds: string[];
+  masked?: boolean;
+}
+
+export type SharedTodosRecord = SharedTodo | SharedPinboardFact;
+
 /** Synced local calendar event (series, exceptions, overrides, IANA timezone). Never contains ICS links. */
 export type SharedLocalEvent = Omit<LocalEvent, 'id' | 'createdAt'>;
 
@@ -149,7 +162,7 @@ export type SharedSchoolRecord =
 
 export type DomainPayloadMap = {
   members: SharedMember;
-  todos: SharedTodo;
+  todos: SharedTodosRecord;
   localEvents: SharedLocalEvent;
   meals: SharedMealRecord;
   birthdays: SharedBirthday;
@@ -247,6 +260,30 @@ export function toSharedTodo(todo: Todo, linkMap?: MemberLinkMap): DomainRecord<
       ...(todo.due && YMD_RE.test(todo.due) ? { due: todo.due } : {}),
       done: Boolean(todo.done),
       ...(todo.done && typeof todo.doneAt === 'number' && Number.isFinite(todo.doneAt) ? { doneAt: Math.round(todo.doneAt) } : {}),
+    },
+  };
+}
+
+export function toSharedPinboardFact(fact: PinboardFact, linkMap?: MemberLinkMap): DomainRecord<'todos'> | null {
+  if (!validRecordId(fact.id)) return null;
+  const recordId = `fact:${fact.id}`;
+  if (!validRecordId(recordId)) return null;
+  const title = fact.title.trim();
+  const value = fact.value.trim();
+  if (!title || title.length > 140 || !NO_CTRL(title)) return null;
+  if (!value || value.length > 240 || !NO_CTRL(value)) return null;
+  const note = fact.note?.trim();
+  if (note && (note.length > 500 || /\p{Cc}/u.test(note.replace(/[\r\n\t]/g, '')))) return null;
+  return {
+    id: recordId,
+    payload: {
+      kind: 'fact',
+      category: isPinboardCategory(fact.category) ? fact.category : 'misc',
+      title,
+      value,
+      ...(note ? { note } : {}),
+      memberIds: mapMemberIdsToShared(fact.memberIds, linkMap),
+      ...(fact.masked === true ? { masked: true } : {}),
     },
   };
 }
@@ -354,8 +391,8 @@ export function pruneRemovedMemberFromRecord<D extends ExtendedSyncDomain>(
   removedMemberId: string,
 ): DomainPayloadMap[D] | null {
   if (domain === 'todos') {
-    const todo = payload as SharedTodo;
-    return { ...todo, memberIds: todo.memberIds.filter((id) => id !== removedMemberId) } as DomainPayloadMap[D];
+    const rec = payload as SharedTodosRecord;
+    return { ...rec, memberIds: rec.memberIds.filter((id) => id !== removedMemberId) } as DomainPayloadMap[D];
   }
   if (domain === 'localEvents') {
     const ev = payload as SharedLocalEvent;

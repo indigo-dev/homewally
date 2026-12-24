@@ -1,7 +1,7 @@
 import type { AppConfig } from '../types';
 import { parseConfig } from './config';
 import { isRecord, withStorageBatch } from './persisted';
-import { todoSettingsStore, todos } from './todos';
+import { pinboardFacts, todoSettingsStore, todos } from './todos';
 import { localEvents } from './localEvents';
 import { birthdaySettingsStore, birthdays } from './birthdays';
 import { medsStore } from './meds';
@@ -37,6 +37,7 @@ import { saveTextDocument } from '../native/files';
 
 export interface BackupData {
   todos?: unknown;
+  pinboardFacts?: unknown;
   todoSettings?: unknown;
   localEvents?: unknown;
   birthdays?: unknown;
@@ -117,6 +118,7 @@ export function buildBackup(cfg: AppConfig) {
     ...cfg,
     data: {
       todos: todos.get(),
+      pinboardFacts: pinboardFacts.get(),
       todoSettings: todoSettingsStore.get(),
       localEvents: localEvents.get(),
       birthdays: birthdays.get(),
@@ -199,6 +201,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   const d = raw.data;
   const data: BackupData = {};
   if ('todos' in d) data.todos = d.todos;
+  if ('pinboardFacts' in d) data.pinboardFacts = d.pinboardFacts;
   if ('todoSettings' in d) data.todoSettings = d.todoSettings;
   if ('localEvents' in d) data.localEvents = d.localEvents;
   if ('birthdays' in d) data.birthdays = d.birthdays;
@@ -295,6 +298,7 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   const d = backup.data;
   if (!d) return;
   if ('todos' in d) todos.restore(d.todos);
+  if ('pinboardFacts' in d) pinboardFacts.restore(d.pinboardFacts);
   if ('todoSettings' in d) todoSettingsStore.restore(d.todoSettings);
   if ('localEvents' in d) localEvents.restore(d.localEvents);
   if ('birthdays' in d) birthdays.restore(d.birthdays);

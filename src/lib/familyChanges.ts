@@ -1,6 +1,7 @@
 /** Local invalidation hints only. Inclusion here never grants permission to share a record. */
 const domains = {
   'fc.todos': 'todos',
+  'fc.pinboard.facts': 'todos',
   'fc.shopping': 'shopping',
   'fc.localEvents': 'localEvents',
   'fc.meals': 'meals',
@@ -28,7 +29,7 @@ export function notifyFamilyWrites(keys: Iterable<string>, source: FamilyChange[
   const newKeys = new Set(keys);
   const changed: FamilyDomain[] = [];
   for (const [key, domain] of Object.entries(domains)) {
-    if (newKeys.has(key)) changed.push(domain);
+    if (newKeys.has(key) && !changed.includes(domain)) changed.push(domain);
   }
   if (!changed.length) return;
   const event = Object.freeze({ source, domains: Object.freeze(changed) });

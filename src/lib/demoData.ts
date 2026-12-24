@@ -1,7 +1,7 @@
 import { publicDemo } from '../lib/publicDemo';
 import type { Member } from '../types';
 import { configStore, demoMembers } from './config';
-import { todos, type Todo } from './todos';
+import { pinboardFacts, todos, type PinboardFact, type Todo } from './todos';
 import { shopping, type ListEntry } from './shopping';
 import { birthdays, type Birthday } from './birthdays';
 import { allowancePeriod, financeStore } from './finance';
@@ -113,6 +113,77 @@ function demoTodos(members: Member[], today: Date): Todo[] {
   }));
 }
 
+function demoPinboardFacts(members: Member[]): PinboardFact[] {
+  const isDe = t('common.all') === 'Alle';
+  const now = Date.now();
+  const [p1, p2, k1] = members;
+  return [
+    {
+      id: demoId(),
+      category: 'sizes',
+      title: isDe ? 'Sitzknochenabstand' : 'Sit-bone width',
+      value: '13 cm',
+      note: isDe ? 'Empfohlene Sattelbreite: 15 cm' : 'Recommended saddle width: 15 cm',
+      memberIds: p1 ? [p1.id] : [],
+      createdAt: now - 600_000,
+    },
+    {
+      id: demoId(),
+      category: 'sizes',
+      title: isDe ? 'Nike Laufschuhe' : 'Nike running shoes',
+      value: isDe ? 'EU 43' : 'UK 9 / EU 43',
+      note: isDe ? 'Fällt eine halbe Nummer kleiner aus' : 'Runs half a size small',
+      memberIds: p2 ? [p2.id] : [],
+      createdAt: now - 500_000,
+    },
+    {
+      id: demoId(),
+      category: 'sizes',
+      title: isDe ? 'Schuhgröße' : 'Shoe size',
+      value: isDe ? 'EU 35' : 'UK 2.5 / EU 35',
+      memberIds: k1 ? [k1.id] : [],
+      createdAt: now - 400_000,
+    },
+    {
+      id: demoId(),
+      category: 'codes',
+      title: isDe ? 'Fahrradschloss Keller' : 'Basement bike lock',
+      value: '4829',
+      note: isDe ? 'Abus Zahlenschloss am hinteren Ständer' : 'Abus combination lock on rear rack',
+      memberIds: [],
+      masked: true,
+      createdAt: now - 300_000,
+    },
+    {
+      id: demoId(),
+      category: 'home',
+      title: isDe ? 'Wandfarbe Wohnzimmer' : 'Living room wall paint',
+      value: isDe ? 'RAL 9010 Reinweiß' : 'RAL 9010 Pure White',
+      note: isDe ? 'Seidenmatt, Mischcode 412' : 'Eggshell finish, tint code 412',
+      memberIds: [],
+      createdAt: now - 200_000,
+    },
+    {
+      id: demoId(),
+      category: 'home',
+      title: isDe ? 'Druckerpatrone' : 'Printer cartridge',
+      value: 'Brother LC-421',
+      note: isDe ? 'Schwarz + 3 Farben' : 'Black + 3 colours',
+      memberIds: [],
+      createdAt: now - 150_000,
+    },
+    {
+      id: demoId(),
+      category: 'misc',
+      title: isDe ? 'Rahmenhöhe E-Bike' : 'E-bike frame size',
+      value: '54 cm (M)',
+      note: isDe ? 'Sattelhöhe 74 cm ab Tretlager' : 'Saddle height 74 cm from bottom bracket',
+      memberIds: p1 ? [p1.id] : [],
+      createdAt: now - 100_000,
+    },
+  ];
+}
+
 /**
  * Loads the demo family next to the existing people and fills the other modules with sample content.
  * Settings the family already chose (holiday region, weather places) are left alone. The photos are
@@ -129,6 +200,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
   if (setRegion) marks.set((m) => ({ ...m, region: DEMO_REGION }));
 
   todos.set((cur) => [...cur.filter((x) => !isDemoId(x.id)), ...demoTodos(members, startOfDay(today))]);
+  pinboardFacts.set((cur) => [...cur.filter((x) => !isDemoId(x.id)), ...demoPinboardFacts(members)]);
 
   const addBought = !marks.get().bought;
   shopping.set((s) => {
@@ -1344,6 +1416,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     wg.supplies.filter((x) => isDemoId(x.id)).length +
     wg.rules.filter((x) => isDemoId(x.id)).length +
     wg.notes.filter((x) => isDemoId(x.id)).length +
+    pinboardFacts.get().filter((x) => isDemoId(x.id)).length +
     gameCount;
   return {
     members: configStore.get().members.filter((x) => isDemoId(x.id)).length,
@@ -1362,6 +1435,7 @@ export const hasDemoData = (s: DemoSummary) => s.members + s.todos + s.shopping 
 export function useDemoSummary(): DemoSummary {
   usePersisted(configStore);
   usePersisted(todos);
+  usePersisted(pinboardFacts);
   usePersisted(shopping);
   usePersisted(weatherSettings);
   usePersisted(birthdays);
@@ -1407,6 +1481,7 @@ export async function removeDemo(): Promise<void> {
   });
 
   todos.set((cur) => cur.filter((x) => !isDemoId(x.id)));
+  pinboardFacts.set((cur) => cur.filter((x) => !isDemoId(x.id)));
   birthdays.set((cur) => cur.filter((x) => !isDemoId(x.id)));
   financeStore.set((cur) => ({
     ...cur,
