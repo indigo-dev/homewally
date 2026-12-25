@@ -7,7 +7,7 @@ import { addDays, dayKey, startOfDay } from '../lib/dates';
 import { playSound } from '../lib/sounds';
 import { miniAppsStore } from './miniAppsStore';
 import { registerDayTaskProvider, type DayTaskItem, type DayTimeBucket } from './dayProviders';
-import { moveTodoDue, setTodoDone, todos as pinboardTodos } from '../lib/todos';
+import { movePinboardNoteDue, pinboardNotes, setPinboardNoteDone } from '../lib/pinboard';
 import { dueDosesForDay, medsStore, toggleDoseTaken, type MedSlot, type ScheduledDose } from '../lib/meds';
 import { completePlannedWorkout, participantTraining, plannedLog, removeWorkoutLog, trainingStore } from '../lib/training';
 import { canUndoCleaning, cleaningAssignee, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
@@ -42,12 +42,12 @@ function matchesViewedDay(dueDate: string, ymd: string, todayYmd: string): boole
 /* ----------------------------------------------------- 1. Pinboard due sticky notes */
 
 registerDayTaskProvider({
-  source: 'todos',
-  moduleId: 'todos',
-  subscribe: (fn) => pinboardTodos.subscribe(fn),
-  getSnapshot: () => pinboardTodos.get(),
+  source: 'pinboard',
+  moduleId: 'pinboard',
+  subscribe: (fn) => pinboardNotes.subscribe(fn),
+  getSnapshot: () => pinboardNotes.get(),
   collect: ({ ymd, todayYmd }) => {
-    const items = pinboardTodos.get();
+    const items = pinboardNotes.get();
     const out: DayTaskItem[] = [];
     for (const note of items) {
       if (!note.text.trim() || !note.due) continue;
@@ -58,12 +58,12 @@ registerDayTaskProvider({
         if (!matchesViewedDay(note.due, ymd, todayYmd)) continue;
       }
       out.push({
-        id: `todos:${note.id}`,
-        source: 'todos',
-        moduleId: 'todos',
+        id: `pinboard:${note.id}`,
+        source: 'pinboard',
+        moduleId: 'pinboard',
         title: note.text.trim(),
-        subtitle: t('nav.todos'),
-        iconName: 'todos',
+        subtitle: t('nav.pinboard'),
+        iconName: 'pinboard',
         emoji: '📌',
         dueDate: note.due,
         bucket: 'anytime',
@@ -73,16 +73,16 @@ registerDayTaskProvider({
         memberIds: note.memberIds,
         canMoveDate: true,
         complete: () => {
-          if (!setTodoDone(note.id, true)) return false;
+          if (!setPinboardNoteDone(note.id, true)) return false;
           return () => {
-            setTodoDone(note.id, false);
+            setPinboardNoteDone(note.id, false);
           };
         },
         undo: () => {
-          setTodoDone(note.id, false);
+          setPinboardNoteDone(note.id, false);
         },
         moveToDate: (nextYmd) => {
-          moveTodoDue(note.id, nextYmd);
+          movePinboardNoteDue(note.id, nextYmd);
         },
       });
     }

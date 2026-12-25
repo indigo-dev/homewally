@@ -27,7 +27,7 @@ import { Empty, Focus, Gallery, Lines, List, RecordView, Week } from './patterns
 
 type Jump = (id: Id) => void;
 type Panel = { label: string; body: ReactNode };
-const featured: Id[] = ['todos', 'shopping', 'meals', 'timetable', 'health', 'birthdays', 'weather', 'timer'];
+const featured: Id[] = ['pinboard', 'shopping', 'meals', 'timetable', 'health', 'birthdays', 'weather', 'timer'];
 const order = [...featured, ...ids.filter((id) => !featured.includes(id) && id !== 'apps')];
 
 function Tool({
@@ -169,11 +169,11 @@ function Studio() {
   const scroll = useRef<HTMLElement>(null);
   const examples = useMemo(() => tabs().map((_, i) => lists(i)), [language]);
   const [done, setDone] = useState<Set<Row>>();
-  const allDone = done ?? new Set(examples[0].todos.rows.slice(5));
+  const allDone = done ?? new Set(examples[0].pinboard.rows.slice(5));
   const spec = specs[id];
   const selected = spec.scope === 'private' ? profile : effective(id, global);
   const select = spec.scope === 'private' ? openProfile : choose;
-  const scenario = id === 'todos' ? tab : 0;
+  const scenario = id === 'pinboard' ? tab : 0;
   const key = id + scenario;
   const example = matches(id, 'list') ? examples[scenario][id] : null;
   const available = allowed(id);
@@ -223,7 +223,7 @@ function Studio() {
           )}
         </p>
         <PersonChoice
-          id="todos"
+          id="pinboard"
           editor
           selected={global}
           select={(s) => {
@@ -415,12 +415,12 @@ function Studio() {
                 <span>{p('Haushalt', 'Household')}</span>
               </button>
             )}
-            {id !== 'todos' && primary}
+            {id !== 'pinboard' && primary}
             <Tool icon="gear" label={t('common.settings')} action={settings} />
           </div>
-          {(id === 'todos' || id === 'apps') && (
+          {(id === 'pinboard' || id === 'apps') && (
             <div className="bar">
-              {id === 'todos' ? (
+              {id === 'pinboard' ? (
                 <div className="segment" role="group" aria-label={p('Ansichten', 'Views')}>
                   {tabs().map((name, i) => (
                     <button key={i} aria-pressed={i === tab} onClick={() => setTab(i)}>

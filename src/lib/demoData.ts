@@ -1,7 +1,7 @@
 import { publicDemo } from '../lib/publicDemo';
 import type { Member } from '../types';
 import { configStore, demoMembers } from './config';
-import { pinboardFacts, todos, type PinboardFact, type Todo } from './todos';
+import { pinboardFacts, pinboardNotes, type PinboardFact, type PinboardNote } from './pinboard';
 import { myDayStore, type MyDayTask } from './myday';
 import { shopping, type ListEntry } from './shopping';
 import { birthdays, type Birthday } from './birthdays';
@@ -38,10 +38,10 @@ import { deleteMiniAppsDatabase } from '../modules/miniAppsStore';
  * Shared settings the demo changed (holiday region, purchase counts) are noted in `fc.demo`.
  */
 
-type TodoText = keyof Messages['demo']['todos'];
+type PinboardText = keyof Messages['demo']['pinboard'];
 
 /** [text, member indices, due in days from today (none = no date), done] */
-const DEMO_TODOS: [TodoText, number[], number | null, boolean?][] = [
+const DEMO_PINBOARD: [PinboardText, number[], number | null, boolean?][] = [
   ['tax', [0], 5],
   ['present', [1], 2],
   ['talk', [2], 1],
@@ -100,17 +100,17 @@ const marks = persisted<DemoMarks>('fc.demo', (raw) => {
   };
 });
 
-function demoTodos(members: Member[], today: Date): Todo[] {
+function demoPinboardNotes(members: Member[], today: Date): PinboardNote[] {
   const now = Date.now();
-  return DEMO_TODOS.map(([text, who, due, done], i) => ({
+  return DEMO_PINBOARD.map(([text, who, due, done], i) => ({
     id: demoId(),
-    text: t(`demo.todos.${text}`),
+    text: t(`demo.pinboard.${text}`),
     memberIds: who.map((n) => members[n].id),
     due: due === null ? undefined : dayKey(addDays(today, due)),
     done: !!done,
     doneAt: done ? now : undefined,
     // oldest first, like notes written over the last days
-    createdAt: now - (DEMO_TODOS.length - i) * 3_600_000,
+    createdAt: now - (DEMO_PINBOARD.length - i) * 3_600_000,
   }));
 }
 
@@ -200,7 +200,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
   }));
   if (setRegion) marks.set((m) => ({ ...m, region: DEMO_REGION }));
 
-  todos.set((cur) => [...cur.filter((x) => !isDemoId(x.id)), ...demoTodos(members, startOfDay(today))]);
+  pinboardNotes.set((cur) => [...cur.filter((x) => !isDemoId(x.id)), ...demoPinboardNotes(members, startOfDay(today))]);
   pinboardFacts.set((cur) => [...cur.filter((x) => !isDemoId(x.id)), ...demoPinboardFacts(members)]);
 
   const addBought = !marks.get().bought;
@@ -1414,7 +1414,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
 /** How many demo records there are, per area (to say what "remove demo data" deletes). */
 export interface DemoSummary {
   members: number;
-  todos: number;
+  pinboard: number;
   shopping: number;
   places: number;
   photos: number;
@@ -1487,7 +1487,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     gameCount;
   return {
     members: configStore.get().members.filter((x) => isDemoId(x.id)).length,
-    todos: todos.get().filter((x) => isDemoId(x.id)).length,
+    pinboard: pinboardNotes.get().filter((x) => isDemoId(x.id)).length,
     shopping: shopping.get().list.filter((e) => e.demo).length,
     places: weatherSettings.get().places.filter((p) => isDemoId(p.id)).length,
     photos: photoIds.filter(isDemoId).length,
@@ -1496,12 +1496,12 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
   };
 }
 
-export const hasDemoData = (s: DemoSummary) => s.members + s.todos + s.shopping + s.places + s.photos + s.other > 0 || s.settings;
+export const hasDemoData = (s: DemoSummary) => s.members + s.pinboard + s.shopping + s.places + s.photos + s.other > 0 || s.settings;
 
 /** The demo summary, updated when any of the stores change. */
 export function useDemoSummary(): DemoSummary {
   usePersisted(configStore);
-  usePersisted(todos);
+  usePersisted(pinboardNotes);
   usePersisted(pinboardFacts);
   usePersisted(myDayStore);
   usePersisted(shopping);
@@ -1548,7 +1548,7 @@ export async function removeDemo(): Promise<void> {
     };
   });
 
-  todos.set((cur) => cur.filter((x) => !isDemoId(x.id)));
+  pinboardNotes.set((cur) => cur.filter((x) => !isDemoId(x.id)));
   pinboardFacts.set((cur) => cur.filter((x) => !isDemoId(x.id)));
   birthdays.set((cur) => cur.filter((x) => !isDemoId(x.id)));
   financeStore.set((cur) => ({

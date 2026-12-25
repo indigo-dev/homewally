@@ -24,7 +24,7 @@ import { medsStore } from '../src/lib/meds';
 import { preppingStore } from '../src/lib/prepping';
 import { schoolExtrasStore } from '../src/lib/schoolExtras';
 import { studyStore } from '../src/lib/study';
-import { todos } from '../src/lib/todos';
+import { pinboardNotes as todos } from '../src/lib/pinboard';
 import { trainingStore } from '../src/lib/training';
 import { wasteStore } from '../src/lib/waste';
 import { weatherSettings } from '../src/lib/weather';
@@ -46,7 +46,7 @@ const emptySchoolExtras = () => ({
 function makeMockFirestore() {
   const rowsByDomain = {
     members: {},
-    todos: {},
+    pinboard: {},
     localEvents: {},
     meals: {},
     birthdays: {},
@@ -210,15 +210,15 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       debounceMs: 0,
     });
 
-    await coordinator.reconcile(['shopping', 'members', 'todos', 'localEvents', 'meals', 'birthdays', 'school'], 'admin');
+    await coordinator.reconcile(['shopping', 'members', 'pinboard', 'localEvents', 'meals', 'birthdays', 'school'], 'admin');
 
     // Verify all 6 domains pushed cleanly to Firestore
     expect(Object.keys(cloud.rowsByDomain.members)).toEqual(['m-anna']);
     expect(JSON.stringify(cloud.rowsByDomain.members)).not.toContain('SECRET_PHOTO');
     expect(cloud.rowsByDomain.members['m-anna'].payload).toMatchObject({ name: 'Anna', avatar: { type: 'initials' } });
 
-    expect(Object.keys(cloud.rowsByDomain.todos)).toEqual(['t-1']);
-    expect(cloud.rowsByDomain.todos['t-1'].payload).toEqual({ text: 'Ranzen packen', memberIds: ['m-anna'], done: false });
+    expect(Object.keys(cloud.rowsByDomain.pinboard)).toEqual(['t-1']);
+    expect(cloud.rowsByDomain.pinboard['t-1'].payload).toEqual({ text: 'Ranzen packen', memberIds: ['m-anna'], done: false });
 
     expect(Object.keys(cloud.rowsByDomain.localEvents)).toEqual(['ev-1']);
     expect(cloud.rowsByDomain.localEvents['ev-1'].payload).toMatchObject({
@@ -252,13 +252,13 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
 
     // Remote edit from another device pulls live AND preserves local photo, pinboard coords & local exam grade
     const dev2 = cloud.makeDevice('dev-partner', 'editor');
-    await dev2.applyDomain('todos', {
+    await dev2.applyDomain('pinboard', {
       id: '00000000-0000-4000-8000-000000000001',
       recordId: 't-1',
       seq: 1,
       type: 'put',
       baseRevision: 1,
-      baseGeneration: cloud.rowsByDomain.todos['t-1'].generation,
+      baseGeneration: cloud.rowsByDomain.pinboard['t-1'].generation,
       payload: { text: 'Ranzen gepackt!', memberIds: ['m-anna'], done: true, doneAt: 999 },
     });
     await coordinator.flush();
@@ -284,7 +284,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     const storage = new IDBFactory();
 
     const adminDev = cloud.makeDevice('dev-admin', 'admin');
-    await adminDev.applyDomain('todos', {
+    await adminDev.applyDomain('pinboard', {
       id: '00000000-0000-4000-8000-000000000002',
       recordId: 't-remote',
       seq: 1,
@@ -301,13 +301,13 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       debounceMs: 0,
     });
 
-    await readerCoord.reconcile(['shopping', 'members', 'todos'], 'reader');
+    await readerCoord.reconcile(['shopping', 'members', 'pinboard'], 'reader');
     expect(todos.get().map((t) => t.text)).toEqual(['Vom Admin']);
 
     // Local edit on reader device must NOT be pushed to Firestore
     todos.set((cur) => [...cur, { id: 't-local-kid', text: 'Nur lokal', memberIds: [], done: false, createdAt: 300 }]);
     await readerCoord.flush();
-    expect(cloud.rowsByDomain.todos['t-local-kid']).toBeUndefined();
+    expect(cloud.rowsByDomain.pinboard['t-local-kid']).toBeUndefined();
 
     readerCoord.stop();
   });
@@ -555,7 +555,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       baseGeneration: null,
       payload: { name: 'Familie Mama', color: '#10b981', avatar: { type: 'initials' } },
     });
-    await adminDev.applyDomain('todos', {
+    await adminDev.applyDomain('pinboard', {
       id: '00000000-0000-4000-8000-000000000011',
       recordId: 't-family',
       seq: 2,
@@ -580,11 +580,11 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       storage,
       debounceMs: 0,
     });
-    await guestCoord.reconcile(['shopping', 'members', 'todos'], 'editor', { adoptLocal: false });
+    await guestCoord.reconcile(['shopping', 'members', 'pinboard'], 'editor', { adoptLocal: false });
 
     // Old standalone records must NEVER be pushed into the family backend
     expect(Object.keys(cloud.rowsByDomain.members)).toEqual(['m-family']);
-    expect(Object.keys(cloud.rowsByDomain.todos)).toEqual(['t-family']);
+    expect(Object.keys(cloud.rowsByDomain.pinboard)).toEqual(['t-family']);
     // Guest now reflects the exact family state 1:1
     expect(configStore.get().members.map((m) => m.id)).toEqual(['m-family']);
     expect(todos.get().map((t) => t.id)).toEqual(['t-family']);
@@ -592,7 +592,7 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
     // Subsequent edits made by the joined editor DO sync live to Firestore
     todos.set((cur) => [...cur, { id: 't-guest-new', text: 'Neu nach Beitritt', memberIds: ['m-family'], done: false, createdAt: 200 }]);
     await guestCoord.flush();
-    expect(cloud.rowsByDomain.todos['t-guest-new']?.payload).toMatchObject({
+    expect(cloud.rowsByDomain.pinboard['t-guest-new']?.payload).toMatchObject({
       text: 'Neu nach Beitritt',
       memberIds: ['m-family'],
       done: false,

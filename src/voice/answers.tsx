@@ -5,7 +5,7 @@ import { proxyOf, useEvents } from '../lib/events';
 import { addDays, fmt, fmtTime, startOfDay } from '../lib/dates';
 import { describe, useWeather, useWeatherSettings } from '../lib/weather';
 import { BUILTIN, norm, useShopping } from '../lib/shopping';
-import { useTodos } from '../lib/todos';
+import { usePinboardNotes } from '../lib/pinboard';
 import { cleaningAssignee, cleaningMembers, cleaningStore, orderedCleaningTasks } from '../lib/cleaning';
 import { reminderRows, scopedReminders, findReminderByQuery, parseYmd as parseReminderYmd, remindersStore } from '../lib/reminders';
 import { findPetCareTaskByQuery, parsePetYmd, petCareRows, scopedPets, petsStore } from '../lib/pets';
@@ -223,7 +223,7 @@ export function ShoppingAnswer({ speak }: { speak: (t: string) => void }) {
 /** "Welche Aufgaben hat Jan?" */
 export function TodosAnswer({ req, speak }: { req: TodosQuestion; speak: (t: string) => void }) {
   const { members } = useStore();
-  const { todos } = useTodos();
+  const { notes: todos } = usePinboardNotes();
   const who = whoOf(members, req.members);
   const ids = new Set(who.map((m) => m.id));
   const forWho = who.length === members.length ? t('voice.family') : joinAnd(who.map((m) => m.name));

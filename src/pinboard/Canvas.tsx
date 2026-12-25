@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import type { Member } from '../types';
-import type { Todo } from '../lib/todos';
+import type { PinboardNote as Todo } from '../lib/pinboard';
 
 import {
   adjustPosition,
@@ -311,11 +311,11 @@ export function Canvas({
             <span className="todo-empty-orb" aria-hidden>
               📌
             </span>
-            <strong>{tr('todos.allDone')}</strong>
-            <span className="muted">{filtered ? tr('todos.noneForFilter') : tr('todos.noneOpen')}</span>
+            <strong>{tr('pinboard.allDone')}</strong>
+            <span className="muted">{filtered ? tr('pinboard.noneForFilter') : tr('pinboard.noneOpen')}</span>
             {filtered && onShowAll && (
               <button type="button" className="btn" onClick={onShowAll}>
-                {tr('todos.showAll')}
+                {tr('pinboard.showAll')}
               </button>
             )}
           </div>

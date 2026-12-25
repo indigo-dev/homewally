@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSize } from '../lib/hooks';
-import { savePositions, type Todo } from '../lib/todos';
+import { savePinboardPositions, type PinboardNote as Todo } from '../lib/pinboard';
 import { arrangeBoard, boardKey, type Positions } from './layout';
 
 const empty: Positions = Object.create(null);
@@ -20,13 +20,13 @@ export function useBoard(visible: Todo[], selected: Set<string>, active: boolean
   );
   const save = useCallback(
     (patch: Positions) => {
-      if (key) savePositions(key, patch);
+      if (key) savePinboardPositions(key, patch);
       else setScratch((prev) => ({ scope, positions: { ...(prev?.scope === scope ? prev.positions : {}), ...patch } }));
     },
     [key, scope],
   );
   useEffect(() => {
-    if (key && Object.keys(layout.changes).length) savePositions(key, layout.changes);
+    if (key && Object.keys(layout.changes).length) savePinboardPositions(key, layout.changes);
   }, [key, layout]);
   // Derive the new scratch layout in the same render when its visible set changes.
   if (!key && active && width && (Object.keys(layout.changes).length || Object.keys(temporary).length !== visible.length)) {

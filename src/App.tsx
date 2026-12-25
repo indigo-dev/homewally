@@ -77,7 +77,7 @@ const CalendarModule = lazyNamed(() => import('./CalendarModule'), 'CalendarModu
 const WeatherModule = lazyNamed(() => import('./weather/WeatherModule'), 'WeatherModule');
 const TimetableModule = lazyNamed(() => import('./timetable/TimetableModule'), 'TimetableModule');
 const MyDayModule = lazyNamed(() => import('./myday/MyDayModule'), 'MyDayModule');
-const TodoBoard = lazyNamed(() => import('./todos/TodoBoard'), 'TodoBoard');
+const PinboardModule = lazyNamed(() => import('./pinboard/PinboardModule'), 'PinboardModule');
 const ShoppingModule = lazyNamed(() => import('./shopping/ShoppingModule'), 'ShoppingModule');
 const BirthdaysModule = lazyNamed(() => import('./birthdays/BirthdaysModule'), 'BirthdaysModule');
 const MedsModule = lazyNamed(() => import('./meds/MedsModule'), 'MedsModule');
@@ -110,7 +110,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   weather: WeatherModule,
   timetable: TimetableModule,
   myday: MyDayModule,
-  todos: TodoBoard,
+  pinboard: PinboardModule,
   shopping: ShoppingModule,
   birthdays: BirthdaysModule,
   meds: MedsModule,
@@ -675,14 +675,14 @@ export function App() {
                 <MyDayModule onOpenModule={goModule} />
               </>
             )}
-            {module === 'todos' && (
+            {module === 'pinboard' && (
               <>
                 <ModuleHeader
-                  title={t('titles.todos')}
+                  title={t('titles.pinboard')}
                   memberScope={{ mode: 'family' }}
-                  onSettings={() => openSettings(settingsTabForModule('todos', miniApps))}
+                  onSettings={() => openSettings(settingsTabForModule('pinboard', miniApps))}
                 />
-                <TodoBoard />
+                <PinboardModule />
               </>
             )}
             {module === 'frame' && (

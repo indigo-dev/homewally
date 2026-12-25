@@ -24,7 +24,7 @@ export type WidgetType =
   | 'events'
   | 'timetable'
   | 'myday'
-  | 'todos'
+  | 'pinboard'
   | 'shopping'
   | 'birthdays'
   | 'birthdayPerson'
@@ -97,7 +97,7 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'wxQuality', icon: '🌿', sizes: ['s'], module: 'weather' },
   { type: 'timetable', icon: '🎒', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'timetable' },
   { type: 'myday', icon: '⭕', sizes: ['s', 'm', 't', 'l'], module: 'myday' },
-  { type: 'todos', icon: '📌', sizes: ['s', 'm', 't', 'l'], module: 'todos' },
+  { type: 'pinboard', icon: '📌', sizes: ['s', 'm', 't', 'l'], module: 'pinboard' },
   { type: 'shopping', icon: '🛒', sizes: ['s', 'm', 't', 'l'], module: 'shopping' },
   { type: 'birthdays', icon: '🎂', sizes: ['s', 'm', 't', 'l'], module: 'birthdays' },
   { type: 'birthdayPerson', icon: '🎯', sizes: ['s', 'm'], module: 'birthdays' },
@@ -185,7 +185,7 @@ const DEFAULT_LAYOUT: [WidgetType, WidgetSize][] = [
   ['wxQuality', 's'],
   ['events', 'l'],
   ['timetable', 't'],
-  ['todos', 't'],
+  ['pinboard', 't'],
   ['shopping', 't'],
   ['photos', 't'],
 ];
@@ -199,7 +199,7 @@ function defaults(): WidgetInstance[] {
         ['weather', 'm'],
         ['birthdays', 'm'],
         ['events', 'l'],
-        ['todos', 'l'],
+        ['pinboard', 'l'],
         ['timetable', 'm'],
         ['shopping', 'm'],
       ]

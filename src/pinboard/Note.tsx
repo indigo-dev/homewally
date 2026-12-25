@@ -1,6 +1,6 @@
 import type { Member } from '../types';
 import { vtItem } from '../lib/transition';
-import type { Todo } from '../lib/todos';
+import type { PinboardNote as Todo } from '../lib/pinboard';
 import { AvatarStack } from '../components/Avatar';
 
 import { dueInfo, noteStyle, noteHeight, noteWidth } from './layout';
@@ -39,7 +39,7 @@ export function Note({
       <button
         type="button"
         className="note-edit"
-        aria-label={t('todos.editNote', { text: todo.text })}
+        aria-label={t('pinboard.editNote', { text: todo.text })}
         aria-keyshortcuts={resizable ? 'ArrowUp ArrowDown ArrowLeft ArrowRight + -' : undefined}
         onClick={(event) => {
           if (!resizable || event.detail === 0) onOpen?.();
@@ -53,7 +53,7 @@ export function Note({
             e.stopPropagation();
             onToggle();
           }}
-          aria-label={(todo.done ? t('todos.reopen') : t('todos.markDone')) + ' · ' + todo.text}
+          aria-label={(todo.done ? t('pinboard.reopen') : t('pinboard.markDone')) + ' · ' + todo.text}
           aria-pressed={todo.done}
         >
           <svg viewBox="0 0 24 24" aria-hidden>

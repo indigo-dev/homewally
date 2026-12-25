@@ -82,11 +82,11 @@ describe('session tab persistence (useSessionTab helpers)', () => {
   });
 
   it('resets cleanly when the session ends (clearSessionTabs)', () => {
-    resolveInitialSessionTab('todos', 'open');
-    writeSessionTab('todos', 'done');
-    expect(resolveInitialSessionTab('todos', 'open')).toBe('done');
+    resolveInitialSessionTab('pinboard', 'open');
+    writeSessionTab('pinboard', 'done');
+    expect(resolveInitialSessionTab('pinboard', 'open')).toBe('done');
 
     clearSessionTabs();
-    expect(resolveInitialSessionTab('todos', 'open')).toBe('open');
+    expect(resolveInitialSessionTab('pinboard', 'open')).toBe('open');
   });
 });

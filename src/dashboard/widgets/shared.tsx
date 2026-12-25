@@ -25,7 +25,7 @@ import type { FlatshareState } from '../../lib/flatshare';
 import type { BatterySample, BatteryStatus } from '../../lib/battery';
 import type { DaySourceId } from '../../modules/dayProviders';
 import { fmtTime } from '../../lib/dates';
-import { useTodos } from '../../lib/todos';
+import { usePinboardNotes } from '../../lib/pinboard';
 import { useShopping } from '../../lib/shopping';
 import { schoolHours } from '../../lib/school';
 import { t } from '../../i18n';
@@ -59,7 +59,7 @@ export interface DashPreview {
 export interface DashData {
   /** today and tomorrow, all family members */
   events: CalEvent[];
-  todos: ReturnType<typeof useTodos>;
+  pinboard: ReturnType<typeof usePinboardNotes>;
   shopping: ReturnType<typeof useShopping>;
   /** holiday marks for the next weeks */
   marks: Map<string, DayMarks>;

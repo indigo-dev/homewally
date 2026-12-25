@@ -709,11 +709,11 @@ it('rejects invalid cloud CLI flag combinations before contacting Google', () =>
 
 it('compacts and tears down Milestone 3 domain subcollections cleanly alongside shopping', async () => {
   const mock = await makeMockCloud({
-    enabledDomains: ['shopping', 'members', 'todos'],
+    enabledDomains: ['shopping', 'members', 'pinboard'],
   });
-  mock.state.domainDocs['1:todos'] = [
+  mock.state.domainDocs['1:pinboard'] = [
     {
-      name: mock.docRoot + '/epochs/1/domains/todos/records/t-active',
+      name: mock.docRoot + '/epochs/1/domains/pinboard/records/t-active',
       fields: {
         generation: { stringValue: 'g'.repeat(36) },
         revision: { integerValue: '2' },
@@ -725,7 +725,7 @@ it('compacts and tears down Milestone 3 domain subcollections cleanly alongside 
       },
     },
     {
-      name: mock.docRoot + '/epochs/1/domains/todos/records/t-gone',
+      name: mock.docRoot + '/epochs/1/domains/pinboard/records/t-gone',
       fields: {
         generation: { stringValue: 'h'.repeat(36) },
         revision: { integerValue: '3' },
@@ -749,12 +749,12 @@ it('compacts and tears down Milestone 3 domain subcollections cleanly alongside 
   });
 
   // Teardown also discovers and deletes domain subcollections + domainCursors
-  mock.state.domainDocs['2:todos'] = [
-    { name: mock.docRoot + '/epochs/2/domains/todos/records/t-active', fields: { state: { stringValue: 'active' } } },
+  mock.state.domainDocs['2:pinboard'] = [
+    { name: mock.docRoot + '/epochs/2/domains/pinboard/records/t-active', fields: { state: { stringValue: 'active' } } },
   ];
   mock.state.domainCursorDocs[2] = [{ name: mock.docRoot + '/epochs/2/domainCursors/admin-uid-1', fields: {} }];
   const preview = await teardownCloud(TARGET, { ...mock, dryRun: true });
-  expect(preview.subcollections).toContain('epochs/2/domains/todos/records');
+  expect(preview.subcollections).toContain('epochs/2/domains/pinboard/records');
   expect(preview.subcollections).toContain('epochs/2/domainCursors');
 });
 

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Member } from '../types';
 import { fmt } from '../lib/dates';
-import type { Todo, NotePosition } from '../lib/todos';
+import type { PinboardNote as Todo, NotePosition } from '../lib/pinboard';
 import { t } from '../i18n';
 
 /* Geometry of the to-do board: note size, placement and the shapes of the touch gestures. */
@@ -34,7 +34,7 @@ export function dueInfo(due: string | undefined, today: Date): { label: string; 
   const diff = Math.round((date.getTime() - today.getTime()) / 86_400_000);
   if (diff < 0)
     return {
-      label: diff === -1 ? t('todos.sinceYesterday') : t('todos.since', { date: fmt(date, { day: 'numeric', month: 'numeric' }) }),
+      label: diff === -1 ? t('pinboard.sinceYesterday') : t('pinboard.since', { date: fmt(date, { day: 'numeric', month: 'numeric' }) }),
       tone: 'late',
     };
   if (diff === 0) return { label: t('common.today'), tone: 'today' };

@@ -35,7 +35,7 @@ export function WappDetail({ entry, available, installed, required, busy, onActi
     demo &&
     demo !== 'frame' &&
     demo !== 'timetable' &&
-    demo !== 'todos' &&
+    demo !== 'pinboard' &&
     WIDGETS.find((w) => w.module === demo && w.sizes.includes('l'));
   return (
     <article className="wapps-store-detail">

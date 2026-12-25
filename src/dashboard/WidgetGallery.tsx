@@ -127,6 +127,17 @@ export function buildGallerySections(opts: {
     });
   }
 
+  const mydayItems = cardsForBuiltIn(['myday']);
+  if (mydayItems.length) {
+    sections.push({
+      id: 'core-myday',
+      icon: '⭕',
+      iconName: 'myday',
+      title: t('nav.myday'),
+      items: mydayItems,
+    });
+  }
+
   const builtInMap = new Map(BUILTIN_MINI_APP_DEFS.map((m) => [m.id, m]));
   const extMap = new Map<ModuleId, InstalledMiniApp>(miniApps.installed.map((m) => [toMiniAppModuleId(m.manifest.id), m]));
 

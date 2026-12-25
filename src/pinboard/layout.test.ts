@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { returningTodo, type Todo } from '../lib/todos';
+import { returningPinboardNote, type PinboardNote as Todo } from '../lib/pinboard';
 import { arrangeBoard, adjustPosition, boardKey, noteWidth, noteHeight, dueInfo, NOTE_H, NOTE_W, sortOpen } from './layout';
 
 const todo = (id: string, extra: Partial<Todo> = {}): Todo => ({ id, text: id, memberIds: ['m'], done: false, createdAt: 0, ...extra });
@@ -72,7 +72,7 @@ describe('board scopes, stacking and rotation', () => {
     const back = arrangeBoard([b, a], 840, 'wide');
     expect(back.positions.b.x).toBeGreaterThanOrEqual(p.x + noteWidth(1));
     expect(back.changes.a).toBeUndefined();
-    const legacy = returningTodo(todo('old', p));
+    const legacy = returningPinboardNote(todo('old', p));
     expect(arrangeBoard([a, legacy], 840, 'wide').positions.old.x).toBeGreaterThan(p.x);
     expect(arrangeBoard([a, todo('c', { boards: { wide: p } })], 840, 'wide').changes).toEqual({});
   });

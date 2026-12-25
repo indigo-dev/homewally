@@ -21,7 +21,7 @@ import { onTimetableRequest, requestTimetable } from '../lib/timetableNav';
 import { onGameRequest, requestGame } from '../lib/gamesNav';
 import { GAME_IDS } from '../games/store';
 import { BUILTIN, type ListEntry, type ShopItem } from '../lib/shopping';
-import type { Todo } from '../lib/todos';
+import type { PinboardNote as Todo } from '../lib/pinboard';
 import type { Member } from '../types';
 
 it('routes each weather detail once before or after loading and ignores unrelated views', async () => {

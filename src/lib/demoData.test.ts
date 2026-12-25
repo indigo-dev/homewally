@@ -47,7 +47,7 @@ async function load(stored: Record<string, unknown> = {}) {
   ] = await Promise.all([
     import('./demoData'),
     import('./config'),
-    import('./todos'),
+    import('./pinboard'),
     import('./myday'),
     import('./shopping'),
     import('./weather'),
@@ -76,7 +76,7 @@ async function load(stored: Record<string, unknown> = {}) {
   return {
     ...demoData,
     config,
-    todos: todos.todos,
+    todos: todos.pinboardNotes,
     myday: myday.myDayStore,
     shopping: shopping.shopping,
     weather: weather.weatherSettings,
@@ -142,7 +142,7 @@ describe('demo family', () => {
       wxQuality: s.weather.get().places.length > 0,
       timetable: cfg.members.filter((m) => m.timetable).length === 2,
       myday: s.myday.get().tasks.length > 0,
-      todos: s.todos.get().filter((t) => !t.done).length > 0,
+      pinboard: s.todos.get().filter((t) => !t.done).length > 0,
       shopping: s.shopping.get().list.length > 0,
       birthdays: s.birthdays.get().length > 0,
       birthdayPerson: s.birthdays.get().length > 0,
@@ -281,7 +281,7 @@ describe('remove demo data', () => {
     s.loadDemo(TODAY);
     s.loadDemo(TODAY);
     expect(s.config.configStore.get().members).toHaveLength(4);
-    expect(s.todos.get().length).toBe(s.demoSummary().todos);
+    expect(s.todos.get().length).toBe(s.demoSummary().pinboard);
     await s.removeDemo();
     s.loadDemo(TODAY);
     expect(s.demoSummary()).toMatchObject({ members: 4, places: 1, settings: true });
@@ -291,7 +291,13 @@ describe('remove demo data', () => {
 
 describe('reset the app', () => {
   it('deletes every stored value and the photos, so the next start is the first start', async () => {
-    const s = await load({ 'fc.dashboard': [], 'fc.moduleOrder': ['todos'], 'fc.frame': { intervalSec: 10 }, 'msal.token': 'x', other: 1 });
+    const s = await load({
+      'fc.dashboard': [],
+      'fc.moduleOrder': ['pinboard'],
+      'fc.frame': { intervalSec: 10 },
+      'msal.token': 'x',
+      other: 1,
+    });
     s.loadDemo(TODAY);
     localStorage.setItem('fc.events.cache.x', '[]');
 
@@ -305,12 +311,12 @@ describe('reset the app', () => {
     vi.resetModules();
     const [config, todos, shopping, weather] = await Promise.all([
       import('./config'),
-      import('./todos'),
+      import('./pinboard'),
       import('./shopping'),
       import('./weather'),
     ]);
     expect(config.configStore.get()).toEqual(config.defaultConfig());
-    expect(todos.todos.get()).toEqual([]);
+    expect(todos.pinboardNotes.get()).toEqual([]);
     expect(shopping.shopping.get().list).toEqual([]);
     expect(weather.weatherSettings.get().places).toEqual([]);
   });

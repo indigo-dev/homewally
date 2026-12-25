@@ -11,7 +11,7 @@ const EMPTY_MINI_APPS: MiniAppsState = {
 describe('buildGallerySections', () => {
   it('places Core sections first and follows the exact Mini-Apps order afterwards', () => {
     const sections = buildGallerySections({
-      order: ['weather', 'shopping', 'birthdays', 'todos', 'myday', 'games', 'frame', 'timetable'],
+      order: ['weather', 'shopping', 'birthdays', 'pinboard', 'games', 'frame', 'timetable'],
       schoolEnabled: true,
       gamesEnabled: true,
       miniApps: EMPTY_MINI_APPS,
@@ -22,11 +22,11 @@ describe('buildGallerySections', () => {
     expect(sections.map((s) => s.id)).toEqual([
       'core-general',
       'core-calendar',
+      'core-myday',
       'mod-weather',
       'mod-shopping',
       'mod-birthdays',
-      'mod-todos',
-      'mod-myday',
+      'mod-pinboard',
       'mod-games',
       'mod-frame',
       'mod-timetable',
@@ -34,11 +34,11 @@ describe('buildGallerySections', () => {
     expect(sections.map((s) => s.iconName)).toEqual([
       'home',
       'calendar',
+      'myday',
       'weather',
       'shopping',
       'birthdays',
-      'todos',
-      'myday',
+      'pinboard',
       'games',
       'frame',
       'timetable',
@@ -81,7 +81,7 @@ describe('buildGallerySections', () => {
   it('omits disabled Mini-Apps and includes installed external Mini-Apps with widgets in order', () => {
     const miniApps: MiniAppsState = {
       ...EMPTY_MINI_APPS,
-      builtInEnabled: { todos: false, myday: false, frame: false, birthdays: false },
+      builtInEnabled: { pinboard: false, frame: false, birthdays: false },
       installed: [
         {
           enabled: true,
@@ -107,7 +107,7 @@ describe('buildGallerySections', () => {
     };
 
     const sections = buildGallerySections({
-      order: ['miniapp:demo-app', 'weather', 'todos', 'shopping', 'frame'],
+      order: ['miniapp:demo-app', 'weather', 'pinboard', 'shopping', 'frame'],
       schoolEnabled: false,
       gamesEnabled: false,
       miniApps,
@@ -115,7 +115,14 @@ describe('buildGallerySections', () => {
       hasBattery: false,
     });
 
-    expect(sections.map((s) => s.id)).toEqual(['core-general', 'core-calendar', 'mod-demo-app', 'mod-weather', 'mod-shopping']);
+    expect(sections.map((s) => s.id)).toEqual([
+      'core-general',
+      'core-calendar',
+      'core-myday',
+      'mod-demo-app',
+      'mod-weather',
+      'mod-shopping',
+    ]);
     const demoSec = sections.find((s) => s.id === 'mod-demo-app');
     expect(demoSec!.items.map((i) => i.key)).toEqual(['miniapp:demo-app:s', 'miniapp:demo-app:m']);
   });

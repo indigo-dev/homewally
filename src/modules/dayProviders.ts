@@ -13,7 +13,7 @@ export const DAY_TIME_BUCKETS: readonly DayTimeBucket[] = ['morning', 'day', 'ev
 
 export const DAY_SOURCE_IDS = [
   'myday',
-  'todos',
+  'pinboard',
   'meds',
   'training',
   'cleaning',

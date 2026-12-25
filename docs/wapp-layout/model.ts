@@ -12,8 +12,7 @@ type Layout = 'list' | 'week' | 'record' | 'focus' | 'gallery';
 type Scope = 'household' | 'family' | 'participants' | 'private';
 type Spec = { layout: Layout; scope: Scope; participants?: Person[] };
 export const specs = {
-  myday: { layout: 'list', scope: 'family' },
-  todos: { layout: 'list', scope: 'family' },
+  pinboard: { layout: 'list', scope: 'family' },
   birthdays: { layout: 'focus', scope: 'family' },
   finance: { layout: 'focus', scope: 'family' },
   health: { layout: 'record', scope: 'private', participants: family },
@@ -43,7 +42,7 @@ export function matches<L extends Layout>(id: Id, layout: L): id is ByLayout<L> 
 }
 export const ids = Object.keys(specs) as Id[];
 export function initialId(hash: string): Id {
-  return ids.find((id) => hash === '#' + id) ?? 'todos';
+  return ids.find((id) => hash === '#' + id) ?? 'pinboard';
 }
 export function allowed(id: Id): Person[] {
   const spec: Spec = specs[id];

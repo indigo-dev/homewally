@@ -3701,7 +3701,7 @@
     height: auto;
     min-height: 0;
   }
-  /* To-do-Pinnwand: src/todos/todos.css */
+  /* Pinnwand: src/pinboard/pinboard.css */
   /* ---------------------------------------------------------------- Stundenplan */
   .view.tt-view {
     overflow: auto;

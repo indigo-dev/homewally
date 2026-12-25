@@ -16,7 +16,7 @@ import {
 import { EventsWidget } from './EventsWidget';
 import { TimetableWidget } from './TimetableWidget';
 import { MyDayWidget } from './MyDayWidget';
-import { TodosWidget } from './TodosWidget';
+import { PinboardWidget } from './PinboardWidget';
 import { ShoppingWidget } from './ShoppingWidget';
 import { BirthdayPersonWidget, BirthdaysWidget } from './BirthdaysWidget';
 import { MedsWidget } from './MedsWidget';
@@ -59,7 +59,7 @@ export const WIDGET_COMPONENTS: Record<WidgetType, ComponentType<WidgetProps>> =
   events: memo(EventsWidget),
   timetable: memo(TimetableWidget),
   myday: memo(MyDayWidget),
-  todos: memo(TodosWidget),
+  pinboard: memo(PinboardWidget),
   shopping: memo(ShoppingWidget),
   birthdays: memo(BirthdaysWidget),
   birthdayPerson: memo(BirthdayPersonWidget),

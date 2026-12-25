@@ -19,7 +19,7 @@ describe('Wapp layout examples', () => {
     }
     expect(ids.filter((id) => matches(id, 'record'))).toEqual(['health', 'cycle', 'pets']);
     expect(initialId('#weather')).toBe('weather');
-    expect(initialId('#constructor')).toBe('todos');
+    expect(initialId('#constructor')).toBe('pinboard');
   });
 
   it('restricts profiles and does not carry a selection into private records', () => {
@@ -30,7 +30,7 @@ describe('Wapp layout examples', () => {
     expect(effective('health', 'Mia')).toBe('all');
     expect(effective('cycle', 'Mia')).toBe('all');
     expect(effective('weather', 'Mia')).toBe('all');
-    expect(effective('todos', 'Mia')).toBe('Mia');
+    expect(effective('pinboard', 'Mia')).toBe('Mia');
   });
 
   it('keeps household entries visible and counts only the filtered rows', () => {
@@ -59,7 +59,7 @@ describe('Wapp layout examples', () => {
             for (const row of days.flat()) if (row.owner) expect(allowed(id)).toContain(row.owner);
           }
         }
-        expect(lists(0).todos.rows[0].label).toBe(lang === 'de' ? 'Blumen gießen' : 'Water the plants');
+        expect(lists(0).pinboard.rows[0].label).toBe(lang === 'de' ? 'Blumen gießen' : 'Water the plants');
         expect(highlights().weather.rows[0].meta).toBe(lang === 'de' ? 'Leicht bewölkt' : 'Partly cloudy');
       }
     } finally {

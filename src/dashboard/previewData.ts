@@ -216,8 +216,8 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
   const todayStr = dayKey(today);
   const tomorrowStr = dayKey(tomorrow);
 
-  const todos: DashData['todos'] = {
-    todos: [
+  const pinboard: DashData['pinboard'] = {
+    notes: [
       { id: 'p-t1', text: isDe ? 'Geschenk einpacken' : 'Wrap birthday gift', memberIds: m0, done: false, due: todayStr, createdAt: 1 },
       { id: 'p-t2', text: isDe ? 'Sportsachen packen' : 'Pack sports bag', memberIds: m1, done: false, due: todayStr, createdAt: 2 },
       { id: 'p-t3', text: isDe ? 'Blumen gießen' : 'Water the plants', memberIds: m0, done: false, due: tomorrowStr, createdAt: 3 },
@@ -937,7 +937,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
 
   return {
     events,
-    todos,
+    pinboard,
     shopping,
     marks: new Map(),
     openModule: noop,

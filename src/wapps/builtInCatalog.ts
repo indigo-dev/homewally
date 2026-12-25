@@ -1,12 +1,11 @@
 import type { BuiltInModuleId } from '../components/ModuleNav';
 import type { WappCategory } from './catalog';
 
-export type CatalogModule = Exclude<BuiltInModuleId, 'dashboard' | 'calendar'>;
+export type CatalogModule = Exclude<BuiltInModuleId, 'dashboard' | 'calendar' | 'myday'>;
 
 export const builtInCategories = {
-  myday: 'family',
   timetable: 'focus',
-  todos: 'family',
+  pinboard: 'family',
   shopping: 'home',
   birthdays: 'family',
   meds: 'home',

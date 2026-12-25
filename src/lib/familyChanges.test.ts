@@ -18,11 +18,11 @@ afterEach(() => {
 
 describe('family data change boundary', () => {
   it('reports only a domain after a successful edit, without data or persisted metadata', () => {
-    const todos = persisted('fc.todos', String);
+    const todos = persisted('fc.pinboard', String);
     todos.set('private');
     todos.reload();
     todos.set('private');
-    expect(listener.mock.calls).toEqual([[{ source: 'local', domains: ['todos'] }]]);
+    expect(listener.mock.calls).toEqual([[{ source: 'local', domains: ['pinboard'] }]]);
     expect(localStorage.length).toBe(1);
     unsubscribe();
     todos.set('another');
@@ -34,7 +34,7 @@ describe('family data change boundary', () => {
       'fc.config.v1',
       'fc.dashboard',
       'fc.batteryHistory',
-      'fc.todos.settings',
+      'fc.pinboard.settings',
       'fc.voice',
       'fc.departuresSecrets',
       'fc.cycle',
@@ -74,11 +74,11 @@ describe('family data change boundary', () => {
     listener.mockImplementationOnce(() => {
       throw new Error('observer');
     });
-    const todos = persisted('fc.todos', String);
+    const todos = persisted('fc.pinboard', String);
     const render = vi.fn();
     todos.subscribe(render);
     todos.set('saved');
     expect(render).toHaveBeenCalledOnce();
-    expect(localStorage.getItem('fc.todos')).toBe('"saved"');
+    expect(localStorage.getItem('fc.pinboard')).toBe('"saved"');
   });
 });

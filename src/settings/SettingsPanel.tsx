@@ -28,6 +28,7 @@ import { useStore } from '../store';
 
 const FamilyTab = lazyNamed(() => import('./FamilyTab'), 'FamilyTab');
 const CalendarsTab = lazyNamed(() => import('./CalendarsTab'), 'CalendarsTab');
+const MyDaySettingsTab = lazyNamed(() => import('./MyDaySettingsTab'), 'MyDaySettingsTab');
 const TemplatesTab = lazyNamed(() => import('./TemplatesTab'), 'TemplatesTab');
 const MiniAppsTab = lazyNamed(() => import('./MiniAppsTab'), 'MiniAppsTab');
 const DesignTab = lazyNamed(() => import('./DesignTab'), 'DesignTab');
@@ -40,7 +41,7 @@ const AboutTab = lazyNamed(() => import('./AboutTab'), 'AboutTab');
 const MiniAppSettingsTab = lazyNamed(() => import('./MiniAppSettingsTab'), 'MiniAppSettingsTab');
 
 type CorePanelTab =
-  'family' | 'calendars' | 'templates' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'sync' | 'backup' | 'about';
+  'family' | 'calendars' | 'myday' | 'templates' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'sync' | 'backup' | 'about';
 type PanelTab = CorePanelTab | MiniAppSettingsTabId;
 /** Includes deep links to sections within Calendars and Wapps. */
 export type SettingsTab = PanelTab | 'holidays' | 'view' | 'wappStore';
@@ -48,6 +49,7 @@ export type SettingsTab = PanelTab | 'holidays' | 'view' | 'wappStore';
 const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
   family: FamilyTab,
   calendars: CalendarsTab,
+  myday: MyDaySettingsTab,
   templates: TemplatesTab,
   miniApps: MiniAppsTab,
   design: DesignTab,
@@ -60,9 +62,8 @@ const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded
 };
 
 const BUILTIN_ICON_MAP: Record<BuiltInMiniAppSettingsId, IconName> = {
-  myday: 'myday',
   timetable: 'timetable',
-  todos: 'todos',
+  pinboard: 'pinboard',
   shopping: 'shopping',
   birthdays: 'birthdays',
   meds: 'meds',
@@ -98,6 +99,7 @@ const GROUPS: TabGroup[] = [
     tabs: [
       { id: 'family', icon: '👨‍👩‍👧' },
       { id: 'calendars', icon: '📅' },
+      { id: 'myday', icon: '⭕' },
       { id: 'miniApps', icon: '🧩' },
     ],
   },
@@ -387,6 +389,7 @@ export function SettingsPanel({
                     />
                   )}
                   {effectiveTab === 'calendars' && <CalendarsTab initialSection={calSection} />}
+                  {effectiveTab === 'myday' && <MyDaySettingsTab />}
                   {effectiveTab === 'miniApps' && (
                     <MiniAppsTab
                       onBrowse={() => onOpenWappStore()}

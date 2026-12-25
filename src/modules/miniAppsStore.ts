@@ -6,8 +6,7 @@ import type { MiniAppManifest, MiniAppPermission } from './manifest';
 import type { WidgetSnapshot } from './sdk';
 
 export type ToggleableBuiltInId =
-  | 'myday'
-  | 'todos'
+  | 'pinboard'
   | 'shopping'
   | 'birthdays'
   | 'meds'
@@ -28,8 +27,7 @@ export type ToggleableBuiltInId =
   | 'weather'
   | 'frame';
 export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = [
-  'myday',
-  'todos',
+  'pinboard',
   'shopping',
   'birthdays',
   'meds',
@@ -210,7 +208,7 @@ export function pruneMiniAppsMember(memberId: string) {
 }
 
 export function isBuiltInMiniAppEnabled(id: string, state: MiniAppsState, schoolEnabled: boolean, gamesEnabled: boolean): boolean {
-  if (id === 'dashboard' || id === 'calendar') return true;
+  if (id === 'dashboard' || id === 'calendar' || id === 'myday') return true;
   if (id === 'apps') return capabilities.appLauncher;
   if (id === 'timetable') return schoolEnabled;
   if (id === 'games') return gamesEnabled;

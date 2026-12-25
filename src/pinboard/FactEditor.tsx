@@ -4,7 +4,7 @@ import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { Switch } from '../settings/controls';
 import { useStore } from '../store';
-import { PINBOARD_CATEGORIES, type PinboardCategory, type PinboardFact } from '../lib/todos';
+import { PINBOARD_CATEGORIES, type PinboardCategory, type PinboardFact } from '../lib/pinboard';
 import { t } from '../i18n';
 
 export function FactEditor({
@@ -52,21 +52,21 @@ export function FactEditor({
   };
 
   return (
-    <Modal onClose={onClose} label={isNew ? t('todos.facts.newTitle') : t('todos.facts.editTitle')}>
+    <Modal onClose={onClose} label={isNew ? t('pinboard.facts.newTitle') : t('pinboard.facts.editTitle')}>
       <div className="modal fact-editor">
         <div className="fact-editor-head">
-          <h2>{isNew ? t('todos.facts.newTitle') : t('todos.facts.editTitle')}</h2>
+          <h2>{isNew ? t('pinboard.facts.newTitle') : t('pinboard.facts.editTitle')}</h2>
         </div>
 
         <label className="fact-field">
-          <span className="muted small">{t('todos.facts.titleLabel')}</span>
+          <span className="muted small">{t('pinboard.facts.titleLabel')}</span>
           <input
             ref={titleRef}
             type="text"
             className="fact-input"
             value={title}
             maxLength={120}
-            placeholder={t('todos.facts.titlePlaceholder')}
+            placeholder={t('pinboard.facts.titlePlaceholder')}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -78,13 +78,13 @@ export function FactEditor({
         </label>
 
         <label className="fact-field">
-          <span className="muted small">{t('todos.facts.valueLabel')}</span>
+          <span className="muted small">{t('pinboard.facts.valueLabel')}</span>
           <input
             type="text"
             className="fact-input fact-input-value"
             value={value}
             maxLength={200}
-            placeholder={t('todos.facts.valuePlaceholder')}
+            placeholder={t('pinboard.facts.valuePlaceholder')}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -96,9 +96,9 @@ export function FactEditor({
         </label>
 
         <div className="todo-editor-section">
-          <div className="muted small">{t('todos.facts.categoryLabel')}</div>
+          <div className="muted small">{t('pinboard.facts.categoryLabel')}</div>
           <OptionGroup<PinboardCategory>
-            label={t('todos.facts.categoryLabel')}
+            label={t('pinboard.facts.categoryLabel')}
             value={category}
             onChange={(next) => {
               setCategory(next);
@@ -106,26 +106,26 @@ export function FactEditor({
             }}
             options={PINBOARD_CATEGORIES.map((id) => ({
               value: id,
-              label: t(`todos.tabs.${id}`),
+              label: t(`pinboard.tabs.${id}`),
             }))}
           />
         </div>
 
         <label className="fact-field">
-          <span className="muted small">{t('todos.facts.noteLabel')}</span>
+          <span className="muted small">{t('pinboard.facts.noteLabel')}</span>
           <textarea
             className="fact-textarea"
             value={note}
             maxLength={400}
             rows={2}
-            placeholder={t('todos.facts.notePlaceholder')}
+            placeholder={t('pinboard.facts.notePlaceholder')}
             onChange={(e) => setNote(e.target.value)}
           />
         </label>
 
         {members.length > 0 && (
           <div className="todo-editor-section">
-            <div className="muted small">{t('todos.forWhom')}</div>
+            <div className="muted small">{t('pinboard.forWhom')}</div>
             <div className="todo-editor-members">
               <button
                 type="button"
@@ -133,7 +133,7 @@ export function FactEditor({
                 aria-pressed={isHousehold}
                 onClick={() => setMemberIds([])}
               >
-                {t('todos.facts.household')}
+                {t('pinboard.facts.household')}
               </button>
               {members.map((m) => {
                 const on = memberIds.includes(m.id);
@@ -160,10 +160,10 @@ export function FactEditor({
 
         <div className="fact-mask-row">
           <div className="fact-mask-copy">
-            <strong>{t('todos.facts.maskedLabel')}</strong>
-            <span className="muted small">{t('todos.facts.maskedHint')}</span>
+            <strong>{t('pinboard.facts.maskedLabel')}</strong>
+            <span className="muted small">{t('pinboard.facts.maskedHint')}</span>
           </div>
-          <Switch checked={masked} onChange={setMasked} label={t('todos.facts.maskedLabel')} />
+          <Switch checked={masked} onChange={setMasked} label={t('pinboard.facts.maskedLabel')} />
         </div>
 
         <div className="modal-actions todo-editor-actions">
@@ -177,7 +177,7 @@ export function FactEditor({
             {t('common.cancel')}
           </button>
           <button type="button" className="btn primary" onClick={handleSave} disabled={!valid}>
-            {isNew ? t('todos.add') : t('common.save')}
+            {isNew ? t('pinboard.add') : t('common.save')}
           </button>
         </div>
       </div>

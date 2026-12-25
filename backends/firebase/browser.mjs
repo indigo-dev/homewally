@@ -293,7 +293,7 @@ export function createPilot({
       const current = await device.readEnabledDomains();
       const set = new Set(current.filter((d) => ALL_SYNC_DOMAINS.includes(d)));
       set.add('shopping');
-      const needsMembers = ['todos', 'localEvents', 'meals', 'school'];
+      const needsMembers = ['pinboard', 'localEvents', 'meals', 'school'];
       if (set.has(domain)) {
         set.delete(domain);
         if (domain === 'members') {

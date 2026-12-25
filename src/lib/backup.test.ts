@@ -24,7 +24,7 @@ async function loadModules() {
     timerMod,
   ] = await Promise.all([
     import('./backup'),
-    import('./todos'),
+    import('./pinboard'),
     import('./localEvents'),
     import('./birthdays'),
     import('./shopping'),
@@ -207,30 +207,30 @@ describe('full backup export & import', () => {
     const { configStore } = await import('./config');
     const before = configStore.get();
     configStore.restore(before);
-    const old = [{ ...todosMod.newTodo(['m']), text: 'existing' }];
-    todosMod.todos.set(old);
+    const old = [{ ...todosMod.newPinboardNote(['m']), text: 'existing' }];
+    todosMod.pinboardNotes.set(old);
     miniAppsMod.writeMiniAppStateKey('orphan-app', 'keep', true);
     const changes = vi.fn();
-    const unsubscribe = todosMod.todos.subscribe(changes);
+    const unsubscribe = todosMod.pinboardNotes.subscribe(changes);
     const write = localStorage.setItem.bind(localStorage);
     const fail = vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
-      if (key === 'fc.todos') throw new DOMException('Full', 'QuotaExceededError');
+      if (key === 'fc.pinboard') throw new DOMException('Full', 'QuotaExceededError');
       write(key, value);
     });
     const incoming = { ...before, settings: { ...before.settings, style: 'clear' as const } };
-    const payload = { config: incoming, data: { todos: [{ ...old[0], text: 'imported'.repeat(150) }], miniAppStates: {} } };
+    const payload = { config: incoming, data: { pinboard: [{ ...old[0], text: 'imported'.repeat(150) }], miniAppStates: {} } };
     expect(() => backup.applyBackup(payload, configStore.set)).toThrow();
     expect(changes).not.toHaveBeenCalled();
     expect(configStore.get()).toEqual(before);
-    expect(todosMod.todos.get()).toEqual(old);
+    expect(todosMod.pinboardNotes.get()).toEqual(old);
     configStore.reload();
-    todosMod.todos.reload();
+    todosMod.pinboardNotes.reload();
     expect(configStore.get()).toEqual(before);
-    expect(todosMod.todos.get()).toEqual(old);
+    expect(todosMod.pinboardNotes.get()).toEqual(old);
     expect(miniAppsMod.readMiniAppState('orphan-app')).toEqual({ keep: true });
     fail.mockRestore();
     backup.applyBackup(payload, configStore.set);
-    expect(todosMod.todos.get()).toEqual(payload.data.todos);
+    expect(todosMod.pinboardNotes.get()).toEqual(payload.data.pinboard);
     unsubscribe();
   });
 
@@ -447,7 +447,7 @@ describe('full backup export & import', () => {
     cfg.calendars = [{ id: 'c1', name: 'Familie', url: 'https://example.com/a.ics', memberIds: ['m1'], enabled: true }];
     cfg.school = { colors: { ma: '#ff0000' }, custom: [{ id: 'ag', name: 'Robotik', short: 'Rob', color: '#00aa88' }] };
 
-    m.todosMod.todos.set([
+    m.todosMod.pinboardNotes.set([
       {
         id: 't1',
         text: 'Milch kaufen',
@@ -483,7 +483,7 @@ describe('full backup export & import', () => {
       places: [{ id: 'p1', name: 'Berlin', lat: 52.52, lon: 13.4 }],
       activeId: 'p1',
     });
-    m.dashMod.dashboardLayout.set([{ id: 'w1', type: 'todos', size: 'l' }]);
+    m.dashMod.dashboardLayout.set([{ id: 'w1', type: 'pinboard', size: 'l' }]);
     m.frameMod.frameSettings.set({ ...m.frameMod.frameSettings.get(), intervalSec: 300, clockFace: 'a-minimal', motion: false });
     m.gamesMod.gamesSettingsStore.set({ enabled: true, dailyMinutes: 30, from: 14, to: 19 });
     m.gamesMod.gamesRecordsStore.set({ 'mines:easy': { m1: 42 } });
@@ -503,7 +503,7 @@ describe('full backup export & import', () => {
     });
     m.soundsMod.updateSoundSettings({ volume: 0.75, reminderMinutes: 10, reminderSpeak: true, quietFrom: 22 });
     m.powerMod.updatePowerSettings({ sleepEnabled: true, sleepMinutes: 8, trigger: 'silence', method: 'dim', wakeOnSound: true });
-    m.navMod.moduleOrderStore.set(['todos', 'shopping', 'calendar', 'timetable', 'weather', 'frame', 'games', 'apps']);
+    m.navMod.moduleOrderStore.set(['pinboard', 'shopping', 'calendar', 'timetable', 'weather', 'frame', 'games', 'apps']);
     m.miniAppsMod.setBuiltInMiniAppEnabled('weather', false);
     m.miniAppsMod.setBuiltInMiniAppEnabled('timer', true);
     m.miniAppsMod.writeMiniAppStateKey('demo-ext', 'minutesToday', 45);
@@ -555,9 +555,12 @@ describe('full backup export & import', () => {
     expect(appliedConfig.members[0].timetable?.cells[0][0]).toBe('de');
     expect(appliedConfig.members[0].timetable?.subjectRooms).toEqual({ ma: '204', de: '' });
     expect(appliedConfig.school.custom[0].name).toBe('Robotik');
-    expect(target.todosMod.todos.get()).toHaveLength(1);
-    expect(target.todosMod.todos.get()[0].text).toBe('Milch kaufen');
-    expect(target.todosMod.todos.get()[0].boards).toEqual({ wide: { x: 40, y: 60, size: 1.2 }, 'phone:m1': { x: 10, y: 15, size: 0.75 } });
+    expect(target.todosMod.pinboardNotes.get()).toHaveLength(1);
+    expect(target.todosMod.pinboardNotes.get()[0].text).toBe('Milch kaufen');
+    expect(target.todosMod.pinboardNotes.get()[0].boards).toEqual({
+      wide: { x: 40, y: 60, size: 1.2 },
+      'phone:m1': { x: 10, y: 15, size: 0.75 },
+    });
     expect(target.localMod.localEvents.get()).toHaveLength(1);
     expect(target.localMod.localEvents.get()[0]).toMatchObject({ title: 'Fußballtraining', repeat: 'weekly', startTime: '15:00' });
     expect(target.bdayMod.birthdays.get()).toHaveLength(1);
@@ -565,7 +568,7 @@ describe('full backup export & import', () => {
     expect(target.shoppingMod.shopping.get().list[0].qty).toBe(2);
     expect(target.shoppingMod.shopping.get().custom[0].name).toBe('Hafermilch');
     expect(target.weatherMod.weatherSettings.get().places[0].name).toBe('Berlin');
-    expect(target.dashMod.dashboardLayout.get()).toEqual([{ id: 'w1', type: 'todos', size: 'l' }]);
+    expect(target.dashMod.dashboardLayout.get()).toEqual([{ id: 'w1', type: 'pinboard', size: 'l' }]);
     expect(target.frameMod.frameSettings.get().intervalSec).toBe(300);
     expect(target.frameMod.frameSettings.get().clockFace).toBe('a-minimal');
     expect(target.gamesMod.gamesSettingsStore.get()).toEqual({ enabled: true, dailyMinutes: 30, from: 14, to: 19 });
@@ -592,7 +595,7 @@ describe('full backup export & import', () => {
       method: 'dim',
       wakeOnSound: true,
     });
-    expect(target.navMod.moduleOrderStore.get().slice(0, 2)).toEqual(['todos', 'shopping']);
+    expect(target.navMod.moduleOrderStore.get().slice(0, 2)).toEqual(['pinboard', 'shopping']);
     expect(target.miniAppsMod.miniAppsStore.get().builtInEnabled.weather).toBe(false);
     expect(target.miniAppsMod.miniAppsStore.get().builtInEnabled.timer).toBe(true);
     expect(target.miniAppsMod.readMiniAppState('demo-ext')).toEqual({ minutesToday: 45 });
@@ -619,7 +622,7 @@ describe('full backup export & import', () => {
 
   it('stays backward-compatible with older config-only backups without data', async () => {
     const m = await loadModules();
-    m.todosMod.todos.set([{ id: 'existing', text: 'Bleibt erhalten', memberIds: ['m1'], done: false, createdAt: 1 }]);
+    m.todosMod.pinboardNotes.set([{ id: 'existing', text: 'Bleibt erhalten', memberIds: ['m1'], done: false, createdAt: 1 }]);
 
     const legacy = { ...defaultConfig(), members: [{ id: 'm1', name: 'Max', color: '#22a06b', avatar: { type: 'initials' } }] };
     const parsed = m.backup.parseBackup(legacy);
@@ -629,7 +632,7 @@ describe('full backup export & import', () => {
     });
 
     expect(applied.members[0].name).toBe('Max');
-    expect(m.todosMod.todos.get()[0].id).toBe('existing');
+    expect(m.todosMod.pinboardNotes.get()[0].id).toBe('existing');
   });
 
   it('backs up mini-app storage states across backup/restore without reinstalling external apps', async () => {
@@ -696,7 +699,7 @@ describe('full backup export & import', () => {
   it('round-trips built-in Wapp stores, birthday settings, todo settings, and apps settings', async () => {
     const { backup } = await loadModules();
     const [
-      { todoSettingsStore, pinboardFacts },
+      { pinboardSettingsStore, pinboardFacts },
       { birthdaySettingsStore },
       { medsStore },
       { schoolExtrasStore, schoolSettingsStore },
@@ -711,7 +714,7 @@ describe('full backup export & import', () => {
       { petsStore, petsSettingsStore },
       { healthStore, healthSettingsStore },
     ] = await Promise.all([
-      import('./todos'),
+      import('./pinboard'),
       import('./birthdays'),
       import('./meds'),
       import('./schoolExtras'),
@@ -727,7 +730,7 @@ describe('full backup export & import', () => {
       import('./health'),
     ]);
 
-    todoSettingsStore.set({ showInCalendar: false, remindMorning: false, remindTime: '08:00' });
+    pinboardSettingsStore.set({ showInCalendar: false, remindMorning: false, remindTime: '08:00' });
     pinboardFacts.set([
       {
         id: 'fact-1',
@@ -887,7 +890,7 @@ describe('full backup export & import', () => {
 
     const raw = JSON.parse(JSON.stringify(backup.buildBackup(defaultConfig())));
 
-    todoSettingsStore.restore({});
+    pinboardSettingsStore.restore({});
     pinboardFacts.restore([]);
     birthdaySettingsStore.restore({});
     medsStore.restore({});
@@ -912,7 +915,7 @@ describe('full backup export & import', () => {
 
     backup.applyBackup(backup.parseBackup(raw), vi.fn());
 
-    expect(todoSettingsStore.get()).toMatchObject({ showInCalendar: false });
+    expect(pinboardSettingsStore.get()).toMatchObject({ showInCalendar: false });
     expect(pinboardFacts.get()).toMatchObject([
       { id: 'fact-1', category: 'sizes', title: 'Sitzknochenabstand', value: '13 cm', memberIds: ['m1'] },
     ]);

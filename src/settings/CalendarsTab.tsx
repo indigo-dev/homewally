@@ -23,7 +23,7 @@ import {
 } from '../lib/davClient';
 import { birthdays as birthdaysStore } from '../lib/birthdays';
 import { planBirthdayImport } from '../lib/vcard';
-import { newTodo, todos as todosStore } from '../lib/todos';
+import { newPinboardNote, pinboardNotes } from '../lib/pinboard';
 import { uid } from '../lib/id';
 import { t } from '../i18n';
 
@@ -260,13 +260,13 @@ async function runDavAccountSync(acc: DavAccount): Promise<string> {
   if (acc.kind === 'vtodo') {
     const items = await fetchCalDavTodos(acc);
     let added = 0;
-    todosStore.set((cur) => {
+    pinboardNotes.set((cur) => {
       const existingTexts = new Set(cur.map((x) => x.text.trim().toLowerCase()));
       const next = [...cur];
       for (const item of items) {
         if (existingTexts.has(item.text.trim().toLowerCase())) continue;
         existingTexts.add(item.text.trim().toLowerCase());
-        const base = newTodo([]);
+        const base = newPinboardNote([]);
         next.push({ ...base, text: item.text, done: item.done, ...(item.due ? { due: item.due } : {}) });
         added += 1;
       }

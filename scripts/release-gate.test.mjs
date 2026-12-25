@@ -175,7 +175,7 @@ describe('Milestone 4 · Release Gate, Fallback & Multi-Platform Contract', () =
         return { status: 'confirmed', revision };
       },
     };
-    const domJournal = await openDomainJournal(domDevice, 'todos', { storage });
+    const domJournal = await openDomainJournal(domDevice, 'pinboard', { storage });
     expect(await domJournal.sync()).toBe('synced');
     await domJournal.put('t-1', { text: 'Test', memberIds: [], done: false });
     expect(await domJournal.sync()).toBe('synced');

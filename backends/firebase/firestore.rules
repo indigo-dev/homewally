@@ -115,7 +115,7 @@ service cloud.firestore {
     function validDomain(d) {
       return d in [
         'members',
-        'todos',
+        'pinboard',
         'localEvents',
         'meals',
         'birthdays',

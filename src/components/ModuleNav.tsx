@@ -18,7 +18,7 @@ export type BuiltInModuleId =
   | 'calendar'
   | 'myday'
   | 'timetable'
-  | 'todos'
+  | 'pinboard'
   | 'shopping'
   | 'birthdays'
   | 'meds'
@@ -43,7 +43,7 @@ export type BuiltInModuleId =
 export type ModuleId = BuiltInModuleId | `miniapp:${string}`;
 
 /**
- * Core navigation targets (Dashboard, Calendar, and Android Launcher on supported devices) stay pinned.
+ * Core navigation targets (Dashboard, Calendar, My Day, and Android Launcher on supported devices) stay pinned.
  * Installed Wapps can be reordered in Settings or by dragging their navigation buttons on tablets.
  */
 const MODULE_ICONS: [BuiltInModuleId, string][] = [
@@ -51,7 +51,7 @@ const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['calendar', '📅'],
   ['myday', '⭕'],
   ['timetable', '🎒'],
-  ['todos', '📌'],
+  ['pinboard', '📌'],
   ['shopping', '🛒'],
   ['birthdays', '🎂'],
   ['meds', '💊'],
@@ -84,8 +84,10 @@ export const MODULES: { id: BuiltInModuleId; label: string; icon: string }[] = M
 }));
 
 const ORDER_KEY = 'fc.moduleOrder';
-const PINNED: readonly BuiltInModuleId[] = capabilities.appLauncher ? ['dashboard', 'calendar', 'apps'] : ['dashboard', 'calendar'];
-const isPinned = (id: ModuleId) => id === 'dashboard' || id === 'calendar' || (capabilities.appLauncher && id === 'apps');
+const PINNED: readonly BuiltInModuleId[] = capabilities.appLauncher
+  ? ['dashboard', 'calendar', 'myday', 'apps']
+  : ['dashboard', 'calendar', 'myday'];
+const isPinned = (id: ModuleId) => id === 'dashboard' || id === 'calendar' || id === 'myday' || (capabilities.appLauncher && id === 'apps');
 const SORTABLE: BuiltInModuleId[] = MODULES.filter((m) => !isPinned(m.id)).map((m) => m.id);
 const MINIAPP_ORDER_RE = /^miniapp:[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const HOLD_MS = 380;
@@ -157,7 +159,7 @@ interface Drag {
 
 /**
  * App switcher (DESIGN_SYSTEM §2):
- * - Tablet: side rail with pinned core (Overview, Calendar, optional Android Launcher), independently scrolling active Wapps, and pinned Store button.
+ * - Tablet: side rail with pinned core (Overview, Calendar, My Day, optional Android Launcher), independently scrolling active Wapps, and pinned Store button.
  * - Phone: fixed, non-scrolling bottom bar with 4 (PWA) or 5 (Android Launcher) targets + compact Wapps bottom sheet.
  */
 export function ModuleNav({
@@ -346,7 +348,7 @@ export function ModuleNav({
     if (next.join() !== order.join()) setModuleOrder(next);
   };
 
-  // Core (`dashboard`, `calendar`, optional `apps`) + active Wapps in configured order
+  // Core (`dashboard`, `calendar`, `myday`, optional `apps`) + active Wapps in configured order
   const extItems = miniApps.installed.map((app) => ({
     id: toMiniAppModuleId(app.manifest.id),
     icon: app.manifest.icon,
@@ -360,6 +362,7 @@ export function ModuleNav({
   const isEnabled = (id: ModuleId) => isAnyModuleEnabled(id, settings.schoolEnabled, games.enabled, miniApps);
   const dashboardItem = allById.get('dashboard');
   const calendarItem = allById.get('calendar');
+  const mydayItem = allById.get('myday');
   const appsItem = capabilities.appLauncher && isEnabled('apps') ? allById.get('apps') : undefined;
   const orderedIds: ModuleId[] = [...new Set([...order, ...extItems.map((m) => m.id)])].filter((id) => !isPinned(id));
   const sortableItems = orderedIds
@@ -367,7 +370,7 @@ export function ModuleNav({
     .filter((m): m is NonNullable<typeof m> => Boolean(m))
     .filter((m) => isEnabled(m.id));
 
-  const pinnedItems = [dashboardItem, calendarItem, appsItem].filter(Boolean) as NonNullable<typeof dashboardItem>[];
+  const pinnedItems = [dashboardItem, calendarItem, mydayItem, appsItem].filter(Boolean) as NonNullable<typeof dashboardItem>[];
   const totalCount = pinnedItems.length + sortableItems.length + (onOpenStore ? 1 : 0);
   const compact = totalCount > 9;
 
@@ -646,6 +649,23 @@ export function ModuleNav({
           >
             <GlyphIcon glyph="📅" name="calendar" />
             <span className="phone-nav-label">{t('nav.calendar')}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`phone-nav-btn ${active === 'myday' && !wappsSheetOpen ? 'active' : ''}`}
+            data-module="myday"
+            aria-label={t('nav.myday')}
+            aria-current={active === 'myday' ? 'page' : undefined}
+            onPointerDown={() => onPreload?.('myday')}
+            onClick={() => {
+              haptic('tap');
+              setWappsSheetOpen(false);
+              onSelect('myday');
+            }}
+          >
+            <GlyphIcon glyph="⭕" name="myday" />
+            <span className="phone-nav-label">{t('nav.myday')}</span>
           </button>
 
           {appsItem && (

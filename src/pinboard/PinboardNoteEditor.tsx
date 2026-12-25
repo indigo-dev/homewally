@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { addDays } from '../lib/dates';
-import { dayKey, type Todo, type NotePosition } from '../lib/todos';
+import { dayKey, type PinboardNote as Todo, type NotePosition } from '../lib/pinboard';
 import { Avatar } from '../components/Avatar';
 
 import { noteStyle, adjustPosition } from './layout';
@@ -11,7 +11,7 @@ import { t } from '../i18n';
 
 type DueChoice = 'none' | 'today' | 'tomorrow' | 'date';
 
-export function TodoEditor({
+export function PinboardNoteEditor({
   todo,
   isNew,
   today,
@@ -48,7 +48,7 @@ export function TodoEditor({
   const preview = members.filter((m) => memberIds.includes(m.id));
 
   return (
-    <Modal onClose={onClose} label={isNew ? t('todos.newTitle') : t('todos.editTitle')}>
+    <Modal onClose={onClose} label={isNew ? t('pinboard.newTitle') : t('pinboard.editTitle')}>
       <div className="modal todo-editor">
         <div className="todo-editor-paper" style={noteStyle(preview)}>
           <textarea
@@ -56,7 +56,7 @@ export function TodoEditor({
             value={text}
             maxLength={200}
             rows={3}
-            placeholder={t('todos.placeholder')}
+            placeholder={t('pinboard.placeholder')}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -67,7 +67,7 @@ export function TodoEditor({
           />
         </div>
         <div className="todo-editor-section">
-          <div className="muted small">{t('todos.forWhom')}</div>
+          <div className="muted small">{t('pinboard.forWhom')}</div>
           <div className="todo-editor-members">
             {members.map((m) => {
               const on = memberIds.includes(m.id);
@@ -90,17 +90,17 @@ export function TodoEditor({
           </div>
         </div>
         <div className="todo-editor-section">
-          <div className="muted small">{t('todos.byWhen')}</div>
+          <div className="muted small">{t('pinboard.byWhen')}</div>
           <div className="todo-editor-due">
             <OptionGroup<'none' | 'today' | 'tomorrow' | 'date'>
-              label={t('todos.byWhen')}
+              label={t('pinboard.byWhen')}
               value={choice}
               onChange={(id) => {
                 if (id === 'date') return;
                 setDue(id === 'none' ? '' : id === 'today' ? todayKey : tomorrowKey);
               }}
               options={[
-                { value: 'none', label: t('todos.noDue') },
+                { value: 'none', label: t('pinboard.noDue') },
                 { value: 'today', label: t('common.today') },
                 { value: 'tomorrow', label: t('common.tomorrow') },
               ]}
@@ -110,13 +110,13 @@ export function TodoEditor({
               className={`todo-date ${choice === 'date' ? 'active' : ''}`}
               value={due}
               onChange={(e) => setDue(e.target.value)}
-              aria-label={t('todos.date')}
+              aria-label={t('pinboard.date')}
             />
           </div>
         </div>
         {position && (
           <details className="todo-position">
-            <summary>{t('todos.position')}</summary>
+            <summary>{t('pinboard.position')}</summary>
             <div>
               {(
                 [
@@ -132,8 +132,8 @@ export function TodoEditor({
                   type="button"
                   className="icon-btn"
                   key={key}
-                  aria-label={t(`todos.${label}`)}
-                  title={t(`todos.${label}`)}
+                  aria-label={t(`pinboard.${label}`)}
+                  title={t(`pinboard.${label}`)}
                   onClick={() => {
                     const next = adjustPosition(draft ?? position, key, width);
                     if (next) setMove({ base: position, next });
@@ -144,7 +144,11 @@ export function TodoEditor({
               ))}
             </div>
             <output>
-              {t('todos.placement', { x: (draft ?? position).x, y: (draft ?? position).y, n: Math.round((draft ?? position).size * 100) })}
+              {t('pinboard.placement', {
+                x: (draft ?? position).x,
+                y: (draft ?? position).y,
+                n: Math.round((draft ?? position).size * 100),
+              })}
             </output>
           </details>
         )}
@@ -159,7 +163,7 @@ export function TodoEditor({
             {t('common.cancel')}
           </button>
           <button className="btn primary" onClick={save} disabled={!valid}>
-            {isNew ? t('todos.add') : t('common.save')}
+            {isNew ? t('pinboard.add') : t('common.save')}
           </button>
         </div>
       </div>

@@ -14,9 +14,9 @@ import {
   toSharedMealRecords,
   toSharedMember,
   toSharedPinboardFact,
+  toSharedPinboardNote,
   toSharedSchoolSubjects,
   toSharedSchoolTimetable,
-  toSharedTodo,
   validRecordId,
   type DomainPayloadMap,
   type ExtendedSyncDomain,
@@ -25,7 +25,7 @@ import {
   type SharedMealRecord,
   type SharedMember,
   type SharedPinboardFact,
-  type SharedTodo,
+  type SharedPinboardNote,
 } from './familyDomains';
 import {
   financeStore,
@@ -75,7 +75,15 @@ import {
   type SchoolTeacher,
 } from './schoolExtras';
 import { studyStore, type StudyCourse, type StudyDeadline, type StudySession, type StudyState } from './study';
-import { isPinboardCategory, pinboardFacts, returningTodo, todos, withMembers, type PinboardFact, type Todo } from './todos';
+import {
+  isPinboardCategory,
+  pinboardFacts,
+  pinboardNotes,
+  returningPinboardNote,
+  withPinboardMembers,
+  type PinboardFact,
+  type PinboardNote,
+} from './pinboard';
 import { myDayStore, type MyDayTask } from './myday';
 import { isDayTimeBucket } from '../modules/dayProviders';
 import { trainingStore, type TrainingState, type WeightEntry, type WorkoutLog, type WorkoutPlanItem } from './training';
@@ -152,14 +160,13 @@ const DOMAIN_TO_MODULE = {
   finance: 'finance',
   meds: 'meds',
   training: 'training',
-  myday: 'myday',
 } as const;
 
 export function getActiveSyncDomains(): ExtendedSyncDomain[] {
   const schoolEnabled = configStore.get().settings.schoolEnabled;
   const gamesEnabled = gamesSettingsStore.get().enabled;
   const miniApps = miniAppsStore.get();
-  const out: ExtendedSyncDomain[] = ['members', 'todos', 'localEvents'];
+  const out: ExtendedSyncDomain[] = ['members', 'pinboard', 'localEvents', 'myday'];
   for (const [dom, modId] of Object.entries(DOMAIN_TO_MODULE) as [
     keyof typeof DOMAIN_TO_MODULE,
     (typeof DOMAIN_TO_MODULE)[keyof typeof DOMAIN_TO_MODULE],
@@ -263,17 +270,17 @@ function createMembersAdapter(): DomainStoreAdapter {
   };
 }
 
-/* ── 2. Todos & Pinboard Facts (pinboard x/y/size/z coordinates preserved per device) ── */
+/* ── 2. Pinboard Notes & Facts (pinboard x/y/size/z coordinates preserved per device) ── */
 
 const FACT_PREFIX = 'fact:';
 
-function createTodosAdapter(): DomainStoreAdapter {
+function createPinboardAdapter(): DomainStoreAdapter {
   let applying = false;
   return {
     read() {
       const out: Record<string, Record<string, unknown>> = {};
-      for (const item of todos.get()) {
-        const rec = toSharedTodo(item);
+      for (const item of pinboardNotes.get()) {
+        const rec = toSharedPinboardNote(item);
         if (rec) out[rec.id] = stripUndefined(rec.payload) as unknown as Record<string, unknown>;
       }
       for (const fact of pinboardFacts.get()) {
@@ -286,9 +293,9 @@ function createTodosAdapter(): DomainStoreAdapter {
       applying = true;
       try {
         const removedSet = new Set(removedIds);
-        todos.set((cur) => {
+        pinboardNotes.set((cur) => {
           const byId = new Map(cur.map((t) => [t.id, t]));
-          const next: Todo[] = [];
+          const next: PinboardNote[] = [];
           const seen = new Set<string>();
 
           for (const item of cur) {
@@ -297,12 +304,12 @@ function createTodosAdapter(): DomainStoreAdapter {
               continue;
             }
             if (removedSet.has(item.id)) continue;
-            const remote = activeRecords[item.id] as unknown as SharedTodo | undefined;
+            const remote = activeRecords[item.id] as unknown as SharedPinboardNote | undefined;
             if (remote && (remote as unknown as { kind?: unknown }).kind !== 'fact' && typeof remote.text === 'string') {
               seen.add(item.id);
               next.push({
-                ...withMembers(
-                  item.done && !remote.done ? returningTodo(item) : item,
+                ...withPinboardMembers(
+                  item.done && !remote.done ? returningPinboardNote(item) : item,
                   Array.isArray(remote.memberIds) ? remote.memberIds : [],
                 ),
                 text: remote.text,
@@ -318,7 +325,7 @@ function createTodosAdapter(): DomainStoreAdapter {
           for (const [id, raw] of Object.entries(activeRecords)) {
             if (id.startsWith(FACT_PREFIX) || seen.has(id) || byId.has(id) || !validRecordId(id)) continue;
             if (asRecord(raw)?.kind === 'fact') continue;
-            const remote = raw as unknown as SharedTodo;
+            const remote = raw as unknown as SharedPinboardNote;
             if (typeof remote?.text !== 'string' || !remote.text.trim()) continue;
             next.push({
               id,
@@ -390,14 +397,14 @@ function createTodosAdapter(): DomainStoreAdapter {
       }
     },
     subscribe(listener) {
-      const offTodos = todos.subscribe(() => {
+      const offNotes = pinboardNotes.subscribe(() => {
         if (!applying) listener();
       });
       const offFacts = pinboardFacts.subscribe(() => {
         if (!applying) listener();
       });
       return () => {
-        offTodos();
+        offNotes();
         offFacts();
       };
     },
@@ -1966,7 +1973,7 @@ function createMyDayAdapter(): DomainStoreAdapter {
 export function createDomainStoreAdapters(): DomainStoreAdapters {
   const adapters: DomainStoreAdapters = {
     members: createMembersAdapter(),
-    todos: createTodosAdapter(),
+    pinboard: createPinboardAdapter(),
     localEvents: createLocalEventsAdapter(),
     meals: createMealsAdapter(),
     birthdays: createBirthdaysAdapter(),
@@ -2028,7 +2035,8 @@ export function clearSyncedDomainStores(): void {
     members: [],
     school: { colors: {}, custom: [] },
   }));
-  todos.restore([]);
+  pinboardNotes.restore([]);
+  pinboardFacts.restore([]);
   localEvents.restore([]);
   mealsStore.set((cur) => ({ ...cur, recipes: [], plan: {} }));
   birthdays.restore([]);

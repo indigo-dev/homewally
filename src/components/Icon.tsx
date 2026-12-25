@@ -155,7 +155,7 @@ const PATHS = {
       <path d="M8.8 12.2l2.3 2.3 4.4-4.8" />
     </>
   ),
-  todos: <path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8" />,
+  pinboard: <path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8" />,
   shopping: (
     <>
       <path d="M3 4h2l2.4 11h11l2-8H6.2" />

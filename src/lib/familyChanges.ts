@@ -1,7 +1,7 @@
 /** Local invalidation hints only. Inclusion here never grants permission to share a record. */
 const domains = {
-  'fc.todos': 'todos',
-  'fc.pinboard.facts': 'todos',
+  'fc.pinboard': 'pinboard',
+  'fc.pinboard.facts': 'pinboard',
   'fc.shopping': 'shopping',
   'fc.localEvents': 'localEvents',
   'fc.meals': 'meals',

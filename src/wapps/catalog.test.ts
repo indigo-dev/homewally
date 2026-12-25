@@ -149,7 +149,7 @@ describe('included Wapps', () => {
 
   it('shares the public preview and resolves local cover URLs under the app base', () => {
     expect(publicWappUrl('timer').href).toBe('https://indigo-dev.github.io/homewally/wapps/timer/');
-    expect(wappDemoUrl('todos').href).toBe('https://indigo-dev.github.io/homewally/demo/?wapp=todos');
+    expect(wappDemoUrl('pinboard').href).toBe('https://indigo-dev.github.io/homewally/demo/?wapp=pinboard');
     expect(wappDemoUrl('timer', 'https://example.test/homewally/').href).toBe('https://example.test/homewally/demo/?wapp=timer');
     expect(wappStoreUrl('previews/built-in/timer.jpg', 'https://example.test/homewally/').href).toBe(
       'https://example.test/homewally/wapps/previews/built-in/timer.jpg',
@@ -167,8 +167,8 @@ describe('included Wapps', () => {
 
   it('only suggests available everyday Wapps that have not yet been installed', () => {
     const entries = readWappEntries();
-    expect(everydayPicks(entries, new Set()).map((e) => e.id)).toEqual(['shopping', 'todos', 'meals', 'weather', 'waste', 'timer']);
-    expect(everydayPicks(entries, new Set(['shopping']))[0].id).toBe('todos');
+    expect(everydayPicks(entries, new Set()).map((e) => e.id)).toEqual(['shopping', 'pinboard', 'meals', 'weather', 'waste', 'timer']);
+    expect(everydayPicks(entries, new Set(['shopping']))[0].id).toBe('pinboard');
     expect(everydayPicks(entries, new Set(catalogModules))).toEqual([]);
     expect(everydayPicks([], new Set())).toEqual([]);
   });
@@ -176,7 +176,7 @@ describe('included Wapps', () => {
   it('labels integrations and limits temporary demo links to built-in web modules', () => {
     const entries = readWappEntries();
     const labels = (id: string) => integrations(entries.find((e) => e.id === id)!);
-    expect(labels('todos')).toEqual(['widget', 'calendar', 'sync', 'voice']);
+    expect(labels('pinboard')).toEqual(['widget', 'calendar', 'sync', 'voice']);
     expect(labels('cycle')).not.toContain('sync');
     expect(labels('weather')).not.toContain('calendar');
     expect(labels('sample-wapp')).toEqual(['widget']);

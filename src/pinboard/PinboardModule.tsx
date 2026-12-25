@@ -11,22 +11,22 @@ import { startOfDay } from '../lib/dates';
 import {
   isPinboardCategory,
   newPinboardFact,
-  newTodo,
+  newPinboardNote,
   PINBOARD_CATEGORIES,
-  returningTodo,
+  returningPinboardNote,
   usePinboardFacts,
-  useTodos,
+  usePinboardNotes,
   type NotePosition,
   type PinboardCategory,
   type PinboardFact,
-  type Todo,
-} from '../lib/todos';
+  type PinboardNote,
+} from '../lib/pinboard';
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
-import './todos.css';
+import './pinboard.css';
 import { useBoard } from './useBoard';
 import { Canvas } from './Canvas';
-import { TodoEditor } from './TodoEditor';
+import { PinboardNoteEditor } from './PinboardNoteEditor';
 import { FactEditor } from './FactEditor';
 import { HistoryModal } from './HistoryModal';
 import { useToday } from '../lib/clock';
@@ -35,14 +35,14 @@ import { t } from '../i18n';
 type Tab = 'open' | PinboardCategory;
 const TAB_ORDER: readonly Tab[] = ['open', ...PINBOARD_CATEGORIES];
 
-export function TodoBoard() {
+export function PinboardModule() {
   const now = useToday();
   const { members, memberById, selectedIds, deviceMemberId, showAll } = useStore();
-  const { todos, upsert, remove, setDone, clearDone } = useTodos();
+  const { notes: todos, upsert, remove, setDone, clearDone } = usePinboardNotes();
   const { facts, upsert: upsertFact, remove: removeFact } = usePinboardFacts();
-  const [rawTab, setTab] = useSessionTab<Tab>('todos', 'open');
+  const [rawTab, setTab] = useSessionTab<Tab>('pinboard', 'open');
   const tab: Tab = rawTab === 'open' || isPinboardCategory(rawTab) ? rawTab : 'open';
-  const [editing, setEditing] = useState<Todo | null>(null);
+  const [editing, setEditing] = useState<PinboardNote | null>(null);
   const [editingFact, setEditingFact] = useState<PinboardFact | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState<{ ids: Set<string>; name: string; shared: boolean } | null>(null);
@@ -62,7 +62,7 @@ export function TodoBoard() {
   };
 
   const membersOfIds = (ids: readonly string[]) => ids.map((id) => memberById.get(id)).filter((m): m is Member => !!m);
-  const membersOf = (item: Todo) => membersOfIds(item.memberIds);
+  const membersOf = (item: PinboardNote) => membersOfIds(item.memberIds);
 
   const visible = useMemo(
     () => todos.filter((item) => !selectedIds.size || item.memberIds.some((id) => selectedIds.has(id))),
@@ -96,19 +96,19 @@ export function TodoBoard() {
     toastTimer.current = window.setTimeout(() => setToast(null), 5200);
   };
 
-  const showNote = (item: Todo) => {
+  const showNote = (item: PinboardNote) => {
     if (selectedIds.size && !item.memberIds.some((id) => selectedIds.has(id))) showAll();
     setTab('open');
     setReveal({ id: item.id });
   };
 
-  const handleToggle = (item: Todo) => {
+  const handleToggle = (item: PinboardNote) => {
     haptic('tap');
     softly(
       () => {
         if (!setDone(item.id, !item.done)) return;
         if (item.done) showNote(item);
-        notify(t(item.done ? 'todos.reopenToast' : 'todos.doneToast', { text: item.text }), () => {
+        notify(t(item.done ? 'pinboard.reopenToast' : 'pinboard.doneToast', { text: item.text }), () => {
           if (setDone(item.id, item.done) && !item.done) showNote(item);
         });
       },
@@ -116,7 +116,7 @@ export function TodoBoard() {
     );
   };
 
-  const saveNote = (item: Todo, position?: NotePosition) => {
+  const saveNote = (item: PinboardNote, position?: NotePosition) => {
     const original = todos.find((x) => x.id === item.id);
     upsert(original ? { ...original, text: item.text, memberIds: item.memberIds, due: item.due } : item);
     if (position && original && !item.done) save({ [item.id]: position });
@@ -126,7 +126,7 @@ export function TodoBoard() {
 
   const startNewNote = () => {
     const pre = selectedIds.size > 0 ? [...selectedIds] : deviceMemberId ? [deviceMemberId] : members.length === 1 ? [members[0].id] : [];
-    setEditing(newTodo(pre));
+    setEditing(newPinboardNote(pre));
   };
 
   const startNewFact = () => {
@@ -152,10 +152,10 @@ export function TodoBoard() {
   };
 
   const tabOptions: ViewTabOption<Tab>[] = [
-    { id: 'open', label: t('todos.tabs.active') },
+    { id: 'open', label: t('pinboard.tabs.active') },
     ...PINBOARD_CATEGORIES.map((id) => ({
       id,
-      label: t(`todos.tabs.${id}`),
+      label: t(`pinboard.tabs.${id}`),
     })),
   ];
 
@@ -166,32 +166,32 @@ export function TodoBoard() {
           <button
             type="button"
             className="btn todo-secondary-btn"
-            title={t('todos.tidyHint')}
+            title={t('pinboard.tidyHint')}
             onClick={() =>
               softly(
                 () => {
                   tidy();
                   setReveal(undefined);
-                  notify(t('todos.tidied'), () => save(positions));
+                  notify(t('pinboard.tidied'), () => save(positions));
                 },
                 { items: true },
               )
             }
           >
-            {t('todos.tidy')}
+            {t('pinboard.tidy')}
           </button>
         )}
         <button
           type="button"
           className="btn todo-secondary-btn todo-history-btn"
-          title={t('todos.historyTitle')}
+          title={t('pinboard.historyTitle')}
           onClick={() => {
             haptic('tap');
             setHistoryOpen(true);
           }}
         >
           <GlyphIcon glyph="↺" name="history" />
-          <span>{t('todos.history')}</span>
+          <span>{t('pinboard.history')}</span>
           {done.length > 0 && <span className="todo-history-pill">{done.length}</span>}
         </button>
       </>
@@ -202,21 +202,21 @@ export function TodoBoard() {
       <WappToolbar
         tabs={tabOptions}
         value={tab}
-        ariaLabel={t('titles.todos')}
+        ariaLabel={t('titles.pinboard')}
         onChange={switchTab}
         secondary={secondaryAction}
         primary={
           tab === 'open'
             ? {
-                label: t('todos.newNote'),
-                ariaLabel: t('todos.newTitle'),
+                label: t('pinboard.newNote'),
+                ariaLabel: t('pinboard.newTitle'),
                 icon: 'wappPlus',
                 onClick: startNewNote,
                 disabled: members.length === 0,
               }
             : {
-                label: t('todos.facts.newBtn'),
-                ariaLabel: t('todos.facts.newTitle'),
+                label: t('pinboard.facts.newBtn'),
+                ariaLabel: t('pinboard.facts.newTitle'),
                 icon: 'wappPlus',
                 onClick: startNewFact,
               }
@@ -250,8 +250,8 @@ export function TodoBoard() {
                 <span className="todo-empty-orb" aria-hidden>
                   📌
                 </span>
-                <strong>{t('titles.todos')}</strong>
-                <span className="muted">{t('todos.noFamily')}</span>
+                <strong>{t('titles.pinboard')}</strong>
+                <span className="muted">{t('pinboard.noFamily')}</span>
               </div>
             </div>
           ) : (
@@ -283,15 +283,15 @@ export function TodoBoard() {
                   type="search"
                   className="fact-search-input"
                   value={factQuery}
-                  placeholder={t('todos.facts.searchPlaceholder')}
-                  aria-label={t('todos.facts.searchPlaceholder')}
+                  placeholder={t('pinboard.facts.searchPlaceholder')}
+                  aria-label={t('pinboard.facts.searchPlaceholder')}
                   onChange={(e) => setFactQuery(e.target.value)}
                 />
                 {factQuery && (
                   <button
                     type="button"
                     className="icon-btn fact-search-clear"
-                    aria-label={t('todos.facts.resetSearch')}
+                    aria-label={t('pinboard.facts.resetSearch')}
                     onClick={() => setFactQuery('')}
                   >
                     <GlyphIcon glyph="✕" name="wappClose" />
@@ -305,25 +305,25 @@ export function TodoBoard() {
                   <span className="todo-empty-orb" aria-hidden>
                     📌
                   </span>
-                  <strong>{trimmedQuery ? t('todos.facts.noSearchMatch') : t('todos.facts.emptyTitle')}</strong>
+                  <strong>{trimmedQuery ? t('pinboard.facts.noSearchMatch') : t('pinboard.facts.emptyTitle')}</strong>
                   <span className="muted">
                     {trimmedQuery
-                      ? t('todos.facts.noSearchHint')
+                      ? t('pinboard.facts.noSearchHint')
                       : selectedIds.size > 0
-                        ? t('todos.facts.emptyFiltered')
-                        : t(`todos.facts.emptyHints.${tab}`)}
+                        ? t('pinboard.facts.emptyFiltered')
+                        : t(`pinboard.facts.emptyHints.${tab}`)}
                   </span>
                   {trimmedQuery ? (
                     <button type="button" className="btn" onClick={() => setFactQuery('')}>
-                      {t('todos.facts.resetSearch')}
+                      {t('pinboard.facts.resetSearch')}
                     </button>
                   ) : selectedIds.size > 0 ? (
                     <button type="button" className="btn" onClick={showAll}>
-                      {t('todos.showAll')}
+                      {t('pinboard.showAll')}
                     </button>
                   ) : (
                     <button type="button" className="btn primary" onClick={startNewFact}>
-                      {t('todos.facts.newBtn')}
+                      {t('pinboard.facts.newBtn')}
                     </button>
                   )}
                 </div>
@@ -338,17 +338,17 @@ export function TodoBoard() {
                       <button
                         type="button"
                         className="fact-card-hit"
-                        aria-label={t('todos.editNote', { text: fact.title })}
+                        aria-label={t('pinboard.editNote', { text: fact.title })}
                         onClick={() => setEditingFact(fact)}
                       />
                       <div className="fact-card-head">
                         <span className="fact-card-title">{fact.title}</span>
                         <div className="fact-card-who">
-                          {trimmedQuery && <span className="fact-cat-badge">{t(`todos.tabs.${fact.category}`)}</span>}
+                          {trimmedQuery && <span className="fact-cat-badge">{t(`pinboard.tabs.${fact.category}`)}</span>}
                           {ms.length > 0 ? (
                             <AvatarStack members={ms} size={24} />
                           ) : (
-                            <span className="fact-household-badge">{t('todos.facts.household')}</span>
+                            <span className="fact-household-badge">{t('pinboard.facts.household')}</span>
                           )}
                         </div>
                       </div>
@@ -358,7 +358,7 @@ export function TodoBoard() {
                           <button
                             type="button"
                             className="icon-btn fact-reveal-btn"
-                            aria-label={isHidden ? t('todos.facts.reveal') : t('todos.facts.hide')}
+                            aria-label={isHidden ? t('pinboard.facts.reveal') : t('pinboard.facts.hide')}
                             aria-pressed={!isHidden}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -379,7 +379,7 @@ export function TodoBoard() {
         )}
       </main>
       {editing && (
-        <TodoEditor
+        <PinboardNoteEditor
           todo={editing}
           isNew={!todos.some((x) => x.id === editing.id)}
           today={today}
@@ -391,8 +391,8 @@ export function TodoBoard() {
               () => {
                 remove(editing.id);
                 setEditing(null);
-                notify(t('todos.deleted', { text: editing.text }), () => {
-                  upsert(returningTodo(editing));
+                notify(t('pinboard.deleted', { text: editing.text }), () => {
+                  upsert(returningPinboardNote(editing));
                   if (!editing.done) showNote(editing);
                 });
               },
@@ -413,7 +413,7 @@ export function TodoBoard() {
               () => {
                 removeFact(removed.id);
                 setEditingFact(null);
-                notify(t('todos.deleted', { text: removed.title }), () => {
+                notify(t('pinboard.deleted', { text: removed.title }), () => {
                   upsertFact(removed);
                 });
               },
@@ -446,7 +446,7 @@ export function TodoBoard() {
       )}
       {confirmClear && (
         <ConfirmDialog
-          title={t('todos.clear')}
+          title={t('pinboard.clear')}
           confirmLabel={t('common.delete')}
           onConfirm={() => {
             softly(() => clearDone(confirmClear.ids), { items: true });
@@ -454,8 +454,8 @@ export function TodoBoard() {
           }}
           onClose={() => setConfirmClear(null)}
         >
-          <p>{t('todos.confirmClear', { name: confirmClear.name, n: confirmClear.ids.size })}</p>
-          {confirmClear.shared && <p>{t('todos.sharedClear')}</p>}
+          <p>{t('pinboard.confirmClear', { name: confirmClear.name, n: confirmClear.ids.size })}</p>
+          {confirmClear.shared && <p>{t('pinboard.sharedClear')}</p>}
         </ConfirmDialog>
       )}
     </>

@@ -4,7 +4,7 @@ import { pilotItem } from '../lib/familyShopping';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useStore } from '../store';
 import { shoppingSaved, BUILTIN, useShopping } from '../lib/shopping';
-import { useTodos } from '../lib/todos';
+import { usePinboardNotes } from '../lib/pinboard';
 import { useLocalEvents } from '../lib/localEvents';
 import { useBirthdays } from '../lib/birthdays';
 import { cleaningMembers, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
@@ -140,7 +140,7 @@ export function VoiceButton({
 
   const { members, memberById, settings, selectMembers, deviceMemberId } = useStore();
   const shop = useShopping();
-  const todos = useTodos();
+  const pinboard = usePinboardNotes();
   const localCal = useLocalEvents();
   const bdays = useBirthdays();
   const games = useGamesSettings();
@@ -324,9 +324,9 @@ export function VoiceButton({
     const applied = applyCommand(cmd, {
       ...shoppingForCommand(),
       members,
-      todos: todos.todos,
-      upsertTodo: todos.upsert,
-      removeTodo: todos.remove,
+      todos: pinboard.notes,
+      upsertTodo: pinboard.upsert,
+      removeTodo: pinboard.remove,
       localCalendarEnabled: settings.localCalendarEnabled,
       localEvents: localCal.events,
       upsertLocalEvent: localCal.upsert,
@@ -669,7 +669,7 @@ export function VoiceButton({
               members: members.map((m) => m.name),
               places: places.map((p) => p.name),
               pantry: [...BUILTIN.filter((i) => (!shop.family || pilotItem(i.id)) && !hidden.has(i.id)), ...shop.custom].map((i) => i.name),
-              todos: todos.todos
+              todos: pinboard.notes
                 .filter((x) => !x.done)
                 .slice(0, 40)
                 .map((x) => x.text),

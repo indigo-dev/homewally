@@ -1,4 +1,4 @@
-export const BOOT_MIN_MS = 2400;
+export const BOOT_MIN_MS = 2900;
 export const BOOT_FONT_CAP_MS = 850;
 export const BOOT_FADE_MS = 200;
 

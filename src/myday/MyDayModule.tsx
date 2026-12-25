@@ -4,7 +4,6 @@ import { AvatarStack } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EventDetail } from '../components/EventDetail';
 import { GlyphIcon } from '../components/Icon';
-import { OptionGroup } from '../components/OptionGroup';
 import { OverlayToast } from '../components/OverlayToast';
 import { WappToolbar, type ViewTabOption } from '../components/ViewTabs';
 import type { ModuleId } from '../components/ModuleNav';
@@ -20,14 +19,7 @@ import { useHomeWeather } from '../lib/weather';
 import { findRecipe, mealSlots, planKey, useMeals } from '../lib/meals';
 import { useBirthdays } from '../lib/birthdays';
 import { isBuiltInMiniAppEnabled, useMiniApps } from '../modules/miniAppsStore';
-import {
-  DAY_SOURCE_IDS,
-  DAY_TIME_BUCKETS,
-  useDayTaskItems,
-  type DaySourceId,
-  type DayTaskItem,
-  type DayTimeBucket,
-} from '../modules/dayProviders';
+import { DAY_SOURCE_IDS, DAY_TIME_BUCKETS, useDayTaskItems, type DaySourceId, type DayTaskItem } from '../modules/dayProviders';
 import {
   defaultMyDayFeature,
   isSourceEnabledForSelection,
@@ -64,7 +56,7 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
   const lang = useLanguage();
   const { settings: appSettings, members, memberById, calendars, selectedIds, deviceMemberId, paint } = useStore();
   const miniApps = useMiniApps();
-  const { state, settings, upsertTask, addQuickTask, removeTask, setTaskDone, clearDone, clearSnoozed, updateSettings } = useMyDay();
+  const { state, settings, upsertTask, removeTask, setTaskDone, clearDone, clearSnoozed } = useMyDay();
 
   const features = useMemo(() => visibleMyDayFeatures(settings), [settings]);
   const [rawTab, setTab] = useSessionTab<MyDayFeatureId>('myday', defaultMyDayFeature(settings));
@@ -73,8 +65,6 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
   const [dayOffset, setDayOffset] = useState<-1 | 0 | 1>(0);
   const groupMode: MyDayGroupMode = settings.defaultGroupMode;
   const [showDone, setShowDone] = useState(false);
-  const [quickText, setQuickText] = useState('');
-  const [quickBucket, setQuickBucket] = useState<DayTimeBucket>('anytime');
   const [editingTask, setEditingTask] = useState<MyDayTask | null>(null);
   const [checkinMode, setCheckinMode] = useState<DayCheckinMode | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalEvent | null>(null);
@@ -268,21 +258,6 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
     },
     [state.tasks, onOpenModule],
   );
-
-  const handleQuickAdd = () => {
-    const clean = quickText.trim();
-    if (!clean) return;
-    haptic('tap');
-    const created = addQuickTask(clean, {
-      memberIds: defaultNewMemberIds,
-      due: viewedYmd,
-      bucket: quickBucket,
-    });
-    if (created) {
-      playSound('eventSaved');
-      setQuickText('');
-    }
-  };
 
   const startNewTask = () => {
     const due = tab === 'today' ? viewedYmd : undefined;
@@ -539,55 +514,8 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
 
             {/* Right column: Active Actionable Feed */}
             <section className="myday-feed" aria-label={t('myday.feedAria')}>
-              <div className="myday-quick-bar">
-                <input
-                  type="text"
-                  maxLength={160}
-                  value={quickText}
-                  placeholder={t('myday.quickPlaceholder')}
-                  aria-label={t('myday.quickPlaceholder')}
-                  onChange={(e) => setQuickText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleQuickAdd();
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn myday-bucket-cycle"
-                  title={t('myday.editor.timeOfDay')}
-                  onClick={() => {
-                    const idx = DAY_TIME_BUCKETS.indexOf(quickBucket);
-                    setQuickBucket(DAY_TIME_BUCKETS[(idx + 1) % DAY_TIME_BUCKETS.length]);
-                  }}
-                >
-                  {t(`myday.buckets.${quickBucket}`)}
-                </button>
-                <button
-                  type="button"
-                  className="btn primary myday-quick-submit"
-                  disabled={!quickText.trim()}
-                  aria-label={t('myday.addTask')}
-                  onClick={handleQuickAdd}
-                >
-                  <GlyphIcon glyph="+" name="wappPlus" />
-                </button>
-              </div>
-
-              <div className="myday-feed-controls">
-                <OptionGroup
-                  label={t('myday.groupByAria')}
-                  value={groupMode}
-                  onChange={(v) => updateSettings({ defaultGroupMode: v })}
-                  options={[
-                    { value: 'time', label: t('myday.groupTime') },
-                    { value: 'source', label: t('myday.groupSource') },
-                  ]}
-                />
-
-                {snoozedCount > 0 && (
+              {snoozedCount > 0 && (
+                <div className="myday-feed-controls">
                   <button
                     type="button"
                     className="btn myday-snoozed-reset"
@@ -598,8 +526,8 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                   >
                     {t('myday.showSnoozed', { n: snoozedCount })}
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               {openItems.length === 0 && doneItems.length === 0 ? (
                 <div className="myday-empty">
@@ -623,7 +551,7 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                           return (
                             <div
                               key={item.id}
-                              className={`myday-row vt-item ${item.overdue ? 'is-overdue' : ''} ${item.source === 'todos' ? 'is-sticky' : ''}`}
+                              className={`myday-row vt-item ${item.overdue ? 'is-overdue' : ''} ${item.source === 'pinboard' ? 'is-sticky' : ''}`}
                               style={vtItem(`md-${item.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`)}
                             >
                               <button

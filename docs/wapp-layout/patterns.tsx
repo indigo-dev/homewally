@@ -104,7 +104,7 @@ export function List({
         {!!total && (
           <article className="scene">
             <Landscape />
-            <div className="caption">{id === 'todos' ? p('Tagesfortschritt', 'Daily progress') : p('Fortschritt', 'Progress')}</div>
+            <div className="caption">{id === 'pinboard' ? p('Tagesfortschritt', 'Daily progress') : p('Fortschritt', 'Progress')}</div>
             <div className="metric">
               {count} <span>{p('von', 'of')}</span> {total}
             </div>

@@ -44,7 +44,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     schoolEnabled: true,
     gamesEnabled: true,
     builtInEnabled: {
-      todos: true,
+      pinboard: true,
       shopping: true,
       birthdays: true,
       meds: false,
@@ -67,7 +67,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       ['meals', 'l'],
       ['timetable', 't'],
       ['waste', 's'],
-      ['todos', 's'],
+      ['pinboard', 's'],
     ],
   },
   {
@@ -78,7 +78,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     schoolEnabled: false,
     gamesEnabled: false,
     builtInEnabled: {
-      todos: true,
+      pinboard: true,
       shopping: true,
       birthdays: true,
       meds: false,
@@ -97,7 +97,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       ['weather', 'm'],
       ['departures', 'm'],
       ['events', 'l'],
-      ['todos', 'l'],
+      ['pinboard', 'l'],
       ['meals', 'm'],
       ['shopping', 'm'],
     ],
@@ -110,7 +110,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     schoolEnabled: false,
     gamesEnabled: false,
     builtInEnabled: {
-      todos: true,
+      pinboard: true,
       shopping: true,
       birthdays: true,
       meds: true,
@@ -142,7 +142,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     schoolEnabled: false,
     gamesEnabled: false,
     builtInEnabled: {
-      todos: true,
+      pinboard: true,
       shopping: true,
       birthdays: true,
       meds: false,
@@ -163,7 +163,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       ['weather', 'm'],
       ['study', 'l'],
       ['events', 'l'],
-      ['todos', 't'],
+      ['pinboard', 't'],
       ['shopping', 't'],
     ],
   },
@@ -175,7 +175,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     schoolEnabled: false,
     gamesEnabled: false,
     builtInEnabled: {
-      todos: true,
+      pinboard: true,
       shopping: true,
       birthdays: true,
       meds: false,
@@ -197,7 +197,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       ['training', 'l'],
       ['meals', 'l'],
       ['events', 't'],
-      ['todos', 't'],
+      ['pinboard', 't'],
     ],
   },
   {
@@ -208,7 +208,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     schoolEnabled: false,
     gamesEnabled: true,
     builtInEnabled: {
-      todos: true,
+      pinboard: true,
       shopping: true,
       birthdays: true,
       meds: true,
@@ -241,7 +241,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
     gamesEnabled: false,
     builtInEnabled: allBuiltIns(false),
     bundledWapps: 'none',
-    highlights: ['🏠', '📅'],
+    highlights: ['🏠', '📅', '⭕'],
     layout: [],
   },
   {
@@ -259,7 +259,7 @@ export const PERSONAS: readonly PersonaTemplate[] = [
       ['weather', 'm'],
       ['departures', 'm'],
       ['events', 'l'],
-      ['todos', 's'],
+      ['pinboard', 's'],
       ['shopping', 's'],
       ['meals', 'm'],
       ['waste', 's'],

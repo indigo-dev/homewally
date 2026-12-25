@@ -245,8 +245,8 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
   it('enforces DESIGN_SYSTEM §2 & §6 shared frame guardrails (unified accent, pinned core, opaque mobile sheet, Shopping exception)', () => {
     const wallyCss = readFileSync(join(process.cwd(), 'src', 'wally.css'), 'utf8');
     expect(wallyCss).not.toMatch(/\.shell\[data-module='[^']+'\]/);
-    expect(wallyCss).not.toMatch(/\.module-btn\[data-module='(?:calendar|todos|shopping|weather|timetable)'\]/);
-    expect(wallyCss).not.toMatch(/\.dw\.dw-(?:events|todos|shopping|weather)/);
+    expect(wallyCss).not.toMatch(/\.module-btn\[data-module='(?:calendar|pinboard|shopping|weather|timetable)'\]/);
+    expect(wallyCss).not.toMatch(/\.dw\.dw-(?:events|pinboard|shopping|weather)/);
 
     const headerTsx = readFileSync(join(process.cwd(), 'src', 'components', 'Header.tsx'), 'utf8');
     expect(headerTsx).toMatch(/clock\s*=\s*false/);
@@ -254,6 +254,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
 
     const navTsx = readFileSync(join(process.cwd(), 'src', 'components', 'ModuleNav.tsx'), 'utf8');
     expect(navTsx).toContain("id === 'calendar'");
+    expect(navTsx).toContain("id === 'myday'");
     expect(navTsx).toContain('module-nav-phone');
     expect(navTsx).toContain('wapps-sheet');
 
@@ -317,7 +318,7 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     }
     expect(legacyTabViolations).toEqual([]);
 
-    for (const file of ['DeviceTab.tsx', 'FamilyConnection.tsx', 'CalendarsTab.tsx', 'MiniAppSettingsTab.tsx']) {
+    for (const file of ['DeviceTab.tsx', 'FamilyConnection.tsx', 'CalendarsTab.tsx', 'MyDaySettingsTab.tsx', 'MiniAppSettingsTab.tsx']) {
       const src = readFileSync(join(settingsDir, file), 'utf8');
       expect(src, `${file} should use <PersonPicker /> for harmonized person selection`).toContain('<PersonPicker');
     }

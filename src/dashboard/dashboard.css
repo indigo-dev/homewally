@@ -1467,7 +1467,7 @@
 
   /* ---------------- Termine */
   .dw-events,
-  .dw-todos,
+  .dw-pinboard,
   .dw-shop,
   .dw-family,
   .dw-tt {
@@ -1704,14 +1704,14 @@
     grid-column: 1/-1;
     grid-row: 1/-1;
   }
-  .dw-todos .dw-undo {
+  .dw-pinboard .dw-undo {
     min-height: 44px;
   }
-  .dw-todos.l .dw-notes {
+  .dw-pinboard.l .dw-notes {
     grid-template-rows: repeat(2, minmax(0, 1fr));
     max-height: 362px;
   }
-  .dw-todos.t .dw-notes {
+  .dw-pinboard.t .dw-notes {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(3, minmax(0, 1fr));
     max-height: 445px;
@@ -1814,11 +1814,11 @@
     color: color-mix(in srgb, var(--danger) 78%, var(--text));
   }
   @container dw (max-height:390px) {
-    .dw-todos.t .dw-notes {
+    .dw-pinboard.t .dw-notes {
       grid-template-rows: repeat(2, minmax(0, 1fr));
       max-height: 325px;
     }
-    .dw-todos.t .dw-todo:nth-child(n + 3) {
+    .dw-pinboard.t .dw-todo:nth-child(n + 3) {
       display: none;
     }
   }
@@ -1832,15 +1832,15 @@
     .dw-todo-count .dw-count-label {
       font-size: 0.77rem;
     }
-    .dw-todos.m .dw-notes {
+    .dw-pinboard.m .dw-notes {
       gap: 7px;
       padding: 0 10px 8px;
     }
-    .dw-todos.m .dw-todo {
+    .dw-pinboard.m .dw-todo {
       padding: 1px 8px 5px;
       grid-template-rows: 34px minmax(0, 1fr) auto;
     }
-    .dw-todos.m .dw-check {
+    .dw-pinboard.m .dw-check {
       align-self: start;
     }
   }

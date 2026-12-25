@@ -9,7 +9,7 @@ import {
   validateRecordId,
 } from '../backends/firebase/domain-sync.mjs';
 
-function fixture(domain = 'todos', epoch = 1) {
+function fixture(domain = 'pinboard', epoch = 1) {
   const storage = new IDBFactory();
   const snapshot = { role: 'editor', rows: {}, disabled: false, revoked: false };
   const device = {
@@ -178,7 +178,7 @@ it('handles disabled domains, reader mode, multi-tab leases, quota errors and re
 
 it('shares one monotonic domainCursors/{uid} cleanly across multiple domains on the same device', async () => {
   const storage = new IDBFactory();
-  const rowsByDomain = { todos: {}, birthdays: {} };
+  const rowsByDomain = { pinboard: {}, birthdays: {} };
   let sharedCursor;
   const device = {
     uid: 'dev-shared',
@@ -206,14 +206,14 @@ it('shares one monotonic domainCursors/{uid} cleanly across multiple domains on 
     }),
   };
 
-  const todosJ = await openDomainJournal(device, 'todos', { storage });
+  const todosJ = await openDomainJournal(device, 'pinboard', { storage });
   const bdaysJ = await openDomainJournal(device, 'birthdays', { storage });
   expect(await todosJ.sync()).toBe('synced');
   expect(await bdaysJ.sync()).toBe('synced');
 
   await todosJ.put('t-1', { text: 'Milch holen', memberIds: [], done: false });
   expect(await todosJ.sync()).toBe('synced');
-  expect(sharedCursor).toMatchObject({ seq: 1, domain: 'todos', recordId: 't-1' });
+  expect(sharedCursor).toMatchObject({ seq: 1, domain: 'pinboard', recordId: 't-1' });
 
   // Second domain picks up sharedCursor.seq === 1 without false sequence-conflict and commits seq === 2
   await bdaysJ.put('b-1', { name: 'Oma', month: 5, day: 12 });
@@ -223,7 +223,7 @@ it('shares one monotonic domainCursors/{uid} cleanly across multiple domains on 
   // First domain writes again with seq === 3
   await todosJ.put('t-1', { text: 'Milch holen', memberIds: [], done: true });
   expect(await todosJ.sync()).toBe('synced');
-  expect(sharedCursor).toMatchObject({ seq: 3, domain: 'todos', recordId: 't-1' });
+  expect(sharedCursor).toMatchObject({ seq: 3, domain: 'pinboard', recordId: 't-1' });
 
   todosJ.close();
   bdaysJ.close();

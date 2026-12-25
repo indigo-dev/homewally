@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 import { CalendarPreview } from './CalendarPreview';
 
 export function FamilyWidget({ size }: WidgetProps) {
-  const { events, todos, marks } = useDash();
+  const { events, pinboard, marks } = useDash();
   const now = useMinute();
   const { members, school, paint, settings, deviceMemberId } = useStore();
   const shownMembers = deviceMemberId ? members.filter((m) => m.id === deviceMemberId) : members;
@@ -37,7 +37,7 @@ export function FamilyWidget({ size }: WidgetProps) {
         {shownMembers.map((mem) => {
           const mine = events.filter((e) => e.memberIds.includes(mem.id) && e.end > now && e.start < tomorrow);
           const next = mine.find((e) => !e.allDay) ?? mine[0];
-          const openTodos = todos.todos.filter((x) => !x.done && x.text.trim() && x.memberIds.includes(mem.id)).length;
+          const openTodos = pinboard.notes.filter((x) => !x.done && x.text.trim() && x.memberIds.includes(mem.id)).length;
           let schoolText: string | null = null;
           const kidSchoolFree = schoolFree || Boolean(schoolFreeReason(localList, mem.id, now, settings.localCalendarEnabled));
           if (settings.schoolEnabled && mem.timetable && !kidSchoolFree) {

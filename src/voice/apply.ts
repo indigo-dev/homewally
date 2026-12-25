@@ -10,7 +10,7 @@ import {
   type ListEntry,
   type ShopItem,
 } from '../lib/shopping';
-import { newTodo, type Todo } from '../lib/todos';
+import { newPinboardNote, type PinboardNote as Todo } from '../lib/pinboard';
 import { newLocalEvent, type LocalEvent } from '../lib/localEvents';
 import { newBirthday, type Birthday } from '../lib/birthdays';
 import { cleaningAssignee, findCleaningTaskByQuery, type CleaningLog, type CleaningTask } from '../lib/cleaning';
@@ -189,7 +189,7 @@ export function resolveShowMembers(members: Member[], cmd: Pick<Command, 'show' 
   if (!cmd.show) return [];
   const explicit = whoOf(members, cmd.show.members);
   if (explicit.length) return explicit;
-  if (cmd.show.module !== 'timetable' && cmd.show.module !== 'calendar' && cmd.show.module !== 'todos' && cmd.show.module !== 'games') {
+  if (cmd.show.module !== 'timetable' && cmd.show.module !== 'calendar' && cmd.show.module !== 'pinboard' && cmd.show.module !== 'games') {
     return [];
   }
   const tokens = cmd.transcript
@@ -399,7 +399,7 @@ export function applyCommand(cmd: Changes, deps: ApplyDeps): Applied {
       continue;
     }
     const who = whoOf(deps.members, req.members);
-    const todo: Todo = { ...newTodo((who.length ? who : deps.members).map((m) => m.id)), text: req.text, due: req.due };
+    const todo: Todo = { ...newPinboardNote((who.length ? who : deps.members).map((m) => m.id)), text: req.text, due: req.due };
     deps.upsertTodo(todo);
     undos.push(() => deps.removeTodo(todo.id));
     const due = req.due

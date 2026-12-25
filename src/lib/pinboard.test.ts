@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clearDone,
-  setTodoDone,
-  savePositions,
-  expandTodoEvents,
-  pruneTodosMember,
+  clearDonePinboardNotes,
+  setPinboardNoteDone,
+  savePinboardPositions,
+  expandPinboardEvents,
+  prunePinboardNotesMember,
   prunePinboardFactsMember,
   pinboardFacts,
   upsertPinboardFact,
   removePinboardFact,
   newPinboardFact,
-  todos,
-  type Todo,
-} from './todos';
+  pinboardNotes,
+  type PinboardNote,
+} from './pinboard';
 import { getCalendarProviders } from '../modules/calendarProviders';
 
-describe('todos calendar & morning reminder provider', () => {
-  const sample: Todo[] = [
+describe('pinboard calendar & morning reminder provider', () => {
+  const sample: PinboardNote[] = [
     { id: 't1', text: 'Steuer abgeben', memberIds: ['m1'], due: '2026-06-10', done: false, createdAt: 1 },
     { id: 't2', text: 'Blumen gießen', memberIds: ['m1'], due: '2026-06-10', done: false, createdAt: 2 },
     { id: 't3', text: 'Schon fertig', memberIds: ['m1'], due: '2026-06-10', done: true, createdAt: 3 },
@@ -25,24 +25,24 @@ describe('todos calendar & morning reminder provider', () => {
   const range = { start: new Date(2026, 5, 1), end: new Date(2026, 6, 1) };
 
   it('keeps unassigned and shared tasks when removing a member', () => {
-    todos.set([sample[0], { ...sample[1], memberIds: ['m1', 'm2'] }]);
-    pruneTodosMember('m1');
-    todos.reload();
-    expect(todos.get().map((item) => [item.id, item.memberIds])).toEqual([
+    pinboardNotes.set([sample[0], { ...sample[1], memberIds: ['m1', 'm2'] }]);
+    prunePinboardNotesMember('m1');
+    pinboardNotes.reload();
+    expect(pinboardNotes.get().map((item) => [item.id, item.memberIds])).toEqual([
       ['t1', []],
       ['t2', ['m2']],
     ]);
   });
 
   it('expands open due tasks as all-day calendar events and skips done/undated ones', () => {
-    const events = expandTodoEvents(sample, { showInCalendar: true, remindMorning: false, remindTime: '09:00' }, range);
+    const events = expandPinboardEvents(sample, { showInCalendar: true, remindMorning: false, remindTime: '09:00' }, range);
     expect(events).toHaveLength(2);
-    expect(events.every((e) => e.allDay && e.sourceModuleId === 'todos')).toBe(true);
+    expect(events.every((e) => e.allDay && e.sourceModuleId === 'pinboard')).toBe(true);
     expect(events[0].memberIds).toEqual(['m1']);
   });
 
   it('adds a grouped timed morning reminder event when remindMorning is enabled', () => {
-    const events = expandTodoEvents(sample, { showInCalendar: true, remindMorning: true, remindTime: '08:30' }, range);
+    const events = expandPinboardEvents(sample, { showInCalendar: true, remindMorning: true, remindTime: '08:30' }, range);
     expect(events).toHaveLength(3);
     const rem = events.find((e) => !e.allDay);
     expect(rem).toBeDefined();
@@ -52,34 +52,34 @@ describe('todos calendar & morning reminder provider', () => {
   });
 
   it('returns nothing when showInCalendar is disabled and registers as a calendar provider', () => {
-    expect(expandTodoEvents(sample, { showInCalendar: false, remindMorning: true, remindTime: '09:00' }, range)).toEqual([]);
-    expect(getCalendarProviders().some((p) => p.moduleId === 'todos')).toBe(true);
+    expect(expandPinboardEvents(sample, { showInCalendar: false, remindMorning: true, remindTime: '09:00' }, range)).toEqual([]);
+    expect(getCalendarProviders().some((p) => p.moduleId === 'pinboard')).toBe(true);
   });
 });
 
 describe('shared tasks and local board positions', () => {
-  const item: Todo = { id: 'a', text: 'Task', memberIds: ['m1', 'm2'], done: true, createdAt: 0 };
+  const item: PinboardNote = { id: 'a', text: 'Task', memberIds: ['m1', 'm2'], done: true, createdAt: 0 };
   it('only removes confirmed IDs that are still done', () => {
-    todos.set([item, { ...item, id: 'b' }, { ...item, id: 'c', memberIds: ['m2'] }]);
-    expect(setTodoDone('b', false)).toBe(true);
-    expect(setTodoDone('b', false)).toBe(false);
-    clearDone(new Set(['a', 'b']));
-    expect(todos.get().map((t) => t.id)).toEqual(['b', 'c']);
-    expect(setTodoDone('a', true)).toBe(false);
-    expect(setTodoDone('b', true)).toBe(true);
-    expect(setTodoDone('b', true)).toBe(false);
-    expect(todos.get()[0].done).toBe(true);
+    pinboardNotes.set([item, { ...item, id: 'b' }, { ...item, id: 'c', memberIds: ['m2'] }]);
+    expect(setPinboardNoteDone('b', false)).toBe(true);
+    expect(setPinboardNoteDone('b', false)).toBe(false);
+    clearDonePinboardNotes(new Set(['a', 'b']));
+    expect(pinboardNotes.get().map((t) => t.id)).toEqual(['b', 'c']);
+    expect(setPinboardNoteDone('a', true)).toBe(false);
+    expect(setPinboardNoteDone('b', true)).toBe(true);
+    expect(setPinboardNoteDone('b', true)).toBe(false);
+    expect(pinboardNotes.get()[0].done).toBe(true);
   });
   it('keeps old coordinates and individual layouts independent, removes orphaned scopes', () => {
-    todos.restore([{ ...item, done: false, x: 42, y: 16 }]);
-    for (const key of ['wide', 'phone', 'wide:m1', 'portrait:m2']) savePositions(key, { a: { x: key.length, y: 0, size: 1 } });
-    pruneTodosMember('m1');
-    todos.reload();
-    expect(todos.get()[0]).toMatchObject({ x: 42, y: 16, memberIds: ['m2'] });
-    expect(Object.keys(todos.get()[0].boards!)).toEqual(['wide', 'phone', 'portrait:m2']);
-    setTodoDone('a', true);
-    setTodoDone('a', false);
-    expect(todos.get()[0].boards?.phone.returning).toBe(true);
+    pinboardNotes.restore([{ ...item, done: false, x: 42, y: 16 }]);
+    for (const key of ['wide', 'phone', 'wide:m1', 'portrait:m2']) savePinboardPositions(key, { a: { x: key.length, y: 0, size: 1 } });
+    prunePinboardNotesMember('m1');
+    pinboardNotes.reload();
+    expect(pinboardNotes.get()[0]).toMatchObject({ x: 42, y: 16, memberIds: ['m2'] });
+    expect(Object.keys(pinboardNotes.get()[0].boards!)).toEqual(['wide', 'phone', 'portrait:m2']);
+    setPinboardNoteDone('a', true);
+    setPinboardNoteDone('a', false);
+    expect(pinboardNotes.get()[0].boards?.phone.returning).toBe(true);
   });
 });
 

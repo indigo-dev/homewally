@@ -453,7 +453,7 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.member-drop-btn');
     `);
   }
-  if (mod === 'todos') {
+  if (mod === 'pinboard') {
     await evaluate(`
       await paint();
       const board=find('.todo-canvas');
@@ -471,7 +471,7 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       if(document.querySelectorAll('.note-check').length!==2)throw new Error('Note undo failed');
     `);
   }
-  if (cfg.mobile && mod === 'todos') {
+  if (cfg.mobile && mod === 'pinboard') {
     await evaluate(`
       if (find('.wapp-primary-btn').offsetWidth < 44)
         throw new Error('Pinboard primary action squeezed');
@@ -587,7 +587,7 @@ async function main() {
       { name: 'phone-minimum-dark', width: 360, height: 740, mobile: true, style: 'minimum', mode: 'dark' },
     ];
 
-    const modulesToCheck = ['dashboard', 'calendar', 'todos', 'shopping', 'timer', 'waste', 'meds', 'flatshare', 'weather'];
+    const modulesToCheck = ['dashboard', 'calendar', 'myday', 'pinboard', 'shopping', 'timer', 'waste', 'meds', 'flatshare', 'weather'];
 
     for (const cfg of matrix) {
       await cdp.send(
@@ -680,7 +680,15 @@ async function main() {
         timer: { activeTimers: [], sessions: [] },
         'timer.settings': { autoStart: false, announceOnFinish: false },
         miniapps: {
-          builtInEnabled: { todos: true, shopping: true, timer: true, meds: true, waste: true, flatshare: true, weather: true },
+          builtInEnabled: {
+            pinboard: true,
+            shopping: true,
+            timer: true,
+            meds: true,
+            waste: true,
+            flatshare: true,
+            weather: true,
+          },
           builtInMembers: { meds: ['m0', 'm2'], flatshare: ['m0', 'm1', 'm2'] },
         },
         waste: {
@@ -723,7 +731,7 @@ async function main() {
           })),
           logs: [],
         },
-        todos: ['Offen', 'Zweiter Zettel', 'Erledigt'].map((text, i) => ({
+        pinboard: ['Offen', 'Zweiter Zettel', 'Erledigt'].map((text, i) => ({
           id: 't' + i,
           text,
           memberIds: ['m2'],

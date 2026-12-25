@@ -10,7 +10,7 @@ import { capabilities } from '../native/platform';
 
 /** what "remove demo data" deletes, one line per area */
 function demoParts(s: DemoSummary): string[] {
-  const parts = (['members', 'todos', 'shopping', 'places', 'photos', 'other'] as const)
+  const parts = (['members', 'pinboard', 'shopping', 'places', 'photos', 'other'] as const)
     .filter((k) => s[k] > 0)
     .map((k) => t(`settings.backup.demoParts.${k}`, { n: s[k] }));
   if (s.settings) parts.push(t('settings.backup.demoParts.settings'));

@@ -4,7 +4,7 @@ import { addDays, dayKey, startOfDay } from '../lib/dates';
 import { proxyOf, useEvents } from '../lib/events';
 import { useHolidayMarks } from '../lib/holidays';
 import { useSessionTab, useSize, writeSessionTab } from '../lib/hooks';
-import { useTodos } from '../lib/todos';
+import { usePinboardNotes } from '../lib/pinboard';
 import { useShopping } from '../lib/shopping';
 import { useGamesSettings } from '../games/store';
 import { requestGame } from '../lib/gamesNav';
@@ -167,11 +167,11 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       );
   }, [raw, members, deviceMemberId]);
 
-  const todos = useTodos();
+  const pinboard = usePinboardNotes();
   const shopping = useShopping();
   const data = useMemo<DashData>(
-    () => ({ events, todos, shopping, marks, openModule, startFrame, openSettings }),
-    [events, todos, shopping, marks, openModule, startFrame, openSettings],
+    () => ({ events, pinboard, shopping, marks, openModule, startFrame, openSettings }),
+    [events, pinboard, shopping, marks, openModule, startFrame, openSettings],
   );
 
   /* ---------------- grid geometry */
@@ -521,8 +521,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     }
     if (w.type === 'birthdayPerson' && w.birthdayId) requestBirthday(w.birthdayId);
     if (mod === 'shopping') writeSessionTab('shopping', 'list');
-    if (mod === 'todos') {
-      writeSessionTab('todos', 'open');
+    if (mod === 'pinboard') {
+      writeSessionTab('pinboard', 'open');
       resetMemberFilter();
     }
     if (mod === 'weather' && places[0]) setActivePlace(places[0].id);

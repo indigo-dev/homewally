@@ -14,7 +14,7 @@ function activeMapOf(rows) {
 
 /**
  * Coordinates live bidirectional sync between HomeWally's 6 extended local stores
- * (`members`, `todos`, `localEvents`, `meals`, `birthdays`, `school`) and Firestore
+ * (`members`, `pinboard`, `localEvents`, `meals`, `birthdays`, `school`) and Firestore
  * via each domain's IndexedDB offline journal.
  *
  * All journal syncs are serialized through a single FIFO queue so every domain safely
@@ -182,7 +182,7 @@ export function createDomainSyncCoordinator({ device, domains, storage, debounce
         for (const domain of [...active.keys()]) {
           if (!wanted.has(domain)) teardownDomain(domain);
         }
-        // Always start in prerequisite order (`members` before `todos`/`localEvents`/`meals`/`school`)
+        // Always start in prerequisite order (`members` before `pinboard`/`localEvents`/`meals`/`school`)
         for (const domain of EXTENDED_DOMAINS) {
           if (wanted.has(domain)) {
             if (!active.has(domain)) await startDomain(domain, adoptLocal);

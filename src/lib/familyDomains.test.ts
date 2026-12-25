@@ -3,7 +3,7 @@ import type { Member, Timetable } from '../types';
 import type { Birthday } from './birthdays';
 import type { LocalEvent } from './localEvents';
 import type { MealsState } from './meals';
-import type { Todo } from './todos';
+import type { PinboardNote as Todo } from './pinboard';
 import {
   DOMAIN_PREREQUISITES,
   EXCLUDED_LOCAL_DOMAINS,
@@ -25,7 +25,7 @@ import {
   toSharedPinboardFact,
   toSharedSchoolSubjects,
   toSharedSchoolTimetable,
-  toSharedTodo,
+  toSharedPinboardNote,
   type DomainPayloadMap,
   type ExtendedSyncDomain,
 } from './familyDomains';
@@ -68,11 +68,11 @@ describe('stable person mapping decoupled from device permissions', () => {
 
     // Todos: stays unassigned instead of deleting task (for both notes and permanent facts)
     expect(
-      pruneRemovedMemberFromRecord('todos', { text: 'Müll raus', memberIds: ['fam-lena', 'fam-max'], done: false }, 'fam-lena'),
+      pruneRemovedMemberFromRecord('pinboard', { text: 'Müll raus', memberIds: ['fam-lena', 'fam-max'], done: false }, 'fam-lena'),
     ).toEqual({ text: 'Müll raus', memberIds: ['fam-max'], done: false });
     expect(
       pruneRemovedMemberFromRecord(
-        'todos',
+        'pinboard',
         { kind: 'fact', category: 'sizes', title: 'Sitzknochenabstand', value: '13 cm', memberIds: ['fam-lena'] },
         'fam-lena',
       ),
@@ -124,7 +124,7 @@ describe('stable person mapping decoupled from device permissions', () => {
       expect(isSyncDomain(excluded)).toBe(false);
       expect(() => localFamilyDomain(excluded as unknown as ExtendedSyncDomain, { role: 'admin', enabled: true })).toThrow();
     }
-    expect(DOMAIN_PREREQUISITES.todos).toEqual(['members']);
+    expect(DOMAIN_PREREQUISITES.pinboard).toEqual(['members']);
     expect(DOMAIN_PREREQUISITES.localEvents).toEqual(['members']);
     expect(DOMAIN_PREREQUISITES.meals).toEqual(['members']);
     expect(DOMAIN_PREREQUISITES.school).toEqual(['members']);
@@ -148,7 +148,7 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
       z: 9,
       boards: { 'phone:m1': { x: 5, y: 72, size: 1 } },
     };
-    const sharedTodo = toSharedTodo(todo, linkMap);
+    const sharedTodo = toSharedPinboardNote(todo, linkMap);
     expect(sharedTodo).toEqual({ id: 't1', payload: { text: 'Brot backen', memberIds: ['fam-1'], due: '2026-12-21', done: false } });
     expect(sharedTodo?.payload).not.toHaveProperty('x');
 
@@ -228,7 +228,7 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
 
   it('previews adoption without merging automatically', () => {
     const preview = previewDomainAdoption(
-      'todos',
+      'pinboard',
       [
         { id: 't1', payload: { text: 'Milch holen', memberIds: [], done: false } },
         { id: 't2', payload: { text: 'Privat', memberIds: [], done: false } },
@@ -251,7 +251,7 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
       { name: 'Lena', color: '#a855f7', avatar: { type: 'initials' } },
       { name: 'Lena M.', color: '#a855f7', avatar: { type: 'emoji', value: '🦄' } },
     ],
-    todos: [
+    pinboard: [
       { text: 'Müll raus', memberIds: ['m1'], done: false },
       { text: 'Müll raus', memberIds: ['m1'], done: true, doneAt: 2000 },
     ],
@@ -396,6 +396,6 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
 
     // Direct export/parse guards
     expect(() => exportDomainBackup('none' as never, domain, [])).toThrow();
-    expect(() => parseDomainBackup('{"format":"wrong","version":1,"domain":"todos","records":[]}')).toThrow();
+    expect(() => parseDomainBackup('{"format":"wrong","version":1,"domain":"pinboard","records":[]}')).toThrow();
   });
 });

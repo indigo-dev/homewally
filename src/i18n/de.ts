@@ -88,7 +88,7 @@ export const de = {
     areas: {
       shopping: 'Einkaufsliste',
       members: 'Familienmitglieder (ohne Fotos)',
-      todos: 'Pinnwand',
+      pinboard: 'Pinnwand',
       localEvents: 'Eigene Termine (Serien, Ausnahmen, Zeitzonen)',
       meals: 'Essensplan & eigene Rezepte',
       birthdays: 'Geburtstage',
@@ -246,7 +246,7 @@ export const de = {
     calendar: 'Kalender',
     myday: 'Mein Tag',
     timetable: 'Schule',
-    todos: 'Pinnwand',
+    pinboard: 'Pinnwand',
     shopping: 'Einkauf',
     birthdays: 'Geburtstage',
     meds: 'Medikamente',
@@ -300,9 +300,8 @@ export const de = {
     info: 'Technische Details',
     integrations: { widget: 'Dashboard-Widget', calendar: 'Kalender', sync: 'Familien-Sync', voice: 'Sprachstart' },
     taglines: {
-      myday: 'Dein aktiver Tag mit Ring, Check-in & Aufgaben',
       timetable: 'Den Schultag vorbereiten',
-      todos: 'Aufgaben auf der Pinnwand verteilen',
+      pinboard: 'Notizen & Merkzettel auf der Pinnwand sammeln',
       shopping: 'Gemeinsam einkaufen und Vorräte prüfen',
       birthdays: 'Festtage und Geschenke planen',
       meds: 'Einnahmen und Vorräte im Blick',
@@ -373,7 +372,7 @@ export const de = {
     weather: 'Wetter',
     myday: 'Mein Tag',
     timetable: 'Schule',
-    todos: 'Pinnwand',
+    pinboard: 'Pinnwand',
     frame: 'Standby',
     shopping: 'Einkaufsliste',
     birthdays: 'Geburtstage',
@@ -710,7 +709,7 @@ export const de = {
       wxQuality: { title: 'Luftqualität & Pollen', description: 'Luftqualitätsindex, Feinstaub und Pollenflug' },
       timetable: { title: 'Stundenplan', description: 'Fächer des (nächsten) Schultags und Schulschluss' },
       myday: { title: 'Mein Tag', description: 'Tagesring und heutige Aufgaben aus allen Wapps direkt abhaken' },
-      todos: { title: 'Pinnwand', description: 'Offene Aufgaben – direkt abhaken' },
+      pinboard: { title: 'Pinnwand', description: 'Offene Zettel – direkt abhaken' },
       shopping: { title: 'Einkaufsliste', description: 'Was fehlt – direkt abhaken' },
       birthdays: { title: 'Geburtstage', description: 'Nächster Geburtstag und kommende Geburtstage' },
       birthdayPerson: { title: 'Geburtstags-Countdown', description: 'Tage bis zum Geburtstag einer bestimmten Person' },
@@ -1478,7 +1477,7 @@ export const de = {
     webuntisTomorrow: 'Morgen',
     webuntisRefreshBtn: 'Aktualisieren',
   },
-  todos: {
+  pinboard: {
     open: 'Offen · {n}',
     done: 'Erledigt · {n}',
     tidyHint: 'Sichtbare Zettel nebeneinander legen',
@@ -2129,7 +2128,7 @@ export const de = {
       away: 'Auswärts',
       grandparents: 'Oma & Opa',
     },
-    todos: {
+    pinboard: {
       tax: 'Steuererklärung abschicken',
       present: 'Geschenk für Mia besorgen 🎁',
       talk: 'Referat Biologie vorbereiten',
@@ -2238,9 +2237,8 @@ export const de = {
       miniApps: 'Wapps',
     },
     miniAppNotes: {
-      myday: 'Tages-Check-ins, Kontext & persönliche Quellen je Person',
       timetable: 'Klingelzeiten, Pausen & Schulfächer',
-      todos: 'Aufgaben mit Datum im Kalender & Morgen-Erinnerung',
+      pinboard: 'Zettel mit Datum im Kalender & Morgen-Erinnerung',
       shopping: 'Symbolstil für Einkaufsliste & Vorrat',
       birthdays: 'Geburtstage & Feiern im Kalender anzeigen',
       meds: 'Kalenderanzeige & Zusammenfassung für Einnahmen',
@@ -2266,6 +2264,7 @@ export const de = {
     tabs: {
       family: 'Familie',
       calendars: 'Kalender',
+      myday: 'Mein Tag',
       holidays: 'Ferien & Feiertage',
       school: 'Schule',
       templates: 'Vorlagen',
@@ -2282,6 +2281,7 @@ export const de = {
     notes: {
       family: 'Personen, Farben und Avatare',
       calendars: 'Quellen, Ansicht, Ferien & Feiertage',
+      myday: 'Tages-Check-ins, Kontext & persönliche Quellen je Person',
       holidays: 'Bundesland, Feiertage, Schulferien',
       school: 'Klingelzeiten und Fächer',
       templates: 'Fertige Haushalts-Profile für Design, Wapps & Dashboard',
@@ -2475,7 +2475,7 @@ export const de = {
       demoLoaded: 'Die Demo-Familie wurde geladen.',
       demoParts: {
         members: { one: '{n} Person mit Beispielterminen und Stundenplan', other: '{n} Personen mit Beispielterminen und Stundenplänen' },
-        todos: { one: '{n} Notiz auf der Pinnwand', other: '{n} Notizen auf der Pinnwand' },
+        pinboard: { one: '{n} Notiz auf der Pinnwand', other: '{n} Notizen auf der Pinnwand' },
         shopping: { one: '{n} Eintrag auf der Einkaufsliste', other: '{n} Einträge auf der Einkaufsliste' },
         places: { one: '{n} Wetter-Ort', other: '{n} Wetter-Orte' },
         photos: { one: '{n} Foto im Bilderrahmen', other: '{n} Fotos im Bilderrahmen' },
@@ -2736,10 +2736,8 @@ export const de = {
       participantsNote: 'Optional einschränken – im Modul erscheinen dann nur die gewählten Personen („Alle“ = gesamter Haushalt).',
       dragHint: '{name} sortieren. Ziehen oder Pfeiltasten verwenden.',
       descriptions: {
-        myday:
-          'Persönliche Tages-Zentrale mit Fortschrittsring, Morgen-Briefing, Kurz- & Abend-Check und Aufgaben aus allen aktiven Wapps.',
         timetable: 'Stundenplan, Klassenarbeiten, Schulmittel-Liste und abendliches Taschepacken.',
-        todos: 'Geteilte Aufgaben, Routinen und kleine Haushalts-Checklisten mit Zuordnung.',
+        pinboard: 'Freie Pinnwand mit Zetteln, Verlauf und dauerhaften Kategorien für Größen, Codes und Hausdaten.',
         shopping: 'Einkaufsliste & Vorrat mit schnellen Kategorien – offen für weitere Wapps.',
         birthdays: 'Geburtstage, Jahrestage, Alters-Countdown und Geschenke-Ideen im Blick.',
         meds: 'Tägliche Einnahmen, Vorrats-Ampel und 14-Tage-Verlauf für die Hausapotheke.',
@@ -2886,7 +2884,7 @@ export const de = {
           clear: { label: 'Leeren', example: '„Leere die Einkaufsliste“' },
           ask: { label: 'Abfragen', example: '„Was steht auf der Einkaufsliste?“' },
         },
-        todos: {
+        pinboard: {
           title: 'Pinnwand',
           add: { label: 'Anlegen', example: '„Erinnere Anna morgen an die Turnsachen“' },
           check: { label: 'Erledigen', example: '„Müll rausbringen ist erledigt“' },
@@ -5477,7 +5475,6 @@ export const de = {
     overdue: 'Überfällig',
     groupTime: 'Nach Zeit',
     groupSource: 'Nach Bereich',
-    groupByAria: 'Aufgaben gruppieren',
     quickPlaceholder: 'Neue Aufgabe für heute …',
     overviewAria: 'Tagesübersicht',
     feedAria: 'Heutige Aufgaben',
@@ -5550,7 +5547,7 @@ export const de = {
     },
     sources: {
       myday: 'Eigene',
-      todos: 'Pinnwand',
+      pinboard: 'Pinnwand',
       meds: 'Medikamente',
       training: 'Training',
       cleaning: 'Putzplan',

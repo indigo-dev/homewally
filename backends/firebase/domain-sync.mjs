@@ -3,7 +3,7 @@
 
 export const EXTENDED_DOMAINS = Object.freeze([
   'members',
-  'todos',
+  'pinboard',
   'localEvents',
   'meals',
   'birthdays',

@@ -88,14 +88,18 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     ],
   },
   {
-    id: 'todos',
-    icon: '✅',
-    module: 'todos',
-    titleKey: 'settings.voice.commands.todos.title',
+    id: 'pinboard',
+    icon: '📌',
+    module: 'pinboard',
+    titleKey: 'settings.voice.commands.pinboard.title',
     items: [
-      { id: 'add', labelKey: 'settings.voice.commands.todos.add.label', exampleKey: 'settings.voice.commands.todos.add.example' },
-      { id: 'check', labelKey: 'settings.voice.commands.todos.check.label', exampleKey: 'settings.voice.commands.todos.check.example' },
-      { id: 'ask', labelKey: 'settings.voice.commands.todos.ask.label', exampleKey: 'settings.voice.commands.todos.ask.example' },
+      { id: 'add', labelKey: 'settings.voice.commands.pinboard.add.label', exampleKey: 'settings.voice.commands.pinboard.add.example' },
+      {
+        id: 'check',
+        labelKey: 'settings.voice.commands.pinboard.check.label',
+        exampleKey: 'settings.voice.commands.pinboard.check.example',
+      },
+      { id: 'ask', labelKey: 'settings.voice.commands.pinboard.ask.label', exampleKey: 'settings.voice.commands.pinboard.ask.example' },
     ],
   },
   {

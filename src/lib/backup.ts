@@ -1,7 +1,7 @@
 import type { AppConfig } from '../types';
 import { parseConfig } from './config';
 import { isRecord, withStorageBatch } from './persisted';
-import { pinboardFacts, todoSettingsStore, todos } from './todos';
+import { pinboardFacts, pinboardNotes, pinboardSettingsStore } from './pinboard';
 import { myDaySettingsStore, myDayStore } from './myday';
 import { localEvents } from './localEvents';
 import { birthdaySettingsStore, birthdays } from './birthdays';
@@ -37,9 +37,9 @@ import { t, isLanguageSetting, type LanguageSetting } from '../i18n';
 import { saveTextDocument } from '../native/files';
 
 export interface BackupData {
-  todos?: unknown;
+  pinboard?: unknown;
   pinboardFacts?: unknown;
-  todoSettings?: unknown;
+  pinboardSettings?: unknown;
   myday?: unknown;
   mydaySettings?: unknown;
   localEvents?: unknown;
@@ -120,9 +120,9 @@ export function buildBackup(cfg: AppConfig) {
   return {
     ...cfg,
     data: {
-      todos: todos.get(),
+      pinboard: pinboardNotes.get(),
       pinboardFacts: pinboardFacts.get(),
-      todoSettings: todoSettingsStore.get(),
+      pinboardSettings: pinboardSettingsStore.get(),
       myday: myDayStore.get(),
       mydaySettings: myDaySettingsStore.get(),
       localEvents: localEvents.get(),
@@ -205,9 +205,9 @@ export function parseBackup(raw: unknown): BackupPayload {
   if (!isRecord(raw) || !isRecord(raw.data)) return { config };
   const d = raw.data;
   const data: BackupData = {};
-  if ('todos' in d) data.todos = d.todos;
+  if ('pinboard' in d) data.pinboard = d.pinboard;
   if ('pinboardFacts' in d) data.pinboardFacts = d.pinboardFacts;
-  if ('todoSettings' in d) data.todoSettings = d.todoSettings;
+  if ('pinboardSettings' in d) data.pinboardSettings = d.pinboardSettings;
   if ('myday' in d) data.myday = d.myday;
   if ('mydaySettings' in d) data.mydaySettings = d.mydaySettings;
   if ('localEvents' in d) data.localEvents = d.localEvents;
@@ -304,9 +304,9 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   replaceConfig(backup.config);
   const d = backup.data;
   if (!d) return;
-  if ('todos' in d) todos.restore(d.todos);
+  if ('pinboard' in d) pinboardNotes.restore(d.pinboard);
   if ('pinboardFacts' in d) pinboardFacts.restore(d.pinboardFacts);
-  if ('todoSettings' in d) todoSettingsStore.restore(d.todoSettings);
+  if ('pinboardSettings' in d) pinboardSettingsStore.restore(d.pinboardSettings);
   if ('myday' in d) myDayStore.restore(d.myday);
   if ('mydaySettings' in d) myDaySettingsStore.restore(d.mydaySettings);
   if ('localEvents' in d) localEvents.restore(d.localEvents);

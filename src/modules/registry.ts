@@ -4,9 +4,8 @@ import type { WidgetType } from '../lib/dashboard';
 import { isBuiltInMiniAppEnabled, miniAppsStore, type MiniAppsState } from './miniAppsStore';
 
 export type BuiltInMiniAppSettingsId =
-  | 'myday'
   | 'timetable'
-  | 'todos'
+  | 'pinboard'
   | 'shopping'
   | 'birthdays'
   | 'meds'
@@ -37,21 +36,21 @@ export interface CoreModuleMeta {
   core: boolean;
   widgets: readonly WidgetType[];
   nativeOnly?: boolean;
-  settingsTab?: 'calendars';
+  settingsTab?: 'calendars' | 'myday';
   /** Built-in Mini-Apps with settings register themselves as a settings plugin in the main Settings sidebar. */
   hasSettingsPlugin?: boolean;
 }
 
 /**
- * Architectural map of HomeWally's Core (`dashboard`, `calendar`) and pluggable built-in Mini-Apps.
+ * Architectural map of HomeWally's Core (`dashboard`, `calendar`, `myday`) and pluggable built-in Mini-Apps.
  * Core modules stay always active; installed Wapps can be reordered and contribute settings to the sidebar.
  */
 export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'dashboard', icon: '🏠', core: true, widgets: ['clock'] },
   { id: 'calendar', icon: '📅', core: true, widgets: ['events', 'family', 'holidays'], settingsTab: 'calendars' },
-  { id: 'myday', icon: '⭕', core: false, widgets: ['myday'], hasSettingsPlugin: true },
+  { id: 'myday', icon: '⭕', core: true, widgets: ['myday'], settingsTab: 'myday' },
   { id: 'timetable', icon: '🎒', core: false, widgets: ['timetable'], hasSettingsPlugin: true },
-  { id: 'todos', icon: '📌', core: false, widgets: ['todos'], hasSettingsPlugin: true },
+  { id: 'pinboard', icon: '📌', core: false, widgets: ['pinboard'], hasSettingsPlugin: true },
   { id: 'shopping', icon: '🛒', core: false, widgets: ['shopping'], hasSettingsPlugin: true },
   { id: 'birthdays', icon: '🎂', core: false, widgets: ['birthdays', 'birthdayPerson'], hasSettingsPlugin: true },
   { id: 'meds', icon: '💊', core: false, widgets: ['meds'], hasSettingsPlugin: true },
@@ -93,8 +92,9 @@ export const miniAppSettingsPluginOf = (tab: MiniAppSettingsTabId): MiniAppSetti
 export function settingsTabForModule(
   id: ModuleId,
   miniApps: MiniAppsState = miniAppsStore.get(),
-): 'family' | 'calendars' | 'miniApps' | MiniAppSettingsTabId {
+): 'family' | 'calendars' | 'myday' | 'miniApps' | MiniAppSettingsTabId {
   if (id === 'calendar') return 'calendars';
+  if (id === 'myday') return 'myday';
   if (isMiniAppModuleId(id)) {
     const ext = miniApps.installed.find((m) => m.manifest.id === miniAppIdOf(id));
     return ext?.manifest.hasSettings ? `miniapp:ext:${ext.manifest.id}` : 'miniApps';
@@ -106,9 +106,8 @@ export function settingsTabForModule(
 
 /** Maps every built-in widget type to the Mini-App (or Core) that owns it. */
 export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> = {
-  myday: 'myday',
   timetable: 'timetable',
-  todos: 'todos',
+  pinboard: 'pinboard',
   shopping: 'shopping',
   birthdays: 'birthdays',
   birthdayPerson: 'birthdays',

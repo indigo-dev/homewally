@@ -18,7 +18,7 @@ import {
   unsnoozeDayItem,
 } from './myday';
 import { collectDayTaskItems } from '../modules/dayProviders';
-import { todos as pinboardTodos } from './todos';
+import { pinboardNotes } from './pinboard';
 import { healthStore } from './health';
 import { wasteStore } from './waste';
 import { miniAppsStore } from '../modules/miniAppsStore';
@@ -34,10 +34,10 @@ describe('myday store & dayProviders', () => {
     localStorage.clear();
     myDayStore.restore({ tasks: [], snoozed: {}, checkins: {} });
     myDaySettingsStore.restore(defaultMyDaySettings());
-    pinboardTodos.restore([]);
+    pinboardNotes.restore([]);
     healthStore.restore({ profiles: {}, vaccines: [], allergies: [], conditions: [], checkups: [], appointments: [] });
     wasteStore.restore({ bins: [], putOut: {} });
-    miniAppsStore.restore({ builtInEnabled: { todos: true, waste: true, health: true }, installed: [] });
+    miniAppsStore.restore({ builtInEnabled: { pinboard: true, waste: true, health: true }, installed: [] });
   });
 
   it('creates, completes, undoes and moves internal My Day tasks', () => {
@@ -76,7 +76,7 @@ describe('myday store & dayProviders', () => {
   });
 
   it('includes only due pinboard sticky notes and excludes timeless notes', () => {
-    pinboardTodos.restore([
+    pinboardNotes.restore([
       { id: 'n-due', text: 'Fälliger Zettel', memberIds: ['m1'], due: todayYmd, done: false, createdAt: 1 },
       { id: 'n-timeless', text: 'Zeitlose Notiz', memberIds: ['m1'], done: false, createdAt: 2 },
       { id: 'n-future', text: 'Späterer Zettel', memberIds: ['m1'], due: tomorrowYmd, done: false, createdAt: 3 },
@@ -92,7 +92,7 @@ describe('myday store & dayProviders', () => {
     expect(items[0].canMoveDate).toBe(true);
 
     items[0].moveToDate?.(tomorrowYmd);
-    expect(pinboardTodos.get().find((x) => x.id === 'n-due')?.due).toBe(tomorrowYmd);
+    expect(pinboardNotes.get().find((x) => x.id === 'n-due')?.due).toBe(tomorrowYmd);
   });
 
   it('surfaces tomorrow waste collections as evening put-out tasks with real bin color', () => {

@@ -213,6 +213,7 @@ describe('Wapp stores, order, and registry helpers', () => {
     // Core modules stay always enabled
     expect(regMod.isAnyModuleEnabled('dashboard', false, false, storeMod.miniAppsStore.get())).toBe(true);
     expect(regMod.isAnyModuleEnabled('calendar', false, false, storeMod.miniAppsStore.get())).toBe(true);
+    expect(regMod.isAnyModuleEnabled('myday', false, false, storeMod.miniAppsStore.get())).toBe(true);
 
     // State & widget snapshot persistence with fc. prefix
     storeMod.writeMiniAppStateKey('study-timer', 'sessions', 3);
@@ -220,13 +221,15 @@ describe('Wapp stores, order, and registry helpers', () => {
     storeMod.updateMiniAppWidget('study-timer', { metric: '25', unit: 'min', items: [{ text: 'Mathe', meta: '25m' }] });
     expect(storeMod.miniAppWidgetStore.get()['study-timer']).toMatchObject({ metric: '25', unit: 'min' });
 
-    // Older orders can contain the removed navigation shortcut or newly pinned core targets (calendar).
-    navMod.moduleOrderStore.restore(['wappStore', 'shopping', 'todos', 'calendar']);
-    expect(navMod.moduleOrderStore.get().slice(0, 3)).toEqual(['shopping', 'todos', 'myday']);
+    // Older orders can contain the removed navigation shortcut or newly pinned core targets (calendar, myday).
+    navMod.moduleOrderStore.restore(['wappStore', 'shopping', 'pinboard', 'calendar', 'myday']);
+    expect(navMod.moduleOrderStore.get().slice(0, 3)).toEqual(['shopping', 'pinboard', 'timetable']);
     expect(navMod.moduleOrderStore.get()).not.toContain('wappStore');
     expect(navMod.moduleOrderStore.get()).not.toContain('calendar');
+    expect(navMod.moduleOrderStore.get()).not.toContain('myday');
     expect(navMod.navIndex('dashboard')).toBe(0);
     expect(navMod.navIndex('calendar')).toBe(1);
+    expect(navMod.navIndex('myday')).toBe(2);
 
     // Reordering helper swaps adjacent sortable entries cleanly
     const before = navMod.moduleOrderStore.get().slice(0, 3);
@@ -241,6 +244,7 @@ describe('Wapp stores, order, and registry helpers', () => {
 
     // Deep-link settings plugin routing for built-in Mini-Apps and core modules
     expect(regMod.settingsTabForModule('calendar')).toBe('calendars');
+    expect(regMod.settingsTabForModule('myday')).toBe('myday');
     expect(regMod.settingsTabForModule('weather')).toBe('miniapp:weather');
     expect(regMod.settingsTabForModule('shopping')).toBe('miniapp:shopping');
     expect(regMod.settingsTabForModule('games')).toBe('miniapp:games');

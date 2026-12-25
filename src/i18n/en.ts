@@ -86,7 +86,7 @@ export const en: Messages = {
     areas: {
       shopping: 'Shopping list',
       members: 'Family members (no photos)',
-      todos: 'Pinboard',
+      pinboard: 'Pinboard',
       localEvents: 'Local events (series, exceptions, time zones)',
       meals: 'Meal plan & custom recipes',
       birthdays: 'Birthdays',
@@ -243,7 +243,7 @@ export const en: Messages = {
     calendar: 'Calendar',
     myday: 'My Day',
     timetable: 'School',
-    todos: 'Pinboard',
+    pinboard: 'Pinboard',
     shopping: 'Shopping',
     birthdays: 'Birthdays',
     meds: 'Medications',
@@ -296,9 +296,8 @@ export const en: Messages = {
     info: 'Technical details',
     integrations: { widget: 'Dashboard widget', calendar: 'Calendar', sync: 'Family sync', voice: 'Voice launch' },
     taglines: {
-      myday: 'Your active day with ring, check-ins & tasks',
       timetable: 'Get ready for school',
-      todos: 'Share tasks on a pinboard',
+      pinboard: 'Sticky notes and permanent references on one board',
       shopping: 'Shop together and check supplies',
       birthdays: 'Remember birthdays and gift ideas',
       meds: 'Track doses and supplies',
@@ -369,7 +368,7 @@ export const en: Messages = {
     weather: 'Weather',
     myday: 'My Day',
     timetable: 'School',
-    todos: 'Pinboard',
+    pinboard: 'Pinboard',
     frame: 'Standby',
     shopping: 'Shopping list',
     birthdays: 'Birthdays',
@@ -706,7 +705,7 @@ export const en: Messages = {
       wxQuality: { title: 'Air quality & pollen', description: 'Air quality index, particulates and pollen count' },
       timetable: { title: 'Timetable', description: 'Lessons of the (next) school day and when school ends' },
       myday: { title: 'My Day', description: 'Day ring and today’s actionable tasks from all active Wapps' },
-      todos: { title: 'Pinboard', description: 'Open tasks – tick them off right here' },
+      pinboard: { title: 'Pinboard', description: 'Open notes – tick them off right here' },
       shopping: { title: 'Shopping list', description: 'What’s missing – tick it off right here' },
       birthdays: { title: 'Birthdays', description: 'Next birthday countdown and upcoming birthdays' },
       birthdayPerson: { title: 'Birthday countdown', description: 'Days left until one specific person’s birthday' },
@@ -1457,7 +1456,7 @@ export const en: Messages = {
     webuntisTomorrow: 'Tomorrow',
     webuntisRefreshBtn: 'Refresh',
   },
-  todos: {
+  pinboard: {
     open: 'Open · {n}',
     done: 'Done · {n}',
     tidyHint: 'Arrange visible notes side by side',
@@ -2107,7 +2106,7 @@ export const en: Messages = {
       away: 'Away',
       grandparents: 'Grandma & Grandpa',
     },
-    todos: {
+    pinboard: {
       tax: 'Send off the tax return',
       present: 'Get a present for Mia 🎁',
       talk: 'Prepare the biology presentation',
@@ -2215,9 +2214,8 @@ export const en: Messages = {
       miniApps: 'Wapps',
     },
     miniAppNotes: {
-      myday: 'Daily check-ins, context & per-person task sources',
       timetable: 'Bell times, breaks & school subjects',
-      todos: 'Due tasks in calendar & morning reminder',
+      pinboard: 'Due notes in calendar & morning reminder',
       shopping: 'Symbol style for shopping list & pantry',
       birthdays: 'Show birthdays & celebrations in the calendar',
       meds: 'Calendar display & grouping for scheduled doses',
@@ -2243,6 +2241,7 @@ export const en: Messages = {
     tabs: {
       family: 'Family',
       calendars: 'Calendars',
+      myday: 'My Day',
       holidays: 'Holidays',
       school: 'School',
       templates: 'Templates',
@@ -2259,6 +2258,7 @@ export const en: Messages = {
     notes: {
       family: 'People, colours and avatars',
       calendars: 'Sources, view and holidays',
+      myday: 'Daily check-ins, context & per-person task sources',
       holidays: 'Federal state, public and school holidays',
       school: 'Bell times and subjects',
       templates: 'Ready-made household presets for design, Wapps & dashboard',
@@ -2448,7 +2448,7 @@ export const en: Messages = {
       demoLoaded: 'The demo family was loaded.',
       demoParts: {
         members: { one: '{n} person with sample events and a timetable', other: '{n} people with sample events and timetables' },
-        todos: { one: '{n} note on the board', other: '{n} notes on the board' },
+        pinboard: { one: '{n} note on the board', other: '{n} notes on the board' },
         shopping: { one: '{n} item on the shopping list', other: '{n} items on the shopping list' },
         places: { one: '{n} weather place', other: '{n} weather places' },
         photos: { one: '{n} photo in the frame', other: '{n} photos in the frame' },
@@ -2707,10 +2707,8 @@ export const en: Messages = {
       participantsNote: 'Optionally limit to specific household members (“All” = everyone).',
       dragHint: 'Reorder {name}. Drag or use the arrow keys.',
       descriptions: {
-        myday:
-          'Personal daily hub with progress ring, morning briefing, quick & evening check-in, and actionable tasks from all active Wapps.',
         timetable: 'Timetable, exams & tests, school supplies list, and evening backpack packing.',
-        todos: 'Shared tasks, routines, and household checklists with person assignments.',
+        pinboard: 'Free sticky-note pinboard with history and permanent reference categories for sizes, codes, and home info.',
         shopping: 'Shopping list & pantry with quick categories — extensible by other Wapps.',
         birthdays: 'Birthdays, anniversaries, age countdowns, and gift ideas at a glance.',
         meds: 'Daily doses, stock indicator, and 14-day adherence overview.',
@@ -2854,7 +2852,7 @@ export const en: Messages = {
           clear: { label: 'Clear list', example: '“Clear the shopping list”' },
           ask: { label: 'Ask', example: '“What’s on the shopping list?”' },
         },
-        todos: {
+        pinboard: {
           title: 'Pinboard',
           add: { label: 'Add task', example: '“Remind Anna about her gym kit tomorrow”' },
           check: { label: 'Complete', example: '“Taking out the rubbish is done”' },
@@ -5425,7 +5423,6 @@ export const en: Messages = {
     overdue: 'Overdue',
     groupTime: 'By time',
     groupSource: 'By area',
-    groupByAria: 'Group tasks',
     quickPlaceholder: 'Add a task for today …',
     overviewAria: 'Day overview',
     feedAria: 'Today’s tasks',
@@ -5498,7 +5495,7 @@ export const en: Messages = {
     },
     sources: {
       myday: 'Personal',
-      todos: 'Pinboard',
+      pinboard: 'Pinboard',
       meds: 'Medications',
       training: 'Training',
       cleaning: 'Cleaning',

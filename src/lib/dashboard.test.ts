@@ -19,13 +19,13 @@ describe('dashboard layout', () => {
       { id: 'b', type: 'gone', size: 's' },
       { id: 'c', type: 'clock', size: 'xl' },
     ]);
-    d.addWidget('todos', 't');
+    d.addWidget('pinboard', 't');
     expect(
       layoutOf()
         .map((w) => w.id)
         .slice(0, 1),
     ).toEqual(['a']);
-    expect(layoutOf().map((w) => w.type)).toEqual(['clock', 'todos']);
+    expect(layoutOf().map((w) => w.type)).toEqual(['clock', 'pinboard']);
   });
 
   it('keeps automatic order and manual positions independent across rotations and phone edits', async () => {
@@ -45,7 +45,7 @@ describe('dashboard layout', () => {
     const d = await load([
       { id: 'a', type: 'clock', size: 's' },
       { id: 'b', type: 'weather', size: 'm' },
-      { id: 'c', type: 'todos', size: 't' },
+      { id: 'c', type: 'pinboard', size: 't' },
     ]);
     d.moveWidget('c', 'a');
     expect(layoutOf().map((w) => w.id)).toEqual(['c', 'a', 'b']);

@@ -2,7 +2,7 @@ import { AvatarStack } from '../components/Avatar';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { fmt } from '../lib/dates';
-import type { Todo } from '../lib/todos';
+import type { PinboardNote as Todo } from '../lib/pinboard';
 import type { Member } from '../types';
 import { noteStyle } from './layout';
 import { t } from '../i18n';
@@ -25,11 +25,11 @@ export function HistoryModal({
   onClose: () => void;
 }) {
   return (
-    <Modal onClose={onClose} label={t('todos.historyTitle')}>
+    <Modal onClose={onClose} label={t('pinboard.historyTitle')}>
       <div className="modal todo-history-modal">
         <div className="todo-history-head">
           <div className="todo-history-title">
-            <h2>{t('todos.historyTitle')}</h2>
+            <h2>{t('pinboard.historyTitle')}</h2>
             {done.length > 0 && <span className="todo-history-count">{done.length}</span>}
           </div>
           <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
@@ -39,10 +39,10 @@ export function HistoryModal({
 
         {done.length === 0 ? (
           <div className="todo-history-empty">
-            <strong>{t('todos.nothingDone')}</strong>
+            <strong>{t('pinboard.nothingDone')}</strong>
             {filtered && (
               <button type="button" className="btn" onClick={onShowAll}>
-                {t('todos.showAll')}
+                {t('pinboard.showAll')}
               </button>
             )}
           </div>
@@ -57,12 +57,12 @@ export function HistoryModal({
                     <span className="todo-history-item-text">{item.text}</span>
                     <div className="todo-history-item-meta">
                       {ms.length > 0 && <AvatarStack members={ms} size={22} />}
-                      {doneDate && <span className="muted small">{t('todos.doneOn', { date: doneDate })}</span>}
+                      {doneDate && <span className="muted small">{t('pinboard.doneOn', { date: doneDate })}</span>}
                     </div>
                   </div>
                   <button type="button" className="btn todo-history-restore" onClick={() => onRestore(item)}>
                     <GlyphIcon glyph="↺" name="history" />
-                    <span>{t('todos.restore')}</span>
+                    <span>{t('pinboard.restore')}</span>
                   </button>
                 </div>
               );
@@ -73,7 +73,7 @@ export function HistoryModal({
         <div className="modal-actions todo-history-actions">
           {done.length > 0 && (
             <button type="button" className="btn danger" onClick={onClearAll}>
-              {t('todos.clear')}
+              {t('pinboard.clear')}
             </button>
           )}
           <span className="board-spacer" />

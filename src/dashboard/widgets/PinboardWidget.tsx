@@ -3,8 +3,8 @@ import { AvatarStack } from '../../components/Avatar';
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
 import { addDays, dayKey, fmt } from '../../lib/dates';
-import { noteStyle, sortOpen } from '../../todos/layout';
-import type { Todo } from '../../lib/todos';
+import { noteStyle, sortOpen } from '../../pinboard/layout';
+import type { PinboardNote } from '../../lib/pinboard';
 import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { useToday } from '../../lib/clock';
 import { t } from '../../i18n';
@@ -18,8 +18,8 @@ function dueLabel(due: string | undefined, now: Date): { text: string; cls: stri
   return { text: fmt(new Date(due + 'T12:00'), { day: 'numeric', month: 'numeric' }), cls: '' };
 }
 
-export function TodosWidget({ size, widget }: WidgetProps) {
-  const { todos, preview } = useDash();
+export function PinboardWidget({ size, widget }: WidgetProps) {
+  const { pinboard, preview } = useDash();
   const today = useToday();
   const now = preview?.now ?? today;
   const { memberById, deviceMemberId } = useStore();
@@ -28,25 +28,25 @@ export function TodosWidget({ size, widget }: WidgetProps) {
   const pending = useRef(new Set<string>());
   const open = useMemo(
     () =>
-      todos.todos
+      pinboard.notes
         .filter((x) => !x.done && x.text.trim() && (preview || !deviceMemberId || x.memberIds.includes(deviceMemberId)))
         .sort(sortOpen),
-    [todos.todos, deviceMemberId, preview],
+    [pinboard.notes, deviceMemberId, preview],
   );
   const dueToday = open.filter((x) => x.due && x.due <= dayKey(now)).length;
 
-  const check = (todo: Todo) => {
-    if (preview || pending.current.has(todo.id)) return;
-    pending.current.add(todo.id);
-    setLeaving((l) => [...l, todo.id]);
+  const check = (note: PinboardNote) => {
+    if (preview || pending.current.has(note.id)) return;
+    pending.current.add(note.id);
+    setLeaving((l) => [...l, note.id]);
     setTimeout(() => {
       softly(
         () => {
-          pending.current.delete(todo.id);
-          if (todos.setDone(todo.id, true)) {
-            setUndo({ label: t('dashboard.todoDone', { text: todo.text }), fn: () => todos.setDone(todo.id, false) });
+          pending.current.delete(note.id);
+          if (pinboard.setDone(note.id, true)) {
+            setUndo({ label: t('dashboard.todoDone', { text: note.text }), fn: () => pinboard.setDone(note.id, false) });
           }
-          setLeaving((l) => l.filter((x) => x !== todo.id));
+          setLeaving((l) => l.filter((x) => x !== note.id));
         },
         { items: true },
       );
@@ -56,7 +56,7 @@ export function TodosWidget({ size, widget }: WidgetProps) {
   if (size === 's') {
     return (
       <div className="dw-count dw-todo-count">
-        <Head icon="📌" iconName="todos" title={t('dashboard.widgets.todos.title')} />
+        <Head icon="📌" iconName="pinboard" title={t('dashboard.widgets.pinboard.title')} />
         <div className="dw-count-num">{open.length}</div>
         <div className="dw-count-label">{t('dashboard.openTasks', { n: open.length })}</div>
         {dueToday > 0 && <div className="dw-count-hint">{t('dashboard.dueCount', { n: dueToday })}</div>}
@@ -66,8 +66,8 @@ export function TodosWidget({ size, widget }: WidgetProps) {
   }
 
   return (
-    <div className={`dw-todos ${size}`}>
-      <Head icon="📌" iconName="todos" title={t('dashboard.widgets.todos.title')} meta={open.length || undefined} />
+    <div className={`dw-pinboard ${size}`}>
+      <Head icon="📌" iconName="pinboard" title={t('dashboard.widgets.pinboard.title')} meta={open.length || undefined} />
       <div className="dw-body dw-notes">
         {open.length === 0 && <div className="dw-none">{t('dashboard.allDone')}</div>}
         {open.slice(0, size === 't' ? 3 : size === 'm' ? 2 : 4).map((todo) => {

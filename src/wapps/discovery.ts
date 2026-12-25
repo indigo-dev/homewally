@@ -7,7 +7,7 @@ export const shelves: readonly WappCategory[] = ['family', 'home', 'focus', 'uti
 // A short editorial selection. Never use household, calendar or health data to rank suggestions.
 const everyday: readonly CatalogModule[] = [
   'shopping',
-  'todos',
+  'pinboard',
   'meals',
   'weather',
   'waste',
@@ -35,7 +35,7 @@ export function storeCatalog(entries: readonly StoreEntry[], publicPage: boolean
 
 const calendarModules = new Set<WappModuleId>([
   'timetable',
-  'todos',
+  'pinboard',
   'birthdays',
   'meds',
   'waste',

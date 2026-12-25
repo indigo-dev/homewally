@@ -6,40 +6,40 @@ import { playSound } from './sounds';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { t } from '../i18n';
 
-const KEY = 'fc.todos';
+const KEY = 'fc.pinboard';
 const FACTS_KEY = 'fc.pinboard.facts';
-const SETTINGS_KEY = 'fc.todos.settings';
+const SETTINGS_KEY = 'fc.pinboard.settings';
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^\d{2}:\d{2}$/;
 
-export interface TodoSettings {
+export interface PinboardSettings {
   showInCalendar: boolean;
   remindMorning: boolean;
   /** HH:MM */
   remindTime: string;
 }
 
-const DEFAULT_TODO_SETTINGS: TodoSettings = {
+const DEFAULT_PINBOARD_SETTINGS: PinboardSettings = {
   showInCalendar: true,
   remindMorning: false,
   remindTime: '09:00',
 };
 
-export const todoSettingsStore = persisted<TodoSettings>(SETTINGS_KEY, (raw) => {
+export const pinboardSettingsStore = persisted<PinboardSettings>(SETTINGS_KEY, (raw) => {
   const r = isRecord(raw) ? raw : {};
   return {
-    showInCalendar: typeof r.showInCalendar === 'boolean' ? r.showInCalendar : DEFAULT_TODO_SETTINGS.showInCalendar,
-    remindMorning: typeof r.remindMorning === 'boolean' ? r.remindMorning : DEFAULT_TODO_SETTINGS.remindMorning,
-    remindTime: typeof r.remindTime === 'string' && HM_RE.test(r.remindTime) ? r.remindTime : DEFAULT_TODO_SETTINGS.remindTime,
+    showInCalendar: typeof r.showInCalendar === 'boolean' ? r.showInCalendar : DEFAULT_PINBOARD_SETTINGS.showInCalendar,
+    remindMorning: typeof r.remindMorning === 'boolean' ? r.remindMorning : DEFAULT_PINBOARD_SETTINGS.remindMorning,
+    remindTime: typeof r.remindTime === 'string' && HM_RE.test(r.remindTime) ? r.remindTime : DEFAULT_PINBOARD_SETTINGS.remindTime,
   };
 });
 
-export function updateTodoSettings(patch: Partial<TodoSettings>): void {
-  todoSettingsStore.set((cur) => ({ ...cur, ...patch }));
+export function updatePinboardSettings(patch: Partial<PinboardSettings>): void {
+  pinboardSettingsStore.set((cur) => ({ ...cur, ...patch }));
 }
 
-export function useTodoSettings() {
-  return { settings: usePersisted(todoSettingsStore), updateSettings: updateTodoSettings };
+export function usePinboardSettings() {
+  return { settings: usePersisted(pinboardSettingsStore), updateSettings: updatePinboardSettings };
 }
 
 export interface NotePosition {
@@ -51,8 +51,8 @@ export interface NotePosition {
   returning?: boolean;
 }
 
-export interface Todo {
-  /** Device-local layouts. x/y/size/z below are the legacy family board. */
+export interface PinboardNote {
+  /** Device-local layouts. x/y/size/z below are the family board defaults. */
   boards?: Record<string, NotePosition>;
   id: string;
   text: string;
@@ -73,17 +73,17 @@ export interface Todo {
   z?: number;
 }
 
-const isTodo = (t: unknown): t is Todo =>
+const isPinboardNote = (t: unknown): t is PinboardNote =>
   isRecord(t) && typeof t.id === 'string' && typeof t.text === 'string' && Array.isArray(t.memberIds);
 
-/** the stored to-dos (demo data and resets use it directly; components use `useTodos`) */
-export const todos = persisted<Todo[]>(KEY, (raw) => arrayOf(raw, isTodo));
+/** Stored pinboard sticky notes (demo data and resets use it directly; components use `usePinboardNotes`). */
+export const pinboardNotes = persisted<PinboardNote[]>(KEY, (raw) => arrayOf(raw, isPinboardNote));
 
-export function pruneTodosMember(memberId: string): void {
-  todos.set((items) =>
+export function prunePinboardNotesMember(memberId: string): void {
+  pinboardNotes.set((items) =>
     items.map((item) => {
       if (!item.memberIds.includes(memberId)) return item;
-      return withMembers(
+      return withPinboardMembers(
         item,
         item.memberIds.filter((id) => id !== memberId),
       );
@@ -91,7 +91,7 @@ export function pruneTodosMember(memberId: string): void {
   );
 }
 
-export function withMembers(item: Todo, memberIds: string[]): Todo {
+export function withPinboardMembers(item: PinboardNote, memberIds: string[]): PinboardNote {
   if (!item.boards) return { ...item, memberIds };
   return {
     ...item,
@@ -106,8 +106,7 @@ export function withMembers(item: Todo, memberIds: string[]): Todo {
 }
 
 /** Keep all old placements as candidates, including on devices receiving a sync update. */
-export function returningTodo(item: Todo): Todo {
-  // A completed note from an older backup may still have only the original x/y pair.
+export function returningPinboardNote(item: PinboardNote): PinboardNote {
   const boards = { ...item.boards };
   if (item.x != null && item.y != null && !Object.keys(boards).some((k) => !k.includes(':'))) {
     boards.wide = { x: item.x, y: item.y, size: item.size ?? 1, z: item.z };
@@ -115,47 +114,47 @@ export function returningTodo(item: Todo): Todo {
   return { ...item, boards: Object.fromEntries(Object.entries(boards).map(([k, p]) => [k, { ...p, returning: true }])) };
 }
 
-export function newTodo(memberIds: string[]): Todo {
+export function newPinboardNote(memberIds: string[]): PinboardNote {
   return { id: uid(), text: '', memberIds, done: false, createdAt: Date.now() };
 }
 
 /* actions – module functions, so they are stable for React */
 
-function upsert(t: Todo) {
-  todos.set((cur) =>
+function upsert(t: PinboardNote) {
+  pinboardNotes.set((cur) =>
     cur.some((x) => x.id === t.id)
       ? cur.map((x) => {
           if (x.id !== t.id) return x;
-          const updated = withMembers({ ...t, boards: x.boards }, t.memberIds);
-          return x.done && !t.done ? returningTodo(updated) : updated;
+          const updated = withPinboardMembers({ ...t, boards: x.boards }, t.memberIds);
+          return x.done && !t.done ? returningPinboardNote(updated) : updated;
         })
       : [...cur, t],
   );
 }
 function remove(id: string) {
-  todos.set((cur) => cur.filter((x) => x.id !== id));
+  pinboardNotes.set((cur) => cur.filter((x) => x.id !== id));
 }
 
-export function setTodoDone(id: string, done: boolean) {
-  const item = todos.get().find((x) => x.id === id);
+export function setPinboardNoteDone(id: string, done: boolean) {
+  const item = pinboardNotes.get().find((x) => x.id === id);
   if (!item || item.done === done) return false;
   const next = { ...item, done, doneAt: done ? Date.now() : undefined };
-  todos.set((cur) => cur.map((x) => (x.id === id ? (done ? next : returningTodo(next)) : x)));
+  pinboardNotes.set((cur) => cur.map((x) => (x.id === id ? (done ? next : returningPinboardNote(next)) : x)));
   if (done) playSound('todoDone');
   return true;
 }
 
-export function moveTodoDue(id: string, due: string | undefined): boolean {
+export function movePinboardNoteDue(id: string, due: string | undefined): boolean {
   if (due !== undefined && !YMD_RE.test(due)) return false;
-  const item = todos.get().find((x) => x.id === id);
+  const item = pinboardNotes.get().find((x) => x.id === id);
   if (!item) return false;
-  todos.set((cur) => cur.map((x) => (x.id === id ? { ...x, due } : x)));
+  pinboardNotes.set((cur) => cur.map((x) => (x.id === id ? { ...x, due } : x)));
   return true;
 }
 
-export function savePositions(key: string, positions: Record<string, NotePosition>) {
+export function savePinboardPositions(key: string, positions: Record<string, NotePosition>) {
   const member = key.includes(':') ? key.slice(key.indexOf(':') + 1) : null;
-  todos.set((cur) =>
+  pinboardNotes.set((cur) =>
     cur.map((item) => {
       if (!Object.hasOwn(positions, item.id) || item.done || (member && !item.memberIds.includes(member))) return item;
       return { ...item, boards: { ...item.boards, [key]: positions[item.id] } };
@@ -163,13 +162,13 @@ export function savePositions(key: string, positions: Record<string, NotePositio
   );
 }
 
-export function clearDone(ids: ReadonlySet<string>) {
-  todos.set((cur) => cur.filter((x) => !x.done || !ids.has(x.id)));
+export function clearDonePinboardNotes(ids: ReadonlySet<string>) {
+  pinboardNotes.set((cur) => cur.filter((x) => !x.done || !ids.has(x.id)));
 }
 
-/** The family's to-dos (per device; other tabs stay in sync). */
-export function useTodos() {
-  return { todos: usePersisted(todos), upsert, remove, setDone: setTodoDone, clearDone };
+/** The family's pinboard sticky notes (per device; other tabs stay in sync). */
+export function usePinboardNotes() {
+  return { notes: usePersisted(pinboardNotes), upsert, remove, setDone: setPinboardNoteDone, clearDone: clearDonePinboardNotes };
 }
 
 /* ---------------------------------------------------------------- Permanent Pinboard Facts */
@@ -263,39 +262,39 @@ export function dayKey(d: Date): string {
 }
 
 /**
- * Expands open to-dos with a due date into all-day calendar events (and an optional grouped morning
- * timed reminder event so HomeWally's EventReminders announces due tasks at the chosen time).
+ * Expands open pinboard notes with a due date into all-day calendar events (and an optional grouped morning
+ * timed reminder event so HomeWally's EventReminders announces due notes at the chosen time).
  */
-export function expandTodoEvents(items: Todo[], settings: TodoSettings, range: DateRange): CalEvent[] {
+export function expandPinboardEvents(items: PinboardNote[], settings: PinboardSettings, range: DateRange): CalEvent[] {
   if (!settings.showInCalendar) return [];
   const dueOpen = items.filter((x) => !x.done && x.text.trim() && x.due && YMD_RE.test(x.due));
   if (dueOpen.length === 0) return [];
 
-  const calName = t('nav.todos');
+  const calName = t('nav.pinboard');
   const out: CalEvent[] = [];
-  const byDayAndWho = new Map<string, Todo[]>();
+  const byDayAndWho = new Map<string, PinboardNote[]>();
 
-  for (const todo of dueOpen) {
-    const [y, m, d] = todo.due!.split('-').map(Number);
+  for (const note of dueOpen) {
+    const [y, m, d] = note.due!.split('-').map(Number);
     const start = new Date(y, m - 1, d);
     const end = addDays(start, 1);
     if (end <= range.start || start >= range.end) continue;
     out.push({
-      key: `todo:${todo.id}`,
-      title: `📌 ${todo.text.trim()}`,
+      key: `pinboard:${note.id}`,
+      title: `📌 ${note.text.trim()}`,
       start,
       end,
       allDay: true,
       calendarName: calName,
-      sourceModuleId: 'todos',
-      memberIds: todo.memberIds,
+      sourceModuleId: 'pinboard',
+      memberIds: note.memberIds,
     });
     if (settings.remindMorning) {
-      const whoKey = [...todo.memberIds].sort().join(',');
-      const gKey = `${todo.due}|${whoKey}`;
+      const whoKey = [...note.memberIds].sort().join(',');
+      const gKey = `${note.due}|${whoKey}`;
       const list = byDayAndWho.get(gKey);
-      if (list) list.push(todo);
-      else byDayAndWho.set(gKey, [todo]);
+      if (list) list.push(note);
+      else byDayAndWho.set(gKey, [note]);
     }
   }
 
@@ -307,14 +306,14 @@ export function expandTodoEvents(items: Todo[], settings: TodoSettings, range: D
       const end = new Date(start.getTime() + 15 * 60_000);
       if (end <= range.start || start >= range.end) continue;
       out.push({
-        key: `todo-rem:${gKey}`,
-        title: list.length === 1 ? `📌 ${list[0].text.trim()}` : `📌 ${t('todos.reminderGrouped', { n: list.length })}`,
+        key: `pinboard-rem:${gKey}`,
+        title: list.length === 1 ? `📌 ${list[0].text.trim()}` : `📌 ${t('pinboard.reminderGrouped', { n: list.length })}`,
         start,
         end,
         allDay: false,
         notes: list.map((x) => `• ${x.text.trim()}`).join('\n'),
         calendarName: calName,
-        sourceModuleId: 'todos',
+        sourceModuleId: 'pinboard',
         memberIds: list[0].memberIds,
       });
     }
@@ -324,19 +323,19 @@ export function expandTodoEvents(items: Todo[], settings: TodoSettings, range: D
 }
 
 registerCalendarProvider({
-  moduleId: 'todos',
+  moduleId: 'pinboard',
   subscribe: (fn) => {
-    const u1 = todos.subscribe(fn);
-    const u2 = todoSettingsStore.subscribe(fn);
+    const u1 = pinboardNotes.subscribe(fn);
+    const u2 = pinboardSettingsStore.subscribe(fn);
     return () => {
       u1();
       u2();
     };
   },
   getSnapshot: () =>
-    `${todos.get().length}:${todoSettingsStore.get().showInCalendar}:${todoSettingsStore.get().remindMorning}:${todoSettingsStore.get().remindTime}:${todos
+    `${pinboardNotes.get().length}:${pinboardSettingsStore.get().showInCalendar}:${pinboardSettingsStore.get().remindMorning}:${pinboardSettingsStore.get().remindTime}:${pinboardNotes
       .get()
       .map((x) => `${x.id}:${x.due ?? ''}:${x.done}:${x.text}:${x.memberIds.join(',')}`)
       .join('|')}`,
-  expand: (range) => expandTodoEvents(todos.get(), todoSettingsStore.get(), range),
+  expand: (range) => expandPinboardEvents(pinboardNotes.get(), pinboardSettingsStore.get(), range),
 });

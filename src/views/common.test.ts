@@ -160,7 +160,7 @@ describe('layoutDay & calendarNav event deep-link', () => {
       ev('med:2026-11-02|m1|08:00', new Date(2026, 10, 2, 8, 0), new Date(2026, 10, 2, 8, 30), false, { sourceModuleId: 'meds' }),
       ev('ics-meeting|1', new Date(2026, 10, 2, 9, 0), new Date(2026, 10, 2, 10, 30)),
       ev('local:doc:2026-11-02', new Date(2026, 10, 2, 10, 0), new Date(2026, 10, 2, 11, 0), false, { localId: 'doc' }),
-      ev('todo-rem:1', new Date(2026, 10, 2, 11, 30), new Date(2026, 10, 2, 12, 0), false, { sourceModuleId: 'todos' }),
+      ev('todo-rem:1', new Date(2026, 10, 2, 11, 30), new Date(2026, 10, 2, 12, 0), false, { sourceModuleId: 'pinboard' }),
       ev('waste-rem:2026-11-02', new Date(2026, 10, 2, 18, 0), new Date(2026, 10, 2, 18, 30), false, { sourceModuleId: 'waste' }),
     ];
 
@@ -190,7 +190,7 @@ describe('layoutDay & calendarNav event deep-link', () => {
   it('prevents visual pixel overlap for short back-to-back events even when zoomed far out', () => {
     const events: CalEvent[] = [
       ev('med-1', new Date(2026, 10, 2, 8, 0), new Date(2026, 10, 2, 8, 15), false, { sourceModuleId: 'meds' }),
-      ev('todo-1', new Date(2026, 10, 2, 8, 25), new Date(2026, 10, 2, 8, 40), false, { sourceModuleId: 'todos' }),
+      ev('todo-1', new Date(2026, 10, 2, 8, 25), new Date(2026, 10, 2, 8, 40), false, { sourceModuleId: 'pinboard' }),
       ev('study-1', new Date(2026, 10, 2, 8, 45), new Date(2026, 10, 2, 9, 0), false, { sourceModuleId: 'study' }),
       ev('local-1', new Date(2026, 10, 2, 9, 5), new Date(2026, 10, 2, 9, 20), false, { localId: 'l1' }),
     ];
