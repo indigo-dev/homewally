@@ -74,9 +74,11 @@ function TimerDial({
   const svgRef = useRef<SVGSVGElement>(null);
   const dragging = useRef(false);
   const lastMin = useRef(minutes);
+  const lastPosRef = useRef(0);
+  const accMinRef = useRef(minutes);
 
-  const clampedDial = ((Math.max(1, minutes) - 1) % 60) + 1;
   const clampedSec = state === 'done' ? 3600 : displaySec <= 0 ? 0 : ((displaySec - 1) % 3600) + 1;
+  const completedLaps = state === 'done' ? 0 : Math.floor(Math.max(0, displaySec - 1) / 3600);
   const frac = Math.max(0, Math.min(1, clampedSec / 3600));
   const angleRad = frac * Math.PI * 2 - Math.PI / 2;
   const knobX = DIAL_CENTER + Math.cos(angleRad) * DIAL_R;
@@ -94,34 +96,55 @@ function TimerDial({
     }
   };
 
-  const updateFromPointer = (clientX: number, clientY: number) => {
+  const pointerPos = (clientX: number, clientY: number): number | null => {
     const svg = svgRef.current;
-    if (!svg || !interactive) return;
+    if (!svg || !interactive) return null;
     const rect = svg.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     let deg = (Math.atan2(clientY - cy, clientX - cx) * 180) / Math.PI + 90;
     if (deg < 0) deg += 360;
-    const raw = Math.round((deg / 360) * 60);
-    const next = minutes - clampedDial + (raw === 0 ? 60 : Math.max(1, Math.min(60, raw)));
-    commitMinute(next);
+    return ((deg / 360) * 60) % 60;
   };
 
   const onPointerDown = (e: RPointerEvent<SVGSVGElement>) => {
     if (!interactive || e.button !== 0) return;
+    const pos = pointerPos(e.clientX, e.clientY);
+    if (pos === null) return;
     dragging.current = true;
     lastMin.current = minutes;
+    lastPosRef.current = pos;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       /* ignore */
     }
-    updateFromPointer(e.clientX, e.clientY);
+    // Grab near the current knob → adjust smoothly from current value (allows crossing 12 o'clock into hour 2/3).
+    // Direct tap elsewhere on the ring → jump to that minute within the current hour lap.
+    const curPos = minutes % 60;
+    let delta = pos - curPos;
+    if (delta > 30) delta -= 60;
+    if (delta < -30) delta += 60;
+    if (Math.abs(delta) <= 6) {
+      accMinRef.current = Math.max(1, Math.min(180, minutes + delta));
+    } else {
+      const baseHour = Math.floor((Math.max(1, minutes) - 1) / 60) * 60;
+      const raw = Math.round(pos);
+      accMinRef.current = Math.max(1, Math.min(180, baseHour + (raw === 0 ? 60 : raw)));
+    }
+    commitMinute(Math.round(accMinRef.current));
   };
 
   const onPointerMove = (e: RPointerEvent<SVGSVGElement>) => {
     if (!dragging.current) return;
-    updateFromPointer(e.clientX, e.clientY);
+    const pos = pointerPos(e.clientX, e.clientY);
+    if (pos === null) return;
+    let delta = pos - lastPosRef.current;
+    if (delta > 30) delta -= 60;
+    if (delta < -30) delta += 60;
+    lastPosRef.current = pos;
+    accMinRef.current = Math.max(1, Math.min(180, accMinRef.current + delta));
+    commitMinute(Math.round(accMinRef.current));
   };
 
   const onPointerEnd = () => {
@@ -174,6 +197,7 @@ function TimerDial({
           ))}
         </g>
         <circle className="tm-dial-track" cx={DIAL_CENTER} cy={DIAL_CENTER} r={DIAL_R} />
+        {completedLaps > 0 && <circle className="tm-dial-lap" cx={DIAL_CENTER} cy={DIAL_CENTER} r={DIAL_R} />}
         <circle
           className="tm-dial-arc"
           cx={DIAL_CENTER}
@@ -333,15 +357,13 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
           <div className="tm-split">
             {/* Left: Single Signature Rotary Dial Timer (setup + live countdown in one) */}
             <section className={`tm-card tm-dial-card is-${dialState}`} aria-label={active ? active.label : t('titles.timer')}>
-              {active && (
-                <div className="tm-dial-header">
-                  <div className="tm-timer-title">
-                    <span aria-hidden>{active.icon}</span>
-                    <span>{active.label}</span>
-                  </div>
-                  <span className="tm-cat-tag">{dialSubtitle}</span>
+              <div className="tm-dial-header">
+                <div className="tm-timer-title">
+                  <span aria-hidden>{active ? active.icon : '⏱️'}</span>
+                  <span>{active ? active.label : customLabel.trim() || t('timer.defaultLabel')}</span>
                 </div>
-              )}
+                <span className="tm-cat-tag">{active ? dialSubtitle : t('timer.statusNew')}</span>
+              </div>
 
               <TimerDial
                 minutes={activeMinutes}

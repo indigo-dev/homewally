@@ -605,6 +605,14 @@
     stroke: color-mix(in srgb, var(--text) 8%, transparent);
     stroke-width: 10;
   }
+  .tm-dial-lap {
+    fill: none;
+    stroke: color-mix(in srgb, var(--accent) 28%, transparent);
+    stroke-width: 10;
+  }
+  .tm-dial-wrap.is-paused .tm-dial-lap {
+    stroke: color-mix(in srgb, var(--muted) 28%, transparent);
+  }
   .tm-dial-arc {
     fill: none;
     stroke: var(--accent);

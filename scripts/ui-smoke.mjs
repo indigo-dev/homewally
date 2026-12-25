@@ -300,9 +300,9 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
         await resize(width, height);
         const actual = await evaluate(`
           await paint();
-          const grid = find('.dash.matrix');
           const ids = [];
           const readScreen = () => {
+            const grid = find('.dash.matrix');
             const r = grid.getBoundingClientRect();
             if (grid.scrollHeight > grid.clientHeight + 1) throw new Error('Matrix scrolls');
             for (const tile of grid.querySelectorAll(':scope > [data-wid]')) {

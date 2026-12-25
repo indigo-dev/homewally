@@ -35,11 +35,21 @@ const RouteMapModal = lazy(() => import('./RouteMapModal'));
 const RouteMiniMap = lazy(() => import('./RouteMiniMap'));
 type MapView = { route: SavedRoute; journey?: LiveJourney; road?: LiveRoadRoute };
 
-function BoardHeader({ item, updated, edit }: { item: DepartureStop | SavedRoute; updated?: number; edit: () => void }) {
+function BoardHeader({
+  item,
+  updated,
+  edit,
+  onOpen,
+}: {
+  item: DepartureStop | SavedRoute;
+  updated?: number;
+  edit: () => void;
+  onOpen?: () => void;
+}) {
   const { memberById } = useStore();
   const members = item.memberIds.map((id) => memberById.get(id)).filter((m) => m !== undefined);
-  return (
-    <header className="dep-board-head">
+  const titleBody = (
+    <>
       <div className="dep-board-title">
         <h3>{'mode' in item ? `${item.icon} ${item.label}` : item.label || item.name}</h3>
         <small className="muted">
@@ -50,6 +60,17 @@ function BoardHeader({ item, updated, edit }: { item: DepartureStop | SavedRoute
         {updated !== undefined && <small className="muted">{t('departures.updatedAt', { time: fmtTime(new Date(updated)) })}</small>}
       </div>
       {members.length > 0 && <AvatarStack members={members} size={24} />}
+    </>
+  );
+  return (
+    <header className={`dep-board-head ${onOpen ? 'is-interactive' : ''}`}>
+      {onOpen ? (
+        <button type="button" className="dep-board-head-btn" onClick={onOpen}>
+          {titleBody}
+        </button>
+      ) : (
+        titleBody
+      )}
       <button type="button" className="icon-btn" aria-label={t('common.edit')} onClick={edit}>
         <GlyphIcon glyph="✎" name="edit" />
       </button>
@@ -156,18 +177,20 @@ function RouteCard({
     : null;
   const altRows = !road ? rows.filter((j) => j !== first) : [];
 
+  const openDetail = () => {
+    if (road) open({ route, road });
+    else if (first) open({ route, journey: first });
+  };
+
   return (
     <section id={`route:${route.id}`} tabIndex={-1} className="dep-route-card">
-      <BoardHeader item={route} updated={live.stale ? undefined : live.updated} edit={edit} />
+      <BoardHeader item={route} updated={live.stale ? undefined : live.updated} edit={edit} onOpen={canOpen ? openDetail : undefined} />
       <button
         type="button"
         className="dep-route-map-stage"
         disabled={!canOpen}
         aria-label={`${route.label} · ${t('departures.showMap')}`}
-        onClick={() => {
-          if (road) open({ route, road });
-          else if (first) open({ route, journey: first });
-        }}
+        onClick={openDetail}
       >
         <Suspense fallback={<div className="dep-route-map-fallback" />}>
           <RouteMiniMap

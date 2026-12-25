@@ -84,7 +84,14 @@ const EDGE_SCROLL_MAX = 12;
 const PAGER_GAP = 20;
 const SWIPE_LOCK_PX = 10;
 const SWIPE_COMMIT_RATIO = 0.22;
-const SWIPE_FLICK_VX = 0.38;
+/** release velocity (px/s) that commits a quick flick */
+const SWIPE_FLICK_V = 380;
+/**
+ * Critically damped spring angular frequency (rad/s, zeta = 1.0 -> k = 182.25, c = 27.0).
+ * Matches iOS UIScrollView / Android SpringAnimation (no bounce): preserves finger release
+ * velocity with C1 continuity and settles in ~360-400ms with a calm, velvety deceleration.
+ */
+const SPRING_OMEGA = 13.5;
 /** pixel geometry for the morphing Android-style page indicator dots */
 const DOT_SIZE = 8;
 const DOT_STEP = 22;
@@ -111,13 +118,12 @@ function applyWormStyle(el: HTMLElement | null, from: number, to: number, progre
   el.style.width = `${widthPx}px`;
 }
 
-function easeOutQuart(t: number): number {
-  return 1 - Math.pow(1 - t, 4);
-}
-
-interface PagerTarget {
+interface DashboardSlide {
   key: string;
   pageId: string;
+  pageIndex: number;
+  screenIndex: number;
+  screenCount: number;
   anchorId: string;
   widgets: WidgetInstance[];
   cells: Cell[];
@@ -174,19 +180,24 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     lastT: number;
     dx: number;
     vx: number;
-    offset: number;
+    startTrackX: number;
     locked: 'none' | 'x' | 'y';
-    prev: PagerTarget | null;
-    next: PagerTarget | null;
   } | null>(null);
-  const viewportRef = useRef<HTMLDivElement>(null);
+  const [viewportRef, viewportSize] = useSize<HTMLElement>();
+  const gridRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const wormRef = useRef<HTMLSpanElement>(null);
-  const wormRafRef = useRef(0);
-  const [pager, setPager] = useState<{ mode: 'drag' | 'slide'; prev: PagerTarget | null; next: PagerTarget | null } | null>(null);
-  const pagerTimerRef = useRef<number | undefined>(undefined);
-  const pagerRafRef = useRef(0);
-  const pagerPendingRef = useRef<{ target: PagerTarget | null; dir: -1 | 0 | 1 } | null>(null);
+  const springRef = useRef({
+    x: 0,
+    v: 0,
+    targetIdx: 0,
+    raf: 0,
+    dragRaf: 0,
+    lastT: 0,
+    dragging: false,
+    animating: false,
+  });
+  const [jumpIdx, setJumpIdx] = useState<number | null>(null);
   const skipPageFadeRef = useRef(false);
   const hasPages = pages.length > 1;
   const { places } = useWeatherSettings();
@@ -207,7 +218,10 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   );
   const widgets = useMemo(() => filterEnabledWidgets(stored), [filterEnabledWidgets, stored]);
   const [stageRef, stageSize] = useSize<HTMLDivElement>();
-  const [gridRef, size] = useSize<HTMLDivElement>();
+  const size = useMemo(
+    () => ({ width: Math.max(0, viewportSize.width - 20), height: Math.max(0, viewportSize.height - 20) }),
+    [viewportSize.width, viewportSize.height],
+  );
   const [gallery, setGallery] = useState(false);
   const weatherPrompt = places.length ? undefined : widgets.find((w) => WIDGET_OWNER_MODULE[w.type] === 'weather')?.id;
 
@@ -288,11 +302,13 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   const boxes = useMemo(() => layout.map((w) => ({ w: Math.min(SIZES[w.size].w, cols), h: SIZES[w.size].h })), [layout, cols]);
   const free = editing ? freeCells(boxes, cells, cols, rows || rowsOf(boxes, cells) + 1) : [];
   const canPage = hasPages || screens.length > 1;
-  const pageIndex = Math.max(0, pages.indexOf(page));
 
-  const buildPagerTarget = useCallback(
-    (targetPage: DashboardPage, which: number | 'last'): PagerTarget => {
-      const list = filterEnabledWidgets(targetPage.widgets);
+  // Unified flat list of all (page, screen) slides so neighbors stay mounted with stable React keys
+  // (zero unmount/remount flicker at handoff, zero mount stutter on swipe start).
+  const allSlides = useMemo<DashboardSlide[]>(() => {
+    const out: DashboardSlide[] = [];
+    pages.forEach((p, pIdx) => {
+      const list = filterEnabledWidgets(p.widgets);
       const packed = packScreens(
         list.map((w) => ({
           ...SIZES[w.size],
@@ -301,148 +317,180 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
         cols,
         rows,
       );
-      const idx = which === 'last' ? Math.max(0, packed.length - 1) : Math.max(0, Math.min(packed.length - 1, which));
-      const s = packed[idx] ?? { entries: [], offset: 0 };
-      const layoutWidgets = s.entries.map((e) => list[e.index]);
-      const layoutCells = s.entries.map((e) => e.cell);
       const wp = places.length ? undefined : list.find((w) => WIDGET_OWNER_MODULE[w.type] === 'weather')?.id;
-      return {
-        key: `${targetPage.id}:${s.offset}:${idx}`,
-        pageId: targetPage.id,
-        anchorId: layoutWidgets[0]?.id ?? '',
-        widgets: layoutWidgets,
-        cells: layoutCells,
-        weatherPrompt: wp,
-      };
-    },
-    [filterEnabledWidgets, matrix, cols, rows, places.length],
+      packed.forEach((s, sIdx) => {
+        const layoutWidgets = s.entries.map((e) => list[e.index]);
+        out.push({
+          key: `${p.id}:${s.offset}`,
+          pageId: p.id,
+          pageIndex: pIdx,
+          screenIndex: sIdx,
+          screenCount: packed.length,
+          anchorId: layoutWidgets[0]?.id ?? '',
+          widgets: layoutWidgets,
+          cells: s.entries.map((e) => e.cell),
+          weatherPrompt: wp,
+        });
+      });
+    });
+    return out;
+  }, [pages, filterEnabledWidgets, matrix, cols, rows, places.length]);
+
+  const activeSlideIndex = Math.max(
+    0,
+    allSlides.findIndex((s) => s.pageId === page.id && s.screenIndex === screenIndex),
+  );
+  const pageFirstSlideIndex = Math.max(
+    0,
+    allSlides.findIndex((s) => s.pageId === page.id && s.screenIndex === 0),
   );
 
-  const getNeighborTarget = useCallback(
-    (delta: -1 | 1): PagerTarget | null => {
-      if (screens[screenIndex + delta]) return buildPagerTarget(page, screenIndex + delta);
-      const nextPage = pages[pageIndex + delta];
-      if (nextPage) return buildPagerTarget(nextPage, delta < 0 ? 'last' : 0);
-      return null;
-    },
-    [screens, screenIndex, buildPagerTarget, page, pages, pageIndex],
-  );
+  const getStride = useCallback(() => {
+    const width = viewportRef.current?.clientWidth || size.width + 20;
+    return Math.max(1, width) + PAGER_GAP;
+  }, [viewportRef, size.width]);
 
-  const animateWorm = useCallback((from: number, to: number, startP: number, endP: number, durationMs: number) => {
-    if (wormRafRef.current) cancelAnimationFrame(wormRafRef.current);
-    const el = wormRef.current;
-    if (!el) return;
-    if (durationMs <= 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      applyWormStyle(el, from, to, endP);
-      return;
-    }
-    const startT = performance.now();
-    const tick = (now: number) => {
-      const u = Math.min(1, (now - startT) / durationMs);
-      const p = startP + (endP - startP) * easeOutQuart(u);
-      applyWormStyle(wormRef.current, from, to, p);
-      if (u < 1) wormRafRef.current = requestAnimationFrame(tick);
-      else wormRafRef.current = 0;
-    };
-    wormRafRef.current = requestAnimationFrame(tick);
-  }, []);
-
-  const finishPagerSlide = useCallback(
-    (target: PagerTarget | null) => {
-      window.clearTimeout(pagerTimerRef.current);
-      pagerTimerRef.current = undefined;
-      pagerPendingRef.current = null;
-      if (wormRafRef.current) {
-        cancelAnimationFrame(wormRafRef.current);
-        wormRafRef.current = 0;
+  const applyTrackAndWorm = useCallback(
+    (x: number, stride: number) => {
+      const track = trackRef.current;
+      if (track) track.style.transform = `translate3d(${-x}px, 0, 0)`;
+      if (screens.length > 1 && wormRef.current) {
+        const localPos = x / stride - pageFirstSlideIndex;
+        const maxLocal = screens.length - 1;
+        if (localPos >= 0 && localPos <= maxLocal) {
+          const base = Math.floor(localPos);
+          const frac = localPos - base;
+          applyWormStyle(wormRef.current, base, Math.min(maxLocal, base + 1), frac);
+        } else if (localPos < 0) {
+          const stretch = Math.min(6, Math.abs(localPos) * 14);
+          wormRef.current.style.transform = `translate3d(${DOT_PAD - stretch}px, 0, 0)`;
+          wormRef.current.style.width = `${DOT_SIZE + stretch}px`;
+        } else {
+          const stretch = Math.min(6, (localPos - maxLocal) * 14);
+          wormRef.current.style.transform = `translate3d(${maxLocal * DOT_STEP + DOT_PAD}px, 0, 0)`;
+          wormRef.current.style.width = `${DOT_SIZE + stretch}px`;
+        }
       }
+    },
+    [screens.length, pageFirstSlideIndex],
+  );
+
+  const commitSlide = useCallback(
+    (target: DashboardSlide | undefined) => {
       if (target) {
         skipPageFadeRef.current = true;
         if (target.pageId !== page.id) setPageId(target.pageId);
         setAnchor(target.anchorId);
       }
-      setPager(null);
+      setJumpIdx(null);
     },
     [page.id, setPageId, setAnchor],
   );
 
-  const slideToTarget = useCallback(
-    (target: PagerTarget, dir: -1 | 1) => {
+  const runSpringTo = useCallback(
+    (targetIdx: number, initialVelocityPxPerSec = 0) => {
+      const clamped = Math.max(0, Math.min(allSlides.length - 1, targetIdx));
+      const target = allSlides[clamped];
+      const spring = springRef.current;
+      if (spring.raf) {
+        cancelAnimationFrame(spring.raf);
+        spring.raf = 0;
+      }
+      const stride = getStride();
+      const targetX = clamped * stride;
       if (editing || size.width <= 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        finishPagerSlide(target);
+        spring.x = targetX;
+        spring.v = 0;
+        spring.targetIdx = clamped;
+        spring.animating = false;
+        applyTrackAndWorm(targetX, stride);
+        commitSlide(target);
         return;
       }
-      window.clearTimeout(pagerTimerRef.current);
-      pagerTimerRef.current = undefined;
-      swipe.current = null;
-      pagerPendingRef.current = { target, dir };
-      setPager({
-        mode: 'slide',
-        prev: dir < 0 ? target : null,
-        next: dir > 0 ? target : null,
-      });
+      if (Math.abs(clamped - activeSlideIndex) > 1) setJumpIdx(clamped);
+      spring.targetIdx = clamped;
+      spring.v = initialVelocityPxPerSec;
+      spring.animating = true;
+      spring.lastT = performance.now();
+
+      const step = (now: number) => {
+        const dt = Math.min(0.05, Math.max(0.001, (now - spring.lastT) / 1000));
+        spring.lastT = now;
+        const curStride = getStride();
+        const destX = spring.targetIdx * curStride;
+        const d0 = spring.x - destX;
+        const v0 = spring.v;
+        // Exact analytical critically-damped harmonic spring (unconditionally stable at any FPS)
+        const e = Math.exp(-SPRING_OMEGA * dt);
+        const d1 = (d0 + (v0 + SPRING_OMEGA * d0) * dt) * e;
+        const v1 = (v0 - SPRING_OMEGA * (v0 + SPRING_OMEGA * d0) * dt) * e;
+        spring.x = destX + d1;
+        spring.v = v1;
+        if (Math.abs(d1) < 0.4 && Math.abs(v1) < 12) {
+          spring.x = destX;
+          spring.v = 0;
+          spring.animating = false;
+          spring.raf = 0;
+          applyTrackAndWorm(destX, curStride);
+          commitSlide(allSlides[spring.targetIdx]);
+          return;
+        }
+        applyTrackAndWorm(spring.x, curStride);
+        spring.raf = requestAnimationFrame(step);
+      };
+      spring.raf = requestAnimationFrame(step);
     },
-    [editing, size.width, finishPagerSlide],
+    [allSlides, activeSlideIndex, editing, size.width, getStride, applyTrackAndWorm, commitSlide],
   );
 
   const slideToPageId = useCallback(
     (id: string) => {
       if (id === page.id) return;
-      const targetIndex = pages.findIndex((p) => p.id === id);
-      if (targetIndex < 0) return;
-      const dir: -1 | 1 = targetIndex > pageIndex ? 1 : -1;
-      slideToTarget(buildPagerTarget(pages[targetIndex], 0), dir);
+      const idx = allSlides.findIndex((s) => s.pageId === id && s.screenIndex === 0);
+      if (idx >= 0) runSpringTo(idx, 0);
     },
-    [page.id, pages, pageIndex, slideToTarget, buildPagerTarget],
+    [page.id, allSlides, runSpringTo],
   );
 
   const slideToScreenIndex = useCallback(
     (index: number) => {
       if (index === screenIndex || !screens[index]) return;
-      const dir: -1 | 1 = index > screenIndex ? 1 : -1;
-      animateWorm(screenIndex, index, 0, 1, 290);
-      slideToTarget(buildPagerTarget(page, index), dir);
+      const idx = allSlides.findIndex((s) => s.pageId === page.id && s.screenIndex === index);
+      if (idx >= 0) runSpringTo(idx, 0);
     },
-    [screenIndex, screens, animateWorm, slideToTarget, buildPagerTarget, page],
+    [screenIndex, screens, allSlides, page.id, runSpringTo],
   );
 
-  useEffect(
-    () => () => {
-      window.clearTimeout(pagerTimerRef.current);
-      if (pagerRafRef.current) cancelAnimationFrame(pagerRafRef.current);
-      if (wormRafRef.current) cancelAnimationFrame(wormRafRef.current);
-    },
-    [],
-  );
+  useEffect(() => {
+    const spring = springRef.current;
+    return () => {
+      if (spring.raf) cancelAnimationFrame(spring.raf);
+      if (spring.dragRaf) cancelAnimationFrame(spring.dragRaf);
+    };
+  }, []);
 
-  // Keep resting worm dot locked onto the active screen without flicker on handoff.
+  // Synchronously keep resting track & worm aligned on resize, rotation, edit toggle, or external navigation.
   useLayoutEffect(() => {
-    if (pager !== null) return;
-    applyWormStyle(wormRef.current, screenIndex, screenIndex, 0);
-  }, [pager, screenIndex, screens.length]);
-
-  // Synchronously reset track transform after the new active page renders so handoff has zero flicker.
-  useLayoutEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    if (pager === null) {
-      track.style.transition = '';
-      track.style.transform = '';
-      return;
+    const spring = springRef.current;
+    if (editing) {
+      if (spring.raf) {
+        cancelAnimationFrame(spring.raf);
+        spring.raf = 0;
+      }
+      if (spring.dragRaf) {
+        cancelAnimationFrame(spring.dragRaf);
+        spring.dragRaf = 0;
+      }
+      spring.animating = false;
+      spring.dragging = false;
     }
-    if (pager.mode === 'slide' && pagerPendingRef.current) {
-      const { target, dir } = pagerPendingRef.current;
-      const width = viewportRef.current?.clientWidth || size.width;
-      const stride = width + PAGER_GAP;
-      track.style.transition = 'none';
-      track.style.transform = 'translate3d(0px, 0, 0)';
-      void track.offsetWidth;
-      track.style.transition = 'transform 290ms cubic-bezier(0.22, 1, 0.36, 1)';
-      track.style.transform = `translate3d(${-dir * stride}px, 0, 0)`;
-      window.clearTimeout(pagerTimerRef.current);
-      pagerTimerRef.current = window.setTimeout(() => finishPagerSlide(target), 330);
-    }
-  }, [pager, page.id, screen.offset, size.width, finishPagerSlide]);
+    if (spring.dragging || spring.animating) return;
+    const stride = getStride();
+    spring.x = activeSlideIndex * stride;
+    spring.v = 0;
+    spring.targetIdx = activeSlideIndex;
+    applyTrackAndWorm(spring.x, stride);
+  }, [activeSlideIndex, size.width, editing, getStride, applyTrackAndWorm]);
   const lastStored = useRef({ id: page.id, stored });
   useLayoutEffect(() => {
     const prev = lastStored.current;
@@ -771,7 +819,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
   if (wasEditing !== editing) {
     setWasEditing(editing);
     if (!editing) setSizeMenu(null);
-    if (editing && pager) setPager(null);
+    if (editing && jumpIdx !== null) setJumpIdx(null);
   }
   const menuWidget = sizeMenu && layout.find((w) => w.id === sizeMenu.id);
 
@@ -876,10 +924,10 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
 
   const dragged = drag && layout.find((w) => w.id === drag.id);
 
-  // Live 1:1 launcher touch drag across dashboard pages & overflow screens (only outside edit mode).
-  const pagerDragRef = useRef({ getNeighborTarget, finishPagerSlide, animateWorm, screenIndex, screenCount: screens.length });
+  // Live 1:1 catchable launcher touch drag with critically-damped spring settle.
+  const pagerDragRef = useRef({ runSpringTo, applyTrackAndWorm, getStride, slideCount: allSlides.length });
   useLayoutEffect(() => {
-    pagerDragRef.current = { getNeighborTarget, finishPagerSlide, animateWorm, screenIndex, screenCount: screens.length };
+    pagerDragRef.current = { runSpringTo, applyTrackAndWorm, getStride, slideCount: allSlides.length };
   });
 
   useEffect(() => {
@@ -890,38 +938,11 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     const viewport = viewportRef.current;
     if (!viewport) return;
 
-    const applyTrack = (offset: number, stride: number) => {
-      if (pagerRafRef.current) cancelAnimationFrame(pagerRafRef.current);
-      pagerRafRef.current = requestAnimationFrame(() => {
-        pagerRafRef.current = 0;
-        const track = trackRef.current;
-        if (!track) return;
-        track.style.transition = 'none';
-        track.style.transform = `translate3d(${offset}px, 0, 0)`;
-        const { screenIndex: cur, screenCount } = pagerDragRef.current;
-        if (screenCount > 1 && wormRef.current) {
-          const dir = offset < 0 ? 1 : offset > 0 ? -1 : 0;
-          const nextIdx = cur + dir;
-          if (dir !== 0 && nextIdx >= 0 && nextIdx < screenCount) {
-            applyWormStyle(wormRef.current, cur, nextIdx, Math.min(1, Math.abs(offset) / stride));
-          } else {
-            // Subtle stretch at page edge
-            const stretch = Math.min(6, Math.abs(offset) * 0.08);
-            const left = cur * DOT_STEP + DOT_PAD - (dir < 0 ? stretch : 0);
-            wormRef.current.style.transform = `translate3d(${left}px, 0, 0)`;
-            wormRef.current.style.width = `${DOT_SIZE + stretch}px`;
-          }
-        }
-      });
-    };
-
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) {
         swipe.current = null;
         return;
       }
-      // Do not fight an ongoing slide settle or a nested horizontal scroll area.
-      if (pagerPendingRef.current) return;
       if (hasHorizontalScrollableAncestor(e.target, viewport)) return;
       const touch = e.touches[0];
       swipe.current = {
@@ -931,10 +952,8 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
         lastT: performance.now(),
         dx: 0,
         vx: 0,
-        offset: 0,
+        startTrackX: springRef.current.x,
         locked: 'none',
-        prev: null,
-        next: null,
       };
     };
 
@@ -945,6 +964,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       const dx = touch.clientX - s.startX;
       const dy = touch.clientY - s.startY;
       if (s.locked === 'y') return;
+      const spring = springRef.current;
       if (s.locked === 'none') {
         if (Math.hypot(dx, dy) < SWIPE_LOCK_PX) return;
         if (Math.abs(dy) >= Math.abs(dx)) {
@@ -954,72 +974,77 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
         s.locked = 'x';
         endPress();
         suppressClick.current = true;
-        s.prev = pagerDragRef.current.getNeighborTarget(-1);
-        s.next = pagerDragRef.current.getNeighborTarget(1);
-        setPager({ mode: 'drag', prev: s.prev, next: s.next });
+        if (spring.raf) {
+          cancelAnimationFrame(spring.raf);
+          spring.raf = 0;
+        }
+        spring.animating = false;
+        spring.dragging = true;
+        // Re-anchor cleanly to the exact pixel where the spring was caught mid-flight.
+        s.startTrackX = spring.x;
+        s.startX = touch.clientX;
+        s.lastX = touch.clientX;
+        s.lastT = performance.now();
+        s.dx = 0;
+        s.vx = 0;
+        if (e.cancelable) e.preventDefault();
+        return;
       }
       if (e.cancelable) e.preventDefault();
       const now = performance.now();
       const dt = Math.max(1, now - s.lastT);
-      const instantVx = (touch.clientX - s.lastX) / dt;
-      s.vx = s.vx * 0.4 + instantVx * 0.6;
+      const instantVx = ((touch.clientX - s.lastX) / dt) * 1000; // px/s
+      s.vx = s.vx * 0.35 + instantVx * 0.65;
       s.lastX = touch.clientX;
       s.lastT = now;
-      s.dx = dx;
-      const width = viewport.clientWidth || 1;
-      const hasTarget = (dx > 0 && Boolean(s.prev)) || (dx < 0 && Boolean(s.next));
-      s.offset = hasTarget ? dx : (dx * 0.28) / (1 + Math.abs(dx) / (width * 1.1));
-      applyTrack(s.offset, width + PAGER_GAP);
+      s.dx = touch.clientX - s.startX;
+
+      const stride = pagerDragRef.current.getStride();
+      const maxX = Math.max(0, pagerDragRef.current.slideCount - 1) * stride;
+      const rawX = s.startTrackX - s.dx;
+      let clampedX = rawX;
+      if (rawX < 0) {
+        clampedX = (rawX * 0.28) / (1 + Math.abs(rawX) / (stride * 1.1));
+      } else if (rawX > maxX) {
+        const over = rawX - maxX;
+        clampedX = maxX + (over * 0.28) / (1 + over / (stride * 1.1));
+      }
+      spring.x = clampedX;
+      if (!spring.dragRaf) {
+        spring.dragRaf = requestAnimationFrame(() => {
+          spring.dragRaf = 0;
+          pagerDragRef.current.applyTrackAndWorm(spring.x, pagerDragRef.current.getStride());
+        });
+      }
     };
 
     const finishDrag = (cancelled: boolean) => {
       const s = swipe.current;
       swipe.current = null;
+      const spring = springRef.current;
       if (!s || s.locked !== 'x') return;
-      if (pagerRafRef.current) {
-        cancelAnimationFrame(pagerRafRef.current);
-        pagerRafRef.current = 0;
+      spring.dragging = false;
+      if (spring.dragRaf) {
+        cancelAnimationFrame(spring.dragRaf);
+        spring.dragRaf = 0;
       }
-      const width = viewport.clientWidth || 1;
-      const stride = width + PAGER_GAP;
-      let target: PagerTarget | null = null;
-      let dir: -1 | 0 | 1 = 0;
+      const stride = pagerDragRef.current.getStride();
+      const maxIdx = Math.max(0, pagerDragRef.current.slideCount - 1);
+      const baseIdx = Math.max(0, Math.min(maxIdx, Math.round(s.startTrackX / stride)));
+      // Track velocity is opposite to finger velocity (finger left -> trackX increases).
+      const trackVel = cancelled ? 0 : Math.max(-3600, Math.min(3600, -s.vx));
+      let targetIdx = baseIdx;
       if (!cancelled) {
-        if (s.next && (s.dx <= -width * SWIPE_COMMIT_RATIO || (s.vx <= -SWIPE_FLICK_VX && s.dx <= -28))) {
-          target = s.next;
-          dir = 1;
-        } else if (s.prev && (s.dx >= width * SWIPE_COMMIT_RATIO || (s.vx >= SWIPE_FLICK_VX && s.dx >= 28))) {
-          target = s.prev;
-          dir = -1;
+        const deltaSlides = (spring.x - baseIdx * stride) / stride;
+        if (Math.abs(deltaSlides) > 0.5) {
+          targetIdx = Math.max(0, Math.min(maxIdx, Math.round(spring.x / stride)));
+        } else if (baseIdx < maxIdx && (deltaSlides >= SWIPE_COMMIT_RATIO || (trackVel >= SWIPE_FLICK_V && deltaSlides >= 0.04))) {
+          targetIdx = baseIdx + 1;
+        } else if (baseIdx > 0 && (deltaSlides <= -SWIPE_COMMIT_RATIO || (trackVel <= -SWIPE_FLICK_V && deltaSlides <= -0.04))) {
+          targetIdx = baseIdx - 1;
         }
       }
-      const track = trackRef.current;
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!track || reduce) {
-        pagerDragRef.current.finishPagerSlide(target);
-        return;
-      }
-      const dest = -dir * stride;
-      const remaining = Math.abs(dest - s.offset);
-      const speedBoost = Math.min(1, Math.abs(s.vx) / 1.4);
-      const dur = Math.round(Math.max(160, Math.min(290, (remaining / stride) * 280 + 80) * (1 - speedBoost * 0.25)));
-      const { screenIndex: cur, screenCount, animateWorm: tweenWorm } = pagerDragRef.current;
-      if (screenCount > 1) {
-        const dragDir = s.offset < 0 ? 1 : s.offset > 0 ? -1 : 0;
-        const startP = Math.min(1, Math.abs(s.offset) / stride);
-        if (dir !== 0 && cur + dir >= 0 && cur + dir < screenCount) {
-          tweenWorm(cur, cur + dir, dragDir === dir ? startP : 0, 1, dur);
-        } else if (dragDir !== 0 && cur + dragDir >= 0 && cur + dragDir < screenCount) {
-          tweenWorm(cur, cur + dragDir, startP, 0, dur);
-        } else {
-          applyWormStyle(wormRef.current, cur, cur, 0);
-        }
-      }
-      pagerPendingRef.current = { target, dir };
-      track.style.transition = `transform ${dur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
-      track.style.transform = `translate3d(${dest}px, 0, 0)`;
-      window.clearTimeout(pagerTimerRef.current);
-      pagerTimerRef.current = window.setTimeout(() => pagerDragRef.current.finishPagerSlide(target), dur + 50);
+      pagerDragRef.current.runSpringTo(targetIdx, trackVel);
     };
 
     const onTouchEnd = () => finishDrag(false);
@@ -1035,68 +1060,26 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       viewport.removeEventListener('touchend', onTouchEnd);
       viewport.removeEventListener('touchcancel', onTouchCancel);
     };
-  }, [canPage, editing]);
+  }, [canPage, editing, viewportRef]);
 
   useEffect(() =>
     onDashboardScreenRequest((direction) => {
       if (editing) return false;
-      const delta: -1 | 1 = direction === 'next' ? 1 : -1;
-      const target = getNeighborTarget(delta);
-      if (!target) return false;
-      slideToTarget(target, delta);
+      const targetIdx = activeSlideIndex + (direction === 'next' ? 1 : -1);
+      if (targetIdx < 0 || targetIdx >= allSlides.length) return false;
+      runSpringTo(targetIdx, 0);
       return true;
     }),
   );
 
-  const renderNeighborSlide = (side: 'prev' | 'next', target: PagerTarget | null) => {
-    if (!target || size.width <= 0) return null;
-    return (
-      <div key={`${side}-${target.key}`} className={`dash-pager-neighbor ${side}`} aria-hidden="true" inert>
-        <div
-          className={`dash ${rows ? 'matrix' : ''} ${canPage ? 'paged' : ''}`}
-          style={{ '--cols': cols, '--rows': rows, '--row': `${rowH}px`, '--gap': `${GAP}px` } as CSSProperties}
-        >
-          {target.widgets.map((w, i) => {
-            const s = SIZES[w.size];
-            const Comp = WIDGET_COMPONENTS[w.type];
-            const span = Math.min(s.w, cols);
-            return (
-              <section
-                key={w.id}
-                data-wid={w.id}
-                data-size={w.size}
-                className={`dw dw-${w.type} size-${w.size}`}
-                style={
-                  {
-                    gridColumn: `${target.cells[i].x + 1} / span ${span}`,
-                    gridRow: `${target.cells[i].y + 1} / span ${s.h}`,
-                  } as CSSProperties
-                }
-              >
-                <div className="dw-inner">
-                  <ErrorBoundary label={widgetDef(w.type).title} compact>
-                    {target.weatherPrompt && w.id !== target.weatherPrompt && WIDGET_OWNER_MODULE[w.type] === 'weather' ? (
-                      <div className="dash-weather-wait">
-                        <strong>{widgetDef(w.type).title}</strong>
-                        <span aria-hidden>—</span>
-                      </div>
-                    ) : (
-                      <Comp size={w.size} widget={w} />
-                    )}
-                  </ErrorBoundary>
-                </div>
-              </section>
-            );
-          })}
-          {target.widgets.length === 0 && (
-            <div className="dash-empty">
-              <p>{t('dashboard.empty')}</p>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
+  const mountedSlideIndices = useMemo(() => {
+    if (editing || !canPage || size.width <= 0) return [activeSlideIndex];
+    const out: number[] = [];
+    for (let i = 0; i < allSlides.length; i++) {
+      if (Math.abs(i - activeSlideIndex) <= 1 || i === jumpIdx) out.push(i);
+    }
+    return out;
+  }, [editing, canPage, size.width, activeSlideIndex, allSlides.length, jumpIdx]);
 
   return (
     <DashCtx.Provider value={data}>
@@ -1143,133 +1126,148 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
             </button>
           </div>
         </div>
-        <div ref={viewportRef} className={`dash-pager-viewport ${pager ? 'is-paging' : ''}`}>
-          <div
-            ref={trackRef}
-            className="dash-pager-track"
-            onTransitionEnd={(e) => {
-              if (e.target !== e.currentTarget || e.propertyName !== 'transform') return;
-              if (!pagerPendingRef.current) return;
-              finishPagerSlide(pagerPendingRef.current.target);
-            }}
-          >
-            {pager && renderNeighborSlide('prev', pager.prev)}
-            <main
-              ref={gridRef}
-              className={`dash ${rows ? 'matrix' : ''} ${canPage ? 'paged' : ''} ${editing ? 'editing' : ''} ${drag ? 'dragging' : ''}`}
-              style={{ '--cols': cols, '--rows': rows, '--row': `${rowH}px`, '--gap': `${GAP}px` } as CSSProperties}
-            >
-              {size.width > 0 &&
-                layout.map((w, i) => {
-                  const s = SIZES[w.size];
-                  const Comp = WIDGET_COMPONENTS[w.type];
-                  const span = Math.min(s.w, cols);
-                  // wiggle angle so the corners move ~1.2px whatever the widget's size
-                  const halfDiag = Math.hypot(span * cellW + (span - 1) * GAP, s.h * rowH + (s.h - 1) * GAP) / 2;
-                  const wig = Math.min(0.9, Math.max(0.12, (1.2 / halfDiag) * (180 / Math.PI)));
-                  const target = !editing && widgetDef(w.type).module;
-                  return (
-                    <section
-                      key={w.id}
-                      data-wid={w.id}
-                      data-size={w.size}
-                      className={`dw dw-${w.type} size-${w.size} ${drag?.id === w.id ? 'placeholder' : ''} ${sizeMenu?.id === w.id ? 'menu-open' : ''}`}
-                      style={
-                        {
-                          gridColumn: `${cells[i].x + 1} / span ${span}`,
-                          gridRow: `${cells[i].y + 1} / span ${s.h}`,
-                          '--i': i,
-                          '--wig': `${wig.toFixed(3)}deg`,
-                          '--edit-scale': 1 - 52 / (rowH * s.h + (s.h - 1) * GAP),
-                        } as CSSProperties
-                      }
-                      onPointerDown={onPointerDown(w)}
-                      onClick={onClick(w)}
-                      tabIndex={target ? 0 : undefined}
-                      aria-label={target ? (w.type === 'cycle' ? t('cycle.privateArea') : widgetDef(w.type).title) : undefined}
-                      onKeyDown={(e) => {
-                        if (!target || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
-                        e.preventDefault();
-                        if (!e.repeat) onClick(w)();
-                      }}
-                      onContextMenu={(e) => e.preventDefault()}
-                    >
-                      <div className="dw-inner" inert={editing}>
-                        <ErrorBoundary label={widgetDef(w.type).title} compact>
-                          {weatherPrompt && w.id !== weatherPrompt && WIDGET_OWNER_MODULE[w.type] === 'weather' ? (
-                            <div className="dash-weather-wait">
-                              <strong>{widgetDef(w.type).title}</strong>
-                              <span aria-hidden>—</span>
+        <main ref={viewportRef} className={`dash-pager-viewport ${canPage && !editing ? 'can-page' : ''}`}>
+          <div ref={trackRef} className="dash-pager-track">
+            {mountedSlideIndices.map((idx) => {
+              const slide = allSlides[idx];
+              if (!slide) return null;
+              const isActive = idx === activeSlideIndex;
+              const slideWidgets = isActive ? layout : slide.widgets;
+              const slideCells = isActive ? cells : slide.cells;
+              const slideWeatherPrompt = isActive ? weatherPrompt : slide.weatherPrompt;
+              return (
+                <div
+                  key={slide.key}
+                  className="dash-slide"
+                  style={{ left: `calc(${idx} * (100% + ${PAGER_GAP}px))` }}
+                  aria-hidden={!isActive || undefined}
+                  inert={!isActive}
+                >
+                  <div
+                    ref={isActive ? gridRef : undefined}
+                    className={`${isActive ? 'dash' : 'dash-neighbor-grid'} ${rows ? 'matrix' : ''} ${canPage ? 'paged' : ''} ${isActive && editing ? 'editing' : ''} ${isActive && drag ? 'dragging' : ''}`}
+                    style={{ '--cols': cols, '--rows': rows, '--row': `${rowH}px`, '--gap': `${GAP}px` } as CSSProperties}
+                  >
+                    {size.width > 0 &&
+                      slideWidgets.map((w, i) => {
+                        const s = SIZES[w.size];
+                        const Comp = WIDGET_COMPONENTS[w.type];
+                        const span = Math.min(s.w, cols);
+                        // wiggle angle so the corners move ~1.2px whatever the widget's size
+                        const halfDiag = Math.hypot(span * cellW + (span - 1) * GAP, s.h * rowH + (s.h - 1) * GAP) / 2;
+                        const wig = Math.min(0.9, Math.max(0.12, (1.2 / halfDiag) * (180 / Math.PI)));
+                        const target = isActive && !editing && widgetDef(w.type).module;
+                        return (
+                          <section
+                            key={w.id}
+                            data-wid={w.id}
+                            data-size={w.size}
+                            className={`dw dw-${w.type} size-${w.size} ${isActive && drag?.id === w.id ? 'placeholder' : ''} ${isActive && sizeMenu?.id === w.id ? 'menu-open' : ''}`}
+                            style={
+                              {
+                                gridColumn: `${slideCells[i].x + 1} / span ${span}`,
+                                gridRow: `${slideCells[i].y + 1} / span ${s.h}`,
+                                '--i': i,
+                                '--wig': `${wig.toFixed(3)}deg`,
+                                '--edit-scale': 1 - 52 / (rowH * s.h + (s.h - 1) * GAP),
+                              } as CSSProperties
+                            }
+                            onPointerDown={isActive ? onPointerDown(w) : undefined}
+                            onClick={isActive ? onClick(w) : undefined}
+                            tabIndex={target ? 0 : undefined}
+                            aria-label={target ? (w.type === 'cycle' ? t('cycle.privateArea') : widgetDef(w.type).title) : undefined}
+                            onKeyDown={
+                              isActive
+                                ? (e) => {
+                                    if (!target || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                                    e.preventDefault();
+                                    if (!e.repeat) onClick(w)();
+                                  }
+                                : undefined
+                            }
+                            onContextMenu={isActive ? (e) => e.preventDefault() : undefined}
+                          >
+                            <div className="dw-inner" inert={isActive && editing}>
+                              <ErrorBoundary label={widgetDef(w.type).title} compact>
+                                {slideWeatherPrompt && w.id !== slideWeatherPrompt && WIDGET_OWNER_MODULE[w.type] === 'weather' ? (
+                                  <div className="dash-weather-wait">
+                                    <strong>{widgetDef(w.type).title}</strong>
+                                    <span aria-hidden>—</span>
+                                  </div>
+                                ) : (
+                                  <Comp size={w.size} widget={w} />
+                                )}
+                              </ErrorBoundary>
                             </div>
-                          ) : (
-                            <Comp size={w.size} widget={w} />
-                          )}
-                        </ErrorBoundary>
-                      </div>
-                      {editing && (
-                        <>
+                            {isActive && editing && (
+                              <>
+                                <button
+                                  className="dw-edit-btn dw-remove"
+                                  aria-label={t('dashboard.removeWidget', { title: widgetDef(w.type).title })}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (w.id === anchor) setAnchor(layout.find((item) => item.id !== w.id)?.id ?? '');
+                                    removeWidget(w.id, page.id);
+                                  }}
+                                >
+                                  <svg className="dw-remove-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                                    <line x1="2.2" y1="6" x2="9.8" y2="6" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+                                  </svg>
+                                </button>
+                                {(hasPages || widgetDef(w.type).sizes.length > 1) && (
+                                  <button
+                                    className="dw-edit-btn dw-resize"
+                                    aria-label={t('dashboard.resize', { size: SIZES[w.size].label, w: s.w, h: s.h })}
+                                    aria-haspopup="menu"
+                                    aria-expanded={sizeMenu?.id === w.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      const rect = e.currentTarget.getBoundingClientRect();
+                                      setSizeMenu((m) => (m?.id === w.id ? null : { id: w.id, rect }));
+                                    }}
+                                  >
+                                    <SizeGlyph size={w.size} />
+                                    {s.w}×{s.h}
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </section>
+                        );
+                      })}
+                    {/* free places while editing: a widget can be moved into any of them */}
+                    {isActive &&
+                      size.width > 0 &&
+                      free.map((c) => (
+                        <div
+                          key={`hole-${c.x}-${c.y}`}
+                          className="dash-hole"
+                          aria-hidden
+                          style={{ gridColumn: `${c.x + 1} / span 1`, gridRow: `${c.y + 1} / span 1` }}
+                        />
+                      ))}
+                    {(!isActive || !editing) && size.width > 0 && slideWidgets.length === 0 && (
+                      <div className="dash-empty">
+                        <p>{t('dashboard.empty')}</p>
+                        {isActive && (
                           <button
-                            className="dw-edit-btn dw-remove"
-                            aria-label={t('dashboard.removeWidget', { title: widgetDef(w.type).title })}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (w.id === anchor) setAnchor(layout.find((item) => item.id !== w.id)?.id ?? '');
-                              removeWidget(w.id, page.id);
+                            className="btn primary"
+                            onClick={() => {
+                              onEditing(true);
+                              setGallery(true);
                             }}
                           >
-                            <svg className="dw-remove-icon" viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-                              <line x1="2.2" y1="6" x2="9.8" y2="6" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
-                            </svg>
+                            {t('dashboard.addWidgetLong')}
                           </button>
-                          {(hasPages || widgetDef(w.type).sizes.length > 1) && (
-                            <button
-                              className="dw-edit-btn dw-resize"
-                              aria-label={t('dashboard.resize', { size: SIZES[w.size].label, w: s.w, h: s.h })}
-                              aria-haspopup="menu"
-                              aria-expanded={sizeMenu?.id === w.id}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                setSizeMenu((m) => (m?.id === w.id ? null : { id: w.id, rect }));
-                              }}
-                            >
-                              <SizeGlyph size={w.size} />
-                              {s.w}×{s.h}
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </section>
-                  );
-                })}
-              {/* free places while editing: a widget can be moved into any of them */}
-              {size.width > 0 &&
-                free.map((c) => (
-                  <div
-                    key={`hole-${c.x}-${c.y}`}
-                    className="dash-hole"
-                    aria-hidden
-                    style={{ gridColumn: `${c.x + 1} / span 1`, gridRow: `${c.y + 1} / span 1` }}
-                  />
-                ))}
-              {!editing && size.width > 0 && layout.length === 0 && (
-                <div className="dash-empty">
-                  <p>{t('dashboard.empty')}</p>
-                  <button
-                    className="btn primary"
-                    onClick={() => {
-                      onEditing(true);
-                      setGallery(true);
-                    }}
-                  >
-                    {t('dashboard.addWidgetLong')}
-                  </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )}
-            </main>
-            {pager && renderNeighborSlide('next', pager.next)}
+              );
+            })}
           </div>
-        </div>
+        </main>
         {screens.length > 1 && (
           <nav className="dash-screens" aria-label={t('dashboard.pages')}>
             <div className="dash-dots">

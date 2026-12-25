@@ -47,28 +47,21 @@
     position: relative;
     flex: 1;
     min-height: 0;
-    display: flex;
-    flex-direction: column;
+    width: 100%;
   }
-  .dash-pager-viewport.is-paging .dash-pager-track {
+  .dash-pager-viewport.can-page .dash-pager-track {
     will-change: transform;
   }
-  .dash-pager-neighbor {
+  .dash-slide {
     position: absolute;
     top: 0;
     bottom: 0;
     width: 100%;
     display: flex;
     flex-direction: column;
-    pointer-events: none;
   }
-  .dash-pager-neighbor.prev {
-    right: calc(100% + 20px);
-  }
-  .dash-pager-neighbor.next {
-    left: calc(100% + 20px);
-  }
-  .dash {
+  .dash,
+  .dash-neighbor-grid {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -84,14 +77,14 @@
     /* room for the wiggle and the remove buttons: transformed widgets must never reach the edge of the
      scroll area, otherwise classic scrollbars (Edge/Windows) appear and vanish and the grid jumps */
     padding: 10px;
-    margin: -10px -10px 0;
+    margin: 0;
     /* The grid is measured from this width (columns, row height). Without a reserved gutter a scrollbar
        that appears narrows the grid, the grid gets shorter, the bar disappears, the grid widens again …
        – an endless loop that made the dashboard shake (seen in the installed Edge app). */
     scrollbar-gutter: stable;
   }
-  .dash-pager-viewport .dash {
-    margin: 0;
+  .dash-neighbor-grid {
+    pointer-events: none;
   }
   .dash-toolbar {
     /* stays clickable above the grid's padding (see .dash) */
@@ -121,14 +114,17 @@
     border-width: 0 3px 3px 0;
     pointer-events: none;
   }
-  .dash.paged {
+  .dash.paged,
+  .dash-neighbor-grid.paged {
     touch-action: pan-y pinch-zoom;
   }
-  .dash.matrix {
+  .dash.matrix,
+  .dash-neighbor-grid.matrix {
     overflow: clip;
     grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
   }
-  .dash.matrix .dash-empty {
+  .dash.matrix .dash-empty,
+  .dash-neighbor-grid.matrix .dash-empty {
     grid-row: 1 / -1;
     padding-block: 0;
   }

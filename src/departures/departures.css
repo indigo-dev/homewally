@@ -109,6 +109,29 @@
     background: var(--surface);
     border-bottom: 1px solid var(--line);
   }
+  .dep-board-head.is-interactive {
+    flex-wrap: nowrap;
+    padding: 0 12px 0 0;
+    gap: 6px;
+  }
+  .dep-board-head-btn {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 14px 8px 14px 16px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: background-color 0.16s ease;
+  }
+  .dep-board-head-btn:hover {
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+  }
   .dep-board-title {
     flex: 1;
     min-width: 0;
