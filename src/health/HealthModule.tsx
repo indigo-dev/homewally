@@ -260,17 +260,16 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
     });
   };
 
-  const primaryAction =
-    activeMember && tabOptions.length > 1
-      ? activeTab === 'vaccines' || !visibleTabs.includes('appointments')
-        ? { label: t('health.addVaccineBtn'), ariaLabel: t('health.addVaccineTitle'), icon: 'wappPlus' as const, onClick: openNewVaccine }
-        : {
-            label: t('health.addAppointmentBtn'),
-            ariaLabel: t('health.addAppointmentTitle'),
-            icon: 'wappPlus' as const,
-            onClick: openNewAppointment,
-          }
-      : null;
+  const primaryAction = activeMember
+    ? activeTab === 'vaccines' || !visibleTabs.includes('appointments')
+      ? { label: t('health.addVaccineBtn'), ariaLabel: t('health.addVaccineTitle'), icon: 'wappPlus' as const, onClick: openNewVaccine }
+      : {
+          label: t('health.addAppointmentBtn'),
+          ariaLabel: t('health.addAppointmentTitle'),
+          icon: 'wappPlus' as const,
+          onClick: openNewAppointment,
+        }
+    : null;
 
   return (
     <>
@@ -292,18 +291,23 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
         }
       />
       <div className="hlth-mod">
-        {activeMember && tabOptions.length > 1 && (
+        {activeMember && (
           <WappToolbar
-            tabs={tabOptions}
+            tabs={tabOptions.length > 1 ? tabOptions : undefined}
             value={activeTab}
             ariaLabel={t('titles.health')}
             onChange={setTab}
             secondary={
-              activeTab === 'appointments' ? (
-                <button type="button" className="btn" onClick={openNewCheckup}>
-                  {t('health.addCheckupBtn')}
+              <>
+                {activeTab === 'appointments' && (
+                  <button type="button" className="btn" onClick={openNewCheckup}>
+                    {t('health.addCheckupBtn')}
+                  </button>
+                )}
+                <button type="button" className="btn" onClick={() => setSelectedMemberId(null)}>
+                  {t('health.closeRecord')}
                 </button>
-              ) : undefined
+              </>
             }
             primary={primaryAction}
           />
@@ -312,14 +316,6 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
         {activeMember && toast?.memberId === activeMember.id && <OverlayToast tone="ok">{toast.msg}</OverlayToast>}
 
         <div className="hlth-scroll" key={activeMemberId}>
-          {activeMember && (
-            <div className="hlth-record-head">
-              <strong>{activeMember.name}</strong>
-              <button type="button" className="btn" onClick={() => setSelectedMemberId(null)}>
-                {t('health.closeRecord')}
-              </button>
-            </div>
-          )}
           {scopedMembers.length === 0 ? (
             <div className="hlth-empty">
               <span className="hlth-empty-orb" aria-hidden>

@@ -2174,9 +2174,10 @@ export const de = {
     search: 'App suchen…',
     closeSearch: 'Suche schließen',
     iconSizeTitle: 'App-Darstellung',
-    iconSizeHint: 'Größe der App-Symbole in der Übersicht (Klein zeigt mehr Apps pro Zeile).',
-    iconSizeLarge: 'Groß',
+    iconSizeHint: 'Größe der App-Symbole im Launcher (Klein, Normal oder Groß).',
     iconSizeSmall: 'Klein',
+    iconSizeNormal: 'Normal',
+    iconSizeLarge: 'Groß',
     categories: {
       media: 'Medien & Streaming',
       communication: 'Kommunikation & Web',

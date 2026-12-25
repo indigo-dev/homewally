@@ -57,11 +57,16 @@ describe('Android app categorization', () => {
     expect(appsViewOrderOf(appsSettingsStore.get())).toEqual(['all', 'categories']);
   });
 
-  it('defaults iconSize to small on phones and large on tablets, while persisting explicit overrides', () => {
+  it('defaults iconSize to small on phones and normal on tablets, while persisting explicit small/normal/large overrides', () => {
     appsSettingsStore.restore({});
     expect(appsSettingsStore.get().iconSize).toBeUndefined();
-    expect(appIconSizeOf(appsSettingsStore.get(), false)).toBe('large');
+    expect(appIconSizeOf(appsSettingsStore.get(), false)).toBe('normal');
     expect(appIconSizeOf(appsSettingsStore.get(), true)).toBe('small');
+
+    updateAppsSettings({ iconSize: 'normal' });
+    expect(appsSettingsStore.get().iconSize).toBe('normal');
+    expect(appIconSizeOf(appsSettingsStore.get(), true)).toBe('normal');
+    expect(appIconSizeOf(appsSettingsStore.get(), false)).toBe('normal');
 
     updateAppsSettings({ iconSize: 'large' });
     expect(appsSettingsStore.get().iconSize).toBe('large');
@@ -75,7 +80,7 @@ describe('Android app categorization', () => {
 
     appsSettingsStore.restore({ iconSize: 'invalid' });
     expect(appsSettingsStore.get().iconSize).toBeUndefined();
-    expect(appIconSizeOf(appsSettingsStore.get(), false)).toBe('large');
+    expect(appIconSizeOf(appsSettingsStore.get(), false)).toBe('normal');
     expect(appIconSizeOf(appsSettingsStore.get(), true)).toBe('small');
   });
 });

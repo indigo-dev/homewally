@@ -1434,8 +1434,9 @@ function AppsSettingsPlugin({
               label={t('apps.iconSizeTitle')}
               value={appIconSizeOf(appsSettings, isPhone)}
               options={[
-                { value: 'large', label: t('apps.iconSizeLarge') },
                 { value: 'small', label: t('apps.iconSizeSmall') },
+                { value: 'normal', label: t('apps.iconSizeNormal') },
+                { value: 'large', label: t('apps.iconSizeLarge') },
               ]}
               onChange={(iconSize) => updateAppsSettings({ iconSize })}
             />

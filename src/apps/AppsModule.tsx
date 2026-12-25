@@ -100,7 +100,8 @@ export function AppsModule({ backRef, onSettings }: { backRef?: React.RefObject<
   const [failure, setFailure] = useState('');
   const isPhone = useIsPhone();
   const appsSettings = useAppsSettings();
-  const compact = appIconSizeOf(appsSettings, isPhone) === 'small';
+  const iconSize = appIconSizeOf(appsSettings, isPhone);
+  const gridSizeClass = iconSize === 'small' ? 'compact' : iconSize === 'large' ? 'large' : '';
   const [apps, setApps] = useState<InstalledApp[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -304,7 +305,7 @@ export function AppsModule({ backRef, onSettings }: { backRef?: React.RefObject<
           {!error && apps !== null && shown.length === 0 && <p className="empty">{t('apps.none')}</p>}
 
           {viewMode === 'all' ? (
-            <div className={`apps-grid ${compact ? 'compact' : ''}`}>
+            <div className={`apps-grid ${gridSizeClass}`}>
               {shown.map((app) => (
                 <AppTile
                   key={`${app.packageName}/${app.activity}`}
@@ -325,7 +326,7 @@ export function AppsModule({ backRef, onSettings }: { backRef?: React.RefObject<
                     <h3>{t(`apps.categories.${meta.id}`)}</h3>
                     <span className="apps-cat-count">{catApps.length}</span>
                   </header>
-                  <div className={`apps-grid ${compact ? 'compact' : ''}`}>
+                  <div className={`apps-grid ${gridSizeClass}`}>
                     {catApps.map((app) => (
                       <AppTile
                         key={`${app.packageName}/${app.activity}`}

@@ -409,9 +409,18 @@
     gap: 4px 2px;
     padding: 6px 8px 18px;
   }
+  .apps-grid.large {
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    gap: 10px 8px;
+    padding: 10px 12px 22px;
+  }
   .apps-cat-section .apps-grid.compact {
     grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
     padding: 8px 0 4px;
+  }
+  .apps-cat-section .apps-grid.large {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    padding: 12px 0 6px;
   }
   @media (min-width: 960px) {
     .apps-scroll > .apps-grid {
@@ -423,6 +432,11 @@
       grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
       gap: 8px 6px;
       padding: 10px 16px 24px;
+    }
+    .apps-scroll > .apps-grid.large {
+      grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+      gap: 16px 14px;
+      padding: 14px 20px 26px;
     }
   }
   .apps-grid.compact .app-tile {
@@ -439,6 +453,21 @@
   }
   .apps-grid.compact .app-label {
     font-size: 0.78rem;
+  }
+  .apps-grid.large .app-tile {
+    padding: 14px 8px;
+    gap: 10px;
+  }
+  .apps-grid.large .app-icon {
+    width: 82px;
+    height: 82px;
+  }
+  .apps-grid.large .app-icon-letter {
+    border-radius: 22px;
+    font-size: 2.25rem;
+  }
+  .apps-grid.large .app-label {
+    font-size: 0.94rem;
   }
   .app-tile {
     display: flex;

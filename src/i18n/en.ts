@@ -2151,9 +2151,10 @@ export const en: Messages = {
     search: 'Search apps…',
     closeSearch: 'Close search',
     iconSizeTitle: 'App icon size',
-    iconSizeHint: 'Size of app icons in the drawer (Small fits more apps per row).',
-    iconSizeLarge: 'Large',
+    iconSizeHint: 'Size of app icons in the launcher (Small, Normal or Large).',
     iconSizeSmall: 'Small',
+    iconSizeNormal: 'Normal',
+    iconSizeLarge: 'Large',
     categories: {
       media: 'Media & Streaming',
       communication: 'Communication & Web',

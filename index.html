@@ -245,25 +245,61 @@
           box-shadow: 0 0 14px rgba(251, 191, 36, 0.65);
         }
         .hw-boot-progress {
+          --hw-bar-grad: linear-gradient(90deg, #f43f5e 0%, #f59e0b 26%, #10b981 52%, #0ea5e9 76%, #8b5cf6 100%);
+          --hw-bar-mask: linear-gradient(90deg, transparent 0%, #000 32%, #000 68%, transparent 100%);
           position: relative;
           z-index: 1;
-          width: min(212px, 63vw);
-          height: 5px;
+          width: min(224px, 64vw);
+          height: 6px;
           margin: 18px auto 0;
           border-radius: 999px;
-          background: rgba(255, 255, 255, 0.12);
-          overflow: hidden;
+          background: rgba(255, 255, 255, 0.08);
+        }
+        .hw-boot-track,
+        .hw-boot-fill,
+        .hw-boot-glow {
+          position: absolute;
+          inset: 0;
+          border-radius: 999px;
+          background: var(--hw-bar-grad);
+        }
+        .hw-boot-track {
+          opacity: 0.2;
+        }
+        .hw-boot-glow {
+          inset: -6px -4px;
+          filter: blur(9px) saturate(1.35);
+          opacity: 0.85;
+          -webkit-mask-image: var(--hw-bar-mask);
+          mask-image: var(--hw-bar-mask);
+          -webkit-mask-size: 46% 100%;
+          mask-size: 46% 100%;
+          -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+          -webkit-mask-position: 0% 0;
+          mask-position: 0% 0;
+          animation: hw-boot-progress 1.35s ease-in-out infinite alternate;
         }
         .hw-boot-fill {
-          width: 39%;
-          height: 100%;
-          border-radius: 999px;
-          background: linear-gradient(90deg, #f43f5e, #f59e0b, #10b981, #0ea5e9, #8b5cf6);
-          animation: hw-boot-progress 1.2s ease-in-out infinite alternate;
+          filter: brightness(1.18) saturate(1.18);
+          -webkit-mask-image: var(--hw-bar-mask);
+          mask-image: var(--hw-bar-mask);
+          -webkit-mask-size: 44% 100%;
+          mask-size: 44% 100%;
+          -webkit-mask-repeat: no-repeat;
+          mask-repeat: no-repeat;
+          -webkit-mask-position: 0% 0;
+          mask-position: 0% 0;
+          animation: hw-boot-progress 1.35s ease-in-out infinite alternate;
         }
         @keyframes hw-boot-progress {
-          to {
-            transform: translateX(156%);
+          0% {
+            -webkit-mask-position: 0% 0;
+            mask-position: 0% 0;
+          }
+          100% {
+            -webkit-mask-position: 100% 0;
+            mask-position: 100% 0;
           }
         }
         @media (max-width: 760px) {
@@ -302,12 +338,15 @@
         @media (prefers-reduced-motion: reduce) {
           .hw-boot,
           .hw-boot-center,
-          .hw-boot-fill {
+          .hw-boot-fill,
+          .hw-boot-glow {
             animation: none;
             transition: none;
           }
-          .hw-boot-fill {
-            transform: translateX(78%);
+          .hw-boot-fill,
+          .hw-boot-glow {
+            -webkit-mask-position: 50% 0;
+            mask-position: 50% 0;
           }
         }
       }
@@ -359,6 +398,8 @@
           </div>
           <p class="hw-boot-tagline" role="status"></p>
           <div class="hw-boot-progress" aria-hidden="true">
+            <div class="hw-boot-track"></div>
+            <div class="hw-boot-glow"></div>
             <div class="hw-boot-fill"></div>
           </div>
           <button type="button" id="hw-boot-retry" hidden></button>
