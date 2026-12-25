@@ -254,7 +254,7 @@ export function FrameModule({ onStart }: { onStart: (startId?: string) => void }
         }
       />
       <div className="fr">
-        <section className="fr-main">
+        <section className="view fr-main">
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
 
           <div className="fr-scroll">

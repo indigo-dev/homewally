@@ -5840,6 +5840,7 @@
     border-radius: 14px;
     background: var(--surface-2);
     border: 1px solid var(--line);
+    width: fit-content;
     max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
@@ -5898,6 +5899,7 @@
     border-radius: 14px;
     background: var(--surface-2);
     border: 1px solid var(--line);
+    width: fit-content;
     max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;

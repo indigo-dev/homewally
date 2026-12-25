@@ -12,11 +12,12 @@ export const LANE_WALL_X = 90.5;
 export const PLUNGER_X = 95.2;
 export const PLUNGER_REST_Y = 148;
 
-export const FLIPPER_LEFT_PIVOT = { x: 25.5, y: 141.5 } as const;
-export const FLIPPER_RIGHT_PIVOT = { x: 65, y: 141.5 } as const;
+export const FLIPPER_LEFT_PIVOT = { x: 25.5, y: 143.5 } as const;
+export const FLIPPER_RIGHT_PIVOT = { x: 65, y: 143.5 } as const;
 export const FLIPPER_LEN = 18.2;
-export const FLIPPER_R_BASE = 2.55;
-export const FLIPPER_R_TIP = 1.55;
+export const FLIPPER_R_BASE = 1.95;
+export const FLIPPER_R_TIP = 1.2;
+export const BALL_SAVER_POS = { x: 45.25, y: 150.5 } as const;
 
 export const LEFT_REST_ANGLE = 0.5; // +28.6° (down-right)
 export const LEFT_UP_ANGLE = -0.54; // -30.9° (up-right)
@@ -170,8 +171,8 @@ export const TABLE_WALLS: readonly PinballWall[] = (() => {
 
   // Left outer wall
   walls.push({ x1: 2, y1: 34, x2: 2, y2: 124, restitution: 0.72, kind: 'rail' });
-  // Left bottom funnel toward left flipper
-  walls.push({ x1: 2, y1: 124, x2: 24.5, y2: 141.5, restitution: 0.58, kind: 'guide' });
+  // Left bottom funnel tangent to the top of the left flipper base (prevents V-pocket trapping)
+  walls.push({ x1: 2, y1: 124, x2: FLIPPER_LEFT_PIVOT.x, y2: FLIPPER_LEFT_PIVOT.y - FLIPPER_R_BASE, restitution: 0.58, kind: 'guide' });
 
   // Right outer wall (shooter lane right boundary)
   walls.push({ x1: 98.4, y1: 34, x2: 98.4, y2: 152, restitution: 0.72, kind: 'rail' });
@@ -179,16 +180,23 @@ export const TABLE_WALLS: readonly PinballWall[] = (() => {
   walls.push({ x1: 90.5, y1: 152, x2: 98.4, y2: 152, restitution: 0.35, kind: 'rail' });
   // Inner divider wall separating shooter lane from main playfield
   walls.push({ x1: LANE_WALL_X, y1: 36, x2: LANE_WALL_X, y2: 152, restitution: 0.72, kind: 'rail' });
-  // Right bottom funnel from inner lane wall toward right flipper
-  walls.push({ x1: LANE_WALL_X, y1: 124, x2: 66, y2: 141.5, restitution: 0.58, kind: 'guide' });
+  // Right bottom funnel tangent to the top of the right flipper base (prevents V-pocket trapping)
+  walls.push({
+    x1: LANE_WALL_X,
+    y1: 124,
+    x2: FLIPPER_RIGHT_PIVOT.x,
+    y2: FLIPPER_RIGHT_PIVOT.y - FLIPPER_R_BASE,
+    restitution: 0.58,
+    kind: 'guide',
+  });
 
-  // Left inlane guide rail (funnels neatly onto left flipper)
-  walls.push({ x1: 9.5, y1: 105, x2: 9.5, y2: 120.5, restitution: 0.65, kind: 'guide' });
-  walls.push({ x1: 9.5, y1: 120.5, x2: 23.5, y2: 132.5, restitution: 0.58, kind: 'guide' });
+  // Left inlane guide rail (generous clearance above flipper & below slingshot)
+  walls.push({ x1: 9.5, y1: 105, x2: 9.5, y2: 118.5, restitution: 0.65, kind: 'guide' });
+  walls.push({ x1: 9.5, y1: 118.5, x2: 23.0, y2: 129.5, restitution: 0.58, kind: 'guide' });
 
   // Right inlane guide rail
-  walls.push({ x1: 82.5, y1: 105, x2: 82.5, y2: 120.5, restitution: 0.65, kind: 'guide' });
-  walls.push({ x1: 82.5, y1: 120.5, x2: 67, y2: 132.5, restitution: 0.58, kind: 'guide' });
+  walls.push({ x1: 82.5, y1: 105, x2: 82.5, y2: 118.5, restitution: 0.65, kind: 'guide' });
+  walls.push({ x1: 82.5, y1: 118.5, x2: 67.5, y2: 129.5, restitution: 0.58, kind: 'guide' });
 
   // Left slingshot triangle (active kicker face + two solid backing edges)
   walls.push({ x1: 16.5, y1: 103, x2: 25, y2: 121, restitution: 0.92, kick: 74, kind: 'slingshot' });
@@ -616,12 +624,17 @@ export function stepPinball(
       if (!ball.inLane) {
         collideFlipper(ball, FLIPPER_LEFT_PIVOT, g.leftFlipper);
         collideFlipper(ball, FLIPPER_RIGHT_PIVOT, g.rightFlipper);
+        // Safety roll-off guard: prevent a nearly stationary ball from ever balancing on a flipper pivot or guide
+        if (ball.y > 118 && ball.y < 154 && Math.hypot(ball.vx, ball.vy) < 3) {
+          ball.vx += (ball.x <= BALL_SAVER_POS.x ? 1 : -1) * 18 * sdt;
+          ball.vy += 20 * sdt;
+        }
       }
 
       // Center Ball-Saver post bounce when active!
       if (g.ballSaver > 0 && !ball.inLane) {
-        const postX = 45.25;
-        const postY = 148.5;
+        const postX = BALL_SAVER_POS.x;
+        const postY = BALL_SAVER_POS.y;
         const postR = 3.6;
         const dx = ball.x - postX;
         const dy = ball.y - postY;

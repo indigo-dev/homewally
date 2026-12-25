@@ -25,7 +25,6 @@ import {
   applyBoughtRestock,
   computeReadiness,
   dismissBoughtRestock,
-  expiringItems,
   isPrepItemOnShoppingList,
   itemsNeedingRestock,
   removePrepItemFromShopping,
@@ -81,11 +80,24 @@ const STATUS_ICONS: Record<PrepStatusBucket, string> = {
   ok: '✓',
 };
 
+const FAMILY_SCOPE = { mode: 'family' } as const;
+const CHECKLIST_CATEGORIES: readonly PrepCategory[] = [
+  'water',
+  'food',
+  'light',
+  'radio',
+  'power',
+  'firstAid',
+  'documents',
+  'grabBag',
+  'tools',
+];
+
 export function PreppingModule({ onSettings }: { onSettings: () => void }) {
   const lang = useLanguage();
   const phone = useIsPhone();
   const today = useToday();
-  const { members, memberById } = useStore();
+  const { members, memberById, selectedIds } = useStore();
   const hasShopping = useHasShoppingSink(false);
   const shoppingVersion = useShoppingSinkVersion();
   const {
@@ -137,6 +149,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
   const [editing, setEditing] = useState<{ item: PrepItem; isNew: boolean } | null>(null);
   const [editingHouse, setEditingHouse] = useState(false);
 
+  const [addingCheck, setAddingCheck] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
   const [customCat, setCustomCat] = useState<PrepCategory>('tools');
   const [customMemberId, setCustomMemberId] = useState('');
@@ -369,8 +382,33 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     }
   };
 
-  const due = expiringItems(state.items, today, settings.expiryWarnDays);
   const needsReview = state.items.some((i) => waterNeedsReview(i, today));
+  const otherSupplies = useMemo(() => {
+    const items = state.items.filter((i) => i.category !== 'water');
+    const full = items.filter((i) => i.quantity >= i.target).length;
+    return { total: items.length, full };
+  }, [state.items]);
+  const waterRatio = Math.min(1, readiness.waterLitres / Math.max(1, readiness.waterTargetLitres));
+  const otherRatio = otherSupplies.total > 0 ? Math.min(1, otherSupplies.full / otherSupplies.total) : 0;
+  const checklistRatio = readiness.checklistTotal > 0 ? Math.min(1, readiness.checklistDone / readiness.checklistTotal) : 0;
+
+  const visibleCustomChecks = useMemo(
+    () => state.customChecklist.filter((c) => !selectedIds.size || !c.memberId || selectedIds.has(c.memberId)),
+    [state.customChecklist, selectedIds],
+  );
+  const visibleGuideChecks = useMemo(
+    () =>
+      guideChecks.filter((item) => {
+        const assignedId = state.checklistAssignees[item.id];
+        return !selectedIds.size || !assignedId || selectedIds.has(assignedId);
+      }),
+    [guideChecks, state.checklistAssignees, selectedIds],
+  );
+  const visibleGuideDone = useMemo(
+    () => visibleGuideChecks.filter((item) => state.checkedIds.includes(item.id)).length,
+    [visibleGuideChecks, state.checkedIds],
+  );
+
   const houseItems = [
     { icon: '💧', label: t('prepping.waterShutoffLabel'), value: state.plan.waterShutoff },
     { icon: '⚡', label: t('prepping.fuseBoxLabel'), value: state.plan.fuseBox },
@@ -388,7 +426,11 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
 
   return (
     <>
-      <ModuleHeader title={phone ? t('nav.prepping') : t('titles.prepping')} onSettings={onSettings} />
+      <ModuleHeader
+        title={phone ? t('nav.prepping') : t('titles.prepping')}
+        onSettings={onSettings}
+        memberScope={tab === 'checklist' ? FAMILY_SCOPE : undefined}
+      />
       <div className="prep-mod">
         <WappToolbar
           tabs={enabledFeatures.map((id) => ({ id, label: t(`prepping.tabs.${id}`) }))}
@@ -434,7 +476,19 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                     setEditing({ item: newPrepItem(), isNew: true });
                   },
                 }
-              : null
+              : tab === 'checklist'
+                ? {
+                    label: t('prepping.addCheckBtn'),
+                    icon: 'wappPlus',
+                    onClick: () => {
+                      haptic('tap');
+                      setCustomTitle('');
+                      setCustomCat('tools');
+                      setCustomMemberId(selectedIds.size === 1 ? [...selectedIds][0] : '');
+                      setAddingCheck(true);
+                    },
+                  }
+                : null
           }
         />
 
@@ -467,197 +521,243 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           {tab === 'dashboard' && (
             <>
               {boughtBanner}
-              <div className="prep-dash-stack">
-                <section className="prep-numbers">
-                  <h3>{t('prepping.germany')}</h3>
-                  <div className="prep-num-grid">
-                    <div className="prep-num-tile danger">
-                      <strong>112</strong>
-                      <span>{t('prepping.numFireRescue')}</span>
-                    </div>
-                    <div className="prep-num-tile">
-                      <strong>110</strong>
-                      <span>{t('prepping.numPolice')}</span>
-                    </div>
-                    <div className="prep-num-tile">
-                      <strong>116 117</strong>
-                      <span>{t('prepping.numDoctor')}</span>
-                    </div>
-                  </div>
-                </section>
-                {settings.ninaEnabled && (
-                  <section className="prep-band prep-alerts" role="status">
-                    <strong>
-                      {t('prepping.ninaSectionTitle')} · {settings.ninaRegionName || settings.ninaArs}
+              {settings.ninaEnabled && (
+                <section className="prep-band prep-alerts" role="status">
+                  <strong>
+                    {t('prepping.ninaSectionTitle')} · {settings.ninaRegionName || settings.ninaArs}
+                  </strong>
+                  {ninaLoading ? (
+                    t('prepping.loading')
+                  ) : ninaFailed ? (
+                    <strong>{ninaAt ? t('prepping.stale') : t('prepping.ninaOffline')}</strong>
+                  ) : !ninaAlerts.length ? (
+                    t('prepping.ninaNoAlerts')
+                  ) : null}
+                  {ninaAt && (
+                    <small>
+                      {t('prepping.asOf')} {fmt(new Date(ninaAt), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </small>
+                  )}
+                  {ninaAlerts.map((a) => (
+                    <strong key={a.id}>
+                      {a.title} · {a.provider}
                     </strong>
-                    {ninaLoading ? (
-                      t('prepping.loading')
-                    ) : ninaFailed ? (
-                      <strong>{ninaAt ? t('prepping.stale') : t('prepping.ninaOffline')}</strong>
-                    ) : !ninaAlerts.length ? (
-                      t('prepping.ninaNoAlerts')
-                    ) : null}
-                    {ninaAt && (
-                      <small>
-                        {t('prepping.asOf')} {fmt(new Date(ninaAt), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                      </small>
+                  ))}
+                </section>
+              )}
+
+              <section className="prep-kpi-row" aria-label={t('prepping.cockpitLabel')}>
+                <button
+                  type="button"
+                  className="prep-band prep-kpi-card"
+                  disabled={!enabledFeatures.includes('inventory')}
+                  onClick={() => jumpToInventoryStatus('all')}
+                >
+                  <div className="prep-kpi-head">
+                    <span className="prep-kpi-title">
+                      <PrepIcon category="water" size={20} />
+                      <span>{t('prepping.waterReserve')}</span>
+                    </span>
+                    {enabledFeatures.includes('inventory') && (
+                      <span className="prep-kpi-chev" aria-hidden>
+                        ›
+                      </span>
                     )}
-                    {ninaAlerts.map((a) => (
-                      <strong key={a.id}>
-                        {a.title} · {a.provider}
-                      </strong>
-                    ))}
-                  </section>
-                )}
-                <section className="prep-band prep-guides">
-                  <h3>{t('prepping.scenariosSectionTitle')}</h3>
-                  <div className="prep-sc-grid">
-                    {scenarios.map((sc) => {
-                      const count = sc.immediateSteps.filter((_, i) => state.scenarioChecked.includes(`${sc.id}:${i}`)).length;
-                      return (
-                        <button
-                          key={sc.id}
-                          type="button"
-                          className="prep-sc-card"
-                          style={{ '--sc-c': sc.color } as CSSProperties}
-                          onClick={() => setOpenScenarioId(sc.id)}
-                        >
-                          <ScenarioIcon scenario={sc.id} color={sc.color} size={26} />
-                          <strong>
-                            {sc.title}
-                            {count > 0 && (
-                              <small>
-                                {' '}
-                                · {count}/{sc.immediateSteps.length} ✓
-                              </small>
-                            )}
-                          </strong>
-                        </button>
-                      );
-                    })}
+                  </div>
+                  <strong className="prep-kpi-val">
+                    {readiness.waterLitres} / {readiness.waterTargetLitres} L
+                  </strong>
+                  <span className="prep-kpi-sub">
+                    {t('prepping.waterDaysHint', { days: readiness.waterDays.toLocaleString(locale()) })}
+                  </span>
+                  {needsReview && <span className="prep-kpi-warn">{t('prepping.reviewWater')}</span>}
+                  <div className="prep-meter thin" aria-hidden>
+                    <i style={{ width: `${Math.round(waterRatio * 100)}%`, background: waterRatio >= 1 ? 'var(--ok)' : 'var(--accent)' }} />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="prep-band prep-kpi-card"
+                  disabled={!enabledFeatures.includes('inventory')}
+                  onClick={() => jumpToInventoryStatus('all')}
+                >
+                  <div className="prep-kpi-head">
+                    <span className="prep-kpi-title">
+                      <PrepIcon category="food" size={20} />
+                      <span>{t('prepping.otherSuppliesKpi')}</span>
+                    </span>
+                    {enabledFeatures.includes('inventory') && (
+                      <span className="prep-kpi-chev" aria-hidden>
+                        ›
+                      </span>
+                    )}
+                  </div>
+                  <strong className="prep-kpi-val">
+                    {otherSupplies.full} / {otherSupplies.total}
+                  </strong>
+                  <span className="prep-kpi-sub">
+                    {otherSupplies.total > 0
+                      ? t('prepping.otherSuppliesTargetHint', { full: otherSupplies.full, total: otherSupplies.total })
+                      : t('prepping.otherSuppliesEmpty')}
+                  </span>
+                  <div className="prep-meter thin" aria-hidden>
+                    <i style={{ width: `${Math.round(otherRatio * 100)}%`, background: otherRatio >= 1 ? 'var(--ok)' : 'var(--accent)' }} />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="prep-band prep-kpi-card"
+                  disabled={!enabledFeatures.includes('checklist')}
+                  onClick={() => {
+                    if (!enabledFeatures.includes('checklist')) return;
+                    haptic('tap');
+                    setSelectedTab('checklist');
+                  }}
+                >
+                  <div className="prep-kpi-head">
+                    <span className="prep-kpi-title">
+                      <PrepIcon category="documents" size={20} />
+                      <span>{t('prepping.checklistKpi')}</span>
+                    </span>
+                    {enabledFeatures.includes('checklist') && (
+                      <span className="prep-kpi-chev" aria-hidden>
+                        ›
+                      </span>
+                    )}
+                  </div>
+                  <strong className="prep-kpi-val">
+                    {readiness.checklistDone} / {readiness.checklistTotal}
+                  </strong>
+                  <span className="prep-kpi-sub">
+                    {t('prepping.checklistDoneHint', { done: readiness.checklistDone, total: readiness.checklistTotal })}
+                  </span>
+                  <div className="prep-meter thin" aria-hidden>
+                    <i
+                      style={{
+                        width: `${Math.round(checklistRatio * 100)}%`,
+                        background: checklistRatio >= 1 ? 'var(--ok)' : 'var(--accent)',
+                      }}
+                    />
+                  </div>
+                </button>
+              </section>
+
+              <div className="prep-overview-cols">
+                <section className="prep-band prep-incident-col" aria-label={t('prepping.scenariosSectionTitle')}>
+                  <header className="prep-band-head">
+                    <h3>{t('prepping.scenariosSectionTitle')}</h3>
+                  </header>
+
+                  <div className="prep-subsec">
+                    <h4 className="prep-subhead">{t('prepping.emergencyNumbersTitle')}</h4>
+                    <div className="prep-num-grid">
+                      <div className="prep-num-tile danger">
+                        <strong>112</strong>
+                        <span>{t('prepping.numFireRescue')}</span>
+                      </div>
+                      <div className="prep-num-tile">
+                        <strong>110</strong>
+                        <span>{t('prepping.numPolice')}</span>
+                      </div>
+                      <div className="prep-num-tile">
+                        <strong>116 117</strong>
+                        <span>{t('prepping.numDoctor')}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="prep-subsec prep-subsec-grow">
+                    <h4 className="prep-subhead">{t('prepping.incidentsSectionTitle')}</h4>
+                    <div className="prep-sc-grid">
+                      {scenarios.map((sc) => {
+                        const count = sc.immediateSteps.filter((_, i) => state.scenarioChecked.includes(`${sc.id}:${i}`)).length;
+                        return (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            className="prep-sc-card"
+                            style={{ '--sc-c': sc.color } as CSSProperties}
+                            onClick={() => setOpenScenarioId(sc.id)}
+                          >
+                            <ScenarioIcon scenario={sc.id} color={sc.color} size={26} />
+                            <strong>
+                              {sc.title}
+                              {count > 0 && (
+                                <small>
+                                  {' '}
+                                  · {count}/{sc.immediateSteps.length} ✓
+                                </small>
+                              )}
+                            </strong>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </section>
-                <div className="prep-next">
-                  {settings.features.inventory && (
-                    <section className="prep-band">
-                      <h3>{t('prepping.next')}</h3>
-                      <button type="button" className="prep-action" onClick={() => jumpToInventoryStatus('all')}>
-                        <strong>
-                          {t('prepping.waterReserve')} · {readiness.waterLitres} / {readiness.waterTargetLitres} L ›
-                        </strong>
-                        <span>
-                          {readiness.waterDays.toLocaleString(locale())} {t('prepping.daysShort')} · {t('prepping.waterRule')}
-                        </span>
-                        {needsReview && <strong>{t('prepping.reviewWater')}</strong>}
-                      </button>
-                      {due.slice(0, 2).map((item) => (
-                        <button type="button" key={item.id} className="prep-action" onClick={() => setEditing({ item, isNew: false })}>
-                          <strong>{item.name} ›</strong>
-                          <span>
-                            {item.quantity} / {item.target} {item.unit} ·{' '}
-                            {item.expiresAt && expiryText(daysUntilExpiry(item.expiresAt, today))}
-                          </span>
-                        </button>
-                      ))}
-                      {due.length > 0 && (
-                        <button type="button" className="btn" onClick={() => jumpToInventoryStatus('expiring')}>
-                          {t('prepping.reviewDates', { n: due.length })} ›
-                        </button>
-                      )}
-                      {readiness.lowCount > 0 && (
-                        <button type="button" className="btn" onClick={() => jumpToInventoryStatus('low')}>
-                          {t('prepping.stockLowBadge', { n: readiness.lowCount })} ›
-                        </button>
-                      )}
-                      {hasShopping && restockCandidates.length > 0 && (
-                        <button
-                          type="button"
-                          className="btn primary"
-                          onClick={() => {
-                            haptic('tap');
-                            setRestockOpen(true);
-                          }}
-                        >
-                          🛒 {t('prepping.shopGapsBtn')} ({restockCandidates.length})
-                        </button>
-                      )}
-                      {!state.items.length && (
-                        <button type="button" className="btn" onClick={() => jumpToInventoryStatus('all')}>
-                          {t('prepping.tabs.inventory')} ›
-                        </button>
-                      )}
-                      <small className="muted">{t('prepping.verify')}</small>
-                    </section>
-                  )}
-                  {settings.features.checklist && (
-                    <button className="btn" type="button" onClick={() => setSelectedTab('checklist')}>
-                      {t('prepping.tabs.checklist')} · {readiness.checklistDone}/{readiness.checklistTotal} ›
-                    </button>
-                  )}
-                </div>
-              </div>
-              <section className="prep-band prep-house-section" aria-label={t('prepping.houseSectionTitle')}>
-                <header className="prep-band-head">
-                  <div>
+
+                <section className="prep-band prep-house-section" aria-label={t('prepping.houseSectionTitle')}>
+                  <header className="prep-band-head">
                     <h3>🏠 {t('prepping.houseSectionTitle')}</h3>
-                    <p className="muted small">{t('prepping.offlinePlanHint')}</p>
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => {
+                        haptic('tap');
+                        setEditingHouse(true);
+                      }}
+                    >
+                      {t('common.edit')}
+                    </button>
+                  </header>
+
+                  <div className="prep-house-grid">
+                    {houseItems.map((entry) => (
+                      <button
+                        key={entry.label}
+                        type="button"
+                        className={`prep-house-tile ${entry.value ? 'set' : 'empty'}`}
+                        onClick={() => {
+                          haptic('tap');
+                          setEditingHouse(true);
+                        }}
+                      >
+                        <span className="prep-house-ico" aria-hidden>
+                          {entry.icon}
+                        </span>
+                        <div className="prep-house-copy">
+                          <span className="prep-house-lbl">{entry.label}</span>
+                          <strong className={entry.value ? '' : 'muted'}>{entry.value || t('prepping.notSetYet')}</strong>
+                        </div>
+                      </button>
+                    ))}
                   </div>
-                  <button
-                    type="button"
-                    className="btn small"
-                    onClick={() => {
-                      haptic('tap');
-                      setEditingHouse(true);
-                    }}
-                  >
-                    {t('common.edit')}
-                  </button>
-                </header>
 
-                <div className="prep-house-grid">
-                  {houseItems.map((entry) => (
-                    <button
-                      key={entry.label}
-                      type="button"
-                      className={`prep-house-tile ${entry.value ? 'set' : 'empty'}`}
-                      onClick={() => {
-                        haptic('tap');
-                        setEditingHouse(true);
-                      }}
-                    >
-                      <span className="prep-house-ico" aria-hidden>
-                        {entry.icon}
-                      </span>
-                      <div className="prep-house-copy">
-                        <span className="prep-house-lbl">{entry.label}</span>
-                        <strong className={entry.value ? '' : 'muted'}>{entry.value || t('prepping.notSetYet')}</strong>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="prep-house-sub">
-                  {meetingItems.map((entry) => (
-                    <button
-                      key={entry.label}
-                      type="button"
-                      className={`prep-house-tile compact ${entry.value ? 'set' : 'empty'}`}
-                      onClick={() => {
-                        haptic('tap');
-                        setEditingHouse(true);
-                      }}
-                    >
-                      <span className="prep-house-ico" aria-hidden>
-                        {entry.icon}
-                      </span>
-                      <div className="prep-house-copy">
-                        <span className="prep-house-lbl">{entry.label}</span>
-                        <strong className={entry.value ? '' : 'muted'}>{entry.value || t('prepping.notSetYet')}</strong>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </section>
+                  <div className="prep-house-sub">
+                    {meetingItems.map((entry) => (
+                      <button
+                        key={entry.label}
+                        type="button"
+                        className={`prep-house-tile compact ${entry.value ? 'set' : 'empty'}`}
+                        onClick={() => {
+                          haptic('tap');
+                          setEditingHouse(true);
+                        }}
+                      >
+                        <span className="prep-house-ico" aria-hidden>
+                          {entry.icon}
+                        </span>
+                        <div className="prep-house-copy">
+                          <span className="prep-house-lbl">{entry.label}</span>
+                          <strong className={entry.value ? '' : 'muted'}>{entry.value || t('prepping.notSetYet')}</strong>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              </div>
             </>
           )}
           {/* ===================== TAB 2: SUPPLIES INVENTORY ===================== */}
@@ -897,52 +997,11 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           {/* ===================== TAB 3: CHECKLIST ===================== */}
           {tab === 'checklist' && (
             <div className="prep-check-wrap">
-              <form
-                className="prep-check-add"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!customTitle.trim()) return;
-                  addCustom(customTitle, customCat, customMemberId || undefined);
-                  setCustomTitle('');
-                  playSound('eventSaved');
-                  haptic('tap');
-                }}
-              >
-                <input
-                  type="text"
-                  value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
-                  placeholder={t('prepping.addCheckPlaceholder')}
-                />
-                <button type="submit" className="btn primary" disabled={!customTitle.trim()}>
-                  {t('common.add')}
-                </button>
-                <div className="prep-check-add-meta">
-                  <div className="chip-row">
-                    {(['water', 'food', 'light', 'radio', 'power', 'firstAid', 'documents', 'grabBag'] as const).map((c) => (
-                      <button key={c} type="button" className={`chip small ${customCat === c ? 'on' : ''}`} onClick={() => setCustomCat(c)}>
-                        {t(`prepping.categories.${c}`)}
-                      </button>
-                    ))}
-                  </div>
-                  {members.length > 0 && (
-                    <PersonPicker
-                      mode="single"
-                      label={t('prepping.cycleAssigneeHint')}
-                      members={members}
-                      value={customMemberId || null}
-                      onChange={(id) => setCustomMemberId(id ?? '')}
-                      allOption={{ label: t('common.all') }}
-                    />
-                  )}
-                </div>
-              </form>
-
-              {state.customChecklist.length > 0 && (
+              {visibleCustomChecks.length > 0 && (
                 <section className="prep-check-sec">
                   <h3>✨ {t('prepping.customChecklistTitle')}</h3>
                   <div className="prep-check-list">
-                    {state.customChecklist.map((c) => {
+                    {visibleCustomChecks.map((c) => {
                       const member = c.memberId ? memberById.get(c.memberId) : undefined;
                       return (
                         <div key={c.id} className={`prep-check-card ${c.done ? 'done' : ''}`}>
@@ -982,11 +1041,11 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                 <div className="prep-check-sec-head">
                   <h3>📋 {t('prepping.bbkChecklistTitle')}</h3>
                   <span className="muted small">
-                    {state.checkedIds.length}/{guideChecks.length}
+                    {visibleGuideDone}/{visibleGuideChecks.length}
                   </span>
                 </div>
                 <div className="prep-check-list">
-                  {guideChecks.map((item) => {
+                  {visibleGuideChecks.map((item) => {
                     const done = state.checkedIds.includes(item.id);
                     const assignedId = state.checklistAssignees[item.id];
                     const assignee = assignedId ? memberById.get(assignedId) : undefined;
@@ -1032,6 +1091,72 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
         </div>
 
         {/* ===================== MODALS ===================== */}
+        {addingCheck && (
+          <Modal label={t('prepping.addCheckTitle')} onClose={() => setAddingCheck(false)}>
+            <form
+              className="modal event-editor prep-modal-sheet prep-check-modal"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!customTitle.trim()) return;
+                addCustom(customTitle, customCat, customMemberId || undefined);
+                setCustomTitle('');
+                setAddingCheck(false);
+                playSound('eventSaved');
+                haptic('tap');
+              }}
+            >
+              <div className="event-editor-head">
+                <h2>{t('prepping.addCheckTitle')}</h2>
+                <button type="button" className="icon-btn" onClick={() => setAddingCheck(false)} aria-label={t('common.close')}>
+                  ✕
+                </button>
+              </div>
+              <div className="event-editor-body prep-check-modal-body">
+                <label className="field">
+                  <span>{t('prepping.addCheckTitleLabel')}</span>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={customTitle}
+                    onChange={(e) => setCustomTitle(e.target.value)}
+                    placeholder={t('prepping.addCheckPlaceholder')}
+                  />
+                </label>
+                <div className="field">
+                  <span>{t('prepping.categoryLabel')}</span>
+                  <div className="chip-row">
+                    {CHECKLIST_CATEGORIES.map((c) => (
+                      <button key={c} type="button" className={`chip small ${customCat === c ? 'on' : ''}`} onClick={() => setCustomCat(c)}>
+                        {t(`prepping.categories.${c}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {members.length > 0 && (
+                  <div className="field">
+                    <span>{t('prepping.addCheckAssigneeLabel')}</span>
+                    <PersonPicker
+                      mode="single"
+                      label={t('prepping.addCheckAssigneeLabel')}
+                      members={members}
+                      value={customMemberId || null}
+                      onChange={(id) => setCustomMemberId(id ?? '')}
+                      allOption={{ label: t('common.all') }}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="event-editor-foot">
+                <button type="button" className="btn" onClick={() => setAddingCheck(false)}>
+                  {t('common.cancel')}
+                </button>
+                <button type="submit" className="btn primary" disabled={!customTitle.trim()}>
+                  {t('common.add')}
+                </button>
+              </div>
+            </form>
+          </Modal>
+        )}
         {assigning && (
           <Modal label={t('prepping.cycleAssigneeHint')} onClose={() => setAssigning(undefined)}>
             <div className="modal prep-band">

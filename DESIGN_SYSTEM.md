@@ -33,7 +33,7 @@ Auf großen Tablets bleibt der Kern links erreichbar. Übersicht und Kalender ha
 | Bereich | Anordnung und Verhalten |
 | --- | --- |
 | Kopf | Titel links. Bei Personenbezug rechts die einzige Personenwahl, ganz rechts die Wapp-Einstellungen. |
-| Funktionszeile | Aktive Funktionen links in der konfigurierten Reihenfolge. Rechts höchstens eine hervorgehobene Hauptaktion, etwa „Timer starten“ oder „+ Aufgabe“. |
+| Funktionszeile | Aktive Funktionen links in der konfigurierten Reihenfolge (`<WappToolbar>`). Rechts höchstens eine hervorgehobene Hauptaktion, etwa „Timer starten“ oder „+ Aufgabe“. Die Funktionszeile liegt immer *außerhalb und oberhalb* von `.view`-Inhaltsflächen (nie in eine `.view`-Karte eingeschlossen); mehrere Inhaltsflächen darunter schließen oben bündig miteinander ab. |
 | Eine Funktion | Funktionszeile entfällt. Eine notwendige Kopfaktion rückt in den Kopf. Eine direkte Aktion am Objekt braucht kein Duplikat oben. |
 | Inhalt | Der Blick fällt zuerst auf die Hauptaufgabe. Hilfreicher Kontext folgt daneben oder darunter. Übergänge zu Details sind am zugehörigen Inhalt erkennbar. |
 

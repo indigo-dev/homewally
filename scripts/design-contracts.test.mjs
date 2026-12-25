@@ -322,5 +322,31 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
       const src = readFileSync(join(settingsDir, file), 'utf8');
       expect(src, `${file} should use <PersonPicker /> for harmonized person selection`).toContain('<PersonPicker');
     }
+
+    // Unified Wapp shell structure (DESIGN_SYSTEM §2): <WappToolbar> always sits outside and above .view content surfaces.
+    const toolbarInViewViolations = [];
+    for (const rel of allTsx) {
+      const norm = rel.replace(/\\/g, '/');
+      if (!norm.endsWith('Module.tsx')) continue;
+      const src = readFileSync(join(process.cwd(), rel), 'utf8');
+      const tokens = src.matchAll(/<(main|section)\b([^>]*)>|<\/(main|section)>|<WappToolbar\b/g);
+      let viewDepth = 0;
+      const stack = [];
+      for (const m of tokens) {
+        if (m[0] === '<WappToolbar') {
+          if (viewDepth > 0) {
+            toolbarInViewViolations.push(`${norm}: <WappToolbar> must sit outside and above .view content surfaces`);
+            break;
+          }
+        } else if (m[1]) {
+          const isView = /className=(?:["'][^"']*\bview\b[^"']*["']|\{`[^`]*\bview\b[^`]*`\})/.test(m[2]);
+          stack.push(isView);
+          if (isView) viewDepth += 1;
+        } else if (m[3] && stack.length > 0) {
+          if (stack.pop()) viewDepth -= 1;
+        }
+      }
+    }
+    expect(toolbarInViewViolations).toEqual([]);
   });
 });

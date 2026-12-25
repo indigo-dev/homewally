@@ -655,6 +655,28 @@ describe('pinball (Flipper)', () => {
     expect(res.game.combo).toBeGreaterThanOrEqual(1);
   });
 
+  it('rolls balls smoothly across both left and right flipper pivots without trapping', () => {
+    for (const start of [
+      { x: 16, y: 130, vx: 6, vy: 12 },
+      { x: 74, y: 130, vx: -6, vy: 12 },
+    ]) {
+      let cur = {
+        ...newPinballGame(),
+        ballSaver: 0,
+        balls: [{ id: 1, ...start, inLane: false, trail: [] as { x: number; y: number }[] }],
+      };
+      for (let i = 0; i < 120; i++) {
+        cur = stepPinball(cur, 0.016, { left: false, right: false }, seeded(i + 1)).game;
+      }
+      // Ball must have rolled past the flipper pivot toward center/drain (never stuck near pivot)
+      const ball = cur.balls[0];
+      const stuckOnLeft = !ball.inLane && Math.hypot(ball.x - FLIPPER_LEFT_PIVOT.x, ball.y - FLIPPER_LEFT_PIVOT.y) < 6;
+      const stuckOnRight = !ball.inLane && Math.hypot(ball.x - 65, ball.y - FLIPPER_LEFT_PIVOT.y) < 6;
+      expect(stuckOnLeft).toBe(false);
+      expect(stuckOnRight).toBe(false);
+    }
+  });
+
   it('clears all drop targets to advance stage, scale difficulty, and trigger Multiball', () => {
     expect(buildTargets(1).length).toBe(4);
     expect(buildTargets(2).length).toBe(6);

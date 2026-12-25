@@ -287,19 +287,17 @@ export function GamesModule({
           }
         />
       )}
+      <WappToolbar<Tab>
+        tabs={[
+          { id: 'games', label: t('titles.games') },
+          { id: 'records', label: t('games.records') },
+        ]}
+        value={tab}
+        ariaLabel={t('games.highscores.tabs')}
+        onChange={setTab}
+        secondary={time}
+      />
       <main className="view games-view" data-vt-section>
-        <div className="games-toolbar">
-          <WappToolbar<Tab>
-            tabs={[
-              { id: 'games', label: t('titles.games') },
-              { id: 'records', label: t('games.records') },
-            ]}
-            value={tab}
-            ariaLabel={t('games.highscores.tabs')}
-            onChange={setTab}
-          />
-          {time}
-        </div>
         <div className="games-hs-scroll" ref={scroll} key={tab}>
           {tab === 'games' ? (
             <div className="games-grid">

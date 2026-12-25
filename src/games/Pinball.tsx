@@ -7,6 +7,7 @@ import { playSound } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import {
   BALL_R,
+  BALL_SAVER_POS,
   FLIPPER_LEFT_PIVOT,
   FLIPPER_LEN,
   FLIPPER_R_BASE,
@@ -572,13 +573,13 @@ export function Pinball({ player }: { player: string }) {
       ctx.save();
       ctx.globalAlpha = blink;
       ctx.beginPath();
-      ctx.arc(45.25, 148.5, 4.6, 0, Math.PI * 2);
+      ctx.arc(BALL_SAVER_POS.x, BALL_SAVER_POS.y, 4.6, 0, Math.PI * 2);
       ctx.fillStyle = vis.saver;
       ctx.globalAlpha = blink * 0.25;
       ctx.fill();
       ctx.globalAlpha = blink;
       ctx.beginPath();
-      ctx.arc(45.25, 148.5, 3.4, 0, Math.PI * 2);
+      ctx.arc(BALL_SAVER_POS.x, BALL_SAVER_POS.y, 3.4, 0, Math.PI * 2);
       ctx.fillStyle = vis.saver;
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
@@ -588,7 +589,7 @@ export function Pinball({ player }: { player: string }) {
       ctx.font = `800 3.2px ${vis.font}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🛡', 45.25, 148.7);
+      ctx.fillText('🛡', BALL_SAVER_POS.x, BALL_SAVER_POS.y + 0.2);
       ctx.restore();
     }
 
