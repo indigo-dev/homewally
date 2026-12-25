@@ -75,7 +75,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
   const person = (task: CleaningTask) => byId.get(cleaningAssignee(task) ?? '');
   const visible = sorted.filter(({ task }) => !selected || !person(task) || person(task)?.id === selected);
   const due = visible.filter((x) => x.days <= 0);
-  const [expanded, setExpanded] = useState<string | null>(target ?? due[0]?.task.id ?? null);
+  const [expanded, setExpanded] = useState<string | null>(target ?? null);
   const targetButton = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState<Notice | null>(() =>
     target && !sorted.some((x) => x.task.id === target) ? { message: t('cleaning.changed'), error: true } : null,
@@ -420,7 +420,10 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
           }
           value={view}
           ariaLabel={t('titles.cleaning')}
-          onChange={setView}
+          onChange={(next) => {
+            setView(next);
+            setExpanded(null);
+          }}
           secondary={
             <>
               {settings.fairnessEnabled && !!state.tasks.length && (

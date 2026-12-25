@@ -24,6 +24,7 @@ import {
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
 import './pinboard.css';
+import { noteStyle } from './layout';
 import { useBoard } from './useBoard';
 import { Canvas } from './Canvas';
 import { PinboardNoteEditor } from './PinboardNoteEditor';
@@ -37,7 +38,7 @@ const TAB_ORDER: readonly Tab[] = ['open', ...PINBOARD_CATEGORIES];
 
 export function PinboardModule() {
   const now = useToday();
-  const { members, memberById, selectedIds, deviceMemberId, showAll } = useStore();
+  const { memberById, selectedIds, showAll } = useStore();
   const { notes: todos, upsert, remove, setDone, clearDone } = usePinboardNotes();
   const { facts, upsert: upsertFact, remove: removeFact } = usePinboardFacts();
   const [rawTab, setTab] = useSessionTab<Tab>('pinboard', 'open');
@@ -65,7 +66,7 @@ export function PinboardModule() {
   const membersOf = (item: PinboardNote) => membersOfIds(item.memberIds);
 
   const visible = useMemo(
-    () => todos.filter((item) => !selectedIds.size || item.memberIds.some((id) => selectedIds.has(id))),
+    () => todos.filter((item) => !selectedIds.size || item.memberIds.length === 0 || item.memberIds.some((id) => selectedIds.has(id))),
     [todos, selectedIds],
   );
   const openVisible = useMemo(() => visible.filter((item) => !item.done), [visible]);
@@ -74,7 +75,7 @@ export function PinboardModule() {
 
   const trimmedQuery = factQuery.trim().toLowerCase();
   const factsMatchingFilter = useMemo(
-    () => facts.filter((item) => !selectedIds.size || item.memberIds.some((id) => selectedIds.has(id))),
+    () => facts.filter((item) => !selectedIds.size || item.memberIds.length === 0 || item.memberIds.some((id) => selectedIds.has(id))),
     [facts, selectedIds],
   );
 
@@ -97,7 +98,7 @@ export function PinboardModule() {
   };
 
   const showNote = (item: PinboardNote) => {
-    if (selectedIds.size && !item.memberIds.some((id) => selectedIds.has(id))) showAll();
+    if (selectedIds.size && item.memberIds.length > 0 && !item.memberIds.some((id) => selectedIds.has(id))) showAll();
     setTab('open');
     setReveal({ id: item.id });
   };
@@ -125,7 +126,7 @@ export function PinboardModule() {
   };
 
   const startNewNote = () => {
-    const pre = selectedIds.size > 0 ? [...selectedIds] : deviceMemberId ? [deviceMemberId] : members.length === 1 ? [members[0].id] : [];
+    const pre = selectedIds.size > 0 ? [...selectedIds] : [];
     setEditing(newPinboardNote(pre));
   };
 
@@ -212,7 +213,6 @@ export function PinboardModule() {
                 ariaLabel: t('pinboard.newTitle'),
                 icon: 'wappPlus',
                 onClick: startNewNote,
-                disabled: members.length === 0,
               }
             : {
                 label: t('pinboard.facts.newBtn'),
@@ -244,33 +244,21 @@ export function PinboardModule() {
       )}
       <main ref={ref} className="view todo-view" data-vt-section>
         {tab === 'open' ? (
-          members.length === 0 ? (
-            <div className="todo-empty">
-              <div className="todo-empty-card">
-                <span className="todo-empty-orb" aria-hidden>
-                  📌
-                </span>
-                <strong>{t('titles.pinboard')}</strong>
-                <span className="muted">{t('pinboard.noFamily')}</span>
-              </div>
-            </div>
-          ) : (
-            width > 0 && (
-              <Canvas
-                key={scope}
-                positions={positions}
-                width={width}
-                reveal={reveal}
-                visible={openVisible}
-                membersOf={membersOf}
-                today={today}
-                filtered={selectedIds.size > 0}
-                onShowAll={showAll}
-                onOpen={(item) => setEditing(todos.find((x) => x.id === item.id) ?? null)}
-                onToggle={handleToggle}
-                patchMany={save}
-              />
-            )
+          width > 0 && (
+            <Canvas
+              key={scope}
+              positions={positions}
+              width={width}
+              reveal={reveal}
+              visible={openVisible}
+              membersOf={membersOf}
+              today={today}
+              filtered={selectedIds.size > 0}
+              onShowAll={showAll}
+              onOpen={(item) => setEditing(todos.find((x) => x.id === item.id) ?? null)}
+              onToggle={handleToggle}
+              patchMany={save}
+            />
           )
         ) : (
           <div className="fact-board">
@@ -334,7 +322,7 @@ export function PinboardModule() {
                   const ms = membersOfIds(fact.memberIds);
                   const isHidden = Boolean(fact.masked) && !revealedFacts.has(fact.id);
                   return (
-                    <article key={fact.id} className="fact-card">
+                    <article key={fact.id} className="fact-card" style={noteStyle(ms)}>
                       <button
                         type="button"
                         className="fact-card-hit"
@@ -348,7 +336,7 @@ export function PinboardModule() {
                           {ms.length > 0 ? (
                             <AvatarStack members={ms} size={24} />
                           ) : (
-                            <span className="fact-household-badge">{t('pinboard.facts.household')}</span>
+                            <span className="fact-household-badge">{t('common.all')}</span>
                           )}
                         </div>
                       </div>

@@ -3917,6 +3917,9 @@
     color: var(--muted);
     bottom: 34px;
   }
+  [data-mode='dark'] .w-rmap-canvas[data-tile-filter='invert'] .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92);
+  }
   .w-rmap-bg {
     fill: var(--surface-2);
   }

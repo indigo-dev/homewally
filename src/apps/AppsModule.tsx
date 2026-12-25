@@ -15,7 +15,7 @@ import { ModuleHeader } from '../components/Header';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
-import { ViewTabs } from '../components/ViewTabs';
+import { WappToolbar } from '../components/ViewTabs';
 import { appIconSizeOf, appsViewOrderOf, groupAppsByCategory, useAppsSettings, type AppCategoryId, type AppsViewMode } from './categories';
 import { DeviceInfoModal } from './DeviceInfoModal';
 import './apps.css';
@@ -218,34 +218,28 @@ export function AppsModule({ backRef, onSettings }: { backRef?: React.RefObject<
   return (
     <>
       <ModuleHeader title={t('titles.apps')} actions={headerActions} onSettings={onSettings} />
-      <div className="view apps-view">
-        <div className="apps-bar">
-          <div className="apps-bar-left">
-            <ViewTabs<AppsViewMode>
-              options={appsViewOrderOf(appsSettings).map((id) => ({
-                id,
-                label: id === 'all' ? t('apps.tabAll') : t('apps.tabCategories'),
-              }))}
-              value={viewMode}
-              ariaLabel={t('apps.viewSectionTitle')}
-              onChange={setViewMode}
-            />
-          </div>
-
-          <div className="apps-bar-right">
-            <button
-              type="button"
-              className={`icon-btn apps-search-toggle ${searchOpen ? 'on' : ''}`}
-              aria-expanded={searchOpen}
-              aria-label={searchOpen ? t('apps.closeSearch') : t('apps.search')}
-              title={searchOpen ? t('apps.closeSearch') : t('apps.search')}
-              onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
-            >
-              <GlyphIcon glyph="🔍" name="wappSearch" />
-            </button>
-          </div>
-        </div>
-
+      <WappToolbar<AppsViewMode>
+        tabs={appsViewOrderOf(appsSettings).map((id) => ({
+          id,
+          label: id === 'all' ? t('apps.tabAll') : t('apps.tabCategories'),
+        }))}
+        value={viewMode}
+        ariaLabel={t('apps.viewSectionTitle')}
+        onChange={setViewMode}
+        secondary={
+          <button
+            type="button"
+            className={`icon-btn apps-search-toggle ${searchOpen ? 'on' : ''}`}
+            aria-expanded={searchOpen}
+            aria-label={searchOpen ? t('apps.closeSearch') : t('apps.search')}
+            title={searchOpen ? t('apps.closeSearch') : t('apps.search')}
+            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+          >
+            <GlyphIcon glyph="🔍" name="wappSearch" />
+          </button>
+        }
+      />
+      <div className="apps-mod">
         {searchOpen && (
           <div className="apps-search-row">
             <div className="apps-search-box">

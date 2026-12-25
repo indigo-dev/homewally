@@ -51,7 +51,6 @@ import {
 import { proxyOf } from '../lib/events';
 import { useMinute, useToday } from '../lib/clock';
 import {
-  classTeachersForMember,
   defaultSchoolFeature,
   isSchoolFeatureEnabled,
   teachersForSubject,
@@ -586,7 +585,6 @@ function TimetableGrid({
   onPaint: (day: number, period: number, value: string | null) => void;
 }) {
   const now = useMinute();
-  const classTeachers = useMemo(() => classTeachersForMember(teachers, member.id), [teachers, member.id]);
   const { periods, cells } = timetable;
   const lastUsed = cells.reduce(
     (max, row) =>
@@ -746,7 +744,7 @@ function TimetableGrid({
 
   return (
     <section className={`tt-sheet ${editing ? 'editing' : ''}`} data-subject-display={subjectDisplay}>
-      {(titled || classTeachers.length > 0 || statusText) && (
+      {(titled || statusText) && (
         <header className="tt-sheet-head">
           <div className="tt-sheet-head-main">
             {titled && (
@@ -763,14 +761,6 @@ function TimetableGrid({
               </div>
             )}
           </div>
-          {classTeachers.length > 0 && (
-            <span
-              className="tt-class-ribbon"
-              title={`${t('schoolExtras.classTeacherShort')}: ${classTeachers.map((x) => x.name).join(' & ')}`}
-            >
-              ⭐ {classTeachers.map((x) => x.name).join(' & ')}
-            </span>
-          )}
         </header>
       )}
       <div className="tt-grid" style={{ gridTemplateRows: template }} {...handlers}>

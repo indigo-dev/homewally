@@ -45,6 +45,26 @@ export type RouteMode = 'transit' | 'car' | 'bike';
 
 export const ROUTE_MODES: readonly RouteMode[] = ['transit', 'car', 'bike'];
 
+export const MAP_STYLE_IDS = [
+  'auto',
+  'ofm-bright',
+  'ofm-positron',
+  'ofm-liberty',
+  'ofm-dark',
+  'ofm-fiord',
+  'osm-standard',
+  'osm-de',
+  'osm-hot',
+  'cyclosm',
+  'opentopomap',
+] as const;
+
+export type MapStyleId = (typeof MAP_STYLE_IDS)[number];
+
+export function isMapStyleId(v: unknown): v is MapStyleId {
+  return typeof v === 'string' && (MAP_STYLE_IDS as readonly string[]).includes(v);
+}
+
 export const ROUTE_ICONS = ['💼', '🏫', '🎓', '🏠', '🏋️', '🏥', '🛒', '👵', '⚽', '🎵', '🚆', '📍'] as const;
 
 export interface RoutePlace {
@@ -78,6 +98,8 @@ export interface DeparturesState {
   home?: RoutePlace;
   /** Selected routing/traffic provider for car & bike routes */
   trafficProvider?: TrafficProvider;
+  /** Preferred map style for route cards, widgets & map modal */
+  mapStyle?: MapStyleId;
 }
 
 export interface StopSearchResult {
@@ -234,7 +256,8 @@ export function sanitizeDeparturesState(raw: unknown): DeparturesState {
   const home = sanitizePlace(raw.home) ?? undefined;
   const trafficProvider: TrafficProvider =
     raw.trafficProvider === 'tomtom' || raw.trafficProvider === 'google' ? raw.trafficProvider : 'osrm';
-  return { stops, routes, home, trafficProvider };
+  const mapStyle = isMapStyleId(raw.mapStyle) && raw.mapStyle !== 'auto' ? raw.mapStyle : undefined;
+  return mapStyle ? { stops, routes, home, trafficProvider, mapStyle } : { stops, routes, home, trafficProvider };
 }
 
 export const departuresStore = persisted<DeparturesState>('fc.departures', sanitizeDeparturesState);
@@ -682,11 +705,23 @@ export function useDeparturesStore() {
     departuresStore.set((cur) => ({ ...cur, trafficProvider }));
   }, []);
 
+  const setMapStyle = useCallback((mapStyle: MapStyleId) => {
+    departuresStore.set((cur) => {
+      if (mapStyle === 'auto') {
+        const next = { ...cur };
+        delete next.mapStyle;
+        return next;
+      }
+      return { ...cur, mapStyle };
+    });
+  }, []);
+
   return {
     stops: state.stops,
     routes: state.routes,
     home: state.home,
     trafficProvider: state.trafficProvider ?? 'osrm',
+    mapStyle: state.mapStyle ?? 'auto',
     upsertStop,
     removeStop,
     moveStop,
@@ -694,5 +729,6 @@ export function useDeparturesStore() {
     removeRoute,
     setHome,
     setTrafficProvider,
+    setMapStyle,
   };
 }

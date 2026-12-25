@@ -11,7 +11,6 @@ import { useDepartureFeed } from '../lib/departureFeed';
 import {
   PRODUCT_META,
   departureBoard,
-  googleMapsDirectionsUrl,
   journeyBoard,
   journeyFeed,
   scopedDepartures,
@@ -19,10 +18,11 @@ import {
   useDeparturesStore,
   type DepartureStop,
   type LiveJourney,
+  type MapStyleId,
   type SavedRoute,
 } from '../lib/departures';
 import { haptic } from '../lib/haptics';
-import { formatDistanceKm, roadFeed, useTrafficSecrets, type LiveRoadRoute } from '../lib/roadRouting';
+import { formatDistanceKm, roadFeed, useTrafficSecrets, type LiveRoadRoute, type TrafficProvider } from '../lib/roadRouting';
 import { playSound } from '../lib/sounds';
 import { TRANSIT_SOURCES } from '../lib/transitous';
 import { useStore } from '../store';
@@ -32,12 +32,12 @@ import { atTime, departureTime, feedNotice, focusRequestedBoard, journeyInfo, jo
 import './departures.css';
 
 const RouteMapModal = lazy(() => import('./RouteMapModal'));
+const RouteMiniMap = lazy(() => import('./RouteMiniMap'));
 type MapView = { route: SavedRoute; journey?: LiveJourney; road?: LiveRoadRoute };
 
 function BoardHeader({ item, updated, edit }: { item: DepartureStop | SavedRoute; updated?: number; edit: () => void }) {
   const { memberById } = useStore();
   const members = item.memberIds.map((id) => memberById.get(id)).filter((m) => m !== undefined);
-  const route = 'mode' in item ? item : undefined;
   return (
     <header className="dep-board-head">
       <div className="dep-board-title">
@@ -50,18 +50,6 @@ function BoardHeader({ item, updated, edit }: { item: DepartureStop | SavedRoute
         {updated !== undefined && <small className="muted">{t('departures.updatedAt', { time: fmtTime(new Date(updated)) })}</small>}
       </div>
       {members.length > 0 && <AvatarStack members={members} size={24} />}
-      {route && (
-        <a
-          href={googleMapsDirectionsUrl(route)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="icon-btn"
-          aria-label={t('departures.openInMaps')}
-          title={t('departures.openInMaps')}
-        >
-          ↗
-        </a>
-      )}
       <button type="button" className="icon-btn" aria-label={t('common.edit')} onClick={edit}>
         <GlyphIcon glyph="✎" name="edit" />
       </button>
@@ -137,11 +125,17 @@ function RouteCard({
   edit,
   open,
   roadSource,
+  trafficProvider,
+  tomtomKey,
+  mapStyle,
 }: {
   route: SavedRoute;
   edit: () => void;
   open: (view: MapView) => void;
   roadSource?: ReturnType<typeof roadFeed>;
+  trafficProvider: TrafficProvider;
+  tomtomKey: string;
+  mapStyle: MapStyleId;
 }) {
   useMinute();
   const now = new Date();
@@ -151,61 +145,88 @@ function RouteCard({
   const road = roadState.data;
   const { first, rows, target } = journeyBoard(transit.data ?? [], route, now);
   const notice = feedNotice(live);
+  const canOpen = Boolean(road || first);
+  const etaLabel = road ? roadEstimate(route.arriveBy, road.durationMin, now) : first ? journeyTime(first, now) : '';
+  const trafficLabel = road
+    ? road.hasLiveTraffic
+      ? road.delayMin
+        ? t('departures.trafficDelay', { n: road.delayMin })
+        : t('departures.trafficFree')
+      : t('departures.trafficNone')
+    : null;
+  const altRows = !road ? rows.filter((j) => j !== first) : [];
+
   return (
     <section id={`route:${route.id}`} tabIndex={-1} className="dep-route-card">
       <BoardHeader item={route} updated={live.stale ? undefined : live.updated} edit={edit} />
+      <button
+        type="button"
+        className="dep-route-map-stage"
+        disabled={!canOpen}
+        aria-label={`${route.label} · ${t('departures.showMap')}`}
+        onClick={() => {
+          if (road) open({ route, road });
+          else if (first) open({ route, journey: first });
+        }}
+      >
+        <Suspense fallback={<div className="dep-route-map-fallback" />}>
+          <RouteMiniMap
+            route={route}
+            road={road}
+            journey={first}
+            trafficProvider={trafficProvider}
+            tomtomKey={tomtomKey}
+            mapStyle={mapStyle}
+            className="dep-route-map-canvas"
+          />
+        </Suspense>
+        {road && trafficLabel && <span className={`dep-route-traffic-pill tf-${road.traffic}`}>{trafficLabel}</span>}
+        {canOpen && <span className="dep-route-expand-pill">{t('departures.showMap')}</span>}
+      </button>
+
       {notice ? (
         <BoardMessage>{notice}</BoardMessage>
       ) : road ? (
-        <button type="button" className="dep-row dep-lead dep-journey-hero" onClick={() => open({ route, road })}>
-          <div className="dep-row-main">
-            <strong>{roadEstimate(route.arriveBy, road.durationMin, now)}</strong>
-            <small>
-              {t('departures.walkShort', { n: road.durationMin })} · {formatDistanceKm(road.distanceM)} ·{' '}
-              {t(`departures.providers.${road.provider}.short`)}
-            </small>
-            <small>
-              {road.hasLiveTraffic
-                ? road.delayMin
-                  ? t('departures.trafficDelay', { n: road.delayMin })
-                  : t('departures.trafficFree')
-                : t('departures.trafficNone')}
-            </small>
+        <button type="button" className="dep-route-metrics" onClick={() => open({ route, road })}>
+          <div className="dep-route-metric-main">
+            <strong>{t('departures.walkShort', { n: road.durationMin })}</strong>
+            <span className="dep-route-metric-dist">{formatDistanceKm(road.distanceM)}</span>
           </div>
-          <span className="dep-map-chip">{t('departures.showMap')}</span>
+          <div className="dep-route-metric-sub">
+            <span>{etaLabel}</span>
+            <small className="muted">{t(`departures.providers.${road.provider}.short`)}</small>
+          </div>
         </button>
-      ) : (
+      ) : first ? (
         <>
-          {first ? (
-            <button type="button" className="dep-row dep-lead dep-journey-hero" onClick={() => open({ route, journey: first })}>
-              <div className="dep-row-main">
-                <strong>{journeyTime(first, now)}</strong>
-                <small>{journeyInfo(first)}</small>
-                {target && <small>{t('departures.onTarget', { time: atTime(target, now) })}</small>}
+          <button type="button" className="dep-route-metrics" onClick={() => open({ route, journey: first })}>
+            <div className="dep-route-metric-main">
+              <strong>{t('departures.walkShort', { n: first.durationMin })}</strong>
+              <span className="dep-route-metric-dist">{etaLabel}</span>
+            </div>
+            <div className="dep-route-metric-sub">
+              <span>{journeyInfo(first)}</span>
+              {target && <small className="muted">{t('departures.onTarget', { time: atTime(target, now) })}</small>}
+            </div>
+          </button>
+          {altRows.map((j) =>
+            j.cancelled ? (
+              <div className="dep-row st-cancelled" key={j.id}>
+                {journeyTime(j, now)} · {t('departures.cancelled')}
               </div>
-              <span className="dep-map-chip">{t('departures.showMap')}</span>
-            </button>
-          ) : (
-            <BoardMessage>{target ? t('departures.noMatch', { time: atTime(target, now) }) : t('departures.noJourneys')}</BoardMessage>
-          )}
-          {rows
-            .filter((j) => j !== first)
-            .map((j) =>
-              j.cancelled ? (
-                <div className="dep-row st-cancelled" key={j.id}>
-                  {journeyTime(j, now)} · {t('departures.cancelled')}
+            ) : (
+              <button type="button" key={j.id} className="dep-row dep-j-alt" onClick={() => open({ route, journey: j })}>
+                <div className="dep-row-main">
+                  <b>{journeyTime(j, now)}</b>
+                  <small>{journeyInfo(j)}</small>
                 </div>
-              ) : (
-                <button type="button" key={j.id} className="dep-row dep-j-alt" onClick={() => open({ route, journey: j })}>
-                  <div className="dep-row-main">
-                    <b>{journeyTime(j, now)}</b>
-                    <small>{journeyInfo(j)}</small>
-                  </div>
-                  {target && Date.parse(j.arrival) > target.getTime() && <span className="dep-state">{t('departures.tooLate')}</span>} ›
-                </button>
-              ),
-            )}
+                {target && Date.parse(j.arrival) > target.getTime() && <span className="dep-state">{t('departures.tooLate')}</span>} ›
+              </button>
+            ),
+          )}
         </>
+      ) : (
+        <BoardMessage>{target ? t('departures.noMatch', { time: atTime(target, now) }) : t('departures.noJourneys')}</BoardMessage>
       )}
     </section>
   );
@@ -294,6 +315,9 @@ export function DeparturesModule() {
                         edit={() => setEditor({ kind: 'route', item: route })}
                         open={setMap}
                         roadSource={route.mode !== 'transit' ? roadSource(route) : undefined}
+                        trafficProvider={store.trafficProvider}
+                        tomtomKey={secrets.tomtomKey}
+                        mapStyle={store.mapStyle}
                       />
                     ));
               return hasBoth ? (

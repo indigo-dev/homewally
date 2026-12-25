@@ -46,6 +46,33 @@
     margin: 0;
     font-size: clamp(1.3rem, 2vw, 1.75rem);
   }
+  .trn-lead-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .trn-focus-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    line-height: 1.25;
+  }
+  .trn-focus-name {
+    min-width: 0;
+  }
+  .trn-title-sep {
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .trn-next-line,
+  .trn-detail-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
   .trn-detail {
     padding: 22px;
     overflow-wrap: anywhere;
@@ -105,15 +132,18 @@
     cursor: pointer;
   }
   .trn-wo-main small {
-    display: block;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 6px;
     color: var(--muted);
     font-size: 0.88rem;
   }
   .trn-person {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    vertical-align: middle;
+    gap: 7px;
+    line-height: 1.2;
     max-width: 100%;
   }
   .trn-days {

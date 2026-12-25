@@ -352,7 +352,7 @@ export function RouteMapWidget({ size, widget }: WidgetProps) {
 function LiveRouteMapWidget({ widget }: WidgetProps) {
   const { openModule } = useDash();
   const { deviceMemberId } = useStore();
-  const { routes, trafficProvider } = useDeparturesStore();
+  const { routes, trafficProvider, mapStyle } = useDeparturesStore();
   const { secrets } = useTrafficSecrets();
   const selected = new Set(deviceMemberId ? [deviceMemberId] : []);
   const scoped = scopedDepartures(routes, selected);
@@ -389,7 +389,7 @@ function LiveRouteMapWidget({ widget }: WidgetProps) {
         >
           {road ? (
             <Suspense fallback={<PreviewVectorMap />}>
-              <RouteMiniMap route={route} road={road} trafficProvider={trafficProvider} tomtomKey={secrets.tomtomKey} />
+              <RouteMiniMap route={route} road={road} trafficProvider={trafficProvider} tomtomKey={secrets.tomtomKey} mapStyle={mapStyle} />
             </Suspense>
           ) : (
             <div className="w-rmap-placeholder">{notice ?? t('departures.trafficNoneShort')}</div>

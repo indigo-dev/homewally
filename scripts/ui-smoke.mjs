@@ -242,7 +242,7 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
       await click('.tm-clear-btn');
       await click('.confirm-actions .danger');
       if(state().sessions.length!==0) throw new Error('Timer clear all history failed');
-      await click('.tm-history-modal-head .icon-btn');
+      if(document.querySelector('.tm-history-modal')) throw new Error('Timer history modal stayed open after clearing');
     `);
   }
   if (mod === 'weather') {

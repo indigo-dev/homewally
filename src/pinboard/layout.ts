@@ -19,7 +19,7 @@ const tint = (c: string, pct = 16) => `color-mix(in srgb, ${c} ${pct}%, var(--su
 
 export function noteStyle(members: Member[]): CSSProperties {
   const colors = members.map((m) => m.color);
-  if (colors.length === 0) colors.push('var(--muted)');
+  if (colors.length === 0) colors.push('var(--accent)');
   return {
     background: colors.length === 1 ? tint(colors[0]) : `linear-gradient(135deg, ${colors.map((c) => tint(c)).join(', ')})`,
     ['--note-c' as string]: colors[0],

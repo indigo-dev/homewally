@@ -1,15 +1,22 @@
 import type L from 'leaflet';
 import { useEffect, useState } from 'react';
 import { getLanguage } from '../i18n';
+import type { MapStyleId } from '../lib/departures';
 import type { TrafficLevel, TrafficProvider } from '../lib/roadRouting';
 
 export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-export const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+export const OSM_DE_TILE_URL = 'https://tile.openstreetmap.de/{z}/{x}/{y}.png';
+export const OSM_HOT_TILE_URL = 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png';
+export const CYCLOSM_TILE_URL = 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png';
+export const OPENTOPOMAP_TILE_URL = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png';
 
-const CARTO_LIGHT_URL = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
-const CARTO_DARK_URL = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const CARTO_ATTR =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>';
+export const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const OFM_ATTR =
+  '&copy; <a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const CYCLOSM_ATTR =
+  '&copy; <a href="https://www.cyclosm.org/">CyclOSM</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const OPENTOPO_ATTR =
+  '&copy; <a href="https://opentopomap.org">OpenTopoMap</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 export const TRAFFIC_COLORS: Record<TrafficLevel, string> = {
   free: '#16a34a',
@@ -19,48 +26,192 @@ export const TRAFFIC_COLORS: Record<TrafficLevel, string> = {
 };
 
 export interface MapTileConfig {
-  provider: 'tomtom' | 'carto' | 'osm';
+  kind: 'vector' | 'raster';
+  provider: 'tomtom' | 'openfreemap' | 'osm';
   url: string;
   attribution: string;
   subdomains?: string;
   maxZoom: number;
+  /** True when light raster tiles should use a CSS dark-mode filter in dark themes. */
+  needsDarkFilter: boolean;
   trafficOverlayUrl?: string;
 }
 
-/** Resolves the best map tile layer for the active mode (light/dark) and configured routing provider. */
+const OFM_STYLE_URLS: Record<'bright' | 'positron' | 'liberty' | 'dark' | 'fiord', string> = {
+  bright: 'https://tiles.openfreemap.org/styles/bright',
+  positron: 'https://tiles.openfreemap.org/styles/positron',
+  liberty: 'https://tiles.openfreemap.org/styles/liberty',
+  dark: 'https://tiles.openfreemap.org/styles/dark',
+  fiord: 'https://tiles.openfreemap.org/styles/fiord',
+};
+
+/** Resolves the best map layer config for the active mode (light/dark), map style preference and routing provider. */
 export function resolveMapTileConfig(opts: {
   dark: boolean;
   trafficProvider: TrafficProvider;
   tomtomKey: string;
+  mapStyle?: MapStyleId;
   showTrafficFlow?: boolean;
   lang?: string;
 }): MapTileConfig {
   const key = opts.tomtomKey.trim();
-  if (opts.trafficProvider === 'tomtom' && key) {
-    const style = opts.dark ? 'night' : 'main';
-    const langTag = (opts.lang ?? getLanguage()) === 'de' ? 'de-DE' : 'en-GB';
-    const enc = encodeURIComponent(key);
+  const enc = key ? encodeURIComponent(key) : '';
+  const trafficOverlayUrl =
+    opts.trafficProvider === 'tomtom' && enc && opts.showTrafficFlow
+      ? `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${enc}&tileSize=256`
+      : undefined;
+
+  const pref: MapStyleId = opts.mapStyle ?? 'auto';
+
+  if (pref === 'auto') {
+    if (opts.trafficProvider === 'tomtom' && enc) {
+      const style = opts.dark ? 'night' : 'main';
+      const langTag = (opts.lang ?? getLanguage()) === 'de' ? 'de-DE' : 'en-GB';
+      return {
+        kind: 'raster',
+        provider: 'tomtom',
+        url: `https://api.tomtom.com/map/1/tile/basic/${style}/{z}/{x}/{y}.png?key=${enc}&tileSize=256&language=${langTag}`,
+        attribution: '&copy; <a href="https://www.tomtom.com/">TomTom</a>',
+        maxZoom: 20,
+        needsDarkFilter: false,
+        trafficOverlayUrl,
+      };
+    }
     return {
-      provider: 'tomtom',
-      url: `https://api.tomtom.com/map/1/tile/basic/${style}/{z}/{x}/{y}.png?key=${enc}&tileSize=256&language=${langTag}`,
-      attribution: '&copy; <a href="https://www.tomtom.com/">TomTom</a>',
-      maxZoom: 20,
-      trafficOverlayUrl: opts.showTrafficFlow
-        ? `https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${enc}&tileSize=256`
-        : undefined,
+      kind: 'vector',
+      provider: 'openfreemap',
+      url: opts.dark ? OFM_STYLE_URLS.fiord : OFM_STYLE_URLS.bright,
+      attribution: OFM_ATTR,
+      maxZoom: 19,
+      needsDarkFilter: false,
+      trafficOverlayUrl,
     };
   }
-  return {
-    provider: 'carto',
-    url: opts.dark ? CARTO_DARK_URL : CARTO_LIGHT_URL,
-    attribution: CARTO_ATTR,
-    subdomains: 'abcd',
-    maxZoom: 19,
-  };
+
+  switch (pref) {
+    case 'ofm-bright':
+      return {
+        kind: 'vector',
+        provider: 'openfreemap',
+        url: OFM_STYLE_URLS.bright,
+        attribution: OFM_ATTR,
+        maxZoom: 19,
+        needsDarkFilter: false,
+        trafficOverlayUrl,
+      };
+    case 'ofm-positron':
+      return {
+        kind: 'vector',
+        provider: 'openfreemap',
+        url: OFM_STYLE_URLS.positron,
+        attribution: OFM_ATTR,
+        maxZoom: 19,
+        needsDarkFilter: false,
+        trafficOverlayUrl,
+      };
+    case 'ofm-liberty':
+      return {
+        kind: 'vector',
+        provider: 'openfreemap',
+        url: OFM_STYLE_URLS.liberty,
+        attribution: OFM_ATTR,
+        maxZoom: 19,
+        needsDarkFilter: false,
+        trafficOverlayUrl,
+      };
+    case 'ofm-dark':
+      return {
+        kind: 'vector',
+        provider: 'openfreemap',
+        url: OFM_STYLE_URLS.dark,
+        attribution: OFM_ATTR,
+        maxZoom: 19,
+        needsDarkFilter: false,
+        trafficOverlayUrl,
+      };
+    case 'ofm-fiord':
+      return {
+        kind: 'vector',
+        provider: 'openfreemap',
+        url: OFM_STYLE_URLS.fiord,
+        attribution: OFM_ATTR,
+        maxZoom: 19,
+        needsDarkFilter: false,
+        trafficOverlayUrl,
+      };
+    case 'osm-de':
+      return {
+        kind: 'raster',
+        provider: 'osm',
+        url: OSM_DE_TILE_URL,
+        attribution: OSM_ATTR,
+        maxZoom: 18,
+        needsDarkFilter: true,
+        trafficOverlayUrl,
+      };
+    case 'osm-hot':
+      return {
+        kind: 'raster',
+        provider: 'osm',
+        url: OSM_HOT_TILE_URL,
+        attribution: OSM_ATTR,
+        subdomains: 'abc',
+        maxZoom: 19,
+        needsDarkFilter: true,
+        trafficOverlayUrl,
+      };
+    case 'cyclosm':
+      return {
+        kind: 'raster',
+        provider: 'osm',
+        url: CYCLOSM_TILE_URL,
+        attribution: CYCLOSM_ATTR,
+        subdomains: 'abc',
+        maxZoom: 19,
+        needsDarkFilter: true,
+        trafficOverlayUrl,
+      };
+    case 'opentopomap':
+      return {
+        kind: 'raster',
+        provider: 'osm',
+        url: OPENTOPOMAP_TILE_URL,
+        attribution: OPENTOPO_ATTR,
+        subdomains: 'abc',
+        maxZoom: 17,
+        needsDarkFilter: true,
+        trafficOverlayUrl,
+      };
+    case 'osm-standard':
+    default:
+      return {
+        kind: 'raster',
+        provider: 'osm',
+        url: OSM_TILE_URL,
+        attribution: OSM_ATTR,
+        maxZoom: 19,
+        needsDarkFilter: true,
+        trafficOverlayUrl,
+      };
+  }
 }
 
-/** Attaches the resolved base tile layer (with automatic OSM fallback on tile errors) and optional TomTom live traffic flow overlay. */
-export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig): void {
+let cachedWebGL: boolean | null = null;
+function hasWebGL(): boolean {
+  if (cachedWebGL !== null) return cachedWebGL;
+  if (typeof document === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    cachedWebGL = Boolean(gl);
+  } catch {
+    cachedWebGL = false;
+  }
+  return cachedWebGL;
+}
+
+function attachRasterLayer(leaflet: typeof L, map: L.Map, cfg: MapTileConfig, containerEl?: HTMLElement | null): void {
+  if (containerEl) containerEl.dataset.tileFilter = cfg.needsDarkFilter ? 'invert' : 'none';
   let fellBack = false;
   const base = leaflet.tileLayer(cfg.url, {
     attribution: cfg.attribution,
@@ -68,19 +219,117 @@ export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig
     ...(cfg.subdomains ? { subdomains: cfg.subdomains } : {}),
   });
 
-  if (cfg.provider !== 'osm') {
-    let errors = 0;
-    base.on('tileerror', () => {
-      errors++;
-      if (!fellBack && errors >= 3) {
-        fellBack = true;
-        map.removeLayer(base);
-        leaflet.tileLayer(OSM_TILE_URL, { attribution: OSM_ATTR, maxZoom: 19 }).addTo(map);
-      }
-    });
-  }
+  const fallbackUrl = cfg.url === OSM_TILE_URL ? OSM_DE_TILE_URL : OSM_TILE_URL;
+  const fallbackMaxZoom = fallbackUrl === OSM_DE_TILE_URL ? 18 : 19;
+  let errors = 0;
+  base.on('tileerror', () => {
+    errors++;
+    if (!fellBack && errors >= 3) {
+      fellBack = true;
+      map.removeLayer(base);
+      if (containerEl) containerEl.dataset.tileFilter = 'invert';
+      leaflet.tileLayer(fallbackUrl, { attribution: OSM_ATTR, maxZoom: fallbackMaxZoom }).addTo(map);
+    }
+  });
 
   base.addTo(map);
+}
+
+/**
+ * Attaches the resolved base map layer (OpenFreeMap vector via lazy MapLibre GL or raster tiles with automatic OSM fallback)
+ * and optional TomTom live traffic flow overlay. Returns a cleanup handler for async layer cancellation.
+ */
+export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig, containerEl?: HTMLElement | null): () => void {
+  let disposed = false;
+
+  const fallbackToOsm = () => {
+    if (disposed) return;
+    attachRasterLayer(
+      leaflet,
+      map,
+      {
+        kind: 'raster',
+        provider: 'osm',
+        url: OSM_TILE_URL,
+        attribution: OSM_ATTR,
+        maxZoom: 19,
+        needsDarkFilter: true,
+      },
+      containerEl,
+    );
+  };
+
+  if (cfg.kind === 'vector') {
+    if (containerEl) containerEl.dataset.tileFilter = 'none';
+    if (!hasWebGL()) {
+      fallbackToOsm();
+    } else {
+      let glLayer: L.Layer | null = null;
+      let fellBack = false;
+      void Promise.all([import('@maplibre/maplibre-gl-leaflet'), import('maplibre-gl/dist/maplibre-gl.css')])
+        .then(([mod]) => {
+          if (disposed) return;
+          const createLayer = mod.maplibreGL ?? mod.default;
+          const layer = createLayer({
+            style: cfg.url,
+            interactive: false,
+            attributionControl: false,
+          });
+          glLayer = layer;
+          layer.addTo(map);
+          map.attributionControl?.addAttribution(cfg.attribution);
+
+          const glMap = layer.getMaplibreMap?.();
+          if (glMap) {
+            let errors = 0;
+            glMap.on('error', () => {
+              errors++;
+              if (!fellBack && !disposed && errors >= 2) {
+                fellBack = true;
+                try {
+                  map.removeLayer(layer);
+                } catch {
+                  // ignore if map already torn down
+                }
+                glLayer = null;
+                fallbackToOsm();
+              }
+            });
+          }
+        })
+        .catch(() => {
+          if (!fellBack && !disposed) {
+            fellBack = true;
+            fallbackToOsm();
+          }
+        });
+
+      // Keep traffic overlay above vector tiles
+      if (cfg.trafficOverlayUrl) {
+        leaflet
+          .tileLayer(cfg.trafficOverlayUrl, {
+            maxZoom: 18,
+            opacity: 0.68,
+            zIndex: 3,
+          })
+          .addTo(map);
+      }
+
+      return () => {
+        disposed = true;
+        if (glLayer) {
+          try {
+            map.removeLayer(glLayer);
+          } catch {
+            // ignore
+          }
+          glLayer = null;
+        }
+      };
+    }
+  } else {
+    attachRasterLayer(leaflet, map, cfg, containerEl);
+  }
 
   if (cfg.trafficOverlayUrl) {
     leaflet
@@ -91,6 +340,10 @@ export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig
       })
       .addTo(map);
   }
+
+  return () => {
+    disposed = true;
+  };
 }
 
 function readDocumentDark(): boolean {

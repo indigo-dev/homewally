@@ -156,7 +156,8 @@ export function savePinboardPositions(key: string, positions: Record<string, Not
   const member = key.includes(':') ? key.slice(key.indexOf(':') + 1) : null;
   pinboardNotes.set((cur) =>
     cur.map((item) => {
-      if (!Object.hasOwn(positions, item.id) || item.done || (member && !item.memberIds.includes(member))) return item;
+      if (!Object.hasOwn(positions, item.id) || item.done || (member && item.memberIds.length > 0 && !item.memberIds.includes(member)))
+        return item;
       return { ...item, boards: { ...item.boards, [key]: positions[item.id] } };
     }),
   );

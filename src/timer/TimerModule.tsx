@@ -251,13 +251,11 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
 
   const handleCustomSubmit = (ev: FormEvent) => {
     ev.preventDefault();
-    const label = customLabel.trim() || `${t(`timer.categories.${currentCategory.id}`)}-${t('timer.defaultLabel')}`;
+    const label = customLabel.trim() || t('timer.defaultLabel');
     loadTimer({
       label,
-      icon: currentCategory.icon,
-      category: currentCategory.id,
+      icon: '⏱️',
       minutes: customMinutes,
-      pomodoro: currentCategory.id === 'focus',
       autoStart: true,
     });
     setCustomLabel('');
@@ -602,8 +600,12 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
                         <div className="tm-row-main">
                           <div className="tm-row-title">{s.subject}</div>
                           <div className="tm-meta">
-                            <span>{t(`timer.categories.${s.category}`)}</span>
-                            <span aria-hidden>·</span>
+                            {s.category && (
+                              <>
+                                <span>{t(`timer.categories.${s.category}`)}</span>
+                                <span aria-hidden>·</span>
+                              </>
+                            )}
                             <span>
                               {s.minutes} {t('timer.minShort')}
                             </span>
@@ -662,6 +664,7 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
               setNotice(null);
               haptic('tap');
               setConfirmClear(false);
+              setShowHistory(false);
             }}
             onClose={() => setConfirmClear(false)}
           >

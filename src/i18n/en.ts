@@ -2225,7 +2225,7 @@ export const en: Messages = {
       training: 'Features (plan & weight), calendar sync, goal weight & optional body fat',
       study: 'Features, term dates, credit goal & exam calendar sync',
       timer: 'Default category, auto-start & spoken finish alerts',
-      departures: 'Default start, traffic provider and API keys',
+      departures: 'Default start, map style, traffic provider and API keys',
       finance: 'Features & order (expenses, allowance), kids & calendar sync',
       prepping: 'Target days, household size, expiry warning window & calendar reminders',
       cleaning: 'Household members, calendar sync & optional points/fairness mode',
@@ -4523,6 +4523,59 @@ export const en: Messages = {
     googleKeyLabel: 'Google Routes API key',
     googleKeyHint: 'Uses exact Google Maps live traffic data via Google Cloud (enable Routes API).',
     keysLocalOnly: 'API keys stay strictly on this device and are never exported in backups.',
+    mapStyleTitle: 'Map style',
+    mapStyleNote: 'Free, keyless OpenStreetMap styles for route cards, dashboard widgets and the full-screen map.',
+    mapStyleGroups: {
+      auto: 'Default',
+      vector: 'OpenFreeMap · Vector maps',
+      raster: 'OpenStreetMap · Raster maps',
+    },
+    mapStyles: {
+      auto: {
+        title: 'Automatic',
+        desc: 'Follows light/dark mode (OpenFreeMap Bright / Fiord, or TomTom with key)',
+      },
+      'ofm-bright': {
+        title: 'Bright',
+        desc: 'Modern, crisp street map',
+      },
+      'ofm-positron': {
+        title: 'Positron',
+        desc: 'Minimal & calm — routes stand out clearly',
+      },
+      'ofm-liberty': {
+        title: 'Liberty',
+        desc: 'Detailed classic cartography',
+      },
+      'ofm-dark': {
+        title: 'Dark',
+        desc: 'Calm dark vector map',
+      },
+      'ofm-fiord': {
+        title: 'Fiord',
+        desc: 'Deep midnight-blue dark style',
+      },
+      'osm-standard': {
+        title: 'OSM Standard',
+        desc: 'Classic OpenStreetMap look',
+      },
+      'osm-de': {
+        title: 'OSM German',
+        desc: 'German cartography & place names',
+      },
+      'osm-hot': {
+        title: 'OSM Clear (HOT)',
+        desc: 'Light contrast, clean road hierarchy',
+      },
+      cyclosm: {
+        title: 'CyclOSM',
+        desc: 'Tailored for cycling & walking paths',
+      },
+      opentopomap: {
+        title: 'OpenTopoMap',
+        desc: 'Topographic with elevation contours',
+      },
+    },
     providers: {
       osrm: {
         short: 'OSRM',

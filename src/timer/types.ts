@@ -77,7 +77,7 @@ export interface ActiveTimer {
   id: string;
   label: string;
   icon: string;
-  category: TimerCategoryId;
+  category?: TimerCategoryId;
   memberId: string;
   totalSec: number;
   remainingSec: number;
@@ -92,7 +92,7 @@ export interface TimerSession {
   id: string;
   subject: string;
   icon: string;
-  category: TimerCategoryId;
+  category?: TimerCategoryId;
   memberId: string;
   who?: string;
   minutes: number;

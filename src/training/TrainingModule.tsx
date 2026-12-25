@@ -146,9 +146,13 @@ export function TrainingModule() {
         </span>
         {focus.open.map((item) => (
           <div className="trn-lead" key={item.id}>
-            <div>
-              <h2>
-                {person(item)} · {item.title}
+            <div className="trn-lead-copy">
+              <h2 className="trn-focus-title">
+                {person(item)}
+                <span className="trn-title-sep" aria-hidden>
+                  ·
+                </span>
+                <span className="trn-focus-name">{item.title}</span>
               </h2>
               <span className="muted">
                 {t('training.minutes', { n: item.durationMin })} · {t('training.open')}
@@ -163,8 +167,16 @@ export function TrainingModule() {
           <>
             <h2>{t(focus.planned.length ? 'training.finished' : 'training.restDay')}</h2>
             {focus.next && (
-              <span>
-                {fmt(focus.next.date, { weekday: 'long' })} · {person(focus.next.item)} · {focus.next.item.title}
+              <span className="trn-next-line">
+                <span>{fmt(focus.next.date, { weekday: 'long' })}</span>
+                <span className="trn-title-sep" aria-hidden>
+                  ·
+                </span>
+                {person(focus.next.item)}
+                <span className="trn-title-sep" aria-hidden>
+                  ·
+                </span>
+                <span>{focus.next.item.title}</span>
               </span>
             )}
           </>
@@ -421,9 +433,16 @@ export function TrainingModule() {
             <h2>
               {CATEGORY_META[current.item.category].icon} {current.item.title}
             </h2>
-            <p>
-              {person(current.item)} · {fmt(current.date, { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
-              {t('training.minutes', { n: current.item.durationMin })}
+            <p className="trn-detail-meta">
+              {person(current.item)}
+              <span className="trn-title-sep" aria-hidden>
+                ·
+              </span>
+              <span>{fmt(current.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+              <span className="trn-title-sep" aria-hidden>
+                ·
+              </span>
+              <span>{t('training.minutes', { n: current.item.durationMin })}</span>
             </p>
             {current.item.notes && <p>{current.item.notes}</p>}
             <div className="modal-actions">

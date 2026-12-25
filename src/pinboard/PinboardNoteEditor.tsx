@@ -42,9 +42,20 @@ export function PinboardNoteEditor({
   const todayKey = dayKey(today);
   const tomorrowKey = dayKey(addDays(today, 1));
   const choice: DueChoice = !due ? 'none' : due === todayKey ? 'today' : due === tomorrowKey ? 'tomorrow' : 'date';
-  const valid = text.trim().length > 0 && memberIds.some((id) => members.some((m) => m.id === id));
+  const isAll = memberIds.length === 0;
+  const valid = text.trim().length > 0;
   const toggle = (id: string) => setMemberIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-  const save = () => valid && onSave({ ...todo, text: text.trim(), memberIds, due: due || undefined }, draft);
+  const save = () =>
+    valid &&
+    onSave(
+      {
+        ...todo,
+        text: text.trim(),
+        memberIds: memberIds.filter((id) => members.some((m) => m.id === id)),
+        due: due || undefined,
+      },
+      draft,
+    );
   const preview = members.filter((m) => memberIds.includes(m.id));
 
   return (
@@ -66,29 +77,35 @@ export function PinboardNoteEditor({
             }}
           />
         </div>
-        <div className="todo-editor-section">
-          <div className="muted small">{t('pinboard.forWhom')}</div>
-          <div className="todo-editor-members">
-            {members.map((m) => {
-              const on = memberIds.includes(m.id);
-              return (
-                <button
-                  key={m.id}
-                  className={`chip ${on ? 'on' : 'off'}`}
-                  style={{
-                    borderColor: on ? m.color : undefined,
-                    background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
-                  }}
-                  aria-pressed={on}
-                  onClick={() => toggle(m.id)}
-                >
-                  <Avatar member={m} size={30} ring={false} />
-                  {m.name}
-                </button>
-              );
-            })}
+        {members.length > 0 && (
+          <div className="todo-editor-section">
+            <div className="muted small">{t('pinboard.forWhom')}</div>
+            <div className="todo-editor-members">
+              <button type="button" className={`chip ${isAll ? 'on' : 'off'}`} aria-pressed={isAll} onClick={() => setMemberIds([])}>
+                {t('common.all')}
+              </button>
+              {members.map((m) => {
+                const on = memberIds.includes(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`chip ${on ? 'on' : 'off'}`}
+                    style={{
+                      borderColor: on ? m.color : undefined,
+                      background: on ? `color-mix(in srgb, ${m.color} 22%, var(--surface))` : undefined,
+                    }}
+                    aria-pressed={on}
+                    onClick={() => toggle(m.id)}
+                  >
+                    <Avatar member={m} size={30} ring={false} />
+                    {m.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
         <div className="todo-editor-section">
           <div className="muted small">{t('pinboard.byWhen')}</div>
           <div className="todo-editor-due">

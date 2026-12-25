@@ -379,18 +379,46 @@ describe('departures parsing, walk-time check & filtering', () => {
     expect(url.searchParams.get('lat')).toBe('52.52');
   });
 
-  it('selects CARTO light/dark tiles by default and TomTom main/night + traffic flow tiles when TomTom key is set', () => {
-    const lightCarto = resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', showTrafficFlow: true });
-    expect(lightCarto.provider).toBe('carto');
-    expect(lightCarto.url).toContain('voyager');
-    expect(lightCarto.trafficOverlayUrl).toBeUndefined();
+  it('selects OpenFreeMap auto styles by default, supports all selectable free styles, and uses TomTom when configured', () => {
+    const lightAuto = resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', showTrafficFlow: true });
+    expect(lightAuto).toMatchObject({ kind: 'vector', provider: 'openfreemap', needsDarkFilter: false });
+    expect(lightAuto.url).toContain('openfreemap.org/styles/bright');
+    expect(lightAuto.trafficOverlayUrl).toBeUndefined();
 
-    const darkCarto = resolveMapTileConfig({ dark: true, trafficProvider: 'google', tomtomKey: 'ignored', showTrafficFlow: true });
-    expect(darkCarto.provider).toBe('carto');
-    expect(darkCarto.url).toContain('dark_all');
+    const darkAuto = resolveMapTileConfig({ dark: true, trafficProvider: 'google', tomtomKey: 'ignored', showTrafficFlow: true });
+    expect(darkAuto).toMatchObject({ kind: 'vector', provider: 'openfreemap', needsDarkFilter: false });
+    expect(darkAuto.url).toContain('openfreemap.org/styles/fiord');
 
     const ttNoKey = resolveMapTileConfig({ dark: false, trafficProvider: 'tomtom', tomtomKey: '   ', showTrafficFlow: true });
-    expect(ttNoKey.provider).toBe('carto');
+    expect(ttNoKey.provider).toBe('openfreemap');
+
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'ofm-positron' })).toMatchObject({
+      kind: 'vector',
+      provider: 'openfreemap',
+      url: 'https://tiles.openfreemap.org/styles/positron',
+      needsDarkFilter: false,
+    });
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'ofm-liberty' }).url).toContain(
+      '/styles/liberty',
+    );
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'ofm-dark' }).url).toContain(
+      '/styles/dark',
+    );
+    expect(resolveMapTileConfig({ dark: true, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'osm-standard' })).toMatchObject({
+      kind: 'raster',
+      provider: 'osm',
+      needsDarkFilter: true,
+    });
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'osm-de' }).url).toContain(
+      'tile.openstreetmap.de',
+    );
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'osm-hot' }).url).toContain(
+      'openstreetmap.fr/hot',
+    );
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'cyclosm' }).url).toContain('cyclosm');
+    expect(resolveMapTileConfig({ dark: false, trafficProvider: 'osrm', tomtomKey: '', mapStyle: 'opentopomap' }).url).toContain(
+      'opentopomap.org',
+    );
 
     const ttLight = resolveMapTileConfig({
       dark: false,
@@ -399,7 +427,7 @@ describe('departures parsing, walk-time check & filtering', () => {
       showTrafficFlow: true,
       lang: 'de',
     });
-    expect(ttLight.provider).toBe('tomtom');
+    expect(ttLight).toMatchObject({ kind: 'raster', provider: 'tomtom', needsDarkFilter: false });
     expect(ttLight.url).toContain('/basic/main/');
     expect(ttLight.url).toContain('key=tt-key-123');
     expect(ttLight.trafficOverlayUrl).toContain('/traffic/map/4/tile/flow/relative0/');
@@ -411,8 +439,24 @@ describe('departures parsing, walk-time check & filtering', () => {
       showTrafficFlow: false,
       lang: 'en',
     });
-    expect(ttDark.provider).toBe('tomtom');
+    expect(ttDark).toMatchObject({ kind: 'raster', provider: 'tomtom', needsDarkFilter: false });
     expect(ttDark.url).toContain('/basic/night/');
     expect(ttDark.trafficOverlayUrl).toBeUndefined();
+
+    // Explicit free style keeps TomTom live traffic overlay when TomTom key is active
+    const explicitWithTraffic = resolveMapTileConfig({
+      dark: false,
+      trafficProvider: 'tomtom',
+      tomtomKey: 'tt-key-123',
+      mapStyle: 'ofm-positron',
+      showTrafficFlow: true,
+    });
+    expect(explicitWithTraffic.provider).toBe('openfreemap');
+    expect(explicitWithTraffic.trafficOverlayUrl).toContain('/traffic/map/4/tile/flow/relative0/');
+
+    // Sanitizes persisted mapStyle safely
+    expect(sanitizeDeparturesState({ stops: [], routes: [], mapStyle: 'cyclosm' }).mapStyle).toBe('cyclosm');
+    expect(sanitizeDeparturesState({ stops: [], routes: [], mapStyle: 'invalid' }).mapStyle).toBeUndefined();
+    expect(sanitizeDeparturesState({ stops: [], routes: [], mapStyle: 'auto' }).mapStyle).toBeUndefined();
   });
 });

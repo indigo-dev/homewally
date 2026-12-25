@@ -29,7 +29,10 @@ export function PinboardWidget({ size, widget }: WidgetProps) {
   const open = useMemo(
     () =>
       pinboard.notes
-        .filter((x) => !x.done && x.text.trim() && (preview || !deviceMemberId || x.memberIds.includes(deviceMemberId)))
+        .filter(
+          (x) =>
+            !x.done && x.text.trim() && (preview || !deviceMemberId || x.memberIds.length === 0 || x.memberIds.includes(deviceMemberId)),
+        )
         .sort(sortOpen),
     [pinboard.notes, deviceMemberId, preview],
   );

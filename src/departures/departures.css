@@ -446,6 +446,129 @@
     display: flex;
     flex-direction: column;
   }
+  .dep-route-map-stage {
+    position: relative;
+    width: 100%;
+    height: 176px;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-2);
+    overflow: hidden;
+    display: block;
+    cursor: pointer;
+    text-align: left;
+  }
+  .dep-route-map-stage:disabled {
+    cursor: default;
+  }
+  .dep-route-map-canvas,
+  .dep-route-map-fallback {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    background: var(--surface-2);
+  }
+  .dep-route-map-canvas .leaflet-control-attribution {
+    font-size: 9px;
+    padding: 0 4px;
+    background: color-mix(in srgb, var(--sheet, var(--surface)) 82%, transparent);
+    color: var(--muted);
+  }
+  .dep-route-traffic-pill {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 450;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: color-mix(in srgb, var(--sheet, var(--surface)) 92%, transparent);
+    border: 1px solid var(--line);
+    color: var(--text);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  }
+  .dep-route-traffic-pill.tf-free {
+    color: var(--ok);
+  }
+  .dep-route-traffic-pill.tf-slow {
+    color: #d97706;
+  }
+  .dep-route-traffic-pill.tf-jam {
+    color: var(--danger);
+  }
+  .dep-route-expand-pill {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    z-index: 450;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: var(--accent);
+    color: var(--accent-text);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  }
+  .dep-route-metrics {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 16px;
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.16s ease;
+  }
+  .dep-route-metrics:last-child {
+    border-bottom: 0;
+  }
+  .dep-route-metrics:hover {
+    background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  }
+  .dep-route-metric-main {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .dep-route-metric-main strong {
+    font-size: clamp(1.15rem, 2vw, 1.45rem);
+    letter-spacing: -0.02em;
+  }
+  .dep-route-metric-dist {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .dep-route-metric-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.86rem;
+  }
+  .dep-maps-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    text-decoration: none;
+    white-space: nowrap;
+    line-height: 1;
+  }
   .dep-route-orb {
     flex: none;
     width: 38px;
@@ -614,7 +737,8 @@
     height: 44px;
     line-height: 44px;
   }
-  [data-mode='dark'] .dep-map-canvas .leaflet-tile-pane {
+  [data-mode='dark'] .dep-map-canvas[data-tile-filter='invert'] .leaflet-tile-pane,
+  [data-mode='dark'] .dep-route-map-canvas[data-tile-filter='invert'] .leaflet-tile-pane {
     filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92);
   }
   [data-mode='dark'] .dep-map-canvas .leaflet-control-zoom a {
@@ -622,11 +746,13 @@
     color: var(--text);
     border-color: var(--line);
   }
-  [data-mode='dark'] .dep-map-canvas .leaflet-control-attribution {
+  [data-mode='dark'] .dep-map-canvas .leaflet-control-attribution,
+  [data-mode='dark'] .dep-route-map-canvas .leaflet-control-attribution {
     background: color-mix(in srgb, var(--sheet, var(--surface)) 86%, transparent);
     color: var(--muted);
   }
-  [data-mode='dark'] .dep-map-canvas .leaflet-control-attribution a {
+  [data-mode='dark'] .dep-map-canvas .leaflet-control-attribution a,
+  [data-mode='dark'] .dep-route-map-canvas .leaflet-control-attribution a {
     color: var(--accent);
   }
   .dep-map-legs {

@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Modal } from '../components/Modal';
 import { t, useLanguage } from '../i18n';
 import { fmtTime } from '../lib/dates';
@@ -17,10 +17,23 @@ interface Props {
 
 export default function RouteMapModal({ route, journey, road, onClose }: Props) {
   const mapElRef = useRef<HTMLDivElement | null>(null);
-  const { trafficProvider } = useDeparturesStore();
+  const { trafficProvider, mapStyle } = useDeparturesStore();
   const { secrets } = useTrafficSecrets();
   const dark = useResolvedDarkMode();
   const lang = useLanguage();
+
+  const tileCfg = useMemo(
+    () =>
+      resolveMapTileConfig({
+        dark,
+        trafficProvider,
+        tomtomKey: secrets.tomtomKey,
+        mapStyle,
+        showTrafficFlow: route.mode === 'car',
+        lang,
+      }),
+    [dark, lang, mapStyle, route.mode, secrets.tomtomKey, trafficProvider],
+  );
 
   useEffect(() => {
     const el = mapElRef.current;
@@ -31,14 +44,7 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
       attributionControl: true,
     });
 
-    const tileCfg = resolveMapTileConfig({
-      dark,
-      trafficProvider,
-      tomtomKey: secrets.tomtomKey,
-      showTrafficFlow: route.mode === 'car',
-      lang,
-    });
-    attachMapTiles(L, map, tileCfg);
+    const detachTiles = attachMapTiles(L, map, tileCfg, el);
 
     const allPoints: L.LatLngExpression[] = [];
 
@@ -163,9 +169,10 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
 
     return () => {
       window.clearTimeout(resizeTimer);
+      detachTiles();
       map.remove();
     };
-  }, [dark, journey, lang, road, route, secrets.tomtomKey, trafficProvider]);
+  }, [journey, road, route, tileCfg]);
 
   const subtitle = journey
     ? `${fmtTime(new Date(journey.departure))} → ${fmtTime(new Date(journey.arrival))} · ${journey.durationMin} min${journey.delayMin > 0 ? ` (+${journey.delayMin}')` : ''}`
@@ -184,8 +191,9 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
               <small className="muted">{subtitle}</small>
             </div>
           </div>
-          <a href={googleMapsDirectionsUrl(route)} target="_blank" rel="noopener noreferrer" className="btn">
-            ↗ {t('departures.openInMaps')}
+          <a href={googleMapsDirectionsUrl(route)} target="_blank" rel="noopener noreferrer" className="btn dep-maps-link">
+            <span aria-hidden>↗</span>
+            <span>{t('departures.openInMaps')}</span>
           </a>
           <button type="button" className="icon-btn" onClick={onClose} aria-label={t('common.close')}>
             ✕
@@ -193,7 +201,7 @@ export default function RouteMapModal({ route, journey, road, onClose }: Props) 
         </div>
 
         <div className="dep-map-body">
-          <div ref={mapElRef} className="dep-map-canvas" />
+          <div ref={mapElRef} className="dep-map-canvas" data-tile-filter={tileCfg.needsDarkFilter ? 'invert' : 'none'} />
 
           <div className="dep-map-legs">
             {journey ? (

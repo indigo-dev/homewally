@@ -4,8 +4,8 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 6px 10px;
-    padding: 7px 11px;
+    gap: 8px 14px;
+    padding: 8px 12px;
     border-radius: calc(var(--radius) * 0.9);
     background: var(--surface-2);
     border: 1px solid var(--line);
@@ -16,22 +16,23 @@
     flex: 1 1 200px;
     min-width: 0;
     display: flex;
-    align-items: baseline;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 4px 10px;
+    gap: 8px 16px;
   }
   .tt-sheet-head .tt-sheet-title {
     flex: none;
-    align-self: center;
-    gap: 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     font-size: 0.96rem;
     line-height: 1.2;
   }
   .tt-status-inline {
-    display: flex;
-    align-items: baseline;
+    display: inline-flex;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 3px 8px;
+    gap: 4px 10px;
     min-width: 0;
     overflow-wrap: anywhere;
   }

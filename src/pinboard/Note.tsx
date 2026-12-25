@@ -46,7 +46,7 @@ export function Note({
         }}
       />
       <div className="note-head">
-        <AvatarStack members={members} size={24} />
+        {members.length > 0 ? <AvatarStack members={members} size={24} /> : <span className="note-all-badge">{t('common.all')}</span>}
         <button
           className={`note-check ${todo.done ? 'on' : ''}`}
           onClick={(e) => {

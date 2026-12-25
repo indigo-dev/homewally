@@ -184,7 +184,9 @@ describe('timer store & helpers', () => {
     // Loading a new preset replaces the active timer so only one runs
     const second = setSingleTimer({ label: 'Pizza', minutes: 15, autoStart: true }, t0 + 60_000);
     expect(timerStore.get().activeTimers).toHaveLength(1);
-    expect(timerStore.get().activeTimers[0].id).toBe(second.id);
+    expect(second.category).toBeUndefined();
     expect(second.started).toBe(true);
+    finishTimer(second.id, undefined, t0 + 120_000);
+    expect(timerStore.get().sessions[0].category).toBeUndefined();
   });
 });

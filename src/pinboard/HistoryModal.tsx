@@ -56,7 +56,7 @@ export function HistoryModal({
                   <div className="todo-history-item-main">
                     <span className="todo-history-item-text">{item.text}</span>
                     <div className="todo-history-item-meta">
-                      {ms.length > 0 && <AvatarStack members={ms} size={22} />}
+                      {ms.length > 0 ? <AvatarStack members={ms} size={22} /> : <span className="note-all-badge">{t('common.all')}</span>}
                       {doneDate && <span className="muted small">{t('pinboard.doneOn', { date: doneDate })}</span>}
                     </div>
                   </div>

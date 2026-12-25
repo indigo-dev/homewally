@@ -2248,7 +2248,7 @@ export const de = {
       training: 'Funktionen (Plan & Gewicht), Kalender-Sync, Zielgewicht & optional Körperfett',
       study: 'Funktionen, Semester-Zeitraum, Ziel-ECTS & Kalenderanzeige für Klausuren',
       timer: 'Standard-Kategorie, Auto-Start & Sprachansage bei Ablauf',
-      departures: 'Standardstart, Verkehrsanbieter und API-Schlüssel',
+      departures: 'Standardstart, Kartendesign, Verkehrsanbieter und API-Schlüssel',
       finance: 'Funktionen & Reihenfolge (Ausgaben, Taschengeld), Kinder & Kalenderanzeige',
       prepping: 'Vorratstage, Haushaltsgröße, MHD-Vorwarnzeit & Kalender-Erinnerung',
       cleaning: 'Beteiligte Personen, Kalender-Einblendung & optionaler Punkte-/Fairness-Modus',
@@ -4574,6 +4574,59 @@ export const de = {
     googleKeyLabel: 'Google Routes API-Key',
     googleKeyHint: 'Nutzt 1:1 Google-Maps-Live-Staudaten über Google Cloud (Routes API aktivieren).',
     keysLocalOnly: 'API-Keys bleiben nur lokal auf diesem Gerät und werden nie im Backup exportiert.',
+    mapStyleTitle: 'Kartendesign',
+    mapStyleNote: 'Kostenlose OpenStreetMap-Stile ohne API-Key für Routen-Kacheln, Dashboard-Widget und Vollbild-Karte.',
+    mapStyleGroups: {
+      auto: 'Standard',
+      vector: 'OpenFreeMap · Vektorkarten',
+      raster: 'OpenStreetMap · Rasterkarten',
+    },
+    mapStyles: {
+      auto: {
+        title: 'Automatisch',
+        desc: 'Passt sich Hell/Dunkel an (OpenFreeMap Bright / Fiord, oder TomTom mit Key)',
+      },
+      'ofm-bright': {
+        title: 'Bright',
+        desc: 'Moderne, klare Straßenkarte',
+      },
+      'ofm-positron': {
+        title: 'Positron',
+        desc: 'Minimalistisch & ruhig – Routen stehen im Fokus',
+      },
+      'ofm-liberty': {
+        title: 'Liberty',
+        desc: 'Feine klassische Kartografie',
+      },
+      'ofm-dark': {
+        title: 'Dark',
+        desc: 'Ruhige dunkle Vektorkarte',
+      },
+      'ofm-fiord': {
+        title: 'Fiord',
+        desc: 'Tiefblau-dunkler Stil',
+      },
+      'osm-standard': {
+        title: 'OSM Standard',
+        desc: 'Klassische OpenStreetMap-Karte',
+      },
+      'osm-de': {
+        title: 'OSM Deutsch',
+        desc: 'Deutscher Kartenstil & Ortsnamen',
+      },
+      'osm-hot': {
+        title: 'OSM Klar (HOT)',
+        desc: 'Heller Kontrast, gut lesbare Straßen',
+      },
+      cyclosm: {
+        title: 'CyclOSM',
+        desc: 'Optimiert für Rad- & Fußwege',
+      },
+      opentopomap: {
+        title: 'OpenTopoMap',
+        desc: 'Topografisch mit Höhenlinien',
+      },
+    },
     providers: {
       osrm: {
         short: 'OSRM',

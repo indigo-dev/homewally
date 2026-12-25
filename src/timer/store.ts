@@ -23,6 +23,8 @@ const MAX_ACTIVE = 8;
 const MAX_SESSIONS = 60;
 
 const validCategory = (v: unknown): TimerCategoryId => oneOf(v, TIMER_CATEGORY_IDS, 'kitchen');
+const optionalCategory = (v: unknown): TimerCategoryId | undefined =>
+  typeof v === 'string' && (TIMER_CATEGORY_IDS as readonly string[]).includes(v) ? (v as TimerCategoryId) : undefined;
 
 const clampMinutes = (m: number) => Math.max(1, Math.min(180, Math.round(m)));
 
@@ -40,11 +42,12 @@ function parseActiveTimer(raw: unknown): ActiveTimer | null {
   const done = Boolean(raw.done);
   const paused = done ? true : raw.paused !== undefined ? Boolean(raw.paused) : endsAt === null;
   const started = raw.started !== undefined ? Boolean(raw.started) : !paused || done;
+  const category = optionalCategory(raw.category);
   return {
     id: raw.id,
     label: typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim().slice(0, 60) : 'Timer',
     icon: typeof raw.icon === 'string' && raw.icon.trim() ? raw.icon.trim().slice(0, 8) : '⏱️',
-    category: validCategory(raw.category),
+    ...(category ? { category } : {}),
     memberId: typeof raw.memberId === 'string' ? raw.memberId : '',
     totalSec,
     remainingSec,
@@ -60,11 +63,12 @@ function parseTimerSession(raw: unknown): TimerSession | null {
   if (!isRecord(raw) || typeof raw.subject !== 'string' || !raw.subject.trim()) return null;
   const minutes = typeof raw.minutes === 'number' && Number.isFinite(raw.minutes) ? Math.max(1, Math.min(180, Math.round(raw.minutes))) : 1;
   const at = typeof raw.at === 'number' && Number.isFinite(raw.at) ? raw.at : Date.now();
+  const category = optionalCategory(raw.category);
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : `log-${uid()}`,
     subject: raw.subject.trim().slice(0, 60),
     icon: typeof raw.icon === 'string' && raw.icon.trim() ? raw.icon.trim().slice(0, 8) : '⏱️',
-    category: validCategory(raw.category),
+    ...(category ? { category } : {}),
     memberId: typeof raw.memberId === 'string' ? raw.memberId : '',
     who: typeof raw.who === 'string' && raw.who.trim() ? raw.who.trim().slice(0, 40) : undefined,
     minutes,
@@ -169,7 +173,7 @@ function createTimerItem(input: AddTimerInput, now: number): ActiveTimer {
     id: `tm-${uid()}`,
     label: input.label.trim().slice(0, 60) || t('timer.defaultLabel'),
     icon: input.icon?.trim() || '⏱️',
-    category: input.category ?? timerSettingsStore.get().defaultCategory,
+    ...(input.category ? { category: input.category } : {}),
     memberId: input.memberId ?? '',
     totalSec,
     remainingSec: totalSec,
@@ -277,7 +281,7 @@ export function finishTimer(id: string, memberName?: string, now = Date.now()): 
       id: `log-${uid()}`,
       subject: target.label,
       icon: target.icon,
-      category: target.category,
+      ...(target.category ? { category: target.category } : {}),
       memberId: target.memberId,
       who: memberName,
       minutes: elapsedMin,
@@ -357,7 +361,7 @@ export function checkTimerCompletions(now = Date.now(), resolveMemberName?: (id:
     id: `log-${uid()}`,
     subject: item.label,
     icon: item.icon,
-    category: item.category,
+    ...(item.category ? { category: item.category } : {}),
     memberId: item.memberId,
     who: item.memberId ? resolveMemberName?.(item.memberId) : undefined,
     minutes: Math.max(1, Math.round(item.totalSec / 60)),

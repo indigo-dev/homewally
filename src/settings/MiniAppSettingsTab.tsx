@@ -19,6 +19,7 @@ import { updateTimerSettings, useTimerSettings } from '../timer/store';
 import { TIMER_CATEGORIES, type TimerCategoryId } from '../timer/types';
 import { isBasicBirthdayFeature, isBirthdayFeatureEnabled, useBirthdaySettings, type BirthdayFeatureId } from '../lib/birthdays';
 import { useDeparturesStore } from '../lib/departures';
+import { MapStylePicker } from '../departures/MapStylePicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { clearRoadCache, useTrafficSecrets, type TrafficProvider } from '../lib/roadRouting';
 import {
@@ -938,7 +939,7 @@ function BirthdaysSettingsPlugin() {
 }
 
 function DeparturesSettingsPlugin() {
-  const { trafficProvider, setTrafficProvider, home, setHome } = useDeparturesStore();
+  const { trafficProvider, setTrafficProvider, mapStyle, setMapStyle, home, setHome } = useDeparturesStore();
   const [remove, setRemove] = useState(false);
   const { secrets, setSecrets } = useTrafficSecrets();
   const providers: readonly TrafficProvider[] = ['osrm', 'tomtom', 'google'];
@@ -1011,6 +1012,11 @@ function DeparturesSettingsPlugin() {
               />
             </Row>
           )}
+        </div>
+      </Group>
+      <Group title={t('departures.mapStyleTitle')} note={t('departures.mapStyleNote')}>
+        <div className="set-card">
+          <MapStylePicker value={mapStyle} onChange={setMapStyle} />
         </div>
       </Group>
     </div>

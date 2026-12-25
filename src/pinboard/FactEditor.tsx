@@ -133,7 +133,7 @@ export function FactEditor({
                 aria-pressed={isHousehold}
                 onClick={() => setMemberIds([])}
               >
-                {t('pinboard.facts.household')}
+                {t('common.all')}
               </button>
               {members.map((m) => {
                 const on = memberIds.includes(m.id);
