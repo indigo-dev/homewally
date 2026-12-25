@@ -4,6 +4,7 @@ import type { WappCategory } from './catalog';
 export type CatalogModule = Exclude<BuiltInModuleId, 'dashboard' | 'calendar'>;
 
 export const builtInCategories = {
+  myday: 'family',
   timetable: 'focus',
   todos: 'family',
   shopping: 'home',

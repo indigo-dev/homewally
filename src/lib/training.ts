@@ -572,6 +572,33 @@ export function pruneTrainingMember(memberId: string): void {
 
 /* ------------------------------------------------------------------ React hook */
 
+export function completePlannedWorkout(item: WorkoutPlanItem, ymd: string): WorkoutLog | undefined {
+  let saved: WorkoutLog | undefined;
+  trainingStore.set((cur) => {
+    const visible = participantTraining(cur, miniAppsStore.get().builtInMembers?.training);
+    const live = visible.plan.find((p) => p.id === item.id);
+    if (!live || !live.active || ymd > dayKey(new Date()) || plannedLog(cur.logs, live, ymd)) return cur;
+    const log: WorkoutLog = {
+      id: uid(),
+      date: ymd,
+      planId: live.id,
+      title: live.title,
+      category: live.category,
+      durationMin: live.durationMin,
+      feeling: 'good',
+      memberId: live.memberId,
+      loggedAt: Date.now(),
+    };
+    saved = log;
+    return { ...cur, logs: [...cur.logs, log] };
+  });
+  return saved;
+}
+
+export function removeWorkoutLog(id: string): void {
+  trainingStore.set((cur) => ({ ...cur, logs: cur.logs.filter((l) => l.id !== id) }));
+}
+
 export function useTraining() {
   const state = usePersisted(trainingStore);
   const settings = usePersisted(trainingSettingsStore);

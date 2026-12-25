@@ -975,4 +975,44 @@ describe('full backup export & import', () => {
       enabledFeatures: { overview: true, vaccines: true, appointments: false },
     });
   });
+
+  it('round-trips My Day tasks and per-person settings and stays backward-compatible with older backups', async () => {
+    const { backup } = await loadModules();
+    const { myDaySettingsStore, myDayStore, defaultMyDaySettings } = await import('./myday');
+    myDayStore.restore({
+      tasks: [
+        {
+          id: 'md-1',
+          text: 'Paket abholen',
+          memberIds: ['m1'],
+          due: '2026-12-25',
+          bucket: 'evening',
+          done: false,
+          createdAt: 1000,
+        },
+      ],
+      snoozed: {},
+      checkins: {},
+    });
+    myDaySettingsStore.restore({
+      ...defaultMyDaySettings(),
+      eveningFrom: '19:30',
+      memberPrefs: { m1: { sources: { waste: false, health: true }, groupMeds: false } },
+    });
+
+    const exported = JSON.parse(JSON.stringify(backup.buildBackup(defaultConfig())));
+    myDayStore.restore({ tasks: [], snoozed: {}, checkins: {} });
+    myDaySettingsStore.restore(defaultMyDaySettings());
+
+    backup.applyBackup(backup.parseBackup(exported), vi.fn());
+    expect(myDayStore.get().tasks[0]).toMatchObject({ id: 'md-1', text: 'Paket abholen', bucket: 'evening' });
+    expect(myDaySettingsStore.get().eveningFrom).toBe('19:30');
+    expect(myDaySettingsStore.get().memberPrefs.m1).toEqual({ sources: { waste: false, health: true }, groupMeds: false });
+
+    // Older backup without myday fields remains importable
+    const legacy = { ...exported, data: { ...exported.data } };
+    delete legacy.data.myday;
+    delete legacy.data.mydaySettings;
+    expect(() => backup.applyBackup(backup.parseBackup(legacy), vi.fn())).not.toThrow();
+  });
 });

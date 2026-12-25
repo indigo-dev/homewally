@@ -134,7 +134,8 @@ service cloud.firestore {
         'timer',
         'finance',
         'meds',
-        'training'
+        'training',
+        'myday'
       ];
     }
     function validRecordId(id) {

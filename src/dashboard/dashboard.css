@@ -4783,8 +4783,140 @@
     }
   }
 
+  /* My Day widget */
+  .dw-myday {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .dw-myday-s-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .dw-myday-s-label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .dw-myday-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .dw-myday-m .dw-myday-body {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .dw-myday-summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .dw-myday-m .dw-myday-summary {
+    flex-direction: column;
+    text-align: center;
+    gap: 4px;
+    min-width: 72px;
+  }
+
+  .dw-myday-summary-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.88rem;
+  }
+
+  .dw-myday-late {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--danger);
+  }
+
+  .dw-myday-ring {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .dw-myday-track {
+    stroke: color-mix(in srgb, var(--line-strong) 65%, transparent);
+  }
+
+  .dw-myday-fill {
+    stroke: var(--ring-color, var(--accent));
+    transition: stroke-dashoffset 320ms ease;
+  }
+
+  .dw-myday-ring.is-complete .dw-myday-fill {
+    stroke: var(--ok);
+  }
+
+  .dw-myday-num {
+    position: absolute;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .dw-myday-ring.is-complete .dw-myday-num {
+    color: var(--ok);
+    font-size: 1.1rem;
+  }
+
+  .dw-myday-list {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    overflow-y: auto;
+  }
+
+  .dw-myday-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    font-size: 0.84rem;
+  }
+
+  .dw-myday-item-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .dw-myday-item-src {
+    font-size: 0.72rem;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .trn-ring-fg,
+    .dw-myday-fill,
     .w-prep-bar i,
     .w-wg-bar i {
       transition: none;

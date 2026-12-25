@@ -76,6 +76,8 @@ import {
 } from './schoolExtras';
 import { studyStore, type StudyCourse, type StudyDeadline, type StudySession, type StudyState } from './study';
 import { isPinboardCategory, pinboardFacts, returningTodo, todos, withMembers, type PinboardFact, type Todo } from './todos';
+import { myDayStore, type MyDayTask } from './myday';
+import { isDayTimeBucket } from '../modules/dayProviders';
 import { trainingStore, type TrainingState, type WeightEntry, type WorkoutLog, type WorkoutPlanItem } from './training';
 import { wasteStore, type WasteBin, type WasteState } from './waste';
 import { weatherSettings, type Place } from './weather';
@@ -150,6 +152,7 @@ const DOMAIN_TO_MODULE = {
   finance: 'finance',
   meds: 'meds',
   training: 'training',
+  myday: 'myday',
 } as const;
 
 export function getActiveSyncDomains(): ExtendedSyncDomain[] {
@@ -1897,6 +1900,69 @@ function createTrainingAdapter(): DomainStoreAdapter {
   };
 }
 
+function createMyDayAdapter(): DomainStoreAdapter {
+  let applying = false;
+  return {
+    read() {
+      const out: Record<string, Record<string, unknown>> = {};
+      for (const task of myDayStore.get().tasks) {
+        if (isDemoId(task.id) || !validRecordId(task.id) || !task.text.trim()) continue;
+        out[task.id] = stripUndefined({
+          text: task.text,
+          note: task.note,
+          memberIds: [...task.memberIds],
+          due: task.due,
+          bucket: task.bucket,
+          done: task.done,
+          createdAt: task.createdAt,
+          doneAt: task.doneAt,
+        });
+      }
+      return out;
+    },
+    apply(activeRecords, removedIds) {
+      const removed = new Set(removedIds);
+      applying = true;
+      try {
+        myDayStore.set((cur) => {
+          const demos = cur.tasks.filter((x) => isDemoId(x.id));
+          const byId = new Map<string, MyDayTask>();
+          for (const task of cur.tasks) {
+            if (!isDemoId(task.id) && !removed.has(task.id)) byId.set(task.id, task);
+          }
+          for (const [id, raw] of Object.entries(activeRecords)) {
+            if (isDemoId(id) || !validRecordId(id)) continue;
+            const r = asRecord(raw);
+            if (!r || typeof r.text !== 'string' || !r.text.trim()) continue;
+            const memberIds = Array.isArray(r.memberIds)
+              ? r.memberIds.filter((x): x is string => typeof x === 'string' && x.length > 0)
+              : [];
+            byId.set(id, {
+              id,
+              text: r.text,
+              ...(typeof r.note === 'string' && r.note.trim() ? { note: r.note.trim() } : {}),
+              memberIds,
+              ...(typeof r.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.due) ? { due: r.due } : {}),
+              bucket: isDayTimeBucket(r.bucket) ? r.bucket : 'anytime',
+              done: r.done === true,
+              createdAt: typeof r.createdAt === 'number' && Number.isFinite(r.createdAt) ? r.createdAt : Date.now(),
+              ...(typeof r.doneAt === 'number' && Number.isFinite(r.doneAt) ? { doneAt: r.doneAt } : {}),
+            });
+          }
+          return { ...cur, tasks: [...demos, ...byId.values()] };
+        });
+      } finally {
+        applying = false;
+      }
+    },
+    subscribe(listener) {
+      return myDayStore.subscribe(() => {
+        if (!applying) listener();
+      });
+    },
+  };
+}
+
 export function createDomainStoreAdapters(): DomainStoreAdapters {
   const adapters: DomainStoreAdapters = {
     members: createMembersAdapter(),
@@ -1920,6 +1986,7 @@ export function createDomainStoreAdapters(): DomainStoreAdapters {
     finance: createFinanceAdapter(),
     meds: createMedsAdapter(),
     training: createTrainingAdapter(),
+    myday: createMyDayAdapter(),
   };
   for (const d of EXTENDED_SYNC_DOMAINS) {
     if (!adapters[d]) throw Error(`Missing domain adapter for ${d}`);
@@ -2007,6 +2074,7 @@ export function clearSyncedDomainStores(): void {
   financeStore.restore({ plans: [], paid: [], expenses: [], groups: [], chores: [], choreLogs: [] });
   medsStore.set((cur) => ({ ...cur, medications: [], logs: [] }));
   trainingStore.restore({ plan: [], logs: [], weights: [] });
+  myDayStore.set((cur) => ({ ...cur, tasks: [] }));
 }
 
 export type { DomainPayloadMap };

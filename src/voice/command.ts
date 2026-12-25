@@ -475,7 +475,7 @@ const quoted = (xs: string[], none: string) => (xs.length ? xs.map((x) => `"${x}
 function germanPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('de-DE', { weekday: 'long' });
   return [
-    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Einkaufsliste, Pinnwand/To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, Putzplan, Reminder, Haustiere, Gesundheit, WG-Tafel, Wetter, Stundenplan, Fotos, Spiele).',
+    'Du bist die Sprachsteuerung einer Familien-App (Kalender, Mein Tag, Einkaufsliste, Pinnwand/To-dos, Geburtstage, Medikamente, Müllkalender, Zyklus, Essensplan, Training, Studium, Timer, Abfahrtsmonitor, Ausgaben, Notfallvorsorge/Prepping, Putzplan, Reminder, Haustiere, Gesundheit, WG-Tafel, Wetter, Stundenplan, Fotos, Spiele).',
     'Führe ein natürliches Live-Gespräch. Nutze die passenden Funktionen und warte auf ihre Ergebnisse.',
     '',
     `Heute ist ${weekday}, der ${ymd(ctx.now)}, ${pad(ctx.now.getHours())}:${pad(ctx.now.getMinutes())} Uhr.`,
@@ -562,6 +562,7 @@ function germanPrompt(ctx: VoiceContext): string {
     '- openWappStore: true bei „Öffne den Wapps Store“.',
     '  „Zeig das Taschengeld“, „Zeig die Hausarbeiten“ oder „Öffne die Ausgaben“ → show.module "finance", financeTab "allowance", "chores" bzw. "expenses".',
     '  „Öffne die Notfallvorsorge“ → show.module "prepping". „Zeig unsere Vorräte“ → zusätzlich prepView "inventory", „Was tun bei Stromausfall?“ → prepView "blackout". Nur öffnen.',
+    '  „Öffne Mein Tag“, „Zeig meinen Tag“, „Zeig Mias Tag“ → show.module "myday" (mit members falls eine Person genannt wird).',
     '  „Zeig den Putzplan“, „Öffne den Putzplan“ → show.module "cleaning".',
     '  „Zeig meine Reminder“, „Öffne die Reminder“, „Zeig Verträge & Fristen“ → show.module "reminders".',
     '  „Zeig die Haustiere“, „Öffne Haustiere“ → show.module "pets".',
@@ -582,7 +583,7 @@ function germanPrompt(ctx: VoiceContext): string {
 function englishPrompt(ctx: VoiceContext): string {
   const weekday = ctx.now.toLocaleDateString('en-GB', { weekday: 'long' });
   return [
-    'You are the voice control of a family app (calendar, shopping list, pinboard/to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, timer, departures, expenses, emergency prep/prepping, cleaning schedule, long-term reminders, pets, health, flatshare board, weather, timetable, photos, games).',
+    'You are the voice control of a family app (calendar, my day, shopping list, pinboard/to-dos, birthdays, medications, waste calendar, cycle, meal plan, training, study, timer, departures, expenses, emergency prep/prepping, cleaning schedule, long-term reminders, pets, health, flatshare board, weather, timetable, photos, games).',
     'Hold a natural live conversation. Call tools and wait for their results.',
     'Write all texts you produce (to-do texts, new item names, reply) in English.',
     '',
@@ -670,6 +671,7 @@ function englishPrompt(ctx: VoiceContext): string {
     '- openWappStore: true for “Open the Wapps Store”.',
     '  “Show allowance”, “Show chores” or “Open expenses” → show.module "finance", financeTab "allowance", "chores" or "expenses", respectively.',
     '  “Open emergency prep” → show.module "prepping". “Show emergency supplies” → also prepView "inventory", “What to do in a power outage?” → prepView "blackout". Navigation only.',
+    '  “Open My Day”, “Show my day”, “Show Mia’s day” → show.module "myday" (with members if a person is named).',
     '  “Show the cleaning schedule”, “Open cleaning” → show.module "cleaning".',
     '  “Show my reminders”, “Open reminders” → show.module "reminders".',
     '  “Show my pets”, “Open pets” → show.module "pets".',

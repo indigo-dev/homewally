@@ -679,6 +679,23 @@ export function syncWasteFromIcs(
 
 /* ------------------------------------------------------------------ React hook */
 
+export function toggleWastePutOut(binId: string, ymd: string): boolean {
+  let nowOut = false;
+  wasteStore.set((cur) => {
+    const key = putOutKey(binId, ymd);
+    const next = pruneOldPutOut(cur.putOut);
+    if (next[key]) {
+      delete next[key];
+      nowOut = false;
+    } else {
+      next[key] = new Date().toISOString();
+      nowOut = true;
+    }
+    return { ...cur, putOut: next };
+  });
+  return nowOut;
+}
+
 export function useWaste() {
   const state = usePersisted(wasteStore);
 

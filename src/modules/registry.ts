@@ -4,6 +4,7 @@ import type { WidgetType } from '../lib/dashboard';
 import { isBuiltInMiniAppEnabled, miniAppsStore, type MiniAppsState } from './miniAppsStore';
 
 export type BuiltInMiniAppSettingsId =
+  | 'myday'
   | 'timetable'
   | 'todos'
   | 'shopping'
@@ -48,6 +49,7 @@ export interface CoreModuleMeta {
 export const BUILTIN_MODULE_DEFS: readonly CoreModuleMeta[] = [
   { id: 'dashboard', icon: '🏠', core: true, widgets: ['clock'] },
   { id: 'calendar', icon: '📅', core: true, widgets: ['events', 'family', 'holidays'], settingsTab: 'calendars' },
+  { id: 'myday', icon: '⭕', core: false, widgets: ['myday'], hasSettingsPlugin: true },
   { id: 'timetable', icon: '🎒', core: false, widgets: ['timetable'], hasSettingsPlugin: true },
   { id: 'todos', icon: '📌', core: false, widgets: ['todos'], hasSettingsPlugin: true },
   { id: 'shopping', icon: '🛒', core: false, widgets: ['shopping'], hasSettingsPlugin: true },
@@ -104,6 +106,7 @@ export function settingsTabForModule(
 
 /** Maps every built-in widget type to the Mini-App (or Core) that owns it. */
 export const WIDGET_OWNER_MODULE: Partial<Record<WidgetType, BuiltInModuleId>> = {
+  myday: 'myday',
   timetable: 'timetable',
   todos: 'todos',
   shopping: 'shopping',

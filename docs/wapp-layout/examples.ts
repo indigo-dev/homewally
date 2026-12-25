@@ -3,7 +3,7 @@ import { type Id, type Row, type Person, day, time, money, phrase as p } from '.
 
 export function groups() {
   return [
-    [p('Familie', 'Family'), ['todos', 'birthdays', 'finance', 'health', 'games']],
+    [p('Familie', 'Family'), ['myday', 'todos', 'birthdays', 'finance', 'health', 'games']],
     [
       p('Zuhause', 'Home'),
       ['shopping', 'meds', 'waste', 'cycle', 'meals', 'prepping', 'cleaning', 'reminders', 'pets', 'flatshare', 'frame'],
@@ -48,6 +48,16 @@ export function lists(tab: number) {
     ],
   ][tab];
   return {
+    myday: {
+      heading: today,
+      action: p('Aufgabe', 'Task'),
+      rows: todos,
+      side: p('Morgen', 'Tomorrow'),
+      next: [
+        item(p('Muffins backen', 'Bake muffins'), tomorrow, 'Lina'),
+        item(p('Fahrrad zur Werkstatt', 'Take bike to the shop'), friday, 'Ben'),
+      ],
+    },
     todos: {
       heading: [today, p('Täglich', 'Daily'), checklistName()][tab],
       action: [p('Aufgabe', 'Task'), p('Routine', 'Routine'), p('Eintrag', 'Item')][tab],

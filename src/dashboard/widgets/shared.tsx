@@ -23,6 +23,7 @@ import type { PetsState } from '../../lib/pets';
 import type { HealthState } from '../../lib/health';
 import type { FlatshareState } from '../../lib/flatshare';
 import type { BatterySample, BatteryStatus } from '../../lib/battery';
+import type { DaySourceId } from '../../modules/dayProviders';
 import { fmtTime } from '../../lib/dates';
 import { useTodos } from '../../lib/todos';
 import { useShopping } from '../../lib/shopping';
@@ -52,6 +53,7 @@ export interface DashPreview {
   flatshare: { state: FlatshareState; members: Member[] };
   games: { records: Record<string, Record<string, number>>; members: Member[] };
   battery: { status: BatteryStatus; history: BatterySample[] };
+  myday?: { doneCount: number; open: { id: string; title: string; source: DaySourceId; overdue?: boolean }[] };
 }
 
 export interface DashData {

@@ -31,6 +31,7 @@ export const SYNC_DOMAINS = [
   'finance',
   'meds',
   'training',
+  'myday',
 ] as const;
 export type SyncDomain = (typeof SYNC_DOMAINS)[number];
 
@@ -56,6 +57,7 @@ export const EXTENDED_SYNC_DOMAINS = [
   'finance',
   'meds',
   'training',
+  'myday',
 ] as const;
 export type ExtendedSyncDomain = (typeof EXTENDED_SYNC_DOMAINS)[number];
 
@@ -86,6 +88,7 @@ export const DOMAIN_PREREQUISITES: Readonly<Record<SyncDomain, readonly SyncDoma
   finance: ['members'],
   meds: ['members'],
   training: ['members'],
+  myday: ['members'],
 });
 
 export function isSyncDomain(value: string): value is SyncDomain {
@@ -182,6 +185,7 @@ export type DomainPayloadMap = {
   finance: Record<string, unknown>;
   meds: Record<string, unknown>;
   training: Record<string, unknown>;
+  myday: Record<string, unknown>;
 };
 
 export interface DomainRecord<D extends ExtendedSyncDomain = ExtendedSyncDomain> {

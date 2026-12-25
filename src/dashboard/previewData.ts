@@ -970,6 +970,15 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       flatshare: previewFlatshare,
       games: previewGames,
       battery: previewBattery,
+      myday: {
+        doneCount: 4,
+        open: [
+          { id: 'p-md1', title: isDe ? 'Oberkörper-Workout (35 min)' : 'Upper body workout (35 min)', source: 'training' },
+          { id: 'p-md2', title: isDe ? 'Abend-Medikation' : 'Evening medication', source: 'meds' },
+          { id: 'p-md3', title: isDe ? 'Biomüll rausstellen' : 'Take out organic bin', source: 'waste' },
+          { id: 'p-md4', title: isDe ? 'Steuerbeleg sortieren' : 'Sort tax receipt', source: 'myday', overdue: true },
+        ],
+      },
     },
   };
 }

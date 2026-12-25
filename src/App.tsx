@@ -76,6 +76,7 @@ const setModule = (id: ModuleId) => moduleStore.set(id);
 const CalendarModule = lazyNamed(() => import('./CalendarModule'), 'CalendarModule');
 const WeatherModule = lazyNamed(() => import('./weather/WeatherModule'), 'WeatherModule');
 const TimetableModule = lazyNamed(() => import('./timetable/TimetableModule'), 'TimetableModule');
+const MyDayModule = lazyNamed(() => import('./myday/MyDayModule'), 'MyDayModule');
 const TodoBoard = lazyNamed(() => import('./todos/TodoBoard'), 'TodoBoard');
 const ShoppingModule = lazyNamed(() => import('./shopping/ShoppingModule'), 'ShoppingModule');
 const BirthdaysModule = lazyNamed(() => import('./birthdays/BirthdaysModule'), 'BirthdaysModule');
@@ -108,6 +109,7 @@ const MODULE_LOADER: Partial<Record<string, { preload: () => Promise<void>; isLo
   calendar: CalendarModule,
   weather: WeatherModule,
   timetable: TimetableModule,
+  myday: MyDayModule,
   todos: TodoBoard,
   shopping: ShoppingModule,
   birthdays: BirthdaysModule,
@@ -662,6 +664,16 @@ export function App() {
             )}
             {module === 'timetable' && (
               <TimetableModule leaveRef={leaveTimetable} onSettings={() => openSettings(settingsTabForModule('timetable', miniApps))} />
+            )}
+            {module === 'myday' && (
+              <>
+                <ModuleHeader
+                  title={t('titles.myday')}
+                  memberScope={{ mode: 'family' }}
+                  onSettings={() => openSettings(settingsTabForModule('myday', miniApps))}
+                />
+                <MyDayModule onOpenModule={goModule} />
+              </>
             )}
             {module === 'todos' && (
               <>

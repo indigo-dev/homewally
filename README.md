@@ -25,7 +25,7 @@ The app speaks German and English (Settings → Device, or the device language).
 
 | Area / feature | Android app (full-feature) | Web / PWA |
 |---|---|---|
-| **Core & all 23 built-in Wapps** (standalone & offline) | Included | Included |
+| **Core & all 24 built-in Wapps** (standalone & offline) | Included | Included |
 | **Family sync** (own private Firebase Spark project) | Included | Included (HTTPS builds) |
 | **Subscribed calendars (ICS) & live waste ICS** | Direct out of the box (no proxy) | Requires your own [Cloudflare Worker](#proxy-cloudflare-worker-one-time-free) (local `.ics` file import works without it) |
 | **Recipe URL import (`Schema.org` / JSON-LD)** | Direct out of the box | Copy-paste HTML/JSON-LD or direct fetch when CORS allows |
@@ -75,8 +75,8 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Timetable:** per child Mon–Fri × periods with bell times and coloured subjects (presets for primary and secondary
   school, custom subjects possible), filled in with a paint mode. Today and the current period are highlighted, holidays
   greyed out.
-- **To-dos:** a free pinboard with separate arrangements for the family and each person on phones and tablets in portrait or landscape. Drag or pinch a note, use the arrow and +/− keys, or change its position and size in the editor. Tidying only affects the current board. The dashboard shows the next tasks and lets you check them off directly.
-  When space is tight, open **… → More actions** to tidy up or clear completed notes. The tabs and add button stay in view.
+- **My Day:** an active, per-person daily hub with a live progress ring (Day Ring), personal tasks, due pinboard notes, and actionable tasks aggregated from active Wapps (medications, training, cleaning, pets, reminders, waste, school, study, plus opt-in confidential health). Includes Yesterday / Today / Tomorrow navigation, calm day context (appointments, weather, meals, birthdays), per-person source settings, a Dashboard widget, and three card-based check-in rituals (**Morning Briefing**, ad-hoc **Quick Check-up**, and **Evening Check-in**).
+- **Pinboard:** a free sticky-note board with separate arrangements for the family and each person on phones and tablets in portrait or landscape, a history modal for archived notes, and permanent reference categories (clothing sizes, masked codes, home specs, misc). Drag or pinch a note, use the arrow and +/− keys, or change its position and size in the editor. Tidying only affects the current board. The dashboard shows open notes and lets you check them off directly.
 - **Waste calendar** — Swipe between collection days, check each bin separately and see the day's progress on the dashboard. Use **All dates** on phones or the side list on tablets. Move a collection from its card and undo the move if needed. **My bins** groups setup and ICS import. Review matches and confirm any schedule replacements before importing.
 - **Shopping:** a pantry of everyday items to tap onto the list, sorted by department; tick items off in the store or
   right on the overview, or clear the entire list with one click (with confirmation, Undo and voice command). The list

@@ -6,6 +6,7 @@ import type { MiniAppManifest, MiniAppPermission } from './manifest';
 import type { WidgetSnapshot } from './sdk';
 
 export type ToggleableBuiltInId =
+  | 'myday'
   | 'todos'
   | 'shopping'
   | 'birthdays'
@@ -27,6 +28,7 @@ export type ToggleableBuiltInId =
   | 'weather'
   | 'frame';
 export const TOGGLEABLE_BUILTIN_IDS: readonly ToggleableBuiltInId[] = [
+  'myday',
   'todos',
   'shopping',
   'birthdays',

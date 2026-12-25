@@ -145,6 +145,14 @@ export function setTodoDone(id: string, done: boolean) {
   return true;
 }
 
+export function moveTodoDue(id: string, due: string | undefined): boolean {
+  if (due !== undefined && !YMD_RE.test(due)) return false;
+  const item = todos.get().find((x) => x.id === id);
+  if (!item) return false;
+  todos.set((cur) => cur.map((x) => (x.id === id ? { ...x, due } : x)));
+  return true;
+}
+
 export function savePositions(key: string, positions: Record<string, NotePosition>) {
   const member = key.includes(':') ? key.slice(key.indexOf(':') + 1) : null;
   todos.set((cur) =>

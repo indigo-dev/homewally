@@ -3,6 +3,7 @@ import type { AppConfig, CalendarSource, Member, SchoolConfig, Settings } from '
 import { configStore } from './lib/config';
 import { pruneLocalEventsMember } from './lib/localEvents';
 import { prunePinboardFactsMember, pruneTodosMember } from './lib/todos';
+import { pruneMyDayMember } from './lib/myday';
 import { pruneMedsMember } from './lib/meds';
 import { pruneSchoolExtrasMember } from './lib/schoolExtras';
 import { pruneWasteMember } from './lib/waste';
@@ -75,6 +76,7 @@ const actions = {
     pruneLocalEventsMember(id);
     pruneTodosMember(id);
     prunePinboardFactsMember(id);
+    pruneMyDayMember(id);
     pruneMedsMember(id);
     pruneSchoolExtrasMember(id);
     pruneWasteMember(id);

@@ -23,6 +23,7 @@ export type WidgetType =
   | 'wxWeek'
   | 'events'
   | 'timetable'
+  | 'myday'
   | 'todos'
   | 'shopping'
   | 'birthdays'
@@ -95,6 +96,7 @@ const DEFS: Omit<WidgetDef, 'title' | 'description'>[] = [
   { type: 'wxUv', icon: '🕶️', sizes: ['s'], module: 'weather' },
   { type: 'wxQuality', icon: '🌿', sizes: ['s'], module: 'weather' },
   { type: 'timetable', icon: '🎒', sizes: ['s', 'm', 't', 'l', 'xl'], module: 'timetable' },
+  { type: 'myday', icon: '⭕', sizes: ['s', 'm', 't', 'l'], module: 'myday' },
   { type: 'todos', icon: '📌', sizes: ['s', 'm', 't', 'l'], module: 'todos' },
   { type: 'shopping', icon: '🛒', sizes: ['s', 'm', 't', 'l'], module: 'shopping' },
   { type: 'birthdays', icon: '🎂', sizes: ['s', 'm', 't', 'l'], module: 'birthdays' },

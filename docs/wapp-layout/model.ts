@@ -12,6 +12,7 @@ type Layout = 'list' | 'week' | 'record' | 'focus' | 'gallery';
 type Scope = 'household' | 'family' | 'participants' | 'private';
 type Spec = { layout: Layout; scope: Scope; participants?: Person[] };
 export const specs = {
+  myday: { layout: 'list', scope: 'family' },
   todos: { layout: 'list', scope: 'family' },
   birthdays: { layout: 'focus', scope: 'family' },
   finance: { layout: 'focus', scope: 'family' },

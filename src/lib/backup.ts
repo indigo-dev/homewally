@@ -2,6 +2,7 @@ import type { AppConfig } from '../types';
 import { parseConfig } from './config';
 import { isRecord, withStorageBatch } from './persisted';
 import { pinboardFacts, todoSettingsStore, todos } from './todos';
+import { myDaySettingsStore, myDayStore } from './myday';
 import { localEvents } from './localEvents';
 import { birthdaySettingsStore, birthdays } from './birthdays';
 import { medsStore } from './meds';
@@ -39,6 +40,8 @@ export interface BackupData {
   todos?: unknown;
   pinboardFacts?: unknown;
   todoSettings?: unknown;
+  myday?: unknown;
+  mydaySettings?: unknown;
   localEvents?: unknown;
   birthdays?: unknown;
   birthdaySettings?: unknown;
@@ -120,6 +123,8 @@ export function buildBackup(cfg: AppConfig) {
       todos: todos.get(),
       pinboardFacts: pinboardFacts.get(),
       todoSettings: todoSettingsStore.get(),
+      myday: myDayStore.get(),
+      mydaySettings: myDaySettingsStore.get(),
       localEvents: localEvents.get(),
       birthdays: birthdays.get(),
       birthdaySettings: birthdaySettingsStore.get(),
@@ -203,6 +208,8 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('todos' in d) data.todos = d.todos;
   if ('pinboardFacts' in d) data.pinboardFacts = d.pinboardFacts;
   if ('todoSettings' in d) data.todoSettings = d.todoSettings;
+  if ('myday' in d) data.myday = d.myday;
+  if ('mydaySettings' in d) data.mydaySettings = d.mydaySettings;
   if ('localEvents' in d) data.localEvents = d.localEvents;
   if ('birthdays' in d) data.birthdays = d.birthdays;
   if ('birthdaySettings' in d) data.birthdaySettings = d.birthdaySettings;
@@ -300,6 +307,8 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('todos' in d) todos.restore(d.todos);
   if ('pinboardFacts' in d) pinboardFacts.restore(d.pinboardFacts);
   if ('todoSettings' in d) todoSettingsStore.restore(d.todoSettings);
+  if ('myday' in d) myDayStore.restore(d.myday);
+  if ('mydaySettings' in d) myDaySettingsStore.restore(d.mydaySettings);
   if ('localEvents' in d) localEvents.restore(d.localEvents);
   if ('birthdays' in d) birthdays.restore(d.birthdays);
   if ('birthdaySettings' in d) birthdaySettingsStore.restore(d.birthdaySettings);

@@ -2,6 +2,7 @@ import { publicDemo } from '../lib/publicDemo';
 import type { Member } from '../types';
 import { configStore, demoMembers } from './config';
 import { pinboardFacts, todos, type PinboardFact, type Todo } from './todos';
+import { myDayStore, type MyDayTask } from './myday';
 import { shopping, type ListEntry } from './shopping';
 import { birthdays, type Birthday } from './birthdays';
 import { allowancePeriod, financeStore } from './finance';
@@ -1342,6 +1343,71 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     }));
   }
 
+  if (!myDayStore.get().tasks.some((x) => isDemoId(x.id))) {
+    const nowMs = today.getTime();
+    const todayKey = dayKey(today);
+    const tomorrowKey = dayKey(addDays(today, 1));
+    const yesterdayKey = dayKey(addDays(today, -1));
+    const [p1, p2, k1] = members;
+    const seedTasks: MyDayTask[] = [
+      {
+        id: demoId(),
+        text: isDe ? 'Steuerbelege für Q4 sortieren' : 'Sort Q4 tax receipts',
+        memberIds: p1 ? [p1.id] : [],
+        due: todayKey,
+        bucket: 'morning',
+        done: true,
+        createdAt: nowMs - 6 * 3_600_000,
+        doneAt: nowMs - 2 * 3_600_000,
+      },
+      {
+        id: demoId(),
+        text: isDe ? 'Paket an der Packstation abholen' : 'Pick up parcel from locker',
+        memberIds: p2 ? [p2.id] : [],
+        due: todayKey,
+        bucket: 'day',
+        done: false,
+        createdAt: nowMs - 5 * 3_600_000,
+      },
+      {
+        id: demoId(),
+        text: isDe ? 'Turnbeutel für morgen packen' : 'Pack gym bag for tomorrow',
+        memberIds: k1 ? [k1.id] : [],
+        due: todayKey,
+        bucket: 'evening',
+        done: false,
+        createdAt: nowMs - 4 * 3_600_000,
+      },
+      {
+        id: demoId(),
+        text: isDe ? 'Zählerstand Heizung ablesen' : 'Read heating meter',
+        memberIds: p1 && p2 ? [p1.id, p2.id] : [],
+        due: yesterdayKey,
+        bucket: 'anytime',
+        done: false,
+        createdAt: nowMs - 30 * 3_600_000,
+      },
+      {
+        id: demoId(),
+        text: isDe ? 'Bücher in der Bibliothek verlängern' : 'Renew library books',
+        memberIds: [],
+        due: tomorrowKey,
+        bucket: 'anytime',
+        done: false,
+        createdAt: nowMs - 3 * 3_600_000,
+      },
+      {
+        id: demoId(),
+        text: isDe ? 'Sommerurlaub-Checkliste anlegen' : 'Draft summer holiday checklist',
+        memberIds: p1 && p2 ? [p1.id, p2.id] : [],
+        bucket: 'anytime',
+        done: false,
+        createdAt: nowMs - 2 * 3_600_000,
+      },
+    ];
+    myDayStore.set((cur) => ({ ...cur, tasks: [...cur.tasks, ...seedTasks] }));
+  }
+
   return { members, photos: publicDemo ? Promise.resolve(0) : addDemoPhotos(DEMO_MOTIFS).catch(() => 0) };
 }
 
@@ -1417,6 +1483,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     wg.rules.filter((x) => isDemoId(x.id)).length +
     wg.notes.filter((x) => isDemoId(x.id)).length +
     pinboardFacts.get().filter((x) => isDemoId(x.id)).length +
+    myDayStore.get().tasks.filter((x) => isDemoId(x.id)).length +
     gameCount;
   return {
     members: configStore.get().members.filter((x) => isDemoId(x.id)).length,
@@ -1436,6 +1503,7 @@ export function useDemoSummary(): DemoSummary {
   usePersisted(configStore);
   usePersisted(todos);
   usePersisted(pinboardFacts);
+  usePersisted(myDayStore);
   usePersisted(shopping);
   usePersisted(weatherSettings);
   usePersisted(birthdays);
@@ -1612,6 +1680,12 @@ export async function removeDemo(): Promise<void> {
       appointments: cur.appointments.filter((a) => !isDemoId(a.id) && !isDemoId(a.memberId)),
     };
   });
+  myDayStore.set((cur) => ({
+    ...cur,
+    tasks: cur.tasks
+      .filter((task) => !isDemoId(task.id))
+      .map((task) => ({ ...task, memberIds: task.memberIds.filter((id) => !isDemoId(id)) })),
+  }));
   flatshareStore.set((cur) => {
     const presence: typeof cur.presence = {};
     for (const [mid, status] of Object.entries(cur.presence)) {

@@ -349,6 +349,10 @@ describe('domain sanitizers, adoption preview and per-domain contract matrix', (
       { kind: 'plan', title: 'Laufen', durationMin: 30 },
       { kind: 'plan', title: 'Laufen', durationMin: 45 },
     ],
+    myday: [
+      { text: 'Steuerbeleg', memberIds: ['m1'], due: '2026-12-25', bucket: 'morning', done: false, createdAt: 1000 },
+      { text: 'Steuerbeleg', memberIds: ['m1'], due: '2026-12-25', bucket: 'morning', done: true, createdAt: 1000, doneAt: 2000 },
+    ],
   };
 
   it.each(EXTENDED_SYNC_DOMAINS)('verifies enablement, roles, deletion tombstones, conflicts, export and revocation for %s', (domain) => {

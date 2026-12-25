@@ -149,6 +149,12 @@ const PATHS = {
       <path d="M3 9h18M9 9v11M15 9v11" />
     </>
   ),
+  myday: (
+    <>
+      <path d="M12 3.5a8.5 8.5 0 1 1-6.5 3" />
+      <path d="M8.8 12.2l2.3 2.3 4.4-4.8" />
+    </>
+  ),
   todos: <path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8" />,
   shopping: (
     <>

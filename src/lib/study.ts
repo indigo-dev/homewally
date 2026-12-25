@@ -577,6 +577,19 @@ export function pruneStudyMember(memberId: string): void {
 
 /* ------------------------------------------------------------------ React hook */
 
+export function toggleStudyDeadlineDone(id: string): boolean {
+  let nextDone = false;
+  studyStore.set((cur) => ({
+    ...cur,
+    deadlines: cur.deadlines.map((d) => {
+      if (d.id !== id) return d;
+      nextDone = !d.done;
+      return { ...d, done: nextDone, progress: nextDone ? 100 : d.progress === 100 ? 0 : d.progress };
+    }),
+  }));
+  return nextDone;
+}
+
 export function useStudy() {
   const state = usePersisted(studyStore);
   const settings = usePersisted(studySettingsStore);

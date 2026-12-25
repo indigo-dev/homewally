@@ -16,6 +16,7 @@ import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId }
 export type BuiltInModuleId =
   | 'dashboard'
   | 'calendar'
+  | 'myday'
   | 'timetable'
   | 'todos'
   | 'shopping'
@@ -48,6 +49,7 @@ export type ModuleId = BuiltInModuleId | `miniapp:${string}`;
 const MODULE_ICONS: [BuiltInModuleId, string][] = [
   ['dashboard', '🏠'],
   ['calendar', '📅'],
+  ['myday', '⭕'],
   ['timetable', '🎒'],
   ['todos', '📌'],
   ['shopping', '🛒'],

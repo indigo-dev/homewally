@@ -15,6 +15,7 @@ import {
 } from './WeatherCockpitWidgets';
 import { EventsWidget } from './EventsWidget';
 import { TimetableWidget } from './TimetableWidget';
+import { MyDayWidget } from './MyDayWidget';
 import { TodosWidget } from './TodosWidget';
 import { ShoppingWidget } from './ShoppingWidget';
 import { BirthdayPersonWidget, BirthdaysWidget } from './BirthdaysWidget';
@@ -57,6 +58,7 @@ export const WIDGET_COMPONENTS: Record<WidgetType, ComponentType<WidgetProps>> =
   wxWeek: memo(WxWeekWidget),
   events: memo(EventsWidget),
   timetable: memo(TimetableWidget),
+  myday: memo(MyDayWidget),
   todos: memo(TodosWidget),
   shopping: memo(ShoppingWidget),
   birthdays: memo(BirthdaysWidget),

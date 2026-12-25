@@ -7,6 +7,7 @@ import '../lib/birthdays';
 import '../lib/meds';
 import '../lib/schoolExtras';
 import '../lib/todos';
+import '../lib/myday';
 import '../lib/waste';
 import '../lib/cycle';
 import '../lib/meals';
