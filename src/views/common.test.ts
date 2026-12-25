@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalEvent, Member } from '../types';
-import { bucketEventsByDay, rebasedScrollPos, snapDelta } from './common';
+import { bucketEventsByDay, rebasedScrollPos, scaledScrollPos, snapDelta } from './common';
 import {
   initialDraftRange,
   layoutDay,
@@ -90,6 +90,12 @@ describe('snapDelta', () => {
     expect(rebasedScrollPos(360, -1, 100, 5)).toBe(460);
     expect(rebasedScrollPos(500, 0, 100, 5)).toBe(500);
     expect(rebasedScrollPos(80, 2, 100, 5)).toBe(0);
+  });
+
+  it('scales scroll position proportionally when stepPx changes without an anchor shift', () => {
+    expect(scaledScrollPos(1800, 90, 99)).toBeCloseTo(1980, 6);
+    expect(scaledScrollPos(900, 90, 81)).toBeCloseTo(810, 6);
+    expect(scaledScrollPos(500, 0, 100)).toBe(500);
   });
 });
 

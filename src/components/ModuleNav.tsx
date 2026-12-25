@@ -143,7 +143,7 @@ export const navIndex = (id: ModuleId) => {
   return idx >= 0 ? idx + PINNED.length : orderStore.get().length + PINNED.length;
 };
 
-interface Drag {
+interface SheetDrag {
   id: ModuleId;
   pointerId: number;
   startX: number;
@@ -155,6 +155,28 @@ interface Drag {
   y: number;
   active: boolean;
   timer?: number;
+}
+
+interface RailDrag {
+  id: ModuleId;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  active: boolean;
+  timer?: number;
+  visibleIds: ModuleId[];
+  from: number;
+  target: number;
+  midpoints: number[];
+  rowStep: number;
+  scrollStart: number;
+  edgeTop: number;
+  edgeBottom: number;
+  edgeSize: number;
+  lastFrameTime: number;
+  scrollCarry: number;
 }
 
 /**
@@ -182,8 +204,9 @@ export function ModuleNav({
   const [dragging, setDragging] = useState<ModuleId | null>(null);
   const [wappsSheetOpen, setWappsSheetOpen] = useState(false);
   const [sheetDragging, setSheetDragging] = useState<ModuleId | null>(null);
-  const drag = useRef<Drag | null>(null);
-  const sheetDrag = useRef<Drag | null>(null);
+  const drag = useRef<RailDrag | null>(null);
+  const railRaf = useRef<number | null>(null);
+  const sheetDrag = useRef<SheetDrag | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sheetGridRef = useRef<HTMLDivElement>(null);
@@ -193,15 +216,33 @@ export function ModuleNav({
   const swallowClick = useRef(false);
   const sheetSwallowClick = useRef(false);
 
-  /** moves the dragged button under the pointer (relative to its slot in the current order) */
-  const place = () => {
-    const d = drag.current;
-    const el = d && btns.current.get(d.id);
-    if (!d || !el) return;
-    el.style.transform = '';
-    const r = el.getBoundingClientRect();
-    el.style.transform = `translate(${d.x - d.grabX - r.left}px, ${d.y - d.grabY - r.top}px) scale(1.08)`;
-  };
+  // Core (`dashboard`, `calendar`, `myday`, optional `apps`) + active Wapps in configured order
+  const extItems = miniApps.installed.map((app) => ({
+    id: toMiniAppModuleId(app.manifest.id),
+    icon: app.manifest.icon,
+    label: pickLocalized(app.manifest.name, app.manifest.id, lang),
+    external: true as const,
+  }));
+  const allById = new Map<ModuleId, { id: ModuleId; icon: string; label: string; external?: boolean }>([
+    ...MODULES.map((m) => [m.id, m] as const),
+    ...extItems.map((m) => [m.id, m] as const),
+  ]);
+  const isEnabled = (id: ModuleId) => isAnyModuleEnabled(id, settings.schoolEnabled, games.enabled, miniApps);
+  const dashboardItem = allById.get('dashboard');
+  const calendarItem = allById.get('calendar');
+  const mydayItem = allById.get('myday');
+  const appsItem = capabilities.appLauncher && isEnabled('apps') ? allById.get('apps') : undefined;
+  const orderedIds: ModuleId[] = [...new Set([...order, ...extItems.map((m) => m.id)])].filter((id) => !isPinned(id));
+  const sortableItems = orderedIds
+    .map((id) => allById.get(id))
+    .filter((m): m is NonNullable<typeof m> => Boolean(m))
+    .filter((m) => isEnabled(m.id));
+  const visibleSortableIds = sortableItems.map((m) => m.id);
+  const visibleSortableIdsRef = useRef<ModuleId[]>(visibleSortableIds);
+  useLayoutEffect(() => {
+    visibleSortableIdsRef.current = visibleSortableIds;
+  });
+
   const placeSheet = () => {
     const d = sheetDrag.current;
     const el = d && sheetBtns.current.get(d.id);
@@ -211,14 +252,128 @@ export function ModuleNav({
     el.style.transform = `translate(${d.x - d.grabX - r.left}px, ${d.y - d.grabY - r.top}px) scale(1.06)`;
   };
   useLayoutEffect(() => {
-    place();
     placeSheet();
   }, [order]);
 
-  const vertical = () => (navRef.current ? getComputedStyle(navRef.current).flexDirection === 'column' : !isPhone);
+  useEffect(
+    () => () => {
+      if (railRaf.current !== null) window.cancelAnimationFrame(railRaf.current);
+      if (drag.current?.timer) window.clearTimeout(drag.current.timer);
+      if (sheetDrag.current?.timer) window.clearTimeout(sheetDrag.current.timer);
+    },
+    [],
+  );
 
-  const start = (d: Drag) => {
+  const stepRailDrag = (now: number) => {
+    railRaf.current = null;
+    const d = drag.current;
+    if (!d || !d.active) return;
+
+    const dt = now > 0 ? (d.lastFrameTime > 0 ? Math.min(48, Math.max(4, now - d.lastFrameTime)) : 16) : 0;
+    d.lastFrameTime = now;
+
+    const scroller = scrollRef.current;
+    let autoScrolling = false;
+    if (scroller && dt > 0) {
+      const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+      if (maxScroll > 1) {
+        let deltaPx = 0;
+        if (d.y < d.edgeTop && scroller.scrollTop > 0) {
+          const intensity = Math.min(1, (d.edgeTop - d.y) / d.edgeSize);
+          deltaPx = -((45 + 215 * intensity) * (dt / 1000));
+        } else if (d.y > d.edgeBottom && scroller.scrollTop < maxScroll) {
+          const intensity = Math.min(1, (d.y - d.edgeBottom) / d.edgeSize);
+          deltaPx = (45 + 215 * intensity) * (dt / 1000);
+        }
+        if (deltaPx !== 0) {
+          const total = d.scrollCarry + deltaPx;
+          const whole = Math.trunc(total);
+          d.scrollCarry = total - whole;
+          if (whole !== 0) {
+            scroller.scrollTop = Math.max(0, Math.min(maxScroll, scroller.scrollTop + whole));
+          }
+          const atLimit = (deltaPx < 0 && scroller.scrollTop <= 0) || (deltaPx > 0 && scroller.scrollTop >= maxScroll);
+          autoScrolling = !atLimit;
+        } else {
+          d.scrollCarry = 0;
+        }
+      }
+    }
+
+    const scrollNow = scroller?.scrollTop ?? 0;
+    const rawDy = d.y - d.startY + (scrollNow - d.scrollStart);
+    const minDy = -d.from * d.rowStep - 12;
+    const maxDy = (d.midpoints.length - 1 - d.from) * d.rowStep + 12;
+    const dy = Math.max(minDy, Math.min(maxDy, rawDy));
+    const liftedEl = btns.current.get(d.id);
+    if (liftedEl) liftedEl.style.setProperty('--nav-drag-y', `${dy}px`);
+
+    const center = d.midpoints[d.from] + dy;
+    let target = d.from;
+    for (let i = 0; i < d.midpoints.length; i++) {
+      if (i < d.from && center < d.midpoints[i]) {
+        target = i;
+        break;
+      }
+      if (i > d.from && center > d.midpoints[i]) target = i;
+    }
+    if (target !== d.target) {
+      d.target = target;
+      for (let i = 0; i < d.visibleIds.length; i++) {
+        if (i === d.from) continue;
+        const btn = btns.current.get(d.visibleIds[i]);
+        if (!btn) continue;
+        const shift = i > d.from && i <= target ? -d.rowStep : i < d.from && i >= target ? d.rowStep : 0;
+        if (shift) btn.style.translate = `0 ${shift}px`;
+        else btn.style.removeProperty('translate');
+      }
+      haptic('tap');
+    }
+
+    if (autoScrolling) {
+      railRaf.current = window.requestAnimationFrame(stepRailDrag);
+    } else {
+      d.lastFrameTime = 0;
+    }
+  };
+
+  const scheduleRailFrame = () => {
+    if (railRaf.current === null) {
+      railRaf.current = window.requestAnimationFrame(stepRailDrag);
+    }
+  };
+
+  const start = (d: RailDrag) => {
+    const visibleIds = visibleSortableIdsRef.current;
+    const from = visibleIds.indexOf(d.id);
+    if (from < 0 || visibleIds.length < 2) {
+      drag.current = null;
+      return;
+    }
+    const boxes = visibleIds.map((id) => btns.current.get(id)?.getBoundingClientRect());
+    if (boxes.some((b) => !b)) {
+      drag.current = null;
+      return;
+    }
+    const rects = boxes as DOMRect[];
+    const scroller = scrollRef.current;
+    const bounds = scroller?.getBoundingClientRect();
+    const edgeSize = Math.min(64, Math.max(40, (bounds?.height ?? 200) * 0.16));
+
     d.active = true;
+    d.startY = d.y;
+    d.visibleIds = [...visibleIds];
+    d.from = from;
+    d.target = from;
+    d.midpoints = rects.map((b) => b.top + b.height / 2);
+    d.rowStep = rects[1].top - rects[0].top || rects[0].height + 4;
+    d.scrollStart = scroller?.scrollTop ?? 0;
+    d.edgeSize = edgeSize;
+    d.edgeTop = (bounds?.top ?? 0) + edgeSize;
+    d.edgeBottom = (bounds?.bottom ?? window.innerHeight) - edgeSize;
+    d.lastFrameTime = 0;
+    d.scrollCarry = 0;
+
     swallowClick.current = true;
     const el = btns.current.get(d.id);
     try {
@@ -226,20 +381,39 @@ export function ModuleNav({
     } catch {
       // ignore if pointer already ended
     }
+    haptic('tap');
     navigator.vibrate?.(10);
     setDragging(d.id);
-    place();
+    scheduleRailFrame();
   };
 
-  const finish = () => {
+  const finish = (commit = true, finalY?: number) => {
     const d = drag.current;
     if (d?.timer) window.clearTimeout(d.timer);
-    if (d) {
-      const el = btns.current.get(d.id);
-      if (el) el.style.transform = '';
+    if (railRaf.current !== null) {
+      window.cancelAnimationFrame(railRaf.current);
+      railRaf.current = null;
+    }
+    if (!d) return;
+    if (d.active && commit) {
+      if (finalY !== undefined) d.y = finalY;
+      stepRailDrag(0);
+      if (railRaf.current !== null) {
+        window.cancelAnimationFrame(railRaf.current);
+        railRaf.current = null;
+      }
     }
     drag.current = null;
-    setDragging(null);
+    if (d.active) {
+      btns.current.get(d.id)?.style.removeProperty('--nav-drag-y');
+      for (const id of d.visibleIds) {
+        btns.current.get(id)?.style.removeProperty('translate');
+      }
+      setDragging(null);
+      if (commit && d.target !== d.from) {
+        moveModuleToIndex(d.id, d.target, d.visibleIds);
+      }
+    }
   };
 
   // Block page scrolling / pull-to-refresh ONLY while a button is actively being dragged (never during normal scroll!)
@@ -265,7 +439,7 @@ export function ModuleNav({
     return () => grid.removeEventListener('touchmove', block);
   }, [sheetDragging]);
 
-  const startSheetDrag = (d: Drag) => {
+  const startSheetDrag = (d: SheetDrag) => {
     d.active = true;
     sheetSwallowClick.current = true;
     const el = sheetBtns.current.get(d.id);
@@ -301,19 +475,27 @@ export function ModuleNav({
 
   const onPointerDown = (id: ModuleId) => (e: RPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse') onPreload?.(id);
-    if (isPinned(id) || e.button !== 0) return;
+    if (isPinned(id) || e.button !== 0 || visibleSortableIdsRef.current.length < 2) return;
     swallowClick.current = false;
-    const r = e.currentTarget.getBoundingClientRect();
-    const d: Drag = {
+    const d: RailDrag = {
       id,
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      grabX: e.clientX - r.left,
-      grabY: e.clientY - r.top,
       x: e.clientX,
       y: e.clientY,
       active: false,
+      visibleIds: [],
+      from: -1,
+      target: -1,
+      midpoints: [],
+      rowStep: 0,
+      scrollStart: 0,
+      edgeTop: 0,
+      edgeBottom: 0,
+      edgeSize: 48,
+      lastFrameTime: 0,
+      scrollCarry: 0,
     };
     if (e.pointerType !== 'mouse') {
       d.timer = window.setTimeout(() => drag.current === d && start(d), HOLD_MS);
@@ -331,44 +513,11 @@ export function ModuleNav({
     if (!d.active) {
       const dist = Math.hypot(d.x - d.startX, d.y - d.startY);
       if (e.pointerType === 'mouse' ? dist > 6 : false) start(d);
-      else if (dist > 10) finish();
+      else if (dist > 10) finish(false);
       return;
     }
-    place();
-    const v = vertical();
-    const pos = v ? d.y : d.x;
-    const others = order.filter((id) => id !== d.id);
-    let idx = 0;
-    for (const id of others) {
-      const r = btns.current.get(id)?.getBoundingClientRect();
-      if (r && pos > (v ? r.top + r.height / 2 : r.left + r.width / 2)) idx++;
-    }
-    const next = [...others];
-    next.splice(idx, 0, d.id);
-    if (next.join() !== order.join()) setModuleOrder(next);
+    scheduleRailFrame();
   };
-
-  // Core (`dashboard`, `calendar`, `myday`, optional `apps`) + active Wapps in configured order
-  const extItems = miniApps.installed.map((app) => ({
-    id: toMiniAppModuleId(app.manifest.id),
-    icon: app.manifest.icon,
-    label: pickLocalized(app.manifest.name, app.manifest.id, lang),
-    external: true as const,
-  }));
-  const allById = new Map<ModuleId, { id: ModuleId; icon: string; label: string; external?: boolean }>([
-    ...MODULES.map((m) => [m.id, m] as const),
-    ...extItems.map((m) => [m.id, m] as const),
-  ]);
-  const isEnabled = (id: ModuleId) => isAnyModuleEnabled(id, settings.schoolEnabled, games.enabled, miniApps);
-  const dashboardItem = allById.get('dashboard');
-  const calendarItem = allById.get('calendar');
-  const mydayItem = allById.get('myday');
-  const appsItem = capabilities.appLauncher && isEnabled('apps') ? allById.get('apps') : undefined;
-  const orderedIds: ModuleId[] = [...new Set([...order, ...extItems.map((m) => m.id)])].filter((id) => !isPinned(id));
-  const sortableItems = orderedIds
-    .map((id) => allById.get(id))
-    .filter((m): m is NonNullable<typeof m> => Boolean(m))
-    .filter((m) => isEnabled(m.id));
 
   const pinnedItems = [dashboardItem, calendarItem, mydayItem, appsItem].filter(Boolean) as NonNullable<typeof dashboardItem>[];
   const totalCount = pinnedItems.length + sortableItems.length + (onOpenStore ? 1 : 0);
@@ -446,7 +595,6 @@ export function ModuleNav({
   if (isPhone) {
     const isWappActive = !isPinned(active);
     const wappsHighlighted = wappsSheetOpen || isWappActive;
-    const visibleSortableIds = sortableItems.map((m) => m.id);
     const closeSheet = (restoreFocus = true) => {
       finishSheetDrag();
       setWappsSheetOpen(false);
@@ -458,7 +606,7 @@ export function ModuleNav({
       if (sortableItems.length < 2 || e.button !== 0) return;
       sheetSwallowClick.current = false;
       const r = e.currentTarget.getBoundingClientRect();
-      const d: Drag = {
+      const d: SheetDrag = {
         id,
         pointerId: e.pointerId,
         startX: e.clientX,
@@ -722,8 +870,15 @@ export function ModuleNav({
       title={isPinned(m.id) ? m.label : t('nav.sortHint')}
       onPointerDown={onPointerDown(m.id)}
       onPointerMove={onPointerMove}
-      onPointerUp={finish}
-      onPointerCancel={finish}
+      onPointerUp={(e) => {
+        if (drag.current?.pointerId === e.pointerId) finish(true, e.clientY);
+      }}
+      onPointerCancel={(e) => {
+        if (drag.current?.pointerId === e.pointerId) finish(false);
+      }}
+      onLostPointerCapture={(e) => {
+        if (drag.current?.pointerId === e.pointerId && drag.current.active) finish(true);
+      }}
       onContextMenu={(e) => e.preventDefault()}
       onClick={() => {
         if (swallowClick.current) {

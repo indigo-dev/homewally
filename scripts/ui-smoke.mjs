@@ -430,27 +430,31 @@ async function checkFrame(cdp, sessionId, cfg, mod) {
   }
   if (cfg.mobile && mod === 'calendar') {
     await evaluate(`
-      const week = find('.cal-week-days');
-      if (find('.cal-week .agenda-date').offsetHeight < 44) throw new Error('Small agenda date target');
-      if (week.children.length !== 7 || week.scrollWidth > week.clientWidth) throw new Error('Incomplete calendar week');
-      const today = find('.cal-week-days [aria-current=date]');
-      await click('.cal-week-days button:last-child');
-      await click('.cal-toolbar .wapp-primary-btn');
-      const expected = new Date();
-      expected.setDate(expected.getDate() + 6 - [...week.children].indexOf(today));
-      if(find('.event-editor input[type=date]').value !== expected.toLocaleDateString('sv-SE')) throw new Error('Wrong selected calendar date');
-      await click('.event-editor-head button');
+      const tabs = [...document.querySelectorAll('.cal-views-group .vtabs-btn')];
+      if (tabs.length !== 4 || tabs.some((b) => /woche|week/i.test(b.textContent || '')))
+        throw new Error('Mobile calendar should hide Week tab');
+      if (find('.agenda .agenda-date').offsetHeight < 44) throw new Error('Small agenda date target');
+      await click('.cal-toolbar .cal-step-btn[aria-label*="Nächster"], .cal-toolbar .cal-step-btn[aria-label*="Next"]');
       await click('.cal-today-btn');
-      if(today.getAttribute('aria-pressed') !== 'true')throw new Error('Calendar did not return to today');
+      if (find('.cal-today-btn').getAttribute('aria-pressed') !== 'true') throw new Error('Calendar did not return to today');
       await click('.member-drop-btn');
       await click('.member-drop-row:last-child .member-drop-item');
       await click('.member-drop-btn');
       const menu = find('.member-drop-menu').getBoundingClientRect();
       const name = find('.member-drop-row:last-child .member-drop-item-name');
       const title = find('.cal-topbar .title');
-      if (menu.left < 0 || menu.right > innerWidth || name.scrollWidth > name.clientWidth || title.scrollWidth > title.clientWidth)
-        throw new Error('Calendar title or person menu clipped');
+      if (menu.left < 0 || menu.right > innerWidth || name.scrollWidth > name.clientWidth)
+        throw new Error('Calendar person menu clipped');
+      if (title.scrollWidth > title.clientWidth + 1 && title.dataset.fade !== 'right')
+        throw new Error('Overflowing calendar title missing right fade');
       await click('.member-drop-btn');
+      const headerH = find('.cal-topbar').getBoundingClientRect().height;
+      await click('.agenda .agenda-date');
+      const dayTitle = find('.cal-topbar .title');
+      if (Math.abs(find('.cal-topbar').getBoundingClientRect().height - headerH) > 2)
+        throw new Error('Calendar header height jumped in day view');
+      if (dayTitle.scrollWidth > dayTitle.clientWidth + 1 && dayTitle.dataset.fade !== 'right')
+        throw new Error('Overflowing day title missing right fade');
     `);
   }
   if (mod === 'pinboard') {

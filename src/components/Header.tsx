@@ -88,10 +88,12 @@ export function Header({
     return () => ro.disconnect();
   }, []);
 
+  const phone = useIsPhone();
   const isDaysActive = view === 'day' || view === 'days';
   const activeDays = view === 'day' ? 1 : multiDays;
   const activeTab: ViewMode = isDaysActive ? 'days' : view;
-  const viewOptions: ViewTabOption<ViewMode>[] = VIEWS.map((v) => ({
+  const views = phone ? VIEWS.filter((v) => v !== 'week') : VIEWS;
+  const viewOptions: ViewTabOption<ViewMode>[] = views.map((v) => ({
     id: v,
     label: v === 'days' ? t('calendar.nDays', { n: isDaysActive ? activeDays : multiDays }) : t(`calendar.views.${v}`),
   }));
@@ -175,13 +177,29 @@ export function Header({
   );
 }
 
-/** "November 2026" -> month bold, year as its own span (some styles set it lighter). */
+/** "November 2026" -> month bold, year as its own span (some styles set it lighter). Stays single-line with a right fade when overflowing. */
 function Title({ full }: { full: string }) {
   const phone = useIsPhone();
   const shown = phone ? full.replace(/\s*–\s*/g, '–') : full;
+  const ref = useRef<HTMLHeadingElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => {
+      const next = el.scrollWidth > el.clientWidth + 1 ? 'right' : 'none';
+      if (el.dataset.fade !== next) el.dataset.fade = next;
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shown]);
+
   const m = /^(.*\S)\s+(\d{4})$/.exec(shown);
   return (
-    <h1 className="title" aria-label={full}>
+    <h1 ref={ref} className="title" aria-label={full} data-fade="none">
       {m ? (
         <>
           {m[1]} <span className="title-year">{m[2]}</span>

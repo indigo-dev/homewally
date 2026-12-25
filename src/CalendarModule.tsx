@@ -3,12 +3,10 @@ import { softly } from './lib/transition';
 import type { CalEvent, ViewMode } from './types';
 import { useStore } from './store';
 import {
-  addDays,
   anchorForView,
   dominantMonth,
   fmt,
   fmtTime,
-  isSameDay,
   rollingFetchRange,
   rollingRange,
   rollingTitle,
@@ -55,10 +53,10 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const { events: localList, upsert: upsertLocal, remove: removeLocal } = useLocalEvents();
   const [liveDays, setLiveDays] = useState<number | null>(null);
   const nDays = liveDays ?? settings.multiDays;
-  const [view, setView] = useSessionTab<ViewMode>('calendar', settings.defaultView);
-  const [date, setDate] = useState(() => anchorForView(view, new Date(), settings.weekStartsOn));
   const phone = useIsPhone();
-  const mobileWeek = phone && view === 'week';
+  const [view, setView] = useSessionTab<ViewMode>('calendar', settings.defaultView);
+  const activeView: ViewMode = phone && view === 'week' ? 'agenda' : view;
+  const [date, setDate] = useState(() => anchorForView(activeView, new Date(), settings.weekStartsOn));
   const [picked, setPicked] = useState<Date | null>(null);
   const [dayList, setDayList] = useState<{ date: Date; schoolIds: string[] } | null>(null);
   const pickYearCols = () => {
@@ -93,10 +91,10 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
     else setNonce((n) => n + 1);
   }, [reloadKey]);
 
-  const range = useMemo(() => rollingFetchRange(view, date, nDays, yearCols), [view, date, nDays, yearCols]);
+  const range = useMemo(() => rollingFetchRange(activeView, date, nDays, yearCols), [activeView, date, nDays, yearCols]);
   const [liveAnchor, setLiveAnchor] = useState<Date | null>(null);
   const anchor = liveAnchor ?? date;
-  const visibleRange = useMemo(() => rollingRange(view, anchor, nDays), [view, anchor, nDays]);
+  const visibleRange = useMemo(() => rollingRange(activeView, anchor, nDays), [activeView, anchor, nDays]);
   const { events, loading, status, lastUpdated } = useEvents(range, members, calendars, proxyOf(settings), nonce);
   const { marks } = useHolidayMarks(range, settings.holidays);
 
@@ -140,10 +138,11 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         setSelected(null);
         setPicked(null);
         setDayList(null);
-        setView(settings.defaultView);
-        setDate(anchorForView(settings.defaultView, new Date(), settings.weekStartsOn));
+        const resetView: ViewMode = phone && settings.defaultView === 'week' ? 'agenda' : settings.defaultView;
+        setView(resetView);
+        setDate(anchorForView(resetView, new Date(), settings.weekStartsOn));
       }),
-    [settings.idleResetMinutes, settings.defaultView, settings.weekStartsOn, settingsOpen, setView],
+    [settings.idleResetMinutes, settings.defaultView, settings.weekStartsOn, settingsOpen, setView, phone],
   );
 
   // the voice control: "geh in die Wochenansicht", "zeig mir den nächsten Monat"
@@ -153,16 +152,17 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         lastInteraction.current = Date.now();
         softly(() => {
           setSelected(r.event ?? null);
-          const nextView = r.view ?? view;
-          if (r.view) setView(r.view);
+          const requestedView = r.view ?? activeView;
+          const nextView: ViewMode = phone && requestedView === 'week' ? 'agenda' : requestedView;
+          if (r.view) setView(nextView);
           const targetDate = r.date ?? r.event?.start;
           setPicked(targetDate ? startOfDay(targetDate) : null);
           setDayList(null);
           if (targetDate) setDate(anchorForView(nextView, targetDate, settings.weekStartsOn));
-          else if (r.view) setDate((d) => anchorForView(r.view!, d, settings.weekStartsOn));
+          else if (r.view) setDate((d) => anchorForView(nextView, d, settings.weekStartsOn));
         });
       }),
-    [view, settings.weekStartsOn, setView],
+    [activeView, phone, settings.weekStartsOn, setView],
   );
 
   // date rollover at midnight: keep "today" current if the user is looking at today
@@ -170,29 +170,30 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const prevDay = useRef(today.getTime());
   useEffect(() => {
     if (today.getTime() === prevDay.current) return;
-    setDate((d) => (d.getTime() === prevDay.current ? anchorForView(view, today, settings.weekStartsOn) : d));
+    setDate((d) => (d.getTime() === prevDay.current ? anchorForView(activeView, today, settings.weekStartsOn) : d));
     prevDay.current = today.getTime();
     setNonce((n) => n + 1);
-  }, [today, view, settings.weekStartsOn]);
+  }, [today, activeView, settings.weekStartsOn]);
   // only re-render the calendar frame at midnight; the current-time line in TimeGridView ticks by itself
   const step = useCallback(
     (dir: 1 | -1) => {
       setPicked(null);
-      setDate(stepAnchor(view, anchor, dir, settings.weekStartsOn, nDays));
+      setDate(stepAnchor(activeView, anchor, dir, settings.weekStartsOn, nDays));
       setJumpNonce((n) => n + 1);
     },
-    [view, anchor, settings.weekStartsOn, nDays],
+    [activeView, anchor, settings.weekStartsOn, nDays],
   );
   const swipe = useSwipe(step);
   const open = useCallback(
     (v: ViewMode, d: Date) => {
+      const nextView: ViewMode = phone && v === 'week' ? 'agenda' : v;
       softly(() => {
-        setPicked(v === 'day' ? d : null);
-        setView(v);
-        setDate(anchorForView(v, d, settings.weekStartsOn));
+        setPicked(nextView === 'day' ? d : null);
+        setView(nextView);
+        setDate(anchorForView(nextView, d, settings.weekStartsOn));
       });
     },
-    [settings.weekStartsOn, setView],
+    [phone, settings.weekStartsOn, setView],
   );
 
   const visible = useMemo(
@@ -207,7 +208,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
     [events, selectedIds, memberById],
   );
 
-  /** Pinch / stepper: 1 day = day view, 2–6 = N-days view, 7 = week view; `commit = false` previews without saving mid-gesture. */
+  /** Pinch / stepper: 1 day = day view, 2–6 = N-days view, 7 = week view (desktop/tablet); `commit = false` previews without saving mid-gesture. */
   const setDayCount = useCallback(
     (n: number, start?: Date, commit = true) => {
       const clamped = clampDays(n);
@@ -215,7 +216,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       if (n <= 1) {
         setLiveDays(null);
         setView('day');
-      } else if (n >= 7) {
+      } else if (n >= 7 && !phone) {
         setLiveDays(null);
         setView('week');
       } else {
@@ -228,11 +229,11 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         }
       }
     },
-    [settings.multiDays, updateSettings, setView],
+    [phone, settings.multiDays, updateSettings, setView],
   );
 
   // is today currently visible on screen?
-  const month = view === 'month' ? dominantMonth(anchor) : null;
+  const month = activeView === 'month' ? dominantMonth(anchor) : null;
   const inPeriod = (d: Date) =>
     month ? d.getFullYear() === month.year && d.getMonth() === month.month : d >= visibleRange.start && d < visibleRange.end;
   const showsToday = inPeriod(today);
@@ -271,14 +272,14 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   return (
     <>
       <Header
-        title={rollingTitle(view, anchor, settings.weekStartsOn, nDays)}
-        view={view}
+        title={rollingTitle(activeView, anchor, settings.weekStartsOn, nDays)}
+        view={activeView}
         multiDays={nDays}
         onMultiDays={(n) => setDayCount(n)}
         onStep={step}
         loading={loading}
         onView={(v) => {
-          if (v === view) return;
+          if (v === activeView) return;
           softly(() => {
             setView(v);
             setDate(anchorForView(v, target, settings.weekStartsOn));
@@ -286,7 +287,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         }}
         onToday={() => {
           setPicked(null);
-          setDate(anchorForView(view, new Date(), settings.weekStartsOn));
+          setDate(anchorForView(activeView, new Date(), settings.weekStartsOn));
           setJumpNonce((n) => n + 1);
         }}
         onRefresh={() => setNonce((n) => n + 1)}
@@ -294,52 +295,27 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         onCreateEvent={settings.localCalendarEnabled && members.length > 0 ? () => createEvent(target) : undefined}
         memberIssues={memberIssues}
         onMemberIssue={setBanner}
-        away={!showsToday || (mobileWeek && !isSameDay(target, today))}
+        away={!showsToday}
       />
       {banner && (
         <div className="banner error" onClick={() => setBanner(undefined)}>
           {banner} <span className="muted">{t('common.tapToClose')}</span>
         </div>
       )}
-      <main className="view" data-vt-section {...(view === 'agenda' || mobileWeek ? swipe : {})}>
-        {mobileWeek && (
-          <div className="cal-week">
-            <div className="cal-week-days">
-              {Array.from({ length: 7 }, (_, i) => {
-                const d = addDays(date, i);
-                const next = addDays(d, 1);
-                const count = visible.filter((e) => e.start < next && e.end > d).length;
-                return (
-                  <button
-                    key={d.getTime()}
-                    aria-pressed={isSameDay(d, target)}
-                    aria-current={isSameDay(d, today) ? 'date' : undefined}
-                    aria-label={`${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} · ${t('calendar.count', { n: count })}`}
-                    onClick={() => setPicked(d)}
-                  >
-                    {fmt(d, { weekday: 'short' })}
-                    <strong>{d.getDate()}</strong>
-                    <small>{count || '–'}</small>
-                  </button>
-                );
-              })}
-            </div>
-            <AgendaView key={target.getTime()} {...viewProps} date={target} singleDay />
-          </div>
-        )}
+      <main className="view" data-vt-section {...(activeView === 'agenda' ? swipe : {})}>
         {/* one slot for all time-grid views so a pinch gesture survives switching between them */}
-        {(view === 'day' || view === 'days' || (view === 'week' && !mobileWeek)) && (
+        {(activeView === 'day' || activeView === 'days' || activeView === 'week') && (
           <TimeGridView
             {...viewProps}
-            days={view === 'day' ? 1 : view === 'week' ? 7 : nDays}
+            days={activeView === 'day' ? 1 : activeView === 'week' ? 7 : nDays}
             jumpNonce={jumpNonce}
             onDayCount={setDayCount}
             onOpenTimetable={onOpenTimetable}
           />
         )}
-        {view === 'month' && <MonthView key={jumpNonce} {...viewProps} />}
-        {view === 'year' && <YearView key={jumpNonce} {...viewProps} yearCols={yearCols} />}
-        {view === 'agenda' && <AgendaView {...viewProps} />}
+        {activeView === 'month' && <MonthView key={jumpNonce} {...viewProps} />}
+        {activeView === 'year' && <YearView key={jumpNonce} {...viewProps} yearCols={yearCols} />}
+        {activeView === 'agenda' && <AgendaView {...viewProps} />}
       </main>
       {dayList && (
         <Modal label={fmt(dayList.date, { dateStyle: 'long' })} onClose={() => setDayList(null)}>

@@ -17,9 +17,8 @@
   @media (max-width: 640px) {
     :root[data-style] .cal-topbar .topbar-left .title {
       font-size: clamp(1rem, 4.5vw, 1.18rem);
-      white-space: normal;
+      white-space: nowrap;
       line-height: 1.15;
-      text-wrap: balance;
     }
     [data-style='classic'] .wapp-primary-btn .ui-icon,
     [data-style='classic'] .member-drop-btn .member-drop-caret {

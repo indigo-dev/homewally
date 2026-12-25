@@ -40,7 +40,7 @@ export const MonthView = memo(function MonthView({
   const bufStart = useMemo(() => addDays(first, -MONTH_BUF_WEEKS * 7), [first]);
   const dom = useMemo(() => dominantMonth(first, MONTH_VISIBLE_WEEKS), [first]);
   const [gridRef, size] = useSize<HTMLDivElement>();
-  const rowH = size.height > 0 ? Math.max(45, size.height / MONTH_VISIBLE_WEEKS) : 96;
+  const rowH = size.height > 0 ? Math.max(48, Math.floor(size.height / MONTH_VISIBLE_WEEKS)) : 96;
   const maxChips = Math.max(1, Math.floor((rowH - 48) / CHIP_H));
   const dayPress = useLongPressCreate(onCreateEvent);
 
@@ -49,7 +49,7 @@ export const MonthView = memo(function MonthView({
     axis: 'y',
     before: MONTH_BUF_WEEKS,
     stepPx: rowH,
-    edgeMargin: 4,
+    edgeMargin: 6,
     anchorKey: first.getTime(),
     onShift: (deltaWeeks) => onAnchorChange?.(addDays(first, deltaWeeks * 7)),
     onLiveShift: (deltaWeeks) => onLiveDate?.(deltaWeeks === 0 ? null : addDays(first, deltaWeeks * 7)),

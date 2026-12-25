@@ -52,6 +52,12 @@ export function rebasedScrollPos(currentPos: number, delta: number, stepPx: numb
   return Math.max(0, currentPos - delta * stepPx);
 }
 
+/** Pure helper: scales the current scroll offset when `stepPx` changes without an anchor change (e.g. mobile viewport resize). */
+export function scaledScrollPos(currentPos: number, prevStepPx: number, nextStepPx: number): number {
+  if (prevStepPx <= 0 || nextStepPx <= 0 || !Number.isFinite(currentPos)) return currentPos;
+  return Math.max(0, (currentPos * nextStepPx) / prevStepPx);
+}
+
 /**
  * Keeps a continuously scrollable buffer container (`scroll-snap-type`) centered at `before * stepPx`
  * and notifies `onShift(delta)` once scrolling / momentum settles onto a snapped unit.
@@ -100,24 +106,44 @@ export function useSnapScroll({
   const lastLiveDeltaRef = useRef(0);
   const rafRef = useRef<number | undefined>(undefined);
   const subPixelCarryRef = useRef(0);
+  const prevSyncRef = useRef<{ anchorKey: string | number; before: number; stepPx: number; axis: 'x' | 'y' } | null>(null);
 
-  // Synchronously recenter the scroll container whenever the anchor commits or step width/height changes.
+  // Recenter when the anchor commits; scale proportionally when only stepPx changes (e.g. mobile viewport height resize)
+  // so ongoing or off-center scrolling never snaps back to the buffer center.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || stepPx <= 0) return;
-    const rest = before * stepPx + subPixelCarryRef.current;
-    subPixelCarryRef.current = 0;
     const prop = axis === 'x' ? 'scrollLeft' : 'scrollTop';
-    if (Math.abs(el[prop] - rest) > 0.5) {
-      window.clearTimeout(idleTimerRef.current);
-      ignoreUntilRef.current = performance.now() + 50;
-      el[prop] = rest;
-    }
-    return () => {
+    const prev = prevSyncRef.current;
+    const anchorChanged = !prev || prev.anchorKey !== anchorKey || prev.before !== before || prev.axis !== axis;
+    prevSyncRef.current = { anchorKey, before, stepPx, axis };
+
+    if (anchorChanged) {
       if (lastLiveDeltaRef.current !== 0) onLiveShiftRef.current?.(0);
       lastLiveDeltaRef.current = 0;
-    };
+      const rest = before * stepPx + subPixelCarryRef.current;
+      subPixelCarryRef.current = 0;
+      if (Math.abs(el[prop] - rest) > 0.5) {
+        window.clearTimeout(idleTimerRef.current);
+        ignoreUntilRef.current = performance.now() + 50;
+        el[prop] = rest;
+      }
+    } else if (prev.stepPx > 0 && Math.abs(prev.stepPx - stepPx) > 0.5) {
+      const nextPos = scaledScrollPos(el[prop], prev.stepPx, stepPx);
+      if (Math.abs(el[prop] - nextPos) > 0.5) {
+        ignoreUntilRef.current = performance.now() + 50;
+        el[prop] = nextPos;
+      }
+    }
   }, [ref, axis, before, stepPx, anchorKey]);
+
+  useEffect(
+    () => () => {
+      if (lastLiveDeltaRef.current !== 0) onLiveShiftRef.current?.(0);
+      lastLiveDeltaRef.current = 0;
+    },
+    [],
+  );
 
   useEffect(() => {
     const el = ref.current;

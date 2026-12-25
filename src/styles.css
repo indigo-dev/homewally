@@ -179,6 +179,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .title[data-fade='right'] {
+    text-overflow: clip;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  .cal-topbar .topbar-left {
+    flex: 1 1 0;
+    min-width: 0;
+  }
   .nav {
     display: flex;
     gap: 6px;
@@ -317,39 +326,6 @@
     gap: 8px;
     min-width: 0;
     flex: 1 1 auto;
-  }
-  .cal-week {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    touch-action: pan-y;
-  }
-  .cal-week-days {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    padding-block: 6px;
-    border-bottom: 1px solid var(--line);
-  }
-  .cal-week-days button {
-    display: grid;
-    justify-items: center;
-    gap: 2px;
-    padding: 4px 0;
-    border-radius: 14px;
-    font-size: 0.82rem;
-  }
-  .cal-week-days strong {
-    font-size: 1.2rem;
-  }
-  .cal-week-days [aria-current] strong {
-    text-decoration: underline;
-  }
-  .cal-week-days [aria-pressed='true'] {
-    background: var(--accent);
-    color: var(--accent-text);
-  }
-  .cal-week .agenda {
-    min-height: 0;
   }
   .modal.cal-day-list {
     padding: 16px;
@@ -4335,9 +4311,26 @@
     color: var(--text);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
     cursor: grabbing;
+    translate: 0 var(--nav-drag-y, 0px);
+    scale: 1.04;
+    transition:
+      background-color 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+    will-change: translate;
+  }
+  .module-btn.lifted:active {
+    transform: none;
   }
   .module-nav.sorting .module-btn:not(.lifted) {
-    opacity: 0.75;
+    opacity: 0.78;
+    transition:
+      opacity 0.16s ease,
+      translate 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .module-nav.sorting .module-btn:not(.lifted) {
+      transition: none;
+    }
   }
   /* up to six entries divide the phone bottom bar evenly; seven or more pin Dashboard left and scroll horizontally */
   @media (max-width: 640px) {
