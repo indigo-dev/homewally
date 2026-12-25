@@ -4,7 +4,14 @@ import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import { haptic } from '../lib/haptics';
 import { newSubject, SUBJECT_COLORS, subjectMap } from '../lib/school';
-import { schoolSubjectRoom, useSchoolExtras, useSchoolSettings } from '../lib/schoolExtras';
+import {
+  detachSubjectFromTeachers,
+  schoolSubjectRoom,
+  setSubjectTeacher,
+  teachersForSubject,
+  useSchoolExtras,
+  useSchoolSettings,
+} from '../lib/schoolExtras';
 import { playSound } from '../lib/sounds';
 import { useStore } from '../store';
 import type { Member, Subject } from '../types';
@@ -24,12 +31,16 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
   const [removing, setRemoving] = useState(false);
   const [name, setName] = useState('');
   const [room, setRoom] = useState('');
+  const [teacherName, setTeacherName] = useState('');
+  const [isClassTeacher, setIsClassTeacher] = useState(false);
 
   const openAdd = (kid: Member) => {
     setEditing(null);
     setAddingKid(kid);
     setName('');
     setRoom('');
+    setTeacherName('');
+    setIsClassTeacher(false);
   };
 
   const openEdit = (kid: Member, subject: Subject) => {
@@ -37,6 +48,20 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
     setEditing({ kid, subject });
     setName(subject.name);
     setRoom(schoolSubjectRoom(features.teachers ? teachers : [], kid, subject.id) ?? '');
+    const primary = features.teachers ? teachersForSubject(teachers, kid.id, subject.id)[0] : undefined;
+    setTeacherName(primary?.name ?? '');
+    setIsClassTeacher(primary?.isClassTeacher ?? false);
+  };
+
+  const handleTeacherNameChange = (memberId: string, nextValue: string) => {
+    setTeacherName(nextValue);
+    const trimmed = nextValue.trim().toLocaleLowerCase();
+    if (!trimmed) {
+      setIsClassTeacher(false);
+      return;
+    }
+    const existing = teachers.find((x) => x.memberId === memberId && x.name.toLocaleLowerCase() === trimmed);
+    if (existing) setIsClassTeacher(existing.isClassTeacher);
   };
 
   const closeDialog = () => {
@@ -55,6 +80,7 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
       const tt = member.timetable;
       return tt ? { timetable: { ...tt, subjectRooms: { ...tt.subjectRooms, [subject.id]: room.trim() } } } : {};
     });
+    if (features.teachers) setSubjectTeacher(kid.id, subject.id, teacherName, isClassTeacher);
     playSound('eventSaved');
     haptic('tap');
     closeDialog();
@@ -72,6 +98,7 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
       const tt = member.timetable;
       return tt ? { timetable: { ...tt, subjectRooms: { ...tt.subjectRooms, [subject.id]: room.trim() } } } : {};
     });
+    if (features.teachers) setSubjectTeacher(kid.id, subject.id, teacherName, isClassTeacher);
     playSound('eventSaved');
     haptic('tap');
     closeDialog();
@@ -85,8 +112,41 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
       delete subjectRooms[subject.id];
       return { timetable: { ...tt, subjectRooms } };
     });
+    if (features.teachers) detachSubjectFromTeachers(kid.id, subject.id);
     closeDialog();
   };
+
+  const activeKidId = addingKid?.id ?? editing?.kid.id;
+  const kidTeachers = activeKidId ? teachers.filter((x) => x.memberId === activeKidId) : [];
+
+  const renderTeacherFields = (memberId: string) =>
+    features.teachers ? (
+      <>
+        <label className="field">
+          <span>{t('schoolExtras.teacherModalTitle')}</span>
+          <input
+            value={teacherName}
+            onChange={(e) => handleTeacherNameChange(memberId, e.target.value)}
+            placeholder={t('schoolExtras.teacherNamePlaceholder')}
+            list="sx-teachers"
+          />
+        </label>
+        <datalist id="sx-teachers">
+          {kidTeachers.map((teacher) => (
+            <option key={teacher.id} value={teacher.name} />
+          ))}
+        </datalist>
+        <label className={`sx-plan-toggle ${!teacherName.trim() ? 'muted' : ''}`}>
+          <input
+            type="checkbox"
+            checked={Boolean(teacherName.trim()) && isClassTeacher}
+            disabled={!teacherName.trim()}
+            onChange={(e) => setIsClassTeacher(e.target.checked)}
+          />
+          <span>⭐ {t('schoolExtras.isClassTeacherLabel')}</span>
+        </label>
+      </>
+    ) : null;
 
   const isEditingCustom = editing ? school.custom.some((s) => s.id === editing.subject.id) : false;
   const canRemoveEditing = editing
@@ -147,6 +207,7 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
                   <option key={s.id} value={s.name} />
                 ))}
               </datalist>
+              {renderTeacherFields(addingKid.id)}
               <label className="field">
                 <span>{t('schoolExtras.roomLabel')}</span>
                 <input value={room} onChange={(e) => setRoom(e.target.value)} placeholder={t('schoolExtras.roomPlaceholder')} />
@@ -188,10 +249,11 @@ export function SchoolSubjectsPanel({ kids }: { kids: Member[] }) {
                   <input value={name} onChange={(e) => setName(e.target.value)} required />
                 </label>
               )}
+              {renderTeacherFields(editing.kid.id)}
               <label className="field">
                 <span>{t('schoolExtras.roomLabel')}</span>
                 <input
-                  autoFocus={!isEditingCustom}
+                  autoFocus={!isEditingCustom && !features.teachers}
                   value={room}
                   onChange={(e) => setRoom(e.target.value)}
                   placeholder={t('schoolExtras.roomPlaceholder')}

@@ -1,6 +1,6 @@
 import '../../weather/weather.css';
 import { useMemo } from 'react';
-import { WeatherSummary } from '../../weather/WeatherSummary';
+import { detailTitle, WeatherSummary } from '../../weather/WeatherSummary';
 import { forecastWindow, localIso, weatherIsStale, useHomeWeather, type WeatherData } from '../../lib/weather';
 import { useMinute } from '../../lib/clock';
 import { t } from '../../i18n';
@@ -109,7 +109,8 @@ function CockpitView({
 
   return (
     <div className={`dw-wxc dw-wxc-tile dw-wxc-${kind}`}>
-      <WeatherSummary kind={kind} data={data} hour={hour} day={day} hours={dayHours} at={now} />
+      <Head icon="⛅" iconName="weather" title={detailTitle(kind)} />
+      <WeatherSummary kind={kind} data={data} hour={hour} day={day} hours={dayHours} at={now} showHead={false} />
     </div>
   );
 }

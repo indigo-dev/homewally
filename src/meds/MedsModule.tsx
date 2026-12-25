@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { BarcodeScanModal } from '../components/BarcodeScanModal';
 import { Modal, useModalClose } from '../components/Modal';
 import { GlyphIcon, type IconName } from '../components/Icon';
@@ -123,6 +123,99 @@ function MedicationHistory({ medications, logs, onClose }: { medications: Medica
   );
 }
 
+const REFILL_PRESETS = [10, 20, 30, 50, 100] as const;
+
+function MedRefillModal({ med, onRefill, onClose }: { med: Medication; onRefill: (amount: number) => void; onClose: () => void }) {
+  const close = useModalClose(onClose);
+  const current = med.stock?.remaining ?? 0;
+  const [rawAmount, setRawAmount] = useState('30');
+  const parsed = Number(rawAmount.replace(',', '.'));
+  const amount = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 100) / 100 : 0;
+  const newTotal = Math.round((current + amount) * 100) / 100;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (amount <= 0) return;
+    onRefill(amount);
+    close();
+  };
+
+  return (
+    <form className="modal event-editor med-refill-dialog" onSubmit={submit}>
+      <div className="event-editor-head">
+        <div className="med-ed-head-title">
+          <span className="med-ed-preview" style={{ '--med-c': medColorOf(med) } as CSSProperties}>
+            <MedIcon icon={medIconOf(med)} color={medColorOf(med)} design={med.pillDesign} size={30} />
+          </span>
+          <div className="med-refill-title">
+            <h2>{t('meds.refillTitle')}</h2>
+            <span className="muted small">
+              {med.name} · {t('meds.remainingCount', { n: current })}
+            </span>
+          </div>
+        </div>
+        <button type="button" className="icon-btn" onClick={close} aria-label={t('common.close')}>
+          <GlyphIcon name="wappClose" glyph="×" />
+        </button>
+      </div>
+
+      <div className="event-editor-body">
+        <div className="event-field">
+          <span>{t('meds.refillQuickLabel')}</span>
+          <div className="med-refill-presets" role="group" aria-label={t('meds.refillQuickLabel')}>
+            {REFILL_PRESETS.map((n) => {
+              const active = amount === n;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  className={`chip ${active ? 'on' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => {
+                    haptic('tap');
+                    setRawAmount(String(n));
+                  }}
+                >
+                  +{n}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <label className="event-field">
+          <span>{t('meds.refillAmountLabel')}</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0.5}
+            step="any"
+            value={rawAmount}
+            onChange={(e) => setRawAmount(e.target.value)}
+            required
+          />
+        </label>
+
+        {amount > 0 && (
+          <div className="med-refill-preview" role="status">
+            <span>📦 {t('meds.refillNewTotal', { n: newTotal })}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="event-editor-foot">
+        <div style={{ flex: 1 }} />
+        <button type="button" className="btn" onClick={close}>
+          {t('common.cancel')}
+        </button>
+        <button type="submit" className="btn primary" disabled={amount <= 0}>
+          {t('meds.refillBtn')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
   useLanguage();
   const { medications, logs, settings, upsert, remove, toggleActive, toggleDose, logPrn, refill } = useMeds();
@@ -140,6 +233,8 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
     initialSlot ? 'today' : undefined,
   );
   const [editing, setEditing] = useState<{ med: Medication; isNew: boolean } | null>(null);
+  const [refillingId, setRefillingId] = useState<string | null>(null);
+  const refillingMed = refillingId ? medications.find((m) => m.id === refillingId) : undefined;
   const [bmpOpen, setBmpOpen] = useState(false);
   const [bmpReview, setBmpReview] = useState<{ items: BmpReview[]; added: number } | null>(null);
   const [bmpError, setBmpError] = useState<string | null>(null);
@@ -596,11 +691,11 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                                 type="button"
                                 className="btn small"
                                 onClick={() => {
-                                  refill(m.id, 30);
-                                  playSound('eventSaved');
+                                  haptic('tap');
+                                  setRefillingId(m.id);
                                 }}
                               >
-                                +30
+                                {t('meds.refillBtn')}
                               </button>
                             </div>
                           </div>
@@ -687,21 +782,11 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
                               type="button"
                               className="btn small"
                               onClick={() => {
-                                refill(med.id, 10);
-                                playSound('eventSaved');
+                                haptic('tap');
+                                setRefillingId(med.id);
                               }}
                             >
-                              +10
-                            </button>
-                            <button
-                              type="button"
-                              className="btn small"
-                              onClick={() => {
-                                refill(med.id, 30);
-                                playSound('eventSaved');
-                              }}
-                            >
-                              +30
+                              {t('meds.refillBtn')}
                             </button>
                           </div>
                         </div>
@@ -798,6 +883,24 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
               </button>
             </div>
           </div>
+        </Modal>
+      )}
+      {refillingMed && (
+        <Modal label={t('meds.refillTitle')} onClose={() => setRefillingId(null)}>
+          <MedRefillModal
+            med={refillingMed}
+            onRefill={(amount) => {
+              const nextTotal = Math.round(((refillingMed.stock?.remaining ?? 0) + amount) * 100) / 100;
+              refill(refillingMed.id, amount);
+              playSound('eventSaved');
+              haptic('tap');
+              setBmpToast({
+                message: t('meds.refillDone', { name: refillingMed.name, amount, total: nextTotal }),
+                tone: 'ok',
+              });
+            }}
+            onClose={() => setRefillingId(null)}
+          />
         </Modal>
       )}
       {editing && (

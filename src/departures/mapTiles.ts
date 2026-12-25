@@ -266,11 +266,11 @@ export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig
     } else {
       let glLayer: L.Layer | null = null;
       let fellBack = false;
-      void Promise.all([import('@maplibre/maplibre-gl-leaflet'), import('maplibre-gl/dist/maplibre-gl.css')])
-        .then(([mod]) => {
+      let loadTimer: number | undefined;
+      void import('./maplibreLayer')
+        .then(({ maplibreGL }) => {
           if (disposed) return;
-          const createLayer = mod.maplibreGL ?? mod.default;
-          const layer = createLayer({
+          const layer = maplibreGL({
             style: cfg.url,
             interactive: false,
             attributionControl: false,
@@ -280,26 +280,49 @@ export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig
           map.attributionControl?.addAttribution(cfg.attribution);
 
           const glMap = layer.getMaplibreMap?.();
+          const triggerFallback = () => {
+            if (fellBack || disposed) return;
+            fellBack = true;
+            window.clearTimeout(loadTimer);
+            try {
+              map.removeLayer(layer);
+            } catch {
+              // ignore if map already torn down
+            }
+            glLayer = null;
+            fallbackToOsm();
+          };
+
+          let settled = false;
+          const markLoaded = () => {
+            settled = true;
+            window.clearTimeout(loadTimer);
+            try {
+              map.invalidateSize({ animate: false });
+              glMap?.resize();
+            } catch {
+              // ignore if map already torn down
+            }
+          };
+
+          loadTimer = window.setTimeout(() => {
+            if (!settled) triggerFallback();
+          }, 8000);
+
           if (glMap) {
+            glMap.once('load', markLoaded);
+            glMap.once('idle', markLoaded);
             let errors = 0;
             glMap.on('error', () => {
               errors++;
-              if (!fellBack && !disposed && errors >= 2) {
-                fellBack = true;
-                try {
-                  map.removeLayer(layer);
-                } catch {
-                  // ignore if map already torn down
-                }
-                glLayer = null;
-                fallbackToOsm();
-              }
+              if (errors >= 2) triggerFallback();
             });
           }
         })
         .catch(() => {
           if (!fellBack && !disposed) {
             fellBack = true;
+            window.clearTimeout(loadTimer);
             fallbackToOsm();
           }
         });
@@ -317,6 +340,7 @@ export function attachMapTiles(leaflet: typeof L, map: L.Map, cfg: MapTileConfig
 
       return () => {
         disposed = true;
+        window.clearTimeout(loadTimer);
         if (glLayer) {
           try {
             map.removeLayer(glLayer);

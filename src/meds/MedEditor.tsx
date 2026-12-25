@@ -134,7 +134,13 @@ export function MedEditor({
           <div className="event-editor-grid">
             <label className="event-field">
               <span>{t('meds.nameLabel')}</span>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('meds.namePlaceholder')} autoFocus />
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={t('meds.namePlaceholder')}
+                autoFocus={isNew}
+              />
             </label>
             <label className="event-field">
               <span>{t('meds.dosageLabel')}</span>

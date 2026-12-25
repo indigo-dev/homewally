@@ -11,7 +11,6 @@ import {
   clearBirthdayRequest,
   upcomingCelebration,
   defaultBirthdayFeature,
-  groupUpcomingByMonth,
   newBirthday,
   nextBirthdayInfo,
   sortBirthdaysUpcoming,
@@ -170,7 +169,7 @@ export function BirthdaysModule() {
     [hero, filteredUpcoming],
   );
   const heroParty = hero && upcomingCelebration(hero.birthday, today);
-  const monthlyUpcoming = useMemo(() => groupUpcomingByMonth(filteredUpcoming.slice(firstDay.length)), [firstDay, filteredUpcoming]);
+  const restUpcoming = useMemo(() => filteredUpcoming.slice(firstDay.length), [firstDay, filteredUpcoming]);
 
   const detailItem = detail && birthdays.find((b) => b.id === detail.id);
 
@@ -279,75 +278,121 @@ export function BirthdaysModule() {
                 ))}
               </section>
             ) : (
-              hero && (
-                <section className="bday-hero-sec" aria-label={hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}>
-                  <button
-                    type="button"
-                    className={`bday-hero ${hero.isToday ? 'today' : ''}`}
-                    onClick={() => {
-                      haptic('tap');
-                      setDetail({ id: hero.birthday.id });
-                    }}
-                  >
-                    <span className="bday-hero-orb" aria-hidden>
-                      {hero.isToday ? '🎉' : '🎂'}
-                    </span>
-                    <div className="bday-hero-body">
-                      <span className="bday-hero-kicker">{hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}</span>
-                      <strong className="bday-hero-name">
-                        {hero.birthday.name}
-                        {hero.age !== undefined && <span className="bday-hero-age"> · {t('birthdays.turnsAge', { age: hero.age })}</span>}
-                      </strong>
-                      <span className="bday-hero-sub">
-                        {fmt(hero.date, { weekday: 'long', day: 'numeric', month: 'long' })}
-                        {hero.isMilestone && ` · ✨ ${t('birthdays.milestone')}`}
-                        {heroParty && ` · 🎉 ${formatCelebrationDate(heroParty.date)}`}
-                      </span>
-                      {(hero.birthday.group || (hero.birthday.gifts?.length ?? 0) > 0) && (
-                        <div className="bday-card-meta">
-                          {hero.birthday.group && (
-                            <span className="bday-tag bday-type-pill">{t(`birthdays.groups.${hero.birthday.group}`)}</span>
-                          )}
-                          {(hero.birthday.gifts?.length ?? 0) > 0 && (
-                            <span className="bday-tag">🎁 {t('birthdays.giftCount', { n: hero.birthday.gifts!.length })}</span>
+              hero &&
+              (() => {
+                const gifts = hero.birthday.gifts ?? [];
+                const boughtCount = gifts.filter((g) => g.status === 'bought').length;
+                const wrappedCount = gifts.filter((g) => g.status === 'wrapped').length;
+                const giftStatusParts: string[] = [];
+                if (boughtCount > 0) giftStatusParts.push(`${boughtCount} ${t('birthdays.giftStatus.bought')}`);
+                if (wrappedCount > 0) giftStatusParts.push(`${wrappedCount} ${t('birthdays.giftStatus.wrapped')}`);
+                const heroShowYear = hero.date.getFullYear() !== today.getFullYear();
+                const partyTime = heroParty?.startTime
+                  ? heroParty.endTime
+                    ? `${heroParty.startTime}–${heroParty.endTime}`
+                    : heroParty.startTime
+                  : undefined;
+
+                return (
+                  <section className="bday-hero-sec" aria-label={hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}>
+                    <button
+                      type="button"
+                      className={`bday-hero ${hero.isToday ? 'today' : ''}`}
+                      onClick={() => {
+                        haptic('tap');
+                        setDetail({ id: hero.birthday.id });
+                      }}
+                    >
+                      <div className="bday-hero-main">
+                        <span className="bday-hero-orb" aria-hidden>
+                          {hero.isToday ? '🎉' : '🎂'}
+                        </span>
+                        <div className="bday-hero-body">
+                          <span className="bday-hero-kicker">{hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}</span>
+                          <strong className="bday-hero-name">
+                            {hero.birthday.name}
+                            {hero.age !== undefined && (
+                              <span className="bday-hero-age"> · {t('birthdays.turnsAge', { age: hero.age })}</span>
+                            )}
+                          </strong>
+                          <span className="bday-hero-sub">
+                            {fmt(hero.date, {
+                              weekday: 'long',
+                              day: 'numeric',
+                              month: 'long',
+                              ...(heroShowYear ? { year: 'numeric' as const } : {}),
+                            })}
+                          </span>
+                          {(hero.birthday.group || hero.isMilestone) && (
+                            <div className="bday-card-meta">
+                              {hero.birthday.group && (
+                                <span className="bday-tag bday-type-pill">{t(`birthdays.groups.${hero.birthday.group}`)}</span>
+                              )}
+                              {hero.isMilestone && <span className="bday-tag milestone">✨ {t('birthdays.milestone')}</span>}
+                            </div>
                           )}
                         </div>
-                      )}
-                    </div>
-                    <span className="bday-hero-count">{countdownLabel(hero.daysUntil)}</span>
-                  </button>
-                </section>
-              )
+                        <span className="bday-hero-count">{countdownLabel(hero.daysUntil)}</span>
+                      </div>
+
+                      <div className="bday-hero-details">
+                        <div className="bday-hero-detail">
+                          <span className="bday-hero-detail-k">🎁 {t('birthdays.giftsHeading')}</span>
+                          <span className="bday-hero-detail-v">
+                            {gifts.length > 0 ? (
+                              <>
+                                <strong>{t('birthdays.giftCount', { n: gifts.length })}</strong>
+                                {giftStatusParts.length > 0 && <span className="muted"> · {giftStatusParts.join(' · ')}</span>}
+                              </>
+                            ) : (
+                              <span className="muted">{t('birthdays.noGifts')}</span>
+                            )}
+                          </span>
+                        </div>
+
+                        {heroParty && (
+                          <div className="bday-hero-detail">
+                            <span className="bday-hero-detail-k">🎉 {t('birthdays.celebrationHeading')}</span>
+                            <span className="bday-hero-detail-v">
+                              <strong>
+                                {formatCelebrationDate(heroParty.date)}
+                                {partyTime ? ` · ${partyTime}` : ''}
+                              </strong>
+                              {heroParty.location && <span className="muted"> · {heroParty.location}</span>}
+                            </span>
+                          </div>
+                        )}
+
+                        {hero.birthday.notes && (
+                          <div className="bday-hero-detail">
+                            <span className="bday-hero-detail-k">📝 {t('calendar.local.notesLabel')}</span>
+                            <span className="bday-hero-detail-v bday-hero-note">{hero.birthday.notes}</span>
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  </section>
+                );
+              })()
             )}
 
-            {monthlyUpcoming.map((group) => {
-              const monthDate = new Date(group.year, group.monthIndex, 1);
-              const showYear = group.year !== today.getFullYear();
-              return (
-                <section key={group.key} className="bday-month-sec">
-                  <h3 className="bday-month-head">
-                    <span>
-                      {fmt(monthDate, { month: 'long' })}
-                      {showYear && <span className="bday-month-year"> {group.year}</span>}
-                    </span>
-                    <span className="bday-month-count">{t('birthdays.remaining', { n: group.items.length })}</span>
-                  </h3>
-                  <div className={`bday-grid ${group.items.length === 1 ? 'is-single' : ''}`}>
-                    {group.items.map((item) => (
-                      <BirthdayCard
-                        key={item.birthday.id}
-                        item={item}
-                        today={today}
-                        onOpen={() => {
-                          haptic('tap');
-                          setDetail({ id: item.birthday.id });
-                        }}
-                      />
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
+            {restUpcoming.length > 0 && (
+              <section className="bday-upcoming-list" aria-label={t('birthdays.upcomingTitle')}>
+                <div className="bday-grid">
+                  {restUpcoming.map((item) => (
+                    <BirthdayCard
+                      key={item.birthday.id}
+                      item={item}
+                      today={today}
+                      onOpen={() => {
+                        haptic('tap');
+                        setDetail({ id: item.birthday.id });
+                      }}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         ) : (
           <BirthdayYearCalendar
@@ -787,9 +832,18 @@ function BirthdayCard({
   const giftCount = birthday.gifts?.length ?? 0;
   const party = upcomingCelebration(birthday, today);
   const hasMeta = Boolean(birthday.group || isMilestone || giftCount > 0 || party);
+  const nextYear = date.getFullYear() !== today.getFullYear();
+  const shortMonth = fmt(date, { month: 'short' }).replace(/\.$/, '');
   return (
     <button type="button" className={`bday-card ${isToday ? 'today' : ''} ${isMilestone ? 'milestone' : ''}`} onClick={onOpen}>
       <div className="bday-card-top">
+        {!shared && (
+          <span className={`bday-card-cal ${isToday ? 'today' : daysUntil <= 7 ? 'soon' : ''}`} aria-hidden>
+            <strong className="bday-card-cal-day">{date.getDate()}</strong>
+            <span className="bday-card-cal-mon">{shortMonth}</span>
+            {nextYear && <span className="bday-card-cal-yr">{date.getFullYear()}</span>}
+          </span>
+        )}
         <div className="bday-card-name-wrap">
           <strong className="bday-card-name">{birthday.name}</strong>
           {!shared && (

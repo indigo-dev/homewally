@@ -127,7 +127,7 @@ export function CourseEditor({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('study.courseTitlePlaceholder')}
-                autoFocus
+                autoFocus={isNew}
               />
             </label>
             <label className="event-field">
@@ -417,7 +417,7 @@ export function DeadlineEditor({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t('study.deadlineTitlePlaceholder')}
-              autoFocus
+              autoFocus={isNew}
             />
           </label>
 

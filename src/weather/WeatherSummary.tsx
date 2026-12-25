@@ -27,6 +27,8 @@ interface SummaryProps {
   hour: Hour;
   at: Date;
   onOpen?: () => void;
+  /** Set false when the surrounding dashboard widget renders its own `<Head>` title. */
+  showHead?: boolean;
 }
 
 function Trend({ hours, hour, kind }: { hours: Hour[]; hour: Hour; kind: 'wind' | 'precip' }) {
@@ -48,7 +50,7 @@ function Trend({ hours, hour, kind }: { hours: Hour[]; hour: Hour; kind: 'wind' 
 }
 
 /** Shared reading and graphic. The dashboard tile itself already handles navigation. */
-export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen }: SummaryProps) {
+export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen, showHead = true }: SummaryProps) {
   let value: ReactNode;
   let note: string;
   let graphic: ReactNode;
@@ -130,10 +132,12 @@ export function WeatherSummary({ kind, data, day, hours, hour, at, onOpen }: Sum
   }
   const body = (
     <>
-      <span className="wx-tile-head">
-        <span className="wx-summary-name">{detailTitle(kind)}</span>
-        {onOpen && <GlyphIcon name="wappRight" glyph="›" />}
-      </span>
+      {showHead && (
+        <span className="wx-tile-head">
+          <span className="wx-summary-name">{detailTitle(kind)}</span>
+          {onOpen && <GlyphIcon name="wappRight" glyph="›" />}
+        </span>
+      )}
       <span className="wx-big">{value}</span>
       <span className="wx-summary-note">{note}</span>
       {graphic && <span className="wx-summary-chart">{graphic}</span>}

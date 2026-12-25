@@ -185,7 +185,7 @@ export function SchoolTeachersPanel({ kid: activeKid }: { kid: Member }) {
                   <span>{t('schoolExtras.teacherNameLabel')}</span>
                   <input
                     type="text"
-                    autoFocus
+                    autoFocus={!editing.teacher}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t('schoolExtras.teacherNamePlaceholder')}

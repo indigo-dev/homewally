@@ -20,7 +20,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin: 14px 16px 0;
+    margin: 14px 0 0;
   }
   .apps-banner {
     flex: none;
@@ -165,7 +165,7 @@
     display: flex;
     flex-direction: column;
     gap: 18px;
-    padding: 8px 16px 24px;
+    padding: 8px 0 24px;
   }
   .apps-cat-section {
     padding: 12px 14px 6px;
@@ -402,17 +402,17 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     gap: 6px;
-    padding: 8px 10px 20px;
+    padding: 8px 0 20px;
   }
   .apps-grid.compact {
     grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
     gap: 4px 2px;
-    padding: 6px 8px 18px;
+    padding: 6px 0 18px;
   }
   .apps-grid.large {
     grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
     gap: 10px 8px;
-    padding: 10px 12px 22px;
+    padding: 10px 0 22px;
   }
   .apps-cat-section .apps-grid.compact {
     grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
@@ -426,17 +426,17 @@
     .apps-scroll > .apps-grid {
       grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
       gap: 12px 10px;
-      padding: 12px 18px 24px;
+      padding: 12px 0 24px;
     }
     .apps-scroll > .apps-grid.compact {
       grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
       gap: 8px 6px;
-      padding: 10px 16px 24px;
+      padding: 10px 0 24px;
     }
     .apps-scroll > .apps-grid.large {
       grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
       gap: 16px 14px;
-      padding: 14px 20px 26px;
+      padding: 14px 0 26px;
     }
   }
   .apps-grid.compact .app-tile {

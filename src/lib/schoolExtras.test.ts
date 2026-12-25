@@ -15,6 +15,7 @@ import {
   classTeachersForMember,
   computeMemberGrades,
   defaultSchoolFeature,
+  detachSubjectFromTeachers,
   expandSchoolEvents,
   expandSchoolExams,
   isSchoolFeatureEnabled,
@@ -31,6 +32,7 @@ import {
   setExamGrade,
   setPackHint,
   setSchoolFeatureEnabled,
+  setSubjectTeacher,
   setSyncSuppliesToShopping,
   teachersForSubject,
   toggleClassTeacher,
@@ -276,5 +278,37 @@ describe('school extras (supplies, exams, study plan, homework, teachers & grade
     updateSchoolSettings({ subjectDisplay: 'short' });
     expect(schoolSettingsStore.get().subjectDisplay).toBe('short');
     expect(parseSchoolSettings({ subjectDisplay: 'invalid' }).subjectDisplay).toBe(DEFAULT_SCHOOL_SETTINGS.subjectDisplay);
+  });
+
+  it('assigns, reuses, renames, toggles class-teacher flag, and detaches subject teachers cleanly', () => {
+    setSubjectTeacher('mia', 'de', 'Frau Weber', true);
+    expect(teachersForSubject(schoolExtrasStore.get().teachers, 'mia', 'de').map((t) => t.name)).toEqual(['Frau Weber']);
+    expect(classTeachersForMember(schoolExtrasStore.get().teachers, 'mia').map((t) => t.name)).toEqual(['Frau Weber']);
+
+    // Assign same teacher to a second subject (reuses single teacher entry)
+    setSubjectTeacher('mia', 'ma', 'frau weber', true);
+    expect(schoolExtrasStore.get().teachers).toHaveLength(1);
+    expect(schoolExtrasStore.get().teachers[0].subjectIds).toEqual(['de', 'ma']);
+
+    // Reassigning Math to another teacher keeps Frau Weber on German untouched
+    setSubjectTeacher('mia', 'ma', 'Herr Brandt', false);
+    expect(teachersForSubject(schoolExtrasStore.get().teachers, 'mia', 'de').map((t) => t.name)).toEqual(['Frau Weber']);
+    expect(teachersForSubject(schoolExtrasStore.get().teachers, 'mia', 'ma').map((t) => t.name)).toEqual(['Herr Brandt']);
+
+    // Renaming a single-subject teacher updates them in place without leaving orphans
+    setSubjectTeacher('mia', 'ma', 'Herr Dr. Brandt', true);
+    expect(schoolExtrasStore.get().teachers).toHaveLength(2);
+    expect(classTeachersForMember(schoolExtrasStore.get().teachers, 'mia').map((t) => t.name)).toEqual(['Frau Weber', 'Herr Dr. Brandt']);
+
+    // Clearing teacher detaches and removes empty non-class teacher cleanly
+    setSubjectTeacher('mia', 'ma', 'Herr Dr. Brandt', false);
+    setSubjectTeacher('mia', 'ma', '', false);
+    expect(teachersForSubject(schoolExtrasStore.get().teachers, 'mia', 'ma')).toHaveLength(0);
+    expect(schoolExtrasStore.get().teachers).toHaveLength(1);
+
+    // Detaching extra subject keeps class teacher intact as class lead
+    detachSubjectFromTeachers('mia', 'de');
+    expect(teachersForSubject(schoolExtrasStore.get().teachers, 'mia', 'de')).toHaveLength(0);
+    expect(classTeachersForMember(schoolExtrasStore.get().teachers, 'mia')).toHaveLength(1);
   });
 });

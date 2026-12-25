@@ -863,6 +863,59 @@ export function removeSchoolTeacher(id: string): void {
   schoolExtrasStore.set((s) => ({ ...s, teachers: s.teachers.filter((x) => x.id !== id) }));
 }
 
+function detachSubjectFromList(teachers: readonly SchoolTeacher[], memberId: string, subjectId: string, keepId?: string): SchoolTeacher[] {
+  const out: SchoolTeacher[] = [];
+  for (const teacher of teachers) {
+    if (teacher.memberId !== memberId || teacher.id === keepId || !teacher.subjectIds.includes(subjectId)) {
+      out.push(teacher);
+      continue;
+    }
+    const subjectIds = teacher.subjectIds.filter((id) => id !== subjectId);
+    if (subjectIds.length > 0 || teacher.isClassTeacher || teacher.note) {
+      out.push({ ...teacher, subjectIds });
+    }
+  }
+  return out;
+}
+
+/** Assigns, updates, or clears the primary teacher (and class-teacher flag) for a child's subject atomically. */
+export function setSubjectTeacher(memberId: string, subjectId: string, teacherName: string, isClassTeacher: boolean): void {
+  const trimmed = teacherName.trim();
+  schoolExtrasStore.set((s) => {
+    if (!trimmed) {
+      return { ...s, teachers: detachSubjectFromList(s.teachers, memberId, subjectId) };
+    }
+    const lower = trimmed.toLocaleLowerCase();
+    const assigned = s.teachers.filter((x) => x.memberId === memberId && x.subjectIds.includes(subjectId));
+    const byName = s.teachers.find((x) => x.memberId === memberId && x.name.toLocaleLowerCase() === lower);
+    const renameTarget = !byName && assigned.length === 1 && assigned[0].subjectIds.length === 1 ? assigned[0] : undefined;
+    const target = byName ?? renameTarget;
+
+    if (target) {
+      const cleaned = detachSubjectFromList(s.teachers, memberId, subjectId, target.id);
+      return {
+        ...s,
+        teachers: cleaned.map((x) =>
+          x.id === target.id
+            ? { ...x, name: byName ? x.name : trimmed, subjectIds: [...new Set([...x.subjectIds, subjectId])], isClassTeacher }
+            : x,
+        ),
+      };
+    }
+
+    const cleaned = detachSubjectFromList(s.teachers, memberId, subjectId);
+    return {
+      ...s,
+      teachers: [...cleaned, { id: uid(), memberId, name: trimmed, subjectIds: [subjectId], isClassTeacher }],
+    };
+  });
+}
+
+/** Detaches a subject from all teachers of a child (used when deleting an extra subject). */
+export function detachSubjectFromTeachers(memberId: string, subjectId: string): void {
+  schoolExtrasStore.set((s) => ({ ...s, teachers: detachSubjectFromList(s.teachers, memberId, subjectId) }));
+}
+
 /** Finds teachers assigned to a given child + subject (optional). */
 export function teachersForSubject(teachers: readonly SchoolTeacher[], memberId: string, subjectId: string): SchoolTeacher[] {
   return teachers.filter((t) => t.memberId === memberId && t.subjectIds.includes(subjectId));

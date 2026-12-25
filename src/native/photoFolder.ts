@@ -10,6 +10,7 @@ interface FolderImagePayload {
 }
 
 interface PhotoFolderBridgePlugin {
+  pickImages(): Promise<{ picked: boolean; images?: FolderImagePayload[] }>;
   pickFolder(): Promise<{ picked: boolean; uri?: string; name?: string }>;
   syncFolderImages(opts: { uri: string; knownIds: string[] }): Promise<{ images?: FolderImagePayload[] }>;
 }
@@ -45,6 +46,15 @@ function base64ToFile(base64: string, name: string): File {
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return new File([bytes], name, { type: 'image/jpeg' });
+}
+
+/** Opens Android's full DocumentsUI picker (with top navigation/cancel bar) to select one or more images. */
+export async function pickAndroidPhotos(): Promise<File[] | null> {
+  if (!capabilities.nativePhotoFolder) return null;
+  const res = await PhotoFolderBridge.pickImages();
+  if (!res?.picked) return [];
+  const imgs = Array.isArray(res.images) ? res.images : [];
+  return imgs.map((i) => base64ToFile(i.base64, i.name));
 }
 
 export async function pickAndroidPhotoFolder(): Promise<boolean> {

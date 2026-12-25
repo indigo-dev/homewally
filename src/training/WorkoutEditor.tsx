@@ -108,7 +108,7 @@ export function WorkoutEditor({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t('training.titlePlaceholder')}
-              autoFocus
+              autoFocus={isNew}
             />
           </label>
 

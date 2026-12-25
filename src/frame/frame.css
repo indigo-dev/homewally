@@ -246,33 +246,30 @@
     min-height: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 12px;
+    gap: 14px;
+  }
+  .fr-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
   }
   .fr > .view {
     position: relative;
   }
-  .fr-head {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 12px 14px 10px;
-    border-bottom: 1px solid var(--line);
-  }
-  .fr-head .segmented {
-    flex: none;
-  }
   .fr-head-info {
     color: var(--muted);
-    font-size: 0.9rem;
-    margin-left: auto;
+    font-size: 0.88rem;
+    white-space: nowrap;
   }
   .fr-scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 14px 14px 40px;
+    padding: 4px 2px 40px;
   }
   .fr-grid {
     display: grid;
@@ -712,6 +709,7 @@
       flex-direction: column;
       overflow-y: auto;
     }
+    .fr > .fr-main,
     .fr > .view,
     .fr .fr-scroll,
     .fr .fr-side-scroll {

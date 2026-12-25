@@ -33,6 +33,41 @@
   .dash-toolbar-wrap.open > .dash-toolbar {
     transform: translateY(0);
   }
+  .dash-pager-viewport {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    position: relative;
+    margin: -10px -10px 0;
+    overflow: clip;
+    display: flex;
+    flex-direction: column;
+  }
+  .dash-pager-track {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .dash-pager-viewport.is-paging .dash-pager-track {
+    will-change: transform;
+  }
+  .dash-pager-neighbor {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+  }
+  .dash-pager-neighbor.prev {
+    right: calc(100% + 20px);
+  }
+  .dash-pager-neighbor.next {
+    left: calc(100% + 20px);
+  }
   .dash {
     flex: 1;
     min-height: 0;
@@ -54,6 +89,9 @@
        that appears narrows the grid, the grid gets shorter, the bar disappears, the grid widens again …
        – an endless loop that made the dashboard shake (seen in the installed Edge app). */
     scrollbar-gutter: stable;
+  }
+  .dash-pager-viewport .dash {
+    margin: 0;
   }
   .dash-toolbar {
     /* stays clickable above the grid's padding (see .dash) */
@@ -99,23 +137,63 @@
     align-items: center;
     justify-content: center;
     flex: none;
-    gap: 16px;
-    height: 48px;
-    color: var(--muted);
-    font-weight: 600;
-    font-size: 0.88rem;
-    font-variant-numeric: tabular-nums;
+    height: 36px;
+    padding-top: 2px;
   }
-  .dash-screens .icon-btn {
-    width: 44px;
+  .dash-dots {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 4px;
+    border-radius: 999px;
+  }
+  .dash-dots-btns {
+    display: inline-flex;
+    align-items: center;
+  }
+  .dash-dot-btn {
+    position: relative;
+    width: 22px;
     height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
-  .dash-screens .icon-btn:disabled {
-    opacity: 0.35;
+  .dash-dot-btn:disabled {
+    cursor: default;
   }
-  .dash-screens .ui-icon {
-    width: 20px;
-    height: 20px;
+  .dash-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 38%, transparent);
+    transition:
+      background-color 0.2s ease,
+      transform 0.2s ease;
+  }
+  .dash-dot-btn:hover .dash-dot {
+    background: color-mix(in srgb, var(--text) 48%, transparent);
+  }
+  .dash-dot-btn:focus-visible .dash-dot {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .dash-dot-worm {
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    height: 8px;
+    width: 8px;
+    margin-top: -4px;
+    border-radius: 999px;
+    background: var(--accent);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+    pointer-events: none;
+    will-change: transform, width;
   }
   .dash-page-tabs {
     flex: none;
@@ -1306,30 +1384,30 @@
     overflow: hidden;
   }
   .dw-wxc-tile .wx-summary {
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    align-items: stretch;
-    height: 100%;
-    padding: 12px 14px;
+    align-items: center;
+    text-align: center;
+    padding: 0 14px 12px;
     min-width: 0;
-    gap: 6px;
-  }
-  .dw-wxc-tile .wx-summary-name {
-    font-size: clamp(0.65rem, 7.4cqw, 0.82rem);
-    letter-spacing: normal;
+    gap: 5px;
   }
   .dw-wxc-tile .wx-summary .wx-big {
-    font-size: clamp(1.02rem, 13cqw, 1.56rem);
+    justify-content: center;
+    font-size: clamp(1.15rem, 15cqw, 1.75rem);
     gap: 4px;
   }
   .dw-wxc-tile .wx-summary-note {
-    font-size: 0.76rem;
+    font-size: 0.78rem;
     line-height: 1.24;
   }
   .dw-wxc-tile .wx-summary-chart {
-    margin-top: 0;
-    height: clamp(26px, 24cqh, 60px);
+    width: 100%;
+    margin-top: 4px;
+    height: clamp(22px, 22cqh, 54px);
     min-height: 0;
   }
   .dw-wxc-tile .wx-mini-track {
@@ -1340,11 +1418,12 @@
       display: none;
     }
     .dw-wxc-tile .wx-summary-chart {
-      height: clamp(10px, 16cqh, 25px);
+      height: clamp(10px, 14cqh, 22px);
+      margin-top: 2px;
     }
     .dw-wxc-tile .wx-summary {
-      gap: 4px;
-      padding-block: 10px;
+      gap: 3px;
+      padding: 0 12px 8px;
     }
   }
   @container dw (max-height:145px) {
@@ -1352,11 +1431,11 @@
       font-size: 0.7rem;
     }
     .dw-wxc-tile .wx-summary .wx-big {
-      font-size: 1rem;
+      font-size: 1.05rem;
     }
     .dw-wxc-tile .wx-summary {
-      gap: 3px;
-      padding-block: 8px;
+      gap: 2px;
+      padding: 0 10px 6px;
     }
   }
   .dw-wxc-hourly > .wx-tl {
@@ -3918,7 +3997,7 @@
     bottom: 34px;
   }
   [data-mode='dark'] .w-rmap-canvas[data-tile-filter='invert'] .leaflet-tile-pane {
-    filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92);
+    filter: invert(0.84) hue-rotate(180deg) brightness(1.06) contrast(0.9) saturate(0.88);
   }
   .w-rmap-bg {
     fill: var(--surface-2);

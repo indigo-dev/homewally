@@ -29,8 +29,8 @@ interface Props {
  */
 export function Modal({ onClose, onBack, layerClass = 'modal-backdrop', label, dismissible = true, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  // a tap closes only if it also started on the layer (not a text selection dragged out of the content)
-  const downOnLayer = useRef(false);
+  // A tap closes only if it started directly on the backdrop layer (not a text selection dragged out of the content).
+  const downOnLayer = useRef<{ id: number; x: number; y: number; pointerType: string } | null>(null);
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
 
@@ -38,6 +38,10 @@ export function Modal({ onClose, onBack, layerClass = 'modal-backdrop', label, d
 
   const requestClose = useCallback(() => {
     if (closeTimer.current !== undefined) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && ref.current?.contains(active)) {
+      active.blur();
+    }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onClose();
       return;
@@ -78,11 +82,36 @@ export function Modal({ onClose, onBack, layerClass = 'modal-backdrop', label, d
           if (onBack?.()) return;
           requestClose();
         }}
+        onMouseDown={(e) => {
+          // Avoid premature input blur / IME resize between pointerdown and pointerup when tapping the backdrop.
+          if (dismissible && e.target === e.currentTarget) e.preventDefault();
+        }}
         onPointerDown={(e) => {
-          downOnLayer.current = e.target === e.currentTarget;
+          if (e.target === e.currentTarget && (e.pointerType !== 'mouse' || e.button === 0)) {
+            downOnLayer.current = { id: e.pointerId, x: e.clientX, y: e.clientY, pointerType: e.pointerType };
+          } else {
+            downOnLayer.current = null;
+          }
+        }}
+        onPointerUp={(e) => {
+          const down = downOnLayer.current;
+          if (!down || down.id !== e.pointerId) return;
+          downOnLayer.current = null;
+          if (!dismissible) return;
+          if (Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 24) return;
+          // On touch/pen, allow dismissal even if IME collapse shifted the dialog between pointerdown and pointerup.
+          if (e.target === e.currentTarget || down.pointerType !== 'mouse') {
+            requestClose();
+          }
+        }}
+        onPointerCancel={() => {
+          downOnLayer.current = null;
         }}
         onClick={(e) => {
-          if (dismissible && downOnLayer.current && e.target === e.currentTarget) requestClose();
+          if (dismissible && downOnLayer.current && e.target === e.currentTarget) {
+            downOnLayer.current = null;
+            requestClose();
+          }
         }}
       >
         {children}

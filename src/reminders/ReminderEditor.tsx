@@ -117,7 +117,7 @@ export function ReminderItemEditor({
                 <span>{t('reminders.itemTitleLabel')}</span>
                 <input
                   type="text"
-                  autoFocus
+                  autoFocus={isNew}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={t('reminders.itemTitlePlaceholder')}
@@ -333,7 +333,7 @@ export function ReminderEntityEditor({
             <div className="event-editor-body">
               <label className="field">
                 <span>{t('reminders.entityNameLabel')}</span>
-                <input type="text" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+                <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
               </label>
               <div className="field">
                 <span>{t('reminders.colorLabel')}</span>

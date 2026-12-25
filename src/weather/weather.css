@@ -435,6 +435,9 @@
       display: inline;
       font-size: 0.75rem;
     }
+    .wx-board .wx-summary .wx-big {
+      font-size: clamp(1.55rem, 1.9cqw, 1.9rem);
+    }
   }
   @container wx (min-width:1000px) {
     .wx-tiles {
@@ -594,12 +597,19 @@
     justify-content: flex-start;
     text-align: left;
     gap: 8px;
-    padding: 16px 12px;
+    padding: 16px 14px;
     min-height: 165px;
     min-width: 0;
   }
+  .wx-board .wx-summary .wx-big {
+    margin-top: auto;
+  }
+  .wx-board .wx-summary-note:last-child {
+    margin-bottom: auto;
+  }
   .wx-board .wx-summary-chart {
-    margin-top: 0;
+    margin-top: auto;
+    height: clamp(56px, 8vh, 80px);
   }
   @media (hover: hover) {
     .wx-board .wx-summary:hover,

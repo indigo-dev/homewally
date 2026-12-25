@@ -154,7 +154,7 @@ export function CleaningTaskEditor({
               <span>{t('cleaning.taskTitleLabel')}</span>
               <input
                 type="text"
-                autoFocus
+                autoFocus={isNew}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('cleaning.taskTitlePlaceholder')}

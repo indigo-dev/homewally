@@ -88,7 +88,7 @@ export function PrepItemEditor({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('prepping.itemNamePlaceholder')}
-              autoFocus
+              autoFocus={isNew}
             />
           </label>
 

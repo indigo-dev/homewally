@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { Avatar } from '../components/Avatar';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { locale, t } from '../i18n';
@@ -126,21 +127,24 @@ function ChildSubjects({ kid, subjects, onAddSubject, onEditSubject, gradesEnabl
   return (
     <section className="sx-card sm-panel">
       <header className="sm-header">
-        <div>
-          <h3>
-            {kid.name}
-            {gradesEnabled && (
-              <>
-                {' '}
-                · <TermPicker terms={terms} value={term} change={selectTerm} />
-              </>
+        <div className="sm-header-person">
+          <Avatar member={kid} size={34} ring={false} />
+          <div className="sm-header-meta">
+            <h3>
+              <span>{kid.name}</span>
+              {gradesEnabled && (
+                <>
+                  <span aria-hidden>·</span>
+                  <TermPicker terms={terms} value={term} change={selectTerm} />
+                </>
+              )}
+            </h3>
+            {classTeachers && (
+              <div className="muted small">
+                {t('schoolExtras.classTeacherShort')}: {classTeachers}
+              </div>
             )}
-          </h3>
-          {classTeachers && (
-            <div className="muted small">
-              {t('schoolExtras.classTeacherShort')}: {classTeachers}
-            </div>
-          )}
+          </div>
         </div>
         <button type="button" className="btn primary" onClick={onAddSubject}>
           {t('schoolMarks.addSubject')}
@@ -162,34 +166,47 @@ function ChildSubjects({ kid, subjects, onAddSubject, onEditSubject, gradesEnabl
               onClick={() => onEditSubject(subject)}
               aria-label={`${subject.name} · ${t('common.edit')}`}
             >
-              <span aria-hidden>{subject.short}</span>
-              <div>
-                <strong>{subject.name}</strong>
-                {details && <div className="muted small">{details}</div>}
+              <span
+                className="sm-subject-code"
+                style={{
+                  background: `color-mix(in srgb, ${subject.color} 18%, var(--surface-2))`,
+                  borderColor: `color-mix(in srgb, ${subject.color} 34%, transparent)`,
+                }}
+                aria-hidden
+              >
+                {subject.short}
+              </span>
+              <div className="sm-subject-text">
+                <strong className="sm-subject-name">{subject.name}</strong>
+                {details && <div className="muted small sm-subject-meta">{details}</div>}
               </div>
             </button>
             {gradesEnabled && (
               <>
                 {item?.currentAvg != null ? (
                   <button type="button" className="sm-summary" onClick={() => openHistory(subject.id)}>
-                    <strong>
+                    <span className="sm-summary-marks">
                       {entries
                         .slice(0, 2)
                         .map((g) => `${kindLabel(g.kind)}: ${formatGrade(g.value)}`)
                         .join(' · ')}
-                    </strong>
-                    <span className="muted small">
+                    </span>
+                    <span className="muted small sm-summary-avg">
                       Ø {average(item.currentAvg)}
                       {entries.length > 2 && ` · ${t('schoolMarks.more', { count: entries.length - 2 })}`}
                     </span>
                   </button>
                 ) : (
-                  <strong className="sm-summary">{t('schoolMarks.noMarks')}</strong>
+                  <span className="sm-summary sm-summary-empty">{t('schoolMarks.noMarks')}</span>
                 )}
                 <button type="button" className="btn sm-add" onClick={() => setDialog({ type: 'grade', subjectId: subject.id })}>
                   {t('schoolMarks.add')}
                 </button>
-                <button type="button" className="btn sm-final" onClick={() => setDialog({ type: 'report', subjectId: subject.id, report })}>
+                <button
+                  type="button"
+                  className={`btn sm-final ${final != null ? 'has-final' : ''}`}
+                  onClick={() => setDialog({ type: 'report', subjectId: subject.id, report })}
+                >
                   {final == null ? `+ ${t('schoolMarks.final')}` : `${t('schoolMarks.final')}: ${formatGrade(final)}`}
                 </button>
               </>

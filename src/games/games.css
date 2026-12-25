@@ -1006,7 +1006,8 @@
     gap: 28px;
     padding: 4px 4px 28px;
   }
-  .games-hs-overall {
+  .games-hs-overall,
+  .games-hs-games-sec {
     display: flex;
     flex-direction: column;
     gap: 14px;

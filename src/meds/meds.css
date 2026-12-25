@@ -486,6 +486,35 @@
   .med-ed-head-title h2 {
     margin: 0;
   }
+  .med-refill-dialog {
+    width: min(440px, 100%);
+  }
+  .med-refill-title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .med-refill-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .med-refill-presets .chip {
+    min-width: 56px;
+    min-height: 44px;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .med-refill-preview {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ok) 14%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--ok) 32%, var(--line));
+    font-size: 0.88rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
   .med-ed-preview {
     width: 44px;
     height: 44px;

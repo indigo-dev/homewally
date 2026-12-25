@@ -313,7 +313,7 @@ export function VaccineEditor({
           {!previous && (
             <label className="event-field">
               <span>{t('health.vaccineNameLabel')}</span>
-              <input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus={isNew} />
             </label>
           )}
 
@@ -471,7 +471,7 @@ export function AllergyEditor({
               onChange={(e) => setName(e.target.value)}
               placeholder={t('health.allergyPlaceholder')}
               required
-              autoFocus
+              autoFocus={isNew}
             />
           </label>
 
@@ -584,7 +584,7 @@ export function ConditionEditor({
               onChange={(e) => setName(e.target.value)}
               placeholder={t('health.conditionPlaceholder')}
               required
-              autoFocus
+              autoFocus={isNew}
             />
           </label>
 
@@ -717,7 +717,7 @@ export function CheckupEditor({
 
           <label className="event-field">
             <span>{t('health.checkupTitleLabel')}</span>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
+            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus={isNew} />
           </label>
 
           <div className="event-field">
@@ -858,7 +858,7 @@ export function AppointmentEditor({
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t('health.appointmentPlaceholder')}
               required
-              autoFocus
+              autoFocus={isNew}
             />
           </label>
 

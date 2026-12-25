@@ -739,7 +739,7 @@
   }
   [data-mode='dark'] .dep-map-canvas[data-tile-filter='invert'] .leaflet-tile-pane,
   [data-mode='dark'] .dep-route-map-canvas[data-tile-filter='invert'] .leaflet-tile-pane {
-    filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.92);
+    filter: invert(0.84) hue-rotate(180deg) brightness(1.06) contrast(0.9) saturate(0.88);
   }
   [data-mode='dark'] .dep-map-canvas .leaflet-control-zoom a {
     background: var(--sheet, var(--surface));

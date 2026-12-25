@@ -917,8 +917,8 @@ export function ModuleNav({
       <div className="module-nav-pinned">{pinnedItems.map(renderButton)}</div>
       <div ref={scrollRef} className="module-nav-scroll" data-edge="none">
         {sortableItems.map(renderButton)}
+        {addButton}
       </div>
-      {addButton && <div className="module-nav-foot">{addButton}</div>}
     </nav>
   );
 }

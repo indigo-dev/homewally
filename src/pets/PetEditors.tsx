@@ -528,7 +528,7 @@ export function PetProfileEditor({
               <div className="field-row">
                 <label className="event-field">
                   <span>{t('pets.nameLabel')}</span>
-                  <input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+                  <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
                 </label>
                 <label className="event-field">
                   <span>{t('pets.breedLabel')}</span>
@@ -829,7 +829,7 @@ export function PetCareTaskEditor({
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t('pets.taskTitlePlaceholder')}
               required
-              autoFocus
+              autoFocus={isNew}
             />
           </label>
 

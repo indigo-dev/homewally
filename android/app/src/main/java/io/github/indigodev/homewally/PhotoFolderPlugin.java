@@ -1,12 +1,14 @@
 package io.github.indigodev.homewally;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 
 import androidx.activity.result.ActivityResult;
@@ -21,12 +23,15 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
- * Lets the user pick a persistent Android folder (SAF) and import new images into HomeWally's photo frame.
- * Works offline with folders synced by Syncthing, Nextcloud app, or FolderSync.
+ * Lets the user pick individual photos (via full DocumentsUI with back/cancel navigation,
+ * avoiding Android 13+'s partial bottom-sheet Photo Picker) or a persistent Android folder (SAF)
+ * and import images into HomeWally's photo frame.
  * Counterpart in web app: src/native/photoFolder.ts
  */
 @CapacitorPlugin(name = "PhotoFolderBridge")
@@ -34,6 +39,76 @@ public class PhotoFolderPlugin extends Plugin {
 
     private static final int MAX_DIM = 1600;
     private static final int MAX_BATCH = 40;
+
+    @PluginMethod
+    public void pickImages(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("image/*");
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(call, intent, "pickImagesResult");
+    }
+
+    @ActivityCallback
+    private void pickImagesResult(PluginCall call, ActivityResult result) {
+        Intent data = result.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || data == null) {
+            JSObject canceled = new JSObject();
+            canceled.put("picked", false);
+            canceled.put("images", new JSArray());
+            call.resolve(canceled);
+            return;
+        }
+        List<Uri> uris = new ArrayList<>();
+        ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount() && uris.size() < MAX_BATCH; i++) {
+                Uri u = clip.getItemAt(i).getUri();
+                if (u != null) uris.add(u);
+            }
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
+        }
+        if (uris.isEmpty()) {
+            JSObject empty = new JSObject();
+            empty.put("picked", false);
+            empty.put("images", new JSArray());
+            call.resolve(empty);
+            return;
+        }
+        new Thread(() -> {
+            JSArray images = new JSArray();
+            int idx = 0;
+            for (Uri uri : uris) {
+                idx++;
+                String base64 = readDownscaledJpeg(uri);
+                if (base64 == null) continue;
+                String name = queryDisplayName(uri, "photo-" + idx + ".jpg");
+                JSObject img = new JSObject();
+                img.put("id", uri.toString());
+                img.put("name", name);
+                img.put("base64", base64);
+                images.put(img);
+            }
+            JSObject res = new JSObject();
+            res.put("picked", true);
+            res.put("images", images);
+            call.resolve(res);
+        }).start();
+    }
+
+    private String queryDisplayName(Uri uri, String fallback) {
+        try (Cursor c = getContext().getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                String n = c.getString(0);
+                if (n != null && !n.trim().isEmpty()) return n.trim();
+            }
+        } catch (Exception ignored) {
+            // fall through to default filename
+        }
+        return fallback;
+    }
 
     @PluginMethod
     public void pickFolder(PluginCall call) {

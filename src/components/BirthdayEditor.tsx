@@ -130,7 +130,7 @@ export function BirthdayEditor({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t('calendar.birthdays.namePlaceholder')}
-              autoFocus
+              autoFocus={isNew}
             />
           </label>
 

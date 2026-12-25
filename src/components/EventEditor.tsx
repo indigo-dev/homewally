@@ -326,7 +326,7 @@ export function EventEditor({
                 value={bdayName}
                 onChange={(e) => setBdayName(e.target.value)}
                 placeholder={t('calendar.birthdays.namePlaceholder')}
-                autoFocus
+                autoFocus={isNew}
               />
             </label>
 
@@ -388,7 +388,7 @@ export function EventEditor({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('calendar.local.schoolFreePlaceholder')}
-                autoFocus
+                autoFocus={isNew}
               />
             </label>
 
@@ -461,7 +461,7 @@ export function EventEditor({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t('calendar.local.titlePlaceholder')}
-                autoFocus
+                autoFocus={isNew}
               />
             </label>
 

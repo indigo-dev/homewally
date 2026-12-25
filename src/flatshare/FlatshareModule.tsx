@@ -338,7 +338,7 @@ function NoteEditor({
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={t('flatshare.noteTextPlaceholder')}
-            autoFocus
+            autoFocus={!initial}
           />
         </label>
         <div className="event-field">

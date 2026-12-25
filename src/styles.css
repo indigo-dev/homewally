@@ -1415,6 +1415,7 @@
     border: 0;
     color: inherit;
     overflow: hidden;
+    touch-action: manipulation;
   }
   dialog.dialog-layer:focus {
     outline: none;
@@ -6019,17 +6020,6 @@
   @media (max-width: 360px) {
     .cal-topbar .member-drop-btn.single .member-drop-label {
       display: none;
-    }
-  }
-
-  /* Tablet pinned store footer */
-  @media (min-width: 641px) {
-    .module-nav-foot {
-      flex: none;
-      margin-top: auto;
-      padding-top: 4px;
-      display: flex;
-      justify-content: center;
     }
   }
 
