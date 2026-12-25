@@ -463,7 +463,7 @@ export function setMyDayTaskDone(id: string, done: boolean): boolean {
     ...s,
     tasks: s.tasks.map((x) => (x.id === id ? { ...x, done, doneAt: done ? Date.now() : undefined } : x)),
   }));
-  if (done) playSound('todoDone');
+  playSound(done ? 'todoDone' : 'shopPop');
   return true;
 }
 

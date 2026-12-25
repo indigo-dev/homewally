@@ -386,13 +386,15 @@ function Allowances({
       return;
     }
     setUndo({ due, bonus: !!logs.length, restore });
-    saved();
+    haptic('match');
+    playSound('todoDone');
   };
   const togglePaid = (due: AllowanceDue, withBonus = false) => {
     if (due.paidOn) {
       setAllowancePaid(due, false);
       setUndo(null);
-      saved();
+      haptic('tap');
+      playSound('shopPop');
       return;
     }
     const logs = withBonus ? openChoreLogs.filter((log) => log.memberId === due.memberId) : [];
@@ -554,10 +556,12 @@ function Allowances({
                     onClick={() => {
                       if (filterMemberIds.length === 1) {
                         completeChore(chore, filterMemberIds[0]);
-                        saved();
+                        haptic('match');
+                        playSound('todoDone');
                       } else if (scopedMembers.length === 1) {
                         completeChore(chore, scopedMembers[0].id);
-                        saved();
+                        haptic('match');
+                        playSound('todoDone');
                       } else {
                         setBookChoreFor(`preset:${chore.id}`);
                       }

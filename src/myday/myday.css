@@ -9,9 +9,9 @@
 
   .myday-grid {
     display: grid;
-    grid-template-columns: minmax(290px, 370px) minmax(0, 1fr);
-    gap: 18px;
-    padding: 14px 20px 22px;
+    grid-template-columns: minmax(330px, 430px) minmax(0, 1fr);
+    gap: 28px;
+    padding: 16px 24px 24px;
     flex: 1;
     min-height: 0;
     overflow: hidden;
@@ -352,16 +352,43 @@
   .myday-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 12px 8px 8px;
+    gap: 12px;
+    padding: 10px 8px 10px 14px;
     border-radius: var(--radius);
     background: var(--surface);
     border: 1px solid var(--line);
     box-shadow: var(--shadow);
     transition:
-      transform 180ms ease,
-      opacity 180ms ease,
-      border-color 180ms ease;
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 320ms ease,
+      background-color 280ms ease,
+      border-color 260ms ease;
+  }
+
+  .myday-row.is-completing {
+    background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+    border-color: color-mix(in srgb, var(--ok) 48%, var(--line));
+    animation: myday-row-complete 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .myday-row.is-completing .myday-row-title {
+    text-decoration: line-through;
+    opacity: 0.72;
+  }
+
+  @keyframes myday-row-complete {
+    0% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    38% {
+      transform: scale(1.012);
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(18px) scale(0.975);
+      opacity: 0;
+    }
   }
 
   .myday-row.is-overdue {
@@ -399,15 +426,26 @@
 
   .myday-check::before {
     content: '';
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     border: 2px solid var(--line-strong);
     background: var(--surface-2);
     transition:
-      background 180ms ease,
-      border-color 180ms ease,
-      transform 180ms ease;
+      background 220ms ease,
+      border-color 220ms ease,
+      transform 220ms cubic-bezier(0.22, 1.4, 0.36, 1);
+  }
+
+  .myday-check::after {
+    content: '';
+    position: absolute;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--ok);
+    opacity: 0;
+    pointer-events: none;
   }
 
   .myday-check[style*='border-color']::before {
@@ -425,6 +463,11 @@
     stroke-linejoin: round;
   }
 
+  .myday-check svg path {
+    stroke-dasharray: 28;
+    stroke-dashoffset: 28;
+  }
+
   .myday-check.is-checked::before {
     background: var(--ok);
     border-color: var(--ok);
@@ -434,9 +477,29 @@
     color: #fff;
   }
 
+  .myday-check.is-checked svg path {
+    stroke-dashoffset: 0;
+  }
+
+  .myday-check.is-completing::before {
+    animation: hw-check-pop 380ms cubic-bezier(0.22, 1.4, 0.36, 1);
+  }
+
+  .myday-check.is-completing::after {
+    animation: hw-check-ring 460ms ease-out forwards;
+  }
+
+  .myday-check.is-completing svg path {
+    animation: hw-check-draw 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
   .myday-check:disabled {
     opacity: 0.4;
     cursor: default;
+  }
+
+  .myday-check.is-completing:disabled {
+    opacity: 1;
   }
 
   .myday-row-body {
@@ -797,12 +860,34 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 8px;
+  }
+
+  .myday-swipe-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .myday-swipe-cue.is-right {
+    color: var(--ok);
+  }
+
+  .myday-swipe-cue.is-left {
+    color: var(--accent);
   }
 
   .myday-card-deck {
     position: relative;
     padding-bottom: 8px;
+    overflow: visible;
   }
 
   .myday-card-ghost {
@@ -829,16 +914,55 @@
     touch-action: pan-y;
     user-select: none;
     transition:
-      transform 180ms ease,
-      border-color 180ms ease;
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 260ms ease,
+      background-color 220ms ease,
+      border-color 200ms ease;
   }
 
   .myday-review-card.is-swipe-done {
     border-color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 9%, var(--surface));
   }
 
   .myday-review-card.is-swipe-defer {
     border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  }
+
+  .myday-review-card.is-exiting-right {
+    transform: translateX(135px) rotate(6deg) scale(0.96);
+    opacity: 0;
+  }
+
+  .myday-review-card.is-exiting-left {
+    transform: translateX(-135px) rotate(-6deg) scale(0.96);
+    opacity: 0;
+  }
+
+  .myday-swipe-stamp {
+    position: absolute;
+    top: 14px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    pointer-events: none;
+    z-index: 2;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  }
+
+  .myday-swipe-stamp.is-done {
+    left: 14px;
+    background: var(--ok);
+    color: #fff;
+  }
+
+  .myday-swipe-stamp.is-defer {
+    right: 14px;
+    background: var(--accent);
+    color: var(--accent-text);
   }
 
   .myday-review-card-top {
@@ -943,9 +1067,13 @@
   @media (prefers-reduced-motion: reduce) {
     .myday-ring-fill,
     .myday-row,
+    .myday-row.is-completing,
     .myday-review-card,
-    .myday-check::before {
+    .myday-check::before,
+    .myday-check::after,
+    .myday-check svg path {
       transition: none;
+      animation: none;
     }
   }
 }

@@ -13,7 +13,7 @@ import { addDays, dayKey, fmt, fmtTime, overlaps, rangeFor, startOfDay } from '.
 import { proxyOf, useEvents } from '../lib/events';
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
-import { playSound } from '../lib/sounds';
+import { playSound, withSoundMuted } from '../lib/sounds';
 import { softly, vtItem } from '../lib/transition';
 import { useHomeWeather } from '../lib/weather';
 import { findRecipe, mealSlots, planKey, useMeals } from '../lib/meals';
@@ -69,10 +69,19 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
   const [checkinMode, setCheckinMode] = useState<DayCheckinMode | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalEvent | null>(null);
   const [confirmClearDone, setConfirmClearDone] = useState(false);
+  const [completingIds, setCompletingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const completingTimers = useRef<Map<string, number>>(new Map());
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
-  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(toastTimer.current);
+      for (const timer of completingTimers.current.values()) window.clearTimeout(timer);
+      completingTimers.current.clear();
+    },
+    [],
+  );
 
   const viewedDate = useMemo(() => addDays(startOfDay(today), dayOffset), [today, dayOffset]);
   const viewedYmd = useMemo(() => dayKey(viewedDate), [viewedDate]);
@@ -210,31 +219,98 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
 
   const handleComplete = useCallback(
     (item: DayTaskItem) => {
-      haptic('tap');
-      softly(
-        () => {
-          const undo = item.complete(actorMemberId);
-          if (undo === false) return;
-          if (openItems.length === 1 && dayOffset === 0) {
-            haptic('combo');
-          }
-          notify(t('myday.doneToast', { title: item.title }), () => {
-            softly(undo, { items: true });
-          });
-        },
-        { items: true },
-      );
+      if (completingTimers.current.has(item.id)) return;
+      haptic('match');
+      playSound('todoDone');
+      const commit = () => {
+        completingTimers.current.delete(item.id);
+        setCompletingIds((cur) => {
+          if (!cur.has(item.id)) return cur;
+          const next = new Set(cur);
+          next.delete(item.id);
+          return next;
+        });
+        softly(
+          () => {
+            const undo = withSoundMuted(() => item.complete(actorMemberId));
+            if (undo === false) return;
+            if (openItems.length === 1 && dayOffset === 0) {
+              haptic('combo');
+            }
+            notify(t('myday.doneToast', { title: item.title }), () => {
+              playSound('shopPop');
+              softly(() => withSoundMuted(undo), { items: true });
+            });
+          },
+          { items: true },
+        );
+      };
+      const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        commit();
+        return;
+      }
+      setCompletingIds((cur) => {
+        const next = new Set(cur);
+        next.add(item.id);
+        return next;
+      });
+      const timer = window.setTimeout(commit, 460);
+      completingTimers.current.set(item.id, timer);
     },
     [actorMemberId, notify, openItems.length, dayOffset],
+  );
+
+  const handleCompleteInternal = useCallback(
+    (task: MyDayTask) => {
+      const key = `task:${task.id}`;
+      if (completingTimers.current.has(key)) return;
+      haptic('match');
+      playSound('todoDone');
+      const commit = () => {
+        completingTimers.current.delete(key);
+        setCompletingIds((cur) => {
+          if (!cur.has(key)) return cur;
+          const next = new Set(cur);
+          next.delete(key);
+          return next;
+        });
+        softly(
+          () => {
+            if (withSoundMuted(() => setTaskDone(task.id, true))) {
+              notify(t('myday.doneToast', { title: task.text }), () => {
+                playSound('shopPop');
+                softly(() => withSoundMuted(() => setTaskDone(task.id, false)), { items: true });
+              });
+            }
+          },
+          { items: true },
+        );
+      };
+      const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        commit();
+        return;
+      }
+      setCompletingIds((cur) => {
+        const next = new Set(cur);
+        next.add(key);
+        return next;
+      });
+      const timer = window.setTimeout(commit, 460);
+      completingTimers.current.set(key, timer);
+    },
+    [setTaskDone, notify],
   );
 
   const handleUndoDone = useCallback(
     (item: DayTaskItem) => {
       if (!item.undo) return;
       haptic('tap');
+      playSound('shopPop');
       softly(
         () => {
-          item.undo?.();
+          withSoundMuted(() => item.undo?.());
           notify(t('myday.reopenToast', { title: item.title }));
         },
         { items: true },
@@ -548,24 +624,18 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                       <div className="myday-list">
                         {group.items.map((item) => {
                           const canCheck = !(item.source === 'training' && dayOffset > 0);
+                          const completing = completingIds.has(item.id);
                           return (
                             <div
                               key={item.id}
-                              className={`myday-row vt-item ${item.overdue ? 'is-overdue' : ''} ${item.source === 'pinboard' ? 'is-sticky' : ''}`}
+                              className={`myday-row vt-item ${item.overdue ? 'is-overdue' : ''} ${item.source === 'pinboard' ? 'is-sticky' : ''} ${completing ? 'is-completing' : ''}`}
                               style={vtItem(`md-${item.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`)}
                             >
-                              <button
-                                type="button"
-                                className="myday-check"
-                                disabled={!canCheck}
-                                style={item.objectColor ? { borderColor: item.objectColor } : undefined}
-                                aria-label={t('myday.completeAria', { title: item.title })}
-                                onClick={() => handleComplete(item)}
-                              >
-                                <svg viewBox="0 0 24 24" aria-hidden="true">
-                                  <path d="M6 12.5l4 4 8-9" />
-                                </svg>
-                              </button>
+                              {selectedIds.size !== 1 && item.memberIds.length > 0 && (
+                                <div className="myday-row-avatars">
+                                  <AvatarStack members={membersOf(item.memberIds)} size={26} />
+                                </div>
+                              )}
 
                               <button type="button" className="myday-row-body" onClick={() => handleOpenItem(item)}>
                                 <span className="myday-row-title">{item.title}</span>
@@ -582,11 +652,18 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                                 </span>
                               </button>
 
-                              {selectedIds.size !== 1 && item.memberIds.length > 0 && (
-                                <div className="myday-row-avatars">
-                                  <AvatarStack members={membersOf(item.memberIds)} size={24} />
-                                </div>
-                              )}
+                              <button
+                                type="button"
+                                className={`myday-check ${completing ? 'is-completing is-checked' : ''}`}
+                                disabled={!canCheck || completing}
+                                style={item.objectColor && !completing ? { borderColor: item.objectColor } : undefined}
+                                aria-label={t('myday.completeAria', { title: item.title })}
+                                onClick={() => handleComplete(item)}
+                              >
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                  <path d="M6 12.5l4 4 8-9" />
+                                </svg>
+                              </button>
                             </div>
                           );
                         })}
@@ -617,6 +694,20 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                         <div className="myday-list is-done">
                           {doneItems.map((item) => (
                             <div key={item.id} className="myday-row is-done">
+                              {selectedIds.size !== 1 && item.memberIds.length > 0 && (
+                                <div className="myday-row-avatars">
+                                  <AvatarStack members={membersOf(item.memberIds)} size={24} />
+                                </div>
+                              )}
+                              <button type="button" className="myday-row-body" onClick={() => handleOpenItem(item)}>
+                                <span className="myday-row-title">{item.title}</span>
+                                <span className="myday-row-meta">
+                                  <span className="myday-source-tag">
+                                    <GlyphIcon glyph={item.emoji} name={item.iconName} />
+                                    <span>{t(`myday.sources.${item.source}`)}</span>
+                                  </span>
+                                </span>
+                              </button>
                               <button
                                 type="button"
                                 className="myday-check is-checked"
@@ -627,15 +718,6 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                                 <svg viewBox="0 0 24 24" aria-hidden="true">
                                   <path d="M6 12.5l4 4 8-9" />
                                 </svg>
-                              </button>
-                              <button type="button" className="myday-row-body" onClick={() => handleOpenItem(item)}>
-                                <span className="myday-row-title">{item.title}</span>
-                                <span className="myday-row-meta">
-                                  <span className="myday-source-tag">
-                                    <GlyphIcon glyph={item.emoji} name={item.iconName} />
-                                    <span>{t(`myday.sources.${item.source}`)}</span>
-                                  </span>
-                                </span>
                               </button>
                             </div>
                           ))}
@@ -676,45 +758,39 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                           <span className="myday-group-count">{list.length}</span>
                         </div>
                         <div className="myday-list">
-                          {list.map((task) => (
-                            <div key={task.id} className={`myday-row ${late ? 'is-overdue' : ''}`}>
-                              <button
-                                type="button"
-                                className="myday-check"
-                                aria-label={t('myday.completeAria', { title: task.text })}
-                                onClick={() => {
-                                  haptic('tap');
-                                  softly(
-                                    () => {
-                                      if (setTaskDone(task.id, true)) {
-                                        notify(t('myday.doneToast', { title: task.text }), () => {
-                                          softly(() => setTaskDone(task.id, false), { items: true });
-                                        });
-                                      }
-                                    },
-                                    { items: true },
-                                  );
-                                }}
-                              >
-                                <svg viewBox="0 0 24 24" aria-hidden="true">
-                                  <path d="M6 12.5l4 4 8-9" />
-                                </svg>
-                              </button>
-                              <button type="button" className="myday-row-body" onClick={() => setEditingTask(task)}>
-                                <span className="myday-row-title">{task.text}</span>
-                                <span className="myday-row-meta">
-                                  {task.due && <span className={`myday-badge ${late ? 'late' : ''}`}>{formatTaskDate(task.due)}</span>}
-                                  {task.bucket !== 'anytime' && <span className="myday-row-sub">{t(`myday.buckets.${task.bucket}`)}</span>}
-                                  {task.note && <span className="myday-row-sub">{task.note}</span>}
-                                </span>
-                              </button>
-                              {selectedIds.size !== 1 && task.memberIds.length > 0 && (
-                                <div className="myday-row-avatars">
-                                  <AvatarStack members={membersOf(task.memberIds)} size={24} />
-                                </div>
-                              )}
-                            </div>
-                          ))}
+                          {list.map((task) => {
+                            const completing = completingIds.has(`task:${task.id}`);
+                            return (
+                              <div key={task.id} className={`myday-row ${late ? 'is-overdue' : ''} ${completing ? 'is-completing' : ''}`}>
+                                {selectedIds.size !== 1 && task.memberIds.length > 0 && (
+                                  <div className="myday-row-avatars">
+                                    <AvatarStack members={membersOf(task.memberIds)} size={26} />
+                                  </div>
+                                )}
+                                <button type="button" className="myday-row-body" onClick={() => setEditingTask(task)}>
+                                  <span className="myday-row-title">{task.text}</span>
+                                  <span className="myday-row-meta">
+                                    {task.due && <span className={`myday-badge ${late ? 'late' : ''}`}>{formatTaskDate(task.due)}</span>}
+                                    {task.bucket !== 'anytime' && (
+                                      <span className="myday-row-sub">{t(`myday.buckets.${task.bucket}`)}</span>
+                                    )}
+                                    {task.note && <span className="myday-row-sub">{task.note}</span>}
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`myday-check ${completing ? 'is-completing is-checked' : ''}`}
+                                  disabled={completing}
+                                  aria-label={t('myday.completeAria', { title: task.text })}
+                                  onClick={() => handleCompleteInternal(task)}
+                                >
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M6 12.5l4 4 8-9" />
+                                  </svg>
+                                </button>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     ))}
@@ -730,6 +806,14 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                       <div className="myday-list is-done">
                         {internalTasks.done.map((task) => (
                           <div key={task.id} className="myday-row is-done">
+                            {selectedIds.size !== 1 && task.memberIds.length > 0 && (
+                              <div className="myday-row-avatars">
+                                <AvatarStack members={membersOf(task.memberIds)} size={24} />
+                              </div>
+                            )}
+                            <button type="button" className="myday-row-body" onClick={() => setEditingTask(task)}>
+                              <span className="myday-row-title">{task.text}</span>
+                            </button>
                             <button
                               type="button"
                               className="myday-check is-checked"
@@ -742,9 +826,6 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
                               <svg viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M6 12.5l4 4 8-9" />
                               </svg>
-                            </button>
-                            <button type="button" className="myday-row-body" onClick={() => setEditingTask(task)}>
-                              <span className="myday-row-title">{task.text}</span>
                             </button>
                           </div>
                         ))}

@@ -555,7 +555,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                 >
                   <div className="prep-kpi-head">
                     <span className="prep-kpi-title">
-                      <PrepIcon category="water" size={20} />
+                      <PrepIcon category="water" size={30} />
                       <span>{t('prepping.waterReserve')}</span>
                     </span>
                     {enabledFeatures.includes('inventory') && (
@@ -584,7 +584,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                 >
                   <div className="prep-kpi-head">
                     <span className="prep-kpi-title">
-                      <PrepIcon category="food" size={20} />
+                      <PrepIcon category="food" size={30} />
                       <span>{t('prepping.otherSuppliesKpi')}</span>
                     </span>
                     {enabledFeatures.includes('inventory') && (
@@ -618,7 +618,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                 >
                   <div className="prep-kpi-head">
                     <span className="prep-kpi-title">
-                      <PrepIcon category="documents" size={20} />
+                      <PrepIcon category="documents" size={30} />
                       <span>{t('prepping.checklistKpi')}</span>
                     </span>
                     {enabledFeatures.includes('checklist') && (

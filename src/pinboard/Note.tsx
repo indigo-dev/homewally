@@ -11,6 +11,7 @@ export function Note({
   members,
   today,
   size = 1,
+  completing = false,
   onToggle,
   onOpen,
   resizable,
@@ -19,17 +20,19 @@ export function Note({
   members: Member[];
   today: Date;
   size?: number;
+  completing?: boolean;
   onToggle: () => void;
   onOpen?: () => void;
   resizable?: boolean;
 }) {
   const due = todo.done ? null : dueInfo(todo.due, today);
+  const checked = todo.done || completing;
   // long text or long German compound words -> smaller text
   const longestWord = Math.max(0, ...todo.text.split(/\s+/).map((w) => w.length));
   const len = Math.max(todo.text.length, longestWord > 15 ? 91 : longestWord > 11 ? 46 : 0);
   return (
     <div
-      className={`note vt-item ${resizable && size < 0.76 ? 'compact' : ''} ${todo.done ? 'done' : ''} ${due?.tone === 'late' ? 'late' : ''}`}
+      className={`note vt-item ${resizable && size < 0.76 ? 'compact' : ''} ${todo.done ? 'done' : ''} ${completing ? 'is-completing' : ''} ${due?.tone === 'late' ? 'late' : ''}`}
       style={{
         ...noteStyle(members),
         ...vtItem(`note-${todo.id}`),
@@ -48,13 +51,14 @@ export function Note({
       <div className="note-head">
         {members.length > 0 ? <AvatarStack members={members} size={24} /> : <span className="note-all-badge">{t('common.all')}</span>}
         <button
-          className={`note-check ${todo.done ? 'on' : ''}`}
+          className={`note-check ${checked ? 'on' : ''}`}
+          disabled={completing}
           onClick={(e) => {
             e.stopPropagation();
             onToggle();
           }}
-          aria-label={(todo.done ? t('pinboard.reopen') : t('pinboard.markDone')) + ' · ' + todo.text}
-          aria-pressed={todo.done}
+          aria-label={(checked ? t('pinboard.reopen') : t('pinboard.markDone')) + ' · ' + todo.text}
+          aria-pressed={checked}
         >
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M6 12.5l4 4 8-9" />

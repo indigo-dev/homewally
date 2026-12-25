@@ -1,9 +1,18 @@
 import type { BuiltInModuleId } from '../components/ModuleNav';
 import type { WappCategory } from './catalog';
 
-export type CatalogModule = Exclude<BuiltInModuleId, 'dashboard' | 'calendar' | 'myday'>;
+export type CatalogModule = BuiltInModuleId;
+
+export const CORE_CATALOG_MODULES: readonly CatalogModule[] = ['dashboard', 'calendar', 'myday', 'apps'];
+
+export function isCoreCatalogModule(id: string): boolean {
+  return id === 'dashboard' || id === 'calendar' || id === 'myday' || id === 'apps';
+}
 
 export const builtInCategories = {
+  dashboard: 'home',
+  calendar: 'family',
+  myday: 'focus',
   timetable: 'focus',
   pinboard: 'family',
   shopping: 'home',
@@ -31,7 +40,7 @@ export const builtInCategories = {
 
 export const catalogModules = Object.keys(builtInCategories) as CatalogModule[];
 
-/** Only built-in Wapps that run in the temporary web demo can be deep-linked. */
+/** Only built-in optional Wapps that run in the temporary web demo can be deep-linked. */
 export function demoTarget(id: string | null) {
-  return catalogModules.find((module) => module !== 'apps' && module === id);
+  return catalogModules.find((module) => !isCoreCatalogModule(module) && module === id);
 }

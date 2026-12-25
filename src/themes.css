@@ -298,8 +298,8 @@
       padding: 8px 6px 12px;
       gap: 8px;
       overflow: hidden;
-      /* concentric with the buttons: 24px button radius + 8px padding */
-      border-radius: 32px;
+      /* concentric with the buttons: 20px button radius + 8px padding */
+      border-radius: 28px;
       background: var(--surface);
       border: 1px solid var(--glass-border);
       box-shadow: var(--shadow);
@@ -309,18 +309,18 @@
     [data-style='clear'] .module-nav-pinned {
       padding: 8px 4px;
       gap: 10px;
-      border-radius: 26px;
+      border-radius: 24px;
       background: color-mix(in srgb, var(--text) 4%, transparent);
       border: 1px solid var(--glass-border);
     }
     [data-style='clear'] .module-nav-scroll {
       gap: 4px;
     }
-    /* a soft rounded square, not a tall capsule (72 × 62 with 34px corners looked narrow and egg-shaped) */
+    /* slightly wider rounded square so longer Wapp labels stay completely enclosed inside the active highlight */
     [data-style='clear'] .module-btn {
-      width: 78px;
-      padding: 10px 4px 9px;
-      border-radius: 24px;
+      width: 84px;
+      padding: 10px 6px 9px;
+      border-radius: 20px;
       font-size: 0.7rem;
     }
     [data-style='clear'] .shell > .app {

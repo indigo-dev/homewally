@@ -29,6 +29,7 @@ export function Canvas({
   onShowAll,
   onOpen,
   onToggle,
+  completingIds,
   patchMany,
 }: {
   positions: Positions;
@@ -41,6 +42,7 @@ export function Canvas({
   onShowAll?: () => void;
   onOpen: (t: Todo) => void;
   onToggle: (t: Todo) => void;
+  completingIds?: ReadonlySet<string>;
   patchMany: (p: Positions) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -298,6 +300,7 @@ export function Canvas({
                 members={membersOf(t)}
                 today={today}
                 size={p.size}
+                completing={completingIds?.has(t.id)}
                 onToggle={() => onToggle(t)}
                 resizable
               />

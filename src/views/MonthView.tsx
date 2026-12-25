@@ -89,7 +89,19 @@ export const MonthView = memo(function MonthView({
                 const room = Math.max(1, maxChips - labels);
                 const shown = list.length > room ? list.slice(0, room - 1) : list;
                 const other = d.getFullYear() !== dom.year || d.getMonth() !== dom.month;
-                if ((size.width && size.width < 760) || rowH < 54 + CHIP_H)
+                if ((size.width && size.width < 760) || rowH < 54 + CHIP_H) {
+                  const dotColors: string[] = [];
+                  for (const ev of list) {
+                    const ms = membersOf(ev, memberById);
+                    if (ms.length === 0) {
+                      if (!dotColors.includes('var(--accent)')) dotColors.push('var(--accent)');
+                    } else {
+                      for (const m of ms) {
+                        if (!dotColors.includes(m.color)) dotColors.push(m.color);
+                      }
+                    }
+                    if (dotColors.length >= 4) break;
+                  }
                   return (
                     <button
                       key={dk}
@@ -111,9 +123,14 @@ export const MonthView = memo(function MonthView({
                       }}
                     >
                       <span className="month-dn">{d.getDate()}</span>
-                      {!!list.length && <small>{list.length}</small>}
+                      <span className="month-dots" aria-hidden="true">
+                        {dotColors.slice(0, 4).map((bg, idx) => (
+                          <span key={idx} className="dot" style={{ background: bg }} />
+                        ))}
+                      </span>
                     </button>
                   );
+                }
                 return (
                   <div
                     key={dk}

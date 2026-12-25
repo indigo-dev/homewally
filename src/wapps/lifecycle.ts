@@ -15,7 +15,7 @@ export function useInstalledWapps() {
   const installed = useMemo(() => {
     const ids = new Set<WappModuleId>();
     for (const id of catalogModules) {
-      if (isAnyModuleEnabled(id, schoolEnabled, gamesEnabled, miniApps)) ids.add(id);
+      if (isWappRequired(id) || isAnyModuleEnabled(id, schoolEnabled, gamesEnabled, miniApps)) ids.add(id);
     }
     for (const item of miniApps.installed) {
       if (item.enabled) ids.add(`miniapp:${item.manifest.id}`);
@@ -27,12 +27,12 @@ export function useInstalledWapps() {
 
 /** Built-in Wapps that are mandatory on the current platform and cannot be uninstalled. */
 export function isWappRequired(id: WappModuleId): boolean {
-  return id === 'apps' && capabilities.appLauncher;
+  return id === 'dashboard' || id === 'calendar' || id === 'myday' || (id === 'apps' && capabilities.appLauncher);
 }
 
 // Keep the existing per-module settings as the backing state, including in older backups.
 export function setBuiltInWappInstalled(id: CatalogModule, installed: boolean): void {
-  if (id === 'apps') return;
+  if (id === 'dashboard' || id === 'calendar' || id === 'myday' || id === 'apps') return;
   if (id === 'timetable') {
     configStore.set((current) => ({ ...current, settings: { ...current.settings, schoolEnabled: installed } }));
   } else if (id === 'games') {
@@ -43,7 +43,7 @@ export function setBuiltInWappInstalled(id: CatalogModule, installed: boolean): 
 }
 
 export function uninstallWapp(id: WappModuleId): void {
-  if (id === 'apps' || isWappRequired(id)) return;
+  if (isWappRequired(id) || id === 'apps') return;
   if (isMiniAppModuleId(id)) uninstallBundledWapp(miniAppIdOf(id));
   else setBuiltInWappInstalled(id, false);
 }

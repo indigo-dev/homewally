@@ -23,6 +23,7 @@ import {
 } from '../lib/pinboard';
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
+import { useCheckOff } from '../lib/useCheckOff';
 import './pinboard.css';
 import { noteStyle } from './layout';
 import { useBoard } from './useBoard';
@@ -52,6 +53,7 @@ export function PinboardModule() {
   const [revealedFacts, setRevealedFacts] = useState<ReadonlySet<string>>(() => new Set());
   const [toast, setToast] = useState<{ text: string; undo: () => void } | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
+  const { trigger: triggerCheckOff, completing: completingIds } = useCheckOff();
   const today = startOfDay(now);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
@@ -104,13 +106,27 @@ export function PinboardModule() {
   };
 
   const handleToggle = (item: PinboardNote) => {
+    if (!item.done) {
+      triggerCheckOff(item.id, () => {
+        softly(
+          () => {
+            if (!setDone(item.id, true)) return;
+            notify(t('pinboard.doneToast', { text: item.text }), () => {
+              if (setDone(item.id, false)) showNote(item);
+            });
+          },
+          { items: true },
+        );
+      });
+      return;
+    }
     haptic('tap');
     softly(
       () => {
-        if (!setDone(item.id, !item.done)) return;
-        if (item.done) showNote(item);
-        notify(t(item.done ? 'pinboard.reopenToast' : 'pinboard.doneToast', { text: item.text }), () => {
-          if (setDone(item.id, item.done) && !item.done) showNote(item);
+        if (!setDone(item.id, false)) return;
+        showNote(item);
+        notify(t('pinboard.reopenToast', { text: item.text }), () => {
+          setDone(item.id, true);
         });
       },
       { items: true },
@@ -257,6 +273,7 @@ export function PinboardModule() {
               onShowAll={showAll}
               onOpen={(item) => setEditing(todos.find((x) => x.id === item.id) ?? null)}
               onToggle={handleToggle}
+              completingIds={completingIds}
               patchMany={save}
             />
           )

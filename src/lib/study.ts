@@ -6,6 +6,7 @@ import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
+import { playSound } from './sounds';
 
 export type CourseKind = 'lecture' | 'seminar' | 'exercise' | 'lab';
 export type CourseScheduleMode = 'weekly' | 'dates';
@@ -579,14 +580,17 @@ export function pruneStudyMember(memberId: string): void {
 
 export function toggleStudyDeadlineDone(id: string): boolean {
   let nextDone = false;
+  let found = false;
   studyStore.set((cur) => ({
     ...cur,
     deadlines: cur.deadlines.map((d) => {
       if (d.id !== id) return d;
+      found = true;
       nextDone = !d.done;
       return { ...d, done: nextDone, progress: nextDone ? 100 : d.progress === 100 ? 0 : d.progress };
     }),
   }));
+  if (found) playSound(nextDone ? 'todoDone' : 'shopPop');
   return nextDone;
 }
 

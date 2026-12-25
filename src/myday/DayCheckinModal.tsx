@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { AvatarStack } from '../components/Avatar';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { addDays, dayKey, fmtTime } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { playSound } from '../lib/sounds';
+import { playSound, withSoundMuted } from '../lib/sounds';
 import { addQuickMyDayTask, recordDayCheckin, snoozeDayItem, type DayCheckinMode } from '../lib/myday';
 import type { DaySourceId, DayTaskItem } from '../modules/dayProviders';
 import type { CalEvent, Member } from '../types';
@@ -67,6 +67,7 @@ export function DayCheckinModal({
   const [index, setIndex] = useState(0);
   const [quickText, setQuickText] = useState('');
   const [dragX, setDragX] = useState(0);
+  const [exitDir, setExitDir] = useState<'left' | 'right' | null>(null);
   const [summary, setSummary] = useState<CheckinSummary>({
     completed: 0,
     moved: 0,
@@ -78,6 +79,15 @@ export function DayCheckinModal({
 
   const dragStart = useRef<{ x: number; pointerId: number } | null>(null);
   const rafId = useRef<number | null>(null);
+  const exitTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (rafId.current != null) cancelAnimationFrame(rafId.current);
+      if (exitTimer.current != null) window.clearTimeout(exitTimer.current);
+    },
+    [],
+  );
 
   const todayYmd = dayKey(today);
   const tomorrowYmd = dayKey(addDays(today, 1));
@@ -97,6 +107,11 @@ export function DayCheckinModal({
 
   const switchMode = (next: DayCheckinMode) => {
     haptic('tap');
+    if (exitTimer.current != null) {
+      window.clearTimeout(exitTimer.current);
+      exitTimer.current = null;
+    }
+    setExitDir(null);
     setMode(next);
     setQueueIds(openItems.map((x) => x.id));
     setIndex(0);
@@ -107,6 +122,7 @@ export function DayCheckinModal({
 
   const advance = () => {
     setDragX(0);
+    setExitDir(null);
     // Advance past current card
     const curId = currentCard?.id;
     const pos = curId ? queueIds.indexOf(curId, index) : -1;
@@ -121,25 +137,47 @@ export function DayCheckinModal({
     }
   };
 
-  const handleCompleteCard = (item: DayTaskItem) => {
-    haptic('match');
-    const undo = item.complete(actorMemberId);
-    if (undo !== false) {
-      setSummary((s) => ({ ...s, completed: s.completed + 1 }));
+  const animateExit = (dir: 'left' | 'right', work: () => void) => {
+    if (exitDir) return;
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      work();
+      advance();
+      return;
     }
-    advance();
+    setExitDir(dir);
+    exitTimer.current = window.setTimeout(() => {
+      exitTimer.current = null;
+      work();
+      advance();
+    }, 360);
+  };
+
+  const handleCompleteCard = (item: DayTaskItem) => {
+    if (exitDir) return;
+    haptic('match');
+    playSound('todoDone');
+    animateExit('right', () => {
+      const undo = withSoundMuted(() => item.complete(actorMemberId));
+      if (undo !== false) {
+        setSummary((s) => ({ ...s, completed: s.completed + 1 }));
+      }
+    });
   };
 
   const handleDeferCard = (item: DayTaskItem) => {
+    if (exitDir) return;
     haptic('tap');
-    if (item.canMoveDate && item.moveToDate) {
-      item.moveToDate(tomorrowYmd);
-      setSummary((s) => ({ ...s, moved: s.moved + 1 }));
-    } else {
-      snoozeDayItem(scopeKey, item.id, today);
-      setSummary((s) => ({ ...s, snoozed: s.snoozed + 1 }));
-    }
-    advance();
+    playSound('shopPop');
+    animateExit('left', () => {
+      if (item.canMoveDate && item.moveToDate) {
+        item.moveToDate(tomorrowYmd);
+        setSummary((s) => ({ ...s, moved: s.moved + 1 }));
+      } else {
+        snoozeDayItem(scopeKey, item.id, today);
+        setSummary((s) => ({ ...s, snoozed: s.snoozed + 1 }));
+      }
+    });
   };
 
   const handleShiftLater = (item: DayTaskItem) => {
@@ -339,15 +377,19 @@ export function DayCheckinModal({
             <div className="myday-card-stage">
               <div className="myday-card-progress muted small">
                 <span>{t('myday.checkin.cardCounter', { current: processedCount + 1, total: Math.max(1, queueIds.length) })}</span>
-                <span>{t('myday.checkin.swipeHint')}</span>
+                <span className="myday-swipe-legend" aria-label={t('myday.checkin.swipeHint')}>
+                  <span className="myday-swipe-cue is-left">{t('myday.checkin.swipeLeftLabel')}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="myday-swipe-cue is-right">{t('myday.checkin.swipeRightLabel')}</span>
+                </span>
               </div>
 
               <div className="myday-card-deck">
                 {remainingQueue.length > 1 && <div className="myday-card-ghost" aria-hidden="true" />}
                 <div
-                  className={`myday-review-card ${dragX > 45 ? 'is-swipe-done' : dragX < -45 ? 'is-swipe-defer' : ''}`}
+                  className={`myday-review-card ${dragX > 40 || exitDir === 'right' ? 'is-swipe-done' : dragX < -40 || exitDir === 'left' ? 'is-swipe-defer' : ''} ${exitDir ? `is-exiting-${exitDir}` : ''}`}
                   style={{
-                    transform: dragX ? `translateX(${dragX}px) rotate(${dragX * 0.04}deg)` : undefined,
+                    transform: exitDir ? undefined : dragX ? `translateX(${dragX}px) rotate(${dragX * 0.04}deg)` : undefined,
                   }}
                   onPointerDown={onCardPointerDown}
                   onPointerMove={onCardPointerMove}
@@ -357,6 +399,24 @@ export function DayCheckinModal({
                     setDragX(0);
                   }}
                 >
+                  {(dragX > 24 || exitDir === 'right') && (
+                    <span
+                      className="myday-swipe-stamp is-done"
+                      style={{ opacity: exitDir === 'right' ? 1 : Math.min(1, (dragX - 24) / 60) }}
+                      aria-hidden="true"
+                    >
+                      ✓ {t('myday.checkin.markDone')}
+                    </span>
+                  )}
+                  {(dragX < -24 || exitDir === 'left') && (
+                    <span
+                      className="myday-swipe-stamp is-defer"
+                      style={{ opacity: exitDir === 'left' ? 1 : Math.min(1, (-dragX - 24) / 60) }}
+                      aria-hidden="true"
+                    >
+                      {currentCard.canMoveDate ? t('myday.checkin.moveTomorrow') : t('myday.checkin.snoozeToday')}
+                    </span>
+                  )}
                   <div className="myday-review-card-top">
                     <span className="myday-source-pill">
                       <GlyphIcon glyph={currentCard.emoji} name={currentCard.iconName} />
@@ -388,21 +448,40 @@ export function DayCheckinModal({
               </div>
 
               <div className="myday-card-actions">
-                <button type="button" className="btn myday-act-defer" onClick={() => handleDeferCard(currentCard)}>
-                  {currentCard.canMoveDate ? t('myday.checkin.moveTomorrow') : t('myday.checkin.snoozeToday')}
+                <button
+                  type="button"
+                  className="btn myday-act-defer"
+                  disabled={Boolean(exitDir)}
+                  onClick={() => handleDeferCard(currentCard)}
+                >
+                  <span aria-hidden="true">←</span>
+                  <span>
+                    {currentCard.canMoveDate ? t('myday.checkin.moveTomorrow').replace(/^→\s*/, '') : t('myday.checkin.snoozeToday')}
+                  </span>
                 </button>
                 {canShiftNow ? (
-                  <button type="button" className="btn myday-act-later" onClick={() => handleShiftLater(currentCard)}>
+                  <button
+                    type="button"
+                    className="btn myday-act-later"
+                    disabled={Boolean(exitDir)}
+                    onClick={() => handleShiftLater(currentCard)}
+                  >
                     {t('myday.checkin.laterToday')}
                   </button>
                 ) : (
-                  <button type="button" className="btn myday-act-keep" onClick={handleKeepCard}>
+                  <button type="button" className="btn myday-act-keep" disabled={Boolean(exitDir)} onClick={handleKeepCard}>
                     {mode === 'morning' ? t('myday.checkin.keepToday') : t('myday.checkin.skipCard')}
                   </button>
                 )}
-                <button type="button" className="btn primary myday-act-done" onClick={() => handleCompleteCard(currentCard)}>
+                <button
+                  type="button"
+                  className="btn primary myday-act-done"
+                  disabled={Boolean(exitDir)}
+                  onClick={() => handleCompleteCard(currentCard)}
+                >
                   <GlyphIcon glyph="✓" name="wappCheck" />
                   <span>{t('myday.checkin.markDone')}</span>
+                  <span aria-hidden="true">→</span>
                 </button>
               </div>
             </div>

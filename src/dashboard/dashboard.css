@@ -676,6 +676,15 @@
       gap: 6px;
       padding: 10px 12px 4px;
     }
+    .dw-body,
+    .dw-cd-split,
+    .dw-bday.s .dw-cd-main,
+    .dw-bat-content,
+    .dw-app-body,
+    .w-waste-s,
+    .dw-wxc-tile .wx-summary {
+      padding: 2px 12px 10px;
+    }
   }
   .dw-head-meta {
     text-transform: none;
@@ -791,11 +800,13 @@
     }
   }
   .dw-empty {
+    flex: 1;
+    min-height: 0;
     display: grid;
     place-content: center;
     justify-items: center;
     gap: 8px;
-    padding: 12px;
+    padding: 2px 14px 12px;
     text-align: center;
     color: var(--muted);
     font-size: 0.9rem;
@@ -1387,7 +1398,7 @@
     justify-content: center;
     align-items: center;
     text-align: center;
-    padding: 0 14px 12px;
+    padding: 2px 14px 12px;
     min-width: 0;
     gap: 5px;
   }
@@ -1836,22 +1847,49 @@
     border: 0;
   }
   .dw-check-mark {
+    position: relative;
     display: grid;
     place-items: center;
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    border: 2px solid color-mix(in srgb, var(--note-c) 72%, var(--line-strong));
+    border: 2px solid color-mix(in srgb, var(--note-c, var(--accent)) 72%, var(--line-strong));
     background: var(--surface);
     font-weight: 800;
     color: transparent;
-    transition: color 0.15s;
+    transition:
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.18s ease,
+      transform 0.2s cubic-bezier(0.22, 1.4, 0.36, 1);
   }
-  .dw-todo.leaving .dw-check-mark {
-    color: var(--text);
+  .dw-todo.leaving .dw-check-mark,
+  .dw-myday-item.leaving .dw-check-mark {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #fff;
+    animation: hw-check-pop 380ms cubic-bezier(0.22, 1.4, 0.36, 1);
   }
-  .dw-todo.leaving .dw-todo-text {
+  .dw-todo.leaving .dw-check-mark::after,
+  .dw-myday-item.leaving .dw-check-mark::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    border: 2px solid var(--ok);
+    animation: hw-check-ring 440ms ease-out forwards;
+    pointer-events: none;
+  }
+  .dw-todo.leaving .dw-todo-text,
+  .dw-myday-item.leaving .dw-myday-item-text {
     text-decoration: line-through;
+    opacity: 0.7;
+  }
+  .dw-myday-item.leaving {
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--ok) 12%, transparent);
+    animation: hw-row-complete 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    pointer-events: none;
   }
   .dw-todo-text {
     grid-column: 1/-1;
@@ -1946,7 +1984,12 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .dw-todo.leaving {
+    .dw-todo.leaving,
+    .dw-todo.leaving .dw-check-mark,
+    .dw-todo.leaving .dw-check-mark::after,
+    .dw-myday-item.leaving,
+    .dw-myday-item.leaving .dw-check-mark,
+    .dw-myday-item.leaving .dw-check-mark::after {
       animation: none;
     }
     .dw-check-mark {
@@ -2101,6 +2144,10 @@
     flex-direction: column;
     justify-content: center;
     min-width: 0;
+  }
+  .dw-countdown.s .dw-cd-main {
+    align-items: center;
+    text-align: center;
   }
   .dw-countdown.m .dw-cd-main {
     flex: none;
@@ -2503,7 +2550,7 @@
     align-items: center;
     justify-content: center;
     gap: 7px;
-    padding: 2px 12px 12px;
+    padding: 2px 14px 12px;
   }
   .dw-app-icon {
     flex: none;
@@ -2570,7 +2617,7 @@
     flex-direction: column;
     justify-content: center;
     gap: 10px;
-    padding: 4px 14px 12px;
+    padding: 2px 14px 12px;
   }
   .dw-battery.m .dw-bat-content {
     flex-direction: row;

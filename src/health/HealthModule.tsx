@@ -28,6 +28,7 @@ import {
   type HealthVaccine,
 } from '../lib/health';
 import { playSound } from '../lib/sounds';
+import { useCheckOff } from '../lib/useCheckOff';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import type { Member } from '../types';
@@ -95,6 +96,7 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
   const visibleTabs = useMemo(() => visibleHealthFeatures(settings), [settings]);
 
   const [activeTab, setTab] = useSessionTab<HealthFeatureId>('health', visibleTabs[0], visibleTabs);
+  const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
 
   // Confidential records (DESIGN_SYSTEM §2): always start discrete ("Alle") — never auto-open the first profile.
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
@@ -656,8 +658,9 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
                 ) : (
                   <div className="hlth-apt-list">
                     {appointments.open.map(({ a, days }) => {
+                      const completing = isCompleting(a.id);
                       return (
-                        <article key={a.id} className="hlth-apt-card">
+                        <article key={a.id} className={`hlth-apt-card ${completing ? 'hw-completing' : ''}`}>
                           <span className="hlth-apt-ico">{SPECIALTY_ICON[a.specialty]}</span>
                           <button type="button" className="hlth-apt-main" onClick={() => setEditingAppointment({ item: a, isNew: false })}>
                             <strong>{a.title}</strong>
@@ -674,13 +677,10 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
                           <button
                             type="button"
                             className="btn small"
+                            disabled={completing}
                             title={t('health.markDoneBtn')}
                             aria-label={t('health.markDoneBtn')}
-                            onClick={() => {
-                              toggleAppointmentDone(a.id);
-                              playSound('todoDone');
-                              haptic('tap');
-                            }}
+                            onClick={() => triggerCheckOff(a.id, () => toggleAppointmentDone(a.id))}
                           >
                             ✓
                           </button>
@@ -714,6 +714,7 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
                                 aria-label={t('dashboard.undo')}
                                 onClick={() => {
                                   toggleAppointmentDone(a.id);
+                                  playSound('shopPop');
                                   haptic('tap');
                                 }}
                               >

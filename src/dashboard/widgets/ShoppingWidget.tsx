@@ -2,6 +2,8 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSPropertie
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
 import { shoppingSaved, BUILTIN, CATEGORIES, type ListEntry, type ShopItem } from '../../lib/shopping';
+import { haptic } from '../../lib/haptics';
+import { playSound, withSoundMuted } from '../../lib/sounds';
 import { useShoppingCatalogExtras, useShoppingCategoryExtras } from '../../modules/shoppingProviders';
 import { Head, stop, useDash, useUndo, type WidgetProps } from './shared';
 import { t } from '../../i18n';
@@ -65,9 +67,11 @@ function ShoppingContents({ size, widget }: WidgetProps) {
 
   const check = (entry: ListEntry, item: ShopItem) => {
     if (preview || leaving.includes(entry.itemId)) return;
+    haptic('match');
+    playSound('todoDone');
     setLeaving((l) => [...l, entry.itemId]);
     setTimeout(async () => {
-      const saved = shopping.check(entry.itemId, entry) && (await shoppingSaved());
+      const saved = withSoundMuted(() => shopping.check(entry.itemId, entry)) && (await shoppingSaved());
       softly(
         () => {
           if (saved) setUndo({ label: item.emoji + ' ' + item.name, fn: () => shopping.restore(entry) });
@@ -75,7 +79,7 @@ function ShoppingContents({ size, widget }: WidgetProps) {
         },
         { items: true },
       );
-    }, 350);
+    }, 440);
   };
 
   const reader = shopping.family && !shopping.canWrite;

@@ -60,7 +60,7 @@ import {
   parseMiniAppsState,
   updateBundledWappPermissions,
 } from '../modules/miniAppsStore';
-import { catalogModules, demoTarget } from './builtInCatalog';
+import { catalogModules, demoTarget, isCoreCatalogModule } from './builtInCatalog';
 import { bundledCatalog, loadBundledWapp, parseWappsCatalog, publicWappUrl, wappDemoUrl, wappStoreUrl } from './catalog';
 import { filterWappEntries, installedWappsInOrder, readWappEntries } from './entries';
 import { everydayPicks, integrations, shelves, storeCatalog } from './discovery';
@@ -69,7 +69,7 @@ import { externalWappIconName } from '../components/Icon';
 describe('included Wapps', () => {
   const sample = bundledCatalog.find(({ manifest }) => manifest.id === 'sample-wapp')!;
 
-  it('has a real cover for every built-in Wapp (including timer)', () => {
+  it('has a real cover for every built-in Wapp (including core Wapps and timer)', () => {
     const covers = Object.keys(import.meta.glob('/wapps/_covers/*.jpg'))
       .map((path) => path.split('/').pop()!.replace('.jpg', ''))
       .sort();
@@ -180,9 +180,9 @@ describe('included Wapps', () => {
     expect(labels('cycle')).not.toContain('sync');
     expect(labels('weather')).not.toContain('calendar');
     expect(labels('sample-wapp')).toEqual(['widget']);
-    for (const id of [null, '', 'apps', 'sample-wapp', 'miniapp:sample-wapp', 'unknown', 'calendar', '__proto__'])
+    for (const id of [null, '', 'apps', 'dashboard', 'calendar', 'myday', 'sample-wapp', 'miniapp:sample-wapp', 'unknown', '__proto__'])
       expect(demoTarget(id)).toBeUndefined();
-    for (const id of catalogModules.filter((id) => id !== 'apps')) expect(demoTarget(id)).toBe(id);
+    for (const id of catalogModules.filter((id) => !isCoreCatalogModule(id))) expect(demoTarget(id)).toBe(id);
   });
 
   it('uses consistent external Wapp icons', () => {

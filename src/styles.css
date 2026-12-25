@@ -982,24 +982,29 @@
     font-size: 0.85rem;
   }
   .month-cell.month-summary {
+    display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0;
+    gap: 4px;
     padding-block: 0;
-  }
-  @media (max-height: 480px) {
-    .month-summary small {
-      line-height: 1;
-    }
   }
   .month-summary .month-dn {
     display: grid;
     place-items: center;
     align-self: center;
   }
-  .month-summary small {
-    color: var(--accent);
-    font-weight: 700;
+  .month-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 6px;
+    min-height: 6px;
+  }
+  .month-dots .dot {
+    width: 6px;
+    height: 6px;
   }
   .month-grid {
     flex: 1;
@@ -2440,6 +2445,23 @@
     border-radius: 14px;
     padding: 0 16px;
   }
+  .set-card-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 0;
+  }
+  .set-card-fields .field {
+    gap: 6px;
+  }
+  .set-card-fields .field > span:first-child {
+    padding-left: 2px;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .set-card-fields + .set-row {
+    border-top: 1px solid var(--line);
+  }
   .set-footer-actions {
     display: flex;
     justify-content: flex-start;
@@ -2463,6 +2485,15 @@
   }
   .set-row + .set-row {
     border-top: 1px solid var(--line);
+  }
+  .set-row:has(.chip-row) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 0;
+  }
+  .set-row:has(.chip-row) .set-row-label {
+    flex: none;
   }
   .set-row-label {
     display: flex;
@@ -3482,6 +3513,9 @@
       -webkit-overflow-scrolling: touch;
       touch-action: pan-y;
       scrollbar-width: none;
+      transform: translateZ(0);
+      will-change: scroll-position;
+      contain: layout style;
     }
     .module-nav-scroll::-webkit-scrollbar {
       display: none;
@@ -3501,18 +3535,6 @@
       gap: 2px;
       font-size: 0.7rem;
     }
-    .module-nav-scroll[data-edge='bottom'] {
-      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 28px), transparent 100%);
-      mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 28px), transparent 100%);
-    }
-    .module-nav-scroll[data-edge='top'] {
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28px, #000 100%);
-      mask-image: linear-gradient(to bottom, transparent 0%, #000 28px, #000 100%);
-    }
-    .module-nav-scroll[data-edge='both'] {
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 24px, #000 calc(100% - 24px), transparent 100%);
-      mask-image: linear-gradient(to bottom, transparent 0%, #000 24px, #000 calc(100% - 24px), transparent 100%);
-    }
     .module-btn {
       flex: none;
     }
@@ -3522,6 +3544,7 @@
     min-height: 44px;
     padding: 10px 4px 8px;
     border-radius: 14px;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3535,6 +3558,19 @@
       color 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
       box-shadow 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
       transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .module-btn > * {
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .module-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
   }
   .module-btn:active {
     transform: scale(0.95);
@@ -6256,7 +6292,95 @@
       opacity: 1;
     }
   }
+  /* Shared satisfying check-off animations used across all Wapps & widgets */
+  @keyframes hw-check-pop {
+    0% {
+      transform: scale(0.82);
+    }
+    46% {
+      transform: scale(1.24);
+    }
+    76% {
+      transform: scale(0.95);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes hw-check-ring {
+    0% {
+      transform: scale(0.85);
+      opacity: 0.6;
+    }
+    100% {
+      transform: scale(1.9);
+      opacity: 0;
+    }
+  }
+  @keyframes hw-check-draw {
+    from {
+      stroke-dashoffset: 28;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes hw-row-complete {
+    0% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    38% {
+      transform: scale(1.012);
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(14px) scale(0.975);
+      opacity: 0;
+    }
+  }
+  .hw-completing {
+    border-color: color-mix(in srgb, var(--ok) 55%, var(--line)) !important;
+    background: color-mix(in srgb, var(--ok) 14%, var(--surface)) !important;
+    animation: hw-row-complete 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    pointer-events: none;
+  }
+  .hw-completing .sx-check-btn,
+  .hw-completing .btn,
+  .prep-check-box.on,
+  .prep-sc-step.done .prep-step-badge,
+  .sx-check-btn.checked,
+  .sx-step-pill.done,
+  .sx-slot-chip.done,
+  .med-check.taken,
+  .med-box-pill-plate.taken,
+  .note-check.on::before,
+  .cl-done-btn.done,
+  .cl-step.done,
+  .rm-done-btn.done,
+  .pet-done-btn.done,
+  .trn-done,
+  .waste-putout.done {
+    animation: hw-check-pop 380ms cubic-bezier(0.22, 1.4, 0.36, 1);
+  }
   @media (prefers-reduced-motion: reduce) {
+    .hw-completing,
+    .hw-completing .sx-check-btn,
+    .hw-completing .btn,
+    .prep-check-box.on,
+    .prep-sc-step.done .prep-step-badge,
+    .sx-check-btn.checked,
+    .sx-step-pill.done,
+    .sx-slot-chip.done,
+    .med-check.taken,
+    .med-box-pill-plate.taken,
+    .note-check.on::before,
+    .cl-done-btn.done,
+    .cl-step.done,
+    .rm-done-btn.done,
+    .pet-done-btn.done,
+    .trn-done,
+    .waste-putout.done,
     .member-seg,
     .member-drop-btn,
     .member-drop-caret,

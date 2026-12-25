@@ -6,7 +6,10 @@ import { locale, t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { proxyOf } from '../lib/events';
+import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
+import { playSound } from '../lib/sounds';
+import { useCheckOff } from '../lib/useCheckOff';
 import {
   computeLiveCourseStatus,
   computeTermProgress,
@@ -53,6 +56,7 @@ export function StudyModule() {
   const [importing, setImporting] = useState(false);
   const [ics, setIcs] = useState<string>();
   const [toast, setToast] = useState<{ text: string; undo?: StudyDeadline; warn?: boolean }>();
+  const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
   const people = members.filter((m) => (!allowed?.length || allowed.includes(m.id)) && (!selectedIds.size || selectedIds.has(m.id)));
   const defaultId = people.length === 1 ? people[0].id : undefined;
   const scoped = useMemo(() => visibleStudyState(state, settings, allowed, selectedIds), [state, settings, allowed, selectedIds]);
@@ -108,9 +112,19 @@ export function StudyModule() {
       changed();
       return;
     }
-    upsertDeadline({ ...dl, done: !dl.done });
+    if (!dl.done) {
+      triggerCheckOff(dl.id, () => {
+        upsertDeadline({ ...dl, done: true });
+        const saved = studyStore.get().deadlines.find((d) => d.id === dl.id);
+        setToast({ text: `${dl.title} · ${t('study.completedTitle')}`, undo: saved });
+      });
+      return;
+    }
+    haptic('tap');
+    playSound('shopPop');
+    upsertDeadline({ ...dl, done: false });
     const saved = studyStore.get().deadlines.find((d) => d.id === dl.id);
-    setToast({ text: `${dl.title} · ${t(dl.done ? 'study.reopen' : 'study.completedTitle')}`, undo: saved });
+    setToast({ text: `${dl.title} · ${t('study.reopen')}`, undo: saved });
   }
   function row(item: Entry, showDate = false, conflict = false) {
     const course = 'start' in item;
@@ -147,14 +161,17 @@ export function StudyModule() {
           <h3 className={urgent ? 'std-alert' : ''}>
             {title} · {items.length}
           </h3>
-          {items.map((dl) => (
-            <div className="std-task" key={dl.id}>
-              {row(dl, true)}
-              <button type="button" className="btn" onClick={() => toggle(dl)}>
-                {t(dl.done ? 'study.reopen' : 'study.complete')}
-              </button>
-            </div>
-          ))}
+          {items.map((dl) => {
+            const completing = isCompleting(dl.id);
+            return (
+              <div className={`std-task ${completing ? 'hw-completing' : ''}`} key={dl.id}>
+                {row(dl, true)}
+                <button type="button" className="btn" disabled={completing} onClick={() => toggle(dl)}>
+                  {completing ? '✓' : t(dl.done ? 'study.reopen' : 'study.complete')}
+                </button>
+              </div>
+            );
+          })}
         </section>
       )
     );

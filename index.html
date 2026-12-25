@@ -246,7 +246,7 @@
         }
         .hw-boot-progress {
           --hw-bar-grad: linear-gradient(90deg, #f43f5e 0%, #f59e0b 26%, #10b981 52%, #0ea5e9 76%, #8b5cf6 100%);
-          --hw-bar-mask: linear-gradient(90deg, transparent 0%, #000 32%, #000 68%, transparent 100%);
+          --hw-bar-mask: linear-gradient(90deg, transparent 0%, #000 28%, #000 72%, transparent 100%);
           position: relative;
           z-index: 1;
           width: min(224px, 64vw);
@@ -272,34 +272,34 @@
           opacity: 0.85;
           -webkit-mask-image: var(--hw-bar-mask);
           mask-image: var(--hw-bar-mask);
-          -webkit-mask-size: 46% 100%;
-          mask-size: 46% 100%;
+          -webkit-mask-size: 48% 100%;
+          mask-size: 48% 100%;
           -webkit-mask-repeat: no-repeat;
           mask-repeat: no-repeat;
-          -webkit-mask-position: 0% 0;
-          mask-position: 0% 0;
-          animation: hw-boot-progress 1.35s ease-in-out infinite alternate;
+          -webkit-mask-position: -26% 0;
+          mask-position: -26% 0;
+          animation: hw-boot-progress 0.85s ease-in-out infinite alternate;
         }
         .hw-boot-fill {
           filter: brightness(1.18) saturate(1.18);
           -webkit-mask-image: var(--hw-bar-mask);
           mask-image: var(--hw-bar-mask);
-          -webkit-mask-size: 44% 100%;
-          mask-size: 44% 100%;
+          -webkit-mask-size: 48% 100%;
+          mask-size: 48% 100%;
           -webkit-mask-repeat: no-repeat;
           mask-repeat: no-repeat;
-          -webkit-mask-position: 0% 0;
-          mask-position: 0% 0;
-          animation: hw-boot-progress 1.35s ease-in-out infinite alternate;
+          -webkit-mask-position: -26% 0;
+          mask-position: -26% 0;
+          animation: hw-boot-progress 0.85s ease-in-out infinite alternate;
         }
         @keyframes hw-boot-progress {
           0% {
-            -webkit-mask-position: 0% 0;
-            mask-position: 0% 0;
+            -webkit-mask-position: -26% 0;
+            mask-position: -26% 0;
           }
           100% {
-            -webkit-mask-position: 100% 0;
-            mask-position: 100% 0;
+            -webkit-mask-position: 126% 0;
+            mask-position: 126% 0;
           }
         }
         @media (max-width: 760px) {

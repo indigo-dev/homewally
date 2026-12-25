@@ -160,6 +160,15 @@
       border-color 0.15s ease,
       transform 0.1s ease;
   }
+  .note-check::after {
+    content: '';
+    position: absolute;
+    inset: 7px;
+    border-radius: 50%;
+    border: 2px solid var(--ok);
+    opacity: 0;
+    pointer-events: none;
+  }
   .note-check svg {
     position: relative;
     width: 18px;
@@ -171,6 +180,10 @@
     stroke-linejoin: round;
     opacity: 0;
     transition: opacity 0.15s ease;
+  }
+  .note-check svg path {
+    stroke-dasharray: 28;
+    stroke-dashoffset: 28;
   }
   @media (hover: hover) {
     .note-check:hover svg {
@@ -187,6 +200,45 @@
   .note-check.on svg {
     color: var(--surface);
     opacity: 1;
+  }
+  .note-check.on svg path {
+    stroke-dashoffset: 0;
+  }
+  .note.is-completing .note-check::after {
+    animation: hw-check-ring 440ms ease-out forwards;
+  }
+  .note.is-completing .note-check svg path {
+    animation: hw-check-draw 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .note.is-completing .note-text {
+    text-decoration: line-through;
+    opacity: 0.72;
+  }
+  .note.is-completing {
+    border-color: color-mix(in srgb, var(--ok) 65%, var(--line));
+    animation: note-complete 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    pointer-events: none;
+  }
+  @keyframes note-complete {
+    0% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    38% {
+      transform: scale(1.03);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(0.92) translateY(-10px);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .note.is-completing,
+    .note.is-completing .note-check::after,
+    .note.is-completing .note-check svg path {
+      animation: none;
+    }
   }
   .note-text {
     flex: 1;

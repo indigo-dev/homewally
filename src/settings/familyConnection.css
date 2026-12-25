@@ -23,13 +23,18 @@
   }
 
   .fs-root p,
-  .fs-root h4 {
+  .fs-root h4:not(.set-group-title) {
     margin: 0;
   }
 
-  .fs-root h4 {
+  .fs-root h4:not(.set-group-title) {
     font-size: 1.05rem;
     line-height: 1.3;
+  }
+
+  .fs-root .chip {
+    white-space: nowrap;
+    overflow-wrap: normal;
   }
 
   /* ── Status hero banner ──────────────────────────────────────────────── */

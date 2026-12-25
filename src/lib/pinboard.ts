@@ -140,7 +140,7 @@ export function setPinboardNoteDone(id: string, done: boolean) {
   if (!item || item.done === done) return false;
   const next = { ...item, done, doneAt: done ? Date.now() : undefined };
   pinboardNotes.set((cur) => cur.map((x) => (x.id === id ? (done ? next : returningPinboardNote(next)) : x)));
-  if (done) playSound('todoDone');
+  playSound(done ? 'todoDone' : 'shopPop');
   return true;
 }
 

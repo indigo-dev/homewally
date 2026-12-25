@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { AvatarStack } from '../../components/Avatar';
+import { useCheckOff } from '../../lib/useCheckOff';
 import { softly, vtItem } from '../../lib/transition';
 import { useStore } from '../../store';
 import { addDays, dayKey, fmt } from '../../lib/dates';
@@ -24,8 +25,7 @@ export function PinboardWidget({ size, widget }: WidgetProps) {
   const now = preview?.now ?? today;
   const { memberById, deviceMemberId } = useStore();
   const [setUndo, undoNode] = useUndo();
-  const [leaving, setLeaving] = useState<string[]>([]);
-  const pending = useRef(new Set<string>());
+  const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
   const open = useMemo(
     () =>
       pinboard.notes
@@ -39,21 +39,17 @@ export function PinboardWidget({ size, widget }: WidgetProps) {
   const dueToday = open.filter((x) => x.due && x.due <= dayKey(now)).length;
 
   const check = (note: PinboardNote) => {
-    if (preview || pending.current.has(note.id)) return;
-    pending.current.add(note.id);
-    setLeaving((l) => [...l, note.id]);
-    setTimeout(() => {
+    if (preview) return;
+    triggerCheckOff(note.id, () => {
       softly(
         () => {
-          pending.current.delete(note.id);
           if (pinboard.setDone(note.id, true)) {
             setUndo({ label: t('dashboard.todoDone', { text: note.text }), fn: () => pinboard.setDone(note.id, false) });
           }
-          setLeaving((l) => l.filter((x) => x !== note.id));
         },
         { items: true },
       );
-    }, 350);
+    });
   };
 
   if (size === 's') {
@@ -79,13 +75,13 @@ export function PinboardWidget({ size, widget }: WidgetProps) {
           return (
             <div
               key={todo.id}
-              className={`dw-todo vt-item ${leaving.includes(todo.id) ? 'leaving' : ''}`}
+              className={`dw-todo vt-item ${isCompleting(todo.id) ? 'leaving' : ''}`}
               style={{ ...noteStyle(ms), ...vtItem(`dw-todo-${widget?.id}-${todo.id}`) }}
             >
               <button
                 className="dw-check"
                 type="button"
-                aria-disabled={leaving.includes(todo.id)}
+                aria-disabled={isCompleting(todo.id)}
                 aria-label={t('dashboard.check', { name: todo.text })}
                 onClick={(e) => {
                   stop(e);

@@ -25,6 +25,7 @@ import {
   type PetProfile,
 } from '../lib/pets';
 import { playSound } from '../lib/sounds';
+import { useCheckOff } from '../lib/useCheckOff';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import { PetCareTaskEditor, PetProfileEditor, PetWizard } from './PetEditors';
@@ -109,6 +110,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   const [notice, setNotice] = useState<Notice | null>(() =>
     target && !rows.some((r) => r.task.id === target) ? { message: t('pets.changed'), error: true } : null,
   );
+  const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
   const focus = useRef<HTMLButtonElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const [jump, setJump] = useState(target);
@@ -192,8 +194,9 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     const owner = ownerId ? memberById.get(ownerId) : undefined;
     const showing = open === task.id;
     const completed = doneIds.has(task.id);
+    const completing = isCompleting(task.id);
     return (
-      <article className={`pet-card ${days < 0 ? 'late' : ''}`} key={task.id}>
+      <article className={`pet-card ${days < 0 ? 'late' : ''} ${completing ? 'hw-completing' : ''}`} key={task.id}>
         <button
           className="pet-card-top"
           aria-expanded={showing}
@@ -228,8 +231,13 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
                 <strong>{t('pets.doneToday')}</strong>
               ) : (
                 <button
-                  className="btn primary pet-done-btn"
-                  onClick={() => (days > 0 || task.interval === 'once' ? setPanel({ kind: 'confirm', row, day }) : finish(row))}
+                  className={`btn primary pet-done-btn ${completing ? 'done' : ''}`}
+                  disabled={completing}
+                  onClick={() =>
+                    days > 0 || task.interval === 'once'
+                      ? setPanel({ kind: 'confirm', row, day })
+                      : triggerCheckOff(task.id, () => finish(row))
+                  }
                 >
                   ✓ {t('pets.doneBtn')}
                 </button>

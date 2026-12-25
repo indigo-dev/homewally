@@ -513,7 +513,7 @@ export function ModuleNav({
     if (!d.active) {
       const dist = Math.hypot(d.x - d.startX, d.y - d.startY);
       if (e.pointerType === 'mouse' ? dist > 6 : false) start(d);
-      else if (dist > 10) finish(false);
+      else if (dist > (e.pointerType === 'mouse' ? 10 : 16)) finish(false);
       return;
     }
     scheduleRailFrame();
@@ -563,34 +563,7 @@ export function ModuleNav({
     };
   }, [active]);
 
-  useEffect(() => {
-    if (isPhone) return;
-    const el = scrollRef.current;
-    if (!el) return;
-    let raf = 0;
-    const sync = () => {
-      raf = 0;
-      let next = 'none';
-      const overflow = el.scrollHeight - el.clientHeight > 6;
-      if (overflow) {
-        const atTop = el.scrollTop <= 6;
-        const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 6;
-        next = !atTop && !atBottom ? 'both' : !atTop ? 'top' : !atBottom ? 'bottom' : 'none';
-      }
-      if (el.dataset.edge !== next) el.dataset.edge = next;
-    };
-    const onScroll = () => {
-      if (!raf) raf = window.requestAnimationFrame(sync);
-    };
-    sync();
-    el.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      if (raf) window.cancelAnimationFrame(raf);
-      el.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-    };
-  }, [sortableItems.length, isPhone]);
+  // Keep scrolling butter-smooth on tablet/PWA: avoid per-scroll DOM attribute / mask-image mutations.
 
   if (isPhone) {
     const isWappActive = !isPinned(active);
@@ -915,7 +888,7 @@ export function ModuleNav({
     <nav ref={navRef} className={`module-nav ${dragging ? 'sorting' : ''} ${compact ? 'compact' : ''}`} aria-label={t('app.sections')}>
       <span className="module-nav-label">{t('app.family')}</span>
       <div className="module-nav-pinned">{pinnedItems.map(renderButton)}</div>
-      <div ref={scrollRef} className="module-nav-scroll" data-edge="none">
+      <div ref={scrollRef} className="module-nav-scroll">
         {sortableItems.map(renderButton)}
         {addButton}
       </div>

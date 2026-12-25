@@ -54,9 +54,9 @@ const localOnly = new Set<WappModuleId>(['apps', 'frame', 'cycle']);
 
 export function integrations(entry: StoreEntry): ('widget' | 'calendar' | 'sync' | 'voice')[] {
   if (entry.pack) return entry.pack.manifest.widget ? ['widget'] : [];
-  const labels: ('widget' | 'calendar' | 'sync' | 'voice')[] = ['widget'];
+  const labels: ('widget' | 'calendar' | 'sync' | 'voice')[] = entry.module === 'dashboard' ? [] : ['widget'];
   if (calendarModules.has(entry.module)) labels.push('calendar');
-  if (!localOnly.has(entry.module)) labels.push('sync');
+  if (!localOnly.has(entry.module) && entry.module !== 'dashboard') labels.push('sync');
   labels.push('voice');
   return labels;
 }

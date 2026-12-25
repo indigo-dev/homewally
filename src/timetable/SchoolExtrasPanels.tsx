@@ -17,6 +17,7 @@ import {
   type SupplyPresetId,
 } from '../lib/schoolExtras';
 import { playSound } from '../lib/sounds';
+import { useCheckOff } from '../lib/useCheckOff';
 import { addToShoppingSink, isItemOnShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
 import { useStore } from '../store';
 import type { Member } from '../types';
@@ -91,6 +92,7 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
   const [shopAddedIds, setShopAddedIds] = useState<string[]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [removing, setRemoving] = useState<{ id: string; name: string }>();
+  const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
 
   const visibleSubjects = useMemo(() => {
     const kid = kids.find((k) => k.id === memberId) ?? kids[0];
@@ -199,25 +201,23 @@ export function SchoolSuppliesPanel({ kids, selectedKidId }: { kids: Member[]; s
                   const sub = s.subjectId ? subjects.get(s.subjectId) : undefined;
                   const onList =
                     Boolean(syncSuppliesToShopping) || shopAddedIds.includes(s.id) || isItemOnShoppingSink(schoolShoppingItemId(s.id));
+                  const completing = isCompleting(s.id);
                   return (
                     <div
                       key={s.id}
-                      className="sx-supply-card"
+                      className={`sx-supply-card ${completing ? 'hw-completing' : ''}`}
                       style={{ '--sub-c': sub?.color ?? kid?.color ?? 'var(--accent)' } as CSSProperties}
                     >
                       <span className="sx-supply-bar" aria-hidden />
                       <button
                         type="button"
                         className="sx-supply-orb"
+                        disabled={completing}
                         aria-label={t('schoolExtras.markHave')}
                         title={t('schoolExtras.markHave')}
-                        onClick={() => {
-                          toggleSupply(s.id);
-                          playSound('todoDone');
-                          haptic('tap');
-                        }}
+                        onClick={() => triggerCheckOff(s.id, () => toggleSupply(s.id))}
                       >
-                        {supplyIcon(s.name)}
+                        {completing ? '✓' : supplyIcon(s.name)}
                       </button>
                       <div className="sx-row-main">
                         <strong>

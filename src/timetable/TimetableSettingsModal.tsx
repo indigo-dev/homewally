@@ -610,48 +610,50 @@ function WebUntisChildEditor({
   return (
     <Group title={t('timetable.webuntisChildTitle', { name: kid.name })}>
       <div className="set-card">
-        <label className="field">
-          <span>{t('timetable.webuntisServer')}</span>
-          <input
-            type="text"
-            value={server}
-            placeholder={t('timetable.webuntisServerPlaceholder')}
-            autoComplete="off"
-            onChange={(e) => setServer(e.target.value)}
-            onBlur={() => onSave(buildCfg())}
-          />
-        </label>
-        <label className="field">
-          <span>{t('timetable.webuntisSchool')}</span>
-          <input
-            type="text"
-            value={schoolName}
-            placeholder={t('timetable.webuntisSchoolPlaceholder')}
-            autoComplete="off"
-            onChange={(e) => setSchoolName(e.target.value)}
-            onBlur={() => onSave(buildCfg())}
-          />
-        </label>
-        <label className="field">
-          <span>{t('timetable.webuntisUsername')}</span>
-          <input
-            type="text"
-            value={username}
-            autoComplete="off"
-            onChange={(e) => setUsername(e.target.value)}
-            onBlur={() => onSave(buildCfg())}
-          />
-        </label>
-        <label className="field">
-          <span>{t('timetable.webuntisPassword')}</span>
-          <input
-            type="password"
-            value={password}
-            autoComplete="off"
-            onChange={(e) => setPassword(e.target.value)}
-            onBlur={() => onSave(buildCfg())}
-          />
-        </label>
+        <div className="set-card-fields">
+          <label className="field">
+            <span>{t('timetable.webuntisServer')}</span>
+            <input
+              type="text"
+              value={server}
+              placeholder={t('timetable.webuntisServerPlaceholder')}
+              autoComplete="off"
+              onChange={(e) => setServer(e.target.value)}
+              onBlur={() => onSave(buildCfg())}
+            />
+          </label>
+          <label className="field">
+            <span>{t('timetable.webuntisSchool')}</span>
+            <input
+              type="text"
+              value={schoolName}
+              placeholder={t('timetable.webuntisSchoolPlaceholder')}
+              autoComplete="off"
+              onChange={(e) => setSchoolName(e.target.value)}
+              onBlur={() => onSave(buildCfg())}
+            />
+          </label>
+          <label className="field">
+            <span>{t('timetable.webuntisUsername')}</span>
+            <input
+              type="text"
+              value={username}
+              autoComplete="off"
+              onChange={(e) => setUsername(e.target.value)}
+              onBlur={() => onSave(buildCfg())}
+            />
+          </label>
+          <label className="field">
+            <span>{t('timetable.webuntisPassword')}</span>
+            <input
+              type="password"
+              value={password}
+              autoComplete="off"
+              onChange={(e) => setPassword(e.target.value)}
+              onBlur={() => onSave(buildCfg())}
+            />
+          </label>
+        </div>
         <Row label={t('timetable.webuntisUpdateGrid')} hint={t('timetable.webuntisUpdateGridHint')}>
           <Switch
             checked={updateTimetable}

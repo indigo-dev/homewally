@@ -2,10 +2,16 @@ import type { ModuleId } from '../components/ModuleNav';
 import { getLanguage, locale, t } from '../i18n';
 import { pickLocalized } from '../modules/manifest';
 import { BUILTIN_MODULE_DEFS, toMiniAppModuleId } from '../modules/registry';
-import { builtInCategories, catalogModules, type CatalogModule } from './builtInCatalog';
+import { builtInCategories, catalogModules, isCoreCatalogModule, type CatalogModule } from './builtInCatalog';
 import { bundledCatalog, type CatalogWapp, type WappCategory } from './catalog';
 
 export type WappModuleId = CatalogModule | `miniapp:${string}`;
+
+const CORE_ICONS: Partial<Record<CatalogModule, string>> = {
+  dashboard: '🏠',
+  calendar: '📅',
+  myday: '⭕',
+};
 
 export interface StoreEntry {
   id: string;
@@ -18,6 +24,7 @@ export interface StoreEntry {
   category: WappCategory;
   author: string;
   official: boolean;
+  core?: boolean;
   androidOnly?: boolean;
   pack?: CatalogWapp;
 }
@@ -42,11 +49,12 @@ export function readWappEntries(lang = getLanguage()): StoreEntry[] {
       name: t(`nav.${module}`),
       tagline: t(`wappsStore.taglines.${module}`),
       description: t(`settings.miniApps.descriptions.${module}`),
-      icon: BUILTIN_MODULE_DEFS.find(({ id }) => id === module)?.icon ?? '📱',
+      icon: CORE_ICONS[module] ?? BUILTIN_MODULE_DEFS.find(({ id }) => id === module)?.icon ?? '📱',
       preview: `previews/built-in/${module}.jpg`,
       category: builtInCategories[module],
       author: 'HomeWally',
       official: true,
+      core: isCoreCatalogModule(module),
       androidOnly: module === 'apps',
     })),
   ];

@@ -148,8 +148,9 @@ interface Note {
 /** Confident, warm marimba/synth tone recipes with clear presence on wall tablets. */
 const RECIPES: Record<SoundName, Note[]> = {
   todoDone: [
-    { f: 523.25, at: 0, dur: 0.18, gain: 0.8 },
-    { f: 783.99, at: 0.085, dur: 0.3, gain: 0.92 },
+    { f: 523.25, at: 0, dur: 0.19, gain: 0.78 },
+    { f: 783.99, at: 0.075, dur: 0.28, gain: 0.9 },
+    { f: 1046.5, at: 0.135, dur: 0.34, gain: 0.46 },
   ],
   shopPop: [{ f: 659.25, fEnd: 740, at: 0, dur: 0.095, gain: 0.68, type: 'triangle' }],
   eventSaved: [
@@ -255,6 +256,17 @@ let masterOut: AudioNode | null = null;
 let clickNoiseBuf: AudioBuffer | null = null;
 let clickNoiseCtx: AudioContext | null = null;
 let lastDialTickAt = 0;
+let mutedDepth = 0;
+
+/** Runs `fn` while suppressing duplicate synthesized cues (e.g. when UI already played the cue on tap before an animation finishes). */
+export function withSoundMuted<T>(fn: () => T): T {
+  mutedDepth++;
+  try {
+    return fn();
+  } finally {
+    mutedDepth = Math.max(0, mutedDepth - 1);
+  }
+}
 
 function getAudioDestination(ctx: AudioContext): AudioNode {
   if (masterOut && masterOut.context === ctx) return masterOut;
@@ -290,6 +302,7 @@ function getAudioContext(): AudioContext | null {
 
 /** Plays a soft synthesized cue if allowed by the user's sound settings and quiet hours. */
 export function playSound(name: SoundName, opts?: { force?: boolean; now?: Date; pitch?: number }): void {
+  if (mutedDepth > 0) return;
   const s = soundSettings.get();
   if (!opts?.force) {
     if (!s.enabled) return;

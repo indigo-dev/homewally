@@ -21,6 +21,7 @@ import {
   type SchoolExamKind,
 } from '../lib/schoolExtras';
 import { playSound } from '../lib/sounds';
+import { useCheckOff } from '../lib/useCheckOff';
 import { useStore } from '../store';
 import type { Member } from '../types';
 
@@ -92,6 +93,7 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
   const subjects = subjectMap(school, paint);
 
   const [filter, setFilter] = useState<TaskFilter>('all');
+  const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
   const [creatingExam, setCreatingExam] = useState(false);
   const [creatingHw, setCreatingHw] = useState(false);
   const [planModalExam, setPlanModalExam] = useState<SchoolExam | null>(null);
@@ -295,24 +297,31 @@ export function SchoolTasksPanel({ kids, selectedKidId }: { kids: Member[]; sele
                 const days = Math.round((startOfDay(due).getTime() - startOfDay(today).getTime()) / 86_400_000);
                 const kid = hw.memberId ? memberById.get(hw.memberId) : undefined;
                 const sub = hw.subjectId ? subjects.get(hw.subjectId) : undefined;
-                const dueTone = hw.done ? '' : days < 0 ? 'danger' : days <= 1 ? 'soon' : 'accent';
+                const completing = isCompleting(hw.id);
+                const checked = hw.done || completing;
+                const dueTone = checked ? '' : days < 0 ? 'danger' : days <= 1 ? 'soon' : 'accent';
                 return (
                   <div
                     key={hw.id}
-                    className={`sx-hw-row ${hw.done ? 'done' : ''}`}
+                    className={`sx-hw-row ${hw.done ? 'done' : ''} ${completing ? 'hw-completing' : ''}`}
                     style={{ '--sub-c': sub?.color ?? kid?.color ?? 'var(--accent)' } as CSSProperties}
                   >
                     <button
                       type="button"
-                      className={`sx-check-btn ${hw.done ? 'checked' : ''}`}
-                      aria-label={hw.done ? t('common.done') : t('schoolExtras.markDone')}
+                      className={`sx-check-btn ${checked ? 'checked' : ''}`}
+                      disabled={completing}
+                      aria-label={checked ? t('common.done') : t('schoolExtras.markDone')}
                       onClick={() => {
-                        const done = toggleHomework(hw.id);
-                        playSound(done ? 'todoDone' : 'shopPop');
-                        haptic(done ? 'match' : 'tap');
+                        if (!hw.done) {
+                          triggerCheckOff(hw.id, () => toggleHomework(hw.id));
+                        } else {
+                          toggleHomework(hw.id);
+                          playSound('shopPop');
+                          haptic('tap');
+                        }
                       }}
                     >
-                      {hw.done ? '✓' : ''}
+                      {checked ? '✓' : ''}
                     </button>
                     <div className="sx-row-main">
                       <strong>{hw.title}</strong>

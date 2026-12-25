@@ -26,6 +26,7 @@ import { pendingCleaning, requestCleaning } from '../lib/cleaningNav';
 import { haptic } from '../lib/haptics';
 import { useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
+import { useCheckOff } from '../lib/useCheckOff';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { useStore } from '../store';
 import { CleaningIcon } from './CleaningIcon';
@@ -80,6 +81,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
   const [notice, setNotice] = useState<Notice | null>(() =>
     target && !sorted.some((x) => x.task.id === target) ? { message: t('cleaning.changed'), error: true } : null,
   );
+  const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
   useEffect(() => {
     requestCleaning();
     if (target) {
@@ -133,7 +135,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
     const id = person(task)?.id ?? (!cleaningAssignee(task) && people.length === 1 ? ids[0] : undefined);
     const actor = id ?? (!members.length && !allowed?.length ? 'household' : null);
     if (days > 0 || task.stepsDone.length < task.steps.length || !actor) setAction({ kind: 'complete', task, person: actor });
-    else finish(task, actor);
+    else triggerCheckOff(task.id, () => finish(task, actor));
   }
   function change(task: CleaningTask, patch: Parameters<typeof changeCleaningCycle>[1], message: string) {
     close();
@@ -228,8 +230,8 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
                           aria-pressed={checked}
                           onClick={() => {
                             toggleStep(task.id, i);
-                            haptic('tap');
-                            playSound('shopPop');
+                            haptic(checked ? 'tap' : 'match');
+                            playSound(checked ? 'shopPop' : 'todoDone');
                           }}
                         >
                           <span className="cl-step-box" aria-hidden>
@@ -253,7 +255,11 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
               <strong>{done ? t('cleaning.doneToday') : t(`cleaning.taskAssign.${task.taskAssign}`)}</strong>
             )}
             <div className="cl-card-actions">
-              <button className="btn primary cl-done-btn" disabled={done} onClick={() => complete(task, days)}>
+              <button
+                className={`btn primary cl-done-btn ${isCompleting(task.id) ? 'done' : ''}`}
+                disabled={done || isCompleting(task.id)}
+                onClick={() => complete(task, days)}
+              >
                 ✓ {t('cleaning.doneBtn')}
               </button>
               {!!people.length && (

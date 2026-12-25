@@ -34,7 +34,7 @@ Diese Datei ist die kompakte Verfassung für **jede** Änderung in HomeWally. Al
    - **Verbindliche Ausnahme Einkauf:** Arbeitsfläche in `ShoppingModule` inkl. mobilem „Liste / Vorrat“-Umschalter bleibt unverändert; nur globale Navigation & gemeinsamer Kopf angleichen.
 3. **Pflicht-Bausteine („Pit of Success“ – nie neu erfinden):**
    - **Rahmen & Navigation:** `<ModuleHeader>`, `<WappToolbar>`, `<ViewTabs>`, `<ModuleNav>`
-   - **Bestätigungen & Feedback:** `<ConfirmDialog>` (nie `confirm`/`alert`/`prompt`), `<OverlayToast>` (schwebend oben mittig, nie inline im Fluss)
+   - **Bestätigungen & Feedback:** `<ConfirmDialog>` (nie `confirm`/`alert`/`prompt`), `<OverlayToast>` (schwebend oben mittig, nie inline im Fluss), **`useCheckOff()`** (`src/lib/useCheckOff.ts`, `DESIGN_SYSTEM.md DS-18`: jedes Abhaken/Erledigen in Wapps & Widgets mit sofortigem `playSound('todoDone')` + Haptik + ~440 ms Pop-/Fade-Animation, Undo mit `shopPop`, `prefers-reduced-motion` respektiert)
    - **Einstellungen & Personen:** `<Group>`, `<Row>`, `<Switch>`, `<OptionGroup>`, `<FeatureOrderList>`, `<PersonPicker>`, `<Avatar>` / `<AvatarStack>` (nie `<select>` für Personen, keine Avatar-Ringe in Listen/Leisten)
    - **Sprachausgabe (TTS):** Ausschließlich `speak()` / `stopSpeaking()` aus `src/native/speech.ts` (nie `window.speechSynthesis` direkt).
 4. **Vollständigkeit für jede neue Funktion / Wapp ([specs/engineering.md](specs/engineering.md)):**

@@ -1,4 +1,6 @@
 import { shoppingSaved } from '../lib/shopping';
+import { haptic } from '../lib/haptics';
+import { playSound, withSoundMuted } from '../lib/sounds';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
@@ -332,9 +334,11 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
 
   const checkOff = (entry: ListEntry, item: ShopItem) => {
     if (leaving.has(entry.itemId)) return;
+    haptic('match');
+    playSound('todoDone');
     setLeaving((s) => new Set(s).add(entry.itemId));
     window.setTimeout(async () => {
-      const removed = shop.check(entry.itemId, entry) && (await shoppingSaved());
+      const removed = withSoundMuted(() => shop.check(entry.itemId, entry)) && (await shoppingSaved());
       setLeaving((s) => {
         const n = new Set(s);
         n.delete(entry.itemId);

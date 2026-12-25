@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useStore } from '../../store';
 import { useToday } from '../../lib/clock';
 import { dayKey } from '../../lib/dates';
-import { haptic } from '../../lib/haptics';
+import { useCheckOff } from '../../lib/useCheckOff';
 import { softly } from '../../lib/transition';
 import { isSourceEnabledForSelection, myDayScopeKey, shouldGroupMedsForSelection, useMyDay } from '../../lib/myday';
 import { useDayTaskItems, type DaySourceId, type DayTaskItem } from '../../modules/dayProviders';
@@ -47,6 +47,7 @@ export function MyDayWidget({ size }: WidgetProps) {
   const { members, memberById, deviceMemberId, paint } = useStore();
   const { state, settings } = useMyDay();
   const [setUndo, undoNode] = useUndo();
+  const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
 
   const todayYmd = dayKey(today);
   const memberScope = useMemo(
@@ -91,16 +92,17 @@ export function MyDayWidget({ size }: WidgetProps) {
 
   const checkItem = (item: DayTaskItem) => {
     if (preview) return;
-    haptic('tap');
-    softly(
-      () => {
-        const undo = item.complete(deviceMemberId ?? members[0]?.id);
-        if (undo !== false) {
-          setUndo({ label: t('myday.doneToast', { title: item.title }), fn: undo });
-        }
-      },
-      { items: true },
-    );
+    triggerCheckOff(item.id, () => {
+      softly(
+        () => {
+          const undo = item.complete(deviceMemberId ?? members[0]?.id);
+          if (undo !== false) {
+            setUndo({ label: t('myday.doneToast', { title: item.title }), fn: undo });
+          }
+        },
+        { items: true },
+      );
+    });
   };
 
   if (size === 's') {
@@ -148,10 +150,11 @@ export function MyDayWidget({ size }: WidgetProps) {
             <div className="dw-none">{totalCount > 0 ? t('dashboard.allDone') : t('myday.emptyTitle')}</div>
           ) : (
             shown.map((item) => (
-              <div key={item.id} className="dw-myday-item">
+              <div key={item.id} className={`dw-myday-item ${isCompleting(item.id) ? 'leaving' : ''}`}>
                 <button
                   type="button"
                   className="dw-check"
+                  aria-disabled={isCompleting(item.id)}
                   aria-label={t('myday.completeAria', { title: item.title })}
                   onClick={(e) => {
                     stop(e);

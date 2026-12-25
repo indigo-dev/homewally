@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import pkg from '../../package.json';
-import { GlyphIcon } from '../components/Icon';
+import { GlyphIcon, Icon, type IconName } from '../components/Icon';
+import { isMiniAppModuleId } from '../modules/registry';
 import { buildPreviewDashData } from '../dashboard/previewData';
 import { DashCtx, WIDGET_COMPONENTS } from '../dashboard/widgets';
 import { locale, t, useLanguage } from '../i18n';
@@ -26,6 +27,8 @@ interface Props {
 
 export function WappDetail({ entry, available, installed, required, busy, onAction, onPermissions, onUninstall }: Props) {
   const [share, setShare] = useState(false);
+  const [coverMissing, setCoverMissing] = useState(false);
+  const iconName = !isMiniAppModuleId(entry.module) ? (entry.module as IconName) : undefined;
   const labels = integrations(entry);
   const demo = !entry.pack && demoTarget(entry.id);
   const localDemo = platform === 'web' && import.meta.env.MODE !== 'family-pwa';
@@ -41,9 +44,22 @@ export function WappDetail({ entry, available, installed, required, busy, onActi
     <article className="wapps-store-detail">
       <div className="ws-detail-inner">
         <div className="wapps-store-detail-hero">
-          <img className="wapps-store-cover" src={wappStoreUrl(entry.preview).href} alt="" />
+          {coverMissing ? (
+            <div className="wapps-store-cover ws-cover-fallback" aria-hidden>
+              <span className="ui-glyph">{entry.icon}</span>
+              {iconName && <Icon name={iconName} />}
+            </div>
+          ) : (
+            <img className="wapps-store-cover" src={wappStoreUrl(entry.preview).href} alt="" onError={() => setCoverMissing(true)} />
+          )}
           <div className="wapps-store-detail-copy">
             <small>
+              {entry.core && (
+                <span className="ws-core-pill">
+                  <span aria-hidden>★</span> {t('wappsStore.coreWapp')}
+                </span>
+              )}
+              {entry.core && ' · '}
               {t(`wappsStore.categories.${entry.category}`)}
               {installed && <> · {t('wappsStore.installed')}</>}
             </small>
