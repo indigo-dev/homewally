@@ -423,6 +423,7 @@ describe('full backup export & import', () => {
     const m = await loadModules();
 
     const cfg = defaultConfig();
+    cfg.settings.installedStyles = ['wally', 'aurora'];
     cfg.settings.style = 'aurora';
     cfg.members = [
       {
@@ -552,6 +553,7 @@ describe('full backup export & import', () => {
     expect(target.miniAppsMod.readMiniAppState('orphan-app')).toEqual({});
 
     expect(appliedConfig.settings.style).toBe('aurora');
+    expect(appliedConfig.settings.installedStyles).toEqual(['wally', 'aurora']);
     expect(appliedConfig.members[0].timetable?.cells[0][0]).toBe('de');
     expect(appliedConfig.members[0].timetable?.subjectRooms).toEqual({ ma: '204', de: '' });
     expect(appliedConfig.school.custom[0].name).toBe('Robotik');

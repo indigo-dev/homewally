@@ -104,6 +104,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hideStatusBar: false,
   theme: 'auto',
   style: 'wally',
+  installedStyles: ['wally'],
   robotAccent: DEFAULT_ROBOT_ACCENT,
   conceptAccent: DEFAULT_CONCEPT_ACCENT,
   minimumAccent: DEFAULT_MINIMUM_ACCENT,
@@ -114,7 +115,18 @@ export const DEFAULT_SETTINGS: Settings = {
   localCalendarEnabled: true,
 };
 
-const STYLE_IDS: UiStyle[] = ['wally', 'classic', 'clear', 'flow', 'aurora', 'minimal', 'robot', 'minimum'];
+export const DEFAULT_STYLE: UiStyle = 'wally';
+export const STYLE_IDS: readonly UiStyle[] = ['wally', 'classic', 'clear', 'flow', 'aurora', 'minimal', 'robot', 'minimum'];
+
+export function normalizeInstalledStyles(raw: unknown): UiStyle[] {
+  const seen = new Set<UiStyle>([DEFAULT_STYLE]);
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === 'string' && STYLE_IDS.includes(item as UiStyle)) seen.add(item as UiStyle);
+    }
+  }
+  return [...seen];
+}
 
 /** The styles with name and short description in the active language. */
 export const UI_STYLES: { id: UiStyle; label: string; note: string }[] = STYLE_IDS.map((id) => ({
@@ -135,7 +147,7 @@ export function clampDays(n: number): number {
 export function defaultConfig(): AppConfig {
   return {
     schemaVersion: 3,
-    settings: { ...DEFAULT_SETTINGS, holidays: { ...DEFAULT_HOLIDAYS } },
+    settings: { ...DEFAULT_SETTINGS, installedStyles: [...DEFAULT_SETTINGS.installedStyles], holidays: { ...DEFAULT_HOLIDAYS } },
     members: [],
     calendars: [],
     school: { colors: {}, custom: [] },
@@ -234,7 +246,10 @@ export function parseConfig(raw: unknown): AppConfig {
   }
   settings.holidays = { ...DEFAULT_HOLIDAYS, ...obj(s.holidays) } as HolidaySettings;
   settings.multiDays = clampDays(settings.multiDays);
-  if (!STYLE_IDS.includes(settings.style)) settings.style = DEFAULT_SETTINGS.style;
+  settings.installedStyles = normalizeInstalledStyles(s.installedStyles);
+  if (!STYLE_IDS.includes(settings.style) || !settings.installedStyles.includes(settings.style)) {
+    settings.style = DEFAULT_SETTINGS.style;
+  }
   settings.robotAccent = normalizeHexColor(settings.robotAccent) ?? DEFAULT_SETTINGS.robotAccent;
   settings.conceptAccent = normalizeHexColor(settings.conceptAccent) ?? DEFAULT_SETTINGS.conceptAccent;
   settings.minimumAccent = normalizeHexColor(settings.minimumAccent) ?? DEFAULT_SETTINGS.minimumAccent;

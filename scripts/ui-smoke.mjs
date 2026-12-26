@@ -662,7 +662,7 @@ async function main() {
         },
         'config.v1': {
           schemaVersion: 3,
-          settings: { language: 'de', style: cfg.style, theme: cfg.mode },
+          settings: { language: 'de', style: cfg.style, installedStyles: ['wally', cfg.style], theme: cfg.mode },
           members: ['Mia', 'Lina', 'Maximilian-Jonathan'].map((name, i) => ({
             id: 'm' + i,
             name,

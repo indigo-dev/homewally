@@ -8,6 +8,7 @@ export interface StoreControls {
   backRef: RefObject<(() => boolean) | null>;
   onClose: () => void;
   onManage: () => void;
+  onManageDesigns: () => void;
 }
 
 export function WappsStoreModal(

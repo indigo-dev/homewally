@@ -34,13 +34,18 @@ describe('parseConfig', () => {
     expect(cfg.settings.multiDays).toBe(6);
   });
 
-  it('keeps known styles and falls back to the default for unknown ones', () => {
-    const style = (s: string) => parseConfig({ ...base, settings: { style: s } }).settings.style;
-    expect(style('aurora')).toBe('aurora');
-    expect(style('robot')).toBe('robot');
-    expect(style('minimum')).toBe('minimum');
-    expect(style('sonoma')).toBe(DEFAULT_SETTINGS.style);
-    expect(style('nodes')).toBe(DEFAULT_SETTINGS.style);
+  it('defaults installedStyles to wally only, keeps installed styles, and falls back to wally for uninstalled or unknown styles', () => {
+    expect(DEFAULT_SETTINGS.installedStyles).toEqual(['wally']);
+    expect(parseConfig(base).settings.installedStyles).toEqual(['wally']);
+    expect(parseConfig({ ...base, settings: { style: 'aurora' } }).settings.style).toBe('wally');
+    const withInstalled = (s: string) =>
+      parseConfig({ ...base, settings: { style: s, installedStyles: ['wally', 'aurora', 'robot', 'minimum'] } }).settings.style;
+    expect(withInstalled('aurora')).toBe('aurora');
+    expect(withInstalled('robot')).toBe('robot');
+    expect(withInstalled('minimum')).toBe('minimum');
+    expect(withInstalled('clear')).toBe('wally');
+    expect(withInstalled('sonoma')).toBe(DEFAULT_SETTINGS.style);
+    expect(withInstalled('nodes')).toBe(DEFAULT_SETTINGS.style);
   });
 
   it('normalizes robotAccent, conceptAccent and minimumAccent and falls back to defaults when missing or invalid', () => {

@@ -2,9 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { gamesSettingsStore } from '../games/store';
 import { TOGGLEABLE_BUILTIN_IDS, miniAppsStore } from '../modules/miniAppsStore';
 import { bundledCatalog } from '../wapps/catalog';
-import { DEFAULT_ROBOT_ACCENT } from './colors';
 import { SIZES, addDashboardPage, addWidget, pagesOf, removeDashboardPage, widgetDef } from './dashboard';
-import { PERSONAS, applyPersona, getPersona, personaAccent } from './personas';
+import { PERSONAS, applyPersona, getPersona } from './personas';
 
 describe('persona templates', () => {
   it('defines 8 curated personas with valid widget sizes (18 cells, or empty for From Scratch)', () => {
@@ -20,12 +19,11 @@ describe('persona templates', () => {
     }
   });
 
-  it('applies style, mini-app flags, games flag, and dashboard layout without overwriting light/dark theme', () => {
+  it('applies content only (mini-app flags, games flag, dashboard layout) without overwriting the user style or theme', () => {
     const updateSettings = vi.fn();
     applyPersona('study', updateSettings);
 
     expect(updateSettings).toHaveBeenCalledWith({
-      style: 'clear',
       schoolEnabled: false,
     });
     expect(miniAppsStore.get().builtInEnabled.study).toBe(true);
@@ -39,7 +37,7 @@ describe('persona templates', () => {
     const updateSettings = vi.fn();
     applyPersona('allIn', updateSettings);
 
-    expect(updateSettings).toHaveBeenCalledWith({ style: 'wally', schoolEnabled: true });
+    expect(updateSettings).toHaveBeenCalledWith({ schoolEnabled: true });
     expect(gamesSettingsStore.get().enabled).toBe(true);
     for (const id of TOGGLEABLE_BUILTIN_IDS) {
       expect(miniAppsStore.get().builtInEnabled[id], `allIn should enable ${id}`).toBe(true);
@@ -50,7 +48,7 @@ describe('persona templates', () => {
     updateSettings.mockClear();
     applyPersona('scratch', updateSettings);
 
-    expect(updateSettings).toHaveBeenCalledWith({ style: 'minimal', schoolEnabled: false });
+    expect(updateSettings).toHaveBeenCalledWith({ schoolEnabled: false });
     expect(gamesSettingsStore.get().enabled).toBe(false);
     for (const id of TOGGLEABLE_BUILTIN_IDS) {
       expect(miniAppsStore.get().builtInEnabled[id], `scratch should disable ${id}`).toBe(false);
@@ -70,17 +68,7 @@ describe('persona templates', () => {
     removeDashboardPage(id);
   });
 
-  it('matches brand colors, unified family icon, and inherits active robotAccent for the Sport persona', () => {
-    const family = getPersona('family');
-    const focus = getPersona('focus');
-    const sport = getPersona('sport');
-
-    expect(family.icon).toBe('🧸');
-    expect(family.accent).toBe('#8b5cf6');
-    expect(focus.accent).toBe('#9ca3af');
-    expect(sport.style).toBe('robot');
-    expect(personaAccent(sport)).toBe(DEFAULT_ROBOT_ACCENT);
-    expect(personaAccent(sport, { robotAccent: '#22d3ee' })).toBe('#22d3ee');
-    expect(personaAccent(family, { robotAccent: '#22d3ee' })).toBe('#8b5cf6');
+  it('returns the unified family icon for the default persona', () => {
+    expect(getPersona('family').icon).toBe('🧸');
   });
 });

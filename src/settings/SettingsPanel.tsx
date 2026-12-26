@@ -143,7 +143,7 @@ export function SettingsPanel({
   initialTab?: SettingsTab;
   wakeWordTest: WakeWordTestControls;
   onOpenExtSettings?: (extId: string) => void;
-  onOpenWappStore: (target?: { id: string; openPermissions?: boolean }) => void;
+  onOpenWappStore: (target?: { section?: 'wapps' | 'designs'; id?: string; openPermissions?: boolean }) => void;
 }) {
   const initial = resolveInitial(initialTab);
   const [tab, setTab] = useState<PanelTab>(hiddenInDemo(initial.tab) ? 'family' : initial.tab);
@@ -399,7 +399,7 @@ export function SettingsPanel({
                     />
                   )}
                   {effectiveTab === 'templates' && <TemplatesTab />}
-                  {effectiveTab === 'design' && <DesignTab />}
+                  {effectiveTab === 'design' && <DesignTab onOpenDesignStore={() => onOpenWappStore({ section: 'designs' })} />}
                   {effectiveTab === 'sounds' && <SoundsTab />}
                   {effectiveTab === 'voice' && <VoiceTab wakeWordTest={wakeWordTest} guard={guard} onDirty={setDirty} />}
                   {effectiveTab === 'device' && <DeviceTab />}

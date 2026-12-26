@@ -2,6 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { GlyphIcon } from '../components/Icon';
 import { useModalClose } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
+import { ViewTabs } from '../components/ViewTabs';
 import { moduleOrderStore, type ModuleId } from '../components/ModuleNav';
 import { t, useLanguage } from '../i18n';
 import { usePersisted } from '../lib/persisted';
@@ -10,7 +11,11 @@ import type { MiniAppPermission } from '../modules/manifest';
 import { installBundledWapp, updateBundledWappPermissions } from '../modules/miniAppsStore';
 import { isMiniAppModuleId } from '../modules/registry';
 import { capabilities } from '../native/platform';
+import type { UiStyle } from '../types';
 import { wappStoreUrl } from './catalog';
+import { DesignBrowse } from './DesignBrowse';
+import { DesignDetail } from './DesignDetail';
+import { activateDesign, installDesign, isDesignStyleId, readDesignEntries, uninstallDesign, useInstalledDesigns } from './designs';
 import { readWappEntries, type WappModuleId } from './entries';
 import { storeCatalog } from './discovery';
 import { isWappRequired, setBuiltInWappInstalled, useInstalledWapps } from './lifecycle';
@@ -21,15 +26,20 @@ import { WappDetail } from './WappDetail';
 import type { StoreControls } from './WappsStoreModal';
 import './wapps-store.css';
 
+export type StoreSection = 'wapps' | 'designs';
+
 interface AppActions extends StoreControls {
   installed: ReadonlySet<WappModuleId>;
   order: readonly ModuleId[];
   permissions: (id: string) => MiniAppPermission[] | undefined;
   open: (id: ModuleId) => void;
+  installedDesigns: ReadonlySet<UiStyle>;
+  activeStyle: UiStyle;
 }
 
 export interface WappStoreTarget {
-  id: string;
+  section?: StoreSection;
+  id?: string;
   openPermissions?: boolean;
   nonce: number;
 }
@@ -40,6 +50,7 @@ export function AppWappsStore({
   ...controls
 }: StoreControls & { onOpenModule: (id: ModuleId) => void; target?: WappStoreTarget }) {
   const { installed, packages } = useInstalledWapps();
+  const { installed: installedDesigns, activeStyle } = useInstalledDesigns();
   const order = usePersisted(moduleOrderStore);
   const close = useModalClose(controls.onClose);
   return (
@@ -53,20 +64,66 @@ export function AppWappsStore({
         installed,
         permissions: (id) => packages.find(({ manifest, enabled }) => enabled && manifest.id === id)?.grantedPermissions,
         open: onOpenModule,
+        installedDesigns,
+        activeStyle,
       }}
     />
   );
 }
 
-type Feedback = 'installSuccess' | 'installFailed' | 'uninstallSuccess' | 'permissionsSaved' | 'permissionsFailed';
+type Feedback =
+  | 'installSuccess'
+  | 'installFailed'
+  | 'uninstallSuccess'
+  | 'permissionsSaved'
+  | 'permissionsFailed'
+  | 'designInstallSuccess'
+  | 'designActivated'
+  | 'designUninstallSuccess';
+
+function parseExternalPage(page?: string): { section: StoreSection; wappId?: string; designId?: UiStyle } {
+  if (!page) return { section: 'wapps' };
+  if (page === 'designs') return { section: 'designs' };
+  if (page.startsWith('designs/')) {
+    const id = page.slice('designs/'.length);
+    return { section: 'designs', designId: isDesignStyleId(id) ? id : undefined };
+  }
+  return { section: 'wapps', wappId: page };
+}
 
 export function WappsStore({ page, app, target }: { page?: string; app?: AppActions; target?: WappStoreTarget }) {
   const lang = useLanguage();
   const external = !app;
+  const initialRoute = useMemo(() => {
+    if (target) {
+      if (target.section === 'designs') {
+        return {
+          section: 'designs' as StoreSection,
+          wappId: undefined,
+          designId: target.id && isDesignStyleId(target.id) ? target.id : undefined,
+        };
+      }
+      return { section: 'wapps' as StoreSection, wappId: target.id, designId: undefined };
+    }
+    return parseExternalPage(page);
+  }, [page, target]);
+
+  const [section, setSection] = useState<StoreSection>(initialRoute.section);
+  const [selectedId, setSelectedId] = useState<string | undefined>(initialRoute.wappId);
+  const [selectedDesignId, setSelectedDesignId] = useState<UiStyle | undefined>(initialRoute.designId);
+  const missingDesign = external && page?.startsWith('designs/') && !selectedDesignId;
+
   const entries = useMemo(() => storeCatalog(readWappEntries(lang), external, capabilities.appLauncher), [lang, external]);
-  const [selectedId, setSelectedId] = useState(target?.id || page || undefined);
-  const detail = entries.find((e) => e.id === selectedId);
+  const designEntries = useMemo(() => readDesignEntries(lang), [lang]);
+
+  const detail = section === 'wapps' ? entries.find((e) => e.id === selectedId) : undefined;
+  const designDetail = section === 'designs' ? designEntries.find((e) => e.id === selectedDesignId) : undefined;
+  const inDetail = Boolean(selectedId || selectedDesignId || missingDesign);
+
   const installed = !!detail && !!app?.installed.has(detail.module);
+  const designInstalled = !!designDetail && !!app?.installedDesigns.has(designDetail.id);
+  const designActive = !!designDetail && app?.activeStyle === designDetail.id;
+
   const [pending, setPending] = useState<'install' | 'permissions' | null>(
     target?.openPermissions && installed && detail?.pack ? 'permissions' : null,
   );
@@ -91,19 +148,35 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
   // Keep the catalogue mounted behind the detail so the vertical position and every independent shelf survive.
   useLayoutEffect(() => {
     if (external) return;
-    if (selectedId) backButton.current?.focus({ preventScroll: true });
+    if (selectedId || selectedDesignId) backButton.current?.focus({ preventScroll: true });
     else if (origin.current) {
       const fallback = root.current?.querySelector<HTMLElement>('.wapp-status-filter [aria-pressed=true]');
       (origin.current.isConnected ? origin.current : fallback)?.focus({ preventScroll: true });
       origin.current = null;
     }
-  }, [selectedId, external]);
+  }, [selectedId, selectedDesignId, external]);
 
   useLayoutEffect(() => {
-    if (feedback === 'uninstallSuccess') {
+    if (feedback === 'uninstallSuccess' || feedback === 'designUninstallSuccess') {
       root.current?.querySelector<HTMLButtonElement>('.wapps-store-detail .wapp-action--accent')?.focus({ preventScroll: true });
     }
   }, [feedback]);
+
+  const switchSection = (next: StoreSection) => {
+    if (next === section || busy) return;
+    setSection(next);
+    setSelectedId(undefined);
+    setSelectedDesignId(undefined);
+    setFeedback(undefined);
+    if (external) {
+      const nextUrl = next === 'designs' ? wappStoreUrl('designs/').href : wappStoreUrl().href;
+      try {
+        window.history.replaceState(null, '', nextUrl);
+      } catch {
+        // ignore history errors on restricted origins
+      }
+    }
+  };
 
   const back = () => {
     if (busy) return true;
@@ -112,6 +185,9 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
     else if (selectedId) {
       setFeedback(undefined);
       setSelectedId(undefined);
+    } else if (selectedDesignId) {
+      setFeedback(undefined);
+      setSelectedDesignId(undefined);
     } else return false;
     return true;
   };
@@ -122,7 +198,8 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
     setBusy(true);
     setFeedback(undefined);
     try {
-      const animate = success === 'installSuccess' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isInstall = success === 'installSuccess' || success === 'designInstallSuccess';
+      const animate = isInstall && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       await Promise.all([work(), animate && new Promise((resolve) => window.setTimeout(resolve, 850))]);
       setPending(null);
       playSound('eventSaved');
@@ -133,6 +210,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
       setBusy(false);
     }
   }
+
   const action = () => {
     if (!detail || !app || busy) return;
     if (installed) {
@@ -146,44 +224,87 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
     const mod = detail.module;
     if (!isMiniAppModuleId(mod)) void perform(() => setBuiltInWappInstalled(mod, true), 'installSuccess');
   };
-  const publicRoot = wappStoreUrl().href;
+
+  const handleInstallDesign = () => {
+    if (!designDetail || !app || busy || designInstalled) return;
+    void perform(() => installDesign(designDetail.id), 'designInstallSuccess');
+  };
+
+  const handleActivateDesign = () => {
+    if (!designDetail || !app || busy || !designInstalled) return;
+    activateDesign(designDetail.id);
+    playSound('eventSaved');
+    setFeedback('designActivated');
+  };
+
+  const handleUninstallDesign = () => {
+    if (!designDetail || !app || busy || designDetail.core) return;
+    uninstallDesign(designDetail.id);
+    playSound('shopPop');
+    setFeedback('designUninstallSuccess');
+  };
+
+  const publicBackHref = section === 'designs' ? wappStoreUrl('designs/').href : wappStoreUrl().href;
   const backLabel = (
     <>
       <GlyphIcon glyph="‹" name="back" />
       {t('common.back')}
     </>
   );
+
   return (
     <section ref={attach} className="wapps-store" aria-label={t('wappsStore.title')}>
-      <header className="wapp-store-modal-head">
-        {selectedId ? (
-          app ? (
-            <button className="ws-text wapps-store-back" ref={backButton} onClick={back} disabled={busy}>
-              {backLabel}
-            </button>
-          ) : (
-            <a className="ws-text wapps-store-back" href={publicRoot}>
-              {backLabel}
+      <header className={`wapp-store-modal-head ${inDetail ? 'is-detail' : ''}`}>
+        <div className="ws-head-start">
+          {inDetail ? (
+            app ? (
+              <button className="ws-text wapps-store-back" ref={backButton} onClick={back} disabled={busy}>
+                {backLabel}
+              </button>
+            ) : (
+              <a className="ws-text wapps-store-back" href={publicBackHref}>
+                {backLabel}
+              </a>
+            )
+          ) : null}
+          {external && !inDetail && (
+            <a className="wapps-store-home" href={new URL('./', document.baseURI).href}>
+              <img src={new URL('./icon.svg', document.baseURI).href} alt="" width="31" height="31" />
+              <span>{t('wappsStore.title')}</span>
             </a>
-          )
-        ) : null}
-        {external && (
-          <a className="wapps-store-home" href={new URL('./', document.baseURI).href}>
-            <img src={new URL('./icon.svg', document.baseURI).href} alt="" width="31" height="31" />
-            HomeWally
-          </a>
+          )}
+          {(!external || inDetail) && (
+            <h2>
+              {!external && !inDetail && <GlyphIcon glyph="🛍️" name="wappStore" />}
+              {t('wappsStore.title')}
+            </h2>
+          )}
+        </div>
+
+        {!inDetail && (
+          <div className="ws-head-tabs">
+            <ViewTabs<StoreSection>
+              ariaLabel={t('wappsStore.sectionsLabel')}
+              value={section}
+              onChange={switchSection}
+              options={[
+                { id: 'wapps', label: t('wappsStore.sections.wapps') },
+                { id: 'designs', label: t('wappsStore.sections.designs') },
+              ]}
+            />
+          </div>
         )}
-        <h2>
-          {!external && !selectedId && <GlyphIcon glyph="🛍️" name="wappStore" />}
-          {t('wappsStore.title')}
-        </h2>
-        {app && (
-          <button className="ws-circle" disabled={busy} onClick={app.onClose} aria-label={t('common.close')}>
-            <GlyphIcon glyph="×" name="wappClose" />
-          </button>
-        )}
+
+        <div className="ws-head-end">
+          {app && (
+            <button className="ws-circle" disabled={busy} onClick={app.onClose} aria-label={t('common.close')}>
+              <GlyphIcon glyph="×" name="wappClose" />
+            </button>
+          )}
+        </div>
       </header>
-      {(!external || !selectedId) && (
+
+      {section === 'wapps' && (!external || !selectedId) && (
         <StoreBrowse
           entries={entries}
           installed={app?.installed}
@@ -196,7 +317,23 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
           }}
         />
       )}
-      {selectedId &&
+
+      {section === 'designs' && (!external || !inDetail) && (
+        <DesignBrowse
+          entries={designEntries}
+          installed={app?.installedDesigns}
+          activeStyle={app?.activeStyle}
+          onManage={app?.onManageDesigns}
+          concealed={!!selectedDesignId}
+          onPick={(id, button) => {
+            origin.current = button;
+            setSelectedDesignId(id);
+          }}
+        />
+      )}
+
+      {section === 'wapps' &&
+        selectedId &&
         (detail ? (
           <WappDetail
             key={detail.id}
@@ -212,6 +349,26 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
         ) : (
           <p className="wapps-store-empty">{t('wappsStore.missing')}</p>
         ))}
+
+      {section === 'designs' &&
+        (selectedDesignId || missingDesign) &&
+        (designDetail ? (
+          <DesignDetail
+            key={designDetail.id}
+            entry={designDetail}
+            available={!!app}
+            installed={designInstalled && !busy}
+            active={designActive}
+            busy={busy}
+            onInstall={handleInstallDesign}
+            onActivate={handleActivateDesign}
+            onCustomize={app?.onManageDesigns}
+            onUninstall={handleUninstallDesign}
+          />
+        ) : (
+          <p className="wapps-store-empty">{t('wappsStore.missingDesign')}</p>
+        ))}
+
       {pending && detail?.pack && (
         <WappInstallDialog
           error={feedback === 'permissionsFailed' || feedback === 'installFailed' ? t(`wappsStore.${feedback}`) : undefined}

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { GlyphIcon } from '../components/Icon';
 import type { Settings } from '../types';
 import { t } from '../i18n';
 import { useStore } from '../store';
@@ -10,12 +11,15 @@ import {
   MINIMUM_ACCENTS,
   ROBOT_ACCENTS,
 } from '../lib/colors';
-import { UI_STYLES } from '../lib/config';
+import { normalizeInstalledStyles, UI_STYLES } from '../lib/config';
 import { Group } from './controls';
 
-/** Core app design settings: light/dark appearance, overall UI style and style-specific accent colour. */
-export function DesignTab() {
+/** Core app design settings: light/dark appearance, installed UI styles and style-specific accent colour. */
+export function DesignTab({ onOpenDesignStore }: { onOpenDesignStore?: () => void }) {
   const { settings, updateSettings } = useStore();
+  const installedSet = new Set(normalizeInstalledStyles(settings.installedStyles));
+  const installedStyles = UI_STYLES.filter((s) => installedSet.has(s.id));
+  const hasMoreInStore = installedStyles.length < UI_STYLES.length;
   const accentStyle =
     settings.style === 'flow' ? 'flow' : settings.style === 'robot' ? 'robot' : settings.style === 'minimum' ? 'minimum' : null;
   const presets = accentStyle === 'flow' ? CONCEPT_ACCENTS : accentStyle === 'minimum' ? MINIMUM_ACCENTS : ROBOT_ACCENTS;
@@ -66,11 +70,12 @@ export function DesignTab() {
         </div>
       </Group>
 
-      <Group title={t('settings.design.style')}>
+      <Group title={t('settings.design.style')} note={t('settings.design.storeNote')}>
         <div className="pick-grid" role="radiogroup" aria-label={t('settings.design.style')}>
-          {UI_STYLES.map((s) => (
+          {installedStyles.map((s) => (
             <button
               key={s.id}
+              type="button"
               role="radio"
               aria-checked={settings.style === s.id}
               className={`pick-card ${settings.style === s.id ? 'on' : ''}`}
@@ -98,6 +103,15 @@ export function DesignTab() {
               <span className="pick-note">{s.note}</span>
             </button>
           ))}
+          {onOpenDesignStore && (
+            <button type="button" className="pick-card pick-card-store" onClick={onOpenDesignStore}>
+              <span className="pick-store-orb" aria-hidden>
+                <GlyphIcon glyph="+" name="wappStore" />
+              </span>
+              <span className="pick-label">{t(hasMoreInStore ? 'settings.design.moreInStore' : 'settings.design.manageInStore')}</span>
+              <span className="pick-note">{t('wappsStore.title')}</span>
+            </button>
+          )}
         </div>
       </Group>
 

@@ -92,6 +92,8 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   /** visual style, independent of light/dark */
   style: UiStyle;
+  /** installed designs available in Settings → Design (always includes 'wally') */
+  installedStyles: UiStyle[];
   /** configurable accent colour for the Robot style (#rrggbb) */
   robotAccent: string;
   /** configurable accent colour for the Concept style (#rrggbb) */

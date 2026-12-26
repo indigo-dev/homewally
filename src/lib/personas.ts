@@ -6,9 +6,8 @@ import {
   type InstalledMiniApp,
   type ToggleableBuiltInId,
 } from '../modules/miniAppsStore';
-import type { Settings, UiStyle } from '../types';
+import type { Settings } from '../types';
 import { bundledCatalog } from '../wapps/catalog';
-import { DEFAULT_ROBOT_ACCENT } from './colors';
 import { applyDashboardTemplate, type WidgetSize, type WidgetType } from './dashboard';
 
 export type PersonaId = 'family' | 'focus' | 'wellness' | 'study' | 'sport' | 'comfort' | 'scratch' | 'allIn';
@@ -22,8 +21,6 @@ function allBuiltIns(enabled: boolean): Record<ToggleableBuiltInId, boolean> {
 export interface PersonaTemplate {
   id: PersonaId;
   icon: string;
-  accent: string;
-  style: UiStyle;
   schoolEnabled: boolean;
   gamesEnabled: boolean;
   builtInEnabled: Partial<Record<ToggleableBuiltInId, boolean>>;
@@ -39,8 +36,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'family',
     icon: '🧸',
-    accent: '#8b5cf6',
-    style: 'wally',
     schoolEnabled: true,
     gamesEnabled: true,
     builtInEnabled: {
@@ -73,8 +68,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'focus',
     icon: '🎯',
-    accent: '#9ca3af',
-    style: 'minimal',
     schoolEnabled: false,
     gamesEnabled: false,
     builtInEnabled: {
@@ -105,8 +98,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'wellness',
     icon: '🌸',
-    accent: '#6d4cff',
-    style: 'aurora',
     schoolEnabled: false,
     gamesEnabled: false,
     builtInEnabled: {
@@ -137,8 +128,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'study',
     icon: '🎓',
-    accent: '#0a7cff',
-    style: 'clear',
     schoolEnabled: false,
     gamesEnabled: false,
     builtInEnabled: {
@@ -170,8 +159,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'sport',
     icon: '🏋️',
-    accent: DEFAULT_ROBOT_ACCENT,
-    style: 'robot',
     schoolEnabled: false,
     gamesEnabled: false,
     builtInEnabled: {
@@ -203,8 +190,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'comfort',
     icon: '🏡',
-    accent: '#ae3e65',
-    style: 'classic',
     schoolEnabled: false,
     gamesEnabled: true,
     builtInEnabled: {
@@ -235,8 +220,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'scratch',
     icon: '🌱',
-    accent: '#64748b',
-    style: 'minimal',
     schoolEnabled: false,
     gamesEnabled: false,
     builtInEnabled: allBuiltIns(false),
@@ -247,8 +230,6 @@ export const PERSONAS: readonly PersonaTemplate[] = [
   {
     id: 'allIn',
     icon: '🚀',
-    accent: '#f97316',
-    style: 'wally',
     schoolEnabled: true,
     gamesEnabled: true,
     builtInEnabled: allBuiltIns(true),
@@ -274,20 +255,13 @@ export function getPersona(id: PersonaId): PersonaTemplate {
   return PERSONAS.find((p) => p.id === id) ?? PERSONAS[0];
 }
 
-/** Resolves the card accent color for a persona (Robot templates inherit the active Robot accent color). */
-export function personaAccent(persona: PersonaTemplate, settings?: Pick<Settings, 'robotAccent'>): string {
-  if (persona.style === 'robot') return settings?.robotAccent || DEFAULT_ROBOT_ACCENT;
-  return persona.accent;
-}
-
 /**
- * Applies a Persona Template: updates visual style, enables matching built-in (and optional bundled) Wapps,
- * and replaces the dashboard widget grid — keeping light/dark mode and all personal family data intact.
+ * Applies a Persona Template: enables matching built-in (and optional bundled) Wapps
+ * and replaces the dashboard widget grid — keeping the user's chosen design, light/dark mode, and all personal family data intact.
  */
 export function applyPersona(id: PersonaId, updateSettings: (patch: Partial<Settings>) => void): PersonaTemplate {
   const persona = getPersona(id);
   updateSettings({
-    style: persona.style,
     schoolEnabled: persona.schoolEnabled,
   });
   miniAppsStore.set((cur) => {

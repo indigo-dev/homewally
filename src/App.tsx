@@ -566,7 +566,7 @@ export function App() {
     [bootActive, asleep, wakeUp, frame, wappStoreOpen, settingsOpen, dashEditing, goModule],
   );
 
-  const openWappStore = (target?: { id: string; openPermissions?: boolean }) => {
+  const openWappStore = (target?: { section?: 'wapps' | 'designs'; id?: string; openPermissions?: boolean }) => {
     setSettingsOpen(false);
     if (target) {
       wappStoreNonce.current += 1;
@@ -885,6 +885,7 @@ export function App() {
           <WappsStoreModal
             backRef={storeBack}
             onManage={() => openSettings('miniApps')}
+            onManageDesigns={() => openSettings('design')}
             target={wappStoreTarget}
             onOpenModule={(id) => {
               setWappStoreOpen(false);

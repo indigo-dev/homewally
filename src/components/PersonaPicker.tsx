@@ -1,7 +1,5 @@
-import type { CSSProperties } from 'react';
 import { t } from '../i18n';
-import { PERSONAS, personaAccent, type PersonaId, type PersonaTemplate } from '../lib/personas';
-import { useStore } from '../store';
+import { PERSONAS, type PersonaId, type PersonaTemplate } from '../lib/personas';
 import './personaPicker.css';
 
 interface Props {
@@ -11,18 +9,15 @@ interface Props {
 }
 
 export function PersonaPicker({ selectedId, onSelect, compact }: Props) {
-  const { settings } = useStore();
   return (
     <div className={`persona-grid ${compact ? 'compact' : ''}`}>
       {PERSONAS.map((p) => {
         const active = selectedId === p.id;
-        const accent = personaAccent(p, settings);
         return (
           <button
             key={p.id}
             type="button"
             className={`persona-card ${active ? 'on' : ''}`}
-            style={{ '--persona-color': accent } as CSSProperties}
             onClick={() => onSelect(p)}
             aria-pressed={active}
           >
@@ -32,7 +27,6 @@ export function PersonaPicker({ selectedId, onSelect, compact }: Props) {
               </span>
               <div className="persona-head-text">
                 <strong>{t(`personas.${p.id}.title`)}</strong>
-                <span className="persona-style-badge">{t(`styles.${p.style}.label`)}</span>
               </div>
               {active && (
                 <span className="persona-check" aria-hidden>

@@ -33,7 +33,6 @@ export function TemplatesTab() {
           </div>
         </div>
         <div className="tpl-intro-pills">
-          <span className="tpl-intro-pill">🎨 {t('personas.scopeDesign')}</span>
           <span className="tpl-intro-pill">🧩 {t('personas.scopeMiniApps')}</span>
           <span className="tpl-intro-pill">🏠 {t('personas.scopeDashboard')}</span>
           <span className="tpl-intro-pill ok">🔒 {t('personas.scopeSafe')}</span>

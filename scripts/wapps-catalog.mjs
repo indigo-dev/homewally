@@ -10,6 +10,7 @@ const PREVIEW_SIGNATURES = {
 };
 const CATEGORIES = ['focus', 'family', 'home', 'utilities'];
 const PERMISSIONS = ['storage', 'family:read', 'calendar:read', 'network', 'voice'];
+const DESIGN_IDS = ['wally', 'classic', 'clear', 'flow', 'aurora', 'minimal', 'robot', 'minimum'];
 const MAX_BYTES = 2_000_000;
 
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -142,7 +143,7 @@ export function wappsCatalog(root, native = false) {
           res.end(demoPage(html, '/'));
           return;
         }
-        const page = /^\/wapps(?:\/([a-z0-9-]+))?\/?$/.exec(path);
+        const page = /^\/wapps(?:\/(designs(?:\/[a-z0-9-]+)?|[a-z0-9-]+))?\/?$/.exec(path);
         if (!page && !/^\/wapps\/previews\/(?:built-in\/)?[^/]+$/.test(path)) return next();
         try {
           if (page) {
@@ -172,7 +173,13 @@ export function wappsCatalog(root, native = false) {
       const html = readFileSync(join(out, 'index.html'), 'utf8');
       mkdirSync(join(out, 'demo'), { recursive: true });
       writeFileSync(join(out, 'demo', 'index.html'), demoPage(html, '../'));
-      for (const id of ['', ...built.map(({ entry }) => entry.manifest.id), ...coverNames.map((file) => file.slice(0, -4))]) {
+      for (const id of [
+        '',
+        'designs',
+        ...DESIGN_IDS.map((styleId) => `designs/${styleId}`),
+        ...built.map(({ entry }) => entry.manifest.id),
+        ...coverNames.map((file) => file.slice(0, -4)),
+      ]) {
         const file = join(out, 'wapps', id, 'index.html');
         mkdirSync(dirname(file), { recursive: true });
         const base = relative(dirname(file), out).replaceAll('\\', '/');

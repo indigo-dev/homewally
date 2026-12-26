@@ -2682,6 +2682,28 @@
     border-color: var(--accent);
     box-shadow: 0 0 0 1px var(--accent);
   }
+  .pick-card-store {
+    border-style: dashed;
+    background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  }
+  .pick-card-store:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }
+  .pick-store-orb {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 92px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+    color: var(--accent);
+    font-size: 1.5rem;
+  }
+  .pick-store-orb .ui-icon {
+    width: 28px;
+    height: 28px;
+  }
   .pick-label {
     font-weight: 700;
     margin-top: 6px;

@@ -64,6 +64,8 @@ import { catalogModules, demoTarget, isCoreCatalogModule } from './builtInCatalo
 import { bundledCatalog, loadBundledWapp, parseWappsCatalog, publicWappUrl, wappDemoUrl, wappStoreUrl } from './catalog';
 import { filterWappEntries, installedWappsInOrder, readWappEntries } from './entries';
 import { everydayPicks, integrations, shelves, storeCatalog } from './discovery';
+import { activateDesign, filterDesignEntries, installDesign, isDesignCore, readDesignEntries, uninstallDesign } from './designs';
+import { configStore } from '../lib/config';
 import { externalWappIconName } from '../components/Icon';
 
 describe('included Wapps', () => {
@@ -188,5 +190,37 @@ describe('included Wapps', () => {
   it('uses consistent external Wapp icons', () => {
     expect(externalWappIconName('study-timer')).toBe('timer');
     expect(externalWappIconName('custom-app')).toBe('miniApps');
+  });
+
+  it('manages HomeWally Store designs with wally as core default and 2-step install/activate lifecycle', () => {
+    configStore.restore(undefined);
+    const designs = readDesignEntries();
+    expect(designs).toHaveLength(8);
+    expect(isDesignCore('wally')).toBe(true);
+    expect(isDesignCore('clear')).toBe(false);
+    expect(configStore.get().settings.installedStyles).toEqual(['wally']);
+    expect(configStore.get().settings.style).toBe('wally');
+
+    // Installing a design adds it without activating immediately (2-click flow)
+    installDesign('clear');
+    expect(configStore.get().settings.installedStyles).toEqual(['wally', 'clear']);
+    expect(configStore.get().settings.style).toBe('wally');
+
+    // Second click activates it
+    activateDesign('clear');
+    expect(configStore.get().settings.style).toBe('clear');
+
+    // Filtering installed vs notInstalled vs query
+    const installed = new Set(configStore.get().settings.installedStyles);
+    expect(filterDesignEntries(designs, '', installed, 'installed').map((d) => d.id)).toEqual(['wally', 'clear']);
+    expect(filterDesignEntries(designs, '', installed, 'notInstalled').map((d) => d.id)).not.toContain('clear');
+    expect(filterDesignEntries(designs, 'aurora', installed, 'all').map((d) => d.id)).toEqual(['aurora']);
+
+    // Uninstalling active design falls back to wally; core wally cannot be uninstalled
+    uninstallDesign('clear');
+    expect(configStore.get().settings.installedStyles).toEqual(['wally']);
+    expect(configStore.get().settings.style).toBe('wally');
+    uninstallDesign('wally');
+    expect(configStore.get().settings.installedStyles).toEqual(['wally']);
   });
 });
