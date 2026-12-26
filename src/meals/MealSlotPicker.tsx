@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState } from 'react';
 import { Modal } from '../components/Modal';
 import { PersonPicker } from '../components/PersonPicker';
 import { ViewTabs } from '../components/ViewTabs';
@@ -316,7 +316,6 @@ export function MealSlotPicker({
                     key={r.id}
                     className={`meal-pick-card ${recipeId === r.id ? 'on' : ''}`}
                     aria-pressed={recipeId === r.id}
-                    style={{ '--mc': r.color } as CSSProperties}
                     onClick={() => setRecipeId(r.id)}
                   >
                     <span className="meal-pick-orb" aria-hidden>

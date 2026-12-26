@@ -15,7 +15,6 @@ import {
 import type { CoreShoppingCategoryId } from '../modules/shoppingProviders';
 
 const FOOD_EMOJIS = ['🍝', '🍕', '🍛', '🥗', '🍲', '🌮', '🥞', '🐟', '🍗', '🥕', '🍜', '🥪', '🥣', '🥟', '🍳', '🍰'];
-const MEAL_COLORS = ['#ef4444', '#f97316', '#f59e0b', '#16a34a', '#10b981', '#0ea5e9', '#8b5cf6', '#ec4899'];
 const ING_CATS: CoreShoppingCategoryId[] = ['produce', 'dairy', 'pantry', 'meat', 'bakery', 'frozen'];
 
 export function RecipeEditor({
@@ -38,7 +37,6 @@ export function RecipeEditor({
   const [name, setName] = useState(initial.name);
   const [category, setCategory] = useState<MealCategory>(recipeCategoryOf(initial));
   const [emoji, setEmoji] = useState(initial.emoji);
-  const [color, setColor] = useState(initial.color);
   const [prepMin, setPrepMin] = useState(String(initial.prepMin));
   const [cookMin, setCookMin] = useState(String(initial.cookMin ?? 0));
   const [servings, setServings] = useState(String(initial.servings));
@@ -81,7 +79,7 @@ export function RecipeEditor({
       name: name.trim(),
       category,
       emoji,
-      color,
+      color: initial.color,
       prepMin: Math.max(1, Math.min(240, Math.round(Number(prepMin) || 15))),
       cookMin: parsedCook,
       servings: Math.max(1, Math.min(16, Math.round(Number(servings) || 4))),
@@ -111,7 +109,7 @@ export function RecipeEditor({
       <div className="modal event-editor meal-editor">
         <div className="event-editor-head">
           <div className="meal-ed-title">
-            <span className="meal-ed-orb" style={{ background: `color-mix(in srgb, ${color} 20%, var(--surface-2))` }}>
+            <span className="meal-ed-orb" style={{ background: 'color-mix(in srgb, var(--accent) 14%, var(--surface-2))' }}>
               {emoji}
             </span>
             <div>
@@ -137,7 +135,7 @@ export function RecipeEditor({
           </label>
 
           <div className="event-field">
-            <span>{t('meals.iconAndColor')}</span>
+            <span>{t('cleaning.iconLabel')}</span>
             <div className="meal-emoji-row">
               {FOOD_EMOJIS.map((em) => (
                 <button
@@ -149,19 +147,6 @@ export function RecipeEditor({
                 >
                   {em}
                 </button>
-              ))}
-            </div>
-            <div className="meal-swatches">
-              {MEAL_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className={`meal-swatch ${color === c ? 'on' : ''}`}
-                  style={{ background: c }}
-                  aria-pressed={color === c}
-                  aria-label={c}
-                  onClick={() => setColor(c)}
-                />
               ))}
             </div>
           </div>

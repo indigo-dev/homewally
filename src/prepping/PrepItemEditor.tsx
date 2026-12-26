@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
@@ -14,7 +14,6 @@ import {
 import { PrepIcon } from './PrepIcon';
 
 const UNIT_PRESETS = ['L', 'kg', 'Dosen', 'Pack', 'Set', '×'];
-const COLOR_SWATCHES = ['#0ea5e9', '#f59e0b', '#eab308', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#06b6d4', '#6366f1', '#64748b'];
 
 export function PrepItemEditor({
   initial,
@@ -31,7 +30,6 @@ export function PrepItemEditor({
 }) {
   const [name, setName] = useState(initial.name);
   const [category, setCategory] = useState<PrepCategory>(initial.category);
-  const [color, setColor] = useState(initial.color ?? PREP_CATEGORY_COLORS[initial.category]);
   const [quantity, setQuantity] = useState(String(initial.quantity));
   const [target, setTarget] = useState(String(initial.target));
   const [unit, setUnit] = useState(initial.unit || '×');
@@ -43,7 +41,6 @@ export function PrepItemEditor({
   const pickCategory = (cat: PrepCategory) => {
     haptic('tap');
     setCategory(cat);
-    setColor(PREP_CATEGORY_COLORS[cat]);
     if (cat === 'water' && unit === '×') setUnit('L');
   };
 
@@ -55,7 +52,7 @@ export function PrepItemEditor({
       ...initial,
       name: name.trim(),
       category,
-      color,
+      color: PREP_CATEGORY_COLORS[category],
       quantity: Math.max(0, Math.round((Number(quantity) || 0) * 10) / 10),
       target: Math.max(0.5, Math.round((Number(target) || 1) * 10) / 10),
       unit: unit.trim() || '×',
@@ -70,8 +67,8 @@ export function PrepItemEditor({
       <div className="modal event-editor prep-modal-sheet prep-editor">
         <div className="event-editor-head">
           <div className="prep-ed-head">
-            <span className="prep-ed-orb" style={{ '--pc': color } as CSSProperties}>
-              <PrepIcon category={category} color={color} size={30} />
+            <span className="prep-ed-orb">
+              <PrepIcon category={category} size={30} />
             </span>
             <h2>{isNew ? t('prepping.newItemTitle') : t('prepping.editItemTitle')}</h2>
           </div>
@@ -97,7 +94,6 @@ export function PrepItemEditor({
             <div className="prep-cat-grid" role="radiogroup" aria-label={t('prepping.categoryLabel')}>
               {PREP_CATEGORIES.map((cat) => {
                 const on = category === cat;
-                const c = on ? color : PREP_CATEGORY_COLORS[cat];
                 return (
                   <button
                     key={cat}
@@ -105,31 +101,13 @@ export function PrepItemEditor({
                     role="radio"
                     aria-checked={on}
                     className={`prep-cat-opt ${on ? 'on' : ''}`}
-                    style={{ '--pc': c } as CSSProperties}
                     onClick={() => pickCategory(cat)}
                   >
-                    <PrepIcon category={cat} color={c} size={26} />
+                    <PrepIcon category={cat} size={26} />
                     <span>{t(`prepping.categories.${cat}`)}</span>
                   </button>
                 );
               })}
-            </div>
-            <div className="prep-swatches" role="radiogroup" aria-label={t('prepping.colorLabel')}>
-              {COLOR_SWATCHES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  role="radio"
-                  aria-checked={color === c}
-                  aria-label={c}
-                  className={`prep-swatch ${color === c ? 'on' : ''}`}
-                  style={{ background: c }}
-                  onClick={() => {
-                    haptic('tap');
-                    setColor(c);
-                  }}
-                />
-              ))}
             </div>
           </div>
 

@@ -439,17 +439,8 @@
     padding: 15px;
     border-radius: calc(var(--radius) * 1.15);
     background: var(--surface);
-    border: 1px solid color-mix(in srgb, var(--mc, var(--accent)) 26%, var(--line));
+    border: 1px solid var(--line);
     box-shadow: var(--shadow);
-  }
-  .meal-rec-card::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    height: 4px;
-    background: var(--mc, var(--accent));
   }
   .meal-rec-head {
     display: flex;
@@ -458,13 +449,14 @@
   }
   .meal-rec-orb {
     flex: none;
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
     border-radius: 14px;
     display: grid;
     place-items: center;
     font-size: 1.65rem;
-    background: color-mix(in srgb, var(--mc, var(--accent)) 18%, var(--surface-2));
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
   }
   .meal-badge {
     padding: 2px 7px;
@@ -552,7 +544,6 @@
     flex-direction: column;
     overflow: hidden;
     background: var(--sheet, var(--surface));
-    border-top: 5px solid var(--mc, var(--accent));
   }
   .meal-detail-head {
     flex: none;
@@ -570,8 +561,8 @@
     display: grid;
     place-items: center;
     font-size: 2rem;
-    background: color-mix(in srgb, var(--mc, var(--accent)) 18%, var(--surface-2));
-    border: 1px solid color-mix(in srgb, var(--mc, var(--accent)) 35%, var(--line));
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
   }
   .meal-detail-title {
     flex: 1;
@@ -978,7 +969,6 @@
     border-radius: calc(var(--radius) * 0.95);
     background: var(--surface-2);
     border: 1.5px solid var(--line);
-    border-left: 4px solid var(--mc, var(--accent));
     text-align: left;
     color: var(--text);
     cursor: pointer;
@@ -1003,7 +993,7 @@
     display: grid;
     place-items: center;
     font-size: 1.45rem;
-    background: color-mix(in srgb, var(--mc, var(--accent)) 14%, var(--surface));
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
   }
   .meal-pick-info {
     min-width: 0;

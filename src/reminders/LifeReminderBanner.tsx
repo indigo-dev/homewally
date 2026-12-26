@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { SnoozeButton, useReminderSnooze } from '../components/ReminderSnooze';
 import { clearSnoozes, deadlineKey, snoozeStatus } from '../lib/reminderSnooze';
@@ -78,7 +78,6 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
   const days = daysUntilDue(item.dueDate, now);
   const ownerId = item.memberId ?? entity?.memberId;
   const owner = ownerId ? memberById.get(ownerId) : undefined;
-  const color = entity?.color ?? 'var(--accent)';
 
   return (
     <div className="life-reminders" role="region" aria-label={t('titles.reminders')}>
@@ -87,8 +86,11 @@ export function LifeReminderBanner({ onOpenReminders }: { onOpenReminders: () =>
           {t('reminders.expandDue')} ({due.length})
         </button>
       )}
-      <div key={item.id} className="reminder-banner life-nudge-card" style={{ '--ent-c': color } as CSSProperties}>
-        <span className="life-nudge-ico" style={{ background: `color-mix(in srgb, ${color} 16%, var(--surface-2))`, color }}>
+      <div key={item.id} className="reminder-banner life-nudge-card">
+        <span
+          className="life-nudge-ico"
+          style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
+        >
           <ReminderIcon kind={entity?.kind ?? 'custom'} size={22} />
         </span>
         <div className="reminder-meta">

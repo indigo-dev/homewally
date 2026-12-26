@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
@@ -7,7 +7,6 @@ import { t, useLanguage } from '../i18n';
 import { addDays, dayKey, startOfDay } from '../lib/dates';
 import { haptic } from '../lib/haptics';
 import {
-  PET_COLORS,
   PET_INTERVALS,
   PET_SPECIES,
   PET_SPECIES_COLOR,
@@ -65,7 +64,6 @@ export function PetWizard({
   const [species, setSpecies] = useState<PetSpecies>('dog');
   const [name, setName] = useState('');
   const [breed, setBreed] = useState('');
-  const [color, setColor] = useState(PET_SPECIES_COLOR.dog);
   const [birthDate, setBirthDate] = useState('');
   const [chipNumber, setChipNumber] = useState('');
   const [ringNumber, setRingNumber] = useState('');
@@ -92,7 +90,6 @@ export function PetWizard({
       return;
     }
     setSpecies(next);
-    setColor(PET_SPECIES_COLOR[next]);
     setPresets(defaultPresetsFor(next, lang, today));
     setStep(2);
   };
@@ -113,7 +110,7 @@ export function PetWizard({
     const petDraft: Omit<PetProfile, 'id' | 'createdAt'> = {
       name: name.trim(),
       species,
-      color,
+      color: PET_SPECIES_COLOR[species],
       ...(breed.trim() ? { breed: breed.trim() } : {}),
       ...(birthDate ? { birthDate } : {}),
       ...(fields.chip && chipNumber.trim() ? { chipNumber: chipNumber.trim() } : {}),
@@ -161,13 +158,7 @@ export function PetWizard({
           {step === 1 ? (
             <div className="pet-species-grid">
               {PET_SPECIES.map((sp) => (
-                <button
-                  key={sp}
-                  type="button"
-                  className="pet-species-tile"
-                  style={{ '--pet-c': PET_SPECIES_COLOR[sp] } as CSSProperties}
-                  onClick={() => pickSpecies(sp)}
-                >
+                <button key={sp} type="button" className="pet-species-tile" onClick={() => pickSpecies(sp)}>
                   <span className="pet-species-ico">
                     <PetIcon species={sp} size={26} />
                   </span>
@@ -178,7 +169,7 @@ export function PetWizard({
             </div>
           ) : (
             <>
-              <div className="pet-wiz-banner" style={{ '--pet-c': color } as CSSProperties}>
+              <div className="pet-wiz-banner">
                 <span className="pet-species-ico">
                   <PetIcon species={species} size={24} />
                 </span>
@@ -212,22 +203,6 @@ export function PetWizard({
                     placeholder={t(`pets.speciesExamples.${species}`)}
                   />
                 </label>
-              </div>
-
-              <div className="event-field">
-                <span>{t('pets.colorLabel')}</span>
-                <div className="pet-swatches">
-                  {PET_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      className={`pet-swatch ${color === c ? 'on' : ''}`}
-                      style={{ background: c }}
-                      aria-label={c}
-                      onClick={() => setColor(c)}
-                    />
-                  ))}
-                </div>
               </div>
 
               {/* Primary species-specific highlights directly visible */}
@@ -455,7 +430,6 @@ export function PetProfileEditor({
 }) {
   const [name, setName] = useState(pet.name);
   const [species, setSpecies] = useState<PetSpecies>(pet.species);
-  const [color, setColor] = useState(pet.color);
   const [breed, setBreed] = useState(pet.breed ?? '');
   const [birthDate, setBirthDate] = useState(pet.birthDate ?? '');
   const [chipNumber, setChipNumber] = useState(pet.chipNumber ?? '');
@@ -484,7 +458,7 @@ export function PetProfileEditor({
       createdAt: pet.createdAt,
       name: name.trim(),
       species,
-      color,
+      color: pet.color,
       ...(breed.trim() ? { breed: breed.trim() } : {}),
       ...(birthDate ? { birthDate } : {}),
       ...(fields.chip && chipNumber.trim() ? { chipNumber: chipNumber.trim() } : {}),
@@ -514,7 +488,10 @@ export function PetProfileEditor({
           <form className="modal event-editor pet-editor" onSubmit={submit}>
             <div className="event-editor-head">
               <h2 className="pet-editor-title">
-                <span className="pet-editor-ico" style={{ background: `color-mix(in srgb, ${color} 16%, var(--surface-2))`, color }}>
+                <span
+                  className="pet-editor-ico"
+                  style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
+                >
                   <PetIcon species={species} size={22} />
                 </span>
                 {t('pets.editPetTitle')}
@@ -549,22 +526,6 @@ export function PetProfileEditor({
                       <PetIcon species={sp} size={15} />
                       {t(`pets.species.${sp}`)}
                     </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="event-field">
-                <span>{t('pets.colorLabel')}</span>
-                <div className="pet-swatches">
-                  {PET_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      className={`pet-swatch ${color === c ? 'on' : ''}`}
-                      style={{ background: c }}
-                      aria-label={c}
-                      onClick={() => setColor(c)}
-                    />
                   ))}
                 </div>
               </div>
@@ -789,7 +750,7 @@ export function PetCareTaskEditor({
             {pet && (
               <span
                 className="pet-editor-ico"
-                style={{ background: `color-mix(in srgb, ${pet.color} 16%, var(--surface-2))`, color: pet.color }}
+                style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
               >
                 <PetIcon species={pet.species} size={20} />
               </span>

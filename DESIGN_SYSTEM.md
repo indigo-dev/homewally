@@ -190,11 +190,11 @@ Zurück oder Abbrechen führt zur vorherigen Auswahl, Position und zum auslösen
 | Rolle | Bedeutung | Verbindliche Anwendung |
 | --- | --- | --- |
 | 1 · Stil | In welcher Umgebung bin ich? | Der Stil definiert Grundflächen, Schrift, Kontrast, Linien, Rundungen, Licht und Schatten. Große Flächen bleiben ruhig. |
-| 2 · Bedienakzent | Was kann ich tun? | Ein gemeinsamer Akzent des gewählten Stils für Navigation, Fokus, „Alle“ und Hauptaktionen. Ein global konfigurierbarer Stilakzent ist möglich. Keine eigene Bedienfarbe pro Wapp, auch bei Kopfzeilen und Widgets. |
-| 3 · Personen · B | Wem gehört es? | Die gewählte Farbe bleibt erkennbar und wird bei der Darstellung an den Stil angepasst. Primärer Träger ist der Avatar. In der integrierten Personenleiste füllt sie das gesamte ausgewählte Personensegment. |
-| 4 · Kategorien · B | Um welche Art geht es? | Fächer, Abteilungen und Kategorien werden wie Personen harmonisiert. Ein Symbol, schmaler Rand oder eine dezente Tönung reicht meist aus. |
-| 5 · Objekte · A | Wie sieht es wirklich aus? | Die vom Nutzer gewählte Originalfarbe bleibt am Gegenstand erhalten, auch bei zweifarbigen Objekten und in dunklen oder reduzierten Stilen. |
-| 6 · Zustand | Muss ich handeln? | Erledigt mit Haken und gegebenenfalls Grün, Aufmerksamkeit mit Hinweis und gegebenenfalls Bernstein, Gefahr oder Fehler mit eindeutigem Zeichen und Rot. Inaktiv wird zurückgenommen. Die Auswahl folgt dem jeweiligen Bedienelement aus Abschnitt 2. |
+| 2 · Bedienakzent | Was kann ich tun & wie weit ist es? | Ein gemeinsamer Akzent des gewählten Stils (`--accent`) für Navigation, Fokus, „Alle“, Hauptaktionen, **alle Fortschritts- und Füllstandsbalken** (auch bei 100 %, kein Grün-Wechsel) sowie einheitliche Objekt-Kacheln (48 × 48 px, sanfte `--accent`-Tönung um Bildsymbole). Keine eigene Bedien- oder Themenfarbe pro Wapp, auch bei Kopfzeilen und Widgets (z. B. Uhr-Wochentag in `--accent`). |
+| 3 · Personen · B | Wem gehört es? | Die gewählte Farbe bleibt erkennbar und wird bei der Darstellung an den Stil angepasst. Primärer Träger ist der Avatar; in der integrierten Personenleiste füllt sie das ausgewählte Segment. **Pinnwand- und WG-Notizzettel** nutzen ausschließlich die Personenfarbe bzw. Mehrpersonen-Mischung (`noteStyle`), ohne Personenzuordnung `--accent`. |
+| 4 · Ausnahmen · Planungsraster | Wo strukturiert Farbe ein dichtes Raster? | Eigene Themen-/Kategoriefarben sind ausdrücklich auf **Einkauf** (`DS-14`), **Schule/Stundenplan**, **Studium** und **Zyklus** begrenzt. Andere Wapps (Vorsorge, Putzplan, Rezepte, Haustiere, Reminder, WG-Zettel) bieten keine eigenen Item-/Themen-Farbwähler und keine bunten Kartenkanten an. |
+| 5 · Objekte & Bildsymbole · A | Wie sieht es wirklich aus? | Komplexe mehrfarbige Bildsymbole (z. B. Ausgaben, Vorsorge) und reale Gegenstände (Mülltonnen, Tabletten/Kapseln, ÖPNV-Linien, Wetter, Spiele) behalten ihre Originalfarben strikt *im* Objekt – nie als Kartenrand oder Balken. |
+| 6 · Zustand | Muss ich handeln? | Sparsam für echte Signalwerte (`+/-`-Salden, überfällige Fristen, Gefahren/Warnungen mit eindeutigem Zeichen und Rot/Bernstein), nie als reguläre Balkenfarbe. Inaktiv wird zurückgenommen. Die Auswahl folgt dem jeweiligen Bedienelement aus Abschnitt 2. |
 
 ### B · Personen und Kategorien stilgerecht darstellen
 
@@ -204,7 +204,7 @@ Integrierte Wapps nutzen die zentrale Farblogik in [src/lib/colors.ts](src/lib/c
 
 - **Klein und präzise.** Avatar, Fachsymbol oder Markierung dürfen kräftig sein. Dasselbe Merkmal pro Eintrag möglichst nur einmal farbig kennzeichnen.
 - **Je größer die Fläche, desto sanfter die Tönung.** Als Ausgangspunkt für große Flächen etwa 8–15 % Farbe im hellen und 12–20 % im dunklen Modus in die Oberfläche mischen. Das sind Entwurfswerte. Der tatsächlich lesbare Kontrast entscheidet.
-- **Konflikte über Form und Platz lösen.** Im Familienkalender führt die Person, die Kategorie kann ein Symbol sein. Im Stundenplan eines Kindes führt das Fach, das Profil bleibt oben sichtbar. Bei mehreren Kindern geben Avatare die Zuordnung an. Eine Zettelfarbe kann eine Kategorie ausdrücken. Eine freie Papierfarbe folgt der ruhigen Stilpalette.
+- **Konflikte über Form und Platz lösen.** Im Familienkalender führt die Person, die Kategorie kann ein Symbol sein. Im Stundenplan eines Kindes führt das Fach, das Profil bleibt oben sichtbar. Bei mehreren Kindern geben Avatare die Zuordnung an. Pinnwand- und WG-Notizzettel tragen die Personenfarbe bzw. Mehrpersonen-Mischung, ohne Zuordnung `--accent`.
 
 ### A · Objektfarben originalgetreu erhalten
 

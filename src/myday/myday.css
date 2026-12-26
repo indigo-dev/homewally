@@ -137,7 +137,7 @@
   }
 
   .myday-ring.is-complete .myday-ring-fill {
-    stroke: var(--ok);
+    stroke: var(--ring-color, var(--accent));
   }
 
   .myday-ring.is-celebrate::after {

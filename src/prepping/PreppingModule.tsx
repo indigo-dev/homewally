@@ -553,26 +553,30 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                   disabled={!enabledFeatures.includes('inventory')}
                   onClick={() => jumpToInventoryStatus('all')}
                 >
-                  <div className="prep-kpi-head">
-                    <span className="prep-kpi-title">
+                  <div className="prep-kpi-main">
+                    <span className="prep-kpi-orb" aria-hidden>
                       <PrepIcon category="water" size={30} />
-                      <span>{t('prepping.waterReserve')}</span>
                     </span>
-                    {enabledFeatures.includes('inventory') && (
-                      <span className="prep-kpi-chev" aria-hidden>
-                        ›
+                    <div className="prep-kpi-body">
+                      <div className="prep-kpi-head">
+                        <span className="prep-kpi-title">{t('prepping.waterReserve')}</span>
+                        {enabledFeatures.includes('inventory') && (
+                          <span className="prep-kpi-chev" aria-hidden>
+                            ›
+                          </span>
+                        )}
+                      </div>
+                      <strong className="prep-kpi-val">
+                        {readiness.waterLitres} / {readiness.waterTargetLitres} L
+                      </strong>
+                      <span className="prep-kpi-sub">
+                        {t('prepping.waterDaysHint', { days: readiness.waterDays.toLocaleString(locale()) })}
                       </span>
-                    )}
+                      {needsReview && <span className="prep-kpi-warn">{t('prepping.reviewWater')}</span>}
+                    </div>
                   </div>
-                  <strong className="prep-kpi-val">
-                    {readiness.waterLitres} / {readiness.waterTargetLitres} L
-                  </strong>
-                  <span className="prep-kpi-sub">
-                    {t('prepping.waterDaysHint', { days: readiness.waterDays.toLocaleString(locale()) })}
-                  </span>
-                  {needsReview && <span className="prep-kpi-warn">{t('prepping.reviewWater')}</span>}
                   <div className="prep-meter thin" aria-hidden>
-                    <i style={{ width: `${Math.round(waterRatio * 100)}%`, background: waterRatio >= 1 ? 'var(--ok)' : 'var(--accent)' }} />
+                    <i style={{ width: `${Math.round(waterRatio * 100)}%`, background: 'var(--accent)' }} />
                   </div>
                 </button>
 
@@ -582,27 +586,31 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                   disabled={!enabledFeatures.includes('inventory')}
                   onClick={() => jumpToInventoryStatus('all')}
                 >
-                  <div className="prep-kpi-head">
-                    <span className="prep-kpi-title">
+                  <div className="prep-kpi-main">
+                    <span className="prep-kpi-orb" aria-hidden>
                       <PrepIcon category="food" size={30} />
-                      <span>{t('prepping.otherSuppliesKpi')}</span>
                     </span>
-                    {enabledFeatures.includes('inventory') && (
-                      <span className="prep-kpi-chev" aria-hidden>
-                        ›
+                    <div className="prep-kpi-body">
+                      <div className="prep-kpi-head">
+                        <span className="prep-kpi-title">{t('prepping.otherSuppliesKpi')}</span>
+                        {enabledFeatures.includes('inventory') && (
+                          <span className="prep-kpi-chev" aria-hidden>
+                            ›
+                          </span>
+                        )}
+                      </div>
+                      <strong className="prep-kpi-val">
+                        {otherSupplies.full} / {otherSupplies.total}
+                      </strong>
+                      <span className="prep-kpi-sub">
+                        {otherSupplies.total > 0
+                          ? t('prepping.otherSuppliesTargetHint', { full: otherSupplies.full, total: otherSupplies.total })
+                          : t('prepping.otherSuppliesEmpty')}
                       </span>
-                    )}
+                    </div>
                   </div>
-                  <strong className="prep-kpi-val">
-                    {otherSupplies.full} / {otherSupplies.total}
-                  </strong>
-                  <span className="prep-kpi-sub">
-                    {otherSupplies.total > 0
-                      ? t('prepping.otherSuppliesTargetHint', { full: otherSupplies.full, total: otherSupplies.total })
-                      : t('prepping.otherSuppliesEmpty')}
-                  </span>
                   <div className="prep-meter thin" aria-hidden>
-                    <i style={{ width: `${Math.round(otherRatio * 100)}%`, background: otherRatio >= 1 ? 'var(--ok)' : 'var(--accent)' }} />
+                    <i style={{ width: `${Math.round(otherRatio * 100)}%`, background: 'var(--accent)' }} />
                   </div>
                 </button>
 
@@ -616,30 +624,29 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                     setSelectedTab('checklist');
                   }}
                 >
-                  <div className="prep-kpi-head">
-                    <span className="prep-kpi-title">
+                  <div className="prep-kpi-main">
+                    <span className="prep-kpi-orb" aria-hidden>
                       <PrepIcon category="documents" size={30} />
-                      <span>{t('prepping.checklistKpi')}</span>
                     </span>
-                    {enabledFeatures.includes('checklist') && (
-                      <span className="prep-kpi-chev" aria-hidden>
-                        ›
+                    <div className="prep-kpi-body">
+                      <div className="prep-kpi-head">
+                        <span className="prep-kpi-title">{t('prepping.checklistKpi')}</span>
+                        {enabledFeatures.includes('checklist') && (
+                          <span className="prep-kpi-chev" aria-hidden>
+                            ›
+                          </span>
+                        )}
+                      </div>
+                      <strong className="prep-kpi-val">
+                        {readiness.checklistDone} / {readiness.checklistTotal}
+                      </strong>
+                      <span className="prep-kpi-sub">
+                        {t('prepping.checklistDoneHint', { done: readiness.checklistDone, total: readiness.checklistTotal })}
                       </span>
-                    )}
+                    </div>
                   </div>
-                  <strong className="prep-kpi-val">
-                    {readiness.checklistDone} / {readiness.checklistTotal}
-                  </strong>
-                  <span className="prep-kpi-sub">
-                    {t('prepping.checklistDoneHint', { done: readiness.checklistDone, total: readiness.checklistTotal })}
-                  </span>
                   <div className="prep-meter thin" aria-hidden>
-                    <i
-                      style={{
-                        width: `${Math.round(checklistRatio * 100)}%`,
-                        background: checklistRatio >= 1 ? 'var(--ok)' : 'var(--accent)',
-                      }}
-                    />
+                    <i style={{ width: `${Math.round(checklistRatio * 100)}%`, background: 'var(--accent)' }} />
                   </div>
                 </button>
               </section>
@@ -882,17 +889,12 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                         </h3>
                         <div className="prep-inv-grid">
                           {section.items.map((item) => {
-                            const color = item.color ?? PREP_CATEGORY_COLORS[item.category];
                             const ratio = Math.min(1, item.quantity / Math.max(0.1, item.target));
                             const expStatus = expiryStatusOf(item, today, settings.expiryWarnDays);
                             const expDays = item.expiresAt ? daysUntilExpiry(item.expiresAt, today) : null;
                             const step = item.unit === 'L' && item.target >= 20 ? 6 : 1;
                             return (
-                              <article
-                                key={item.id}
-                                className={`prep-item-card exp-${expStatus}`}
-                                style={{ '--pc': color } as CSSProperties}
-                              >
+                              <article key={item.id} className={`prep-item-card exp-${expStatus}`}>
                                 <div
                                   className="prep-item-main"
                                   role="button"
@@ -906,7 +908,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                                   }}
                                 >
                                   <span className="prep-item-orb" aria-hidden>
-                                    <PrepIcon category={item.category} color={color} size={32} />
+                                    <PrepIcon category={item.category} size={30} />
                                   </span>
                                   <div className="prep-item-info">
                                     <strong>{item.name}</strong>
@@ -929,7 +931,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                                       <strong>{item.quantity}</strong> / {item.target} {item.unit}
                                     </span>
                                     <div className="prep-meter thin" aria-hidden>
-                                      <i style={{ width: `${Math.round(ratio * 100)}%`, background: ratio >= 1 ? 'var(--ok)' : color }} />
+                                      <i style={{ width: `${Math.round(ratio * 100)}%`, background: 'var(--accent)' }} />
                                     </div>
                                   </div>
                                   <div className="prep-stepper">

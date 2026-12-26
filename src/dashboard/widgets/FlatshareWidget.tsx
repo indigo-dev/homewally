@@ -1,17 +1,10 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo } from 'react';
 import { Avatar } from '../../components/Avatar';
 import { t } from '../../i18n';
-import {
-  boardNotes,
-  flatshareResidents,
-  presenceSummary,
-  flatshareStore,
-  NOTE_COLOR_HEX,
-  PRESENCE_EMOJI,
-  type FlatshareState,
-} from '../../lib/flatshare';
+import { boardNotes, flatshareResidents, presenceSummary, flatshareStore, PRESENCE_EMOJI, type FlatshareState } from '../../lib/flatshare';
 import { usePersisted } from '../../lib/persisted';
 import { useMiniApps } from '../../modules/miniAppsStore';
+import { noteStyle } from '../../pinboard/layout';
 import { useStore } from '../../store';
 import type { Member } from '../../types';
 import { Empty, Head, useDash, type WidgetProps } from './shared';
@@ -54,6 +47,11 @@ function FlatshareView({
   onOpen: () => void;
 }) {
   const sortedNotes = useMemo(() => boardNotes(state.notes), [state.notes]);
+  const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+  const noteColorsOf = (authorId?: string) => {
+    const author = authorId ? memberById.get(authorId) : undefined;
+    return noteStyle(author ? [author] : []);
+  };
   const lowSupplies = useMemo(() => state.supplies.filter((s) => s.status === 'low'), [state.supplies]);
   const { atHome, reported } = presenceSummary(members, state.presence);
   const home = atHome.length;
@@ -129,7 +127,7 @@ function FlatshareView({
         <div className="w-wg-board-m">
           {people(4)}
           {topNote ? (
-            <p className="w-wg-note-line w-wg-pinned" style={{ '--note-c': NOTE_COLOR_HEX[topNote.color] } as CSSProperties}>
+            <p className="w-wg-note-line w-wg-pinned" style={noteColorsOf(topNote.authorId)}>
               <span>{topNote.text}</span>
             </p>
           ) : lowSupplies.length > 0 ? (
@@ -152,7 +150,7 @@ function FlatshareView({
         <ul className="w-wg-list">
           {!sortedNotes.length && !lowSupplies.length && <li className="muted small">{t('flatshare.noNotes')}</li>}
           {sortedNotes.slice(0, size === 't' ? 2 : 3).map((n) => (
-            <li key={n.id} className="w-wg-row w-wg-pinned" style={{ '--note-c': NOTE_COLOR_HEX[n.color] } as CSSProperties}>
+            <li key={n.id} className="w-wg-row w-wg-pinned" style={noteColorsOf(n.authorId)}>
               <span className="w-wg-row-name">{n.text}</span>
             </li>
           ))}

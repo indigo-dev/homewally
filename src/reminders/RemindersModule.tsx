@@ -144,7 +144,7 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
         >
           <span
             className="rm-card-ico"
-            style={{ background: `color-mix(in srgb, ${entity.color} 15%, var(--surface-2))`, color: entity.color }}
+            style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
           >
             <ReminderIcon kind={entity.kind} size={24} />
           </span>
@@ -559,7 +559,7 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
                         <div className="rm-ent-card-head">
                           <span
                             className="rm-ent-badge"
-                            style={{ color: entity.color, background: `color-mix(in srgb, ${entity.color} 15%, var(--surface-2))` }}
+                            style={{ color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))' }}
                           >
                             <ReminderIcon kind={entity.kind} size={24} />
                           </span>

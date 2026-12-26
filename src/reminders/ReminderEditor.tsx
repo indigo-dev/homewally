@@ -18,8 +18,6 @@ import { playSound } from '../lib/sounds';
 import type { Member } from '../types';
 import { ReminderIcon } from './ReminderIcon';
 
-const SWATCHES = ['#2563eb', '#0d9488', '#059669', '#d97706', '#e11d48', '#7c3aed', '#0284c7', '#4f46e5', '#ea580c', '#475569'];
-
 export function ReminderItemEditor({
   initial,
   isNew,
@@ -100,7 +98,7 @@ export function ReminderItemEditor({
                 {entity && (
                   <span
                     className="rm-editor-ico"
-                    style={{ background: `color-mix(in srgb, ${entity.color} 16%, var(--surface-2))`, color: entity.color }}
+                    style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
                   >
                     <ReminderIcon kind={entity.kind} size={20} />
                   </span>
@@ -141,7 +139,7 @@ export function ReminderItemEditor({
                           aria-pressed={on}
                           onClick={() => setEntityId(ent.id)}
                         >
-                          <span className="rm-chip-ico" style={{ color: ent.color }}>
+                          <span className="rm-chip-ico" style={{ color: 'var(--accent)' }}>
                             <ReminderIcon kind={ent.kind} size={16} />
                           </span>
                           {ent.name}
@@ -301,14 +299,13 @@ export function ReminderEntityEditor({
   onClose: () => void;
 }) {
   const [name, setName] = useState(entity.name);
-  const [color, setColor] = useState(entity.color);
   const [memberId, setMemberId] = useState(entity.memberId ?? '');
   const [confirmDel, setConfirmDel] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onSave({ ...entity, name: name.trim(), color, memberId: memberId || undefined });
+    onSave({ ...entity, name: name.trim(), memberId: memberId || undefined });
     playSound('eventSaved');
     haptic('tap');
     onClose();
@@ -321,7 +318,10 @@ export function ReminderEntityEditor({
           <form className="modal event-editor rm-editor" onSubmit={submit}>
             <div className="event-editor-head">
               <h2 className="rm-editor-title">
-                <span className="rm-editor-ico" style={{ background: `color-mix(in srgb, ${color} 16%, var(--surface-2))`, color }}>
+                <span
+                  className="rm-editor-ico"
+                  style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
+                >
                   <ReminderIcon kind={entity.kind} size={20} />
                 </span>
                 {t('reminders.editEntityTitle')}
@@ -335,22 +335,6 @@ export function ReminderEntityEditor({
                 <span>{t('reminders.entityNameLabel')}</span>
                 <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
               </label>
-              <div className="field">
-                <span>{t('reminders.colorLabel')}</span>
-                <div className="rm-swatches">
-                  {SWATCHES.map((sw) => (
-                    <button
-                      key={sw}
-                      type="button"
-                      className={`rm-swatch ${color === sw ? 'on' : ''}`}
-                      style={{ background: sw }}
-                      aria-label={sw}
-                      aria-pressed={color === sw}
-                      onClick={() => setColor(sw)}
-                    />
-                  ))}
-                </div>
-              </div>
               {members.length > 0 && (
                 <div className="field">
                   <span>{t('reminders.entityMemberLabel')}</span>

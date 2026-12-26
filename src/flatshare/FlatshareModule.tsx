@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
 import { GlyphIcon, Icon } from '../components/Icon';
@@ -8,9 +8,7 @@ import { PersonPicker } from '../components/PersonPicker';
 import { t, useLanguage } from '../i18n';
 import { fmt } from '../lib/dates';
 import {
-  FLATSHARE_NOTE_COLORS,
   FLATSHARE_PRESENCES,
-  NOTE_COLOR_HEX,
   PRESENCE_EMOJI,
   boardNotes,
   deleteBoardItem,
@@ -25,6 +23,7 @@ import {
   type FlatshareSupply,
   type FlatshareState,
 } from '../lib/flatshare';
+import { noteStyle } from '../pinboard/layout';
 import { onFlatshareViewRequest, type BoardView } from '../lib/flatshareNav';
 import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
@@ -155,11 +154,7 @@ export function FlatshareModule({ onSettings }: { onSettings: () => void }) {
               {notes.map((note) => {
                 const author = note.authorId ? memberById.get(note.authorId) : undefined;
                 return (
-                  <article
-                    key={note.id}
-                    className={`wg-postit ${note.pinned ? 'pinned' : ''}`}
-                    style={{ '--note-c': NOTE_COLOR_HEX[note.color] } as CSSProperties}
-                  >
+                  <article key={note.id} className={`wg-postit ${note.pinned ? 'pinned' : ''}`} style={noteStyle(author ? [author] : [])}>
                     <button
                       type="button"
                       className="wg-postit-body"
@@ -320,7 +315,6 @@ function NoteEditor({
 
   const [authorId, setAuthorId] = useState(() => initialNoteAuthor(initial, deviceMemberId, residents));
   const [text, setText] = useState(initial?.text ?? '');
-  const [color, setColor] = useState(initial?.color ?? 'amber');
   const [pinned, setPinned] = useState(!!initial?.pinned);
   return (
     <div className="modal event-editor wg-editor">
@@ -341,23 +335,6 @@ function NoteEditor({
             autoFocus={!initial}
           />
         </label>
-        <div className="event-field">
-          <span>{t('flatshare.noteColorLabel')}</span>
-          <div className="wg-swatches" role="radiogroup" aria-label={t('flatshare.noteColorLabel')}>
-            {FLATSHARE_NOTE_COLORS.map((c) => (
-              <button
-                type="button"
-                key={c}
-                className="wg-swatch"
-                role="radio"
-                aria-label={t(`flatshare.colors.${c}`)}
-                aria-checked={color === c}
-                style={{ '--note-c': NOTE_COLOR_HEX[c] } as CSSProperties}
-                onClick={() => setColor(c)}
-              />
-            ))}
-          </div>
-        </div>
         {residents.length > 0 && (
           <div className="event-field">
             <span>{t('flatshare.noteAuthorLabel')}</span>
@@ -397,7 +374,14 @@ function NoteEditor({
           className="btn primary"
           disabled={!text.trim()}
           onClick={() => {
-            upsertFlatshareNote({ id: initial?.id, createdAt: initial?.createdAt, text, color, authorId: authorId ?? undefined, pinned });
+            upsertFlatshareNote({
+              id: initial?.id,
+              createdAt: initial?.createdAt,
+              text,
+              color: initial?.color ?? 'amber',
+              authorId: authorId ?? undefined,
+              pinned,
+            });
             playSound('eventSaved');
             haptic('tap');
             close();

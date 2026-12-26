@@ -77,7 +77,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   const lang = useLanguage();
   const today = useToday();
   const day = dayKey(today);
-  const { members, memberById, deviceMemberId, paint } = useStore();
+  const { members, memberById, deviceMemberId } = useStore();
   const allowed = useMiniApps().builtInMembers?.pets;
   const people = members.filter((m) => !allowed?.length || allowed.includes(m.id));
   const ids = people.map((m) => m.id);
@@ -182,9 +182,11 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
     setNotice({ message: t('pets.completedToast', { pet: pet.name, title: task.title }), undo: log.id });
   }
   function portrait(p: PetProfile) {
-    const color = paint(p.color);
     return (
-      <span className="pet-dossier-badge" style={{ background: `color-mix(in srgb, ${color} 14%, var(--surface-2))`, color }}>
+      <span
+        className="pet-dossier-badge"
+        style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
+      >
         <PetIcon species={p.species} size={24} />
       </span>
     );

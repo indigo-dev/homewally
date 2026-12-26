@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ModuleHeader } from '../components/Header';
 import { Modal } from '../components/Modal';
@@ -175,7 +175,6 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
           setDrag(null);
           setOver(null);
         }}
-        style={{ '--task-c': task.color } as CSSProperties}
       >
         <button
           ref={task.id === target ? targetButton : undefined}
@@ -218,7 +217,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
             {!!task.steps.length && (
               <>
                 <div className="cl-meter" aria-hidden>
-                  <i style={{ width: `${(100 * task.stepsDone.length) / task.steps.length}%`, background: 'var(--ok)' }} />
+                  <i style={{ width: `${(100 * task.stepsDone.length) / task.steps.length}%`, background: 'var(--accent)' }} />
                 </div>
                 <ul className="cl-steps">
                   {task.steps.map((s, i) => {
@@ -294,7 +293,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
       <ul className="cl-recent-list">
         {(full ? logs : logs.slice(0, 3)).map((log) => (
           <li key={log.id} className="cl-recent-item">
-            <span style={{ color: log.color }}>
+            <span style={{ color: 'var(--accent)' }}>
               <CleaningIcon icon={log.icon} size={20} />
             </span>
             <div className="cl-recent-text">

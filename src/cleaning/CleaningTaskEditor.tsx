@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { PersonPicker } from '../components/PersonPicker';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
@@ -24,7 +24,6 @@ import { playSound } from '../lib/sounds';
 import type { Member } from '../types';
 import { CleaningIcon } from './CleaningIcon';
 
-const SWATCHES = ['#0ea5e9', '#f97316', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#ec4899', '#22c55e', '#6366f1', '#64748b'];
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const; // Mon..Sun
 
 export function CleaningTaskEditor({
@@ -50,7 +49,6 @@ export function CleaningTaskEditor({
 }) {
   const [title, setTitle] = useState(initial.title);
   const [icon, setIcon] = useState<CleaningIconId>(initial.icon);
-  const [color, setColor] = useState(initial.color);
   const [points, setPoints] = useState(initial.points);
   const [frequency, setFrequency] = useState<CleaningFrequency>(initial.frequency);
   const [weekday, setWeekday] = useState<number | undefined>(initial.weekday);
@@ -94,7 +92,7 @@ export function CleaningTaskEditor({
       ...initial,
       title: title.trim(),
       icon,
-      color,
+      color: CLEANING_ICON_COLORS[icon],
       points,
       frequency,
       weekday: supportsWeekday(frequency) ? weekday : undefined,
@@ -139,7 +137,10 @@ export function CleaningTaskEditor({
         <form className="modal event-editor cl-editor" onSubmit={submit}>
           <div className="event-editor-head">
             <h2 className="cl-editor-title">
-              <span className="cl-editor-ico" style={{ background: `color-mix(in srgb, ${color} 18%, var(--surface-2))`, color }}>
+              <span
+                className="cl-editor-ico"
+                style={{ background: 'color-mix(in srgb, var(--accent) 14%, var(--surface-2))', color: 'var(--accent)' }}
+              >
                 <CleaningIcon icon={icon} size={22} />
               </span>
               {isNew ? t('cleaning.newTaskTitle') : t('cleaning.editTaskTitle')}
@@ -162,26 +163,21 @@ export function CleaningTaskEditor({
             </label>
 
             <details className="cl-design">
-              <summary>
-                {t('cleaning.iconLabel')} · {t('cleaning.colorLabel')}
-              </summary>
+              <summary>{t('cleaning.iconLabel')}</summary>
               <div className="field">
                 <span>{t('cleaning.iconLabel')}</span>
                 <div className="cl-icon-grid">
                   {CLEANING_ICONS.map((ic) => {
                     const on = icon === ic;
-                    const c = CLEANING_ICON_COLORS[ic];
                     return (
                       <button
                         key={ic}
                         type="button"
                         className={`cl-icon-pick ${on ? 'on' : ''}`}
-                        style={{ '--ic-c': c } as CSSProperties}
                         aria-pressed={on}
                         title={t(`cleaning.icons.${ic}`)}
                         onClick={() => {
                           setIcon(ic);
-                          setColor(c);
                           haptic('tap');
                         }}
                       >
@@ -190,23 +186,6 @@ export function CleaningTaskEditor({
                       </button>
                     );
                   })}
-                </div>
-              </div>
-
-              <div className="field">
-                <span>{t('cleaning.colorLabel')}</span>
-                <div className="cl-swatches">
-                  {SWATCHES.map((sw) => (
-                    <button
-                      key={sw}
-                      type="button"
-                      className={`cl-swatch ${color === sw ? 'on' : ''}`}
-                      style={{ background: sw }}
-                      aria-label={sw}
-                      aria-pressed={color === sw}
-                      onClick={() => setColor(sw)}
-                    />
-                  ))}
                 </div>
               </div>
             </details>

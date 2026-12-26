@@ -417,10 +417,7 @@
     display: block;
     height: 100%;
     border-radius: 4px;
-    background: var(--ok);
-  }
-  .med-stock-panel.low .med-stock-bar i {
-    background: #f59e0b;
+    background: var(--accent);
   }
   .med-plan-foot {
     display: flex;
@@ -463,9 +460,6 @@
     height: 100%;
     border-radius: 5px;
     background: var(--accent);
-  }
-  .med-hist-row.ok .med-hist-bar i {
-    background: var(--ok);
   }
   .med-hist-val {
     text-align: right;

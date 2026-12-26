@@ -259,12 +259,12 @@
     min-width: 0;
   }
   .cl-card-ico {
-    color: var(--task-c);
-    background: color-mix(in srgb, var(--task-c) 14%, var(--surface));
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
-    border: 0;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
     flex: none;
     display: grid;
     place-items: center;
@@ -778,9 +778,9 @@
     cursor: pointer;
   }
   .cl-icon-pick.on {
-    color: var(--ic-c, var(--accent));
-    border-color: var(--ic-c, var(--accent));
-    background: color-mix(in srgb, var(--ic-c, var(--accent)) 14%, var(--surface));
+    color: var(--accent);
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   }
   .cl-swatches {
     display: flex;

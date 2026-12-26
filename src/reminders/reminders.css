@@ -541,7 +541,7 @@
     padding: 15px 16px;
     border-radius: calc(var(--radius) * 1.15);
     background: var(--surface);
-    border: 1.5px solid color-mix(in srgb, var(--ent-c, var(--line)) 28%, var(--line));
+    border: 1px solid var(--line);
     box-shadow: var(--shadow);
   }
   .rm-ent-card-head {
@@ -697,7 +697,7 @@
       transform 0.15s ease;
   }
   .rm-kind-tile:hover {
-    border-color: var(--ent-c, var(--accent));
+    border-color: var(--accent);
     transform: translateY(-1px);
   }
   .rm-kind-ico {
@@ -706,8 +706,8 @@
     border-radius: 12px;
     display: grid;
     place-items: center;
-    background: color-mix(in srgb, var(--ent-c, var(--accent)) 15%, var(--surface));
-    color: var(--ent-c, var(--accent));
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    color: var(--accent);
   }
   .rm-kind-tile strong {
     font-size: 0.88rem;

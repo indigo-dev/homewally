@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
@@ -379,7 +379,7 @@ export function MealsModule() {
                     </h3>
                     <div className="meal-recipe-grid">
                       {items.map((r) => (
-                        <article className="meal-rec-card" key={r.id} style={{ '--mc': r.color } as CSSProperties}>
+                        <article className="meal-rec-card" key={r.id}>
                           <div className="meal-rec-head">
                             <button className="meal-dish" onClick={() => setViewingId(r.id)}>
                               <span className="meal-rec-orb" aria-hidden>
@@ -434,7 +434,7 @@ export function MealsModule() {
             ) : (
               <div className="meal-recipe-grid">
                 {filtered.map((r) => (
-                  <article className="meal-rec-card" key={r.id} style={{ '--mc': r.color } as CSSProperties}>
+                  <article className="meal-rec-card" key={r.id}>
                     <div className="meal-rec-head">
                       <button className="meal-dish" onClick={() => setViewingId(r.id)}>
                         <span className="meal-rec-orb" aria-hidden>

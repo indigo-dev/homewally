@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { PersonPicker } from '../components/PersonPicker';
 import { Modal } from '../components/Modal';
 import { t, useLanguage } from '../i18n';
@@ -21,8 +21,6 @@ import { haptic } from '../lib/haptics';
 import { playSound } from '../lib/sounds';
 import type { Member } from '../types';
 import { ReminderIcon } from './ReminderIcon';
-
-const SWATCHES = ['#2563eb', '#0d9488', '#059669', '#d97706', '#e11d48', '#7c3aed', '#0284c7', '#4f46e5', '#ea580c', '#475569'];
 
 interface DraftRow {
   key: string;
@@ -53,7 +51,6 @@ export function ReminderWizard({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [kind, setKind] = useState<ReminderEntityKind>('car');
   const [name, setName] = useState('');
-  const [color, setColor] = useState(REMINDER_KIND_COLORS.car);
   const [memberId, setMemberId] = useState<string>('');
   const [rows, setRows] = useState<DraftRow[]>([]);
 
@@ -89,7 +86,6 @@ export function ReminderWizard({
     }
     setKind(nextKind);
     setName(nextKind === 'custom' ? '' : t(`reminders.kinds.${nextKind}`));
-    setColor(REMINDER_KIND_COLORS[nextKind]);
     setRows(buildRows(nextKind));
     setStep(2);
   };
@@ -126,7 +122,7 @@ export function ReminderWizard({
     e.preventDefault();
     if (!canSubmit) return;
     onCreate(
-      { kind, name: name.trim(), color, memberId: memberId || undefined },
+      { kind, name: name.trim(), color: REMINDER_KIND_COLORS[kind], memberId: memberId || undefined },
       checkedItems.map((r) => ({
         title: r.title.trim(),
         dueDate: r.dueDate,
@@ -170,7 +166,7 @@ export function ReminderWizard({
                           onAttachToExisting(ent);
                         }}
                       >
-                        <span className="rm-chip-ico" style={{ color: ent.color }}>
+                        <span className="rm-chip-ico" style={{ color: 'var(--accent)' }}>
                           <ReminderIcon kind={ent.kind} size={16} />
                         </span>
                         {ent.name}
@@ -184,16 +180,9 @@ export function ReminderWizard({
                 <span>{t('reminders.pickEntityLabel')}</span>
                 <div className="rm-kind-grid">
                   {WIZARD_REMINDER_KINDS.map((k) => {
-                    const c = REMINDER_KIND_COLORS[k];
                     const count = ENTITY_PRESETS[k].length;
                     return (
-                      <button
-                        key={k}
-                        type="button"
-                        className="rm-kind-tile"
-                        style={{ '--ent-c': c } as CSSProperties}
-                        onClick={() => pickKind(k)}
-                      >
+                      <button key={k} type="button" className="rm-kind-tile" onClick={() => pickKind(k)}>
                         <span className="rm-kind-ico">
                           <ReminderIcon kind={k} size={24} />
                         </span>
@@ -212,7 +201,10 @@ export function ReminderWizard({
           {step === 2 && (
             <>
               <div className="rm-wiz-entity-preview">
-                <span className="rm-ent-badge" style={{ background: `color-mix(in srgb, ${color} 16%, var(--surface-2))`, color }}>
+                <span
+                  className="rm-ent-badge"
+                  style={{ background: 'color-mix(in srgb, var(--accent) 12%, var(--surface-2))', color: 'var(--accent)' }}
+                >
                   <ReminderIcon kind={kind} size={26} />
                 </span>
                 <div>
@@ -231,23 +223,6 @@ export function ReminderWizard({
                   placeholder={t('reminders.entityNamePlaceholder')}
                 />
               </label>
-
-              <div className="field">
-                <span>{t('reminders.colorLabel')}</span>
-                <div className="rm-swatches">
-                  {SWATCHES.map((sw) => (
-                    <button
-                      key={sw}
-                      type="button"
-                      className={`rm-swatch ${color === sw ? 'on' : ''}`}
-                      style={{ background: sw }}
-                      aria-label={sw}
-                      aria-pressed={color === sw}
-                      onClick={() => setColor(sw)}
-                    />
-                  ))}
-                </div>
-              </div>
 
               {members.length > 0 && (
                 <div className="field">

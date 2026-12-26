@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { OverlayToast } from '../components/OverlayToast';
 import { collectMealPurchases } from '../lib/meals';
 import { MealShopping } from './MealShopping';
@@ -118,7 +118,7 @@ function RecipeDetailContent({
   };
 
   return (
-    <div className="modal meal-detail" style={{ '--mc': recipe.color } as CSSProperties}>
+    <div className="modal meal-detail">
       <div className="meal-detail-head">
         <span className="meal-detail-orb" aria-hidden>
           {recipe.emoji}
