@@ -22,6 +22,7 @@ android/app/google-services.json
 
 # Generated local family setup and incomplete staging files
 homewally-web-config.json
+firebase-upgrade.bat
 backends/firebase/.family-local/
 backends/firebase/.family-stage-*
 
