@@ -33,7 +33,7 @@ export function DesignDetail({ entry, available, installed, active, busy, onInst
         <div className="wapps-store-detail-hero">
           <div className="ws-design-hero-preview">
             <div className="wapps-store-cover ws-design-cover-frame">
-              <DesignPreview styleId={entry.id} variant="detail" mode={mode} accentOverride={previewAccent} />
+              <DesignPreview styleId={entry.id} mode={mode} accentOverride={previewAccent} />
             </div>
             <div className="ws-design-preview-bar">
               <OptionGroup<'light' | 'dark'>

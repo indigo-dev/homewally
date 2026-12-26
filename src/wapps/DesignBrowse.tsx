@@ -3,7 +3,6 @@ import { GlyphIcon } from '../components/Icon';
 import { t } from '../i18n';
 import type { UiStyle } from '../types';
 import { wappStoreUrl } from './catalog';
-import { DesignPreview } from './DesignPreview';
 import { filterDesignEntries, type DesignEntry } from './designs';
 
 type BrowseTab = 'discover' | 'installed' | 'notInstalled';
@@ -136,8 +135,8 @@ function DesignCard({
 }) {
   const content = (
     <>
-      <span className={`wapps-store-card-media ws-design-card-media ${entry.core ? 'is-core' : ''}`}>
-        <DesignPreview styleId={entry.id} variant="card" />
+      <span className={`wapps-store-card-media ${entry.core ? 'is-core' : ''}`}>
+        <img alt="" loading="lazy" decoding="async" src={wappStoreUrl(`previews/designs/${entry.id}.jpg`).href} />
         {entry.core && (
           <span className="ws-core-badge" title={t('wappsStore.coreDesign')}>
             <span className="ws-core-star" aria-hidden>

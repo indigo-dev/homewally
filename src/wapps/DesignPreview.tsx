@@ -22,13 +22,10 @@ function paletteVars(p: DesignPreviewPalette, accentOverride?: string): CSSPrope
   } as CSSProperties;
 }
 
-function MiniCanvas({ palette, accentOverride, compact }: { palette: DesignPreviewPalette; accentOverride?: string; compact?: boolean }) {
+export function DesignPreview({ styleId, mode, accentOverride }: { styleId: UiStyle; mode: 'light' | 'dark'; accentOverride?: string }) {
+  const palette = DESIGN_PREVIEW_PALETTES[styleId][mode];
   return (
-    <div
-      className={`dp-scene ${compact ? 'is-compact' : 'is-detail'} ${palette.glass ? 'is-glass' : ''}`}
-      style={paletteVars(palette, accentOverride)}
-      aria-hidden
-    >
+    <div className={`dp-scene ${palette.glass ? 'is-glass' : ''}`} style={paletteVars(palette, accentOverride)} aria-hidden>
       <div className="dp-rail">
         <span className="dp-rail-dot is-on" />
         <span className="dp-rail-dot" />
@@ -68,31 +65,4 @@ function MiniCanvas({ palette, accentOverride, compact }: { palette: DesignPrevi
       </div>
     </div>
   );
-}
-
-export function DesignPreview({
-  styleId,
-  variant,
-  mode = 'light',
-  accentOverride,
-}: {
-  styleId: UiStyle;
-  variant: 'card' | 'detail';
-  mode?: 'light' | 'dark';
-  accentOverride?: string;
-}) {
-  const pair = DESIGN_PREVIEW_PALETTES[styleId];
-  if (variant === 'card') {
-    return (
-      <div className="dp-split" aria-hidden>
-        <div className="dp-half dp-half-light">
-          <MiniCanvas palette={pair.light} accentOverride={accentOverride} compact />
-        </div>
-        <div className="dp-half dp-half-dark">
-          <MiniCanvas palette={pair.dark} accentOverride={accentOverride} compact />
-        </div>
-      </div>
-    );
-  }
-  return <MiniCanvas palette={mode === 'dark' ? pair.dark : pair.light} accentOverride={accentOverride} />;
 }

@@ -363,7 +363,7 @@ export const de = {
       flow: 'Architektonisches Planraster mit präzisen Linien und frei wählbarer Akzentfarbe.',
       aurora: 'Sanfte Farbverläufe, tiefes Leuchten und schimmernde Glasflächen im Hell- und Dunkelmodus.',
       minimal: 'Reduzierte, ruhige Gestaltung mit warmen Grautönen und klassischer Retro-Typografie.',
-      robot: 'Glänzendes reines Weiß bzw. Tiefschwarz mit knackigen Kanten und frei wählbarer Akzentfarbe.',
+      robot: 'Reines Weiß oder Tiefschwarz mit klaren Kanten und frei wählbarer Akzentfarbe.',
       minimum: 'Minimalismus im Dot-Matrix-Stil mit technischer Schrift und markantem rotem oder eigenem Akzent.',
     },
     localPlatforms: 'Web-App und Android',
@@ -3046,7 +3046,7 @@ export const de = {
     flow: { label: 'Concept', note: 'Architektonisch, Planraster' },
     aurora: { label: 'Aurora', note: 'Farbverläufe, Leuchten' },
     minimal: { label: 'Retro', note: 'Reduziert, warme Grautöne' },
-    robot: { label: 'Robot', note: 'Reines Weiß, glänzend, Lime-Akzent' },
+    robot: { label: 'Robot', note: 'Mattweiß, Limettengrün' },
     minimum: { label: 'Digital', note: 'Punktmatrix, roter Akzent' },
   },
   symbolGroups: {

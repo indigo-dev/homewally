@@ -3001,7 +3001,7 @@ export const en: Messages = {
     flow: { label: 'Concept', note: 'Architectural, drafting grid' },
     aurora: { label: 'Aurora', note: 'Gradients, glow' },
     minimal: { label: 'Retro', note: 'Reduced, warm greys' },
-    robot: { label: 'Robot', note: 'Sterile gloss white, lime accent' },
+    robot: { label: 'Robot', note: 'Matte white, lime green' },
     minimum: { label: 'Digital', note: 'Dot matrix, red accent' },
   },
   symbolGroups: {

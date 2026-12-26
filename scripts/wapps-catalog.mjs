@@ -104,6 +104,7 @@ export function wappsCatalog(root, native = false) {
   const assets = (wapps) => {
     const files = new Map();
     for (const name of coverNames) files.set(`wapps/previews/built-in/${name}`, readFileSync(join(coversDir, name)));
+    for (const id of DESIGN_IDS) files.set(`wapps/previews/designs/${id}.jpg`, readFileSync(join(coversDir, 'designs', `${id}.jpg`)));
     for (const { entry, preview } of wapps) {
       files.set(`wapps/${entry.preview}`, preview);
     }
@@ -144,7 +145,7 @@ export function wappsCatalog(root, native = false) {
           return;
         }
         const page = /^\/wapps(?:\/(designs(?:\/[a-z0-9-]+)?|[a-z0-9-]+))?\/?$/.exec(path);
-        if (!page && !/^\/wapps\/previews\/(?:built-in\/)?[^/]+$/.test(path)) return next();
+        if (!page && !/^\/wapps\/previews\/(?:(?:built-in|designs)\/)?[^/]+$/.test(path)) return next();
         try {
           if (page) {
             const html = await server.transformIndexHtml(path, readFileSync(join(root, 'index.html'), 'utf8'));

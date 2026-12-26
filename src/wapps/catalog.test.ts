@@ -79,6 +79,15 @@ describe('included Wapps', () => {
     expect(covers).toEqual([...catalogModules].sort());
   });
 
+  it('has a matching cover for every store design', () => {
+    const covers = Object.keys(import.meta.glob('/wapps/_covers/designs/*.jpg'));
+    expect(covers.sort()).toEqual(
+      readDesignEntries()
+        .map(({ id }) => `/wapps/_covers/designs/${id}.jpg`)
+        .sort(),
+    );
+  });
+
   it('rejects invalid metadata, duplicate IDs, unsafe cover paths and oversized packages', () => {
     expect(sample.manifest).toMatchObject({ id: 'sample-wapp' });
     expect(() => parseWappsCatalog([{ ...sample, preview: '../sample-wapp.jpg' }])).toThrow();
