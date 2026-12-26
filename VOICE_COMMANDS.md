@@ -105,6 +105,7 @@ Bei einer Familienverbindung beziehen sich die Befehle auf die aktive Liste. Mit
 | Tageskassette, Plan & Vorrat oder Verlaufsdialog öffnen | `show.medView` | „Zeig die Tageskassette“, „Öffne den Medikamentenplan“, „Zeig den Medikamentenverlauf“ | “Show the daily pillbox”, “Open the medication plan”, “Show medication history” |
 | Putzplan abfragen | `askCleaning` | „Was muss heute geputzt werden?“, „Wer muss putzen?“ | “What needs cleaning today?”, “Who is on cleaning duty?” |
 | Putzaufgabe abhaken *(nur für Teilnehmende, einmal täglich je Aufgabe; Rücknahme bis zur nächsten Änderung)* | `checkCleaning` | „Küche ist geputzt“, „Bad putzen als erledigt markieren“ | “Kitchen is cleaned”, “Mark bathroom cleaning as done” |
+| Einzelne eingeblendete Erinnerung für 15 Minuten verschieben | `snoozeReminder` | „Erinnere mich daran in 15 Minuten noch mal“ | “Remind me again in 15 minutes” |
 | Langfristige Reminder abfragen | `askReminders` | „Wann muss das Auto zum TÜV?“, „Was steht bald an Remindern an?“ | “When is the car inspection due?”, “Which reminders are coming up?” |
 | Reminder abhaken *(eindeutige Zuordnung im Teilnehmerkreis, Frist und ggf. Folgedatum bestätigen, Rücknahme bis zur nächsten Änderung)* | `checkReminders` | „Zahnreinigung ist erledigt“, „Wohnwagen Gasprüfung abhaken“ | “Dental cleaning is done”, “Check off caravan gas inspection” |
 | Haustier-Pflegeaufgaben abfragen | `askPets` | „Was steht bei den Haustieren an?“, „Wann braucht Bello seine Wurmkur?“ | “What pet care tasks are due?”, “When is Bello’s deworming due?” |

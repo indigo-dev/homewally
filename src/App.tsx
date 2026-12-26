@@ -23,6 +23,7 @@ import { requestCalendar } from './lib/calendarNav';
 import { requestMealImportUrl } from './lib/mealsNav';
 import { requestTimetable } from './lib/timetableNav';
 import { EventReminders } from './components/EventReminders';
+import { ReminderSnoozeProvider } from './components/ReminderSnooze';
 import type { GameNavigation } from './games/GamesModule';
 import { LifeReminderBanner } from './reminders/LifeReminderBanner';
 import { useBatteryMonitor } from './lib/battery';
@@ -906,16 +907,18 @@ export function App() {
       )}
       {module !== demoWapp && (
         <div className={`reminder-stack${frame ? ' in-frame' : ''}`} hidden={effectiveAsleep || overlayOpen}>
-          <EventReminders
-            covered={!!frame || effectiveAsleep || overlayOpen}
-            onOpenEvent={(ev) => {
-              setFrame(null);
-              setSettingsOpen(false);
-              requestCalendar({ date: ev.start, event: ev });
-              goModule('calendar');
-            }}
-          />
-          {module !== 'reminders' && <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />}
+          <ReminderSnoozeProvider>
+            <EventReminders
+              covered={!!frame || effectiveAsleep || overlayOpen}
+              onOpenEvent={(ev) => {
+                setFrame(null);
+                setSettingsOpen(false);
+                requestCalendar({ date: ev.start, event: ev });
+                goModule('calendar');
+              }}
+            />
+            {module !== 'reminders' && <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />}
+          </ReminderSnoozeProvider>
           {frame && (
             <button type="button" className="reminder-wake" onClick={() => setFrame(null)}>
               {t('reminders.wake')}

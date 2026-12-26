@@ -100,7 +100,8 @@ export type SoundName =
   | 'gameWin'
   | 'gameRecord'
   | 'gameLose'
-  | 'reminder';
+  | 'reminder'
+  | 'snooze';
 
 type Category = 'actions' | 'games' | 'reminder';
 
@@ -129,6 +130,7 @@ const CATEGORY: Record<SoundName, Category> = {
   gameRecord: 'games',
   gameLose: 'games',
   reminder: 'reminder',
+  snooze: 'reminder',
 };
 
 interface Note {
@@ -249,6 +251,10 @@ const RECIPES: Record<SoundName, Note[]> = {
     { f: 392.0, at: 0, dur: 0.45, gain: 0.82 },
     { f: 523.25, at: 0.18, dur: 0.65, gain: 0.92 },
   ],
+  snooze: [
+    { f: 523.25, at: 0, dur: 0.16, gain: 0.58 },
+    { f: 392, at: 0.11, dur: 0.3, gain: 0.54 },
+  ],
 };
 
 let audioCtx: AudioContext | null = null;
@@ -257,6 +263,7 @@ let clickNoiseBuf: AudioBuffer | null = null;
 let clickNoiseCtx: AudioContext | null = null;
 let lastDialTickAt = 0;
 let mutedDepth = 0;
+let reminderCue = 0;
 
 /** Runs `fn` while suppressing duplicate synthesized cues (e.g. when UI already played the cue on tap before an animation finishes). */
 export function withSoundMuted<T>(fn: () => T): T {
@@ -317,7 +324,10 @@ export function playSound(name: SoundName, opts?: { force?: boolean; now?: Date;
   if (!ctx) return;
 
   const pitch = opts?.pitch && opts.pitch > 0 ? opts.pitch : 1;
+  // Browsers can defer resume() until the first tap. Don't replay an old chime over Snooze.
+  const cue = CATEGORY[name] === 'reminder' ? ++reminderCue : undefined;
   const render = () => {
+    if (cue !== undefined && cue !== reminderCue) return;
     const base = ctx.currentTime + 0.01;
     // clear, present amplitude without clipping on wall tablets
     const master = Math.max(0.04, Math.min(1, s.volume)) * 0.42;

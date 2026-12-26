@@ -1,5 +1,5 @@
 import { publicDemo } from '../lib/publicDemo';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Member } from '../types';
 import { useStore } from '../store';
 import { newMember } from '../lib/config';
@@ -68,6 +68,49 @@ export function FamilyTab({ onGoCalendars }: { onGoCalendars: () => void }) {
   );
 }
 
+function MemberNameInput({ member }: { member: Member }) {
+  const { patchMember } = useStore();
+  const [draft, setDraft] = useState<string | null>(null);
+  // Keep the focused field independent of sync echoes, including during IME composition.
+  // Only edits, not focus alone, may overwrite an incoming name.
+  const pending = useRef<string | null>(null);
+  const save = useCallback(() => {
+    const name = pending.current?.trim();
+    pending.current = null;
+    if (name) patchMember(member.id, { name });
+  }, [member.id, patchMember]);
+
+  useEffect(() => {
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      // The keyed editor can unmount without a blur, e.g. via Android Back.
+      save();
+    };
+  }, [save]);
+
+  return (
+    <input
+      value={draft ?? member.name}
+      autoComplete="off"
+      autoCorrect="off"
+      spellCheck={false}
+      onFocus={(e) => setDraft(e.currentTarget.value)}
+      onChange={(e) => {
+        pending.current = e.currentTarget.value;
+        setDraft(e.currentTarget.value);
+      }}
+      onBlur={() => {
+        save();
+        setDraft(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
+      }}
+    />
+  );
+}
+
 function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; onGoCalendars: () => void; onDeleted: () => void }) {
   const { patchMember, removeMember, moveMember, calendars, config } = useStore();
   const [askRemove, setAskRemove] = useState(false);
@@ -95,7 +138,7 @@ function MemberEditor({ member, onGoCalendars, onDeleted }: { member: Member; on
 
       <label className="field">
         <span>{t('common.name')}</span>
-        <input value={member.name} onChange={(e) => set({ name: e.target.value })} />
+        <MemberNameInput member={member} />
       </label>
 
       <MemberColorPicker value={rawColor} resolvedColor={member.color} onChange={(color) => set({ color })} />

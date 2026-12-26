@@ -65,6 +65,7 @@ export const VOICE_COMMAND_GROUPS: readonly CommandGroupDef[] = [
     items: [
       { id: 'endConversation', labelKey: 'voice.endLabel', exampleKey: 'voice.endExample' },
       { id: 'undo', labelKey: 'dashboard.undo', exampleKey: 'voice.undoExample' },
+      { id: 'snoozeReminder', labelKey: 'reminders.snoozeLabel', exampleKey: 'reminders.snoozeExample' },
     ],
   },
   {

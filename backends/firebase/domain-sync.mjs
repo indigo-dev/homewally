@@ -26,7 +26,7 @@ export const EXTENDED_DOMAINS = Object.freeze([
   'myday',
 ]);
 export const ALL_SYNC_DOMAINS = Object.freeze(['shopping', ...EXTENDED_DOMAINS]);
-export const EXCLUDED_DOMAINS = Object.freeze(['cycle', 'photos', 'calendars', 'voice', 'launcher']);
+export const EXCLUDED_DOMAINS = Object.freeze(['cycle', 'photos', 'calendars', 'voice', 'launcher', 'reminderSnoozes']);
 
 const RECORD_ID_RE = /^[a-zA-Z0-9:_-]{1,96}$/;
 const leaseMs = 30000;

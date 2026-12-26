@@ -62,7 +62,7 @@ export const EXTENDED_SYNC_DOMAINS = [
 export type ExtendedSyncDomain = (typeof EXTENDED_SYNC_DOMAINS)[number];
 
 /** Strictly local-only domains: personal cycle tracking, binary photos, device launcher, external calendar secrets, AI/API keys. */
-export const EXCLUDED_LOCAL_DOMAINS = ['cycle', 'photos', 'calendars', 'voice', 'launcher'] as const;
+export const EXCLUDED_LOCAL_DOMAINS = ['cycle', 'photos', 'calendars', 'voice', 'launcher', 'reminderSnoozes'] as const;
 export type ExcludedLocalDomain = (typeof EXCLUDED_LOCAL_DOMAINS)[number];
 
 export const DOMAIN_PREREQUISITES: Readonly<Record<SyncDomain, readonly SyncDomain[]>> = Object.freeze({

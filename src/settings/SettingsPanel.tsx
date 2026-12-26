@@ -253,8 +253,10 @@ export function SettingsPanel({
     } else if (!showList && compact) heading.current?.focus({ preventScroll: true });
     previousList.current = showList;
   }, [showList, compact, effectiveTab]);
-  const needle = query.trim().toLocaleLowerCase();
-  const matches = (label: string, note: string) => `${label} ${note}`.toLocaleLowerCase().includes(needle);
+  // Optional hyphens guide wrapping, but must be invisible to search in either direction.
+  const searchable = (text: string) => text.replaceAll('\u00ad', '').toLocaleLowerCase();
+  const needle = searchable(query.trim());
+  const matches = (label: string, note: string) => searchable(`${label} ${note}`).includes(needle);
   const matchesCore = (id: CorePanelTab) => !hiddenInDemo(id) && matches(t(`settings.tabs.${id}`), t(`settings.notes.${id}`));
   const filteredPlugins = wappPlugins.filter((p) => matches(p.label, p.note));
   const showAndroid = androidPlugin && matches(androidPlugin.label, androidPlugin.note);

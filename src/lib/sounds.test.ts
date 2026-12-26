@@ -3,6 +3,7 @@ import type { CalEvent } from '../types';
 import { DEFAULT_SOUND_SETTINGS, isQuietTime, parseSoundSettings } from './sounds';
 import { haptic } from './haptics';
 import { dueReminders } from '../components/EventReminders';
+import { clearSnoozes, eventKey, snoozeReminder, snoozes, snoozeStatus } from './reminderSnooze';
 
 describe('soundSettings & quiet hours', () => {
   it('normalises invalid stored values to safe defaults', () => {
@@ -52,6 +53,49 @@ describe('dueReminders', () => {
 
     const due = dueReminders(events, now, 15, new Set(['seen']));
     expect(due.map((e) => e.key)).toEqual(['now', 'soon']);
+  });
+
+  it('repeats only the selected occurrence exactly 15 minutes after the tap, even past midnight and after reload', () => {
+    vi.useFakeTimers();
+    try {
+      const tap = new Date(2026, 10, 28, 23, 58, 37);
+      vi.setSystemTime(tap);
+      snoozes.restore({});
+      const event = mk('one', tap);
+      const other = mk('two', tap);
+      const seen = new Set([event.key, other.key]);
+      const key = eventKey(event);
+      snoozeReminder(key);
+      snoozes.reload();
+      expect(dueReminders([event, other], tap, 15, new Set(), snoozes.get())).toEqual([other]);
+      const due = new Date(tap.getTime() + 900_000);
+      expect(dueReminders([event], new Date(due.getTime() - 1), 15, seen, snoozes.get())).toEqual([]);
+      expect(dueReminders([event, other], due, 15, seen, snoozes.get())).toEqual([event]);
+      expect(dueReminders([mk('one', new Date(2026, 10, 29, 11))], due, 15, seen, snoozes.get())).toEqual([]);
+      clearSnoozes([key]);
+      expect(dueReminders([event], due, 15, seen, snoozes.get())).toEqual([]);
+    } finally {
+      snoozes.restore({});
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps independent deadlines, supports another snooze, and ignores stale or malformed entries', () => {
+    const now = Date.now();
+    const key = 'deadline:car:2026-11-28';
+    const other = 'deadline:home:2026-11-28';
+    snoozes.restore({ [key]: 'invalid', [other]: now - 86_400_000 });
+    expect(snoozes.get()).toEqual({});
+    snoozeReminder(key, now);
+    snoozeReminder(other, now + 30_000);
+    expect(snoozeStatus(snoozes.get(), key, now + 900_000)).toBe('due');
+    expect(snoozeStatus(snoozes.get(), other, now + 900_000)).toBe('waiting');
+    snoozeReminder(key, now + 900_000);
+    clearSnoozes([other]);
+    expect(snoozeStatus(snoozes.get(), key, now + 900_001)).toBe('waiting');
+    expect(snoozeStatus(snoozes.get(), key, now + 1800_000)).toBe('due');
+    expect(snoozeStatus(snoozes.get(), key, now + 86_400_000)).toBeUndefined();
+    snoozes.restore({});
   });
 });
 

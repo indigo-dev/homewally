@@ -861,13 +861,56 @@ async function main() {
             const r = el.getBoundingClientRect();
             if (r.width === 0 || r.height === 0) continue;
             if (el.offsetWidth < 44 || el.offsetHeight < 44) smallNav.push({ text: (el.textContent || '').trim().slice(0, 24), w: el.offsetWidth, h: el.offsetHeight });
+            const label = el.querySelector('.settings-nav-label');
+            if (!label) continue;
+            const bounds = label.getBoundingClientRect();
+            if (label.scrollWidth > label.clientWidth + 1 || bounds.top < r.top || bounds.bottom > r.bottom) {
+              throw new Error('Clipped settings label: ' + label.textContent);
+            }
           }
+          const search = modal.querySelector('.settings-search');
+          const filter = async (value) => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, value);
+            search.dispatchEvent(new Event('input', { bubbles: true }));
+            await new Promise(requestAnimationFrame);
+          };
+          await filter('Sprachsteuerung');
+          if (!modal.querySelector('[data-tab="voice"]')) throw new Error('Settings search lost compound word');
+          await filter('');
           modal.querySelector('[data-tab="family"]').click();
           for (let i = 0; i < 20 && !modal.querySelector('.member-edit'); i++) {
             await new Promise((r) => setTimeout(r, 100));
           }
           const body = modal.querySelector('.settings-body');
           if (!body?.querySelector('.member-edit')) return { opened: false, reason: 'family-settings-missing' };
+          // A delayed update from another tab must not replace a name mid-edit.
+          const key = 'fc.config.v1';
+          const before = localStorage.getItem(key);
+          const reload = (raw) => {
+            localStorage.setItem(key, raw);
+            window.dispatchEvent(new StorageEvent('storage', { key, newValue: raw }));
+          };
+          body.querySelector('.member-list > button.btn').click();
+          await new Promise(requestAnimationFrame);
+          const snapshot = localStorage.getItem(key);
+          const nameInput = body.querySelector('.member-edit .field input');
+          nameInput.focus();
+          nameInput.select();
+          document.execCommand('insertText', false, 'Ana María');
+          nameInput.setSelectionRange(2, 2);
+          reload(snapshot);
+          await new Promise(requestAnimationFrame);
+          if (document.activeElement !== nameInput || nameInput.selectionStart !== 2 || nameInput.value !== 'Ana María') {
+            throw new Error('Member name or caret changed during external update');
+          }
+          document.execCommand('insertText', false, 'n');
+          nameInput.blur();
+          await new Promise(requestAnimationFrame);
+          if (JSON.parse(localStorage.getItem(key)).members.at(-1)?.name !== 'Anna María') {
+            throw new Error('Edited member name was not saved');
+          }
+          reload(before);
+          await new Promise(requestAnimationFrame);
           overflow = Math.max(overflow, body.scrollWidth - body.clientWidth);
           body.scrollTop = body.scrollHeight;
           if (modal.querySelector('.settings-nav').hidden) {

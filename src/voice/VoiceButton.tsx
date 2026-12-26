@@ -10,6 +10,7 @@ import { useBirthdays } from '../lib/birthdays';
 import { cleaningMembers, cleaningStore, completeCleaningTask, undoCleaningLog } from '../lib/cleaning';
 import { completeReminderItem, remindersStore, scopedReminders, undoReminderLog } from '../lib/reminders';
 import { reviewReminderCommand, type ReminderDraft } from './reminderDraft';
+import { SNOOZE_MINUTES } from '../lib/reminderSnooze';
 import { completePetCareTask, findPetCareTaskByQuery, petsStore, scopedPets, undoPetCareLog } from '../lib/pets';
 import { requestPetTask } from '../lib/petNav';
 import { useWeatherSettings } from '../lib/weather';
@@ -541,6 +542,14 @@ export function VoiceButton({
     if (name === 'endConversation') {
       close();
       return { closed: true };
+    }
+    if (name === 'snoozeReminder') {
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.reminder-stack .reminder-snooze')).filter(
+        (button) => button.getClientRects().length && !button.disabled,
+      );
+      if (buttons.length !== 1) return { error: 'Snooze requires exactly one visible reminder. Use the button on the desired banner.' };
+      buttons[0].click();
+      return { snoozedMinutes: SNOOZE_MINUTES };
     }
     if (name === 'undo') {
       if (!undo.current) return { error: 'No change to undo' };

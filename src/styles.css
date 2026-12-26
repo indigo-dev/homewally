@@ -1693,14 +1693,20 @@
   }
   .reminder-stack {
     position: fixed;
-    top: max(14px, env(safe-area-inset-top));
+    top: max(0px, env(safe-area-inset-top) - 14px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 90;
-    width: min(560px, calc(100vw - 24px));
+    /* Keep the rounded shadows inside the scrolling area, including at the first and last card. */
+    width: min(584px, 100%);
+    padding: 14px 12px 18px;
+    pointer-events: none;
     max-height: calc(100dvh - max(28px, env(safe-area-inset-top)) - env(safe-area-inset-bottom) - 14px);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  .reminder-stack:not(.in-frame):has(.reminder-banner) {
+    pointer-events: auto;
   }
   .reminder-stack:not([hidden]),
   .event-reminders {
@@ -1726,6 +1732,7 @@
   }
   .reminder-wake,
   .reminder-expand {
+    pointer-events: auto;
     min-height: 44px;
     padding: 8px 18px;
     border-radius: 18px;
@@ -1745,18 +1752,25 @@
       display: none;
     }
   }
+  .reminder-stack > .app-toast-layer {
+    position: static;
+    transform: none;
+    width: 100%;
+  }
+  .reminder-stack .app-toast,
+  .reminder-banner {
+    box-shadow: 0 4px 12px -3px color-mix(in srgb, var(--text) 20%, transparent);
+  }
   .reminder-banner {
     pointer-events: auto;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     padding: 12px 14px 12px 12px;
     border-radius: 18px;
     border: 1px solid var(--panel-border, var(--line));
     background: var(--sheet, var(--surface));
-    -webkit-backdrop-filter: blur(26px) saturate(160%);
-    backdrop-filter: blur(26px) saturate(160%);
-    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
     animation: reminder-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
     transition:
       border-color 0.16s ease,
@@ -1765,19 +1779,16 @@
   .reminder-banner.clickable:hover {
     border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   }
-  .life-nudge-card {
-    flex-wrap: wrap;
-  }
   .life-nudge-card .reminder-meta {
-    flex: 1 1 160px;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     min-width: 0;
     overflow-wrap: anywhere;
   }
   .life-nudge-card .reminder-title {
     white-space: normal;
-  }
-  .life-nudge-actions button {
-    min-height: 44px;
   }
   .life-nudge-ico {
     width: 38px;
@@ -1787,16 +1798,45 @@
     display: grid;
     place-items: center;
   }
-  .life-nudge-actions {
+  .reminder-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: flex-end;
+    gap: 8px;
     flex-wrap: wrap;
     margin-left: auto;
+    max-width: 100%;
+  }
+  .reminder-actions .btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 14px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .reminder-snooze {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .life-nudge-actions {
+    flex-basis: 100%;
+  }
+  @media (max-width: 540px) {
+    .reminder-actions {
+      flex-basis: 100%;
+    }
+    .reminder-actions .btn {
+      flex: 1 1 auto;
+    }
+    .life-nudge-actions .btn:first-child {
+      flex-basis: 100%;
+    }
   }
   .reminder-open {
     min-height: 44px;
-    flex: 1;
+    flex: 1 1 290px;
     min-width: 0;
     display: flex;
     align-items: center;
@@ -1841,8 +1881,6 @@
     border-radius: 18px;
     border: 1px solid color-mix(in srgb, var(--toast-tone) 34%, var(--panel-border, var(--line)));
     background: color-mix(in srgb, var(--toast-tone) 8%, var(--sheet, var(--surface)));
-    -webkit-backdrop-filter: blur(26px) saturate(160%);
-    backdrop-filter: blur(26px) saturate(160%);
     color: var(--text);
     box-shadow: 0 18px 46px rgba(0, 0, 0, 0.24);
     animation: reminder-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -1901,6 +1939,7 @@
     font-size: 0.85rem;
   }
   @media (prefers-reduced-motion: reduce) {
+    .reminder-banner,
     .app-toast {
       animation: none;
     }
@@ -1933,15 +1972,7 @@
   .reminder-title {
     font-size: 1.02rem;
     line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .reminder-ok {
-    flex: none;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 14px;
+    overflow-wrap: anywhere;
   }
   .sound-vol-row {
     display: flex;
@@ -2093,7 +2124,7 @@
     width: min(1080px, 100%);
     height: min(800px, 100%);
     display: grid;
-    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-columns: clamp(236px, 16rem, 34%) minmax(0, 1fr);
     overflow: hidden;
   }
   .settings-nav {
@@ -2112,7 +2143,8 @@
     transform: translateZ(0);
   }
   .settings-nav h2 {
-    font-size: 1.25rem;
+    font-size: min(1.25rem, 10cqi);
+    overflow-wrap: anywhere;
     padding: 4px 10px 10px;
   }
   .settings-main[hidden],
@@ -2120,9 +2152,14 @@
     display: none;
   }
   .settings-index-head {
+    container-type: inline-size;
     display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
     align-items: center;
-    justify-content: space-between;
+  }
+  .settings-index-head .btn {
+    margin-inline-start: auto;
   }
   .settings-search {
     flex: none;
@@ -2189,24 +2226,24 @@
   }
   .settings-nav-group {
     margin: 12px 10px 4px;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+    color: color-mix(in srgb, var(--muted) 72%, var(--text));
   }
   .settings-nav-group.first {
     margin-top: 2px;
   }
   .settings-nav-item {
     display: flex;
+    flex: none;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     min-height: 46px;
-    padding: 0 12px;
+    padding: 6px 10px;
     border-radius: 12px;
     text-align: left;
-    font-weight: 600;
+    font-weight: 400;
     color: var(--text);
     touch-action: pan-y;
     transition: background 0.15s;
@@ -2216,19 +2253,21 @@
   }
   .settings-nav-item.active {
     background: var(--surface);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-    color: var(--accent);
+    box-shadow: var(--shadow);
+    font-weight: 700;
   }
   .settings-nav-icon {
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
     display: grid;
     place-items: center;
-    font-size: 1.2rem;
     border-radius: 9px;
-    background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line);
+    color: color-mix(in srgb, var(--muted) 88%, var(--text));
     flex: none;
+    transition:
+      background-color 180ms ease,
+      color 180ms ease,
+      box-shadow 180ms ease;
   }
   .settings-nav-item:focus-visible,
   .settings-brand:focus-visible {
@@ -2236,20 +2275,21 @@
     outline-offset: 2px;
   }
   .settings-nav-item.active .settings-nav-icon {
-    box-shadow: 0 0 0 1.5px var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+    color: color-mix(in srgb, var(--accent) 68%, var(--text));
   }
-  /* line icon of the modern styles (the classic style shows the emoji) */
   .settings-nav-icon .ui-icon {
     width: 18px;
     height: 18px;
-    color: var(--muted);
-  }
-  .settings-nav-item.active .settings-nav-icon .ui-icon {
-    color: var(--accent);
   }
   .settings-nav-label {
     min-width: 0;
+    line-height: 1.25;
     white-space: normal;
+    text-wrap: balance;
+    hyphens: auto;
+    hyphenate-limit-chars: 8 3 4;
     overflow-wrap: anywhere;
   }
   .settings-brand {
@@ -2370,6 +2410,7 @@
     }
     .settings-index-head h2 {
       padding: 0;
+      font-size: min(1.25rem, max(18px, 7cqi));
     }
     .settings-nav-item::after {
       content: '›';
@@ -2407,7 +2448,6 @@
       font-size: 0.86rem;
     }
     .settings-nav-item {
-      flex: none;
       min-height: 44px;
     }
     .settings-head,
@@ -4986,6 +5026,8 @@
     color: var(--muted);
   }
   @media (prefers-reduced-motion: reduce) {
+    .settings-nav-item,
+    .settings-nav-icon,
     .settings-brand,
     .about-link-card {
       transition: none;

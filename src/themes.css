@@ -36,11 +36,18 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
+  .settings-nav-icon .ui-glyph,
   :root:not([data-style='classic']) .ui-glyph {
     display: none;
   }
+  .settings-nav-icon .ui-icon,
   :root:not([data-style='classic']) .ui-icon {
     display: block;
+  }
+  /* User-selected accents come with a contrast-checked foreground. */
+  :is([data-style='flow'], [data-style='robot'], [data-style='minimum']) .settings-nav-item.active .settings-nav-icon {
+    background: var(--accent);
+    color: var(--accent-text);
   }
   .icon-btn .ui-icon {
     width: 21px;
@@ -1423,11 +1430,6 @@
   [data-style='robot'] .settings-brand strong {
     color: var(--text);
   }
-  [data-style='robot'] .settings-nav-item.active,
-  [data-style='robot'] .settings-nav-item.active .ui-icon {
-    background: var(--accent);
-    color: var(--accent-text);
-  }
   [data-style='robot'] .title {
     font-weight: 700;
     font-size: 1.24rem;
@@ -1795,11 +1797,6 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--text);
-  }
-  [data-style='minimum'] .settings-nav-item.active,
-  [data-style='minimum'] .settings-nav-item.active .ui-icon {
-    background: var(--accent);
-    color: var(--accent-text);
   }
   [data-style='minimum'] .btn,
   [data-style='minimum'] .icon-btn {

@@ -10,6 +10,8 @@ import { speak } from '../native/speech';
 import { AvatarStack } from './Avatar';
 import { LocalMark } from './Icon';
 import { t } from '../i18n';
+import { clearSnoozes, eventKey, snoozes, snoozeStatus, type Snoozes } from '../lib/reminderSnooze';
+import { SnoozeButton, useReminderSnooze } from './ReminderSnooze';
 
 const SEEN_KEY = 'fc.reminded';
 /** how long a reminder banner stays visible if nobody taps OK */
@@ -33,17 +35,28 @@ function writeSeen(set: Set<string>) {
   }
 }
 
-/** Timed events that have entered the reminder window `[start - lead, start + 1 min]` and have not been shown yet. */
-export function dueReminders(events: CalEvent[], now: Date, leadMinutes: number, seen: ReadonlySet<string>): CalEvent[] {
+/** An explicit snooze takes precedence over both the usual lead window and prior delivery. */
+export function dueReminders(
+  events: CalEvent[],
+  now: Date,
+  leadMinutes: number,
+  seen: ReadonlySet<string>,
+  pending: Snoozes = {},
+  clockMs = now.getTime(),
+): CalEvent[] {
   const nowMs = now.getTime();
   return events.filter((e) => {
-    if (e.allDay || seen.has(e.key)) return false;
+    if (e.allDay) return false;
+    const status = snoozeStatus(pending, eventKey(e), clockMs);
+    if (status) return status === 'due';
+    if (seen.has(e.key)) return false;
     const minsLeft = Math.round((e.start.getTime() - nowMs) / 60_000);
     return minsLeft <= leadMinutes && minsLeft >= -1;
   });
 }
 
 function formatLead(minsLeft: number): string {
+  if (minsLeft < 0) return t('reminders.minutesAgo', { n: -minsLeft });
   if (minsLeft <= 0) return t('reminders.now');
   return t('reminders.inMinutes', { n: minsLeft });
 }
@@ -58,7 +71,8 @@ function spokenReminder(e: CalEvent, minsLeft: number, memberNames: string[], to
               : `${memberNames.slice(0, -1).join(', ')} ${t('voice.and')} ${memberNames[memberNames.length - 1]}`,
         })
       : '';
-  if (minsLeft <= 0) return t('reminders.speakNow', { title: e.title, who });
+  if (minsLeft < 0) return t('reminders.speakAgain', { title: e.title, who });
+  if (minsLeft === 0) return t('reminders.speakNow', { title: e.title, who });
   return t('reminders.speakIn', { n: minsLeft, title: e.title, who });
 }
 
@@ -70,10 +84,12 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
   const sound = useSoundSettings();
   const { members, calendars, settings, memberById } = useStore();
   const now = useMinute();
+  const { pending, nowMs } = useReminderSnooze();
   const today = useToday();
   const range = useMemo(() => {
     const start = startOfDay(today);
-    return { start, end: addDays(start, 2) };
+    // Include short appointments snoozed just before midnight.
+    return { start: addDays(start, -1), end: addDays(start, 2) };
   }, [today]);
   const { events } = useEvents(range, members, calendars, proxyOf(settings), 0);
   const seenRef = useRef<Set<string> | null>(null);
@@ -90,10 +106,11 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
     }
     if (!seenRef.current) seenRef.current = readSeen();
     const seen = seenRef.current;
-    const due = dueReminders(events, now, sound.reminderMinutes, seen);
+    const due = dueReminders(events, now, sound.reminderMinutes, seen, snoozes.get(), nowMs);
     if (due.length === 0) return;
 
     due.forEach((e) => seen.add(e.key));
+    clearSnoozes(due.map(eventKey));
 
     setActive((cur) => {
       const existing = new Set(cur.map((x) => x.key));
@@ -115,14 +132,24 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
       if (playedChime) speechTimer.current = window.setTimeout(() => void speak(text), 480);
       else void speak(text);
     }
-  }, [events, now, sound, memberById, members.length, covered]);
+  }, [events, now, sound, memberById, members.length, covered, nowMs, pending]);
 
   // auto-dismiss banners after 2 minutes so the wall display stays clean
   useEffect(() => {
     if (active.length === 0 || covered) return;
-    if (seenRef.current) writeSeen(seenRef.current);
-    const timer = window.setTimeout(() => setActive([]), AUTO_DISMISS_MS);
-    return () => window.clearTimeout(timer);
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      if (seenRef.current) writeSeen(seenRef.current);
+      timer = window.setTimeout(() => setActive([]), AUTO_DISMISS_MS);
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      document.removeEventListener('visibilitychange', schedule);
+      window.clearTimeout(timer);
+    };
   }, [active, covered]);
 
   if (active.length === 0) return null;
@@ -156,9 +183,18 @@ export function EventReminders({ onOpenEvent, covered = false }: { onOpenEvent?:
               </div>
               {ms.length > 0 && <AvatarStack members={ms} size={28} />}
             </button>
-            <button type="button" className="btn primary reminder-ok" onClick={() => dismiss(e.key)}>
-              {t('reminders.ok')}
-            </button>
+            <div className="reminder-actions">
+              <SnoozeButton
+                target={eventKey(e)}
+                onSnooze={() => {
+                  if (active.length === 1) window.clearTimeout(speechTimer.current);
+                  dismiss(e.key);
+                }}
+              />
+              <button type="button" className="btn primary reminder-ok" onClick={() => dismiss(e.key)}>
+                {t('reminders.ok')}
+              </button>
+            </div>
           </div>
         );
       })}

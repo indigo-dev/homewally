@@ -270,36 +270,29 @@
           inset: -6px -4px;
           filter: blur(9px) saturate(1.35);
           opacity: 0.85;
-          -webkit-mask-image: var(--hw-bar-mask);
-          mask-image: var(--hw-bar-mask);
-          -webkit-mask-size: 48% 100%;
-          mask-size: 48% 100%;
-          -webkit-mask-repeat: no-repeat;
-          mask-repeat: no-repeat;
-          -webkit-mask-position: -26% 0;
-          mask-position: -26% 0;
-          animation: hw-boot-progress 0.85s ease-in-out infinite alternate;
         }
         .hw-boot-fill {
           filter: brightness(1.18) saturate(1.18);
+        }
+        .hw-boot-fill,
+        .hw-boot-glow {
           -webkit-mask-image: var(--hw-bar-mask);
           mask-image: var(--hw-bar-mask);
           -webkit-mask-size: 48% 100%;
           mask-size: 48% 100%;
           -webkit-mask-repeat: no-repeat;
           mask-repeat: no-repeat;
-          -webkit-mask-position: -26% 0;
-          mask-position: -26% 0;
-          animation: hw-boot-progress 0.85s ease-in-out infinite alternate;
+          animation: hw-boot-progress 1.9s linear infinite;
         }
+        /* Mask positions use the remaining 52% of the track. Reset fully offscreen. */
         @keyframes hw-boot-progress {
           0% {
-            -webkit-mask-position: -26% 0;
-            mask-position: -26% 0;
+            -webkit-mask-position: -93% 0;
+            mask-position: -93% 0;
           }
           100% {
-            -webkit-mask-position: 126% 0;
-            mask-position: 126% 0;
+            -webkit-mask-position: 193% 0;
+            mask-position: 193% 0;
           }
         }
         @media (max-width: 760px) {

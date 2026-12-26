@@ -1427,6 +1427,18 @@ Lokaler Produktionsbuild mit denselben acht fiktiven Geburtstagen und festem Tes
 
 **Offen:** Android-System-Zurück und Bildschirmtastatur am Gerät, externe Wapps mit eigenen Einstellungen sowie die abschließende bereichsübergreifende Prüfung. Keine persönlichen Sicherungen oder echten Zugangsdaten verwendet.
 
+### ES7 · Gewicht der Einstellungsnavigation · Variante B freigegeben und umgesetzt
+
+Lokale Vergleiche mit gleicher fiktiver Familie in Edge, Wally hell, DE, externe Anfragen blockiert. [Tablet 1280 × 800](docs/design/settings-nav/1280.png) · [Telefon 390 × 844](docs/design/settings-nav/390.png). A und B sind temporäre CSS-Entwürfe. Der Einstieg in Familie und die Rückkehr zur mobilen Liste blieben gleich.
+
+- **ES7a · Fokus 3/5 · mittel.** Neben der erhabenen Auswahl konkurrieren alle Wally-Symbole mit Akzentfläche, Kontur und farbigem Strich. A behält neutrale Symbolkacheln und reduziert inaktive Schrift auf 500. Empfehlung B zeigt freie neutrale Linien und Schriftgewicht 400, aktive Zeilen mit 700, erhöhter Fläche und Akzentsymbol. Gruppentitel in normaler Schreibweise. Erkennbar bleiben soll die Auswahl auch ohne Farbe.
+- **ES7b · Raumnutzung 3/5 · mittel.** Im Nutzerbild steht der letzte Buchstabe von „Sprachsteuerung“ allein. In Edge bei 1280 px brach nur „Töne & Erinnerungen“ um, mit B blieb es einzeilig. Bei Freigabe mit Scrollleiste, größerer Schrift und auf dem Wand-Tablet prüfen. Keine isolierten Buchstaben, keine abgeschnittenen Titel, mindestens 44 px Touch-Höhe. Kontrast und Lesbarkeit bei Dunkelmodus sowie Übertragbarkeit auf weitere Stile offen.
+
+#### Nachprüfung ES7
+
+- **ES7a · Fokus 5/5.** Nur die aktive Zeile ist erhaben und trägt ein Akzentsymbol. Freie Linien-Icons auch in Classic, Schriftgewicht 400 bzw. 700, Gruppennamen in normaler Schreibweise. Bei frei wählbarem Akzent verwendet die Symbolfläche die zugehörige Kontrastfarbe für das Icon. Lokale Aufnahmen in Edge mit fiktiver Familie und gesperrten externen Anfragen – [Tablet Wally](docs/design/settings-nav/1280-wally-light.png), [Telefon Wally](docs/design/settings-nav/390-wally-light.png), [Classic dunkel](docs/design/settings-nav/390-classic-dark.png).
+- **ES7b · Raumnutzung 5/5 im Browser.** In 480 Kombinationen aus acht Stilen, beiden Modi, DE/EN, 360, 390, 430, 820 und 1280 px Breite sowie 16, 20 und 24 px Grundschrift mit reserviertem Scrollleistenplatz keine isolierten Buchstaben, keine überlaufenden Menüzeilen und keine Zeilen unter 44 px. [Sprachsteuerung bei 150 %](docs/design/settings-nav/large-robot.png) trennt bei Bedarf zwischen „Sprach“ und „steuerung“. Suche nach dem ganzen Wort, Auswahl und Rückkehr geprüft. Der UI-Smoke prüft zusätzlich die Labelgrenzen und die Suche. Physische Geräte und externe Wapp-Namen bleiben offen.
+
 ## Zusatzreview Sprachbutton und Sprachbox
 
 **22. Dezember 2026 · Variante A und S1–S5 freigegeben, umgesetzt und [lokal nachgeprüft](#nachprüfung-sprachbutton-und-sprachbox).** Globales Bedienelement, keine zusätzliche Wapp. [Sprachbutton](src/voice/VoiceButton.tsx) · [Layout](src/voice/voice.css) · [Android-Rückweg](src/App.tsx). Lokaler Browser mit simuliertem Android-Wortdienst und Gespräch, ohne Mikrofonzugriff, echte Schlüssel oder externe Verbindungen.
