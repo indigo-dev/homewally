@@ -44,6 +44,10 @@ export const studyFocusStore = persisted<StudyFocus | null>('fc.study.focus', (r
   };
 });
 
+export function pruneStudyFocusMember(memberId: string): void {
+  studyFocusStore.set((cur) => (cur?.memberId === memberId ? null : cur));
+}
+
 function focusAllowed(run: StudyFocus) {
   const apps = miniAppsStore.get();
   const allowed = apps.builtInMembers?.study;

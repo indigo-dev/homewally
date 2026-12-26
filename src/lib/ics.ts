@@ -59,7 +59,7 @@ function parseLine(line: string): Prop | null {
     } else cur += c;
   }
   parts.push(cur);
-  const params: Record<string, string> = {};
+  const params: Record<string, string> = Object.create(null);
   for (const p of parts.slice(1)) {
     const eq = p.indexOf('=');
     if (eq > 0) params[p.slice(0, eq).toUpperCase()] = p.slice(eq + 1).replace(/^"|"$/g, '');
@@ -119,6 +119,7 @@ const WINDOWS_ZONES: Record<string, string> = {
   'Coordinated Universal Time': 'UTC',
 };
 
+const TZ_CACHE_MAX = 128;
 const tzCache = new Map<string, string | null>();
 
 function isIana(tz: string): boolean {
@@ -145,6 +146,7 @@ export function resolveTz(tzid: string | undefined): string | null {
   else if (/Berlin|Amsterdam|Vienna|Wien|Rome|Stockholm|Bern/i.test(id)) res = 'Europe/Berlin';
   else if (/Brussels|Copenhagen|Madrid|Paris/i.test(id)) res = 'Europe/Paris';
   else if (/^\(UTC\)|^UTC$|^GMT$|^Z$/i.test(id)) res = 'UTC';
+  if (tzCache.size >= TZ_CACHE_MAX) tzCache.delete(tzCache.keys().next().value!);
   tzCache.set(tzid, res);
   return res;
 }
@@ -165,6 +167,7 @@ function tzOffset(utcMs: number, tz: string): number {
       minute: '2-digit',
       second: '2-digit',
     });
+    if (dtfCache.size >= TZ_CACHE_MAX) dtfCache.delete(dtfCache.keys().next().value!);
     dtfCache.set(tz, f);
   }
   const p: Record<string, number> = {};
@@ -194,7 +197,12 @@ function parseDT(value: string, params: Record<string, string>): DT | null {
   const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
   if (!m) return null;
   const [, y, mo, d, h, mi, s, z] = m;
-  const naive = Date.UTC(+y, +mo - 1, +d, h ? +h : 0, mi ? +mi : 0, s ? +s : 0);
+  const year = +y;
+  const month = +mo;
+  const day = +d;
+  if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const naive = Date.UTC(year, month - 1, day, h ? +h : 0, mi ? +mi : 0, s ? +s : 0);
+  if (!Number.isFinite(naive)) return null;
   if (!h || params.VALUE === 'DATE') return { naive, zone: { kind: 'date' } };
   if (z) return { naive, zone: { kind: 'utc' } };
   const tz = resolveTz(params.TZID);
@@ -263,10 +271,14 @@ function parseRule(v: string): Rule | null {
           .map(Number)
           .filter((n) => Number.isFinite(n) && n !== 0)
       : [];
+  const parsedCount = parts.COUNT ? Number(parts.COUNT) : undefined;
   return {
     freq,
-    interval: Math.max(1, Number(parts.INTERVAL) || 1),
-    count: parts.COUNT ? Number(parts.COUNT) : undefined,
+    interval: Math.max(1, Math.min(1000, Math.floor(Number(parts.INTERVAL)) || 1)),
+    count:
+      parsedCount !== undefined && Number.isFinite(parsedCount) && parsedCount > 0
+        ? Math.min(MAX_PERIODS, Math.floor(parsedCount))
+        : undefined,
     until: parts.UNTIL ? (parseDT(parts.UNTIL, {}) ?? undefined) : undefined,
     byDay: (parts.BYDAY ?? '')
       .split(',')
@@ -479,8 +491,14 @@ function overlaps(e: IcsEvent, from: Date, to: Date): boolean {
 }
 
 const MAX_PERIODS = 50000;
+const MAX_TOTAL_INSTANCES = 10000;
+const MAX_TOTAL_STEPS = 100000;
 
-function expand(ev: RawEvent, from: Date, to: Date, overridden: Set<string>, out: IcsEvent[]): void {
+interface ExpandBudget {
+  steps: number;
+}
+
+function expand(ev: RawEvent, from: Date, to: Date, overridden: Set<string>, out: IcsEvent[], budget: ExpandBudget): void {
   const keyOf = (naive: Naive): string => occKey({ naive, zone: ev.start.zone });
   const isExcluded = (naive: Naive) => {
     const k = keyOf(naive);
@@ -491,6 +509,7 @@ function expand(ev: RawEvent, from: Date, to: Date, overridden: Set<string>, out
   const toMs = to.getTime();
   const spanMs = ev.allDay ? ev.durationDays * DAY : ev.durationMs;
   const emit = (naive: Naive) => {
+    if (out.length >= MAX_TOTAL_INSTANCES) return;
     // naive and real time differ by less than a day: cheap pre-filter before the time zone math
     if (naive + spanMs + 2 * DAY < fromMs || naive - 2 * DAY >= toMs) return;
     if (isExcluded(naive)) return;
@@ -519,6 +538,7 @@ function expand(ev: RawEvent, from: Date, to: Date, overridden: Set<string>, out
     // without COUNT, periods long before the visible range can be skipped
     const k0 = rule.count === undefined ? firstUsefulPeriod(rule, ev.start.naive, fromMs - spanMs - 2 * DAY) : 0;
     outer: for (let k = k0; k < k0 + MAX_PERIODS; k++) {
+      if (++budget.steps > MAX_TOTAL_STEPS || out.length >= MAX_TOTAL_INSTANCES) break;
       const days = periodDays(rule, ev.start.naive, k);
       for (const day of days) {
         const naive = day + timeOfDay;
@@ -616,7 +636,9 @@ export function parseIcs(text: string, from: Date, to: Date): IcsEvent[] {
   const { events: raw, overrides } = compileIcs(text);
 
   const out: IcsEvent[] = [];
+  const budget: ExpandBudget = { steps: 0 };
   for (const e of raw) {
+    if (out.length >= MAX_TOTAL_INSTANCES || budget.steps > MAX_TOTAL_STEPS) break;
     if (e.recurrenceId) {
       if (!e.cancelled) {
         const inst = instance(e, e.start.naive);
@@ -628,7 +650,7 @@ export function parseIcs(text: string, from: Date, to: Date): IcsEvent[] {
     const ov = overrides.get(e.uid) ?? new Set<string>();
     // only the exact-instant keys matter for timed series; date keys for all-day series
     const relevant = new Set([...ov].filter((k) => (e.allDay ? k.startsWith('D') : k.startsWith('T'))));
-    expand(e, from, to, relevant, out);
+    expand(e, from, to, relevant, out, budget);
   }
   return out;
 }

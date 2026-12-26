@@ -15,7 +15,7 @@ Jedes Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig
   3. `parseBackup()` liest abwärtskompatibel (ältere Backups ohne das Feld bleiben importierbar).
   4. `applyBackup()` stellt via `.restore(...)` wieder her.
   5. Round-Trip- und Abwärtskompatibilitäts-Test in `src/lib/backup.test.ts` ergänzen; bei großen Datenbereichen `settings.backup.intro` in `src/i18n/de.ts` & `en.ts` aktualisieren.
-- **Nie exportieren:** Geheime API-Schlüssel (Gemini/OpenAI/Traffic – lokale Keys beim Import behalten), große Binärdaten in IndexedDB (lokale Fotos), gerätespezifische Hardware-Telemetrie (`fc.batteryHistory`), flüchtige UI-Zustände.
+- **Nie exportieren:** Geheime API-Schlüssel (Gemini/OpenAI/Traffic sowie `settings.proxyKey` – lokale Keys beim Import behalten), große Binärdaten in IndexedDB (lokale Fotos), gerätespezifische Hardware-Telemetrie (`fc.batteryHistory`), flüchtige UI-Zustände.
 - **Demo-Daten (Pflicht für Built-in-Wapps außer reiner Hardware wie `apps`/`battery`):**
   - Realistische, sprachabhängige (`de`/`en`) Beispieldaten mit `demoId()` in `loadDemo()` (`src/lib/demoData.ts`).
   - `removeDemo()` entfernt alle Demo-Einträge rückstandslos, ohne Familiendaten zu verändern.
@@ -48,7 +48,7 @@ Jedes Feature mit Nutzereinstellungen oder gespeicherten Daten muss durchgängig
 - **Gespräch und Aktivierungswort trennen:** Konfiguration ist keine Startbestätigung. Bereitschaft erst nach bestätigtem Start anzeigen, nicht bei Pause, Test oder Fehler. Texteingabe erst nach Übergabe an einen sendebereiten Kanal leeren. Beim Beenden Ressourcen freigeben und verspätete Antworten der alten Sitzung ignorieren.
 - **Sprachbefehle (`src/voice/`):**
   - `src/voice/command.ts`: neue Intents, JSON-Schema, `ShowRequest` / `GAME_IDS` sowie `germanPrompt` / `englishPrompt` pflegen.
-  - `src/voice/gemini.ts`, `apply.ts`, `VoiceButton.tsx`, `answers.tsx`: Kontext, Ausführung, kurze natürliche Rückmeldung (`speech`) und möglichst Undo.
+  - `src/voice/geminiLive.ts`, `openaiLive.ts`, `liveTools.ts`, `liveSession.ts`, `apply.ts`, `VoiceButton.tsx`, `answers.tsx`: Kontext, Ausführung, kurze natürliche Rückmeldung (`speech`) und möglichst Undo.
   - `src/voice/voice.test.ts`: Tests für Parsing, `GAME_IDS`/Prompt-Abdeckung und Ausführung.
 - **Dokumentation & Nutzer-Übersicht:** `VOICE_COMMANDS.md` **und** `VOICE_COMMAND_GROUPS` in `src/settings/VoiceTab.tsx` (plattformspezifisch via `isNative`) zeitgleich aktualisieren (`scripts/voice-docs.test.mjs`).
 

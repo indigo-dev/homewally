@@ -1,5 +1,7 @@
-import type { BuiltInModuleId } from '../components/ModuleNav';
-import type { WappCategory } from './catalog';
+import type { BuiltInModuleId } from '../lib/moduleIds';
+
+export const WAPP_CATEGORIES = ['focus', 'family', 'home', 'utilities'] as const;
+export type WappCategory = (typeof WAPP_CATEGORIES)[number];
 
 export type CatalogModule = BuiltInModuleId;
 

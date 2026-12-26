@@ -102,7 +102,7 @@ export async function lookupOpenFoodFacts(rawBarcode: string, lang: 'de' | 'en' 
     if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
     data = res.data;
   } else {
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     data = await res.json();

@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { CalEvent, DateRange } from '../types';
-import type { BuiltInModuleId } from '../components/ModuleNav';
+import type { BuiltInModuleId } from '../lib/moduleIds';
 import { configStore } from '../lib/config';
 import { usePersisted } from '../lib/persisted';
 import { isBuiltInMiniAppEnabled, useMiniApps } from './miniAppsStore';

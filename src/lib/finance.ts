@@ -2,11 +2,12 @@ import type { CalEvent, DateRange } from '../types';
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
-import { addDays, dayKey, overlaps, startOfMonth, startOfWeek } from './dates';
+import { addDays, dayKey, daysBetweenYmd, overlaps, parseYmd as fromYmd, startOfMonth, startOfWeek } from './dates';
+export { daysBetweenYmd };
 import { configStore } from './config';
 import { uid } from './id';
-import { parseYmd as fromYmd } from './localEvents';
 import { isRecord, persisted, storage, usePersisted } from './persisted';
+import { normalizeFeatureEnabled, reorderFeatureBy, reorderFeatureToIndex } from './featureOrder';
 import type { FinanceTab } from './financeNav';
 
 export type AllowanceFrequency = 'weekly' | 'monthly';
@@ -267,13 +268,7 @@ function normalizeFinanceFeatureOrder(raw: unknown, legacyDefault?: unknown): Fi
 }
 
 function normalizeFinanceEnabledFeatures(raw: unknown): Record<FinanceFeatureId, boolean> {
-  const rec = isRecord(raw) ? raw : {};
-  const next: Record<FinanceFeatureId, boolean> = { ...DEFAULT_FINANCE_ENABLED_FEATURES };
-  for (const id of FINANCE_FEATURES) {
-    if (isBasicFinanceFeature(id)) next[id] = true;
-    else if (typeof rec[id] === 'boolean') next[id] = rec[id];
-  }
-  return next;
+  return normalizeFeatureEnabled(raw, FINANCE_FEATURES, DEFAULT_FINANCE_ENABLED_FEATURES, isBasicFinanceFeature);
 }
 
 export interface FinanceSettings {
@@ -347,25 +342,14 @@ export function useFinanceSettings() {
   };
   const moveFeatureInOrder = (id: FinanceFeatureId, by: -1 | 1) => {
     financeSettingsStore.set((cur) => {
-      const order = [...financeFeatureOrderOf(cur)];
-      const idx = order.indexOf(id);
-      const target = idx + by;
-      if (idx < 0 || target < 0 || target >= order.length) return cur;
-      const [moved] = order.splice(idx, 1);
-      order.splice(target, 0, moved);
-      return parseFinanceSettings({ ...cur, featureOrder: order });
+      const next = reorderFeatureBy(financeFeatureOrderOf(cur), id, by);
+      return next ? parseFinanceSettings({ ...cur, featureOrder: next }) : cur;
     });
   };
   const moveFeatureToIndex = (id: FinanceFeatureId, toIndex: number) => {
     financeSettingsStore.set((cur) => {
-      const order = [...financeFeatureOrderOf(cur)];
-      const from = order.indexOf(id);
-      if (from < 0) return cur;
-      const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
-      if (from === clamped) return cur;
-      const [moved] = order.splice(from, 1);
-      order.splice(clamped, 0, moved);
-      return parseFinanceSettings({ ...cur, featureOrder: order });
+      const next = reorderFeatureToIndex(financeFeatureOrderOf(cur), id, toIndex);
+      return next ? parseFinanceSettings({ ...cur, featureOrder: next }) : cur;
     });
   };
   return { settings, updateSettings, setFeatureEnabled, moveFeatureInOrder, moveFeatureToIndex };
@@ -401,14 +385,6 @@ export function currentAllowance(plan: AllowancePlan, today: Date, paid: readonl
   const due = dueInPeriod(plan, today);
   const current = allowanceDue(plan, dayKey(due) < plan.firstDate ? fromYmd(plan.firstDate) : due);
   return paid.find((item) => allowanceKey(item) === allowanceKey(current)) ?? current;
-}
-
-export function daysBetweenYmd(from: string, to: string): number {
-  const a = fromYmd(from);
-  const b = fromYmd(to);
-  return Math.round(
-    (Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86_400_000,
-  );
 }
 
 function stepPeriod(periodStart: Date, frequency: AllowanceFrequency, delta: number): Date {

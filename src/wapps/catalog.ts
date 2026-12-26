@@ -1,9 +1,10 @@
 import bundledIndex from 'virtual:wapps-bundled-catalog';
 import { parseManifest, type MiniAppManifest } from '../modules/manifest';
+import { WAPP_CATEGORIES, type WappCategory } from './builtInCatalog';
+
+export { WAPP_CATEGORIES, type WappCategory } from './builtInCatalog';
 
 export const MAX_WAPP_BYTES = 2_000_000;
-export const WAPP_CATEGORIES = ['focus', 'family', 'home', 'utilities'] as const;
-export type WappCategory = (typeof WAPP_CATEGORIES)[number];
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export interface CatalogWapp {
@@ -57,6 +58,10 @@ const publicBase = 'https://indigo-dev.github.io/homewally/';
 
 export function publicWappUrl(id: string): URL {
   return wappStoreUrl(`${encodeURIComponent(id)}/`, publicBase);
+}
+
+export function publicDesignUrl(id: string): URL {
+  return wappStoreUrl(`designs/${encodeURIComponent(id)}/`, publicBase);
 }
 
 /** Native and family builds do not ship the temporary demo page. */

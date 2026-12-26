@@ -6,6 +6,7 @@ import { configStore } from './config';
 import { addDays, dayKey, startOfDay } from './dates';
 import { demoId, uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
+import { normalizeFeatureEnabled, normalizeFeatureOrder, reorderFeatureBy, reorderFeatureToIndex } from './featureOrder';
 
 export const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', '0+', '0-'] as const;
 export type BloodType = (typeof BLOOD_TYPES)[number];
@@ -359,35 +360,15 @@ export const DEFAULT_HEALTH_ENABLED: Record<HealthFeatureId, boolean> = {
 };
 
 function normalizeHealthOrder(raw: unknown): HealthFeatureId[] {
-  const seen = new Set<HealthFeatureId>();
-  const out: HealthFeatureId[] = [];
-  if (Array.isArray(raw)) {
-    for (const item of raw) {
-      if (HEALTH_FEATURES.includes(item as HealthFeatureId) && !seen.has(item as HealthFeatureId)) {
-        seen.add(item as HealthFeatureId);
-        out.push(item as HealthFeatureId);
-      }
-    }
-  }
-  for (const id of HEALTH_FEATURES) {
-    if (!seen.has(id)) out.push(id);
-  }
-  return out;
+  return normalizeFeatureOrder(raw, HEALTH_FEATURES);
 }
 
 export function parseHealthSettings(raw: unknown): HealthSettings {
   const r = isRecord(raw) ? raw : {};
-  const enabled: Record<HealthFeatureId, boolean> = { ...DEFAULT_HEALTH_ENABLED };
-  if (isRecord(r.enabledFeatures)) {
-    for (const id of HEALTH_FEATURES) {
-      if (isBasicHealthFeature(id)) enabled[id] = true;
-      else if (typeof r.enabledFeatures[id] === 'boolean') enabled[id] = r.enabledFeatures[id];
-    }
-  }
   return {
     showInCalendar: typeof r.showInCalendar === 'boolean' ? r.showInCalendar : true,
     featureOrder: normalizeHealthOrder(r.featureOrder),
-    enabledFeatures: enabled,
+    enabledFeatures: normalizeFeatureEnabled(r.enabledFeatures, HEALTH_FEATURES, DEFAULT_HEALTH_ENABLED, isBasicHealthFeature),
   };
 }
 
@@ -425,27 +406,15 @@ export function setHealthFeatureEnabled(id: HealthFeatureId, enabled: boolean): 
 
 export function moveHealthFeatureInOrder(id: HealthFeatureId, by: -1 | 1): void {
   healthSettingsStore.set((cur) => {
-    const order = normalizeHealthOrder(cur.featureOrder);
-    const from = order.indexOf(id);
-    const to = from + by;
-    if (from < 0 || to < 0 || to >= order.length) return cur;
-    const next = [...order];
-    next.splice(from, 1);
-    next.splice(to, 0, id);
-    return { ...cur, featureOrder: next };
+    const next = reorderFeatureBy(normalizeHealthOrder(cur.featureOrder), id, by);
+    return next ? { ...cur, featureOrder: next } : cur;
   });
 }
 
 export function moveHealthFeatureToIndex(id: HealthFeatureId, toIndex: number): void {
   healthSettingsStore.set((cur) => {
-    const order = normalizeHealthOrder(cur.featureOrder);
-    const from = order.indexOf(id);
-    const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
-    if (from < 0 || from === clamped) return cur;
-    const next = [...order];
-    next.splice(from, 1);
-    next.splice(clamped, 0, id);
-    return { ...cur, featureOrder: next };
+    const next = reorderFeatureToIndex(normalizeHealthOrder(cur.featureOrder), id, toIndex);
+    return next ? { ...cur, featureOrder: next } : cur;
   });
 }
 

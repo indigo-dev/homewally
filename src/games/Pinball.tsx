@@ -214,7 +214,7 @@ export function Pinball({ player }: { player: string }) {
   }, [themes.pinball, size.width, size.height, hud.over]);
 
   const syncHud = useCallback((g: PinballGame, record = false) => {
-    setHud({
+    const next = {
       level: g.level,
       score: g.score,
       ballsLeft: g.ballsLeft,
@@ -229,7 +229,25 @@ export function Pinball({ player }: { player: string }) {
       record,
       maxCombo: g.maxCombo,
       targetsCleared: g.targetsCleared,
-    });
+    };
+    setHud((prev) =>
+      prev.level === next.level &&
+      prev.score === next.score &&
+      prev.ballsLeft === next.ballsLeft &&
+      prev.multiplier === next.multiplier &&
+      prev.combo === next.combo &&
+      prev.ballSaver === next.ballSaver &&
+      prev.waiting === next.waiting &&
+      prev.targetsLeft === next.targetsLeft &&
+      prev.targetsTotal === next.targetsTotal &&
+      prev.multiball === next.multiball &&
+      prev.over === next.over &&
+      prev.record === next.record &&
+      prev.maxCombo === next.maxCombo &&
+      prev.targetsCleared === next.targetsCleared
+        ? prev
+        : next,
+    );
   }, []);
 
   const geometry = useCallback(() => {

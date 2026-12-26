@@ -12,6 +12,7 @@ export async function connectOpenAI(config: LiveConfig, { stream, onClose, call,
   });
   player.muted = !config.speak;
   pc.ontrack = (e) => {
+    if (stop.aborted) return;
     player.srcObject = e.streams[0];
     void player.play().catch(() => {});
   };
@@ -49,13 +50,25 @@ export async function connectOpenAI(config: LiveConfig, { stream, onClose, call,
       }
       if (m.type === 'response.output_audio_transcript.delta') config.transcript(m.delta, false);
       if (m.type === 'response.function_call_arguments.done') {
-        const work = () =>
-          call(m.call_id, m.name, JSON.parse(m.arguments)).then((result) =>
+        const work = () => {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(m.arguments);
+          } catch {
+            send({
+              type: 'conversation.item.create',
+              item: { type: 'function_call_output', call_id: m.call_id, output: JSON.stringify({ error: 'Invalid arguments' }) },
+            });
+            return Promise.resolve();
+          }
+          const args = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+          return call(m.call_id, m.name, args).then((result) =>
             send({
               type: 'conversation.item.create',
               item: { type: 'function_call_output', call_id: m.call_id, output: JSON.stringify(result) },
             }),
           );
+        };
         pending.set(m.response_id, [...(pending.get(m.response_id) ?? []), work]);
       }
       if (m.type === 'response.done') {
@@ -72,7 +85,9 @@ export async function connectOpenAI(config: LiveConfig, { stream, onClose, call,
     }
   };
   const offer = await pc.createOffer();
+  stop.throwIfAborted();
   await pc.setLocalDescription(offer);
+  stop.throwIfAborted();
   const body = new FormData();
   body.set('sdp', offer.sdp ?? '');
   body.set(
@@ -92,7 +107,9 @@ export async function connectOpenAI(config: LiveConfig, { stream, onClose, call,
     signal: stop,
   });
   if (!res.ok) throw Error(t('voice.errors.error', { provider: 'OpenAI', status: res.status }));
-  await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+  const answerSdp = await res.text();
+  stop.throwIfAborted();
+  await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
   return (text) => {
     if (stop.aborted || dc.readyState !== 'open') return fail();
     config.userInput();

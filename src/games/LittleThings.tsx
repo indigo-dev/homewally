@@ -437,12 +437,34 @@ export function LittleThings({ player }: { player: string }) {
       fx.pops = fx.pops.filter((pop) => pop.age < pop.dur);
 
       draw();
+      if (hud.stageComplete && fx.sparks.length === 0 && fx.rings.length === 0 && fx.pops.length === 0) {
+        raf = 0;
+        return;
+      }
       raf = requestAnimationFrame(tick);
     };
 
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [paused, started, draw]);
+    const startLoop = () => {
+      if (!raf && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (!hud.stageComplete) {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    startLoop();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      cancelAnimationFrame(raf);
+    };
+  }, [paused, started, hud.stageComplete, draw]);
 
   const toggleZoom = () => {
     const cam = camRef.current;

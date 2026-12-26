@@ -139,7 +139,8 @@ service cloud.firestore {
       ];
     }
     function validRecordId(id) {
-      return id.matches('^[a-zA-Z0-9:_-]{1,96}$') && !id.matches('^demo-.*');
+      return id.matches('^[a-zA-Z0-9:_-]{1,96}$') && !id.matches('^demo-.*')
+        && !(id in ['__proto__', 'constructor', 'prototype']);
     }
     function nextDomainSeq(ep, uid, seq) {
       let path = /databases/$(database)/documents/epochs/$(ep)/domainCursors/$(uid);
@@ -188,7 +189,10 @@ service cloud.firestore {
         && request.resource.data.state == 'active' && request.resource.data.revision == 1;
       allow update: if editor() && currentEpoch(ep) && validDomain(domain)
         && validRecordId(id) && validDomainRow(ep, domain, request.resource.data, id)
-        && request.resource.data.revision == resource.data.revision + 1;
+        && request.resource.data.revision == resource.data.revision + 1
+        && ((resource.data.state == 'active' && request.resource.data.generation == resource.data.generation)
+          || (resource.data.state == 'removed' && request.resource.data.state == 'active'
+            && request.resource.data.generation != resource.data.generation));
     }
     match /epochs/{ep}/domainCursors/{uid} {
       allow get: if own(uid) && active() && currentEpoch(ep);

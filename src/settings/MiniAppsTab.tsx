@@ -1,9 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RowPointerEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { GlyphIcon } from '../components/Icon';
 import { Modal, useModalClose } from '../components/Modal';
 import { moduleOrderStore, moveModuleInOrder, moveModuleToIndex, type ModuleId } from '../components/ModuleNav';
 import { locale, t, useLanguage } from '../i18n';
-import { haptic } from '../lib/haptics';
 import { usePersisted } from '../lib/persisted';
 import { playSound } from '../lib/sounds';
 import type { MiniAppPermission } from '../modules/manifest';
@@ -12,22 +11,8 @@ import { wappStoreUrl } from '../wapps/catalog';
 import { installedWappsInOrder, readWappEntries, type StoreEntry } from '../wapps/entries';
 import { isWappRequired, useInstalledWapps } from '../wapps/lifecycle';
 import { WappUninstallDialog } from '../wapps/WappUninstallDialog';
+import { useVerticalReorder } from './useVerticalReorder';
 import './miniapps-tab.css';
-
-interface DragState {
-  id: ModuleId;
-  pointerId: number;
-  startY: number;
-  lastY: number;
-  from: number;
-  target: number;
-  midpoints: number[];
-  rowStep: number;
-  scroller: HTMLElement | null;
-  scrollStart: number;
-  edgeTop: number;
-  edgeBottom: number;
-}
 
 export function MiniAppsTab({ onBrowse, onOpenPermissions }: { onBrowse: () => void; onOpenPermissions: (wappId: string) => void }) {
   const { installed, packages } = useInstalledWapps();
@@ -45,22 +30,18 @@ export function MiniAppsTab({ onBrowse, onOpenPermissions }: { onBrowse: () => v
     }
     return map;
   }, [packages]);
-  const rowRefs = useRef(new Map<ModuleId, HTMLLIElement>());
   const heading = useRef<HTMLHeadingElement>(null);
-  const drag = useRef<DragState | null>(null);
-  const frame = useRef<number | null>(null);
-  const [shifting, setShifting] = useState<{ id: ModuleId; from: number; target: number; rowStep: number } | null>(null);
   const [managing, setManaging] = useState<StoreEntry | null>(null);
   const [removing, setRemoving] = useState<StoreEntry | null>(null);
   const [removed, setRemoved] = useState<StoreEntry | null>(null);
   const manageIndex = managing ? ids.indexOf(managing.module) : -1;
 
-  useEffect(
-    () => () => {
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-    },
-    [],
-  );
+  const { shifting, setRowRef, onDragStart, onDragMove, finishDrag, rowOffset } = useVerticalReorder({
+    ids,
+    cssVar: '--wapp-row-drag',
+    scrollerSelector: '.settings-body',
+    onCommit: (id, target) => moveModuleToIndex(id, target, ids),
+  });
 
   useLayoutEffect(() => {
     if (removed) heading.current?.focus({ preventScroll: true });
@@ -70,91 +51,6 @@ export function MiniAppsTab({ onBrowse, onOpenPermissions }: { onBrowse: () => v
     if (index + by < 0 || index + by >= ids.length) return;
     moveModuleInOrder(id, by, ids);
     playSound('shopPop');
-  };
-
-  const onDragStart = (event: RowPointerEvent<HTMLButtonElement>, id: ModuleId, from: number) => {
-    if (event.button !== 0 || drag.current || ids.length < 2) return;
-    event.preventDefault();
-    event.currentTarget.focus({ preventScroll: true });
-    const boxes = ids.map((item) => rowRefs.current.get(item)!.getBoundingClientRect());
-    const scroller = event.currentTarget.closest<HTMLElement>('.settings-body');
-    const bounds = scroller?.getBoundingClientRect();
-    const edgeTop = (bounds?.top ?? 0) + 52;
-    const edgeBottom = (bounds?.bottom ?? window.innerHeight) - 52;
-    const startY = event.clientY;
-    drag.current = {
-      id,
-      pointerId: event.pointerId,
-      startY,
-      lastY: startY,
-      from,
-      target: from,
-      midpoints: boxes.map((box) => box.top + box.height / 2),
-      rowStep: boxes[1].top - boxes[0].top,
-      scroller,
-      scrollStart: scroller?.scrollTop ?? 0,
-      edgeTop,
-      edgeBottom,
-    };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    haptic('tap');
-    setShifting({ id, from, target: from, rowStep: drag.current.rowStep });
-  };
-
-  const updateDrag = () => {
-    frame.current = null;
-    const current = drag.current;
-    if (!current) return;
-    const { scroller, lastY, edgeTop, edgeBottom } = current;
-    const scrollBefore = scroller?.scrollTop ?? 0;
-    if (scroller) {
-      if (lastY < edgeTop) scroller.scrollTop -= Math.min(20, (edgeTop - lastY) / 4);
-      else if (lastY > edgeBottom) scroller.scrollTop += Math.min(20, (lastY - edgeBottom) / 4);
-    }
-    const scrollNow = scroller?.scrollTop ?? 0;
-    const dy = lastY - current.startY + scrollNow - current.scrollStart;
-    const row = rowRefs.current.get(current.id);
-    if (row) row.style.setProperty('--wapp-row-drag', `${dy}px`);
-    const center = current.midpoints[current.from] + dy;
-    let target = current.from;
-    for (let i = 0; i < current.midpoints.length; i++) {
-      if (i < current.from && center < current.midpoints[i]) {
-        target = i;
-        break;
-      }
-      if (i > current.from && center > current.midpoints[i]) target = i;
-    }
-    if (target !== current.target) {
-      current.target = target;
-      setShifting({ id: current.id, from: current.from, target, rowStep: current.rowStep });
-      haptic('tap');
-    }
-    if (scrollNow !== scrollBefore) frame.current = requestAnimationFrame(updateDrag);
-  };
-
-  const onDragMove = (event: RowPointerEvent<HTMLButtonElement>) => {
-    if (drag.current?.pointerId !== event.pointerId) return;
-    drag.current.lastY = event.clientY;
-    if (frame.current === null) frame.current = requestAnimationFrame(updateDrag);
-  };
-
-  const finishDrag = (event: RowPointerEvent<HTMLButtonElement>, commit: boolean) => {
-    const current = drag.current;
-    if (current?.pointerId !== event.pointerId) return;
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    if (commit) {
-      current.lastY = event.clientY;
-      updateDrag();
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-    }
-    frame.current = null;
-    drag.current = null;
-    rowRefs.current.get(current.id)?.style.removeProperty('--wapp-row-drag');
-    setShifting(null);
-    if (commit && current.target !== current.from) {
-      moveModuleToIndex(current.id, current.target, ids);
-      playSound('shopPop');
-    }
   };
 
   const browse = (
@@ -184,17 +80,10 @@ export function MiniAppsTab({ onBrowse, onOpenPermissions }: { onBrowse: () => v
             {entries.map((entry, index) => {
               const { module, name, category, preview } = entry;
               const dragging = shifting?.id === module;
-              let offset = 0;
-              if (!dragging && shifting) {
-                if (index > shifting.from && index <= shifting.target) offset = -shifting.rowStep;
-                else if (index < shifting.from && index >= shifting.target) offset = shifting.rowStep;
-              }
+              const offset = rowOffset(module, index);
               return (
                 <li
-                  ref={(node) => {
-                    if (node) rowRefs.current.set(module, node);
-                    else rowRefs.current.delete(module);
-                  }}
+                  ref={setRowRef(module)}
                   className={`wapp-manage-row${dragging ? ' dragging' : ''}`}
                   style={offset ? { translate: `0 ${offset}px` } : undefined}
                   key={module}
@@ -359,7 +248,7 @@ function ManageActions({
             <GlyphIcon glyph="−" name="wappRemove" /> {t('wappsStore.uninstall')}
           </button>
         ) : (
-          <span className="wapp-manage-required">{t('wappsStore.requiredOnAndroid')}</span>
+          <span className="wapp-manage-required">{t(entry.androidOnly ? 'wappsStore.requiredOnAndroid' : 'wappsStore.coreWapp')}</span>
         )}
         <button type="button" className="wapp-manage-action" onClick={close} autoFocus>
           {t('common.done')}

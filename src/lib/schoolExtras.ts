@@ -3,6 +3,7 @@ import { configStore } from './config';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
+import { normalizeFeatureEnabled, normalizeFeatureOrder as normalizeGenericFeatureOrder, reorderFeatureToIndex } from './featureOrder';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import {
   addToShoppingSink,
@@ -53,39 +54,12 @@ export const DEFAULT_SCHOOL_SETTINGS: SchoolSettings = {
   subjectDisplay: 'name',
 };
 
-const SCHOOL_FEATURE_SET = new Set<string>(SCHOOL_FEATURES);
-
 function normalizeFeatureOrder(raw: unknown): SchoolFeatureId[] {
-  const seen = new Set<SchoolFeatureId>();
-  const out: SchoolFeatureId[] = [];
-  if (Array.isArray(raw)) {
-    for (const item of raw) {
-      if (typeof item === 'string' && SCHOOL_FEATURE_SET.has(item)) {
-        const id = item as SchoolFeatureId;
-        if (!seen.has(id)) {
-          seen.add(id);
-          out.push(id);
-        }
-      }
-    }
-  }
-  for (const id of SCHOOL_FEATURES) {
-    if (!seen.has(id)) out.push(id);
-  }
-  return out;
+  return normalizeGenericFeatureOrder(raw, SCHOOL_FEATURES);
 }
 
 function normalizeEnabledFeatures(raw: unknown): Record<SchoolFeatureId, boolean> {
-  const rec = isRecord(raw) ? raw : {};
-  const next: Record<SchoolFeatureId, boolean> = { ...DEFAULT_SCHOOL_ENABLED_FEATURES };
-  for (const id of SCHOOL_FEATURES) {
-    if (isBasicSchoolFeature(id)) {
-      next[id] = true;
-    } else if (typeof rec[id] === 'boolean') {
-      next[id] = rec[id];
-    }
-  }
-  return next;
+  return normalizeFeatureEnabled(raw, SCHOOL_FEATURES, DEFAULT_SCHOOL_ENABLED_FEATURES, isBasicSchoolFeature);
 }
 
 export function parseSchoolSettings(raw: unknown): SchoolSettings {
@@ -155,14 +129,8 @@ export function moveSchoolFeatureInOrder(id: SchoolFeatureId, by: -1 | 1): void 
 
 export function moveSchoolFeatureToIndex(id: SchoolFeatureId, toIndex: number): void {
   schoolSettingsStore.set((cur) => {
-    const order = schoolTabOrder(cur);
-    const from = order.indexOf(id);
-    const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
-    if (from < 0 || from === clamped) return cur;
-    const next = [...order];
-    next.splice(from, 1);
-    next.splice(clamped, 0, id);
-    return { ...cur, featureOrder: expandTabOrder(next) };
+    const next = reorderFeatureToIndex(schoolTabOrder(cur), id, toIndex);
+    return next ? { ...cur, featureOrder: expandTabOrder(next) } : cur;
   });
 }
 

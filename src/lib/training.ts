@@ -6,6 +6,7 @@ import type { CalEvent, DateRange, Member } from '../types';
 import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
+import { normalizeFeatureEnabled, normalizeFeatureOrder, reorderFeatureBy, reorderFeatureToIndex } from './featureOrder';
 
 export type WorkoutCategory = 'strength' | 'cardio' | 'mobility' | 'sport' | 'hiit';
 export type WorkoutFeeling = 'great' | 'good' | 'tough';
@@ -95,36 +96,13 @@ export type TrainingGoal = Pick<TrainingSettings, 'goalWeightKg' | 'goalBodyFatP
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CAT_SET = new Set<string>(WORKOUT_CATEGORIES);
 const FEEL_SET = new Set<string>(WORKOUT_FEELINGS);
-const FEATURE_SET = new Set<string>(TRAINING_FEATURES);
 
 function normalizeTrainingFeatureOrder(raw: unknown): TrainingFeatureId[] {
-  const seen = new Set<TrainingFeatureId>();
-  const out: TrainingFeatureId[] = [];
-  if (Array.isArray(raw)) {
-    for (const item of raw) {
-      if (typeof item === 'string' && FEATURE_SET.has(item)) {
-        const id = item as TrainingFeatureId;
-        if (!seen.has(id)) {
-          seen.add(id);
-          out.push(id);
-        }
-      }
-    }
-  }
-  for (const id of TRAINING_FEATURES) {
-    if (!seen.has(id)) out.push(id);
-  }
-  return out;
+  return normalizeFeatureOrder(raw, TRAINING_FEATURES);
 }
 
 function normalizeTrainingEnabledFeatures(raw: unknown): Record<TrainingFeatureId, boolean> {
-  const rec = isRecord(raw) ? raw : {};
-  const next: Record<TrainingFeatureId, boolean> = { ...DEFAULT_TRAINING_ENABLED_FEATURES };
-  for (const id of TRAINING_FEATURES) {
-    if (isBasicTrainingFeature(id)) next[id] = true;
-    else if (typeof rec[id] === 'boolean') next[id] = rec[id];
-  }
-  return next;
+  return normalizeFeatureEnabled(raw, TRAINING_FEATURES, DEFAULT_TRAINING_ENABLED_FEATURES, isBasicTrainingFeature);
 }
 
 export function trainingFeatureOrderOf(settings: TrainingSettings): TrainingFeatureId[] {
@@ -697,26 +675,15 @@ export function useTraining() {
 
   const moveFeatureInOrder = useCallback((id: TrainingFeatureId, by: -1 | 1) => {
     trainingSettingsStore.set((cur) => {
-      const order = [...trainingFeatureOrderOf(cur)];
-      const idx = order.indexOf(id);
-      const target = idx + by;
-      if (idx < 0 || target < 0 || target >= order.length) return cur;
-      const [moved] = order.splice(idx, 1);
-      order.splice(target, 0, moved);
-      return sanitizeTrainingSettings({ ...cur, featureOrder: order });
+      const next = reorderFeatureBy(trainingFeatureOrderOf(cur), id, by);
+      return next ? sanitizeTrainingSettings({ ...cur, featureOrder: next }) : cur;
     });
   }, []);
 
   const moveFeatureToIndex = useCallback((id: TrainingFeatureId, toIndex: number) => {
     trainingSettingsStore.set((cur) => {
-      const order = [...trainingFeatureOrderOf(cur)];
-      const from = order.indexOf(id);
-      if (from < 0) return cur;
-      const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
-      if (from === clamped) return cur;
-      const [moved] = order.splice(from, 1);
-      order.splice(clamped, 0, moved);
-      return sanitizeTrainingSettings({ ...cur, featureOrder: order });
+      const next = reorderFeatureToIndex(trainingFeatureOrderOf(cur), id, toIndex);
+      return next ? sanitizeTrainingSettings({ ...cur, featureOrder: next }) : cur;
     });
   }, []);
 

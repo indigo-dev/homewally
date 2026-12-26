@@ -2,6 +2,7 @@ import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
+import { reorderFeatureBy, reorderFeatureToIndex } from './featureOrder';
 import { playSound } from './sounds';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import {
@@ -233,26 +234,15 @@ export function setMyDayFeatureEnabled(id: MyDayFeatureId, enabled: boolean): vo
 
 export function moveMyDayFeatureInOrder(id: MyDayFeatureId, dir: -1 | 1): void {
   myDaySettingsStore.set((cur) => {
-    const order = myDayFeatureOrderOf(cur);
-    const i = order.indexOf(id);
-    const j = i + dir;
-    if (i < 0 || j < 0 || j >= order.length) return cur;
-    const next = [...order];
-    [next[i], next[j]] = [next[j], next[i]];
-    return { ...cur, featureOrder: next };
+    const next = reorderFeatureBy(myDayFeatureOrderOf(cur), id, dir);
+    return next ? { ...cur, featureOrder: next } : cur;
   });
 }
 
 export function moveMyDayFeatureToIndex(id: MyDayFeatureId, toIndex: number): void {
   myDaySettingsStore.set((cur) => {
-    const order = myDayFeatureOrderOf(cur);
-    const from = order.indexOf(id);
-    const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
-    if (from < 0 || from === clamped) return cur;
-    const next = [...order];
-    const [moved] = next.splice(from, 1);
-    next.splice(clamped, 0, moved);
-    return { ...cur, featureOrder: next };
+    const next = reorderFeatureToIndex(myDayFeatureOrderOf(cur), id, toIndex);
+    return next ? { ...cur, featureOrder: next } : cur;
   });
 }
 
@@ -269,6 +259,12 @@ export function isSourceEnabledForMember(settings: MyDaySettings, memberId: stri
 
 export function isSourceEnabledForSelection(settings: MyDaySettings, selectedIds: ReadonlySet<string>, source: DaySourceId): boolean {
   if (source === 'myday') return true;
+  // Confidential health data is strictly scoped to explicit single-person selection.
+  if (source === 'health') {
+    if (selectedIds.size !== 1) return false;
+    const [only] = selectedIds;
+    return isSourceEnabledForMember(settings, only, source);
+  }
   if (selectedIds.size === 0) return defaultSourceEnabled(source);
   if (selectedIds.size === 1) {
     const [only] = selectedIds;

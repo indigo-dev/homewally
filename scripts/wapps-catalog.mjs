@@ -67,7 +67,7 @@ export function readWapps(root) {
   for (const id of official) {
     if (!wapps.some(({ entry }) => entry.manifest.id === id)) throw new Error(`Unknown Wapp in catalog.json: ${id}`);
   }
-  const builtInIds = new Set(readdirSync(join(root, '_covers')).map((file) => file.replace(/\.jpg$/, '')));
+  const builtInIds = new Set([...readdirSync(join(root, '_covers')).map((file) => file.replace(/\.jpg$/, '')), 'designs']);
   for (const { entry } of wapps) {
     if (builtInIds.has(entry.manifest.id)) throw new Error(`Wapp id is already used by an included module: ${entry.manifest.id}`);
   }

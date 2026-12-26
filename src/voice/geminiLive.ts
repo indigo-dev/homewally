@@ -71,7 +71,13 @@ export async function connectGemini(config: LiveConfig, { stream, onClose, call,
       const content = m.serverContent;
       if (content?.inputTranscription?.text) config.userInput();
       if (content?.interrupted) {
-        for (const node of sources) node.stop();
+        for (const node of sources) {
+          try {
+            node.stop();
+          } catch {
+            // node already stopped or ended
+          }
+        }
         sources.clear();
         config.speaking?.(false);
         next = 0;
@@ -84,7 +90,9 @@ export async function connectGemini(config: LiveConfig, { stream, onClose, call,
       for (const p of content?.modelTurn?.parts ?? []) {
         if (!p.inlineData || !config.speak) continue;
         const bytes = Uint8Array.from(atob(p.inlineData.data), (x) => x.charCodeAt(0));
-        const samples = new Int16Array(bytes.buffer);
+        const evenLength = bytes.byteLength - (bytes.byteLength % 2);
+        if (evenLength === 0) continue;
+        const samples = new Int16Array(bytes.buffer, bytes.byteOffset, evenLength / 2);
         const buffer = ctx.createBuffer(1, samples.length, 24000);
         buffer.copyToChannel(
           Float32Array.from(samples, (x) => x / 32768),

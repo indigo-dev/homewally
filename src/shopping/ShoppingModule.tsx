@@ -299,12 +299,20 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   }, [items, shop.bought, q, editMode, catOk]);
   const exact = q && items.some((i) => norm(i.name) === q);
 
+  const checkOffTimers = useRef<Set<number>>(new Set());
+  const mountedRef = useRef(true);
+
   useEffect(() => {
+    mountedRef.current = true;
     const timers = freshTimers.current;
+    const checkTimers = checkOffTimers.current;
     return () => {
+      mountedRef.current = false;
       window.clearTimeout(undoTimer.current);
       timers.forEach((id) => window.clearTimeout(id));
       timers.clear();
+      checkTimers.forEach((id) => window.clearTimeout(id));
+      checkTimers.clear();
     };
   }, []);
 
@@ -327,6 +335,7 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
   };
 
   const showUndo = (next: UndoAction) => {
+    if (!mountedRef.current) return;
     window.clearTimeout(undoTimer.current);
     setUndo(next);
     undoTimer.current = window.setTimeout(() => setUndo(null), UNDO_MS);
@@ -337,8 +346,10 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
     haptic('match');
     playSound('todoDone');
     setLeaving((s) => new Set(s).add(entry.itemId));
-    window.setTimeout(async () => {
+    const tid = window.setTimeout(async () => {
+      checkOffTimers.current.delete(tid);
       const removed = withSoundMuted(() => shop.check(entry.itemId, entry)) && (await shoppingSaved());
+      if (!mountedRef.current) return;
       setLeaving((s) => {
         const n = new Set(s);
         n.delete(entry.itemId);
@@ -346,6 +357,7 @@ function ShoppingView({ shop }: { shop: ReturnType<typeof useShopping> }) {
       });
       if (removed) showUndo({ kind: 'one', entry, name: item.name });
     }, CHECK_MS);
+    checkOffTimers.current.add(tid);
   };
 
   const clearAll = async () => {

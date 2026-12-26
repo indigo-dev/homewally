@@ -86,6 +86,11 @@ public class WakeWordService extends Service {
         String testSessionId = intent.getStringExtra(EXTRA_TEST_SESSION_ID);
 
         if (!wakeWordEnabled && !soundMonitorEnabled) {
+            // If launched via startForegroundService(), Android 8+ requires startForeground() before stopSelf().
+            try {
+                promoteToForeground(false);
+            } catch (Throwable ignored) {
+            }
             stopEverything();
             stopSelf();
             return START_NOT_STICKY;

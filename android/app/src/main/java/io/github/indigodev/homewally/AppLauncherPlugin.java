@@ -104,7 +104,7 @@ public class AppLauncherPlugin extends Plugin {
         filter.addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED);
         filter.addAction(Intent.ACTION_PACKAGE_CHANGED);
         filter.addDataScheme("package");
-        ContextCompat.registerReceiver(getContext(), packageReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+        ContextCompat.registerReceiver(getContext(), packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
 
         // live battery updates for the Android battery dashboard widget
         batteryReceiver = new BroadcastReceiver() {
@@ -124,7 +124,7 @@ public class AppLauncherPlugin extends Plugin {
             getContext(),
             batteryReceiver,
             new IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-            ContextCompat.RECEIVER_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED
         );
     }
 
@@ -195,6 +195,15 @@ public class AppLauncherPlugin extends Plugin {
             call.reject("packageName fehlt");
             return;
         }
+        if (pkg.equals(getContext().getPackageName())) {
+            call.reject("Eigene App kann nicht gestartet werden");
+            return;
+        }
+        Activity activityRef = getActivity();
+        if (activityRef == null) {
+            call.reject("Activity nicht verfügbar");
+            return;
+        }
         String activity = call.getString("activity");
         Intent intent;
         if (activity != null && !activity.isEmpty()) {
@@ -208,10 +217,10 @@ public class AppLauncherPlugin extends Plugin {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
-            if (getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).onExternalAppLaunched();
+            if (activityRef instanceof MainActivity) {
+                ((MainActivity) activityRef).onExternalAppLaunched();
             }
-            getActivity().startActivity(intent);
+            activityRef.startActivity(intent);
             call.resolve();
         } catch (Exception e) {
             call.reject("App lässt sich nicht starten", e);
@@ -350,16 +359,21 @@ public class AppLauncherPlugin extends Plugin {
         } else {
             intent = new Intent(Settings.ACTION_SETTINGS);
         }
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.reject("Activity nicht verfügbar");
+            return;
+        }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (getActivity() instanceof MainActivity) {
-            ((MainActivity) getActivity()).onExternalAppLaunched();
+        if (activity instanceof MainActivity) {
+            ((MainActivity) activity).onExternalAppLaunched();
         }
         try {
-            getActivity().startActivity(intent);
+            activity.startActivity(intent);
         } catch (Exception e) {
             if ("assistant".equals(page) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 try {
-                    getActivity().startActivity(
+                    activity.startActivity(
                         new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     );
                     call.resolve();
@@ -369,7 +383,7 @@ public class AppLauncherPlugin extends Plugin {
                 }
             }
             // some devices have no specialized settings page: fall back to the main settings
-            getActivity().startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            activity.startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         }
         call.resolve();
     }
@@ -377,10 +391,19 @@ public class AppLauncherPlugin extends Plugin {
     /** Keeps the screen on while HomeWally is in front (replaces the browser's Wake Lock). */
     @PluginMethod
     public void setKeepAwake(PluginCall call) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            call.resolve();
+            return;
+        }
         boolean enabled = call.getBoolean("enabled", false);
-        getActivity().runOnUiThread(() -> {
-            if (enabled) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                call.resolve();
+                return;
+            }
+            if (enabled) activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             call.resolve();
         });
     }
@@ -648,17 +671,20 @@ public class AppLauncherPlugin extends Plugin {
 
     private static String toDataUrl(Drawable icon, int px) {
         Bitmap bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bmp);
-        icon.setBounds(0, 0, px, px);
-        icon.draw(canvas);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        if (Build.VERSION.SDK_INT >= 30) {
-            bmp.compress(Bitmap.CompressFormat.WEBP_LOSSY, 85, out);
-        } else {
-            bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+        try {
+            Canvas canvas = new Canvas(bmp);
+            icon.setBounds(0, 0, px, px);
+            icon.draw(canvas);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            if (Build.VERSION.SDK_INT >= 30) {
+                bmp.compress(Bitmap.CompressFormat.WEBP_LOSSY, 85, out);
+            } else {
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+            }
+            String mime = Build.VERSION.SDK_INT >= 30 ? "image/webp" : "image/png";
+            return "data:" + mime + ";base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+        } finally {
+            bmp.recycle();
         }
-        bmp.recycle();
-        String mime = Build.VERSION.SDK_INT >= 30 ? "image/webp" : "image/png";
-        return "data:" + mime + ";base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
     }
 }

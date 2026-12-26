@@ -131,6 +131,7 @@ export function buildSdkClientScript(ctx: SdkInitialContext): string {
   }
 
   window.addEventListener('message', function(ev) {
+    if (ev.source !== window.parent) return;
     var msg = ev && ev.data;
     if (!msg || msg.__hw !== C.channelId) return;
     if (msg.kind === 'reply') {

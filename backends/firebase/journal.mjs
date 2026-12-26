@@ -195,10 +195,14 @@ export async function openJournal(device, { storage = globalThis.indexedDB, now 
         previous = { id: next.id, status: result.status };
       }
     } finally {
-      await access((state) => {
-        if (state.lease?.token === token) delete state.lease;
-        else if (!state.role && !state.lease) state.erase = true;
-      });
+      try {
+        await access((state) => {
+          if (state.lease?.token === token) delete state.lease;
+          else if (!state.role && !state.lease) state.erase = true;
+        });
+      } catch {
+        // Ignore lease cleanup errors (e.g. closed IndexedDB during teardown) so the original error surfaces.
+      }
     }
   }
 

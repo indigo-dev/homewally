@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { de } from './de';
 import { en } from './en';
+import type { Messages, Plural } from './types';
+
+export type { Messages, Plural } from './types';
 
 /*
  * A small typed translation layer. `de.ts` is the source of truth; every other language file is typed
@@ -11,21 +14,6 @@ import { en } from './en';
  * Adding a language: add its file (typed `Messages`), list it in LANGUAGES and MESSAGES, and give it a
  * locale in `locale()`.
  */
-
-/** Plural forms of one text; the categories a language needs (Intl.PluralRules), `zero` = exactly 0. */
-export interface Plural {
-  zero?: string;
-  one?: string;
-  two?: string;
-  few?: string;
-  many?: string;
-  other: string;
-}
-
-type Widen<T> = T extends string ? string : T extends { other: string } ? Plural : { [K in keyof T]: Widen<T[K]> };
-
-/** Shape every language file must have (all keys of de.ts, plain strings or plural objects). */
-export type Messages = Widen<typeof de>;
 
 type Keys<T, P extends string = ''> = {
   [K in keyof T & string]: T[K] extends string | Plural ? `${P}${K}` : Keys<T[K], `${P}${K}.`>;

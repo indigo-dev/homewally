@@ -2,6 +2,7 @@ import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
+import { normalizeFeatureEnabled, reorderFeatureBy, reorderFeatureToIndex } from './featureOrder';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { t } from '../i18n';
 
@@ -322,16 +323,7 @@ function normalizeBirthdayOrder(raw: unknown, legacyDefaultView?: unknown): Birt
 }
 
 function normalizeBirthdayEnabled(raw: unknown): Record<BirthdayFeatureId, boolean> {
-  const rec = isRecord(raw) ? raw : {};
-  const next: Record<BirthdayFeatureId, boolean> = { ...DEFAULT_BIRTHDAY_ENABLED_FEATURES };
-  for (const id of BIRTHDAY_FEATURES) {
-    if (isBasicBirthdayFeature(id)) {
-      next[id] = true;
-    } else if (typeof rec[id] === 'boolean') {
-      next[id] = rec[id];
-    }
-  }
-  return next;
+  return normalizeFeatureEnabled(raw, BIRTHDAY_FEATURES, DEFAULT_BIRTHDAY_ENABLED_FEATURES, isBasicBirthdayFeature);
 }
 
 export function parseBirthdaySettings(raw: unknown): BirthdaySettings {
@@ -371,27 +363,15 @@ export function setBirthdayFeatureEnabled(id: BirthdayFeatureId, enabled: boolea
 
 export function moveBirthdayFeatureInOrder(id: BirthdayFeatureId, by: -1 | 1): void {
   birthdaySettingsStore.set((cur) => {
-    const order = normalizeBirthdayOrder(cur.featureOrder);
-    const from = order.indexOf(id);
-    const to = from + by;
-    if (from < 0 || to < 0 || to >= order.length) return cur;
-    const next = [...order];
-    next.splice(from, 1);
-    next.splice(to, 0, id);
-    return { ...cur, featureOrder: next };
+    const next = reorderFeatureBy(normalizeBirthdayOrder(cur.featureOrder), id, by);
+    return next ? { ...cur, featureOrder: next } : cur;
   });
 }
 
 export function moveBirthdayFeatureToIndex(id: BirthdayFeatureId, toIndex: number): void {
   birthdaySettingsStore.set((cur) => {
-    const order = normalizeBirthdayOrder(cur.featureOrder);
-    const from = order.indexOf(id);
-    const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
-    if (from < 0 || from === clamped) return cur;
-    const next = [...order];
-    next.splice(from, 1);
-    next.splice(clamped, 0, id);
-    return { ...cur, featureOrder: next };
+    const next = reorderFeatureToIndex(normalizeBirthdayOrder(cur.featureOrder), id, toIndex);
+    return next ? { ...cur, featureOrder: next } : cur;
   });
 }
 

@@ -28,7 +28,7 @@ HomeWally hilft Familien und WGs, ihren Alltag auf einen Blick zu organisieren. 
 
 ## 2. Aufbau und Orientierung
 
-Auf großen Tablets bleibt der Kern links erreichbar. Übersicht und Kalender haben feste Plätze, der Launcher erscheint auf unterstützten Geräten. Die sortierbaren aktiven Wapps scrollen separat, auch bei 20 Einträgen. Der Zugang zu weiteren Wapps bleibt eindeutig erreichbar. Auf dem Smartphone rücken die wichtigsten Ziele nach unten, die Wapp-Auswahl bleibt direkt zugänglich.
+Auf großen Tablets bleibt der Kern links erreichbar. Übersicht, Kalender und Mein Tag haben feste Plätze, der Launcher erscheint auf unterstützten Geräten. Die sortierbaren aktiven Wapps scrollen separat, auch bei 20 Einträgen. Der Zugang zu weiteren Wapps und Designs im HomeWally Store bleibt eindeutig erreichbar. Auf dem Smartphone rücken die wichtigsten Ziele nach unten, die Wapp-Auswahl bleibt direkt zugänglich.
 
 | Bereich | Anordnung und Verhalten |
 | --- | --- |
@@ -92,7 +92,7 @@ Die Leiste bleibt beim Scrollen sichtbar. Reihenfolge und Anzahl der Ziele sind 
 | Übersicht | Haus | Dashboard öffnen |
 | Kalender | Kalenderblatt | Zentralen Kalender öffnen |
 | Android-Launcher | Vier Quadrate | Geräte-Apps öffnen, nur bei verfügbarem und aktiviertem Launcher |
-| Wapp hinzufügen | Plus | Wapp-Store öffnen |
+| Wapp hinzufügen | Plus | HomeWally Store öffnen |
 | Wapps | Neun Felder | Aktive Wapps in ihrer konfigurierten Reihenfolge zur Auswahl zeigen |
 
 - In der PWA und ohne Launcher verteilen sich die vier übrigen Ziele über die volle Breite. Es bleibt kein leerer Platz.
@@ -254,13 +254,14 @@ Die Wapp ist am Inhalt erkennbar. Ein Timer zeigt seine Restzeit im Ring, die WG
 
 Nur Größen mit erkennbarem Nutzen anbieten. Bei Platzmangel zuerst Zusatzdetails reduzieren. Die nächste Aufgabe und ihre Zuordnung müssen lesbar bleiben. Ein Tipp auf ein Medikamentenfach öffnet den passenden Tagesabschnitt. Die Bestätigung erfolgt erst in der Wapp. Bei der Bearbeitung sind die Inhalte für Touch und Tastatur gesperrt. Entfernen und Größenmenü haben eigene, mindestens 44 × 44 px große Ziele.
 
-## 8. Referenzen für die 23 Wapps
+## 8. Referenzen für die integrierten Wapps
 
 Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlichen Ergebnissen führen. Sie beschreibt mögliche Einstiege bei passender Funktionsreihenfolge. Bewährte Stärken wie die Pinnwand, die plastischen Tonnen und die Wetterdarstellung bleiben erhalten. Die übrigen Ideen sind Entwurfsbeispiele.
 
 | Wapp | Was zuerst ins Auge fällt | Was bei Bedarf folgt |
 | --- | --- | --- |
-| To-dos | Frei platzierbare, verschiebbare und skalierbare Zettel mit klarer Zuständigkeit | Checkliste am Zettel, Routinen und Bearbeitung |
+| Mein Tag | Persönlicher Tagesring mit fälligen Aufgaben und ruhigem Tageskontext | Morgen-, Zwischen- und Abend-Check-in sowie persönliche Quellenwahl |
+| Pinnwand | Frei platzierbare, verschiebbare und skalierbare Zettel mit klarer Zuständigkeit | Checkliste am Zettel, Routinen, Merkzettel und Bearbeitung |
 | Geburtstage | Nächster Anlass als Kalenderblatt mit Person und Countdown | Jahresausblick und Geschenkideen |
 | Ausgaben | Aktueller gemeinsamer Stand und relevante Buchungen | Taschengeld-Zeitachse, Bonus und Auswertung |
 | Gesundheit | Diskrete Profilwahl, danach die persönliche Akte mit wichtigen Hinweisen | Impfpass, Vorsorge, Arzttermine und Details |

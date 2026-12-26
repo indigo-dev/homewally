@@ -167,6 +167,17 @@ describe('myday store & dayProviders', () => {
       isSourceEnabled: (s) => isSourceEnabledForSelection(myDaySettingsStore.get(), new Set(['m1']), s),
     });
     expect(forM1.some((x) => x.source === 'health' && x.title === 'Zahnarzt')).toBe(true);
+
+    // Selecting multiple people must never leak confidential health data (neither opted-in nor unconsented)
+    const forBoth = collectDayTaskItems({
+      date: today,
+      today,
+      allMemberIds: ['m1', 'm2'],
+      selectedMemberIds: new Set(['m1', 'm2']),
+      isSourceEnabled: (s) => isSourceEnabledForSelection(myDaySettingsStore.get(), new Set(['m1', 'm2']), s),
+    });
+    expect(isSourceEnabledForSelection(myDaySettingsStore.get(), new Set(['m1', 'm2']), 'health')).toBe(false);
+    expect(forBoth.some((x) => x.source === 'health')).toBe(false);
   });
 
   it('adapts suggested check-in mode to morning, midday and evening rituals', () => {

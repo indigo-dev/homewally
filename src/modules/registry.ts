@@ -1,4 +1,4 @@
-import type { BuiltInModuleId, ModuleId } from '../components/ModuleNav';
+import type { BuiltInModuleId, ModuleId } from '../lib/moduleIds';
 import { capabilities } from '../native/platform';
 import type { WidgetType } from '../lib/dashboard';
 import { isBuiltInMiniAppEnabled, miniAppsStore, type MiniAppsState } from './miniAppsStore';

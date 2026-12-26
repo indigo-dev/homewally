@@ -428,7 +428,7 @@ export function Paddle({ player, initialBoard }: { player: string; initialBoard?
     return () => cancelAnimationFrame(raf);
     // draw() reads the latest refs; restarting the loop on every render is not wanted
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, phase, mode, diff, themes.paddle, size.width, size.height]);
+  }, [paused, phase, mode, diff, player, wins, themes.paddle, size.width, size.height]);
 
   // fingers: the left half moves the left paddle, the right half the right one (solo: everything moves left)
   const onPointer = (e: RPointerEvent<HTMLDivElement>) => {

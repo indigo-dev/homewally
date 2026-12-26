@@ -105,18 +105,23 @@ export function BirthdaysModule() {
     if (importBusy) return;
     setImportBusy(true);
     setImportError(null);
-    const res = await readAndroidBirthdayContacts();
-    setImportBusy(false);
-    if (!res.ok) {
-      setImportError(res.reason === 'denied' ? t('birthdays.importContactsDenied') : t('birthdays.importError'));
-      return;
+    try {
+      const res = await readAndroidBirthdayContacts();
+      if (!res.ok) {
+        setImportError(res.reason === 'denied' ? t('birthdays.importContactsDenied') : t('birthdays.importError'));
+        return;
+      }
+      if (!res.contacts.length) {
+        setImportCandidates(null);
+        setImportError(t('birthdays.importEmpty'));
+        return;
+      }
+      setImportCandidates(res.contacts);
+    } catch {
+      setImportError(t('birthdays.importError'));
+    } finally {
+      setImportBusy(false);
     }
-    if (!res.contacts.length) {
-      setImportCandidates(null);
-      setImportError(t('birthdays.importEmpty'));
-      return;
-    }
-    setImportCandidates(res.contacts);
   };
 
   const applyBirthdayImport = () => {

@@ -1,14 +1,11 @@
 import { ACTION_ARGUMENTS } from './command';
-import { toStandardJsonSchema } from './transport';
 const string = { type: 'string' };
 const strings = { type: 'array', items: string };
 function tool(name: string, description: string, properties: Record<string, unknown> = {}, required = Object.keys(properties)) {
   return { name, description, parameters: { type: 'object', properties, required } };
 }
 export const liveTools = [
-  ...Object.entries(ACTION_ARGUMENTS).map(([name, value]) =>
-    tool(name, 'Execute the HomeWally ' + name + ' action.', { value: toStandardJsonSchema(value) }),
-  ),
+  ...Object.entries(ACTION_ARGUMENTS).map(([name, value]) => tool(name, 'Execute the HomeWally ' + name + ' action.', { value })),
   tool('recipes', 'Search family recipes by name. Return matching IDs.', { query: string }),
   tool(
     'draftMeal',

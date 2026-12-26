@@ -4,7 +4,8 @@ import { registerCalendarProvider } from '../modules/calendarProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
 import { configStore } from './config';
-import { addDays, dayKey, startOfDay } from './dates';
+import { addDays, dayKey, daysBetweenYmd, parseYmd, startOfDay } from './dates';
+export { daysBetweenYmd, parseYmd };
 import { isRecord, persisted, usePersisted } from './persisted';
 
 export type FlowLevel = 'none' | 'spotting' | 'light' | 'medium' | 'heavy';
@@ -58,17 +59,6 @@ export function defaultCycleSettings(): CycleSettings {
     discreetMode: false,
     showInCalendar: false,
   };
-}
-
-export function parseYmd(ymd: string): Date {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-export function daysBetweenYmd(a: string, b: string): number {
-  const da = Date.UTC(Number(a.slice(0, 4)), Number(a.slice(5, 7)) - 1, Number(a.slice(8, 10)));
-  const db = Date.UTC(Number(b.slice(0, 4)), Number(b.slice(5, 7)) - 1, Number(b.slice(8, 10)));
-  return Math.round((db - da) / 86_400_000);
 }
 
 function sanitizeLog(v: unknown): CycleDayLog | null {

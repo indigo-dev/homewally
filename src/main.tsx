@@ -120,11 +120,8 @@ if (!publicDemo && import.meta.env.PROD && platform === 'web' && 'serviceWorker'
 }
 
 if (pilotEnabled) {
-  try {
-    if (localStorage.getItem('fc.family.pilot.binding') || localStorage.getItem('fc.family.pilot.restored')) void pilot('boot');
-  } catch {
-    /* No access to browser storage. */
-  }
+  const keys = storage.keys();
+  if (keys.includes('fc.family.pilot.binding') || keys.includes('fc.family.pilot.restored')) void pilot('boot');
 }
 
 function PilotNotice() {

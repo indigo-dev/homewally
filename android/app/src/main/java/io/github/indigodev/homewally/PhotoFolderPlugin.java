@@ -77,25 +77,29 @@ public class PhotoFolderPlugin extends Plugin {
             call.resolve(empty);
             return;
         }
-        new Thread(() -> {
-            JSArray images = new JSArray();
-            int idx = 0;
-            for (Uri uri : uris) {
-                idx++;
-                String base64 = readDownscaledJpeg(uri);
-                if (base64 == null) continue;
-                String name = queryDisplayName(uri, "photo-" + idx + ".jpg");
-                JSObject img = new JSObject();
-                img.put("id", uri.toString());
-                img.put("name", name);
-                img.put("base64", base64);
-                images.put(img);
+        getBridge().execute(() -> {
+            try {
+                JSArray images = new JSArray();
+                int idx = 0;
+                for (Uri uri : uris) {
+                    idx++;
+                    String base64 = readDownscaledJpeg(uri);
+                    if (base64 == null) continue;
+                    String name = queryDisplayName(uri, "photo-" + idx + ".jpg");
+                    JSObject img = new JSObject();
+                    img.put("id", uri.toString());
+                    img.put("name", name);
+                    img.put("base64", base64);
+                    images.put(img);
+                }
+                JSObject res = new JSObject();
+                res.put("picked", true);
+                res.put("images", images);
+                call.resolve(res);
+            } catch (Throwable t) {
+                call.reject("pick_images_failed", t.getMessage());
             }
-            JSObject res = new JSObject();
-            res.put("picked", true);
-            res.put("images", images);
-            call.resolve(res);
-        }).start();
+        });
     }
 
     private String queryDisplayName(Uri uri, String fallback) {
@@ -156,43 +160,51 @@ public class PhotoFolderPlugin extends Plugin {
             }
         }
 
-        Uri treeUri = Uri.parse(uriStr);
-        String treeDocId = DocumentsContract.getTreeDocumentId(treeUri);
-        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId);
-
-        String[] projection = new String[] {
-            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-            DocumentsContract.Document.COLUMN_MIME_TYPE
-        };
-
-        JSArray images = new JSArray();
-        try (Cursor cursor = getContext().getContentResolver().query(childrenUri, projection, null, null, null)) {
-            if (cursor != null) {
-                while (cursor.moveToNext() && images.length() < MAX_BATCH) {
-                    String docId = cursor.getString(0);
-                    String name = cursor.getString(1);
-                    String mime = cursor.getString(2);
-                    if (docId == null || mime == null || !mime.startsWith("image/")) continue;
-                    if (known.contains(docId)) continue;
-
-                    Uri docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
-                    String base64 = readDownscaledJpeg(docUri);
-                    if (base64 == null) continue;
-
-                    JSObject img = new JSObject();
-                    img.put("id", docId);
-                    img.put("name", name != null ? name : "photo.jpg");
-                    img.put("base64", base64);
-                    images.put(img);
+        getBridge().execute(() -> {
+            try {
+                Uri treeUri = Uri.parse(uriStr);
+                if (!"content".equals(treeUri.getScheme()) || !DocumentsContract.isTreeUri(treeUri)) {
+                    call.reject("invalid_tree_uri");
+                    return;
                 }
+                String treeDocId = DocumentsContract.getTreeDocumentId(treeUri);
+                Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, treeDocId);
+
+                String[] projection = new String[] {
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                };
+
+                JSArray images = new JSArray();
+                try (Cursor cursor = getContext().getContentResolver().query(childrenUri, projection, null, null, null)) {
+                    if (cursor != null) {
+                        while (cursor.moveToNext() && images.length() < MAX_BATCH) {
+                            String docId = cursor.getString(0);
+                            String name = cursor.getString(1);
+                            String mime = cursor.getString(2);
+                            if (docId == null || mime == null || !mime.startsWith("image/")) continue;
+                            if (known.contains(docId)) continue;
+
+                            Uri docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+                            String base64 = readDownscaledJpeg(docUri);
+                            if (base64 == null) continue;
+
+                            JSObject img = new JSObject();
+                            img.put("id", docId);
+                            img.put("name", name != null ? name : "photo.jpg");
+                            img.put("base64", base64);
+                            images.put(img);
+                        }
+                    }
+                }
+                JSObject res = new JSObject();
+                res.put("images", images);
+                call.resolve(res);
+            } catch (Throwable t) {
+                call.reject("folder_sync_failed", t.getMessage());
             }
-            JSObject res = new JSObject();
-            res.put("images", images);
-            call.resolve(res);
-        } catch (Exception e) {
-            call.reject("folder_sync_failed", e);
-        }
+        });
     }
 
     private String readDownscaledJpeg(Uri uri) {
@@ -216,10 +228,13 @@ public class PhotoFolderPlugin extends Plugin {
                 bmp = BitmapFactory.decodeStream(is, null, opts);
             }
             if (bmp == null) return null;
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            bmp.compress(Bitmap.CompressFormat.JPEG, 86, baos);
-            bmp.recycle();
-            return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+            try {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                bmp.compress(Bitmap.CompressFormat.JPEG, 86, baos);
+                return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+            } finally {
+                bmp.recycle();
+            }
         } catch (Exception e) {
             return null;
         }

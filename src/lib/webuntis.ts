@@ -173,6 +173,16 @@ export function useWebUntis() {
   };
 }
 
+export function pruneWebUntisMember(memberId: string): void {
+  webuntisStore.set((cur) => {
+    const accounts = cur.accounts.filter((a) => a.memberId !== memberId);
+    const substitutions = cur.substitutions.filter((s) => s.memberId !== memberId);
+    return accounts.length === cur.accounts.length && substitutions.length === cur.substitutions.length
+      ? cur
+      : { ...cur, accounts, substitutions };
+  });
+}
+
 export function isWebUntisAccountReady(cfg: WebUntisChildConfig | undefined): cfg is WebUntisChildConfig {
   return Boolean(cfg && cfg.server.trim() && cfg.school.trim() && cfg.username.trim() && cfg.password);
 }

@@ -81,7 +81,7 @@ export function FamilyConnection() {
   };
 
   const runAction = (
-    action: Exclude<Parameters<typeof pilot>[0], 'boot' | 'changeRole' | 'reset' | 'cancel' | 'request' | 'restore' | 'toggleDomain'>,
+    action: Exclude<Parameters<typeof pilot>[0], 'boot' | 'changeRole' | 'reset' | 'cancel' | 'request' | 'restore'>,
     arg?: unknown,
   ) => {
     if (action === 'preview') setChoices({});
@@ -91,7 +91,7 @@ export function FamilyConnection() {
   };
 
   const actionBtn = (
-    action: Exclude<Parameters<typeof pilot>[0], 'boot' | 'changeRole' | 'reset' | 'cancel' | 'request' | 'restore' | 'toggleDomain'>,
+    action: Exclude<Parameters<typeof pilot>[0], 'boot' | 'changeRole' | 'reset' | 'cancel' | 'request' | 'restore'>,
     opts?: { arg?: unknown; variant?: 'primary' | 'default' | 'ghost' | 'danger'; labelKey?: Parameters<typeof t>[0] },
   ) => {
     const variant = opts?.variant ?? 'default';

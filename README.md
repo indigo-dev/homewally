@@ -7,7 +7,7 @@ HomeWally is source-available under [PolyForm Noncommercial 1.0.0](LICENSE). See
 
 [Try the demo](https://indigo-dev.github.io/homewally/demo/) with a sample family. Edits and photos live in memory until reload. The demo has no family sync, external accounts, backup or voice controls. Open the regular app to keep your own data.
 
-In regular HTTPS and Android builds, open **Settings → Device & Data → Family sync** to connect a [self-hosted private Firebase Spark project](docs/BACKENDS.md) or accept a trusted QR invitation. The guided CLI (`npm run backend:setup`) checks your project before every change, deploys versioned rules (`v1.3`), verifies access denial, exports the safe 3-field web config, and supports rules upgrades, tombstone compaction, admin recovery and controlled teardown. All family Wapps active on a connected device automatically share the same household state (cycle tracking, photos & photo avatars, app launcher, device settings, external calendar links, and API keys stay strictly local). Family members and the project owner can read synced items (no end-to-end encryption). The demo stays disconnected.
+In regular HTTPS and Android builds, open **Settings → Device & Data → Family sync** to connect a [self-hosted private Firebase Spark project](docs/BACKENDS.md) or accept a trusted QR invitation. The guided CLI (`npm run backend:setup`) checks your project before every change, deploys versioned rules (`v1.9`), verifies access denial, exports the safe 3-field web config, and supports rules upgrades, tombstone compaction, admin recovery and controlled teardown. All 23 family domains active on a connected device automatically share the same household state (cycle tracking, photos & photo avatars, app launcher, reminder snoozes, device settings, external calendar links, and API keys stay strictly local). Family members and the project owner can read synced items (no end-to-end encryption). The demo stays disconnected.
 
 Developers can [simulate a read-only Firebase inventory check](docs/BACKENDS.md#cloud-bestand-lokal-prüfen) without credentials or [check a dedicated Firebase project](docs/BACKENDS.md#firebase-projekt-lesend-prüfen) with the local Firebase CLI. They can also [prepare and verify the local Firebase template](docs/BACKENDS.md#lokale-vorlage-und-geprüfte-einrichtung) and try the [local family connection](backends/firebase/README.md#familienverbindung-in-den-einstellungen-testen) in Settings → Device & Data → Family sync with two browser profiles and the Firebase emulators. This test mode is excluded from normal builds.
 
@@ -25,7 +25,7 @@ The app speaks German and English (Settings → Device, or the device language).
 
 | Area / feature | Android app (full-feature) | Web / PWA |
 |---|---|---|
-| **Core & all 24 built-in Wapps** (standalone & offline) | Included | Included |
+| **Core & all 26 built-in Wapps** (standalone & offline) | Included (incl. Android Apps) | Included (25 cross-platform Wapps) |
 | **Family sync** (own private Firebase Spark project) | Included | Included (HTTPS builds) |
 | **Subscribed calendars (ICS) & live waste ICS** | Direct out of the box (no proxy) | Requires your own [Cloudflare Worker](#proxy-cloudflare-worker-one-time-free) (local `.ics` file import works without it) |
 | **Recipe URL import (`Schema.org` / JSON-LD)** | Direct out of the box | Copy-paste HTML/JSON-LD or direct fetch when CORS allows |
@@ -40,9 +40,9 @@ The app speaks German and English (Settings → Device, or the device language).
 
 ## What's inside
 
-- **Overview (dashboard):** the start page with widgets – clock, weather, events today & tomorrow, timetable, to-dos,
+- **Overview (dashboard):** the start page with widgets – clock, weather, events today & tomorrow, My Day, timetable, pinboard notes,
   shopping list, birthdays, photos, holiday countdown, pollen & UV, family today, family highscores, optional Wapp
-  widgets (medications, waste, cycle, meal plan, training, study, departures & commute, expenses, emergency prep, flatshare), plus Android-only **app
+  widgets (medications, waste, cycle, meal plan, training, study, timer, departures & commute, expenses, emergency prep, cleaning, reminders, pets, health, flatshare), plus Android-only **app
   shortcut tiles** and a **battery monitor** (1×1, 2×1 and 1×2 with colour-coded level, charging ETA and a 24-hour
   curve). Widgets come in several sizes; long-press (or the pencil) to move, resize, add or remove them, like on a
   phone's home screen. Tapping a widget opens its area; tapping the clock starts the screensaver.
@@ -87,8 +87,8 @@ The app speaks German and English (Settings → Device, or the device language).
   Weather widgets open the home location. Cached forecasts show their age and flag unavailable warning data.
 - **Photos & screensaver:** an album on the device and a slideshow with clock faces (also a word clock) and today's
   events. After a set idle time – or with a tap on the clock – it runs as the screensaver.
-- **Games corner (optional):** small family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
-  Billiards, Mini Golf) with player selection, progressive stages/difficulties, selectable game themes, a global & per-game
+- **Games corner (optional):** 12 family games (Minefield, Tile Pairs, Gems, Paddle, Brick Breaker, Rocket Duel,
+  Billiards, Mini Golf, Pinball, Sky Hopper, Flappy Wing, Little Things) with player selection, progressive stages/difficulties, selectable game themes, a global & per-game
   highscore board, and local daily time limit and opening hours (via its ⚙ settings).
 - **Sounds & event reminders:** soft, locally synthesized Web Audio chimes for actions, games and reminders, with
   in-app volume control and quiet hours (Settings → Sounds & reminders). Upcoming timed events (subscribed and local)
@@ -106,35 +106,41 @@ The app speaks German and English (Settings → Device, or the device language).
 - **Apps (Android app only):** lists and starts installed apps, so the tablet can use HomeWally as its home screen.
   Long-press an app tile to add it to the overview, open Android App Info or uninstall it; includes a quick shortcut to
   Android settings.
-- **HomeWally Wally Apps (Wapps) & Wapps Store:** Overview and Calendar form the fixed core; every other area is a
-  modular **Wapp**. Open the **Wapps Store** to browse themed rows in **Discover** or search by name and category.
+- **HomeWally Wally Apps (Wapps) & HomeWally Store:** Overview, Calendar and My Day (+ Apps on Android) form the fixed core; every other area is a
+  modular **Wapp**. Open the **HomeWally Store** to browse **Wapps** (themed rows in **Discover**, search and category filters) and **Designs** (all 8 visual styles with live light/dark previews).
   Select a built-in web Wapp to try it in a temporary demo with sample data. **Installed → Manage** opens the
-  navigation order and removal controls. Both the Web/PWA and Android builds bundle the catalog and packages
-  locally (uninstalling preserves your saved content for later reinstalls), you can also install custom `.wapp` files,
-  and QR codes on detail pages link to the public browse-only [Wapps Store](https://indigo-dev.github.io/homewally/wapps/).
+  navigation order and removal controls. Both the Web/PWA and Android builds bundle the reviewed catalog locally
+  (uninstalling preserves your saved content for later reinstalls; arbitrary `.wapp` sideloading is intentionally disabled for security),
+  and QR codes on detail pages link to the public browse-only [HomeWally Store](https://indigo-dev.github.io/homewally/wapps/).
   Built-in optional Wapps include:
+  - **Birthdays:** dedicated countdown grid, yearly calendar overview, gift ideas per person, and `.vcf` / Android Contacts import.
+  - **Timer:** multi-timer cockpit with rotary dial, presets, family sessions and spoken finish alerts.
   - **Medications:** open a dose from the dashboard or choose a compartment in **Today**. The family pillbox groups doses by person. Confirm each dose individually. Undo restores the previous stock.
     Swipe or use the arrows to change days. Future dates are read-only. Manage medications in **Plan & stock** and open **History** for the last 14 days. The history button can be hidden in settings.
     When the Wapp is limited to specific people, each medication needs an owner. Select **All** to assign older entries in **Plan & stock**.
   - **Waste Calendar:** pickup schedule with SVG wheelie bins, choice between compact multi-column list and a
-    horizontally scrolling bin calendar (Settings → Waste Calendar), ICS import, calendar sync and evening-before reminders.
+    horizontally scrolling bin calendar (Settings → Waste Calendar), ICS import & live subscriptions, calendar sync and evening-before reminders.
   - **Cycle:** 100% local cycle tracking with 4-phase SVG wheel and a discreet wall-tablet mode.
-  - **Meal Plan:** weekly planner with a 24-recipe starter repository, recipe forking/variants and automatic Shopping pantry sync.
-  - **Training:** workout plans, 12-week consistency heatmap and weight trend chart.
+  - **Meal Plan:** weekly planner with a 24-recipe starter repository, recipe URL import, recipe forking/variants and automatic Shopping pantry sync.
+  - **Training:** workout plans, 12-week consistency heatmap, weight trend chart and Android Health Connect sync.
   - **Study:** semester timetable, ECTS progress ring, exam countdowns and Pomodoro focus timer.
   - **Expenses:** track allowances (weekly/monthly plans with payout timeline), earnable household chores with bonus
     payouts, and shared euro expenses per group — including live **Splid** group sync (native on Android, via the
     Cloudflare Worker in PWA), local groups with settlement suggestions, and a Dashboard widget.
   - **Departure & Commute Monitor:** live public transit boards with walk-time traffic light ([Transitous](https://transitous.org/sources/)),
     door-to-door transit/car/bike commute routes (OSRM out of the box, optional TomTom or Google Routes live traffic),
-    and a lazy-loaded interactive Leaflet route map with light/dark tiles and traffic segments. Older saved stops are
+    and a lazy-loaded interactive Leaflet route map with selectable free map styles and traffic segments. Older saved stops are
     looked up by name. If a stop cannot be matched, edit the existing board and select the stop again to keep its settings.
-  - **Emergency Prep:** supply inventory with expiry tracking, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
+  - **Emergency Prep:** supply inventory with expiry tracking, BBK/NINA alerts, crisis action guides (power outage, water, storm, heat, etc.), preparedness checklist and offline emergency plan.
+  - **Cleaning:** rotating household chore schedule with fairness tracking, checklists and one-tap completion with undo.
+  - **Reminders:** recurring maintenance & deadline tracker (car, appliances, contracts, documents) with configurable lead times.
+  - **Pets:** per-pet profiles, feeding/care schedules, vet & chip info and completion logs.
+  - **Health:** discreet per-person health records (vaccines, checkups, allergies, conditions, appointments) with privacy-first single-profile view.
   - **Flatshare board:** tap a flatmate to set or clear their status. The widget counts only people marked at home or hosting guests.
     Pin shared or signed notes, send low supplies to the shopping list and open **All supplies** or **All house rules** to manage entries.
     Delete from the editor and use **Undo** to restore an entry.
-  - See the [Wapp SDK guide](docs/WAPPS.md), the bundled universal [Timer Wapp](wapps/study-timer/) and [submission instructions](CONTRIBUTING.md).
-  - Explore the [earlier Wapp layout study](docs/wapp-layout/README.md) with an offline prototype of all 23 built-in Wapps.
+  - See the [Wapp SDK guide](docs/WAPPS.md) and [submission instructions](CONTRIBUTING.md).
+  - Explore the [earlier Wapp layout study](docs/wapp-layout/README.md) with an offline prototype of the Wapp layouts.
 - **Wall mode & power saving:** the screen stays on, the app returns to the overview after inactivity, refreshes itself
   and works offline from its cache. In the Android app, optional **Screen & power saving** settings (Settings → Device)
   can turn the display completely off or dim it to black after a timeout (or timeout + room silence), sleep through
@@ -144,34 +150,31 @@ The app speaks German and English (Settings → Device, or the device language).
 
 The [HomeWally design guidelines](DESIGN_SYSTEM.md) govern new and revised screens, Wapps and widgets. They define shared controls, room for distinctive interactions and how colours work across styles. Existing screens may still differ from the guidelines.
 
-- **Persona templates** (Settings → Templates): 6 curated household presets (**Family with kids**, **Focus & Everyday**,
-  **Health & Balance**, **Study & Campus**, **Sport & Fitness**, **Comfort & Seniors**) that configure visual style,
-  matching Wapps and a balanced 6×3 dashboard layout in one tap without overwriting light/dark mode or touching personal data.
-- **Styles & light/dark mode** (Settings → Design): **HomeWally** is the app's own design and the default – night
-  indigo or daylight, the five-colour spectrum of the logo (the current implementation still uses area colours), a warm roof gradient for actions
-  and Plus Jakarta Sans. The other styles (Simple, Frosty, Concept, Aurora,
-  Retro, Robot — with configurable accent colour for Concept & Robot) are still available. Light/dark follows the device or is set by hand.
-- **Colours follow the style:** people, subjects and shopping departments keep the colour they were given, but each
-  style draws them in its own palette (HomeWally: the logo spectrum, Minimal: muted tones, others: vivid).
+- **Persona templates** (Settings → Templates): 8 curated household presets (**Family with kids**, **Focus & Everyday**,
+  **Health & Balance**, **Study & Campus**, **Sport & Fitness**, **Comfort & Seniors**, **Flatshare**, **Minimal / Start clean**) plus **All-In**, configuring
+  matching Wapps and a balanced 6×3 dashboard layout in one tap without overwriting your chosen design, light/dark mode, or personal data.
+- **Styles & light/dark mode** (Settings → Design & **HomeWally Store → Designs**): **HomeWally** (`wally`) is the pre-installed default design – night
+  indigo or daylight, crisp cards, unified style accent and Plus Jakarta Sans. Seven additional designs (**Simple**, **Frosty**, **Concept**, **Aurora**,
+  **Retro**, **Robot**, **Digital** — with configurable accent colour for **Concept**, **Robot** & **Digital**) can be previewed and installed directly from **HomeWally Store → Designs**. Light/dark follows the device or is set by hand.
+- **Colours follow the style:** a single style accent drives navigation, headers, widgets and primary actions; people, subjects and shopping departments keep the colour they were given, harmonized into each style's palette.
 - **Local Wapp settings & symbols:** shopping symbols (OpenMoji by default, other colour and one-colour sets) and
   weather icons (Meteocons, Material, Fluent) are bundled with the app and configured directly inside **Shopping** and
   **Weather**; timetable bell times/subjects live in **Timetable**, and game limits live in **Games**.
-- **Transitions** between the areas: fade (default), glide, zoom or instant.
 - All fonts are bundled locally (no Google Fonts).
 
 ## Try it & start over
 
 - **Interactive first-start onboarding:** a 4-step guided setup (language, live Persona template picker with light/dark
-  mode, household people & avatars, and a quick tour introducing the **Wapps Store**, Dashboard editing and voice
+  mode, household people & avatars, and a quick tour introducing the **HomeWally Store**, Dashboard editing and voice
   control) launches automatically on fresh installs and can be reopened anytime under **Settings → About HomeWally**.
 - **Demo family:** on the first start (or later under Settings → Backup) the app can load a demo family that fills
-  every area – events, timetables, to-dos, shopping list, weather places and photos.
+  every area – events, timetables, pinboard notes, shopping list, weather places and photos.
 - **Remove demo data:** Settings → Backup removes only the demo data and keeps everything you entered yourself.
 - **Reset the app:** Settings → Backup puts the app back into its first-start state on this device.
 - **Full backup (export/import):** Settings → Backup exports all device data as JSON (people, calendars, local events,
-  birthdays, timetables, settings, to-dos, shopping list, weather places, dashboard layout, photo frame settings, games
-  & records, Wapp settings & data, sound/reminder settings, power saving settings and module order) to back it up or
-  move it to another device. Local photos, `.wapp` packages and API keys stay on the device.
+  birthdays, timetables, settings, pinboard notes, shopping list, weather places, dashboard layout, photo frame settings, games
+  & records, Wapp settings & data, sound/reminder/notification settings, power saving settings and module order) to back it up or
+  move it to another device. Local photos, `.wapp` packages, proxy access key and API keys stay on the device.
   On Android, the system picker lets you choose a local folder or a writable folder from an available cloud provider.
   Browsers with a save dialog offer a destination picker. Other browsers use their download settings.
 
@@ -252,7 +255,7 @@ own app:
 1. Set a long random value as the secret `ACCESS_KEY` – `npx wrangler@4 secret put ACCESS_KEY --config worker/wrangler.toml`
    or in the dashboard under Settings → Variables and Secrets (type “Secret”).
 2. Enter the same value in the app under **Settings → Calendars → Proxy** in the “Key” field and click “Save & test”.
-   Needed on every device (or transfer it via backup).
+   Needed on every device (never exported in JSON backups).
 
 Errors come back as English codes (e.g. `{"error": "host_not_allowed", "detail": "example.com"}`); the app shows them
 in its own language.
@@ -329,14 +332,14 @@ Run `npm run family:preview` to compare sample private and shared shopping lists
 
 The [local family sync prototype](backends/firebase/README.md) uses the Firebase Auth and Firestore emulators to test QR pairing, role changes, revocation, offline queue recovery and per-item shopping conflicts including custom products across three simulated devices. A fresh session simulates replacement of a lost admin device. Use Node.js 22+ and Java 25. From the repository root run `npm ci --prefix backends/firebase --ignore-scripts`, then `npm run test:family`. For a full restart, backup, restore and disconnection test with an installed Microsoft Edge, run `npm --prefix backends/firebase run test:restart` separately after the first emulator run has finished. Both tests use local emulators only.
 
-See [platform support](specs/multiplatform.md) and the [technical roadmap](specs/roadmap.md). Use `npm run build:windows` for the WebView2 assets.
+See [platform support](specs/multiplatform.md) and the [technical roadmap](specs/roadmap.md). Active release targets are **Web / PWA** and **Android** (native Windows WebView2 via `npm run build:windows` and iOS are currently on hold).
 
 ## Configuration & privacy
 
-- Everything (people, calendar links, local events, birthdays, settings, event cache, to-dos, shopping list, weather
+- Everything (people, calendar links, local events, birthdays, settings, event cache, pinboard notes, shopping list, weather
   places, games, Wapp data, sounds, battery history) is stored only on the device, in `localStorage`. Photos are stored
   in IndexedDB. Wapp packages are included with the app. There is no server of ours.
-- The JSON backup contains the secret calendar links and proxy key – don't share it. Voice API keys and optional
+- The JSON backup contains secret calendar links – don't share it. Voice API keys, proxy access keys, and optional
   live-traffic API keys (TomTom / Google Routes) stay strictly on this device and are never exported.
 - Services the app talks to directly:
   - Public/school holidays: [OpenHolidays API](https://www.openholidaysapi.org), licence ODbL.
@@ -362,28 +365,22 @@ src/
   dashboard/            overview with its widgets
   CalendarModule.tsx    calendar area; views/ = day/days/week, month, year, agenda
   modules/              Core module registry, .wapp ZIP/manifest parser & sandboxed Wapp runtime/SDK
-  timetable/ todos/ shopping/ weather/ frame/ games/ apps/ voice/
-                        the other areas
+  wapps/                HomeWally Store (Wapps & Designs catalog, previews, install/uninstall lifecycle)
+  myday/ pinboard/ timetable/ shopping/ weather/ frame/ games/ apps/ voice/
+  birthdays/ meds/ waste/ cycle/ meals/ training/ study/ timer/ departures/
+  finance/ prepping/ cleaning/ reminders/ pets/ health/ flatshare/
+                        built-in Wapps & feature areas
   settings/             core settings dialog (family, calendars, Wapps, design, sounds, voice, device, backup)
-  lib/ics.ts            iCal parser incl. recurring events and time zones
-  lib/events.ts         load subscription links via the proxy (or directly in the app), merge with local & birthday events, cache
-  lib/localEvents.ts    local family calendar (one-off and repeating events)
-  lib/birthdays.ts      local unassigned birthdays calendar (yearly all-day events)
-  lib/backup.ts         full JSON export and import across all areas
-  lib/sounds.ts         synthesized Web Audio sounds, quiet hours and reminder settings
-  lib/power.ts          Android screen auto-sleep & room silence power-saving settings
-  lib/battery.ts        Android battery monitor and 24-hour curve geometry
-  lib/holidays.ts       public/school holidays (OpenHolidays API)
-  lib/colors.ts         palettes per style and the colour painter
-  lib/demoData.ts       demo family for every area, remove demo data, reset
-  lib/config.ts         defaults, validation, avatar images
+  lib/                  stores, parsers (ICS, vCard, BMP, recipe, DAV, WebUntis), Family Sync bridge, backup & demo data
   i18n/                 German (source) and English texts
-  native/               bridge to the Android app (launcher, app management, battery, system bars, direct fetch, speech, wake word)
-public/                 icons, manifest, service worker, bundled symbols and weather icons
-worker/                 Cloudflare Worker (ICS proxy), wrangler.toml, tests
-docs/WAPPS.md      Wapp developer guide, manifest/SDK spec and AI helper prompt
-docs/prompts/           ready-made AI agent setup prompts (e.g. Cloudflare Worker)
-examples/Wapps/     example HomeWally Wally Apps (Wapps) (e.g. study-timer)
+  native/               platform bridge (Android launcher, battery, system bars, direct HTTP, speech, wake word, Health Connect, Windows WebView2)
+public/                 icons, manifest, service worker, privacy policy, bundled symbols and weather icons
+wapps/                  store catalog & 3:2 cover art (`wapps/_covers/*.jpg`)
+backends/firebase/      optional self-hosted Family Sync Firebase setup CLI, rules (`v1.9`), sync journals & tests
+worker/                 Cloudflare Worker (ICS & Splid proxy), wrangler.toml, tests
+specs/                  architecture, engineering, backend, family-sync, multiplatform & integrations specs
+docs/                   developer guides (`WAPPS.md`, `BACKENDS.md`, `RELEASE_CHECKLIST.md`) & AI setup prompts
 android/                Android project (Capacitor, HomeWally)
-scripts/                fetch symbols/icons and pack .wapp Wapps (`pack-wapp.mjs`)
+windows/                Windows WebView2 host project (currently on hold)
+scripts/                contract tests, symbol/icon fetchers, catalog builder & `.wapp` packer (`pack-wapp.mjs`)
 ```

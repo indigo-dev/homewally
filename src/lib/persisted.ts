@@ -32,13 +32,42 @@ export function withStorageBatch(change: () => void, source: FamilyChange['sourc
     }
   } catch (error) {
     for (const undo of current.revertMemory.reverse()) undo();
-    for (const { key, before } of applied.reverse()) writeRaw(key, before);
+    for (const { key, before } of applied.reverse()) {
+      try {
+        writeRaw(key, before);
+      } catch {
+        // best-effort rollback so remaining keys still revert
+      }
+    }
     throw error;
   } finally {
     batch = undefined;
   }
   if (!publicDemo) notifyFamilyWrites(current.writes.keys(), source);
   current.notify.forEach((notify) => notify());
+}
+
+const writeErrorListeners = new Set<(key: string) => void>();
+
+/**
+ * Subscribe to localStorage write failures (e.g. `QuotaExceededError` or blocked storage).
+ * Allows the app shell to surface a visible warning instead of silently dropping persistence.
+ */
+export function onStorageWriteError(listener: (key: string) => void): () => void {
+  writeErrorListeners.add(listener);
+  return () => {
+    writeErrorListeners.delete(listener);
+  };
+}
+
+function notifyWriteError(key: string) {
+  writeErrorListeners.forEach((listener) => {
+    try {
+      listener(key);
+    } catch {
+      /* ignore listener errors */
+    }
+  });
 }
 
 /**
@@ -65,6 +94,7 @@ export const storage = {
       appStorage().setItem(key, JSON.stringify(value));
       return true;
     } catch {
+      notifyWriteError(key);
       return false;
     }
   },

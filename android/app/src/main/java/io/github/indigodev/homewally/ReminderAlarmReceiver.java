@@ -50,11 +50,18 @@ public class ReminderAlarmReceiver extends BroadcastReceiver {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        NotificationCompat.Builder publicBuilder = new NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("HomeWally")
+            .setAutoCancel(true);
+
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setAutoCancel(true)
             .setContentIntent(tapIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicBuilder.build())
             .setPriority(NotificationCompat.PRIORITY_DEFAULT);
 
         if (body != null && !body.trim().isEmpty()) {

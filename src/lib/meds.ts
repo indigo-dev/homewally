@@ -2,6 +2,7 @@ import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
+import { normalizeFeatureOrder, reorderFeatureBy, reorderFeatureToIndex } from './featureOrder';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { registerShoppingCatalogProvider } from '../modules/shoppingProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
@@ -221,26 +222,8 @@ const DEFAULT_MED_SETTINGS: MedSettings = {
   enabledFeatures: { ...DEFAULT_MED_ENABLED_FEATURES },
 };
 
-const MED_FEATURE_SET = new Set<string>(MED_FEATURES);
-
 function normalizeMedFeatureOrder(raw: unknown): MedFeatureId[] {
-  const seen = new Set<MedFeatureId>();
-  const out: MedFeatureId[] = [];
-  if (Array.isArray(raw)) {
-    for (const item of raw) {
-      if (typeof item === 'string' && MED_FEATURE_SET.has(item)) {
-        const id = item as MedFeatureId;
-        if (!seen.has(id)) {
-          seen.add(id);
-          out.push(id);
-        }
-      }
-    }
-  }
-  for (const id of MED_FEATURES) {
-    if (!seen.has(id)) out.push(id);
-  }
-  return out;
+  return normalizeFeatureOrder(raw, MED_FEATURES);
 }
 
 function normalizeMedEnabledFeatures(raw: unknown): Record<MedOption, boolean> {
@@ -541,25 +524,13 @@ export function setMedFeatureEnabled(id: MedOption, enabled: boolean): void {
 }
 
 export function moveMedFeatureInOrder(id: MedFeatureId, by: -1 | 1): void {
-  const order = medFeatureOrderOf(medsStore.get().settings);
-  const from = order.indexOf(id);
-  const to = from + by;
-  if (from < 0 || to < 0 || to >= order.length) return;
-  const next = [...order];
-  next.splice(from, 1);
-  next.splice(to, 0, id);
-  updateMedSettings({ featureOrder: next });
+  const next = reorderFeatureBy(medFeatureOrderOf(medsStore.get().settings), id, by);
+  if (next) updateMedSettings({ featureOrder: next });
 }
 
 export function moveMedFeatureToIndex(id: MedFeatureId, toIndex: number): void {
-  const order = medFeatureOrderOf(medsStore.get().settings);
-  const from = order.indexOf(id);
-  const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
-  if (from < 0 || from === clamped) return;
-  const next = [...order];
-  next.splice(from, 1);
-  next.splice(clamped, 0, id);
-  updateMedSettings({ featureOrder: next });
+  const next = reorderFeatureToIndex(medFeatureOrderOf(medsStore.get().settings), id, toIndex);
+  if (next) updateMedSettings({ featureOrder: next });
 }
 
 export function pruneMedsMember(memberId: string): void {

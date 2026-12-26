@@ -66,6 +66,12 @@ public class SpeechPlugin extends Plugin {
             }
 
             @Override
+            public void onError(String id, int errorCode) {
+                PluginCall call = take(id);
+                if (call != null) call.reject("Speech output failed (" + errorCode + ")");
+            }
+
+            @Override
             @SuppressWarnings("deprecation")
             public void onError(String id) {
                 PluginCall call = take(id);
@@ -218,8 +224,13 @@ public class SpeechPlugin extends Plugin {
             id = "u" + (nextId++);
             running.put(id, call);
         }
+        String text = call.getString("text", "");
+        int maxLen = TextToSpeech.getMaxSpeechInputLength();
+        if (text != null && maxLen > 0 && text.length() > maxLen) {
+            text = text.substring(0, maxLen);
+        }
         // QUEUE_ADD: several answers of one command are read one after the other (stop() clears the queue)
-        if (tts.speak(call.getString("text"), TextToSpeech.QUEUE_ADD, new Bundle(), id) != TextToSpeech.SUCCESS) {
+        if (tts.speak(text, TextToSpeech.QUEUE_ADD, new Bundle(), id) != TextToSpeech.SUCCESS) {
             PluginCall c = take(id);
             if (c != null) c.reject("Speech output failed");
         }
@@ -240,6 +251,13 @@ public class SpeechPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        List<PluginCall> active;
+        synchronized (this) {
+            waiting.clear();
+            active = new ArrayList<>(running.values());
+            running.clear();
+        }
+        for (PluginCall c : active) c.resolve();
         if (tts != null) {
             tts.stop();
             tts.shutdown();

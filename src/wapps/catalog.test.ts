@@ -61,7 +61,7 @@ import {
   updateBundledWappPermissions,
 } from '../modules/miniAppsStore';
 import { catalogModules, demoTarget, isCoreCatalogModule } from './builtInCatalog';
-import { bundledCatalog, loadBundledWapp, parseWappsCatalog, publicWappUrl, wappDemoUrl, wappStoreUrl } from './catalog';
+import { bundledCatalog, loadBundledWapp, parseWappsCatalog, publicDesignUrl, publicWappUrl, wappDemoUrl, wappStoreUrl } from './catalog';
 import { filterWappEntries, installedWappsInOrder, readWappEntries } from './entries';
 import { everydayPicks, integrations, shelves, storeCatalog } from './discovery';
 import { activateDesign, filterDesignEntries, installDesign, isDesignCore, readDesignEntries, uninstallDesign } from './designs';
@@ -151,6 +151,7 @@ describe('included Wapps', () => {
 
   it('shares the public preview and resolves local cover URLs under the app base', () => {
     expect(publicWappUrl('timer').href).toBe('https://indigo-dev.github.io/homewally/wapps/timer/');
+    expect(publicDesignUrl('clear').href).toBe('https://indigo-dev.github.io/homewally/wapps/designs/clear/');
     expect(wappDemoUrl('pinboard').href).toBe('https://indigo-dev.github.io/homewally/demo/?wapp=pinboard');
     expect(wappDemoUrl('timer', 'https://example.test/homewally/').href).toBe('https://example.test/homewally/demo/?wapp=timer');
     expect(wappStoreUrl('previews/built-in/timer.jpg', 'https://example.test/homewally/').href).toBe(

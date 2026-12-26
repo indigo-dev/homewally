@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { BuiltInModuleId } from '../components/ModuleNav';
+import type { BuiltInModuleId } from '../lib/moduleIds';
 import { configStore } from '../lib/config';
 import { usePersisted } from '../lib/persisted';
 import { isBuiltInMiniAppEnabled, miniAppsStore, useMiniApps, type ToggleableBuiltInId } from './miniAppsStore';

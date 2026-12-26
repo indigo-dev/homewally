@@ -8,7 +8,7 @@ export function validCloudTarget({ project, number, appId }) {
     !project.startsWith('demo-') &&
     typeof number === 'string' &&
     /^[1-9][0-9]{0,19}$/.test(number) &&
-    (appId === undefined || (typeof appId === 'string' && appId.trim().length > 0))
+    (appId === undefined || (typeof appId === 'string' && /^[A-Za-z0-9:_-]{1,128}$/.test(appId)))
   );
 }
 

@@ -7,11 +7,11 @@ import { arrayOf, isRecord, isString, persisted } from './persisted';
 import { playSound } from './sounds';
 import { registerShoppingSink, shoppingCatalogExtras, type ShoppingCategoryId } from '../modules/shoppingProviders';
 import { t, type Messages } from '../i18n';
+import type { CategoryId, ListEntry, ShopItem, ShoppingState } from './shoppingTypes';
+
+export type { CategoryId, ListEntry, ShopItem, ShoppingState } from './shoppingTypes';
 
 const KEY = 'fc.shopping';
-
-export type CategoryId =
-  'produce' | 'bakery' | 'dairy' | 'meat' | 'pantry' | 'breakfast' | 'drinks' | 'frozen' | 'care' | 'household' | 'other';
 
 /** Order roughly follows a walk through a German supermarket. */
 const CATEGORY_DATA: [CategoryId, string, string][] = [
@@ -41,15 +41,6 @@ export const CATEGORIES: { id: CategoryId; label: string; /** chip label */ shor
       return t(`shopping.categories.${id}.short`);
     },
   }));
-
-export interface ShopItem {
-  id: string;
-  name: string;
-  emoji: string;
-  cat: ShoppingCategoryId;
-  /** created by the family, not part of the built-in catalogue */
-  custom?: boolean;
-}
 
 type ItemId = keyof Messages['shopping']['items'];
 
@@ -257,24 +248,6 @@ export const EMOJI_CHOICES = [
   '🎁',
   '🌷',
 ];
-
-export interface ListEntry {
-  label?: string;
-  itemId: string;
-  qty: number;
-  addedAt: number;
-  /** put on the list by the demo family */
-  demo?: true;
-}
-
-export interface ShoppingState {
-  list: ListEntry[];
-  custom: ShopItem[];
-  /** built-in items the family does not need */
-  hidden: string[];
-  /** how often each item was bought, for the "Häufig" row */
-  bought: Record<string, number>;
-}
 
 const EMPTY: ShoppingState = { list: [], custom: [], hidden: [], bought: {} };
 

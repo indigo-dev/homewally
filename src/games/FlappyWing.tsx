@@ -695,12 +695,34 @@ export function FlappyWing({ player }: { player: string }) {
       fx.pops = fx.pops.filter((pop) => pop.age < pop.dur);
 
       draw();
+      if (gameRef.current.over && fx.particles.length === 0 && fx.pops.length === 0 && fx.flash <= 0.001) {
+        raf = 0;
+        return;
+      }
       raf = requestAnimationFrame(tick);
     };
 
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [paused, started, player, draw, handleEvents, syncHud]);
+    const startLoop = () => {
+      if (!raf && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else if (!gameRef.current.over) {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    startLoop();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      cancelAnimationFrame(raf);
+    };
+  }, [paused, started, hud.over, player, draw, handleEvents, syncHud]);
 
   const restart = (keepStarted: boolean) => {
     fxRef.current = { particles: [], pops: [], flash: 0 };

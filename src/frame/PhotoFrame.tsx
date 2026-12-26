@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useSize, useSwipe, useWakeLock } from '../lib/hooks';
 import { useMinute } from '../lib/clock';
 import {
@@ -65,13 +65,12 @@ export function PhotoFrame({
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
   // the playlist is fixed when the frame opens (shuffle once, then go round)
-  const playlist = useMemo(() => {
+  const [playlist] = useState(() => {
     if (noPhotos) return [];
     const list = cfg.order === 'shuffle' ? shuffle(ids) : [...ids];
     if (startId && list.includes(startId)) list.unshift(...list.splice(list.indexOf(startId), 1));
     return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
 
   const [index, setIndex] = useState(0);
   const [slides, setSlides] = useState<Slide[]>([]);

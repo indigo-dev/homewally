@@ -20,10 +20,13 @@ import { pruneCleaningMember } from './lib/cleaning';
 import { pruneRemindersMember } from './lib/reminders';
 import { prunePetsMember } from './lib/pets';
 import { pruneHealthMember } from './lib/health';
+import { pruneWebUntisMember } from './lib/webuntis';
+import { pruneHealthConnectMember } from './native/healthConnect';
+import { pruneStudyFocusMember } from './lib/studyFocus';
 import { pruneMiniAppsMember } from './modules/miniAppsStore';
 import { GUEST, pruneGamesRecordsMember, setPlayer } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
-import { arrayOf, isString, persisted, usePersisted } from './lib/persisted';
+import { arrayOf, isString, persisted, usePersisted, withStorageBatch } from './lib/persisted';
 import { resolveLanguage, setLanguage, t } from './i18n';
 
 /* ---------------------------------------------------------------- language */
@@ -68,35 +71,40 @@ const actions = {
   },
   /** removes the person; subscribed calendars drop the assignment, local events prune the member */
   removeMember(id: string) {
-    update((c) => ({
-      ...c,
-      members: c.members.filter((m) => m.id !== id),
-      calendars: c.calendars.map((cal) => ({ ...cal, memberIds: cal.memberIds.filter((x) => x !== id) })),
-    }));
-    pruneLocalEventsMember(id);
-    prunePinboardNotesMember(id);
-    prunePinboardFactsMember(id);
-    pruneMyDayMember(id);
-    pruneMedsMember(id);
-    pruneSchoolExtrasMember(id);
-    pruneWasteMember(id);
-    pruneCycleMember(id);
-    pruneMealsMember(id);
-    pruneTrainingMember(id);
-    pruneStudyMember(id);
-    pruneTimerMember(id);
-    pruneDeparturesMember(id);
-    pruneFinanceMember(id);
-    prunePreppingMember(id);
-    pruneFlatshareMember(id);
-    pruneCleaningMember(id);
-    pruneRemindersMember(id);
-    prunePetsMember(id);
-    pruneHealthMember(id);
-    pruneMiniAppsMember(id);
-    pruneGamesRecordsMember(id);
-    selectedStore.set((cur) => cur.filter((x) => x !== id));
-    if (deviceMemberStore.get() === id) deviceMemberStore.set(null);
+    withStorageBatch(() => {
+      update((c) => ({
+        ...c,
+        members: c.members.filter((m) => m.id !== id),
+        calendars: c.calendars.map((cal) => ({ ...cal, memberIds: cal.memberIds.filter((x) => x !== id) })),
+      }));
+      pruneLocalEventsMember(id);
+      prunePinboardNotesMember(id);
+      prunePinboardFactsMember(id);
+      pruneMyDayMember(id);
+      pruneMedsMember(id);
+      pruneSchoolExtrasMember(id);
+      pruneWasteMember(id);
+      pruneCycleMember(id);
+      pruneMealsMember(id);
+      pruneTrainingMember(id);
+      pruneStudyMember(id);
+      pruneStudyFocusMember(id);
+      pruneTimerMember(id);
+      pruneDeparturesMember(id);
+      pruneFinanceMember(id);
+      prunePreppingMember(id);
+      pruneFlatshareMember(id);
+      pruneCleaningMember(id);
+      pruneRemindersMember(id);
+      prunePetsMember(id);
+      pruneHealthMember(id);
+      pruneWebUntisMember(id);
+      pruneHealthConnectMember(id);
+      pruneMiniAppsMember(id);
+      pruneGamesRecordsMember(id);
+      selectedStore.set((cur) => cur.filter((x) => x !== id));
+      if (deviceMemberStore.get() === id) deviceMemberStore.set(null);
+    });
   },
   moveMember(id: string, dir: -1 | 1) {
     update((c) => {

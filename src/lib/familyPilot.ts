@@ -99,7 +99,6 @@ type Action =
   | 'exit'
   | 'disconnect'
   | 'reconnectEpoch'
-  | 'toggleDomain'
   | 'cancel'
   | 'boot';
 let run: ((action: Action, arg?: unknown) => Promise<void>) | undefined;

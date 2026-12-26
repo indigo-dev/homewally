@@ -29,6 +29,10 @@ function sanitizeHcSettings(raw: unknown): HealthConnectSettings {
 
 export const healthConnectStore = persisted<HealthConnectSettings>('fc.training.healthConnect', sanitizeHcSettings);
 
+export function pruneHealthConnectMember(memberId: string): void {
+  healthConnectStore.set((cur) => (cur.memberId === memberId ? sanitizeHcSettings({ ...cur, memberId: undefined }) : cur));
+}
+
 export function useHealthConnectSettings() {
   const state = usePersisted(healthConnectStore);
   return {

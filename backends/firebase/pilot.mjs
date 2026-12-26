@@ -23,7 +23,6 @@ import {
   runTransaction,
   serverTimestamp,
   terminate,
-  updateDoc,
 } from 'firebase/firestore';
 
 export const projectId = 'demo-homewally-pilot';
@@ -54,7 +53,12 @@ export async function connectBrowserDevice({ enroll = false, config, epoch } = {
   const guest = regular || android || globalThis.location.origin === 'http://127.0.0.1:5199';
   if (config && !guest && globalThis.location.origin !== 'http://127.0.0.1:5198') throw Error('Cloud pilot only');
   const key = 'fc.family.pilot.binding';
-  const binding = JSON.parse(globalThis.localStorage.getItem(key));
+  let binding;
+  try {
+    binding = JSON.parse(globalThis.localStorage.getItem(key));
+  } catch {
+    binding = null;
+  }
   const activeEpoch =
     epoch !== undefined ? epoch : !enroll && Number.isSafeInteger(binding?.epoch) && binding.epoch >= 1 ? binding.epoch : 1;
   const expected = expectedDevice(binding, enroll, config?.projectId ?? projectId, config?.appId, activeEpoch);
@@ -191,17 +195,6 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
       if (!Number.isSafeInteger(config?.epoch) || config.epoch < 1) throw Error('Wrong epoch');
       return config.epoch;
     },
-    async readEnabledDomains() {
-      const config = (await getDocFromServer(doc(db, 'config/family'))).data();
-      enabledDomainsCache = normalizeDomains(config?.enabledDomains);
-      return [...enabledDomainsCache];
-    },
-    async setEnabledDomains(domains) {
-      const clean = normalizeDomains(domains);
-      await updateDoc(doc(db, 'config/family'), { enabledDomains: clean });
-      enabledDomainsCache = clean;
-      return [...clean];
-    },
     async domainSnapshot(domain) {
       validateDomain(domain);
       const state = await runTransaction(db, async (tx) => {
@@ -213,7 +206,7 @@ export function shoppingDevice(auth, db, disconnect, epoch = 1) {
       });
       if (state.revoked || state.disabled) return state;
       const snap = await getDocsFromServer(collection(db, epochPath + '/domains/' + domain + '/records'));
-      const domainRows = {};
+      const domainRows = Object.create(null);
       for (const d of snap.docs) {
         validateRecordId(d.id);
         domainRows[d.id] = d.data();

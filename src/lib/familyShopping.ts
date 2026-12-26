@@ -1,5 +1,5 @@
 import catalog from './familyCatalog.json';
-import type { ListEntry } from './shopping';
+import type { ListEntry } from './shoppingTypes';
 
 export type ShoppingRole = 'reader' | 'editor' | 'admin';
 export interface FamilySnapshot {

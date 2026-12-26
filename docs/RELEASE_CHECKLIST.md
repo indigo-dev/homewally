@@ -25,7 +25,7 @@ npm.cmd audit --omit=dev
 
 ## 2. Datenschutzseite & Store-Angaben
 
-- [ ] [`public/privacy.html`](../public/privacy.html) und `hosting/privacy/index.html` sind byte-identisch (`node scripts/prepare-privacy.mjs`) und enthalten in **DE & EN**: lokale Speicherung, optionale externe Dienste, optionale Familienverbindung (eigenes Firebase-Projekt, keine E2EE, Fotos/Gesundheit/Finanzen lokal), Mikrofon/Standort/Kamera (`CAMERA` optional, nur im RAM).
+- [ ] [`public/privacy.html`](../public/privacy.html) und `hosting/privacy/index.html` sind byte-identisch (`node scripts/prepare-privacy.mjs`) und enthalten in **DE & EN**: lokale Speicherung, optionale externe Dienste, optionale Familienverbindung (eigenes Firebase-Projekt, keine E2EE, `EXCLUDED_LOCAL_DOMAINS` lokal), Mikrofon/Standort/Kamera (`CAMERA` optional, nur im RAM).
 - [ ] [`play/listings/de-DE/full-description.txt`](../play/listings/de-DE/full-description.txt) und [`play/listings/en-US/full-description.txt`](../play/listings/en-US/full-description.txt) stimmen mit App-Funktionsumfang und Datenschutzerklärung überein (≤ 4.000 Zeichen).
 - [ ] [`android/app/src/main/AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml) markiert Kamera, Mikrofon und GPS mit `android:required="false"`, damit Wand-Tablets ohne Kamera im Play Store kompatibel bleiben.
 - [ ] Bei Änderungen an `play/` den manuellen Workflow **Play Store Listing Sync** (`.github/workflows/play-store.yml`) ausführen; bei Änderungen an `public/privacy.html` das separate Datenschutz-Hosting aktualisieren.
@@ -52,15 +52,15 @@ Betroffene Abläufe am installierten Paket mit Testdaten prüfen. Gerät, Androi
 - [ ] Eine **zweite Person** richtet ein leeres Spark-Projekt allein nach [`docs/BACKENDS.md`](BACKENDS.md) mit `npm run backend:setup -- --cloud-plan` → `--cloud-apply --config-out homewally-web-config.json` ein.
 - [ ] Erstes Admin-Gerät mit `--cloud-admin` freigeben; zweites Gerät per QR (Kamera & PNG) koppeln, Prüfwert vergleichen, Rolle **Nur lesen** → **Bearbeiten** wechseln, Zugriff entziehen.
 - [ ] **Admin-Wiederherstellung:** Verlorenes Admin-Gerät mit `--cloud-recover` ersetzen (altes Gerät gesperrt, Daten erhalten).
-- [ ] **Regel-Upgrade & Epochen-Verdichtung:** `--cloud-upgrade` (v1.0/v1.1 → v1.2) und `--cloud-compact` (Löschmarkierungen bereinigen, Wiederverbindung in der App mit **Mit neuer Epoche verbinden**).
-- [ ] **Weitere Familienbereiche:** Bereichsfreigabe (`members`, `todos`, `localEvents`, `meals`, `birthdays`, `school`) einzeln testen; bestätigen, dass Fotos, Gesundheit und Finanzen lokal bleiben.
+- [ ] **Regel-Upgrade & Epochen-Verdichtung:** `--cloud-upgrade` (z. B. Vorgängerversionen → `v1.9`) und `--cloud-compact` (Löschmarkierungen bereinigen, Wiederverbindung in der App mit **Mit neuer Epoche verbinden**).
+- [ ] **Weitere Familienbereiche:** Automatischen Abgleich aktiver Familien-Wapps über die 23 `SYNC_DOMAINS` (inkl. `members`, `pinboard`, `myday`, `localEvents`, `meals`, `birthdays`, `school` usw.) testen; bestätigen, dass `EXCLUDED_LOCAL_DOMAINS` (`cycle`, `photos`, `calendars`, `voice`, `launcher`, `reminderSnoozes`) strikt lokal bleiben.
 
 ---
 
 ## 4. Interne Verteilung & Rückfalltest (Rollback)
 
 - [ ] **Kein automatischer Rollout:** `.github/workflows/android.yml` lädt ausschließlich in `tracks: internal` mit `status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}` hoch. Die Freigabe für Produktion erfolgt immer manuell in der Google Play Console.
-- [ ] **Versionskonsistenz:** Vor einem Release-Tag `v<x.y.z>` prüfen, dass `package.json` und `package-lock.json` exakt `<x.y.z>` tragen (siehe `AGENTS.md` §9).
+- [ ] **Versionskonsistenz:** Vor einem Release-Tag `v<x.y.z>` prüfen, dass `package.json` und `package-lock.json` exakt `<x.y.z>` tragen (siehe [`specs/engineering.md §9`](../specs/engineering.md#9-tests-dokumentation--releases)).
 - [ ] **Rückfalltest (PWA & Android):**
   1. **Offline-Fallback:** Verbindung trennen → lokale Bedienung (Einkauf, Kalender, To-dos) bleibt voll funktionsfähig; ausstehende Änderungen werden im IndexedDB-Journal gehalten.
   2. **Rückkehr zum lokalen Modus:** **Verbindung trennen** wählen → App kehrt sauber zur unveränderten privaten Liste zurück; keine entfernten Daten werden gelöscht; keine Fehler im Offline-Betrieb.

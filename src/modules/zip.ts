@@ -45,7 +45,10 @@ async function inflateRaw(compressed: Uint8Array, limit: number): Promise<Uint8A
     if (done) break;
     if (value) {
       total += value.byteLength;
-      if (total > limit) throw new Error('Mini-app archive exceeds uncompressed size limit.');
+      if (total > limit) {
+        await reader.cancel().catch(() => {});
+        throw new Error('Mini-app archive exceeds uncompressed size limit.');
+      }
       chunks.push(value);
     }
   }
@@ -99,6 +102,7 @@ export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array
       throw new Error('Invalid .wma archive: malformed ZIP entry.');
     }
     const method = view.getUint16(pos + 10, true);
+    const expectedCrc = view.getUint32(pos + 16, true);
     const compSize = view.getUint32(pos + 20, true);
     const uncompSize = view.getUint32(pos + 24, true);
     const nameLen = view.getUint16(pos + 28, true);
@@ -113,8 +117,8 @@ export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array
     const path = sanitizeArchivePath(rawName);
     if (!path) throw new Error(`Invalid file path inside mini-app archive: "${rawName}".`);
 
-    totalUncompressed += uncompSize;
-    if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) {
+    const remainingBudget = MAX_UNCOMPRESSED_BYTES - totalUncompressed;
+    if (uncompSize > remainingBudget) {
       throw new Error('Mini-app archive exceeds uncompressed size limit.');
     }
 
@@ -131,11 +135,22 @@ export async function readZip(bytes: Uint8Array): Promise<Map<string, Uint8Array
     const slice = bytes.subarray(dataStart, dataStart + compSize);
     let content: Uint8Array;
     if (method === 0) {
+      if (compSize !== uncompSize) throw new Error(`Corrupted stored entry size for "${path}".`);
       content = new Uint8Array(slice);
     } else if (method === 8) {
-      content = await inflateRaw(slice, MAX_UNCOMPRESSED_BYTES - (totalUncompressed - uncompSize));
+      content = await inflateRaw(slice, remainingBudget);
     } else {
       throw new Error(`Unsupported compression method (${method}) for "${path}".`);
+    }
+    if (content.byteLength !== uncompSize) {
+      throw new Error(`Uncompressed size mismatch for "${path}".`);
+    }
+    if (crc32(content) !== expectedCrc) {
+      throw new Error(`CRC mismatch for "${path}".`);
+    }
+    totalUncompressed += content.byteLength;
+    if (totalUncompressed > MAX_UNCOMPRESSED_BYTES) {
+      throw new Error('Mini-app archive exceeds uncompressed size limit.');
     }
     files.set(path, content);
   }

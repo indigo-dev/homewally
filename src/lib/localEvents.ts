@@ -1,5 +1,6 @@
 import type { CalEvent, DateRange } from '../types';
-import { addDays, dayKey, startOfDay } from './dates';
+import { addDays, dayKey, parseYmd, startOfDay } from './dates';
+export { parseYmd };
 import { uid } from './id';
 import { arrayOf, isRecord, isString, oneOf, persisted, usePersisted } from './persisted';
 import { t } from '../i18n';
@@ -131,17 +132,8 @@ const isHm = (v: unknown): v is string => {
   return h >= 0 && h <= 23 && m >= 0 && m <= 59;
 };
 
-/** Parses YYYY-MM-DD into local midnight. */
-export function parseYmd(s: string): Date {
-  const [y, m, d] = s.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
 /** Formats a local Date as YYYY-MM-DD. */
-export function toYmd(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
+export const toYmd = dayKey;
 
 function parseOverride(raw: unknown): LocalEventOverride | null {
   if (!isRecord(raw)) return null;

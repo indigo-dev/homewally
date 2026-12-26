@@ -140,10 +140,12 @@ export function buildSrcDocHtml(
     `<script>\n${sdkCode}\n</script>`,
   ].join('\n');
 
-  if (/<head\b[^>]*>/i.test(html)) {
-    html = html.replace(/<head\b[^>]*>/i, (m) => `${m}\n${headInject}`);
+  // Strip HTML comments before locating <head> so a leading `<!-- <head> -->` cannot swallow the CSP meta tag.
+  const withoutComments = html.replace(/<!--[\s\S]*?-->/g, '');
+  if (/<head\b[^>]*>/i.test(withoutComments)) {
+    html = withoutComments.replace(/<head\b[^>]*>/i, (m) => `${m}\n${headInject}`);
   } else {
-    html = `<head>\n${headInject}\n</head>\n${html}`;
+    html = `<head>\n${headInject}\n</head>\n${withoutComments}`;
   }
 
   // Stamp root attributes matching HomeWally style & light/dark mode

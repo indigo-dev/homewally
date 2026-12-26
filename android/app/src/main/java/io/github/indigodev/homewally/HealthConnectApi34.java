@@ -131,6 +131,7 @@ final class HealthConnectApi34 {
             .build();
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<ReadRecordsResponse<T>> ref = new AtomicReference<>();
+        AtomicReference<HealthConnectException> errRef = new AtomicReference<>();
         mgr.readRecords(
             req,
             CALLBACK_EXECUTOR,
@@ -143,11 +144,17 @@ final class HealthConnectApi34 {
 
                 @Override
                 public void onError(HealthConnectException error) {
+                    errRef.set(error);
                     latch.countDown();
                 }
             }
         );
-        latch.await(12, TimeUnit.SECONDS);
+        if (!latch.await(12, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Health Connect read timed out");
+        }
+        if (errRef.get() != null) {
+            throw errRef.get();
+        }
         return ref.get();
     }
 

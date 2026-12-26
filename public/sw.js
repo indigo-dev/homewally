@@ -23,6 +23,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function isCacheable(res) {
+  return res.status === 200 && res.type === 'basic' && !/no-store/i.test(res.headers.get('Cache-Control') || '');
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -38,7 +42,7 @@ self.addEventListener('fetch', (event) => {
           (cached) =>
             cached ||
             fetch(req).then((res) => {
-              if (res.ok) cache.put(req, res.clone());
+              if (isCacheable(res)) cache.put(req, res.clone());
               return res;
             }),
         ),
@@ -49,12 +53,19 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res.ok) {
+        if (isCacheable(res)) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
         }
         return res;
       })
-      .catch(() => caches.open(CACHE).then(async (cache) => (await cache.match(req)) || (await cache.match('./')) || Response.error())),
+      .catch(() =>
+        caches.open(CACHE).then(async (cache) => {
+          const hit = await cache.match(req);
+          if (hit) return hit;
+          if (req.mode === 'navigate') return (await cache.match('./')) || Response.error();
+          return Response.error();
+        }),
+      ),
   );
 });

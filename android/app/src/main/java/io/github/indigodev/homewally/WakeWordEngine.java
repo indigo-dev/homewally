@@ -50,6 +50,7 @@ final class WakeWordEngine {
     private volatile boolean stopRequested = false;
 
     private Thread worker;
+    private volatile AudioRecord activeRecorder;
     private KeywordSpotter spotter;
     private AutomaticGainControl agc;
     private NoiseSuppressor noiseSuppressor;
@@ -103,17 +104,21 @@ final class WakeWordEngine {
 
     synchronized void stop() {
         stopRequested = true;
+        AudioRecord rec = activeRecorder;
+        if (rec != null) {
+            try {
+                if (rec.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) rec.stop();
+            } catch (Exception ignored) {
+            }
+        }
         if (worker != null) {
             worker.interrupt();
             try {
-                worker.join(800);
-            } catch (InterruptedException ignored) {
+                worker.join(1500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
             worker = null;
-        }
-        if (spotter != null) {
-            spotter.release();
-            spotter = null;
         }
     }
 
@@ -189,6 +194,7 @@ final class WakeWordEngine {
                         sleepQuietly(500);
                         continue;
                     }
+                    activeRecorder = recorder;
                     recorder.startRecording();
                 }
 
@@ -271,8 +277,13 @@ final class WakeWordEngine {
             Log.e(TAG, "WakeWord listen loop stopped with error", t);
             reportTestStatus(streamSession, "failed");
         } finally {
+            activeRecorder = null;
             if (recorder != null) releaseRecorder(recorder);
             if (stream != null) stream.release();
+            if (spotter != null) {
+                spotter.release();
+                spotter = null;
+            }
         }
     }
 

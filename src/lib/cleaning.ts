@@ -2,7 +2,8 @@ import { getLanguage, t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
-import { addDays, dayKey, startOfDay } from './dates';
+import { addDays, dayKey, parseYmd, startOfDay } from './dates';
+export { parseYmd };
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 
@@ -146,11 +147,6 @@ export function frequencyDays(freq: CleaningFrequency): number {
 
 export function supportsWeekday(freq: CleaningFrequency): boolean {
   return freq === 'weekly' || freq === 'biweekly';
-}
-
-export function parseYmd(ymd: string): Date {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d);
 }
 
 export function validCleaningDate(value: string) {
@@ -839,17 +835,20 @@ export function updateCleaningSettings(patch: Partial<CleaningSettings>): void {
 }
 
 export function pruneCleaningMember(memberId: string): void {
-  cleaningStore.set((cur) => ({
-    ...cur,
-    tasks: cur.tasks.map((task) => ({
-      ...task,
-      assigneeId: task.assigneeId === memberId ? undefined : task.assigneeId,
-      substituteId: task.substituteId === memberId ? undefined : task.substituteId,
-      undoLogId: undefined,
-      rotationOrder: task.rotationOrder.filter((id) => id !== memberId),
-    })),
-    logs: cur.logs.filter((l) => l.memberId !== memberId),
-  }));
+  cleaningStore.set((cur) => {
+    const removedLogIds = new Set(cur.logs.filter((l) => l.memberId === memberId).map((l) => l.id));
+    return {
+      ...cur,
+      tasks: cur.tasks.map((task) => ({
+        ...task,
+        assigneeId: task.assigneeId === memberId ? undefined : task.assigneeId,
+        substituteId: task.substituteId === memberId ? undefined : task.substituteId,
+        undoLogId: task.undoLogId && removedLogIds.has(task.undoLogId) ? undefined : task.undoLogId,
+        rotationOrder: task.rotationOrder.filter((id) => id !== memberId),
+      })),
+      logs: cur.logs.filter((l) => l.memberId !== memberId),
+    };
+  });
 }
 
 export function useCleaning() {

@@ -279,7 +279,13 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     expect(nativeDialogViolations).toEqual([]);
 
     const settingsDir = join(process.cwd(), 'src', 'settings');
-    const miniSettings = readFileSync(join(settingsDir, 'MiniAppSettingsTab.tsx'), 'utf8');
+    const wappPluginsDir = join(settingsDir, 'wappPlugins');
+    const miniSettings = [
+      readFileSync(join(settingsDir, 'MiniAppSettingsTab.tsx'), 'utf8'),
+      ...readdirSync(wappPluginsDir)
+        .filter((name) => name.endsWith('.tsx'))
+        .map((name) => readFileSync(join(wappPluginsDir, name), 'utf8')),
+    ].join('\n');
     expect(miniSettings).not.toContain('<PlacesSheet');
     expect(miniSettings).toContain('<PlacesManager');
     // Option pickers in Settings must use radiogroup (or OptionGroup), never role="tablist"
@@ -318,10 +324,13 @@ describe('HomeWally design & native bridge guardrails (AGENTS.md)', () => {
     }
     expect(legacyTabViolations).toEqual([]);
 
-    for (const file of ['DeviceTab.tsx', 'FamilyConnection.tsx', 'CalendarsTab.tsx', 'MyDaySettingsTab.tsx', 'MiniAppSettingsTab.tsx']) {
+    for (const file of ['DeviceTab.tsx', 'FamilyConnection.tsx', 'CalendarsTab.tsx', 'MyDaySettingsTab.tsx']) {
       const src = readFileSync(join(settingsDir, file), 'utf8');
       expect(src, `${file} should use <PersonPicker /> for harmonized person selection`).toContain('<PersonPicker');
     }
+    expect(miniSettings, 'MiniAppSettingsTab plugins should use <PersonPicker /> for harmonized person selection').toContain(
+      '<PersonPicker',
+    );
 
     // Unified Wapp shell structure (DESIGN_SYSTEM §2): <WappToolbar> always sits outside and above .view content surfaces.
     const toolbarInViewViolations = [];

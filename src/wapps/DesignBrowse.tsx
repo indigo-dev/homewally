@@ -110,9 +110,9 @@ export function DesignBrowse({
         ) : (
           <div className="wapps-store-empty">
             <GlyphIcon glyph="🎨" name="design" />
-            <strong>{t(onlyMissing ? 'wappsStore.allDesignsInstalled' : 'wappsStore.emptyDesigns')}</strong>
-            <button className="wapp-action" onClick={() => reset(onlyMissing ? 'discover' : view)}>
-              {t(onlyMissing ? 'wappsStore.discover' : 'common.reset')}
+            <strong>{t(onlyMissing && !query.trim() ? 'wappsStore.allDesignsInstalled' : 'wappsStore.emptyDesigns')}</strong>
+            <button className="wapp-action" onClick={() => reset(onlyMissing && !query.trim() ? 'discover' : view)}>
+              {t(onlyMissing && !query.trim() ? 'wappsStore.discover' : 'common.reset')}
             </button>
           </div>
         )}

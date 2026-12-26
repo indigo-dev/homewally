@@ -47,6 +47,15 @@ export function BarcodeScanModal({
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraNotice, setCameraNotice] = useState<string | null>(null);
   const detectedRef = useRef(false);
+  const onDetectedRef = useRef(onDetected);
+  useEffect(() => {
+    onDetectedRef.current = onDetected;
+  }, [onDetected]);
+
+  // Allow scanning another code once a previous lookup finishes or reports an error while the modal stays open.
+  useEffect(() => {
+    if (!busy) detectedRef.current = false;
+  }, [busy, error]);
 
   const hasDetector = typeof window !== 'undefined' && 'BarcodeDetector' in window;
 
@@ -69,25 +78,29 @@ export function BarcodeScanModal({
           return;
         }
         const video = videoRef.current;
-        if (!video) return;
+        if (!video) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          return;
+        }
         video.srcObject = stream;
         await video.play();
         setCameraActive(true);
 
         const tick = async () => {
-          if (cancelled || detectedRef.current || !videoRef.current) return;
-          try {
-            const codes = await detector.detect(videoRef.current);
-            const hit = codes.find((c) => typeof c.rawValue === 'string' && c.rawValue.trim());
-            if (hit?.rawValue) {
-              detectedRef.current = true;
-              onDetected(hit.rawValue.trim());
-              return;
+          if (cancelled || !videoRef.current) return;
+          if (!detectedRef.current) {
+            try {
+              const codes = await detector.detect(videoRef.current);
+              const hit = codes.find((c) => typeof c.rawValue === 'string' && c.rawValue.trim());
+              if (hit?.rawValue) {
+                detectedRef.current = true;
+                onDetectedRef.current(hit.rawValue.trim());
+              }
+            } catch {
+              /* ignore transient frame decode errors */
             }
-          } catch {
-            /* ignore transient frame decode errors */
           }
-          timer = window.setTimeout(() => void tick(), 260);
+          if (!cancelled) timer = window.setTimeout(() => void tick(), 260);
         };
         timer = window.setTimeout(() => void tick(), 350);
       } catch {
@@ -101,7 +114,7 @@ export function BarcodeScanModal({
       window.clearTimeout(timer);
       stream?.getTracks().forEach((tr) => tr.stop());
     };
-  }, [hasDetector, mode, onDetected]);
+  }, [hasDetector, mode]);
 
   return (
     <Modal onClose={onClose} label={title}>

@@ -78,7 +78,7 @@ Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:
 | **1.6** | BMP-Medikationsplan (DataMatrix) | `meds` | Kamera-Scan 100 % offline | Optional / eingeschränkt |
 | **1.7** | OpenFoodFacts Barcode-Scan | `shopping`, `prepping` | Kamera-Scan + API | Browser-Kamera + API |
 | **2.1a** | `CalendarContract` (Two-Way) | `calendar` | Nativ (Google/Outlook/DAVx⁵) | — *(Android-only)* |
-| **2.1b** | CalDAV & CardDAV | `calendar`, `todos`, `birthdays` | Direkt (inkl. LAN) | Nur mit CORS / eigenem Worker |
+| **2.1b** | CalDAV & CardDAV | `calendar`, `pinboard`, `birthdays` | Direkt (inkl. LAN) | Nur mit CORS / eigenem Worker |
 | **2.3a** | Bilderrahmen Android-Ordner | `frame` | Nativ (`MediaStore` / SAF) | — *(Android-only)* |
 | **2.3c** | Bilderrahmen Nextcloud / WebDAV | `frame` | Direkt (inkl. LAN) | Nur mit CORS / eigenem Worker |
 | **2.4** | Android Health Connect | `training` | Nativ (+ Family-Sync aufs Tablet) | — *(zeigt Sync-Daten an)* |
@@ -96,7 +96,7 @@ Hoher Alltagsnutzen durch offene Standards und native Android-OS-Schnittstellen:
 - **Immich (`frame`):** Durch Android-Ordner (`2.3a`) + Nextcloud/WebDAV (`2.3c`) bereits gut abgedeckt.
 - **Mealie / Tandoor (`meals`) & Grocy (`shopping`):** Rezept-URL-Import (`1.1`), OpenFoodFacts (`1.7`) und HomeWallys eigener Family-Sync decken den Hauptbedarf einfacher ab.
 - **Externe Push-Dienste (`ntfy.sh` / Pushover):** Ersetzt durch native Android-Benachrichtigungen (`2.6`).
-- **Todoist (`todos`) & Microsoft 365 / Graph direkt (`calendar`/`todos`):** Kalender-Schreiben auf Android ist bereits durch `2.1a CalendarContract` abgedeckt; kein zusätzlicher OAuth-Pflegeaufwand.
+- **Todoist (`pinboard`) & Microsoft 365 / Graph direkt (`calendar`/`pinboard`):** Kalender-Schreiben auf Android ist bereits durch `2.1a CalendarContract` abgedeckt; kein zusätzlicher OAuth-Pflegeaufwand.
 - **Training-Cloud-APIs (`Strava`, `Intervals.icu`, `wger`, Datei-Importe):** Fokus liegt gezielt auf `2.4 Android Health Connect`.
 
 ### Verbindliche No-Go-Liste
@@ -115,7 +115,7 @@ Zur vollständigen Übersicht der bereits im Repository vorhandenen externen Sch
 - **Wetter (`weather`):** Open-Meteo (Wetter, Luftqualität, Pollen), DWD-Warnungen über Bright Sky, optionale Standort-Namensauflösung über BigDataCloud ([`src/lib/weather.ts`](../src/lib/weather.ts)).
 - **Abfahrten & Verkehr (`departures`):** Transitous (ÖPNV, [`src/lib/transitous.ts`](../src/lib/transitous.ts)), OSRM sowie optional TomTom / Google Routes + Google-Maps-Deep-Link ([`src/lib/roadRouting.ts`](../src/lib/roadRouting.ts)). Bei fehlgeschlagener Ortung erst nach ausdrücklicher Wahl beim Wetterort suchen. Den Standardstart nur auf Wunsch zusätzlich zur Route speichern; er bleibt in Backup und aktiviertem Abfahrten-Sync bis zur separaten Löschung unter Einstellungen → Abfahrten. API-Schlüssel bleiben lokal.
 - **Finanzen (`finance`):** Optionaler lesender Splid-Gruppenabgleich ([`src/lib/splid.ts`](../src/lib/splid.ts)).
-- **Müll (`waste`):** Lokaler `.ics`-Datei-Import ([`src/lib/waste.ts`](../src/lib/waste.ts)).
+- **Müll (`waste`):** Lokaler `.ics`-Datei-Import sowie Live-ICS-Abos ([`src/lib/waste.ts`](../src/lib/waste.ts)).
 - **Bilderrahmen (`frame`):** Optionale kuratierte Hintergrundmotive via Picsum ([`src/lib/frame.ts`](../src/lib/frame.ts)).
 - **Sprachsteuerung (`voice`):** Optionaler eigener API-Key für Google Gemini oder OpenAI Realtime ([`src/voice/`](../src/voice/)).
 - **Familien-Synchronisierung:** Optionales eigenes Firebase-Spark-Projekt ([`specs/backend.md`](backend.md), [`specs/family-sync.md`](family-sync.md)).

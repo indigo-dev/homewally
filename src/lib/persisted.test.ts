@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeStorage } from '../test/fakeStorage';
-import { arrayOf, isString, numberIn, oneOf, persisted, storage } from './persisted';
+import { arrayOf, isString, numberIn, oneOf, onStorageWriteError, persisted, storage } from './persisted';
 
 beforeEach(() => {
   vi.unstubAllGlobals();
@@ -37,16 +37,23 @@ describe('persisted', () => {
     expect(l).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps working in memory when storage is full', () => {
+  it('keeps working in memory when storage is full and notifies write-error listeners', () => {
     vi.stubGlobal('localStorage', {
       ...fakeStorage(),
       setItem: () => {
         throw new Error('QuotaExceededError');
       },
     });
-    const s = persisted('k', parseList);
-    s.set(['a']);
-    expect(s.get()).toEqual(['a']);
+    const onError = vi.fn();
+    const off = onStorageWriteError(onError);
+    try {
+      const s = persisted('k', parseList);
+      s.set(['a']);
+      expect(s.get()).toEqual(['a']);
+      expect(onError).toHaveBeenCalledWith('k');
+    } finally {
+      off();
+    }
   });
 
   it('reload picks up changes from another tab', () => {

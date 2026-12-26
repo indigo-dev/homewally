@@ -1,6 +1,6 @@
 # HomeWally Wally Apps (Wapps) – Entwickler- & Bauanleitung
 
-HomeWally besteht aus einem festen **Kern** (**Übersicht** & **Kalender** inkl. Personenfilter, Themes, Sounds, Sprachsteuerung und Backup) und modularen **Wapps**.
+HomeWally besteht aus einem festen **Kern** (**Übersicht**, **Kalender**, **Mein Tag** sowie **Apps** unter Android inkl. Personenfilter, Themes, Sounds, Sprachsteuerung und Backup) und modularen **Wapps**.
 
 Für Gestaltung und Bedienung gelten die [verbindlichen HomeWally-Designrichtlinien](../DESIGN_SYSTEM.md). Beantworte vor der Umsetzung die Entwurfsfragen in Abschnitt 9 und prüfe das Ergebnis anhand der Abnahmeliste. Die [frühere Layoutstudie](wapp-layout/README.md) enthält eine interaktive Offline-Vorschau. Die folgende SDK-Dokumentation beschreibt den aktuellen Funktionsumfang.
 
@@ -8,7 +8,7 @@ Für Smartphones gelten die [Mobile Design Patterns mit Bildreferenz](../DESIGN_
 
 Für große Layouts gelten die [Tablet Design Patterns mit Bildreferenz](../DESIGN_SYSTEM.md#tablet-design-patterns). Im Kopf stehen Personen in einer gemeinsamen Leiste. Gewählte Personen erhalten eine deckende Füllung in ihrer harmonisierten Farbe. Die aktive Funktion hebt sich als neutrales, erhabenes Segment ab.
 
-In der Web-App und unter Android findest du den **Wapps Store** unter **Einstellungen → Wapps → Store**. Beide Builds bringen den Katalog und die Wapp-Pakete mit. Unter **Entdecken** kannst du seitlich durch Themenreihen blättern, eine Kategorie über **Alle anzeigen** öffnen oder gezielt suchen. Wenn du aus einer Detailansicht zurückkehrst, behält der Store deine Position bei.
+In der Web-App und unter Android findest du den **HomeWally Store** (für **Wapps** und **Designs**) direkt über die Navigation oder unter **Einstellungen → Wapps**. Beide Builds bringen den Katalog und gebündelte Pakete mit. Unter **Entdecken** kannst du seitlich durch Themenreihen blättern, eine Kategorie über **Alle anzeigen** öffnen oder gezielt suchen. Wenn du aus einer Detailansicht zurückkehrst, behält der Store deine Position bei.
 
 Mit **Demo ausprobieren** öffnest du eine integrierte, webfähige Wapp in einer temporären Web-Sitzung mit Beispieldaten. Änderungen in der Demo verschwinden beim Neuladen. Unter **Wapp teilen** findest du den QR-Code für die öffentliche Vorschau.
 
@@ -32,7 +32,7 @@ meine-app.wapp (ZIP)
 Verpacken eines Ordners zu `.wapp`:
 
 ```bash
-node scripts/pack-wapp.mjs wapps/study-timer
+node scripts/pack-wapp.mjs wapps/<id>
 ```
 
 > **Offline-Hinweis:** Alle Referenzen in `app.html` (`<link rel="stylesheet" href="...">`, `<script src="...">`, `<img src="...">`) müssen lokal im Paket liegen. Externe CDN-Skripte oder direkte `fetch()`-Aufrufe im DOM werden per Content Security Policy blockiert.
@@ -81,7 +81,7 @@ Jede externe Wapp läuft isoliert in einer `<iframe sandbox="allow-scripts allow
 | `family:read` | Liest Liste der Familienmitglieder (`id`, `name`, `color`, `avatar`). Keine privaten Kalender-Links. |
 | `calendar:read` | Liest heutige/morgige Termine (Titel, Uhrzeit, Personen-IDs). Nie ICS-Abo-URLs. |
 | `voice` | Reserviert für eigene Sprachbefehls-Trigger. Kein Zugriff auf Audio oder API-Keys. |
-| `network` | Ermöglicht `HomeWally.fetch(url)` **nur** an Hosts aus `allowedHosts` (z. B. `["homeassistant.local:8123"]`). Platzhalter `*` für alle Domains ist verboten. |
+| `network` | Im SDK vorgesehen für `HomeWally.fetch(url)` an Hosts aus `allowedHosts` (z. B. `["homeassistant.local:8123"]`). Platzhalter `*` oder TLD-Wildcards (`*.com`) sind verboten; im gebündelten HomeWally Store ist `network` derzeit gesperrt (`scripts/wapps-catalog.mjs`). |
 
 **Was grundsätzlich nicht erlaubt ist:**
 - Kein Zugriff auf Gemini-/OpenAI-API-Keys, Kalender-Abo-Links oder Daten anderer Wapps.
@@ -131,15 +131,15 @@ const res = await HomeWally.fetch('https://example.org/data.json');
 
 ---
 
-## 5. Beispiel-Wapp
+## 5. Katalog-Build & Einreichung
 
-Unter [`wapps/study-timer`](../wapps/study-timer/) liegt eine vollständige, lauffähige Beispiel-Wapp (**Timer** – universelle Multi-Timer-, Küchen-, Fokus- & Familien-Wapp). Mit folgendem Befehl packst du sie direkt als `study-timer.wapp`:
+Neue externe Wapps werden unter `wapps/<id>/` abgelegt und mit folgendem Befehl verpackt:
 
 ```bash
-npm run pack:wapp -- wapps/study-timer
+npm run pack:wapp -- wapps/<id>
 ```
 
-Zum Testen `npm run dev` starten und die Wapp unter **Einstellungen → Wapps → Store** installieren. Der Build erzeugt das benötigte Paket selbst.
+Zum Testen `npm run dev` starten und die Wapp im **HomeWally Store** installieren. Der Build erzeugt das benötigte Paket selbst. (Der frühere Beispiel-Timer wurde inzwischen als integrierte Built-in-Wapp unter `src/timer/` aufgenommen.)
 
 Der Katalog-Build erwartet eine englische Beschreibung und einen englischen Namen (`description.en` und `name.en`), einen Autor, eine Version im Format `x.y.z`, ein Vorschaubild (`preview.png` oder `preview.jpg`) und eine Kategorie (`focus`, `family`, `home` oder `utilities`). Die Website unter `/wapps/` und die Wapp-Detailseiten werden zusammen mit dem Web-Build veröffentlicht. Die [Anleitung für Einreichungen](../CONTRIBUTING.md) beschreibt den Pull-Request-Ablauf.
 

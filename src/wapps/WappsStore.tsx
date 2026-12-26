@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { GlyphIcon } from '../components/Icon';
 import { useModalClose } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
@@ -23,8 +24,14 @@ import { WappInstallDialog } from './WappInstallDialog';
 import { WappUninstallDialog } from './WappUninstallDialog';
 import { StoreBrowse } from './StoreBrowse';
 import { WappDetail } from './WappDetail';
-import type { StoreControls } from './WappsStoreModal';
 import './wapps-store.css';
+
+export interface StoreControls {
+  backRef: RefObject<(() => boolean) | null>;
+  onClose: () => void;
+  onManage: () => void;
+  onManageDesigns: () => void;
+}
 
 export type StoreSection = 'wapps' | 'designs';
 
@@ -128,8 +135,10 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
     target?.openPermissions && installed && detail?.pack ? 'permissions' : null,
   );
   const [removing, setRemoving] = useState(false);
+  const [removingDesign, setRemovingDesign] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
+  const appBaseRef = useRef<string>(document.baseURI);
   const root = useRef<HTMLElement>(null);
   const origin = useRef<HTMLElement | null>(null);
   const backButton = useRef<HTMLButtonElement>(null);
@@ -167,9 +176,15 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
     setSection(next);
     setSelectedId(undefined);
     setSelectedDesignId(undefined);
+    setRemoving(false);
+    setRemovingDesign(false);
     setFeedback(undefined);
     if (external) {
-      const nextUrl = next === 'designs' ? wappStoreUrl('designs/').href : wappStoreUrl().href;
+      // Pin <base href> to the resolved app root so changing path depth (/wapps/ <-> /wapps/designs/)
+      // does not shift relative asset and link resolution.
+      const baseEl = document.querySelector('base');
+      if (baseEl) baseEl.href = appBaseRef.current;
+      const nextUrl = next === 'designs' ? wappStoreUrl('designs/', appBaseRef.current).href : wappStoreUrl('', appBaseRef.current).href;
       try {
         window.history.replaceState(null, '', nextUrl);
       } catch {
@@ -182,6 +197,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
     if (busy) return true;
     if (pending) setPending(null);
     else if (removing) setRemoving(false);
+    else if (removingDesign) setRemovingDesign(false);
     else if (selectedId) {
       setFeedback(undefined);
       setSelectedId(undefined);
@@ -363,7 +379,7 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
             onInstall={handleInstallDesign}
             onActivate={handleActivateDesign}
             onCustomize={app?.onManageDesigns}
-            onUninstall={handleUninstallDesign}
+            onUninstall={() => setRemovingDesign(true)}
           />
         ) : (
           <p className="wapps-store-empty">{t('wappsStore.missingDesign')}</p>
@@ -397,6 +413,19 @@ export function WappsStore({ page, app, target }: { page?: string; app?: AppActi
             setFeedback('uninstallSuccess');
           }}
         />
+      )}
+      {removingDesign && designDetail && (
+        <ConfirmDialog
+          title={t('wappsStore.uninstallDesignTitle', { name: designDetail.name })}
+          confirmLabel={t('wappsStore.uninstall')}
+          onConfirm={() => {
+            setRemovingDesign(false);
+            handleUninstallDesign();
+          }}
+          onClose={() => setRemovingDesign(false)}
+        >
+          <p>{t(designActive ? 'wappsStore.uninstallActiveDesignBody' : 'wappsStore.uninstallDesignBody', { name: designDetail.name })}</p>
+        </ConfirmDialog>
       )}
       {feedback && !pending && (
         <OverlayToast portalTarget={dialog} tone={feedback === 'installFailed' ? 'danger' : 'ok'} onClose={() => setFeedback(undefined)}>

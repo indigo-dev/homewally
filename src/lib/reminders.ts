@@ -2,7 +2,8 @@ import { getLanguage, t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
-import { addDays, dayKey, startOfDay } from './dates';
+import { addDays, dayKey, parseYmd, startOfDay } from './dates';
+export { parseYmd };
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 
@@ -246,11 +247,6 @@ export function defaultRemindersSettings(): RemindersSettings {
     nudgeHour: 9,
     costsEnabled: false,
   };
-}
-
-export function parseYmd(ymd: string): Date {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d);
 }
 
 export function validReminderDate(value: string) {

@@ -61,15 +61,17 @@ const NAMED_ENTITIES: Record<string, string> = {
   deg: '°',
 };
 
+const isValidUnicodeScalar = (code: number) => Number.isInteger(code) && code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+
 export function decodeHtmlEntities(input: string): string {
   return input.replace(/&(#x[0-9a-f]+|#\d+|[a-z0-9]+);/gi, (full, body: string) => {
     if (body.startsWith('#x') || body.startsWith('#X')) {
       const code = Number.parseInt(body.slice(2), 16);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : full;
+      return isValidUnicodeScalar(code) ? String.fromCodePoint(code) : full;
     }
     if (body.startsWith('#')) {
       const code = Number.parseInt(body.slice(1), 10);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : full;
+      return isValidUnicodeScalar(code) ? String.fromCodePoint(code) : full;
     }
     return NAMED_ENTITIES[body] ?? full;
   });
@@ -436,6 +438,8 @@ export function parseRecipeFromText(input: string, sourceUrl?: string): Recipe |
  * Fetches a recipe webpage (directly via native HTTP on Android; direct fetch on web) and parses
  * its embedded `Schema.org/Recipe` JSON-LD metadata.
  */
+const MAX_RECIPE_HTML_BYTES = 2 * 1024 * 1024;
+
 export async function fetchRecipeFromUrl(rawUrl: string): Promise<Recipe> {
   const url = normalizeRecipeUrl(rawUrl);
   if (!url) throw new RecipeImportError('invalid_url');
@@ -464,14 +468,18 @@ export async function fetchRecipeFromUrl(rawUrl: string): Promise<Recipe> {
     try {
       res = await fetch(url, {
         headers: { Accept: 'text/html, application/xhtml+xml, application/json, */*' },
+        signal: AbortSignal.timeout(12_000),
       });
     } catch (err) {
       if (err instanceof TypeError) throw new RecipeImportError('cors_blocked');
       throw new RecipeImportError('unreachable');
     }
     if (!res.ok) throw new RecipeImportError('http_error', res.status);
+    const len = Number(res.headers.get('Content-Length') || 0);
+    if (len > MAX_RECIPE_HTML_BYTES) throw new RecipeImportError('no_recipe');
     html = await res.text();
   }
+  if (html.length > MAX_RECIPE_HTML_BYTES) html = html.slice(0, MAX_RECIPE_HTML_BYTES);
 
   const recipe = parseRecipeFromText(html, url);
   if (!recipe) throw new RecipeImportError('no_recipe');

@@ -3,7 +3,7 @@ import { birthdays, type Birthday } from './birthdays';
 import { addDays, startOfDay } from './dates';
 import { medsStore, slotTimeOf, visibleMedications, type Medication } from './meds';
 import { miniAppsStore } from '../modules/miniAppsStore';
-import { isRecord, persisted, usePersisted } from './persisted';
+import { isRecord, persisted, storage, usePersisted } from './persisted';
 import { remindersStore, type ReminderItem } from './reminders';
 import { isQuietTime, soundSettings, type SoundSettings } from './sounds';
 import { collectionsInRange, parseYmd, wasteSettingsStore, wasteStore, type WasteSettings, type WasteState } from './waste';
@@ -183,6 +183,8 @@ export function planUpcomingLocalNotifications(
 
 /** Collects current stores and plans upcoming OS-local Android notifications. */
 export function buildCurrentLocalNotifications(now = new Date()): ScheduledLocalNotification[] {
+  const rawDeviceMember = storage.read('fc.deviceMemberId');
+  const deviceMember = typeof rawDeviceMember === 'string' && rawDeviceMember.trim() ? new Set([rawDeviceMember]) : undefined;
   return planUpcomingLocalNotifications(
     {
       settings: localNotificationSettingsStore.get(),
@@ -190,7 +192,7 @@ export function buildCurrentLocalNotifications(now = new Date()): ScheduledLocal
       reminders: remindersStore.get().items,
       waste: wasteStore.get(),
       wasteSettings: wasteSettingsStore.get(),
-      meds: visibleMedications(medsStore.get().medications, miniAppsStore.get().builtInMembers?.meds),
+      meds: visibleMedications(medsStore.get().medications, miniAppsStore.get().builtInMembers?.meds, deviceMember),
       birthdays: birthdays.get(),
     },
     now,

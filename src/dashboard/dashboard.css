@@ -4484,30 +4484,6 @@
     font-weight: 600;
     color: var(--muted);
   }
-  .w-wg-bar-wrap {
-    padding: 0 14px 6px;
-  }
-  .w-wg-bar {
-    height: 7px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--text) 10%, transparent);
-    overflow: hidden;
-  }
-  .w-wg-bar i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    transition: width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .w-wg-bar i.ok {
-    background: var(--ok);
-  }
-  .w-wg-bar i.warn {
-    background: #f59e0b;
-  }
-  .w-wg-bar i.danger {
-    background: var(--danger);
-  }
   .w-wg-foot {
     display: flex;
     align-items: center;
@@ -4517,10 +4493,6 @@
     font-weight: 700;
     color: var(--muted);
   }
-  .w-wg-who {
-    display: inline-flex;
-    align-items: center;
-  }
   .w-wg-m-row {
     flex: 1;
     display: flex;
@@ -4528,29 +4500,6 @@
     gap: 10px;
     padding: 2px 14px 12px;
     min-height: 0;
-  }
-  .w-wg-stat-box {
-    flex: 0 0 96px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    padding: 8px 10px;
-    border-radius: calc(var(--radius) * 0.75);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-  }
-  .w-wg-mini-list {
-    flex: 1;
-    min-width: 0;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    overflow: hidden;
   }
   .w-wg-list {
     list-style: none;
@@ -4570,17 +4519,6 @@
     background: var(--surface-2);
     border: 1px solid var(--line);
     min-width: 0;
-  }
-  .w-wg-row-ico {
-    width: 20px;
-    height: 20px;
-    flex: none;
-    display: grid;
-    place-items: center;
-  }
-  .w-wg-row-ico svg {
-    width: 18px;
-    height: 18px;
   }
   .w-wg-row-name {
     flex: 1;
@@ -4940,24 +4878,11 @@
     gap: 10px;
   }
 
-  .dw-myday-m .dw-myday-body {
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-  }
-
   .dw-myday-summary {
     display: flex;
     align-items: center;
     gap: 10px;
     flex-shrink: 0;
-  }
-
-  .dw-myday-m .dw-myday-summary {
-    flex-direction: column;
-    text-align: center;
-    gap: 4px;
-    min-width: 72px;
   }
 
   .dw-myday-summary-text {
@@ -5041,9 +4966,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .trn-ring-fg,
-    .dw-myday-fill,
-    .w-prep-bar i,
-    .w-wg-bar i {
+    .dw-myday-fill {
       transition: none;
     }
   }

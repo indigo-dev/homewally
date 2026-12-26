@@ -2,7 +2,8 @@ import { demoWapp, publicDemo } from './lib/publicDemo';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useGamesSettings } from './games/store';
 import { useStore } from './store';
-import { oneOf, persisted, usePersisted } from './lib/persisted';
+import { oneOf, onStorageWriteError, persisted, usePersisted } from './lib/persisted';
+import { OverlayToast } from './components/OverlayToast';
 import { useStudyFocusAlarm } from './lib/studyFocus';
 import { useWakeLock } from './lib/hooks';
 import type { MedSlot } from './lib/meds';
@@ -33,7 +34,7 @@ import { remindersStore } from './lib/reminders';
 import { wasteStore, wasteSettingsStore } from './lib/waste';
 import { medsStore } from './lib/meds';
 import { birthdays as birthdaysStore } from './lib/birthdays';
-import { syncAndroidLocalNotifications } from './native/notifications';
+import { clearAndroidLocalNotifications, syncAndroidLocalNotifications } from './native/notifications';
 import { useOnboardingOpen, useOnboardingRequest } from './lib/onboarding';
 import { computeWakeServiceConfig, shouldKeepScreenAwake, usePowerSettings } from './lib/power';
 import { isVoiceConfigured, updateVoiceSettings, useVoiceSettings } from './voice/settings';
@@ -188,6 +189,8 @@ export function App() {
   const voiceActiveRef = useRef(false);
   const [wakeTestId, setWakeTestId] = useState<string | null>(null);
   const [wakeTestError, setWakeTestError] = useState<{ id: string; permission: boolean } | null>(null);
+  const [storageError, setStorageError] = useState(false);
+  useEffect(() => onStorageWriteError(() => setStorageError(true)), []);
 
   const wakeUp = useCallback(() => {
     lastInteraction.current = Date.now();
@@ -474,10 +477,17 @@ export function App() {
   useEffect(() => {
     if (!capabilities.nativeNotifications) return;
     let timer = 0;
+    let wasEnabled = localNotificationSettingsStore.get().enabled;
     const schedule = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        if (!localNotificationSettingsStore.get().enabled) return;
+        const enabled = localNotificationSettingsStore.get().enabled;
+        if (!enabled) {
+          if (wasEnabled) void clearAndroidLocalNotifications();
+          wasEnabled = false;
+          return;
+        }
+        wasEnabled = true;
         void syncAndroidLocalNotifications(buildCurrentLocalNotifications());
       }, 600);
     };
@@ -498,72 +508,106 @@ export function App() {
     };
   }, []);
 
+  // Keep latest navigation/overlay state in a ref so native Android event listeners register once
+  // without re-subscribing or re-calling consumeSharedUrl() on every screen/overlay transition.
+  const nativeNavRef = useRef({
+    bootActive,
+    asleep,
+    wakeUp,
+    frame,
+    wappStoreOpen,
+    settingsOpen,
+    dashEditing,
+    schoolEnabled: settings.schoolEnabled,
+    gamesEnabled: games.enabled,
+    miniApps,
+    goModule,
+  });
+  useEffect(() => {
+    nativeNavRef.current = {
+      bootActive,
+      asleep,
+      wakeUp,
+      frame,
+      wappStoreOpen,
+      settingsOpen,
+      dashEditing,
+      schoolEnabled: settings.schoolEnabled,
+      gamesEnabled: games.enabled,
+      miniApps,
+      goModule,
+    };
+  });
+
   // Android Share-Intent (ACTION_SEND): open Meal Plan recipe URL import when a link is shared to HomeWally
   useEffect(() => {
     const handleShared = () => {
       void consumeSharedUrl().then((url) => {
         if (!url) return;
-        if (!isAnyModuleEnabled('meals', settings.schoolEnabled, games.enabled, miniApps)) return;
-        if (asleep) wakeUp();
+        const nav = nativeNavRef.current;
+        if (!isAnyModuleEnabled('meals', nav.schoolEnabled, nav.gamesEnabled, nav.miniApps)) return;
+        if (nav.asleep) nav.wakeUp();
         lastInteraction.current = Date.now();
-        if (frame) setFrame(null);
-        if (wappStoreOpen) setWappStoreOpen(false);
-        if (settingsOpen) setSettingsOpen(false);
+        if (nav.frame) setFrame(null);
+        if (nav.wappStoreOpen) setWappStoreOpen(false);
+        if (nav.settingsOpen) setSettingsOpen(false);
         requestMealImportUrl(url);
-        goModule('meals');
+        nav.goModule('meals');
       });
     };
     handleShared();
     return onSharedUrl(handleShared);
-  }, [asleep, wakeUp, frame, wappStoreOpen, settingsOpen, settings.schoolEnabled, games.enabled, miniApps, goModule]);
+  }, []);
 
   // Android Home button (only fires when already in HomeWally): close overlays and return to the overview
   useEffect(
     () =>
       onAndroidHome(() => {
-        if (asleep) wakeUp();
+        const nav = nativeNavRef.current;
+        if (nav.asleep) nav.wakeUp();
         lastInteraction.current = Date.now();
         dismissFrameOverlay();
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-        if (frame) setFrame(null);
-        if (wappStoreOpen) setWappStoreOpen(false);
-        if (settingsOpen) {
+        if (nav.frame) setFrame(null);
+        if (nav.wappStoreOpen) setWappStoreOpen(false);
+        if (nav.settingsOpen) {
           setSettingsOpen(false);
           setReloadKey((n) => n + 1);
         }
-        if (dashEditing) setDashEditing(false);
-        goModule('dashboard');
+        if (nav.dashEditing) setDashEditing(false);
+        nav.goModule('dashboard');
       }),
-    [asleep, wakeUp, frame, wappStoreOpen, settingsOpen, dashEditing, goModule],
+    [],
   );
 
   useEffect(
     () =>
       onAndroidBack(() => {
-        if (bootActive) {
+        const nav = nativeNavRef.current;
+        if (nav.bootActive) {
           document.getElementById('hw-boot')?.click();
           return;
         }
-        if (asleep) {
-          wakeUp();
+        if (nav.asleep) {
+          nav.wakeUp();
           return;
         }
         lastInteraction.current = Date.now();
         if (voiceBack.current) return voiceBack.current();
         if (dismissFrameOverlay()) return;
-        if (frame) setFrame(null);
-        else if (wappStoreOpen) {
+        if (nav.frame) setFrame(null);
+        else if (nav.wappStoreOpen) {
           if (!storeBack.current?.()) setWappStoreOpen(false);
-        } else if (settingsOpen) {
+        } else if (nav.settingsOpen) {
           if (settingsBack.current?.()) return;
           setSettingsOpen(false);
           setReloadKey((n) => n + 1);
-        } else if (dashEditing) setDashEditing(false);
+        } else if (nav.dashEditing) setDashEditing(false);
         else if (gameNavigation.current) gameNavigation.current.back();
         else if (appsBack.current?.()) return;
-        else goModule('dashboard');
+        else nav.goModule('dashboard');
       }),
-    [bootActive, asleep, wakeUp, frame, wappStoreOpen, settingsOpen, dashEditing, goModule],
+    [],
   );
 
   const openWappStore = (target?: { section?: 'wapps' | 'designs'; id?: string; openPermissions?: boolean }) => {
@@ -905,6 +949,11 @@ export function App() {
             }}
           />
         </Suspense>
+      )}
+      {storageError && (
+        <OverlayToast tone="danger" onClose={() => setStorageError(false)}>
+          {t('common.storageFull')}
+        </OverlayToast>
       )}
       {module !== demoWapp && (
         <div className={`reminder-stack${frame ? ' in-frame' : ''}`} hidden={effectiveAsleep || overlayOpen}>

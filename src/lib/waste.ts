@@ -2,7 +2,8 @@ import { useCallback } from 'react';
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import type { CalEvent, DateRange } from '../types';
-import { addDays, dayKey, startOfDay } from './dates';
+import { addDays, dayKey, daysBetweenYmd, parseYmd, startOfDay } from './dates';
+export { parseYmd };
 import { parseIcs } from './ics';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
@@ -155,17 +156,6 @@ export function defaultWasteSettings(): WasteSettings {
     defaultView: 'upcoming',
     assignMembers: false,
   };
-}
-
-export function parseYmd(ymd: string): Date {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-function daysBetweenYmd(a: string, b: string): number {
-  const da = Date.UTC(Number(a.slice(0, 4)), Number(a.slice(5, 7)) - 1, Number(a.slice(8, 10)));
-  const db = Date.UTC(Number(b.slice(0, 4)), Number(b.slice(5, 7)) - 1, Number(b.slice(8, 10)));
-  return Math.round((db - da) / 86_400_000);
 }
 
 function sanitizeBin(v: unknown): WasteBin | null {

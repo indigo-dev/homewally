@@ -204,14 +204,42 @@ export function demoMembers(): Member[] {
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 
+const SAFE_AVATAR_DATA_URL = /^data:image\/(?:jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_AVATAR_DATA_URL_LEN = 350_000;
+const SAFE_CALENDAR_URL = /^(?:https?|webcals?):\/\//i;
+
+function parseAvatar(raw: unknown): Member['avatar'] {
+  const a = obj(raw);
+  if (a.type === 'emoji' && typeof a.value === 'string' && a.value.trim()) {
+    return { type: 'emoji', value: a.value.slice(0, 16) };
+  }
+  if (
+    a.type === 'image' &&
+    typeof a.dataUrl === 'string' &&
+    a.dataUrl.length <= MAX_AVATAR_DATA_URL_LEN &&
+    SAFE_AVATAR_DATA_URL.test(a.dataUrl)
+  ) {
+    return { type: 'image', dataUrl: a.dataUrl };
+  }
+  if (a.type === 'svg' && (a.pack === 'illustrated' || a.pack === 'geometric') && typeof a.id === 'string' && a.id.trim()) {
+    return {
+      type: 'svg',
+      pack: a.pack,
+      id: a.id.slice(0, 64),
+      ...(typeof a.skin === 'string' && a.skin.trim() ? { skin: a.skin.slice(0, 24) } : {}),
+    };
+  }
+  return { type: 'initials' };
+}
+
 function parseMember(raw: unknown): Member | null {
   const m = obj(raw);
   if (typeof m.id !== 'string') return null;
   return {
     id: m.id,
     name: str(m.name),
-    color: str(m.color, PALETTE[0]),
-    avatar: m.avatar && typeof m.avatar === 'object' ? (m.avatar as Member['avatar']) : { type: 'initials' },
+    color: normalizeHexColor(str(m.color)) ?? PALETTE[0],
+    avatar: parseAvatar(m.avatar),
     // v1 stored demo members as source: 'demo'
     demo: m.demo === true || m.source === 'demo' || undefined,
     timetable: parseTimetable(m.timetable),
@@ -231,13 +259,18 @@ export function parseConfig(raw: unknown): AppConfig {
   const calendars: CalendarSource[] = (Array.isArray(o.calendars) ? o.calendars : [])
     .map(obj)
     .filter((c) => typeof c.id === 'string')
-    .map((c) => ({
-      id: c.id as string,
-      name: str(c.name, t('settings.calendars.defaultName')),
-      url: str(c.url),
-      memberIds: (Array.isArray(c.memberIds) ? c.memberIds : []).filter((id): id is string => typeof id === 'string' && memberIds.has(id)),
-      enabled: c.enabled !== false,
-    }));
+    .map((c) => {
+      const rawUrl = str(c.url).trim();
+      return {
+        id: c.id as string,
+        name: str(c.name, t('settings.calendars.defaultName')),
+        url: rawUrl && SAFE_CALENDAR_URL.test(rawUrl) ? rawUrl : '',
+        memberIds: (Array.isArray(c.memberIds) ? c.memberIds : []).filter(
+          (id): id is string => typeof id === 'string' && memberIds.has(id),
+        ),
+        enabled: c.enabled !== false,
+      };
+    });
 
   const s = obj(o.settings);
   const settings: Settings = { ...DEFAULT_SETTINGS };

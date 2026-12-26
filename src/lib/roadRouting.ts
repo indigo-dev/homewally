@@ -2,9 +2,9 @@ import { useCallback } from 'react';
 import { departureFeed, type DepartureFeed } from './departureFeed';
 import { locale } from '../i18n';
 import { isRecord, persisted, usePersisted } from './persisted';
-import type { SavedRoute } from './departures';
+import type { SavedRoute, TrafficProvider } from './departuresTypes';
 
-export type TrafficProvider = 'osrm' | 'tomtom' | 'google';
+export type { TrafficProvider } from './departuresTypes';
 export type TrafficLevel = 'free' | 'slow' | 'jam' | 'none';
 
 export interface RoadRouteSegment {

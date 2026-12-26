@@ -3,7 +3,7 @@ import { uid } from './id';
 import { arrayOf, isRecord, persisted } from './persisted';
 import { t } from '../i18n';
 import { capabilities } from '../native/platform';
-import type { ModuleId } from '../components/ModuleNav';
+import type { ModuleId } from './moduleIds';
 
 /**
  * Each page packs its own ordered widgets and manual positions. Pages live in

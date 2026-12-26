@@ -388,7 +388,19 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       routes: [],
     });
     studyStore.set({
-      courses: [{ id: 'c-1', name: 'Mathe I', short: 'MA1', color: '#2563eb', credits: 6, slots: [] }],
+      courses: [
+        {
+          id: 'c-1',
+          title: 'Mathe I',
+          short: 'MA1',
+          kind: 'lecture',
+          color: '#2563eb',
+          weekday: 1,
+          start: '10:00',
+          end: '11:30',
+          credits: 6,
+        },
+      ],
       deadlines: [],
       sessions: [],
     });
@@ -400,7 +412,16 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       plans: [],
       paid: [],
       expenses: [
-        { id: 'exp-1', title: 'Bäcker', amountCents: 650, date: '2026-12-18', paidBy: 'm-anna', splitWith: ['m-anna'], category: 'food' },
+        {
+          id: 'exp-1',
+          group: 'Urlaub',
+          title: 'Bäcker',
+          cents: 650,
+          date: '2026-12-18',
+          payer: { id: 'm-anna', name: 'Anna', memberId: 'm-anna' },
+          participants: [{ id: 'm-anna', name: 'Anna', memberId: 'm-anna' }],
+          settlement: false,
+        },
       ],
       groups: [],
       chores: [],

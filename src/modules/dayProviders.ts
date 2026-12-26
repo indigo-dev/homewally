@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { BuiltInModuleId } from '../components/ModuleNav';
+import type { BuiltInModuleId } from '../lib/moduleIds';
 import type { IconName } from '../components/Icon';
 import { configStore } from '../lib/config';
 import { dayKey } from '../lib/dates';
@@ -184,17 +184,19 @@ export function collectDayTaskItems(opts: {
     groupMeds: opts.groupMeds ?? true,
   };
   const hasPersonFilter = opts.selectedMemberIds.size > 0;
+  const hasSinglePerson = opts.selectedMemberIds.size === 1;
   const out: DayTaskItem[] = [];
 
   for (const p of providers.values()) {
     if (p.moduleId !== 'myday' && !isBuiltInMiniAppEnabled(p.moduleId, miniApps, schoolEnabled, true)) continue;
     if (opts.isSourceEnabled && !opts.isSourceEnabled(p.source)) continue;
-    // Confidential providers (e.g. health) are strictly hidden under "All" (DESIGN_SYSTEM §2)
-    if (p.confidential && !hasPersonFilter) continue;
+    // Confidential providers (e.g. health) require an explicit single-person filter so unconsented
+    // household members are never exposed under "All" or multi-person selections.
+    if (p.confidential && !hasSinglePerson) continue;
 
     const items = p.collect(ctx);
     for (const item of items) {
-      if (item.confidential && !hasPersonFilter) continue;
+      if (item.confidential && !hasSinglePerson) continue;
       if (hasPersonFilter) {
         // Household-wide items (memberIds.length === 0) stay visible for every person;
         // person-assigned items must match the selected member filter.

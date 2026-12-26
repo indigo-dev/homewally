@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import pkg from '../../package.json';
-import { ConfirmDialog } from '../components/ConfirmDialog';
 import { GlyphIcon } from '../components/Icon';
 import { OptionGroup } from '../components/OptionGroup';
 import { t } from '../i18n';
-import { publicWappUrl } from './catalog';
+import { publicDesignUrl } from './catalog';
 import { DesignPreview } from './DesignPreview';
 import type { DesignEntry } from './designs';
 
@@ -27,7 +26,6 @@ export function DesignDetail({ entry, available, installed, active, busy, onInst
   );
   const [previewAccent, setPreviewAccent] = useState<string | undefined>(entry.defaultAccent);
   const [share, setShare] = useState(false);
-  const [askRemove, setAskRemove] = useState(false);
 
   return (
     <article className="wapps-store-detail">
@@ -156,7 +154,7 @@ export function DesignDetail({ entry, available, installed, active, busy, onInst
             </details>
             {available && installed && !entry.core && (
               <div className="wapps-store-detail-actions">
-                <button className="ws-text ws-remove" disabled={busy} onClick={() => setAskRemove(true)}>
+                <button className="ws-text ws-remove" disabled={busy} onClick={onUninstall}>
                   <GlyphIcon glyph="−" name="wappRemove" />
                   {t('wappsStore.uninstall')}
                 </button>
@@ -165,50 +163,30 @@ export function DesignDetail({ entry, available, installed, active, busy, onInst
           </div>
         </div>
       </div>
-
-      {askRemove && (
-        <ConfirmDialog
-          title={t('wappsStore.uninstallDesignTitle', { name: entry.name })}
-          confirmLabel={t('wappsStore.uninstall')}
-          onConfirm={() => {
-            setAskRemove(false);
-            onUninstall();
-          }}
-          onClose={() => setAskRemove(false)}
-        >
-          <p>{t(active ? 'wappsStore.uninstallActiveDesignBody' : 'wappsStore.uninstallDesignBody', { name: entry.name })}</p>
-        </ConfirmDialog>
-      )}
     </article>
   );
 }
 
 function DesignShare({ id, showLink }: { id: string; showLink: boolean }) {
-  const url = publicWappUrl(`designs/${id}`).href;
+  const url = publicDesignUrl(id).href;
   const qr = useMemo(() => {
     const q = qrcode(0, 'M');
     q.addData(url);
     q.make();
-    const n = q.getModuleCount();
-    const cells: string[] = [];
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) cells.push(`M${x},${y}h1v1h-1z`);
-    return { size: n, d: cells.join('') };
+    return q.createDataURL(5, 20);
   }, [url]);
   return (
-    <div className="wapps-store-share">
-      <svg className="wapps-store-qr" viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`} role="img" aria-label={t('wappsStore.qrLabel')}>
-        <rect x="-2" y="-2" width={qr.size + 4} height={qr.size + 4} fill="#fff" />
-        <path d={qr.d} fill="#111" />
-      </svg>
-      <div>
-        <p>{t('wappsStore.designShareHint')}</p>
+    <figure className="wapps-store-qr">
+      <img alt={t('wappsStore.qrLabel')} src={qr} width="150" height="150" />
+      <figcaption>
+        {t('wappsStore.designShareHint')}
         {showLink && (
           <a className="ws-text" href={url} target="_blank" rel="noreferrer">
-            {t('wappsStore.openPublicPage')}
             <GlyphIcon glyph="↗" name="wappLink" />
+            {t('wappsStore.openPublicPage')}
           </a>
         )}
-      </div>
-    </div>
+      </figcaption>
+    </figure>
   );
 }

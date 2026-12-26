@@ -128,8 +128,9 @@ async function loadAlerts(normalized: string, lang: 'de' | 'en'): Promise<NinaAl
     data = await res.json();
   }
 
+  if (!Array.isArray(data)) throw new Error('Invalid NINA dashboard response');
   const alerts = parseNinaDashboardPayload(data, lang);
-  if (!Array.isArray(data) || data.length !== alerts.length) throw new Error('Invalid NINA dashboard response');
+  if (data.length > 0 && alerts.length === 0) throw new Error('Invalid NINA dashboard response');
   return alerts;
 }
 

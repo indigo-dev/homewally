@@ -34,6 +34,7 @@ export function storeCatalog(entries: readonly StoreEntry[], publicPage: boolean
 }
 
 const calendarModules = new Set<WappModuleId>([
+  'myday',
   'timetable',
   'pinboard',
   'birthdays',

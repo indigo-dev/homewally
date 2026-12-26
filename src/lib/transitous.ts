@@ -1,7 +1,7 @@
 import { nativeRequest } from '../native/http';
 import pkg from '../../package.json';
 import { capabilities } from '../native/platform';
-import type { JourneyLeg, LiveDeparture, LiveJourney, PlaceSearchResult, TransitProduct } from './departures';
+import type { JourneyLeg, LiveDeparture, LiveJourney, PlaceSearchResult, TransitProduct } from './departuresTypes';
 import { isRecord } from './persisted';
 import { decodeGooglePolyline } from './roadRouting';
 

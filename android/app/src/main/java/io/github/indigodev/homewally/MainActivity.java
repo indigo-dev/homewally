@@ -20,20 +20,24 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
 public class MainActivity extends BridgeActivity {
 
     private static final String TAG = "HomeWally";
     private static final long HOME_PAUSE_WINDOW_MS = 400L;
     private static final long RAPID_CRASH_WINDOW_MS = 15_000L;
     private static final int MAX_RAPID_RECOVERIES = 3;
+    private static final int MAX_SHARED_TEXT_CHARS = 8192;
 
     static final String RECOVERY_PREFS = "homewally_recovery";
     static final String START_ON_DASHBOARD = "start_on_dashboard";
 
     private static long lastRenderRecoveryMs = 0L;
     private static int rapidRecoveryCount = 0;
-    private static volatile boolean pendingAssistLaunch = false;
-    private static volatile String pendingSharedUrl = null;
+    private static final AtomicBoolean pendingAssistLaunch = new AtomicBoolean(false);
+    private static final AtomicReference<String> pendingSharedUrl = new AtomicReference<>(null);
 
     private boolean isResumed = false;
     private boolean inForeground = false;
@@ -44,15 +48,11 @@ public class MainActivity extends BridgeActivity {
     private boolean renderRecoveryScheduled = false;
 
     static boolean consumePendingAssistLaunch() {
-        boolean value = pendingAssistLaunch;
-        pendingAssistLaunch = false;
-        return value;
+        return pendingAssistLaunch.getAndSet(false);
     }
 
     static String consumePendingSharedUrl() {
-        String value = pendingSharedUrl;
-        pendingSharedUrl = null;
-        return value;
+        return pendingSharedUrl.getAndSet(null);
     }
 
     @Override
@@ -84,11 +84,11 @@ public class MainActivity extends BridgeActivity {
         }
         applyWakeIntent(getIntent());
         if (isAssistIntent(getIntent())) {
-            pendingAssistLaunch = true;
+            pendingAssistLaunch.set(true);
         }
         String sharedUrl = extractSharedUrl(getIntent());
         if (sharedUrl != null) {
-            pendingSharedUrl = sharedUrl;
+            pendingSharedUrl.set(sharedUrl);
         }
 
         // Prevent Android's floating text-selection toolbar from popping up on long-press of app tiles,
@@ -220,7 +220,7 @@ public class MainActivity extends BridgeActivity {
         setIntent(intent);
         applyWakeIntent(intent);
         if (isAssistIntent(intent)) {
-            pendingAssistLaunch = false;
+            pendingAssistLaunch.set(false);
             if (isResumed) {
                 dispatchAssistEvent();
             } else {
@@ -230,7 +230,7 @@ public class MainActivity extends BridgeActivity {
         }
         String sharedUrl = extractSharedUrl(intent);
         if (sharedUrl != null) {
-            pendingSharedUrl = sharedUrl;
+            pendingSharedUrl.set(sharedUrl);
             if (isResumed) {
                 dispatchShareEvent();
             } else {
@@ -290,7 +290,7 @@ public class MainActivity extends BridgeActivity {
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return null;
         CharSequence extra = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
         if (extra == null) return null;
-        String text = extra.toString();
+        String text = extra.length() > MAX_SHARED_TEXT_CHARS ? extra.subSequence(0, MAX_SHARED_TEXT_CHARS).toString() : extra.toString();
         java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("https?://[^\\s<>\"'`]+", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(text);
         if (!matcher.find()) return null;
         String url = matcher.group().replaceAll("[),.;!?]+$", "");

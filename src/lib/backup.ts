@@ -1,5 +1,6 @@
 import type { AppConfig } from '../types';
-import { parseConfig } from './config';
+import { configStore, parseConfig } from './config';
+import { localNotificationSettingsStore } from './localNotifications';
 import { isRecord, withStorageBatch } from './persisted';
 import { pinboardFacts, pinboardNotes, pinboardSettingsStore } from './pinboard';
 import { myDaySettingsStore, myDayStore } from './myday';
@@ -86,6 +87,7 @@ export interface BackupData {
   };
   sounds?: unknown;
   power?: unknown;
+  localNotifications?: unknown;
   moduleOrder?: unknown;
   miniApps?: unknown;
   miniAppStates?: unknown;
@@ -117,8 +119,10 @@ function portableWasteSettings(raw: unknown) {
 /** Builds a complete backup snapshot: config (family, calendars, timetables, school, settings) + all module data. */
 export function buildBackup(cfg: AppConfig) {
   const voice = getVoiceSettings();
+  // Never export the proxy access key (secret credential belonging to the local device/worker).
+  const portableCfg: AppConfig = { ...cfg, settings: { ...cfg.settings, proxyKey: '' } };
   return {
-    ...cfg,
+    ...portableCfg,
     data: {
       pinboard: pinboardNotes.get(),
       pinboardFacts: pinboardFacts.get(),
@@ -169,6 +173,7 @@ export function buildBackup(cfg: AppConfig) {
       },
       sounds: soundSettings.get(),
       power: powerSettings.get(),
+      localNotifications: localNotificationSettingsStore.get(),
       moduleOrder: moduleOrderStore.get(),
       miniApps: miniAppsStore.get(),
       miniAppStates: exportAllMiniAppStates(),
@@ -265,6 +270,7 @@ export function parseBackup(raw: unknown): BackupPayload {
   if ('miniAppStates' in d) data.miniAppStates = d.miniAppStates;
   if ('sounds' in d) data.sounds = d.sounds;
   if ('power' in d) data.power = d.power;
+  if ('localNotifications' in d) data.localNotifications = d.localNotifications;
   if (isRecord(d.voice)) {
     data.voice = {
       ...(typeof d.voice.enabled === 'boolean' ? { enabled: d.voice.enabled } : {}),
@@ -280,7 +286,10 @@ export function parseBackup(raw: unknown): BackupPayload {
   return { config, data };
 }
 
+const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024;
+
 export async function readBackupFile(file: File): Promise<BackupPayload> {
+  if (file.size > MAX_BACKUP_FILE_BYTES) throw new Error(t('config.invalid'));
   const text = await file.text();
   let json: unknown;
   try {
@@ -301,7 +310,8 @@ export function applyBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfi
 }
 
 function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) => void): void {
-  replaceConfig(backup.config);
+  const localProxyKey = configStore.get().settings.proxyKey;
+  replaceConfig({ ...backup.config, settings: { ...backup.config.settings, proxyKey: localProxyKey } });
   const d = backup.data;
   if (!d) return;
   if ('pinboard' in d) pinboardNotes.restore(d.pinboard);
@@ -362,6 +372,7 @@ function restoreBackup(backup: BackupPayload, replaceConfig: (cfg: AppConfig) =>
   if ('miniAppStates' in d) restoreAllMiniAppStates(d.miniAppStates);
   if ('sounds' in d) soundSettings.restore(d.sounds);
   if ('power' in d) powerSettings.restore(d.power);
+  if ('localNotifications' in d) localNotificationSettingsStore.restore(d.localNotifications);
   if (d.voice) {
     const patch: {
       enabled?: boolean;

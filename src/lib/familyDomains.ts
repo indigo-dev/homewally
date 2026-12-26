@@ -205,7 +205,9 @@ const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const NO_CTRL = (s: string) => !/\p{Cc}/u.test(s);
 
 export function validRecordId(id: string): boolean {
-  return typeof id === 'string' && RECORD_ID_RE.test(id) && !isDemoId(id) && id !== '__proto__' && id !== 'constructor';
+  return (
+    typeof id === 'string' && RECORD_ID_RE.test(id) && !isDemoId(id) && id !== '__proto__' && id !== 'constructor' && id !== 'prototype'
+  );
 }
 
 export function sanitizeSharedAvatar(avatar: Avatar | undefined): SharedAvatar {

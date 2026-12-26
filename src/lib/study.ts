@@ -3,9 +3,10 @@ import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
-import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
+import { addDays, dayKey, isoWeek, parseYmd, startOfDay, startOfWeek } from './dates';
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
+import { normalizeFeatureEnabled, normalizeFeatureOrder, reorderFeatureBy, reorderFeatureToIndex } from './featureOrder';
 import { playSound } from './sounds';
 
 export type CourseKind = 'lecture' | 'seminar' | 'exercise' | 'lab';
@@ -111,36 +112,13 @@ const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^\d{2}:\d{2}$/;
 const COURSE_SET = new Set<string>(COURSE_KINDS);
 const DEADLINE_SET = new Set<string>(DEADLINE_KINDS);
-const FEATURE_SET = new Set<string>(STUDY_FEATURES);
 
 function normalizeStudyFeatureOrder(raw: unknown): StudyFeatureId[] {
-  const seen = new Set<StudyFeatureId>();
-  const out: StudyFeatureId[] = [];
-  if (Array.isArray(raw)) {
-    for (const item of raw) {
-      if (typeof item === 'string' && FEATURE_SET.has(item)) {
-        const id = item as StudyFeatureId;
-        if (!seen.has(id)) {
-          seen.add(id);
-          out.push(id);
-        }
-      }
-    }
-  }
-  for (const id of STUDY_FEATURES) {
-    if (!seen.has(id)) out.push(id);
-  }
-  return out;
+  return normalizeFeatureOrder(raw, STUDY_FEATURES);
 }
 
 function normalizeStudyEnabledFeatures(raw: unknown): Record<StudyFeatureId, boolean> {
-  const rec = isRecord(raw) ? raw : {};
-  const next: Record<StudyFeatureId, boolean> = { ...DEFAULT_STUDY_ENABLED_FEATURES };
-  for (const id of STUDY_FEATURES) {
-    if (isBasicStudyFeature(id)) next[id] = true;
-    else if (typeof rec[id] === 'boolean') next[id] = rec[id];
-  }
-  return next;
+  return normalizeFeatureEnabled(raw, STUDY_FEATURES, DEFAULT_STUDY_ENABLED_FEATURES, isBasicStudyFeature);
 }
 
 export function studyFeatureOrderOf(settings: StudySettings): StudyFeatureId[] {
@@ -347,10 +325,7 @@ export function newDeadline(today = new Date(), memberId?: string): StudyDeadlin
 
 /* ----------------------------------------------------------- Date-aware Schedule & Analytics */
 
-export function parseStudyYmd(ymd: string): Date {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, (m || 1) - 1, d || 1);
-}
+export const parseStudyYmd = parseYmd;
 
 export function parseHmMinutes(hm: string): number {
   const [h, m] = hm.split(':').map(Number);
@@ -481,13 +456,7 @@ export function computeLiveCourseStatus(coursesToday: StudyCourse[], now: Date):
   return { current, next, pastIds };
 }
 
-export function isoWeekNumber(date: Date): number {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
-}
+export const isoWeekNumber = isoWeek;
 
 export function filterStudyState(state: StudyState, memberIds?: Set<string>): StudyState {
   if (!memberIds || memberIds.size === 0) return state;
@@ -643,26 +612,15 @@ export function useStudy() {
 
   const moveFeatureInOrder = useCallback((id: StudyFeatureId, by: -1 | 1) => {
     studySettingsStore.set((cur) => {
-      const order = [...studyFeatureOrderOf(cur)];
-      const idx = order.indexOf(id);
-      const target = idx + by;
-      if (idx < 0 || target < 0 || target >= order.length) return cur;
-      const [moved] = order.splice(idx, 1);
-      order.splice(target, 0, moved);
-      return sanitizeStudySettings({ ...cur, featureOrder: order });
+      const next = reorderFeatureBy(studyFeatureOrderOf(cur), id, by);
+      return next ? sanitizeStudySettings({ ...cur, featureOrder: next }) : cur;
     });
   }, []);
 
   const moveFeatureToIndex = useCallback((id: StudyFeatureId, toIndex: number) => {
     studySettingsStore.set((cur) => {
-      const order = [...studyFeatureOrderOf(cur)];
-      const from = order.indexOf(id);
-      if (from < 0) return cur;
-      const clamped = Math.max(0, Math.min(order.length - 1, toIndex));
-      if (from === clamped) return cur;
-      const [moved] = order.splice(from, 1);
-      order.splice(clamped, 0, moved);
-      return sanitizeStudySettings({ ...cur, featureOrder: order });
+      const next = reorderFeatureToIndex(studyFeatureOrderOf(cur), id, toIndex);
+      return next ? sanitizeStudySettings({ ...cur, featureOrder: next }) : cur;
     });
   }, []);
 

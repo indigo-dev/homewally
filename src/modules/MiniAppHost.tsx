@@ -91,7 +91,10 @@ export function MiniAppHost({
   const appIdRef = useRef(app.manifest.id);
   const hostsRef = useRef(app.manifest.allowedHosts);
 
-  const [channelId] = useState(() => `hw-${app.manifest.id}-${Math.random().toString(36).slice(2, 10)}`);
+  const [channelId] = useState(
+    () =>
+      `hw-${app.manifest.id}-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2, 10)}`,
+  );
   const [files, setFiles] = useState<Map<string, Uint8Array> | null>(null);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'missing'>('loading');
   const [loadedSrcDoc, setLoadedSrcDoc] = useState<string | null>(null);
@@ -187,7 +190,7 @@ export function MiniAppHost({
           case 'storage.get': {
             const state = readMiniAppState(appId);
             const k = typeof params.key === 'string' ? params.key : undefined;
-            reply(id, k !== undefined ? state[k] : state);
+            reply(id, k !== undefined ? (Object.hasOwn(state, k) ? state[k] : undefined) : state);
             return;
           }
           case 'storage.set': {
@@ -252,6 +255,7 @@ export function MiniAppHost({
               }
             }
             const body = typeof rawOpts.body === 'string' ? rawOpts.body : undefined;
+            if (body && body.length > 262_144) throw new Error('Request body exceeds 256 KB limit.');
             const res = await fetch(url, {
               method,
               headers,

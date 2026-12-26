@@ -41,12 +41,9 @@ function defaultDelay(ms) {
 
 export function createCloudClient(target, { token, transport = fetch, timeout = 30000, delayFn = defaultDelay } = {}) {
   if (!validCloudTarget(target) || target.region !== 'europe-west3') throw Error('target');
-  let cachedToken;
   async function bearer() {
-    if (cachedToken) return cachedToken;
     const resolved = typeof token === 'function' ? await token() : token;
     if (!resolved) throw Error('login');
-    cachedToken = resolved;
     return resolved;
   }
   async function request(url, { method = 'GET', body, acceptStatus = [200], quotaProject = false } = {}) {

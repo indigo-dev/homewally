@@ -83,7 +83,8 @@ function cleanAllowedHost(raw: unknown): string | null {
   // strip accidental protocol or path if someone wrote an origin
   host = host.replace(/^https?:\/\//, '').split('/')[0] ?? '';
   if (!host || (host.includes('*') && !host.startsWith('*.'))) return null;
-  if (host.startsWith('*.') && host.length < 4) return null;
+  // Reject TLD-level wildcards such as `*.com` — wildcard rules must include at least two domain labels.
+  if (host.startsWith('*.') && !host.slice(2).includes('.')) return null;
   return /^[a-z0-9*.-]+(?::\d{1,5})?$/.test(host) ? host : null;
 }
 
@@ -180,6 +181,7 @@ export function isAllowedMiniAppUrl(rawUrl: string, allowedHosts: readonly strin
     return false;
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
   const host = parsed.hostname.toLowerCase();
   const hostPort = parsed.port ? `${host}:${parsed.port}` : host;
 

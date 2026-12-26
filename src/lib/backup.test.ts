@@ -1020,4 +1020,38 @@ describe('full backup export & import', () => {
     delete legacy.data.mydaySettings;
     expect(() => backup.applyBackup(backup.parseBackup(legacy), vi.fn())).not.toThrow();
   });
+
+  it('never exports proxyKey, preserves local proxyKey on import, and round-trips local notification settings', async () => {
+    const { backup } = await loadModules();
+    const { configStore } = await import('./config');
+    const { localNotificationSettingsStore } = await import('./localNotifications');
+    const cfg = defaultConfig();
+    cfg.settings.proxyKey = 'super-secret-worker-key';
+    configStore.set(cfg);
+    localNotificationSettingsStore.restore({ enabled: true, reminders: true, waste: false, meds: true, birthdays: false });
+
+    const exported = JSON.parse(JSON.stringify(backup.buildBackup(cfg)));
+    expect(exported.settings.proxyKey).toBe('');
+    expect(JSON.stringify(exported)).not.toContain('super-secret-worker-key');
+
+    // Simulate importing onto a device with its own local proxyKey
+    const localCfg = defaultConfig();
+    localCfg.settings.proxyKey = 'device-local-key';
+    configStore.set(localCfg);
+    localNotificationSettingsStore.restore({});
+
+    let appliedCfg = localCfg;
+    backup.applyBackup(backup.parseBackup({ ...exported, settings: { ...exported.settings, proxyKey: 'foreign-key' } }), (next) => {
+      appliedCfg = next;
+      configStore.set(next);
+    });
+    expect(appliedCfg.settings.proxyKey).toBe('device-local-key');
+    expect(localNotificationSettingsStore.get()).toEqual({
+      enabled: true,
+      reminders: true,
+      waste: false,
+      meds: true,
+      birthdays: false,
+    });
+  });
 });

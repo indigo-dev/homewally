@@ -13,7 +13,8 @@ import {
   type ShoppingCategoryId,
 } from '../modules/shoppingProviders';
 import type { CalEvent, DateRange } from '../types';
-import { addDays, dayKey, startOfDay } from './dates';
+import { addDays, dayKey, parseYmd, startOfDay } from './dates';
+export { parseYmd };
 import { uid } from './id';
 import { isRecord, persisted, usePersisted } from './persisted';
 import { normalizeNinaArs } from './nina';
@@ -397,11 +398,6 @@ export const preppingStore = persisted<PreppingState>(KEY, sanitizePreppingState
 export const preppingSettingsStore = persisted<PreppingSettings>(SETTINGS_KEY, sanitizePreppingSettings);
 
 /* ------------------------------------------------------------------ Helpers */
-
-export function parseYmd(ymd: string): Date {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
 
 /** Days from `today` until `expiresAt` (negative = already expired). */
 export function daysUntilExpiry(expiresAt: string, today = new Date()): number {

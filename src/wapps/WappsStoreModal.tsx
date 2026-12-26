@@ -1,15 +1,9 @@
-import type { RefObject } from 'react';
 import { Modal } from '../components/Modal';
-import type { ModuleId } from '../components/ModuleNav';
+import type { ModuleId } from '../lib/moduleIds';
 import { t } from '../i18n';
-import { AppWappsStore, type WappStoreTarget } from './WappsStore';
+import { AppWappsStore, type StoreControls, type WappStoreTarget } from './WappsStore';
 
-export interface StoreControls {
-  backRef: RefObject<(() => boolean) | null>;
-  onClose: () => void;
-  onManage: () => void;
-  onManageDesigns: () => void;
-}
+export type { StoreControls } from './WappsStore';
 
 export function WappsStoreModal(
   props: StoreControls & {

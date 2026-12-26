@@ -204,14 +204,21 @@ export function createPilot({
     config = { projectId, appId, apiKey };
     update({ project: projectId });
   }
+  const readBinding = () => {
+    try {
+      return JSON.parse(localStorage.getItem(binding));
+    } catch {
+      return null;
+    }
+  };
   async function open(enroll) {
     if (device) return;
     if (guestPilot) {
-      if (!enroll) config = webConfig(JSON.parse(localStorage.getItem(binding)));
+      if (!enroll) config = webConfig(readBinding());
       if (!config) throw Error('No invitation');
       update({ project: config.projectId });
     } else if (cloudPilot) {
-      if (!enroll) await loadProject(JSON.parse(localStorage.getItem(binding)).projectId);
+      if (!enroll) await loadProject(readBinding()?.projectId);
       if (!config) throw Error('Unverified');
     }
     device = await connectBrowserDevice({ enroll, config });
@@ -287,28 +294,6 @@ export function createPilot({
       if (view?.role !== 'admin' || uid === device.uid) throw Error('Not admin');
       await revoke(device, uid);
       await actions.devices();
-    },
-    async toggleDomain(domain) {
-      if (view?.role !== 'admin' || !EXTENDED_DOMAINS.includes(domain) || !device?.setEnabledDomains) throw Error('Not allowed');
-      const current = await device.readEnabledDomains();
-      const set = new Set(current.filter((d) => ALL_SYNC_DOMAINS.includes(d)));
-      set.add('shopping');
-      const needsMembers = ['pinboard', 'localEvents', 'meals', 'school'];
-      if (set.has(domain)) {
-        set.delete(domain);
-        if (domain === 'members') {
-          for (const dep of needsMembers) set.delete(dep);
-        }
-      } else {
-        set.add(domain);
-        if (needsMembers.includes(domain)) set.add('members');
-      }
-      const next = await device.setEnabledDomains([...set]);
-      update({ enabledDomains: next });
-      if (domains && device && view?.joined && !stopped()) {
-        domainCoordinator ??= createDomainSyncCoordinator({ device, domains });
-        await domainCoordinator.reconcile(next, view.role);
-      }
     },
     async scan(input) {
       if (!guestPilot || session) throw Error('Unexpected invitation');

@@ -1,6 +1,6 @@
 import { publicDemo } from '../lib/publicDemo';
 import { uid } from '../lib/id';
-import { arrayOf, isRecord, oneOf, persisted, usePersisted } from '../lib/persisted';
+import { arrayOf, isRecord, oneOf, persisted, storage, usePersisted } from '../lib/persisted';
 import { isQuietTime, playSound, soundSettings } from '../lib/sounds';
 import { haptic } from '../lib/haptics';
 import { speak } from '../native/speech';
@@ -100,13 +100,12 @@ export function parseTimerSettings(raw: unknown): TimerSettings {
 export function migrateLegacyStudyTimer(): boolean {
   if (publicDemo) return false;
   try {
-    if (localStorage.getItem(STATE_KEY)) return false;
-    const raw = localStorage.getItem(LEGACY_MINIAPP_KEY);
-    if (!raw) return false;
-    const parsed = parseTimerState(JSON.parse(raw));
+    if (storage.read(STATE_KEY) !== undefined) return false;
+    const raw = storage.read(LEGACY_MINIAPP_KEY);
+    if (raw === undefined) return false;
+    const parsed = parseTimerState(raw);
     if (!parsed.activeTimers.length && !parsed.sessions.length) return false;
-    localStorage.setItem(STATE_KEY, JSON.stringify(parsed));
-    return true;
+    return storage.write(STATE_KEY, parsed);
   } catch {
     return false;
   }

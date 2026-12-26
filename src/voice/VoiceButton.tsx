@@ -525,13 +525,25 @@ export function VoiceButton({
     if (count) {
       return new Promise<string>((resolve) => {
         const parts: string[] = [];
-        answers.current = (text) => {
+        let settled = false;
+        const finishResolve = (text: string) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(fallbackTimer);
+          if (answers.current === onAnswer) answers.current = null;
+          resolve(text);
+        };
+        const onAnswer = (text: string) => {
           parts.push(text);
           if (parts.length >= count || origin.signal.aborted) {
-            answers.current = null;
-            resolve(parts.join(' '));
+            finishResolve(parts.join(' '));
           }
         };
+        // Never leave a prior pending answer unresolved if a second tool overwrites answers.current.
+        if (answers.current) answers.current('');
+        const fallbackTimer = window.setTimeout(() => finishResolve(parts.join(' ')), 10_000);
+        origin.signal.addEventListener('abort', () => finishResolve(parts.join(' ')), { once: true });
+        answers.current = onAnswer;
       });
     }
     return { result: message || applied.speech.join(' ') };

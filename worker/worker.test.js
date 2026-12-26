@@ -38,6 +38,8 @@ describe('targets', () => {
     for (const h of ['localhost', 'nas.local', 'x.internal', '10.0.0.1', '[::1]', 'intranet']) expect(hostAllowed(h)).toBe(false);
     expect(checkTarget('webcal://p01-caldav.icloud.com/x.ics').url?.protocol).toBe('https:');
     expect(checkTarget('http://example.com/x.ics').error).toBe('https_only');
+    expect(checkTarget('https://user:pass@calendar.google.com/x.ics').error).toBe('invalid_link');
+    expect(checkTarget('https://calendar.google.com:8443/x.ics').error).toBe('invalid_link');
     expect(checkTarget('https://10.0.0.1/x.ics')).toMatchObject({ error: 'host_not_allowed', detail: '10.0.0.1', status: 403 });
   });
 

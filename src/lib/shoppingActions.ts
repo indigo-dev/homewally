@@ -1,4 +1,4 @@
-import type { ListEntry, ShopItem, ShoppingState } from './shopping';
+import type { ListEntry, ShopItem, ShoppingState } from './shoppingTypes';
 
 /** User intentions only. Import, demo maintenance and reset operate on the private store separately. */
 export type ShoppingAction =

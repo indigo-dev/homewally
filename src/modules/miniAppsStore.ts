@@ -265,6 +265,8 @@ export function updateMiniAppWidget(id: string, raw: unknown) {
 
 const stateKey = (id: string) => `fc.miniapp.${id}`;
 
+const FORBIDDEN_STATE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 export function readMiniAppState(id: string): Record<string, unknown> {
   if (!VALID_ID.test(id)) return {};
   const parsed = storage.read(stateKey(id));
@@ -273,6 +275,7 @@ export function readMiniAppState(id: string): Record<string, unknown> {
 
 export function writeMiniAppStateKey(id: string, key: string, value: unknown): void {
   if (!VALID_ID.test(id)) throw new Error('Invalid mini-app id.');
+  if (FORBIDDEN_STATE_KEYS.has(key)) throw new Error('Invalid storage key.');
   const cur = readMiniAppState(id);
   const next = { ...cur, [key]: value };
   const serialized = JSON.stringify(next);
@@ -283,9 +286,9 @@ export function writeMiniAppStateKey(id: string, key: string, value: unknown): v
 }
 
 export function removeMiniAppStateKey(id: string, key: string): void {
-  if (!VALID_ID.test(id)) return;
+  if (!VALID_ID.test(id) || FORBIDDEN_STATE_KEYS.has(key)) return;
   const cur = readMiniAppState(id);
-  if (!(key in cur)) return;
+  if (!Object.hasOwn(cur, key)) return;
   const next = { ...cur };
   delete next[key];
   storage.write(stateKey(id), next);

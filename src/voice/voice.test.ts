@@ -768,7 +768,7 @@ describe('provider selection and local actions', () => {
 
   it('supports opening the Wapps Store as quiet navigation', () => {
     const command = parseCommand({ transcript: 'Öffne den Wapps Store', openWappStore: true });
-    expect(ACTION_ARGUMENTS.openWappStore.type).toBe('BOOLEAN');
+    expect(ACTION_ARGUMENTS.openWappStore.type).toBe('boolean');
     expect(command.openWappStore).toBe(true);
     expect(isQuiet(command)).toBe(true);
     expect(isEmpty(command)).toBe(false);

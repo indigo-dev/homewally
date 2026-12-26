@@ -22,7 +22,7 @@ import { buildDemoPets, type PetsState } from '../lib/pets';
 import { buildDemoHealth, type HealthState } from '../lib/health';
 import { defaultFlatshareState, type FlatshareState } from '../lib/flatshare';
 import type { BatterySample, BatteryStatus } from '../lib/battery';
-import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weather';
+import type { Day, Hour, Place, PollenDay, Quarter, WeatherData } from '../lib/weatherTypes';
 import type { CalEvent, Member } from '../types';
 import type { DashData } from './widgets/shared';
 

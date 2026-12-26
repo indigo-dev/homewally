@@ -2,9 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { IconName } from '../../components/Icon';
 import type { CalEvent, DayMarks, Member, Timetable } from '../../types';
 import type { WidgetInstance, WidgetSize } from '../../lib/dashboard';
-import type { ModuleId } from '../../components/ModuleNav';
-import type { SettingsTab } from '../../settings/SettingsPanel';
-import type { Place, WeatherData } from '../../lib/weather';
+import type { ModuleId } from '../../lib/moduleIds';
+import type { SettingsTab } from '../../settings/settingsTabs';
+import type { Place, WeatherData } from '../../lib/weatherTypes';
 import type { Holiday } from '../../lib/holidays';
 import type { Birthday } from '../../lib/birthdays';
 import type { MedLog, MedSlot, Medication } from '../../lib/meds';

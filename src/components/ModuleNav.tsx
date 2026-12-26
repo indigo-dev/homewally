@@ -12,35 +12,9 @@ import { t, useLanguage } from '../i18n';
 import { pickLocalized } from '../modules/manifest';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { isAnyModuleEnabled, isMiniAppModuleId, miniAppIdOf, toMiniAppModuleId } from '../modules/registry';
+import type { BuiltInModuleId, ModuleId } from '../lib/moduleIds';
 
-export type BuiltInModuleId =
-  | 'dashboard'
-  | 'calendar'
-  | 'myday'
-  | 'timetable'
-  | 'pinboard'
-  | 'shopping'
-  | 'birthdays'
-  | 'meds'
-  | 'waste'
-  | 'cycle'
-  | 'meals'
-  | 'training'
-  | 'study'
-  | 'timer'
-  | 'departures'
-  | 'finance'
-  | 'prepping'
-  | 'cleaning'
-  | 'reminders'
-  | 'pets'
-  | 'health'
-  | 'flatshare'
-  | 'weather'
-  | 'frame'
-  | 'games'
-  | 'apps';
-export type ModuleId = BuiltInModuleId | `miniapp:${string}`;
+export type { BuiltInModuleId, ModuleId } from '../lib/moduleIds';
 
 /**
  * Core navigation targets (Dashboard, Calendar, My Day, and Android Launcher on supported devices) stay pinned.

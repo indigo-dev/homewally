@@ -27,7 +27,7 @@ import { addDemoPhotos, deletePhotoDatabase, removeDemoPhotos, usePhotos } from 
 import { demoId, isDemoId } from './id';
 import { addDays, dayKey, startOfDay, startOfWeek } from './dates';
 import { isRecord, persisted, storage, usePersisted } from './persisted';
-import { t, type Messages } from '../i18n';
+import { getLanguage, t, type Messages } from '../i18n';
 import { deleteMiniAppsDatabase } from '../modules/miniAppsStore';
 
 /*
@@ -115,7 +115,7 @@ function demoPinboardNotes(members: Member[], today: Date): PinboardNote[] {
 }
 
 function demoPinboardFacts(members: Member[]): PinboardFact[] {
-  const isDe = t('common.all') === 'Alle';
+  const isDe = getLanguage() === 'de';
   const now = Date.now();
   const [p1, p2, k1] = members;
   return [
@@ -228,7 +228,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
     const b1 = addDays(today, 5);
     const b2 = addDays(today, 19);
     const b3 = addDays(today, 48);
-    const isDe = t('common.today') === 'Heute';
+    const isDe = getLanguage() === 'de';
     const demoBdays: Birthday[] = [
       {
         id: demoId(),
@@ -278,7 +278,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
   const kid2 = members[3];
   const parent1 = members[0];
   const parent2 = members[1];
-  const isDe = t('common.today') === 'Heute';
+  const isDe = getLanguage() === 'de';
   const todayStart = startOfDay(today);
   const todayStr = dayKey(todayStart);
 
@@ -1492,7 +1492,7 @@ export function demoSummary(photoIds: string[] = []): DemoSummary {
     places: weatherSettings.get().places.filter((p) => isDemoId(p.id)).length,
     photos: photoIds.filter(isDemoId).length,
     other,
-    settings: !!(m.region || m.bought),
+    settings: !!(m.region || m.bought || m.preppingPlanDemo),
   };
 }
 

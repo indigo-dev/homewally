@@ -25,6 +25,9 @@ import {
   type MiniAppSettingsTabId,
 } from '../modules/registry';
 import { useStore } from '../store';
+import type { CorePanelTab, PanelTab, SettingsTab } from './settingsTabs';
+
+export type { SettingsTab } from './settingsTabs';
 
 const FamilyTab = lazyNamed(() => import('./FamilyTab'), 'FamilyTab');
 const CalendarsTab = lazyNamed(() => import('./CalendarsTab'), 'CalendarsTab');
@@ -39,12 +42,6 @@ const FamilyConnection = lazyNamed(() => import('./FamilyConnection'), 'FamilyCo
 const BackupTab = lazyNamed(() => import('./BackupTab'), 'BackupTab');
 const AboutTab = lazyNamed(() => import('./AboutTab'), 'AboutTab');
 const MiniAppSettingsTab = lazyNamed(() => import('./MiniAppSettingsTab'), 'MiniAppSettingsTab');
-
-type CorePanelTab =
-  'family' | 'calendars' | 'myday' | 'templates' | 'miniApps' | 'design' | 'sounds' | 'voice' | 'device' | 'sync' | 'backup' | 'about';
-type PanelTab = CorePanelTab | MiniAppSettingsTabId;
-/** Includes deep links to sections within Calendars and Wapps. */
-export type SettingsTab = PanelTab | 'holidays' | 'view' | 'wappStore';
 
 const TAB_LOADERS: Record<CorePanelTab, { preload: () => Promise<void>; isLoaded?: () => boolean }> = {
   family: FamilyTab,

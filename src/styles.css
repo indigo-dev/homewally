@@ -4442,25 +4442,6 @@
       padding-left: 2px;
       padding-right: 2px;
     }
-    .module-nav.phone-scroll .module-nav-pinned {
-      flex: 0 0 64px;
-      padding: 0 6px 0 0;
-      margin-right: 4px;
-    }
-    .module-nav.phone-scroll .module-nav-pinned .module-btn {
-      flex: 0 0 56px;
-      min-width: 56px;
-      width: 56px;
-    }
-    .module-nav.phone-scroll .module-nav-scroll {
-      flex: 1 1 0;
-      justify-content: flex-start;
-      overflow-x: auto;
-    }
-    .module-nav.phone-scroll .module-nav-scroll .module-btn {
-      flex: 0 0 60px;
-      min-width: 60px;
-    }
     .module-nav .module-label {
       max-width: 100%;
       font-size: 0.62rem;
@@ -4703,17 +4684,9 @@
     gap: 12px;
     flex-wrap: wrap;
   }
-  .design-sections {
-    align-self: flex-start;
-    max-width: 100%;
-    overflow-x: auto;
-  }
   .field > .segmented {
     align-self: flex-start;
     max-width: 100%;
-  }
-  .design-sections > button {
-    white-space: nowrap;
   }
   /* HomeWally Mini-Apps (sandboxed runtime & settings) */
   .visually-hidden {
@@ -4784,13 +4757,6 @@
     margin: 0;
     font-size: 0.92rem;
   }
-  .miniapp-install-warn {
-    margin: 0;
-    padding: 8px 10px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
-    font-size: 0.85rem;
-  }
   .miniapp-perms-box {
     display: flex;
     flex-direction: column;
@@ -4833,43 +4799,6 @@
   .wapp-perm-notice .btn {
     justify-self: start;
     margin-top: 4px;
-  }
-
-  /* Local Mini-App settings modal (Shopping, Weather, Timetable, Games) */
-  .module-settings-modal {
-    width: min(640px, calc(100vw - 28px));
-    max-height: min(86vh, 720px);
-    padding: 0;
-    border-radius: var(--radius);
-    background: var(--sheet, var(--surface));
-    box-shadow: var(--shadow);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .module-settings-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--line);
-  }
-  .module-settings-head h2 {
-    margin: 0;
-    font-size: 1.2rem;
-  }
-  .module-settings-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 18px 20px 24px;
-  }
-  .module-settings-foot {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
   }
 
   /* Settings -> About HomeWally */
@@ -6424,8 +6353,7 @@
   .cl-step.done,
   .rm-done-btn.done,
   .pet-done-btn.done,
-  .trn-done,
-  .waste-putout.done {
+  .trn-done {
     animation: hw-check-pop 380ms cubic-bezier(0.22, 1.4, 0.36, 1);
   }
   @media (prefers-reduced-motion: reduce) {
@@ -6445,7 +6373,6 @@
     .rm-done-btn.done,
     .pet-done-btn.done,
     .trn-done,
-    .waste-putout.done,
     .member-seg,
     .member-drop-btn,
     .member-drop-caret,

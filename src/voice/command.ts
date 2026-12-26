@@ -264,168 +264,168 @@ const CAT_IDS = CATEGORIES.map((c) => c.id);
 const MODULE_IDS = MODULES.map((m) => m.id);
 export const VIEW_IDS: ViewMode[] = ['day', 'days', 'week', 'month', 'year', 'agenda'];
 
-const NAMES = { type: 'ARRAY', items: { type: 'STRING' } } as const;
-const DATE = { type: 'STRING', description: 'YYYY-MM-DD' } as const;
-const TIME = { type: 'STRING', description: 'HH:MM' } as const;
+const NAMES = { type: 'array', items: { type: 'string' } } as const;
+const DATE = { type: 'string', description: 'YYYY-MM-DD' } as const;
+const TIME = { type: 'string', description: 'HH:MM' } as const;
 
-/** Argument schemas for individual live tools. */
+/** Argument schemas for individual live tools (standard JSON Schema). */
 export const ACTION_ARGUMENTS = {
   addShopping: {
-    type: 'ARRAY',
+    type: 'array',
     items: {
-      type: 'OBJECT',
-      properties: { name: { type: 'STRING' }, qty: { type: 'INTEGER' }, category: { type: 'STRING', enum: CAT_IDS } },
+      type: 'object',
+      properties: { name: { type: 'string' }, qty: { type: 'integer' }, category: { type: 'string', enum: CAT_IDS } },
       required: ['name', 'qty'],
     },
   },
-  checkShopping: { type: 'ARRAY', items: { type: 'STRING' } },
-  clearShopping: { type: 'BOOLEAN' },
+  checkShopping: { type: 'array', items: { type: 'string' } },
+  clearShopping: { type: 'boolean' },
   addTodos: {
-    type: 'ARRAY',
+    type: 'array',
     items: {
-      type: 'OBJECT',
-      properties: { text: { type: 'STRING' }, members: NAMES, due: DATE },
+      type: 'object',
+      properties: { text: { type: 'string' }, members: NAMES, due: DATE },
       required: ['text'],
     },
   },
   checkTodos: {
-    type: 'ARRAY',
-    items: { type: 'OBJECT', properties: { text: { type: 'STRING' }, members: NAMES }, required: ['text'] },
+    type: 'array',
+    items: { type: 'object', properties: { text: { type: 'string' }, members: NAMES }, required: ['text'] },
   },
   checkCleaning: {
-    type: 'ARRAY',
-    items: { type: 'OBJECT', properties: { task: { type: 'STRING' }, members: NAMES }, required: ['task'] },
+    type: 'array',
+    items: { type: 'object', properties: { task: { type: 'string' }, members: NAMES }, required: ['task'] },
   },
   checkReminders: {
-    type: 'ARRAY',
-    items: { type: 'OBJECT', properties: { query: { type: 'STRING' } }, required: ['query'] },
+    type: 'array',
+    items: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
   },
   checkPets: {
-    type: 'ARRAY',
-    items: { type: 'OBJECT', properties: { query: { type: 'STRING' } }, required: ['query'] },
+    type: 'array',
+    items: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
   },
   addEvents: {
-    type: 'ARRAY',
+    type: 'array',
     items: {
-      type: 'OBJECT',
+      type: 'object',
       properties: {
-        title: { type: 'STRING' },
+        title: { type: 'string' },
         date: DATE,
         endDate: DATE,
-        allDay: { type: 'BOOLEAN' },
+        allDay: { type: 'boolean' },
         startTime: TIME,
         endTime: TIME,
-        repeat: { type: 'STRING', enum: [...RECURRENCES] },
+        repeat: { type: 'string', enum: [...RECURRENCES] },
         members: NAMES,
-        schoolFree: { type: 'BOOLEAN' },
-        location: { type: 'STRING' },
+        schoolFree: { type: 'boolean' },
+        location: { type: 'string' },
       },
       required: ['title', 'date'],
     },
   },
   deleteEvents: {
-    type: 'ARRAY',
+    type: 'array',
     items: {
-      type: 'OBJECT',
-      properties: { title: { type: 'STRING' }, date: DATE, members: NAMES },
+      type: 'object',
+      properties: { title: { type: 'string' }, date: DATE, members: NAMES },
       required: ['title'],
     },
   },
   addBirthdays: {
-    type: 'ARRAY',
+    type: 'array',
     items: {
-      type: 'OBJECT',
+      type: 'object',
       properties: {
-        name: { type: 'STRING' },
-        day: { type: 'INTEGER' },
-        month: { type: 'INTEGER' },
-        year: { type: 'INTEGER' },
+        name: { type: 'string' },
+        day: { type: 'integer' },
+        month: { type: 'integer' },
+        year: { type: 'integer' },
       },
       required: ['name', 'day', 'month'],
     },
   },
   deleteBirthdays: {
-    type: 'ARRAY',
+    type: 'array',
     items: {
-      type: 'OBJECT',
-      properties: { name: { type: 'STRING' } },
+      type: 'object',
+      properties: { name: { type: 'string' } },
       required: ['name'],
     },
   },
   startTimers: {
-    type: 'ARRAY',
+    type: 'array',
     items: {
-      type: 'OBJECT',
+      type: 'object',
       properties: {
-        minutes: { type: 'INTEGER' },
-        label: { type: 'STRING' },
-        category: { type: 'STRING', enum: ['kitchen', 'focus', 'family'] },
+        minutes: { type: 'integer' },
+        label: { type: 'string' },
+        category: { type: 'string', enum: ['kitchen', 'focus', 'family'] },
         members: NAMES,
       },
       required: ['minutes'],
     },
   },
   askWeather: {
-    type: 'ARRAY',
-    items: { type: 'OBJECT', properties: { date: DATE, place: { type: 'STRING' } }, required: ['date'] },
+    type: 'array',
+    items: { type: 'object', properties: { date: DATE, place: { type: 'string' } }, required: ['date'] },
   },
   askEvents: {
-    type: 'ARRAY',
-    items: { type: 'OBJECT', properties: { from: DATE, to: DATE, members: NAMES }, required: ['from', 'to'] },
+    type: 'array',
+    items: { type: 'object', properties: { from: DATE, to: DATE, members: NAMES }, required: ['from', 'to'] },
   },
-  askShopping: { type: 'BOOLEAN' },
-  askTodos: { type: 'ARRAY', items: { type: 'OBJECT', properties: { members: NAMES } } },
-  askCleaning: { type: 'ARRAY', items: { type: 'OBJECT', properties: { members: NAMES } } },
-  askReminders: { type: 'ARRAY', items: { type: 'OBJECT', properties: { query: { type: 'STRING' }, members: NAMES } } },
-  askPets: { type: 'ARRAY', items: { type: 'OBJECT', properties: { query: { type: 'STRING' } } } },
-  askHealth: { type: 'ARRAY', items: { type: 'OBJECT', properties: { members: NAMES } } },
+  askShopping: { type: 'boolean' },
+  askTodos: { type: 'array', items: { type: 'object', properties: { members: NAMES } } },
+  askCleaning: { type: 'array', items: { type: 'object', properties: { members: NAMES } } },
+  askReminders: { type: 'array', items: { type: 'object', properties: { query: { type: 'string' }, members: NAMES } } },
+  askPets: { type: 'array', items: { type: 'object', properties: { query: { type: 'string' } } } },
+  askHealth: { type: 'array', items: { type: 'object', properties: { members: NAMES } } },
   askTimetable: {
-    type: 'ARRAY',
-    items: { type: 'OBJECT', properties: { date: DATE, members: NAMES }, required: ['date'] },
+    type: 'array',
+    items: { type: 'object', properties: { date: DATE, members: NAMES }, required: ['date'] },
   },
-  askHighscores: { type: 'BOOLEAN' },
-  askDepartures: { type: 'BOOLEAN' },
-  askRoute: { type: 'STRING' },
+  askHighscores: { type: 'boolean' },
+  askDepartures: { type: 'boolean' },
+  askRoute: { type: 'string' },
   show: {
-    type: 'OBJECT',
+    type: 'object',
     properties: {
-      module: { type: 'STRING', enum: [...MODULE_IDS, 'none'] },
-      wasteView: { type: 'STRING', enum: [...WASTE_DESTINATIONS], description: 'Waste calendar navigation only' },
+      module: { type: 'string', enum: [...MODULE_IDS, 'none'] },
+      wasteView: { type: 'string', enum: [...WASTE_DESTINATIONS], description: 'Waste calendar navigation only' },
       weatherView: {
-        type: 'STRING',
+        type: 'string',
         enum: [...WEATHER_DETAILS],
         description: 'Only when explicitly opening weather details, not for forecast questions',
       },
       flatshareView: {
-        type: 'STRING',
+        type: 'string',
         enum: ['supplies', 'rules'],
         description: 'Flatshare only: explicitly requested shared supplies or house rules',
       },
       medView: {
-        type: 'STRING',
+        type: 'string',
         enum: ['today', 'plan', 'history'],
         description: 'Medications only: open daily pillbox, plan and stock, or history dialog',
       },
-      dashboardPage: { type: 'STRING', description: 'Dashboard only: explicitly named page, or a one-based page number as digits' },
+      dashboardPage: { type: 'string', description: 'Dashboard only: explicitly named page, or a one-based page number as digits' },
       dashboardScreen: {
-        type: 'STRING',
+        type: 'string',
         enum: ['previous', 'next'],
         description: 'Step through widgets on the current dashboard page only',
       },
-      financeTab: { type: 'STRING', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
-      prepView: { type: 'STRING', enum: ['blackout', 'inventory'], description: 'Emergency prep only: guide or supplies' },
+      financeTab: { type: 'string', enum: ['allowance', 'chores', 'expenses'], description: 'Expenses module only: tab to open' },
+      prepView: { type: 'string', enum: ['blackout', 'inventory'], description: 'Emergency prep only: guide or supplies' },
       studyView: {
-        type: 'STRING',
+        type: 'string',
         enum: ['schedule', 'deadlines', 'focus'],
         description: 'Study only. Navigate without modifying deadlines or starting a timer.',
       },
       trainingView: {
-        type: 'STRING',
+        type: 'string',
         enum: ['plan', 'next'],
         description: 'Training only: weekly plan or next open workout. Navigation only.',
       },
       schoolView: {
-        type: 'STRING',
+        type: 'string',
         enum: ['subjects', 'tasks', 'pack', 'supplies', 'timetable'],
         description: 'School only: subjects and grades, tasks and exams, packing, school supplies or timetable',
       },
@@ -433,29 +433,29 @@ export const ACTION_ARGUMENTS = {
         ...NAMES,
         description: 'Family member names to filter by when a specific person is named (e.g. timetable, calendar or to-dos of one person)',
       },
-      view: { type: 'STRING', enum: VIEW_IDS },
+      view: { type: 'string', enum: VIEW_IDS },
       date: DATE,
       game: {
-        type: 'STRING',
+        type: 'string',
         enum: [...GAME_IDS, 'none'],
         description: 'Games only: specific built-in game to launch directly ("none" to show the game list)',
       },
     },
   },
   screensaver: {
-    type: 'STRING',
+    type: 'string',
     enum: ['start', 'stop', 'none'],
     description: 'Start or stop/wake from the screensaver / photo frame slideshow ("none" otherwise)',
   },
   launchApp: {
-    type: 'STRING',
+    type: 'string',
     description: 'Name of an installed Android app to launch (e.g. "Netflix", "Spotify"). Empty if none.',
   },
   openMiniApp: {
-    type: 'STRING',
+    type: 'string',
     description: 'Name of an installed HomeWally Wally App (Wapp) to open. Empty if none.',
   },
-  openWappStore: { type: 'BOOLEAN', description: 'Open the HomeWally Wapps Store.' },
+  openWappStore: { type: 'boolean', description: 'Open the HomeWally Wapps Store.' },
 } as const;
 
 const pad = (n: number) => String(n).padStart(2, '0');

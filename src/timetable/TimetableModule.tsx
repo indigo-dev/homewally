@@ -113,7 +113,7 @@ export function TimetableModule({
     const id = window.setTimeout(() => setToast(null), 3600);
     return () => window.clearTimeout(id);
   }, [toast]);
-  const kids = members.filter((m) => m.timetable);
+  const kids = useMemo(() => members.filter((m) => m.timetable), [members]);
   // chosen children, empty = all; starts with the children picked in the person filter
   const fromFilter = () => kids.filter((k) => selectedIds.has(k.id)).map((k) => k.id);
   const [chosen, setChosen] = useState<string[]>(fromFilter);
@@ -176,7 +176,7 @@ export function TimetableModule({
   const kidIdsRef = useRef<Set<string>>(new Set(kids.map((k) => k.id)));
   useEffect(() => {
     kidIdsRef.current = new Set(kids.map((k) => k.id));
-  });
+  }, [kids]);
   useEffect(
     () =>
       onTimetableRequest(({ memberIds, feature = 'timetable' }) => {
@@ -198,8 +198,8 @@ export function TimetableModule({
   const chooseOnly = (id: string) => setChosen((cur) => (cur.length === 1 && cur[0] === id ? [] : [id]));
   const toggleChosen = (id: string) => setChosen((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
-  const picked = kids.filter((k) => chosen.includes(k.id));
-  const shown = draft ? kids.filter((k) => k.id === draft.memberId) : picked.length ? picked : kids;
+  const picked = useMemo(() => kids.filter((k) => chosen.includes(k.id)), [kids, chosen]);
+  const shown = useMemo(() => (draft ? kids.filter((k) => k.id === draft.memberId) : picked.length ? picked : kids), [draft, kids, picked]);
   // editing needs exactly one timetable
   const active = shown.length === 1 ? shown[0] : null;
   const selectionKey = JSON.stringify(shown.map((k) => k.id));
@@ -240,11 +240,14 @@ export function TimetableModule({
     setWebuntisBusy(true);
     try {
       const outcome = await runWebUntisRefresh(readyWebUntisAccounts, shown, school, paintColor);
+      const latestConfig = configStore.get();
       if (outcome.addedSubjects.length) {
-        updateSchool({ custom: [...school.custom, ...outcome.addedSubjects] });
+        const existingIds = new Set(latestConfig.school.custom.map((s) => s.id));
+        const novel = outcome.addedSubjects.filter((s) => !existingIds.has(s.id));
+        if (novel.length) updateSchool({ custom: [...latestConfig.school.custom, ...novel] });
       }
       for (const patch of outcome.cellPatches) {
-        const target = shown.find((k) => k.id === patch.memberId);
+        const target = configStore.get().members.find((k) => k.id === patch.memberId);
         if (target?.timetable) patchMember(patch.memberId, { timetable: { ...target.timetable, cells: patch.cells } });
       }
       if (outcome.firstError) {
