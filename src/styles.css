@@ -3553,6 +3553,8 @@
       min-height: 0;
       max-height: 100%;
       overflow: hidden;
+      contain: layout style;
+      isolation: isolate;
     }
     .module-nav-pinned {
       padding: 8px 4px;
@@ -3577,8 +3579,7 @@
       touch-action: pan-y;
       scrollbar-width: none;
       transform: translateZ(0);
-      will-change: scroll-position;
-      contain: layout style;
+      contain: layout paint style;
     }
     .module-nav-scroll::-webkit-scrollbar {
       display: none;
@@ -3635,16 +3636,15 @@
     white-space: nowrap;
     text-align: center;
   }
-  .module-btn:active {
-    transform: scale(0.95);
-  }
   @media (hover: hover) and (pointer: fine) {
+    .module-btn:active {
+      transform: scale(0.95);
+    }
     .module-btn:not(.active):hover {
       background: color-mix(in srgb, var(--text) 7%, transparent);
       color: var(--text);
     }
     .module-btn:not(.active):hover .module-icon {
-      filter: none;
       opacity: 1;
     }
   }
@@ -3668,8 +3668,7 @@
   .module-icon {
     font-size: 1.6rem;
     line-height: 1;
-    filter: grayscale(0.7);
-    opacity: 0.75;
+    opacity: 0.74;
   }
   .module-ext-icon {
     font-size: 1.4rem;
@@ -3729,18 +3728,6 @@
     }
     .module-nav-scroll::-webkit-scrollbar {
       display: none;
-    }
-    .module-nav-scroll[data-edge='end'] {
-      -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 20px), transparent 100%);
-      mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 20px), transparent 100%);
-    }
-    .module-nav-scroll[data-edge='start'] {
-      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 100%);
-      mask-image: linear-gradient(to right, transparent 0%, #000 20px, #000 100%);
-    }
-    .module-nav-scroll[data-edge='both'] {
-      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 calc(100% - 18px), transparent 100%);
-      mask-image: linear-gradient(to right, transparent 0%, #000 18px, #000 calc(100% - 18px), transparent 100%);
     }
     .module-btn {
       flex: 1;

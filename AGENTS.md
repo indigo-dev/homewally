@@ -44,8 +44,9 @@ Diese Datei ist die kompakte Verfassung für **jede** Änderung in HomeWally. Al
    - **Dual-Plattform:** PWA & Android (Capacitor 8) gemeinsam denken (`capabilities` / `isNative`); Android-exklusive UI im Web ausblenden.
    - **Sprachsteuerung:** Neue Ansichten, Spiele & Aktionen in `src/voice/`, `VOICE_COMMANDS.md` und `src/settings/VoiceTab.tsx` nachpflegen.
    - **Widgets & Cover:** Ruhiger Widget-Kopf (`<Head>` ohne Symbol links oben), Innenabstand, CSS in `src/dashboard/dashboard.css`, stilkonforme `<GlyphIcon />`-Symbole in der Widget-Auswahl & Vorschau in `previewData.ts`; Built-in-Wapps mit 3:2-Cover unter `wapps/_covers/<id>.jpg`.
-5. **Ergonomie, Touch & Performance:**
+5. **Ergonomie, Raum, Touch & Performance:**
    - Interaktive Ziele mindestens `44 × 44 px`; Gesten immer mit Klick-/Tastatur-Alternative; `prefers-reduced-motion: reduce` respektieren.
+   - **Wand-Tablet-Atemraum (`DESIGN_SYSTEM.md DS-19`):** Neue/überarbeitete Inhalts-Karten immer luftig anlegen (`16–20 px` Innenabstand, `14–18 px` Rasterabstand, `minmax(min(100%, 340px–360px), 1fr)` bei Karten mit Icon + Text + Status, Status-Pills/Daten immer `white-space: nowrap; flex-shrink: 0;`).
    - CSS-Layer-Reihenfolge `app` → `modules` → `themes` einhalten; keine ungeschützten `minmax(>=280px, 1fr)`-Grids.
    - Wand-Tablet-Performance: enge Zeit-Abos (`useToday`/`useMinute`), `useMemo`/`React.memo`, `requestAnimationFrame` für Gesten.
 6. **Daten und Diskretion** ([Fachregeln](specs/engineering.md#fachlogik-und-datenschutz)):

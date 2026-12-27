@@ -136,19 +136,18 @@
   .fin-swimlanes {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 18px;
   }
   .fin-lane {
     display: grid;
-    grid-template-columns: 210px minmax(0, 1fr);
-    gap: 14px;
+    grid-template-columns: 228px minmax(0, 1fr);
+    gap: 20px;
     align-items: stretch;
-    padding: 13px 15px;
+    padding: 18px 20px;
     border-radius: calc(var(--radius) * 1.15);
     background: var(--surface);
     border: 1.5px solid color-mix(in srgb, var(--lane-c, var(--line)) 28%, var(--line));
     box-shadow: var(--shadow);
-    overflow-wrap: anywhere;
   }
   .fin-lane.is-overdue {
     border-color: color-mix(in srgb, var(--danger) 48%, var(--line));
@@ -157,15 +156,15 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 10px;
-    padding-right: 14px;
+    gap: 14px;
+    padding-right: 18px;
     border-right: 1px solid var(--line);
     min-width: 0;
   }
   .fin-lane-ident {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
   }
   .fin-lane-meta {
@@ -173,10 +172,10 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
   }
   .fin-lane-meta strong {
-    font-size: 0.98rem;
+    font-size: 1.02rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -187,10 +186,10 @@
   .fin-lane-status {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .fin-lane-due {
-    font-size: 0.84rem;
+    font-size: 0.88rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
@@ -200,7 +199,7 @@
   .fin-lane-head-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
   }
   .fin-lane-head-actions .fin-btn-sm {
@@ -214,11 +213,11 @@
   .fin-lane-track {
     display: flex;
     align-items: stretch;
-    gap: 11px;
+    gap: 16px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
-    padding-bottom: 2px;
+    padding-block: 2px 4px;
     min-width: 0;
   }
   .fin-event-card {
@@ -226,16 +225,16 @@
     scroll-snap-align: start;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px 13px;
+    gap: 12px;
+    padding: 16px 18px;
     border-radius: calc(var(--radius) * 0.95);
     background: var(--surface-2);
     border: 1.5px solid var(--line);
     min-width: 0;
   }
   .fin-event-card.is-past {
-    width: 158px;
-    opacity: 0.82;
+    width: 234px;
+    opacity: 0.86;
   }
   .fin-event-card.is-past.is-missed {
     opacity: 1;
@@ -243,7 +242,7 @@
     background: color-mix(in srgb, var(--danger) 6%, var(--surface-2));
   }
   .fin-event-card.is-current {
-    width: 238px;
+    width: min(296px, 80vw);
     background: var(--surface);
     border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
     box-shadow: var(--shadow);
@@ -253,50 +252,57 @@
     background: color-mix(in srgb, var(--danger) 6%, var(--surface));
   }
   .fin-event-card.is-bonus {
-    width: 196px;
+    width: 244px;
     background: var(--surface);
     border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
   }
   .fin-event-card.is-upcoming {
-    width: 152px;
+    width: 222px;
     background: transparent;
     border-style: dashed;
-    opacity: 0.78;
+    opacity: 0.8;
   }
   .fin-event-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 6px 10px;
+    flex-wrap: wrap;
     font-variant-numeric: tabular-nums;
+  }
+  .fin-event-top > .muted {
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .fin-event-amount-row {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 8px;
+    gap: 10px;
     flex-wrap: wrap;
   }
   .fin-event-amount {
-    font-size: 1.08rem;
+    font-size: 1.15rem;
     font-weight: 800;
+    line-height: 1.15;
     font-variant-numeric: tabular-nums;
   }
   .fin-event-amount.lg {
-    font-size: 1.28rem;
+    font-size: 1.38rem;
   }
   .fin-event-bonus-tag,
   .fin-event-bonus-amt {
-    font-size: 0.84rem;
+    font-size: 0.86rem;
     font-weight: 800;
     color: var(--ok);
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
   .fin-event-sub {
-    line-height: 1.3;
+    line-height: 1.35;
   }
   .fin-lane-meter {
-    height: 6px;
+    height: 7px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--text) 10%, transparent);
     overflow: hidden;
@@ -315,10 +321,11 @@
   .fin-event-bonus-title {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 9px;
     min-width: 0;
-    font-size: 0.9rem;
-    line-height: 1.3;
+    font-size: 0.92rem;
+    line-height: 1.35;
+    overflow-wrap: break-word;
   }
   .fin-event-bonus-title strong {
     display: -webkit-box;
@@ -328,13 +335,13 @@
   }
   .fin-event-bonus-ico {
     flex: none;
-    font-size: 1.15rem;
+    font-size: 1.2rem;
   }
   .fin-event-bonus-actions {
     margin-top: auto;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
   }
   .fin-event-bonus-actions .fin-event-btn {
     flex: 1;
@@ -343,15 +350,15 @@
   @media (max-width: 780px) {
     .fin-lane {
       grid-template-columns: minmax(0, 1fr);
-      gap: 12px;
-      padding: 12px;
+      gap: 14px;
+      padding: 15px 14px;
     }
     .fin-lane-head {
       flex-direction: row;
       align-items: center;
       flex-wrap: wrap;
       padding-right: 0;
-      padding-bottom: 10px;
+      padding-bottom: 12px;
       border-right: 0;
       border-bottom: 1px solid var(--line);
     }
@@ -796,7 +803,10 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 3px 10px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    line-height: 1.25;
+    padding: 4px 10px;
     border-radius: 999px;
     font-size: 0.78rem;
     font-weight: 700;

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Modal, useModalClose } from './Modal';
 import { useGamesSettings } from '../games/store';
@@ -158,7 +158,7 @@ interface RailDrag {
  * - Tablet: side rail with pinned core (Overview, Calendar, My Day, optional Android Launcher), independently scrolling active Wapps, and pinned Store button.
  * - Phone: fixed, non-scrolling bottom bar with 4 (PWA) or 5 (Android Launcher) targets + compact Wapps bottom sheet.
  */
-export function ModuleNav({
+export const ModuleNav = memo(function ModuleNav({
   active,
   onSelect,
   onPreload,
@@ -183,6 +183,7 @@ export function ModuleNav({
   const sheetDrag = useRef<SheetDrag | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastScrollAt = useRef(0);
   const sheetGridRef = useRef<HTMLDivElement>(null);
   const wappsBtnRef = useRef<HTMLButtonElement>(null);
   const btns = useRef(new Map<ModuleId, HTMLButtonElement>());
@@ -390,6 +391,24 @@ export function ModuleNav({
     }
   };
 
+  // Cancel any pending long-press drag immediately when the rail scrolls so touch scrolling
+  // (including catching a momentum fling) is never hijacked by drag-reorder.
+  useEffect(() => {
+    if (isPhone) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const onScroll = () => {
+      lastScrollAt.current = performance.now();
+      const d = drag.current;
+      if (d && !d.active) {
+        if (d.timer) window.clearTimeout(d.timer);
+        drag.current = null;
+      }
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => scroller.removeEventListener('scroll', onScroll);
+  }, [isPhone]);
+
   // Block page scrolling / pull-to-refresh ONLY while a button is actively being dragged (never during normal scroll!)
   useEffect(() => {
     if (!dragging) return;
@@ -472,9 +491,9 @@ export function ModuleNav({
       scrollCarry: 0,
     };
     if (e.pointerType !== 'mouse') {
+      // Do not start a reorder hold right after stopping a momentum scroll.
+      if (performance.now() - lastScrollAt.current < 180) return;
       d.timer = window.setTimeout(() => drag.current === d && start(d), HOLD_MS);
-    } else {
-      e.currentTarget.setPointerCapture(e.pointerId);
     }
     drag.current = d;
   };
@@ -487,7 +506,7 @@ export function ModuleNav({
     if (!d.active) {
       const dist = Math.hypot(d.x - d.startX, d.y - d.startY);
       if (e.pointerType === 'mouse' ? dist > 6 : false) start(d);
-      else if (dist > (e.pointerType === 'mouse' ? 10 : 16)) finish(false);
+      else if (dist > (e.pointerType === 'mouse' ? 10 : 8)) finish(false);
       return;
     }
     scheduleRailFrame();
@@ -868,7 +887,7 @@ export function ModuleNav({
       </div>
     </nav>
   );
-}
+});
 
 function SheetCloseButton({ ref, onClose }: { ref: React.Ref<HTMLButtonElement>; onClose: () => void }) {
   const close = useModalClose(onClose);

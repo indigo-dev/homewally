@@ -321,11 +321,10 @@
       overflow: hidden;
       /* concentric with the buttons: 20px button radius + 8px padding */
       border-radius: 28px;
-      background: var(--surface);
+      /* Soft radial backdrop behind .module-nav is already blurred; skipping backdrop-filter keeps rail scrolling 60fps in PWAs */
+      background: color-mix(in srgb, var(--surface) 88%, var(--sheet));
       border: 1px solid var(--glass-border);
       box-shadow: var(--shadow);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
     }
     [data-style='clear'] .module-nav-pinned {
       padding: 8px 4px;
@@ -354,10 +353,8 @@
       padding: 4px;
       border: 1px solid var(--glass-border);
       border-radius: 999px;
-      background: var(--surface);
+      background: color-mix(in srgb, var(--surface) 88%, var(--sheet));
       box-shadow: var(--shadow);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
     }
     [data-style='clear'] .module-nav-pinned {
       border-right-color: var(--glass-border);
@@ -652,10 +649,8 @@
       gap: 8px;
       overflow: hidden;
       border-radius: 6px;
-      background: var(--surface);
+      background: color-mix(in srgb, var(--surface) 92%, var(--sheet));
       border: 1px solid var(--panel-border);
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
     }
     [data-style='flow'] .module-nav-pinned {
       padding: 8px 4px;
@@ -680,8 +675,7 @@
   @media (max-width: 640px) {
     [data-style='flow'] .module-nav {
       border-top-color: var(--panel-border);
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
+      background: color-mix(in srgb, var(--surface) 92%, var(--sheet));
     }
     [data-style='flow'] .module-btn.active {
       box-shadow: inset 0 -2px 0 var(--accent);
@@ -977,11 +971,9 @@
       gap: 8px;
       overflow: hidden;
       border-radius: 22px;
-      background: var(--surface);
+      background: color-mix(in srgb, var(--surface) 88%, var(--sheet));
       border: 1px solid var(--panel-border);
       box-shadow: var(--shadow);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
     }
     [data-style='aurora'] .module-nav-pinned {
       padding: 8px 4px;
@@ -998,8 +990,7 @@
   @media (max-width: 640px) {
     [data-style='aurora'] .module-nav {
       border-top-color: var(--panel-border);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--surface) 88%, var(--sheet));
     }
   }
 

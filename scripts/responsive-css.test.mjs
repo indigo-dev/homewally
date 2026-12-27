@@ -46,4 +46,36 @@ describe('responsive CSS guardrails (AGENTS.md §7)', () => {
     expect(stylesRaw).toContain('.event-editor-foot');
     expect(stylesRaw).toMatch(/@media\s*\(max-width:\s*520px\)[\s\S]*\.field-row/);
   });
+
+  it('keeps the tablet left nav rail compositor-friendly and free of scroll jank traps', () => {
+    const cssFiles = ['src/styles.css', 'src/themes.css', 'src/wally.css'];
+    const violations = [];
+    for (const relPath of cssFiles) {
+      const raw = readFileSync(join(process.cwd(), relPath), 'utf8');
+      // Forbid backdrop-filter on .module-nav / .module-nav-scroll (breaks compositor scroll in PWAs)
+      for (const match of raw.matchAll(/\.module-nav(?:-scroll)?\s*\{[^}]*\}/g)) {
+        if (/backdrop-filter\s*:/i.test(match[0])) {
+          violations.push(`${relPath}: backdrop-filter on .module-nav breaks 60fps PWA rail scrolling`);
+        }
+        if (/mask-image\s*:/i.test(match[0])) {
+          violations.push(`${relPath}: mask-image on .module-nav-scroll causes per-frame scroll repaints`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+
+    const stylesRaw = readFileSync(join(process.cwd(), 'src', 'styles.css'), 'utf8');
+    const tabletScrollBlock = stylesRaw.match(/@media\s*\(min-width:\s*641px\)[\s\S]*?\.module-nav-scroll\s*\{([^}]*)\}/);
+    expect(tabletScrollBlock).not.toBeNull();
+    const block = tabletScrollBlock?.[1] ?? '';
+    expect(block).toContain('overflow-y: auto');
+    expect(block).toContain('overscroll-behavior: contain');
+    expect(block).toContain('touch-action: pan-y');
+    expect(block).toContain('contain: layout paint style');
+    expect(block).not.toContain('will-change: scroll-position');
+
+    const navTsx = readFileSync(join(process.cwd(), 'src', 'components', 'ModuleNav.tsx'), 'utf8');
+    expect(navTsx).toContain('export const ModuleNav = memo(');
+    expect(navTsx).toContain("scroller.addEventListener('scroll', onScroll, { passive: true })");
+  });
 });

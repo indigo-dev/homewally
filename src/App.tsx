@@ -611,7 +611,7 @@ export function App() {
     [],
   );
 
-  const openWappStore = (target?: { section?: 'wapps' | 'designs'; id?: string; openPermissions?: boolean }) => {
+  const openWappStore = useCallback((target?: { section?: 'wapps' | 'designs'; id?: string; openPermissions?: boolean }) => {
     setSettingsOpen(false);
     if (target) {
       wappStoreNonce.current += 1;
@@ -620,7 +620,8 @@ export function App() {
       setWappStoreTarget(undefined);
     }
     setWappStoreOpen(true);
-  };
+  }, []);
+  const openWappStoreDefault = useCallback(() => openWappStore(), [openWappStore]);
 
   const openSettings = (tab?: SettingsTab) => {
     if (tab === 'wappStore') {
@@ -655,7 +656,7 @@ export function App() {
 
   return (
     <div className="shell" data-module={module}>
-      <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} onOpenStore={() => openWappStore()} />
+      <ModuleNav active={module} onSelect={goModule} onPreload={preloadModule} onOpenStore={openWappStoreDefault} />
       <div className="app">
         <ErrorBoundary label={errorLabel} resetKey={module}>
           <Suspense fallback={<div className="module-loading" aria-busy="true" />}>
