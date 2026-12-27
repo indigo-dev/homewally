@@ -4,11 +4,96 @@ import { setKeepAwake } from '../native/launcher';
 
 const sessionTabs = new Map<string, string>();
 const sessionTabDefaults = new Map<string, string>();
+const sessionStates = new Map<string, unknown>();
+const sessionScrolls = new Map<string, number>();
 
 /** Resets all in-memory session tabs (used in tests or explicit session reset). */
 export function clearSessionTabs(): void {
   sessionTabs.clear();
   sessionTabDefaults.clear();
+}
+
+/** Resets all in-memory session view states, scroll positions, and session tabs (e.g. on wall-tablet idle reset or backup restore). */
+export function clearSessionState(): void {
+  clearSessionTabs();
+  sessionStates.clear();
+  sessionScrolls.clear();
+}
+
+/** Pure resolver behind `useSessionState` so session-state behaviour is unit-testable without a DOM. */
+export function resolveInitialSessionState<T>(key: string, initial: T | (() => T), override?: T): T {
+  if (override !== undefined) {
+    sessionStates.set(key, override);
+    return override;
+  }
+  if (sessionStates.has(key)) {
+    return sessionStates.get(key) as T;
+  }
+  const value = typeof initial === 'function' ? (initial as () => T)() : initial;
+  sessionStates.set(key, value);
+  return value;
+}
+
+/** Writes a session state value directly into the in-memory session map. */
+export function writeSessionState<T>(key: string, value: T): void {
+  sessionStates.set(key, value);
+}
+
+/** Reads a saved session scroll offset (0 if none recorded). */
+export function readSessionScroll(key: string): number {
+  return sessionScrolls.get(key) ?? 0;
+}
+
+/** Writes a session scroll offset (clamped to >= 0). */
+export function writeSessionScroll(key: string, scrollTop: number): void {
+  const safe = Number.isFinite(scrollTop) && scrollTop > 0 ? scrollTop : 0;
+  if (safe > 0) sessionScrolls.set(key, safe);
+  else sessionScrolls.delete(key);
+}
+
+/**
+ * Remembers component view state (expanded cards, filters, search query, viewed date) in memory
+ * for the current app session across Wapp switches, and resets on app reload or `clearSessionState()`.
+ * Pass `override` (non-undefined) when an explicit deep link should take precedence over saved state.
+ */
+export function useSessionState<T>(key: string, initial: T | (() => T), override?: T): [T, (next: T | ((prev: T) => T)) => void] {
+  const [value, setValue] = useState<T>(() => resolveInitialSessionState(key, initial, override));
+
+  const setState = useCallback(
+    (next: T | ((prev: T) => T)) => {
+      setValue((prev) => {
+        const resolved = typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
+        sessionStates.set(key, resolved);
+        return resolved;
+      });
+    },
+    [key],
+  );
+
+  return [value, setState];
+}
+
+/**
+ * Preserves and restores a scroll container's `scrollTop` across Wapp switches during the current session
+ * without layout flicker (restores synchronously in `useLayoutEffect` before paint).
+ * Pass `null` as `key` to skip restoring/recording (e.g. while a deep-link scrolls a specific card into view).
+ */
+export function useSessionScroll<T extends HTMLElement = HTMLDivElement>(key: string | null) {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || key === null) return;
+    el.scrollTop = sessionScrolls.get(key) ?? 0;
+    const onScroll = () => {
+      writeSessionScroll(key, el.scrollTop);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      writeSessionScroll(key, el.scrollTop);
+      el.removeEventListener('scroll', onScroll);
+    };
+  }, [key]);
+  return ref;
 }
 
 /**

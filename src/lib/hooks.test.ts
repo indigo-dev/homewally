@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearSessionTabs, createWakeLockCounter, resolveInitialSessionTab, writeSessionTab } from './hooks';
+import {
+  clearSessionState,
+  clearSessionTabs,
+  createWakeLockCounter,
+  readSessionScroll,
+  resolveInitialSessionState,
+  resolveInitialSessionTab,
+  writeSessionScroll,
+  writeSessionState,
+  writeSessionTab,
+} from './hooks';
 
 describe('createWakeLockCounter', () => {
   it('keeps native wake lock enabled until every holder releases it (regression: PhotoFrame unmount)', () => {
@@ -88,5 +98,41 @@ describe('session tab persistence (useSessionTab helpers)', () => {
 
     clearSessionTabs();
     expect(resolveInitialSessionTab('pinboard', 'open')).toBe('open');
+  });
+});
+
+describe('session view state & scroll persistence', () => {
+  beforeEach(() => clearSessionState());
+
+  it('remembers arbitrary view states across Wapp switches and supports deep-link overrides', () => {
+    expect(resolveInitialSessionState<string | null>('cleaning:expanded', null)).toBeNull();
+    writeSessionState('cleaning:expanded', 'task-42');
+    expect(resolveInitialSessionState<string | null>('cleaning:expanded', null)).toBe('task-42');
+
+    // Deep-link override wins and becomes the new saved state
+    expect(resolveInitialSessionState<string | null>('cleaning:expanded', null, 'task-99')).toBe('task-99');
+    expect(resolveInitialSessionState<string | null>('cleaning:expanded', null)).toBe('task-99');
+
+    // Lazy initializer runs only when no saved value exists
+    const factory = vi.fn(() => 2026);
+    expect(resolveInitialSessionState('birthdays:year', factory)).toBe(2026);
+    expect(resolveInitialSessionState('birthdays:year', factory)).toBe(2026);
+    expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  it('tracks scroll offsets and clears tabs, states, and scroll offsets together on clearSessionState', () => {
+    writeSessionTab('prepping', 'checklist');
+    writeSessionState('prepping:activeSlotId', 'chk-water-store');
+    writeSessionScroll('prepping:scroll', 320);
+
+    expect(readSessionScroll('prepping:scroll')).toBe(320);
+    writeSessionScroll('prepping:scroll', -10);
+    expect(readSessionScroll('prepping:scroll')).toBe(0);
+    writeSessionScroll('prepping:scroll', 180);
+
+    clearSessionState();
+    expect(readSessionScroll('prepping:scroll')).toBe(0);
+    expect(resolveInitialSessionTab('prepping', 'dashboard')).toBe('dashboard');
+    expect(resolveInitialSessionState<string | null>('prepping:activeSlotId', null)).toBeNull();
   });
 });

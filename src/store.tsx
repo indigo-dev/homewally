@@ -27,6 +27,7 @@ import { pruneMiniAppsMember } from './modules/miniAppsStore';
 import { GUEST, pruneGamesRecordsMember, setPlayer } from './games/store';
 import { colorScheme, painter, stylePalette, type Paint } from './lib/colors';
 import { arrayOf, isString, persisted, usePersisted, withStorageBatch } from './lib/persisted';
+import { clearSessionState } from './lib/hooks';
 import { resolveLanguage, setLanguage, t } from './i18n';
 
 /* ---------------------------------------------------------------- language */
@@ -151,6 +152,7 @@ const actions = {
   },
   /** import of a backup */
   replaceConfig(cfg: AppConfig) {
+    clearSessionState();
     configStore.set(cfg);
     const owner = deviceMemberStore.get();
     const stillExists = owner && cfg.members.some((m) => m.id === owner);
@@ -160,6 +162,7 @@ const actions = {
   /** assign this device to one family member (or null = whole family) and apply consistent filtering */
   setDeviceMember(id: string | null) {
     const valid = id && configStore.get().members.some((m) => m.id === id) ? id : null;
+    clearSessionState();
     deviceMemberStore.set(valid);
     selectedStore.set(valid ? [valid] : []);
     setPlayer(valid ?? GUEST);

@@ -12,7 +12,7 @@ import { useMinute, useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, fmtTime, overlaps, rangeFor, startOfDay } from '../lib/dates';
 import { proxyOf, useEvents } from '../lib/events';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound, withSoundMuted } from '../lib/sounds';
 import { softly, vtItem } from '../lib/transition';
 import { useHomeWeather } from '../lib/weather';
@@ -62,9 +62,10 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
   const [rawTab, setTab] = useSessionTab<MyDayFeatureId>('myday', defaultMyDayFeature(settings));
   const tab: MyDayFeatureId = features.includes(rawTab) ? rawTab : (features[0] ?? 'today');
 
-  const [dayOffset, setDayOffset] = useState<-1 | 0 | 1>(0);
+  const [dayOffset, setDayOffset] = useSessionState<-1 | 0 | 1>('myday:dayOffset', 0);
   const groupMode: MyDayGroupMode = settings.defaultGroupMode;
-  const [showDone, setShowDone] = useState(false);
+  const [showDone, setShowDone] = useSessionState('myday:showDone', false);
+  const scrollRef = useSessionScroll<HTMLElement>(`myday:scroll:${tab}`);
   const [editingTask, setEditingTask] = useState<MyDayTask | null>(null);
   const [checkinMode, setCheckinMode] = useState<DayCheckinMode | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalEvent | null>(null);
@@ -447,7 +448,7 @@ export function MyDayModule({ onOpenModule }: { onOpenModule: (id: ModuleId) => 
         </OverlayToast>
       )}
 
-      <main className="view myday-view" data-vt-section>
+      <main className="view myday-view" ref={scrollRef} data-vt-section>
         {tab === 'today' ? (
           <div className="myday-grid">
             {/* Left column: Living Day Ring + Ritual CTA + Calm Context */}

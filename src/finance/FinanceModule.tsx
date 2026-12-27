@@ -16,7 +16,7 @@ import {
 } from '../lib/finance';
 import { onFinanceTabRequest } from '../lib/financeNav';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { usePersisted } from '../lib/persisted';
 import { softly } from '../lib/transition';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -36,7 +36,10 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
   const today = useToday();
 
   // Multi-select person filter (defaults to this device's assigned person, or empty = "Alle")
-  const [filterMemberIds, setFilterMemberIds] = useState<string[]>(() => (deviceMemberId ? [deviceMemberId] : []));
+  const [filterMemberIds, setFilterMemberIds] = useSessionState<string[]>('finance:filterMembers', () =>
+    deviceMemberId ? [deviceMemberId] : [],
+  );
+  const scrollRef = useSessionScroll<HTMLDivElement>(`finance:scroll:${activeTab}`);
   const [seenDeviceOwner, setSeenDeviceOwner] = useState<string | null>(deviceMemberId);
   if (seenDeviceOwner !== deviceMemberId) {
     setSeenDeviceOwner(deviceMemberId);
@@ -81,7 +84,7 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
       cancelAnimationFrame(rafId);
       off();
     };
-  }, [setTab, visibleTabs]);
+  }, [setFilterMemberIds, setTab, visibleTabs]);
 
   const canAddPlan = useMemo(
     () => scopedMembers.some((member) => !plans.some((plan) => plan.memberId === member.id)),
@@ -202,7 +205,7 @@ export function FinanceModule({ onSettings }: { onSettings: () => void }) {
           primary={primaryAction}
         />
 
-        <div className="finance-scroll">
+        <div className="finance-scroll" ref={scrollRef}>
           {activeTab === 'expenses' && (
             <Expenses filterMemberIds={effectiveFilterIds} groupModal={groupModal} setGroupModal={setGroupModal} />
           )}

@@ -7,7 +7,7 @@ import { t, useLanguage } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import {
   allRecipes,
   applyDinners,
@@ -61,16 +61,17 @@ export function MealsModule() {
   const hasShopping = useHasShoppingSink();
   const now = useMinute();
   const todayKey = dayKey(now);
-  const [target, setTarget] = useState<MealTarget | undefined>(pendingMeal);
-  const [tab, setTab] = useSessionTab<MealsTab>('meals', 'week', undefined, target ? 'week' : undefined);
+  const [initialTarget] = useState(pendingMeal);
+  const [target, setTarget] = useSessionState<MealTarget | undefined>('meals:target', undefined, initialTarget);
+  const [tab, setTab] = useSessionTab<MealsTab>('meals', 'week', undefined, initialTarget ? 'week' : undefined);
   const [picking, setPicking] = useState<{ date: Date; slot: MealSlot; key: string; current?: PlannedMeal } | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ recipe: Recipe; source?: Recipe } | null>(null);
   const [importing, setImporting] = useState<{ url?: string; autoLoad?: boolean } | null>(null);
   const [shopping, setShopping] = useState<{ items: MealPurchase[]; title: string } | null>(null);
   const [suggestions, setSuggestions] = useState<ReturnType<typeof dinnerSuggestions> | null>(null);
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<RecipeFilterState>(DEFAULT_RECIPE_FILTER);
+  const [query, setQuery] = useSessionState('meals:query', '');
+  const [filter, setFilter] = useSessionState<RecipeFilterState>('meals:filter', DEFAULT_RECIPE_FILTER);
   const [notice, setNotice] = useState<Notice | null>(null);
   useEffect(clearMealRequest, []);
   useEffect(() => {
@@ -106,10 +107,14 @@ export function MealsModule() {
   const slots = useMemo(() => mealSlots(settings), [settings]);
   const selected = target?.date ?? now;
   const selectedKey = dayKey(selected);
-  const scroll = useRef<HTMLDivElement>(null);
+  const scroll = useSessionScroll<HTMLDivElement>(`meals:scroll:${tab}`);
+  const prevSelectedKey = useRef(selectedKey);
   useEffect(() => {
-    if (tab === 'week') scroll.current?.scrollTo(0, 0);
-  }, [selectedKey, tab]);
+    if (prevSelectedKey.current !== selectedKey) {
+      prevSelectedKey.current = selectedKey;
+      if (tab === 'week') scroll.current?.scrollTo(0, 0);
+    }
+  }, [selectedKey, tab, scroll]);
   const start = startOfWeek(selected, app.weekStartsOn);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const week = days.map(dayKey);

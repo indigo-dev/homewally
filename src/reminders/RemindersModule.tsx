@@ -8,7 +8,7 @@ import { WappToolbar } from '../components/ViewTabs';
 import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { dayKey, fmt } from '../lib/dates';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { haptic } from '../lib/haptics';
 import { pendingReminder, requestReminder } from '../lib/reminderNav';
 import {
@@ -71,11 +71,13 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
   const rows = useMemo(() => reminderRows(state, today), [state, today]);
   const [target] = useState(pendingReminder);
   const [view, setView] = useSessionTab<View>('reminders', 'upcoming', undefined, target ? 'upcoming' : undefined);
-  const [filter, setFilter] = useState<string | null>(() =>
-    !target && deviceMemberId && rows.some((r) => r.ownerId === deviceMemberId) ? deviceMemberId : null,
+  const [filter, setFilter] = useSessionState<string | null>(
+    'reminders:filter',
+    () => (deviceMemberId && rows.some((r) => r.ownerId === deviceMemberId) ? deviceMemberId : null),
+    target ? null : undefined,
   );
   const selected = filter && ids.includes(filter) ? filter : null;
-  const [object, setObject] = useState<string | null>(null);
+  const [object, setObject] = useSessionState<string | null>('reminders:object', null, target ? null : undefined);
   const activeObject = state.entities.find((e) => e.id === object);
   const matches = (id?: string) => !selected || !id || selected === id;
   const personal = rows.filter((r) => matches(r.ownerId));
@@ -86,7 +88,8 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
   const urgent = visible.filter((r) => r.urgency !== 'ok');
   const logs = state.logs.filter((l) => matches(l.memberId)).sort((a, b) => b.completedAt - a.completedAt);
   const costs = summarizeReminderCosts(visible.map((r) => r.item));
-  const [expanded, setExpanded] = useState<string | null | undefined>(target);
+  const [expanded, setExpanded] = useSessionState<string | null | undefined>('reminders:expanded', undefined, target);
+  const scrollRef = useSessionScroll<HTMLDivElement>(target ? null : `reminders:scroll:${view}:${selected ?? 'all'}:${object ?? 'all'}`);
   const open = expanded === undefined ? urgent[0]?.item.id : expanded;
   const [panel, setPanel] = useState<Panel | null>(null);
   const close = () => setPanel(null);
@@ -476,7 +479,7 @@ export function RemindersModule({ onSettings }: { onSettings: () => void }) {
             {notice.message}
           </OverlayToast>
         )}
-        <div className="rm-scroll" key={`${view}:${selected}:${object}`}>
+        <div className="rm-scroll" ref={scrollRef} key={`${view}:${selected}:${object}`}>
           {!raw.entities.length ? (
             <div className="rm-empty">
               <div className="rm-empty-orb" aria-hidden>

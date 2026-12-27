@@ -26,7 +26,7 @@ import {
 import { playSound } from './lib/sounds';
 import { useHolidayMarks } from './lib/holidays';
 import { clampDays } from './lib/config';
-import { useIsPhone, useSessionTab, useSwipe } from './lib/hooks';
+import { useIsPhone, useSessionState, useSessionTab, useSwipe } from './lib/hooks';
 import { Modal } from './components/Modal';
 import { Header } from './components/Header';
 import { EventDetail } from './components/EventDetail';
@@ -56,8 +56,8 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
   const phone = useIsPhone();
   const [view, setView] = useSessionTab<ViewMode>('calendar', settings.defaultView);
   const activeView: ViewMode = phone && view === 'week' ? 'agenda' : view;
-  const [date, setDate] = useState(() => anchorForView(activeView, new Date(), settings.weekStartsOn));
-  const [picked, setPicked] = useState<Date | null>(null);
+  const [date, setDate] = useSessionState('calendar:date', () => anchorForView(activeView, new Date(), settings.weekStartsOn));
+  const [picked, setPicked] = useSessionState<Date | null>('calendar:picked', null);
   const [dayList, setDayList] = useState<{ date: Date; schoolIds: string[] } | null>(null);
   const pickYearCols = () => {
     if (typeof window === 'undefined') return 4;
@@ -142,7 +142,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         setView(resetView);
         setDate(anchorForView(resetView, new Date(), settings.weekStartsOn));
       }),
-    [settings.idleResetMinutes, settings.defaultView, settings.weekStartsOn, settingsOpen, setView, phone],
+    [settings.idleResetMinutes, settings.defaultView, settings.weekStartsOn, settingsOpen, setDate, setPicked, setView, phone],
   );
 
   // the voice control: "geh in die Wochenansicht", "zeig mir den nächsten Monat"
@@ -162,7 +162,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
           else if (r.view) setDate((d) => anchorForView(nextView, d, settings.weekStartsOn));
         });
       }),
-    [activeView, phone, settings.weekStartsOn, setView],
+    [activeView, phone, settings.weekStartsOn, setDate, setPicked, setView],
   );
 
   // date rollover at midnight: keep "today" current if the user is looking at today
@@ -173,7 +173,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
     setDate((d) => (d.getTime() === prevDay.current ? anchorForView(activeView, today, settings.weekStartsOn) : d));
     prevDay.current = today.getTime();
     setNonce((n) => n + 1);
-  }, [today, activeView, settings.weekStartsOn]);
+  }, [today, activeView, settings.weekStartsOn, setDate]);
   // only re-render the calendar frame at midnight; the current-time line in TimeGridView ticks by itself
   const step = useCallback(
     (dir: 1 | -1) => {
@@ -181,7 +181,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       setDate(stepAnchor(activeView, anchor, dir, settings.weekStartsOn, nDays));
       setJumpNonce((n) => n + 1);
     },
-    [activeView, anchor, settings.weekStartsOn, nDays],
+    [activeView, anchor, settings.weekStartsOn, nDays, setDate, setPicked],
   );
   const swipe = useSwipe(step);
   const open = useCallback(
@@ -193,7 +193,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         setDate(anchorForView(nextView, d, settings.weekStartsOn));
       });
     },
-    [phone, settings.weekStartsOn, setView],
+    [phone, settings.weekStartsOn, setDate, setPicked, setView],
   );
 
   const visible = useMemo(
@@ -229,7 +229,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
         }
       }
     },
-    [phone, settings.multiDays, updateSettings, setView],
+    [phone, settings.multiDays, updateSettings, setDate, setView],
   );
 
   // is today currently visible on screen?
@@ -266,7 +266,7 @@ export function CalendarModule({ reloadKey, settingsOpen, onSettings, onOpenTime
       onLiveDate: setLiveAnchor,
       onCreateEvent: settings.localCalendarEnabled && members.length > 0 ? createEvent : undefined,
     }),
-    [date, today, visible, open, marks, settings.localCalendarEnabled, members.length, createEvent],
+    [date, today, visible, open, marks, setDate, settings.localCalendarEnabled, members.length, createEvent],
   );
 
   return (

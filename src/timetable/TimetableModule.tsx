@@ -31,7 +31,7 @@ import {
   schoolDayName,
 } from '../lib/school';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { contrastInk, type Paint } from '../lib/colors';
 import { Avatar } from '../components/Avatar';
@@ -116,7 +116,7 @@ export function TimetableModule({
   const kids = useMemo(() => members.filter((m) => m.timetable), [members]);
   // chosen children, empty = all; starts with the children picked in the person filter
   const fromFilter = () => kids.filter((k) => selectedIds.has(k.id)).map((k) => k.id);
-  const [chosen, setChosen] = useState<string[]>(fromFilter);
+  const [chosen, setChosen] = useSessionState<string[]>('timetable:chosen', fromFilter);
   const { settings: schoolSettings } = useSchoolSettings();
   const visibleFeatures = useMemo(() => visibleSchoolFeatures(schoolSettings), [schoolSettings]);
   const teachersEnabled = isSchoolFeatureEnabled(schoolSettings, 'teachers');
@@ -128,6 +128,7 @@ export function TimetableModule({
   const activeTab = editing ? 'timetable' : selectedTab;
   const dirty = !!draft && hasDraftChanges(draft);
   const [brush, setBrush] = useState<string | null>(null);
+  const scrollRef = useSessionScroll<HTMLElement>(kids.length === 0 ? null : `timetable:scroll:${activeTab}`);
 
   const closeImport = useCallback(() => {
     importToken.current = null;
@@ -191,7 +192,7 @@ export function TimetableModule({
           setSchoolTab(target);
         });
       }),
-    [leaveEditor, setSchoolTab, visibleFeatures],
+    [leaveEditor, setChosen, setSchoolTab, visibleFeatures],
   );
 
   // same logic as the person filter elsewhere: tap = only this child (again = all), long press = add / remove
@@ -402,23 +403,23 @@ export function TimetableModule({
         />
       )}
       {activeTab === 'supplies' ? (
-        <main className="sx-supplies-stage" data-vt-section>
+        <main className="sx-supplies-stage" ref={scrollRef} data-vt-section>
           <SchoolSuppliesPanel key={selectionKey} kids={shown} selectedKidId={active?.id} />
         </main>
       ) : activeTab === 'tasks' ? (
-        <main className="view sx-view" data-vt-section>
+        <main className="view sx-view" ref={scrollRef} data-vt-section>
           <SchoolTasksPanel key={selectionKey} kids={shown} selectedKidId={active?.id} />
         </main>
       ) : activeTab === 'grades' || activeTab === 'teachers' ? (
-        <main className="view sx-view" data-vt-section>
+        <main className="view sx-view" ref={scrollRef} data-vt-section>
           <SchoolSubjectsPanel key={selectionKey} kids={shown} />
         </main>
       ) : activeTab === 'pack' ? (
-        <main className="view sx-view" data-vt-section>
+        <main className="view sx-view" ref={scrollRef} data-vt-section>
           <SchoolPackPanel kids={kids} />
         </main>
       ) : (
-        <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} data-vt-section>
+        <main className={`view tt-view ${shown.length > 1 ? 'multi' : ''}`} ref={scrollRef} data-vt-section>
           {!editing && webuntis.enabled && (upcomingSubs.length > 0 || readyWebUntisAccounts.length > 0) && (
             <section className="tt-webuntis-banner" aria-label={t('timetable.webuntisBannerTitle')}>
               <div className="tt-webuntis-head">

@@ -9,7 +9,7 @@ import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useIsPhone, useSessionTab } from '../lib/hooks';
+import { useIsPhone, useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { useNinaAlerts } from '../lib/nina';
 import { lookupOpenFoodFacts } from '../lib/openFoodFacts';
 import { onPrepRequest, pendingPrepTarget } from '../lib/prepNav';
@@ -106,10 +106,24 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     : undefined;
 
   const [tab, setSelectedTab] = useSessionTab<PreppingFeatureId>('prepping', defaultTab, enabledFeatures, initialTab);
-  const [viewMode, setViewMode] = useState<ChecklistViewMode>(isAttentionTarget ? 'attention' : 'topics');
-  const [groupFilter, setGroupFilter] = useState<'all' | PrepGroupId>('all');
-  const [locationFilter, setLocationFilter] = useState<'all' | PrepLocation>('all');
-  const [activeSlotId, setActiveSlotId] = useState<string | null>(target === 'water' ? 'chk-water-store' : null);
+  const initialViewMode: ChecklistViewMode | undefined = isAttentionTarget
+    ? 'attention'
+    : target === 'water' || target === 'inventory' || target === 'checklist'
+      ? 'topics'
+      : undefined;
+  const [viewMode, setViewMode] = useSessionState<ChecklistViewMode>('prepping:viewMode', 'topics', initialViewMode);
+  const [groupFilter, setGroupFilter] = useSessionState<'all' | PrepGroupId>(
+    'prepping:groupFilter',
+    'all',
+    target === 'water' ? 'all' : undefined,
+  );
+  const [locationFilter, setLocationFilter] = useSessionState<'all' | PrepLocation>('prepping:locationFilter', 'all');
+  const [activeSlotId, setActiveSlotId] = useSessionState<string | null>(
+    'prepping:activeSlotId',
+    null,
+    target === 'water' ? 'chk-water-store' : undefined,
+  );
+  const scrollRef = useSessionScroll<HTMLDivElement>(`prepping:scroll:${tab}`);
 
   const [resetting, setResetting] = useState(false);
   const [openScenarioId, setOpenScenarioId] = useState<PrepScenarioId | null>(target === 'blackout' ? 'blackout' : null);
@@ -135,7 +149,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           }
         }
       }),
-    [setSelectedTab, settings.features.checklist],
+    [setActiveSlotId, setGroupFilter, setSelectedTab, setViewMode, settings.features.checklist],
   );
 
   const [editing, setEditing] = useState<{ item: PrepItem; isNew: boolean } | null>(null);
@@ -572,7 +586,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           </OverlayToast>
         )}
 
-        <div key={tab} className="prep-scroll">
+        <div key={tab} ref={scrollRef} className="prep-scroll">
           {/* ===================== TAB 1: EMERGENCY DASHBOARD ===================== */}
           {tab === 'dashboard' && (
             <>

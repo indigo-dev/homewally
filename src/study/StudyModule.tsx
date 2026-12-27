@@ -7,7 +7,7 @@ import { useMinute } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { proxyOf } from '../lib/events';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { useCheckOff } from '../lib/useCheckOff';
 import {
@@ -51,7 +51,8 @@ export function StudyModule() {
   const today = dayKey(now);
   const tabs = useMemo(() => visibleStudyFeatures(settings), [settings]);
   const [tab, setTab] = useSessionTab<StudyFeatureId>('study', defaultStudyFeature(settings), tabs);
-  const [chosen, setChosen] = useState<string>();
+  const [chosen, setChosen] = useSessionState<string | undefined>('study:chosen', undefined);
+  const scrollRef = useSessionScroll<HTMLDivElement>(`study:scroll:${tab}`);
   const [editor, setEditor] = useState<{ item: Entry; fresh: boolean }>();
   const [importing, setImporting] = useState(false);
   const [ics, setIcs] = useState<string>();
@@ -99,7 +100,7 @@ export function StudyModule() {
           else changed();
         }
       }),
-    [tabs, setTab, scoped],
+    [tabs, setChosen, setTab, scoped],
   );
   useEffect(() => {
     if (!toast) return;
@@ -207,7 +208,7 @@ export function StudyModule() {
               }
         }
       />
-      <div className="std-scroll" key={`${tab}:${date}`}>
+      <div className="std-scroll" ref={scrollRef} key={`${tab}:${date}`}>
         {!canWrite ? (
           <p className="std-card">{t('study.unavailable')}</p>
         ) : tab === 'schedule' ? (

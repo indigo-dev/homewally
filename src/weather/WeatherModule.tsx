@@ -1,6 +1,7 @@
 import { useStrip } from './useStrip';
 import { onWeatherDetailRequest, type WeatherDetail } from '../lib/weatherNav';
 import { useEffect, useState } from 'react';
+import { useSessionScroll } from '../lib/hooks';
 import { softly } from '../lib/transition';
 
 import {
@@ -38,6 +39,7 @@ export function WeatherModule() {
   const [sheet, setSheet] = useState<'list' | 'manage' | null>(null);
   const [detail, setDetail] = useState<WeatherDetail | null>(null);
   const { ref: placesRef } = useStrip(places.indexOf(place), 'places', places.length);
+  const scrollRef = useSessionScroll<HTMLDivElement>(place ? `weather:scroll:${place.id}` : null);
   useEffect(() => onWeatherDetailRequest(setDetail), []);
 
   if (!place) {
@@ -102,7 +104,7 @@ export function WeatherModule() {
           </button>
         </div>
       </div>
-      <div key={place.id} className="wx-scroll" data-vt-section>
+      <div key={place.id} ref={scrollRef} className="wx-scroll" data-vt-section>
         {data && usable ? (
           <Forecast data={data} now={now} stale={stale} detail={detail} onDetail={setDetail} />
         ) : (

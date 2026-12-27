@@ -22,7 +22,7 @@ import {
   type PinboardNote,
 } from '../lib/pinboard';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionState, useSessionTab } from '../lib/hooks';
 import { useCheckOff } from '../lib/useCheckOff';
 import './pinboard.css';
 import { noteStyle } from './layout';
@@ -49,7 +49,7 @@ export function PinboardModule() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState<{ ids: Set<string>; name: string; shared: boolean } | null>(null);
   const [reveal, setReveal] = useState<{ id: string }>();
-  const [factQuery, setFactQuery] = useState('');
+  const [factQuery, setFactQuery] = useSessionState('pinboard:factQuery', '');
   const [revealedFacts, setRevealedFacts] = useState<ReadonlySet<string>>(() => new Set());
   const [toast, setToast] = useState<{ text: string; undo: () => void } | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);

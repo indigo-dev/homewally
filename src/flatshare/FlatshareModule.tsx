@@ -26,6 +26,7 @@ import {
 import { noteStyle } from '../pinboard/layout';
 import { onFlatshareViewRequest, type BoardView } from '../lib/flatshareNav';
 import { haptic } from '../lib/haptics';
+import { useSessionScroll } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { useMiniApps } from '../modules/miniAppsStore';
 import { addToShoppingSink, useHasShoppingSink } from '../modules/shoppingProviders';
@@ -49,6 +50,7 @@ export function FlatshareModule({ onSettings }: { onSettings: () => void }) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
+  const scrollRef = useSessionScroll<HTMLDivElement>('flatshare:scroll');
   useEffect(() => onFlatshareViewRequest((kind) => setPanel((current) => current ?? { kind })), []);
   useEffect(() => {
     if (!notice) return;
@@ -94,7 +96,7 @@ export function FlatshareModule({ onSettings }: { onSettings: () => void }) {
         }
       />
       <div className="wg-mod">
-        <div className="wg-scroll">
+        <div className="wg-scroll" ref={scrollRef}>
           <div className="wg-section">
             {residents.length > 0 && (
               <section

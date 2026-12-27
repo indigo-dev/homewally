@@ -5,7 +5,7 @@ import { useStore } from './store';
 import { oneOf, onStorageWriteError, persisted, usePersisted } from './lib/persisted';
 import { OverlayToast } from './components/OverlayToast';
 import { useStudyFocusAlarm } from './lib/studyFocus';
-import { useWakeLock } from './lib/hooks';
+import { clearSessionState, useWakeLock } from './lib/hooks';
 import type { MedSlot } from './lib/meds';
 import { onMinute, useMinute } from './lib/clock';
 import { ModuleHeader } from './components/Header';
@@ -450,6 +450,7 @@ export function App() {
           return;
         }
         const reset = () => {
+          clearSessionState();
           setModule('dashboard');
           setDashEditing(false);
           resetMemberFilter();

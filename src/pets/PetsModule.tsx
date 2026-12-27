@@ -9,7 +9,7 @@ import { t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, fmtTime } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { pendingPetTask, onPetTaskRequest } from '../lib/petNav';
 import {
   canUndoPetCare,
@@ -86,11 +86,13 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   const rows = useMemo(() => petCareRows(state, today), [state, today]);
   const [target] = useState(pendingPetTask);
   const [view, setView] = useSessionTab<View>('pets', 'care', undefined, target ? 'care' : undefined);
-  const [filter, setFilter] = useState<string | null>(() =>
-    !target && deviceMemberId && rows.some((r) => r.ownerId === deviceMemberId) ? deviceMemberId : null,
+  const [filter, setFilter] = useSessionState<string | null>(
+    'pets:filter',
+    () => (deviceMemberId && rows.some((r) => r.ownerId === deviceMemberId) ? deviceMemberId : null),
+    target ? null : undefined,
   );
   const selected = filter && ids.includes(filter) ? filter : null;
-  const [animal, setAnimal] = useState<string | null>(null);
+  const [animal, setAnimal] = useSessionState<string | null>('pets:animal', null, target ? null : undefined);
   const matches = (id?: string) => !selected || !id || id === selected;
   const personal = rows.filter((r) => matches(r.ownerId));
   const pets = state.pets.filter((p) => matches(p.memberId) || personal.some((r) => r.pet === p));
@@ -103,7 +105,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   const done = logs.filter((l) => l.date === day);
   const doneIds = new Set(raw.logs.filter((l) => l.date === day).map((l) => l.taskId));
   const urgent = visible.filter((r) => r.days <= 0);
-  const [expanded, setExpanded] = useState<string | null | undefined>(target);
+  const [expanded, setExpanded] = useSessionState<string | null | undefined>('pets:expanded', undefined, target);
   const open = expanded === undefined ? urgent[0]?.task.id : expanded;
   const [panel, setPanel] = useState<Panel | null>(null);
   const close = () => setPanel(null);
@@ -112,9 +114,11 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
   );
   const { trigger: triggerCheckOff, isCompleting } = useCheckOff();
   const focus = useRef<HTMLButtonElement>(null);
-  const scroll = useRef<HTMLDivElement>(null);
   const [jump, setJump] = useState(target);
   const [profileTarget, setProfileTarget] = useState<string>();
+  const scroll = useSessionScroll<HTMLDivElement>(
+    jump || profileTarget ? null : `pets:scroll:${view}:${selected ?? 'all'}:${animal ?? 'all'}`,
+  );
   const profileFocus = useRef<HTMLElement>(null);
   useEffect(
     () =>
@@ -129,7 +133,7 @@ export function PetsModule({ onSettings }: { onSettings: () => void }) {
         setExpanded(id);
         setJump(id);
       }),
-    [panel, rows, setView],
+    [panel, rows, setAnimal, setExpanded, setFilter, setView],
   );
   useEffect(() => {
     if (view === 'profiles' && profileTarget) {

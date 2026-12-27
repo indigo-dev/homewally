@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
   WASTE_ICS_SYNC_INTERVAL_MS,
@@ -69,9 +70,9 @@ export function WasteModule() {
   const today = useToday();
   const todayKey = dayKey(today);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<'upcoming' | 'month'>('upcoming');
-  const [monthOffset, setMonthOffset] = useState(0);
-  const [selected, setSelected] = useState('');
+  const [tab, setTab] = useSessionTab<'upcoming' | 'month'>('waste', 'upcoming');
+  const [monthOffset, setMonthOffset] = useSessionState('waste:monthOffset', 0);
+  const [selected, setSelected] = useSessionState('waste:selected', '');
   const [panel, setPanel] = useState<Panel>(null);
   const [syncingIcs, setSyncingIcs] = useState(false);
   const [notice, setNotice] = useState<{ message: string; undo?: WasteMove; error?: boolean } | null>(null);
@@ -82,7 +83,7 @@ export function WasteModule() {
     0,
     days.findIndex((d) => d.date === selected),
   );
-  const select = useCallback((i: number) => setSelected(i === 0 ? '' : (days[i]?.date ?? '')), [days]);
+  const select = useCallback((i: number) => setSelected(i === 0 ? '' : (days[i]?.date ?? '')), [days, setSelected]);
   const listProps = { days, index, today, select };
   const close = () => setPanel(null);
   const returnToBin = useRef<string | null>(null);
@@ -183,7 +184,7 @@ export function WasteModule() {
           setPanel(!list ? null : list.length === 1 ? { shift: list[0] } : 'choose');
         } else setPanel(view === 'upcoming' || view === 'month' ? null : view);
       }),
-    [days],
+    [days, setMonthOffset, setSelected, setTab],
   );
 
   function saveMove(move: WasteMove, undo = false) {

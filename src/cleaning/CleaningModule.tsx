@@ -24,7 +24,7 @@ import {
 } from '../lib/cleaning';
 import { pendingCleaning, requestCleaning } from '../lib/cleaningNav';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import { useCheckOff } from '../lib/useCheckOff';
 import { useMiniApps } from '../modules/miniAppsStore';
@@ -65,7 +65,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
   const byId = new Map(people.map((m) => [m.id, m]));
   const [target] = useState(pendingCleaning);
   const [view, setView] = useSessionTab<'upcoming' | 'people'>('cleaning', 'upcoming', undefined, target ? 'upcoming' : undefined);
-  const [filter, setFilter] = useState<string | null>(target ? null : (deviceMemberId ?? null));
+  const [filter, setFilter] = useSessionState<string | null>('cleaning:filter', () => deviceMemberId ?? null, target ? null : undefined);
   const selected = filter && byId.has(filter) ? filter : null;
   const [editing, setEditing] = useState<{ task: CleaningTask; isNew: boolean } | null>(null);
   const [action, setAction] = useState<Action | null>(null);
@@ -76,7 +76,8 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
   const person = (task: CleaningTask) => byId.get(cleaningAssignee(task) ?? '');
   const visible = sorted.filter(({ task }) => !selected || !person(task) || person(task)?.id === selected);
   const due = visible.filter((x) => x.days <= 0);
-  const [expanded, setExpanded] = useState<string | null>(target ?? null);
+  const [expanded, setExpanded] = useSessionState<string | null>('cleaning:expanded', null, target ?? undefined);
+  const scrollRef = useSessionScroll<HTMLDivElement>(target ? null : `cleaning:scroll:${view}:${selected ?? 'all'}`);
   const targetButton = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState<Notice | null>(() =>
     target && !sorted.some((x) => x.task.id === target) ? { message: t('cleaning.changed'), error: true } : null,
@@ -470,7 +471,7 @@ export function CleaningModule({ onSettings }: { onSettings: () => void }) {
             {notice.message}
           </OverlayToast>
         )}
-        <div className="cl-scroll" key={`${view}:${selected}`}>
+        <div className="cl-scroll" ref={scrollRef} key={`${view}:${selected}`}>
           {!state.tasks.length ? (
             <div className="cl-empty">
               <div className="cl-empty-orb" aria-hidden>

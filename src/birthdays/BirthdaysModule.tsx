@@ -26,7 +26,7 @@ import {
 import { useToday } from '../lib/clock';
 import { addDays, fmt, isSameDay, startOfWeek, weekdayNames } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { uid } from '../lib/id';
 import { playSound } from '../lib/sounds';
 import { parseVcardBirthdays, planBirthdayImport, type ImportedBirthday } from '../lib/vcard';
@@ -58,8 +58,9 @@ export function BirthdaysModule() {
   const today = useToday();
   const visibleFeatures = useMemo(() => visibleBirthdayFeatures(settings), [settings]);
   const [activeView, setView] = useSessionTab<BirthdayFeatureId>('birthdays', defaultBirthdayFeature(settings), visibleFeatures);
-  const [query, setQuery] = useState('');
-  const [calendarYear, setCalendarYear] = useState(() => today.getFullYear());
+  const [query, setQuery] = useSessionState('birthdays:query', '');
+  const [calendarYear, setCalendarYear] = useSessionState('birthdays:year', () => today.getFullYear());
+  const scrollRef = useSessionScroll<HTMLDivElement>(`birthdays:scroll:${activeView}`);
   const [dayPicker, setDayPicker] = useState<{ date: Date; entries: YearDayBirthday[] } | null>(null);
   const [request] = useState(pendingBirthdayRequest);
   const [detail, setDetail] = useState<{ id: string; year?: number } | null>(() =>
@@ -242,7 +243,7 @@ export function BirthdaysModule() {
         </OverlayToast>
       )}
 
-      <div className="bday-scroll">
+      <div className="bday-scroll" ref={scrollRef}>
         {birthdays.length === 0 ? (
           <div className="bday-empty">
             <span className="bday-empty-icon" aria-hidden>

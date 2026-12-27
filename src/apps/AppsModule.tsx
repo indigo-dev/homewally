@@ -10,7 +10,7 @@ import {
   type InstalledApp,
 } from '../native/launcher';
 import { addAppTile } from '../lib/dashboard';
-import { useIsPhone, useSessionTab, useTapOrLongPress } from '../lib/hooks';
+import { useIsPhone, useSessionScroll, useSessionState, useSessionTab, useTapOrLongPress } from '../lib/hooks';
 import { ModuleHeader } from '../components/Header';
 import { GlyphIcon } from '../components/Icon';
 import { Modal } from '../components/Modal';
@@ -105,10 +105,11 @@ export function AppsModule({ backRef, onSettings }: { backRef?: React.RefObject<
   const [apps, setApps] = useState<InstalledApp[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useSessionState('apps:searchOpen', false);
+  const [query, setQuery] = useSessionState('apps:query', '');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [viewMode, setViewMode] = useSessionTab<AppsViewMode>('apps', appsSettings.defaultView);
+  const scrollRef = useSessionScroll<HTMLDivElement>(`apps:scroll:${viewMode}`);
   const [menuApp, setMenuApp] = useState<InstalledApp | null>(null);
   const [showDeviceInfo, setShowDeviceInfo] = useState(false);
   useEffect(() => {
@@ -127,7 +128,7 @@ export function AppsModule({ backRef, onSettings }: { backRef?: React.RefObject<
     return () => {
       backRef.current = null;
     };
-  }, [backRef, menuApp, showDeviceInfo, query, searchOpen]);
+  }, [backRef, menuApp, showDeviceInfo, query, searchOpen, setQuery, setSearchOpen]);
   useEffect(() => {
     if (!failure) return;
     const timer = window.setTimeout(() => setFailure(''), 4000);
@@ -286,7 +287,7 @@ export function AppsModule({ backRef, onSettings }: { backRef?: React.RefObject<
           notice && <OverlayToast tone="info">{notice}</OverlayToast>
         )}
 
-        <div className="apps-scroll">
+        <div className="apps-scroll" ref={scrollRef}>
           {error && (
             <p className="empty">
               {error}{' '}

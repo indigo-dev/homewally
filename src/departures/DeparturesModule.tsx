@@ -22,6 +22,7 @@ import {
   type SavedRoute,
 } from '../lib/departures';
 import { haptic } from '../lib/haptics';
+import { useSessionScroll, useSessionState } from '../lib/hooks';
 import { formatDistanceKm, roadFeed, useTrafficSecrets, type LiveRoadRoute, type TrafficProvider } from '../lib/roadRouting';
 import { playSound } from '../lib/sounds';
 import { TRANSIT_SOURCES } from '../lib/transitous';
@@ -259,8 +260,9 @@ export function DeparturesModule() {
   const store = useDeparturesStore();
   const { secrets } = useTrafficSecrets();
   const { members, deviceMemberId } = useStore();
-  const [filter, setFilter] = useState<string | null | undefined>();
+  const [filter, setFilter] = useSessionState<string | null | undefined>('departures:filter', undefined);
   const person = filter === undefined ? deviceMemberId : members.some((m) => m.id === filter) ? filter : null;
+  const scrollRef = useSessionScroll<HTMLDivElement>(`departures:scroll:${person ?? 'all'}`);
   const selected = new Set(person ? [person] : []);
   const stops = scopedDepartures(store.stops, selected);
   const routes = scopedDepartures(store.routes, selected);
@@ -316,7 +318,7 @@ export function DeparturesModule() {
           primary={{ label: t('common.add'), onClick: () => setEditor({ kind: 'choose' }) }}
         />
       </div>
-      <div className="dep-scroll">
+      <div className="dep-scroll" ref={scrollRef}>
         {!hasAny ? (
           <div className="dep-empty">
             <div className="dep-empty-orb" aria-hidden>

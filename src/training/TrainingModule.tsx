@@ -10,7 +10,7 @@ import { t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
   CATEGORY_META,
@@ -50,6 +50,7 @@ export function TrainingModule() {
 
   const visibleTabs = useMemo(() => visibleTrainingFeatures(settings), [settings]);
   const [activeTab, setTab] = useSessionTab<TrainingFeatureId>('training', defaultTrainingFeature(settings), visibleTabs);
+  const scrollRef = useSessionScroll<HTMLDivElement>(`training:scroll:${activeTab}`);
 
   const [editing, setEditing] = useState<{ item: WorkoutPlanItem; isNew: boolean } | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -315,7 +316,7 @@ export function TrainingModule() {
         }
       />
 
-      <div className="trn-scroll">
+      <div className="trn-scroll" ref={scrollRef}>
         {activeTab === 'plan' ? (
           <>
             {quickOpen && (

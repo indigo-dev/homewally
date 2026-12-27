@@ -11,7 +11,7 @@ import { t, useLanguage } from '../i18n';
 import { useMinute, useToday } from '../lib/clock';
 import { dayKey, fmt, fmtTime } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import {
   groupDosesByPerson,
   isMedFeatureEnabled,
@@ -252,7 +252,8 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyEnabled = isMedFeatureEnabled(settings, 'history');
-  const [dayOffset, setDayOffset] = useState(0);
+  const [dayOffset, setDayOffset] = useSessionState('meds:dayOffset', 0, initialSlot ? 0 : undefined);
+  const scrollRef = useSessionScroll<HTMLDivElement>(`meds:scroll:${activeTab}`);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const goDay = (offset: number) => {
     if (offset < -PAST_DAYS || offset > FUTURE_DAYS || offset === dayOffset) return;
@@ -273,7 +274,7 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
         setDayOffset(0);
         setSelectedPillboxSlot(null);
       }),
-    [historyEnabled, setTab],
+    [historyEnabled, setDayOffset, setTab],
   );
   const activeMemberIds = useMemo(() => effectiveMiniAppMemberIds(miniApps, 'meds', selectedIds), [miniApps, selectedIds]);
   const participants = miniApps.builtInMembers?.meds;
@@ -422,7 +423,7 @@ export function MedsModule({ initialSlot }: { initialSlot?: MedSlot }) {
           </OverlayToast>
         )}
 
-      <div className="med-scroll" key={activeTab}>
+      <div className="med-scroll" ref={scrollRef} key={activeTab}>
         {filteredMeds.length === 0 && unassigned.length > 0 ? (
           assignmentCards
         ) : filteredMeds.length === 0 ? (
