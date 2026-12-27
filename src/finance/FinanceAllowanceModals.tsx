@@ -184,12 +184,14 @@ export function SporadicChoreModal({
   chores,
   initialMemberId,
   initialChoreId,
+  onEditChore,
   onClose,
 }: {
   members: readonly Member[];
   chores: readonly ChoreTask[];
   initialMemberId: string;
   initialChoreId?: string;
+  onEditChore?: (chore: ChoreTask | 'new', activeMemberId: string) => void;
   onClose: () => void;
 }) {
   const presetChore = initialChoreId ? chores.find((c) => c.id === initialChoreId) : undefined;
@@ -234,27 +236,49 @@ export function SporadicChoreModal({
         </fieldset>
 
         {/* Quick-fill from saved chores or built-in ideas */}
-        <div className="fin-quick-presets">
-          {chores.map((c) => (
-            <button key={c.id} type="button" className="chip small" onClick={() => pickPreset(c.title, c.cents, c.icon)}>
-              <span>{c.icon}</span>
-              <span>{c.title}</span>
-              <span className="muted">+{money(c.cents)}</span>
-            </button>
-          ))}
-          {chores.length === 0 &&
-            CHORE_PRESETS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                className="chip small"
-                onClick={() => pickPreset(t(`finance.chorePresets.${p.key}`), p.cents, p.icon)}
-              >
-                <span>{p.icon}</span>
-                <span>{t(`finance.chorePresets.${p.key}`)}</span>
-                <span className="muted">+{money(p.cents)}</span>
+        <div className="fin-presets-block">
+          <div className="fin-presets-head">
+            <span className="muted small">{t('finance.templatesLabel')}</span>
+            {onEditChore && (
+              <button type="button" className="btn fin-btn-sm" onClick={() => onEditChore('new', memberId)}>
+                {t('finance.addChoreTemplate')}
               </button>
+            )}
+          </div>
+          <div className="fin-quick-presets">
+            {chores.map((c) => (
+              <div key={c.id} className="fin-chore-chip-wrap">
+                <button type="button" className="fin-chore-chip" onClick={() => pickPreset(c.title, c.cents, c.icon)}>
+                  <span aria-hidden>{c.icon}</span>
+                  <span>{c.title}</span>
+                  <strong className="fin-chore-chip-val">+{money(c.cents)}</strong>
+                </button>
+                {onEditChore && (
+                  <button
+                    type="button"
+                    className="fin-chore-chip-edit"
+                    aria-label={t('finance.editChore')}
+                    onClick={() => onEditChore(c, memberId)}
+                  >
+                    ✎
+                  </button>
+                )}
+              </div>
             ))}
+            {chores.length === 0 &&
+              CHORE_PRESETS.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  className="chip small"
+                  onClick={() => pickPreset(t(`finance.chorePresets.${p.key}`), p.cents, p.icon)}
+                >
+                  <span>{p.icon}</span>
+                  <span>{t(`finance.chorePresets.${p.key}`)}</span>
+                  <span className="muted">+{money(p.cents)}</span>
+                </button>
+              ))}
+          </div>
         </div>
 
         <div className="finance-fields">

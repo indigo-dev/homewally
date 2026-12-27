@@ -132,22 +132,249 @@
     font-weight: 700;
   }
 
-  /* ── Secondary Sporadic Chores Sidekick ── */
-  .fin-chores-sidekick {
+  /* ── Allowance Swimlanes (per-child horizontal timeline) ── */
+  .fin-swimlanes {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 16px 18px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
   }
-  .fin-chore-chips {
+  .fin-lane {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+    padding: 13px 15px;
+    border-radius: calc(var(--radius) * 1.15);
+    background: var(--surface);
+    border: 1.5px solid color-mix(in srgb, var(--lane-c, var(--line)) 28%, var(--line));
+    box-shadow: var(--shadow);
+    overflow-wrap: anywhere;
+  }
+  .fin-lane.is-overdue {
+    border-color: color-mix(in srgb, var(--danger) 48%, var(--line));
+  }
+  .fin-lane-head {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    padding-right: 14px;
+    border-right: 1px solid var(--line);
+    min-width: 0;
+  }
+  .fin-lane-ident {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .fin-lane-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .fin-lane-meta strong {
+    font-size: 0.98rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fin-lane-meta small {
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-lane-status {
+    display: flex;
+    flex-direction: column;
     gap: 8px;
   }
+  .fin-lane-due {
+    font-size: 0.84rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-lane-due.clear {
+    color: var(--ok);
+  }
+  .fin-lane-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .fin-lane-head-actions .fin-btn-sm {
+    flex: 1 1 auto;
+  }
+  .fin-lane-edit-btn {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .fin-lane-track {
+    display: flex;
+    align-items: stretch;
+    gap: 11px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    padding-bottom: 2px;
+    min-width: 0;
+  }
+  .fin-event-card {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 13px;
+    border-radius: calc(var(--radius) * 0.95);
+    background: var(--surface-2);
+    border: 1.5px solid var(--line);
+    min-width: 0;
+  }
+  .fin-event-card.is-past {
+    width: 158px;
+    opacity: 0.82;
+  }
+  .fin-event-card.is-past.is-missed {
+    opacity: 1;
+    border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
+    background: color-mix(in srgb, var(--danger) 6%, var(--surface-2));
+  }
+  .fin-event-card.is-current {
+    width: 238px;
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    box-shadow: var(--shadow);
+  }
+  .fin-event-card.is-current.tone-overdue {
+    border-color: color-mix(in srgb, var(--danger) 60%, var(--line));
+    background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  }
+  .fin-event-card.is-bonus {
+    width: 196px;
+    background: var(--surface);
+    border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
+  }
+  .fin-event-card.is-upcoming {
+    width: 152px;
+    background: transparent;
+    border-style: dashed;
+    opacity: 0.78;
+  }
+  .fin-event-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-event-amount-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .fin-event-amount {
+    font-size: 1.08rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-event-amount.lg {
+    font-size: 1.28rem;
+  }
+  .fin-event-bonus-tag,
+  .fin-event-bonus-amt {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--ok);
+    font-variant-numeric: tabular-nums;
+  }
+  .fin-event-sub {
+    line-height: 1.3;
+  }
+  .fin-lane-meter {
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    overflow: hidden;
+  }
+  .fin-lane-meter > i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .fin-event-btn {
+    width: 100%;
+    margin-top: auto;
+  }
+  .fin-event-bonus-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    font-size: 0.9rem;
+    line-height: 1.3;
+  }
+  .fin-event-bonus-title strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .fin-event-bonus-ico {
+    flex: none;
+    font-size: 1.15rem;
+  }
+  .fin-event-bonus-actions {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .fin-event-bonus-actions .fin-event-btn {
+    flex: 1;
+    width: auto;
+  }
+  @media (max-width: 780px) {
+    .fin-lane {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      padding: 12px;
+    }
+    .fin-lane-head {
+      flex-direction: row;
+      align-items: center;
+      flex-wrap: wrap;
+      padding-right: 0;
+      padding-bottom: 10px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .fin-lane-status {
+      flex-direction: row;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-inline-start: auto;
+    }
+  }
+  .fin-presets-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .fin-presets-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* ── Chore Preset Chips (in Bonus Modal) ── */
   .fin-chore-chip-wrap {
     display: inline-flex;
     align-items: stretch;
@@ -1217,6 +1444,11 @@
     grid-column: 1 / -1;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .fin-lane-meter > i {
+      transition: none;
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
     .finance-tabs button,
     .fin-progress-fill,
