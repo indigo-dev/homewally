@@ -103,7 +103,6 @@
   .ws-text,
   .ws-circle,
   .wapp-action,
-  .wapp-status-filter button,
   .wapps-store-card {
     display: inline-flex;
     justify-content: center;
@@ -219,10 +218,7 @@
     color: var(--muted);
   }
   .wapp-status-filter {
-    background: var(--track);
-    padding: 4px;
-    gap: 2px;
-    border-radius: 16px;
+    gap: 8px;
     max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
@@ -230,17 +226,10 @@
   .wapp-status-filter::-webkit-scrollbar {
     display: none;
   }
-  .wapp-status-filter button {
-    padding: 0 16px;
-    border-radius: 13px;
-    color: var(--muted);
-    white-space: nowrap;
+  .wapp-status-filter .chip {
+    min-height: 44px;
+    min-width: 44px;
     flex-shrink: 0;
-  }
-  .wapp-status-filter button[aria-pressed='true'] {
-    background: var(--panel);
-    color: var(--text);
-    box-shadow: 0 2px 6px var(--line-strong);
   }
   .wapps-store-search,
   .ws-filter {
@@ -671,7 +660,7 @@
     .wapps-store-search {
       flex: 1 1 160px;
     }
-    .wapp-status-filter button {
+    .wapp-status-filter .chip {
       padding-inline: 12px;
     }
   }
@@ -695,21 +684,7 @@
     }
     .wapp-status-filter {
       flex-basis: 100%;
-      padding: 0;
-      gap: 20px;
-      border-radius: 0;
-      background: none;
-    }
-    .wapp-status-filter button,
-    .wapp-status-filter button[aria-pressed='true'] {
-      padding: 0 2px;
-      border-radius: 0;
-      border-bottom: 3px solid transparent;
-      box-shadow: none;
-      background: none;
-    }
-    .wapp-status-filter button[aria-pressed='true'] {
-      border-bottom-color: currentColor;
+      gap: 6px;
     }
     .wapps-store-search,
     .ws-filter {

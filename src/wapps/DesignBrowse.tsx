@@ -43,13 +43,28 @@ export function DesignBrowse({
       <div className="wapps-store-tools">
         {installed ? (
           <div role="group" className="wapp-status-filter" aria-label={t('wappsStore.installStatus')}>
-            <button aria-pressed={view === 'discover'} onClick={() => setView('discover')}>
+            <button
+              type="button"
+              className={`chip small ${view === 'discover' ? 'on' : ''}`}
+              aria-pressed={view === 'discover'}
+              onClick={() => setView('discover')}
+            >
               {t('wappsStore.discover')}
             </button>
-            <button aria-pressed={view === 'installed'} onClick={() => setView('installed')}>
+            <button
+              type="button"
+              className={`chip small ${view === 'installed' ? 'on' : ''}`}
+              aria-pressed={view === 'installed'}
+              onClick={() => setView('installed')}
+            >
               {t('wappsStore.installed')}
             </button>
-            <button aria-pressed={view === 'notInstalled'} onClick={() => setView('notInstalled')}>
+            <button
+              type="button"
+              className={`chip small ${view === 'notInstalled' ? 'on' : ''}`}
+              aria-pressed={view === 'notInstalled'}
+              onClick={() => setView('notInstalled')}
+            >
               {t('wappsStore.notInstalled')}
             </button>
           </div>
