@@ -334,6 +334,62 @@ export function trainingWeek(state: TrainingState, today: Date) {
   });
 }
 
+export interface TrainingRollingDay {
+  date: Date;
+  ymd: string;
+  offset: number;
+  isToday: boolean;
+  isFuture: boolean;
+  planned: WorkoutPlanItem[];
+  adHoc: WorkoutLog[];
+  done: number;
+  totalMinutes: number;
+}
+
+/** Builds a centered rolling day window around `today` (default 7 days back .. 7 days ahead) for the floating day carousel. */
+export function trainingRollingDays(state: TrainingState, today: Date, pastDays = 7, futureDays = 7): TrainingRollingDay[] {
+  const todayStart = startOfDay(today);
+  const todayKey = dayKey(todayStart);
+  const total = pastDays + 1 + futureDays;
+  return Array.from({ length: total }, (_, i) => {
+    const offset = i - pastDays;
+    const date = addDays(todayStart, offset);
+    const ymd = dayKey(date);
+    const isFuture = ymd > todayKey;
+    const planned = state.plan.filter((p) => p.active && p.weekday === date.getDay());
+    const logs = state.logs.filter((l) => l.date === ymd);
+    const adHoc = isFuture ? [] : logs.filter((l) => !planned.some((p) => p.id === l.planId && p.memberId === l.memberId));
+    const done = isFuture ? 0 : planned.filter((p) => plannedLog(logs, p, ymd)).length;
+    const totalMinutes = planned.reduce((sum, p) => sum + p.durationMin, 0) + adHoc.reduce((sum, l) => sum + l.durationMin, 0);
+    return {
+      date,
+      ymd,
+      offset,
+      isToday: ymd === todayKey,
+      isFuture,
+      planned,
+      adHoc,
+      done,
+      totalMinutes,
+    };
+  });
+}
+
+export interface WeeklyCategorySummary {
+  category: WorkoutCategory;
+  doneMinutes: number;
+  totalMinutes: number;
+  doneCount: number;
+  totalCount: number;
+}
+
+export interface ConsistencySummary12w {
+  sessions: number;
+  minutes: number;
+  activeDays: number;
+  avgDaysPerWeek: number;
+}
+
 export interface TrainingStats {
   weekDays: ReturnType<typeof trainingWeek>;
   /** Planned workouts this week (Mon–Sun) */
@@ -343,9 +399,15 @@ export interface TrainingStats {
   /** Total workouts logged this week (planned + ad-hoc) */
   weekTotalLogged: number;
   weekMinutes: number;
+  /** Total planned + ad-hoc minutes for this calendar week (Mon–Sun) */
+  weekPlannedMinutes: number;
   activeDays: number;
   /** Consecutive weeks with at least 1 logged workout (or current streak) */
   weekStreak: number;
+  /** Weekly category breakdown (done vs. total planned + ad-hoc for this calendar week) */
+  weekByCategory: WeeklyCategorySummary[];
+  /** Summary metrics for the 12-week consistency heatmap */
+  consistency12w: ConsistencySummary12w;
   /** Total training minutes over the last 28 days */
   minutes28d: number;
   /** Minutes per category over the last 28 days */
@@ -382,6 +444,54 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
     if (hasLog) weekStreak += 1;
     else if (w > 0) break; // current week may still be in progress
   }
+
+  // Weekly category breakdown (completed vs. planned + ad-hoc within Mon–Sun of this week)
+  const weekCatMap = new Map<WorkoutCategory, WeeklyCategorySummary>();
+  const ensureWeekCat = (category: WorkoutCategory): WeeklyCategorySummary => {
+    let entry = weekCatMap.get(category);
+    if (!entry) {
+      entry = { category, doneMinutes: 0, totalMinutes: 0, doneCount: 0, totalCount: 0 };
+      weekCatMap.set(category, entry);
+    }
+    return entry;
+  };
+  let weekPlannedMinutes = 0;
+  for (const day of weekDays) {
+    for (const item of day.planned) {
+      const log = day.ymd <= todayKey ? plannedLog(state.logs, item, day.ymd) : undefined;
+      const entry = ensureWeekCat(item.category);
+      const plannedDur = log ? Math.max(item.durationMin, log.durationMin) : item.durationMin;
+      entry.totalMinutes += plannedDur;
+      entry.totalCount += 1;
+      weekPlannedMinutes += plannedDur;
+      if (log) {
+        entry.doneMinutes += log.durationMin;
+        entry.doneCount += 1;
+      }
+    }
+    if (day.ymd <= todayKey) {
+      for (const log of day.adHoc) {
+        const entry = ensureWeekCat(log.category);
+        entry.doneMinutes += log.durationMin;
+        entry.totalMinutes += log.durationMin;
+        entry.doneCount += 1;
+        entry.totalCount += 1;
+        weekPlannedMinutes += log.durationMin;
+      }
+    }
+  }
+  const weekByCategory = [...weekCatMap.values()].sort((a, b) => b.totalMinutes - a.totalMinutes || b.doneMinutes - a.doneMinutes);
+
+  // 12-week consistency summary (matches the 12-week heatmap window)
+  const start12wKey = dayKey(addDays(weekStart, -11 * 7));
+  const logs12w = state.logs.filter((l) => l.date >= start12wKey && l.date <= todayKey);
+  const activeDays12w = new Set(logs12w.map((l) => l.date)).size;
+  const consistency12w: ConsistencySummary12w = {
+    sessions: logs12w.length,
+    minutes: logs12w.reduce((sum, l) => sum + l.durationMin, 0),
+    activeDays: activeDays12w,
+    avgDaysPerWeek: Math.round((activeDays12w / 12) * 10) / 10,
+  };
 
   // 28-day minutes & category breakdown
   const logs28 = state.logs.filter((l) => l.date >= start28Key && l.date <= todayKey);
@@ -426,8 +536,11 @@ export function computeTrainingStats(state: TrainingState, today: Date): Trainin
     weekDone,
     weekTotalLogged,
     weekMinutes: weekLogs.reduce((total, l) => total + l.durationMin, 0),
+    weekPlannedMinutes,
     activeDays: new Set(weekLogs.map((l) => l.date)).size,
     weekStreak,
+    weekByCategory,
+    consistency12w,
     minutes28d,
     byCategory,
     latestWeight,

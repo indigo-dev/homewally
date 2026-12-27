@@ -13,6 +13,7 @@ import {
   mergeHealthConnectData,
   participantTraining,
   trainingFocus,
+  trainingRollingDays,
   pruneTrainingMember,
   sanitizeTrainingSettings,
   trainingSettingsStore,
@@ -51,13 +52,53 @@ describe('training analytics', () => {
     expect(stats.weekPlanned).toBe(2);
     expect(stats.weekDone).toBe(2);
     expect(stats.weekMinutes).toBe(75);
+    expect(stats.weekPlannedMinutes).toBe(75);
     expect(stats.activeDays).toBe(2);
     expect(stats.weekStreak).toBe(2);
+    expect(stats.weekByCategory).toEqual([
+      { category: 'strength', doneMinutes: 45, totalMinutes: 45, doneCount: 1, totalCount: 1 },
+      { category: 'cardio', doneMinutes: 30, totalMinutes: 30, doneCount: 1, totalCount: 1 },
+    ]);
+    expect(stats.consistency12w).toEqual({
+      sessions: 4,
+      minutes: 150,
+      activeDays: 4,
+      avgDaysPerWeek: 0.3,
+    });
     expect(stats.minutes28d).toBe(150);
     expect(stats.latestWeight?.kg).toBe(77.1);
     expect(stats.weightDelta30d).toBe(-1.4);
     expect(stats.latestBodyFat).toEqual({ date: '2026-06-17', pct: 18.4 });
     expect(stats.bodyFatDelta30d).toBe(-1.2);
+  });
+
+  it('builds a centered rolling day window and aggregates open + done + ad-hoc weekly categories', () => {
+    // Sun 2026-06-21
+    const today = new Date(2026, 5, 21);
+    const state: TrainingState = {
+      plan: [
+        { id: 'p-mon', title: 'Kraft A', category: 'strength', weekday: 1, durationMin: 45, active: true },
+        { id: 'p-sun', title: 'Kraft B', category: 'strength', weekday: 0, durationMin: 40, active: true },
+      ],
+      logs: [
+        { id: 'l1', date: '2026-06-15', planId: 'p-mon', title: 'Kraft A', category: 'strength', durationMin: 45, loggedAt: 1 },
+        { id: 'l2', date: '2026-06-19', title: 'Spontan Yoga', category: 'mobility', durationMin: 20, loggedAt: 2 },
+      ],
+      weights: [],
+    };
+    const rolling = trainingRollingDays(state, today, 5, 5);
+    expect(rolling).toHaveLength(11);
+    expect(rolling[5].isToday).toBe(true);
+    expect(rolling[5].planned).toHaveLength(1);
+    expect(rolling[6].isFuture).toBe(true);
+    expect(rolling[6].planned).toHaveLength(1); // Next Monday already visible on the right!
+
+    const stats = computeTrainingStats(state, today);
+    expect(stats.weekPlannedMinutes).toBe(105);
+    expect(stats.weekByCategory).toEqual([
+      { category: 'strength', doneMinutes: 45, totalMinutes: 85, doneCount: 1, totalCount: 2 },
+      { category: 'mobility', doneMinutes: 20, totalMinutes: 20, doneCount: 1, totalCount: 1 },
+    ]);
   });
 
   it('matches a completion only by person, plan and day, never by imported title or future date', () => {

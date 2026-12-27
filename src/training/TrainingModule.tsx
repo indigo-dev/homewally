@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
@@ -6,11 +6,11 @@ import { PersonPicker } from '../components/PersonPicker';
 import { onTrainingRequest } from '../lib/trainingNav';
 import { Avatar } from '../components/Avatar';
 import { WappToolbar } from '../components/ViewTabs';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { useToday } from '../lib/clock';
 import { addDays, dayKey, fmt, startOfWeek } from '../lib/dates';
 import { haptic } from '../lib/haptics';
-import { useSessionScroll, useSessionTab } from '../lib/hooks';
+import { useSessionScroll, useSessionState, useSessionTab } from '../lib/hooks';
 import { playSound } from '../lib/sounds';
 import {
   CATEGORY_META,
@@ -22,10 +22,12 @@ import {
   plannedLog,
   trainingFocus,
   trainingParticipants,
+  trainingRollingDays,
   useTraining,
   visibleTrainingFeatures,
   type StarterTemplateId,
   type TrainingFeatureId,
+  type TrainingRollingDay,
   type WorkoutCategory,
   type WorkoutPlanItem,
   type WorkoutLog,
@@ -33,11 +35,14 @@ import {
 import { useStore } from '../store';
 import { effectiveMiniAppMemberIds, useMiniApps } from '../modules/miniAppsStore';
 import { ConsistencyHeatmap, WeekProgressRing } from './TrainingCharts';
+import { TrainingCarousel } from './TrainingCarousel';
 import { TrainingWeight } from './TrainingWeight';
 import { WorkoutEditor } from './WorkoutEditor';
 import './training.css';
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+const CAROUSEL_PAST_DAYS = 7;
+const CAROUSEL_FUTURE_DAYS = 7;
 
 export function TrainingModule() {
   const { state, settings, upsertPlanItem, removePlanItem, togglePlanActive, applyTemplate, completeWorkout, addQuickLog, removeLog } =
@@ -62,6 +67,10 @@ export function TrainingModule() {
   const [deleting, setDeleting] = useState<WorkoutLog>();
   const [undo, setUndo] = useState<WorkoutLog>();
   const [error, setError] = useState(false);
+  const [dayOffset, setDayOffset] = useSessionState('training:dayOffset', 0);
+  const [justCheckedKey, setJustCheckedKey] = useState<string | null>(null);
+  const checkTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(checkTimer.current), []);
 
   const activeMemberIds = useMemo(() => effectiveMiniAppMemberIds(miniApps, 'training', selectedIds), [miniApps, selectedIds]);
   const defaultMemberId = activeMemberIds.size === 1 ? [...activeMemberIds][0] : undefined;
@@ -82,14 +91,23 @@ export function TrainingModule() {
   const scoped = useMemo(() => filterTrainingState(state, activeMemberIds), [state, activeMemberIds]);
   const stats = useMemo(() => computeTrainingStats({ ...scoped, weights: [] }, today), [scoped, today]);
   const focus = useMemo(() => trainingFocus(scoped, today), [scoped, today]);
+  const rollingDays = useMemo(() => trainingRollingDays(scoped, today, CAROUSEL_PAST_DAYS, CAROUSEL_FUTURE_DAYS), [scoped, today]);
+  const activeDayIndex = Math.max(0, Math.min(rollingDays.length - 1, CAROUSEL_PAST_DAYS + dayOffset));
+  const handleSelectDayIndex = useCallback(
+    (nextIdx: number) => {
+      setDayOffset(nextIdx - CAROUSEL_PAST_DAYS);
+    },
+    [setDayOffset],
+  );
   useEffect(
     () =>
       onTrainingRequest((target) => {
         setTab('plan');
         setQuickOpen(false);
+        setDayOffset(0);
         setDetail(target === 'next' && focus.open.length === 1 ? { item: focus.open[0], date: today } : undefined);
       }),
-    [setTab, focus, today],
+    [setDayOffset, setTab, focus, today],
   );
   useEffect(() => {
     if (!undo) return;
@@ -100,7 +118,33 @@ export function TrainingModule() {
   const pausedPlan = useMemo(() => WEEKDAY_ORDER.flatMap((wd) => scoped.plan.filter((p) => !p.active && p.weekday === wd)), [scoped.plan]);
 
   const weekStart = useMemo(() => startOfWeek(today, 1), [today]);
-  const { weekDays } = stats;
+
+  const togglePlannedWorkout = useCallback(
+    (item: WorkoutPlanItem, day: TrainingRollingDay, recorded?: WorkoutLog) => {
+      if (day.isFuture) return;
+      if (recorded) {
+        removeLog(recorded.id);
+        setUndo(undefined);
+        setJustCheckedKey(null);
+        haptic('tap');
+        playSound('shopPop');
+        return;
+      }
+      const log = completeWorkout(item, day.ymd);
+      if (!log) {
+        setError(true);
+        return;
+      }
+      const key = `${day.ymd}:${item.id}`;
+      window.clearTimeout(checkTimer.current);
+      setJustCheckedKey(key);
+      checkTimer.current = window.setTimeout(() => setJustCheckedKey((cur) => (cur === key ? null : cur)), 520);
+      setUndo(log);
+      haptic('match');
+      playSound('todoDone');
+    },
+    [completeWorkout, removeLog],
+  );
 
   const submitQuickWorkout = (e: FormEvent) => {
     e.preventDefault();
@@ -139,153 +183,145 @@ export function TrainingModule() {
   };
   const current = detail && scoped.plan.includes(detail.item) ? detail : undefined;
   const recorded = current && plannedLog(scoped.logs, current.item, dayKey(current.date));
+  const maxWeekCatMinutes = Math.max(1, ...stats.weekByCategory.map((r) => r.totalMinutes));
+  const hours12w = (stats.consistency12w.minutes / 60).toLocaleString(locale(), {
+    minimumFractionDigits: stats.consistency12w.minutes % 60 === 0 ? 0 : 1,
+    maximumFractionDigits: 1,
+  });
+  const avgDays12w = stats.consistency12w.avgDaysPerWeek.toLocaleString(locale(), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+
   const planContent = (
     <>
-      <section className="trn-card trn-focus">
-        <span className="trn-kicker">
-          {t('common.today')} · {fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}
-        </span>
-        {focus.open.map((item) => (
-          <div className="trn-lead" key={item.id}>
-            <div className="trn-lead-copy">
-              <h2 className="trn-focus-title">
-                {person(item)}
-                <span className="trn-title-sep" aria-hidden>
-                  ·
-                </span>
-                <span className="trn-focus-name">{item.title}</span>
-              </h2>
-              <span className="muted">
-                {t('training.minutes', { n: item.durationMin })} · {t('training.open')}
-              </span>
-            </div>
-            <button className="btn primary" onClick={() => setDetail({ item, date: today })}>
-              {t('training.openWorkout')} →
-            </button>
+      {/* 1. Top full-width Floating Day Carousel (Anordnung A) */}
+      <TrainingCarousel
+        days={rollingDays}
+        todayIndex={CAROUSEL_PAST_DAYS}
+        index={activeDayIndex}
+        logs={scoped.logs}
+        justCheckedKey={justCheckedKey}
+        onSelectIndex={handleSelectDayIndex}
+        onTogglePlanned={togglePlannedWorkout}
+        onOpenDetail={(item, date) => setDetail({ item, date })}
+        onDeleteAdHoc={(log) => setDeleting(log)}
+        renderPerson={person}
+      />
+
+      {/* 2. Bottom 2-column Analysis Deck: Diese Woche (left) + Konsistenz 12 Wochen (right) */}
+      <div className="trn-deck">
+        <section className="trn-card trn-week-card">
+          <div className="trn-card-head">
+            <h3>{t('training.thisWeek')}</h3>
+            {stats.weekStreak > 0 && <span className="trn-streak-pill">🔥 {t('training.streakWeeks', { n: stats.weekStreak })}</span>}
           </div>
-        ))}
-        {!focus.open.length && (
-          <>
-            <h2>{t(focus.planned.length ? 'training.finished' : 'training.restDay')}</h2>
-            {focus.next && (
-              <span className="trn-next-line">
-                <span>{fmt(focus.next.date, { weekday: 'long' })}</span>
-                <span className="trn-title-sep" aria-hidden>
-                  ·
-                </span>
-                {person(focus.next.item)}
-                <span className="trn-title-sep" aria-hidden>
-                  ·
-                </span>
-                <span>{focus.next.item.title}</span>
-              </span>
-            )}
-          </>
-        )}
-      </section>
-      <div className="trn-layout">
-        <section className="trn-card trn-week-grid">
-          <h3>{t('training.week')}</h3>
-          {weekDays.map((day) => (
-            <div className={`trn-day-col ${day.isToday ? 'today' : ''}`} key={day.ymd}>
-              <strong>{fmt(day.date, { weekday: 'short', day: 'numeric' })}</strong>
-              <div>
-                {!day.planned.length && !day.adHoc.length && <span className="muted">{t('training.restDay')}</span>}
-                {day.planned.map((item) => {
-                  const done = plannedLog(scoped.logs, item, day.ymd);
+
+          <div className="trn-week-hero">
+            <WeekProgressRing done={stats.weekPlanned ? stats.weekDone : stats.weekTotalLogged} total={stats.weekPlanned} />
+            <div className="trn-kpi-pair">
+              <div className="trn-kpi-box">
+                <span className="trn-kpi-lbl">{t('training.weekTime')}</span>
+                <div className="trn-kpi-num">
+                  <strong>{stats.weekMinutes}</strong>
+                  <span>{t('training.minShort')}</span>
+                </div>
+                {stats.weekPlannedMinutes > 0 && (
+                  <span className="trn-kpi-sub">{t('training.planTarget', { n: stats.weekPlannedMinutes })}</span>
+                )}
+              </div>
+              <div className="trn-kpi-box">
+                <span className="trn-kpi-lbl">{t('training.activeDaysLabel')}</span>
+                <div className="trn-kpi-num">
+                  <strong>{stats.activeDays}</strong>
+                  <span>/ 7</span>
+                </div>
+                <span className="trn-kpi-sub">{t('training.monToSun')}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="trn-week-cats">
+            <div className="trn-week-cats-head">
+              <span>{t('training.weekCategoriesTitle')}</span>
+              <span className="muted">{t('training.doneVsPlan')}</span>
+            </div>
+            {stats.weekByCategory.length === 0 ? (
+              <p className="muted small">{t('training.trendsEmpty')}</p>
+            ) : (
+              <div className="trn-cat-grid">
+                {stats.weekByCategory.map((row) => {
+                  const meta = CATEGORY_META[row.category];
+                  const planPct = Math.round((row.totalMinutes / maxWeekCatMinutes) * 100);
+                  const donePct = Math.round((row.doneMinutes / maxWeekCatMinutes) * 100);
                   return (
-                    <div key={item.id} className="trn-wo-card">
-                      <button className="trn-wo-main" onClick={() => setDetail({ item, date: day.date })}>
-                        <span>
-                          <strong>{item.title}</strong>
-                          <small>
-                            {person(item)} · {t('training.minutes', { n: item.durationMin })}
-                          </small>
-                        </span>
-                        {done ? (
-                          <span className="trn-done" aria-label={t('common.done')}>
-                            ✓
+                    <div key={row.category} className="trn-wcat-row">
+                      <div className="trn-wcat-top">
+                        <span className="trn-wcat-name">
+                          <span className="trn-wcat-ico" aria-hidden>
+                            {meta.icon}
                           </span>
-                        ) : day.isToday ? (
-                          <span className="trn-open">{t('training.open')}</span>
-                        ) : null}
-                      </button>
-                      <button
-                        className="icon-btn trn-wo-edit"
-                        aria-label={`${t('common.edit')}: ${item.title}`}
-                        onClick={() => setEditing({ item, isNew: false })}
-                      >
-                        ✎
-                      </button>
+                          <span>{t(`training.categories.${row.category}`)}</span>
+                          <span className="trn-wcat-count">
+                            {row.doneCount}/{row.totalCount}×
+                          </span>
+                        </span>
+                        <span className="trn-wcat-min">
+                          <b>{row.doneMinutes}</b>
+                          <span> / {t('training.minutes', { n: row.totalMinutes })}</span>
+                        </span>
+                      </div>
+                      <div className="trn-bar-track">
+                        <i className="trn-bar-plan" style={{ width: `${planPct}%` }} />
+                        <i className="trn-bar-done" style={{ width: `${donePct}%` }} />
+                      </div>
                     </div>
                   );
                 })}
-                {day.adHoc.map((log) => (
-                  <div key={log.id} className="trn-wo-card adhoc">
-                    <span className="trn-wo-main">
-                      <span>
-                        <strong>{log.title}</strong>
-                        <small>
-                          {person(log)} · {t('training.minutes', { n: log.durationMin })}
-                        </small>
-                      </span>
-                      ✓
-                    </span>
-                    <button className="icon-btn" aria-label={`${t('common.delete')}: ${log.title}`} onClick={() => setDeleting(log)}>
-                      ×
-                    </button>
-                  </div>
-                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="trn-card trn-consistency-card">
+          <div className="trn-consistency-head">
+            <div className="trn-card-head">
+              <h3>{t('training.heatmapTitle')}</h3>
+              <span className="muted small trn-consistency-summary">
+                {t('training.consistencySummary', {
+                  sessions: stats.consistency12w.sessions,
+                  hours: hours12w,
+                  avg: avgDays12w,
+                })}
+              </span>
+            </div>
+            <p className="muted small trn-consistency-desc">{t('training.consistencyExplain')}</p>
+          </div>
+          <ConsistencyHeatmap logs={scoped.logs} today={today} />
+        </section>
+      </div>
+
+      {pausedPlan.length > 0 && (
+        <details className="trn-card trn-paused">
+          <summary>{t('training.pausedSectionTitle', { n: pausedPlan.length })}</summary>
+          {pausedPlan.map((item) => (
+            <div className="trn-lead" key={item.id}>
+              <span>
+                {CATEGORY_META[item.category].icon} {person(item)} · {item.title} ·{' '}
+                {fmt(addDays(weekStart, (item.weekday + 6) % 7), { weekday: 'short' })}
+              </span>
+              <div className="trn-paused-actions">
+                <button className="btn" onClick={() => togglePlanActive(item.id)}>
+                  {t('meds.resume')}
+                </button>
+                <button className="icon-btn" aria-label={t('common.edit')} onClick={() => setEditing({ item, isNew: false })}>
+                  ✎
+                </button>
               </div>
             </div>
           ))}
-        </section>
-        <div className="trn-side">
-          <section className="trn-card trn-cockpit">
-            <h3>{t('training.thisWeek')}</h3>
-            <div className="trn-ring-card">
-              <WeekProgressRing done={stats.weekPlanned ? stats.weekDone : stats.weekTotalLogged} total={stats.weekPlanned} />
-              <div className="trn-kpi-meta">
-                <strong>
-                  {stats.weekPlanned
-                    ? t('training.weekProgress', { done: stats.weekDone, total: stats.weekPlanned })
-                    : t('training.loggedCount', { n: stats.weekTotalLogged })}
-                </strong>
-                <span>
-                  {t('training.minutes', { n: stats.weekMinutes })} · {t('training.days', { n: stats.activeDays })}
-                </span>
-              </div>
-            </div>
-            <div className="trn-days">
-              {weekDays.map((d) => (
-                <span key={d.ymd} className={d.isToday ? 'today' : ''}>
-                  {fmt(d.date, { weekday: 'short' })}
-                  <b>{d.progress}</b>
-                </span>
-              ))}
-            </div>
-            {stats.weekStreak > 0 && <span>{t('training.streakWeeks', { n: stats.weekStreak })}</span>}
-          </section>
-          {pausedPlan.length > 0 && (
-            <details className="trn-card">
-              <summary>{t('training.pausedSectionTitle', { n: pausedPlan.length })}</summary>
-              {pausedPlan.map((item) => (
-                <div className="trn-lead" key={item.id}>
-                  <span>
-                    {person(item)} · {item.title} · {fmt(addDays(weekStart, (item.weekday + 6) % 7), { weekday: 'short' })}
-                  </span>
-                  <button className="btn" onClick={() => togglePlanActive(item.id)}>
-                    {t('meds.resume')}
-                  </button>
-                  <button className="icon-btn" aria-label={t('common.edit')} onClick={() => setEditing({ item, isNew: false })}>
-                    ✎
-                  </button>
-                </div>
-              ))}
-            </details>
-          )}
-        </div>
-      </div>
+        </details>
+      )}
     </>
   );
   return (
@@ -379,43 +415,7 @@ export function TrainingModule() {
                 </div>
               </section>
             ) : (
-              <>
-                {planContent}
-                <details className="trn-card">
-                  <summary>{t('training.history')}</summary>
-                  <div className="trn-trends">
-                    <section className="trn-card">
-                      <h3>🟩 {t('training.heatmapTitle')}</h3>
-                      <ConsistencyHeatmap logs={scoped.logs} today={today} />
-                    </section>
-
-                    <section className="trn-card">
-                      <h3>📊 {t('training.categorySplitTitle')}</h3>
-                      {stats.byCategory.length === 0 ? (
-                        <p className="muted small">{t('training.trendsEmpty')}</p>
-                      ) : (
-                        <div className="trn-cat-bars">
-                          {stats.byCategory.map((row) => {
-                            const meta = CATEGORY_META[row.category];
-                            const pct = stats.minutes28d > 0 ? Math.round((row.minutes / stats.minutes28d) * 100) : 0;
-                            return (
-                              <div key={row.category} className="trn-cat-row">
-                                <span>
-                                  {meta.icon} {t(`training.categories.${row.category}`)}
-                                </span>
-                                <span className="trn-bar-track">
-                                  <i style={{ width: `${pct}%`, background: meta.color }} />
-                                </span>
-                                <strong>{row.minutes}m</strong>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </section>
-                  </div>
-                </details>
-              </>
+              planContent
             )}
           </>
         ) : (
