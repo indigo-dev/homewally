@@ -14,7 +14,6 @@ import { pruneStudyMember } from './lib/study';
 import { pruneTimerMember } from './timer/store';
 import { pruneDeparturesMember } from './lib/departures';
 import { pruneFinanceMember } from './lib/finance';
-import { prunePreppingMember } from './lib/prepping';
 import { pruneFlatshareMember } from './lib/flatshare';
 import { pruneCleaningMember } from './lib/cleaning';
 import { pruneRemindersMember } from './lib/reminders';
@@ -92,7 +91,6 @@ const actions = {
       pruneTimerMember(id);
       pruneDeparturesMember(id);
       pruneFinanceMember(id);
-      prunePreppingMember(id);
       pruneFlatshareMember(id);
       pruneCleaningMember(id);
       pruneRemindersMember(id);

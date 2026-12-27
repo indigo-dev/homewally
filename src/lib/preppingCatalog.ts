@@ -1,5 +1,48 @@
 import { getLanguage } from '../i18n';
-import type { PrepCategory } from './prepping';
+
+export const PREP_CATEGORIES = [
+  'water',
+  'food',
+  'light',
+  'radio',
+  'power',
+  'firstAid',
+  'cooking',
+  'hygiene',
+  'documents',
+  'tools',
+  'familyCare',
+  'grabBag',
+] as const;
+export type PrepCategory = (typeof PREP_CATEGORIES)[number];
+
+export type PrepSlotKind = 'supply' | 'gear' | 'check';
+
+export const PREP_GROUP_IDS = ['foodWater', 'lightPower', 'heatTools', 'careHealth', 'docsGrab'] as const;
+export type PrepGroupId = (typeof PREP_GROUP_IDS)[number];
+
+export const PREP_GROUP_CATEGORIES: Record<PrepGroupId, readonly PrepCategory[]> = {
+  foodWater: ['water', 'food'],
+  lightPower: ['light', 'radio', 'power'],
+  heatTools: ['cooking', 'tools'],
+  careHealth: ['firstAid', 'familyCare', 'hygiene'],
+  docsGrab: ['documents', 'grabBag'],
+};
+
+export const PREP_GROUP_ICON: Record<PrepGroupId, PrepCategory> = {
+  foodWater: 'water',
+  lightPower: 'power',
+  heatTools: 'cooking',
+  careHealth: 'firstAid',
+  docsGrab: 'grabBag',
+};
+
+export function groupOfCategory(cat: PrepCategory): PrepGroupId {
+  for (const group of PREP_GROUP_IDS) {
+    if (PREP_GROUP_CATEGORIES[group].includes(cat)) return group;
+  }
+  return 'docsGrab';
+}
 
 export type PrepScenarioId = 'blackout' | 'flood' | 'coldWave' | 'waterOutage' | 'fireEvac' | 'storm';
 
@@ -17,6 +60,7 @@ export interface PrepScenario {
 export interface PrepGuideCheck {
   id: string;
   category: PrepCategory;
+  kind: PrepSlotKind;
   title: string;
   tip: string;
 }
@@ -35,6 +79,7 @@ interface BilingualScenario {
 interface BilingualCheck {
   id: string;
   category: PrepCategory;
+  kind: PrepSlotKind;
   title: { de: string; en: string };
   tip: { de: string; en: string };
 }
@@ -338,6 +383,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-water-store',
     category: 'water',
+    kind: 'supply',
     title: { de: 'Trinkwasser-Vorrat (mind. 2 L pro Person & Tag)', en: 'Drinking water supply (min. 2 L per person & day)' },
     tip: {
       de: 'Stilles Mineralwasser in Kästen oder lebensmittelechte Kanister kühl & dunkel lagern.',
@@ -347,6 +393,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-water-filter',
     category: 'water',
+    kind: 'supply',
     title: { de: 'Wasserfilter oder Entkeimungstabletten', en: 'Water filter or purification tablets' },
     tip: {
       de: 'Macht im Notfall auch Brauch- oder Regenwasser nach Abkochen nutzbar.',
@@ -356,6 +403,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-food-cold',
     category: 'food',
+    kind: 'supply',
     title: { de: 'Vorräte, die auch kalt essbar sind', en: 'Ready-to-eat foods requiring no cooking' },
     tip: {
       de: 'Knäckebrot, Nüsse, Trockenobst, Müsliriegel, Aufstriche, Obst- & Gemüsekonserven.',
@@ -365,6 +413,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-food-staples',
     category: 'food',
+    kind: 'supply',
     title: { de: 'Grundnahrungsmittel & „lebender Vorrat“', en: 'Staple foods & pantry rotation' },
     tip: {
       de: 'Nur lagern, was die Familie auch im Alltag isst – regelmäßig rotieren (FIFO-Prinzip).',
@@ -374,6 +423,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-light-led',
     category: 'light',
+    kind: 'gear',
     title: { de: 'LED-Taschenlampen & Stirnlampen griffbereit', en: 'LED flashlights & headlamps within reach' },
     tip: {
       de: 'Stirnlampen lassen beide Hände frei (z. B. beim Gang in den Keller).',
@@ -383,6 +433,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-light-candles',
     category: 'light',
+    kind: 'supply',
     title: { de: 'Teelichter, Stumpenkerzen & Feuerzeuge/Streichhölzer', en: 'Candles, matches & lighters' },
     tip: {
       de: 'Streichhölzer wasserdicht verpacken und mehrere Gasfeuerzeuge bereitlegen.',
@@ -392,6 +443,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-radio-crank',
     category: 'radio',
+    kind: 'gear',
     title: { de: 'Kurbel- oder Batterieradio (UKW / DAB+)', en: 'Hand-crank or battery radio (FM / DAB+)' },
     tip: {
       de: 'Wenn Mobilfunk & Internet ausfallen, bleiben UKW-Rundfunksender oft die einzige offizielle Infoquelle.',
@@ -401,6 +453,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-radio-apps',
     category: 'radio',
+    kind: 'check',
     title: {
       de: 'Warn-Apps installiert (NINA / Katwarn) & Sirenen-Signale bekannt',
       en: 'Emergency alert apps installed & siren signals known',
@@ -413,6 +466,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-power-bank',
     category: 'power',
+    kind: 'gear',
     title: { de: 'Geladene Powerbanks & Solar-Faltpanel', en: 'Charged power banks & folding solar charger' },
     tip: {
       de: 'Powerbanks alle 3 Monate prüfen und nachladen; passende Ladekabel (USB-C/Lightning) dazulegen.',
@@ -422,6 +476,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-power-batteries',
     category: 'power',
+    kind: 'supply',
     title: { de: 'Ersatzbatterien (AA / AAA / Knopfzellen) auf Vorrat', en: 'Spare batteries (AA / AAA / coin cells)' },
     tip: {
       de: 'Geräte möglichst auf einheitliche Batteriegrößen (AA/AAA) abstimmen.',
@@ -431,6 +486,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-cooking-stove',
     category: 'cooking',
+    kind: 'supply',
     title: { de: 'Camping-Gaskocher mit Reserve-Kartuschen', en: 'Camping gas stove & spare cartridges' },
     tip: {
       de: 'Nur draußen oder direkt am weit geöffneten Fenster betreiben; manueller Dosenöffner nicht vergessen!',
@@ -440,6 +496,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-cooking-warmth',
     category: 'cooking',
+    kind: 'gear',
     title: { de: 'Wolldecken, Schlafsäcke & Rettungsdecken (Gold/Silber)', en: 'Warm blankets, sleeping bags & thermal foil blankets' },
     tip: {
       de: 'Rettungsdecke: Silberne Seite zum Körper hält Wärme im Körper.',
@@ -447,8 +504,22 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
     },
   },
   {
+    id: 'chk-tools-basic',
+    category: 'tools',
+    kind: 'gear',
+    title: {
+      de: 'Notfall-Werkzeug (Multitool, Panzertape, Handschuhe, Feuerlöscher)',
+      en: 'Emergency tools (multitool, duct tape, work gloves, extinguisher)',
+    },
+    tip: {
+      de: 'Manueller Dosenöffner, Taschenmesser, Klebeband, Kabelbinder, Arbeitshandschuhe, FFP2-Masken & Löschdecke.',
+      en: 'Manual can opener, pocket knife, duct tape, zip ties, sturdy gloves, FFP2 masks, and a fire blanket.',
+    },
+  },
+  {
     id: 'chk-firstaid-kit',
     category: 'firstAid',
+    kind: 'supply',
     title: { de: 'DIN-Verbandkasten & persönliche Medikamente (Vorrat)', en: 'First-aid kit & essential personal medications' },
     tip: {
       de: 'Schmerz-/Fiebermittel, Desinfektionsspray, Fieberthermometer, Wundsalbe, Zeckenzange & Reserve wichtiger Dauermedikamente.',
@@ -458,6 +529,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-hygiene-kit',
     category: 'hygiene',
+    kind: 'supply',
     title: {
       de: 'Hygiene ohne fließend Wasser (Feuchttücher, Desinfektion, Müllbeutel)',
       en: 'Waterless hygiene (wet wipes, sanitizer, heavy trash bags)',
@@ -470,6 +542,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-docs-folder',
     category: 'documents',
+    kind: 'gear',
     title: { de: 'Dokumentenmappe (Kopien + verschlüsselter USB-Stick)', en: 'Emergency document folder (copies + encrypted USB drive)' },
     tip: {
       de: 'Ausweise, Geburts-/Heiratsurkunden, Impfpässe, Versicherungen, Grundbuch/Mietvertrag, Zeugnisse – griffbereit an einem Ort.',
@@ -479,6 +552,7 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   {
     id: 'chk-docs-cash',
     category: 'documents',
+    kind: 'gear',
     title: { de: 'Bargeld-Reserve in kleinen Scheinen & Münzen', en: 'Cash reserve in small bills & coins' },
     tip: {
       de: 'Bei Stromausfall funktionieren weder Geldautomaten noch Kartenzahlung – 5-, 10- und 20-€-Scheine bereithalten.',
@@ -486,20 +560,9 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
     },
   },
   {
-    id: 'chk-tools-basic',
-    category: 'tools',
-    title: {
-      de: 'Notfall-Werkzeug (Multitool, Panzertape, Handschuhe, Feuerlöscher)',
-      en: 'Emergency tools (multitool, duct tape, work gloves, extinguisher)',
-    },
-    tip: {
-      de: 'Manueller Dosenöffner, Taschenmesser, Klebeband, Kabelbinder, Arbeitshandschuhe, FFP2-Masken & Löschdecke.',
-      en: 'Manual can opener, pocket knife, duct tape, zip ties, sturdy gloves, FFP2 masks, and a fire blanket.',
-    },
-  },
-  {
     id: 'chk-grab-bag',
     category: 'grabBag',
+    kind: 'gear',
     title: { de: 'Notrucksack (Grab-Bag) pro Person gepackt', en: 'Go-bag / emergency backpack packed' },
     tip: {
       de: 'Wechselkleidung, Regenjacke, feste Schuhe, Trinkflasche, Snacks, Kopie der Ausweise & kleine Taschenlampe.',
@@ -508,7 +571,30 @@ const CHECKLIST_SEEDS: readonly BilingualCheck[] = [
   },
 ];
 
+export const BUILTIN_PREP_SLOTS: readonly { id: string; category: PrepCategory; kind: PrepSlotKind }[] = CHECKLIST_SEEDS.map(
+  ({ id, category, kind }) => ({ id, category, kind }),
+);
+
 export const BUILTIN_PREP_CHECKLIST_COUNT = CHECKLIST_SEEDS.length;
+
+const DEFAULT_SLOT_BY_CATEGORY: Record<PrepCategory, string> = {
+  water: 'chk-water-store',
+  food: 'chk-food-staples',
+  light: 'chk-light-led',
+  radio: 'chk-radio-crank',
+  power: 'chk-power-batteries',
+  cooking: 'chk-cooking-stove',
+  tools: 'chk-tools-basic',
+  firstAid: 'chk-firstaid-kit',
+  familyCare: 'chk-firstaid-kit',
+  hygiene: 'chk-hygiene-kit',
+  documents: 'chk-docs-folder',
+  grabBag: 'chk-grab-bag',
+};
+
+export function defaultSlotIdForCategory(cat: PrepCategory): string {
+  return DEFAULT_SLOT_BY_CATEGORY[cat];
+}
 
 export function getPrepScenarios(lang = getLanguage()): PrepScenario[] {
   const isDe = lang === 'de';
@@ -529,6 +615,7 @@ export function getPrepGuideChecklist(lang = getLanguage()): PrepGuideCheck[] {
   return CHECKLIST_SEEDS.map((c) => ({
     id: c.id,
     category: c.category,
+    kind: c.kind,
     title: isDe ? c.title.de : c.title.en,
     tip: isDe ? c.tip.de : c.tip.en,
   }));

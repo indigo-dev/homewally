@@ -1,10 +1,7 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { BarcodeScanModal } from '../components/BarcodeScanModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModuleHeader } from '../components/Header';
-import { PersonPicker } from '../components/PersonPicker';
-import { pendingPrepTarget, onPrepRequest } from '../lib/prepNav';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Avatar } from '../components/Avatar';
-import { BarcodeScanModal } from '../components/BarcodeScanModal';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
 import { ViewTabs, WappToolbar } from '../components/ViewTabs';
@@ -12,86 +9,74 @@ import { locale, t, useLanguage } from '../i18n';
 import { useToday } from '../lib/clock';
 import { fmt } from '../lib/dates';
 import { haptic } from '../lib/haptics';
+import { useIsPhone, useSessionTab } from '../lib/hooks';
 import { useNinaAlerts } from '../lib/nina';
 import { lookupOpenFoodFacts } from '../lib/openFoodFacts';
+import { onPrepRequest, pendingPrepTarget } from '../lib/prepNav';
 import {
   PREP_CATEGORY_COLORS,
+  PREP_GROUP_ICON,
+  PREP_GROUP_IDS,
   PREP_LOCATIONS,
-  PREP_STATUS_BUCKETS,
-  PREP_TYPE_GROUP_ICON,
-  PREP_TYPE_GROUP_IDS,
   addPrepItemToShopping,
-  addStarterSupplyKit,
   applyBoughtRestock,
   computeReadiness,
+  defaultPreppingFeature,
+  defaultSlotIdForCategory,
   dismissBoughtRestock,
+  enabledPreppingFeatures,
+  evaluatePrepSlot,
+  expiringItems,
+  groupOfCategory,
+  groupPrepItemsByLocation,
   isPrepItemOnShoppingList,
   itemsNeedingRestock,
+  newPrepItem,
   removePrepItemFromShopping,
   suggestedRestockQty,
-  waterNeedsReview,
-  daysUntilExpiry,
-  defaultPreppingFeature,
-  enabledPreppingFeatures,
-  expiryStatusOf,
-  groupPrepItemsByLocation,
-  groupPrepItemsByStatus,
-  groupPrepItemsByTypeGroup,
-  newPrepItem,
-  parseYmd,
-  statusBucketOfItem,
-  typeGroupOfCategory,
   usePrepping,
+  waterNeedsReview,
   type PrepCategory,
+  type PrepGroupId,
   type PrepItem,
   type PrepLocation,
-  type PrepStatusBucket,
-  type PrepTypeGroupId,
+  type PrepSlotEvaluation,
+  type PrepSlotKind,
   type PreppingFeatureId,
 } from '../lib/prepping';
-import { BUILTIN_PREP_CHECKLIST_COUNT, getPrepGuideChecklist, getPrepScenarios, type PrepScenarioId } from '../lib/preppingCatalog';
+import { getPrepGuideChecklist, getPrepScenarios, type PrepScenarioId } from '../lib/preppingCatalog';
 import { playSound } from '../lib/sounds';
-import { useIsPhone, useSessionTab } from '../lib/hooks';
 import { useHasShoppingSink, useShoppingSinkVersion } from '../modules/shoppingProviders';
 import { useStore } from '../store';
+import { PrepSlotGrid, PrepSupplyCard, type PrepSlotDescriptor } from './PrepChecklistPanel';
 import { PrepIcon, ScenarioIcon } from './PrepIcon';
-import { PrepItemEditor } from './PrepItemEditor';
-import { HouseLocationsDialog, RestockShoppingModal, ScenarioDialog, expiryText } from './PreppingDialogs';
+import { PrepItemEditor, type PrepSlotOption } from './PrepItemEditor';
+import { HouseLocationsDialog, RestockShoppingModal, ScenarioDialog } from './PreppingDialogs';
 import './prepping.css';
 
-type FilterMode = 'type' | 'location' | 'status';
+type ChecklistViewMode = 'topics' | 'location' | 'attention';
 
-interface SupplySection {
-  key: string;
-  title: string;
-  icon: ReactNode;
-  items: PrepItem[];
-}
-
-const STATUS_ICONS: Record<PrepStatusBucket, string> = {
-  expiring: '⏳',
-  low: '📉',
-  ok: '✓',
-};
-
-const FAMILY_SCOPE = { mode: 'family' } as const;
-const CHECKLIST_CATEGORIES: readonly PrepCategory[] = [
+const CUSTOM_SLOT_CATEGORIES: readonly PrepCategory[] = [
   'water',
   'food',
   'light',
   'radio',
   'power',
+  'cooking',
+  'tools',
   'firstAid',
+  'hygiene',
   'documents',
   'grabBag',
-  'tools',
 ];
+
+const SLOT_KINDS: readonly PrepSlotKind[] = ['supply', 'gear', 'check'];
 
 export function PreppingModule({ onSettings }: { onSettings: () => void }) {
   const lang = useLanguage();
   const phone = useIsPhone();
   const today = useToday();
-  const { members, memberById, selectedIds } = useStore();
+  const { members } = useStore();
   const hasShopping = useHasShoppingSink(false);
   const shoppingVersion = useShoppingSinkVersion();
   const {
@@ -101,7 +86,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     adjustQty,
     removeItem,
     toggleCheck,
-    assignCheck,
+    setSlotNote,
     addCustom,
     toggleCustom,
     removeCustom,
@@ -113,43 +98,60 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
   const enabledFeatures = useMemo(() => enabledPreppingFeatures(settings), [settings]);
   const defaultTab = useMemo(() => defaultPreppingFeature(settings), [settings]);
   const [target] = useState(pendingPrepTarget);
-  const filterTarget = target === 'low' || target === 'expiring' ? target : undefined;
-  const [tab, setSelectedTab] = useSessionTab<PreppingFeatureId>(
-    'prepping',
-    defaultTab,
-    enabledFeatures,
-    target ? (filterTarget || target === 'inventory' ? 'inventory' : 'dashboard') : undefined,
-  );
-  const [assigning, setAssigning] = useState<string>();
+  const isAttentionTarget = target === 'low' || target === 'expiring';
+  const initialTab: PreppingFeatureId | undefined = target
+    ? isAttentionTarget || target === 'inventory' || target === 'checklist' || target === 'water'
+      ? 'checklist'
+      : 'dashboard'
+    : undefined;
+
+  const [tab, setSelectedTab] = useSessionTab<PreppingFeatureId>('prepping', defaultTab, enabledFeatures, initialTab);
+  const [viewMode, setViewMode] = useState<ChecklistViewMode>(isAttentionTarget ? 'attention' : 'topics');
+  const [groupFilter, setGroupFilter] = useState<'all' | PrepGroupId>('all');
+  const [locationFilter, setLocationFilter] = useState<'all' | PrepLocation>('all');
+  const [activeSlotId, setActiveSlotId] = useState<string | null>(target === 'water' ? 'chk-water-store' : null);
+
   const [resetting, setResetting] = useState(false);
   const [openScenarioId, setOpenScenarioId] = useState<PrepScenarioId | null>(target === 'blackout' ? 'blackout' : null);
+
   useEffect(
     () =>
       onPrepRequest((next) => {
         if (next === 'blackout') {
           setSelectedTab('dashboard');
           setOpenScenarioId('blackout');
-        } else if (next === 'dashboard') setSelectedTab('dashboard');
-        else if (settings.features.inventory) setSelectedTab('inventory');
+        } else if (next === 'dashboard') {
+          setSelectedTab('dashboard');
+        } else if (settings.features.checklist) {
+          setSelectedTab('checklist');
+          if (next === 'expiring' || next === 'low') {
+            setViewMode('attention');
+          } else if (next === 'water') {
+            setViewMode('topics');
+            setGroupFilter('all');
+            setActiveSlotId('chk-water-store');
+          } else {
+            setViewMode('topics');
+          }
+        }
       }),
-    [setSelectedTab, settings.features.inventory],
+    [setSelectedTab, settings.features.checklist],
   );
-
-  const [filterMode, setFilterMode] = useState<FilterMode>(filterTarget ? 'status' : 'type');
-  const [typeFilter, setTypeFilter] = useState<'all' | PrepTypeGroupId>('all');
-  const [locationFilter, setLocationFilter] = useState<'all' | PrepLocation>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | PrepStatusBucket>(filterTarget ?? 'all');
 
   const [editing, setEditing] = useState<{ item: PrepItem; isNew: boolean } | null>(null);
   const [editingHouse, setEditingHouse] = useState(false);
 
-  const [addingCheck, setAddingCheck] = useState(false);
+  const [addingSlot, setAddingSlot] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
   const [customCat, setCustomCat] = useState<PrepCategory>('tools');
-  const [customMemberId, setCustomMemberId] = useState('');
+  const [customKind, setCustomKind] = useState<PrepSlotKind>('supply');
+  const [customTip, setCustomTip] = useState('');
+  const [deletingCustom, setDeletingCustom] = useState<PrepSlotDescriptor | null>(null);
+
   const [toast, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
   const [restockOpen, setRestockOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [scanSlotId, setScanSlotId] = useState<string | null>(null);
   const [scanBusy, setScanBusy] = useState(false);
   const [scanErr, setScanErr] = useState<string | null>(null);
   const {
@@ -158,6 +160,93 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     failed: ninaFailed,
     at: ninaAt,
   } = useNinaAlerts(Boolean(settings.ninaEnabled), settings.ninaArs, lang);
+
+  const scenarios = useMemo(() => getPrepScenarios(lang), [lang]);
+  const guideChecks = useMemo(() => getPrepGuideChecklist(lang), [lang]);
+  const effectivePersons = settings.householdOverride > 0 ? settings.householdOverride : Math.max(1, members.length);
+
+  const readiness = useMemo(() => computeReadiness(state, settings, members.length, today), [state, settings, members.length, today]);
+
+  const allSlots = useMemo<PrepSlotDescriptor[]>(() => {
+    const builtins: PrepSlotDescriptor[] = guideChecks.map((g) => ({
+      id: g.id,
+      title: g.title,
+      tip: g.tip,
+      category: g.category,
+      kind: g.kind,
+      isCustom: false,
+    }));
+    const customs: PrepSlotDescriptor[] = state.customChecklist.map((c) => ({
+      id: c.id,
+      title: c.title,
+      tip: c.tip,
+      category: c.category,
+      kind: c.kind,
+      isCustom: true,
+    }));
+    return [...builtins, ...customs];
+  }, [guideChecks, state.customChecklist]);
+
+  const slotById = useMemo(() => new Map(allSlots.map((s) => [s.id, s])), [allSlots]);
+
+  const slotOptions = useMemo<PrepSlotOption[]>(
+    () => allSlots.map((s) => ({ id: s.id, title: s.title, category: s.category })),
+    [allSlots],
+  );
+
+  const itemsBySlot = useMemo(() => {
+    const map = new Map<string, PrepItem[]>();
+    const loc = locale();
+    for (const item of state.items) {
+      const targetSlotId = slotById.has(item.slotId) ? item.slotId : defaultSlotIdForCategory(item.category);
+      const list = map.get(targetSlotId);
+      if (list) list.push(item);
+      else map.set(targetSlotId, [item]);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.name.localeCompare(b.name, loc, { sensitivity: 'base' }) || a.id.localeCompare(b.id));
+    }
+    return map;
+  }, [state.items, slotById]);
+
+  const checkedSet = useMemo(() => new Set(state.checkedIds), [state.checkedIds]);
+  const customDoneSet = useMemo(() => new Set(state.customChecklist.filter((c) => c.done).map((c) => c.id)), [state.customChecklist]);
+
+  const evalBySlot = useMemo(() => {
+    const map = new Map<string, PrepSlotEvaluation>();
+    for (const slot of allSlots) {
+      const items = itemsBySlot.get(slot.id) ?? [];
+      const manual = slot.isCustom ? customDoneSet.has(slot.id) : checkedSet.has(slot.id);
+      map.set(slot.id, evaluatePrepSlot(slot, items, manual, readiness.waterTargetLitres, today, settings.expiryWarnDays));
+    }
+    return map;
+  }, [allSlots, itemsBySlot, customDoneSet, checkedSet, readiness.waterTargetLitres, today, settings.expiryWarnDays]);
+
+  const slotsByGroup = useMemo(() => {
+    const map = new Map<PrepGroupId, PrepSlotDescriptor[]>();
+    for (const gid of PREP_GROUP_IDS) map.set(gid, []);
+    for (const slot of allSlots) {
+      const gid = groupOfCategory(slot.category);
+      map.get(gid)?.push(slot);
+    }
+    return map;
+  }, [allSlots]);
+
+  const locationGroups = useMemo(() => {
+    const filtered = locationFilter === 'all' ? state.items : state.items.filter((i) => i.location === locationFilter);
+    return groupPrepItemsByLocation(filtered, locale());
+  }, [state.items, locationFilter]);
+
+  const attentionItems = useMemo(() => {
+    const exp = expiringItems(state.items, today, settings.expiryWarnDays);
+    const expIds = new Set(exp.map((i) => i.id));
+    const lowOnly = state.items
+      .filter((i) => i.quantity < i.target && !expIds.has(i.id))
+      .sort((a, b) => a.name.localeCompare(b.name, locale(), { sensitivity: 'base' }));
+    return [...exp, ...lowOnly];
+  }, [state.items, today, settings.expiryWarnDays]);
+
+  const openSlots = useMemo(() => allSlots.filter((s) => !evalBySlot.get(s.id)?.ok), [allSlots, evalBySlot]);
 
   const handleBarcode = async (raw: string) => {
     if (scanBusy) return;
@@ -170,7 +259,11 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
         return;
       }
       setScanOpen(false);
-      const draft = newPrepItem(product.prepCategory);
+      const targetSlot = scanSlotId ? slotById.get(scanSlotId) : undefined;
+      const category = targetSlot?.category ?? product.prepCategory;
+      const slotId = targetSlot?.id ?? defaultSlotIdForCategory(product.prepCategory);
+      const draft = newPrepItem(category, slotId);
+      setScanSlotId(null);
       setEditing({
         item: {
           ...draft,
@@ -188,65 +281,10 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     }
   };
 
-  const scenarios = useMemo(() => getPrepScenarios(lang), [lang]);
-  const guideChecks = useMemo(() => getPrepGuideChecklist(lang), [lang]);
-  const effectivePersons = settings.householdOverride > 0 ? settings.householdOverride : Math.max(1, members.length);
-
-  const readiness = useMemo(
-    () => computeReadiness(state, settings, members.length, BUILTIN_PREP_CHECKLIST_COUNT, today),
-    [state, settings, members.length, today],
-  );
-
   const openScenario = useMemo(
     () => (openScenarioId ? (scenarios.find((s) => s.id === openScenarioId) ?? null) : null),
     [openScenarioId, scenarios],
   );
-
-  const statusCounts = useMemo(() => {
-    const counts: Record<PrepStatusBucket, number> = { expiring: 0, low: 0, ok: 0 };
-    for (const item of state.items) counts[statusBucketOfItem(item, today, settings.expiryWarnDays)]++;
-    counts.low = readiness.lowCount;
-    return counts;
-  }, [state.items, today, settings.expiryWarnDays, readiness.lowCount]);
-
-  const supplySections = useMemo<SupplySection[]>(() => {
-    const loc = locale();
-    if (filterMode === 'type') {
-      const filtered = typeFilter === 'all' ? state.items : state.items.filter((i) => typeGroupOfCategory(i.category) === typeFilter);
-      return groupPrepItemsByTypeGroup(filtered, loc).map((g) => {
-        const iconCat = PREP_TYPE_GROUP_ICON[g.group];
-        return {
-          key: `type:${g.group}`,
-          title: t(`prepping.typeGroups.${g.group}`),
-          icon: <PrepIcon category={iconCat} color={PREP_CATEGORY_COLORS[iconCat]} size={20} />,
-          items: g.items,
-        };
-      });
-    }
-    if (filterMode === 'location') {
-      const filtered = locationFilter === 'all' ? state.items : state.items.filter((i) => i.location === locationFilter);
-      return groupPrepItemsByLocation(filtered, loc).map((g) => ({
-        key: `loc:${g.location}`,
-        title: t(`prepping.locations.${g.location}`),
-        icon: <span aria-hidden>📍</span>,
-        items: g.items,
-      }));
-    }
-    if (statusFilter === 'low') {
-      const items = state.items.filter((i) => i.quantity < i.target);
-      return items.length ? [{ key: 'st:low', title: t('prepping.statusBuckets.low'), icon: STATUS_ICONS.low, items }] : [];
-    }
-    const filtered =
-      statusFilter === 'all'
-        ? state.items
-        : state.items.filter((i) => statusBucketOfItem(i, today, settings.expiryWarnDays) === statusFilter);
-    return groupPrepItemsByStatus(filtered, today, settings.expiryWarnDays, loc).map((g) => ({
-      key: `st:${g.status}`,
-      title: t(`prepping.statusBuckets.${g.status}`),
-      icon: <span aria-hidden>{STATUS_ICONS[g.status]}</span>,
-      items: g.items,
-    }));
-  }, [state.items, filterMode, typeFilter, locationFilter, statusFilter, today, settings.expiryWarnDays]);
 
   const toastTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
@@ -367,45 +405,49 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
       </section>
     ) : null;
 
-  const jumpToInventoryStatus = (status: 'all' | PrepStatusBucket) => {
-    if (!enabledFeatures.includes('inventory')) return;
+  const jumpToChecklist = (mode: ChecklistViewMode, slotId: string | null = null) => {
+    if (!enabledFeatures.includes('checklist')) return;
     haptic('tap');
-    setSelectedTab('inventory');
-    if (status === 'all') {
-      setFilterMode('type');
-      setTypeFilter('all');
-    } else {
-      setFilterMode('status');
-      setStatusFilter(status);
+    setSelectedTab('checklist');
+    setViewMode(mode);
+    if (mode === 'topics') setGroupFilter('all');
+    if (slotId !== null) setActiveSlotId(slotId);
+  };
+
+  const handleToggleSlot = (id: string) => {
+    setActiveSlotId((cur) => (cur === id ? null : id));
+  };
+
+  const handleToggleManual = (slot: PrepSlotDescriptor) => {
+    const nextDone = slot.isCustom ? toggleCustom(slot.id) : toggleCheck(slot.id);
+    playSound(nextDone ? 'todoDone' : 'shopPop');
+    haptic(nextDone ? 'match' : 'tap');
+  };
+
+  const handleAddItemForSlot = (slot: PrepSlotDescriptor) => {
+    haptic('tap');
+    const draft = newPrepItem(slot.category, slot.id);
+    if (slot.id === 'chk-water-store') {
+      draft.target = Math.max(12, readiness.waterTargetLitres);
+      draft.unit = 'L';
     }
+    setEditing({ item: draft, isNew: true });
+  };
+
+  const handleScanForSlot = (slot: PrepSlotDescriptor) => {
+    haptic('tap');
+    setScanSlotId(slot.id);
+    setScanErr(null);
+    setScanOpen(true);
   };
 
   const needsReview = state.items.some((i) => waterNeedsReview(i, today));
-  const otherSupplies = useMemo(() => {
-    const items = state.items.filter((i) => i.category !== 'water');
-    const full = items.filter((i) => i.quantity >= i.target).length;
-    return { total: items.length, full };
-  }, [state.items]);
   const waterRatio = Math.min(1, readiness.waterLitres / Math.max(1, readiness.waterTargetLitres));
-  const otherRatio = otherSupplies.total > 0 ? Math.min(1, otherSupplies.full / otherSupplies.total) : 0;
   const checklistRatio = readiness.checklistTotal > 0 ? Math.min(1, readiness.checklistDone / readiness.checklistTotal) : 0;
-
-  const visibleCustomChecks = useMemo(
-    () => state.customChecklist.filter((c) => !selectedIds.size || !c.memberId || selectedIds.has(c.memberId)),
-    [state.customChecklist, selectedIds],
-  );
-  const visibleGuideChecks = useMemo(
-    () =>
-      guideChecks.filter((item) => {
-        const assignedId = state.checklistAssignees[item.id];
-        return !selectedIds.size || !assignedId || selectedIds.has(assignedId);
-      }),
-    [guideChecks, state.checklistAssignees, selectedIds],
-  );
-  const visibleGuideDone = useMemo(
-    () => visibleGuideChecks.filter((item) => state.checkedIds.includes(item.id)).length,
-    [visibleGuideChecks, state.checkedIds],
-  );
+  const expiringCount = readiness.expiredCount + readiness.soonCount;
+  const attentionItemCount = attentionItems.length;
+  const attentionRatio =
+    state.items.length > 0 ? Math.min(1, (state.items.length - attentionItemCount) / state.items.length) : checklistRatio;
 
   const houseItems = [
     { icon: '💧', label: t('prepping.waterShutoffLabel'), value: state.plan.waterShutoff },
@@ -422,13 +464,36 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
     { icon: '📻', label: t('prepping.radioStationLabel'), value: state.plan.radioStation },
   ];
 
+  const visibleGroups = groupFilter === 'all' ? PREP_GROUP_IDS : [groupFilter];
+
+  const slotGridProps = {
+    activeSlotId,
+    itemsBySlot,
+    evalBySlot,
+    checkedSet,
+    customDoneSet,
+    slotNotes: state.slotNotes ?? {},
+    effectivePersons,
+    targetDays: settings.targetDays,
+    waterTargetLitres: readiness.waterTargetLitres,
+    today,
+    warnDays: settings.expiryWarnDays,
+    hasShopping,
+    onListIds,
+    onToggleSlot: handleToggleSlot,
+    onToggleManual: handleToggleManual,
+    onSetSlotNote: setSlotNote,
+    onAddItem: handleAddItemForSlot,
+    onScanForSlot: handleScanForSlot,
+    onEditItem: (item: PrepItem) => setEditing({ item, isNew: false }),
+    onAdjustQty: adjustQty,
+    onToggleShopping: toggleItemShopping,
+    onDeleteCustom: (slot: PrepSlotDescriptor) => setDeletingCustom(slot),
+  };
+
   return (
     <>
-      <ModuleHeader
-        title={phone ? t('nav.prepping') : t('titles.prepping')}
-        onSettings={onSettings}
-        memberScope={tab === 'checklist' ? FAMILY_SCOPE : undefined}
-      />
+      <ModuleHeader title={phone ? t('nav.prepping') : t('titles.prepping')} onSettings={onSettings} />
       <div className="prep-mod">
         <WappToolbar
           tabs={enabledFeatures.map((id) => ({ id, label: t(`prepping.tabs.${id}`) }))}
@@ -436,7 +501,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           ariaLabel={t('titles.prepping')}
           onChange={setSelectedTab}
           secondary={
-            tab === 'inventory' ? (
+            tab === 'checklist' ? (
               <>
                 {hasShopping && restockCandidates.length > 0 && (
                   <button
@@ -455,6 +520,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                   className="btn"
                   onClick={() => {
                     haptic('tap');
+                    setScanSlotId(null);
                     setScanErr(null);
                     setScanOpen(true);
                   }}
@@ -465,28 +531,20 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
             ) : undefined
           }
           primary={
-            tab === 'inventory'
+            tab === 'checklist'
               ? {
-                  label: t('prepping.addItemBtn'),
+                  label: t('prepping.addCustomSlotBtn'),
                   icon: 'wappPlus',
                   onClick: () => {
                     haptic('tap');
-                    setEditing({ item: newPrepItem(), isNew: true });
+                    setCustomTitle('');
+                    setCustomCat('tools');
+                    setCustomKind('supply');
+                    setCustomTip('');
+                    setAddingSlot(true);
                   },
                 }
-              : tab === 'checklist'
-                ? {
-                    label: t('prepping.addCheckBtn'),
-                    icon: 'wappPlus',
-                    onClick: () => {
-                      haptic('tap');
-                      setCustomTitle('');
-                      setCustomCat('tools');
-                      setCustomMemberId(selectedIds.size === 1 ? [...selectedIds][0] : '');
-                      setAddingCheck(true);
-                    },
-                  }
-                : null
+              : null
           }
         />
 
@@ -548,8 +606,8 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                 <button
                   type="button"
                   className="prep-band prep-kpi-card"
-                  disabled={!enabledFeatures.includes('inventory')}
-                  onClick={() => jumpToInventoryStatus('all')}
+                  disabled={!enabledFeatures.includes('checklist')}
+                  onClick={() => jumpToChecklist('topics', 'chk-water-store')}
                 >
                   <div className="prep-kpi-main">
                     <span className="prep-kpi-orb" aria-hidden>
@@ -558,7 +616,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                     <div className="prep-kpi-body">
                       <div className="prep-kpi-head">
                         <span className="prep-kpi-title">{t('prepping.waterReserve')}</span>
-                        {enabledFeatures.includes('inventory') && (
+                        {enabledFeatures.includes('checklist') && (
                           <span className="prep-kpi-chev" aria-hidden>
                             ›
                           </span>
@@ -581,46 +639,8 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                 <button
                   type="button"
                   className="prep-band prep-kpi-card"
-                  disabled={!enabledFeatures.includes('inventory')}
-                  onClick={() => jumpToInventoryStatus('all')}
-                >
-                  <div className="prep-kpi-main">
-                    <span className="prep-kpi-orb" aria-hidden>
-                      <PrepIcon category="food" size={30} />
-                    </span>
-                    <div className="prep-kpi-body">
-                      <div className="prep-kpi-head">
-                        <span className="prep-kpi-title">{t('prepping.otherSuppliesKpi')}</span>
-                        {enabledFeatures.includes('inventory') && (
-                          <span className="prep-kpi-chev" aria-hidden>
-                            ›
-                          </span>
-                        )}
-                      </div>
-                      <strong className="prep-kpi-val">
-                        {otherSupplies.full} / {otherSupplies.total}
-                      </strong>
-                      <span className="prep-kpi-sub">
-                        {otherSupplies.total > 0
-                          ? t('prepping.otherSuppliesTargetHint', { full: otherSupplies.full, total: otherSupplies.total })
-                          : t('prepping.otherSuppliesEmpty')}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="prep-meter thin" aria-hidden>
-                    <i style={{ width: `${Math.round(otherRatio * 100)}%`, background: 'var(--accent)' }} />
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  className="prep-band prep-kpi-card"
                   disabled={!enabledFeatures.includes('checklist')}
-                  onClick={() => {
-                    if (!enabledFeatures.includes('checklist')) return;
-                    haptic('tap');
-                    setSelectedTab('checklist');
-                  }}
+                  onClick={() => jumpToChecklist('topics')}
                 >
                   <div className="prep-kpi-main">
                     <span className="prep-kpi-orb" aria-hidden>
@@ -645,6 +665,40 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                   </div>
                   <div className="prep-meter thin" aria-hidden>
                     <i style={{ width: `${Math.round(checklistRatio * 100)}%`, background: 'var(--accent)' }} />
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="prep-band prep-kpi-card"
+                  disabled={!enabledFeatures.includes('checklist')}
+                  onClick={() => jumpToChecklist('attention')}
+                >
+                  <div className="prep-kpi-main">
+                    <span className="prep-kpi-orb" aria-hidden>
+                      <PrepIcon category="food" size={30} />
+                    </span>
+                    <div className="prep-kpi-body">
+                      <div className="prep-kpi-head">
+                        <span className="prep-kpi-title">{t('prepping.attentionKpi')}</span>
+                        {enabledFeatures.includes('checklist') && (
+                          <span className="prep-kpi-chev" aria-hidden>
+                            ›
+                          </span>
+                        )}
+                      </div>
+                      <strong className="prep-kpi-val">{attentionItemCount}</strong>
+                      <span className="prep-kpi-sub">
+                        {attentionItemCount > 0
+                          ? t('prepping.attentionKpiDetail', { expiring: expiringCount, low: readiness.lowCount })
+                          : state.items.length > 0
+                            ? t('prepping.attentionKpiTracked', { n: state.items.length })
+                            : t('prepping.attentionKpiAllGood')}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="prep-meter thin" aria-hidden>
+                    <i style={{ width: `${Math.round(attentionRatio * 100)}%`, background: 'var(--accent)' }} />
                   </div>
                 </button>
               </section>
@@ -765,349 +819,253 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
               </div>
             </>
           )}
-          {/* ===================== TAB 2: SUPPLIES INVENTORY ===================== */}
-          {tab === 'inventory' &&
-            (state.items.length === 0 ? (
-              <div className="prep-empty">
-                <div className="prep-empty-icons" aria-hidden>
-                  <PrepIcon category="water" size={50} />
-                  <PrepIcon category="radio" size={50} />
-                  <PrepIcon category="firstAid" size={50} />
-                </div>
-                <h3>{t('prepping.emptyTitle')}</h3>
-                <p className="muted">{t('prepping.emptyHint')}</p>
-                <div className="prep-empty-actions">
-                  <button
-                    type="button"
-                    className="btn primary"
-                    onClick={() => {
-                      addStarterSupplyKit(effectivePersons, settings.targetDays, lang);
-                      playSound('eventSaved');
-                      haptic('tap');
-                    }}
-                  >
-                    ✨ {t('prepping.seedStarterBtn')}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                {boughtBanner}
-                <div className="prep-filter-bar">
-                  <ViewTabs<'type' | 'location' | 'status'>
-                    ariaLabel={t('prepping.filterLabel')}
-                    value={filterMode}
-                    onChange={(mode) => {
-                      haptic('tap');
-                      setFilterMode(mode);
-                    }}
-                    options={(['type', 'location', 'status'] as const).map((mode) => ({
-                      id: mode,
-                      label: t(`prepping.filterModes.${mode}`),
-                    }))}
-                  />
 
-                  {filterMode === 'type' && (
-                    <div className="chip-row" role="group" aria-label={t('prepping.filterModes.type')}>
-                      <button
-                        type="button"
-                        className={`chip small ${typeFilter === 'all' ? 'on' : ''}`}
-                        onClick={() => setTypeFilter('all')}
-                      >
-                        {t('common.all')} ({state.items.length})
-                      </button>
-                      {PREP_TYPE_GROUP_IDS.map((grp) => (
-                        <button
-                          key={grp}
-                          type="button"
-                          className={`chip small ${typeFilter === grp ? 'on' : ''}`}
-                          onClick={() => setTypeFilter(grp)}
-                        >
-                          {t(`prepping.typeGroupChips.${grp}`)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {filterMode === 'location' && (
-                    <div className="chip-row" role="group" aria-label={t('prepping.filterModes.location')}>
-                      <button
-                        type="button"
-                        className={`chip small ${locationFilter === 'all' ? 'on' : ''}`}
-                        onClick={() => setLocationFilter('all')}
-                      >
-                        {t('common.all')} ({state.items.length})
-                      </button>
-                      {PREP_LOCATIONS.map((loc) => (
-                        <button
-                          key={loc}
-                          type="button"
-                          className={`chip small ${locationFilter === loc ? 'on' : ''}`}
-                          onClick={() => setLocationFilter(loc)}
-                        >
-                          {t(`prepping.locations.${loc}`)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {filterMode === 'status' && (
-                    <div className="chip-row" role="group" aria-label={t('prepping.filterModes.status')}>
-                      <button
-                        type="button"
-                        className={`chip small ${statusFilter === 'all' ? 'on' : ''}`}
-                        onClick={() => setStatusFilter('all')}
-                      >
-                        {t('common.all')} ({state.items.length})
-                      </button>
-                      {PREP_STATUS_BUCKETS.map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          className={`chip small ${statusFilter === st ? 'on' : ''}`}
-                          onClick={() => setStatusFilter(st)}
-                        >
-                          {STATUS_ICONS[st]} {t(`prepping.statusBuckets.${st}`)} ({statusCounts[st]})
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {supplySections.length === 0 ? (
-                  <p className="muted prep-none">{t('prepping.noMatchingItems')}</p>
-                ) : (
-                  <div className="prep-inv-sections">
-                    {supplySections.map((section) => (
-                      <section key={section.key} className="prep-cat-sec">
-                        <h3 className="prep-cat-head">
-                          {section.icon}
-                          <span>{section.title}</span>
-                          <span className="prep-cat-count">{section.items.length}</span>
-                        </h3>
-                        <div className="prep-inv-grid">
-                          {section.items.map((item) => {
-                            const ratio = Math.min(1, item.quantity / Math.max(0.1, item.target));
-                            const expStatus = expiryStatusOf(item, today, settings.expiryWarnDays);
-                            const expDays = item.expiresAt ? daysUntilExpiry(item.expiresAt, today) : null;
-                            const step = item.unit === 'L' && item.target >= 20 ? 6 : 1;
-                            return (
-                              <article key={item.id} className={`prep-item-card exp-${expStatus}`}>
-                                <div
-                                  className="prep-item-main"
-                                  role="button"
-                                  tabIndex={0}
-                                  onClick={() => setEditing({ item, isNew: false })}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault();
-                                      setEditing({ item, isNew: false });
-                                    }
-                                  }}
-                                >
-                                  <span className="prep-item-orb" aria-hidden>
-                                    <PrepIcon category={item.category} size={30} />
-                                  </span>
-                                  <div className="prep-item-info">
-                                    <strong>{item.name}</strong>
-                                    <div className="prep-item-tags">
-                                      <span className="prep-loc-tag">{t(`prepping.locations.${item.location}`)}</span>
-                                      {item.expiresAt && expDays !== null && (
-                                        <span className={`prep-exp-tag ${expStatus}`}>
-                                          {expStatus === 'expired' || expStatus === 'soon'
-                                            ? expiryText(expDays)
-                                            : fmt(parseYmd(item.expiresAt), { month: 'short', year: 'numeric' })}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="prep-qty-row">
-                                  <div className="prep-qty-bar-wrap">
-                                    <span className="prep-qty-num">
-                                      <strong>{item.quantity}</strong> / {item.target} {item.unit}
-                                    </span>
-                                    <div className="prep-meter thin" aria-hidden>
-                                      <i style={{ width: `${Math.round(ratio * 100)}%`, background: 'var(--accent)' }} />
-                                    </div>
-                                  </div>
-                                  <div className="prep-stepper">
-                                    <button
-                                      type="button"
-                                      className="icon-btn small"
-                                      aria-label={t('prepping.decrease')}
-                                      onClick={() => {
-                                        adjustQty(item.id, -step);
-                                        playSound('shopPop');
-                                        haptic('tap');
-                                      }}
-                                    >
-                                      −
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="icon-btn small"
-                                      aria-label={t('prepping.increase')}
-                                      onClick={() => {
-                                        adjustQty(item.id, step);
-                                        playSound('todoDone');
-                                        haptic('tap');
-                                      }}
-                                    >
-                                      +
-                                    </button>
-                                  </div>
-                                </div>
-
-                                {item.notes && <p className="prep-item-note muted small">{item.notes}</p>}
-
-                                <div className="prep-item-foot">
-                                  {hasShopping &&
-                                    (onListIds.has(item.id) ||
-                                      item.quantity < item.target ||
-                                      expStatus === 'expired' ||
-                                      expStatus === 'soon') && (
-                                      <button
-                                        type="button"
-                                        className={`btn small prep-shop-btn ${onListIds.has(item.id) ? 'on' : ''}`}
-                                        aria-pressed={onListIds.has(item.id)}
-                                        onClick={() => toggleItemShopping(item)}
-                                      >
-                                        {onListIds.has(item.id)
-                                          ? `✓ ${t('prepping.onShoppingList')}`
-                                          : `🛒 ${t('prepping.shopBtnQty', { n: suggestedRestockQty(item) })}`}
-                                      </button>
-                                    )}
-                                  <button type="button" className="btn small" onClick={() => setEditing({ item, isNew: false })}>
-                                    {expStatus === 'expired' || expStatus === 'soon' ? t('prepping.rotateBtn') : t('common.edit')}
-                                  </button>
-                                </div>
-                              </article>
-                            );
-                          })}
-                        </div>
-                      </section>
-                    ))}
-                  </div>
-                )}
-              </>
-            ))}
-
-          {/* ===================== TAB 3: CHECKLIST ===================== */}
+          {/* ===================== TAB 2: UNIFIED CHECKLIST ===================== */}
           {tab === 'checklist' && (
             <div className="prep-check-wrap">
-              {visibleCustomChecks.length > 0 && (
-                <section className="prep-check-sec">
-                  <h3>✨ {t('prepping.customChecklistTitle')}</h3>
-                  <div className="prep-check-list">
-                    {visibleCustomChecks.map((c) => {
-                      const member = c.memberId ? memberById.get(c.memberId) : undefined;
+              {boughtBanner}
+
+              <div className="prep-check-topbar">
+                <div className="prep-check-summary">
+                  <div className="prep-check-summary-head">
+                    <strong>
+                      {t('prepping.checklistProgress', {
+                        done: readiness.checklistDone,
+                        total: readiness.checklistTotal,
+                      })}
+                    </strong>
+                    <span className="muted small">{Math.round(checklistRatio * 100)}%</span>
+                  </div>
+                  <div className="prep-meter thin" aria-hidden>
+                    <i style={{ width: `${Math.round(checklistRatio * 100)}%`, background: 'var(--accent)' }} />
+                  </div>
+                </div>
+
+                <ViewTabs<ChecklistViewMode>
+                  ariaLabel={t('prepping.tabs.checklist')}
+                  value={viewMode}
+                  onChange={(mode) => {
+                    haptic('tap');
+                    setViewMode(mode);
+                  }}
+                  options={[
+                    { id: 'topics', label: t('prepping.checklistViews.topics') },
+                    { id: 'location', label: t('prepping.checklistViews.location') },
+                    {
+                      id: 'attention',
+                      label:
+                        attentionItemCount > 0
+                          ? `${t('prepping.checklistViews.attention')} (${attentionItemCount})`
+                          : t('prepping.checklistViews.attention'),
+                    },
+                  ]}
+                />
+              </div>
+
+              {/* --- Mode 1: BBK Topics (G5) --- */}
+              {viewMode === 'topics' && (
+                <>
+                  <div className="chip-row" role="group" aria-label={t('prepping.checklistViews.topics')}>
+                    <button
+                      type="button"
+                      className={`chip small ${groupFilter === 'all' ? 'on' : ''}`}
+                      onClick={() => setGroupFilter('all')}
+                    >
+                      {t('common.all')} ({allSlots.length})
+                    </button>
+                    {PREP_GROUP_IDS.map((gid) => {
+                      const list = slotsByGroup.get(gid) ?? [];
+                      const done = list.filter((s) => evalBySlot.get(s.id)?.ok).length;
                       return (
-                        <div key={c.id} className={`prep-check-card ${c.done ? 'done' : ''}`}>
-                          <button
-                            type="button"
-                            className="prep-check-toggle"
-                            aria-pressed={c.done}
-                            onClick={() => {
-                              const done = toggleCustom(c.id);
-                              playSound(done ? 'todoDone' : 'shopPop');
-                              haptic('tap');
-                            }}
-                          >
-                            <span className={`prep-check-box ${c.done ? 'on' : ''}`}>{c.done ? '✓' : ''}</span>
-                            <PrepIcon category={c.category} size={24} />
-                            <span className="prep-check-copy">
-                              <strong>{c.title}</strong>
-                            </span>
-                          </button>
-                          {member && <Avatar member={member} size={24} ring={false} />}
-                          <button
-                            type="button"
-                            className="icon-btn small"
-                            aria-label={t('common.delete')}
-                            onClick={() => removeCustom(c.id)}
-                          >
-                            ✕
-                          </button>
-                        </div>
+                        <button
+                          key={gid}
+                          type="button"
+                          className={`chip small ${groupFilter === gid ? 'on' : ''}`}
+                          onClick={() => setGroupFilter(gid)}
+                        >
+                          {t(`prepping.groups.${gid}`)} ({done}/{list.length})
+                        </button>
                       );
                     })}
                   </div>
-                </section>
+
+                  <div className="prep-inv-sections">
+                    {visibleGroups.map((gid) => {
+                      const groupSlots = slotsByGroup.get(gid) ?? [];
+                      if (groupSlots.length === 0) return null;
+                      const doneCount = groupSlots.filter((s) => evalBySlot.get(s.id)?.ok).length;
+                      const iconCat = PREP_GROUP_ICON[gid];
+                      return (
+                        <section key={gid} className="prep-cat-sec">
+                          <h3 className="prep-cat-head">
+                            <PrepIcon category={iconCat} color={PREP_CATEGORY_COLORS[iconCat]} size={20} />
+                            <span>{t(`prepping.groups.${gid}`)}</span>
+                            <span className={`prep-cat-count ${doneCount === groupSlots.length ? 'ok' : ''}`}>
+                              {doneCount}/{groupSlots.length}
+                            </span>
+                          </h3>
+                          <PrepSlotGrid slots={groupSlots} {...slotGridProps} />
+                        </section>
+                      );
+                    })}
+                  </div>
+                </>
               )}
 
-              <section className="prep-check-sec">
-                <div className="prep-check-sec-head">
-                  <h3>📋 {t('prepping.bbkChecklistTitle')}</h3>
-                  <span className="muted small">
-                    {visibleGuideDone}/{visibleGuideChecks.length}
-                  </span>
-                </div>
-                <div className="prep-check-list">
-                  {visibleGuideChecks.map((item) => {
-                    const done = state.checkedIds.includes(item.id);
-                    const assignedId = state.checklistAssignees[item.id];
-                    const assignee = assignedId ? memberById.get(assignedId) : undefined;
-                    return (
-                      <div key={item.id} className={`prep-check-card ${done ? 'done' : ''}`}>
-                        <button
-                          type="button"
-                          className="prep-check-toggle"
-                          aria-pressed={done}
-                          onClick={() => {
-                            const next = toggleCheck(item.id);
-                            playSound(next ? 'todoDone' : 'shopPop');
-                            haptic('tap');
-                          }}
-                        >
-                          <span className={`prep-check-box ${done ? 'on' : ''}`}>{done ? '✓' : ''}</span>
-                          <PrepIcon category={item.category} size={26} />
-                          <span className="prep-check-copy">
-                            <strong>{item.title}</strong>
-                            <small className="muted">{item.tip}</small>
-                          </span>
-                        </button>
-                        {members.length > 0 && (
-                          <button
-                            type="button"
-                            className="prep-assign-btn"
-                            title={t('prepping.cycleAssigneeHint')}
-                            onClick={() => {
-                              setAssigning(item.id);
-                              haptic('tap');
-                            }}
-                          >
-                            {assignee ? <Avatar member={assignee} size={26} ring={false} /> : <span className="muted small">+👤</span>}
-                          </button>
-                        )}
+              {/* --- Mode 2: By Storage Room --- */}
+              {viewMode === 'location' && (
+                <>
+                  <div className="chip-row" role="group" aria-label={t('prepping.checklistViews.location')}>
+                    <button
+                      type="button"
+                      className={`chip small ${locationFilter === 'all' ? 'on' : ''}`}
+                      onClick={() => setLocationFilter('all')}
+                    >
+                      {t('common.all')} ({state.items.length})
+                    </button>
+                    {PREP_LOCATIONS.map((loc) => (
+                      <button
+                        key={loc}
+                        type="button"
+                        className={`chip small ${locationFilter === loc ? 'on' : ''}`}
+                        onClick={() => setLocationFilter(loc)}
+                      >
+                        {t(`prepping.locations.${loc}`)}
+                      </button>
+                    ))}
+                  </div>
+
+                  {state.items.length === 0 ? (
+                    <div className="prep-empty">
+                      <div className="prep-empty-icons" aria-hidden>
+                        <PrepIcon category="water" size={44} />
+                        <PrepIcon category="food" size={44} />
+                        <PrepIcon category="firstAid" size={44} />
                       </div>
-                    );
-                  })}
-                </div>
-              </section>
+                      <h3>{t('prepping.locationEmptyTitle')}</h3>
+                      <p className="muted">{t('prepping.locationEmptyHint')}</p>
+                      <div className="prep-empty-actions">
+                        <button type="button" className="btn primary" onClick={() => setViewMode('topics')}>
+                          {t('prepping.openChecklistBtn')}
+                        </button>
+                      </div>
+                    </div>
+                  ) : locationGroups.length === 0 ? (
+                    <p className="muted prep-none">{t('prepping.noMatchingItems')}</p>
+                  ) : (
+                    <div className="prep-inv-sections">
+                      {locationGroups.map((group) => (
+                        <section key={group.location} className="prep-cat-sec">
+                          <h3 className="prep-cat-head">
+                            <span aria-hidden>📍</span>
+                            <span>{t(`prepping.locations.${group.location}`)}</span>
+                            <span className="prep-cat-count">{group.items.length}</span>
+                          </h3>
+                          <div className="prep-inv-grid">
+                            {group.items.map((item) => (
+                              <PrepSupplyCard
+                                key={item.id}
+                                item={item}
+                                today={today}
+                                warnDays={settings.expiryWarnDays}
+                                hasShopping={hasShopping}
+                                onList={onListIds.has(item.id)}
+                                slotLabel={slotById.get(item.slotId)?.title}
+                                hideLocation
+                                onAdjustQty={adjustQty}
+                                onToggleShopping={toggleItemShopping}
+                                onEdit={(it) => setEditing({ item: it, isNew: false })}
+                              />
+                            ))}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* --- Mode 3: Needs Attention --- */}
+              {viewMode === 'attention' && (
+                <>
+                  {attentionItems.length === 0 && openSlots.length === 0 ? (
+                    <div className="prep-empty">
+                      <span className="prep-allgood-badge" aria-hidden>
+                        ✓
+                      </span>
+                      <h3>{t('prepping.attentionAllGoodTitle')}</h3>
+                      <p className="muted">{t('prepping.attentionAllGoodHint')}</p>
+                    </div>
+                  ) : (
+                    <div className="prep-inv-sections">
+                      {attentionItems.length > 0 && (
+                        <section className="prep-cat-sec">
+                          <h3 className="prep-cat-head">
+                            <span aria-hidden>⏳</span>
+                            <span>{t('prepping.attentionItemsTitle')}</span>
+                            <span className="prep-cat-count">{attentionItems.length}</span>
+                          </h3>
+                          <div className="prep-inv-grid">
+                            {attentionItems.map((item) => (
+                              <PrepSupplyCard
+                                key={item.id}
+                                item={item}
+                                today={today}
+                                warnDays={settings.expiryWarnDays}
+                                hasShopping={hasShopping}
+                                onList={onListIds.has(item.id)}
+                                slotLabel={slotById.get(item.slotId)?.title}
+                                onAdjustQty={adjustQty}
+                                onToggleShopping={toggleItemShopping}
+                                onEdit={(it) => setEditing({ item: it, isNew: false })}
+                              />
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {openSlots.length > 0 && (
+                        <section className="prep-cat-sec">
+                          <h3 className="prep-cat-head">
+                            <span aria-hidden>☑️</span>
+                            <span>{t('prepping.attentionSlotsTitle')}</span>
+                            <span className="prep-cat-count">{openSlots.length}</span>
+                          </h3>
+                          <PrepSlotGrid slots={openSlots} {...slotGridProps} />
+                        </section>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
         </div>
 
         {/* ===================== MODALS ===================== */}
-        {addingCheck && (
-          <Modal label={t('prepping.addCheckTitle')} onClose={() => setAddingCheck(false)}>
+        {addingSlot && (
+          <Modal label={t('prepping.addCheckTitle')} onClose={() => setAddingSlot(false)}>
             <form
               className="modal event-editor prep-modal-sheet prep-check-modal"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!customTitle.trim()) return;
-                addCustom(customTitle, customCat, customMemberId || undefined);
+                const createdId = addCustom(customTitle, customCat, customKind, customTip);
                 setCustomTitle('');
-                setAddingCheck(false);
+                setCustomTip('');
+                setAddingSlot(false);
+                if (createdId) {
+                  setViewMode('topics');
+                  setGroupFilter('all');
+                  setActiveSlotId(createdId);
+                }
                 playSound('eventSaved');
                 haptic('tap');
               }}
             >
               <div className="event-editor-head">
                 <h2>{t('prepping.addCheckTitle')}</h2>
-                <button type="button" className="icon-btn" onClick={() => setAddingCheck(false)} aria-label={t('common.close')}>
+                <button type="button" className="icon-btn" onClick={() => setAddingSlot(false)} aria-label={t('common.close')}>
                   ✕
                 </button>
               </div>
@@ -1122,32 +1080,55 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
                     placeholder={t('prepping.addCheckPlaceholder')}
                   />
                 </label>
+
                 <div className="field">
                   <span>{t('prepping.categoryLabel')}</span>
-                  <div className="chip-row">
-                    {CHECKLIST_CATEGORIES.map((c) => (
-                      <button key={c} type="button" className={`chip small ${customCat === c ? 'on' : ''}`} onClick={() => setCustomCat(c)}>
+                  <div className="chip-row" role="radiogroup" aria-label={t('prepping.categoryLabel')}>
+                    {CUSTOM_SLOT_CATEGORIES.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        role="radio"
+                        aria-checked={customCat === c}
+                        className={`chip small ${customCat === c ? 'on' : ''}`}
+                        onClick={() => setCustomCat(c)}
+                      >
                         {t(`prepping.categories.${c}`)}
                       </button>
                     ))}
                   </div>
                 </div>
-                {members.length > 0 && (
-                  <div className="field">
-                    <span>{t('prepping.addCheckAssigneeLabel')}</span>
-                    <PersonPicker
-                      mode="single"
-                      label={t('prepping.addCheckAssigneeLabel')}
-                      members={members}
-                      value={customMemberId || null}
-                      onChange={(id) => setCustomMemberId(id ?? '')}
-                      allOption={{ label: t('common.all') }}
-                    />
+
+                <div className="field">
+                  <span>{t('prepping.addCustomSlotKindLabel')}</span>
+                  <div className="chip-row" role="radiogroup" aria-label={t('prepping.addCustomSlotKindLabel')}>
+                    {SLOT_KINDS.map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        role="radio"
+                        aria-checked={customKind === k}
+                        className={`chip small ${customKind === k ? 'on' : ''}`}
+                        onClick={() => setCustomKind(k)}
+                      >
+                        {t(`prepping.slotKinds.${k}`)}
+                      </button>
+                    ))}
                   </div>
-                )}
+                </div>
+
+                <label className="field">
+                  <span>{t('prepping.addCustomSlotTipLabel')}</span>
+                  <input
+                    type="text"
+                    value={customTip}
+                    onChange={(e) => setCustomTip(e.target.value)}
+                    placeholder={t('prepping.addCustomSlotTipPlaceholder')}
+                  />
+                </label>
               </div>
               <div className="event-editor-foot">
-                <button type="button" className="btn" onClick={() => setAddingCheck(false)}>
+                <button type="button" className="btn" onClick={() => setAddingSlot(false)}>
                   {t('common.cancel')}
                 </button>
                 <button type="submit" className="btn primary" disabled={!customTitle.trim()}>
@@ -1157,27 +1138,32 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
             </form>
           </Modal>
         )}
-        {assigning && (
-          <Modal label={t('prepping.cycleAssigneeHint')} onClose={() => setAssigning(undefined)}>
-            <div className="modal prep-band">
-              <h3>{t('prepping.cycleAssigneeHint')}</h3>
-              <PersonPicker
-                mode="single"
-                label={t('prepping.cycleAssigneeHint')}
-                members={members}
-                value={state.checklistAssignees[assigning] ?? null}
-                allOption={{ label: t('common.all') }}
-                onChange={(id) => {
-                  assignCheck(assigning, id ?? undefined);
-                  setAssigning(undefined);
-                }}
-              />
-              <button type="button" className="btn" onClick={() => setAssigning(undefined)}>
-                {t('common.cancel')}
-              </button>
-            </div>
-          </Modal>
+
+        {deletingCustom && (
+          <ConfirmDialog
+            title={t('prepping.deleteCustomSlotTitle')}
+            confirmLabel={t('common.delete')}
+            onClose={() => setDeletingCustom(null)}
+            onConfirm={() => {
+              const id = deletingCustom.id;
+              removeCustom(id);
+              if (activeSlotId === id) setActiveSlotId(null);
+              setDeletingCustom(null);
+              playSound('shopPop');
+              haptic('tap');
+            }}
+          >
+            <p>
+              {(itemsBySlot.get(deletingCustom.id)?.length ?? 0) > 0
+                ? t('prepping.deleteCustomSlotConfirm', {
+                    title: deletingCustom.title,
+                    n: itemsBySlot.get(deletingCustom.id)?.length ?? 0,
+                  })
+                : t('prepping.deleteCustomSlotConfirmSimple', { title: deletingCustom.title })}
+            </p>
+          </ConfirmDialog>
         )}
+
         {resetting && openScenario && (
           <ConfirmDialog
             title={openScenario.title}
@@ -1191,6 +1177,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
             {t('prepping.resetSteps')}
           </ConfirmDialog>
         )}
+
         {openScenario && !resetting && (
           <ScenarioDialog
             scenario={openScenario}
@@ -1234,6 +1221,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
             onDetected={(code) => void handleBarcode(code)}
             onClose={() => {
               setScanOpen(false);
+              setScanSlotId(null);
               setScanErr(null);
             }}
           />
@@ -1267,6 +1255,7 @@ export function PreppingModule({ onSettings }: { onSettings: () => void }) {
           <PrepItemEditor
             initial={editing.item}
             isNew={editing.isNew}
+            slotOptions={slotOptions}
             onSave={(item) => {
               upsertItem(item);
               playSound('eventSaved');

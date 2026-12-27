@@ -701,7 +701,7 @@ const createPreppingAdapter = () =>
       readIdList(out, state.customChecklist, { prefix: 'check:', tagKey: 'kind', tagValue: 'check' });
       const hasMeta =
         state.checkedIds.length > 0 ||
-        Object.keys(state.checklistAssignees).length > 0 ||
+        Object.keys(state.slotNotes ?? {}).length > 0 ||
         state.scenarioChecked.length > 0 ||
         state.plan.contacts.length > 0 ||
         Object.entries(state.plan).some(([k, v]) => k !== 'contacts' && typeof v === 'string' && v.trim() !== '');
@@ -709,7 +709,7 @@ const createPreppingAdapter = () =>
         out['state:meta'] = toRecord({
           kind: 'meta',
           checkedIds: state.checkedIds,
-          checklistAssignees: state.checklistAssignees,
+          ...(state.slotNotes && Object.keys(state.slotNotes).length > 0 ? { slotNotes: state.slotNotes } : {}),
           scenarioChecked: state.scenarioChecked,
           plan: state.plan,
         });
@@ -718,20 +718,20 @@ const createPreppingAdapter = () =>
     },
     merge(cur, activeRecords, removedSet) {
       let checkedIds: unknown = cur.checkedIds;
-      let checklistAssignees: unknown = cur.checklistAssignees;
+      let slotNotes: unknown = cur.slotNotes;
       let scenarioChecked: unknown = cur.scenarioChecked;
       let plan: unknown = cur.plan;
 
       if (removedSet.has('state:meta')) {
         checkedIds = [];
-        checklistAssignees = {};
+        slotNotes = {};
         scenarioChecked = [];
         plan = defaultEmergencyPlan();
       }
       const meta = asRecord(activeRecords['state:meta']);
       if (meta?.kind === 'meta') {
         if (Array.isArray(meta.checkedIds)) checkedIds = meta.checkedIds;
-        if (asRecord(meta.checklistAssignees)) checklistAssignees = meta.checklistAssignees;
+        if (asRecord(meta.slotNotes)) slotNotes = meta.slotNotes;
         if (Array.isArray(meta.scenarioChecked)) scenarioChecked = meta.scenarioChecked;
         if (asRecord(meta.plan)) plan = meta.plan;
       }
@@ -743,7 +743,7 @@ const createPreppingAdapter = () =>
           tagValue: 'check',
         }),
         checkedIds,
-        checklistAssignees,
+        slotNotes,
         scenarioChecked,
         plan,
         ...(cur.shoppingLinks && Object.keys(cur.shoppingLinks).length > 0 ? { shoppingLinks: cur.shoppingLinks } : {}),
@@ -1254,7 +1254,7 @@ export function clearSyncedDomainStores(): void {
       items: [],
       checkedIds: [],
       customChecklist: [],
-      checklistAssignees: {},
+      slotNotes: {},
       scenarioChecked: [],
       plan: defaultEmergencyPlan(),
     });

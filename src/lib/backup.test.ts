@@ -285,6 +285,7 @@ describe('full backup export & import', () => {
     const { defaultPreppingState, preppingSettingsStore, preppingStore } = await import('./prepping');
     const item = {
       id: 'prep-1',
+      slotId: 'chk-water-store',
       name: 'Trinkwasser',
       category: 'water' as const,
       quantity: 40,
@@ -297,7 +298,8 @@ describe('full backup export & import', () => {
     const nextState = {
       ...defaultPreppingState(),
       items: [item],
-      checkedIds: ['chk-water'],
+      checkedIds: ['chk-light-led'],
+      slotNotes: { 'chk-light-led': { location: 'kitchen' as const, note: 'Flurschrank' } },
       plan: { ...defaultPreppingState().plan, meetingPointNear: 'Park', radioStation: '94,3 MHz' },
     };
     const nextSettings = {
@@ -305,8 +307,8 @@ describe('full backup export & import', () => {
       householdOverride: 3,
       expiryWarnDays: 60,
       showInCalendar: false,
-      features: { inventory: true, checklist: false },
-      featureOrder: ['inventory' as const, 'dashboard' as const, 'checklist' as const],
+      features: { checklist: true },
+      featureOrder: ['checklist' as const, 'dashboard' as const],
     };
     preppingStore.set(nextState);
     preppingSettingsStore.set(nextSettings);

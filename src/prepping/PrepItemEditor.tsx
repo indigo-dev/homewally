@@ -7,6 +7,7 @@ import {
   PREP_CATEGORIES,
   PREP_CATEGORY_COLORS,
   PREP_LOCATIONS,
+  defaultSlotIdForCategory,
   type PrepCategory,
   type PrepItem,
   type PrepLocation,
@@ -15,20 +16,29 @@ import { PrepIcon } from './PrepIcon';
 
 const UNIT_PRESETS = ['L', 'kg', 'Dosen', 'Pack', 'Set', '×'];
 
+export interface PrepSlotOption {
+  id: string;
+  title: string;
+  category: PrepCategory;
+}
+
 export function PrepItemEditor({
   initial,
   isNew,
+  slotOptions,
   onSave,
   onDelete,
   onClose,
 }: {
   initial: PrepItem;
   isNew: boolean;
+  slotOptions?: readonly PrepSlotOption[];
   onSave: (item: PrepItem) => void;
   onDelete?: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(initial.name);
+  const [slotId, setSlotId] = useState(initial.slotId);
   const [category, setCategory] = useState<PrepCategory>(initial.category);
   const [quantity, setQuantity] = useState(String(initial.quantity));
   const [target, setTarget] = useState(String(initial.target));
@@ -42,6 +52,19 @@ export function PrepItemEditor({
     haptic('tap');
     setCategory(cat);
     if (cat === 'water' && unit === '×') setUnit('L');
+    const matchedSlot = slotOptions?.find((s) => s.id === slotId);
+    if (!matchedSlot || matchedSlot.category !== cat) {
+      setSlotId(defaultSlotIdForCategory(cat));
+    }
+  };
+
+  const pickSlot = (nextSlotId: string) => {
+    setSlotId(nextSlotId);
+    const opt = slotOptions?.find((s) => s.id === nextSlotId);
+    if (opt) {
+      setCategory(opt.category);
+      if (opt.category === 'water' && unit === '×') setUnit('L');
+    }
   };
 
   const canSave = name.trim().length > 0 && quantity !== '' && Number(quantity) >= 0 && Number(target) >= 0.5 && unit.trim().length > 0;
@@ -50,6 +73,7 @@ export function PrepItemEditor({
     if (!canSave) return;
     onSave({
       ...initial,
+      slotId: slotId || defaultSlotIdForCategory(category),
       name: name.trim(),
       category,
       color: PREP_CATEGORY_COLORS[category],
@@ -89,27 +113,42 @@ export function PrepItemEditor({
             />
           </label>
 
-          <div className="event-field">
-            <span>{t('prepping.categoryLabel')}</span>
-            <div className="prep-cat-grid" role="radiogroup" aria-label={t('prepping.categoryLabel')}>
-              {PREP_CATEGORIES.map((cat) => {
-                const on = category === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    className={`prep-cat-opt ${on ? 'on' : ''}`}
-                    onClick={() => pickCategory(cat)}
-                  >
-                    <PrepIcon category={cat} size={26} />
-                    <span>{t(`prepping.categories.${cat}`)}</span>
-                  </button>
-                );
-              })}
+          {slotOptions && slotOptions.length > 0 && (
+            <label className="event-field">
+              <span>{t('prepping.slotLabel')}</span>
+              <select value={slotId} onChange={(e) => pickSlot(e.target.value)}>
+                {slotOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {(!slotOptions || slotOptions.length === 0) && (
+            <div className="event-field">
+              <span>{t('prepping.categoryLabel')}</span>
+              <div className="prep-cat-grid" role="radiogroup" aria-label={t('prepping.categoryLabel')}>
+                {PREP_CATEGORIES.map((cat) => {
+                  const on = category === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      className={`prep-cat-opt ${on ? 'on' : ''}`}
+                      onClick={() => pickCategory(cat)}
+                    >
+                      <PrepIcon category={cat} size={26} />
+                      <span>{t(`prepping.categories.${cat}`)}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="event-editor-grid prep-qty-grid">
             <label className="event-field">

@@ -321,10 +321,21 @@ describe('Live multi-domain sync bridge (all 6 extended family domains)', () => 
       putOut: {},
     });
     preppingStore.set({
-      items: [{ id: 'prep-1', name: 'Wasser', category: 'water', qty: 12, unit: 'L', minQty: 20, location: 'Keller' }],
-      checkedIds: ['flashlight'],
+      items: [
+        {
+          id: 'prep-1',
+          slotId: 'chk-water-store',
+          name: 'Wasser',
+          category: 'water',
+          quantity: 12,
+          unit: 'L',
+          target: 20,
+          location: 'cellar',
+          createdAt: 1,
+        },
+      ],
+      checkedIds: ['chk-light-led'],
       customChecklist: [],
-      checklistAssignees: {},
       scenarioChecked: [],
       plan: {
         meetingPointNear: 'Park',

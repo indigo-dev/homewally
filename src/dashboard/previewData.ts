@@ -648,6 +648,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
       items: [
         {
           id: 'p-pr1',
+          slotId: 'chk-water-store',
           name: isDe ? 'Trinkwasser (Kanister & Kisten)' : 'Drinking water (jugs & cases)',
           category: 'water',
           quantity: 54,
@@ -659,6 +660,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         },
         {
           id: 'p-pr2',
+          slotId: 'chk-food-cold',
           name: isDe ? 'H-Milch & Haferdrink' : 'UHT milk & oat drink',
           category: 'food',
           quantity: 6,
@@ -670,6 +672,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         },
         {
           id: 'p-pr3',
+          slotId: 'chk-radio-crank',
           name: isDe ? 'Kurbel- & Solar-Notfallradio' : 'Crank & solar emergency radio',
           category: 'radio',
           quantity: 1,
@@ -680,6 +683,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
         },
         {
           id: 'p-pr4',
+          slotId: 'chk-food-staples',
           name: isDe ? 'Konserven & Eintöpfe' : 'Canned meals & stews',
           category: 'food',
           quantity: 10,
@@ -690,7 +694,7 @@ export function buildPreviewDashData(members: Member[], lang: string): DashData 
           createdAt: 4,
         },
       ],
-      checkedIds: ['chk-water', 'chk-food', 'chk-light', 'chk-radio', 'chk-power', 'chk-firstaid', 'chk-cash', 'chk-docs'],
+      checkedIds: ['chk-light-led', 'chk-radio-apps', 'chk-power-bank', 'chk-firstaid-kit', 'chk-docs-folder', 'chk-docs-cash'],
     },
   };
 

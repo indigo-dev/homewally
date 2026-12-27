@@ -1,4 +1,4 @@
-export type PrepTarget = 'blackout' | 'dashboard' | 'expiring' | 'low' | 'inventory';
+export type PrepTarget = 'blackout' | 'dashboard' | 'expiring' | 'low' | 'checklist' | 'inventory' | 'water';
 
 let target: PrepTarget | undefined;
 let show: ((target: PrepTarget) => void) | undefined;

@@ -159,11 +159,11 @@ export function PreppingSettingsPlugin() {
     id,
     label: t(`prepping.features.${id}.title`),
     hint: t(`prepping.features.${id}.hint`),
-    icon: id === 'dashboard' ? '🛡️' : id === 'inventory' ? '📦' : '☑️',
+    icon: id === 'dashboard' ? '🛡️' : '☑️',
     basic: id === 'dashboard',
     enabled: isPreppingFeatureEnabled(settings, id),
   }));
-  const inventoryEnabled = isPreppingFeatureEnabled(settings, 'inventory');
+  const checklistEnabled = isPreppingFeatureEnabled(settings, 'checklist');
 
   return (
     <div className="form">
@@ -199,7 +199,7 @@ export function PreppingSettingsPlugin() {
               onChange={(householdOverride) => updateSettings({ householdOverride })}
             />
           </Row>
-          {inventoryEnabled && (
+          {checklistEnabled && (
             <>
               <Row label={t('prepping.settingsExpiryWarn')} hint={t('prepping.settingsExpiryWarnHint')}>
                 <OptionGroup

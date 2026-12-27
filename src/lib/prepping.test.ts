@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 describe('prepping store & calculations', () => {
-  it('computes recommended water, stocked litres (L & mL), supply gaps and expiry status', async () => {
+  it('computes recommended water, stocked litres (L & mL), slot evaluations and unified readiness', async () => {
     const p = await load();
     expect(p.recommendedWaterLitres(4, 10)).toBe(80);
     expect(p.recommendedWaterLitres(0, 10)).toBe(20);
@@ -23,6 +23,7 @@ describe('prepping store & calculations', () => {
     const items = [
       {
         id: 'w1',
+        slotId: 'chk-water-store',
         name: 'Wasser Kisten',
         category: 'water' as const,
         quantity: 40,
@@ -34,6 +35,7 @@ describe('prepping store & calculations', () => {
       },
       {
         id: 'w2',
+        slotId: 'chk-water-store',
         name: 'Not-Beutel',
         category: 'water' as const,
         quantity: 2000,
@@ -45,6 +47,7 @@ describe('prepping store & calculations', () => {
       },
       {
         id: 'f1',
+        slotId: 'chk-food-staples',
         name: 'Konserven',
         category: 'food' as const,
         quantity: 12,
@@ -72,46 +75,75 @@ describe('prepping store & calculations', () => {
     expect(p.daysUntilExpiry('2026-12-20', TODAY)).toBe(10);
     expect(p.daysUntilExpiry('2026-12-01', TODAY)).toBe(-9);
 
-    const state = { ...p.defaultPreppingState(), items, checkedIds: ['chk-water', 'chk-radio'] };
-    const summary = p.computeReadiness(state, p.defaultPreppingSettings(), 4, BUILTIN_PREP_CHECKLIST_COUNT, TODAY);
+    // Slot evaluation: water slot not OK (40/80 L + expired item), staples slot OK (12/12, fresh)
+    const waterEv = p.evaluatePrepSlot(
+      { id: 'chk-water-store', category: 'water', kind: 'supply' },
+      items.slice(0, 2),
+      false,
+      80,
+      TODAY,
+      30,
+    );
+    expect(waterEv.ok).toBe(false);
+    expect(waterEv.pct).toBe(50);
+    expect(waterEv.expiredCount).toBe(1);
+    expect(waterEv.soonCount).toBe(1);
+
+    const foodEv = p.evaluatePrepSlot({ id: 'chk-food-staples', category: 'food', kind: 'supply' }, [items[2]], false, 80, TODAY, 30);
+    expect(foodEv.ok).toBe(true);
+    expect(foodEv.pct).toBe(100);
+
+    // Unified readiness counts both auto-fulfilled item slots (chk-food-staples) and manual checked slots (chk-radio-crank)
+    const state = { ...p.defaultPreppingState(), items, checkedIds: ['chk-radio-crank'] };
+    const summary = p.computeReadiness(state, p.defaultPreppingSettings(), 4, TODAY);
     expect(summary.waterLitres).toBe(40);
     expect(summary.waterTargetLitres).toBe(80);
     expect(summary.waterDays).toBe(5);
     expect(summary.expiredCount).toBe(1);
     expect(summary.soonCount).toBe(1);
     expect(summary.lowCount).toBe(1);
+    expect(summary.checklistDone).toBe(2);
+    expect(summary.checklistTotal).toBe(BUILTIN_PREP_CHECKLIST_COUNT);
     const exp = p.expiringItems(items, TODAY, 30);
     expect(exp.map((i) => i.id)).toEqual(['w2', 'w1']);
   });
 
-  it('adds targets without imaginary stock or dates, adjusts quantities and prunes removed members', async () => {
+  it('manages slot notes, custom slots with sub-items and cascading deletion', async () => {
     const p = await load();
-    p.addStarterSupplyKit(3, 10, 'de');
-    const items = p.preppingStore.get().items;
-    expect(items.length).toBeGreaterThanOrEqual(8);
-    const water = items.find((i) => i.category === 'water')!;
-    expect(water.target).toBe(60); // 3 persons × 10 days × 2 L
+    p.setPrepSlotNote('chk-light-led', { location: 'kitchen', note: 'Flurschrank oben' });
+    expect(p.preppingStore.get().slotNotes?.['chk-light-led']).toEqual({
+      location: 'kitchen',
+      note: 'Flurschrank oben',
+    });
 
-    expect(items.every((item) => item.quantity === 0 && !item.expiresAt)).toBe(true);
-    const prevQty = water.quantity;
-    p.adjustPrepItemQuantity(water.id, 6);
-    expect(p.preppingStore.get().items.find((i) => i.id === water.id)?.quantity).toBe(prevQty + 6);
+    // Clearing both fields removes the slotNotes entry completely
+    p.setPrepSlotNote('chk-light-led', { location: undefined, note: '' });
+    expect(p.preppingStore.get().slotNotes).toBeUndefined();
 
-    // Checklist assignment & member pruning
-    p.assignBuiltInCheck('chk-water', 'm1');
-    p.addCustomCheck('Ersatzschlüssel prüfen', 'tools', 'm1');
-    expect(p.preppingStore.get().checklistAssignees['chk-water']).toBe('m1');
-    expect(p.preppingStore.get().customChecklist[0].memberId).toBe('m1');
+    const customId = p.addCustomCheck('Tierfutter-Vorrat', 'food', 'supply', 'Trockenfutter 10 Tage');
+    expect(customId).toBeTruthy();
+    const item = p.newPrepItem('food', customId!);
+    item.name = 'Hundefutter';
+    item.quantity = 2;
+    item.target = 4;
+    p.upsertPrepItem(item);
 
-    p.prunePreppingMember('m1');
-    expect(p.preppingStore.get().checklistAssignees['chk-water']).toBeUndefined();
-    expect(p.preppingStore.get().customChecklist[0].memberId).toBeUndefined();
+    p.adjustPrepItemQuantity(item.id, 2);
+    expect(p.preppingStore.get().items.find((i) => i.id === item.id)?.quantity).toBe(4);
+
+    // Removing the custom slot also removes its linked items and slotNotes
+    p.setPrepSlotNote(customId!, { location: 'garage' });
+    p.removeCustomCheck(customId!);
+    expect(p.preppingStore.get().customChecklist).toHaveLength(0);
+    expect(p.preppingStore.get().items).toHaveLength(0);
+    expect(p.preppingStore.get().slotNotes).toBeUndefined();
   });
 
-  it('expands expiring items into calendar events when showInCalendar is enabled', async () => {
+  it('expands expiring items into calendar events when showInCalendar and checklist are enabled', async () => {
     const p = await load();
     p.upsertPrepItem({
       id: 'exp-1',
+      slotId: 'chk-food-cold',
       name: 'H-Milch',
       category: 'food',
       quantity: 4,
@@ -124,9 +156,9 @@ describe('prepping store & calculations', () => {
     const range = { start: new Date(2026, 11, 1), end: new Date(2026, 11, 31) };
     const events = p.expandPreppingEvents(p.preppingStore.get(), { ...p.defaultPreppingSettings(), showInCalendar: true }, range);
     expect(events).toHaveLength(1);
-    const hiddenInventory = p.defaultPreppingSettings();
-    hiddenInventory.features.inventory = false;
-    expect(p.expandPreppingEvents(p.preppingStore.get(), hiddenInventory, range)).toEqual([]);
+    const hiddenChecklist = p.defaultPreppingSettings();
+    hiddenChecklist.features.checklist = false;
+    expect(p.expandPreppingEvents(p.preppingStore.get(), hiddenChecklist, range)).toEqual([]);
     expect(events[0].allDay).toBe(true);
     expect(events[0].sourceModuleId).toBe('prepping');
     expect(events[0].title).toContain('H-Milch');
@@ -139,16 +171,19 @@ describe('prepping store & calculations', () => {
     const p = await load();
     p.preppingStore.restore({
       items: [{ id: 'ok', name: 'Wasser', category: 'bogus', quantity: -5, target: 0, location: 'mars' }, { bad: true }],
-      checkedIds: ['chk-water', 42],
+      checkedIds: ['chk-water-store', 42],
+      slotNotes: { 'chk-light-led': { location: 'kitchen', note: '  Regal  ' }, empty: { note: '   ' } },
       plan: { meetingPointNear: 'Park', contacts: [{ id: 'c1', name: 'Oma', phone: '123' }, { invalid: true }] },
     });
     const st = p.preppingStore.get();
     expect(st.items).toHaveLength(1);
     expect(st.items[0].category).toBe('food');
+    expect(st.items[0].slotId).toBe('chk-food-staples');
     expect(st.items[0].location).toBe('pantry');
     expect(st.items[0].quantity).toBe(0);
     expect(st.items[0].target).toBe(1);
-    expect(st.checkedIds).toEqual(['chk-water']);
+    expect(st.checkedIds).toEqual(['chk-water-store']);
+    expect(st.slotNotes).toEqual({ 'chk-light-led': { location: 'kitchen', note: 'Regal' } });
     expect(st.plan.meetingPointNear).toBe('Park');
     expect(st.plan.contacts).toHaveLength(1);
 
@@ -158,8 +193,8 @@ describe('prepping store & calculations', () => {
       householdOverride: 0,
       expiryWarnDays: 7,
       showInCalendar: true,
-      features: { inventory: true, checklist: true },
-      featureOrder: ['dashboard', 'inventory', 'checklist'],
+      features: { checklist: true },
+      featureOrder: ['dashboard', 'checklist'],
     });
 
     p.preppingSettingsStore.restore({ targetDays: 'bad', householdOverride: 'bad', expiryWarnDays: null });
@@ -167,16 +202,16 @@ describe('prepping store & calculations', () => {
 
     // Feature order & toggles sanitize cleanly and dashboard stays Basic
     p.preppingSettingsStore.restore({
-      features: { inventory: false, checklist: true },
-      featureOrder: ['inventory', 'checklist', 'bogus'],
+      features: { checklist: true },
+      featureOrder: ['checklist', 'bogus'],
     });
     const custom = p.preppingSettingsStore.get();
-    expect(custom.featureOrder).toEqual(['inventory', 'checklist', 'dashboard']);
+    expect(custom.featureOrder).toEqual(['checklist', 'dashboard']);
     expect(p.enabledPreppingFeatures(custom)).toEqual(['checklist', 'dashboard']);
     expect(p.defaultPreppingFeature(custom)).toBe('checklist');
   });
 
-  it('provides complete bilingual scenarios and BBK checklist items', () => {
+  it('provides complete bilingual scenarios and 18 BBK checklist slots across 5 G5 groups', () => {
     const deScenarios = getPrepScenarios('de');
     const enScenarios = getPrepScenarios('en');
     expect(deScenarios.map((s) => s.id)).toEqual(enScenarios.map((s) => s.id));
@@ -190,65 +225,30 @@ describe('prepping store & calculations', () => {
     const deChecks = getPrepGuideChecklist('de');
     const enChecks = getPrepGuideChecklist('en');
     expect(deChecks.length).toBe(BUILTIN_PREP_CHECKLIST_COUNT);
+    expect(deChecks.length).toBe(18);
     expect(enChecks.map((c) => c.id)).toEqual(deChecks.map((c) => c.id));
+    expect(enChecks.map((c) => c.kind)).toEqual(deChecks.map((c) => c.kind));
   });
 
-  it('groups supply items by canonical category and keeps order stable when quantities change', async () => {
+  it('groups supply items into 5 G5 groups, by room and by status with stable ordering', async () => {
     const p = await load();
-    const items = [
-      { id: 'f2', name: 'Nudeln', category: 'food' as const, quantity: 1, target: 4, unit: 'x', location: 'pantry' as const, createdAt: 1 },
-      {
-        id: 'w1',
-        name: 'Trinkwasser',
-        category: 'water' as const,
-        quantity: 6,
-        target: 20,
-        unit: 'L',
-        location: 'cellar' as const,
-        createdAt: 2,
-      },
-      {
-        id: 'f1',
-        name: 'Haferflocken',
-        category: 'food' as const,
-        quantity: 4,
-        target: 4,
-        unit: 'x',
-        location: 'pantry' as const,
-        createdAt: 3,
-      },
-    ];
-    const before = p.groupPrepItemsByCategory(items, 'de');
-    expect(before.map((g) => g.category)).toEqual(['water', 'food']);
-    expect(before[1].items.map((i) => i.id)).toEqual(['f1', 'f2']);
-
-    // Increasing/decreasing quantity must NOT move items around
-    const after = p.groupPrepItemsByCategory(
-      items.map((i) => (i.id === 'f2' ? { ...i, quantity: 10 } : i.id === 'f1' ? { ...i, quantity: 0 } : i)),
-      'de',
-    );
-    expect(after.map((g) => g.category)).toEqual(['water', 'food']);
-    expect(after[1].items.map((i) => i.id)).toEqual(['f1', 'f2']);
-  });
-
-  it('consolidates supply categories into 4 type groups and groups by room and status', async () => {
-    const p = await load();
-    expect(p.typeGroupOfCategory('water')).toBe('foodWater');
-    expect(p.typeGroupOfCategory('food')).toBe('foodWater');
-    expect(p.typeGroupOfCategory('power')).toBe('techTools');
-    expect(p.typeGroupOfCategory('light')).toBe('techTools');
-    expect(p.typeGroupOfCategory('radio')).toBe('techTools');
-    expect(p.typeGroupOfCategory('cooking')).toBe('techTools');
-    expect(p.typeGroupOfCategory('tools')).toBe('techTools');
-    expect(p.typeGroupOfCategory('firstAid')).toBe('careHealth');
-    expect(p.typeGroupOfCategory('familyCare')).toBe('careHealth');
-    expect(p.typeGroupOfCategory('hygiene')).toBe('careHealth');
-    expect(p.typeGroupOfCategory('documents')).toBe('docsGrab');
-    expect(p.typeGroupOfCategory('grabBag')).toBe('docsGrab');
+    expect(p.groupOfCategory('water')).toBe('foodWater');
+    expect(p.groupOfCategory('food')).toBe('foodWater');
+    expect(p.groupOfCategory('light')).toBe('lightPower');
+    expect(p.groupOfCategory('radio')).toBe('lightPower');
+    expect(p.groupOfCategory('power')).toBe('lightPower');
+    expect(p.groupOfCategory('cooking')).toBe('heatTools');
+    expect(p.groupOfCategory('tools')).toBe('heatTools');
+    expect(p.groupOfCategory('firstAid')).toBe('careHealth');
+    expect(p.groupOfCategory('familyCare')).toBe('careHealth');
+    expect(p.groupOfCategory('hygiene')).toBe('careHealth');
+    expect(p.groupOfCategory('documents')).toBe('docsGrab');
+    expect(p.groupOfCategory('grabBag')).toBe('docsGrab');
 
     const items = [
       {
         id: '1',
+        slotId: 'chk-water-store',
         name: 'Wasser',
         category: 'water' as const,
         quantity: 20,
@@ -259,6 +259,7 @@ describe('prepping store & calculations', () => {
       },
       {
         id: '2',
+        slotId: 'chk-food-staples',
         name: 'Konserven',
         category: 'food' as const,
         quantity: 8,
@@ -270,6 +271,7 @@ describe('prepping store & calculations', () => {
       },
       {
         id: '3',
+        slotId: 'chk-power-bank',
         name: 'Powerbank',
         category: 'power' as const,
         quantity: 2,
@@ -280,6 +282,7 @@ describe('prepping store & calculations', () => {
       },
       {
         id: '4',
+        slotId: 'chk-cooking-stove',
         name: 'Gaskocher',
         category: 'cooking' as const,
         quantity: 1,
@@ -290,6 +293,7 @@ describe('prepping store & calculations', () => {
       },
       {
         id: '5',
+        slotId: 'chk-firstaid-kit',
         name: 'Verbandkasten',
         category: 'firstAid' as const,
         quantity: 1,
@@ -300,6 +304,7 @@ describe('prepping store & calculations', () => {
       },
       {
         id: '6',
+        slotId: 'chk-hygiene-kit',
         name: 'Seife',
         category: 'hygiene' as const,
         quantity: 1,
@@ -310,11 +315,12 @@ describe('prepping store & calculations', () => {
       },
     ];
 
-    const byType = p.groupPrepItemsByTypeGroup(items, 'de');
-    expect(byType.map((g) => g.group)).toEqual(['foodWater', 'techTools', 'careHealth']);
-    expect(byType[0].items.map((i) => i.id)).toEqual(['2', '1']);
-    expect(byType[1].items.map((i) => i.id)).toEqual(['4', '3']);
-    expect(byType[2].items.map((i) => i.id)).toEqual(['6', '5']);
+    const byGroup = p.groupPrepItemsByGroup(items, 'de');
+    expect(byGroup.map((g) => g.group)).toEqual(['foodWater', 'lightPower', 'heatTools', 'careHealth']);
+    expect(byGroup[0].items.map((i) => i.id)).toEqual(['2', '1']);
+    expect(byGroup[1].items.map((i) => i.id)).toEqual(['3']);
+    expect(byGroup[2].items.map((i) => i.id)).toEqual(['4']);
+    expect(byGroup[3].items.map((i) => i.id)).toEqual(['6', '5']);
 
     const byLoc = p.groupPrepItemsByLocation(items, 'de');
     expect(byLoc.map((g) => g.location)).toEqual(['pantry', 'cellar', 'kitchen', 'backpack']);
@@ -358,6 +364,7 @@ describe('prepping store & calculations', () => {
 
     const milk = {
       id: 'p-milk',
+      slotId: 'chk-food-cold',
       name: 'H-Milch / Pflanzendrink',
       category: 'food' as const,
       quantity: 2,
@@ -368,6 +375,7 @@ describe('prepping store & calculations', () => {
     };
     const radio = {
       id: 'p-radio',
+      slotId: 'chk-radio-crank',
       name: 'Notfallradio',
       category: 'radio' as const,
       quantity: 0,

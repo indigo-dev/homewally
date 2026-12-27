@@ -829,6 +829,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         ...cur.items,
         {
           id: demoId(),
+          slotId: 'chk-water-store',
           name: isDe ? 'Trinkwasser (Kanister & Kisten)' : 'Drinking water (jugs & cases)',
           category: 'water',
           quantity: 56,
@@ -841,6 +842,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
+          slotId: 'chk-food-cold',
           name: isDe ? 'H-Milch & Haferdrink' : 'UHT milk & oat drink',
           category: 'food',
           quantity: 6,
@@ -852,6 +854,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
+          slotId: 'chk-food-staples',
           name: isDe ? 'Konserven (Eintöpfe, Bohnen, Gemüse)' : 'Canned meals, beans & veggies',
           category: 'food',
           quantity: 12,
@@ -863,6 +866,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
+          slotId: 'chk-radio-crank',
           name: isDe ? 'Kurbel- & Solar-Notfallradio (UKW/DAB+)' : 'Hand-crank & solar emergency radio',
           category: 'radio',
           quantity: 1,
@@ -873,7 +877,8 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
-          name: isDe ? 'LED-Taschenlampe & Ersatzbatterien' : 'LED flashlight & spare batteries',
+          slotId: 'chk-light-led',
+          name: isDe ? 'LED-Taschenlampe & Stirnlampe' : 'LED flashlight & headlamp',
           category: 'light',
           quantity: 2,
           target: 2,
@@ -884,6 +889,7 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
         },
         {
           id: demoId(),
+          slotId: 'chk-firstaid-kit',
           name: isDe ? 'Erste-Hilfe-Set & Hausapotheke' : 'First-aid kit & essential meds',
           category: 'firstAid',
           quantity: 1,
@@ -894,14 +900,15 @@ export function loadDemo(today = new Date()): { members: Member[]; photos: Promi
           createdAt: Date.now() + 5,
         },
       ],
+      checkedIds: cur.checkedIds.length > 0 ? cur.checkedIds : ['chk-radio-apps', 'chk-docs-folder'],
       customChecklist: [
         ...cur.customChecklist,
         {
           id: demoId(),
           title: isDe ? 'Powerbanks auf 100 % prüfen' : 'Top up power banks to 100%',
           category: 'power',
+          kind: 'check',
           done: false,
-          memberId: parent1?.id,
         },
       ],
       plan: planEmpty
@@ -1621,17 +1628,10 @@ export async function removeDemo(): Promise<void> {
   preppingStore.set((cur) => {
     const hadDemoContacts = cur.plan.contacts.some((c) => isDemoId(c.id));
     const keptContacts = cur.plan.contacts.filter((c) => !isDemoId(c.id));
-    const assignees: Record<string, string> = {};
-    for (const [k, v] of Object.entries(cur.checklistAssignees)) {
-      if (!isDemoId(v)) assignees[k] = v;
-    }
     return {
       ...cur,
       items: cur.items.filter((i) => !isDemoId(i.id)),
-      customChecklist: cur.customChecklist
-        .filter((c) => !isDemoId(c.id))
-        .map((c) => (c.memberId && isDemoId(c.memberId) ? { ...c, memberId: undefined } : c)),
-      checklistAssignees: assignees,
+      customChecklist: cur.customChecklist.filter((c) => !isDemoId(c.id)),
       plan:
         (Boolean(m.preppingPlanDemo) || hadDemoContacts) && keptContacts.length === 0
           ? defaultEmergencyPlan()
