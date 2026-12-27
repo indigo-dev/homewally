@@ -53,6 +53,10 @@ export interface Birthday {
   day: number;
   /** optional 4-digit birth year for automatic age display */
   year?: number;
+  /** Optional link to a household member (shows avatar; calendar entry stays visible to everyone). */
+  memberId?: string;
+  /** Optional link to a pet from the Pets Wapp (shows pet badge when Pets is active). */
+  petId?: string;
   group?: BirthdayGroup;
   notes?: string;
   gifts?: GiftIdea[];
@@ -114,6 +118,8 @@ function parseBirthday(raw: unknown): Birthday | null {
   const day = typeof raw.day === 'number' && Number.isInteger(raw.day) ? raw.day : 0;
   if (day < 1 || day > maxDayForMonth(month)) return null;
   const year = typeof raw.year === 'number' && Number.isInteger(raw.year) && raw.year >= 1900 && raw.year <= 2100 ? raw.year : undefined;
+  const memberId = typeof raw.memberId === 'string' && raw.memberId.trim() ? raw.memberId.trim() : undefined;
+  const petId = !memberId && typeof raw.petId === 'string' && raw.petId.trim() ? raw.petId.trim() : undefined;
   const group = BIRTHDAY_GROUPS.includes(raw.group as BirthdayGroup) ? (raw.group as BirthdayGroup) : undefined;
   const gifts = Array.isArray(raw.gifts) ? raw.gifts.map(parseGift).filter((g): g is GiftIdea => !!g) : undefined;
   const pastGifts = Array.isArray(raw.pastGifts) ? raw.pastGifts.map(parsePastGift).filter((g): g is PastGift => !!g) : undefined;
@@ -124,6 +130,8 @@ function parseBirthday(raw: unknown): Birthday | null {
     month,
     day,
     year,
+    ...(memberId ? { memberId } : {}),
+    ...(petId ? { petId } : {}),
     group,
     notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : undefined,
     gifts: gifts && gifts.length ? gifts : undefined,
@@ -180,6 +188,20 @@ export function removeBirthday(id: string): void {
 
 export function clearBirthdays(): void {
   birthdays.set([]);
+}
+
+/** Clears the member link when a family member is removed while keeping the birthday entry intact. */
+export function pruneBirthdaysMember(memberId: string): void {
+  birthdays.set((cur) =>
+    cur.some((b) => b.memberId === memberId)
+      ? cur.map((b) => {
+          if (b.memberId !== memberId) return b;
+          const { memberId: _drop, ...rest } = b;
+          void _drop;
+          return rest;
+        })
+      : cur,
+  );
 }
 
 export function addGiftIdea(birthdayId: string, title: string, price?: string, note?: string): void {

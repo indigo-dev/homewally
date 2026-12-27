@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { AppConfig, CalendarSource, Member, SchoolConfig, Settings } from './types';
 import { configStore } from './lib/config';
 import { pruneLocalEventsMember } from './lib/localEvents';
+import { pruneBirthdaysMember } from './lib/birthdays';
 import { prunePinboardFactsMember, prunePinboardNotesMember } from './lib/pinboard';
 import { pruneMyDayMember } from './lib/myday';
 import { pruneMedsMember } from './lib/meds';
@@ -77,6 +78,7 @@ const actions = {
         calendars: c.calendars.map((cal) => ({ ...cal, memberIds: cal.memberIds.filter((x) => x !== id) })),
       }));
       pruneLocalEventsMember(id);
+      pruneBirthdaysMember(id);
       prunePinboardNotesMember(id);
       prunePinboardFactsMember(id);
       pruneMyDayMember(id);

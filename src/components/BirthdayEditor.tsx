@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { BIRTHDAY_GROUPS, nextBirthdayInfo, type Birthday, type BirthdayGroup } from '../lib/birthdays';
 import { dayKey, fmt } from '../lib/dates';
+import { haptic } from '../lib/haptics';
+import { usePetLookup, type PetLookupEntry } from '../modules/petLookup';
+import { useStore } from '../store';
 import { Modal } from './Modal';
+import { PersonPicker } from './PersonPicker';
 import { ViewTabs } from './ViewTabs';
 import { ConfirmDialog } from './ConfirmDialog';
 import { t } from '../i18n';
@@ -27,12 +31,62 @@ export function BirthdayEditor({
   /** when creating from the calendar, switch to a normal local event */
   onSwitchToEvent?: () => void;
 }) {
+  const { members } = useStore();
+  const pets = usePetLookup();
+
   const [name, setName] = useState(initial.name);
+  const [memberId, setMemberId] = useState<string | null>(initial.memberId ?? null);
+  const [petId, setPetId] = useState<string | null>(initial.memberId ? null : (initial.petId ?? null));
+  const [autoFilledName, setAutoFilledName] = useState<string | null>(null);
   const [month, setMonth] = useState(initial.month);
   const [day, setDay] = useState(initial.day);
   const [year, setYear] = useState(initial.year ? String(initial.year) : '');
   const [group, setGroup] = useState<BirthdayGroup>(initial.group ?? 'family');
   const [notes, setNotes] = useState(initial.notes ?? '');
+
+  const canAutoReplaceName = !name.trim() || (autoFilledName !== null && name.trim() === autoFilledName);
+
+  const pickMember = (nextId: string | null) => {
+    haptic('tap');
+    if (nextId === null || nextId === memberId) {
+      setMemberId(null);
+      setPetId(null);
+      return;
+    }
+    setMemberId(nextId);
+    setPetId(null);
+    const chosen = members.find((m) => m.id === nextId);
+    if (chosen) {
+      setGroup('family');
+      if (canAutoReplaceName) {
+        setName(chosen.name);
+        setAutoFilledName(chosen.name);
+      }
+    }
+  };
+
+  const pickPet = (pet: PetLookupEntry) => {
+    haptic('tap');
+    if (petId === pet.id) {
+      setPetId(null);
+      return;
+    }
+    setMemberId(null);
+    setPetId(pet.id);
+    setGroup('family');
+    if (canAutoReplaceName) {
+      setName(pet.name);
+      setAutoFilledName(pet.name);
+    }
+    if (pet.birthDate && /^\d{4}-\d{2}-\d{2}$/.test(pet.birthDate) && (isNew || !year.trim())) {
+      const [py, pm, pd] = pet.birthDate.split('-').map(Number);
+      if (pm >= 1 && pm <= 12 && pd >= 1 && pd <= 31) {
+        setMonth(pm);
+        setDay(Math.min(pd, MAX_DAYS[pm - 1] ?? 31));
+        if (py >= 1900 && py <= 2100) setYear(String(py));
+      }
+    }
+  };
 
   const [hasCelebration, setHasCelebration] = useState(Boolean(initial.celebration));
   const [celDate, setCelDate] = useState(initial.celebration?.date ?? '');
@@ -67,6 +121,8 @@ export function BirthdayEditor({
       month,
       day: clampedDay,
       year: parsedYear,
+      memberId: memberId ?? undefined,
+      petId: !memberId && petId ? petId : undefined,
       group,
       notes: notes.trim() || undefined,
       celebration: hasCelebration
@@ -123,12 +179,57 @@ export function BirthdayEditor({
         )}
 
         <div className="event-editor-body">
+          {(members.length > 0 || pets.length > 0) && (
+            <div className="event-field">
+              <span>{t('birthdays.linkLabel')}</span>
+              <div className="bday-link-stack">
+                {members.length > 0 && (
+                  <PersonPicker
+                    mode="single"
+                    label={t('birthdays.linkLabel')}
+                    members={members}
+                    value={petId ? '__pet__' : memberId}
+                    allOption={{ label: t('birthdays.linkNone') }}
+                    onChange={pickMember}
+                  />
+                )}
+                {pets.length > 0 && (
+                  <div className="chip-row" role="group" aria-label={t('birthdays.linkPetsLabel')}>
+                    {members.length === 0 && (
+                      <button type="button" className={`chip ${!petId ? 'on' : ''}`} aria-pressed={!petId} onClick={() => setPetId(null)}>
+                        {t('birthdays.linkNone')}
+                      </button>
+                    )}
+                    {pets.map((pet) => {
+                      const on = petId === pet.id;
+                      return (
+                        <button
+                          key={pet.id}
+                          type="button"
+                          className={`chip ${on ? 'on' : ''}`}
+                          aria-pressed={on}
+                          onClick={() => pickPet(pet)}
+                        >
+                          <span aria-hidden>{pet.icon}</span>
+                          <span>{pet.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           <label className="event-field">
             <span>{t('calendar.birthdays.nameLabel')}</span>
             <input
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setAutoFilledName(null);
+              }}
               placeholder={t('calendar.birthdays.namePlaceholder')}
               autoFocus={isNew}
             />

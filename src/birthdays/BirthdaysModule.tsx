@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Avatar } from '../components/Avatar';
 import { BirthdayEditor } from '../components/BirthdayEditor';
 import { Modal } from '../components/Modal';
 import { OverlayToast } from '../components/OverlayToast';
@@ -29,9 +30,11 @@ import { useSessionTab } from '../lib/hooks';
 import { uid } from '../lib/id';
 import { playSound } from '../lib/sounds';
 import { parseVcardBirthdays, planBirthdayImport, type ImportedBirthday } from '../lib/vcard';
+import { usePetLookup, type PetLookupEntry } from '../modules/petLookup';
 import { readAndroidBirthdayContacts } from '../native/contacts';
 import { capabilities } from '../native/platform';
 import { useStore } from '../store';
+import type { Member } from '../types';
 import './birthdays.css';
 
 function countdownLabel(daysUntil: number): string {
@@ -47,7 +50,9 @@ function formatCelebrationDate(ymd: string): string {
 
 export function BirthdaysModule() {
   useLanguage();
-  const { settings: appSettings } = useStore();
+  const { settings: appSettings, memberById } = useStore();
+  const pets = usePetLookup();
+  const petById = useMemo(() => new Map(pets.map((p) => [p.id, p])), [pets]);
   const { birthdays, upsert, remove, addGift, cycleGift } = useBirthdays();
   const { settings } = useBirthdaySettings();
   const today = useToday();
@@ -273,6 +278,8 @@ export function BirthdaysModule() {
                   <BirthdayCard
                     key={item.birthday.id}
                     item={item}
+                    member={item.birthday.memberId ? memberById.get(item.birthday.memberId) : undefined}
+                    pet={item.birthday.petId ? petById.get(item.birthday.petId) : undefined}
                     shared
                     today={today}
                     onOpen={() => {
@@ -298,6 +305,9 @@ export function BirthdaysModule() {
                     : heroParty.startTime
                   : undefined;
 
+                const heroMember = hero.birthday.memberId ? memberById.get(hero.birthday.memberId) : undefined;
+                const heroPet = hero.birthday.petId ? petById.get(hero.birthday.petId) : undefined;
+
                 return (
                   <section className="bday-hero-sec" aria-label={hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}>
                     <button
@@ -309,8 +319,16 @@ export function BirthdaysModule() {
                       }}
                     >
                       <div className="bday-hero-main">
-                        <span className="bday-hero-orb" aria-hidden>
-                          {hero.isToday ? '🎉' : '🎂'}
+                        <span className={`bday-hero-orb ${heroMember ? 'has-avatar' : ''}`} aria-hidden>
+                          {heroMember ? (
+                            <Avatar member={heroMember} size={58} ring={false} />
+                          ) : heroPet ? (
+                            heroPet.icon
+                          ) : hero.isToday ? (
+                            '🎉'
+                          ) : (
+                            '🎂'
+                          )}
                         </span>
                         <div className="bday-hero-body">
                           <span className="bday-hero-kicker">{hero.isToday ? t('birthdays.heroToday') : t('birthdays.heroNext')}</span>
@@ -388,6 +406,8 @@ export function BirthdaysModule() {
                     <BirthdayCard
                       key={item.birthday.id}
                       item={item}
+                      member={item.birthday.memberId ? memberById.get(item.birthday.memberId) : undefined}
+                      pet={item.birthday.petId ? petById.get(item.birthday.petId) : undefined}
                       today={today}
                       onOpen={() => {
                         haptic('tap');
@@ -405,6 +425,8 @@ export function BirthdaysModule() {
             today={today}
             weekStartsOn={appSettings.weekStartsOn}
             birthdays={filteredBirthdays}
+            memberById={memberById}
+            petById={petById}
             onYearChange={setCalendarYear}
             onSelectBirthday={(id) => {
               haptic('tap');
@@ -469,6 +491,8 @@ export function BirthdaysModule() {
       {detailItem && (
         <BirthdayDetailModal
           birthday={detailItem}
+          member={detailItem.memberId ? memberById.get(detailItem.memberId) : undefined}
+          pet={detailItem.petId ? petById.get(detailItem.petId) : undefined}
           today={today}
           year={detail.year}
           onClose={() => setDetail(null)}
@@ -614,6 +638,8 @@ function BirthdayYearCalendar({
   today,
   weekStartsOn,
   birthdays,
+  memberById,
+  petById,
   onYearChange,
   onSelectBirthday,
   onPickDay,
@@ -622,6 +648,8 @@ function BirthdayYearCalendar({
   today: Date;
   weekStartsOn: 0 | 1;
   birthdays: readonly Birthday[];
+  memberById: ReadonlyMap<string, Member>;
+  petById: ReadonlyMap<string, PetLookupEntry>;
   onYearChange: (year: number) => void;
   onSelectBirthday: (id: string) => void;
   onPickDay: (date: Date, entries: YearDayBirthday[]) => void;
@@ -803,7 +831,13 @@ function BirthdayYearCalendar({
                   >
                     <span className="bday-ycal-list-date">{fmt(date, { day: 'numeric', month: 'short' })}</span>
                     <span className="bday-ycal-list-main">
-                      <strong>{birthday.name}</strong>
+                      <strong className="bday-name-inline">
+                        {birthday.memberId && memberById.get(birthday.memberId) && (
+                          <Avatar member={memberById.get(birthday.memberId)!} size={20} ring={false} />
+                        )}
+                        {birthday.petId && petById.get(birthday.petId) && <span aria-hidden>{petById.get(birthday.petId)!.icon}</span>}
+                        <span>{birthday.name}</span>
+                      </strong>
                       {(age !== undefined || isMilestone) && (
                         <span className="muted small">
                           {age !== undefined && t(isPast ? 'birthdays.turnedAge' : 'birthdays.turnsAge', { age })}
@@ -824,11 +858,15 @@ function BirthdayYearCalendar({
 
 function BirthdayCard({
   item,
+  member,
+  pet,
   onOpen,
   today,
   shared = false,
 }: {
   item: UpcomingBirthday;
+  member?: Member;
+  pet?: PetLookupEntry;
   onOpen: () => void;
   today: Date;
   shared?: boolean;
@@ -850,7 +888,11 @@ function BirthdayCard({
           </span>
         )}
         <div className="bday-card-name-wrap">
-          <strong className="bday-card-name">{birthday.name}</strong>
+          <strong className="bday-card-name bday-name-inline">
+            {member && <Avatar member={member} size={22} ring={false} />}
+            {!member && pet && <span aria-hidden>{pet.icon}</span>}
+            <span>{birthday.name}</span>
+          </strong>
           {!shared && (
             <span className="bday-card-date">
               {fmt(date, { weekday: 'short', day: 'numeric', month: 'long' })}
@@ -884,6 +926,8 @@ function BirthdayCard({
 
 function BirthdayDetailModal({
   birthday,
+  member,
+  pet,
   today,
   onClose,
   onEdit,
@@ -892,6 +936,8 @@ function BirthdayDetailModal({
   year,
 }: {
   birthday: Birthday;
+  member?: Member;
+  pet?: PetLookupEntry;
   today: Date;
   onClose: () => void;
   onEdit: () => void;
@@ -955,7 +1001,10 @@ function BirthdayDetailModal({
         )}
         <div className="bday-detail-head">
           <div className="bday-detail-title">
-            <h2>🎂 {birthday.name}</h2>
+            <h2 className="bday-name-inline">
+              {member ? <Avatar member={member} size={34} ring={false} /> : <span aria-hidden>{pet ? pet.icon : '🎂'}</span>}
+              <span>{birthday.name}</span>
+            </h2>
             <p className="bday-detail-sub muted">
               {fmt(info.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
               {info.age !== undefined && ` · ${t(past ? 'birthdays.turnedAge' : 'birthdays.turnsAge', { age: info.age })}`}

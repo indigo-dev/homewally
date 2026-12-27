@@ -3186,6 +3186,9 @@ export const de = {
       year: 'Jahreskalender von Januar bis Dezember mit rot markierten Geburtstagen.',
     },
     groupLabel: 'Kreis',
+    linkLabel: 'Gehört zu (optional)',
+    linkNone: 'Keine Zuordnung',
+    linkPetsLabel: 'Haustiere',
     groups: {
       all: 'Alle',
       family: 'Familie',

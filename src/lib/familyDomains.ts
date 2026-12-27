@@ -364,14 +364,21 @@ export function toSharedMealRecords(state: MealsState, linkMap?: MemberLinkMap):
   return out;
 }
 
-export function toSharedBirthday(b: Birthday): DomainRecord<'birthdays'> | null {
+export function toSharedBirthday(b: Birthday, linkMap?: MemberLinkMap): DomainRecord<'birthdays'> | null {
   if (b.demo || !validRecordId(b.id)) return null;
   const name = b.name.trim();
   if (!name || name.length > 100 || !NO_CTRL(name)) return null;
-  const { id, demo: _demo, createdAt: _createdAt, ...rest } = b;
+  const { id, demo: _demo, createdAt: _createdAt, memberId, ...rest } = b;
   void _demo;
   void _createdAt;
-  return { id, payload: { ...rest, name } };
+  return {
+    id,
+    payload: {
+      ...rest,
+      ...(memberId && validRecordId(memberId) ? { memberId: resolveSharedMemberId(memberId, linkMap) } : {}),
+      name,
+    },
+  };
 }
 
 export function toSharedSchoolTimetable(memberId: string, timetable: Timetable, linkMap?: MemberLinkMap): DomainRecord<'school'> | null {
@@ -428,6 +435,15 @@ export function pruneRemovedMemberFromRecord<D extends ExtendedSyncDomain>(
   if (domain === 'school') {
     const rec = payload as SharedSchoolRecord;
     if ((rec.kind === 'timetable' || rec.kind === 'extra') && rec.memberId === removedMemberId) return null;
+    return payload;
+  }
+  if (domain === 'birthdays') {
+    const rec = payload as SharedBirthday;
+    if (rec.memberId === removedMemberId) {
+      const { memberId: _drop, ...rest } = rec;
+      void _drop;
+      return rest as DomainPayloadMap[D];
+    }
     return payload;
   }
   return payload;

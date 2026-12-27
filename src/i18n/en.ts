@@ -3141,6 +3141,9 @@ export const en: Messages = {
       year: 'Full January–December year calendar with birthdays highlighted in red.',
     },
     groupLabel: 'Circle',
+    linkLabel: 'Belongs to (optional)',
+    linkNone: 'No link',
+    linkPetsLabel: 'Pets',
     groups: {
       all: 'All',
       family: 'Family',

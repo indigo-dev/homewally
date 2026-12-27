@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { registerCalendarProvider } from '../modules/calendarProviders';
+import { registerPetLookup, type PetLookupEntry } from '../modules/petLookup';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import type { CalEvent, DateRange } from '../types';
 import { addDays, dayKey, startOfDay } from './dates';
@@ -934,4 +935,37 @@ registerCalendarProvider({
   },
   getSnapshot: getCalendarSnapshot,
   expand: (range) => expandPetEvents(petsStore.get(), petsSettingsStore.get(), range),
+});
+
+const PET_LOOKUP_EMOJI: Record<PetSpecies, string> = {
+  dog: '🐶',
+  cat: '🐱',
+  bird: '🦜',
+  small: '🐰',
+  fish: '🐠',
+  reptile: '🦎',
+  horse: '🐴',
+  custom: '🐾',
+};
+
+let cachedLookupSource: readonly PetProfile[] | undefined;
+let cachedLookupEntries: readonly PetLookupEntry[] = [];
+function getPetLookupSnapshot(): readonly PetLookupEntry[] {
+  const pets = petsStore.get().pets;
+  if (pets !== cachedLookupSource) {
+    cachedLookupSource = pets;
+    cachedLookupEntries = pets.map((p) => ({
+      id: p.id,
+      name: p.name,
+      species: p.species,
+      icon: PET_LOOKUP_EMOJI[p.species] ?? '🐾',
+      ...(p.birthDate ? { birthDate: p.birthDate } : {}),
+    }));
+  }
+  return cachedLookupEntries;
+}
+
+registerPetLookup({
+  subscribe: (fn) => petsStore.subscribe(fn),
+  getSnapshot: getPetLookupSnapshot,
 });

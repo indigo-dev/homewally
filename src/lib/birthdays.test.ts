@@ -17,12 +17,14 @@ import {
   moveBirthdayFeatureToIndex,
   nextBirthdayInfo,
   parseBirthdaySettings,
+  pruneBirthdaysMember,
   setBirthdayFeatureEnabled,
   sortBirthdaysUpcoming,
   visibleBirthdayFeatures,
   type Birthday,
 } from './birthdays';
 import { getCalendarProviders } from '../modules/calendarProviders';
+import { registerPetLookup } from '../modules/petLookup';
 
 describe('birthdays Mini-App logic', () => {
   beforeEach(() => {
@@ -206,5 +208,40 @@ describe('birthdays Mini-App logic', () => {
     expect(byDay.get('2026-2-28')?.map((e) => e.birthday.name)).toEqual(['Mia']);
     expect(byDay.get('2026-1-5')?.map((e) => e.birthday.name)).toEqual(['Leo', 'Tim']);
     expect(byDay.get('2026-12-20')?.[0].age).toBe(76);
+  });
+
+  it('persists mutually exclusive memberId/petId links, keeps calendar events family-wide, and prunes removed members', () => {
+    birthdays.restore([
+      { id: 'b-member', name: 'Mia', month: 5, day: 10, year: 2018, memberId: 'm-mia', petId: 'p-ignored', createdAt: 1 },
+      { id: 'b-pet', name: 'Bello', month: 8, day: 3, year: 2021, petId: 'p-bello', createdAt: 2 },
+    ]);
+    const list = birthdays.get();
+    expect(list[0].memberId).toBe('m-mia');
+    expect(list[0].petId).toBeUndefined();
+    expect(list[1].memberId).toBeUndefined();
+    expect(list[1].petId).toBe('p-bello');
+
+    // Calendar events always apply to everyone (memberIds stays empty even for linked members)
+    const events = expandBirthdays(list, { start: new Date(2026, 0, 1), end: new Date(2027, 0, 1) });
+    expect(events).toHaveLength(2);
+    expect(events.every((e) => e.memberIds.length === 0)).toBe(true);
+
+    // Removing a family member clears only the link while keeping the birthday intact
+    pruneBirthdaysMember('m-mia');
+    expect(birthdays.get()[0]).toMatchObject({ id: 'b-member', name: 'Mia', month: 5, day: 10 });
+    expect(birthdays.get()[0].memberId).toBeUndefined();
+    expect(birthdays.get()[1].petId).toBe('p-bello');
+
+    // Decoupled pet lookup registry accepts providers cleanly
+    const listener = vi.fn();
+    registerPetLookup({
+      subscribe: (fn) => {
+        listener(fn);
+        return () => undefined;
+      },
+      getSnapshot: () => [{ id: 'p-bello', name: 'Bello', species: 'dog', icon: '🐶', birthDate: '2021-08-03' }],
+    });
+    registerPetLookup(null);
+    expect(listener).not.toHaveBeenCalled();
   });
 });
