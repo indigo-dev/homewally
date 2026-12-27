@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type TouchEvent } from 'react';
 import { capabilities } from '../native/platform';
 import { setKeepAwake } from '../native/launcher';
 
@@ -113,15 +113,27 @@ export function useIsDarkMode(): boolean {
 export function useSize<T extends HTMLElement>(mode: 'both' | 'width' = 'both') {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
+    const update = (width: number, height: number) => {
       setSize((s) => {
         if (mode === 'width') return s.width === width ? s : { width, height };
         return s.width === width && s.height === height ? s : { width, height };
       });
+    };
+    // Measure synchronously before the first paint (and inside ViewTransition flushSync)
+    // so layout-dependent views like Dashboard render populated on frame 1 without pop-in.
+    if (typeof getComputedStyle === 'function') {
+      const cs = getComputedStyle(el);
+      const w = Math.max(0, el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+      const h = Math.max(0, el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0));
+      if (w > 0 || h > 0) update(w, h);
+    }
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      update(width, height);
     });
     ro.observe(el);
     return () => ro.disconnect();

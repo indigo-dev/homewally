@@ -817,11 +817,17 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
 
   /* ---------------- smooth layout changes (FLIP): widgets glide from their old place and size */
   const flipBoxes = useRef(new Map<string, { x: number; y: number; w: number; h: number; size: WidgetSize }>());
-  const screenKey = JSON.stringify([page.id, matrix, screen.offset]);
-  const previousPage = useRef(screenKey);
+  const previousScreen = useRef<{ pageId: string; matrix: string; offset: number } | null>(null);
   useLayoutEffect(() => {
-    if (previousPage.current === screenKey) return;
-    previousPage.current = screenKey;
+    if (size.width <= 0) return;
+    const prev = previousScreen.current;
+    if (!prev) {
+      previousScreen.current = { pageId: page.id, matrix, offset: screen.offset };
+      return;
+    }
+    if (prev.pageId === page.id && prev.matrix === matrix && prev.offset === screen.offset) return;
+    const matrixChanged = prev.matrix !== matrix;
+    previousScreen.current = { pageId: page.id, matrix, offset: screen.offset };
     setSizeMenu(null);
     endPress();
     swipe.current = null;
@@ -840,15 +846,9 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
     grid.scrollTop = 0;
     const skipFade = skipPageFadeRef.current;
     skipPageFadeRef.current = false;
-    if (!skipFade && grid.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-      grid.animate(
-        [
-          { opacity: 0.35, translate: '10px 0' },
-          { opacity: 1, translate: '0 0' },
-        ],
-        { duration: 210, easing: 'ease-out' },
-      );
-  }, [screenKey, gridRef]);
+    if (!matrixChanged && !skipFade && grid.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      grid.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  }, [size.width, page.id, matrix, screen.offset, gridRef]);
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
