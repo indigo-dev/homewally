@@ -50,7 +50,7 @@ function formatCelebrationDate(ymd: string): string {
 
 export function BirthdaysModule() {
   useLanguage();
-  const { settings: appSettings, memberById } = useStore();
+  const { settings: appSettings, memberById, deviceMemberId } = useStore();
   const pets = usePetLookup();
   const petById = useMemo(() => new Map(pets.map((p) => [p.id, p])), [pets]);
   const { birthdays, upsert, remove, addGift, cycleGift } = useBirthdays();
@@ -281,6 +281,7 @@ export function BirthdaysModule() {
                     item={item}
                     member={item.birthday.memberId ? memberById.get(item.birthday.memberId) : undefined}
                     pet={item.birthday.petId ? petById.get(item.birthday.petId) : undefined}
+                    hideGifts={Boolean(deviceMemberId && item.birthday.memberId === deviceMemberId)}
                     shared
                     today={today}
                     onOpen={() => {
@@ -293,7 +294,8 @@ export function BirthdaysModule() {
             ) : (
               hero &&
               (() => {
-                const gifts = hero.birthday.gifts ?? [];
+                const hideHeroGifts = Boolean(deviceMemberId && hero.birthday.memberId === deviceMemberId);
+                const gifts = hideHeroGifts ? [] : (hero.birthday.gifts ?? []);
                 const boughtCount = gifts.filter((g) => g.status === 'bought').length;
                 const wrappedCount = gifts.filter((g) => g.status === 'wrapped').length;
                 const giftStatusParts: string[] = [];
@@ -360,19 +362,21 @@ export function BirthdaysModule() {
                       </div>
 
                       <div className="bday-hero-details">
-                        <div className="bday-hero-detail">
-                          <span className="bday-hero-detail-k">🎁 {t('birthdays.giftsHeading')}</span>
-                          <span className="bday-hero-detail-v">
-                            {gifts.length > 0 ? (
-                              <>
-                                <strong>{t('birthdays.giftCount', { n: gifts.length })}</strong>
-                                {giftStatusParts.length > 0 && <span className="muted"> · {giftStatusParts.join(' · ')}</span>}
-                              </>
-                            ) : (
-                              <span className="muted">{t('birthdays.noGifts')}</span>
-                            )}
-                          </span>
-                        </div>
+                        {!hideHeroGifts && (
+                          <div className="bday-hero-detail">
+                            <span className="bday-hero-detail-k">🎁 {t('birthdays.giftsHeading')}</span>
+                            <span className="bday-hero-detail-v">
+                              {gifts.length > 0 ? (
+                                <>
+                                  <strong>{t('birthdays.giftCount', { n: gifts.length })}</strong>
+                                  {giftStatusParts.length > 0 && <span className="muted"> · {giftStatusParts.join(' · ')}</span>}
+                                </>
+                              ) : (
+                                <span className="muted">{t('birthdays.noGifts')}</span>
+                              )}
+                            </span>
+                          </div>
+                        )}
 
                         {heroParty && (
                           <div className="bday-hero-detail">
@@ -409,6 +413,7 @@ export function BirthdaysModule() {
                       item={item}
                       member={item.birthday.memberId ? memberById.get(item.birthday.memberId) : undefined}
                       pet={item.birthday.petId ? petById.get(item.birthday.petId) : undefined}
+                      hideGifts={Boolean(deviceMemberId && item.birthday.memberId === deviceMemberId)}
                       today={today}
                       onOpen={() => {
                         haptic('tap');
@@ -494,6 +499,7 @@ export function BirthdaysModule() {
           birthday={detailItem}
           member={detailItem.memberId ? memberById.get(detailItem.memberId) : undefined}
           pet={detailItem.petId ? petById.get(detailItem.petId) : undefined}
+          hideGifts={Boolean(deviceMemberId && detailItem.memberId === deviceMemberId)}
           today={today}
           year={detail.year}
           onClose={() => setDetail(null)}
@@ -864,6 +870,7 @@ function BirthdayCard({
   onOpen,
   today,
   shared = false,
+  hideGifts = false,
 }: {
   item: UpcomingBirthday;
   member?: Member;
@@ -871,9 +878,10 @@ function BirthdayCard({
   onOpen: () => void;
   today: Date;
   shared?: boolean;
+  hideGifts?: boolean;
 }) {
   const { birthday, date, daysUntil, age, isToday, isMilestone } = item;
-  const giftCount = birthday.gifts?.length ?? 0;
+  const giftCount = hideGifts ? 0 : (birthday.gifts?.length ?? 0);
   const party = upcomingCelebration(birthday, today);
   const hasMeta = Boolean(birthday.group || isMilestone || giftCount > 0 || party);
   const nextYear = date.getFullYear() !== today.getFullYear();
@@ -935,6 +943,7 @@ function BirthdayDetailModal({
   onAddGift,
   onCycleGift,
   year,
+  hideGifts = false,
 }: {
   birthday: Birthday;
   member?: Member;
@@ -945,6 +954,7 @@ function BirthdayDetailModal({
   onAddGift: (title: string, price?: string) => void;
   onCycleGift: (giftId: string) => void;
   year?: number;
+  hideGifts?: boolean;
 }) {
   const info = nextBirthdayInfo(birthday, today, year);
   const past = info.daysUntil < 0;
@@ -1044,97 +1054,99 @@ function BirthdayDetailModal({
             </div>
           )}
 
-          <div className="bday-detail-box">
-            <div className="bday-gifts-head">
-              <span className="bday-detail-label">🎁 {t('birthdays.giftsHeading')}</span>
-              <button type="button" className="btn small" onClick={() => setGiftsOpen((v) => !v)}>
-                {giftsOpen
-                  ? t('birthdays.hideGifts')
-                  : gifts.length > 0
-                    ? t('birthdays.revealGiftsCount', { n: gifts.length })
-                    : t('birthdays.revealGifts')}
-              </button>
-            </div>
-
-            {!giftsOpen ? (
-              <p className="muted small bday-surprise-hint">{t('birthdays.surpriseHint')}</p>
-            ) : (
-              <div className="bday-gifts-content">
-                {gifts.length === 0 ? (
-                  <p className="muted small">{t('birthdays.noGifts')}</p>
-                ) : (
-                  <ul className="bday-gift-list">
-                    {gifts.map((g) => (
-                      <li key={g.id} className={`bday-gift-row st-${g.status}`}>
-                        <button
-                          type="button"
-                          className="bday-gift-status"
-                          onClick={() => onCycleGift(g.id)}
-                          title={t('birthdays.cycleGiftHint')}
-                        >
-                          {g.status === 'idea' ? '💡' : g.status === 'bought' ? '🛍️' : '🎀'} {t(`birthdays.giftStatus.${g.status}`)}
-                        </button>
-                        <span className="bday-gift-title">
-                          {g.title}
-                          {g.price && <small className="muted"> · {g.price}</small>}
-                        </span>
-                        <button
-                          type="button"
-                          className="icon-btn bday-gift-act"
-                          title={t('birthdays.archiveGift')}
-                          aria-label={t('birthdays.archiveGift')}
-                          onClick={() => changeGift(g.id, true)}
-                        >
-                          ✓
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn bday-gift-act"
-                          title={t('common.delete')}
-                          aria-label={t('common.delete')}
-                          onClick={() => changeGift(g.id)}
-                        >
-                          ✕
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <form className="bday-gift-form" onSubmit={submitGift}>
-                  <input
-                    type="text"
-                    value={giftTitle}
-                    onChange={(e) => setGiftTitle(e.target.value)}
-                    placeholder={t('birthdays.giftPlaceholder')}
-                  />
-                  <input
-                    type="text"
-                    className="bday-gift-price"
-                    value={giftPrice}
-                    onChange={(e) => setGiftPrice(e.target.value)}
-                    placeholder={t('birthdays.giftPricePlaceholder')}
-                  />
-                  <button type="submit" className="btn primary" disabled={!giftTitle.trim()}>
-                    {t('common.add')}
-                  </button>
-                </form>
-
-                {pastGifts.length > 0 && (
-                  <div className="bday-past-gifts">
-                    <span className="bday-detail-label">{t('birthdays.pastGiftsHeading')}</span>
-                    <div className="bday-past-list">
-                      {pastGifts.map((pg, idx) => (
-                        <span key={`${pg.year}-${idx}`} className="bday-tag">
-                          {pg.year}: {pg.title}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
+          {!hideGifts && (
+            <div className="bday-detail-box">
+              <div className="bday-gifts-head">
+                <span className="bday-detail-label">🎁 {t('birthdays.giftsHeading')}</span>
+                <button type="button" className="btn small" onClick={() => setGiftsOpen((v) => !v)}>
+                  {giftsOpen
+                    ? t('birthdays.hideGifts')
+                    : gifts.length > 0
+                      ? t('birthdays.revealGiftsCount', { n: gifts.length })
+                      : t('birthdays.revealGifts')}
+                </button>
               </div>
-            )}
-          </div>
+
+              {!giftsOpen ? (
+                <p className="muted small bday-surprise-hint">{t('birthdays.surpriseHint')}</p>
+              ) : (
+                <div className="bday-gifts-content">
+                  {gifts.length === 0 ? (
+                    <p className="muted small">{t('birthdays.noGifts')}</p>
+                  ) : (
+                    <ul className="bday-gift-list">
+                      {gifts.map((g) => (
+                        <li key={g.id} className={`bday-gift-row st-${g.status}`}>
+                          <button
+                            type="button"
+                            className="bday-gift-status"
+                            onClick={() => onCycleGift(g.id)}
+                            title={t('birthdays.cycleGiftHint')}
+                          >
+                            {g.status === 'idea' ? '💡' : g.status === 'bought' ? '🛍️' : '🎀'} {t(`birthdays.giftStatus.${g.status}`)}
+                          </button>
+                          <span className="bday-gift-title">
+                            {g.title}
+                            {g.price && <small className="muted"> · {g.price}</small>}
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-btn bday-gift-act"
+                            title={t('birthdays.archiveGift')}
+                            aria-label={t('birthdays.archiveGift')}
+                            onClick={() => changeGift(g.id, true)}
+                          >
+                            ✓
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn bday-gift-act"
+                            title={t('common.delete')}
+                            aria-label={t('common.delete')}
+                            onClick={() => changeGift(g.id)}
+                          >
+                            ✕
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <form className="bday-gift-form" onSubmit={submitGift}>
+                    <input
+                      type="text"
+                      value={giftTitle}
+                      onChange={(e) => setGiftTitle(e.target.value)}
+                      placeholder={t('birthdays.giftPlaceholder')}
+                    />
+                    <input
+                      type="text"
+                      className="bday-gift-price"
+                      value={giftPrice}
+                      onChange={(e) => setGiftPrice(e.target.value)}
+                      placeholder={t('birthdays.giftPricePlaceholder')}
+                    />
+                    <button type="submit" className="btn primary" disabled={!giftTitle.trim()}>
+                      {t('common.add')}
+                    </button>
+                  </form>
+
+                  {pastGifts.length > 0 && (
+                    <div className="bday-past-gifts">
+                      <span className="bday-detail-label">{t('birthdays.pastGiftsHeading')}</span>
+                      <div className="bday-past-list">
+                        {pastGifts.map((pg, idx) => (
+                          <span key={`${pg.year}-${idx}`} className="bday-tag">
+                            {pg.year}: {pg.title}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="bday-detail-foot">

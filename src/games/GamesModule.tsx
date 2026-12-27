@@ -3,6 +3,7 @@ import { locale, t } from '../i18n';
 import { useMinute } from '../lib/clock';
 import { fmtHour } from '../lib/dates';
 import { onGameRequest } from '../lib/gamesNav';
+import { updateSoundSettings, useSoundSettings } from '../lib/sounds';
 import { WappToolbar } from '../components/ViewTabs';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { RoundContext, type Phase } from './round';
@@ -73,6 +74,9 @@ export function GamesModule({
   useMinute();
   const now = new Date();
   const cfg = useGamesSettings();
+  const sounds = useSoundSettings();
+  const soundOn = sounds.enabled && sounds.games;
+  const toggleSound = () => updateSoundSettings(soundOn ? { games: false } : { enabled: true, games: true });
   const played = usePlayedToday(now);
   const open = gate(cfg, now, played);
   const { members } = useStore();
@@ -210,6 +214,15 @@ export function GamesModule({
             <button className="btn" onClick={leave}>
               ‹ {t(tab === 'records' ? 'games.records' : 'games.back')}
             </button>
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={!soundOn}
+              aria-label={soundOn ? t('games.soundOn') : t('games.soundOff')}
+              onClick={toggleSound}
+            >
+              {soundOn ? '🔊' : '🔇'}
+            </button>
             {time}
           </div>
         )}
@@ -234,6 +247,9 @@ export function GamesModule({
               {time}
               <button className="btn primary" autoFocus onClick={() => setPaused(false)}>
                 {t('games.resume')}
+              </button>
+              <button type="button" className="btn" aria-pressed={!soundOn} onClick={toggleSound}>
+                {soundOn ? `🔊 ${t('games.soundOn')}` : `🔇 ${t('games.soundOff')}`}
               </button>
               <details>
                 <summary>{t('games.start.howToPlay')}</summary>
@@ -273,6 +289,18 @@ export function GamesModule({
         <ModuleHeader
           title={t('titles.games')}
           onSettings={onOpenSettings}
+          actions={
+            <button
+              type="button"
+              className="icon-btn"
+              aria-pressed={!soundOn}
+              aria-label={soundOn ? t('games.soundOn') : t('games.soundOff')}
+              title={soundOn ? t('games.soundOn') : t('games.soundOff')}
+              onClick={toggleSound}
+            >
+              {soundOn ? '🔊' : '🔇'}
+            </button>
+          }
           memberScope={
             members.length > 0
               ? {

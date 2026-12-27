@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildLeaderboard, formatRecordValue, spokenRecordValue } from './leaderboard';
-import { gamesRecordsStore, GUEST, pruneGamesRecordsMember } from './store';
+import { gamesRecordsStore, GUEST, pruneGamesRecordsMember, submitResult } from './store';
 import { setLanguage } from '../i18n';
 import type { Member } from '../types';
 
@@ -109,5 +109,12 @@ describe('pruneGamesRecordsMember', () => {
       gems: { b: 900 },
       paddle: { [GUEST]: 3 },
     });
+  });
+
+  it('never writes new guest scores into family records', () => {
+    expect(submitResult('gems', GUEST, 9999, false)).toBe(false);
+    expect(gamesRecordsStore.get().gems?.[GUEST]).toBeUndefined();
+    expect(submitResult('gems', 'a', 1500, false)).toBe(true);
+    expect(gamesRecordsStore.get().gems?.a).toBe(1500);
   });
 });

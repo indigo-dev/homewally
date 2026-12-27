@@ -22,6 +22,7 @@ import {
   localYmdOf,
   orderedTimers,
   remainingSecondsOf,
+  restoreActiveTimer,
   restoreTimerSession,
   setActiveTimerDuration,
   setSingleTimer,
@@ -30,7 +31,7 @@ import {
   useTimer,
   useTimerSettings,
 } from './store';
-import { TIMER_CATEGORIES, type TimerCategoryId, type TimerSession } from './types';
+import { TIMER_CATEGORIES, type ActiveTimer, type TimerCategoryId, type TimerSession } from './types';
 import './timer.css';
 
 const DIAL_CENTER = 120;
@@ -232,6 +233,8 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
   const [customMinutes, setCustomMinutes] = useState(15);
   const [showHistory, setShowHistory] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [pendingReplace, setPendingReplace] = useState<AddTimerInput | null>(null);
+  const [cancelledTimer, setCancelledTimer] = useState<ActiveTimer | null>(null);
   const [notice, setNotice] = useState<TimerSession | null>(null);
   const [historyRoot, setHistoryRoot] = useState<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -243,6 +246,12 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
     const id = window.setTimeout(() => setNotice(null), 6000);
     return () => window.clearTimeout(id);
   }, [notice]);
+
+  useEffect(() => {
+    if (!cancelledTimer) return;
+    const id = window.setTimeout(() => setCancelledTimer(null), 6000);
+    return () => window.clearTimeout(id);
+  }, [cancelledTimer]);
 
   const [now, setNow] = useState(() => Date.now());
   const isRunning = Boolean(active && !active.done && !active.paused);
@@ -262,15 +271,24 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
   const todayMinutes = useMemo(() => todaySessions.reduce((sum, s) => sum + s.minutes, 0), [todaySessions]);
   const totalMinutes = useMemo(() => sessions.reduce((sum, s) => sum + s.minutes, 0), [sessions]);
 
-  const loadTimer = (input: AddTimerInput) => {
+  const commitTimer = (input: AddTimerInput) => {
     setSingleTimer(input);
     setCustomMinutes(Math.max(1, Math.min(180, Math.round(input.minutes || 15))));
     setNotice(null);
+    setCancelledTimer(null);
     setNow(Date.now());
     setShowHistory(false);
     playSound('shopPop');
     haptic('tap');
     requestAnimationFrame(() => scrollRef.current?.scrollTo(0, 0));
+  };
+
+  const loadTimer = (input: AddTimerInput) => {
+    if (active && !active.done && active.started) {
+      setPendingReplace(input);
+      return;
+    }
+    commitTimer(input);
   };
 
   const handleCustomSubmit = (ev: FormEvent) => {
@@ -501,6 +519,9 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
                       type="button"
                       className="btn tm-ctrl-btn"
                       onClick={() => {
+                        if (active.started) {
+                          setCancelledTimer({ ...active, remainingSec: remainingSecondsOf(active, Date.now()) });
+                        }
                         cancelTimer(active.id);
                         playSound('shopPop');
                         haptic('tap');
@@ -560,6 +581,42 @@ export function TimerModule({ onSettings }: { onSettings: () => void }) {
           </div>
         </div>
 
+        {cancelledTimer && !pendingReplace && !confirmClear && (
+          <OverlayToast
+            tone="info"
+            onClose={() => setCancelledTimer(null)}
+            action={
+              <button
+                className="btn"
+                onClick={() => {
+                  restoreActiveTimer(cancelledTimer);
+                  setNow(Date.now());
+                  setCancelledTimer(null);
+                  playSound('shopPop');
+                  haptic('tap');
+                }}
+              >
+                {t('dashboard.undo')}
+              </button>
+            }
+          >
+            {t('timer.cancelledToast', { label: cancelledTimer.label })}
+          </OverlayToast>
+        )}
+        {pendingReplace && active && (
+          <ConfirmDialog
+            title={t('timer.replaceTitle')}
+            confirmLabel={t('timer.replaceConfirm')}
+            onConfirm={() => {
+              const next = pendingReplace;
+              setPendingReplace(null);
+              commitTimer(next);
+            }}
+            onClose={() => setPendingReplace(null)}
+          >
+            <p>{t('timer.replaceBody', { current: active.label, next: pendingReplace.label })}</p>
+          </ConfirmDialog>
+        )}
         {notice && !confirmClear && (
           <OverlayToast
             tone="info"

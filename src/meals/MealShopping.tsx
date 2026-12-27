@@ -2,7 +2,13 @@ import { useRef, useState } from 'react';
 import { Modal } from '../components/Modal';
 import { t } from '../i18n';
 import { type MealPurchase, resolveMealIngredientShoppingId } from '../lib/meals';
-import { addToShoppingSink, isItemOnShoppingSink, isShoppingSinkAvailable, shoppingSinkSaved } from '../modules/shoppingProviders';
+import {
+  addNamedToShoppingSink,
+  addToShoppingSink,
+  isItemOnShoppingSink,
+  isShoppingSinkAvailable,
+  shoppingSinkSaved,
+} from '../modules/shoppingProviders';
 
 export function MealShopping({
   items,
@@ -29,7 +35,7 @@ export function MealShopping({
         if (!selection.has(item.id)) continue;
         if (!isShoppingSinkAvailable()) break;
         if (resolveMealIngredientShoppingId(item.name) !== item.id || isItemOnShoppingSink(item.id) !== existing.has(item.id)) continue;
-        if (addToShoppingSink(item.id, 1)) added++;
+        if (addToShoppingSink(item.id, 1) || Boolean(addNamedToShoppingSink(item.name, 1))) added++;
       }
       if (added && !(await shoppingSinkSaved())) {
         onResult(t('meals.shopFailed'), true);

@@ -135,7 +135,7 @@ const DEFAULTS: FrameSettings = {
   photoOrder: [],
   intervalSec: 60,
   order: 'seq',
-  fit: 'cover',
+  fit: 'contain',
   clockFace: 'd-light',
   clockLayout: 'corner',
   seconds: true,

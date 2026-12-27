@@ -150,7 +150,7 @@ export function defaultWasteState(): WasteState {
 
 export function defaultWasteSettings(): WasteSettings {
   return {
-    showInCalendar: true,
+    showInCalendar: false,
     remindEveningBefore: true,
     remindTime: '19:00',
     defaultView: 'upcoming',

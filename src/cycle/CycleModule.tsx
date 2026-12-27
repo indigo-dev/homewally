@@ -690,7 +690,16 @@ function CheckIn({
               })}
             </div>
           </div>
-          {initial.notes && <p className="muted small">{initial.notes}</p>}
+          <label className="event-field">
+            <span>{t('calendar.local.notesLabel')}</span>
+            <textarea
+              rows={2}
+              maxLength={280}
+              value={draft.notes ?? ''}
+              placeholder={t('cycle.notesPlaceholder')}
+              onChange={(e) => setDraft({ ...draft, notes: e.target.value || undefined })}
+            />
+          </label>
           {existing && (
             <button type="button" className="btn danger" onClick={() => setRemove(true)}>
               {t('common.delete')}

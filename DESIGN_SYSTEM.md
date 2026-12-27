@@ -291,7 +291,9 @@ Die folgende Übersicht zeigt, wie die Regeln je nach Aufgabe zu unterschiedlich
 
 ## 9. Entwurf und Abnahme
 
-**Vor der Umsetzung** die folgenden neun Fragen knapp im Entwurf, in der Aufgabe oder im Pull Request beantworten. Vorhandene Produktentscheidungen übernehmen. Bei kleinen Änderungen genügen die betroffenen Punkte.
+**Schritt 0 · Persona zuerst (Wer & Was):** Vor dem Entwurf die funktionale Persona unter `specs/personas/<id>.md` gemäß [specs/personas.md](specs/personas.md) prüfen (bzw. bei einer neuen Wapp zuerst anlegen). Die Persona definiert Anwender, Kern-Erwartungen, Ausdrückliche Nicht-Erwartungen, Diskretion und Prüfszenarien; die dortige Geräteperspektive (Wand-Tablet vs. Smartphone) hilft als nicht-führende Orientierung für Screen-gerechte Layouts ohne künstliche Funktionssperren.
+
+**Vor der Umsetzung** die folgenden neun Fragen (das **Wie**) knapp im Entwurf, in der Aufgabe oder im Pull Request beantworten. Vorhandene Produktentscheidungen übernehmen. Bei kleinen Änderungen genügen die betroffenen Punkte.
 
 1. Welche Aufgabe erfüllt die Wapp, für wen und in welchem Nutzungskontext?
 2. Was erkennt man beim ersten Blick und was kann man sofort tun?

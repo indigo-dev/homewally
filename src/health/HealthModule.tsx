@@ -670,6 +670,7 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
                               {a.doctor ? ` · ${a.doctor}` : ''}
                             </span>
                             {a.location && <span className="muted small">📍 {a.location}</span>}
+                            {a.notes && <span className="muted small">📝 {a.notes}</span>}
                           </button>
                           <span className={`hlth-pill ${days < 0 ? 'danger' : days <= 3 ? 'warn' : ''}`}>
                             {days < 0 ? t('health.reviewStatus') : formatHealthRemaining(days)}
@@ -706,6 +707,7 @@ function HealthRecord({ onSettings, onProfile, scopedMembers }: HealthProps & { 
                                   {fmt(parseHealthYmd(a.date), { day: 'numeric', month: 'short', year: 'numeric' })}
                                   {a.doctor ? ` · ${a.doctor}` : ''}
                                 </span>
+                                {a.notes && <span className="muted small">📝 {a.notes}</span>}
                               </button>
                               <button
                                 type="button"

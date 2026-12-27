@@ -4,9 +4,11 @@ import { addDays, startOfDay } from './dates';
 import { medsStore, slotTimeOf, visibleMedications, type Medication } from './meds';
 import { miniAppsStore } from '../modules/miniAppsStore';
 import { isRecord, persisted, storage, usePersisted } from './persisted';
-import { remindersStore, type ReminderItem } from './reminders';
+import { remindersStore, scopedReminders, type ReminderItem } from './reminders';
 import { isQuietTime, soundSettings, type SoundSettings } from './sounds';
 import { collectionsInRange, parseYmd, wasteSettingsStore, wasteStore, type WasteSettings, type WasteState } from './waste';
+import { timerStore } from '../timer/store';
+import type { ActiveTimer } from '../timer/types';
 
 export interface LocalNotificationSettings {
   enabled: boolean;
@@ -81,6 +83,7 @@ export interface NotificationPlannerInput {
   wasteSettings: WasteSettings;
   meds: readonly Medication[];
   birthdays: readonly Birthday[];
+  timers?: readonly ActiveTimer[];
 }
 
 /**
@@ -111,16 +114,11 @@ export function planUpcomingLocalNotifications(
     for (const r of input.reminders) {
       if (!r.active || !r.dueDate) continue;
       const d = parseYmd(r.dueDate);
-      push(
-        `rem:${r.id}:${r.dueDate}`,
-        `🔔 ${r.title}`,
-        r.notes ?? t('titles.reminders'),
-        new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 0),
-      );
+      push(`rem:${r.id}:${r.dueDate}`, `🔔 ${r.title}`, t('titles.reminders'), new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 0));
     }
   }
 
-  if (input.settings.waste && input.waste.bins.length > 0) {
+  if (input.settings.waste && input.wasteSettings.remindEveningBefore && input.waste.bins.length > 0) {
     const [hh, mm] = parseHm(input.wasteSettings.remindTime, 19, 0);
     const cols = collectionsInRange(input.waste, { start, end: addDays(end, 1) });
     const byDate = new Map<string, string[]>();
@@ -178,6 +176,13 @@ export function planUpcomingLocalNotifications(
     }
   }
 
+  if (input.timers?.length) {
+    for (const tm of input.timers) {
+      if (tm.done || tm.paused || tm.endsAt === null) continue;
+      push(`timer:${tm.id}:${tm.endsAt}`, `${tm.icon} ${tm.label}`, t('timer.done'), new Date(tm.endsAt));
+    }
+  }
+
   return out.sort((a, b) => a.triggerAtMs - b.triggerAtMs).slice(0, 48);
 }
 
@@ -185,15 +190,17 @@ export function planUpcomingLocalNotifications(
 export function buildCurrentLocalNotifications(now = new Date()): ScheduledLocalNotification[] {
   const rawDeviceMember = storage.read('fc.deviceMemberId');
   const deviceMember = typeof rawDeviceMember === 'string' && rawDeviceMember.trim() ? new Set([rawDeviceMember]) : undefined;
+  const miniApps = miniAppsStore.get();
   return planUpcomingLocalNotifications(
     {
       settings: localNotificationSettingsStore.get(),
       sounds: soundSettings.get(),
-      reminders: remindersStore.get().items,
+      reminders: scopedReminders(remindersStore.get(), miniApps.builtInMembers?.reminders).items,
       waste: wasteStore.get(),
       wasteSettings: wasteSettingsStore.get(),
-      meds: visibleMedications(medsStore.get().medications, miniAppsStore.get().builtInMembers?.meds, deviceMember),
+      meds: visibleMedications(medsStore.get().medications, miniApps.builtInMembers?.meds, deviceMember),
       birthdays: birthdays.get(),
+      timers: timerStore.get().activeTimers,
     },
     now,
   );

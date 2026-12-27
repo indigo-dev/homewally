@@ -17,7 +17,11 @@ HomeWally supports two kinds of Wapps. **Default to an external `.wapp` Wapp** u
 | **External `.wapp` Wapp** *(default)* | Self-contained tools, trackers, timers, smart-home panels, family utilities | `wapps/<id>/` (packed to `<id>.wapp`) |
 | **Built-in Wapp** | Features needing direct Core stores, Android plugins, or custom calendar/weather hooks | `src/<id>/` + `src/modules/registry.ts` |
 
-Read [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md), [AGENTS.md](../../../AGENTS.md), and [specs/engineering.md](../../../specs/engineering.md) before designing or revising a Wapp. Both apply to built-in and external Wapps (all 8 styles, light/dark, DE/EN, touch targets ≥ 44 px, reduced motion, wall-tablet performance and centered empty states). Use the shared Pit-of-Success components (`<ModuleHeader>`, `<WappToolbar>`, `<ViewTabs>`, `<OptionGroup>`, `<PersonPicker>`, `<FeatureOrderList>`, `<ConfirmDialog>`, `<OverlayToast>`).
+Read [specs/personas.md](../../../specs/personas.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md), [AGENTS.md](../../../AGENTS.md), and [specs/engineering.md](../../../specs/engineering.md) before designing or revising a Wapp. Both apply to built-in and external Wapps (all 8 styles, light/dark, DE/EN, touch targets ≥ 44 px, reduced motion, wall-tablet performance and centered empty states). Use the shared Pit-of-Success components (`<ModuleHeader>`, `<WappToolbar>`, `<ViewTabs>`, `<OptionGroup>`, `<PersonPicker>`, `<FeatureOrderList>`, `<ConfirmDialog>`, `<OverlayToast>`).
+
+### Step 0: Persona first (Wer & Was — before Design & Code)
+
+Before answering §9 or starting the 8-Pillar Check, define or review the Wapp's functional Persona (`specs/personas/<id>.md` for built-in Wapps, enforced by `npm run check`; or in the Wapp brief/README for external `.wapp` packages) following [specs/personas.md](../../../specs/personas.md). Clarify: who uses it, in which daily situations (including non-binding wall-tablet vs. phone perspective), what they expect, what they **explicitly do not expect** (anti-scope), what privacy/discretion rules apply, and 3–5 concrete user test scenarios. Never add features that violate an explicit non-expectation without deliberately updating the Persona first.
 
 ### Design decisions before coding
 

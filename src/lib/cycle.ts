@@ -55,7 +55,7 @@ export function defaultCycleSettings(): CycleSettings {
   return {
     defaultCycleLength: 28,
     defaultPeriodLength: 5,
-    showFertileWindow: true,
+    showFertileWindow: false,
     discreetMode: false,
     showInCalendar: false,
   };

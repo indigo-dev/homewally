@@ -1,11 +1,14 @@
-import { deg, describe, useHomeWeather } from '../lib/weather';
+import { useMinute } from '../lib/clock';
+import { dayKey } from '../lib/dates';
+import { canShowWeather, deg, describe, useHomeWeather, weatherIsStale } from '../lib/weather';
 import { WxIcon } from './WxIcon';
 import './weather.css';
 
 /** Weather line under the screensaver clock. */
 export function FrameWeather() {
   const { place, data } = useHomeWeather();
-  if (!place || !data) return null;
+  const now = useMinute();
+  if (!place || !data || !canShowWeather(data, dayKey(now)) || weatherIsStale(data, now)) return null;
   const w = describe(data.current.code, data.current.isDay);
   const today = data.days.find((d) => d.date === data.current.time.slice(0, 10));
   return (

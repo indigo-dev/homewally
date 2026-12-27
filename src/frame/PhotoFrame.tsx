@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useSize, useSwipe, useWakeLock } from '../lib/hooks';
 import { useMinute } from '../lib/clock';
+import { isQuietTime, useSoundSettings } from '../lib/sounds';
 import {
   computeClockDrift,
   isAnalog,
@@ -46,9 +47,11 @@ export function PhotoFrame({
   onClose: () => void;
 }) {
   const cfg = useFrameSettings();
+  const sounds = useSoundSettings();
   const now = useMinute();
+  const quiet = isQuietTime(sounds, now);
   const [rootRef, size] = useSize<HTMLDivElement>();
-  useWakeLock(true);
+  useWakeLock(!quiet);
 
   // without photos (or when 'solo' is chosen) the frame shows the clock on a calm dark background,
   // still honouring the chosen clock placement ('corner' vs 'center' / 'solo')
@@ -73,6 +76,7 @@ export function PhotoFrame({
   });
 
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [slides, setSlides] = useState<Slide[]>([]);
   const slidesRef = useRef<Slide[]>([]);
   const [controls, setControls] = useState(mode === 'manual');
@@ -124,13 +128,13 @@ export function PhotoFrame({
 
   useEffect(() => () => slidesRef.current.forEach((x) => URL.revokeObjectURL(x.url)), []);
 
-  // next photo after the interval (a single photo just stays)
+  // next photo after the interval (a single photo or paused show just stays)
   const current = slides[slides.length - 1];
   useEffect(() => {
-    if (!current || playlist.length < 2) return;
+    if (!current || playlist.length < 2 || paused) return;
     const t = window.setTimeout(() => go(1), cfg.intervalSec * 1000);
     return () => window.clearTimeout(t);
-  }, [current, playlist.length, cfg.intervalSec, go]);
+  }, [current, playlist.length, cfg.intervalSec, paused, go]);
 
   // full screen for the manual start (needs the tap that opened it)
   useEffect(() => {
@@ -169,10 +173,14 @@ export function PhotoFrame({
         onClose();
       } else if (e.key === 'ArrowRight') go(1);
       else if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === ' ' && playlist.length > 1) {
+        e.preventDefault();
+        setPaused((p) => !p);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, onClose, go]);
+  }, [mode, onClose, go, playlist.length]);
 
   const swipe = useSwipe((dir) => {
     if (mode === 'manual') go(dir);
@@ -198,7 +206,7 @@ export function PhotoFrame({
       tabIndex={-1}
       className={`pf pf-${noPhotos ? 'solo' : cfg.fit} pf-layout-${layout} pf-mode-${mode} ${cornerClock ? 'pf-with-clock' : ''} ${
         controls ? 'pf-controls-on' : ''
-      } ${closing ? 'pf-closing' : ''}`}
+      } ${quiet ? 'pf-quiet' : ''} ${closing ? 'pf-closing' : ''}`}
       onClick={onTap}
       {...swipe}
       role="dialog"
@@ -231,6 +239,15 @@ export function PhotoFrame({
           </button>
           {playlist.length > 1 && (
             <>
+              <button
+                type="button"
+                className="pf-btn pf-pause"
+                aria-pressed={paused}
+                aria-label={paused ? t('frame.resume') : t('frame.pause')}
+                onClick={() => (setPaused((p) => !p), showControls())}
+              >
+                {paused ? `▶ ${t('frame.resume')}` : `⏸ ${t('frame.pause')}`}
+              </button>
               <button className="pf-btn pf-nav pf-prev" aria-label={t('frame.prev')} onClick={() => (go(-1), showControls())}>
                 ‹
               </button>

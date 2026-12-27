@@ -253,6 +253,7 @@ export function Dashboard({ reloadKey, editing, onEditing, openModule, startFram
       .filter(
         (e) =>
           e.sourceModuleId === 'cycle' ||
+          e.sourceModuleId === 'calendar' ||
           Boolean(e.birthdayId) ||
           (deviceMemberId ? e.memberIds.includes(deviceMemberId) : e.memberIds.length > 0),
       );

@@ -1,0 +1,57 @@
+# Persona · Kalender
+
+> **ID:** `calendar` · **Kategorie:** Familie (Kern) · **Erstellt:** blind (rein aus Thema, Titel & Beschreibung)
+
+## 1. Thema & Versprechen
+
+Der Kalender ist das gemeinsame Zeitgedächtnis des Haushalts. Er macht sichtbar, wer wann gebunden ist, welche Termine alle betreffen und wo Engpässe bei Betreuung, Fahrzeugen oder Freizeit entstehen. Sein Versprechen: Weniger Doppelbuchungen, weniger vergessene Pflichttermine und ein Ende der endlosen „Wann war das nochmal?“-Nachrichten im Familienchat.
+
+## 2. Anwender & Haushaltstypen
+
+- **Familien mit Kindern:** Schulferien, Kita-Schließtage, Arzttermine, Vereinsfahrten und Kindergeburtstage greifen eng ineinander.
+- **Berufstätige Paare:** Schichtdienste, Dienstreisen, Homeoffice-Tage und gemeinsame Einladungen müssen zuverlässig aufeinander abgestimmt werden.
+- **Patchwork-Familien und Haushalte mit Helfern:** Wechselmodelle sowie regelmäßige Abholtage von Großeltern oder Babysittern brauchen Klarheit für alle Beteiligten.
+- **WGs:** Handwerkertermine, Übernachtungsbesuch, Putzaktionen oder gemeinsame Abende lassen sich ohne Missverständnisse abstimmen.
+
+## 3. Typische Alltagssituationen
+
+- **Am Telefon mit Arztpraxis oder Werkstatt:** Mit einer Hand schnell freie Nachmittage in zwei Wochen prüfen und den vereinbarten Termin samt Ort und Begleitperson direkt festhalten.
+- **Sonntagabend am Küchentisch:** Gemeinsam die neue Woche durchgehen, Überschneidungen entdecken („Wer holt am Dienstag ab, wenn ich Spätschicht habe?“) und die Zuständigkeit klären.
+- **Morgendlicher Ausnahmecheck:** Vor dem Losgehen rasch prüfen, ob heute etwas vom Standard abweicht (früher Schulschluss, Besuch, ausgefallenes Training).
+- **Zettel aus dem Schulranzen oder Chat-Nachricht:** Wiederkehrende Termine (z. B. wöchentlicher Kurs) oder mehrtägige Ereignisse wie Klassenfahrten zügig erfassen.
+- **Kurzfristige Planänderung unterwegs:** Ein Termin rutscht spontan um eine Stunde nach hinten – alle im Haushalt müssen zeitnah den neuen Stand sehen.
+
+**Geräteperspektive *(Schwerpunkt, keine Funktionseinschränkung)*:**
+- **Wand-Tablet:** Gemeinsame Wochen- und Monatsübersicht zum gleichzeitigen Draufschauen mit Partner oder Kindern, um Zusammenhänge und Engpässe im Raum sichtbar zu machen.
+- **Smartphone:** Schnelles Nachschlagen freier Zeitfenster und sofortiges Eintragen oder Verschieben direkt am Ort des Geschehens.
+
+## 4. Kern-Erwartungen
+
+- **Eindeutige Personenzuordnung auf einen Blick:** Sofort erkennbar, ob ein Termin eine einzelne Person, mehrere Beteiligte oder den ganzen Haushalt betrifft.
+- **Passende Zeithorizonte ohne Reibung:** Einfacher Wechsel zwischen heutigem Tagesablauf, konkreter Wochenplanung und längerfristigem Monats- oder Ferienüberblick.
+- **Sekundenschnelles Eintragen und Verschieben:** Ein gewöhnlicher Termin (Was, Wann, Wer) ist ohne Pflicht-Hürden angelegt und bei Änderungen ebenso rasch angepasst.
+- **Echter Familienalltag statt Idealwelt:** Ganztägige und mehrtägige Einträge, wiederkehrende Serien sowie saubere Einzelausnahmen (z. B. Ausfall in den Ferien) funktionieren verlässlich.
+- **Sichtbare Konflikte:** Gleichzeitige Termine verschiedener Haushaltsmitglieder bleiben lesbar nebeneinander erkennbar, statt sich gegenseitig zu verdecken.
+- **Brücke zu bestehenden Kalendern:** Bereits vorhandene berufliche oder private Kalender lassen sich sinnvoll einbeziehen, ohne alles doppelt pflegen zu müssen.
+
+## 5. Ausdrückliche Nicht-Erwartungen
+
+- **Kein Firmen-Konferenzplaner:** Keine Raum- und Ressourcenbuchung, komplexe Zeitzonen-Abstimmungen oder formelle Einladungs-Protokolle im Unternehmensstil.
+- **Kein Projektmanagement-Werkzeug:** Keine Abhängigkeitsketten, Meilensteine, Gantt-Ansichten oder geschäftliche Zeiterfassung.
+- **Kein Formular-Zwang für Kleinkram:** Niemand will fünf Pflichtfelder ausfüllen müssen, nur um „Oma kommt um 15 Uhr“ festzuhalten.
+- **Kein ungefilterter Berufs-Ballast:** Interne Arbeitsmeetings dürfen die Familienübersicht nicht überfluten, wenn für den Haushalt nur „im Büro“ oder „später zurück“ zählt.
+- **Keine stillen Seriendestruktionen:** Das Ändern oder Streichen eines einzelnen Termins darf niemals unbemerkt eine gesamte Serie mitlöschen.
+
+## 6. Vertrauen, Rollen & Diskretion
+
+- **Schutz vor versehentlichem Löschen:** Kinder sollen ihre Termine sehen und je nach Alter eigene harmlose Einträge machen können, ohne aus Versehen wichtige Arzt-, Reise- oder Arbeitstermine anderer zu entfernen.
+- **Diskretion für Überraschungen und Privates:** Nicht jeder Termin darf mit allen Details offen an der Wand stehen (z. B. Geburtstagsüberraschung, persönlicher Facharzttermin); Zeit als belegt zu zeigen muss ohne Preisgabe des Anlasses möglich sein.
+- **Verlässliche Synchronität:** Alle im Haushalt richten ihren Alltag nach diesen Zeiten aus – veraltete Stände oder verlorene Einträge zerstören das Vertrauen sofort.
+
+## 7. Prüfszenarien
+
+1. **Termin am Telefon prüfen und eintragen:** Während eines Anrufs sucht ein Elternteil einen freien Nachmittag in der übernächsten Woche und trägt einen Arzttermin für ein Kind samt Begleitperson ein. *Erfolg:* In unter 30 Sekunden steht der Termin für alle sichtbar fest, ohne eine bestehende Überschneidung zu übersehen.
+2. **Wochenabgleich zu zweit:** Zwei Erwachsene prüfen am Sonntagabend gemeinsam die kommende Woche auf Lücken bei Abholzeiten und Fahrzeugnutzung. *Erfolg:* Konflikte springen sofort ins Auge und lassen sich direkt durch Zuordnung einer Person auflösen.
+3. **Ausnahme in einer Serie:** Das wöchentliche Training fällt nächste Woche aus und beginnt in zwei Wochen ausnahmsweise 30 Minuten früher. *Erfolg:* Nur die beiden betroffenen Termine ändern sich; alle übrigen Termine der Serie bleiben unverändert.
+4. **Diskreter Termin trotz Planung:** Eine Person blockt einen Nachmittag für die Vorbereitung einer Geburtstagsüberraschung für den Partner. *Erfolg:* Die Abwesenheit ist für die Alltagsplanung sichtbar, der eigentliche Inhalt bleibt jedoch verborgen.
+5. **Kurzfristige Verschiebung unterwegs:** Ein Termin verschiebt sich unterwegs um zwei Stunden und wird am Smartphone angepasst. *Erfolg:* Zu Hause am Wand-Tablet erscheint zeitnah die neue Uhrzeit, sodass niemand umsonst wartet.

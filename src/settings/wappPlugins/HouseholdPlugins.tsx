@@ -91,26 +91,22 @@ export function WasteSettingsPlugin() {
               label={t('waste.settingsShowInCalendar')}
             />
           </Row>
-          {settings.showInCalendar && (
-            <>
-              <Row label={t('waste.settingsRemindEvening')} hint={t('waste.settingsRemindEveningHint')}>
-                <Switch
-                  checked={settings.remindEveningBefore}
-                  onChange={(v) => update({ remindEveningBefore: v })}
-                  label={t('waste.settingsRemindEvening')}
-                />
-              </Row>
-              {settings.remindEveningBefore && (
-                <Row label={t('waste.settingsRemindTime')}>
-                  <input
-                    type="time"
-                    aria-label={t('waste.settingsRemindTime')}
-                    value={settings.remindTime}
-                    onChange={(e) => e.target.value && update({ remindTime: e.target.value })}
-                  />
-                </Row>
-              )}
-            </>
+          <Row label={t('waste.settingsRemindEvening')} hint={t('waste.settingsRemindEveningHint')}>
+            <Switch
+              checked={settings.remindEveningBefore}
+              onChange={(v) => update({ remindEveningBefore: v })}
+              label={t('waste.settingsRemindEvening')}
+            />
+          </Row>
+          {settings.remindEveningBefore && (
+            <Row label={t('waste.settingsRemindTime')}>
+              <input
+                type="time"
+                aria-label={t('waste.settingsRemindTime')}
+                value={settings.remindTime}
+                onChange={(e) => e.target.value && update({ remindTime: e.target.value })}
+              />
+            </Row>
           )}
         </div>
       </Group>

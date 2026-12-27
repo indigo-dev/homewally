@@ -1,0 +1,48 @@
+# Persona · Schule
+
+> **ID:** `timetable` · **Kategorie:** Fokus · **Erstellt:** blind (rein aus Thema, Titel & Beschreibung)
+
+## 1. Thema & Versprechen
+„Schule“ hilft Haushalten dabei, den konkreten Schultag ohne morgendliche Hektik und abendliche Sucherei vorzubereiten. Es geht nicht um Schulverwaltung, sondern um das praktische Vorher und Nachher: Welche Fächer stehen heute und morgen an, wann ist Schulschluss, welches Material muss in den Ranzen und welche Aufgaben, Tests oder Besonderheiten dürfen nicht untergehen? Das Versprechen ist ein ruhiger, für Kinder wie Erwachsene sofort lesbarer Überblick über den nächsten Schultag.
+
+## 2. Anwender & Haushaltstypen
+- **Familien mit Grundschulkindern:** Kinder üben erst, ihren Rucksack selbst zu packen und brauchen eindeutige, leicht erfassbare Hinweise statt langer Textwände; Eltern kontrollieren im Vorbeigehen mit.
+- **Familien mit mehreren Kindern (Grundschule bis Oberstufe):** Unterschiedliche Start- und Endzeiten, AGs, Nachmittagsunterricht und wechselnde Wochenrhythmen müssen nebeneinander greifbar bleiben.
+- **Jugendliche:** Organisieren ihre Schulsachen zunehmend selbstständig, wollen aber Schulschlusszeiten, Freistunden oder wichtige Ausnahmen für Mittagessen und Fahrdienste im Haushalt sichtbar halten.
+- **Betreuungs- und Abholpersonen (Patchwork, Großeltern):** Brauchen ohne Einarbeitung Klarheit darüber, wann welches Kind abgeholt wird und ob heute etwas Besonderes ansteht.
+
+## 3. Typische Alltagssituationen
+- **Abendliches Ranzenpacken:** Nach dem Abendessen schaut ein Kind aufs Wand-Tablet, sieht sofort die Fächer für morgen und packt anhand der Hinweise auch Sportzeug, Wasserfarben oder das Leihbuch ein.
+- **Hektischer Morgen im Flur:** Zwei Geschwister starten zu unterschiedlichen Zeiten; ein Elternteil prüft im Vorbeigehen, wer heute Nachmittagsunterricht hat und eine größere Brotbox braucht.
+- **Kurzfristige Abweichungen:** Ein Ausfall, eine Vertretung oder ein Wandertag verändert einen einzelnen Tag – das soll schnell eingetragen sein, ohne den regulären Wochenplan zu beschädigen.
+- **Wochen- und Halbjahreswechsel:** A-/B-Wochen laufen verlässlich durch, und zum neuen Halbjahr lassen sich einzelne Fächer, Zeiten oder AGs zügig umbauen.
+
+**Geräteperspektive *(Schwerpunkt, keine Funktionseinschränkung)*:**
+- **Wand-Tablet:** Gemeinsamer Blick beim Packen am Vorabend und beim Aufbruch am Morgen – alle Kinder und deren heutiger oder morgiger Schultag aus Armeslänge erfassbar.
+- **Smartphone:** Unterwegs Abholzeiten prüfen, eine kurzfristige Mitteilung zu Ausfall oder Mitbringseln sofort eintragen oder vor dem Schreibwarenladen nachschauen, was morgen fehlt.
+
+## 4. Kern-Erwartungen
+- **„Heute“ und „Morgen“ im direkten Zugriff:** Sobald der aktuelle Schultag vorbei ist, rückt automatisch der nächste Schultag für das Packen in den Vordergrund.
+- **Mehrere Kinder sauber trennbar und vergleichbar:** Jedes Kind findet seinen eigenen Plan sofort, und Eltern erkennen Endzeiten mehrerer Kinder ohne umständliche Suche.
+- **Wochenrhythmus plus Ausnahmen:** Regelmäßige Stundenpläne (auch mit A-/B-Wochen) bilden das stabile Fundament; einmalige Änderungen wie Ausflug, Ausfall oder Projekttag überschreiben nur diesen Tag.
+- **Praktische Vorbereitung statt bloßer Fachnamen:** Zu Fächern oder Tagen gehören konkrete Mitbringsel (Sportbeutel, Schwimmsachen, Geodreieck, Einverständniserklärung) sowie anstehende Aufgaben oder Klassenarbeiten mit Fälligkeit.
+- **Kindgerecht ohne kindisch zu wirken:** Klar genug für Grundschulkinder beim selbstständigen Packen, sachlich genug für ältere Jugendliche.
+- **Wenig Pflegeaufwand:** Änderungen am Stundenplan sind rasch erledigt, ohne den gesamten Plan neu aufsetzen zu müssen.
+
+## 5. Ausdrückliche Nicht-Erwartungen
+- **Kein Schulverwaltungs- oder Notensystem:** Keine gewichteten Zeugnisprognosen, keine Notenspiegel, keine Lehrer-Eltern-Kommunikation und keine Arbeitsblatt-Ablage.
+- **Kein Zwang zu externen Schulportalen:** Bundesland-spezifische Vertretungsplan-Schnittstellen brechen ständig; der Kernalltag muss auch vollständig ohne externe Konten und Zugänge rund laufen.
+- **Kein elterliches Kontroll- oder Belohnungssystem:** Keine minutiöse Hausaufgaben-Überwachung, kein Punktabzug und kein pädagogischer Zeigefinger.
+- **Keine überladene Jahres- oder Projektplanung:** Keine komplexen Lernpläne mit Abhängigkeiten oder Zeitauswertungen.
+- **Keine Dopplung des allgemeinen Haushaltskalenders:** Arzttermine, Geburtstage oder Freizeitbesuche gehören nicht in den Schultags-Fokus.
+
+## 6. Vertrauen, Rollen & Diskretion
+- **Offenheit für Organisation, Diskretion bei Leistung:** Wann ein Kind Unterricht hat und was in den Ranzen muss, ist im Haushalt bewusst sichtbar. Sensible Leistungsdetails (schlechte Noten, Förderbedarf, Konflikte) gehören nicht prominent auf einen Flur-Bildschirm, den Geschwister oder Besuch sehen.
+- **Schutz vor versehentlichem Verstellen:** Kinder sollen ihren Schultag eigenständig ansehen und Vorbereitungen abhaken können, ohne durch ein unbedachtes Tippen den Grundstundenplan zu löschen oder dauerhaft zu verschieben.
+- **Verlässliche Zeiten im Betreuungsalltag:** Wenn Abholzeiten oder Ausfälle eingetragen werden, verlassen sich Eltern und Großeltern darauf – veraltete Stände oder unklare A-/B-Wochen-Zuordnungen führen im Alltag direkt zu Stress vor dem Schultor.
+
+## 7. Prüfszenarien
+- **Szenario 1 – Selbstständiges Ranzenpacken am Sonntagabend:** Ein Neunjähriger steht abends vor dem Wand-Tablet und bereitet den Montag vor. *Erfolg:* Er erkennt ohne Hilfe der Eltern alle Montagsfächer sowie die zusätzlichen Mitbringsel (Turnbeutel und Lektüre) und sieht, was bereits erledigt ist.
+- **Szenario 2 – Abholzeiten zweier Kinder am Morgen abgleichen:** Ein Elternteil prüft vor der Arbeit, wann beide Kinder heute aus haben. *Erfolg:* Die heutigen Endzeiten beider Kinder sind innerhalb weniger Sekunden direkt vergleichbar, inklusive einer einmalig ausfallenden letzten Stunde.
+- **Szenario 3 – Einmaligen Wandertag eintragen:** Am kommenden Donnerstag findet statt regulärem Unterricht ein Ausflug statt (Verpflegung und festes Schuhwerk statt Schulbücher). *Erfolg:* Die Ausnahme ist rasch erfasst, gilt sichtbar für genau diesen Donnerstag und lässt den regulären Donnerstagsplan der Folgewoche unberührt.
+- **Szenario 4 – Halbjahreswechsel anpassen:** Nach den Ferien tauschen zwei Fächer den Wochentag und eine Nachmittags-AG kommt neu hinzu. *Erfolg:* Die Anpassung gelingt zügig ohne kompletten Neuaufbau, und bestehende Fach-Hinweise bleiben sinnvoll nutzbar.

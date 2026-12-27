@@ -206,6 +206,23 @@ export function setSingleTimer(input: AddTimerInput, now = Date.now()): ActiveTi
   return item;
 }
 
+/** Restores a recently cancelled active timer (e.g. from an Undo toast). */
+export function restoreActiveTimer(snapshot: ActiveTimer, now = Date.now()): void {
+  const restored: ActiveTimer = snapshot.done
+    ? snapshot
+    : snapshot.paused || snapshot.endsAt === null
+      ? snapshot
+      : {
+          ...snapshot,
+          endsAt: now + Math.max(1, Math.round(snapshot.remainingSec)) * 1000,
+        };
+  timerStore.set((cur) => ({
+    ...cur,
+    activeTimers: [restored],
+  }));
+  ensureTimerWatcher();
+}
+
 /** Sets the active timer's remaining duration directly (e.g. by turning the rotary dial). */
 export function setActiveTimerDuration(id: string, minutes: number, now = Date.now()): void {
   const sec = clampMinutes(minutes) * 60;

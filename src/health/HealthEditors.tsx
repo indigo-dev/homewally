@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Avatar } from '../components/Avatar';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Modal } from '../components/Modal';
 import { OptionGroup } from '../components/OptionGroup';
 import { t, useLanguage } from '../i18n';
@@ -226,6 +227,7 @@ export function VaccineEditor({
   const [boosterYears, setBoosterYears] = useState(initial.boosterYears ?? 0);
   const [validUntil, setValidUntil] = useState(initial.validUntil ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const applyPreset = (p: (typeof VACCINE_PRESETS)[number]) => {
     haptic('tap');
@@ -265,6 +267,23 @@ export function VaccineEditor({
   };
 
   const title = previous ? t('health.logBoosterBtn') : isNew ? t('health.addVaccineTitle') : t('health.editVaccineTitle');
+  if (confirmDelete && initial.id) {
+    return (
+      <ConfirmDialog
+        title={name || title}
+        confirmLabel={t('common.delete')}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          onDelete(initial.id!);
+          playSound('shopPop');
+          haptic('tap');
+          onClose();
+        }}
+      >
+        <p>{t('health.confirmDeleteEntry', { name: name || title })}</p>
+      </ConfirmDialog>
+    );
+  }
   return (
     <Modal onClose={onClose} label={title}>
       <form className="modal event-editor hlth-editor" onSubmit={submit}>
@@ -372,16 +391,7 @@ export function VaccineEditor({
         <div className="event-editor-foot">
           {changed && <span role="alert">{t('health.changed')}</span>}
           {!previous && !isNew && initial.id && (
-            <button
-              type="button"
-              className="btn danger"
-              onClick={() => {
-                onDelete(initial.id!);
-                playSound('shopPop');
-                haptic('tap');
-                onClose();
-              }}
-            >
+            <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
               {t('common.delete')}
             </button>
           )}
@@ -418,6 +428,7 @@ export function AllergyEditor({
   const [kind, setKind] = useState<'allergy' | 'intolerance'>(initial.kind);
   const [severity, setSeverity] = useState<AllergySeverity>(initial.severity);
   const [reaction, setReaction] = useState(initial.reaction ?? '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -435,6 +446,24 @@ export function AllergyEditor({
     haptic('tap');
     onClose();
   };
+
+  if (confirmDelete && initial.id) {
+    return (
+      <ConfirmDialog
+        title={name || t('health.editAllergyTitle')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          onDelete(initial.id!);
+          playSound('shopPop');
+          haptic('tap');
+          onClose();
+        }}
+      >
+        <p>{t('health.confirmDeleteEntry', { name: name || t('health.editAllergyTitle') })}</p>
+      </ConfirmDialog>
+    );
+  }
 
   return (
     <Modal onClose={onClose} label={isNew ? t('health.addAllergyTitle') : t('health.editAllergyTitle')}>
@@ -499,16 +528,7 @@ export function AllergyEditor({
 
         <div className="event-editor-foot">
           {!isNew && initial.id && (
-            <button
-              type="button"
-              className="btn danger"
-              onClick={() => {
-                onDelete(initial.id!);
-                playSound('shopPop');
-                haptic('tap');
-                onClose();
-              }}
-            >
+            <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
               {t('common.delete')}
             </button>
           )}
@@ -545,6 +565,7 @@ export function ConditionEditor({
   const [sinceYear, setSinceYear] = useState(initial.sinceYear ?? '');
   const [doctor, setDoctor] = useState(initial.doctor ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -562,6 +583,24 @@ export function ConditionEditor({
     haptic('tap');
     onClose();
   };
+
+  if (confirmDelete && initial.id) {
+    return (
+      <ConfirmDialog
+        title={name || t('health.editConditionTitle')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          onDelete(initial.id!);
+          playSound('shopPop');
+          haptic('tap');
+          onClose();
+        }}
+      >
+        <p>{t('health.confirmDeleteEntry', { name: name || t('health.editConditionTitle') })}</p>
+      </ConfirmDialog>
+    );
+  }
 
   return (
     <Modal onClose={onClose} label={isNew ? t('health.addConditionTitle') : t('health.editConditionTitle')}>
@@ -607,16 +646,7 @@ export function ConditionEditor({
 
         <div className="event-editor-foot">
           {!isNew && initial.id && (
-            <button
-              type="button"
-              className="btn danger"
-              onClick={() => {
-                onDelete(initial.id!);
-                playSound('shopPop');
-                haptic('tap');
-                onClose();
-              }}
-            >
+            <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
               {t('common.delete')}
             </button>
           )}
@@ -656,6 +686,7 @@ export function CheckupEditor({
   const [intervalMonths, setIntervalMonths] = useState(initial.intervalMonths);
   const [doctor, setDoctor] = useState(initial.doctor ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -675,6 +706,24 @@ export function CheckupEditor({
     haptic('tap');
     onClose();
   };
+
+  if (confirmDelete && initial.id) {
+    return (
+      <ConfirmDialog
+        title={title || t('health.editCheckupTitle')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          onDelete(initial.id!);
+          playSound('shopPop');
+          haptic('tap');
+          onClose();
+        }}
+      >
+        <p>{t('health.confirmDeleteEntry', { name: title || t('health.editCheckupTitle') })}</p>
+      </ConfirmDialog>
+    );
+  }
 
   return (
     <Modal onClose={onClose} label={isNew ? t('health.addCheckupTitle') : t('health.editCheckupTitle')}>
@@ -766,16 +815,7 @@ export function CheckupEditor({
 
         <div className="event-editor-foot">
           {!isNew && initial.id && (
-            <button
-              type="button"
-              className="btn danger"
-              onClick={() => {
-                onDelete(initial.id!);
-                playSound('shopPop');
-                haptic('tap');
-                onClose();
-              }}
-            >
+            <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
               {t('common.delete')}
             </button>
           )}
@@ -815,6 +855,7 @@ export function AppointmentEditor({
   const [doctor, setDoctor] = useState(initial.doctor ?? '');
   const [location, setLocation] = useState(initial.location ?? '');
   const [notes, setNotes] = useState(initial.notes ?? '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -836,6 +877,24 @@ export function AppointmentEditor({
     haptic('tap');
     onClose();
   };
+
+  if (confirmDelete && initial.id) {
+    return (
+      <ConfirmDialog
+        title={title || t('health.editAppointmentTitle')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          onDelete(initial.id!);
+          playSound('shopPop');
+          haptic('tap');
+          onClose();
+        }}
+      >
+        <p>{t('health.confirmDeleteEntry', { name: title || t('health.editAppointmentTitle') })}</p>
+      </ConfirmDialog>
+    );
+  }
 
   return (
     <Modal onClose={onClose} label={isNew ? t('health.addAppointmentTitle') : t('health.editAppointmentTitle')}>
@@ -908,16 +967,7 @@ export function AppointmentEditor({
 
         <div className="event-editor-foot">
           {!isNew && initial.id && (
-            <button
-              type="button"
-              className="btn danger"
-              onClick={() => {
-                onDelete(initial.id!);
-                playSound('shopPop');
-                haptic('tap');
-                onClose();
-              }}
-            >
+            <button type="button" className="btn danger" onClick={() => setConfirmDelete(true)}>
               {t('common.delete')}
             </button>
           )}

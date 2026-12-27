@@ -27,6 +27,7 @@ import { EventReminders } from './components/EventReminders';
 import { ReminderSnoozeProvider } from './components/ReminderSnooze';
 import type { GameNavigation } from './games/GamesModule';
 import { LifeReminderBanner } from './reminders/LifeReminderBanner';
+import { TimerAlertBanner } from './timer/TimerAlertBanner';
 import { useBatteryMonitor } from './lib/battery';
 import { isQuietTime, soundSettings, useSoundSettings } from './lib/sounds';
 import { buildCurrentLocalNotifications, localNotificationSettingsStore } from './lib/localNotifications';
@@ -502,6 +503,7 @@ export function App() {
       medsStore.subscribe(schedule),
       miniAppsStore.subscribe(schedule),
       birthdaysStore.subscribe(schedule),
+      timerStore.subscribe(schedule),
     ];
     return () => {
       window.clearTimeout(timer);
@@ -970,6 +972,15 @@ export function App() {
               }}
             />
             {module !== 'reminders' && <LifeReminderBanner onOpenReminders={() => goModule('reminders')} />}
+            {module !== 'timer' && (
+              <TimerAlertBanner
+                onOpenTimer={() => {
+                  setFrame(null);
+                  setSettingsOpen(false);
+                  goModule('timer');
+                }}
+              />
+            )}
           </ReminderSnoozeProvider>
           {frame && (
             <button type="button" className="reminder-wake" onClick={() => setFrame(null)}>

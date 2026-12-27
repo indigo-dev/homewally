@@ -399,6 +399,7 @@ export function expandDavCalendarEvents(state: DavState, range: DateRange): CalE
       location: ev.location,
       notes: ev.notes,
       calendarName: acc.label,
+      sourceModuleId: 'calendar',
       memberIds: [],
     });
   }

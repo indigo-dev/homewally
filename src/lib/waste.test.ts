@@ -84,7 +84,15 @@ describe('waste day review', () => {
     const again = moveWaste(moved, { ...undo, to: '2026-08-05' })!;
     expect(moveWaste(again, undo)).toBeNull();
     expect(moveWaste(moved, undo)).toEqual(state);
-    expect(expandWasteEvents(moved, defaultWasteSettings(), { start: new Date(2026, 7, 2), end: new Date(2026, 7, 4) })).toHaveLength(2);
+    expect(defaultWasteSettings().showInCalendar).toBe(false);
+    expect(expandWasteEvents(moved, defaultWasteSettings(), { start: new Date(2026, 7, 2), end: new Date(2026, 7, 4) })).toHaveLength(0);
+    expect(
+      expandWasteEvents(
+        moved,
+        { ...defaultWasteSettings(), showInCalendar: true },
+        { start: new Date(2026, 7, 2), end: new Date(2026, 7, 4) },
+      ),
+    ).toHaveLength(2);
   });
   it('counts unique changes per target and ignores skipped and invalid entries', () => {
     const state = sample();

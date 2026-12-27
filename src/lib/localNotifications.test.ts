@@ -122,4 +122,65 @@ describe('native Android local notification planner', () => {
     );
     expect(items).toEqual([]);
   });
+
+  it('respects waste remindEveningBefore=false, hides reminder notes, and schedules running timers', () => {
+    const now = new Date(2026, 5, 10, 10, 0);
+    const items = planUpcomingLocalNotifications(
+      {
+        settings: { ...defaultLocalNotificationSettings(), enabled: true },
+        sounds: { ...soundSettings.get(), quietEnabled: false },
+        reminders: [
+          {
+            id: 'r1',
+            entityId: 'e1',
+            title: 'Vertrag prüfen',
+            dueDate: '2026-06-11',
+            interval: '1y',
+            leadDays: 14,
+            notes: 'Geheime Vertragsnummer 999',
+            active: true,
+            createdAt: 1,
+          },
+        ],
+        waste: {
+          bins: [
+            {
+              id: 'b1',
+              kind: 'paper',
+              name: 'Papier',
+              color: '#2563eb',
+              active: true,
+              schedule: { kind: 'dates', customDates: ['2026-06-11'] },
+            },
+          ],
+          putOut: {},
+        },
+        wasteSettings: { ...defaultWasteSettings(), remindEveningBefore: false },
+        meds: [],
+        birthdays: [],
+        timers: [
+          {
+            id: 'tm1',
+            label: 'Nudeln',
+            icon: '🍝',
+            memberId: '',
+            totalSec: 600,
+            remainingSec: 600,
+            endsAt: now.getTime() + 600_000,
+            paused: false,
+            started: true,
+            done: false,
+            pomodoro: false,
+          },
+        ],
+      },
+      now,
+      7,
+    );
+    expect(items.some((i) => i.title.includes('Papier'))).toBe(false);
+    const rem = items.find((i) => i.title.includes('Vertrag prüfen'));
+    expect(rem).toBeDefined();
+    expect(rem?.body).not.toContain('999');
+    expect(items.some((i) => i.title.includes('Nudeln') && i.triggerAtMs === now.getTime() + 600_000)).toBe(true);
+  });
 });

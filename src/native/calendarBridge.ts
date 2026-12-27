@@ -181,6 +181,7 @@ export function expandNativeCalendarEvents(state: NativeCalendarSettings, range:
       location: ev.location,
       notes: ev.notes,
       calendarName: calNames.get(ev.calendarId) ?? 'Android',
+      sourceModuleId: 'calendar',
       memberIds: [],
     });
   }

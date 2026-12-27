@@ -8,11 +8,11 @@ description: >-
 
 # HomeWally-Design-Review
 
-Lies [AGENTS.md](../../../AGENTS.md), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md) und den bisherigen Stand in [DESIGN_REVIEW.md](../../../DESIGN_REVIEW.md). Bei Fortsetzung zuerst die letzte Entscheidung, offene Risiken und noch nicht geprüfte Geräte feststellen. Bereits freigegebene Punkte nicht erneut zur Entscheidung stellen. Die [Ausnahme Einkauf](../../../DESIGN_SYSTEM.md#ausnahme-einkauf) bleibt bindend.
+Lies [AGENTS.md](../../../AGENTS.md), [specs/personas.md](../../../specs/personas.md), die jeweilige Wapp-Persona (`specs/personas/<id>.md`), [DESIGN_SYSTEM.md](../../../DESIGN_SYSTEM.md) und den bisherigen Stand in [DESIGN_REVIEW.md](../../../DESIGN_REVIEW.md). Bei Fortsetzung zuerst die letzte Entscheidung, offene Risiken und noch nicht geprüfte Geräte feststellen. Bereits freigegebene Punkte nicht erneut zur Entscheidung stellen. Die [Ausnahme Einkauf](../../../DESIGN_SYSTEM.md#ausnahme-einkauf) bleibt bindend.
 
 ## 1. Ist-Zustand und Aufgabe
 
-- Benenne Zielgruppe, Situation, wichtigste Frage und Handlung anhand der Entwurfsfragen in §9. Ermittle betroffene Wapp, Widgets, Einstellungen und weitere Einstiege im Code.
+- Prüfe zuerst die funktionale Persona (`specs/personas/<id>.md`): Wer nutzt die Wapp, welche Kern-Erwartungen und Prüfszenarien müssen sitzen, und welche **Ausdrücklichen Nicht-Erwartungen** dürfen nicht verletzt werden? Ergänze danach die gestalterischen Entwurfsfragen aus §9 und ermittle betroffene Wapp, Widgets, Einstellungen und weitere Einstiege im Code.
 - Zeige dieselbe Aufgabe mit reproduzierbaren, fiktiven Daten in der echten App. Ausgangspunkt: Wally hell, 1280 × 800 und 390 × 844. Ergänze je nach Risiko schmale und flache Fenster, andere Stile, Sprachen und Modi. Keine persönlichen Daten, echten Schlüssel oder externen Übertragungen für Entwürfe verwenden.
 - Spiele den Weg vom Einstieg bis zur Rückkehr durch. Vergleiche Wapp und Widgets einschließlich Bearbeitung sowie relevante Kalender-, Sprach- und Benachrichtigungswege. Prüfe die [Fachregeln](../../../specs/engineering.md#fachlogik-und-datenschutz) auch bei leerer Freigabe, Personenwechsel, Doppeltipp und Unterbrechung. Miss Innenflächen und betätige die sichtbaren Ziele.
 

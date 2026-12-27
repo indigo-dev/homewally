@@ -32,13 +32,14 @@ describe('cycle extraction & phase analysis', () => {
     expect(periods[0]).toEqual({ start: '2026-05-01', end: '2026-05-04', length: 4 });
     expect(periods[1]).toEqual({ start: '2026-05-30', end: '2026-06-01', length: 3 });
 
-    const summary = analyzeCycle(logs, defaultCycleSettings(), new Date(2026, 5, 13)); // Jun 13 = day 15 of 29 -> ovulation
+    const summary = analyzeCycle(logs, { ...defaultCycleSettings(), showFertileWindow: true }, new Date(2026, 5, 13)); // Jun 13 = day 15 of 29 -> ovulation
     expect(summary.avgCycleLength).toBe(29);
     expect(summary.avgPeriodLength).toBe(4);
     expect(summary.currentDay).toBe(15);
     expect(summary.phase).toBe('ovulation');
     expect(summary.nextPeriodStart).toBe('2026-06-28');
     expect(summary.daysUntilNextPeriod).toBe(15);
+    expect(analyzeCycle(logs, defaultCycleSettings(), new Date(2026, 5, 13)).phase).toBeNull();
   });
 
   it('classifies logged period, predicted period, fertile window, and ovulation days', () => {
@@ -46,13 +47,18 @@ describe('cycle extraction & phase analysis', () => {
       { date: '2026-06-01', flow: 'medium' },
       { date: '2026-06-02', flow: 'light' },
     ];
-    const settings = defaultCycleSettings(); // 28d cycle, 5d period
+    const settings = defaultCycleSettings(); // 28d cycle, 5d period, fertile window opt-in (false by default)
     const summary = analyzeCycle(logs, settings, new Date(2026, 5, 10));
 
+    expect(settings.showFertileWindow).toBe(false);
     expect(classifyCycleDay('2026-06-01', logs, summary, settings)).toBe('loggedPeriod');
-    expect(classifyCycleDay('2026-06-14', logs, summary, settings)).toBe('ovulation');
-    expect(classifyCycleDay('2026-06-12', logs, summary, settings)).toBe('fertile');
+    expect(classifyCycleDay('2026-06-14', logs, summary, settings)).toBeNull();
+    expect(classifyCycleDay('2026-06-12', logs, summary, settings)).toBeNull();
     expect(classifyCycleDay('2026-06-29', logs, summary, settings)).toBe('predictedPeriod');
+
+    const withFertile = { ...settings, showFertileWindow: true };
+    expect(classifyCycleDay('2026-06-14', logs, summary, withFertile)).toBe('ovulation');
+    expect(classifyCycleDay('2026-06-12', logs, summary, withFertile)).toBe('fertile');
   });
 });
 

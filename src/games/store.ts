@@ -201,6 +201,7 @@ export const useRecords = () => usePersisted(recordsStore);
  * otherwise points / wins. Returns true for a new record.
  */
 export function submitResult(key: string, player: string, value: number, lowerIsBetter: boolean): boolean {
+  if (player === GUEST) return false;
   const best = recordsStore.get()[key]?.[player];
   const better = best === undefined || (lowerIsBetter ? value < best : value > best);
   if (better) recordsStore.set((r) => ({ ...r, [key]: { ...r[key], [player]: value } }));
